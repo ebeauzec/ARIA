@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.6.376 (2026-10-18)
+
+### Added
+- Twenty-one more remediation procedures (116 in total), each written from NetApp's public documentation and checked command by command against the ONTAP command reference: FabricPool cloud latency, drive firmware updates, adapter in an unsupported slot, end-of-support hardware, SMB logins blocked after wrong passwords, HDDs over six years, FlexGroup space and inodes, intercluster LIFs per node, deduplication change log full, cluster switch monitoring, MetroCluster check not ok, default name mapping, cluster switch port mismatch, MetroCluster IP without a mediator, a single Vscan server, failed drives, SSD rated life, cluster LIFs sharing a port, snapshot create failures, and the object store server certificate. Findings whose corrective action is an ONTAP upgrade (automatic updates, memory leak, unexpected reboots, NVDIMM battery) share the advisory upgrade group, so one upgrade closes them all. Coverage of the large test fleet is 98.7%.
+- Four procedures added in the previous release duplicated ones that already existed (thin provisioning, aggregate deduplication, broadcast domain with one port, LUN volume with a junction path); the duplicates are removed.
+- The SnapMirror update failure procedure now matches the finding's title, and StorageGRID vulnerability findings whose detail is empty now get the StorageGRID upgrade procedure.
+- Drive firmware baselines moved to the revisions NetApp's public knowledge base articles name (NA04, NA53, NA57).
+- Library: two source pages that had moved were replaced (MetroCluster Tiebreaker, disaster recovery), the Tiebreaker release notes joined the watch, the review queue was worked and the library copy that ships with ARIA is current.
+
 ## 5.6.375 (2026-10-18)
 
 ### Added

@@ -45,9 +45,28 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.375";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.376";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.376",
+    date: "2026-10-18",
+    title: "Review queue worked: 21 more procedures",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Twenty-one more remediation procedures (116 in total), each written from NetApp's public documentation and checked command by command against the ONTAP command reference: FabricPool cloud latency, drive firmware updates, adapter in an unsupported slot, end-of-support hardware, SMB logins blocked after wrong passwords, HDDs over six years, FlexGroup space and inodes, intercluster LIFs per node, deduplication change log full, cluster switch monitoring, MetroCluster check not ok, default name mapping, cluster switch port mismatch, MetroCluster IP without a mediator, a single Vscan server, failed drives, SSD rated life, cluster LIFs sharing a port, snapshot create failures, and the object store server certificate. Findings whose corrective action is an ONTAP upgrade (automatic updates, memory leak, unexpected reboots, NVDIMM battery) share the advisory upgrade group, so one upgrade closes them all. Coverage of the large test fleet is 98.7%.",
+          "Four procedures added in the previous release duplicated ones that already existed (thin provisioning, aggregate deduplication, broadcast domain with one port, LUN volume with a junction path); the duplicates are removed.",
+          "The SnapMirror update failure procedure now matches the finding's title, and StorageGRID vulnerability findings whose detail is empty now get the StorageGRID upgrade procedure.",
+          "Drive firmware baselines moved to the revisions NetApp's public knowledge base articles name (NA04, NA53, NA57).",
+          "Library: two source pages that had moved were replaced (MetroCluster Tiebreaker, disaster recovery), the Tiebreaker release notes joined the watch, the review queue was worked and the library copy that ships with ARIA is current.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.375",
     date: "2026-10-18",
@@ -23370,7 +23389,7 @@ const _CFG_CHECKS = [
     rec: 'Restore the ONTAP Mediator (or Tiebreaker) and automatic unplanned switchover: without them a site failure needs an operator to switch over by hand. Fix the mediator connection, then confirm every node reports the feature enabled.',
     cmd: ['metrocluster show', 'metrocluster configuration-settings mediator show', 'metrocluster check run', 'metrocluster check show'] },
   { id: 'cardfw', group: 'Hardware', label: 'Card firmware with a known issue', src: 'rule',
-Open a case if the card shows the symptom.',
+    rec: 'Read the NetApp KB article named in the evidence before changing anything: The article may not name a fix, so ARIA records the issue and the affected firmware, not a fix. Open a case if the card shows the symptom.',
     cmd: ['system controller slot module show', 'system node run -node <node> -command sysconfig -a'] },
   { id: 'ha-asym', group: 'High availability', label: 'HA partners have different cards', src: 'aria',
     rec: 'Make the two nodes identical: the same card in the same slot. A LIF that fails over to a port the partner does not have cannot fail over. Confirm on the array; if the inventory is right, install the missing card (or remove the extra one) in a maintenance window.',

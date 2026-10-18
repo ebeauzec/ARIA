@@ -93,8 +93,8 @@
   },
   {
    "category": "Cloud-BlueXP",
-   "title": "Set up disaster recovery for VMFS datastores using BlueXP disaster recovery",
-   "url": "https://docs.netapp.com/us-en/netapp-solutions-virtualization/vmware/vmw-disaster-recovery-vmfs.html"
+   "title": "Learn about NetApp Disaster Recovery",
+   "url": "https://docs.netapp.com/us-en/bluexp-disaster-recovery/get-started/dr-intro.html"
   },
   {
    "category": "Cloud-BlueXP",
@@ -264,7 +264,7 @@
   {
    "category": "Data-Protection",
    "title": "Overview of the Tiebreaker software",
-   "url": "https://docs.netapp.com/us-en/ontap-metrocluster/tiebreaker/"
+   "url": "https://docs.netapp.com/us-en/ontap-metrocluster/tiebreaker/concept_overview_of_the_tiebreaker_software.html"
   },
   {
    "category": "Data-Protection",
@@ -800,6 +800,11 @@
    "category": "Security-Hardening",
    "title": "ONTAP Autonomous Ransomware Protection use cases and considerations",
    "url": "https://docs.netapp.com/us-en/ontap/anti-ransomware/use-cases-restrictions-concept.html"
+  },
+  {
+   "category": "Data-Protection",
+   "title": "What's new in MetroCluster Tiebreaker support",
+   "url": "https://docs.netapp.com/us-en/ontap-metrocluster/releasenotes/mcc-tiebreaker-whats-new.html"
   }
  ]
 }

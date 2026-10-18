@@ -29,7 +29,7 @@ Close an item in Settings ("done, close it") once it is dealt with.
 
 ## 0. Ground rules
 
-- **Nothing invented.** Add only what a source states.
+- **Nothing invented.** Add only what a source states. Where a public article does not name a fix version, ARIA does not record one.
 - **Every added entry carries `source`**: where it came from and the date (for example "NetApp KB CFBMC-8277, recorded in the NetApp Reference Library on 2026-10-08").
 - **A search summary is not evidence.** Several WebSearch summaries have been wrong (a Nutanix GA date, a Trident Protect version, a stale DR page date). Confirm a
   fact on the vendor page itself (direct fetch) before it goes into ARIA. If it cannot be confirmed, record it as rejected in the report.

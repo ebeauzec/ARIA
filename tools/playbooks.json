@@ -1232,6 +1232,48 @@
    ]
   },
   {
+   "id": "ontap.upgrade-named-in-finding",
+   "status": "approved",
+   "family": "ontap",
+   "security": false,
+   "match": "automatic updates will not continue|low available memory caused by a memory leak|unexpected reboots and panics|nvdimm battery charger",
+   "groupKey": "ONTAP upgrade to {target|the fixed release} (fixes {fixes})",
+   "advisoryRef": "{finding}",
+   "compact": [
+    "1. Upgrade {cluster} to {target|the release that contains the fix}{sameLineNote}: cluster image validate -version {target|<target>} ; cluster image update -version {target|<target>}. One upgrade fixes every finding in the group \"ONTAP upgrade to {target|the fixed release}\"; the full procedure is in the Implementation Plans."
+   ],
+   "cause": "{what} affects the ONTAP release installed on {cluster} ({version|release not reported}); the corrective action in the finding is an upgrade.",
+   "impact": "{recommendation|See the advisory for the impact.}",
+   "steps": [
+    "1. Read the corrective action in the finding: it names the release (and, where it applies, the BMC or service-processor firmware) that fixes {what}. The finding says: {detail}",
+    "2. {?target}Target release: {target}{target2Note}. {cluster} runs {version|an unknown release}.{lineNote}{:}Target release: the first release that fixes {what}; the advisory or bug page below lists it. Prefer a patch on the release line {cluster} runs ({version|unknown}).{/?}",
+    "3. Plan it in Active IQ Digital Advisor: Upgrade Advisor creates the plan and lists what to resolve for {cluster} ({node} and its partner).",
+    "4. Check health first: cluster show ; storage failover show ; system health status show ; network interface show -is-home false ; snapmirror show -status Transferring ; volume move show ; system node image show",
+    "5. Load the image on {cluster}: cluster image package get -url http://<web-server>/<ontap-image>.tgz ; cluster image package show-repository",
+    "6. Validate and estimate: cluster image validate -version {target|<target>} ; cluster image update -version {target|<target>} -estimate-only true ; resolve every error it reports.",
+    "7. {?metrocluster}This is a MetroCluster: follow NetApp's MetroCluster upgrade procedure (check with metrocluster check run and metrocluster check show before and after; do not start while a switchover is in effect).{:}Update (rolling, one HA partner at a time, no outage for HA pairs): cluster image update -version {target|<target>}{/?}",
+    "8. Watch it: cluster image show-update-progress ; cluster image show-update-log",
+    "9. Confirm: cluster image show (every node on {target|the target}) ; storage failover show ; network interface revert -vserver * -lif * ; system health status show ; event log show -severity error"
+   ],
+   "options": [
+    "Option A: Upgrade to {target|the fixed release} in a planned window (recommended).",
+    "Option B: If an upgrade cannot happen soon, apply the mitigation in the advisory (restrict access to the affected service on the management network) and record a time-limited exception."
+   ],
+   "thirdParty": "Check the NetApp Interoperability Matrix for host, backup and hypervisor integrations on the target release before the window.",
+   "ticket": {
+    "risk": "Medium",
+    "window": "Planned maintenance window; rolling upgrade, no outage for HA pairs",
+    "rollback": "Going back to the previous release is possible only in the cases NetApp documents (system node revert-to, with Support) and is not offered for every pair of releases; so validate and estimate first, keep the previous image on the nodes (system node image show), and do not use features of the new release until the cluster is confirmed healthy."
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/upgrade/index.html",
+    "https://docs.netapp.com/us-en/ontap/"
+   ],
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
    "id": "eseries.remote-login",
    "status": "approved",
    "family": "eseries",
@@ -1480,7 +1522,7 @@
    "status": "approved",
    "family": "storagegrid",
    "security": true,
-   "match": "storagegrid webscale has been determined to have a version or configuration exposed|storagegrid.* has been determined to have a version",
+   "match": "storagegrid webscale has been determined to have a version or configuration exposed|storagegrid.* has been determined to have a version|vulnerability in storagegrid|vulnerability in storagegrid",
    "groupKey": "StorageGRID upgrade to {target|the recommended release} (fixes security advisories)",
    "advisoryRef": "{finding}",
    "compact": [
@@ -2422,7 +2464,7 @@
    "status": "approved",
    "family": "ontap",
    "matchOn": "description",
-   "match": "snapmirror relationship failed to update",
+   "match": "snapmirror update failure|snapmirror relationship failed to update",
    "cause": "A SnapMirror relationship on {cluster} failed to update. The finding says: {detail}",
    "impact": "Updates for the affected volumes keep failing until the cause is dealt with, so the destination falls behind the source and the recovery point grows.",
    "steps": [
@@ -2586,132 +2628,6 @@
    "approvedAt": "2026-10-18"
   },
   {
-   "id": "ontap.broadcast-domain-one-port",
-   "status": "approved",
-   "family": "ontap",
-   "matchOn": "description",
-   "match": "broadcast domain contains one port|only contain a single port",
-   "cause": "A broadcast domain on {cluster} has a single port, so a LIF on it has nowhere to fail over to. The finding says: {detail}",
-   "impact": "With one port the failover group has one target: a port or link failure takes the LIFs of that network down instead of moving them.",
-   "steps": [
-    "1. List the domains and their ports: network port broadcast-domain show",
-    "2. Check which ports are connected to the same VLAN and have the same MTU, and which have no domain: network port show -fields broadcast-domain,mtu,link",
-    "3. Broadcast domains are created automatically when the cluster is created or joined. If a port belongs in this domain because of how it is cabled or what the switch carries, see the NetApp page on repairing port reachability (network port reachability repair) before adding it by hand.",
-    "4. Otherwise add the second port, from another node where the LIFs should be able to move: network port broadcast-domain add-ports -broadcast-domain <domain> -ports <node>:<port>. The port must not belong to another domain, and a port in an interface group cannot be added individually.",
-    "5. Confirm: network port broadcast-domain show -broadcast-domain <domain>; network interface failover-groups show"
-   ],
-   "options": [
-    "A domain that is meant to be a single port (a dedicated management or test network) can stay as it is; record why."
-   ],
-   "ticket": {
-    "risk": "Low",
-    "window": "Any; no outage (the MTU of an added port is set to the domain's)",
-    "rollback": "network port broadcast-domain remove-ports -broadcast-domain <domain> -ports <node>:<port>"
-   },
-   "sources": [
-    "https://docs.netapp.com/us-en/ontap/networking/add_or_remove_ports_from_a_broadcast_domain.html",
-    "https://docs.netapp.com/us-en/ontap-cli/network-port-broadcast-domain-add-ports.html",
-    "https://docs.netapp.com/us-en/ontap-cli/network-port-broadcast-domain-show.html"
-   ],
-   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
-   "approvedAt": "2026-10-18"
-  },
-  {
-   "id": "ontap.thin-provisioning-off",
-   "status": "approved",
-   "family": "ontap",
-   "matchOn": "description",
-   "match": "Thin provisioning not enabled",
-   "cause": "Volumes on {cluster} reserve their space in the aggregate (space guarantee volume) instead of being thin provisioned. The finding says: {detail}",
-   "impact": "A guaranteed volume holds its full size in the aggregate whether it is used or not, which limits how much can be provisioned and keeps efficiency savings (deduplication across volumes, for example) from being used; only volumes with a guarantee of none take part in aggregate-level deduplication.",
-   "steps": [
-    "1. See the current setting: volume show -vserver {svm} -fields space-guarantee,size,used",
-    "2. Check the aggregate has room for growth and set up the monitoring first: storage aggregate show -fields percent-used. With a guarantee of none no space is preallocated, so an aggregate that fills can run even space-reserved files and LUNs out of space.",
-    "3. Let the volume grow by itself rather than fill: volume autosize -vserver {svm} -volume <volume> -mode grow",
-    "4. Change the guarantee: volume modify -vserver {svm} -volume <volume> -space-guarantee none. Unused preallocated space goes back to the aggregate; no data is lost and the volume in use is not affected.",
-    "5. Confirm: volume show -vserver {svm} -volume <volume> -fields space-guarantee. Keep watching the aggregate: storage aggregate show -fields percent-used"
-   ],
-   "options": [
-    "Leave critical volumes that must never run out of space on a guarantee of volume, and say so in the design record."
-   ],
-   "ticket": {
-    "risk": "Low (the change); Medium if the aggregate is nearly full",
-    "window": "Any; no outage",
-    "rollback": "volume modify -vserver {svm} -volume <volume> -space-guarantee volume (needs the free space in the aggregate)"
-   },
-   "sources": [
-    "https://docs.netapp.com/us-en/ontap/san-admin/configure-volume-provisioning-options-task.html",
-    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/What_is_the_impact_of_changing_volume_space_guarantee_from_volume_to_none",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-autosize.html"
-   ],
-   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
-   "approvedAt": "2026-10-18"
-  },
-  {
-   "id": "ontap.aggregate-dedupe-off",
-   "status": "approved",
-   "family": "ontap",
-   "matchOn": "description",
-   "match": "Background aggregate deduplication not enabled",
-   "cause": "Cross-volume (aggregate-level) deduplication is not on for volumes on {cluster}. The finding says: {detail}",
-   "impact": "Duplicate blocks that sit in different volumes of the same aggregate are stored once per volume, so savings are lower than they could be.",
-   "steps": [
-    "1. See the settings: volume efficiency show -vserver {svm} -volume <volume> -instance (it shows inline deduplication and the cross-volume settings)",
-    "2. Check the volume qualifies: only volumes with a space guarantee of none take part: volume show -vserver {svm} -volume <volume> -fields space-guarantee. Deduplication metadata needs free space (3% of the physical data in the aggregate plus 4% in each volume).",
-    "3. Enable it inline: volume efficiency modify -vserver {svm} -volume <volume> -cross-volume-inline-dedupe true (on by default for new volumes on AFF)",
-    "4. And in the background, where the platform and release support it: volume efficiency modify -vserver {svm} -volume <volume> -cross-volume-background-dedupe true",
-    "5. Confirm: volume efficiency show -vserver {svm} -volume <volume> -instance"
-   ],
-   "options": [
-    "On a FAS system background deduplication has to be turned on by hand (volume efficiency on)."
-   ],
-   "ticket": {
-    "risk": "Low",
-    "window": "Outside peak hours (the background scan uses CPU and I/O)",
-    "rollback": "volume efficiency modify -vserver {svm} -volume <volume> -cross-volume-inline-dedupe false"
-   },
-   "sources": [
-    "https://docs.netapp.com/us-en/ontap/volumes/manage-aggregate-level-deduplication-aff-task.html",
-    "https://docs.netapp.com/us-en/ontap/volumes/enable-deduplication-volume-task.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-modify.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-show.html"
-   ],
-   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
-   "approvedAt": "2026-10-18"
-  },
-  {
-   "id": "ontap.lun-volume-junction",
-   "status": "approved",
-   "family": "ontap",
-   "matchOn": "description",
-   "match": "Volumes with LUN\\(s\\) with junction path",
-   "cause": "Volumes that hold LUNs on {cluster} are also mounted in the NAS namespace (they have a junction path). The finding says: {detail}",
-   "impact": "A volume that contains only LUNs does not need to be mounted in the namespace. A junction path makes it reachable by NFS and SMB clients, which is access the SAN data does not need.",
-   "steps": [
-    "1. List them: volume show -vserver {svm} -fields junction-path,type and lun show -vserver {svm} -fields volume",
-    "2. Make sure no NAS client uses the volume: look at the exports and shares that point into the path, and ask the owners. Unmounting disrupts new NAS sessions, and existing NFS sessions can keep reaching the data until the clients' file handles are invalidated.",
-    "3. If the volume is SAN only, unmount it: volume unmount -vserver {svm} -volume <volume>. The LUNs and their mappings are not affected.",
-    "4. Confirm: volume show -vserver {svm} -volume <volume> -fields junction-path ; lun show -vserver {svm} -volume <volume>"
-   ],
-   "options": [
-    "Keep the junction where the same volume deliberately serves files and LUNs."
-   ],
-   "ticket": {
-    "risk": "Low",
-    "window": "Any, once no NAS client is using the path",
-    "rollback": "volume mount -vserver {svm} -volume <volume> -junction-path <path>"
-   },
-   "sources": [
-    "https://docs.netapp.com/us-en/ontap/nfs-admin/mount-unmount-existing-volumes-nas-namespace-task.html",
-    "https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-KBs/What_are_junction_paths",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-unmount.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-mount.html"
-   ],
-   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
-   "approvedAt": "2026-10-18"
-  },
-  {
    "id": "ontap.vldb-out-of-sync",
    "status": "approved",
    "family": "ontap",
@@ -2741,6 +2657,660 @@
     "https://docs.netapp.com/us-en/ontap-cli/cluster-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/snapmirror-resync.html"
    ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.fabricpool-cloud-latency",
+   "match": "Elevated Cloud Latency",
+   "cause": "Reads of tiered (cold) blocks on {cluster} take longer than the threshold because the capacity tier or the network to it is slow. The finding says: {detail}",
+   "impact": "Users reading data that has moved to the capacity tier see slow responses; ONTAP logs wafl.ca.latency.threshold when the measured latency from the cloud exceeds the threshold.",
+   "steps": [
+    "1. See which aggregates tier and to which store: storage aggregate object-store show",
+    "2. See the events: event log show -message-name wafl.ca.latency.threshold",
+    "3. Check the path to the capacity tier. NetApp puts the intercluster LIFs on 10 Gbps ports; see them and the port speed: network interface show -service-policy default-intercluster ; network port show -fields speed-oper,link",
+    "4. Test the object store itself (advanced privilege): set -privilege advanced ; storage aggregate object-store profiler start -object-store-name <store> -node <node> ; storage aggregate object-store profiler show. Compare latency and throughput with what the provider promises; if the store is StorageGRID, check its health and load too.",
+    "5. For volumes whose users need fast reads, keep their blocks on the performance tier: volume show -vserver <svm> -fields tiering-policy ; volume modify -vserver <svm> -volume <volume> -tiering-policy snapshot-only (or none). With the auto policy a cold block that becomes hot is read back at the speed of the cloud connection.",
+    "6. Confirm the events stop and the profiler results are inside what the application tolerates."
+   ],
+   "options": [
+    "Move the capacity tier closer (a local StorageGRID) or to faster connectivity when the latency is the provider network."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; changing a tiering policy only affects where new cold blocks go",
+    "rollback": "volume modify -vserver <svm> -volume <volume> -tiering-policy <previous policy>"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/Perf/Perf-KBs/How_to_troubleshoot_and_resolve_FabricPool_Performance_issues_or_measured_latency_from_cloud_alerts",
+    "https://docs.netapp.com/us-en/ontap/fabricpool/commands-manage-aggregates-reference.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-object-store-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.drive-firmware-update",
+   "match": "FW release for .* model drives|exposed to Bug CFDISK|drive\\(s\\) running a firmware version that is exposed",
+   "cause": "Drives on {cluster} run a firmware revision that the finding says has a known problem. The finding says: {detail}",
+   "impact": "Drive firmware problems can show as drive latency, drive failures and, in the worst case, loss of data availability when more than one drive fails.",
+   "steps": [
+    "1. List the drives of the model and the revision they run: storage disk show -fields model,firmware-revision",
+    "2. Read the corrective action in the finding for the firmware revision that fixes it, and get the firmware package for that drive model as it describes. From ONTAP 9.10.1 System Manager can download and install storage firmware by itself when automatic updates are on (it needs AutoSupport over HTTPS).",
+    "3. Prefer the automatic background update, which is non-disruptive: see the setting with storage disk option show -fields bkg-firmware-update and keep it on for every node.",
+    "4. Load the package in the way NetApp describes (disk qualification and firmware files), then watch the update: storage disk firmware show-update-status",
+    "5. Only when a drive must be updated by hand: storage disk firmware update -disk <disk>. NetApp warns this can make the disk inaccessible for up to five minutes, so end the sessions that use it first.",
+    "6. Confirm every drive shows the new revision: storage disk show -fields model,firmware-revision ; and the raid groups are normal: storage aggregate show -fields raidstatus"
+   ],
+   "options": [
+    "Update during a quiet period: the background update works one drive at a time and waits for a raid group in a normal state."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (disks briefly offline)",
+    "window": "Low I/O period; no outage when the raid groups are healthy",
+    "rollback": "A drive firmware update is not reversed; keep the previous package and ask NetApp Support before a downgrade"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-firmware-update.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-firmware-show-update-status.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-option-modify.html",
+    "https://docs.netapp.com/us-en/ontap/update/enable-automatic-updates-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.adapter-unsupported-slot",
+   "match": "adapter is in an unsupported slot|must be in one of these slots",
+   "cause": "An adapter in {cluster} sits in a slot that NetApp does not support for that card. The finding says: {detail}",
+   "impact": "A card in an unsupported slot can limit performance or cause an unexpected outage; ONTAP reports it in the configuration check.",
+   "steps": [
+    "1. Read the report on the node: system node run -node <node> -command sysconfig, using the configuration-check form of the report that the knowledge base article shows. It names the card (part number) and the slots it supports.",
+    "2. Check the supported slots for that card in your model in the NetApp Hardware Universe and the platform documentation; the knowledge base article for the card lists them.",
+    "3. Plan to move the card in a maintenance window, one node at a time, with the partner serving: storage failover takeover -ofnode <node>",
+    "4. Power down the node, move the card to a supported slot (re-cable its ports), boot it, and give back: storage failover giveback -ofnode <node>",
+    "5. Confirm the report is clean and the ports and LIFs are healthy: the same sysconfig check again ; network port show ; network interface show -is-home false ; storage failover show"
+   ],
+   "options": [
+    "If the supported slots are all taken, ask NetApp which card or slot plan fits the workload before moving anything."
+   ],
+   "ticket": {
+    "risk": "Medium (a node is down for the move; the partner serves its data)",
+    "window": "Maintenance window; one node at a time",
+    "rollback": "Move the card back and boot the node; give back with storage failover giveback"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CONTAP-661911",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-run.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-takeover.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-giveback.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.eos-hardware-cautions",
+   "match": "End of Support \\(EOS\\) Hardware",
+   "cause": "A component of {cluster} has passed its end-of-support date. The finding says: {detail}",
+   "impact": "Hardware past end of support can fail more often, may not get fixes for vulnerabilities, and may not receive embedded software or firmware fixes.",
+   "steps": [
+    "1. Identify the component and where it is used: for a drive, storage disk show -fields model,firmware-revision ; for a shelf, storage shelf show -fields module-type,fw-version",
+    "2. Bring its firmware to the latest release that is still published, so the known problems of that hardware are not left open.",
+    "3. Check NetApp's end-of-availability and no-longer-supported lists to see what the date means for this component and for the platform.",
+    "4. Plan the replacement or the move of the data (add the new shelf or nodes and move volumes: volume move start -vserver <svm> -volume <volume> -destination-aggregate <aggregate>), then remove the old hardware.",
+    "5. Record the exposure until the replacement is done."
+   ],
+   "options": [
+    "Keep spares on hand for the component until it is retired."
+   ],
+   "ticket": {
+    "risk": "Medium (a hardware refresh)",
+    "window": "Planned project; volume moves run online",
+    "rollback": "Volume moves can be cut over back to the old aggregate while it still exists"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-systems/eoa-hardware.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-move-start.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.cifs-auth-blocked",
+   "match": "secd\\.rpc\\.authRequest\\.blocked|too many CIFS authentication attempts",
+   "cause": "A client address was blocked for a minute by an SVM of {cluster} after too many SMB logins with a wrong password. The finding says: {detail}",
+   "impact": "The blocked client cannot use SMB for a minute at a time; the usual cause is a script, service account or backup job that keeps trying with an old password.",
+   "steps": [
+    "1. See the events: event log show -message-name secd.rpc.authRequest.blocked. Note the client address and the SVM.",
+    "2. Count how many clients are blocked (advanced privilege): set -privilege advanced ; statistics show -object secd -instance secd -counter num_rpcs_blocked_due_to_wrong_password",
+    "3. Find what runs on that client: the account that logs in with the wrong password is usually a scheduled job, a service, a backup agent, a stale mapped drive or a test script. See its sessions: vserver cifs session show -vserver <svm>",
+    "4. Correct or stop the source: update the stored password, remove the stale connection, or fix the job. The one-minute block and its threshold cannot be tuned.",
+    "5. Also check the SVM can reach its domain controllers, DNS and LDAP, because failures there look the same to the client.",
+    "6. Confirm the events stop: event log show -message-name secd.rpc.authRequest.blocked"
+   ],
+   "options": [
+    "After an upgrade to ONTAP 9.12.1 or later the messages can appear in large numbers from clients that were failing quietly before."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no change on the storage",
+    "rollback": "No change is made on the storage system"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-ems/secd-rpc-events.html",
+    "https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-KBs/Many_secd_rpc_authRequest_blocked_alerts_after_upgrading_to_9_12",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-session-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.hdd-six-years",
+   "match": "HDD\\(s\\) at or over six years|HDD at or over six years",
+   "cause": "{cluster} has hard disk drives that have run for six years or more. The finding says: {detail}",
+   "impact": "An enterprise hard disk drive is designed for about five years; the longer it runs past that, the likelier it fails, and several failures in one raid group put data at risk.",
+   "steps": [
+    "1. List the drives and their age: storage disk show -fields model,firmware-revision,container-type ; and the failure history: storage disk error show",
+    "2. Make sure there are enough spares for the raid groups that hold the old drives: storage aggregate show-spare-disks",
+    "3. Plan the refresh: add new capacity (shelf or nodes) and move the volumes off the aggregates with the old drives: volume move start -vserver <svm> -volume <volume> -destination-aggregate <aggregate>",
+    "4. When an aggregate is empty, delete it and remove or reuse the drives: storage aggregate delete -aggregate <aggregate>",
+    "5. Confirm no old drives are left in use: storage disk show -fields model,container-type"
+   ],
+   "options": [
+    "Until the refresh, keep the spares at or above NetApp's recommendation and replace a drive at the first sign of errors."
+   ],
+   "ticket": {
+    "risk": "Medium (a capacity refresh)",
+    "window": "Planned project; volume moves run online",
+    "rollback": "Volume moves can be cut over back while the old aggregate exists"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-error-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-spare-disks.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-move-start.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-delete.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.flexgroup-space-inodes",
+   "match": "FlexGroup lacks sufficient free space|FlexGroups? .* (sized too small|do not have enough free space)",
+   "cause": "A FlexGroup on {cluster} is too small, too full, or has too few files allowed (maxfiles). The finding says: {detail}",
+   "impact": "A FlexGroup that runs short of space or inodes in one member fails writes even when others have room, and performance suffers as members fill unevenly.",
+   "steps": [
+    "1. See the FlexGroup: volume show -vserver <svm> -volume <flexgroup> -fields size,available,percent-used,files,files-used",
+    "2. See its members, because one full member is enough to cause errors: volume show -vserver <svm> -is-constituent true -fields size,available,files,files-used",
+    "3. To add capacity to every member (needs room in the aggregates): volume modify -vserver <svm> -volume <flexgroup> -size <new size>",
+    "4. To allow more files: volume modify -vserver <svm> -volume <flexgroup> -files <new maximum>. From ONTAP 9.13.1 a resize sets the default of one inode per 32 KB; before that, raise it by hand.",
+    "5. To add members instead (new nodes or aggregates, or the members have reached the maximum size): volume expand -vserver <svm> -volume <flexgroup> -aggr-list <aggregates>. Expanding makes the existing snapshots partial (they cannot be used for a SnapRestore).",
+    "6. Confirm: volume show -vserver <svm> -volume <flexgroup> -fields size,available,files,files-used"
+   ],
+   "options": [
+    "Resize rather than expand when the existing aggregates have room; expand when you add hardware."
+   ],
+   "ticket": {
+    "risk": "Low (resize) / Medium (expand)",
+    "window": "Any; no outage",
+    "rollback": "A resize can be reduced again with volume modify -size; an expansion cannot be undone"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/flexgroup/increase-capacity-task.html",
+    "https://docs.netapp.com/us-en/ontap/volumes/change-maximum-number-files-allowed-concept.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-expand.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.intercluster-lif-minimum",
+   "match": "minimum of \\d+ intercluster lif|miniumum of \\d+ intercluster lif",
+   "cause": "{cluster} has nodes with no intercluster LIF. The finding says: {detail}",
+   "impact": "Peering and replication (SnapMirror, FabricPool, backups) need an intercluster LIF on every node; with LIFs on only some nodes the configuration is not supported and a failure of those nodes stops the replication.",
+   "steps": [
+    "1. See the LIFs and the nodes: network interface show -service-policy default-intercluster ; cluster show",
+    "2. For each node without one, pick a port in the right IPspace (a shared data port or a dedicated one): network port show",
+    "3. Create it: network interface create -vserver <system SVM of the IPspace> -lif <name> -service-policy default-intercluster -home-node <node> -home-port <port> -address <ip> -netmask <mask>",
+    "4. On dedicated ports, give the LIFs a failover group so they can move between the ports of a node.",
+    "5. Confirm the peering is healthy: cluster peer show ; cluster peer health show"
+   ],
+   "options": [
+    "NetApp's MetroCluster and multipath guidance asks for two intercluster LIFs per node."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "network interface delete -vserver <system SVM> -lif <name>"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/peering/peering-basics-concept.html",
+    "https://docs.netapp.com/us-en/ontap/peering/configure-intercluster-lifs-share-data-ports-task.html",
+    "https://docs.netapp.com/us-en/ontap/peering/configure-intercluster-lifs-use-dedicated-ports-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-create.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-peer-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.sis-changelog-full",
+   "match": "SIS change log is full|change log is full|sis\\.changelog\\.full",
+   "cause": "The deduplication change log of a volume on {cluster} is full. The finding says: {detail}",
+   "impact": "Once the log is full, new and changed data is not recorded for deduplication until it is cleared, so efficiency drops, and the delay can show as latency or a disk bottleneck.",
+   "steps": [
+    "1. See the volume: volume efficiency show -vserver <svm> -volume <volume> -instance (the change log usage and the last operation are in it)",
+    "2. Run deduplication to process and clear the log: volume efficiency start -vserver <svm> -volume <volume>. To process all data, including blocks the full log missed: volume efficiency start -vserver <svm> -volume <volume> -scan-old-data true",
+    "3. Watch it: volume efficiency show -vserver <svm> -volume <volume>",
+    "4. The log holds records for at most 8 TB of changed blocks and the size cannot be changed. If it fills again and again, run deduplication more often (a schedule or policy) or check the knowledge base article for AFF A-Series and C-Series systems and for SnapMirror destinations."
+   ],
+   "options": [
+    "On a SnapMirror destination, see the article for destination volumes in the linked pages."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Outside peak hours (deduplication uses CPU and I/O)",
+    "rollback": "No rollback needed; stop the scan with volume efficiency stop if it hurts performance"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/DM/Efficiency/Efficiency-KBs/How_does_the_deduplication_changelog_work",
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/SIS_change_logging_metafile_for_volume_is_full_on_AFF_A-series_or_AFF_C-series_platforms",
+    "https://docs.netapp.com/us-en/ontap-ems/sis-changelog-events.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-start.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.cshm-one-switch",
+   "match": "Cluster Switch Health Monitor.*only detects one|only detects one cluster switch",
+   "cause": "The cluster switch health monitor on {cluster} sees only one of the cluster switches. The finding says: {detail}",
+   "impact": "A switch that is not monitored raises no alerts when it has errors, so a failure or degradation of one cluster switch can go unseen.",
+   "steps": [
+    "1. See what ONTAP discovered and monitors: system switch ethernet show (both switches should be listed with Monitored true)",
+    "2. See what the nodes see on the cluster ports: network device-discovery show -protocol cdp ; system node run -node * -command cdpd show-neighbors",
+    "3. If the switch is seen by CDP but not monitored, check its SNMP community string and that the switch health monitor configuration file for its model is installed (the linked page for your switch model has the steps).",
+    "4. If the switch is not seen by CDP, check CDP on the switch and the nodes, and the cabling of the cluster ports.",
+    "5. Confirm both are monitored and no alert is open: system switch ethernet show ; system health alert show -monitor cluster-switch"
+   ],
+   "options": [
+    "The alert does not mean a cluster outage: the cluster network can be healthy while one switch is not monitored."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "No change to the data path"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Cluster_Switch_Health_Monitor_CSHM_Alert_Resolution_Guide",
+    "https://kb.netapp.com/onprem/ontap/hardware/Cannot_see_one_of_the_two_cluster_switch_from_%22cluster-switch_show%22_command_output",
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-cisco-9336c-fx2/setup-install-cshm-file.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-device-discovery-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.metrocluster-check-not-ok",
+   "match": "MetroCluster check has found an issue|MC check must not have a non ok state",
+   "cause": "The MetroCluster check on {cluster} reports a component that is not ok. The finding says: {detail}",
+   "impact": "A component that is not ok can stop a switchover from working, so data might not be available after one.",
+   "steps": [
+    "1. Run the check, so the results are current: metrocluster check run",
+    "2. Read the summary: metrocluster check show (each component is ok, warning, not-run or not-applicable)",
+    "3. Look at the component that is not ok: metrocluster check node show -instance ; metrocluster check aggregate show ; metrocluster check config-replication show ; metrocluster check connection show. The instance output gives the recovery steps.",
+    "4. If results are missing because the remote cluster does not answer, confirm the partner: cluster peer show",
+    "5. Fix what the output names, run the check again, and confirm there are no open alerts: metrocluster check run ; metrocluster check show ; system health alert show"
+   ],
+   "options": [
+    "Do the troubleshooting first: the check uses a lot of resources, so do not run it again and again."
+   ],
+   "ticket": {
+    "risk": "Low (read) to Medium (a fix on the interconnect)",
+    "window": "Any for the checks; a fix on the interconnect in a window",
+    "rollback": "Per the fix applied"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-metrocluster/maintain/verify-health-mcc-config.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-node-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-peer-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.default-name-mapping",
+   "match": "Default name mapping check|default name mapping is used",
+   "cause": "A default user is set for name mapping on an SVM of {cluster}. The finding says: {detail}",
+   "impact": "When explicit and implicit mapping both fail, a user is given the default user's rights; this can grant access nobody intended. NetApp's guidance is to leave the default users unset when unmapped users must be refused.",
+   "steps": [
+    "1. See the defaults: vserver cifs options show -vserver <svm> -fields default-unix-user ; vserver nfs show -vserver <svm> -fields default-win-user",
+    "2. See the mapping rules: vserver name-mapping show -vserver <svm>",
+    "3. Decide whether unmapped users should be refused. If so, remove the default user (the linked pages for the default SMB user and the default UNIX user describe how) and make sure real users have mapping rules.",
+    "4. If a default user is needed (for example for machine accounts), give it the fewest rights that work, and record why.",
+    "5. Confirm with a test user from each side that access works for mapped users and is refused for unmapped ones."
+   ],
+   "options": [
+    "The default UNIX user for SMB is pcuser by default; check whether that suits the environment."
+   ],
+   "ticket": {
+    "risk": "Medium (users without a mapping lose access)",
+    "window": "Outside business hours, after checking the users that rely on the default",
+    "rollback": "vserver cifs options modify -vserver <svm> -default-unix-user <previous value>"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/nfs-admin/name-mapping-concept.html",
+    "https://docs.netapp.com/us-en/ontap/smb-admin/configure-default-user-task.html",
+    "https://docs.netapp.com/us-en/ontap/smb-admin/configure-default-unix-user-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-name-mapping-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-nfs-modify.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.cluster-switch-ports-mismatch",
+   "match": "Cluster Node Connect To Cluster Switch: Ports Mismatch|Ports Mismatch",
+   "cause": "The cluster ports of a node on {cluster} are cabled to different port numbers on the two cluster switches. The finding says: {detail}",
+   "impact": "Nothing is broken, but NetApp's cabling guide uses the same port numbers on both switches so that the cabling is easy to check and to troubleshoot.",
+   "steps": [
+    "1. See the cabling as ONTAP sees it: network device-discovery show -protocol cdp",
+    "2. Compare each node's cluster ports with the switch ports in the cabling guide for the switch model (the same port number on both switches).",
+    "3. In a maintenance window move one cable at a time and wait for the link to come back and the cluster network to be healthy before the next: network port show -ipspace Cluster ; cluster ping-cluster -node <node>",
+    "4. Confirm every node is on the same ports of both switches: network device-discovery show -protocol cdp ; system switch ethernet show"
+   ],
+   "options": [
+    "Leave it if moving cables is a risk you do not need; record that the cabling differs from the guide."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (one cluster link is down at a time)",
+    "window": "Maintenance window",
+    "rollback": "Put the cable back in its former port"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-systems-switches/",
+    "https://docs.netapp.com/us-en/ontap-cli/network-device-discovery-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-ping-cluster.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.metrocluster-ip-mediator",
+   "match": "MetroCluster IP system doesn't utilize ONTAP Mediator or Tiebreaker|does not utilize ONTAP Mediator",
+   "cause": "The MetroCluster IP configuration of {cluster} has neither the ONTAP Mediator nor the Tiebreaker. The finding says: {detail}",
+   "impact": "Without a third site that watches both clusters, automatic unplanned switchover cannot tell a site failure from a failed link, so a site disaster needs a manual switchover.",
+   "steps": [
+    "1. See the state: metrocluster configuration-settings mediator show ; metrocluster show",
+    "2. Install the ONTAP Mediator on a Linux host at a third site that both clusters can reach (the linked page lists the supported systems and the ports to open). The Tiebreaker and the Mediator cannot both be used with the same MetroCluster.",
+    "3. Add it from either cluster: metrocluster configuration-settings mediator add -mediator-address <ip>. You are asked for the Mediator user name and password. By default the connection uses iSCSI; from ONTAP 9.19.1 with Mediator 1.12 HTTPS can be chosen.",
+    "4. Confirm it is connected and automatic unplanned switchover is on: metrocluster configuration-settings mediator show ; metrocluster show",
+    "5. Run the health check: metrocluster check run ; metrocluster check show"
+   ],
+   "options": [
+    "The Tiebreaker software is the alternative on a third site; use one of the two."
+   ],
+   "ticket": {
+    "risk": "Low (no outage) but needs a third site and its firewall rules",
+    "window": "Any",
+    "rollback": "metrocluster configuration-settings mediator remove"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-metrocluster/install-ip/task_configuring_the_ontap_mediator_service_from_a_metrocluster_ip_configuration.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-configuration-settings-mediator-add.html",
+    "https://docs.netapp.com/us-en/ontap-metrocluster/install-ip/concept_considerations_mediator.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.vscan-single-scanner",
+   "match": "Vscan Connection Status All.*single|only a single .connected. vscan",
+   "cause": "An SVM of {cluster} has only one Vscan server connected. The finding says: {detail}",
+   "impact": "With one scan server, its failure leaves the SVM unscanned, and where scanning is mandatory it denies file access when no scan server is connected.",
+   "steps": [
+    "1. See the connections: vserver vscan connection-status show-all ; vserver vscan connection-status show-not-connected",
+    "2. See the scanner pool and its servers: vserver vscan scanner-pool show -vserver <svm> -instance",
+    "3. Add a second scan server to the pool: vserver vscan scanner-pool modify -vserver <svm> -scanner-pool <pool> -hostnames <existing hosts>,<new host>",
+    "4. Make sure the pool is active with a policy: vserver vscan scanner-pool apply-policy -vserver <svm> -scanner-pool <pool> -scanner-policy primary",
+    "5. NetApp recommends at least two scan servers per SVM, on a network apart from client access. Confirm both connect: vserver vscan connection-status show-connected"
+   ],
+   "options": [
+    "Keep the scan engine timeout below the scanner pool request timeout (30 seconds by default)."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "vserver vscan scanner-pool modify -vserver <svm> -scanner-pool <pool> -hostnames <previous list>"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/antivirus/commands-view-vscan-server-reference.html",
+    "https://docs.netapp.com/us-en/ontap/antivirus/vscan-server-connection-concept.html",
+    "https://docs.netapp.com/us-en/ontap/antivirus/create-scanner-pool-single-cluster-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-vscan-scanner-pool-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.failed-disks",
+   "match": "Failed disk drives have been detected",
+   "cause": "{cluster} has failed drives. The finding says: {detail}",
+   "impact": "A failed drive leaves its raid group without that member until a spare has been rebuilt; with no spare, or with more failures, data is at risk.",
+   "steps": [
+    "1. List the failed drives: storage disk show -container-type broken ; and why: storage disk error show",
+    "2. Check that spares have taken over and the raid groups are rebuilding or normal: storage aggregate show -fields raidstatus ; storage aggregate show-spare-disks",
+    "3. Order the replacement for each failed drive and fit it when it arrives (self-service replacement is described in the knowledge base article).",
+    "4. Make sure the new drive is owned and a spare: storage disk show -container-type unassigned ; storage disk assign -disk <disk> -owner <node>",
+    "5. Confirm no failed drives are left and the spare count is back to what the raid groups need: storage disk show -container-type broken ; storage aggregate show-spare-disks"
+   ],
+   "options": [
+    "Keep the spare count at or above NetApp's recommendation so the next failure also finds a spare."
+   ],
+   "ticket": {
+    "risk": "Low (hot-swap drive replacement)",
+    "window": "Any; no outage",
+    "rollback": "Not applicable"
+   },
+   "sources": [
+    "https://kb.netapp.com/nss/Support_Site/Drive_replacement_process_for_ONTAP_systems",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-error-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-spare-disks.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-assign.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.ssd-rated-life",
+   "match": "SSDs have reached \\d+% rated life",
+   "cause": "Solid-state drives of {cluster} have used a large part of their rated life. The finding says: {detail}",
+   "impact": "A drive that has used its rated endurance can fail or turn read-only; many drives of the same age reaching the end together raises the risk for a raid group.",
+   "steps": [
+    "1. See the wear of every SSD: storage disk show -ssd-wear. The figure is the estimated share of the rated life used; a value over 99 means the estimated endurance is used up, which does not by itself mean the drive has failed.",
+    "2. ONTAP raises events as drives pass 90%, 95% and 100% and estimates the weeks left; see them: event log show -message-name *ssd*",
+    "3. Plan the replacement of the drives nearest the limit, one at a time, so the new ones are not all the same age: storage disk replace -disk <old disk> -replacement <spare> -action start",
+    "4. Keep spares ready: storage aggregate show-spare-disks",
+    "5. Confirm the copy finished and the old drive is a spare you can remove: storage disk show -disk <old disk>"
+   ],
+   "options": [
+    "Drives in a pool of equal age wear out together; stagger the replacement."
+   ],
+   "ticket": {
+    "risk": "Low (the copy to a spare runs online)",
+    "window": "Any",
+    "rollback": "storage disk replace -disk <old disk> -replacement <spare> -action stop (before it finishes)"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/How_to_detect_and_manage_solid-state_drives_SSDs_approaching_the_end_of_their_rated_life_in_AFF_FAS_systems",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-replace.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.cluster-lifs-share-port",
+   "match": "More than one cluster LIF homed to a port",
+   "cause": "Two cluster LIFs of a node on {cluster} have the same home port. The finding says: {detail}",
+   "impact": "Two cluster LIFs on one port share its bandwidth and are lost together when the port or its link fails; the design puts one cluster LIF on each cluster port.",
+   "steps": [
+    "1. See where each cluster LIF lives: network interface show -vserver Cluster -fields home-node,home-port,curr-port,is-home",
+    "2. Check the free cluster ports of the node: network port show -ipspace Cluster",
+    "3. Set a different home port for one of the LIFs (a cluster LIF can move between cluster ports of its own node only): network interface modify -vserver Cluster -lif <lif> -home-port <port>",
+    "4. Move it to that port now if it is not there already (from the node that hosts it): network interface migrate -vserver Cluster -lif <lif> -destination-node <node> -destination-port <port> ; network interface revert -vserver Cluster -lif <lif>",
+    "5. Confirm each cluster LIF is on its own port and the cluster network is healthy: network interface show -vserver Cluster -fields home-port,curr-port,is-home ; cluster ping-cluster -node <node>"
+   ],
+   "options": [
+    "On a node with fewer cluster ports than cluster LIFs, the sharing is the design; leave it and record why."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (a cluster LIF moves briefly)",
+    "window": "Any; the other cluster LIFs carry the traffic",
+    "rollback": "network interface modify -vserver Cluster -lif <lif> -home-port <previous port>"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/networking/migrate_a_lif.html",
+    "https://docs.netapp.com/us-en/ontap/networking/lif_compatibility_with_port_types.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-migrate.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.snapshot-create-failure",
+   "match": "Persistent Snapshot Create Failure",
+   "cause": "Scheduled snapshots keep failing or being skipped on a volume of {cluster}. The finding says: {detail}",
+   "impact": "The volume is not getting the snapshots its policy promises, so restore points are missing and SnapMirror updates that depend on them can fail.",
+   "steps": [
+    "1. See why snapshots were skipped: event log show -message-name wafl.snap.create.skip.reason",
+    "2. Check the usual causes in turn: the volume already holds the maximum number of snapshots (volume snapshot show -vserver <svm> -volume <volume>), the volume or aggregate is full (volume show -vserver <svm> -volume <volume> -fields available,percent-used), a snapshot with that name exists already, or clones backed by snapshots block the operation.",
+    "3. See the policy and its schedules: volume snapshot policy show -vserver <svm> ; job schedule show",
+    "4. Delete snapshots that are no longer needed (volume snapshot delete -vserver <svm> -volume <volume> -snapshot <name>), free space, or split the clones that hold snapshots busy.",
+    "5. Confirm the next scheduled snapshot is taken: volume snapshot show -vserver <svm> -volume <volume>"
+   ],
+   "options": [
+    "Where a SnapMirror relationship uses the volume, check that the destination is not at its snapshot limit either."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any",
+    "rollback": "A deleted snapshot cannot be restored; check before deleting"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Snapshots__including_SnapShot_Issues_and_Solutions",
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Snapshot_creation_is_failing_due_to_clones_created_by_the_automation_script",
+    "https://docs.netapp.com/us-en/ontap/tape-backup/failed-to-create-snapshot-reference.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-policy-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.object-store-server-cert",
+   "match": "Non Server type cert detected",
+   "cause": "The HTTPS connection of an object store configuration on {cluster} uses a certificate that is not of the server type. The finding says: {detail}",
+   "impact": "A certificate that is not a proper server certificate can make the connection to the object store (FabricPool, SnapMirror to cloud) fail validation, or not be trusted.",
+   "steps": [
+    "1. See the object store configuration: storage aggregate object-store config show",
+    "2. See the certificates and their types: security certificate show -type server ; security certificate show -type server-ca",
+    "3. For an ONTAP S3 or StorageGRID store, use the end-entity (leaf) server certificate for the server, and install the issuing CA certificate on the cluster as a server-ca certificate; the FQDN must match the certificate's common name.",
+    "4. Keep certificate validation on: storage aggregate object-store config modify -object-store-name <store> -is-certificate-validation-enabled true",
+    "5. Confirm the store is reachable: storage aggregate object-store show"
+   ],
+   "options": [
+    "For StorageGRID generate or upload the server certificate with the endpoint (strict hostname validation is used by FabricPool)."
+   ],
+   "ticket": {
+    "risk": "Medium (a wrong certificate breaks tiering to that store)",
+    "window": "Outside business hours; test with one store first",
+    "rollback": "storage aggregate object-store config modify -object-store-name <store> -is-certificate-validation-enabled <previous value>"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/fabricpool/install-ca-certificate-ontap-s3-task.html",
+    "https://docs.netapp.com/us-en/ontap/s3-config/create-s3-object-store-server-task.html",
+    "https://docs.netapp.com/us-en/storagegrid/admin/configuring-storagegrid-certificates-for-fabricpool.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-object-store-config-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/security-certificate-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-18"
   }

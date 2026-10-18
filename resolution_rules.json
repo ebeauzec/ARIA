@@ -78,7 +78,7 @@
         "13.12"
       ],
       "summary": "The BMC can report 'heartbeat stopped', which leads to sp.ipmi.lost.shutdown and an emergency node shutdown (an HA takeover event)",
-Before a planned BMC update, confirm HA health with 'storage failover show'.",
+      "note": "The KB article does not name a fixed release here; read it before acting. Before a planned BMC update, confirm HA health with 'storage failover show'.",
       "url": "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CFBMC-8277",
       "source": "NetApp KB CFBMC-8277 (updated 2026-10-04), recorded in the NetApp Reference Library on 2026-10-08"
     },
@@ -93,6 +93,7 @@ Before a planned BMC update, confirm HA health with 'storage failover show'.",
       ],
       "minVersion": "13.10",
       "summary": "The BMC can reboot after a hardware watchdog timeout",
+      "note": "The KB article does not name a fixed release here; read it before acting.",
       "url": "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CFBMC-6454",
       "source": "NetApp KB CFBMC-6454 (updated 2026-10-06), recorded in the NetApp Reference Library on 2026-10-08"
     },
@@ -127,6 +128,7 @@ Before a planned BMC update, confirm HA health with 'storage failover show'.",
         "28.49.1014"
       ],
       "summary": "boot_diags fails to initialize the card ('FwInit has failed'; System Test and the card firmware display fail)",
+      "note": "The KB article does not name a fixed firmware here, so none is recorded; read it before changing the card firmware.",
       "url": "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CFDIAGS-40",
       "source": "NetApp KB CFDIAGS-40 (2026-09-18), recorded in the NetApp Reference Library on 2026-10-11"
     }

@@ -25,7 +25,7 @@ RULES = [
     ("NetApp customer-bulletin link", r"(?:Support_" r"Bulletins|Customer_" r"Bulletins)"),
     ("NetApp support-portal article link", r"mysupport\.netapp\.com/(?:site/)?(?:article|info|cpc|bulletins?)\b"),
     ("NetApp customer-only wording", r"\b(?:support|customer) bulletins?\b|\bcustomer communiqu|\bsupport site communications?\b"),
-    ("content behind a sign-in", r"\bneeds? a (?:netapp )?(?:support )?sign-?in\b|\bbehind (?:a )?(?:log-?in|sign-?in|paywall)\b|\bnot (?:published )?openly\b|\bnot publicly (?:available|published)\b|\bcontent authenticated\b|(?:netapp support|support site|support portal|mysupport)[^.\n]{0,40}\b(?:sign-?in|log-?in|authenticat\w*)\b"),
+    ("content behind a sign-in", r"\bneeds? a (?:netapp )?(?:support )?sign-?in\b|\bbehind (?:a )?(?:log-?in|sign-?in|paywall)\b|\bbehind the (?:netapp )?support (?:log-?in|sign-?in|site|portal)\b|\bnot (?:published )?openly\b|\bnot publicly (?:available|published)\b|\bcontent authenticated\b|(?:netapp support|support site|support portal|mysupport)[^.\n]{0,40}\b(?:sign-?in|log-?in|authenticat\w*)\b"),
     ("marked confidential or internal", r"\bnetapp[ -](?:internal|confidential)\b|\bfor netapp internal use\b|\bunder (?:an? )?nda\b|\bnda-protected\b|\binternal use only\b"),
 ]
 PATTERNS = [(kind, re.compile(rx, re.I)) for kind, rx in RULES]
