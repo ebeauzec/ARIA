@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.371 (2026-10-18)
+
+### Added
+- Before and after in the Word documents: the Executive Summary shows the open findings now and after the recommended upgrades (a table and a pair of bars per severity). A finding counts as cleared only where NetApp publishes a release that fixes it and the recommended upgrade reaches that release; findings with no published fix and configuration, hardware and lifecycle findings stay open.
+- A before and after chart of capacity used now and in 3 months as Active IQ forecasts it (the fullest systems first, a line between the two points and the change in points, red where the forecast reaches 85%), on an axis zoomed to where the values are.
+- Change tickets now separate the findings an upgrade closes (NetApp publishes a fixed release) from those it only moves past (no published fixed release), so a ticket no longer claims to close a finding that has no stated fix.
+- A short lead-in paragraph stays on the same page as the table or chart it introduces.
+
 ## 5.6.370 (2026-10-18)
 
 ### Added

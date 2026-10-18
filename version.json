@@ -1,8 +1,8 @@
 {
-  "version": "5.6.370",
+  "version": "5.6.371",
   "major": 5,
   "minor": 6,
-  "patch": 370,
+  "patch": 371,
   "date": "2026-10-18",
-  "notes": "Timeline of contract and support end dates against today; percentage charts on a 0 to 100 scale; trend verdicts only where known"
+  "notes": "Findings now and after the recommended upgrades, capacity now and in 3 months, honest ticket wording, lead-ins kept with their tables"
 }

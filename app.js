@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.370";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.371";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.371",
+    date: "2026-10-18",
+    title: "Before and after charts",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Before and after in the Word documents: the Executive Summary shows the open findings now and after the recommended upgrades (a table and a pair of bars per severity). A finding counts as cleared only where NetApp publishes a release that fixes it and the recommended upgrade reaches that release; findings with no published fix and configuration, hardware and lifecycle findings stay open.",
+          "A before and after chart of capacity used now and in 3 months as Active IQ forecasts it (the fullest systems first, a line between the two points and the change in points, red where the forecast reaches 85%), on an axis zoomed to where the values are.",
+          "Change tickets now separate the findings an upgrade closes (NetApp publishes a fixed release) from those it only moves past (no published fixed release), so a ticket no longer claims to close a finding that has no stated fix.",
+          "A short lead-in paragraph stays on the same page as the table or chart it introduces.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.370",
     date: "2026-10-18",
@@ -32749,11 +32767,13 @@ ${_platformFamily(sys) !== 'ontap' ? _nonOntapVerifyLines(sys).map(l => '  ' + l
         const rs = en.risks.slice().sort((x, y) => rank(x) - rank(y)), top = rs[0], product = en.group.split(' ')[0];
         const lead = rs.find(r => r.remediationPlan && r.remediationPlan.groupKey === en.group) || top, plan = lead.remediationPlan || {};
         const itilTier = classifyITILTier(top.description + ' ' + (top.recommendation || '') + ' ' + (plan.steps || []).join(' '));
-        changeTickets += `  [${eIdx + 1}] [${String(top.severity || '').toUpperCase()}] [${itilTier}] ${en.group}: closes ${en.risks.length} findings\n`;
+        // only a finding that NetApp publishes a fixed release for is said to be closed; the others move to a newer release without that being stated
+        const _tkFixed = rs.filter(r => { const bs = _rrBase(sys, r); return bs && bs.kind === 'upgrade' && bs.fixed; }), _tkOpen = rs.filter(r => !_tkFixed.includes(r));
+        changeTickets += `  [${eIdx + 1}] [${String(top.severity || '').toUpperCase()}] [${itilTier}] ${en.group}: closes ${_tkFixed.length} finding${_tkFixed.length !== 1 ? 's' : ''}${_tkOpen.length ? ` (${_tkOpen.length} more with no published fixed release)` : ''}\n`;
         changeTickets += `      Effort:     ${estimateEffort(top.description + ' ' + (top.recommendation || ''))}\n`;
-        changeTickets += `      Findings closed by this upgrade:\n`;
-        rs.slice(0, 25).forEach(r => { changeTickets += `        - [${String(r.severity || '').toUpperCase()}] ${String(r.description || '').replace(/\s+/g, ' ').slice(0, 150)}\n`; });
-        if (rs.length > 25) changeTickets += `        - and ${rs.length - 25} more\n`;
+        const _tkLine = r => `        - [${String(r.severity || '').toUpperCase()}] ${String(r.description || '').replace(/\s+/g, ' ').slice(0, 150)}\n`;
+        if (_tkFixed.length) { changeTickets += `      Findings closed by this upgrade (NetApp publishes a fixed release):\n`; _tkFixed.slice(0, 25).forEach(r => { changeTickets += _tkLine(r); }); if (_tkFixed.length > 25) changeTickets += `        - and ${_tkFixed.length - 25} more\n`; }
+        if (_tkOpen.length) { changeTickets += `      Findings with no published fixed release (the upgrade moves the system to a newer release; NetApp does not state that it fixes these):\n`; _tkOpen.slice(0, 25).forEach(r => { changeTickets += _tkLine(r); }); if (_tkOpen.length > 25) changeTickets += `        - and ${_tkOpen.length - 25} more\n`; }
         changeTickets += `      Root Cause: The installed ${product} release (${sys.ontapVersion || sys.osVersion || sys.santricityVersion || 'current'}) contains the vulnerabilities and bugs above; a newer release fixes them.\n`;
         changeTickets += `      Impact:     Until the system is upgraded these findings stay open; a bug that is hit can affect data access or cause unexpected downtime.\n`;
         const steps = (plan.steps || []).filter(st => /^\d+\./.test(String(st)));
@@ -39179,6 +39199,9 @@ function compileExecutiveSummaryMd(systems, scopeTitle) {
   // 4. risk
   o += `## 4. Risk and security\n\n` + _wdTable(['Critical', 'High', 'Medium', 'Low', 'Best practice'], [[sev.critical || 0, sev.high || 0, sev.medium || 0, sev.low || 0, sev.best_practice || 0]]);
   o += `Counted once per cluster, grid or array. ${cves.length ? `Security advisories apply to this estate: ${cves.filter(c => c.sev === 'critical').length} critical, ${cves.filter(c => c.sev === 'high').length} high, ${cves.filter(c => c.sev !== 'critical' && c.sev !== 'high').length} other (${cves.length} in all).` : 'No security advisory applies to the systems in scope.'}${kev ? ` ${kev.rows.length ? `${kev.rows.length} CVE${kev.rows.length !== 1 ? 's' : ''} on CISA's known-exploited list ${kev.rows.length !== 1 ? 'apply' : 'applies'} (${kev.rows.slice(0, 5).map(r => r.id).join(', ')}).` : "None of CISA's known-exploited CVEs applies on the evidence Active IQ and NetApp's advisories give."}` : ''}\n\n`;
+  { const fixed = { critical: 0, high: 0, medium: 0, low: 0 };
+    getClusters(systems).forEach(c => c.risks.forEach(x => { const k = String(x.risk.severity || '').toLowerCase(); if (!(k in fixed)) return; const so = c.nodes.find(nd => nd.serialNumber === x.serials[0]) || c.nodes[0]; const bs = _rrBase(so, x.risk); if (bs && bs.kind === 'upgrade' && bs.fixed) fixed[k]++; }));
+    if (Object.values(fixed).some(n => n > 0)) o += `**Before and after the recommended upgrades.** A finding counts as cleared only where NetApp publishes a release that fixes it and the recommended upgrade reaches that release; findings with no published fix, and configuration, hardware and lifecycle findings, stay open.\n\n` + _wdTable(['Severity', 'Now', 'After the recommended upgrades'], ['critical', 'high', 'medium', 'low'].map(k => [k.charAt(0).toUpperCase() + k.slice(1), sev[k] || 0, Math.max(0, (sev[k] || 0) - fixed[k])])); }
   if (rank.length) o += `**Where the risk is concentrated** (worst first${rank.length > 8 ? `; the first 8 of ${rank.length}, every one is in the Prioritized Technical Risks section` : ''}):\n\n` + _wdTable(['System', 'Customer', 'Critical', 'High', 'Critical/high CVEs', 'Open cases', 'Health'], rank.slice(0, 8).map(r => [r.systemName + (r.nodeCount > 1 ? ` (${r.nodeCount} nodes)` : ''), r.customerName, r.critRisks, r.highRisks, `${r.critCves}/${r.highCves}`, r.openCases, r.aiqHealthScore == null ? 'n/r' : r.aiqHealthScore]));
   // 5. support and lifecycle
   o += `## 5. Support, contracts and lifecycle\n\n`;
@@ -40909,6 +40932,47 @@ function _dxTimelineChart(title, items) {
   });
 }
 function _dxYmd(t) { const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(String(t).trim()); return m ? { ym: +m[1] * 12 + (+m[2] - 1), day: m[3] ? +m[3] : 0 } : null; }
+// Before and after on a 0-100 scale: items [{ label, a, b, color }], a = now, b = later. A line joins the two dots, so the direction and size of the change show.
+function _dxChangeChart(title, aName, bName, items) {
+  const W = 640, row = 30, top = 62, h = top + items.length * row + 28, labW = 200, px = labW + 14, pw = W - px - 70;
+  const mn = Math.min(...items.map(i => Math.min(i.a, i.b))), lo = Math.max(0, Math.floor((mn - 5) / 10) * 10), hiV = 100, span = hiV - lo, tick = span > 60 ? 25 : span > 30 ? 10 : 5;
+  return _dxCanvasPng(W, h, (g) => {
+    g.textBaseline = 'middle'; g.font = 'bold 14px Calibri, Arial, sans-serif'; g.fillStyle = '#2A4D82'; g.fillText(title, 4, 16);
+    g.font = '12px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.beginPath(); g.arc(8, 38, 5, 0, Math.PI * 2); g.fillStyle = '#2A4D82'; g.fill(); g.fillStyle = '#1F2937'; g.fillText(aName, 18, 38);
+    const w1 = g.measureText(aName).width; g.beginPath(); g.arc(46 + w1, 38, 5, 0, Math.PI * 2); g.fillStyle = '#FFFFFF'; g.fill(); g.strokeStyle = '#2A4D82'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#1F2937'; g.fillText(bName, 56 + w1, 38);
+    g.strokeStyle = '#E5E7EB'; g.lineWidth = 1; g.fillStyle = '#5B6577'; g.font = '11px Calibri, Arial, sans-serif'; g.textAlign = 'center';
+    for (let v = lo; v <= hiV; v += tick) { const x = px + pw * (v - lo) / span; g.beginPath(); g.moveTo(x, top - 6); g.lineTo(x, top + items.length * row); g.stroke(); g.fillText(v + '%', x, top + items.length * row + 12); }
+    items.forEach((it, k) => {
+      const y = top + k * row + row / 2 - 4, xa = px + pw * (it.a - lo) / span, xb = px + pw * (it.b - lo) / span;
+      g.textAlign = 'right'; g.font = '13px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillText(_dxFit(g, it.label, labW - 12), labW - 4, y);
+      g.strokeStyle = it.color; g.lineWidth = 3; g.beginPath(); g.moveTo(xa, y); g.lineTo(xb, y); g.stroke();
+      g.fillStyle = '#2A4D82'; g.beginPath(); g.arc(xa, y, 5.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(xb, y, 5.5, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#2A4D82'; g.lineWidth = 2; g.stroke();
+      g.textAlign = 'left'; g.font = 'bold 12px Calibri, Arial, sans-serif'; g.fillStyle = it.color; const d = Math.round((it.b - it.a) * 10) / 10; g.fillText((d > 0 ? '+' : '') + d + ' pts', Math.max(xa, xb) + 10, y);
+    });
+    g.textAlign = 'left';
+  });
+}
+// Two bars per row, now and after: items [{ label, a, b, color }]; the second bar is the same colour, lighter, and shows the change
+function _dxPairChart(title, aName, bName, items) {
+  const W = 640, row = 44, top = 44, h = top + items.length * row + 8, labW = 120, max = Math.max(...items.map(i => Math.max(i.a, i.b)), 1);
+  return _dxCanvasPng(W, h, (g) => {
+    g.textBaseline = 'middle'; g.font = 'bold 14px Calibri, Arial, sans-serif'; g.fillStyle = '#2A4D82'; g.fillText(title, 4, 16);
+    g.font = '12px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillStyle = '#4B5563'; g.fillRect(4, 28, 12, 12); g.fillStyle = '#1F2937'; g.fillText(aName, 22, 34);
+    const w1 = g.measureText(aName).width; g.fillStyle = '#CBD5E1'; g.fillRect(46 + w1, 28, 12, 12); g.fillStyle = '#1F2937'; g.fillText(bName, 64 + w1, 34);
+    g.font = 'bold 13px Calibri, Arial, sans-serif'; const avail = W - labW - 26 - Math.max(...items.map(i => g.measureText(String(i.a) + ' ' + String(i.b) + ' (-' + (i.a - i.b) + ')').width));
+    items.forEach((it, k) => {
+      const y = top + k * row, bh = 15;
+      g.textAlign = 'right'; g.font = '13px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillText(it.label, labW - 10, y + row / 2 - 3);
+      g.textAlign = 'left'; g.font = 'bold 13px Calibri, Arial, sans-serif';
+      const wa = Math.max(it.a > 0 ? 3 : 0, avail * it.a / max), wb = Math.max(it.b > 0 ? 3 : 0, avail * it.b / max);
+      g.fillStyle = it.color; g.fillRect(labW, y + 3, wa, bh); g.fillStyle = '#1F2937'; g.fillText(String(it.a), labW + wa + 7, y + 3 + bh / 2);
+      g.fillStyle = it.color; g.globalAlpha = 0.35; g.fillRect(labW, y + 3 + bh + 3, wb, bh); g.globalAlpha = 1; g.fillStyle = '#1F2937';
+      const cut = it.a - it.b; g.fillText(String(it.b) + (cut > 0 ? '  (-' + cut + ')' : ''), labW + wb + 7, y + 3 + bh + 3 + bh / 2);
+    });
+    g.textAlign = 'left';
+  });
+}
 function _dxRunwayColor(m) { return m <= 3 ? '#B91C1C' : m <= 6 ? '#EA580C' : m <= 12 ? '#CA8A04' : '#15803D'; }   // months until full
 function _dxRag(v, good, warn) { return v >= good ? '#15803D' : v >= warn ? '#CA8A04' : '#B91C1C'; }   // 0-100 scores: green, amber, red
 // the chart a table asks for, or null: { img, title }
@@ -40970,6 +41034,22 @@ function _dxChartFor(rows) {
     if (/^system/.test(lc[0]) && (col('power (w)') > 0 || col('forecast power') > 0) && body.length >= 3) {
       const k = col('power (w)') > 0 ? col('power (w)') : col('forecast power'), items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(r[k]), color: '#3D6BB3' })).filter(i => i.value != null).sort((x, y) => y.value - x.value).slice(0, 10);
       if (items.length >= 3) return { img: _dxBarChart('Highest power by system (' + (head[k].match(/\(([^)]+)\)/) || [, 'as reported'])[1] + ')', items), title: 'Power by system' };
+    }
+    // before and after: Severity | Now | After the recommended upgrades
+    if (lc[0] === 'severity' && lc[1] === 'now' && lc[2] && /^after/.test(lc[2]) && body.length >= 2 && body.every(r => sevOf(_dxCellText(r[0])) && _dxNum(r[1]) != null && _dxNum(r[2]) != null)) {
+      const items = body.map(r => ({ label: _dxCellText(r[0]), a: _dxNum(r[1]), b: _dxNum(r[2]), color: sevOf(_dxCellText(r[0])) }));
+      if (items.some(i => i.a > 0)) return { img: _dxPairChart('Open findings now and after the recommended upgrades', 'Now', 'After the upgrades', items), title: 'Open findings now and after the recommended upgrades' };
+    }
+    // capacity now and in 3 months, as Active IQ forecasts it: "26.43% now, 21.59% in 3 months"
+    if (/^system/.test(lc[0]) && col('system capacity') > 0 && body.length >= 3) {
+      const k = col('system capacity'), items = [];
+      let when = '';
+      body.forEach(r => { const m = /(\d+(?:\.\d+)?)%\s+now,\s*(\d+(?:\.\d+)?)%\s+in\s+(\d+)\s+months?/i.exec(_dxCellText(r[k])); if (m) { when = m[3]; items.push({ label: _dxCellText(r[0]), a: +m[1], b: +m[2] }); } });
+      if (items.length >= 3) {
+        const top = items.sort((x, y) => Math.max(y.a, y.b) - Math.max(x.a, x.b)).slice(0, 10);
+        top.forEach(i => { i.color = i.b >= 85 ? '#B91C1C' : i.b > i.a ? '#CA8A04' : '#15803D'; });
+        return { img: _dxChangeChart('Capacity used now and in ' + when + ' months (Active IQ forecast, fullest first)', 'Now', 'In ' + when + ' months', top), title: 'Capacity now and in ' + when + ' months' };
+      }
     }
     // contract and support end dates: when they run out, month by month (or quarter by quarter), against today
     if (lc[0] === 'contract expired' && col('systems') > 0 && body.length >= 2) {
@@ -41123,7 +41203,7 @@ function _dxRender(doc) {
       case 'step': x += _dxP('StepItem', _dxRun(b.n + '.', { b: 1, color: _DX.ACC }) + '<w:r><w:tab/></w:r>' + _docxRuns(b.text)); break;
       case 'label': x += _dxP('SubLabel', _dxRun(b.text), {}); break;
       case 'kv': x += _dxP(b.deep ? 'Detail' : null, _dxRun(b.k + ': ', { b: 1, color: _DX.NAVY }) + _docxRuns(b.v), b.deep ? {} : { spacing: 'w:before="0" w:after="50"' }); break;
-      default: x += _dxP(b.ind >= 6 ? 'Detail' : null, _docxRuns(b.text));
+      default: x += _dxP(b.ind >= 6 ? 'Detail' : null, _docxRuns(b.text), { keepNext: !!(B[i + 1] && B[i + 1].t === 'table' && String(b.text || '').length < 500) });   // a short lead-in stays on the page of its table or chart
     }
   }
   return x;
