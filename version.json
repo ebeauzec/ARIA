@@ -1,8 +1,8 @@
 {
-  "version": "5.6.385",
+  "version": "5.6.386",
   "major": 5,
   "minor": 6,
-  "patch": 385,
+  "patch": 386,
   "date": "2026-10-18",
-  "notes": "31 more verified procedures (199); every finding kind in the test fleet has a procedure"
+  "notes": "Section separation and consistent upgrade targets"
 }

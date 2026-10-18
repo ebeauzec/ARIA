@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.386 (2026-10-18)
+
+### Fixed
+- Executive Risk Assessment: lapsed support contracts have their own section, separate from the AutoSupport issues, and the other documents keep the two apart with a blank line before each block.
+- An upgrade plan no longer stops below the release that clears the findings it is made for, so the runbooks and the findings name the same target release.
+- Demo data: each platform runs a release it supports, with a newer target; cached demo data is never shown outside demo mode.
+
 ## 5.6.385 (2026-10-18)
 
 ### Added

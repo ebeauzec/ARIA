@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.385";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.386";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.386",
+    date: "2026-10-18",
+    title: "Document section fixes",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Executive Risk Assessment: lapsed support contracts have their own section, separate from the AutoSupport issues, and the other documents keep the two apart with a blank line before each block.",
+          "An upgrade plan no longer stops below the release that clears the findings it is made for, so the runbooks and the findings name the same target release.",
+          "Demo data: each platform runs a release it supports, with a newer target; cached demo data is never shown outside demo mode.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.385",
     date: "2026-10-18",
@@ -11073,7 +11090,7 @@ const MOCK_SYSTEMS = [
           severity: "critical",
           category: "Hardware",
           description: "Multiple disk drive failures detected in Aggregate rg0.",
-          recommendation: "Replace disk drives in slots 3 and 7 immediately. Refer to KB990211.",
+          recommendation: "Replace disk drives in slots 3 and 7 immediately.",
           kbLink: "https://kb.netapp.com/onprem/ontap/hardware/How_to_replace_a_failed_disk_drive_in_ONTAP",
           remediationPlan: {
             cause: "Double disk failure on shelf 1 within RAID-DP group.",
@@ -11295,17 +11312,21 @@ const MOCK_SYSTEMS = [
         urgency = "Recommended";
       }
     } else {
-      const otVers = ["9.5", "9.7", "9.9.1P4", "9.11.1P8", "9.12.1P4", "9.14.1P2"];
+      // a platform only runs the releases NetApp supports on it (an AFX 2K needs 9.19.1, an AFF A1K 9.15.1 or later); the older lines belong to the older platforms
+      const otVers = /AFX 2K/.test(platform) ? ["9.19.1"]
+        : /AFX 1K/.test(platform) ? ["9.17.1P4", "9.18.1P6", "9.19.1"]
+        : /A90 r2/.test(platform) ? ["9.16.1P1", "9.16.1P2"]
+        : /A1K|C80/.test(platform) ? ["9.15.1P2", "9.16.1P1", "9.16.1P2"]
+        : /A90|A70/.test(platform) ? ["9.14.1P4", "9.15.1P2", "9.16.1P1"]
+        : /Cloud Volumes ONTAP/.test(platform) ? ["9.13.1P10", "9.14.1P4", "9.15.1P2"]
+        : /A900/.test(platform) ? ["9.9.1P4", "9.11.1P8", "9.12.1P4", "9.14.1P2"]
+        : ["9.7", "9.9.1P4", "9.11.1P8", "9.12.1P4", "9.14.1P2"];
       currentVer = otVers[i % otVers.length];
       if (status !== "normal") {
-        if (currentVer === "9.5" || currentVer === "9.7") {
-          targetVer = "9.12.1";
-        } else if (currentVer === "9.9.1P4" || currentVer === "9.11.1P8") {
-          targetVer = "9.13.1P8";
-        } else {
-          targetVer = "9.16.1";
-        }
-        urgency = "Recommended";
+        // the release Active IQ would recommend: always newer than the one running
+        const line = currentVer.split(".").slice(0, 2).join(".");
+        targetVer = { "9.7": "9.12.1", "9.9": "9.13.1P8", "9.11": "9.13.1P8", "9.12": "9.16.1", "9.13": "9.16.1", "9.14": "9.16.1", "9.15": "9.16.1P2", "9.16": "9.19.1", "9.17": "9.19.1", "9.18": "9.19.1" }[line] || "Up to Date";
+        urgency = targetVer === "Up to Date" ? "None" : "Recommended";
       }
     }
 
@@ -12899,7 +12920,8 @@ function loadConfig(restoreSystemsFromCache = true) {
       if (Array.isArray(parsed) && parsed.length > 0) {
         // Re-run enrichment on load: fills any fields missing since last schema version
         // and normalises any raw API data that was stored without full enrichment.
-        state.systems = parsed.map(s => enrichSystemTelemetry(s));
+        // demo systems are only ever shown in demo mode: a cache left over from demo mode never reaches live data
+        state.systems = parsed.filter(s => state.mockMode || !s._demo).map(s => enrichSystemTelemetry(s));
         try { applyStorageGridRisks(state.systems); } catch (_e) { console.warn('[SG] risk injection failed', _e); }
       } else if (state.mockMode) {
         state.systems = MOCK_SYSTEMS.map(s => enrichSystemTelemetry(s));
@@ -21568,7 +21590,7 @@ function _dfLapsedText(expiringContracts, indent) {
   const lapsed = (expiringContracts && expiringContracts._expired) || [];
   if (!lapsed.length) return '';
   const pad = indent || '';
-  return `${pad}LAPSED SUPPORT CONTRACTS (${lapsed.length}) -- already expired, no active support entitlement:\n` + lapsed.map(e =>
+  return `\n${pad}LAPSED SUPPORT CONTRACTS (${lapsed.length}) -- already expired, no active support entitlement:\n` + lapsed.map(e =>
     `${pad}  \u2022 ${e.systemName}${e.serialNumber && e.serialNumber !== e.systemName ? ' (' + e.serialNumber + ')' : ''} -- ${e.endDate ? 'expired ' + String(e.endDate).split('T')[0] + (e.daysRemaining != null ? ' (' + Math.abs(e.daysRemaining) + ' days ago)' : '') : 'expiry date not reported'}`).join('\n') + '\n';
 }
 
@@ -22667,6 +22689,24 @@ function _applyUpgradeLineTargets(systems) {
     }
   });
 }
+// The upgrade plan of a system (sys.upgrades.targetVersion: the release the runbooks, the roadmap and the change tickets move it to) must not stop below
+// the release that clears the findings the plan is made for (_sysFixTarget). Active IQ's recommendation can be older than that (9.13.1P8 against a fix in
+// 9.15.1P20), and a plan that says "this fixes the vulnerabilities" while stopping short of the fix contradicts the finding it sits under.
+function _raiseTargetsToFixes(systems) {
+  let raised = 0;
+  (systems || []).forEach(s => {
+    const u = s && s.upgrades; if (!u || _platformFamily(s) !== 'ontap') return;
+    const cur = _dfVerParse(s.ontapVersion || s.osVersion); if (!cur) return;
+    const t = _sysFixTarget(s), tv = t && _dfVerParse(t.vtext); if (!tv || _dfVerCmp(tv, cur) <= 0) return;
+    const have = u.targetVersion && u.targetVersion !== 'Up to Date' ? _dfVerParse(u.targetVersion) : null;
+    if (have && _dfVerCmp(have, tv) >= 0) return;
+    u.preFixTarget = u.targetVersion; u.targetVersion = t.vtext; u.raisedToFix = true; raised++;
+    if (!u.urgency || u.urgency === 'None') u.urgency = 'Recommended';
+    u.benefits = `${t.vtext} is the lowest release that clears every finding on this system with a published fix.` + (u.aiqTarget && u.aiqTarget !== 'Up to Date' ? ` Active IQ recommended ${u.aiqTarget}, which is older than that.` : '');
+  });
+  if (raised) _advResVersion++;   // findings that quote the plan's target are worked out again
+  return raised;
+}
 function _applyAdvisoryApplicability(systems) {
   let moved = 0;
   try { _applyUpgradeLineTargets(systems); } catch (_e) { console.warn('[UPGRADE] line targets failed', _e); }
@@ -22710,6 +22750,7 @@ function _applyAdvisoryApplicability(systems) {
       Object.defineProperty(s, '_bulletinsDropped', { value: dropB, writable: true, configurable: true, enumerable: false });
     }
   });
+  try { if (_raiseTargetsToFixes(systems)) moved++; } catch (_e) { console.warn('[UPGRADE] raising targets failed', _e); }
   return moved;
 }
 // ask the server for the advisories this fleet's findings refer to (it fetches the missing ones in the background), then apply them
@@ -32782,7 +32823,7 @@ ${imtFindings.map(f => '  ' + (f.severity === 'critical' ? '‼' : f.severity ==
   }
 
   if (asupIssues.length > 0) {
-    problemStatements += `AUTOSUPPORT ISSUES (${asupIssues.length})
+    problemStatements += `AUTOSUPPORT ISSUES (${asupIssues.length} system${asupIssues.length !== 1 ? 's' : ''})
 --------------------------------------------------------------------------------
 `;
     // Systems with the same issue and cause are listed together rather than repeating it.
@@ -32799,7 +32840,16 @@ ${imtFindings.map(f => '  ' + (f.severity === 'critical' ? '‼' : f.severity ==
   }
 
   if ((expiringContracts._expired || []).length > 0) {
-    problemStatements += `${_dfLapsedText(expiringContracts)}\n`;
+    // its own section, like the others: it used to follow the AutoSupport list as a bare line and read as part of it
+    const _lap = expiringContracts._expired;
+    problemStatements += `LAPSED SUPPORT CONTRACTS (${_lap.length})
+--------------------------------------------------------------------------------
+These contracts have already expired: the systems have no active support entitlement.
+`;
+    _lap.forEach((e, i) => {
+      problemStatements += `${i + 1}. ${e.systemName}${e.serialNumber && e.serialNumber !== e.systemName ? ' (' + e.serialNumber + ')' : ''} | ${e.endDate ? 'Expired ' + String(e.endDate).split('T')[0] + (e.daysRemaining != null ? ' (' + Math.abs(e.daysRemaining) + ' days ago)' : '') : 'Expiry date not reported'}\n`;
+    });
+    problemStatements += '\n';
   }
   if (expiringContracts.length > 0) {
     problemStatements += `EXPIRING SUPPORT CONTRACTS (${expiringContracts.length})
