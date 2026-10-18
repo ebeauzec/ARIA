@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.381 (2026-10-18)
+
+### Fixed
+- The Automatic upkeep card (Settings > Data & Sync) now reaches the server: its status and Run now calls were sent to a path the server did not handle, so the button reported that the job could not be started. Restart ARIA to pick this up.
+
 ## 5.6.380 (2026-10-18)
 
 ### Added

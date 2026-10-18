@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.380";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.381";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.381",
+    date: "2026-10-18",
+    title: "Upkeep card reaches the server",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The Automatic upkeep card (Settings > Data & Sync) now reaches the server: its status and Run now calls were sent to a path the server did not handle, so the button reported that the job could not be started. Restart ARIA to pick this up.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.380",
     date: "2026-10-18",
@@ -43239,7 +43254,7 @@ async function loadLibraryUpdater() {
 async function loadUpkeep() {
   const sum = document.getElementById('upkeepSummary'); if (!sum) return;
   try {
-    const r = await fetch('/api/upkeep/status', { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const r = await fetch('/api/library/upkeep/status', { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status);
     const d = await r.json(), ago = iso => { if (!iso) return 'never'; const h = (Date.now() - Date.parse(iso)) / 3600000; return h < 1 ? 'less than an hour ago' : h < 48 ? Math.round(h) + ' h ago' : Math.round(h / 24) + ' days ago'; };
     const btn = document.getElementById('upkeepBtn'); if (btn) { btn.disabled = !!d.running || !d.enabled; btn.textContent = d.running ? 'Running…' : 'Run now'; }
     sum.innerHTML = d.enabled === false ? 'The upkeep job is switched off (upkeepEnabled in aiq_config.json).'
@@ -43249,7 +43264,7 @@ async function loadUpkeep() {
 }
 async function runUpkeep() {
   const btn = document.getElementById('upkeepBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Running…'; }
-  const r = await fetch('/api/upkeep/run', { method: 'POST' }); const d = await r.json().catch(() => ({}));
+  const r = await fetch('/api/library/upkeep/run', { method: 'POST' }); const d = await r.json().catch(() => ({}));
   showToast(r.ok ? (d.started === false ? 'The upkeep job is already running.' : 'Upkeep started. It takes several minutes.') : (d.error || 'Could not start the upkeep job.'), r.ok ? 'success' : 'error');
   setTimeout(loadUpkeep, 4000);
 }

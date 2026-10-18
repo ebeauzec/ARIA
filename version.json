@@ -1,8 +1,8 @@
 {
-  "version": "5.6.380",
+  "version": "5.6.381",
   "major": 5,
   "minor": 6,
-  "patch": 380,
+  "patch": 381,
   "date": "2026-10-18",
-  "notes": "Weekly upkeep job inside ARIA: sweep, procedure approval and verification, link check; Settings card"
+  "notes": "The Run now button and status of the upkeep card use a route the server handles"
 }

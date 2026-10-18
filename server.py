@@ -11464,13 +11464,13 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 if not _library_updater:
                     self._send_json(503, {'error': 'The reference updater is switched off (libraryUpdateEnabled in aiq_config.json)'}); return
                 self._send_json(202, _library_updater.run_now())
-            elif method == 'GET' and route == '/api/upkeep/status':
+            elif method == 'GET' and route == '/api/library/upkeep/status':
                 import upkeep as _uk
                 st = _uk.status(str(SCRIPT_DIR))
                 st['running'] = bool(_upkeep and _upkeep.running())
                 st['enabled'] = bool(_upkeep)
                 self._send_json(200, st)
-            elif method == 'POST' and route == '/api/upkeep/run':
+            elif method == 'POST' and route == '/api/library/upkeep/run':
                 if (getattr(self, '_user', None) or {}).get('role') != 'admin':
                     self._send_json(403, {'error': 'Administrators only'}); return
                 if not _upkeep:

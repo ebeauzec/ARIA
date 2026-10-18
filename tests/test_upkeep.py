@@ -98,5 +98,20 @@ class UpkeepTests(unittest.TestCase):
             upkeep.run = real
 
 
+class RouteTests(unittest.TestCase):
+    """The server sends only /api/library/... to its library handlers; any other /api/ path is passed on to Active IQ (it answered 404 to the upkeep calls once)."""
+
+    def test_the_front_end_calls_routes_the_server_handles(self):
+        root = os.path.dirname(HERE)
+        with open(os.path.join(root, 'server.py'), encoding='utf-8') as fh:
+            server = fh.read()
+        with open(os.path.join(root, 'app.js'), encoding='utf-8') as fh:
+            app = fh.read()
+        for route in ('/api/library/upkeep/status', '/api/library/upkeep/run'):
+            self.assertIn("route == '" + route + "'", server)
+            self.assertIn("'" + route + "'", app)
+        self.assertNotIn('/api/upkeep/', server + app)
+
+
 if __name__ == '__main__':
     unittest.main()
