@@ -1,8 +1,8 @@
 {
-  "version": "5.6.386",
+  "version": "5.6.387",
   "major": 5,
   "minor": 6,
-  "patch": 386,
+  "patch": 387,
   "date": "2026-10-18",
-  "notes": "Section separation and consistent upgrade targets"
+  "notes": "Executive wording and stepped routes"
 }

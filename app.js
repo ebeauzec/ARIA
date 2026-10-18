@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.386";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.387";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.387",
+    date: "2026-10-18",
+    title: "Executive wording and upgrade routes",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Executive Risk Assessment: the security fix floor states that there is no single fleet-wide target release and shows the stepped route (supported hops only) for systems more than one hop from their fix.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.386",
     date: "2026-10-18",
@@ -21802,6 +21817,14 @@ function _dfFixedReleases(cveId, advisoryUrl) {
   return out;
 }
 // "8 systems (now 9.15.1P7)" -- or the names when only a few systems, grouped by their current version
+// The stepped route of a system whose current release is more than one supported hop from its target ("9.7 -> 9.8 -> 9.10.1 -> 9.15.1P20"); '' when one hop is enough.
+function _dfStepPath(platform, cur, target) {
+  try {
+    const hops = calculateUpgradePath(platform, cur, target) || [];
+    if (hops.length < 2) return '';
+    return [hops[0].from].concat(hops.map(h => h.to)).join(' -> ');
+  } catch (_e) { return ''; }
+}
 function _dfGroupNow(list) {
   const g = new Map(); list.forEach(x => { if (!g.has(x.cur)) g.set(x.cur, []); g.get(x.cur).push(x.name); });
   return [...g.entries()].map(([cur, names]) => names.length > 3 ? `${names.length} systems (now ${cur})` : names.map(n => `${n} (now ${cur})`).join(', ')).join('; ');
@@ -32747,8 +32770,8 @@ FEATURE ADOPTION:     ${fm.ontapCount > 0 ? fm.fleetAvgScore + '% fleet average 
   ARP: ${fm.pct.arp}%  SnapMirror: ${fm.pct.snapMirror}%  HA: ${fm.pct.ha}%` : ''}
 
 ${(() => { const ff = _dfCriticalHighFixFloorSummary(targetSystems); if (!ff) return ''; const grouped = new Map(); ff.rows.forEach(r => { if (!grouped.has(r.fixedIn)) grouped.set(r.fixedIn, []); grouped.get(r.fixedIn).push(r); }); return `SECURITY FIX FLOOR (Critical/High CVEs)
-  ${_dfPlural(ff.rows.length, 'system')} ${ff.rows.length === 1 ? 'is' : 'are'} below the version needed to clear every critical/high-severity CVE affecting it. "Fixed In" below is the HIGHEST fix-in release required across those CVEs for that system -- being fixed for one does not help if another on the same system needs a later release.
-${[...grouped.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([ver, rows]) => `  Fixed In: ${ver}  --  ${_dfGroupNow(rows.map(r => ({ name: r.systemName, cur: r.currentVersion })))}`).join('\n')}
+  ${_dfPlural(ff.rows.length, 'system')} ${ff.rows.length === 1 ? 'is' : 'are'} below the version needed to clear every critical/high-severity CVE affecting it. "Fixed In" below is the HIGHEST fix-in release required across those CVEs for that system -- being fixed for one does not help if another on the same system needs a later release. There is no single fleet-wide target: each system moves to the release that clears its own findings (on its own release line where that line has a fix, otherwise the nearest line that does), so the releases differ from system to system.
+${[...grouped.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([ver, rows]) => { const paths = new Map(); rows.forEach(r => { const p = _dfStepPath(r.platform, r.currentVersion, ver); if (p && !paths.has(r.currentVersion)) paths.set(r.currentVersion, p); }); return `  Fixed In: ${ver}  --  ${_dfGroupNow(rows.map(r => ({ name: r.systemName, cur: r.currentVersion })))}` + [...paths.values()].map(p => `\n      Stepped route (supported hops only, no release skipped): ${p}`).join(''); }).join('\n')}
 ${ff.cqvSetCount > 0 ? `  Customer Qualified Version (CQV) set on ${_dfPlural(ff.cqvSetCount, 'system')}.${ff.conflictCount > 0 ? ` ${ff.conflictCount} of those ${ff.conflictCount === 1 ? 'has' : 'have'} a CQV BELOW the fix floor -- the customer's qualified version does not clear a critical/high finding, a decision point for the account team: ${ff.rows.filter(r => r.conflict).map(r => `${r.systemName} (CQV ${r.cqv} < required ${r.fixedIn})`).join(', ')}.` : ' None conflict with the fix floor above.'}` : ''}
 `; })()}
 

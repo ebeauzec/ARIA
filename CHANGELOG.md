@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.387 (2026-10-18)
+
+### Added
+- Executive Risk Assessment: the security fix floor states that there is no single fleet-wide target release and shows the stepped route (supported hops only) for systems more than one hop from their fix.
+
 ## 5.6.386 (2026-10-18)
 
 ### Fixed
