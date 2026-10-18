@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.390";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.391";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.391",
+    date: "2026-10-18",
+    title: "Plan tracking tab and report summaries",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "New Plan Tracking tab in the Action Planner: what is late or due in 14 days across the adopted plans, which systems moved in the last 30 days, the health of each plan and the systems to fix next, with a download of the Success Plan Progress Report.",
+          "The Prioritized Risks, Security Advisories, OS Upgrade Roadmap and TAM Recommendations reports now open with a summary table before the detail.",
+          "OS Upgrade Roadmap: the current release of a cluster is read from its own entry, so it no longer shows as unknown.",
+          "Every deliverable and Action Planner section was generated as Word and checked: each opens, has its headings and the contents list where it is long. The check is in tools/dev/wordcheck.py.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.390",
     date: "2026-10-18",
@@ -2050,7 +2068,7 @@ const APP_CHANGELOG = [
           "Documents are shorter and repeat less: the findings list is in one document and summarised elsewhere, vendor reference lists are only in the engineering documents, identical systems share one change ticket or plan, repeated per-system lines are combined, and Site Logistics is a table. The Success Plan, Security Posture Brief, MSP Service Report and Handover Brief are 30 to 60 percent shorter.",
           "More Active IQ data: aggregate RAID and storage types and offline volumes, volume counts and capacity by workload, the StorageGRID capacity forecast and ONTAP feature usage (Service History), and each support case's resolution, linked bugs and replacement parts.",
           "New Active IQ data: how long each open risk has been open (and the versions that fix it), Active IQ's own risk counts by severity and impact area, support case counts and trend, forecast power and carbon, and used capacity split into NAS, SAN and snapshots. They appear in Service History, Support Cases and the power and capacity sections of the reports.",
-          "Download All now covers every document on the Deliverables page (the 15 suite deliverables, the Action Planner reports, the StorageGRID assessment when the scope has one) and saves the As-Built sheet as an Excel workbook; the button shows the real count.",
+          "Download All now covers every document on the Deliverables page (the 16 suite deliverables, the Action Planner reports, the StorageGRID assessment when the scope has one) and saves the As-Built sheet as an Excel workbook; the button shows the real count.",
           "When sign-in is on and a session has lapsed, the open page now goes to the sign-in page instead of showing empty lists and buttons that do nothing.",
           "No money or invented rates anywhere. The Value Reporting setting (cost per TiB per month) and every dollar figure built from it are gone, along with the unused support-cost and incident-cost constants; savings are shown as terabytes saved, as Active IQ reports them.",
           "Active IQ is the only source of figures. An upgrade target is shown only when Active IQ reports one (its recommended version, or for E-Series its minimum recommended version); ARIA no longer works one out from the version number. Recommendation counts for a customer are those measured on its own systems; a count is no longer extrapolated from an account-wide score.",
@@ -29088,6 +29106,34 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
   return L.join('\n');
 }
 
+// The Action Planner's Plan Tracking view: what is due or late across the adopted plans, which systems moved, which plans need attention, what to fix next.
+function _renderPlanTrackingSection(targetSystems) {
+  const rows = _prPlanRows(targetSystems), esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;'), today = _spDay(0), soon = _spDay(14), since = _spDay(-30);
+  const note = t => `<p style="font-size:0.85rem;color:var(--text-muted);">${t}</p>`;
+  if (!rows.length) return note('No Success Plan has been adopted for this scope. Adopt one on the Success Plans tab; each adopted plan is tracked here from the next harvest.');
+  const th = c => `<th style="padding:4px 8px;text-align:left;color:var(--text-muted);font-weight:600;">${c}</th>`, td = c => `<td style="padding:4px 8px;vertical-align:top;">${c}</td>`;
+  const tbl = (head, body) => `<table style="width:100%;border-collapse:collapse;font-size:0.78rem;margin:6px 0 16px;"><tr>${head.map(th).join('')}</tr>${body.map(r => `<tr style="border-top:1px solid var(--wa-50);">${r.map(td).join('')}</tr>`).join('')}</table>`;
+  const h = t => `<div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.4px;color:var(--text-muted);font-weight:700;margin:14px 0 2px;">${t}</div>`;
+  const items = []; rows.forEach(r => r.acts.forEach(a => { if (a.status !== 'COMPLETE' && a.due && a.due <= soon) items.push({ a, plan: r.name }); }));
+  items.sort((x, y) => x.a.due.localeCompare(y.a.due));
+  const moved = []; rows.forEach(r => Object.values(r.tsys).forEach(t => {
+    if (t.state === 'resolved' && t.resolvedAt && t.resolvedAt >= since) moved.push([esc(t.name), esc(r.name), '<span style="color:var(--status-normal);font-weight:600;">Remediated</span>', esc(t.resolvedAt)]);
+    else if (t.reopenedAt && t.reopenedAt >= since && t.state !== 'resolved') moved.push([esc(t.name), esc(r.name), '<span style="color:var(--status-critical);font-weight:600;">Affected again</span>', esc(t.reopenedAt)]);
+    else if (t.state === 'new' && t.firstSeen && t.firstSeen >= since) moved.push([esc(t.name), esc(r.name), '<span style="color:var(--status-critical);font-weight:600;">Newly affected</span>', esc(t.firstSeen)]);
+  }));
+  moved.sort((x, y) => y[3].localeCompare(x[3]));
+  const next = new Map(); rows.forEach(r => r.states.forEach(x => { if (x.state === 'open' || x.state === 'new') { if (!next.has(x.serial)) next.set(x.serial, { name: x.name, plans: [] }); next.get(x.serial).plans.push(r.name); } }));
+  const nextList = [...next.values()].sort((a, b) => b.plans.length - a.plans.length || a.name.localeCompare(b.name)).slice(0, 15);
+  const totalBase = rows.reduce((n, r) => n + r.baseN, 0), totalRes = rows.reduce((n, r) => n + r.cnt('resolved'), 0), late = items.filter(i => i.a.due < today).length;
+  const card = (v, l, c) => `<div style="flex:1;min-width:130px;border:1px solid var(--border-color);border-radius:6px;padding:10px 12px;"><div style="font-size:1.3rem;font-weight:700;color:${c || 'inherit'};">${v}</div><div style="font-size:0.72rem;color:var(--text-muted);">${l}</div></div>`;
+  return `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px;">${card(rows.length, 'adopted plans')}${card(`${totalRes} of ${totalBase}`, 'systems remediated', 'var(--status-normal)')}${card(late, 'actions late', late ? 'var(--status-critical)' : 'inherit')}${card(items.length - late, 'due in 14 days', 'var(--status-warning)')}${card(moved.length, 'systems moved in 30 days')}</div>`
+    + h('Plans') + tbl(['Plan', 'Health', 'Measure', 'Progress', 'Systems remediated'], rows.map(r => [esc(r.name), `<span style="font-weight:600;">${esc(r.health)}</span>`, `${esc(r.label)}: ${r.base} → ${r.now}`, `${Math.max(0, Math.min(100, Math.round(r.frac * 100)))}%${r.elapsed != null ? ` (${Math.round(r.elapsed * 100)}% of the time)` : ''}`, `${r.cnt('resolved')} of ${r.baseN}`]))
+    + h('Actions late or due in 14 days') + (items.length ? tbl(['Action', 'Plan', 'Owner', 'Due'], items.slice(0, 30).map(i => [esc(i.a.name), esc(i.plan), esc(i.a.owner), `<span style="color:${i.a.due < today ? 'var(--status-critical)' : 'inherit'};font-weight:${i.a.due < today ? 600 : 400};">${esc(i.a.due)}${i.a.due < today ? ' (late)' : ''}</span>`])) : note('Nothing is late or due in the next 14 days.'))
+    + h('Systems that moved in the last 30 days') + (moved.length ? tbl(['System', 'Plan', 'Change', 'Date'], moved.slice(0, 30)) : note('No system has moved since the last 30 days.'))
+    + h('Systems to fix next') + (nextList.length ? tbl(['System', 'Still open under'], nextList.map(x => [esc(x.name), esc(x.plans.join(', '))])) : note('Every covered system is remediated.'))
+    + `<p style="font-size:0.72rem;color:var(--text-muted);">The Success Plan Progress Report (Word download above, or deliverable J2) carries the same figures with the trend, the milestones and the decisions needed.</p>`;
+}
+
 function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targetSystems, expiringContracts, allSupportCases, fw) {
   let totalCapTB = 0;
   let logicalCapTB = 0;
@@ -33724,7 +33770,7 @@ OPERATIONAL HEALTH BASELINE:
 --------------------------------------------------------------------------------
 `;
     allUpgrades.forEach(u => {
-      const sys = targetSystems.find(s => s.systemName === u.systemName);
+      const sys = targetSystems.find(s => s.serialNumber === u.serialNumber) || targetSystems.find(s => s.systemName === u.systemName);
       const modelStr = sys && sys.platform && sys.platform !== sys.systemName && !sys.systemName?.includes(sys.platform) ? ` (${sys.platform})` : '';
       solutionProposals += `  ${u.systemName}${modelStr}: ${u.currentVersion || 'current'} -> ${u.targetVersion} (${u.urgency || 'Recommended'})\n`;
       solutionProposals += `    Benefit: ${u.benefits || 'Security patches, performance improvements, and new features.'}\n`;
@@ -39195,7 +39241,7 @@ function generateActionPlan() {
         <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">Customer &amp; Sales Deliverables</h2>
         <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px; border-color: rgba(255,215,0,0.3); color: var(--hx-ffd700);" onclick="downloadDeliverableCategory('SALES')" data-tooltip="Download all 6 deliverables in this tab as individual files in the format chosen on the left.">⬇ Download All (6)</button>
       </div>
-      <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0 0 20px; line-height: 1.5; max-width: 700px;">Part of the ★ Executable Account Deliverables Suite (15 total, split by audience across three tabs) -- customer communications, technical and sales proposals, and the risk/security briefs a sales cycle needs.</p>
+      <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0 0 20px; line-height: 1.5; max-width: 700px;">Part of the ★ Executable Account Deliverables Suite (16 total, split by audience across three tabs) -- customer communications, technical and sales proposals, and the risk/security briefs a sales cycle needs.</p>
 
       <!-- Category 2: Customer & Sales -->
       <div style="margin-bottom: 8px; margin-top: 32px; display: flex; align-items: center; gap: 8px;">
@@ -39265,7 +39311,7 @@ function generateActionPlan() {
         <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">TAM / MSP Operations Deliverables</h2>
         <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px; border-color: rgba(255,215,0,0.3); color: var(--hx-ffd700);" onclick="downloadDeliverableCategory('TAM')" data-tooltip="Download all 6 deliverables in this tab as individual files in the format chosen on the left.">⬇ Download All (6)</button>
       </div>
-      <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0 0 20px; line-height: 1.5; max-width: 700px;">Part of the ★ Executable Account Deliverables Suite (15 total, split by audience across three tabs) -- account plans, QBR/handover material, and customer-facing lifecycle reporting.</p>
+      <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0 0 20px; line-height: 1.5; max-width: 700px;">Part of the ★ Executable Account Deliverables Suite (16 total, split by audience across three tabs) -- account plans, QBR/handover material, and customer-facing lifecycle reporting.</p>
 
       <!-- Category 3: TAM/MSP Operations -->
       <div style="margin-bottom: 8px; margin-top: 32px; display: flex; align-items: center; gap: 8px;">
@@ -39487,6 +39533,19 @@ function generateActionPlan() {
     ${_renderServiceHistorySection(targetSystems)}`;
   planBody.appendChild(sec28);
 
+  const sec30 = document.createElement('div');
+  sec30.className = 'plan-section';
+  sec30.setAttribute('data-section-index', '30');
+  sec30.style.display = 'none';
+  sec30.style.marginTop = '32px';
+  sec30.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent-cyan); padding-bottom: 8px; margin-bottom: 16px;">
+      <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">Success Plan Tracking</h2>
+      <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadPlanSection(30)" data-tooltip="Download the Success Plan Progress Report.">Download Progress Report</button>
+    </div>
+    ${(() => { try { return _renderPlanTrackingSection(targetSystems); } catch (e) { console.warn('[CSP] plan tracking failed', e); return '<p style="font-size:0.85rem;color:var(--text-muted);">The plan tracking view could not be built.</p>'; } })()}`;
+  planBody.appendChild(sec30);
+
   const sec19 = document.createElement('div');
   sec19.className = 'plan-section';
   sec19.setAttribute('data-section-index', '19');
@@ -39573,6 +39632,7 @@ function generateActionPlan() {
           <button class="plan-tab-btn" data-tab-index="15" onclick="switchPlanTab(15)" title="Operational hygiene checks -- AutoSupport recency, Anti-Ransomware Protection status, firmware currency, and reboot history. Uptime %/downtime-event trend data lives in the Operational Health &amp; Uptime panel of the As-Built Document instead.">Operational Health</button>
           <button class="plan-tab-btn" data-tab-index="16" onclick="switchPlanTab(16)" title="Data protection audit — SnapMirror relationship inventory and RPO/RTO lag-time risk, HA pair configuration, and SnapMirror/MetroCluster/SyncMirror coverage. MetroCluster Mediator/AUSO health detail is in Section 1's Executive Summary, not here.">🔄 DR &amp; Replication Health</button>
           <button class="plan-tab-btn" data-tab-index="17" onclick="switchPlanTab(17)" title="ONTAP feature adoption analysis — tracks which advanced features (ARP, SnapMirror, HA, encryption, etc.) are enabled or missing per system.">✅ Feature Adoption</button>
+          <button class="plan-tab-btn" data-tab-index="30" onclick="switchPlanTab(30)" title="Adopted Success Plans: what is late or due, which systems moved, which plans need attention and what to fix next.">Plan Tracking</button>
           <button class="plan-tab-btn" data-tab-index="18" onclick="switchPlanTab(18)" title="Firmware currency report — system, disk, shelf, and motherboard firmware versions compared against NetApp recommended baselines.">🔧 Firmware Currency</button>
           <button class="plan-tab-btn" data-tab-index="25" onclick="switchPlanTab(25)" title="LUN (SAN) and NAS volume inventory — counts, capacity, thin-provisioning and efficiency, with best-practice findings. Does not cover igroup-to-LUN mapping or multipathing (not available from Active IQ's API).">💾 SAN &amp; NAS Storage</button>
           ${targetSystems.some(s => _platformFamily(s) === 'storagegrid') ? `<button class="plan-tab-btn" data-tab-index="26" onclick="switchPlanTab(26)" title="StorageGRID grid topology (sites, node roles, appliances), tenants and buckets (versioning, object lock), and ILM data-protection rules, with findings.">&#9638; StorageGRID</button>` : ''}
@@ -39603,7 +39663,7 @@ function generateActionPlan() {
           <button class="plan-tab-btn featured" data-tab-index="23" onclick="switchPlanTab(23)" title="Customer &amp; Sales deliverables (D-I): Customer Advisory/QBR Comms, Solution &amp; Sales Proposals, Risk &amp; Security Briefs, Sustainability Report.">Customer &amp; Sales</button>
           <button class="plan-tab-btn featured" data-tab-index="24" onclick="switchPlanTab(24)" title="TAM / MSP Operations deliverables (J-O): TAM Success Plan, QBR Pack, MSP Service Report, Handover Brief, Customer Value &amp; Health Reports.">TAM / MSP</button>
           <button class="plan-tab-btn featured" data-tab-index="19" onclick="switchPlanTab(19)" title="Complete as-built configuration document — every parameter and setting needed to audit or rebuild each system from scratch.">As-Built Document</button>
-          <button class="plan-tab-btn featured" style="margin-left:auto;" onclick="downloadAllDeliverables()" title="Download every document on the Deliverables page (the 15 suite deliverables, the Action Planner reports and the As-Built sheet as an Excel workbook) as individual files, in the format you choose when you click.">⬇ Download All (${_allDeliverableJobs().length})</button>
+          <button class="plan-tab-btn featured" style="margin-left:auto;" onclick="downloadAllDeliverables()" title="Download every document on the Deliverables page (the 16 suite deliverables, the Action Planner reports and the As-Built sheet as an Excel workbook) as individual files, in the format you choose when you click.">⬇ Download All (${_allDeliverableJobs().length})</button>
         </div>
       </div>
     `;
@@ -40168,8 +40228,8 @@ function downloadPlanSectionWord(index) {
   const sec = body && body.querySelector(`.plan-section[data-section-index="${index}"]`);
   if (!sec) { alert('Generate an action plan first.'); return; }
   const { title: scopeTitle, systems: _scopeSys } = _planScopeSystems();
-  { const _apDoc = { '1': ['Executive Summary', compileExecutiveSummaryMd], '6': ['Network Switch and Fabric Validation', compileSwitchesMd], '8': ['Operational Guidelines and Next Steps', compileNextStepsMd], '7': ['Site Logistics, Contacts and Customer Health', compileLogisticsMd], '29': ['Configuration Review', compileConfigReviewMd] }[String(index)];
-    if (_apDoc) { window.__dlScope = scopeTitle.replace(/_/g, ' '); triggerFileDownload(_dlFilename(_apDoc[0], scopeTitle.replace(/_/g, ' '), 'md'), _apDoc[1](_scopeSys, scopeTitle), { format: 'docx' }); return; } }
+  { const _apDoc = { '1': ['Executive Summary', compileExecutiveSummaryMd], '6': ['Network Switch and Fabric Validation', compileSwitchesMd], '8': ['Operational Guidelines and Next Steps', compileNextStepsMd], '7': ['Site Logistics, Contacts and Customer Health', compileLogisticsMd], '29': ['Configuration Review', compileConfigReviewMd], '30': ['Success Plan Progress Report', compileSuccessPlanProgressReport, 'txt'] }[String(index)];
+    if (_apDoc) { window.__dlScope = scopeTitle.replace(/_/g, ' '); triggerFileDownload(_dlFilename(_apDoc[0], scopeTitle.replace(/_/g, ' '), _apDoc[2] || 'md'), _apDoc[1](_scopeSys, scopeTitle), { format: 'docx' }); return; } }
   if (String(index) === '18') {
     window.__dlScope = scopeTitle.replace(/_/g, ' ');
     triggerFileDownload(_dlFilename('Firmware Currency', scopeTitle.replace(/_/g, ' '), 'md'), compileFirmwareWordMd(_scopeSys, scopeTitle), { format: 'docx' });
@@ -40242,7 +40302,8 @@ function switchPlanTab(index) {
 // Download report of a specific Action Plan section as plain text
 function downloadPlanSection(index) {
   if (!window.__dlFmtOverride) return _askFormat(() => downloadPlanSection(index));
-  if (window.__dlFmtOverride === 'docx' && ['1', '2', '3', '4', '5', '6', '7', '8', '12', '29'].includes(String(index)) && document.querySelector(`#generatedPlanBody .plan-section[data-section-index="${index}"]`)) return downloadPlanSectionWord(index);
+  if (String(index) === '30' && window.__dlFmtOverride !== 'docx') { const _sc = _planScopeSystems(); triggerFileDownload(_dlFilename('Success Plan Progress Report', _sc.title.replace(/_/g, ' '), 'txt'), compileSuccessPlanProgressReport(_sc.systems, _sc.title)); return; }
+  if (window.__dlFmtOverride === 'docx' && ['1', '2', '3', '4', '5', '6', '7', '8', '12', '29', '30'].includes(String(index)) && document.querySelector(`#generatedPlanBody .plan-section[data-section-index="${index}"]`)) return downloadPlanSectionWord(index);
   const selectValue = document.getElementById("planTargetSelect").value;
   let targetSystems = [];
   let scopeTitle = "";
@@ -40342,7 +40403,13 @@ Scope: ${scopeTitle}
 
 ${_dfControlText('risks', scopeTitle, targetSystems)}${_rrNaText(targetSystems) ? '\n' + _rrNaText(targetSystems) + '\n' : ''}
 --------------------------------------------------------------------------------
-1. RISKS AND CORRECTIVE ACTIONS
+1. SUMMARY
+--------------------------------------------------------------------------------
+${(() => { if (!_rkList.length) return 'No technical risk is open in this scope.'; const rows = ['critical', 'high', 'medium', 'low'].map(k => { const g = _rkList.filter(x => String(x.r.severity || '').toLowerCase() === k); return [k, g.length, new Set(g.flatMap(x => x.systems)).size]; }).filter(r => r[1]);
+  return '  Severity | Distinct risks | Systems affected\n' + rows.map(r => `  ${r[0][0].toUpperCase() + r[0].slice(1)} | ${r[1]} | ${r[2]}`).join('\n') + '\n\n  Section 2 lists them in the same order, most severe first: the finding, the systems it is on, the corrective action and the root cause.'; })()}
+
+--------------------------------------------------------------------------------
+2. RISKS AND CORRECTIVE ACTIONS
 --------------------------------------------------------------------------------
 ${allRisks.length === 0 ? "✓ No technical risk signatures identified across the monitored scope." :
   `${_rkList.length} distinct risk${_rkList.length !== 1 ? 's' : ''} across ${new Set(allRisks.map(r => r.systemName)).size} system${new Set(allRisks.map(r => r.systemName)).size !== 1 ? 's' : ''}, most severe first.\n\n` +
@@ -40379,7 +40446,13 @@ Scope: ${scopeTitle}
 
 ${_dfControlText('advisories', scopeTitle, targetSystems)}${_rrNaText(targetSystems) ? '\n' + _rrNaText(targetSystems) + '\n' : ''}
 --------------------------------------------------------------------------------
-1. ADVISORIES, MOST SEVERE FIRST
+1. SUMMARY
+--------------------------------------------------------------------------------
+${(() => { if (!_saList.length) return 'No security advisory applies in this scope.'; const rows = ['critical', 'high', 'medium', 'low'].map(k => { const g = _saList.filter(x => String(x.s.severity || '').toLowerCase() === k); return [k, g.length, new Set(g.flatMap(x => x.systems)).size]; }).filter(r => r[1]);
+  return '  Severity | Distinct advisories | Systems affected\n' + rows.map(r => `  ${r[0][0].toUpperCase() + r[0].slice(1)} | ${r[1]} | ${r[2]}`).join('\n') + '\n\n  Section 2 lists them, most severe first, with the systems, the fixed release and the action.'; })()}
+
+--------------------------------------------------------------------------------
+2. ADVISORIES, MOST SEVERE FIRST
 --------------------------------------------------------------------------------
 ${allSecurityAdvisories.length === 0 ? "✓ No security vulnerabilities mapped against release baselines." :
   `${_saList.length} distinct advisor${_saList.length !== 1 ? 'ies' : 'y'}, most severe first.\n\n` +
@@ -40415,12 +40488,20 @@ Scope: ${scopeTitle}
 
 ${_dfControlText('osroadmap', scopeTitle, targetSystems)}
 --------------------------------------------------------------------------------
-1. RECOMMENDED UPGRADES
+1. SUMMARY
+--------------------------------------------------------------------------------
+${(() => { if (!allUpgrades.length) return 'Every system is on its target release.'; const cell = _cspCell;
+  const rows = allUpgrades.slice(0, 60).map(u => { const o = targetSystems.find(x => x.serialNumber === u.serialNumber) || targetSystems.find(x => x.systemName === u.systemName), cur = u.currentVersion || (o ? (o.santricityVersion || o.ontapVersion) : 'unknown'); let h = 1; try { h = (calculateUpgradePath(u.platform, cur, u.targetVersion) || []).length || 1; } catch (_e) { h = 1; }
+    return `  ${cell(u.systemName)} | ${cell(u.platform)} | ${cell(cur)} | ${cell(u.targetVersion)} | ${cell(u.urgency || '')} | ${h}`; });
+  return '  System | Platform | Current | Target | Urgency | Hops\n' + rows.join('\n') + (allUpgrades.length > 60 ? `\n  and ${allUpgrades.length - 60} more` : '') + '\n\n  Section 2 gives the steps, pre-upgrade checks and considerations for each hop.'; })()}
+
+--------------------------------------------------------------------------------
+2. RECOMMENDED UPGRADES, STEP BY STEP
 --------------------------------------------------------------------------------
 ${allUpgrades.length === 0 ? "✓ All systems are running target version baselines." :
   allUpgrades.map(u => {
-    const origSys = targetSystems.find(s => s.systemName === u.systemName);
-    const currentVer = origSys ? (origSys.santricityVersion ? origSys.santricityVersion : origSys.ontapVersion) : "unknown";
+    const origSys = targetSystems.find(s => s.serialNumber === u.serialNumber) || targetSystems.find(s => s.systemName === u.systemName);
+    const currentVer = u.currentVersion || (origSys ? (origSys.santricityVersion ? origSys.santricityVersion : origSys.ontapVersion) : "unknown");
     const hops = calculateUpgradePath(u.platform, currentVer, u.targetVersion);
     
     let hopsText = "";
@@ -40445,7 +40526,7 @@ ${hop.considerations.map(c => `     - ${c.replace(/<[^>]*>/g, "")}`).join("\n")}
     return `System: ${u.systemName} [Urgency: ${u.urgency}]
 - Current OS: ${currentVer}
 - Recommended OS Target Version: ${u.targetVersion}
-${(() => { const _s = targetSystems.find(x => x.systemName === u.systemName), _t = _s && _sysFixTarget(_s); if (!_t) return ''; const _a = _dfVerParse(u.targetVersion), _b = _dfVerParse(_t.vtext); return `- Minimum release that clears every finding with a published fix: ${_t.version}${_a && _b ? (_dfVerCmp(_a, _b) >= 0 ? ' (met by the recommended target above)' : ' (HIGHER than the recommended target above: use this release or later)') : ''}\n`; })()}- Platform Model: ${u.platform}
+${(() => { const _s = targetSystems.find(x => x.serialNumber === u.serialNumber) || targetSystems.find(x => x.systemName === u.systemName), _t = _s && _sysFixTarget(_s); if (!_t) return ''; const _a = _dfVerParse(u.targetVersion), _b = _dfVerParse(_t.vtext); return `- Minimum release that clears every finding with a published fix: ${_t.version}${_a && _b ? (_dfVerCmp(_a, _b) >= 0 ? ' (met by the recommended target above)' : ' (HIGHER than the recommended target above: use this release or later)') : ''}\n`; })()}- Platform Model: ${u.platform}
 - Latest Supported OS Version: ${getLatestSupportedVersion(u.platform)}
 - Expected Upgrade Benefits: ${u.benefits}
 ${hopsText}`;
@@ -40497,7 +40578,12 @@ ${_dfControlText('recs', scopeTitle, targetSystems)}
 Total Recommendations: ${recs.length}
 ${multiAcct ? `NOTE: This scope spans multiple Active IQ accounts (${Object.values(scopeAcctLabels).join(', ')}). Recommendations are account/fleet-wide checks, not per-customer -- where the same check appears more than once below, each instance is a distinct account, tagged accordingly.\n` : ''}
 --------------------------------------------------------------------------------
-1. RECOMMENDATIONS BY CATEGORY
+1. SUMMARY
+--------------------------------------------------------------------------------
+${(() => { const ks = Object.keys(byCategory); if (!ks.length) return 'No recommendation is available.'; return '  Category | Recommendations\n' + ks.sort((a, b) => byCategory[b].length - byCategory[a].length).map(k => `  ${_cspCell(k.replace(/_/g, ' '))} | ${byCategory[k].length}`).join('\n') + '\n\n  Section 2 gives each recommendation with its score and what it means for the selected systems.'; })()}
+
+--------------------------------------------------------------------------------
+2. RECOMMENDATIONS BY CATEGORY
 --------------------------------------------------------------------------------
 ${recs.length === 0 ? "✓ No recommendations available. Run a data refresh to load TAM recommendations." :
   Object.keys(byCategory).map(cat => {
@@ -40709,7 +40795,7 @@ const _DELIVERABLE_CATEGORIES = {
   SALES: ['EMAIL', 'SOLUTION_PROPOSAL', 'SALES_PROPOSAL', 'RISK_REMEDIATION_BRIEF', 'SECURITY_BRIEF', 'SUSTAINABILITY_REPORT'],
   TAM: ['SUCCESS_PLAN', 'PROGRESS_REPORT', 'QBR_PACK', 'MSP_REPORT', 'HANDOVER_BRIEF', 'VALUE_REPORT', 'CUSTOMER_REPORT'],
 };
-// Everything the Deliverables page offers: the 15 suite documents, the Action Planner sections that are documents in their own right (1-8 and 12),
+// Everything the Deliverables page offers: the 16 suite documents, the Action Planner sections that are documents in their own right (1-8 and 12),
 // the StorageGRID assessment (only when the scope has StorageGRID systems) and the As-Built sheet, which comes as an Excel workbook.
 function _allDeliverableJobs() {
   const jobs = [];

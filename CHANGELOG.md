@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.391 (2026-10-18)
+
+### Added
+- New Plan Tracking tab in the Action Planner: what is late or due in 14 days across the adopted plans, which systems moved in the last 30 days, the health of each plan and the systems to fix next, with a download of the Success Plan Progress Report.
+- The Prioritized Risks, Security Advisories, OS Upgrade Roadmap and TAM Recommendations reports now open with a summary table before the detail.
+- OS Upgrade Roadmap: the current release of a cluster is read from its own entry, so it no longer shows as unknown.
+- Every deliverable and Action Planner section was generated as Word and checked: each opens, has its headings and the contents list where it is long. The check is in tools/dev/wordcheck.py.
+
 ## 5.6.390 (2026-10-18)
 
 ### Added

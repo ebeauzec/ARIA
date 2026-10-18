@@ -10,6 +10,7 @@ contain no customer names, tokens or machine paths: customers are command-line a
 | `maintenance.py` | The automatic upkeep: starts the full reference sweep at every assistant session start (hook in the hook settings file), prints the queue and the standing instruction. `report`, `sweep`, `check`. The sweep, the approval and verification of procedures and the link check also run inside ARIA every week (`tools/upkeep.py`). |
 | `verify_portal_links.py` | Re-checks the list of verified NetApp addresses (`tools/public_portal_links.json`) against NetApp's public pages; `--discover` adds new ones. ARIA runs the same check by itself every week (`tools/upkeep.py`). |
 | `release.py` | Version bump in all five places (`version.json`, `app.js` APP_VERSION + APP_CHANGELOG, `CHANGELOG.md`, `index_src.html` stamps, README badge). Does not commit or push. |
+| `wordcheck.py` | Generates every deliverable and Action Planner section as Word, seeds one adopted Success Plan, and checks that each .docx opens and has headings (python-docx). |
 | `patchlib.py` | `edit()` / `replace_once()` for patch scripts: keeps each file's line endings, fails if an anchor is not found exactly once. |
 | `coverage.py` | `summary`, `engine`, `example ID`, `record`: how much of the fleet has a procedure for its own system (needs Playwright and the harvested fleet). |
 | `docscan.py` | Generate the deliverables for one customer and scan them for product-name mentions, unrenamed model codes and template leaks (needs Playwright). |
