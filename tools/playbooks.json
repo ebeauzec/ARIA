@@ -1236,7 +1236,7 @@
    "status": "approved",
    "family": "ontap",
    "security": false,
-   "match": "automatic updates will not continue|low available memory caused by a memory leak|unexpected reboots and panics|nvdimm battery charger",
+   "match": "automatic updates will not continue|low available memory caused by a memory leak|unexpected reboots and panics|nvdimm battery charger|pre-release ONTAP release|disruption during node shutdown|INTEL NICS vulnerable",
    "groupKey": "ONTAP upgrade to {target|the fixed release} (fixes {fixes})",
    "advisoryRef": "{finding}",
    "compact": [
@@ -3307,6 +3307,677 @@
     "https://docs.netapp.com/us-en/storagegrid/admin/configuring-storagegrid-certificates-for-fabricpool.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-object-store-config-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/security-certificate-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.dsn-shelf-assignment",
+   "match": "DSN shelf has drives assigned incorrectly|disk auto assign will not work",
+   "cause": "Drives in DS460C shelves of {cluster} are owned in a way that does not follow the configuration rules, so automatic assignment cannot place new or replacement drives. The finding says: {detail}",
+   "impact": "New drives and replacement drives are not assigned by themselves and stay unowned until someone assigns them by hand. Putting the drives right again means moving data and changing ownership, which may not be possible.",
+   "steps": [
+    "1. See the policy and whether automatic assignment is on: storage disk option show -fields autoassign,autoassign-policy. For an HA pair with only DS460C shelves the policy is half-drawer: drive bays 0 to 5 of each drawer belong to one node, bays 6 to 11 to the other. It cannot be changed to bay, shelf or stack, and it is not used when the pair also has other shelf models.",
+    "2. See who owns what in the shelf: storage disk show -shelf <shelf> -fields owner,bay,container-type",
+    "3. List drives that are not owned: storage disk show -container-type unassigned. Assign each by hand to the node the half-drawer rule gives: storage disk assign -disk <disk> -owner <node>",
+    "4. Drives that are in an aggregate cannot simply change owner. Correcting them means moving the data off, releasing the drives (storage disk removeowner -disk <disk> for a spare) and assigning them again; plan that as a project, or accept manual assignment of new and replacement drives and record it.",
+    "5. Confirm: storage disk show -container-type unassigned ; storage aggregate show-spare-disks"
+   ],
+   "options": [
+    "Manual assignment for every new or replacement drive is the lasting workaround when the layout cannot be changed."
+   ],
+   "ticket": {
+    "risk": "Low (assigning spares) to High (moving data to correct ownership)",
+    "window": "Assignment any time; a correction in a maintenance window",
+    "rollback": "storage disk removeowner -disk <disk> (a spare only)"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/disks-aggregates/disk-autoassignment-policy-concept.html",
+    "https://docs.netapp.com/us-en/ontap/disks-aggregates/manual-assign-disks-ownership-prep-task.html",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Disks_in_new_DS460_shelf_do_not_auto-assign_per_default_policy",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-option-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-assign.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-removeowner.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.ds460c-population",
+   "match": "DS\\d+C not properly populated|DSNC not properly populated|front four slots of each shelf|DS460C shelves, drives must be installed",
+   "cause": "A DS460C shelf of {cluster} that is not full has drives in the wrong places. The finding says: {detail}",
+   "impact": "Drives in the wrong bays reduce the airflow in the drawer, so drives and shelf parts can overheat and their life is shortened; a shelf bought not full also raises errors when the drives are not in the places NetApp gives.",
+   "steps": [
+    "1. See where the drives are: storage disk show -shelf <shelf> -fields shelf,bay,container-type",
+    "2. The rule for a drawer that is not full: put the first four drives in the front row (bays 0, 3, 6 and 9) and spread the rest evenly over the drawers, filling rows from front to back.",
+    "3. Move only drives that are spares, one at a time, and only drives that are not part of an aggregate; the drive keeps its owner when it is moved within the system. A drive that holds data is moved only by following the drive replacement or shelf procedure in the linked pages.",
+    "4. Confirm each drive shows up again and the shelf reports no errors: storage disk show -shelf <shelf> -fields bay,container-type ; storage shelf show"
+   ],
+   "options": [
+    "Order drives for the front row first when the shelf is extended."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (hot-swap of spares)",
+    "window": "Any; no outage",
+    "rollback": "Put the drive back in its former bay"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/How_to_arrange_disks_in_a_non_fully-populated_DS460C_or_DE460C_shelf",
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/install-hot-add-shelf.html",
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/service-replace-drawer-ds460c.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.cluster-switch-eoa",
+   "match": "Cluster switch .* has reached End-of-Availability|cluster switch .*End-of-Availability",
+   "cause": "A cluster switch of {cluster} is a model that is no longer sold. {detail}",
+   "impact": "A switch past end of availability stops getting new software and support commitments over time, and a failure is harder to repair; the cluster network depends on its switches.",
+   "steps": [
+    "1. See the cluster switches and their models: system switch ethernet show",
+    "2. Choose the replacement model from NetApp's list of supported cluster switches and the compatibility of the target ONTAP release; the finding's recommendation names the current models.",
+    "3. Replace one switch at a time with NetApp's procedure for the new model (the linked pages for the Cisco Nexus 9336C-FX2 replace and software installation, and the NVIDIA SN2100 pages). Before you start, keep the cluster LIFs from reverting: network interface modify -vserver Cluster -lif * -auto-revert false",
+    "4. Install the supported switch software and the reference configuration file on the new switch, then move the node cables one at a time, checking after each: network port show -ipspace Cluster ; network interface show -vserver Cluster -is-home false ; cluster ping-cluster -node <node>",
+    "5. When both switches are replaced, turn auto-revert back on and confirm the health monitor sees both: network interface modify -vserver Cluster -lif * -auto-revert true ; system switch ethernet show"
+   ],
+   "options": [
+    "Plan the replacement with the next hardware or ONTAP upgrade when the cluster network is touched anyway."
+   ],
+   "ticket": {
+    "risk": "Medium (one cluster path is out of use at a time)",
+    "window": "Maintenance window",
+    "rollback": "Reconnect the old switch and move the cables back"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-cisco-9336c-fx2/replace-9336c-cluster.html",
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-nvidia-sn2100/replace-sn2100-switch-cluster.html",
+    "https://docs.netapp.com/us-en/ontap-systems/eoa-hardware.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-ping-cluster.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.sp-api-certificate",
+   "match": "communication errors due to SP API|SP/BMC API service due to a certificate|communication errors between ONTAP and its SP",
+   "cause": "ONTAP on {cluster} cannot talk to the API service of the service processor or BMC because of a certificate problem. The finding says: {detail}",
+   "impact": "Some service processor commands stop working and an automated upgrade (ANDU) can fail its validation.",
+   "steps": [
+    "1. See the state: system service-processor show ; system service-processor api-service show",
+    "2. Renew the certificates used with the SP API service: system service-processor api-service renew-internal-certificates (advanced privilege). It generates new default host and root CA certificates, and is refused when user-installed certificates are enabled.",
+    "3. Check the connection again: system service-processor show. A failing SP can also be rebooted from ONTAP (system service-processor reboot-sp -node <node>), one node at a time.",
+    "4. If the error stays, the cause may not be the certificate (a hardware fault was the cause in one case NetApp describes): open a case and attach the EMS messages."
+   ],
+   "options": [
+    "Run the upgrade validation again after the fix."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "No rollback needed"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-api-service-renew-internal-certificates.html",
+    "https://docs.netapp.com/us-en/ontap/system-admin/modify-sp-api-service-config-task.html",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/ONTAP_Upgrade_Validation_Error_ONTAP-SP_communication_is_not_normal",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.sp-firmware-update",
+   "match": "BMC or SP FW version susceptible|Service Processor firmware .* susceptible|BMC .* firmware .* susceptible",
+   "cause": "The service processor or BMC of a node of {cluster} runs a firmware release that the finding says has a known problem. The finding says: {detail}",
+   "impact": "High load on the management network can lead to an unplanned shutdown or fans running at full speed.",
+   "steps": [
+    "1. See the version each node runs: system service-processor show -fields fw-version",
+    "2. Read the corrective action in the finding for the release that fixes it. An ONTAP upgrade includes the firmware bundled with that release, and the update runs by itself when automatic updates are on (retried up to three times if it fails): see the setting with system service-processor image show",
+    "3. To update now, from a downloaded package or to the firmware bundled with the running ONTAP release: system service-processor image update -node <node> -package <package> (or -baseline true), one node at a time",
+    "4. Watch it: system service-processor image update-progress show",
+    "5. Confirm the new version and that the SP answers: system service-processor show -fields fw-version"
+   ],
+   "options": [
+    "Keep automatic update on: turning it off can leave an ONTAP release and SP firmware in a combination that is not qualified."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (the SP restarts; the node keeps serving)",
+    "window": "Any; one node at a time",
+    "rollback": "system service-processor image update -node <node> -baseline true"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/system-admin/methods-manage-sp-bmc-firmware-updates-concept.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-update.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-update-progress-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-show.html",
+    "https://docs.netapp.com/us-en/ontap/upgrade/reboot-sp-bmc.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.vscan-not-connected",
+   "match": "Virus scanner is not connected|Virus scan server .* is not connected",
+   "cause": "A Vscan server of an SVM on {cluster} is not connected. The finding says: {detail}",
+   "impact": "While no scan server is connected, files on the CIFS shares are not scanned, and where scanning is mandatory access can be refused.",
+   "steps": [
+    "1. See which connections are missing: vserver vscan connection-status show-not-connected ; vserver vscan connection-status show-all",
+    "2. See the scanner pool: vserver vscan scanner-pool show -vserver <svm> -instance. The server must be in the host name list, the privileged user the scan server connects with must be listed, and the pool must be active: vserver vscan scanner-pool apply-policy -vserver <svm> -scanner-pool <pool> -scanner-policy primary",
+    "3. Check that the scan server is running its connector service, can reach a LIF of the SVM and uses a name or address that is in the pool's list.",
+    "4. Confirm it connects: vserver vscan connection-status show-connected. Troubleshooting guidance for scan failures is on the linked page."
+   ],
+   "options": [
+    "Keep at least two scan servers per SVM so one failure does not leave the SVM unscanned."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "vserver vscan scanner-pool modify -vserver <svm> -scanner-pool <pool> -hostnames <previous list>"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/antivirus/commands-view-vscan-server-reference.html",
+    "https://docs.netapp.com/us-en/ontap/antivirus/troubleshoot-common-virus-scanning-issues-reference.html",
+    "https://docs.netapp.com/us-en/ontap/antivirus/apply-scanner-policy-pool-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-vscan-scanner-pool-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.ldap-session-security",
+   "match": "no LDAP security configured|LDAP security configured",
+   "cause": "An SVM on {cluster} has no signing or sealing on its LDAP connection. The finding says: {detail}",
+   "impact": "If the LDAP server requires signing (LDAP server integrity), the SVM fails to authenticate and ONTAP logs \"Strong authentication is required\".",
+   "steps": [
+    "1. See what the SVM uses: vserver services name-service ldap show -vserver <svm> ; vserver services name-service ldap client show -vserver <svm> -fields session-security,min-bind-level,use-start-tls",
+    "2. Check that the LDAP server supports it (signing and sealing use SASL with Kerberos), and decide sign or seal.",
+    "3. Set it on the client configuration: vserver services name-service ldap client modify -vserver <svm> -client-config <config> -session-security sign (or seal). To stop a bind falling back to anonymous or simple: -min-bind-level sasl",
+    "4. For SMB, set the same on the CIFS server side: vserver cifs security modify -vserver <svm> -session-security-for-ad-ldap sign (or seal)",
+    "5. Test with one SVM first and watch for the error: event log show -severity error"
+   ],
+   "options": [
+    "Channel binding is on by default from ONTAP 9.10.1 but is used only with Start-TLS or LDAPS and session security sign or seal."
+   ],
+   "ticket": {
+    "risk": "Medium (a wrong setting stops LDAP lookups for that SVM)",
+    "window": "Outside business hours, one SVM first",
+    "rollback": "vserver services name-service ldap client modify -vserver <svm> -client-config <config> -session-security none"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/smb-admin/enable-ldap-signing-sealing-task.html",
+    "https://docs.netapp.com/us-en/ontap/nfs-config/create-ldap-client-config-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-services-name-service-ldap-client-create.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-services-name-service-ldap-client-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-security-modify.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.boot-image-backup-newer",
+   "match": "Backup image on CF card is newer than the primary",
+   "cause": "The backup boot image on a node of {cluster} is a newer ONTAP release than the one it runs. The finding says: {detail}",
+   "impact": "If the node boots the backup image by accident, the newer release can upgrade the RAID labels and cause an unplanned, extended outage.",
+   "steps": [
+    "1. See the images on every node: system node image show -fields isdefault,iscurrent,version",
+    "2. Decide: either move the node to the newer release with a normal upgrade (the usual answer), or make the alternate image match the running release again by loading that release's package: system node image update -node <node> -package <package> -replace-package true",
+    "3. Confirm both images agree and the default is the one in use: system node image show -fields isdefault,iscurrent,version"
+   ],
+   "options": [
+    "An upgrade to the newer release in a planned window removes the mismatch without a downgrade."
+   ],
+   "ticket": {
+    "risk": "Low (the image) to Medium (an upgrade)",
+    "window": "Any for the image; planned window for an upgrade",
+    "rollback": "Load the former package into the alternate image"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-image-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-image-update.html",
+    "https://docs.netapp.com/us-en/ontap/upgrade/download-software-image.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.cluster-isl-down",
+   "match": "Redundant cluster switch is missing|Inter Switch Links \\(ISL\\)",
+   "cause": "An inter-switch link between the cluster switches of {cluster} is not connected. The finding says: {detail}",
+   "impact": "Without the link the two cluster switches are not joined, so redundancy is lost if a node takes over or a path fails.",
+   "steps": [
+    "1. See the alert and the switch and port it names: system health alert show -monitor cluster-switch -instance",
+    "2. See the switches: system switch ethernet show ; network device-discovery show -protocol cdp",
+    "3. At the switch, check the ISL ports: link state, the cable at both ends, and that the transceiver is present and seated. Replace the cable or transceiver if the link does not come up.",
+    "4. If it fails only after a switch reboot or upgrade, check the reference configuration file and software on both switches against the supported versions.",
+    "5. Confirm the alert clears: system health alert show -monitor cluster-switch"
+   ],
+   "options": [
+    "A port channel shows each member; check them one by one."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (the cluster runs on the other path while you work)",
+    "window": "Any; one switch at a time",
+    "rollback": "Put the previous cable back"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Switch_Health_degraded_for_cluster__partner_switch_interface_reporting_SFP_not_present",
+    "https://kb.netapp.com/on-prem/Switches/Cisco-KBs/Cisco_cluster_switch_ISL_ports_down",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-device-discovery-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.cluster-switch-software-bug",
+   "match": "Buffer Wedge|vulnerable to bug CSCv",
+   "cause": "The cluster switches of {cluster} run software with a known bug. The finding says: {detail}",
+   "impact": "A cluster outage can result.",
+   "steps": [
+    "1. See the switches: system switch ethernet show",
+    "2. Read the corrective action in the finding for the switch software release that fixes it, and confirm that release and its reference configuration file are supported for your ONTAP release in NetApp's compatibility matrix for cluster and management switches.",
+    "3. Upgrade one switch at a time with NetApp's procedure for the model (the linked pages: prepare, install or upgrade the switch software, then the reference configuration file). Keep the LIFs on the other switch meanwhile: network interface modify -vserver Cluster -lif * -auto-revert false",
+    "4. After each switch, check the cluster network before the next: network port show -ipspace Cluster ; network interface show -vserver Cluster -is-home false ; cluster ping-cluster -node <node>",
+    "5. When both are done: network interface modify -vserver Cluster -lif * -auto-revert true ; system switch ethernet show"
+   ],
+   "options": [
+    "Do the second switch only after the first has run cleanly."
+   ],
+   "ticket": {
+    "risk": "Medium (one cluster path is down during each upgrade)",
+    "window": "Maintenance window",
+    "rollback": "Reinstall the former switch software and configuration file"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-cisco-9336c-fx2/install-nxos-software-9336c-cluster.html",
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-cisco-9336c-fx2/upgrade-rcf-software-9336c-cluster.html",
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-cisco-9336c-fx2/configure-software-overview-9336c-cluster.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-ping-cluster.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.syncmirror-resync-ios",
+   "match": "num_concurrent_ios_per_rg",
+   "cause": "SyncMirror resynchronisation on a node of {cluster} runs with fewer concurrent I/Os than recommended. The finding says: {detail}",
+   "impact": "After a plex failure or when a SyncMirror relationship is set up, the resynchronisation can run slowly and the mirror stays unprotected longer.",
+   "steps": [
+    "1. See the value: storage raid-options show -node <node> -name raid.resync.num_concurrent_ios_per_rg",
+    "2. Use the value the finding or NetApp gives for the platform. Change it: storage raid-options modify -node <node> -name raid.resync.num_concurrent_ios_per_rg -value <recommended>",
+    "3. Do not change it while a level-0 resynchronisation is running, because that can restart it. On hybrid aggregates with FSAS drives and SSDs the setting has little effect.",
+    "4. Confirm: storage raid-options show -node <node> -name raid.resync.num_concurrent_ios_per_rg"
+   ],
+   "options": [
+    "Check the value again after an upgrade: NetApp describes a case where it was set back to the default on AFF systems."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any, with no resynchronisation running",
+    "rollback": "storage raid-options modify -node <node> -name raid.resync.num_concurrent_ios_per_rg -value <previous value>"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/mc/MC-KBs/SyncMirror_resync_speed_setting_-_Active_IQ_Wellness_Risk",
+    "https://kb.netapp.com/on-prem/ontap/mc/MC-KBs/SyncMirror_resync_of_Hybrid_Aggregate_with_FSAS_drives_and_SSDs_is_slow",
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Protection_and_Security/MetroCluster/Level-0_RAID_resync_restarts_unexpectedly",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-raid-options-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-raid-options-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.aiqum-upgrade",
+   "match": "AIQUM .* susceptible|connection to an AIQUM instance",
+   "cause": "{cluster} is managed by an Active IQ Unified Manager instance whose version is exposed to a problem with its database. The finding says: {detail}",
+   "impact": "Access to the Unified Manager instance can be denied, which cuts the use of the system tools that depend on it.",
+   "steps": [
+    "1. Find the instance named in the finding and its version and platform (Linux, Windows or virtual appliance).",
+    "2. Check the supported upgrade path: an upgrade can only go within the next two releases, so an old instance needs intermediate steps.",
+    "3. Take a backup or VM snapshot first and check the interoperability matrix.",
+    "4. Upgrade with NetApp's procedure for the platform (the linked pages). The upgrade replaces the MySQL component itself when it is older than the version the release needs; do not upgrade MySQL on its own.",
+    "5. Confirm the instance runs the new version, the clusters are listed as discovered, and the finding clears at the next Active IQ cycle."
+   ],
+   "options": [
+    "An instance on Linux with a newer MySQL than the affected one is not exposed, as the finding says."
+   ],
+   "ticket": {
+    "risk": "Medium",
+    "window": "Planned window; the instance is unavailable during the upgrade",
+    "rollback": "Restore the backup or the VM snapshot"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/active-iq-unified-manager/install-linux/task_upgrade_unified_manager.html",
+    "https://docs.netapp.com/us-en/active-iq-unified-manager/install-windows/task_upgrade_to_unified_manager_on_microsoft_windows.html",
+    "https://docs.netapp.com/us-en/active-iq-unified-manager/install-vapp/task_upgrade_unified_manager_virtual_appliance_vapp.html",
+    "https://kb.netapp.com/data-mgmt/AIQUM/AIQUM_Kbs/How_to_upgrade_Active_IQ_Unified_Manager"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.sas-stack-depth",
+   "match": "Stack depth exceeds recommended limit",
+   "cause": "A stack of all-SSD shelves on {cluster} has more shelves than recommended. The finding says: {detail}",
+   "impact": "A stack longer than the recommended number of shelves can cost performance, so the best performance may not be reached.",
+   "steps": [
+    "1. See the stacks and their shelves: storage shelf show -fields stack-id,shelf,module-type",
+    "2. Plan the stacks so that none has more shelves than the finding names (four for an all-SSD stack). It means recabling: moving shelves to another stack or port pair.",
+    "3. Follow NetApp's hot-remove and hot-add procedures for the shelf type, one shelf at a time, and the cabling rules (multipath HA or quad-path, primary paths to the first shelf, secondary paths to the last): the linked pages.",
+    "4. After each change check that every disk still has all its paths: storage disk show -fields shelf,bay ; system health subsystem show",
+    "5. Confirm no stack is longer than the limit: storage shelf show -fields stack-id"
+   ],
+   "options": [
+    "If the stack cannot be changed, record it and keep the workload in mind: the effect is a possible loss of peak performance, not a fault."
+   ],
+   "ticket": {
+    "risk": "Medium to High (shelves are hot-removed and re-added; paths are down one at a time)",
+    "window": "Maintenance window with NetApp's procedure open",
+    "rollback": "Recable to the former layout"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/install-cabling-rules.html",
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/install-hot-add-shelf.html",
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/hot-remove-shelf.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-subsystem-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.iom12-mpha-cabling",
+   "match": "MPHA cabling for IOMN shelf|MPHA Cabling",
+   "cause": "An IOM12 shelf stack on {cluster} with multipath HA cabling is not cabled in the order NetApp gives. The finding says: {detail}",
+   "impact": "Nothing is broken, but the cabling rule exists so that adding a shelf or servicing one later does not lead to mistakes.",
+   "steps": [
+    "1. See the cabling as ONTAP sees it: storage shelf port show ; storage path show",
+    "2. Check the stack against the rule: with multipath HA only, ports 1 and 3 are populated first; ports 2 and 4 are for quad-path cabling.",
+    "3. If a port pair is used the wrong way round, recable one connection at a time with NetApp's cabling rules open, and check the paths after each: storage path show",
+    "4. Confirm every disk has two paths and the stack is healthy: storage disk show -fields shelf,bay ; system health subsystem show"
+   ],
+   "options": [
+    "Leave a working stack as it is and record the deviation; correct it when the stack is next changed."
+   ],
+   "ticket": {
+    "risk": "Low (documentation) to Medium (recabling)",
+    "window": "Maintenance window for any recabling",
+    "rollback": "Recable to the former layout"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/install-cabling-rules.html",
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/install-cabling-worksheets-how-to-read-multipath.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-port-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-path-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-subsystem-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.titanium-psu",
+   "match": "Upgrade to titanium power supply|Titanium PSUs",
+   "cause": "The controllers of {cluster} can use Titanium-efficiency power supplies and do not have them. The finding says: {detail}",
+   "impact": "Titanium units waste less power, so they lower power use and heat; the efficiency standard for certain storage equipment now asks for Titanium.",
+   "steps": [
+    "1. Check the power supplies the controller has and their state: system node environment sensors show -node <node> ; system health subsystem show",
+    "2. Order the Titanium power supplies for the platform. All supplies in one chassis must have the same efficiency and input type: do not mix them.",
+    "3. Replace them one at a time with the hot-swap procedure for the platform (the linked pages): no shutdown is needed, and the new unit goes in within two minutes of removing the old one.",
+    "4. After each swap confirm the supply shows normal and the status light is green before the next: system health subsystem show ; system node environment sensors show -node <node>"
+   ],
+   "options": [
+    "Do it with the next hardware visit or when a supply fails anyway."
+   ],
+   "ticket": {
+    "risk": "Low (hot-swap, redundant supplies)",
+    "window": "Any; one supply at a time",
+    "rollback": "Refit the former supply"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/How_to_determine_1600W_PSU_power_efficiency",
+    "https://docs.netapp.com/us-en/ontap-systems/a800/power-supply-replace.html",
+    "https://docs.netapp.com/us-en/ontap-systems/a70-90/power-supply-replace.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-environment-sensors-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-subsystem-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.lun-reporting-nodes",
+   "match": "LUN is not being reported from its home or partner node",
+   "cause": "A mapped LUN on {cluster} is not reported by the node that owns it and that node's HA partner. The finding says: {detail}",
+   "impact": "Hosts get no optimised path to the LUN: with selective LUN map, a LUN is visible only through the nodes in its reporting-nodes list, so after a move the paths can be missing or non-optimised.",
+   "steps": [
+    "1. See the list for the LUN: lun mapping show -vserver <svm> -path <lun path> -fields reporting-nodes",
+    "2. Add the owner and its partner: lun mapping add-reporting-nodes -vserver <svm> -path <lun path> -igroup <igroup> -local-nodes true. A node with no iSCSI or FC LIF for the SVM cannot serve paths: create one first.",
+    "3. Rescan the host so the new paths are found, and check the multipath view on the host.",
+    "4. After a volume move, remove nodes that no longer own it: lun mapping remove-reporting-nodes -vserver <svm> -path <lun path> -igroup <igroup> -remote-nodes true",
+    "5. Confirm: lun mapping show -vserver <svm> -path <lun path> -fields reporting-nodes"
+   ],
+   "options": [
+    "Do it for every LUN of a volume after the volume is moved."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "lun mapping remove-reporting-nodes -vserver <svm> -path <lun path> -igroup <igroup> -remote-nodes true"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/lun-mapping-add-reporting-nodes.html",
+    "https://docs.netapp.com/us-en/ontap/san-admin/selective-lun-map-concept.html",
+    "https://docs.netapp.com/us-en/ontap-system-manager-classic/volume-move/task_verifying_lun_reporting_nodes_after_moving_volume.html",
+    "https://docs.netapp.com/us-en/ontap-cli/lun-mapping-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.fpolicy-varonis",
+   "match": "Varonis Fpolicy Best Practice",
+   "cause": "FPolicy for a Varonis server on {cluster} is not set as NetApp's article for Varonis recommends. The finding says: {detail}",
+   "impact": "A small send buffer, a long abort timeout or unneeded events add latency for users when the collector is slow, and a policy left on during upgrades or large migrations can throttle clients.",
+   "steps": [
+    "1. See the engine and policy: vserver fpolicy policy external-engine show -vserver <svm> -instance ; vserver fpolicy policy show -vserver <svm>",
+    "2. Set the send buffer to the value in the article: vserver fpolicy policy external-engine modify -vserver <svm> -engine-name <engine> -send-buffer-size 7895160. Disable the policy before changing an engine (vserver fpolicy disable) and enable it again afterwards.",
+    "3. Lower the request abort timeout (advanced privilege; the article gives about 5 seconds) so a slow collector does not hold clients: vserver fpolicy policy external-engine modify -vserver <svm> -engine-name <engine> -reqs-abort-timeout 5s",
+    "4. Leave out the first-read and first-write events that Varonis does not need: vserver fpolicy policy event modify -vserver <svm> -event-name <event> -filters <the filters without first-read and first-write>",
+    "5. Disable FPolicy during large data migrations and ONTAP upgrades, and run an ONTAP release with the fixes for FPolicy throttling.",
+    "6. Confirm the engine is connected: vserver fpolicy show-engine -vserver <svm>"
+   ],
+   "options": [
+    "Other FPolicy vendors give other values (a 1 MB send buffer, a 10 second timeout): follow the vendor of your policy."
+   ],
+   "ticket": {
+    "risk": "Medium (the policy is disabled while the engine changes)",
+    "window": "Outside business hours",
+    "rollback": "Set the former values with the same modify commands"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-KBs/Varonis_Fpolicy_Best_Practice_and_Recommendations",
+    "https://docs.netapp.com/us-en/ontap/nas-audit/requirements-best-practices-fpolicy-concept.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-policy-external-engine-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-policy-event-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-show-engine.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.compression-after-migration",
+   "match": "Incorrect compression algorithm setting when migrating|lzrw1a compression algorithm",
+   "cause": "Volumes on {cluster} that were migrated from another system still use the compression algorithm of the old system. The finding says: {detail}",
+   "impact": "Reads of those volumes can show higher latency after the migration because the data has to be decompressed with the old algorithm.",
+   "steps": [
+    "1. List the volumes and their efficiency settings: volume efficiency show -vserver <svm> -volume <volume> -instance",
+    "2. The knowledge base article \"High read latency seen after upgrading from AFF-A400 controller\" describes the cause and the correction; follow it for the volumes named in the finding (the linked page).",
+    "3. After a change, compare the read latency of the volume before and after: statistics volume show -vserver <svm> -volume <volume>",
+    "4. If latency stays high, open a case with the volume list and the latency figures."
+   ],
+   "options": [
+    "Plan the change for a period of low load: rewriting compressed data uses CPU and I/O."
+   ],
+   "ticket": {
+    "risk": "Low to Medium",
+    "window": "Low I/O period",
+    "rollback": "Per the knowledge base article"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/Perf/Perf-KBs/High_read_latency_seen_after_upgrading_from_AFF-A400_controller",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/statistics-volume-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.drive-renewal-limits",
+   "match": "non-EOS drive models that are subject to renewal",
+   "cause": "Drives of {cluster} are of models for which support renewals may be declined or limited. The finding says: {detail}",
+   "impact": "When the system reaches about eight years of age, requests to renew support for it could be refused or granted for a shorter period, so the data would sit on hardware that may lose support.",
+   "steps": [
+    "1. List the drives of those models and where they are: storage disk show -model <model> -fields shelf,bay,container-type",
+    "2. See the age and contract dates of the system in the Contracts and Lifecycle view, and plan the replacement or the move of the data before support could lapse.",
+    "3. Add capacity on newer hardware and move the volumes: volume move start -vserver <svm> -volume <volume> -destination-aggregate <aggregate>",
+    "4. Raise the renewal with your NetApp account team early."
+   ],
+   "options": [
+    "Keep spares of the drive models until the replacement is complete."
+   ],
+   "ticket": {
+    "risk": "Medium (a hardware refresh)",
+    "window": "Planned project; volume moves run online",
+    "rollback": "Volume moves can be cut over back while the old aggregate exists"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-move-start.html",
+    "https://docs.netapp.com/us-en/ontap-systems/eoa-hardware.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.false-nvram-messages",
+   "match": "false NVRAM messages",
+   "cause": "A system of {cluster} may log NVRAM warnings that the finding says are not real. The finding says: {detail}",
+   "impact": "The warnings do not affect operation, but they hide real ones and trigger alerts.",
+   "steps": [
+    "1. See the messages and the NVRAM state: event log show -severity warning ; system node environment sensors show -node <node>",
+    "2. Confirm the battery and the NVRAM report normal: system health subsystem show",
+    "3. If everything is normal, the messages can be ignored, as the finding says. Read the corrective action in the finding for the release that removes them and plan the upgrade with the next one.",
+    "4. If a sensor reports a real fault, treat it as a hardware fault and open a case."
+   ],
+   "options": [
+    "Keep the finding acknowledged until the upgrade, so real NVRAM alerts are not lost among the false ones."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no change on the system",
+    "rollback": "Not applicable"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-environment-sensors-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-subsystem-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.shelf-module-firmware-bug",
+   "match": "NSM100 modules installed which are running firmware|CFBRIDGE-\\d+|NSN modules report software watchd",
+   "cause": "The NSM shelf modules of {cluster} run a firmware release that the finding says has a known problem. The finding says: {detail}",
+   "impact": "A multiple-disk panic during a drive failure can cause an unplanned outage of the HA pair.",
+   "steps": [
+    "1. See the module firmware of every shelf: storage shelf show -module",
+    "2. Read the corrective action in the finding for the firmware release that fixes it.",
+    "3. Shelf firmware is updated with the ONTAP upgrade and, from ONTAP 9.10.1, automatically in the background when automatic updates are on, without a service interruption. Check what is running: storage shelf firmware show-update-status",
+    "4. To update shelves now (advanced privilege): set -privilege advanced ; storage shelf firmware update -module-type nsm100. A new module with older firmware is updated by itself within about 30 minutes.",
+    "5. Confirm both modules of every shelf show the same release: storage shelf show -module"
+   ],
+   "options": [
+    "If an update does not finish, a second attempt can be refused because one is in progress; see the knowledge base article for a stuck NSM100 update."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Low I/O period; no outage",
+    "rollback": "Shelf module firmware is not rolled back; keep the earlier package"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-firmware-update.html",
+    "https://docs.netapp.com/us-en/ontap/update/enable-automatic-updates-task.html",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Module_firmware_upgrade_stuck_on_NS224_shelf",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Does_the_automatic_shelf_firmware_update_of_the_shelf_affect_the_service",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html"
    ],
    "status": "approved",
    "family": "ontap",

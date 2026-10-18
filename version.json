@@ -1,8 +1,8 @@
 {
-  "version": "5.6.381",
+  "version": "5.6.382",
   "major": 5,
   "minor": 6,
-  "patch": 381,
+  "patch": 382,
   "date": "2026-10-18",
-  "notes": "The Run now button and status of the upkeep card use a route the server handles"
+  "notes": "21 more verified procedures (137), coverage 99.2%"
 }

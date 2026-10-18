@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.381";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.382";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.382",
+    date: "2026-10-18",
+    title: "21 more procedures",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Twenty-one more remediation procedures (137 in total), each written from NetApp's public documentation and checked command by command against the ONTAP command reference: drive assignment and population of DS460C shelves, shelf module firmware, cluster switch end of availability, ISL links and switch software, service processor firmware and certificates, Vscan servers, LDAP signing and sealing, boot image mismatch, SyncMirror resynchronisation, Unified Manager upgrades, SAS stack depth and cabling, Titanium power supplies, LUN reporting nodes, the FPolicy settings for Varonis, compression after a migration, drive renewal limits and false NVRAM messages. Findings whose corrective action is an upgrade (pre-release releases, node shutdown, Intel NIC bugs) share the upgrade group. Coverage of the large test fleet is 99.2%.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.381",
     date: "2026-10-18",
