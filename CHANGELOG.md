@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.389 (2026-10-18)
+
+### Fixed
+- Customer Success Plan: the opening sentence and the customer line read correctly when the scope is the whole estate.
+
 ## 5.6.388 (2026-10-18)
 
 ### Added

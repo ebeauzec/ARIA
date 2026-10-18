@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.388";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.389";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.389",
+    date: "2026-10-18",
+    title: "Plan wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Customer Success Plan: the opening sentence and the customer line read correctly when the scope is the whole estate.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.388",
     date: "2026-10-18",
@@ -28744,6 +28759,7 @@ function _cspFrontText(c) {
   const today = _spDay(0), review = _spDay(90);
   const objs = _cspDraftObjectives(sys, c.scopeTitle), shown = objs.slice(0, 6), cust = c.scopeTitle.replace(/^(Customer|Watchlist|Custom Group|System):\s*/, '');
   const expired = (c.expiringContracts._expired || []).length, expiring = c.expiringContracts.length;
+  const allScope = /^all (systems|customers)$/i.test(cust), subj = allScope ? 'The environment in scope' : cust;
   const sc = [
     ['AutoSupport reporting (last 7 days)', `${c.asupCompliant}/${c.systemCount} (${pct(c.asupCompliant, c.systemCount)}%)`, '100%'],
     ['Support contract coverage', `${c.contractActive}/${c.systemCount} (${pct(c.contractActive, c.systemCount)}%)`, '100%'],
@@ -28759,7 +28775,7 @@ function _cspFrontText(c) {
   L.push('================================================================================');
   L.push('');
   L.push('DOCUMENT CONTROL');
-  L.push(`  Customer:            ${cust}`);
+  L.push(`  Customer:            ${allScope ? 'All customers in scope' : cust}`);
   L.push(`  Plan version:        1.0, draft for agreement with the customer`);
   L.push(`  Plan date:           ${today}`);
   L.push(`  Plan period:         90 days, to ${review}, then renewed quarterly`);
@@ -28779,7 +28795,7 @@ function _cspFrontText(c) {
   L.push('--------------------------------------------------------------------------------');
   L.push('1. EXECUTIVE SUMMARY');
   L.push('--------------------------------------------------------------------------------');
-  L.push(`${cust} runs ${_dfScopeCountText(sys)}. Account health is ${c.allRisks.length > 0 ? 'in a warning state and needs action' : 'good'}: ${formatHealthScoreText(sys)}, calculated from the findings, support, lifecycle and capacity data collected from Active IQ. Active IQ reports ${c.critCount} critical, ${c.highCount} high and ${c.medCount} medium findings.`);
+  L.push(`${subj} ${allScope ? 'comprises' : 'runs'} ${_dfScopeCountText(sys)}. Account health is ${c.allRisks.length > 0 ? 'in a warning state and needs action' : 'good'}: ${formatHealthScoreText(sys)}, calculated from the findings, support, lifecycle and capacity data collected from Active IQ. Active IQ reports ${c.critCount} critical, ${c.highCount} high and ${c.medCount} medium findings.`);
   L.push('');
   L.push('WHAT THIS PLAN SETS OUT TO ACHIEVE');
   const goals = [];
