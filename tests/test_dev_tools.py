@@ -91,6 +91,20 @@ class MaintenanceTests(unittest.TestCase):
             self.assertIn('INSTRUCTION', txt)
             self.assertIn('Sweep: started in the background.', txt)
 
+    def test_the_portal_check_runs_once_a_week(self):
+        from datetime import datetime, timedelta, timezone
+        with tempfile.TemporaryDirectory() as d:
+            calls = []
+            t0 = datetime(2026, 10, 18, tzinfo=timezone.utc)
+            self.assertIn('0 address', maintenance.portal_check(d, verify=lambda: calls.append(1) or [], now=t0))
+            self.assertIn('skipped', maintenance.portal_check(d, verify=lambda: calls.append(1) or [], now=t0 + timedelta(days=6)))
+            self.assertEqual(len(calls), 1)
+            note = maintenance.portal_check(d, verify=lambda: calls.append(1) or ['https://example.test/gone'], now=t0 + timedelta(days=7))
+            self.assertEqual(len(calls), 2)
+            self.assertIn('1 address', note)
+            self.assertIn('gone', maintenance.report(d))
+            self.assertIn('1 address', maintenance.portal_check(d, force=True, verify=lambda: ['https://example.test/gone'], now=t0 + timedelta(days=8)))
+
     def test_an_empty_queue_says_there_is_nothing_to_do(self):
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, 'data'))

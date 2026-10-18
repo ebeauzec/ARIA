@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.379 (2026-10-18)
+
+### Added
+- The maintenance routine now includes a weekly link check.
+
 ## 5.6.378 (2026-10-18)
 
 ### Fixed

@@ -9,6 +9,9 @@ What a session start does (nothing here needs an AI; the AI-written part is what
   1. Starts, detached, `_background`: the reference updater over ALL its sources (release lists, advisories, end-of-availability, what's-new pages, and the NetApp
      pages every playbook was written from), then, when Playwright is installed, a headless load of the fleet that records which findings have no procedure.
      A sweep that started less than 45 minutes ago is not started twice.
+  1b. Once a week (not more often, on any workstation sharing the data folder) re-checks that NetApp's public documentation still publishes each verified
+     address ARIA may carry (tools/dev/verify_portal_links.py); an address NetApp stopped publishing is removed from tools/public_portal_links.json and the report
+     says where ARIA still uses it, so the commit guard does not surprise anyone later.
   2. Prints what is waiting: the open review items by kind, the procedure coverage and the largest gaps, drafts that did not pass the checks, library entries not yet absorbed.
   3. Prints the standing instruction for the session (the handoff notes, "Session start"): work the queue before other work.
 
@@ -28,13 +31,14 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
 LOCK_MINUTES = 45
+PORTAL_DAYS = 7
 
 
 def _paths(root):
     d = os.path.join(root, 'data')
     return {'data': d, 'dev': os.path.join(d, 'dev'), 'lock': os.path.join(d, 'dev', 'maintenance.lock'), 'status': os.path.join(d, 'dev', 'maintenance_status.json'),
             'log': os.path.join(d, 'dev', 'maintenance.log'), 'queue': os.path.join(d, 'library_update_queue.json'), 'state': os.path.join(d, 'library_update_state.json'),
-            'gaps': os.path.join(d, 'playbook_gaps.json')}
+            'gaps': os.path.join(d, 'playbook_gaps.json'), 'portal': os.path.join(d, 'dev', 'portal_links_check.json')}
 
 
 def _jload(path):
@@ -54,6 +58,38 @@ def _age(iso):
     except (ValueError, TypeError):
         return 'never'
     return 'just now' if s < 90 else f'{int(s // 60)} min ago' if s < 5400 else f'{int(s // 3600)} h ago' if s < 172800 else f'{int(s // 86400)} days ago'
+
+
+def portal_check(root=ROOT, force=False, verify=None, now=None):
+    """Once a week: are the verified addresses ARIA may carry still published on NetApp's public pages? Returns a sentence.
+    `verify` is the function that does the check (verify_portal_links.verify); it returns the addresses that are no longer published."""
+    p = _paths(root)
+    now = now or datetime.now(timezone.utc)
+    st = _jload(p['portal'])
+    try:
+        last = datetime.fromisoformat(str(st.get('lastRun')).replace('Z', '+00:00'))
+        if last.tzinfo is None:
+            last = last.replace(tzinfo=timezone.utc)
+        if not force and (now - last).days < PORTAL_DAYS:
+            return f"skipped: checked {_age(st['lastRun'])}, next after {PORTAL_DAYS} days"
+    except (ValueError, TypeError):
+        pass
+    if verify is None:
+        import verify_portal_links as vpl
+        verify = lambda: vpl.verify(log=lambda *_a, **_k: None)
+    dropped = list(verify() or [])
+    used = []
+    for u in dropped:
+        tail = u.split('mysupport.netapp.com', 1)[-1] or u
+        try:
+            r = subprocess.run(['git', 'grep', '-l', '-F', tail, '--', ':!tools/public_portal_links.json', ':!tests'], cwd=root, capture_output=True, text=True, timeout=60)
+            used.extend(x for x in r.stdout.split() if x not in used)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    os.makedirs(p['dev'], exist_ok=True)
+    with open(p['portal'], 'w', encoding='utf-8') as fh:
+        json.dump({'lastRun': now.isoformat(), 'removed': dropped, 'stillUsedIn': used}, fh, indent=1)
+    return f"{len(dropped)} address(es) no longer published" + (' (' + ', '.join(dropped[:3]) + '; still used in: ' + (', '.join(used) or 'nowhere') + ')' if dropped else '')
 
 
 def start_background(root=ROOT):
@@ -139,6 +175,7 @@ def background(root=ROOT):
     step('approve the drafts that pass the checks', promote)
     step('verify playbook commands against the NetApp command reference', verify)
     step('procedure coverage record (headless)', record)
+    step('verified links still published by NetApp (weekly)', lambda: portal_check(root))
     st['finishedAt'] = datetime.now(timezone.utc).isoformat()
     save()
     try:
@@ -192,6 +229,10 @@ def report(root=ROOT, started_note=None):
             out.append(f"  INVALID playbook {x['id']}: {x['problems'][0]}")
     except Exception as e:
         out.append(f'Procedures: could not read ({e}).')
+    pc = _jload(p['portal'])
+    if pc.get('removed'):
+        out.append('VERIFIED LINKS NetApp no longer publishes (removed from tools/public_portal_links.json): ' + ', '.join(pc['removed'][:4])
+                   + ('; still used in ' + ', '.join(pc.get('stillUsedIn') or []) + ': replace them with neutral wording, then commit the list' if pc.get('stillUsedIn') else '; not used anywhere: commit the list'))
     try:
         import sync_library as _sl
         if _sl.behind():
@@ -206,7 +247,7 @@ def report(root=ROOT, started_note=None):
             out.append(f'Library entries not yet absorbed: {n} (python tools/library_manager.py --unharvested).')
     except Exception:
         pass
-    work = bool(by) or (not gaps.get('pct') is None and bool(gaps.get('gaps')))
+    work = bool(by) or (not gaps.get('pct') is None and bool(gaps.get('gaps'))) or bool(pc.get('removed'))
     out.append('')
     if work:
         out.append("INSTRUCTION (the handoff notes, 'Session start'): before other work, unless the user's first message is urgent, work this queue: (1) library items and new releases/advisories: "
