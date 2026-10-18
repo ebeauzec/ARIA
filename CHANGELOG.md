@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.365 (2026-10-18)
+
+### Fixed
+- The contents list of Word documents no longer shows leading symbols (the arrow before 'Security Remediation Guides') and reads an arrow as 'to' ('ONTAP/OS Upgrade: 9.8P21 to 9.12.1P20').
+- Executive Risk Assessment: systems with exactly the same critical and high NetApp findings are written once ('SYSTEMS (47): ...') with the findings under them, not once per system.
+- The closing note of a procedure ('Every command in these steps was checked against NetApp's ONTAP command reference ...') is shown once per document, without a release number, instead of after every procedure (755 times in the generated set, now 121).
+
 ## 5.6.364 (2026-10-18)
 
 ### Fixed

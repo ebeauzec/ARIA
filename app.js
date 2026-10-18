@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.364";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.365";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.365",
+    date: "2026-10-18",
+    title: "Contents symbols, grouped systems, one command note",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The contents list of Word documents no longer shows leading symbols (the arrow before 'Security Remediation Guides') and reads an arrow as 'to' ('ONTAP/OS Upgrade: 9.8P21 to 9.12.1P20').",
+          "Executive Risk Assessment: systems with exactly the same critical and high NetApp findings are written once ('SYSTEMS (47): ...') with the findings under them, not once per system.",
+          "The closing note of a procedure ('Every command in these steps was checked against NetApp's ONTAP command reference ...') is shown once per document, without a release number, instead of after every procedure (755 times in the generated set, now 121).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.364",
     date: "2026-10-18",
@@ -21659,6 +21676,21 @@ function _dfCriticalHighNonCveIssues(sys) {
 // Fleet-level rollup of _dfCriticalHighNonCveIssues() -- mirrors
 // _dfCriticalHighFixFloorSummary()'s shape (rows + a total) but with no
 // version/CQV angle, since there's no single version to conflict-check here.
+// Systems that have exactly the same findings are written once ("SYSTEMS (47): a, b, c ...") with the findings under them, not once per system.
+// rows: [{ systemName, customerName, items }]; itemText makes the line of one finding. Used by text documents.
+function _dfGroupSameItems(rows, itemText) {
+  const groups = new Map();
+  rows.forEach(r => {
+    const lines = r.items.map(itemText), key = lines.slice().sort().join('\u0001');
+    let g = groups.get(key); if (!g) { g = { lines, rows: [] }; groups.set(key, g); }
+    g.rows.push(r);
+  });
+  return [...groups.values()].map(g => {
+    const cust = [...new Set(g.rows.map(r => r.customerName).filter(Boolean))];
+    const label = g.rows.length === 1 ? `  SYSTEM: ${g.rows[0].systemName}` : `  SYSTEMS (${g.rows.length}): ${g.rows.map(r => r.systemName).join(', ')}`;
+    return label + (cust.length === 1 ? ` (${cust[0]})` : '') + '\n' + g.lines.map(l => `    - ${l}`).join('\n');
+  }).join('\n');
+}
 function _dfCriticalHighNonCveIssuesSummary(systems) {
   // one row per cluster, grid or array: an issue on every node is listed once, one on only some nodes names them
   const byUnit = new Map();
@@ -32329,8 +32361,7 @@ ${(() => { const nc = _dfCriticalHighNonCveIssuesSummary(targetSystems); if (!nc
   ${_dfPlural(nc.rows.length, 'system')} with ${_dfPlural(nc.totalCount, 'critical/high finding')} that are NOT CVEs (hardware, firmware, lifecycle, configuration, capacity). Unlike the CVE-based Security Fix Floor above, these do not reduce to a single required software version per finding -- the fix varies per finding (drive/shelf/BMC firmware, a config change, a hardware refresh) and some findings describe a version to avoid rather than one that fixes the issue, so each finding is listed for individual review below.
 ${parity ? `  Cross-Site Version Parity Recommendation: to maintain a consistent baseline across every site for this customer (meeting or exceeding each affected system's own Active IQ recommendation), all systems should match at --
 ${parity.results.map(r => `    ${r.label}: ${r.version} (highest of Active IQ's recommended releases, driven by: ${r.driverSystems.join(', ')}; the minimum that clears each system's findings is the Security Fix Floor above)`).join('\n')}` : ''}
-${nc.rows.map(r => `  SYSTEM: ${r.systemName}${r.customerName ? ` (${r.customerName})` : ''}
-${r.items.map(it => `    - [${it.severity.toUpperCase()}/${it.category}] ${it.description}`).join('\n')}`).join('\n')}
+${_dfGroupSameItems(nc.rows, it => `[${it.severity.toUpperCase()}/${it.category}] ${it.description}`)}
 `; })()}
 
 ${(() => { const hs = _dfSystemHealthScores(targetSystems); if (!hs) return ''; return `ACTIVE IQ PER-SYSTEM HEALTH SCORES
@@ -40517,7 +40548,7 @@ const _DX_TOPICS = [
   ['Estate and platform', /estate|environment|inventory|svm|network|monitor|reliab|autosupport|asup|storagegrid|e-series|platform|grid|tenant|bucket|node|roster|systems?\b|site|logistics|as-built|recent activity/i],
 ];
 // Entry text for the contents: section numbers are not shown (the contents is a list of names grouped by subject); a flat list of lettered documents keeps its letters.
-function _dxTocText(b, flat) { let t = String(_dxHeadText(b.text)).replace(/\s+\d+ KB refs?\s*$/i, ''); if (!flat) t = t.replace(/^\d+[A-Za-z]?\.\s+/, ''); return t || String(_dxHeadText(b.text)); }
+function _dxTocText(b, flat) { let t = String(_dxHeadText(b.text)).replace(/^[^A-Za-z0-9[(]+/, '').replace(/\s*[→➔➜⇒]\s*/g, ' to ').replace(/\s+\d+ KB refs?\s*$/i, ''); if (!flat) t = t.replace(/^\d+[A-Za-z]?\.\s+/, ''); return t || String(_dxHeadText(b.text)); }
 function _dxTopicOf(text) {
   const t = String(text || '');
   for (const [name, re] of _DX_TOPICS) if (re.test(t)) return name;
@@ -40970,9 +41001,20 @@ function _dfTidyLists(text) {
     });
   }).join('\n');
 }
+// The closing note of a procedure ("Every command in these steps was checked against NetApp's ONTAP command reference ...") is the same in every procedure:
+// it is kept the first time in a document, without a release number, and dropped where it repeats.
+const _DF_PROC_NOTE = /^\s*(?:[-*]\s+)?(?:Every command in these steps was checked|Every menu path in these steps was checked|Syntax is from the ONTAP 9 command reference|Menu paths and commands follow NetApp's documentation)/;
+function _dfDedupeNotes(text) {
+  const seen = new Set();
+  return String(text).split('\n').filter(l => {
+    const m = _DF_PROC_NOTE.exec(l); if (!m) return true;
+    const k = m[0].trim().replace(/^[-*]\s+/, ''); if (seen.has(k)) return false;
+    seen.add(k); return true;
+  }).map(l => _DF_PROC_NOTE.test(l) ? l.replace(/ for \d+(?:\.\d+)+(?:P\d+)?(?= with the command's help|, and run changes|\.| before running)/g, '') : l).join('\n');
+}
 function _dfUnbrand(text) {
   if (typeof text !== 'string') return text;
-  let t = _dfMarketingNames(_dfTidyLists(_dfCompliance(text)));
+  let t = _dfMarketingNames(_dfDedupeNotes(_dfTidyLists(_dfCompliance(text))));
   if (!/ARIA|AIQ Advisor|\b(?:this|the) tool\b/.test(t)) return t;
   _DF_UNBRAND.forEach(([re, to]) => { t = t.replace(re, to); });
   return t;
