@@ -21,7 +21,10 @@ class RuleTests(unittest.TestCase):
 
     def test_links_and_wording_of_customer_only_areas(self):
         self.assertIn('NetApp customer-bulletin link', kinds('https://kb.netapp.com/' + 'Support_' + 'Bulletins/x'))
-        self.assertIn('NetApp support-portal article link', kinds('https://mysupport.netapp.com/site/article?id=1'))
+        self.assertIn('NetApp link that is not published', kinds('https://mysupport.netapp.com/site/article?id=1'))
+        self.assertIn('NetApp link that is not published', kinds('Download it from https://mysupport.netapp.com/site/downloads'))
+        self.assertIn('NetApp link that is not published', kinds('Portal: mysupport.netapp.com'))
+        self.assertEqual(gc.strip_gated_links('See [the downloads](https://mysupport.netapp.com/site/downloads) now and https://mysupport.netapp.com/ later.').strip(), 'See the downloads now and later.')
         self.assertIn('NetApp customer-only wording', kinds('Read the ' + 'support ' + 'bulletin first'))
         self.assertIn('content behind a sign-in', kinds('It needs a ' + 'NetApp Support sign-in'))
         self.assertIn('content behind a sign-in', kinds('a support article that needs a sign-in'))
@@ -31,7 +34,6 @@ class RuleTests(unittest.TestCase):
     def test_ordinary_text_passes(self):
         for t in ('Security bulletins are matched by CVE and NTAP advisory id.',
                   'ARIA sign-in uses local accounts or single sign-on.',
-                  'Download the firmware from https://mysupport.netapp.com/site/downloads',
                   'See https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Some_article and NTAP-20240101-0001.',
                   'Node SU1 and the SUN platform'):
             self.assertEqual(kinds(t), set(), t)

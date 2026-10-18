@@ -1,6 +1,6 @@
 """Compliance rules: ARIA may show and ship only NetApp information that anyone can open without signing in.
 
-Owner's rule (2026-10-17): nothing taken from NetApp's customer-only areas (support bulletins, customer communications and end-of-availability
+Owner's rule (2026-10-17, extended 2026-10-18 to every link to the support portal): nothing taken from NetApp's customer-only areas (support bulletins, customer communications and end-of-availability
 notices, engineering change ids, pages behind a NetApp Support sign-in) may appear in the code, the documentation, the shipped library, the
 deliverables, the change logs or a commit message. This module is the single list of what that means. It is used by
 
@@ -23,7 +23,7 @@ RULES = [
     ("NetApp customer-notice id", r"\bCPC-\d{3,6}\b"),
     ("NetApp engineering-change id", r"\bECD-\d{3,6}\b"),
     ("NetApp customer-bulletin link", r"(?:Support_" r"Bulletins|Customer_" r"Bulletins)"),
-    ("NetApp support-portal article link", r"mysupport\.netapp\.com/(?:site/)?(?:article|info|cpc|bulletins?)\b"),
+    ("NetApp support-portal link", r"mysupport\.netapp\.com"),
     ("NetApp customer-only wording", r"\b(?:support|customer) bulletins?\b|\bcustomer communiqu|\bsupport site communications?\b"),
     ("content behind a sign-in", r"\bneeds? a (?:netapp )?(?:support )?sign-?in\b|\bbehind (?:a )?(?:log-?in|sign-?in|paywall)\b|\bbehind the (?:netapp )?support (?:log-?in|sign-?in|site|portal)\b|\bnot (?:published )?openly\b|\bnot publicly (?:available|published)\b|\bcontent authenticated\b|(?:netapp support|support site|support portal|mysupport)[^.\n]{0,40}\b(?:sign-?in|log-?in|authenticat\w*)\b"),
     ("marked confidential or internal", r"\bnetapp[ -](?:internal|confidential)\b|\bfor netapp internal use\b|\bunder (?:an? )?nda\b|\bnda-protected\b|\binternal use only\b"),
@@ -73,6 +73,13 @@ def gated_source(url):
     if GATED_URL.search(u):
         return "a page in NetApp's customer-only area or behind a sign-in"
     return ""
+
+
+def strip_gated_links(text):
+    """Links into the support portal removed from a text: the words of a markdown link stay, a link in brackets goes with its brackets. Spacing is not touched."""
+    t = re.sub(r"\[([^\]]*)\]\(\s*<?https?://mysupport\.netapp\.com[^)]*\)", r"\1", str(text), flags=re.I)
+    t = re.sub(r"[ \t]*[(\[<][ \t]*(?:https?://)?mysupport\.netapp\.com[^\s)>\]]*[ \t]*[)\]>]", "", t, flags=re.I)
+    return re.sub(r"[ \t]*(?:https?://)?\bmysupport\.netapp\.com[^\s)>\]\"']*", "", t, flags=re.I)
 
 
 def scrub_text(text):

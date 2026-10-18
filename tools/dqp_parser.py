@@ -3,8 +3,6 @@ import json
 import zipfile
 import logging
 import argparse
-import urllib.request
-import urllib.parse
 from xml.etree import ElementTree as ET
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -15,8 +13,6 @@ DEFAULT_DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'dat
 ZIP_FILENAME = 'qual_devices_v3.zip'
 XML_FILENAME = 'qual_devices.xml'
 OUTPUT_FILENAME = 'dqp_drive_baselines.json'
-TOKEN_URL = "https://api.activeiq.netapp.com/v1/tokens/accessToken"
-DQP_URL = ""
 
 def parse_dqp_xml(xml_content):
     """Parses DQP XML content and returns baselines and stats."""
@@ -116,71 +112,15 @@ def load_dqp_drive_baselines(data_dir=None):
         logger.warning(f"No DQP file ({ZIP_FILENAME} or {XML_FILENAME}) found in {data_dir}.")
         return {}
 
-def download_dqp(token, data_dir):
-    """Downloads the DQP zip file using the provided refresh token."""
-    try:
-        # Step 1: Exchange refresh token for access token
-        logger.info("Exchanging refresh token for access token...")
-        token_data = json.dumps({"refresh_token": token}).encode('utf-8')
-        token_req = urllib.request.Request(
-            TOKEN_URL,
-            data=token_data,
-            headers={
-                "Content-Type": "application/json",
-                "Accept": "application/json"
-            },
-            method='POST'
-        )
-        with urllib.request.urlopen(token_req) as response:
-            token_resp = json.loads(response.read().decode('utf-8'))
-            access_token = token_resp.get("access_token")
-            
-        if not access_token:
-            logger.error("Failed to obtain access token.")
-            return False
-            
-        # Step 2: Use access token to download DQP zip
-        logger.info(f"Downloading DQP zip file from {DQP_URL}...")
-        dqp_req = urllib.request.Request(
-            DQP_URL,
-            headers={"Authorization": f"Bearer {access_token}"}
-        )
-        
-        with urllib.request.urlopen(dqp_req) as response:
-            zip_content = response.read()
-            
-        # Step 3: Save to data directory
-        os.makedirs(data_dir, exist_ok=True)
-        zip_path = os.path.join(data_dir, ZIP_FILENAME)
-        with open(zip_path, 'wb') as f:
-            f.write(zip_content)
-            
-        logger.info(f"Successfully downloaded DQP to {zip_path}")
-        return True
-        
-    except Exception as e:
-        logger.error(f"Error downloading DQP: {e}")
-        return False
-
 def main():
     parser = argparse.ArgumentParser(description="DQP Parser and Auto-Download Tool")
-    parser.add_argument('--download', action='store_true', help="Attempt to auto-download DQP")
-    parser.add_argument('--token', type=str, help="Refresh token for downloading DQP")
     parser.add_argument('--data-dir', type=str, default=DEFAULT_DATA_DIR, help="Directory to store/find DQP files")
     
     args = parser.parse_args()
     
-    if args.download:
-        if not args.token:
-            logger.error("--token is required when using --download")
-            return
-        success = download_dqp(args.token, args.data_dir)
-        if not success:
-            logger.error("Download failed. Proceeding with existing files if any.")
-            
     xml_content = get_dqp_xml_content(args.data_dir)
     if not xml_content:
-        logger.error(f"No DQP file found in {args.data_dir}. Please place '{ZIP_FILENAME}' or '{XML_FILENAME}' there, or use --download with --token.")
+        logger.error(f"No DQP file found in {args.data_dir}. Please place '{ZIP_FILENAME}' or '{XML_FILENAME}' there.")
         return
         
     baselines, stats = parse_dqp_xml(xml_content)

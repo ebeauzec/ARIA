@@ -1,6 +1,6 @@
 # NetApp Reference Library — Index
 
-Curated index of NetApp technical reference material for PS/SA/SAM/TAM work. Sourced from public docs.netapp.com and netapp.com; NetApp Support Site (mysupport.netapp.com) content requires an authenticated session and is not included here — flag if you need a specific entitlement-gated TR/KB pulled via your logged-in browser session.
+Curated index of NetApp technical reference material for PS/SA/SAM/TAM work.
 
 **Read [OPERATING-PROTOCOL.md](OPERATING-PROTOCOL.md) first.** It governs how everything below is used to answer a technical question: version-correct verification, explicit disruption/data-loss risk classification on every recommended command, and rollback/pre-condition steps for anything state-changing. No answer sourced from this library should ever recommend a destructive or disruptive action without that risk being stated up front.
 
@@ -33,5 +33,5 @@ Last compiled: 2026-10-16 (see CHANGELOG.md). Refreshed regularly — see `CHANG
 
 - Each category README lists the canonical docs.netapp.com landing page plus the current key TR numbers and guides. Version-specific CLI/command reference links roll forward automatically at docs.netapp.com — the `/us-en/ontap-cli/` path (no version suffix) always resolves to the latest GA release.
 - TR numbers are stable identifiers — search `netapp.com` or `docs.netapp.com` for the TR number directly if a linked URL changes.
-- This library is a curated index, not a full mirror. For anything security- or entitlement-gated (KBs on mysupport.netapp.com, Field Portal content, AutoSupport/ActiveIQ data), authenticated access is required.
+- This library is a curated index, not a full mirror. AutoSupport and Active IQ data are not part of this library.
 - The [Customer-Success-Engagement](Customer-Success-Engagement/README.md) category is different in kind from the other 15: it indexes business methodology (customer success planning, TAM/SAM engagement, sales pipeline generation), not version-pinned technical documentation. The [OPERATING-PROTOCOL.md](OPERATING-PROTOCOL.md) disruption/rollback classification doesn't apply there, though the same citation discipline (verified fact vs. general practice) does.

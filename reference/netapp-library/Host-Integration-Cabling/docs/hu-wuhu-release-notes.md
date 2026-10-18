@@ -24,7 +24,7 @@ Windows Host Utilities 7.1 includes support for E-Series storage systems, ONTAP 
 | --- | --- | --- | --- |
 | Running the `linux_gos_timeout-install.sh` script is no longer required on Hyper-V guests running Red Hat Enterprise Linux or SUSE Linux Enterprise Server | 7.1 | You are no longer required to run the `linux_gos_timeout-install.sh` script to change disk timeouts on Red Hat Enterprise Linux 5, Red Hat Enterprise Linux 6, or SUSE Linux Enterprise Server 11 Hyper-V guests because the default timeout settings are being used. The `linux_gos_timeout-install.sh` script that was included in previous versions of the Host Utilities is no longer included in the Windows Host Utilities 7.1 version. Windows Host Utilities 7.1 uses the default disk timeout settings. | Not Applicable |
 
-NetApp Bugs Online (https://mysupport.netapp.com/site/bugs-online/product) provides complete information for most known issues, including suggested workarounds where possible.
+NetApp Bugs Online provides complete information for most known issues, including suggested workarounds where possible.
 
 ## What's next
 

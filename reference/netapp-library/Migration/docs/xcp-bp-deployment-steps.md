@@ -16,10 +16,10 @@ This section covers deployment steps for NetApp XCP for data transfer.
 
 ## Deployment steps - NAS
 
-To deploy NetApp XCP for data transfer, first install and activate the XCP software on the destination location. Review details in the NetApp XCP User Guide (https://mysupport.netapp.com/documentation/productlibrary/index.html?productID=63064).
+To deploy NetApp XCP for data transfer, first install and activate the XCP software on the destination location. Review details in the NetApp XCP User Guide.
 
 1. Meet the prerequisites detailed in "Prerequisites for XCP" (https://docs.netapp.com/us-en/netapp-solutions-dataops/xcp/xcp-bp-netapp-xcp-overview.html#prerequisites-for-xcp).
-2. Download the XCP software from the NetApp XCP (Downloads) page (https://mysupport.netapp.com/site/products/all/details/netapp-xcp/downloads-tab).
+2. Download the XCP software from the NetApp XCP (Downloads) page.
 3. Copy the downloaded XCP tar files to the XCP server:
 ```
 # scp Documents/OneDrive\ -\ NetApp\ Inc/XCP/software/1.6.1/NETAPP_XCP_1.6.1.tgz root@<host>:/usr/src

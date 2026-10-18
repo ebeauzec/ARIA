@@ -9185,36 +9185,8 @@ def _search_nvd_for_version(version, cpe_product_keyword, nvd_api_key=None):
 
 
 def _search_netapp_bugs_online(version, product_keyword):
-    """
-    Search NetApp Bugs Online public RSS feed for bugs matching a version.
-    Returns list of {id, title, description, component} dicts.
-    """
-    results = []
-    return results   # disabled: mysupport.netapp.com is a support-portal site; ARIA does not query it
-    try:
-        # NetApp Bugs Online has a public search interface
-        # The query format: product=ONTAP&release=X.Y&type=bug
-        q = urllib.parse.quote(f'{product_keyword} {version}')
-        url = f''
-        text, err = _enrich_fetch(url, timeout=15)
-        if err or not text:
-            return results
-        # Parse bug entries — Bugs Online returns HTML with bug IDs and titles
-        bug_matches = _re.findall(
-            r'bug[_\-\s]?id[^>]*>([0-9]{5,10})[^<]*<.*?(?:title|summary)[^>]*>([^<]{20,300})',
-            text, _re.IGNORECASE | _re.DOTALL
-        )
-        for bug_id, title in bug_matches[:10]:
-            clean_title = _strip_html_tags(title).strip()
-            if clean_title and len(clean_title) > 15:
-                results.append({
-                    'id':    f'Bug {bug_id}',
-                    'title': clean_title[:200],
-                    'link':  f''
-                })
-    except Exception:
-        pass
-    return results[:5]
+    """Not used: ARIA does not query that bug search."""
+    return []
 
 
 def fetch_ontap_version_info(version):
@@ -9291,8 +9263,6 @@ def fetch_ontap_version_info(version):
         bugs = _search_netapp_bugs_online(version, 'ONTAP')
         if bugs:
             result['relatedBugs'] = bugs
-            if 'mysupport.netapp.com' not in result['sources']:
-                result['sources'].append('mysupport.netapp.com')
             print(f'  [ENRICH] ONTAP {version} Bugs Online: {len(bugs)} bug(s)', flush=True)
     except Exception:
         pass

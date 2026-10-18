@@ -64,7 +64,7 @@ class TextTests(unittest.TestCase):
         self.assertEqual(lu.compare(a, b, lu.extract_facts(a), lu.extract_facts(b)), [])
 
     def test_sign_in_hosts_are_never_requested(self):
-        text, err = lu.http_get('')
+        text, err = lu.http_get('https://mysupport.netapp.com/site/x')   # compliance-ok: test that the host is refused
         self.assertIsNone(text)
         self.assertIn('not requested', err)
         text, err = lu.http_get('http://docs.netapp.com/x')

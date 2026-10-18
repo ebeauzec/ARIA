@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.376";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.377";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.377",
+    date: "2026-10-18",
+    title: "Wording and link clean-up",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Remediation steps: download and case wording made neutral; the remediation panel links point to NetApp's public documentation.",
+          "Filters for generated documents, the library sync and the commit checks tightened.",
+          "The disk qualification package tool no longer has a download option; it reads the package file placed in the data folder. The unused bug-search stub was reduced to an empty function.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.376",
     date: "2026-10-18",
@@ -16226,13 +16243,13 @@ function getSwitchFirmwareLink(model) {
     return { label: 'Brocade FOS Download', url: 'https://www.broadcom.com/support/fibre-channel-networking/software-downloads' };
   }
   if (m.includes('bes-53248') || m.includes('efos') || m.includes('broadcom')) {
-    return { label: 'EFOS Firmware (mysupport)', url: '' };
+    return { label: 'EFOS (BES-53248) switch documentation', url: 'https://docs.netapp.com/us-en/ontap-systems-switches/switch-bes-53248/configure-new-switch-overview.html' };
   }
   if (m.includes('nvidia') || m.includes('sn2100') || m.includes('cumulus')) {
-    return { label: 'NVIDIA SN2100 Firmware', url: '' };
+    return { label: 'NVIDIA SN2100 switch documentation', url: 'https://docs.netapp.com/us-en/ontap-systems-switches/switch-nvidia-sn2100/configure-overview-sn2100-cluster.html' };
   }
   // Generic cluster switch fallback
-  return { label: 'NetApp Switch Downloads', url: 'https://mysupport.netapp.com/site/downloads' };
+  return { label: 'NetApp switch documentation', url: 'https://docs.netapp.com/us-en/ontap-systems-switches/' };
 }
 
 // ── getSwitchIMTLink(model) ───────────────────────────────────────────────────
@@ -16419,7 +16436,7 @@ function _renderUpgradeDetail(idx) {
       '<div style="margin-top:10px;padding:12px;background:var(--wa-15);border-left:3px solid var(--status-warning);border-radius:var(--radius-sm);">'
       + '<div style="font-weight:700;font-size:0.8rem;color:var(--status-warning);margin-bottom:8px;">Upgrade Path Undetermined</div>'
       + '<p style="font-size:0.74rem;color:var(--text-secondary);margin:0;">No structured upgrade path was found for this version combination. '
-      + 'Please consult the <a href="" target="_blank" '
+      + 'Please consult the <a href="https://docs.netapp.com/us-en/active-iq/" target="_blank" '
       + 'style="color:var(--accent-cyan);">NetApp Upgrade Advisor</a> or contact your NetApp SE.</p>'
       + '</div>';
 
@@ -16994,20 +17011,18 @@ function openRemediationModal(riskId) {
 
     // Software / Firmware upgrade
     if (cat.includes('software') || cat.includes('firmware') || desc.includes('upgrade') || desc.includes('version')) {
-      links.push({ label: '⬇ NetApp Software Downloads', url: 'https://mysupport.netapp.com/site/downloads' });
       links.push({ label: '✅ IMT Compatibility Matrix', url: 'https://imt.netapp.com/matrix/' });
       links.push({ label: '📖 ONTAP Upgrade Guide', url: 'https://docs.netapp.com/us-en/ontap/upgrade/index.html' });
     }
 
     // Shelf / IOM / NSM firmware
     if (desc.includes('iom') || desc.includes('nsm') || desc.includes('shelf')) {
-      links.push({ label: '⬇ Shelf Firmware Downloads', url: '' });
       links.push({ label: '📖 Shelf Firmware Upgrade Docs', url: 'https://docs.netapp.com/us-en/ontap/disks-aggregates/shelf-firmware-upgrade-manual-disk-task.html' });
     }
 
     // Disk / DQP
     if (desc.includes('dqp') || desc.includes('disk qualif') || desc.includes('disk firmware')) {
-      links.push({ label: '⬇ DQP Download', url: '' });
+      links.push({ label: '📖 Disk firmware update', url: 'https://docs.netapp.com/us-en/ontap-cli/storage-disk-firmware-update.html' });
     }
 
     // Switch firmware
@@ -17019,7 +17034,7 @@ function openRemediationModal(riskId) {
 
     // Hardware / FRU
     if (cat.includes('hardware') || desc.includes('fru') || desc.includes('path') || desc.includes('cable')) {
-      links.push({ label: '🔧 NetApp Support Portal', url: '' });
+      links.push({ label: '📖 ONTAP hardware systems', url: 'https://docs.netapp.com/us-en/ontap-systems/' });
     }
 
     // MetroCluster
@@ -17759,9 +17774,6 @@ function renderTAMTab() {
 
     const fixedLink = b.fixedIn
       ? `<div style="font-size:0.7rem;color:var(--status-normal);margin-top:4px;">Fixed in: <strong>${b.fixedIn}</strong> &nbsp;
-           <a href="https://mysupport.netapp.com/site/downloads" target="_blank"
-              style="color:var(--status-normal);text-decoration:underline;font-size:0.65rem;"
-              onclick="window.open(this.href,'_blank');return false;">⬇ Download</a>
          </div>`
       : '';
 
@@ -24978,7 +24990,7 @@ function enrichSystemTelemetry(s) {
       category: "Lifecycle",
       description: `This system is running a pre-release ONTAP release (${osVer}). Release candidates are not supported for production use and do not receive P-release fixes.`,
       recommendation: `Upgrade to ${_rec} (a generally available ONTAP release).`,
-      kbLink: "https://mysupport.netapp.com/site/downloads",
+      kbLink: "https://docs.netapp.com/us-en/ontap/upgrade/index.html",
       remediationPlan: {
         cause: `ONTAP ${osVer} is a release candidate / pre-release build, not a generally available release.`,
         impact: "Pre-release software has no production support commitment, can contain defects fixed before general availability, and is not covered by the P-release security and bug-fix stream.",
@@ -25704,7 +25716,7 @@ function generateDynamicRemediationPlan(risk, sys) {
   let steps   = [
     "1. Review configuration using standard ONTAP diagnostic commands.",
     "2. Consult target platform documentation at https://docs.netapp.com/us-en/ontap/",
-    "3. Engage NetApp Support via https://mysupport.netapp.com/ if baseline deviations require custom adjustment."
+    "3. Engage NetApp Support if baseline deviations require custom adjustment."
   ];
   let options = [
     "Option A: Apply recommended changes under next scheduled change control window.",
@@ -25751,7 +25763,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       impact = "Exposure to known CVEs, missing S3 compatibility improvements, and unsupported ILM policy features.";
       steps  = [
         "1. Log in to the Primary Admin Node web interface.",
-        "2. Download the StorageGRID upgrade package (.upgrade) from: https://mysupport.netapp.com/site/downloads",
+        "2. Download the StorageGRID upgrade package (.upgrade) from NetApp's software and firmware download pages",
         "3. Navigate to MAINTENANCE > System > Software Update.",
         "4. Upload the upgrade package and the current Recovery Package (.zip) — both files are required.",
         "5. Click 'Apply' and monitor the upgrade progress via MAINTENANCE > Tasks > Grid Tasks.",
@@ -25809,7 +25821,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       cause  = "SANtricity OS or NVSRAM version is below the recommended baseline.";
       impact = "Exposure to resolved controller firmware bugs, potential I/O instability, and missing drive qualification updates.";
       steps  = [
-        "1. Download SANtricity OS firmware package (.dlp) and NVSRAM file from: https://mysupport.netapp.com/site/downloads",
+        "1. Download SANtricity OS firmware package (.dlp) and NVSRAM file from NetApp's software and firmware download pages",
         "2. Log in to SANtricity System Manager (https://<controller-IP>).",
         "3. Navigate to Support > Upgrade Center > SANtricity OS Software.",
         "4. Upload both the SANtricity OS .dlp file AND the NVSRAM .nvm file — both are required for a complete upgrade.",
@@ -25830,14 +25842,14 @@ function generateDynamicRemediationPlan(risk, sys) {
       steps  = [
         "1. Check drive status: Hardware > Drives > select drive > View Settings.",
         "2. For firmware update: Support > Upgrade Center > Drive Firmware.",
-        "3. Upload the drive firmware package (.dlp) downloaded from",
+        "3. Upload the drive firmware package (.dlp) downloaded from NetApp's software and firmware download pages",
         "4. Select affected drives and click 'Start'. Drive firmware updates are non-disruptive on redundant pools/volume groups.",
         "5. Verify drive health post-update: all drives should show 'Optimal'.",
         "Ref: https://docs.netapp.com/us-en/e-series/maintenance-e2800/drives-replace-task.html"
       ];
       options = [
         "Option A: Update drive firmware online via SANtricity Upgrade Center (non-disruptive).",
-        "Option B: Schedule drive replacement via NetApp Support (create a case at https://mysupport.netapp.com/) if drive error count is increasing."
+        "Option B: Schedule drive replacement via NetApp Support (open a case) if drive error count is increasing."
       ];
       thirdParty = "iSCSI and FC host connections remain active during drive firmware updates on redundant pools.";
     } else {
@@ -25847,7 +25859,7 @@ function generateDynamicRemediationPlan(risk, sys) {
         "1. Check controller status: Hardware > Controllers > select controller.",
         "2. Review any active Recovery Guru items: Home > Recovery Guru.",
         "3. Follow Recovery Guru remediation steps precisely — they are ordered for data integrity.",
-        "4. If a hardware FRU replacement is required, open a NetApp Support case: https://mysupport.netapp.com/",
+        "4. If a hardware FRU replacement is required, open a NetApp Support case",
         "Ref: https://docs.netapp.com/us-en/e-series/maintenance-e2800/index.html"
       ];
       options = [
@@ -25876,7 +25888,7 @@ function generateDynamicRemediationPlan(risk, sys) {
     cause  = `${shelfModule} shelf module firmware is below the release Active IQ recommends for it (the target is shown on the system's shelf firmware line).`;
     impact = "Outdated shelf module firmware may contain known stability bugs affecting SAS/NVMe path throughput or causing unexpected shelf resets.";
     steps  = [
-      `1. Download the latest ${shelfModule} shelf firmware package from:`,
+      `1. Download the latest ${shelfModule} shelf firmware package from NetApp's software and firmware download pages`,
       "2. Upload firmware to the ONTAP cluster: 'system node image package get -node * -package <url>' or via System Manager.",
       "3. Initiate background shelf firmware update (non-disruptive): 'storage firmware download'",
       "4. Monitor update progress: 'storage shelf show -fields firmware-revision,module-type' — updates run in background, no I/O interruption.",
@@ -25901,7 +25913,7 @@ function generateDynamicRemediationPlan(risk, sys) {
     impact = "Unqualified or outdated disk firmware may contain known data integrity bugs. Unqualified drives may not be recognized after replacement, blocking array rebuild.";
     steps  = [
       "1. Check current DQP version: 'storage disk show -fields diskpathnames' and 'disk qualifications package show'.",
-      "2. Download the latest DQP package from:",
+      "2. Download the latest DQP package from NetApp's software and firmware download pages",
       "3. Upload DQP to the cluster: 'storage disk qualification package install <url>'",
       "4. Trigger disk firmware update across all nodes: 'storage disk firmware update'",
       "5. Monitor per-disk firmware update progress: 'storage disk show -fields firmware-revision' — runs non-disruptively, disk-by-disk in background.",
@@ -25947,7 +25959,7 @@ function generateDynamicRemediationPlan(risk, sys) {
     impact = "Outdated NIC/HBA firmware may contain link stability bugs, poor error recovery, or lack support for required host-side features (e.g. NVMe-oF, RDMA).";
     steps  = [
       "1. Identify adapter model and current firmware: 'network device-discovery show' and 'system node hardware show'.",
-      "2. Download the qualified firmware version for your adapter from: https://mysupport.netapp.com/site/downloads",
+      "2. Download the qualified firmware version for your adapter from NetApp's software and firmware download pages",
       "3. Verify adapter firmware version compatibility in the IMT: https://imt.netapp.com/matrix/",
       "4. For Qlogic/Marvell FC HBAs: use the vendor's qaucli or qlxdump utility for firmware updates.",
       "5. For Broadcom/Emulex FC HBAs: use elxmgmt or OneCommand Manager.",
@@ -26046,7 +26058,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       cause  = `BES-53248 cluster switch is running EFOS below the recommended baseline (target: ${fwBaseline.recommended}).`;
       impact = "Outdated EFOS may cause cluster ISL port flap issues, incorrect LACP negotiation, or missing QoS enhancements required for high-speed cluster traffic.";
       steps  = [
-        "1. Download EFOS firmware for BES-53248 from:",
+        "1. Download EFOS firmware for BES-53248 from NetApp's software and firmware download pages",
         "2. Connect to switch SSH session.",
         "3. Backup current config: 'copy running-config sftp://user@<server>/bes53248-backup.cfg'",
         "4. Upload EFOS image: 'copy sftp://user@<server>/EFOS-<version>.stk nvram:software install'",
@@ -26065,7 +26077,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       cause  = "NVIDIA SN2100 cluster switch is running Cumulus Linux below the recommended baseline.";
       impact = "Outdated Cumulus Linux may contain BGP routing defects or LACP instability affecting cluster ISL uptime.";
       steps  = [
-        "1. Download the qualified Cumulus Linux image from:",
+        "1. Download the qualified Cumulus Linux image from NetApp's software and firmware download pages",
         "2. SSH to the SN2100 switch (default user: cumulus).",
         "3. Stage image: 'sudo onie-install -a -i <image_url>'",
         "4. Reboot to activate: 'sudo reboot'",
@@ -26085,7 +26097,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       steps  = [
         "1. Identify switch model and current firmware: ONTAP 'network switch show' or direct switch console.",
         "2. Verify qualified firmware version in NetApp IMT: https://imt.netapp.com/matrix/",
-        "3. Download qualified firmware from vendor portal or NetApp Support: https://mysupport.netapp.com/site/downloads",
+        "3. Download qualified firmware from the vendor portal or NetApp's software and firmware download pages",
         "4. Follow vendor-specific upgrade procedure for your switch model.",
         "5. Perform rolling upgrade (one switch at a time) to maintain ONTAP cluster ISL redundancy.",
         "6. Verify ONTAP cluster health after each switch upgrade: 'cluster show' and 'network port show -ipspace cluster'"
@@ -26329,7 +26341,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       steps  = [
         "1. AFX minimum supported ONTAP version: 9.17.1. Target: 9.19.1 for full feature set.",
         "2. ONTAP 9.19.1 adds global deduplication across the entire SAZ (enabled by default), intelligent video prefetching, and per-SVM System Manager dashboards.",
-        "3. Download ONTAP 9.17.1 or later from: https://mysupport.netapp.com/site/downloads",
+        "3. Download ONTAP 9.17.1 or later from NetApp's software and firmware download pages",
         "4. Validate upgrade with: 'cluster image validate -version <target>'",
         "5. Run NDU upgrade: 'cluster image update -version <target>'",
         "6. Verify AFX-specific cluster switches (Cisco 9332D-GX2B or 9364D-GX2A) are running qualified firmware BEFORE upgrading ONTAP.",
@@ -26564,9 +26576,9 @@ function generateDynamicRemediationPlan(risk, sys) {
         "1. Check cluster hardware alerts: 'system health alert show'",
         "2. View component health: 'system node show -fields health'",
         "3. For power supply (PSU): verify power cord seating, check for overheating in the rack.",
-        "4. For fan failure: 'system environment sensors show' — open a case at https://mysupport.netapp.com/",
+        "4. For fan failure: 'system environment sensors show' — open a NetApp Support case",
         "5. For NVMEM battery (on FAS/AFF classic platforms): 'system node environment sensors show -node *' — degraded NVMEM battery disables write caching.",
-        "6. Coordinate FRU replacement with NetApp Support: https://mysupport.netapp.com/",
+        "6. Coordinate FRU replacement with NetApp Support",
         "7. Ref: https://docs.netapp.com/us-en/ontap-systems/index.html"
       ];
       options = [
@@ -26605,7 +26617,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       // Upgrade execution
       "UPGRADE EXECUTION:",
       isMultiHop ? `9. This is a MULTI-HOP UPGRADE (${sys.upgrades.hops.length} hops required): complete each intermediate hop fully before proceeding to the next.` : "",
-      `9. Download ONTAP ${targetVer} image from: https://mysupport.netapp.com/site/downloads`,
+      `9. Download ONTAP ${targetVer} image from NetApp's software and firmware download pages`,
       `10. Review Upgrade Advisor recommendations: https://activeiq.netapp.com (sign in with NSS credentials)`,
       `11. Validate upgrade: 'cluster image validate -version ${targetVer}' — fix any blocking items before proceeding.`,
       `12. Run NDU: 'cluster image update -version ${targetVer} -noconfirm'`,
@@ -29024,7 +29036,7 @@ ${_ontapN === 0 ? '  - Confirm AutoSupport is enabled and the array/grid can rea
 ${_ontapN === 0 ? '' : `* ACTION 1.3: Restore Physical Path Redundancy
   - SAS/NVMe path check: 'storage path show' and 'storage disk show -fields disk-class,container-name,state'
   - Shelf module IOM/NSM LED status inspection
-  - Reference:
+  - Reference: docs.netapp.com/us-en/ontap-systems/
 
 `}* IDENTIFIED PHASE 1 ITEMS IN ACTIVE ENVIRONMENT:
 ${allRisks.length > 0 ? risksText : "✓ No active high-priority configuration drifts detected."}
@@ -29049,12 +29061,12 @@ ${switchDrift.length > 0 ? '  SWITCH FIRMWARE DRIFT DETECTED:\n' + switchDrift.m
 
 ${_ontapN === 0 ? '  (ONTAP-specific actions omitted -- no ONTAP systems in this scope; use SANtricity System Manager / Grid Manager.)\n\n' : `* ACTION 2.3: Shelf Module Firmware Updates
   - Non-disruptive background update: 'storage firmware download' (runs automatically per-node)
-  - Download from:
+  - Download from: NetApp's software and firmware download pages
   - Verify post-update: 'storage shelf firmware show'
 ${shelfDrift.length > 0 ? '  SHELF FIRMWARE DRIFT DETECTED:\n' + shelfDrift.map(sh => `    ⚠ ${sh.systemName} — ${sh.module}: current=${sh.current}, target=${sh.recommended}`).join('\n') : '  ✓ All shelf module firmware at recommended baseline.'}
 
 * ACTION 2.4: Disk Qualification Package (DQP) Update
-  - Download latest DQP:
+  - Download the latest DQP from NetApp's software and firmware download pages
   - Install: 'storage disk firmware update -disk *' (non-disruptive, per-disk background)
   - Verify: 'storage disk qualification package show'
 
@@ -29119,7 +29131,7 @@ Focus: Prevent coverage gaps, plan technology refresh for near-EOL systems.
 * ACTION 5.1: Support Contract Renewals
 ${expiringContracts.length > 0 ? contractsText : "  ✓ No support contracts expiring within 90 days."}
 ${_dfLapsedText(expiringContracts, '  ')}
-  - Portal: https://mysupport.netapp.com/
+  - Renew through your NetApp account team or partner
 
 * ACTION 5.2: Hardware Refresh Planning
   - Identify near-EOS systems and initiate pre-sales engagement for ${_ontapN === 0 ? 'a current-generation hardware refresh' : 'AFF A-Series or ASA r2 refresh'}.
@@ -33091,8 +33103,8 @@ ${imtFindings.map((f, i) => {
   Security:          security.netapp.com
   Knowledge Base:    kb.netapp.com
   Upgrade Advisor:   ${_ontapNE > 0 ? 'docs.netapp.com/us-en/ontap/upgrade/index.html' : 'activeiq.netapp.com/upgrade-advisor'}
-  IMT:               mysupport.netapp.com/matrix
-  Support Portal:    mysupport.netapp.com
+  IMT:               imt.netapp.com/matrix
+  Support:           your NetApp account team
 `;
 
   // ===================== 5. IMPLEMENTATION RUNBOOKS =====================
@@ -33237,7 +33249,7 @@ ${_platformFamily(sys) === 'eseries' ? 'SANtricity' : _platformFamily(sys) === '
         }
         implementationPlans += `  Doc: ${h.docLink}\n`;
       } else {
-        implementationPlans += `  Download upgrade package from: https://mysupport.netapp.com/site/downloads\n`;
+        implementationPlans += `  Download the upgrade package from NetApp's software and firmware download pages\n`;
         if (_platformFamily(sys) === 'ontap') implementationPlans += `  Follow: https://docs.netapp.com/us-en/ontap/upgrade/index.html\n`;
       }
     }
@@ -33339,7 +33351,7 @@ OPPORTUNITY INTELLIGENCE:
       salesProposals += `  ${i+1}. ${e.systemName}${modelStr} (${e.serialNumber || 'N/A'})\n     ${e.supportLevel && e.supportLevel !== 'N/A' ? 'Service Level: ' + e.supportLevel + '  |  ' : ''}Expires: ${(e.endDate || '').split('T')[0]}${e.daysRemaining != null ? ` (${e.daysRemaining}d)` : ''}
 `;
     });
-    salesProposals += `  Portal: https://mysupport.netapp.com/\n\n`;
+    salesProposals += `  Renewals: through your NetApp account team or partner\n\n`;
   }
 
   // TAM renewal pipeline
@@ -33618,7 +33630,7 @@ ${imtFindings.map((f, i) => {
   return line;
 }).join('\n\n')}
 
-Reference: mysupport.netapp.com/matrix (NetApp Interoperability Matrix Tool)
+Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
 ================================================================================\n`;
 
     // Append to deliverables that didn't get inline IMT sections
@@ -38333,7 +38345,7 @@ function generateActionPlan() {
         <div style="margin-top: 12px; font-size: 0.78rem; color: var(--text-muted); line-height: 1.4; border-top: 1px dashed var(--border-color); padding-top: 12px;">
           <strong>How to Update Active IQ Install Base Records Officially:</strong>
           <ol style="margin-left: 16px; margin-top: 4px; color: var(--text-secondary);">
-            <li>Log in to the <strong>NetApp Support Site (support.netapp.com)</strong>.</li>
+            <li>Open a request with <strong>NetApp Support</strong>.</li>
             <li>Navigate to <strong>Resources > Register Products / Install Base</strong>.</li>
             <li>Click <strong>Open a Non-Technical Ticket</strong>. Select the <strong>"Install Base Update / Serial Number Move"</strong> category.</li>
             <li>Copy-paste the template above or detail your changes, then submit the ticket. NetApp's Install Base Group (IBG) typically processes updates within 24-48 hours, automatically syncing changes to the customer's Active IQ portal.</li>
@@ -41797,7 +41809,8 @@ function _domRename(root) {
 })();
 // Wording filter for generated documents (the same rules as tools/guard_compliance.py): ids that do not belong in a deliverable are dropped.
 function _dfCompliance(text) {
-  return String(text).replace(/[ \t]*[^.\n]*\b(?:support|customer) bulletins?\b[^.\n]*\.?/gi, '').replace(/\s*\(\s*(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\s*\)/g, '').replace(/\s*\b(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\b/g, '').replace(/\s+(?:due to|caused by|see|per)\s*(?=[\n.,;:)\]]|$)/gi, '');
+  // links into the support portal go, the words of a markdown link stay
+  return String(text).replace(/\[([^\]]*)\]\(\s*<?https?:\/\/mysupport\.netapp\.com[^)]*\)/gi, '$1').replace(/[ \t]*[(\[<][ \t]*(?:https?:\/\/)?mysupport\.netapp\.com[^\s)>\]]*[ \t]*[)\]>]/gi, '').replace(/[ \t]*(?:https?:\/\/)?\bmysupport\.netapp\.com[^\s)>\]"']*/gi, '').replace(/[ \t]*[^.\n]*\b(?:support|customer) bulletins?\b[^.\n]*\.?/gi, '').replace(/\s*\(\s*(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\s*\)/g, '').replace(/\s*\b(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\b/g, '').replace(/\s+(?:due to|caused by|see|per)\s*(?=[\n.,;:)\]]|$)/gi, ''); // compliance-ok: the filter that removes them
 }
 // Lists of systems written as one line ("Systems: a, b, c, ...") can run to hundreds of names, and some entries are raw serial numbers of nodes
 // that have no name. Wherever a line has a run of 12 or more names (optionally with a model in brackets), serial numbers are replaced by the

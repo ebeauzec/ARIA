@@ -15,7 +15,7 @@ Before you configure tape backup access over Network Data Management Protocol (N
    - The tape devices details, such as the manufacturer, model, and interface of the tape drives: for example, IBM Ultrium 8 or HPe StoreEver Ultrium 30750 LTO-8.
    - The platforms of the nodes in the cluster: for example, FAS8700 or A400.
 
-   Note: You can find legacy ONTAP compatibility support matrices for backup applications in the NetApp Interoperability Matrix Tool (https://mysupport.netapp.com/matrix).
+   Note: You can find legacy ONTAP compatibility support matrices for backup applications in the NetApp Interoperability Matrix Tool.
 
 2. Verify that your tape drives are listed as qualified drives in each node's built-in tape configuration file:
 
@@ -39,7 +39,7 @@ Digital DLT2000                 true       Qualified
 
    3. If a device is not listed as qualified in the output even though the device is qualified according to the Interoperability Matrix, download and install an updated configuration file for the device using the instructions on the NetApp Support Site.
 
-      NetApp Downloads: Tape Device Configuration Files (http://mysupport.netapp.com/NOW/download/tools/tape_config)
+      NetApp Downloads: Tape Device Configuration Files
 
       A qualified device might not be listed in the built-in tape configuration file if the tape device was qualified after the node was shipped.
 

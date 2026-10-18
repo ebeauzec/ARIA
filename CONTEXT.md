@@ -72,7 +72,6 @@ edges, one previously-claimed edge that turned out to be false, and prioritized 
    - `docs.netapp.com` — ONTAP/StorageGRID/SANtricity release notes (known issues, fixed issues, what's new)
    - `security.netapp.com` — PSIRT advisory index and individual advisory detail pages
    - `services.nvd.nist.gov` — NVD CVE API v2 (CVSS scores, severity, descriptions, affected version ranges)
-   - `mysupport.netapp.com` — Bugs Online public search
    - `kb.netapp.com` — JSON-LD category tree crawler: 64+ KB articles across 3 hierarchy levels (root → product → topic categories)
    - `docs.netapp.com/us-en/ontap/` — Index page crawler: 139+ doc links extracted from ONTAP, hardware, NAS, SAN, upgrade indexes
    - `docs.netapp.com` integration seeds — **75 verified doc URLs** covering VMware (6), Kubernetes/Astra (5), databases (6), cloud/hybrid (8), backup (5), security (8), monitoring (5), data protection (7), networking (5), upgrades (6), sustainability (4), and common operations (10)

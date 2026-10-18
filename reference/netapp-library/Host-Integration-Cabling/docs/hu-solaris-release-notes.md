@@ -16,9 +16,9 @@ For specific information about the operating system versions and updates that th
 | Bug ID | Affects version | Title | Description |
 | --- | --- | --- | --- |
 | — | Solaris Host Utilities 8.0 | — | The Solaris Host Utilities 8.0 release only supports Solaris 11.4 with SPARC and x86 platforms. For Solaris 11.3 and earlier versions, you need to use the Solaris Host Utilities 6.2. |
-| 1385189 (https://mysupport.netapp.com/site/bugs-online/product/HOSTUTILITIES/BURT/1385189) | Solaris 11.4 | Solaris 11.4 FC driver binding changes required in HUK 6.2 | Solaris 11.4 and HUK recommendations: FC driver binding is changed from `ssd(4D)` to `sd(4D)`. Move configuration that you have in `ssd.conf` to `sd.conf` as mentioned in Oracle (Doc ID 2595926.1). The behavior varies across newly installed Solaris 11.4 systems and systems upgraded from 11.3 or lower versions. |
+| 1385189 | Solaris 11.4 | Solaris 11.4 FC driver binding changes required in HUK 6.2 | Solaris 11.4 and HUK recommendations: FC driver binding is changed from `ssd(4D)` to `sd(4D)`. Move configuration that you have in `ssd.conf` to `sd.conf` as mentioned in Oracle (Doc ID 2595926.1). The behavior varies across newly installed Solaris 11.4 systems and systems upgraded from 11.3 or lower versions. |
 
-NetApp Bugs Online (https://mysupport.netapp.com/site/) provides complete information for most known issues, including suggested workarounds where possible. Some keyword combinations and bug types that you might want to use include the following:
+NetApp Bugs Online provides complete information for most known issues, including suggested workarounds where possible. Some keyword combinations and bug types that you might want to use include the following:
 
 - FCP General: Displays FC and host bus adapter (HBA) bugs that are not associated with a specific host.
 - FCP - Solaris

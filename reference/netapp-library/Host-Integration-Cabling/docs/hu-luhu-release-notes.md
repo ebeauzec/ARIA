@@ -47,9 +47,9 @@ The Linux Host Utilities 7.1 release contains the following new features and enh
 
 | NetApp Bug ID | Affects version | Title | Description |
 | --- | --- | --- | --- |
-| 1457017 | 7.1 | `sanlun` installation issues warning messages related to `libdevmapper.so` and `libnl.so` libraries. These warnings do not affect the functionality of `sanlun` kit. | When you execute the Linux Host Utilities CLI command "sanlun fcp show adapter -v" on a SAN host, the command fails with an error message displaying that the library dependencies required for a host bus adapter (HBA) discovery cannot be located: `[root@hostname ~]# sanlun fcp show adapter -v` `Unable to locate /usr/lib64/libHBAAPI.so library` `Make sure the package installing the library is installed & loaded`. Refer to NetApp Bugs Online - 1508554 (https://mysupport.netapp.com/site/bugs-online/product/HOSTUTILITIES/1508554). |
+| 1457017 | 7.1 | `sanlun` installation issues warning messages related to `libdevmapper.so` and `libnl.so` libraries. These warnings do not affect the functionality of `sanlun` kit. | When you execute the Linux Host Utilities CLI command "sanlun fcp show adapter -v" on a SAN host, the command fails with an error message displaying that the library dependencies required for a host bus adapter (HBA) discovery cannot be located: `[root@hostname ~]# sanlun fcp show adapter -v` `Unable to locate /usr/lib64/libHBAAPI.so library` `Make sure the package installing the library is installed & loaded`. Refer to NetApp Bugs Online - 1508554. |
 
-NetApp Bugs Online (https://mysupport.netapp.com/site/bugs-online/product) provides complete information for most known issues, including suggested workarounds where possible.
+NetApp Bugs Online provides complete information for most known issues, including suggested workarounds where possible.
 
 ## What's next
 

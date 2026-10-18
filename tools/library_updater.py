@@ -46,7 +46,7 @@ SOURCES_NAME = 'library_sources.json'
 CACHE_DIR = 'library_refreshed'
 
 ALLOWED_HOSTS = {'docs.netapp.com', 'security.netapp.com', 'www.netapp.com', 'github.com', 'endoflife.date', 'kb.netapp.com', 'www.cisa.gov'}
-NEVER_HOSTS = {'mysupport.netapp.com', 'imt.netapp.com', 'library.netapp.com', 'hwu.netapp.com'}
+NEVER_HOSTS = {'mysupport.netapp.com', 'imt.netapp.com', 'library.netapp.com', 'hwu.netapp.com'}   # compliance-ok: the hosts that are never requested
 
 # pages checked on every run (category, title, url)
 KEY_PAGES = [

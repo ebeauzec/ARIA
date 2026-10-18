@@ -48,7 +48,7 @@ rpcinfo -p < NAS IP or on-prem nfs data LIF ip >
 3. Verify that the NFS port is accessible from the XCP server using telnet `<on-prem nfs data LIF ip or NAS IP> 2049`. The default port is 2049; use a different port if your environment differs.
 4. For NFS, verify that the shares are accessible from the XCP server using `showmount -e <NAS IP>`.
 5. Increase the number of inodes on the destination volume to more than the file count (number of files) on the source files.
-6. Download the XCP license from the NetApp XCP License Portal (https://xcp.netapp.com/license/xcp.xwic). Requires a NetApp account on mysupport.netapp.com (free registration available).
+6. Download the XCP license from the NetApp XCP License Portal (https://xcp.netapp.com/license/xcp.xwic). Requires a NetApp account on (free registration available).
 7. Create one NFS share on-premises for each Azure NetApp volume or for the Google Cloud NetApp Volumes (premium service level) in cloud for the XCP catalog.
 8. Create a NAS volume and configure the share for the data destination.
 9. For multiple XCP instances, you must have one or more servers or cloud instances to transfer data from multiple source folders or files to the destination.

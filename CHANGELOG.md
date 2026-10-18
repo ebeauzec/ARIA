@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.377 (2026-10-18)
+
+### Fixed
+- Remediation steps: download and case wording made neutral; the remediation panel links point to NetApp's public documentation.
+- Filters for generated documents, the library sync and the commit checks tightened.
+- The disk qualification package tool no longer has a download option; it reads the package file placed in the data folder. The unused bug-search stub was reduced to an empty function.
+
 ## 5.6.376 (2026-10-18)
 
 ### Added
