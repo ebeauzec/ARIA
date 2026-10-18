@@ -75,7 +75,7 @@ def portal_check(root=ROOT, force=False, verify=None, now=None):
     except (ValueError, TypeError):
         pass
     if verify is None:
-        import verify_portal_links as vpl
+        import published_links as vpl
         verify = lambda: vpl.verify(log=lambda *_a, **_k: None)
     dropped = list(verify() or [])
     used = []

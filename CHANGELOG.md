@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.380 (2026-10-18)
+
+### Added
+- Automatic upkeep, built into ARIA (tools/upkeep.py): once a week, with no AI and nothing to start by hand, ARIA runs a full sweep of every reference source, approves the procedure drafts that pass every automatic check, verifies every command and menu path of the procedures against NetApp's documentation and checks its list of verified links. The server looks every 6 hours and runs the job when it is due, so a machine that was off catches up; upkeepEnabled and upkeepIntervalHours in aiq_config.json. A link that is no longer published becomes a review item that names where it is still used.
+- Settings > Data & Sync has an Automatic upkeep card with the result of the last run, step by step, and a Run now button.
+
 ## 5.6.379 (2026-10-18)
 
 ### Added

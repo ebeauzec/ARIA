@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.379";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.380";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.380",
+    date: "2026-10-18",
+    title: "Automatic upkeep built in",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Automatic upkeep, built into ARIA (tools/upkeep.py): once a week, with no AI and nothing to start by hand, ARIA runs a full sweep of every reference source, approves the procedure drafts that pass every automatic check, verifies every command and menu path of the procedures against NetApp's documentation and checks its list of verified links. The server looks every 6 hours and runs the job when it is due, so a machine that was off catches up; upkeepEnabled and upkeepIntervalHours in aiq_config.json. A link that is no longer published becomes a review item that names where it is still used.",
+          "Settings > Data & Sync has an Automatic upkeep card with the result of the last run, step by step, and a Run now button.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.379",
     date: "2026-10-18",
@@ -43184,7 +43200,7 @@ async function loadReferenceStatus() {
     let rows = (d.data || []).map(x => `<tr><td style="padding:3px 8px 3px 0;">${_esc(x.label)}${x.file === 'reference_library.js' && x.note ? `<div style="font-size:0.68rem;color:var(--text-muted);">${_esc(x.note)}</div>` : ''}</td><td style="padding:3px 8px;color:var(--text-muted);">${x.present ? _esc(x.updated) + ' (' + age(x.ageHours) + ' ago)' : _esc(x.note || 'not present')}</td><td style="padding:3px 0;color:${x.stale ? '#f59e0b' : (x.static ? 'var(--text-muted)' : 'var(--accent-green)')};">${x.stale ? (x.file === 'reference_library.js' ? 'review' : 'stale') : (x.static ? 'static (manual)' : (x.present ? 'current' : 'missing'))}</td></tr>`).join('');
     if (lib.found) rows += `<tr><td style="padding:3px 8px 3px 0;">NetApp Reference Library (${lib.docs} documents)</td><td style="padding:3px 8px;color:var(--text-muted);">compiled ${_esc(lib.compiled || '?')}, newest file ${_esc(lib.newestFile || '?')}${lib.updater && lib.updater.lastRun ? `<div style="font-size:0.68rem;">ARIA's own sweep: ${_esc(String(lib.updater.lastRun).slice(0, 10))}, ${lib.updater.pagesKnown} source pages followed, ${lib.updater.openItems} to review</div>` : ''}</td><td style="padding:3px 0;color:${lib.stale ? '#f59e0b' : 'var(--accent-green)'};">${lib.stale ? 'stale' : 'current'}</td></tr>`;
     tbl.innerHTML = `<table style="width:100%;border-collapse:collapse;">${rows}</table>`;
-    loadLibraryUpdater(); loadPlaybookCoverage();
+    loadLibraryUpdater(); loadUpkeep(); loadPlaybookCoverage();
     const stale = (d.data || []).filter(x => x.stale && x.present).map(x => x.label);
     const msgs = [];
     if (stale.length) msgs.push(`Not refreshed recently: ${stale.join(', ')}. Use "Refresh all reference data now".`);
@@ -43218,6 +43234,24 @@ async function loadLibraryUpdater() {
     window._refTablesSummary = { total: tb.length, auto: tb.filter(x => x.mode === 'scanner').length, partial: tb.filter(x => x.mode === 'partial').length, manual: tb.filter(x => x.mode === 'manual').length, review: bad.length };
     if (d.running) setTimeout(loadLibraryUpdater, 5000);
   } catch (e) { sum.textContent = 'Could not load the updater status: ' + e.message; }
+}
+// The weekly upkeep job (tools/upkeep.py): full sweep, procedure approval and verification, link check.
+async function loadUpkeep() {
+  const sum = document.getElementById('upkeepSummary'); if (!sum) return;
+  try {
+    const r = await fetch('/api/upkeep/status', { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json(), ago = iso => { if (!iso) return 'never'; const h = (Date.now() - Date.parse(iso)) / 3600000; return h < 1 ? 'less than an hour ago' : h < 48 ? Math.round(h) + ' h ago' : Math.round(h / 24) + ' days ago'; };
+    const btn = document.getElementById('upkeepBtn'); if (btn) { btn.disabled = !!d.running || !d.enabled; btn.textContent = d.running ? 'Running…' : 'Run now'; }
+    sum.innerHTML = d.enabled === false ? 'The upkeep job is switched off (upkeepEnabled in aiq_config.json).'
+      : `Last run ${_esc(ago(d.finishedAt))}.` + ((d.steps || []).length ? '<table style="width:100%;border-collapse:collapse;margin-top:6px;">' + d.steps.map(s => `<tr style="border-top:1px solid var(--wa-50);"><td style="padding:3px 8px 3px 0;">${s.ok ? '✓' : '✗'} ${_esc(s.step)}</td><td style="padding:3px 0;color:var(--text-muted);">${_esc(s.note || '')}</td></tr>`).join('') + '</table>' : ' It runs about once a week, a few minutes after start-up when it is due.');
+    if (d.running) setTimeout(loadUpkeep, 5000);
+  } catch (e) { sum.textContent = 'Could not load the upkeep status: ' + e.message; }
+}
+async function runUpkeep() {
+  const btn = document.getElementById('upkeepBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Running…'; }
+  const r = await fetch('/api/upkeep/run', { method: 'POST' }); const d = await r.json().catch(() => ({}));
+  showToast(r.ok ? (d.started === false ? 'The upkeep job is already running.' : 'Upkeep started. It takes several minutes.') : (d.error || 'Could not start the upkeep job.'), r.ok ? 'success' : 'error');
+  setTimeout(loadUpkeep, 4000);
 }
 async function runLibraryUpdate() {
   const btn = document.getElementById('refUpdaterBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Sweeping…'; }

@@ -248,6 +248,7 @@ def _get_accounts(cfg=None):
 # Enrichment scanner state
 _enrichment_scheduler = None  # Set during server startup
 _library_updater = None       # tools/library_updater.py Scheduler: the weekly library routine, built in
+_upkeep = None                # tools/upkeep.py Scheduler: the weekly upkeep job (full sweep, procedure checks, link check), built in
 _harvest_scheduler = None  # Set during server startup -- see HarvestScheduler
 # Guards concurrent read-modify-write access to BULLETINS_PATH — scanners 1-4
 # (CISA KEV, PSIRT, NVD, EPSS) all upsert into the same security_bulletins.json
@@ -11463,6 +11464,18 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 if not _library_updater:
                     self._send_json(503, {'error': 'The reference updater is switched off (libraryUpdateEnabled in aiq_config.json)'}); return
                 self._send_json(202, _library_updater.run_now())
+            elif method == 'GET' and route == '/api/upkeep/status':
+                import upkeep as _uk
+                st = _uk.status(str(SCRIPT_DIR))
+                st['running'] = bool(_upkeep and _upkeep.running())
+                st['enabled'] = bool(_upkeep)
+                self._send_json(200, st)
+            elif method == 'POST' and route == '/api/upkeep/run':
+                if (getattr(self, '_user', None) or {}).get('role') != 'admin':
+                    self._send_json(403, {'error': 'Administrators only'}); return
+                if not _upkeep:
+                    self._send_json(503, {'error': 'The upkeep job is switched off (upkeepEnabled in aiq_config.json)'}); return
+                self._send_json(202, _upkeep.run_now(force_links=True))
             elif method == 'POST' and route == '/api/library/update/ack':
                 if (getattr(self, '_user', None) or {}).get('role') != 'admin':
                     self._send_json(403, {'error': 'Administrators only'}); return
@@ -12627,6 +12640,24 @@ def main(block=True, port=None):
             print('  [LIBRARY] Reference updater scheduled (first sweep in 4 minutes, then every ' + str(int(_cfg_lu.get('libraryUpdateIntervalHours', 24))) + ' h)', flush=True)
     except Exception as _lu_err:
         print(f'  [STARTUP] Reference updater failed to start: {_lu_err}', flush=True)
+
+    # Upkeep: the weekly job that tools/dev/maintenance.py sweep and the link check did by hand (full sweep of the reference sources, approval and
+    # verification of procedures, check of the verified links). Public pages only; no AI.
+    try:
+        global _upkeep
+        _cfg_uk = json.loads(CONFIG_PATH.read_text(encoding='utf-8')) if CONFIG_PATH.exists() else {}
+        if _cfg_uk.get('upkeepEnabled', True):
+            _t = str(SCRIPT_DIR / 'tools')
+            if _t not in sys.path:
+                sys.path.insert(0, _t)
+            import upkeep as _uk
+            import library_updater as _lu2
+            _upkeep = _uk.Scheduler(str(SCRIPT_DIR), _load_config, interval_hours=int(_cfg_uk.get('upkeepIntervalHours', 168)), fetch=_lu2.make_fetch(_ssl_ctx),
+                                    busy=lambda: bool(_library_updater and _library_updater.running()), log=lambda m: print(m, flush=True))
+            _upkeep.start(delay=900)
+            print('  [UPKEEP] Upkeep scheduled (checked every 6 hours, runs weekly)', flush=True)
+    except Exception as _uk_err:
+        print(f'  [STARTUP] Upkeep failed to start: {_uk_err}', flush=True)
 
     # Start harvest scheduler -- keeps live Active IQ fleet data (systems,
     # risks, cases, config) fresh on its own timer, independent of whether
