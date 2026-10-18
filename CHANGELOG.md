@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.367 (2026-10-18)
+
+### Added
+- Word documents: a clearer heading hierarchy (main sections, subsections and items look different from each other, and the bold labels that stood in for headings now have one consistent style), a running page header that names the section the page is in, a 'Back to contents' link under each main section, and a page break before each main section when the sections are about a page or longer.
+- Word documents carry charts drawn from the tables they already have: open findings by severity, systems by urgency or status, and critical and high findings per system. A chart that shows all of a small table replaces it; the larger tables stay under their chart.
+- Markdown italics (*text*) are italic in Word instead of showing the asterisks, and the three most important actions of the Executive Summary are a numbered list.
+
 ## 5.6.366 (2026-10-18)
 
 ### Fixed

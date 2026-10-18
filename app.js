@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.366";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.367";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.367",
+    date: "2026-10-18",
+    title: "Word headings, navigation and charts",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Word documents: a clearer heading hierarchy (main sections, subsections and items look different from each other, and the bold labels that stood in for headings now have one consistent style), a running page header that names the section the page is in, a 'Back to contents' link under each main section, and a page break before each main section when the sections are about a page or longer.",
+          "Word documents carry charts drawn from the tables they already have: open findings by severity, systems by urgency or status, and critical and high findings per system. A chart that shows all of a small table replaces it; the larger tables stay under their chart.",
+          "Markdown italics (*text*) are italic in Word instead of showing the asterisks, and the three most important actions of the Executive Summary are a numbered list.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.366",
     date: "2026-10-18",
@@ -39094,7 +39111,7 @@ function compileExecutiveSummaryMd(systems, scopeTitle) {
   if (kev && kev.rows.length) lead.push(`${kev.rows.length} known exploited vulnerabilit${kev.rows.length === 1 ? 'y' : 'ies'} (CISA KEV) affect${kev.rows.length === 1 ? 's' : ''} the estate`);
   if (cap.redCount) lead.push(`${_dfPlural(cap.redCount, 'system')} ${cap.redCount === 1 ? 'is' : 'are'} in the red capacity band`);
   o += lead.join('; ') + '.' + (hs.length ? ` Active IQ's own health score averages ${Math.round(hs.reduce((a, b) => a + b, 0) / hs.length)} (lowest ${Math.min(...hs)}; ${hs.filter(v => v < 70).length} below 70).` : '') + '\n\n';
-  if (plan.length) o += `**What matters most:** ${plan.slice(0, 3).map((p, i) => `${i + 1}. ${p.action}${p.scope ? ' (' + p.scope + ')' : ''}`).join('  ')}\n\n`;
+  if (plan.length) o += `**What matters most:**\n\n${plan.slice(0, 3).map((p, i) => `${i + 1}. ${p.action}${p.scope ? ' (' + p.scope + ')' : ''}`).join('\n')}\n\n`;
   else o += `**What matters most:** no corrective action is needed at this time.\n\n`;
   // 2. estate
   const mix = _dfPlatformMix(systems).slice(0, 6), relTop = Object.entries(rel).sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -40160,6 +40177,7 @@ const _DX_LINK_RE = /https?:\/\/[^\s<>"]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A
 // A score is green from 80%, amber from 50%, red below: the same bands as the on-screen recommendations, in darker shades that read on white paper.
 const _dxScoreColor = pct => `<w:color w:val="${pct >= 80 ? '15803D' : pct >= 50 ? 'B45309' : 'B91C1C'}"/>`;
 function _docxRuns(text, base) {
+  text = String(text == null ? '' : text).replace(/(^|[\s(])\*(?=\S)([^*\n]*?\S)\*(?=[\s).,;:]|$)/g, '$1_$2_');   // *italic* -> _italic_
   const out = []; const re = /(\*\*(.+?)\*\*)|(`([^`]+)`)|((?:^|(?<=[\s(]))_(.+?)_(?=[\s).,;:]|$))|(\[Score (\d+)%[^\]]*\])|(Active IQ score (\d+)%)|(\{\{score:(\d+)\}\})|(\u2713 Healthy)|(\u26a0 \d+ (?:down\/degraded|non-homed)(?:, \d+ (?:down\/degraded|non-homed))*)|(\b(?:MISSED|MET)\b)/g; let last = 0, m;
   const plain = (t, extra) => t ? `<w:r><w:rPr>${extra || ''}${base || ''}</w:rPr><w:t xml:space="preserve">${_xe(t)}</w:t></w:r>` : '';
   const run = (t, extra, code) => {   // plain text: any URL, bare NetApp/web address or e-mail in it becomes a clickable link
@@ -40620,6 +40638,94 @@ function _dxReorderSections(blocks, heads) {
   blocks.splice(0, blocks.length, ...out);
   return secs.map(s => s.h);
 }
+// ── Graphics in Word documents ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// A chart is drawn from a table the document already contains (a severity count, a list of urgencies, critical and high findings per system), so
+// no document needs to be changed to get one: the table stays under the chart with the exact numbers. The chart is a PNG drawn on a canvas and
+// embedded in the .docx.
+let _dxImages = [];
+const _DX_SEV_COLOR = { critical: '#B91C1C', high: '#EA580C', medium: '#CA8A04', low: '#2563EB', info: '#6B7280', 'best practice': '#6B7280', 'best practices': '#6B7280', 'best-practice': '#6B7280' };
+const _DX_PALETTE = ['#3D6BB3', '#2A4D82', '#6B93CF', '#8FA9D3', '#5B6577', '#9CA3AF'];
+function _dxCellText(c) { return String(Array.isArray(c) ? c.join(' ') : c == null ? '' : c).replace(/\*\*/g, '').trim(); }
+function _dxNum(c) { const t = _dxCellText(c).replace(/[, ]/g, ''); return /^-?\d+(?:\.\d+)?%?$/.test(t) ? parseFloat(t) : null; }
+function _dxCanvasPng(w, h, draw) {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2;
+  const g = c.getContext('2d'); if (!g) return null;
+  g.scale(2, 2); g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, w, h); draw(g, w, h);
+  const bin = atob(c.toDataURL('image/png').split(',')[1]), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return { bytes: u, w, h };
+}
+// horizontal bars: items [{label, value, color}]
+function _dxBarChart(title, items) {
+  const W = 640, row = 28, top = 38, h = top + items.length * row + 10, labW = 190, max = Math.max(...items.map(i => i.value), 1);
+  return _dxCanvasPng(W, h, (g) => {
+    g.font = 'bold 14px Calibri, Arial, sans-serif'; g.fillStyle = '#2A4D82'; g.textBaseline = 'middle'; g.fillText(title, 4, 18);
+    items.forEach((it, k) => {
+      const y = top + k * row, bw = Math.max(2, (W - labW - 70) * it.value / max);
+      g.font = '13px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.textAlign = 'right';
+      let lab = it.label; while (g.measureText(lab).width > labW - 12 && lab.length > 4) lab = lab.slice(0, -2); if (lab !== it.label) lab += '\u2026';
+      g.fillText(lab, labW - 8, y + row / 2 - 2);
+      g.fillStyle = it.color; g.fillRect(labW, y + 4, bw, row - 10);
+      g.textAlign = 'left'; g.font = 'bold 13px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillText(String(it.text != null ? it.text : it.value), labW + bw + 8, y + row / 2 - 2);
+    });
+    g.textAlign = 'left';
+  });
+}
+// stacked horizontal bars: items [{label, parts:[{value, color}]}], legend [{name, color}]
+function _dxStackChart(title, items, legend) {
+  const W = 640, row = 28, top = 56, h = top + items.length * row + 10, labW = 230, max = Math.max(...items.map(i => i.parts.reduce((a, p) => a + p.value, 0)), 1);
+  return _dxCanvasPng(W, h, (g) => {
+    g.font = 'bold 14px Calibri, Arial, sans-serif'; g.fillStyle = '#2A4D82'; g.textBaseline = 'middle'; g.fillText(title, 4, 18);
+    let lx = 4; legend.forEach(l => { g.fillStyle = l.color; g.fillRect(lx, 32, 12, 12); g.fillStyle = '#1F2937'; g.font = '12px Calibri, Arial, sans-serif'; g.fillText(l.name, lx + 17, 38); lx += 30 + g.measureText(l.name).width; });
+    items.forEach((it, k) => {
+      const y = top + k * row; let x = labW;
+      g.font = '12px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.textAlign = 'right';
+      let lab = it.label; while (g.measureText(lab).width > labW - 12 && lab.length > 4) lab = lab.slice(0, -2); if (lab !== it.label) lab += '\u2026';
+      g.fillText(lab, labW - 8, y + row / 2 - 2);
+      it.parts.forEach(p => { const bw = (W - labW - 50) * p.value / max; if (bw > 0) { g.fillStyle = p.color; g.fillRect(x, y + 4, bw, row - 10); x += bw; } });
+      g.textAlign = 'left'; g.font = 'bold 12px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillText(String(it.parts.reduce((a, p) => a + p.value, 0)), x + 6, y + row / 2 - 2);
+    });
+    g.textAlign = 'left';
+  });
+}
+// the chart a table asks for, or null: { img, title }
+function _dxChartFor(rows) {
+  try {
+    if (!rows || rows.length < 2) return null;
+    const head = rows[0].map(c => _dxCellText(c)), body = rows.slice(1), lc = head.map(x => x.toLowerCase());
+    const sevOf = t => _DX_SEV_COLOR[String(t).toLowerCase().trim()];
+    // one row of counts under severity names
+    if (head.length >= 3 && body.length === 1 && lc.every(x => sevOf(x))) {
+      const items = head.map((hh, k) => ({ label: hh, value: _dxNum(body[0][k]), color: sevOf(hh) })).filter(i => i.value != null);
+      if (items.length >= 3 && items.some(i => i.value > 0)) return { img: _dxBarChart('Open findings by severity', items), title: 'Open findings by severity', only: true };
+    }
+    // severity down the side, a count beside it
+    if (/^severity$/.test(lc[0]) && body.length >= 2 && body.every(r => sevOf(_dxCellText(r[0])))) {
+      const k = lc.findIndex((x, i) => i > 0 && body.every(r => _dxNum(r[i]) != null));
+      if (k > 0) { const items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(r[k]), color: sevOf(_dxCellText(r[0])) })); if (items.some(i => i.value > 0)) return { img: _dxBarChart(head[k] + ' by severity', items), title: head[k] + ' by severity', only: head.length === 2 }; }
+    }
+    // a category down the side and a number of systems beside it
+    if (/^(urgency|priority|status|tier|type|category|release line|platform|model)$/.test(lc[0]) && body.length >= 2 && body.length <= 12 && /^(systems|clusters|count|findings|grids|nodes)$/.test(lc[1]) && body.every(r => _dxNum(r[1]) != null)) {
+      const items = body.map((r, k) => ({ label: _dxCellText(r[0]), value: _dxNum(r[1]), color: _DX_PALETTE[k % _DX_PALETTE.length] }));
+      if (items.some(i => i.value > 0)) return { img: _dxBarChart(head[1].charAt(0).toUpperCase() + head[1].slice(1) + ' by ' + lc[0], items), title: head[1] + ' by ' + lc[0], only: head.length === 2 };
+    }
+    // systems with their critical and high findings
+    const ci = lc.indexOf('critical'), hi = lc.indexOf('high');
+    if (/^system/.test(lc[0]) && ci > 0 && hi > 0 && body.length >= 2) {
+      const items = body.map(r => ({ label: _dxCellText(r[0]).replace(/\s*\(\d+ nodes?\)\s*$/, ''), parts: [{ value: _dxNum(r[ci]) || 0, color: _DX_SEV_COLOR.critical }, { value: _dxNum(r[hi]) || 0, color: _DX_SEV_COLOR.high }] })).filter(i => i.parts[0].value + i.parts[1].value > 0).slice(0, 10);
+      if (items.length >= 2) return { img: _dxStackChart('Critical and high findings by system', items, [{ name: 'Critical', color: _DX_SEV_COLOR.critical }, { name: 'High', color: _DX_SEV_COLOR.high }]), title: 'Critical and high findings by system' };
+    }
+  } catch (e) { /* a chart is an extra: never stops the document */ }
+  return null;
+}
+// the paragraph that holds an image (the image is stored as a part of the .docx)
+function _dxImageP(ch) {
+  if (!ch || !ch.img) return '';
+  const n = _dxImages.length + 1, cx = Math.round(ch.img.w * 9525), cy = Math.round(ch.img.h * 9525), t = _xe(ch.title || 'Chart');
+  _dxImages.push({ name: 'chart' + n + '.png', bytes: ch.img.bytes });
+  return `<w:p><w:pPr><w:keepNext/><w:spacing w:before="60" w:after="60"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${900 + n}" name="Chart ${n}" descr="${t}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${900 + n}" name="chart${n}.png" descr="${t}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+}
 function _dxRender(doc) {
   const B = doc.blocks; let x = '';
   x += _dxP('Title', _dxRun(doc.title || 'Report'));
@@ -40640,7 +40746,7 @@ function _dxRender(doc) {
   const _docChars = B.reduce((n, b) => n + String(b.text || b.title || b.k || '').length + String(b.v || '').length + (b.rows ? b.rows.reduce((m, r) => m + (Array.isArray(r) ? r.reduce((q, c) => q + String(Array.isArray(c) ? c.join(' ') : c == null ? '' : c).length, 0) : 0), 0) : 0), 0);
   if (_tocItems.length >= 3 && _docChars >= 12000) {
     if (!_tocFlat) { const _ord = _dxReorderSections(B, _tocItems); _tocItems.length = 0; _ord.forEach(b => _tocItems.push(b)); }
-    x += _dxP('TOCHeading', _dxRun('Contents'));
+    x += _dxP('TOCHeading', '<w:bookmarkStart w:id="99990" w:name="_Contents"/>' + _dxRun('Contents') + '<w:bookmarkEnd w:id="99990"/>');
     // One Word TOC field per topic, built from the TC marks on that topic's headings (\f identifier): Word then works out the page numbers itself when
     // it updates fields on opening (settings.xml asks for that), and the entries below are the same list written out for viewers that do not update.
     const _gm = new Map(); _DX_TOPICS.forEach((t, k) => _gm.set(t[0], { id: String.fromCharCode(65 + k), items: [] })); _gm.set('Other', { id: 'Z', items: [] });
@@ -40659,11 +40765,15 @@ function _dxRender(doc) {
     x += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
   }
   let firstBrk = true;
+  const _h1All = B.filter(b => b.t === 'h' && b.lvl === 1), _paged = _h1All.length >= 4 && _h1All.length <= 40 && _docChars / _h1All.length >= 4500;   // a document of a few main sections starts each on a new page
+  let _h1Seen = 0;
   for (let i = 0; i < B.length; i++) {
     const b = B[i];
     switch (b.t) {
-      case 'h': x += _dxP('Heading' + b.lvl, b._toc && b._tocId ? `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TC "${_xe(_dxTocText(b, _tocFlat).replace(/"/g, "'"))}" \\f ${b._tocId} \\l 2 </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:bookmarkStart w:id="${b._toc}" w:name="_Toc${100000 + b._toc}"/>${_dxRun(_dxHeadText(b.text))}<w:bookmarkEnd w:id="${b._toc}"/>` : _dxRun(_dxHeadText(b.text)), { brk: b.brk && !firstBrk, keepNext: true }); if (b.brk) firstBrk = false; break;
-      case 'table': x += _docxTable(b.rows, b); break;
+      case 'h': x += _dxP('Heading' + b.lvl, b._toc && b._tocId ? `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TC "${_xe(_dxTocText(b, _tocFlat).replace(/"/g, "'"))}" \\f ${b._tocId} \\l 2 </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:bookmarkStart w:id="${b._toc}" w:name="_Toc${100000 + b._toc}"/>${_dxRun(_dxHeadText(b.text))}<w:bookmarkEnd w:id="${b._toc}"/>` : _dxRun(_dxHeadText(b.text)), { brk: (b.brk && !firstBrk) || (_paged && b.lvl === 1 && _h1Seen > 0 && !b.brk), keepNext: true }); if (b.brk) firstBrk = false;
+        if (b.lvl === 1) { _h1Seen++; if (doc._toc && _h1All.length >= 5) x += `<w:p><w:pPr><w:pStyle w:val="BackLink"/></w:pPr><w:hyperlink w:anchor="_Contents" w:history="1">${_dxRun('Back to contents', { color: _DX.GREY, sz: 16 })}</w:hyperlink></w:p>`; }
+        break;
+      case 'table': { const ch = _dxChartFor(b.rows); x += _dxImageP(ch) + (ch && ch.only ? '' : _docxTable(b.rows, b)); break; }
       case 'fix': {   // one card per corrective action: a navy title bar, then a label / detail row per field
         if (!(b.rows || []).length) {   // a one-line item has no fields to put under a banner: a numbered paragraph, severity first
           x += _dxP('NumItem', _dxRun((b.n || '') + '.', { b: 1, color: _DX.ACC }) + '<w:r><w:tab/></w:r>' + (b.sev ? _dxRun(b.sev + '  ', { b: 1, color: _DX.NAVY, sz: 17 }) : '') + _docxRuns((b.label ? b.label + '  \u00b7  ' : '') + b.title));
@@ -40682,7 +40792,7 @@ function _dxRender(doc) {
       case 'bullet': x += _dxP('BulletItem', _docxRuns(b.text), { num: b.lvl }); break;
       case 'num': { const nx = B[i + 1], dec = nx && nx.t === 'kv' && /^(Why|When)$/.test(nx.k); x += _dxP('NumItem', _dxRun(b.n + '.', { b: 1, color: _DX.ACC }) + '<w:r><w:tab/></w:r>' + _docxRuns(b.text, dec ? '<w:b/>' : '')); break; }
       case 'step': x += _dxP('StepItem', _dxRun(b.n + '.', { b: 1, color: _DX.ACC }) + '<w:r><w:tab/></w:r>' + _docxRuns(b.text)); break;
-      case 'label': x += _dxP(null, _dxRun(b.text, { b: 1, color: _DX.NAVY }), { keepNext: true, spacing: 'w:before="100" w:after="50"' }); break;
+      case 'label': x += _dxP('SubLabel', _dxRun(b.text), {}); break;
       case 'kv': x += _dxP(b.deep ? 'Detail' : null, _dxRun(b.k + ': ', { b: 1, color: _DX.NAVY }) + _docxRuns(b.v), b.deep ? {} : { spacing: 'w:before="0" w:after="50"' }); break;
       default: x += _dxP(b.ind >= 6 ? 'Detail' : null, _docxRuns(b.text));
     }
@@ -40695,7 +40805,10 @@ function _dxStyles() {
   const h = (n, sz, col, bef, aft, bdr) => st('Heading' + n, 'heading ' + n, `<w:keepNext/><w:keepLines/>${bdr ? `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="3" w:color="${_DX.RULE}"/></w:pBdr>` : ''}<w:spacing w:before="${bef}" w:after="${aft}"/><w:outlineLvl w:val="${n - 1}"/>`, `${f('Calibri')}<w:b/><w:color w:val="${col}"/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>`, 'Normal', 'Normal');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${ns}><w:docDefaults><w:rPrDefault><w:rPr>${f('Calibri')}<w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>` +
     st('Normal', 'Normal', '', '<w:color w:val="1F2937"/>', null, null, true) +
-    h(1, 32, _DX.NAVY, 360, 140, true) + h(2, 26, _DX.ACC, 280, 100) + h(3, 22, _DX.NAVY, 220, 80) +
+    h(1, 34, _DX.NAVY, 360, 140, true) + h(2, 27, _DX.ACC, 280, 100) +
+    st('Heading3', 'heading 3', `<w:keepNext/><w:keepLines/><w:pBdr><w:left w:val="single" w:sz="24" w:space="6" w:color="${_DX.ACC}"/></w:pBdr><w:spacing w:before="220" w:after="80"/><w:ind w:left="140"/><w:outlineLvl w:val="2"/>`, `${f('Calibri')}<w:b/><w:color w:val="1F2937"/><w:sz w:val="23"/><w:szCs w:val="23"/>`, 'Normal', 'Normal') +
+    st('SubLabel', 'Sub Label', '<w:keepNext/><w:spacing w:before="120" w:after="50"/>', `<w:b/><w:color w:val="${_DX.NAVY}"/>`, 'Normal', 'Normal') +
+    st('BackLink', 'Back Link', '<w:spacing w:before="0" w:after="60"/><w:jc w:val="right"/>', '<w:sz w:val="16"/><w:szCs w:val="16"/>', 'Normal') +
     st('Title', 'Title', '<w:keepNext/><w:spacing w:before="0" w:after="80" w:line="240" w:lineRule="auto"/>', `<w:b/><w:color w:val="${_DX.NAVY}"/><w:sz w:val="52"/><w:szCs w:val="52"/>`, 'Normal', 'Normal') +
     st('Subtitle', 'Subtitle', `<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="8" w:color="${_DX.ACC}"/></w:pBdr><w:spacing w:before="0" w:after="240"/>`, `<w:color w:val="${_DX.GREY}"/><w:sz w:val="24"/><w:szCs w:val="24"/>`, 'Normal', 'Normal') +
     st('TOCHeading', 'TOC Heading', `<w:keepNext/><w:spacing w:before="240" w:after="120"/>`, `<w:b/><w:color w:val="${_DX.NAVY}"/><w:sz w:val="30"/><w:szCs w:val="30"/>`, 'Normal', 'Normal') +
@@ -40721,8 +40834,9 @@ function _buildDocx(title, text, opts) {
   if (!doc.customer) doc.customer = scope;
   doc.customer = doc.customer.replace(/^(Customer|Group|Watchlist|System)[ :]+/i, '');
   if (!doc.date) { const d = new Date(); doc.date = d.getDate() + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getMonth()] + ' ' + d.getFullYear(); }
-  _dxLinks = [];
+  _dxLinks = []; _dxImages = [];
   const body = _dxRender(doc);
+  { const _f = doc.blocks.find(b => b.t === 'h' && b.lvl === 1); doc._h1First = _f ? _dxHeadText(_f.text) : ''; }
   const sect = `<w:sectPr><w:headerReference w:type="default" r:id="rId3"/><w:headerReference w:type="first" r:id="rId4"/><w:footerReference w:type="default" r:id="rId5"/><w:footerReference w:type="first" r:id="rId6"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1247" w:right="1134" w:bottom="1134" w:left="1134" w:header="560" w:footer="500" w:gutter="0"/><w:titlePg/></w:sectPr>`;
   const tabs = `<w:tabs><w:tab w:val="right" w:pos="${_DX.W}"/></w:tabs>`, rr = t => `<w:r><w:rPr><w:sz w:val="16"/><w:color w:val="${_DX.GREY}"/></w:rPr><w:t xml:space="preserve">${_xe(t)}</w:t></w:r>`;
   const fld = ins => `<w:fldSimple w:instr=" ${ins} "><w:r><w:rPr><w:sz w:val="16"/><w:color w:val="${_DX.GREY}"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>`;
@@ -40733,17 +40847,18 @@ function _buildDocx(title, text, opts) {
   const CT = 'application/vnd.openxmlformats-officedocument.wordprocessingml.', RT = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
   const xml = s => enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + s);
   const files = [
-    { name: '[Content_Types].xml', data: xml(`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${CT}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${CT}styles+xml"/><Override PartName="/word/numbering.xml" ContentType="${CT}numbering+xml"/>${doc._toc ? `<Override PartName="/word/settings.xml" ContentType="${CT}settings+xml"/>` : ''}<Override PartName="/word/header1.xml" ContentType="${CT}header+xml"/><Override PartName="/word/header2.xml" ContentType="${CT}header+xml"/><Override PartName="/word/footer1.xml" ContentType="${CT}footer+xml"/><Override PartName="/word/footer2.xml" ContentType="${CT}footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`) },
+    { name: '[Content_Types].xml', data: xml(`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${_dxImages.length ? '<Default Extension="png" ContentType="image/png"/>' : ''}<Override PartName="/word/document.xml" ContentType="${CT}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${CT}styles+xml"/><Override PartName="/word/numbering.xml" ContentType="${CT}numbering+xml"/>${doc._toc ? `<Override PartName="/word/settings.xml" ContentType="${CT}settings+xml"/>` : ''}<Override PartName="/word/header1.xml" ContentType="${CT}header+xml"/><Override PartName="/word/header2.xml" ContentType="${CT}header+xml"/><Override PartName="/word/footer1.xml" ContentType="${CT}footer+xml"/><Override PartName="/word/footer2.xml" ContentType="${CT}footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`) },
     { name: '_rels/.rels', data: xml(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${RT}officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`) },
     { name: 'docProps/core.xml', data: xml(`<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${_xe(doc.title + (doc.customer ? ' \u2014 ' + doc.customer : ''))}</dc:title><dc:subject>${_xe(doc.customer)}</dc:subject><dc:creator></dc:creator></cp:coreProperties>`) },
-    { name: 'word/_rels/document.xml.rels', data: xml(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${RT}styles" Target="styles.xml"/><Relationship Id="rId2" Type="${RT}numbering" Target="numbering.xml"/><Relationship Id="rId3" Type="${RT}header" Target="header1.xml"/><Relationship Id="rId4" Type="${RT}header" Target="header2.xml"/><Relationship Id="rId5" Type="${RT}footer" Target="footer1.xml"/><Relationship Id="rId6" Type="${RT}footer" Target="footer2.xml"/>${doc._toc ? `<Relationship Id="rId7" Type="${RT}settings" Target="settings.xml"/>` : ''}${_dxLinks.map((u, n) => `<Relationship Id="rId${100 + n}" Type="${RT}hyperlink" Target="${_xe(u)}" TargetMode="External"/>`).join('')}</Relationships>`) },
+    { name: 'word/_rels/document.xml.rels', data: xml(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${RT}styles" Target="styles.xml"/><Relationship Id="rId2" Type="${RT}numbering" Target="numbering.xml"/><Relationship Id="rId3" Type="${RT}header" Target="header1.xml"/><Relationship Id="rId4" Type="${RT}header" Target="header2.xml"/><Relationship Id="rId5" Type="${RT}footer" Target="footer1.xml"/><Relationship Id="rId6" Type="${RT}footer" Target="footer2.xml"/>${doc._toc ? `<Relationship Id="rId7" Type="${RT}settings" Target="settings.xml"/>` : ''}${_dxLinks.map((u, n) => `<Relationship Id="rId${100 + n}" Type="${RT}hyperlink" Target="${_xe(u)}" TargetMode="External"/>`).join('')}${_dxImages.map((im, n) => `<Relationship Id="rIdImg${n + 1}" Type="${RT}image" Target="media/${im.name}"/>`).join('')}</Relationships>`) },
     { name: 'word/styles.xml', data: enc.encode(_dxStyles()) },
     ...(doc._toc ? [{ name: 'word/settings.xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings ${ns}><w:updateFields w:val="true"/></w:settings>`) }] : []),
     { name: 'word/numbering.xml', data: enc.encode(numbering) },
-    { name: 'word/header1.xml', data: enc.encode(hf('hdr', botB, rr(doc.title) + '<w:r><w:tab/></w:r>' + rr(doc.customer))) },
+    { name: 'word/header1.xml', data: enc.encode(hf('hdr', botB, rr(doc.title) + '<w:r><w:tab/></w:r>' + (doc._h1First ? `<w:fldSimple w:instr=" STYLEREF &quot;Heading 1&quot; "><w:r><w:rPr><w:sz w:val="16"/><w:color w:val="${_DX.GREY}"/></w:rPr><w:t xml:space="preserve">${_xe(doc.customer || doc._h1First)}</w:t></w:r></w:fldSimple>` : rr(doc.customer)))) },   // the stored text is what a viewer that does not update fields shows; Word replaces it with the section the page is in
     { name: 'word/header2.xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${ns}><w:p/></w:hdr>`) },
     { name: 'word/footer1.xml', data: enc.encode(hf('ftr', topB, foot)) },
     { name: 'word/footer2.xml', data: enc.encode(hf('ftr', topB, foot)) },
+    ..._dxImages.map(im => ({ name: 'word/media/' + im.name, data: im.bytes })),
     { name: 'word/document.xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${ns}><w:body>${body}${sect}</w:body></w:document>`) }
   ];
   return new Blob([_zipStored(files)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
