@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.382";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.383";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.383",
+    date: "2026-10-18",
+    title: "18 more procedures",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Eighteen more remediation procedures (155 in total), each written from NetApp's public documentation and checked command by command against the ONTAP command reference: automatic firmware updates, licences after a controller replacement, IOM6 shelf modules, a weak SSH MAC algorithm, SFP receive power, the MetroCluster SSD latency check, S3 LIFs for FabricPool, aggregates that are nearly full, a root volume that is too small, connection group thresholds, UTF-8 volumes with emoji in file names, shelf components in a non-normal state, E-Series DE460C population, maximum directory size, the ARP/AI package, disconnected FC target ports, SAS stacks on one path and a single cluster LIF. Findings about SP and BMC firmware (including the thermal policy) use the firmware procedure, and findings that are fixed by an ONTAP upgrade (exposure to a bug, withdrawn or unsupported releases, MetroCluster switchover resilience, FlexCache expansion) use the upgrade procedure. Coverage of the large test fleet is 99.5%.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.382",
     date: "2026-10-18",

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.382",
+  "version": "5.6.383",
   "major": 5,
   "minor": 6,
-  "patch": 382,
+  "patch": 383,
   "date": "2026-10-18",
-  "notes": "21 more verified procedures (137), coverage 99.2%"
+  "notes": "18 more verified procedures (155), coverage 99.5%"
 }
