@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.383";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.384";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.384",
+    date: "2026-10-18",
+    title: "StorageGRID procedures",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Thirteen StorageGRID procedures (168 in total), written from NetApp's StorageGRID documentation with every menu path checked against the pages they cite: buckets without versioning, no S3 Object Lock, a single Admin Node or Gateway Node, a single-site grid, single-copy ILM rules, unbalanced site capacity, an ending or ended software support term, mixed node versions, nodes not reporting AutoSupport, systems missing from the grid topology, an expired management interface certificate and DNS redundancy. Findings about a limited-support release use the StorageGRID upgrade procedure. StorageGRID coverage of the large test fleet rises from 59% to 95%; the overall figure is 99.7%.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.383",
     date: "2026-10-18",

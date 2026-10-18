@@ -1,8 +1,8 @@
 {
-  "version": "5.6.383",
+  "version": "5.6.384",
   "major": 5,
   "minor": 6,
-  "patch": 383,
+  "patch": 384,
   "date": "2026-10-18",
-  "notes": "18 more verified procedures (155), coverage 99.5%"
+  "notes": "13 StorageGRID procedures (168), overall coverage 99.7%"
 }

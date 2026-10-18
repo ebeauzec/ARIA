@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.384 (2026-10-18)
+
+### Added
+- Thirteen StorageGRID procedures (168 in total), written from NetApp's StorageGRID documentation with every menu path checked against the pages they cite: buckets without versioning, no S3 Object Lock, a single Admin Node or Gateway Node, a single-site grid, single-copy ILM rules, unbalanced site capacity, an ending or ended software support term, mixed node versions, nodes not reporting AutoSupport, systems missing from the grid topology, an expired management interface certificate and DNS redundancy. Findings about a limited-support release use the StorageGRID upgrade procedure. StorageGRID coverage of the large test fleet rises from 59% to 95%; the overall figure is 99.7%.
+
 ## 5.6.383 (2026-10-18)
 
 ### Added

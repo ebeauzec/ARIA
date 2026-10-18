@@ -1554,7 +1554,7 @@
    "status": "approved",
    "family": "storagegrid",
    "security": true,
-   "match": "storagegrid webscale has been determined to have a version or configuration exposed|storagegrid.* has been determined to have a version|vulnerability in storagegrid|vulnerability in storagegrid",
+   "match": "storagegrid webscale has been determined to have a version or configuration exposed|storagegrid.* has been determined to have a version|vulnerability in storagegrid|vulnerability in storagegrid|Limited Support Release of StorageGRID",
    "groupKey": "StorageGRID upgrade to {target|the recommended release} (fixes security advisories)",
    "advisoryRef": "{finding}",
    "compact": [
@@ -4559,6 +4559,376 @@
    "status": "approved",
    "family": "ontap",
    "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "storagegrid.buckets-without-versioning",
+   "match": "Buckets without versioning",
+   "cause": "Buckets of the grid do not have S3 versioning. The finding says: {detail}",
+   "impact": "Without versioning an overwrite or delete cannot be undone: the earlier version of the object is gone.",
+   "steps": [
+    "1. Decide which buckets hold data that must be recoverable.",
+    "2. A tenant user turns versioning on in the Tenant Manager: open the bucket, and in the bucket options use the object versioning section to enable it. Once enabled it cannot go back to unversioned; it can be suspended, which stops new versions while the existing ones stay retrievable.",
+    "3. Versioning must stay on for buckets used in cross-grid replication, and it is turned on automatically for a bucket created with S3 Object Lock. Where Object Lock or legacy compliance is on, the versioning options are disabled.",
+    "4. Add ILM rules for older versions, so they do not fill the grid: a rule can apply to non-current versions only and use the non-current time as its reference time."
+   ],
+   "options": [
+    "Create new buckets with versioning on from the start."
+   ],
+   "ticket": {
+    "risk": "Low (more storage is used by old versions)",
+    "window": "Any; no outage",
+    "rollback": "Suspend versioning on the bucket (it cannot be removed)"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid/tenant/changing-bucket-versioning.html",
+    "https://docs.netapp.com/us-en/storagegrid/tenant/creating-s3-bucket.html",
+    "https://docs.netapp.com/us-en/storagegrid-117/s3/object-versioning.html"
+   ],
+   "status": "approved",
+   "family": "storagegrid",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "storagegrid.no-object-lock",
+   "match": "No immutability on any bucket",
+   "cause": "None of the buckets of the grid uses S3 Object Lock (or legacy compliance). The finding says: {detail}",
+   "impact": "Without immutability a compromised account or a mistake can delete or overwrite objects, so the data is not protected against ransomware or against a retention requirement.",
+   "steps": [
+    "1. Decide which buckets need immutability (ransomware protection, retention rules).",
+    "2. The grid administrator turns the feature on once for the grid: Configuration > System > S3 Object Lock in Grid Manager. The active ILM policy's default rule must be compliant first, and the setting cannot be switched off again.",
+    "3. A tenant creates a bucket with S3 Object Lock enabled; it cannot be added to a bucket later, and it turns versioning on. Existing data must be copied to such a bucket.",
+    "4. Set a default retention (a mode and a period; the period cannot exceed the grid's maximum retention period). The grid administrator decides whether tenants may use Compliance mode or only Governance mode."
+   ],
+   "options": [
+    "Use the S3 API (PutObjectLockConfiguration) for default retention when the tenant works through applications."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (retained objects cannot be deleted before their date)",
+    "window": "Any; no outage",
+    "rollback": "None for the grid setting; a bucket is deleted only when empty and unlocked"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid/ilm/requirements-for-s3-object-lock.html",
+    "https://docs.netapp.com/us-en/storagegrid/ilm/managing-objects-with-s3-object-lock.html",
+    "https://docs.netapp.com/us-en/storagegrid/tenant/update-default-retention-settings.html",
+    "https://docs.netapp.com/us-en/storagegrid/tenant/creating-s3-bucket.html"
+   ],
+   "status": "approved",
+   "family": "storagegrid",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "storagegrid.single-admin-node",
+   "match": "Single admin node",
+   "cause": "The grid has one Admin Node. The finding says: {detail}",
+   "impact": "If the only Admin Node fails, grid management, the Tenant Manager and the audit logs are unavailable until it is recovered.",
+   "steps": [
+    "1. Plan a non-primary Admin Node (a virtual machine, a container host or a services appliance). A primary Admin Node cannot be added; a non-primary one can be added to an existing site by an expansion.",
+    "2. Deploy the new node first (all new nodes must exist before the expansion starts). For a services appliance, the installer needs the address of the primary Admin Node, which it can find on the same subnet or you can enter.",
+    "3. Run the expansion in Grid Manager and add the node. A non-primary Admin Node does not need your approval to install.",
+    "4. Optionally copy the primary Admin Node's database to the new node: it can take hours, and the Grid Manager cannot be used meanwhile.",
+    "5. Confirm both Admin Nodes show as connected and that audit logs are kept on both."
+   ],
+   "options": [
+    "Put the second Admin Node at another site where the grid has one."
+   ],
+   "ticket": {
+    "risk": "Medium (an expansion; the Grid Manager is unavailable while the database is copied)",
+    "window": "Maintenance window",
+    "rollback": "Decommission the added node with the grid's decommission procedure"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid/expand/adding-grid-nodes-to-add-capabilities.html",
+    "https://docs.netapp.com/us-en/storagegrid/expand/deploying-new-grid-nodes.html",
+    "https://docs.netapp.com/us-en/storagegrid-116/expand/copying-admin-node-database.html"
+   ],
+   "status": "approved",
+   "family": "storagegrid",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "storagegrid.single-gateway-node",
+   "match": "Single gateway node",
+   "cause": "Only one Gateway Node serves S3 and Swift clients. The finding says: {detail}",
+   "impact": "If it fails, clients that connect through it lose access to the grid until it is back.",
+   "steps": [
+    "1. Add a second Gateway Node (or use Admin Nodes as load balancers) with an expansion: deploy the node, then add it in Grid Manager.",
+    "2. Create a high availability group that holds an interface of each load-balancing node, ranked by priority, with one to ten virtual IP addresses for the active interface. Interfaces need static addresses on the grid or client network.",
+    "3. Create a load balancer endpoint for the S3 port and protocol, bound to the virtual IPs of the HA group, with a certificate when it uses HTTPS.",
+    "4. Point the grid's DNS name at the virtual IP addresses, and have clients use that name. For FabricPool primary workloads the group needs at least two nodes."
+   ],
+   "options": [
+    "A single-node HA group is acceptable only for snapshot-only tiering or non-primary performance tiers."
+   ],
+   "ticket": {
+    "risk": "Medium (an expansion and a change of the client entry point)",
+    "window": "Maintenance window",
+    "rollback": "Point DNS back to the previous address; remove the group from the endpoint"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid/admin/configure-high-availability-group.html",
+    "https://docs.netapp.com/us-en/storagegrid/admin/configuring-load-balancer-endpoints.html",
+    "https://docs.netapp.com/us-en/storagegrid/expand/adding-grid-nodes-to-add-capabilities.html",
+    "https://docs.netapp.com/us-en/storagegrid/fabricpool/creating-ha-group-for-fabricpool.html"
+   ],
+   "status": "approved",
+   "family": "storagegrid",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "storagegrid.single-site",
+   "match": "Single-site grid",
+   "cause": "All nodes of the grid are in one site. The finding says: {detail}",
+   "impact": "A failure of the site (power, fire, network) makes all the data unavailable, and with no copy elsewhere it can be lost.",
+   "steps": [
+    "1. Choose how to protect against site loss: a second site in the same grid, or replication to another grid.",
+    "2. For a second site: add it by an expansion, then change ILM so that objects are stored at both sites, for example a rule that makes two replicated copies and stores each at a different site (a copy of an object is kept on only one node of a site, so each site needs enough Storage Nodes).",
+    "3. For another grid: use cross-grid replication between the two grids (grid federation); StorageGRID manages the replicated objects with each grid's active ILM policy. Buckets in cross-grid replication must have versioning on.",
+    "4. CloudMirror is a tenant-level copy to an external S3 target and is not a second copy at another StorageGRID site."
+   ],
+   "options": [
+    "Cross-grid replication suits two separate grids; a second site suits one grid."
+   ],
+   "ticket": {
+    "risk": "Medium to High (an expansion and an ILM change that moves a lot of data)",
+    "window": "Planned project",
+    "rollback": "Return to the previous ILM policy"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid/ilm/what-replication-is.html",
+    "https://docs.netapp.com/us-en/storagegrid-117/admin/grid-federation-what-is-cross-grid-replication.html",
+    "https://docs.netapp.com/us-en/storagegrid/ilm/comparing-cloud-storage-pools-to-cloudmirror-replication.html",
+    "https://docs.netapp.com/us-en/storagegrid/expand/adding-grid-nodes-to-add-capabilities.html"
+   ],
+   "status": "approved",
+   "family": "storagegrid",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "storagegrid.single-copy-ilm",
+   "match": "Single-copy ILM rule",
+   "cause": "An ILM rule of the grid stores one copy of the objects it applies to. The finding says: {detail}",
+   "impact": "With one copy a failed Storage Node or drive can lose the data, because there is nothing to repair it from.",
+   "steps": [
+    "1. Confirm whether the data is reproducible or protected elsewhere; if so the single copy may be intended.",
+    "2. Otherwise edit the rule (or make a new one in a new ILM policy) so it makes two replicated copies, ideally at different sites, or uses erasure coding. A Storage Node holds only one replicated copy of an object, so two copies need at least two Storage Nodes.",
+    "3. Simulate and activate the new policy and let ILM re-evaluate the objects; watch that ingest and capacity stay healthy."
+   ],
+   "options": [
+    "Erasure coding protects data with less space than two copies, at the cost of a minimum object size and more nodes."
+   ],
+   "ticket": {
+    "risk": "Medium (ILM re-evaluates and copies a lot of data)",
+    "window": "Low-load period",
+    "rollback": "Activate the previous ILM policy"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid/ilm/what-replication-is.html",
+    "https://docs.netapp.com/us-en/storagegrid/ilm/what-ilm-rule-is.html"
+   ],
+   "status": "approved",
+   "family": "storagegrid",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "storagegrid.site-imbalance",
+   "match": "Unbalanced site capacity",
+   "cause": "One site of the grid is much fuller than another. The finding says: {detail}",
+   "impact": "If one site fails, the other has to hold the copies of both and can fill up.",
+   "steps": [
+    "1. See the capacity of each site in Grid Manager and which ILM rule places objects mostly at the fuller site.",
+    "2. Change the placement so the copies are spread evenly, or add Storage Nodes at the fuller site by an expansion.",
+    "3. Check that the smaller site could hold everything if the larger one were lost; if not, add capacity there too."
+   ],
+   "options": [
+    "Review the ILM rules that name a preferred site."
+   ],
+   "ticket": {
+    "risk": "Medium (an ILM change or an expansion)",
+    "window": "Planned",
+    "rollback": "Activate the previous ILM policy"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid/ilm/what-ilm-rule-is.html",
+    "https://docs.netapp.com/us-en/storagegrid/expand/adding-grid-nodes-to-add-capabilities.html"
+   ],
+   "status": "approved",
+   "family": "storagegrid",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "storagegrid.support-term",
+   "match": "Software support term (ended|ending)",
+   "cause": "The StorageGRID software support term ends or has ended. The finding says: {detail}",
+   "impact": "Without a current support term, fixes and help are not available for the grid, and a release that has left support gets no fixes.",
+   "steps": [
+    "1. See the end date and the release the grid runs in Digital Advisor and in Grid Manager (the About page).",
+    "2. Renew the software support through your NetApp account team or partner before it ends.",
+    "3. Check that the release is still supported; if not, plan the upgrade to a supported release with the grid's upgrade procedure (the same plan that closes the security advisories)."
+   ],
+   "options": [
+    "Renew for several years to avoid a gap."
+   ],
+   "ticket": {
+    "risk": "Low (a renewal)",
+    "window": "Any",
+    "rollback": "Not applicable"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid/upgrade/verifying-installed-version-of-storagegrid.html",
+    "https://docs.netapp.com/us-en/storagegrid/upgrade/performing-upgrade.html"
+   ],
+   "status": "approved",
+   "family": "storagegrid",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "storagegrid.mixed-versions",
+   "match": "Mixed node software versions",
+   "cause": "The nodes of the grid run different StorageGRID versions. The finding says: {detail}",
+   "impact": "A grid with mixed versions is a grid in the middle of an upgrade: new features are not available and a node that was missed can stay behind.",
+   "steps": [
+    "1. See the version of every node in Grid Manager and which nodes are behind.",
+    "2. Finish the upgrade: the Upgrade page shows the recommended path; approve the remaining nodes (each node restarts, so approve only nodes that are ready) and finish the site before the next.",
+    "3. If a node cannot be upgraded, resolve its error first (a node that is down, or an alert) and retry. Contact technical support for a node that fails repeatedly.",
+    "4. Confirm every node reports one version and the final upgrade steps completed."
+   ],
+   "options": [
+    "Do not start another upgrade while versions are mixed."
+   ],
+   "ticket": {
+    "risk": "Medium (nodes restart)",
+    "window": "Maintenance window",
+    "rollback": "No self-service downgrade: contact NetApp Support"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid/upgrade/performing-upgrade.html",
+    "https://docs.netapp.com/us-en/storagegrid/upgrade/verifying-installed-version-of-storagegrid.html"
+   ],
+   "status": "approved",
+   "family": "storagegrid",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "storagegrid.autosupport-reporting",
+   "match": "Nodes not reporting to Active IQ|Nodes with stale AutoSupport",
+   "cause": "Some nodes of the grid do not send AutoSupport to NetApp, or have not for a long time. The finding says: {detail}",
+   "impact": "Digital Advisor cannot show the health, risks and capacity of those nodes, and NetApp cannot see a problem coming.",
+   "steps": [
+    "1. In Grid Manager open the AutoSupport settings (Support > Tools > AutoSupport > Settings) and check the protocol: HTTPS is the default and is needed for AutoSupport on Demand; HTTP needs a proxy that forwards as HTTPS; SMTP needs an email server set up first.",
+    "2. Weekly AutoSupport is on by default and is set on the primary Admin Node only. Check the results tab for the next scheduled time and for failures; check that the network and any proxy allow HTTPS to NetApp.",
+    "3. For appliance nodes, hardware AutoSupport is set separately in SANtricity System Manager on each appliance (SG6000, SG5700). It can be sent through an Admin Node by setting the proxy host tunnel-host and port 10225.",
+    "4. Send a test and confirm the nodes appear in Digital Advisor at the next cycle."
+   ],
+   "options": [
+    "Route E-Series appliance packages through the Admin Node if the appliance management port cannot reach NetApp."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "Set the previous AutoSupport settings"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid/monitor/configure-autosupport-grid-manager.html",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/sending-eseries-autosupport-messages-through-storagegrid.html"
+   ],
+   "status": "approved",
+   "family": "storagegrid",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "storagegrid.aiq-not-in-topology",
+   "match": "Systems in Active IQ not listed in the grid topology",
+   "cause": "Digital Advisor lists StorageGRID systems that do not appear in the grid topology it received. The finding says: {detail}",
+   "impact": "The reports cover systems that are not (or no longer) members of the grid, and the capacity and health figures can be wrong.",
+   "steps": [
+    "1. In Grid Manager open the Nodes page and compare the nodes with the systems the finding names.",
+    "2. If an appliance is a member of the grid but missing here, check that it sends AutoSupport (the AutoSupport procedure) and wait a full cycle.",
+    "3. If it was decommissioned or moved, ask NetApp to update its install base record so it stops being listed."
+   ],
+   "options": [
+    "Do it together with the next support contract review."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any",
+    "rollback": "Not applicable"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid/monitor/configure-autosupport-grid-manager.html"
+   ],
+   "status": "approved",
+   "family": "storagegrid",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "storagegrid.management-certificate-expired",
+   "match": "expired management interface server certificate|management interface server certificate",
+   "cause": "The server certificate of the Grid Manager and Tenant Manager has expired. The finding says: {detail}",
+   "impact": "Browsers show a certificate error with no way to continue when the interface is reached by domain name, and core functions that depend on the certificate can fail.",
+   "steps": [
+    "1. Reach the Grid Manager by the Admin Node's IP address as a workaround while you replace the certificate.",
+    "2. In Grid Manager open Configuration > Security > Certificates, the Global tab, and select the management interface certificate.",
+    "3. Choose a custom certificate and upload a PEM server certificate, its private key (RSA 2048 bits or more) and the CA bundle, or generate one. One certificate serves all Admin Nodes, so use a wildcard or multi-domain certificate if clients check the host name.",
+    "4. Refresh the browser. The expiry alerts can take up to a day to clear. A generated self-signed certificate is valid for a year: use one signed by your CA for production."
+   ],
+   "options": [
+    "Set a reminder well before the new certificate expires."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (the interface restarts its web service)",
+    "window": "Any",
+    "rollback": "Select the earlier certificate again"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid-116/admin/configuring-custom-server-certificate-for-grid-manager-tenant-manager.html",
+    "https://docs.netapp.com/us-en/storagegrid/troubleshoot/troubleshooting-certificate-errors.html",
+    "https://docs.netapp.com/us-en/storagegrid/admin/using-storagegrid-security-certificates.html"
+   ],
+   "status": "approved",
+   "family": "storagegrid",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "storagegrid.dns-servers",
+   "match": "DNS configuration redundancy check|DNS servers configured",
+   "cause": "The grid has fewer than two DNS servers reachable at a site. The finding says: {detail}",
+   "impact": "With a single DNS server, its failure stops name resolution for the nodes and the site stops working normally.",
+   "steps": [
+    "1. Choose at least two DNS servers for each site, servers the site can reach by itself so an isolated site still resolves names (up to six; two or three is the safe number on some platforms).",
+    "2. In Grid Manager open Maintenance > Network > DNS servers, enter the grid-wide list and save with the provisioning passphrase.",
+    "3. If different nodes need different servers, adjust the list for a single node with NetApp's script as the page describes.",
+    "4. For appliances, check the DNS servers in the appliance installer too."
+   ],
+   "options": [
+    "Do not exceed three entries unless your platform supports more."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "Restore the previous list in Maintenance > Network > DNS servers"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid-119/maintain/configuring-dns-servers.html",
+    "https://docs.netapp.com/us-en/storagegrid/maintain/modifying-dns-configuration-for-single-grid-node.html",
+    "https://docs.netapp.com/us-en/storagegrid-appliances/commonhardware/checking-dns-server-configuration.html"
+   ],
+   "status": "approved",
+   "family": "storagegrid",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-18"
   }
