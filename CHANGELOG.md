@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.374 (2026-10-18)
+
+### Fixed
+- Security Advisories report, Mitigation and affected systems: each severity is one table instead of a run of bold lines. One row per advisory (or group of advisories that share a mitigation): the advisory, its CVEs, the release that fixes it, the release at which every finding on the system is clear, any other mitigation, and the systems. The two releases are separate columns, so 'at least 9.11.1P17' and 'all findings clear at 9.15.1P20' are no longer mixed in one sentence that said 'this system' for several systems.
+- A set of systems that most rows share is written once above the table, and the rows say 'the same 8 systems'. Columns of system names get more width, and a column of advisory ids is wide enough to keep an id on one line.
+
 ## 5.6.373 (2026-10-18)
 
 ### Added

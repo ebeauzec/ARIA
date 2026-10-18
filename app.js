@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.373";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.374";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.374",
+    date: "2026-10-18",
+    title: "Readable security advisories mitigation tables",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Security Advisories report, Mitigation and affected systems: each severity is one table instead of a run of bold lines. One row per advisory (or group of advisories that share a mitigation): the advisory, its CVEs, the release that fixes it, the release at which every finding on the system is clear, any other mitigation, and the systems. The two releases are separate columns, so 'at least 9.11.1P17' and 'all findings clear at 9.15.1P20' are no longer mixed in one sentence that said 'this system' for several systems.",
+          "A set of systems that most rows share is written once above the table, and the rows say 'the same 8 systems'. Columns of system names get more width, and a column of advisory ids is wide enough to keep an id on one line.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.373",
     date: "2026-10-18",
@@ -39158,10 +39174,23 @@ function compileAdvisoriesWordMd(systems, scopeTitle) {
     const gs = _mitAll.filter(m => m.sev === sv);
     const nA = gs.filter(m => !m.kb).reduce((a, m) => a + m.ids.length, 0), nK = gs.filter(m => m.kb).reduce((a, m) => a + m.ids.length, 0), cv = new Set(gs.flatMap(m => [...m.cves])).size;
     o += `### ${cap(sv)}: ${[nA ? nA + ' advisor' + (nA !== 1 ? 'ies' : 'y') : '', nK ? nK + ' knowledge-base notice' + (nK !== 1 ? 's' : '') : ''].filter(Boolean).join(' and ')}${cv > nA + nK ? ` covering ${cv} CVEs` : ''}\n\n`;
-    gs.forEach((m, n) => {
-      if (gs.length > 1) o += `**Group ${n + 1} of ${gs.length}** (${m.ids.length} ${m.kb ? 'notice' : 'advisor'}${m.kb ? (m.ids.length !== 1 ? 's' : '') : (m.ids.length !== 1 ? 'ies' : 'y')}${m.cves.size > m.ids.length ? `, ${m.cves.size} CVEs` : ''}, ${m.names.length} system${m.names.length !== 1 ? 's' : ''})\n\n`;
-      o += `**${m.kb ? 'Notices' : 'Advisories'}:** ${m.ids.join('; ')}\n\n**Affected systems (${m.names.length}):** ${m.names.join(', ')}\n\n**${m.res ? 'Recommended action' : 'General guidance, mitigation'}:** ${m.text}\n\n`;
+    // One row per group of advisories that share a mitigation and the same systems: advisory, its CVEs, the release that fixes it, and the systems.
+    // The release that clears every finding on a system is a column of its own, so "at least X" and "all findings clear at Y" are not mixed in one sentence.
+    const rowsA = gs.slice().sort((x, y) => (y.names.length - x.names.length) || String(x.ids[0]).localeCompare(String(y.ids[0]))).map(m => {
+      const up = /^Upgrade (.+?) to at least (\S+?)(?: \(now ([^)]+)\))?\.?\s*(?:All findings on this system clear at (\S+?)\.?)?\s*$/i.exec(String(m.text).trim());
+      const cveList = [...m.cves], idOnly = m.ids.map(x => String(x).replace(/\s*\(.*$/, ''));
+      const cves = cveList.length > 6 ? cveList.slice(0, 6).join(', ') + `, and ${cveList.length - 6} more` : cveList.join(', ');
+      const sysTxt = m.names.length > 10 ? m.names.slice(0, 10).join(', ') + `, and ${m.names.length - 10} more` : m.names.join(', ');
+      return { adv: idOnly.join('; '), cves: m.cves.size && !(idOnly.length === 1 && idOnly[0] === cveList[0]) ? cves : '', fixed: up ? `${up[1]} ${up[2]}` : '', clears: up && up[4] ? up[4] : '', action: up ? '' : String(m.text), sys: `${m.names.length} system${m.names.length !== 1 ? 's' : ''}: ${sysTxt}` };
     });
+    const hasFix = rowsA.some(r => r.fixed), hasClear = rowsA.some(r => r.clears), hasCves = rowsA.some(r => r.cves), hasAct = rowsA.some(r => r.action);
+    const head = [gs.every(m => m.kb) ? 'Notice' : 'Advisory', ...(hasCves ? ['CVEs'] : []), ...(hasFix ? ['Fixed in'] : []), ...(hasClear ? ['All findings clear at'] : []), ...(hasAct ? ['Mitigation'] : []), 'Systems affected'];
+    const nSys = new Set(gs.flatMap(m => m.names)).size;
+    const _sigOf = m => m.names.slice().sort().join('\u0001'), _cnt = new Map(); gs.forEach(m => { const k = _sigOf(m); _cnt.set(k, (_cnt.get(k) || 0) + 1); });
+    const _common = [..._cnt.entries()].sort((x, y) => y[1] - x[1])[0], commonNames = _common && _common[1] >= 2 && _common[0].split('\u0001').length > 3 ? _common[0].split('\u0001') : null;
+    if (commonNames) rowsA.forEach((r, k) => { if (_sigOf(gs.slice().sort((x, y) => (y.names.length - x.names.length) || String(x.ids[0]).localeCompare(String(y.ids[0])))[k]) === _common[0]) r.sys = `the same ${commonNames.length} systems`; });
+    o += `${_dfPlural(nSys, 'system')} ${nSys === 1 ? 'is' : 'are'} affected.${commonNames ? ` ${_common[1]} of the ${gs.length} rows below apply to the same ${commonNames.length} systems: ${commonNames.join(', ')}.` : ''} ${hasClear ? 'Each system needs the release in "Fixed in" at least; the release in the next column clears every finding on that system, not only these advisories.' : hasFix ? 'Each system needs the release in "Fixed in" at least.' : ''}\n\n`
+      + _wdTable(head, rowsA.map(r => [r.adv, ...(hasCves ? [r.cves] : []), ...(hasFix ? [r.fixed || 'see mitigation'] : []), ...(hasClear ? [r.clears || ''] : []), ...(hasAct ? [r.action] : []), r.sys]));
   });
     o += _dfKevExposureText(systems, '## Known exploited vulnerabilities (CISA KEV)');
   o = _dfAppendPointers(o, systems);
@@ -40817,7 +40846,9 @@ function _docxTable(rows, opts) {
   const cols = Math.max(...rows.map(r => r.length)); let widths = opts.widths;
   if (!widths) {
     if (opts.keyCol && cols === 2) widths = [2900, _DX.W - 2900];
-    else { const len = Array.from({ length: cols }, (_, c) => Math.max(6, Math.min(40, Math.max(...rows.map(r => String(r[c] || '').length))))).map(x => x + 3); const tot = len.reduce((a, b) => a + b, 0); const hmin = c => opts.header ? Math.min(2400, String((rows[0] || [])[c] || '').split(' ').reduce((a, w) => Math.max(a, w.length), 0) * 105 + 260) : 600; const tmin = c => Math.min(12, Math.max(...rows.map(r => String(r[c] || '').split(/\s+/).reduce((m, w) => Math.max(m, w.length), 0)))) * 95 + 360; widths = len.map((l, c) => Math.max(hmin(c), tmin(c), Math.floor(_DX.W * l / tot))); const sum = widths.reduce((a, b) => a + b, 0); widths = widths.map(w => Math.floor(w * _DX.W / sum)); widths[cols - 1] += _DX.W - widths.reduce((a, b) => a + b, 0); }
+    else { const len = Array.from({ length: cols }, (_, c) => Math.max(6, Math.min(/systems affected|affected systems|^systems$/i.test(String((rows[0] || [])[c] || '')) && opts.header ? 90 : 40, Math.max(...rows.map(r => String(r[c] || '').length))))).map(x => x + 3); const tot = len.reduce((a, b) => a + b, 0); const hmin = c => opts.header ? Math.min(2400, String((rows[0] || [])[c] || '').split(' ').reduce((a, w) => Math.max(a, w.length), 0) * 105 + 260) : 600; const tmin = c => Math.min(19, Math.max(...rows.map(r => String(r[c] || '').split(/\s+/).reduce((m, w) => Math.max(m, /^[A-Z]{2,5}-[\w-]+$/.test(w) || w.length <= 12 ? w.length : 12), 0)))) * 95 + 360; widths = len.map((l, c) => Math.max(hmin(c), tmin(c), Math.floor(_DX.W * l / tot))); const sum = widths.reduce((a, b) => a + b, 0); widths = widths.map(w => Math.floor(w * _DX.W / sum)); widths[cols - 1] += _DX.W - widths.reduce((a, b) => a + b, 0);
+      /* a column of advisory ids (NTAP-20260101-0001) is wide enough to hold one on a line; the width comes from the widest column */
+      for (let c = 0; c < cols; c++) { if (rows.some(r => /^NTAP-\d{8}-\d{4}/.test(String(r[c] || '').trim())) && widths[c] < 2300) { const need = 2300 - widths[c], w = widths.indexOf(Math.max(...widths)); if (w !== c && widths[w] - need >= 1800) { widths[w] -= need; widths[c] = 2300; } } } }
   }
   const hdr = !!opts.header;
   const cell = (t, ri, ci) => {
