@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.372 (2026-10-18)
+
+### Added
+- The before and after table (open findings now, and after the recommended upgrades, by severity) is in the Technical Risks and OS Upgrade Roadmap Word reports, the Security Advisories report (security findings only) and every document that reports on a period: Customer Health, Executive Risk Assessment, Handover Brief, MSP report, QBR pack, Success Plan, Risk & Remediation Brief and Security Posture Brief. The numbers come from one calculation, so they agree between documents of the same scope.
+- Chart labels are written in full: the label column widens to the longest label (up to 300 pixels) and a long finding name wraps onto two or three lines instead of being cut off with an ellipsis.
+
 ## 5.6.371 (2026-10-18)
 
 ### Added

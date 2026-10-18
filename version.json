@@ -1,8 +1,8 @@
 {
-  "version": "5.6.371",
+  "version": "5.6.372",
   "major": 5,
   "minor": 6,
-  "patch": 371,
+  "patch": 372,
   "date": "2026-10-18",
-  "notes": "Findings now and after the recommended upgrades, capacity now and in 3 months, honest ticket wording, lead-ins kept with their tables"
+  "notes": "Findings now and after the recommended upgrades in the other reports; chart labels wrap instead of being cut off"
 }

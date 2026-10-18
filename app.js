@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.371";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.372";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.372",
+    date: "2026-10-18",
+    title: "Before and after in every report, full chart labels",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The before and after table (open findings now, and after the recommended upgrades, by severity) is in the Technical Risks and OS Upgrade Roadmap Word reports, the Security Advisories report (security findings only) and every document that reports on a period: Customer Health, Executive Risk Assessment, Handover Brief, MSP report, QBR pack, Success Plan, Risk & Remediation Brief and Security Posture Brief. The numbers come from one calculation, so they agree between documents of the same scope.",
+          "Chart labels are written in full: the label column widens to the longest label (up to 300 pixels) and a long finding name wraps onto two or three lines instead of being cut off with an ellipsis.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.371",
     date: "2026-10-18",
@@ -21481,11 +21497,39 @@ function _dfTrendText(customerName, heading) {
   return `\n${heading || 'PROGRESS OVER 30, 60 AND 90 DAYS (BETTER / UNCHANGED / WORSE)'}\n\n${md ? '' : '  '}${verdictLine}.\n\n${rows}\n\n`
     + `${md ? '' : '  '}Each measure is the total over the system records ARIA captured on that day for this scope, compared with ${[...new Set(sc.wins.map(w => w.from))].join(' and ')}. A record is a node, so a risk on both nodes of a pair counts twice: read the direction, not the absolute number.${sc.wins.some(w => w.partial) ? ` An asterisk (*) means fewer days of history exist than the window asks for (ARIA's history for this scope starts ${sc.wins[2].from}), so the change is over the span ARIA has${new Set(sc.wins.map(w => w.from)).size === 1 ? '; all three windows compare with the same day and will differ as history builds up' : ''}.` : ''}\n\n`;
 }
+// Open findings now, and after the recommended upgrades. A finding counts as cleared only where NetApp publishes a release that fixes it and the
+// recommended upgrade reaches that release (the target of a system is the highest fixed release of its findings, so it reaches all of them); findings with no
+// published fix, and configuration, hardware and lifecycle findings, stay open. Counted once per cluster, grid or array.
+// opts.security: only CVEs and advisories; opts.noCve: everything except them.
+function _dfOutlook(systems, opts) {
+  opts = opts || {};
+  const now = { critical: 0, high: 0, medium: 0, low: 0 }, fixed = { critical: 0, high: 0, medium: 0, low: 0 };
+  getClusters(systems).forEach(c => c.risks.forEach(x => {
+    const r = x.risk, k = String(r.severity || '').toLowerCase(); if (!(k in now)) return;
+    const isCve = /^\s*CVE-\d{4}-\d+|vulnerabilit(?:y|ies) in NetApp products/i.test(String(r.description || ''));
+    if (opts.security && !isCve) return;
+    if (opts.noCve && isCve) return;
+    now[k]++;
+    const so = c.nodes.find(nd => nd.serialNumber === x.serials[0]) || c.nodes[0], bs = _rrBase(so, r);
+    if (bs && bs.kind === 'upgrade' && bs.fixed) fixed[k]++;
+  }));
+  if (!Object.values(fixed).some(n => n > 0)) return null;
+  return { now, fixed, after: Object.fromEntries(Object.keys(now).map(k => [k, Math.max(0, now[k] - fixed[k])])) };
+}
+function _dfOutlookMd(systems, heading, opts) {
+  const o = _dfOutlook(systems, opts); if (!o) return '';
+  const what = opts && opts.security ? 'security findings (CVEs and advisories)' : 'findings';
+  const cut = o.fixed.critical + o.fixed.high, tot = o.now.critical + o.now.high;
+  return `\n${heading}\n\n` + (tot ? `Of ${_dfPlural(tot, 'critical or high ' + (opts && opts.security ? 'security finding' : 'finding'))}, ${cut} ${cut === 1 ? 'is' : 'are'} cleared by the recommended upgrades. ` : '')
+    + `A finding counts as cleared only where NetApp publishes a release that fixes it and the recommended upgrade reaches that release; ${what} with no published fix${opts && opts.security ? '' : ', and configuration, hardware and lifecycle findings,'} stay open. Counted once per cluster, grid or array.\n\n`
+    + _wdTable(['Severity', 'Now', 'After the recommended upgrades'], ['critical', 'high', 'medium', 'low'].map(k => [k.charAt(0).toUpperCase() + k.slice(1), o.now[k], o.after[k]]));
+}
 // What changed and the better / unchanged / worse view, added to a document that does not have them. A section the document already has is not repeated.
 function _dfAppendProgress(doc, systems, days) {
   if (typeof doc !== 'string') return doc;
   let add = '';
   try {
+    if (!/Now and After the Recommended Upgrades|Before and after the recommended upgrades/i.test(doc)) add += _dfOutlookMd(systems, '## Open Findings Now and After the Recommended Upgrades');
     if (!/What Changed/i.test(doc)) add += _dfChangesText(systems, `## What Changed (Last ${days || 30} Days)`, days || 30, 10) || '';
     if (!/Better \/ Unchanged \/ Worse|RISK TREND/i.test(doc)) add += _dfTrendText(_dfTrendScope(systems), '## Progress Over 30, 60 and 90 Days (Better / Unchanged / Worse)') || '';
   } catch (e) { console.warn('[progress]', e); }
@@ -38950,6 +38994,7 @@ function compileUpgradesWordMd(systems, scopeTitle) {
   if (msb) o += `- **${msb}** run below the minimum safe release of their ONTAP line (the first release of the line with no known high or critical advisory open); see the Minimum safe column. The target of every one of them is at or above it.\n`;
   if (nc) o += `- **${nc}** have critical/high NetApp findings that are not CVEs and are not cleared by a version change alone.\n`;
   o += `\n` + _wdTable(['Urgency', 'Systems'], Object.keys(byUrg).map(k => [k, byUrg[k]]));
+  o += _dfOutlookMd(systems, '### Open findings now and after the recommended upgrades');
   if (parity && parity.results && parity.results.length) {
     o += `**Cross-site version parity (critical NetApp issues, non-CVE).** ${_dfPlural(parity.issueSystemCount, 'system')} in this scope ${parity.issueSystemCount === 1 ? 'has' : 'have'} ${_dfPlural(parity.totalIssueCount, 'outstanding critical/high non-CVE finding')}. To keep one consistent version across every site:\n\n`;
     parity.results.forEach(r => { o += `- All ${r.label} systems should match at **${r.version}** (highest of Active IQ's recommended releases, driven by: ${r.driverSystems.slice(0, 3).join(', ')}${r.driverSystems.length > 3 ? ` and ${r.driverSystems.length - 3} more` : ''}).\n`; });
@@ -39003,6 +39048,7 @@ function compileRisksWordMd(systems, scopeTitle) {
   const bySev = {}; all.forEach(x => { const k = sev(x.r); (bySev[k] = bySev[k] || { n: 0, s: new Set() }); bySev[k].n++; bySev[k].s.add(x.sys); });
   o += `## 1. Summary\n\n- **${all.length}** open risk findings across **${nSys}** system${nSys !== 1 ? 's' : ''} (clusters, grids and arrays; a finding on several nodes of one cluster is counted once).\n${_cveNote}${_rrNaText(systems) ? '- ' + _rrNaText(systems) + '\n' : ''}\n`;
   o += _wdTable(['Severity', 'Findings', 'Systems affected'], Object.keys(bySev).sort((x, y) => (rank[x] ?? 4) - (rank[y] ?? 4)).map(k => [cap(k), bySev[k].n, bySev[k].s.size]));
+  o += _dfOutlookMd(systems, '### Open findings now and after the recommended upgrades', { noCve: true });
   // distinct issues (same severity, category and description) with the systems they affect
   const issues = new Map();
   all.forEach(({ sys, r, sysObj }) => { const k = sev(r) + '|' + r.category + '|' + r.description; let g = issues.get(k); if (!g) { g = { r, sys: new Set(), pairs: [] }; issues.set(k, g); } g.sys.add(sys); g.pairs.push({ sys: sysObj, r, name: sys }); });
@@ -39053,6 +39099,7 @@ function compileAdvisoriesWordMd(systems, scopeTitle) {
   const _nNotice = list.filter(g => _advIsNotice(g.b)).length, _nAdv = list.length - _nNotice, _nCve = new Set(list.flatMap(g => _advCves(g.b))).size;
   o += `## 1. Summary\n\n- **${_nAdv}** distinct security advisor${_nAdv !== 1 ? 'ies' : 'y'} (covering ${_nCve} CVE${_nCve !== 1 ? 's' : ''})${_nNotice ? ` and **${_nNotice}** NetApp knowledge-base or bug notice${_nNotice !== 1 ? 's' : ''}` : ''} affect **${nSys}** system${nSys !== 1 ? 's' : ''} (${all.length} system-advisory pairs).\n${_rrNaText(systems) ? '- ' + _rrNaText(systems) + '\n' : ''}\n`;
   o += _wdTable(['Severity', 'Advisories'], Object.keys(bySev).sort((x, y) => (rank[x] ?? 4) - (rank[y] ?? 4)).map(k => [cap(k), bySev[k]]));
+  o += _dfOutlookMd(systems, '### Security findings now and after the recommended upgrades', { security: true });
   o += `## 2. Advisories\n\n` + _wdTable(['Advisory', 'Severity', 'Title', 'Systems affected'], list.map(g => [_advDisplay(g.b), cap(sev(g.b)), g.b.title, g.sys.size]));
   o += `## 3. Mitigation and affected systems\n\nAdvisories that share a mitigation and the same affected systems are listed together. The affected systems are findings; the mitigation is general NetApp guidance.\n\n`;
   const mit = new Map();
@@ -39199,9 +39246,7 @@ function compileExecutiveSummaryMd(systems, scopeTitle) {
   // 4. risk
   o += `## 4. Risk and security\n\n` + _wdTable(['Critical', 'High', 'Medium', 'Low', 'Best practice'], [[sev.critical || 0, sev.high || 0, sev.medium || 0, sev.low || 0, sev.best_practice || 0]]);
   o += `Counted once per cluster, grid or array. ${cves.length ? `Security advisories apply to this estate: ${cves.filter(c => c.sev === 'critical').length} critical, ${cves.filter(c => c.sev === 'high').length} high, ${cves.filter(c => c.sev !== 'critical' && c.sev !== 'high').length} other (${cves.length} in all).` : 'No security advisory applies to the systems in scope.'}${kev ? ` ${kev.rows.length ? `${kev.rows.length} CVE${kev.rows.length !== 1 ? 's' : ''} on CISA's known-exploited list ${kev.rows.length !== 1 ? 'apply' : 'applies'} (${kev.rows.slice(0, 5).map(r => r.id).join(', ')}).` : "None of CISA's known-exploited CVEs applies on the evidence Active IQ and NetApp's advisories give."}` : ''}\n\n`;
-  { const fixed = { critical: 0, high: 0, medium: 0, low: 0 };
-    getClusters(systems).forEach(c => c.risks.forEach(x => { const k = String(x.risk.severity || '').toLowerCase(); if (!(k in fixed)) return; const so = c.nodes.find(nd => nd.serialNumber === x.serials[0]) || c.nodes[0]; const bs = _rrBase(so, x.risk); if (bs && bs.kind === 'upgrade' && bs.fixed) fixed[k]++; }));
-    if (Object.values(fixed).some(n => n > 0)) o += `**Before and after the recommended upgrades.** A finding counts as cleared only where NetApp publishes a release that fixes it and the recommended upgrade reaches that release; findings with no published fix, and configuration, hardware and lifecycle findings, stay open.\n\n` + _wdTable(['Severity', 'Now', 'After the recommended upgrades'], ['critical', 'high', 'medium', 'low'].map(k => [k.charAt(0).toUpperCase() + k.slice(1), sev[k] || 0, Math.max(0, (sev[k] || 0) - fixed[k])])); }
+  o += _dfOutlookMd(systems, '**Before and after the recommended upgrades.**').replace(/^\n\*\*Before and after the recommended upgrades\.\*\*\n\n/, '\n**Before and after the recommended upgrades.** ');
   if (rank.length) o += `**Where the risk is concentrated** (worst first${rank.length > 8 ? `; the first 8 of ${rank.length}, every one is in the Prioritized Technical Risks section` : ''}):\n\n` + _wdTable(['System', 'Customer', 'Critical', 'High', 'Critical/high CVEs', 'Open cases', 'Health'], rank.slice(0, 8).map(r => [r.systemName + (r.nodeCount > 1 ? ` (${r.nodeCount} nodes)` : ''), r.customerName, r.critRisks, r.highRisks, `${r.critCves}/${r.highCves}`, r.openCases, r.aiqHealthScore == null ? 'n/r' : r.aiqHealthScore]));
   // 5. support and lifecycle
   o += `## 5. Support, contracts and lifecycle\n\n`;
@@ -40800,36 +40845,58 @@ function _dxCanvasPng(w, h, draw) {
   for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
   return { bytes: u, w, h };
 }
+// Labels are written in full: the label column is as wide as the longest label needs (up to 300), and a label that is still too long is wrapped onto
+// two or three lines, so a finding's name is not cut off. Only a label that needs more than three lines ends in an ellipsis.
+let _dxMeasureCtx = null;
+function _dxMeasure(font) {
+  if (!_dxMeasureCtx && typeof document !== 'undefined') { const c = document.createElement('canvas'); _dxMeasureCtx = c.getContext('2d'); }
+  if (_dxMeasureCtx) _dxMeasureCtx.font = font;
+  return _dxMeasureCtx;
+}
+function _dxWrap(g, text, max, maxLines) {
+  const words = String(text).split(/\s+/).filter(Boolean), lines = []; let cur = '';
+  words.forEach(w => { const t = cur ? cur + ' ' + w : w; if (g.measureText(t).width <= max || !cur) cur = t; else { lines.push(cur); cur = w; } });
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) { const keep = lines.slice(0, maxLines - 1), rest = lines.slice(maxLines - 1).join(' '); keep.push(_dxFit(g, rest, max)); return keep; }
+  return lines.map(l => g.measureText(l).width > max ? _dxFit(g, l, max) : l);
+}
+// the label column of a chart: { labW, lines (per item), row height }
+function _dxLabelLayout(labels, font, minW, maxW, baseRow) {
+  const mg = _dxMeasure(font); if (!mg) return { labW: minW, lines: labels.map(l => [String(l)]), row: baseRow };
+  const labW = Math.min(maxW, Math.max(minW, Math.max(...labels.map(l => mg.measureText(String(l)).width)) + 18));
+  const lines = labels.map(l => _dxWrap(mg, l, labW - 14, 3)), most = Math.max(...lines.map(l => l.length));
+  return { labW, lines, row: most >= 3 ? Math.max(baseRow, 54) : most === 2 ? Math.max(baseRow, 40) : baseRow };
+}
+function _dxDrawLabel(g, lines, xRight, yMid) {
+  g.textAlign = 'right'; const lh = 15, y0 = yMid - (lines.length - 1) * lh / 2;
+  lines.forEach((l, i) => g.fillText(l, xRight, y0 + i * lh));
+}
 // horizontal bars: items [{label, value, color}]
 function _dxBarChart(title, items, scale) {
-  const W = 640, row = 28, top = 38, h = top + items.length * row + 10, labW = 190, max = scale || Math.max(...items.map(i => i.value), 1);
+  const W = 640, top = 38, lay = _dxLabelLayout(items.map(i => i.label), '13px Calibri, Arial, sans-serif', 190, 300, 28), labW = lay.labW, row = lay.row, h = top + items.length * row + 10, max = scale || Math.max(...items.map(i => i.value), 1);
   return _dxCanvasPng(W, h, (g) => {
     g.font = 'bold 14px Calibri, Arial, sans-serif'; g.fillStyle = '#2A4D82'; g.textBaseline = 'middle'; g.fillText(title, 4, 18);
     g.font = 'bold 13px Calibri, Arial, sans-serif'; const avail = Math.max(120, W - labW - 22 - Math.max(...items.map(i => g.measureText(String(i.text != null ? i.text : i.value)).width)));
     items.forEach((it, k) => {
       const y = top + k * row, bw = Math.max(2, avail * it.value / max);
-      g.font = '13px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.textAlign = 'right';
-      const lab = _dxFit(g, it.label, labW - 14);
-      g.fillText(lab, labW - 8, y + row / 2 - 2);
-      g.fillStyle = it.color; g.fillRect(labW, y + 4, bw, row - 10);
-      g.textAlign = 'left'; g.font = 'bold 13px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillText(String(it.text != null ? it.text : it.value), labW + bw + 8, y + row / 2 - 2);
+      g.font = '13px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; _dxDrawLabel(g, lay.lines[k], labW - 8, y + row / 2);
+      g.fillStyle = it.color; g.fillRect(labW, y + 5, bw, row - 12);
+      g.textAlign = 'left'; g.font = 'bold 13px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillText(String(it.text != null ? it.text : it.value), labW + bw + 8, y + row / 2);
     });
     g.textAlign = 'left';
   });
 }
 // stacked horizontal bars: items [{label, parts:[{value, color}]}], legend [{name, color}]
 function _dxStackChart(title, items, legend) {
-  const W = 640, row = 28, top = 56, h = top + items.length * row + 10, labW = 230, max = Math.max(...items.map(i => i.parts.reduce((a, p) => a + p.value, 0)), 1);
+  const W = 640, top = 56, lay = _dxLabelLayout(items.map(i => i.label), '12px Calibri, Arial, sans-serif', 200, 300, 28), labW = lay.labW, row = lay.row, h = top + items.length * row + 10, max = Math.max(...items.map(i => i.parts.reduce((a, p) => a + p.value, 0)), 1);
   return _dxCanvasPng(W, h, (g) => {
     g.font = 'bold 14px Calibri, Arial, sans-serif'; g.fillStyle = '#2A4D82'; g.textBaseline = 'middle'; g.fillText(title, 4, 18);
     let lx = 4; legend.forEach(l => { g.fillStyle = l.color; g.fillRect(lx, 32, 12, 12); g.fillStyle = '#1F2937'; g.font = '12px Calibri, Arial, sans-serif'; g.fillText(l.name, lx + 17, 38); lx += 30 + g.measureText(l.name).width; });
     items.forEach((it, k) => {
       const y = top + k * row; let x = labW;
-      g.font = '12px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.textAlign = 'right';
-      const lab = _dxFit(g, it.label, labW - 14);
-      g.fillText(lab, labW - 8, y + row / 2 - 2);
-      it.parts.forEach(p => { const bw = (W - labW - 50) * p.value / max; if (bw > 0) { g.fillStyle = p.color; g.fillRect(x, y + 4, bw, row - 10); x += bw; } });
-      g.textAlign = 'left'; g.font = 'bold 12px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillText(String(Math.round(it.parts.reduce((a, p) => a + p.value, 0) * 10) / 10), x + 6, y + row / 2 - 2);
+      g.font = '12px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; _dxDrawLabel(g, lay.lines[k], labW - 8, y + row / 2);
+      it.parts.forEach(p => { const bw = (W - labW - 50) * p.value / max; if (bw > 0) { g.fillStyle = p.color; g.fillRect(x, y + 5, bw, row - 12); x += bw; } });
+      g.textAlign = 'left'; g.font = 'bold 12px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillText(String(Math.round(it.parts.reduce((a, p) => a + p.value, 0) * 10) / 10), x + 6, y + row / 2);
     });
     g.textAlign = 'left';
   });
