@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.367";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.368";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.368",
+    date: "2026-10-18",
+    title: "More charts and colour coding in Word documents",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "More charts in the Word documents, drawn from tables they already have: the change over the last 90 days as small trend lines per measure, health score by system and adoption coverage (green, amber, red), clusters affected by each check, the most widespread risks, power by platform and by system, availability by month, and rows of key figures (support cases, contracts, lapsed) as tiles; the estate summary gets tiles with rings for the health score and the capacity used. Bars of plain counts are one colour.",
+          "Colour for good, bad and in between throughout the Word documents: severity, how disruptive a change is, better and worse, statuses (expired, lapsed, healthy, active), scores out of 100, 'N of M' coverage, 'critical / high' pairs, counts of critical, high, medium and low findings (zero is green) and counts of lapsed, expired or unowned items, and negative numbers, in tables and in running text.",
+          "A main section starts on a new page only when it is long and the section before it was long enough, so short sections no longer leave nearly empty pages.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.367",
     date: "2026-10-18",
@@ -40176,9 +40193,31 @@ let _dxLinks = [];   // link targets collected while a document is rendered; wri
 const _DX_LINK_RE = /https?:\/\/[^\s<>"]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+|(?<![@\w\/.-])(?:[a-z0-9-]+\.)+(?:com|org|net|gov|edu|io)\b(?:\/[^\s<>"|]*)?/;
 // A score is green from 80%, amber from 50%, red below: the same bands as the on-screen recommendations, in darker shades that read on white paper.
 const _dxScoreColor = pct => `<w:color w:val="${pct >= 80 ? '15803D' : pct >= 50 ? 'B45309' : 'B91C1C'}"/>`;
+// A figure or a status word in running text that means something good or bad is coloured: a count of critical, high, medium or low findings (zero is
+// good, more than zero is not), a negative number, better and worse, and the capitalised status words (EXPIRED, HEALTHY, NON-DISRUPTIVE ...).
+function _dxTokenColor(tok) {
+  const t = String(tok), lc = t.toLowerCase();
+  let m = /^(\d[\d,]*(?:\.\d+)?)\s+(critical|high-severity|high|medium|low)$/.exec(lc);
+  if (m) {
+    const n = parseFloat(m[1].replace(/,/g, '')), sev = m[2];
+    if (n === 0) return _DX_SENT.good.color;
+    return sev === 'critical' ? _DX_SENT.critical.color : /^high/.test(sev) ? _DX_SENT.high.color : sev === 'medium' ? _DX_SENT.caution.color : _DX_SENT.info.color;
+  }
+  m = /^(\d{1,3})\s?\/\s?100/.exec(t); if (m) return +m[1] >= 85 ? _DX_SENT.good.color : +m[1] >= 70 ? _DX_SENT.caution.color : _DX_SENT.bad.color;
+  m = /^(\d[\d,]*)\s+(lapsed|expired|unprotected|overdue|unowned|not reporting|failed|downrev)$/.exec(lc); if (m) return parseFloat(m[1].replace(/,/g, '')) > 0 ? _DX_SENT.critical.color : _DX_SENT.good.color;
+  m = /^(\d[\d,]*)\s+(active|protected|healthy|compliant)$/.exec(lc); if (m) return parseFloat(m[1].replace(/,/g, '')) > 0 ? _DX_SENT.good.color : _DX_SENT.neutral.color;
+  if (/^[\u2212-]\d/.test(t)) return _DX_SENT.bad.color;
+  if (lc === 'better') return _DX_SENT.good.color;
+  if (lc === 'worse') return _DX_SENT.bad.color;
+  if (/^(expired|lapsed|failed|overdue|critical|not reporting|disruptive)$/.test(lc)) return _DX_SENT.critical.color;
+  if (lc === 'high') return _DX_SENT.high.color;
+  if (/^(medium|unknown|partial|pending|disruptive-safe|disruptive but data-safe)$/.test(lc)) return _DX_SENT.caution.color;
+  if (/^(healthy|active|compliant|protected|non-disruptive)$/.test(lc)) return _DX_SENT.good.color;
+  return null;
+}
 function _docxRuns(text, base) {
   text = String(text == null ? '' : text).replace(/(^|[\s(])\*(?=\S)([^*\n]*?\S)\*(?=[\s).,;:]|$)/g, '$1_$2_');   // *italic* -> _italic_
-  const out = []; const re = /(\*\*(.+?)\*\*)|(`([^`]+)`)|((?:^|(?<=[\s(]))_(.+?)_(?=[\s).,;:]|$))|(\[Score (\d+)%[^\]]*\])|(Active IQ score (\d+)%)|(\{\{score:(\d+)\}\})|(\u2713 Healthy)|(\u26a0 \d+ (?:down\/degraded|non-homed)(?:, \d+ (?:down\/degraded|non-homed))*)|(\b(?:MISSED|MET)\b)/g; let last = 0, m;
+  const out = []; const re = /(\*\*(.+?)\*\*)|(`([^`]+)`)|((?:^|(?<=[\s(]))_(.+?)_(?=[\s).,;:]|$))|(\[Score (\d+)%[^\]]*\])|(Active IQ score (\d+)%)|(\{\{score:(\d+)\}\})|(\u2713 Healthy)|(\u26a0 \d+ (?:down\/degraded|non-homed)(?:, \d+ (?:down\/degraded|non-homed))*)|(\b(?:MISSED|MET)\b)|(\[(?:CRITICAL|HIGH|MEDIUM|LOW)(?:\/[^\]]*)?\])|(\b\d[\d,]*(?:\.\d+)?\s+(?:critical|high-severity|high|medium|low)\b(?![-\w])|(?<![\w.)\]])[\u2212-]\d+(?:\.\d+)?%?(?![\w.-])|\b(?:EXPIRED|LAPSED|FAILED|OVERDUE|CRITICAL|NOT REPORTING|HEALTHY|ACTIVE|COMPLIANT|PROTECTED|UNKNOWN|PARTIAL|PENDING|NON-DISRUPTIVE|DISRUPTIVE-SAFE|DISRUPTIVE BUT DATA-SAFE|DISRUPTIVE|HIGH|MEDIUM)\b|\b(?:better|worse)\b(?=[ ).,;]|$)|\b\d{1,3}\s?\/\s?100(?:\s\([A-F]\))?|\b\d[\d,]*\s+(?:lapsed|expired|unprotected|overdue|unowned|not reporting|failed|downrev)\b|\b\d[\d,]*\s+(?:active|protected|healthy|compliant)\b)/g; let last = 0, m;
   const plain = (t, extra) => t ? `<w:r><w:rPr>${extra || ''}${base || ''}</w:rPr><w:t xml:space="preserve">${_xe(t)}</w:t></w:r>` : '';
   const run = (t, extra, code) => {   // plain text: any URL, bare NetApp/web address or e-mail in it becomes a clickable link
     if (!t) return '';
@@ -40195,7 +40234,7 @@ function _docxRuns(text, base) {
     }
     return o + plain(t.slice(at), extra);
   };
-  while ((m = re.exec(text))) { out.push(run(text.slice(last, m.index))); if (m[2] != null) out.push(run(m[2], '<w:b/>')); else if (m[4] != null) out.push(run(m[4], '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="18"/>', true)); else if (m[7] != null) out.push(run(m[7], '<w:b/>' + _dxScoreColor(+m[8]))); else if (m[9] != null) { out.push(run('Active IQ score ')); out.push(run(m[10] + '%', '<w:b/>' + _dxScoreColor(+m[10]))); } else if (m[11] != null) out.push(run(m[12] + '%', '<w:b/>' + _dxScoreColor(+m[12]))); else if (m[13] != null) out.push(run(m[13], '<w:b/>' + '<w:color w:val="15803D"/>')); else if (m[14] != null) out.push(run(m[14], '<w:b/>' + `<w:color w:val="${/down/.test(m[14]) ? 'B91C1C' : 'B45309'}"/>`)); else if (m[15] != null) out.push(run(m[15], '<w:b/>' + `<w:color w:val="${m[15] === 'MET' ? '15803D' : 'B91C1C'}"/>`)); else out.push(run(m[6], '<w:i/>')); last = m.index + m[0].length; }
+  while ((m = re.exec(text))) { out.push(run(text.slice(last, m.index))); if (m[2] != null) out.push(run(m[2], '<w:b/>')); else if (m[4] != null) out.push(run(m[4], '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="18"/>', true)); else if (m[7] != null) out.push(run(m[7], '<w:b/>' + _dxScoreColor(+m[8]))); else if (m[9] != null) { out.push(run('Active IQ score ')); out.push(run(m[10] + '%', '<w:b/>' + _dxScoreColor(+m[10]))); } else if (m[11] != null) out.push(run(m[12] + '%', '<w:b/>' + _dxScoreColor(+m[12]))); else if (m[13] != null) out.push(run(m[13], '<w:b/>' + '<w:color w:val="15803D"/>')); else if (m[14] != null) out.push(run(m[14], '<w:b/>' + `<w:color w:val="${/down/.test(m[14]) ? 'B91C1C' : 'B45309'}"/>`)); else if (m[15] != null) out.push(run(m[15], '<w:b/>' + `<w:color w:val="${m[15] === 'MET' ? '15803D' : 'B91C1C'}"/>`)); else if (m[17] != null) { const _c = _dxTokenColor(m[17]); out.push(_c ? run(m[17], '<w:b/>' + `<w:color w:val="${_c}"/>`) : run(m[17])); } else if (m[16] != null) out.push(run(m[16], '<w:b/>' + `<w:color w:val="${_DX_SENT[({ critical: 'critical', high: 'high', medium: 'caution', low: 'info' })[/^\[(\w+)/.exec(m[16])[1].toLowerCase()] || 'neutral'].color}"/>`)); else out.push(run(m[6], '<w:i/>')); last = m.index + m[0].length; }
   out.push(run(text.slice(last))); return out.join('');
 }
 
@@ -40581,6 +40620,54 @@ function _dxP(style, runs, o) {
   return `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${o.keepNext ? '<w:keepNext/>' : ''}${o.brk ? '<w:pageBreakBefore/>' : ''}${o.num != null ? `<w:numPr><w:ilvl w:val="${o.num}"/><w:numId w:val="90"/></w:numPr>` : ''}${o.spacing ? `<w:spacing ${o.spacing}/>` : ''}${o.ind ? `<w:ind ${o.ind}/>` : ''}</w:pPr>${runs}</w:p>`;
 }
 function _dxRun(t, o) { o = o || {}; return t === '' ? '' : `<w:r><w:rPr>${o.font ? `<w:rFonts w:ascii="${o.font}" w:hAnsi="${o.font}" w:cs="${o.font}"/>` : ''}${o.b ? '<w:b/>' : ''}${o.i ? '<w:i/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}${o.sz ? `<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>` : ''}</w:rPr><w:t xml:space="preserve">${_xe(t)}</w:t></w:r>`; }
+// Colour for a table cell whose meaning is clearly good, bad or in between (a severity, a status, a safety class, a score, a count of things that should be
+// zero). Returns { color, fill } or null: the text is coloured and bold, on a light tint of the same colour. Cells with no clear meaning are left alone.
+const _DX_SENT = {
+  critical: { color: '991B1B', fill: 'FBD5D5' }, bad: { color: 'B91C1C', fill: 'FDE8E8' }, high: { color: 'C2410C', fill: 'FFEDD5' }, caution: { color: '92400E', fill: 'FEF3C7' },
+  good: { color: '166534', fill: 'DCFCE7' }, info: { color: '1D4ED8', fill: 'E0ECFF' }, neutral: { color: '4B5563', fill: 'EEF0F3' }
+};
+function _dxSentiment(text, header) {
+  const t = String(text == null ? '' : text).replace(/\*\*/g, '').trim(), h = String(header || '').toLowerCase().trim();
+  if (!t || t.length > 44) return null;
+  const lc = t.toLowerCase();
+  // severity
+  if (/^\[?critical\]?$/.test(lc)) return _DX_SENT.critical;
+  if (/^\[?high\]?$/.test(lc)) return _DX_SENT.high;
+  if (/^\[?medium\]?$/.test(lc)) return _DX_SENT.caution;
+  if (/^\[?low\]?$/.test(lc)) return _DX_SENT.info;
+  if (/^best[ -]practices?$/.test(lc)) return _DX_SENT.neutral;
+  // how disruptive a change is
+  if (/^non-?disruptive/.test(lc)) return _DX_SENT.good;
+  if (/^disruptive but data-safe/.test(lc)) return _DX_SENT.caution;
+  if (/^(disruptive|data risk|outage)/.test(lc)) return _DX_SENT.bad;
+  // better / worse / unchanged (the 30, 60 and 90 day scorecards)
+  if (/^better\b/.test(lc)) return _DX_SENT.good;
+  if (/^worse\b/.test(lc)) return _DX_SENT.bad;
+  if (/^unchanged\b/.test(lc)) return _DX_SENT.neutral;
+  // statuses that mean the same whatever the column
+  if (/^(healthy|compliant|protected|up to date|supported|passed?|ok|met|current|green|on target|complete(d)?)$/.test(lc)) return _DX_SENT.good;
+  if (/^(expired|lapsed|failed?|missed|not reporting|unprotected|behind|out of support|past end of support|red|overdue|at risk|degraded|offline|down)$/.test(lc)) return _DX_SENT.bad;
+  if (/^(unknown|partial|pending|warning|amber|review|approaching|not rated|expiring.*|stale)$/.test(lc)) return _DX_SENT.caution;
+  // yes / no mean good or bad only in a column that says what it is about
+  if (/^(reports|enabled|active|protected|compliant|covered|supported|healthy|versioned|encrypted|replicat|backup|monitored|licensed|ha |has )/.test(h) || /(enabled|active|reporting|protected|versioned|encrypted|covered)$/.test(h)) {
+    if (/^(yes|enabled|active|true)$/.test(lc)) return _DX_SENT.good;
+    if (/^(no|disabled|inactive|false|none)$/.test(lc)) return _DX_SENT.bad;
+  }
+  let pm = /^(\d[\d,]*)\s*\/\s*(\d[\d,]*)$/.exec(t);
+  if (pm && /critical\s*\/\s*high/.test(h)) { const c = +pm[1].replace(/,/g, ''), hi = +pm[2].replace(/,/g, ''); return c > 0 ? _DX_SENT.critical : hi > 0 ? _DX_SENT.high : _DX_SENT.good; }
+  pm = /^(\d[\d,]*)\s+of\s+(\d[\d,]*)$/.exec(lc);
+  if (pm && /enabled|protected|covered|reporting|compliant|supported|healthy/.test(h)) { const a1 = +pm[1].replace(/,/g, ''), b1 = +pm[2].replace(/,/g, ''); if (b1 > 0) { const r = a1 / b1; return r >= 0.8 ? _DX_SENT.good : r >= 0.5 ? _DX_SENT.caution : _DX_SENT.bad; } }
+  // numbers
+  const num = /^-?\d+(?:\.\d+)?%?$/.test(lc.replace(/,/g, '')) ? parseFloat(lc.replace(/,/g, '')) : null;
+  if (num != null) {
+    if (/health|score/.test(h)) return num >= 85 ? _DX_SENT.good : num >= 70 ? _DX_SENT.caution : num > 0 ? _DX_SENT.bad : null;
+    if (/coverage|adoption/.test(h) && /%/.test(lc)) return num >= 80 ? _DX_SENT.good : num >= 50 ? _DX_SENT.caution : _DX_SENT.bad;
+    if (/^(critical|lapsed|expired|not reporting|unowned|failed|overdue|downrev)/.test(h) && num > 0) return _DX_SENT.critical;
+    if (/^high$/.test(h) && num > 0) return _DX_SENT.high;
+    if (/^medium$/.test(h) && num > 0) return _DX_SENT.caution;
+  }
+  return null;
+}
 function _docxTable(rows, opts) {
   opts = opts || {}; rows = rows.filter(r => r && r.length);
   const cols = Math.max(...rows.map(r => r.length)); let widths = opts.widths;
@@ -40591,8 +40678,9 @@ function _docxTable(rows, opts) {
   const hdr = !!opts.header;
   const cell = (t, ri, ci) => {
     const isH = hdr && ri === 0, isK = !hdr && opts.keyCol && ci === 0, di = ri - (hdr ? 1 : 0);
-    const fill = isH ? _DX.NAVY : isK ? _DX.KV : (di % 2 === 1 ? _DX.BAND : '');
-    const base = (isH ? `<w:color w:val="FFFFFF"/>` : '') + '';
+    const sent = !isH && !isK ? _dxSentiment(t, hdr ? (rows[0] || [])[ci] : '') : null;
+    const fill = isH ? _DX.NAVY : isK ? _DX.KV : sent ? sent.fill : (di % 2 === 1 ? _DX.BAND : '');
+    const base = (isH ? `<w:color w:val="FFFFFF"/>` : '') + (sent ? `<w:b/><w:color w:val="${sent.color}"/>` : '');
     return `<w:tc><w:tcPr><w:tcW w:w="${widths[ci]}" w:type="dxa"/>${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}${isH ? '<w:vAlign w:val="center"/>' : ''}</w:tcPr><w:p><w:pPr><w:pStyle w:val="TableText"/></w:pPr>${_docxRuns(String(t == null ? '' : t), base + (isH || isK ? '<w:b/>' : ''))}</w:p></w:tc>`;
   };
   return `<w:tbl><w:tblPr><w:tblW w:w="${_DX.W}" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="8" w:space="0" w:color="${_DX.NAVY}"/><w:bottom w:val="single" w:sz="8" w:space="0" w:color="${_DX.NAVY}"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="${_DX.RULE}"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="20" w:type="dxa"/><w:left w:w="110" w:type="dxa"/><w:bottom w:w="20" w:type="dxa"/><w:right w:w="110" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>` +
@@ -40647,6 +40735,7 @@ const _DX_SEV_COLOR = { critical: '#B91C1C', high: '#EA580C', medium: '#CA8A04',
 const _DX_PALETTE = ['#3D6BB3', '#2A4D82', '#6B93CF', '#8FA9D3', '#5B6577', '#9CA3AF'];
 function _dxCellText(c) { return String(Array.isArray(c) ? c.join(' ') : c == null ? '' : c).replace(/\*\*/g, '').trim(); }
 function _dxNum(c) { const t = _dxCellText(c).replace(/[, ]/g, ''); return /^-?\d+(?:\.\d+)?%?$/.test(t) ? parseFloat(t) : null; }
+function _dxFit(g, text, max) { let t = String(text); if (g.measureText(t).width <= max) return t; while (t.length > 3 && g.measureText(t + '\u2026').width > max) t = t.slice(0, -1); return t.trim() + '\u2026'; }
 function _dxCanvasPng(w, h, draw) {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2;
@@ -40664,7 +40753,7 @@ function _dxBarChart(title, items) {
     items.forEach((it, k) => {
       const y = top + k * row, bw = Math.max(2, (W - labW - 70) * it.value / max);
       g.font = '13px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.textAlign = 'right';
-      let lab = it.label; while (g.measureText(lab).width > labW - 12 && lab.length > 4) lab = lab.slice(0, -2); if (lab !== it.label) lab += '\u2026';
+      const lab = _dxFit(g, it.label, labW - 14);
       g.fillText(lab, labW - 8, y + row / 2 - 2);
       g.fillStyle = it.color; g.fillRect(labW, y + 4, bw, row - 10);
       g.textAlign = 'left'; g.font = 'bold 13px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillText(String(it.text != null ? it.text : it.value), labW + bw + 8, y + row / 2 - 2);
@@ -40681,7 +40770,7 @@ function _dxStackChart(title, items, legend) {
     items.forEach((it, k) => {
       const y = top + k * row; let x = labW;
       g.font = '12px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.textAlign = 'right';
-      let lab = it.label; while (g.measureText(lab).width > labW - 12 && lab.length > 4) lab = lab.slice(0, -2); if (lab !== it.label) lab += '\u2026';
+      const lab = _dxFit(g, it.label, labW - 14);
       g.fillText(lab, labW - 8, y + row / 2 - 2);
       it.parts.forEach(p => { const bw = (W - labW - 50) * p.value / max; if (bw > 0) { g.fillStyle = p.color; g.fillRect(x, y + 4, bw, row - 10); x += bw; } });
       g.textAlign = 'left'; g.font = 'bold 12px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillText(String(it.parts.reduce((a, p) => a + p.value, 0)), x + 6, y + row / 2 - 2);
@@ -40689,26 +40778,146 @@ function _dxStackChart(title, items, legend) {
     g.textAlign = 'left';
   });
 }
+// a row of figures as tiles; a tile with pct (0-1) has a ring: tiles [{ label, text, pct, color }]
+function _dxTilesChart(title, tiles) {
+  const W = 640, n = tiles.length, gap = 10, tw = (W - gap * (n - 1)) / n, h = 118;
+  return _dxCanvasPng(W, h, (g) => {
+    g.textBaseline = 'middle';
+    tiles.forEach((t, k) => {
+      const x = k * (tw + gap), cx = x + tw / 2;
+      g.fillStyle = '#F4F7FB'; g.fillRect(x, 4, tw, h - 8); g.fillStyle = t.color; g.fillRect(x, 4, tw, 4);
+      if (t.pct != null) {
+        const r = 30, cy = 52; g.lineWidth = 9; g.strokeStyle = '#DDE3EE'; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+        g.strokeStyle = t.color; g.beginPath(); g.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, Math.min(1, t.pct))); g.stroke();
+        g.textAlign = 'center'; g.fillStyle = '#1F2937'; g.font = 'bold 17px Calibri, Arial, sans-serif'; g.fillText(t.text, cx, cy);
+      } else {
+        g.textAlign = 'center'; g.fillStyle = t.color; g.font = 'bold 30px Calibri, Arial, sans-serif'; g.fillText(t.text, cx, 48);
+      }
+      g.fillStyle = '#5B6577'; g.font = '12px Calibri, Arial, sans-serif'; g.textAlign = 'center';
+      const words = String(t.label).split(' '); let line = '', yy = 96, lines = [];
+      words.forEach(w => { if (g.measureText(line + ' ' + w).width > tw - 12 && line) { lines.push(line); line = w; } else line = (line ? line + ' ' : '') + w; }); lines.push(line);
+      lines.slice(0, 2).forEach((l, i) => g.fillText(l, cx, yy + i * 14 - (lines.length > 1 ? 6 : 0)));
+    });
+    g.textAlign = 'left';
+  });
+}
+// one small trend line per measure: rows [{ label, points:[oldest..now] (null = unknown), upGood }]
+function _dxTrendChart(title, cols, rows) {
+  const W = 640, row = 32, top = 40, h = top + rows.length * row + 8, labW = 200, sx = labW + 20, sw = 190;
+  return _dxCanvasPng(W, h, (g) => {
+    g.textBaseline = 'middle'; g.font = 'bold 14px Calibri, Arial, sans-serif'; g.fillStyle = '#2A4D82'; g.fillText(title, 4, 16);
+    g.font = '11px Calibri, Arial, sans-serif'; g.fillStyle = '#5B6577'; g.textAlign = 'center';
+    cols.forEach((c, i) => g.fillText(c, sx + sw * i / (cols.length - 1), 32));
+    rows.forEach((r, k) => {
+      const y = top + k * row, vals = r.points.filter(v => v != null), lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+      g.textAlign = 'right'; g.font = '13px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937';
+      g.fillText(_dxFit(g, r.label, labW - 12), labW - 6, y + row / 2);
+      const first = vals[0], last = r.points[r.points.length - 1], delta = last != null && first != null ? last - first : 0;
+      const good = delta === 0 ? '#6B7280' : ((delta > 0) === !!r.upGood ? '#15803D' : '#B91C1C');
+      g.strokeStyle = good; g.lineWidth = 2; g.beginPath(); let started = false;
+      r.points.forEach((v, i) => { if (v == null) return; const px = sx + sw * i / (r.points.length - 1), py = y + row - 8 - (row - 16) * (v - lo) / span; if (!started) { g.moveTo(px, py); started = true; } else g.lineTo(px, py); });
+      g.stroke();
+      r.points.forEach((v, i) => { if (v == null) return; const px = sx + sw * i / (r.points.length - 1), py = y + row - 8 - (row - 16) * (v - lo) / span; g.fillStyle = good; g.beginPath(); g.arc(px, py, 2.5, 0, Math.PI * 2); g.fill(); });
+      g.textAlign = 'left'; g.font = 'bold 13px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillText(String(last == null ? '' : last), sx + sw + 18, y + row / 2);
+      g.font = '12px Calibri, Arial, sans-serif'; g.fillStyle = good; g.fillText(delta === 0 ? 'no change' : (delta > 0 ? '+' : '') + (Math.round(delta * 10) / 10) + (delta > 0 === !!r.upGood ? ' better' : ' worse'), sx + sw + 58, y + row / 2);
+    });
+    g.textAlign = 'left';
+  });
+}
+// a line over labelled steps (months): values with a unit
+function _dxLineChart(title, labels, values, unit) {
+  const W = 640, h = 190, left = 56, right = 20, top = 40, bottom = 36;
+  return _dxCanvasPng(W, h, (g) => {
+    g.textBaseline = 'middle'; g.font = 'bold 14px Calibri, Arial, sans-serif'; g.fillStyle = '#2A4D82'; g.fillText(title, 4, 16);
+    const vs = values.filter(v => v != null), lo = Math.min(...vs), hi = Math.max(...vs), pad = (hi - lo) * 0.2 || 1, a = lo - pad, b = hi + pad, pw = W - left - right, ph = h - top - bottom;
+    g.strokeStyle = '#E5E7EB'; g.lineWidth = 1; g.font = '11px Calibri, Arial, sans-serif'; g.fillStyle = '#5B6577'; g.textAlign = 'right';
+    for (let i = 0; i <= 3; i++) { const v = a + (b - a) * i / 3, y = top + ph - ph * i / 3; g.beginPath(); g.moveTo(left, y); g.lineTo(W - right, y); g.stroke(); g.fillText((Math.round(v * 10) / 10) + unit, left - 6, y); }
+    g.strokeStyle = '#3D6BB3'; g.lineWidth = 2.5; g.beginPath(); let st = false; const pts = [];
+    values.forEach((v, i) => { if (v == null) return; const x = left + pw * (labels.length === 1 ? 0.5 : i / (labels.length - 1)), y = top + ph - ph * (v - a) / (b - a); pts.push([x, y, v, i]); if (!st) { g.moveTo(x, y); st = true; } else g.lineTo(x, y); });
+    g.stroke(); g.textAlign = 'center';
+    pts.forEach(([x, y, v, i]) => { g.fillStyle = '#3D6BB3'; g.beginPath(); g.arc(x, y, 3.5, 0, Math.PI * 2); g.fill(); g.fillStyle = '#1F2937'; g.font = 'bold 11px Calibri, Arial, sans-serif'; g.fillText(String(v), x, y - 10); g.fillStyle = '#5B6577'; g.font = '11px Calibri, Arial, sans-serif'; g.fillText(labels[i], x, h - 16); });
+    g.textAlign = 'left';
+  });
+}
+function _dxRag(v, good, warn) { return v >= good ? '#15803D' : v >= warn ? '#CA8A04' : '#B91C1C'; }   // 0-100 scores: green, amber, red
 // the chart a table asks for, or null: { img, title }
 function _dxChartFor(rows) {
   try {
     if (!rows || rows.length < 2) return null;
     const head = rows[0].map(c => _dxCellText(c)), body = rows.slice(1), lc = head.map(x => x.toLowerCase());
     const sevOf = t => _DX_SEV_COLOR[String(t).toLowerCase().trim()];
+    const col = k => lc.findIndex(x => x === k || x.startsWith(k + ' ') || x.startsWith(k + '('));
+    // a scorecard: Measure | Now | 30 days ago | 60 days ago | 90 days ago -> one small trend line per measure
+    if (lc[0] === 'measure' && lc[1] === 'now' && head.length >= 4) {
+      const order = head.map((hh, k) => k).filter(k => k > 0).reverse();   // oldest first, now last
+      const rowsT = body.map(r => ({ label: _dxCellText(r[0]), points: order.map(k => _dxNum(r[k])) })).filter(r => r.points.filter(v => v != null).length >= 2 && r.points[r.points.length - 1] != null).slice(0, 10);
+      rowsT.forEach(r => { r.upGood = /protect|covered|coverage|compliant|score|health|active|reporting|enabled|available|upgraded|current/i.test(r.label) && !/not |un|lapsed|without/i.test(r.label); });
+      if (rowsT.length >= 2) return { img: _dxTrendChart('Change over the last 90 days', order.map(k => head[k].replace(/\s*\*$/, '')), rowsT), title: 'Change over the last 90 days' };
+    }
+    // the estate at a glance: Measure | Value -> tiles for the systems, the health score and the capacity used
+    if (lc[0] === 'measure' && lc[1] === 'value') {
+      const val = lab => { const r = body.find(x => _dxCellText(x[0]).toLowerCase() === lab); return r ? _dxCellText(r[1]) : ''; };
+      const tiles = [], sys = val('systems'), hs = val('active iq health score'), cap = val('capacity'), n1 = (sys.match(/^(\d+)/) || [])[1], hv = (hs.match(/average (\d+)/) || [])[1], cu = (cap.match(/\((\d+)%\)/) || [])[1];
+      if (n1) tiles.push({ label: 'systems' + ((sys.match(/(\d+) nodes/) || [])[1] ? ' (' + sys.match(/(\d+) nodes/)[1] + ' nodes)' : ''), text: n1, color: '#2A4D82' });
+      if (hv) tiles.push({ label: 'average health score' + ((hs.match(/lowest (\d+)/) || [])[1] ? ', lowest ' + hs.match(/lowest (\d+)/)[1] : ''), text: hv, pct: +hv / 100, color: _dxRag(+hv, 85, 70) });
+      if (cu) tiles.push({ label: 'capacity used', text: cu + '%', pct: +cu / 100, color: +cu >= 85 ? '#B91C1C' : +cu >= 70 ? '#CA8A04' : '#3D6BB3' });
+      if (tiles.length >= 2) return { img: _dxTilesChart('', tiles), title: 'Estate at a glance' };
+    }
+    // one row of counts (support cases, contracts, lapsed ...) -> tiles
+    if (head.length >= 3 && head.length <= 6 && body.length === 1 && head.every((hh, k) => _dxNum(body[0][k]) != null) && !lc.every(x => sevOf(x))) {
+      const bad = /lapsed|expired|critical|not reporting|unprotected|failed|overdue|downrev|without/i;
+      const tiles = head.map((hh, k) => { const v = _dxNum(body[0][k]); return { label: hh.toLowerCase(), text: String(v), color: bad.test(hh) ? (v > 0 ? '#B91C1C' : '#15803D') : /expiring|open/i.test(hh) ? (v > 0 ? '#CA8A04' : '#15803D') : '#2A4D82' }; });
+      return { img: _dxTilesChart('', tiles), title: 'Key figures', only: true };
+    }
+    // health score by system: the lowest first, coloured by how healthy
+    if (/^system/.test(lc[0]) && col('aiq health score') > 0 || /^system/.test(lc[0]) && col('health score') > 0) {
+      const k = col('aiq health score') > 0 ? col('aiq health score') : col('health score');
+      const items = body.map(r => ({ label: _dxCellText(r[0]).replace(/\s*\(\d+ nodes?\)\s*$/, ''), value: _dxNum(r[k]) })).filter(i => i.value != null && i.value > 0).sort((x, y) => x.value - y.value).slice(0, 12).map(i => ({ ...i, color: _dxRag(i.value, 85, 70) }));
+      if (items.length >= 3) return { img: _dxBarChart('Active IQ health score, lowest first', items), title: 'Health score by system' };
+    }
+    // adoption: Feature | Enabled | Total | Coverage
+    if (lc[0] === 'feature' && col('coverage') > 0) {
+      const k = col('coverage'), items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(r[k]), text: _dxCellText(r[k]) })).filter(i => i.value != null).slice(0, 14).map(i => ({ ...i, color: _dxRag(i.value, 80, 50) }));
+      if (items.length >= 3) return { img: _dxBarChart('Coverage by feature (%)', items), title: 'Coverage by feature' };
+    }
+    // checks: how many clusters each is raised on, coloured by the worst severity
+    if (lc[0] === 'check' || lc[1] === 'check') {
+      const kc = col('clusters'), ks = col('worst severity'), kk = lc.indexOf('check');
+      if (kc > 0 && body.length >= 2) { const items = body.map(r => ({ label: _dxCellText(r[kk]), value: _dxNum(r[kc]), color: sevOf(_dxCellText(r[ks])) || '#3D6BB3' })).filter(i => i.value != null).sort((x, y) => y.value - x.value).slice(0, 12); if (items.length >= 2) return { img: _dxBarChart('Clusters affected, by check', items), title: 'Clusters affected by check' }; }
+    }
+    // the most widespread risks: Severity | Risk | Systems
+    if (lc[0] === 'severity' && lc[1] === 'risk' && col('systems') > 1 && body.length >= 2) {
+      const k = col('systems'), items = body.map(r => ({ label: _dxCellText(r[1]), value: _dxNum(r[k]), color: sevOf(_dxCellText(r[0])) || '#3D6BB3' })).filter(i => i.value != null).slice(0, 10);
+      if (items.length >= 2) return { img: _dxBarChart('Systems affected, most widespread first', items), title: 'Most widespread risks' };
+    }
+    // power by platform, and by system
+    if (lc[0] === 'platform' && col('power') > 0 && body.length >= 2) {
+      const k = col('power'), items = body.map((r, i) => ({ label: _dxCellText(r[0]), value: _dxNum(r[k]), color: '#3D6BB3' })).filter(i => i.value != null).slice(0, 12);
+      if (items.length >= 2) return { img: _dxBarChart('Power by platform (' + head[k].replace(/^.*\(/, '').replace(/\)$/, '') + ')', items), title: 'Power by platform' };
+    }
+    if (/^system/.test(lc[0]) && (col('power (w)') > 0 || col('forecast power') > 0) && body.length >= 3) {
+      const k = col('power (w)') > 0 ? col('power (w)') : col('forecast power'), items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(r[k]), color: '#3D6BB3' })).filter(i => i.value != null).sort((x, y) => y.value - x.value).slice(0, 10);
+      if (items.length >= 3) return { img: _dxBarChart('Highest power by system (' + (head[k].match(/\(([^)]+)\)/) || [, 'as reported'])[1] + ')', items), title: 'Power by system' };
+    }
+    // availability by month
+    if (lc[0] === 'month' && col('availability') > 0 && body.length >= 3) {
+      const k = col('availability'), pts = body.map(r => ({ key: _dxCellText(r[0]), v: _dxNum(r[k]) })).filter(x => x.v != null).sort((x, y) => x.key.localeCompare(y.key));
+      if (pts.length >= 3 && new Set(pts.map(x => x.v)).size >= 2) return { img: _dxLineChart('Availability by month', pts.map(x => x.key.replace(/^(\d{4})-(\d{2}).*$/, '$2/$1')), pts.map(x => x.v), '%'), title: 'Availability by month' };
+    }
     // one row of counts under severity names
     if (head.length >= 3 && body.length === 1 && lc.every(x => sevOf(x))) {
       const items = head.map((hh, k) => ({ label: hh, value: _dxNum(body[0][k]), color: sevOf(hh) })).filter(i => i.value != null);
       if (items.length >= 3 && items.some(i => i.value > 0)) return { img: _dxBarChart('Open findings by severity', items), title: 'Open findings by severity', only: true };
     }
     // severity down the side, a count beside it
-    if (/^severity$/.test(lc[0]) && body.length >= 2 && body.every(r => sevOf(_dxCellText(r[0])))) {
+    if (/^severity$/.test(lc[0]) && body.length >= 2 && body.every(r => sevOf(_dxCellText(r[0]))) && new Set(body.map(r => _dxCellText(r[0]).toLowerCase())).size === body.length) {
       const k = lc.findIndex((x, i) => i > 0 && body.every(r => _dxNum(r[i]) != null));
       if (k > 0) { const items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(r[k]), color: sevOf(_dxCellText(r[0])) })); if (items.some(i => i.value > 0)) return { img: _dxBarChart(head[k] + ' by severity', items), title: head[k] + ' by severity', only: head.length === 2 }; }
     }
     // a category down the side and a number of systems beside it
-    if (/^(urgency|priority|status|tier|type|category|release line|platform|model)$/.test(lc[0]) && body.length >= 2 && body.length <= 12 && /^(systems|clusters|count|findings|grids|nodes)$/.test(lc[1]) && body.every(r => _dxNum(r[1]) != null)) {
-      const items = body.map((r, k) => ({ label: _dxCellText(r[0]), value: _dxNum(r[1]), color: _DX_PALETTE[k % _DX_PALETTE.length] }));
-      if (items.some(i => i.value > 0)) return { img: _dxBarChart(head[1].charAt(0).toUpperCase() + head[1].slice(1) + ' by ' + lc[0], items), title: head[1] + ' by ' + lc[0], only: head.length === 2 };
+    if (!/^(system|customer|cve|#|order|check|feature|month|measure|severity)$/.test(lc[0]) && body.length >= 2 && body.length <= 14 && /^(systems|clusters|count|findings|grids|nodes|switches|number)$/.test(lc[1]) && body.every(r => _dxNum(r[1]) != null)) {
+      const items = body.map((r, k) => ({ label: _dxCellText(r[0]), value: _dxNum(r[1]), color: '#3D6BB3' }));
+      if (items.some(i => i.value > 0)) return { img: _dxBarChart(head[1].charAt(0).toUpperCase() + head[1].slice(1) + ' by ' + (/contract expired/.test(lc[0]) ? 'contract expiry date' : lc[0]), items), title: head[1] + ' by ' + lc[0], only: head.length === 2 };
     }
     // systems with their critical and high findings
     const ci = lc.indexOf('critical'), hi = lc.indexOf('high');
@@ -40767,11 +40976,13 @@ function _dxRender(doc) {
   let firstBrk = true;
   const _h1All = B.filter(b => b.t === 'h' && b.lvl === 1), _paged = _h1All.length >= 4 && _h1All.length <= 40 && _docChars / _h1All.length >= 4500;   // a document of a few main sections starts each on a new page
   let _h1Seen = 0;
+  const _secLen = new Map(); { let cur = null; B.forEach(b => { if (b.t === 'h' && b.lvl === 1) { cur = b; _secLen.set(b, 0); } else if (cur) _secLen.set(cur, _secLen.get(cur) + String(b.text || b.title || b.k || '').length + String(b.v || '').length + (b.rows ? b.rows.length * 90 : 0)); }); }
+  let _prevLen = 0;
   for (let i = 0; i < B.length; i++) {
     const b = B[i];
     switch (b.t) {
-      case 'h': x += _dxP('Heading' + b.lvl, b._toc && b._tocId ? `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TC "${_xe(_dxTocText(b, _tocFlat).replace(/"/g, "'"))}" \\f ${b._tocId} \\l 2 </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:bookmarkStart w:id="${b._toc}" w:name="_Toc${100000 + b._toc}"/>${_dxRun(_dxHeadText(b.text))}<w:bookmarkEnd w:id="${b._toc}"/>` : _dxRun(_dxHeadText(b.text)), { brk: (b.brk && !firstBrk) || (_paged && b.lvl === 1 && _h1Seen > 0 && !b.brk), keepNext: true }); if (b.brk) firstBrk = false;
-        if (b.lvl === 1) { _h1Seen++; if (doc._toc && _h1All.length >= 5) x += `<w:p><w:pPr><w:pStyle w:val="BackLink"/></w:pPr><w:hyperlink w:anchor="_Contents" w:history="1">${_dxRun('Back to contents', { color: _DX.GREY, sz: 16 })}</w:hyperlink></w:p>`; }
+      case 'h': x += _dxP('Heading' + b.lvl, b._toc && b._tocId ? `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TC "${_xe(_dxTocText(b, _tocFlat).replace(/"/g, "'"))}" \\f ${b._tocId} \\l 2 </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:bookmarkStart w:id="${b._toc}" w:name="_Toc${100000 + b._toc}"/>${_dxRun(_dxHeadText(b.text))}<w:bookmarkEnd w:id="${b._toc}"/>` : _dxRun(_dxHeadText(b.text)), { brk: (b.brk && !firstBrk) || (_paged && b.lvl === 1 && _h1Seen > 0 && !b.brk && _secLen.get(b) >= 6000 && _prevLen >= 2500), keepNext: true }); if (b.brk) firstBrk = false;
+        if (b.lvl === 1) { _h1Seen++; _prevLen = _secLen.get(b) || 0; if (doc._toc && _h1All.length >= 5) x += `<w:p><w:pPr><w:pStyle w:val="BackLink"/></w:pPr><w:hyperlink w:anchor="_Contents" w:history="1">${_dxRun('Back to contents', { color: _DX.GREY, sz: 16 })}</w:hyperlink></w:p>`; }
         break;
       case 'table': { const ch = _dxChartFor(b.rows); x += _dxImageP(ch) + (ch && ch.only ? '' : _docxTable(b.rows, b)); break; }
       case 'fix': {   // one card per corrective action: a navy title bar, then a label / detail row per field

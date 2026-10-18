@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.368 (2026-10-18)
+
+### Added
+- More charts in the Word documents, drawn from tables they already have: the change over the last 90 days as small trend lines per measure, health score by system and adoption coverage (green, amber, red), clusters affected by each check, the most widespread risks, power by platform and by system, availability by month, and rows of key figures (support cases, contracts, lapsed) as tiles; the estate summary gets tiles with rings for the health score and the capacity used. Bars of plain counts are one colour.
+- Colour for good, bad and in between throughout the Word documents: severity, how disruptive a change is, better and worse, statuses (expired, lapsed, healthy, active), scores out of 100, 'N of M' coverage, 'critical / high' pairs, counts of critical, high, medium and low findings (zero is green) and counts of lapsed, expired or unowned items, and negative numbers, in tables and in running text.
+- A main section starts on a new page only when it is long and the section before it was long enough, so short sections no longer leave nearly empty pages.
+
 ## 5.6.367 (2026-10-18)
 
 ### Added
