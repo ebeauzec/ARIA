@@ -2553,6 +2553,196 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-17"
+  },
+  {
+   "id": "ontap.misaligned-lun-io",
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "match": "LUNs? (are|may be) (exhibiting )?misaligned",
+   "cause": "ONTAP reports I/O that starts inside a 4 KB physical block on some LUNs of {cluster}. The finding says: {detail}",
+   "impact": "Misaligned I/O makes the storage do extra work for each request and can add latency. A report does not always mean the LUN itself is misaligned: properly aligned LUNs can show misaligned I/O, and LUNs that get mostly writes smaller than 4 KB (database logs, boot LUNs) are reported as partial writes, which is not a fault.",
+   "steps": [
+    "1. Look at the LUN's alignment state with the alignment check described in NetApp's article \"How to identify unaligned IO on LUNs\" (linked below; it runs at advanced privilege). The state is aligned, misaligned, indeterminate or partial writes; the histograms show where in the physical block the I/O starts (all in one position other than the first points at a partition offset).",
+    "2. If the state is partial writes, or the LUN is a boot or database-log LUN with little I/O, no action is needed.",
+    "3. If the state is misaligned, check that the LUN's OS type matches the host: lun show -vserver {svm} -path <lun path> -fields ostype. From ONTAP 9.8 a new LUN has no prefix or suffix, so a LUN created earlier is the usual case.",
+    "4. Check the partition table on the host (for Linux without a volume manager, one partition starting at a sector that is a multiple of eight logical blocks) and re-create a wrong partition with the host tools; see the linked pages for the host-specific tools.",
+    "5. After a change of workload, reset the counters as the same article describes, wait for a representative load, and read the alignment state again."
+   ],
+   "options": [
+    "If the LUN is correctly provisioned and partitioned, the warning can be disregarded (NetApp's guidance)."
+   ],
+   "ticket": {
+    "risk": "Low (checks); Medium when a partition on the host is re-created",
+    "window": "Checks any time; a partition change needs a maintenance window and a backup",
+    "rollback": "A partition change on the host is restored from the backup taken first"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/san-admin/io-misalignments-properly-aligned-luns-concept.html",
+    "https://kb.netapp.com/on-prem/ontap/da/SAN/SAN-KBs/How_to_identify_unaligned_IO_on_LUNs",
+    "https://docs.netapp.com/us-en/ontap-cli/lun-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.broadcast-domain-one-port",
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "match": "broadcast domain contains one port|only contain a single port",
+   "cause": "A broadcast domain on {cluster} has a single port, so a LIF on it has nowhere to fail over to. The finding says: {detail}",
+   "impact": "With one port the failover group has one target: a port or link failure takes the LIFs of that network down instead of moving them.",
+   "steps": [
+    "1. List the domains and their ports: network port broadcast-domain show",
+    "2. Check which ports are connected to the same VLAN and have the same MTU, and which have no domain: network port show -fields broadcast-domain,mtu,link",
+    "3. Broadcast domains are created automatically when the cluster is created or joined. If a port belongs in this domain because of how it is cabled or what the switch carries, see the NetApp page on repairing port reachability (network port reachability repair) before adding it by hand.",
+    "4. Otherwise add the second port, from another node where the LIFs should be able to move: network port broadcast-domain add-ports -broadcast-domain <domain> -ports <node>:<port>. The port must not belong to another domain, and a port in an interface group cannot be added individually.",
+    "5. Confirm: network port broadcast-domain show -broadcast-domain <domain>; network interface failover-groups show"
+   ],
+   "options": [
+    "A domain that is meant to be a single port (a dedicated management or test network) can stay as it is; record why."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage (the MTU of an added port is set to the domain's)",
+    "rollback": "network port broadcast-domain remove-ports -broadcast-domain <domain> -ports <node>:<port>"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/networking/add_or_remove_ports_from_a_broadcast_domain.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-broadcast-domain-add-ports.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-broadcast-domain-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.thin-provisioning-off",
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "match": "Thin provisioning not enabled",
+   "cause": "Volumes on {cluster} reserve their space in the aggregate (space guarantee volume) instead of being thin provisioned. The finding says: {detail}",
+   "impact": "A guaranteed volume holds its full size in the aggregate whether it is used or not, which limits how much can be provisioned and keeps efficiency savings (deduplication across volumes, for example) from being used; only volumes with a guarantee of none take part in aggregate-level deduplication.",
+   "steps": [
+    "1. See the current setting: volume show -vserver {svm} -fields space-guarantee,size,used",
+    "2. Check the aggregate has room for growth and set up the monitoring first: storage aggregate show -fields percent-used. With a guarantee of none no space is preallocated, so an aggregate that fills can run even space-reserved files and LUNs out of space.",
+    "3. Let the volume grow by itself rather than fill: volume autosize -vserver {svm} -volume <volume> -mode grow",
+    "4. Change the guarantee: volume modify -vserver {svm} -volume <volume> -space-guarantee none. Unused preallocated space goes back to the aggregate; no data is lost and the volume in use is not affected.",
+    "5. Confirm: volume show -vserver {svm} -volume <volume> -fields space-guarantee. Keep watching the aggregate: storage aggregate show -fields percent-used"
+   ],
+   "options": [
+    "Leave critical volumes that must never run out of space on a guarantee of volume, and say so in the design record."
+   ],
+   "ticket": {
+    "risk": "Low (the change); Medium if the aggregate is nearly full",
+    "window": "Any; no outage",
+    "rollback": "volume modify -vserver {svm} -volume <volume> -space-guarantee volume (needs the free space in the aggregate)"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/san-admin/configure-volume-provisioning-options-task.html",
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/What_is_the_impact_of_changing_volume_space_guarantee_from_volume_to_none",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-autosize.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.aggregate-dedupe-off",
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "match": "Background aggregate deduplication not enabled",
+   "cause": "Cross-volume (aggregate-level) deduplication is not on for volumes on {cluster}. The finding says: {detail}",
+   "impact": "Duplicate blocks that sit in different volumes of the same aggregate are stored once per volume, so savings are lower than they could be.",
+   "steps": [
+    "1. See the settings: volume efficiency show -vserver {svm} -volume <volume> -instance (it shows inline deduplication and the cross-volume settings)",
+    "2. Check the volume qualifies: only volumes with a space guarantee of none take part: volume show -vserver {svm} -volume <volume> -fields space-guarantee. Deduplication metadata needs free space (3% of the physical data in the aggregate plus 4% in each volume).",
+    "3. Enable it inline: volume efficiency modify -vserver {svm} -volume <volume> -cross-volume-inline-dedupe true (on by default for new volumes on AFF)",
+    "4. And in the background, where the platform and release support it: volume efficiency modify -vserver {svm} -volume <volume> -cross-volume-background-dedupe true",
+    "5. Confirm: volume efficiency show -vserver {svm} -volume <volume> -instance"
+   ],
+   "options": [
+    "On a FAS system background deduplication has to be turned on by hand (volume efficiency on)."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Outside peak hours (the background scan uses CPU and I/O)",
+    "rollback": "volume efficiency modify -vserver {svm} -volume <volume> -cross-volume-inline-dedupe false"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/volumes/manage-aggregate-level-deduplication-aff-task.html",
+    "https://docs.netapp.com/us-en/ontap/volumes/enable-deduplication-volume-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.lun-volume-junction",
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "match": "Volumes with LUN\\(s\\) with junction path",
+   "cause": "Volumes that hold LUNs on {cluster} are also mounted in the NAS namespace (they have a junction path). The finding says: {detail}",
+   "impact": "A volume that contains only LUNs does not need to be mounted in the namespace. A junction path makes it reachable by NFS and SMB clients, which is access the SAN data does not need.",
+   "steps": [
+    "1. List them: volume show -vserver {svm} -fields junction-path,type and lun show -vserver {svm} -fields volume",
+    "2. Make sure no NAS client uses the volume: look at the exports and shares that point into the path, and ask the owners. Unmounting disrupts new NAS sessions, and existing NFS sessions can keep reaching the data until the clients' file handles are invalidated.",
+    "3. If the volume is SAN only, unmount it: volume unmount -vserver {svm} -volume <volume>. The LUNs and their mappings are not affected.",
+    "4. Confirm: volume show -vserver {svm} -volume <volume> -fields junction-path ; lun show -vserver {svm} -volume <volume>"
+   ],
+   "options": [
+    "Keep the junction where the same volume deliberately serves files and LUNs."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any, once no NAS client is using the path",
+    "rollback": "volume mount -vserver {svm} -volume <volume> -junction-path <path>"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/nfs-admin/mount-unmount-existing-volumes-nas-namespace-task.html",
+    "https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-KBs/What_are_junction_paths",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-unmount.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-mount.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.vldb-out-of-sync",
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "match": "VLDB out of sync",
+   "cause": "The volume location database (VLDB) and the volumes on disk (WAFL) disagree on {cluster}. The finding says: {detail}",
+   "impact": "A volume that exists in one place and not the other can fail to mount, move, replicate or be found by a client; a revert or upgrade check can fail on it.",
+   "steps": [
+    "1. Make sure every node answers, because a node that cannot be reached is not compared and its differences are not reported: cluster show",
+    "2. Read the report for the objects that differ; the NetApp page on the vreport events and the knowledge base articles for the object type (root volume, duplicate volume, foreign aggregate, SnapMirror destination) say which fix applies. It runs at advanced privilege.",
+    "3. Apply the fix the article names for that object, as described there; for a SnapMirror destination resync the relationship afterwards: snapmirror resync -destination-path {svm}:<volume>",
+    "4. If the fix is refused, or the object is a root volume or an aggregate, stop and open a support case with the report attached.",
+    "5. Run the report again and confirm the difference is gone."
+   ],
+   "options": [
+    "Do not repeat a fix that failed; the article for the error message tells whether support is needed."
+   ],
+   "ticket": {
+    "risk": "Medium",
+    "window": "Outside business hours; have a configuration backup",
+    "rollback": "There is none for a removed entry; keep the report from before the fix"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-ems-9111/mgmtgwd-vreport-events.html",
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Discrepancies_between_VLDB_and_WAFL_indicated_in_vreport_referencing_duplicate_volumes",
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/vreport_entries_for_Volume_Analytics_state_on_SnapMirror_Destination",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-resync.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
   }
  ]
 }

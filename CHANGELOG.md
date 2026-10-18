@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.375 (2026-10-18)
+
+### Added
+- Six more remediation procedures, each written from NetApp's public documentation and checked command by command against the ONTAP command reference: misaligned LUN I/O, thin provisioning off, aggregate-level deduplication off, LUN volumes with a junction path, volume location database out of sync, and a broadcast domain with one port (99 in total).
+- Platform coverage: the hardware documentation harvest now reads every system NetApp documents, including AFF C80, AFF A200, FAS2600, all ASA r2 systems (A1K, A20, A30, A50, A70, A90, C30) and the earlier ASA systems, and it names any documentation directory it does not know yet. The current-platform reference has an ASA r2 group.
+- AFX model codes are shown by their marketing name like the other platforms.
+- The reference updater now also watches the pages of AFX, ASA r2, E-Series and SANtricity, Element, ONTAP Select, switches, Unified Manager, Data Infrastructure Insights, Workflow Automation, the NetApp Console, Amazon FSx for NetApp ONTAP, Azure NetApp Files and Keystone, so a release of any NetApp product line reaches the review queue.
+
 ## 5.6.374 (2026-10-18)
 
 ### Fixed

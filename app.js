@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.374";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.375";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.375",
+    date: "2026-10-18",
+    title: "More procedures and full platform coverage",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Six more remediation procedures, each written from NetApp's public documentation and checked command by command against the ONTAP command reference: misaligned LUN I/O, thin provisioning off, aggregate-level deduplication off, LUN volumes with a junction path, volume location database out of sync, and a broadcast domain with one port (99 in total).",
+          "Platform coverage: the hardware documentation harvest now reads every system NetApp documents, including AFF C80, AFF A200, FAS2600, all ASA r2 systems (A1K, A20, A30, A50, A70, A90, C30) and the earlier ASA systems, and it names any documentation directory it does not know yet. The current-platform reference has an ASA r2 group.",
+          "AFX model codes are shown by their marketing name like the other platforms.",
+          "The reference updater now also watches the pages of AFX, ASA r2, E-Series and SANtricity, Element, ONTAP Select, switches, Unified Manager, Data Infrastructure Insights, Workflow Automation, the NetApp Console, Amazon FSx for NetApp ONTAP, Azure NetApp Files and Keystone, so a release of any NetApp product line reaches the review queue.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.374",
     date: "2026-10-18",
@@ -41710,7 +41728,7 @@ function _marketingModel(code, platformType) {
   const m = String(code == null ? '' : code).trim(); if (!m) return m;
   const pt = String(platformType || '');
   if (/^\d+$/.test(m)) return _E_SERIES_NAMES[m] ? `NetApp ${_E_SERIES_NAMES[m]} (E-Series)` : `E-Series ${m}`;
-  let x = m.replace(/^(AFF|ASA|FAS)[-_ ]?([A-Z]?\d+\w*)$/i, (a, f, n) => /^FAS$/i.test(f) ? `FAS${n.toUpperCase()}` : `${f.toUpperCase()} ${n.toUpperCase()}`);
+  let x = m.replace(/^(AFF|AFX|ASA|FAS)[-_ ]?([A-Z]?\d+\w*)$/i, (a, f, n) => /^FAS$/i.test(f) ? `FAS${n.toUpperCase()}` : `${f.toUpperCase()} ${n.toUpperCase()}`);
   if (x !== m) return x;
   if (/^C\d{2,3}$/i.test(m)) return `AFF ${m.toUpperCase()}`;                       // C190, C250, C400, C800 are AFF C-Series
   if (/^FDvM\d+/i.test(m)) return `ONTAP Select (${m})`;
@@ -41723,7 +41741,7 @@ function _marketingModel(code, platformType) {
 function _dfMarketingNames(text) {
   if (typeof text !== 'string') return text;
   return text
-    .replace(/(?<![\w-])(AFF|ASA)-([A-Z]?\d{2,4}\w?)(?![\w-])/g, (a, f, n) => `${f} ${n}`)
+    .replace(/(?<![\w-])(AFF|AFX|ASA)-([A-Z]?\d{1,4}\w?)(?![\w-])/g, (a, f, n) => `${f} ${n}`)
     // E-Series arrays reported as a bare model number: in a model column of a table, after 'Platform:' or as a line label ('- 600: 4')
     .replace(/(\[E-Series\] \| )(\d{3,4})(?= \|)/g, (a, pre, n) => pre + _marketingModel(n))
     .replace(/(Platform: )(\d{3,4})\b/g, (a, pre, n) => pre + _marketingModel(n))
@@ -41733,7 +41751,7 @@ function _dfMarketingNames(text) {
 }
 // the same names on screen: every text node and tooltip that is added to the page is rewritten, so no tab shows the raw code
 function _domMarketingNames(t) {
-  if (!t || !/AFF-|ASA-|FDvM|CDvM|E-Series \d/.test(t)) return t;
+  if (!t || !/AFF-|AFX-|ASA-|FDvM|CDvM|E-Series \d/.test(t)) return t;
   return _dfMarketingNames(t).replace(/\bE-Series (\d{3,4})(?= SANtricity|$)/g, (a, n) => (/ SANtricity/.test(t.slice(t.indexOf(a))) || _E_SERIES_NAMES[n]) ? _marketingModel(n) : a);
 }
 function _domRename(root) {

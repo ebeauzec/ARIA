@@ -113,7 +113,8 @@ _EOA_ALIAS = lambda n: n.upper().replace('AFF ', '').replace('-', ' ').strip()
 
 def current_platforms(hardware, eoa_platforms):
     eoa = {_EOA_ALIAS(p) for p in (eoa_platforms or [])}
-    groups = {'aff_a_series': [], 'aff_c_series': [], 'fas': [], 'afx': []}
+    groups = {'aff_a_series': [], 'aff_c_series': [], 'asa_r2': [], 'asa': [], 'fas': [], 'afx': []}
+    r2 = {'ASA A1K', 'ASA A20', 'ASA A30', 'ASA A50', 'ASA A70', 'ASA A90', 'ASA C30'}   # NetApp's list of ASA r2 systems
     for entry in (hardware or {}).values():
         for m in entry.get('models') or []:
             name = str(m).strip()
@@ -127,6 +128,8 @@ def current_platforms(hardware, eoa_platforms):
                 g = 'aff_c_series'
             elif up.startswith('AFX'):
                 g = 'afx'
+            elif up.startswith('ASA'):
+                g = 'asa_r2' if up in r2 else 'asa'
             elif up.startswith('FAS'):
                 g = 'fas'
             else:

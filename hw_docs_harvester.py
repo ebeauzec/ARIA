@@ -31,7 +31,14 @@ PLATFORMS = {
     'fas9000': ['FAS9000'], 'a700s': ['AFF A700s'], 'a320': ['AFF A320'], 'a300': ['AFF A300'], 'fas8200': ['FAS8200'],
     'fas8300': ['FAS8300', 'FAS8700'], 'fas2800': ['FAS2820'], 'a150': ['AFF A150'], 'a220': ['AFF A220'],
     'c190': ['AFF C190'], 'fas2700': ['FAS2720', 'FAS2750'], 'afx-1k': ['AFX 1K'], 'afx-2k': ['AFX 2K'],
+    'c80': ['AFF C80'], 'a200': ['AFF A200'], 'fas2600': ['FAS2620', 'FAS2650'],
+    # ASA r2 (SAN-only, 9.16 and later) and the earlier ASA systems
+    'asa-r2-a20-30-50': ['ASA A20', 'ASA A30', 'ASA A50'], 'asa-r2-70-90': ['ASA A70', 'ASA A90'], 'asa-r2-a1k': ['ASA A1K'], 'asa-r2-c30': ['ASA C30'],
+    'asa150': ['ASA A150'], 'asa250': ['ASA A250'], 'asa400': ['ASA A400'], 'asa800': ['ASA A800'], 'asa900': ['ASA A900'],
+    'asa-c250': ['ASA C250'], 'asa-c400': ['ASA C400'], 'asa-c800': ['ASA C800'],
 }
+# directories that hold platform documentation but are not systems
+NOT_SYSTEMS = {'_include', 'fru-reference', 'ns224', 'nx224', 'other', 'platform-supplemental', 'sas3', 'store-redirects', 'asa-r2', 'asa-r2-key-specifications'}
 DOC_FILE = re.compile(r'(install|cable|setup|io-module|key-spec|hardware|overview|network|port)', re.I)
 DOC_SKIP = re.compile(r'(replace|bootmedia|chassis|dimm|fan|psu|battery|nvdimm|rtc|hotswap|videos|worksheet|linkout)', re.I)
 
@@ -146,6 +153,10 @@ def harvest(only=None, log=print):
         log('  [HWDOCS] documentation tree unreachable (%s) - keeping existing data' % e)
         return None
     doc = {'fetchedAt': datetime.now(timezone.utc).isoformat()[:19] + 'Z', 'source': 'NetApp documentation (NetAppDocs/ontap-systems, docs.netapp.com/us-en/ontap-systems)', 'platforms': {}}
+    known = {x['path'].split('/')[0] for x in tree if '/' in x['path'] and x['path'].endswith('.adoc')} - NOT_SYSTEMS - set(PLATFORMS)
+    if known:
+        doc['unknownDirectories'] = sorted(known)
+        log('  [HWDOCS] documentation directories not in PLATFORMS (add them): %s' % ', '.join(sorted(known)))
     for d in PLATFORMS:
         if only and d != only:
             continue
