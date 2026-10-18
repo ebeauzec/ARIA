@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.385 (2026-10-18)
+
+### Added
+- Thirty-one more remediation procedures (199 in total), each written from NetApp's public documentation and checked against the ONTAP command reference and the pages they cite: BIOS updates, PCI Express errors, cloud backup, cluster ports and LIFs, NVDIMM health, spare drives, switches in limited support, MetroCluster IP ISL speed, shelf module firmware, bypassed drives and degraded SAS ports, NTP offset, takeover states, Brocade firmware, the FPolicy send buffer, Cloud Volumes ONTAP licences, netgroup files, FlexCache write-back, FC queue depth, correctable memory errors, chassis temperature, onboard key manager keys, HA interconnect links, low memory, volume count limits, NFS clients on several LIFs, E-Series Data Assurance and StorageGRID with few Storage Nodes. Findings fixed by firmware, a drive firmware update or an ONTAP upgrade use the matching procedure. Every kind of finding in the large test fleet now has a procedure (100% of 33,693 findings).
+- Drive firmware baselines: nine TA15E drive models are recorded at NA04.
+
 ## 5.6.384 (2026-10-18)
 
 ### Added

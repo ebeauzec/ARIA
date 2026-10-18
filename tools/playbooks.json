@@ -1233,7 +1233,7 @@
   },
   {
    "id": "ontap.sp-firmware-update",
-   "match": "BMC or SP FW version susceptible|Service Processor firmware .* susceptible|BMC .* firmware .* susceptible|SP/BMC firmware version .* exposed to Bug|updated thermal policy|BMC version .* updated thermal",
+   "match": "BMC or SP FW version susceptible|Service Processor firmware .* susceptible|BMC .* firmware .* susceptible|SP/BMC firmware version .* exposed to Bug|updated thermal policy|BMC version .* updated thermal|aged NVMEM battery|nvmem\\.battery\\.capLowWarn",
    "cause": "The service processor or BMC of a node of {cluster} runs a firmware release that the finding says has a known problem. The finding says: {detail}",
    "impact": "High load on the management network can lead to an unplanned shutdown or fans running at full speed.",
    "steps": [
@@ -1268,7 +1268,7 @@
    "status": "approved",
    "family": "ontap",
    "security": false,
-   "match": "automatic updates will not continue|low available memory caused by a memory leak|unexpected reboots and panics|nvdimm battery charger|pre-release ONTAP release|disruption during node shutdown|INTEL NICS vulnerable|System vulnerable to bug|System exposed to bug|withdrawn version of ONTAP|ONTAP version has reached end of support|MAUSO|Checksum errors may be reported on remote disks|coredump\\.findcore|Expansion or transition might fail when FlexCache",
+   "match": "automatic updates will not continue|low available memory caused by a memory leak|unexpected reboots and panics|nvdimm battery charger|pre-release ONTAP release|disruption during node shutdown|INTEL NICS vulnerable|System vulnerable to bug|System exposed to bug|withdrawn version of ONTAP|ONTAP version has reached end of support|MAUSO|Checksum errors may be reported on remote disks|coredump\\.findcore|Expansion or transition might fail when FlexCache|Updated MAC OUI block|may not function after \\d+ days of uptime|XLN ports down after a reboot due to bug|XL\\d+ ports down after a reboot|System has HDDs and is running a version of ONTAP vulnerable",
    "groupKey": "ONTAP upgrade to {target|the fixed release} (fixes {fixes})",
    "advisoryRef": "{finding}",
    "compact": [
@@ -1554,7 +1554,7 @@
    "status": "approved",
    "family": "storagegrid",
    "security": true,
-   "match": "storagegrid webscale has been determined to have a version or configuration exposed|storagegrid.* has been determined to have a version|vulnerability in storagegrid|vulnerability in storagegrid|Limited Support Release of StorageGRID",
+   "match": "storagegrid webscale has been determined to have a version or configuration exposed|storagegrid.* has been determined to have a version|vulnerability in storagegrid|vulnerability in storagegrid|Limited Support Release of StorageGRID|Node exposed to bug CSG|decommissioning or rebalancing",
    "groupKey": "StorageGRID upgrade to {target|the recommended release} (fixes security advisories)",
    "advisoryRef": "{finding}",
    "compact": [
@@ -1674,7 +1674,7 @@
    "id": "storagegrid.site-capacity",
    "status": "approved",
    "family": "storagegrid",
-   "match": "site .* capacity above|capacity above \\d+%",
+   "match": "site .* capacity above|capacity above \\d+%|capacity utilization at or above",
    "cause": "A site of the grid is filling up. The finding says: {detail}",
    "impact": "As Storage Nodes fill, new writes go to the nodes with free space, and ILM placement can no longer be met at the full site.",
    "steps": [
@@ -2694,7 +2694,7 @@
   },
   {
    "id": "ontap.fabricpool-cloud-latency",
-   "match": "Elevated Cloud Latency",
+   "match": "Elevated Cloud Latency|declared unresponsive",
    "cause": "Reads of tiered (cold) blocks on {cluster} take longer than the threshold because the capacity tier or the network to it is slow. The finding says: {detail}",
    "impact": "Users reading data that has moved to the capacity tier see slow responses; ONTAP logs wafl.ca.latency.threshold when the measured latency from the cloud exceeds the threshold.",
    "steps": [
@@ -2728,7 +2728,7 @@
   },
   {
    "id": "ontap.drive-firmware-update",
-   "match": "FW release for .* model drives|exposed to Bug CFDISK|drive\\(s\\) running a firmware version that is exposed",
+   "match": "FW release for .* model drives|exposed to Bug CFDISK|drive\\(s\\) running a firmware version that is exposed|SSDs require Firmware Update|day \\d+ firmware risk|downrev firmware|running a fw version that is exposed|not running the latest firmware",
    "cause": "Drives on {cluster} run a firmware revision that the finding says has a known problem. The finding says: {detail}",
    "impact": "Drive firmware problems can show as drive latency, drive failures and, in the worst case, loss of data availability when more than one drive fails.",
    "steps": [
@@ -3604,7 +3604,7 @@
   },
   {
    "id": "ontap.cluster-switch-software-bug",
-   "match": "Buffer Wedge|vulnerable to bug CSCv|Switch software version not supported",
+   "match": "Buffer Wedge|vulnerable to bug CSCv|Switch software version not supported|known to have issues with",
    "cause": "The cluster switches of {cluster} run software with a known bug. The finding says: {detail}",
    "impact": "A cluster outage can result.",
    "steps": [
@@ -4211,7 +4211,7 @@
   },
   {
    "id": "ontap.aggregate-almost-full",
-   "match": "Aggregate is almost full",
+   "match": "Aggregate is almost full|Aggr is almost full",
    "cause": "A local tier (aggregate) of {cluster} is nearly full. The finding says: {detail}",
    "impact": "Applications that use the storage can fail to create or change files, and volumes with a space guarantee of none can run out of space; an aggregate over 100% because of metadata can also lose snapshot space.",
    "steps": [
@@ -4683,7 +4683,7 @@
   },
   {
    "id": "storagegrid.single-site",
-   "match": "Single-site grid",
+   "match": "Single-site grid|No ILM rule spans sites",
    "cause": "All nodes of the grid are in one site. The finding says: {detail}",
    "impact": "A failure of the site (power, fire, network) makes all the data unavailable, and with no copy elsewhere it can be lost.",
    "steps": [
@@ -4850,7 +4850,7 @@
   },
   {
    "id": "storagegrid.aiq-not-in-topology",
-   "match": "Systems in Active IQ not listed in the grid topology",
+   "match": "Systems in Active IQ not listed in the grid topology|Nodes missing from the grid inventory",
    "cause": "Digital Advisor lists StorageGRID systems that do not appear in the grid topology it received. The finding says: {detail}",
    "impact": "The reports cover systems that are not (or no longer) members of the grid, and the capacity and health figures can be wrong.",
    "steps": [
@@ -4929,6 +4929,989 @@
    ],
    "status": "approved",
    "family": "storagegrid",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.bios-update",
+   "match": "BIOS updates for memory reliability|running BIOS version .* (is )?vulnerable to bug|BIOS version .* does not include",
+   "cause": "A node of {cluster} runs a BIOS release older than the one that fixes a known problem or adds memory repair. The finding says: {detail}",
+   "impact": "Memory errors can be handled less well, so DIMMs may need replacing more often, and a node may fail to boot when a correctable memory error hits during start-up.",
+   "steps": [
+    "1. See the BIOS release each node runs and the one the finding asks for.",
+    "2. An ONTAP upgrade updates the BIOS and LOADER by itself when the release bundled with it is newer than the one on the node; from ONTAP 9.17.1 a newer BIOS already on the boot device is kept. The usual answer is the next upgrade to a release that bundles the newer BIOS.",
+    "3. To update between upgrades, follow NetApp's firmware update procedure (the linked pages): Digital Advisor and System Manager list the firmware updates that are pending, or a network BIOS update is made from a web server (some platforms from a USB drive). Reboot the SP or BMC first, one node at a time: system service-processor reboot-sp -node <node>",
+    "4. Do it node by node with the partner serving: storage failover show. If a BIOS update fails with a flash error and the node stops at the LOADER prompt, the LOADER command update_flash updates the system firmware from the boot device, as NetApp's knowledge base describes.",
+    "5. Confirm the new release on every node and that failover is healthy: storage failover show"
+   ],
+   "options": [
+    "Plan the BIOS update with the next ONTAP upgrade when one is due."
+   ],
+   "ticket": {
+    "risk": "Medium (a node reboots)",
+    "window": "Maintenance window; one node at a time",
+    "rollback": "Per NetApp's procedure for the platform"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Does_an_ONTAP_upgrade_include_BIOS_firmware_updates",
+    "https://docs.netapp.com/us-en/ontap/update/firmware-task.html",
+    "https://docs.netapp.com/us-en/ontap/upgrade/reboot-sp-bmc.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-reboot-sp.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.pcie-stealth-errors",
+   "match": "PCI stealth errors|pcie\\.stealth",
+   "cause": "{cluster} logs correctable PCI Express errors: a device is not running at the highest possible bus bandwidth. The finding says: {detail}",
+   "impact": "The errors can be corrected and transient; if they persist they point to a card or slot that runs below its speed or width, which costs performance, and in some cases they have been linked to node reboots.",
+   "steps": [
+    "1. See the messages and the slot they name: event log show -message-name pcie.stealth.errors",
+    "2. Map the slot to a card: system node run -node <node> -command sysconfig. Compare the trained link width and speed with the card's maximum (a card that trained at x8 where x16 is expected is the usual case).",
+    "3. If it began after an upgrade or a hardware change, read the knowledge base articles for the message (the linked pages); reseating the card and updating its firmware are the usual steps, done with the node taken over by its partner: storage failover takeover -ofnode <node>, then storage failover giveback -ofnode <node>",
+    "4. If the errors continue after that, open a case with the slot, the card and the messages."
+   ],
+   "options": [
+    "An isolated, corrected message is not a fault; act when it repeats on the same slot."
+   ],
+   "ticket": {
+    "risk": "Low (checks) to Medium (reseating a card with a takeover)",
+    "window": "Maintenance window for a reseat",
+    "rollback": "storage failover giveback -ofnode <node>"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/pcie.stealth.link.errors_pcie_link_error_reporting_in_EMS_log",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Device_failed_to_train_at_max_link_width_degraded_on_AFF_A400",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Continuous_pcie.stealth.errors_reporting_on_specific_slots",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-run.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-takeover.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-giveback.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.cloud-backup-off",
+   "match": "Enable cloud backup to increase resource efficiency",
+   "cause": "Cloud backup is not turned on for the system. The finding says: {detail}",
+   "impact": "Backups stay on the same system or site, so a loss of the site loses the backups too, and keeping them locally uses more of the system's own capacity.",
+   "steps": [
+    "1. Check the prerequisites on the ONTAP side: ONTAP 9.8 or later, and an intercluster LIF on every node that hosts the volumes with outbound HTTPS (port 443) to the object store: network interface show -service-policy default-intercluster",
+    "2. In the NetApp Console, enable NetApp Backup and Recovery for the system (the linked page), choose the volumes, define the backup strategy (local snapshots, replicated volumes, backup files) and activate it on the review page.",
+    "3. Pick the object store: AWS S3, Azure Blob, Google Cloud Storage, StorageGRID, ONTAP S3 or an S3-compatible store; the guides for each give the permissions and the network needs.",
+    "4. Confirm the first backup completes and the volumes show as protected."
+   ],
+   "options": [
+    "StorageGRID or ONTAP S3 keep the backups on premises."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; the first backup runs in the background",
+    "rollback": "Deactivate the backup in the Console"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/data-services-backup-recovery/br-start-enable.html",
+    "https://docs.netapp.com/us-en/data-services-backup-recovery/concept-backup-to-cloud.html",
+    "https://docs.netapp.com/us-en/data-services-backup-recovery/prev-ontap-backup-onprem-aws.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.cluster-ports-offline",
+   "match": "cluster network ports are currently offline|Cluster ports .* are down",
+   "cause": "Some cluster network ports of {cluster} are down. The finding says: {detail}",
+   "impact": "Cluster network redundancy is reduced: the node depends on fewer links to the other nodes.",
+   "steps": [
+    "1. See the ports: network port show -ipspace Cluster -fields link,up-admin,speed-oper",
+    "2. A port that is down administratively: network port modify -node <node> -port <port> -up-admin true. A port that is unused by design can stay down; record it.",
+    "3. For a port that should carry traffic, check the cable and the module at both ends and the switch port (its state and speed), as for any link that is down.",
+    "4. Check the LIFs moved back and the cluster network is healthy: network interface show -vserver Cluster -is-home false ; cluster ping-cluster -node <node>"
+   ],
+   "options": [
+    "Ports of a second, unused adapter are often reported; confirm which ports the design uses."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; one port at a time",
+    "rollback": "network port modify -node <node> -port <port> -up-admin false"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-ping-cluster.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.cluster-lif-home",
+   "match": "Cluster Interconnect LIF is not on home port|Cluster LIFs used for RDB communications",
+   "cause": "A cluster LIF of {cluster} is not on its home port, or the LIFs used for RDB communication sit on the same cluster switch. The finding says: {detail}",
+   "impact": "One port carries two cluster LIFs, so bandwidth is shared and redundancy is lost; if the switch that holds the RDB LIFs fails, the node can lose cluster quorum for a time.",
+   "steps": [
+    "1. See where the cluster LIFs are: network interface show -vserver Cluster -fields home-node,home-port,curr-port,is-home",
+    "2. Send a LIF that is away from home back: network interface revert -vserver Cluster -lif <lif>",
+    "3. For the RDB case the finding names, swap the home port of one of the LIFs with the home port of a LIF that is connected to the other switch (this is not a cabling problem): network interface modify -vserver Cluster -lif <lif> -home-port <port>, then revert the LIF. A cluster LIF moves only between cluster ports of its own node.",
+    "4. Check the rings are healthy and the cluster network answers: cluster ring show ; cluster ping-cluster -node <node>"
+   ],
+   "options": [
+    "Do one node at a time."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (a cluster LIF moves briefly)",
+    "window": "Any",
+    "rollback": "network interface modify -vserver Cluster -lif <lif> -home-port <previous port>"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/networking/migrate_a_lif.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-revert.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-ring-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-ping-cluster.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.nvdimm-bad-health",
+   "match": "NVDIMMBadHealthAlert|unhealthy NVDIMM",
+   "cause": "The health monitor of {cluster} reports an unhealthy NVDIMM. The finding says: {detail}",
+   "impact": "A degraded NVDIMM can cause a panic and potential data loss; for a firmware error NetApp says the module often does not need replacing, which is why the knowledge base article has to be followed first.",
+   "steps": [
+    "1. See the alert and the reason it gives (a firmware error, VPP lost, or near end of flash life): system health alert show -instance ; event log show -message-name nvdimm.nvmem.*",
+    "2. Follow the knowledge base article for the reason the alert gives (the linked pages): for a firmware error NetApp's article gives the checks before a replacement is ordered.",
+    "3. If the module has to be replaced, do it with NetApp's NVDIMM replacement procedure for the platform, with the node taken over by its partner: storage failover takeover -ofnode <node>, and give back when the node is up: storage failover giveback -ofnode <node>",
+    "4. Confirm the alert is gone and the NVDIMM reports healthy: system health alert show ; system health subsystem show"
+   ],
+   "options": [
+    "Open a case with NetApp Support before ordering parts."
+   ],
+   "ticket": {
+    "risk": "Medium (a controller is taken over for the replacement)",
+    "window": "Maintenance window",
+    "rollback": "storage failover giveback -ofnode <node>"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CHW-778",
+    "https://kb.netapp.com/onprem/ontap/hardware/NVDIMMBadHealthAlert_on_AFF-A800,_AFF-A320,_AFF-A400,_FAS8300,_FAS8700",
+    "https://docs.netapp.com/us-en/ontap-systems/a800/nvdimm-replace.html",
+    "https://docs.netapp.com/us-en/ontap-systems/fas8300/nvdimm-replace.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-takeover.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-giveback.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.cluster-nic-invalid",
+   "match": "Invalid/Unidentified Cluster NIC Model|NIC Model .* is not valid for the platform",
+   "cause": "A network card used for the cluster interconnect on {cluster} is not valid for the platform or could not be identified. The finding says: {detail}",
+   "impact": "An unsupported card on the cluster interconnect affects performance and how the cluster switches behave.",
+   "steps": [
+    "1. Identify the card and its slot: system node run -node <node> -command sysconfig ; network port show -node <node> -ipspace Cluster",
+    "2. Check in NetApp's Hardware Universe which cards are supported for the cluster interconnect of the platform and in which slots.",
+    "3. If the card is not supported, replace it with a supported one with NetApp's hardware procedure, the node taken over by its partner: storage failover takeover -ofnode <node>, giveback when it is up.",
+    "4. Confirm the cluster ports and LIFs are healthy: network port show -ipspace Cluster ; network interface show -vserver Cluster -is-home false"
+   ],
+   "options": [
+    "If the card is supported but not recognised, open a case: it may be a firmware or reporting problem."
+   ],
+   "ticket": {
+    "risk": "Medium (a node is down for the card change)",
+    "window": "Maintenance window",
+    "rollback": "Refit the former card and give back"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-run.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-takeover.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-giveback.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.low-spares",
+   "match": "Low number of spare drives|low spares",
+   "cause": "An aggregate or RAID group of {cluster} has too few spare drives. The finding says: {detail}",
+   "impact": "If a drive fails without a spare, no reconstruction starts and the RAID group stays degraded until one is added, which is a risk of data loss on a second failure.",
+   "steps": [
+    "1. See the spares: storage aggregate show-spare-disks",
+    "2. See unowned drives that could be spares: storage disk show -container-type unassigned ; assign one to the node that needs it: storage disk assign -disk <disk> -owner <node>",
+    "3. Add or buy spares of the right type and size for the RAID groups (NetApp's guidance gives the number of spares to keep; the drives must be as big as the largest in the group).",
+    "4. Confirm the count is back to what the RAID groups need: storage aggregate show-spare-disks ; storage aggregate show -fields raidstatus"
+   ],
+   "options": [
+    "Replace failed drives promptly so the spare count recovers."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "storage disk removeowner -disk <disk>"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-spare-disks.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-assign.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.mgmt-switch-limited-support",
+   "match": "FastPath OS is in Limited Support|[Ss]witch .* is running .* which is in Limited Support",
+   "cause": "A management or cluster switch of {cluster} runs switch software that is in limited support. The finding says: {detail}",
+   "impact": "Requests for bug fixes for software in limited support are no longer accepted, so a defect is not fixed.",
+   "steps": [
+    "1. See the switches and their models: system switch ethernet show",
+    "2. Check NetApp's list of switches that are no longer available or supported, and the ONTAP releases that support the model (a model can stop being supported from a given release).",
+    "3. Plan the move to a supported switch: NetApp has migration and replacement procedures for the cluster switch models (the linked pages), one switch at a time.",
+    "4. Keep the LIFs from reverting while a switch is out: network interface modify -vserver Cluster -lif * -auto-revert false, and turn it back on when both switches are done."
+   ],
+   "options": [
+    "Do it with the next ONTAP upgrade or hardware refresh."
+   ],
+   "ticket": {
+    "risk": "Medium (one network path is out of use at a time)",
+    "window": "Maintenance window",
+    "rollback": "Reconnect the old switch"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-systems-switches/overview-eod.html",
+    "https://docs.netapp.com/us-en/ontap-systems/eoa-hardware.html",
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-netapp-cn1610/replace-cn1610-switch.html",
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-bes-53248/migrate-cn1610.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-modify.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.mcip-isl-speed",
+   "match": "MetroCluster IP NG ISL speed alert|one or more 10G ISL ports|MetroCluster IP \\d+G ISL speed alert",
+   "cause": "The MetroCluster IP configuration of {cluster} has ISL ports at 10 Gbps. The finding says: {detail}",
+   "impact": "Slow ISLs are a back-end bottleneck: mirroring of NVRAM and plexes can slow or abort and consistency points get long. From ONTAP 9.18.1 platforms with 100 Gbps back-end ports need 100 Gbps ISLs unless NetApp agrees an exception.",
+   "steps": [
+    "1. See the ISL speeds in NetApp's ISL requirements for your platform and release: each fabric needs at least one ISL at the minimum speed, all ISLs on a switch must be the same speed, and both fabrics need the same number of ISLs of the same speed and length.",
+    "2. Plan the faster ISLs and the ports and optics on both switches (and the inter-site link, which must carry the load without packet loss above 0.01%).",
+    "3. Change the ISLs nondisruptively one at a time, with NetApp's procedure for adding, removing or changing ISL ports on the switch type, checking the MetroCluster health after each: metrocluster check run ; metrocluster check show",
+    "4. Where the faster speed cannot be had, NetApp requires a variance request through your sales team for a lower speed on a 100 Gbps platform."
+   ],
+   "options": [
+    "Prefer a few fast ISLs to many slow ones."
+   ],
+   "ticket": {
+    "risk": "Medium to High (back-end links change)",
+    "window": "Maintenance window, one fabric at a time",
+    "rollback": "Restore the previous ISL ports"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-metrocluster/install-ip/concept-requirements-isls.html",
+    "https://docs.netapp.com/us-en/ontap-metrocluster/install-ip/concept-considerations-layer-2-layer-3.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.shelf-firmware-mismatch-modules",
+   "match": "Shelf firmware version mismatch|modules have different firmware versions",
+   "cause": "The two modules of a shelf on {cluster} run different firmware versions. The finding says: {detail}",
+   "impact": "A shelf whose modules run different versions can behave unexpectedly, for example be left on a single path.",
+   "steps": [
+    "1. See the module firmware of every shelf: storage shelf show -module",
+    "2. Update the module that is behind: shelf firmware is updated with the ONTAP upgrade and, from ONTAP 9.10.1, automatically in the background; to update now (advanced privilege): set -privilege advanced ; storage shelf firmware update -shelf <shelf>",
+    "3. Watch it: storage shelf firmware show-update-status",
+    "4. Confirm both modules show the same version: storage shelf show -module"
+   ],
+   "options": [
+    "A replacement module with older firmware updates itself within about 30 minutes."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Low I/O period",
+    "rollback": "Not applicable"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-firmware-update.html",
+    "https://docs.netapp.com/us-en/ontap/update/enable-automatic-updates-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-firmware-show-update-status.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.bypassed-disks",
+   "match": "Bypassed disk drives have been detected",
+   "cause": "{cluster} has drives that are bypassed. The finding says: {detail}",
+   "impact": "A bypassed drive cannot be used for data or as a spare, so capacity and spare coverage are lost.",
+   "steps": [
+    "1. See which drives and the paths: storage disk show -fields shelf,bay,container-type ; storage path show",
+    "2. A drive is bypassed when its port on the shelf module is switched off, usually because of errors. Check the drive, the shelf module and the cabling around it; the same drive can be listed twice with redundant cabling.",
+    "3. Reseat the drive; if it is still bypassed, replace it with NetApp's drive procedure, and check the shelf module and cables if several drives on one shelf are bypassed.",
+    "4. Confirm the drive is back and is a spare or in its RAID group: storage disk show -fields container-type ; storage aggregate show-spare-disks"
+   ],
+   "options": [
+    "Several bypassed drives on one shelf point at the module or the cabling, not the drives."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (hot-swap)",
+    "window": "Any; no outage",
+    "rollback": "Refit the former drive"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/install-cabling-rules.html",
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/service-replace-drawer-ds460c.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-path-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-spare-disks.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.sas-port-degraded",
+   "match": "SAS port is functioning in a degraded mode",
+   "cause": "The cable on a SAS port of {cluster} runs in a degraded mode. The finding says: {detail}",
+   "impact": "One or more lanes of the four-wide cable run slower or are disabled; the port keeps working at lower performance and the path is less reliable.",
+   "steps": [
+    "1. See the ports and their state: storage shelf port show ; storage path show",
+    "2. Reseat both ends of the cable; if the port is still degraded replace the cable (a copper and an optical cable cannot be mixed in a stack, and optical paths have a length limit).",
+    "3. Do it one path at a time with the other path healthy, and check the paths after: storage path show",
+    "4. Confirm the port is back to full width: storage shelf port show"
+   ],
+   "options": [
+    "Keep a spare cable of the right type."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (a path is out of use while the cable is changed)",
+    "window": "Any, with the other path healthy",
+    "rollback": "Refit the former cable"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/install-cabling-rules.html",
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/install-hot-add-shelf.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-port-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-path-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.ntp-offset",
+   "match": "NTP offset over|NTP server .* offset is more than",
+   "cause": "The clock of {cluster} differs from an NTP server by more than the limit. The finding says: {detail}",
+   "impact": "If the offset grows to 300 seconds, Kerberos tickets are rejected and CIFS and NFS authentication fails unless another reachable, synchronised NTP server is available.",
+   "steps": [
+    "1. See the time sources and their state: cluster time-service ntp server show ; cluster date show",
+    "2. Check that each node reaches the NTP servers (network, firewall) and that the servers themselves are synchronised.",
+    "3. NetApp recommends at least three external servers for redundancy (up to ten), and the same servers the Active Directory domain uses: add one: cluster time-service ntp server create -server <server>",
+    "4. Remove or replace a server that is wrong: cluster time-service ntp server modify -server <server> ; cluster time-service ntp server delete -server <server>",
+    "5. Confirm the offset is small and the servers show as in use: cluster time-service ntp server show"
+   ],
+   "options": [
+    "For SMB, the cluster time must be within five minutes of the domain controllers."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "cluster time-service ntp server delete -server <server> for a server just added"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/system-admin/manage-cluster-time-concept.html",
+    "https://docs.netapp.com/us-en/ontap/software_setup/task_synchronize_the_system_time_across_the_cluster.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-time-service-ntp-server-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-time-service-ntp-server-create.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-time-service-ntp-server-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-date-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.takeover-impossible",
+   "match": "takeover impossible|Local node is already in takeover state",
+   "cause": "Takeover is not possible on {cluster} because the node is already in takeover. The finding says: {detail}",
+   "impact": "Failover is effectively unavailable until the partner is given back, so an outage or reboot of the node cuts access to the resources it holds.",
+   "steps": [
+    "1. See the state: storage failover show -fields possible,state,partner-name",
+    "2. A node that holds its partner is in takeover. When the partner is up and ready (it waits for giveback), give back: storage failover giveback -ofnode <partner node>",
+    "3. If the giveback is vetoed, read why: storage failover show -instance ; fix what it names and retry.",
+    "4. Confirm both nodes report takeover possible: storage failover show"
+   ],
+   "options": [
+    "Do not leave a cluster in takeover: it runs without its failover protection."
+   ],
+   "ticket": {
+    "risk": "Medium (a giveback briefly moves resources)",
+    "window": "Low I/O period",
+    "rollback": "Not applicable"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-giveback.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.brocade-fos-defect",
+   "match": "Brocade switch at risk of DEFECT|FabOS version .* susceptible",
+   "cause": "FC switches of {cluster}'s fabric run a Brocade Fabric OS release with a known defect. The finding says: {detail}",
+   "impact": "The defect can make FC LIFs unreachable, usually after a failover or an upgrade of the storage system.",
+   "steps": [
+    "1. Find the release the switches run and the release that fixes the defect (the finding's corrective action), and check that release is qualified for your configuration in NetApp's Interoperability Matrix and Hardware Universe.",
+    "2. For a MetroCluster FC configuration use NetApp's procedure for upgrading or downgrading Brocade FC switch firmware (the linked page): it is done one fabric at a time, takes about an hour per fabric and is nondisruptive; wait 15 minutes before the second fabric. Note that from Fabric OS 9.0.1 SNMPv3 is needed for health monitoring and from 10.x the ONTAP SNMP monitoring is lost.",
+    "3. For other fabrics follow the switch vendor's upgrade procedure and NetApp's knowledge base article for Brocade firmware; the MetroCluster procedure is not for other fabrics.",
+    "4. Check the paths before and after: storage path show ; network fcp adapter show",
+    "5. Confirm the FC LIFs are reachable and the hosts see all paths."
+   ],
+   "options": [
+    "Do not upgrade both fabrics at once."
+   ],
+   "ticket": {
+    "risk": "Medium (one fabric is out of use at a time)",
+    "window": "Maintenance window",
+    "rollback": "Downgrade to the previous qualified release with the same procedure"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-metrocluster/maintain/task_upgrade_or_downgrad_the_firmware_on_a_brocade_fc_switch_mcc.html",
+    "https://kb.netapp.com/on-prem/ontap/mc/MC-KBs/What_versions_of_Brocade_Cisco_switch_firmware_can_be_used_in_a_MetroCluster",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-path-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-fcp-adapter-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.fpolicy-send-buffer",
+   "match": "Fpolicy External Engine Send Buffer Size",
+   "cause": "The FPolicy external engine of an SVM on {cluster} has a send buffer smaller than recommended. The finding says: {detail}",
+   "impact": "A send buffer below 1 MB can cost performance when the FPolicy server is slow or busy.",
+   "steps": [
+    "1. See the engine: vserver fpolicy policy external-engine show -vserver <svm> -instance",
+    "2. Disable the policy that uses the engine, change the engine, and enable it again: vserver fpolicy disable -vserver <svm> -policy-name <policy> ; vserver fpolicy policy external-engine modify -vserver <svm> -engine-name <engine> -send-buffer-size 1048576 ; vserver fpolicy enable -vserver <svm> -policy-name <policy> -sequence-number <n>. The default is 1 MB; some FPolicy vendors ask for more (see the FPolicy article of your vendor).",
+    "3. Confirm the engine is connected: vserver fpolicy show-engine -vserver <svm>"
+   ],
+   "options": [
+    "Do it outside business hours: the policy is disabled while the engine changes."
+   ],
+   "ticket": {
+    "risk": "Medium (FPolicy is off briefly)",
+    "window": "Outside business hours",
+    "rollback": "vserver fpolicy policy external-engine modify -vserver <svm> -engine-name <engine> -send-buffer-size <previous value>"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/nas-audit/requirements-best-practices-fpolicy-concept.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-policy-external-engine-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-policy-external-engine-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-disable.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-enable.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-show-engine.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.cvo-license-renewal",
+   "match": "Cloud ONTAP License Not Renewing",
+   "cause": "The Cloud Volumes ONTAP licence of a node of {cluster} will expire and has not renewed. The finding says: {detail}",
+   "impact": "An expired licence puts the system into a mode that shuts it down after 14 days (and again after a restart until the licence is fixed); data is not deleted.",
+   "steps": [
+    "1. See the licence and the events: system license show ; event log show -message-name license.subscription*. The reminder, warning and enforcement events come as the date nears and after it.",
+    "2. Renew with NetApp or through your cloud marketplace subscription: for node-based licences contact your NetApp representative, and the NetApp Console then fetches and installs the new licence by itself. Expired node-based licences are no longer renewed: move to a capacity-based licence through the marketplace subscription.",
+    "3. Check that the system can reach the Console connector: pay-as-you-go systems shut down after more than 14 days without contact with it. Fix the network or the connector (and its operating system support) first.",
+    "4. If the Console cannot reach the licence file, download it and upload it by hand as the licence management page describes.",
+    "5. Confirm the new expiry date: system license show"
+   ],
+   "options": [
+    "Set up monitoring of the connection between the system and the Console."
+   ],
+   "ticket": {
+    "risk": "Low (renewal) to High (a shutdown if it is missed)",
+    "window": "Before the expiry date",
+    "rollback": "Not applicable"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storage-management-cloud-volumes-ontap/concept-license-management.html",
+    "https://docs.netapp.com/us-en/ontap-ems-9101/license-subscription-events.html",
+    "https://kb.netapp.com/Cloud/Cloud_Volumes_ONTAP/FAQs_on_Cloud_Volumes_ONTAP_license_expiry",
+    "https://docs.netapp.com/us-en/ontap-cli/system-license-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.netgroup-file-missing",
+   "match": "NS-SWITCH points to file for netgroup|netgroup file has never been created|Netgroup file missing",
+   "cause": "The name service switch of an SVM on {cluster} names a local netgroup file, and none was ever loaded. The finding says: {detail}",
+   "impact": "Lookups of netgroups fail, so NFS exports that use netgroups refuse mounts; a missing file can also make an upgrade fail.",
+   "steps": [
+    "1. See the order: vserver services name-service ns-switch show -vserver <svm> -database netgroup",
+    "2. Either load the file: vserver services name-service netgroup load -vserver <svm> -source <http or ftp location of the netgroup file> ; check it: vserver services name-service netgroup status -vserver <svm>. If the file has errors ONTAP loads none of it: fix it and load again.",
+    "3. Or, if the SVM does not use a local file, take it out of the order: vserver services name-service ns-switch modify -vserver <svm> -database netgroup -sources <the sources you use, for example ldap,nis>",
+    "4. Before an ONTAP upgrade check that the file is present on every node (the linked page gives the check, at advanced privilege).",
+    "5. Confirm the EMS error stops: event log show -message-name netgroup.files.missing"
+   ],
+   "options": [
+    "Netgroup membership also depends on DNS: hosts need forward and reverse records and the same name case."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (exports that use the netgroup change behaviour)",
+    "window": "Any",
+    "rollback": "vserver services name-service ns-switch modify -vserver <svm> -database netgroup -sources <previous sources>"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-KBs/Netgroup_file_missing_errors_when_ns-switch_points_to_file_and_a_netgroup_file_has_not_been_loaded_in_ONTAP",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-services-name-service-netgroup-load.html",
+    "https://docs.netapp.com/us-en/ontap/nfs-config/configure-name-service-switch-table-task.html",
+    "https://docs.netapp.com/us-en/ontap/upgrade/task_verifying_that_the_netgroup_file_is_present_on_all_nodes.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-services-name-service-ns-switch-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-services-name-service-ns-switch-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.flexcache-writeback-constituents",
+   "match": "Writeback enabled flexcache volume is a multi-constituent",
+   "cause": "A FlexCache volume on {cluster} that uses write-back is made of several constituents. The finding says: {detail}",
+   "impact": "A multi-constituent write-back cache can evict data from the cache when it should not, with a loss of performance or unwanted behaviour.",
+   "steps": [
+    "1. See the caches: volume flexcache show",
+    "2. NetApp's guidance is that a write-back FlexCache is configured with a single constituent for the whole cache volume. Recreate the cache with one constituent, following the write-back enable procedure on the linked page, rather than keeping a multi-constituent one.",
+    "3. Check the other write-back conditions on the same pages: run the recommended release after 9.17.1P1 at both origin and cache clusters (the latest P release of 9.16.1 otherwise), keep the origin under 80% full, keep files under 100 GB and the round trip to the origin under 200 ms, and note that a snapshot at the origin recalls the outstanding dirty data from every write-back cache.",
+    "4. Confirm the new cache is a single constituent and write-back is on: volume flexcache show"
+   ],
+   "options": [
+    "Use write-around mode where write-back conditions cannot be met."
+   ],
+   "ticket": {
+    "risk": "Medium (the cache is rebuilt)",
+    "window": "Outside business hours; flush dirty data first",
+    "rollback": "Recreate the previous cache layout"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-write-back-guidelines.html",
+    "https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-writeback-enable-task.html",
+    "https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-write-back-overview.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-flexcache-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.fcp-queue-depth",
+   "match": "FCP queue depth limit",
+   "cause": "A controller of {cluster} reached the queue depth limit of an FC target port. The finding says: {detail}",
+   "impact": "Hosts see high latency, or cannot connect, because the target rejects new commands with QFULL once its queue is full.",
+   "steps": [
+    "1. See the events: event log show -message-name scsitarget.fct.port.thresh (outstanding commands above best practice) and scsitarget.fct.port.full (above the port's limit).",
+    "2. Work out the load: a target port has a budget of about 2,048 commands (about 1,945 usable); the number of FC initiators logged in to the port times their queue depth (often 128) must stay under it. See the port and its queue depth: network fcp adapter show -node <node> -adapter <adapter> -instance",
+    "3. Reduce the demand: spread the hosts over more target ports, reduce the hosts logged in or the LUNs they access per port, or lower the host queue depth; keep the queue depth the same on all hosts, because hosts with larger queues starve the others. Moving links to another HBA does not help, the limit is per port.",
+    "4. Confirm the events stop and the hosts' latency falls."
+   ],
+   "options": [
+    "On ESXi NetApp recommends Disk.QFullSampleSize 32 and Disk.QFullThreshold 8; they help with errors, not with capacity."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (hosts reconnect over other ports)",
+    "window": "Any, with multipathing healthy",
+    "rollback": "Restore the previous queue depth and paths"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/san-config/calculate-queue-depth-task.html",
+    "https://docs.netapp.com/us-en/ontap/san-config/set-queue-depth-task.html",
+    "https://docs.netapp.com/us-en/ontap-ems/scsitarget-fct-events.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-fcp-adapter-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.cecc-dimm",
+   "match": "threshold for CECC errors|CECC errors and should be replaced",
+   "cause": "A memory DIMM of a node of {cluster} was reported for correctable errors above the threshold. The finding says: {detail}",
+   "impact": "A DIMM that crosses the threshold is failing and, if it is not replaced, can later cause an uncorrectable error and a panic.",
+   "steps": [
+    "1. See the alert and the DIMM slot: system health alert show -instance. On ONTAP releases with dynamic thresholds NetApp replaces a DIMM only when ONTAP raises the CriticalCECCCountMemErrAlert; a high count of correctable errors alone is not a reason.",
+    "2. For NVRAM DIMMs the limits are different: replace when the count is above 2 per week or 5 per month; read the count with system node environment sensors show -node <node>",
+    "3. Ask NetApp for a matching DIMM, take the node over if you can: storage failover takeover -ofnode <node>, and replace it with the platform's DIMM guide (a clean shutdown and a check of the NVMEM light come first). Give back afterwards: storage failover giveback -ofnode <node>",
+    "4. Confirm the DIMM is healthy and the alert is gone: system health alert show ; system health subsystem show"
+   ],
+   "options": [
+    "For an uncorrectable error and a panic, check the PPR results first; a second panic on the same DIMM means replacement."
+   ],
+   "ticket": {
+    "risk": "Medium (a controller is taken over for the replacement)",
+    "window": "Maintenance window",
+    "rollback": "storage failover giveback -ofnode <node>"
+   },
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/ONTAP_OS/How_to_troubleshoot_correctable_memory_errors_on_FAS_and_AFF_systems",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Correctable_memory_errors_reporting_in_ONTAP_versions_with_dynamic_thresholds",
+    "https://docs.netapp.com/us-en/ontap-systems/a800/dimm-replace.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-environment-sensors-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-takeover.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-giveback.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.chassis-over-temperature",
+   "match": "CHASSIS OVER TEMPERATURE",
+   "cause": "A node of {cluster} reported that the chassis is too warm. The finding says: {detail}",
+   "impact": "If the temperature keeps rising the system shuts itself down; the cause can be the room, blocked airflow, a failed fan or a faulty sensor.",
+   "steps": [
+    "1. See the events and the readings: event log show -message-name *temperature* ; system node environment sensors show -node <node>",
+    "2. Check the room first: NetApp's guidance is an operating temperature of 18 to 24 C, with cooling working and the air inlets and outlets of the unit not blocked.",
+    "3. Check fans and power supplies for a failure and replace the part that failed. If several sensors are unreadable, a BMC restart can bring them back.",
+    "4. Update the SP or BMC firmware to the latest release, because the warning can come from a firmware problem: system service-processor image update -node <node> -baseline true (or the package NetApp names).",
+    "5. If the room is in range and it persists, open a case with the sensor readings."
+   ],
+   "options": [
+    "Check the load from other equipment in the same rack."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (a failed fan is replaced hot)",
+    "window": "Any",
+    "rollback": "Not applicable"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/CHASSIS_OVER_TEMPERATURE_SHUTDOWN_-_AutoSupport_Message",
+    "https://docs.netapp.com/us-en/ontap-ems-9161/monitor-chassistemperature-events.html",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/AFF_A400_FAS8300_Chassis_temperature_is_too_hot__Multiple_Internal_Temp_sensors_are_unreadable",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-environment-sensors-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-update.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.okm-keys-missing",
+   "match": "CPKEK missing|Encryption keys are necessary to decrypt volumes",
+   "cause": "The onboard key manager of {cluster} is missing keys on a node. The finding says: {detail}",
+   "impact": "Data can become unavailable after a takeover and giveback, and an ONTAP upgrade can pause on a key manager veto.",
+   "steps": [
+    "1. See which keys are not restored: security key-manager key query. Look at the Restored column.",
+    "2. Synchronise the onboard key manager: security key-manager onboard sync. Query again; repeat until no key is listed as not restored. For ONTAP 9.6 and later this sync is needed each time a node is added to the cluster.",
+    "3. Back up the key management information (advanced privilege): set -privilege advanced ; security key-manager onboard show-backup. Keep the copy, and the cluster-wide passphrase, in a safe place apart from the cluster.",
+    "4. Confirm no key is missing before any takeover or upgrade: security key-manager key query"
+   ],
+   "options": [
+    "Keys are held in volatile memory and are cleared by a reboot, so a restart makes the check worth repeating."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "Not applicable"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/security-key-manager-onboard-sync.html",
+    "https://docs.netapp.com/us-en/ontap/encryption-at-rest/enable-onboard-key-management-new-nodes-concept.html",
+    "https://docs.netapp.com/us-en/ontap/encryption-at-rest/restore-onboard-key-management-encryption-keys-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/security-key-manager-key-query.html",
+    "https://docs.netapp.com/us-en/ontap-cli/security-key-manager-onboard-show-backup.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.ha-interconnect-down",
+   "match": "NVRAM interconnect link down|Interconnect links .* are down",
+   "cause": "The HA interconnect links of a node pair on {cluster} are down. The finding says: {detail}",
+   "impact": "If both links are down takeover fails and clustering is disabled, and a nondisruptive upgrade fails.",
+   "steps": [
+    "1. See the state: system ha interconnect status show ; storage failover show",
+    "2. Check the partner is up and the interconnect cables are right, reseat the cables and SFPs at both ends, and look for a port that flaps in the event log: event log show -severity error",
+    "3. If it stays down, test the ports as NetApp directs (a loopback test brought both ports back in one case, which points at a port or card rather than a cable); some diagnostics need advanced privilege and are for NetApp Support to direct.",
+    "4. Resolve it before an upgrade. Confirm takeover is possible again: storage failover show"
+   ],
+   "options": [
+    "Open a case if reseating does not bring the links up."
+   ],
+   "ticket": {
+    "risk": "Medium (takeover is not available while it is down)",
+    "window": "As soon as possible",
+    "rollback": "Not applicable"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Takeover_not_possible_due_to_storage_failover_interconnect_error",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/A400_HA_Interconnect_ports_down",
+    "https://kb.netapp.com/onprem/ontap/hardware/Takeover_disabled_due_to_interconnect_down",
+    "https://docs.netapp.com/us-en/ontap-cli/system-ha-interconnect-status-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.node-in-takeover",
+   "match": "Node currently in takeover|has been taken over by",
+   "cause": "A node of {cluster} has been taken over by its partner. The finding says: {detail}",
+   "impact": "All the node's resources run on one controller; if that one fails, access is lost.",
+   "steps": [
+    "1. See the state and why: storage failover show -fields possible,state,partner-name ; event log show -severity error",
+    "2. Find out why the takeover happened (a panic, a reboot, a manual takeover) and fix that first; a node that is still down cannot take its resources back.",
+    "3. When the node is up and waiting for giveback, give back: storage failover giveback -ofnode <taken-over node>",
+    "4. Confirm both nodes are healthy and takeover is possible: storage failover show ; network interface show -is-home false"
+   ],
+   "options": [
+    "A takeover done on purpose for maintenance must be followed by a giveback."
+   ],
+   "ticket": {
+    "risk": "Medium (a giveback briefly moves resources)",
+    "window": "Low I/O period",
+    "rollback": "Not applicable"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-giveback.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.low-memory-condition",
+   "match": "reported (a )?low memory condition",
+   "cause": "A node of {cluster} reported a low memory condition. The finding says: {detail}",
+   "impact": "Performance can fall, a node can panic, and clients can have access problems; WAFL low-memory events have appeared before unexpected reboots.",
+   "steps": [
+    "1. See the events and the remaining memory they give: event log show -message-name wafl.memory.*",
+    "2. If DIMMs are bad, failed or missing, the platform reports insufficient memory: replace them (the correctable memory errors procedure).",
+    "3. Look for what drives the load around the event (SnapMirror transfers, a burst of CIFS or LUN activity), and move or spread it.",
+    "4. Run an ONTAP release recommended for your platform, because several low-memory problems are fixed in later releases; if the events repeat, open a case with the EMS log."
+   ],
+   "options": [
+    "A single notice-level event is a warning; an alert-level one (very low memory) needs action at once."
+   ],
+   "ticket": {
+    "risk": "Low (checks) to Medium (an upgrade)",
+    "window": "Any for the checks",
+    "rollback": "Not applicable"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-ems-9121/wafl-memory-events.html",
+    "https://docs.netapp.com/us-en/ontap-ems-9111/platform-insufficientmemory-events.html",
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/ONTAP_WAFL_memory_exhaustion",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.volume-count-limit",
+   "match": "maximum volume count limit|maximum aggregate volume count limit",
+   "cause": "A node or aggregate of {cluster} is close to or over its limit for the number of volumes. The finding says: {detail}",
+   "impact": "No more volumes can be created on the node, and too many volumes in an aggregate can lengthen a MetroCluster switchover beyond what is supported.",
+   "steps": [
+    "1. Count the volumes per node and aggregate: volume show -node <node> -fields aggregate ; volume show -aggregate <aggregate> -fields volume",
+    "2. Create new volumes on other nodes or aggregates, and move existing volumes there: volume move start -vserver <svm> -volume <volume> -destination-aggregate <aggregate>",
+    "3. If all nodes are near the limit, add nodes or consolidate small volumes.",
+    "4. Confirm the counts are back under the limit."
+   ],
+   "options": [
+    "Consolidate many small volumes into qtrees where the workload allows."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (volume moves run online)",
+    "window": "Any",
+    "rollback": "Move the volume back"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/volume-move-start.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "ontap.nfs-clients-multiple-lifs",
+   "match": "NFS clients .* connecting to multiple LIFs|result in NFS hangs",
+   "cause": "NFS clients of {cluster} connect to several LIFs of one node with the same source port. The finding says: {detail}",
+   "impact": "Clients in this configuration can see NFS slowness or hangs, such as an ls that does not return on the mount.",
+   "steps": [
+    "1. See the connections: network connections active show -remote-ip <client address>. Check whether one client port is used to several LIFs of the same node and IPspace.",
+    "2. Make each client mount through one LIF per node (or use NFS trunking from ONTAP 9.14.1 for NFSv4.1), so the same source port is not shared across LIFs.",
+    "3. The KB article for this condition applies to ONTAP 9.5 to 9.7 before P7: if the node runs one of those, upgrade to a release with the fix.",
+    "4. Confirm the hangs stop and the connections are one per LIF."
+   ],
+   "options": [
+    "NFSv4.1 clients with pNFS can hang when not every data LIF is reachable from them; see the pNFS articles."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (clients remount)",
+    "window": "Any",
+    "rollback": "Remount through the former LIF"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/High_NFS_Latency_with_multiple_connections_to_node_LIFs_from_common_client_TCP_socket",
+    "https://docs.netapp.com/us-en/ontap/nfs-trunking/",
+    "https://docs.netapp.com/us-en/ontap-cli/network-connections-active-show.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "eseries.da-iscsi-performance",
+   "family": "eseries",
+   "match": "Data Assurance|DA enabled",
+   "cause": "An iSCSI volume with Data Assurance (DA) enabled reads more slowly than one without it. The finding says: {detail}",
+   "impact": "Read performance of that volume is lower than on a volume without DA, most noticeably at a queue depth of 1.",
+   "steps": [
+    "1. Know the cause: on the E28xx, EF280 and E57xx controllers with the baseboard iSCSI ports DA over iSCSI has a hardware limit in the chipset; the 25 Gb ports are not affected.",
+    "2. Decide whether DA is needed for the volume. DA adds end-to-end protection against data corruption; without it a volume reads faster.",
+    "3. Read NetApp's article for the fix or workaround for your firmware release and the support statement for DA on iSCSI in the release notes of your SANtricity OS version.",
+    "4. If the performance matters more than DA, create a new volume without DA and move the data to it."
+   ],
+   "options": [
+    "Use the 25 Gb host ports, or Fibre Channel, for volumes that need both DA and speed."
+   ],
+   "ticket": {
+    "risk": "Medium (data is copied to a new volume)",
+    "window": "Planned",
+    "rollback": "Keep the old volume until the new one is verified"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/E-Series/SANtricity-OS-KBs/Performance_Degradation_with_Data_Assurance_enabled_Volumes_and_iSCSI",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-storage/data-integrity-and-data-security-for-volumes.html"
+   ],
+   "status": "approved",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "storagegrid.few-storage-nodes",
+   "family": "storagegrid",
+   "match": "Fewer than \\d+ storage nodes|Fewer than N storage nodes",
+   "cause": "The grid has fewer than three Storage Nodes. The finding says: {detail}",
+   "impact": "With so few nodes durability is low and there is no room to rebuild after a failure; erasure coding needs more nodes per site.",
+   "steps": [
+    "1. Plan at least three Storage Nodes (more per site for erasure coding).",
+    "2. Deploy the new Storage Nodes (appliances or software nodes) and add them to the grid by an expansion in Grid Manager.",
+    "3. Adjust ILM so that copies or erasure-coded fragments use the new nodes, and watch capacity and rebuild health."
+   ],
+   "options": [
+    "Erasure coding needs more nodes than replication."
+   ],
+   "ticket": {
+    "risk": "Medium (an expansion)",
+    "window": "Planned",
+    "rollback": "Decommission the added nodes with the grid's procedure"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid/expand/adding-grid-nodes-to-add-capabilities.html",
+    "https://docs.netapp.com/us-en/storagegrid/expand/deploying-new-grid-nodes.html",
+    "https://docs.netapp.com/us-en/storagegrid/ilm/what-replication-is.html"
+   ],
+   "status": "approved",
+   "matchOn": "description",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-18"
   }
