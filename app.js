@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.362";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.363";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.363",
+    date: "2026-10-18",
+    title: "Technical Risks without repeated CVEs; contents of the advisories",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Technical Risks no longer repeats the CVE advisories: they are counted in the summary and listed, with their mitigation and affected systems, in the Security Advisories document.",
+          "A finding title that Active IQ sends twice in a row (\"Failing drive causes long CP Failing drive causes long CP\") is shown once.",
+          "Security Advisories: the contents list has one entry per severity (Critical, High, Medium, Low) with the groups inside it, instead of one entry per group, and the mitigation section is filed under Risk and security.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.362",
     date: "2026-10-17",
@@ -13403,6 +13420,12 @@ function _dfLbl(s, r) {
   return e && e.nodeSpecific ? `${u.name} (${_dfNodeTag(s)} only)` : u.name;
 }
 let _clMemo = null;
+// Active IQ sometimes sends a title followed by the same title again ("X - Failing drive causes long CP Failing drive causes long CP"):
+// when the text ends with a phrase of 12 or more characters said twice in a row, the second copy is dropped.
+function _dedupRepeat(t) {
+  const m = /^(.*?)(\S.{10,}?)\s+\2$/s.exec(String(t));
+  return m ? (m[1] + m[2]).trim() : String(t);
+}
 function getClusters(systems) {
   let sig = (systems || []).length + '|' + (typeof _advResVersion !== 'undefined' ? _advResVersion : 0);
   (systems || []).forEach(x => { let a = 0; const rs = x.risks || []; for (let i = 0; i < rs.length; i++) if (rs[i].ack) a++; sig += ',' + x.serialNumber + rs.length + x.status + a; });
@@ -24168,7 +24191,7 @@ function enrichSystemTelemetry(s) {
       id:             r.id             || r.riskId          || (9000 + idx),
       severity:       (r.severity      || r.riskSeverity    || "medium").toLowerCase(),
       category:       r.category       || r.riskCategory    || r.impactArea || "General",
-      description:    String(r.description || r.shortName || r.riskDetail || r.riskDescription || r.title || "Unknown risk identified.").replace(/\s*[\r\n]+\s*/g, ' ').trim(),
+      description:    _dedupRepeat(String(r.description || r.shortName || r.riskDetail || r.riskDescription || r.title || "Unknown risk identified.").replace(/\s*[\r\n]+\s*/g, ' ').trim()),
       recommendation: r.recommendation || r.potentialImpact || r.riskRecommendation || r.mitigationAction || "Review system telemetry and consult NetApp support.",
       advisoryUrl:    '',
       advisoryId:     (String(r.riskDetail || r.systemRiskDetail || '').match(/NTAP-\d{8}-\d{4}/i) || [''])[0].toLowerCase(),
@@ -38748,13 +38771,16 @@ function compileUpgradesWordMd(systems, scopeTitle) {
 }
 function compileRisksWordMd(systems, scopeTitle) {
   const rank = { critical: 0, high: 1, medium: 2, low: 3 }, sev = r => String(r.severity || 'low').toLowerCase();
-  const all = []; getClusters(systems).forEach(c => c.risks.forEach(x => all.push({ sys: c.name, r: x.risk, sysObj: c.nodes.find(nd => nd.serialNumber === x.serials[0]) || c.nodes[0] })));   // once per cluster, grid or array
+  // CVE advisories (Active IQ lists them as risks of category Security) are in the Security Advisories document, which has them by advisory with their
+  // mitigation; here they are counted and pointed to, so the same list is not printed twice.
+  const all = [], _cveSys = new Set(), _cveIds = new Set(); getClusters(systems).forEach(c => c.risks.forEach(x => { const row = { sys: c.name, r: x.risk, sysObj: c.nodes.find(nd => nd.serialNumber === x.serials[0]) || c.nodes[0] }; if (/^\s*CVE-\d{4}-\d+|vulnerabilit(?:y|ies) in NetApp products/i.test(String(x.risk.description || ''))) { _cveSys.add(c.name); _cveIds.add(String(x.risk.description).slice(0, 80)); } else all.push(row); }));   // once per cluster, grid or array
+  const _cveNote = _cveIds.size ? `- **${_cveIds.size}** CVE advisor${_cveIds.size !== 1 ? 'ies' : 'y'} on **${_cveSys.size}** system${_cveSys.size !== 1 ? 's' : ''} are not repeated here: the Security Advisories document lists each with its mitigation and the systems it affects.\n` : '';
   const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], cap = x => { const t = String(x).replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
   let o = `# ${cust} -- Technical Risks\n\nPrepared ${today} from NetApp Active IQ risk signatures.\n\n`;
-  if (!all.length) return o + `No technical risk signatures were identified across the monitored scope.\n`;
+  if (!all.length) return o + `No technical risk signatures other than CVE advisories were identified across the monitored scope.\n` + (_cveNote ? '\n' + _cveNote : '');
   const nSys = new Set(all.map(x => x.sys)).size;
   const bySev = {}; all.forEach(x => { const k = sev(x.r); (bySev[k] = bySev[k] || { n: 0, s: new Set() }); bySev[k].n++; bySev[k].s.add(x.sys); });
-  o += `## 1. Summary\n\n- **${all.length}** open risk findings across **${nSys}** system${nSys !== 1 ? 's' : ''} (clusters, grids and arrays; a finding on several nodes of one cluster is counted once).\n${_rrNaText(systems) ? '- ' + _rrNaText(systems) + '\n' : ''}\n`;
+  o += `## 1. Summary\n\n- **${all.length}** open risk findings across **${nSys}** system${nSys !== 1 ? 's' : ''} (clusters, grids and arrays; a finding on several nodes of one cluster is counted once).\n${_cveNote}${_rrNaText(systems) ? '- ' + _rrNaText(systems) + '\n' : ''}\n`;
   o += _wdTable(['Severity', 'Findings', 'Systems affected'], Object.keys(bySev).sort((x, y) => (rank[x] ?? 4) - (rank[y] ?? 4)).map(k => [cap(k), bySev[k].n, bySev[k].s.size]));
   // distinct issues (same severity, category and description) with the systems they affect
   const issues = new Map();
@@ -38816,8 +38842,16 @@ function compileAdvisoriesWordMd(systems, scopeTitle) {
     let m = mit.get(key); if (!m) { m = { sev: sev(g.b), text, names, ids: [], cves: new Set(), kb, res: !!g.b.resolution }; mit.set(key, m); }
     m.ids.push(_advDisplay(g.b)); _advCves(g.b).forEach(c => m.cves.add(c));
   });
-  [...mit.values()].forEach((m, n) => {
-    o += `### ${n + 1}. ${cap(m.sev)}: ${m.ids.length} ${m.kb ? 'knowledge-base notice' : 'advisor'}${m.kb ? (m.ids.length !== 1 ? 's' : '') : (m.ids.length !== 1 ? 'ies' : 'y')}${m.cves.size > m.ids.length ? ` covering ${m.cves.size} CVEs` : ''}\n\n**${m.kb ? 'Notices' : 'Advisories'}:** ${m.ids.join('; ')}\n\n**Affected systems (${m.names.length}):** ${m.names.join(', ')}\n\n**${m.res ? 'Recommended action' : 'General guidance, mitigation'}:** ${m.text}\n\n`;
+  // One heading per severity (the contents list then reads Critical, High, Medium, Low); the groups inside are labelled lines, not headings.
+  const _mitAll = [...mit.values()];
+  [...new Set(_mitAll.map(m => m.sev))].sort((x, y) => (rank[x] ?? 4) - (rank[y] ?? 4)).forEach(sv => {
+    const gs = _mitAll.filter(m => m.sev === sv);
+    const nA = gs.filter(m => !m.kb).reduce((a, m) => a + m.ids.length, 0), nK = gs.filter(m => m.kb).reduce((a, m) => a + m.ids.length, 0), cv = new Set(gs.flatMap(m => [...m.cves])).size;
+    o += `### ${cap(sv)}: ${[nA ? nA + ' advisor' + (nA !== 1 ? 'ies' : 'y') : '', nK ? nK + ' knowledge-base notice' + (nK !== 1 ? 's' : '') : ''].filter(Boolean).join(' and ')}${cv > nA + nK ? ` covering ${cv} CVEs` : ''}\n\n`;
+    gs.forEach((m, n) => {
+      if (gs.length > 1) o += `**Group ${n + 1} of ${gs.length}** (${m.ids.length} ${m.kb ? 'notice' : 'advisor'}${m.kb ? (m.ids.length !== 1 ? 's' : '') : (m.ids.length !== 1 ? 'ies' : 'y')}${m.cves.size > m.ids.length ? `, ${m.cves.size} CVEs` : ''}, ${m.names.length} system${m.names.length !== 1 ? 's' : ''})\n\n`;
+      o += `**${m.kb ? 'Notices' : 'Advisories'}:** ${m.ids.join('; ')}\n\n**Affected systems (${m.names.length}):** ${m.names.join(', ')}\n\n**${m.res ? 'Recommended action' : 'General guidance, mitigation'}:** ${m.text}\n\n`;
+    });
   });
     o += _dfKevExposureText(systems, '## Known exploited vulnerabilities (CISA KEV)');
   o = _dfAppendPointers(o, systems);
@@ -40421,7 +40455,7 @@ const _DX_TOPICS = [
   ['Lifecycle, firmware and upgrades', /lifecycle|upgrade|firmware|version|end.of|refresh|tech refresh|roadmap|timeline|os &|switch|safety classification|change (control|safety)|drive inventory|adapter|interoperab|compatib|\bimt\b|eoa|eos/i],
   ['Support, contracts and cases', /support (case|&)|support and|cases?\b|incident|contract|entitlement|renewal|warranty|licen[cs]e|sla\b|service level/i],
   ['Capacity, efficiency and sustainability', /capacity|efficien|growth|runway|forecast|san\/nas|storage risk|sustainab|power|heat|energy|thin|headroom/i],
-  ['Risk and security', /risk|secur|cve|vulnerab|advisor|ransom|hardening|cost of inaction|best.practice|configuration|findings|compliance|corrective|exposure|feature gap|severity|\barp\b/i],
+  ['Risk and security', /risk|secur|cve|vulnerab|advisor|mitigation|ransom|hardening|cost of inaction|best.practice|configuration|findings|compliance|corrective|exposure|feature gap|severity|\barp\b/i],
   ['Actions, plans and handover', /action|plan|recommend|remediation|improvement|backlog|next (steps|period)|objective|implementation|runbook|transition|talking points|handover|priority|optimis/i],
   ['Estate and platform', /estate|environment|inventory|svm|network|monitor|reliab|autosupport|asup|storagegrid|e-series|platform|grid|tenant|bucket|node|roster|systems?\b|site|logistics|as-built|recent activity/i],
 ];

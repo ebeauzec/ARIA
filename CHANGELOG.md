@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.363 (2026-10-18)
+
+### Fixed
+- Technical Risks no longer repeats the CVE advisories: they are counted in the summary and listed, with their mitigation and affected systems, in the Security Advisories document.
+- A finding title that Active IQ sends twice in a row ("Failing drive causes long CP Failing drive causes long CP") is shown once.
+- Security Advisories: the contents list has one entry per severity (Critical, High, Medium, Low) with the groups inside it, instead of one entry per group, and the mitigation section is filed under Risk and security.
+
 ## 5.6.362 (2026-10-17)
 
 ### Fixed
