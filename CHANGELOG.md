@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.390 (2026-10-18)
+
+### Added
+- New Success Plan Progress Report deliverable for the plan review: every adopted plan against its baseline and target, a trend, milestones and what is late, progress by system, what changed in 30 days, and what the next period needs. Adopted plans now keep one data point a day for the trend.
+- Every document now opens with a document control block (customer, date, preparer, audience, purpose, scope, data basis), and shows the decisions its readers act on, with shorter system lists.
+- Document structure: the numbered sections of the executive risk assessment, technical proposal, risk and remediation brief, sales proposal, QBR, service report and handover brief are chapters of their own in Word instead of sitting under the decisions block; section numbers run in sequence.
+
 ## 5.6.389 (2026-10-18)
 
 ### Fixed

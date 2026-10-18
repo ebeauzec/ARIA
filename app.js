@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.389";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.390";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.390",
+    date: "2026-10-18",
+    title: "Progress report and document structure",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "New Success Plan Progress Report deliverable for the plan review: every adopted plan against its baseline and target, a trend, milestones and what is late, progress by system, what changed in 30 days, and what the next period needs. Adopted plans now keep one data point a day for the trend.",
+          "Every document now opens with a document control block (customer, date, preparer, audience, purpose, scope, data basis), and shows the decisions its readers act on, with shorter system lists.",
+          "Document structure: the numbered sections of the executive risk assessment, technical proposal, risk and remediation brief, sales proposal, QBR, service report and handover brief are chapters of their own in Word instead of sitting under the decisions block; section numbers run in sequence.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.389",
     date: "2026-10-18",
@@ -28911,6 +28928,166 @@ function _cspFrontText(c) {
   return L.join('\n');
 }
 
+// ── Success Plan Progress Report ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+// The report a TAM brings to a plan review: for every adopted plan the measure against its baseline and target, the trend, the milestones and what is late,
+// then the same by system, what changed in the last 30 days and what the next period needs. Read from the record each adopted plan keeps (spec.tracking).
+function _prPlanRows(targetSystems) {
+  const nagp = new Set((targetSystems || []).map(s => s.nagpId).filter(Boolean)), today = _spDay(0), rows = [];
+  _spAdoptedPlans().filter(x => nagp.has(x.prog.nagpId)).forEach(({ plan, prog }) => {
+    const st = _spSystemStates(plan, prog) || new Map(), all = [...st.values()], spec = prog.spec || {}, trk = spec.tracking || {}, tsys = trk.systems || {};
+    const dir = spec.direction || prog.targetDirection, base = Number(prog.baselineValue), now = st.metric != null ? Number(st.metric) : base, tgt = Number(spec.target != null ? spec.target : 0);
+    const ms = (spec.milestones || []).map(m => ({ name: m.name, status: m.status || 'NOT_STARTED', due: m.due || '', late: m.status !== 'COMPLETE' && !!m.due && m.due < today, actions: m.actions || [] }));
+    const acts = []; ms.forEach(m => m.actions.forEach(a => acts.push({ name: a.name, owner: a.owner, due: a.dueDay || '', status: a.status || 'NOT_STARTED', milestone: m.name, late: a.status !== 'COMPLETE' && !!a.dueDay && a.dueDay < today })));
+    const t0 = Date.parse(spec.start || prog.createdAt), t1 = Date.parse(spec.end), elapsed = t1 > t0 ? Math.min(1, Math.max(0, (Date.now() - t0) / (t1 - t0))) : null;
+    rows.push({ plan, prog, name: plan.name || plan.title || 'Untitled plan', stage: SUCCESS_PLAN_STAGE_LABELS[plan.lifecycleStage] || plan.lifecycleStage || '', health: SUCCESS_PLAN_HEALTH_LABELS[plan.health] || plan.health || 'Not set', healthRaw: plan.health,
+      label: prog.metricLabel || 'Plan measure', dir, base, now, tgt, end: spec.end || '', frac: _spProgressFraction(dir, base, now, tgt), elapsed, states: all, tsys, hist: trk.history || [], ms, acts,
+      cnt: k => all.filter(x => x.state === k).length, baseN: (prog.baselineSerials || []).length });
+  });
+  return rows;
+}
+function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
+  const cust = scopeTitle.replace(/^(Customer|Watchlist|Custom Group|System):\s*/, ''), allScope = /^all (systems|customers)$/i.test(cust), today = _spDay(0), since = _spDay(-30), ahead = _spDay(30);
+  const rows = _prPlanRows(targetSystems), L = [], pct = (a, b) => b > 0 ? Math.round(a / b * 100) : 0, cell = _cspCell;
+  const f = x => x == null ? '' : String(x), fracTxt = r => `${Math.max(0, Math.min(100, Math.round(r.frac * 100)))}%`;
+  const tgtTxt = r => r.dir === 'down' ? (r.tgt === 0 ? 'none (0)' : `${r.tgt} or fewer`) : `${r.tgt} or higher`;
+  L.push('================================================================================');
+  L.push('SUCCESS PLAN PROGRESS REPORT');
+  L.push('================================================================================');
+  L.push('');
+  L.push('DOCUMENT CONTROL');
+  L.push(`  Customer:            ${allScope ? 'All customers in scope' : cust}`);
+  L.push(`  Report date:         ${today}`);
+  L.push(`  Reporting period:    ${since} to ${today} (last 30 days)`);
+  L.push(`  Prepared by:         NetApp Technical Account Manager`);
+  L.push(`  Plans covered:       ${rows.length}`);
+  L.push(`  Data basis:          NetApp Active IQ (AutoSupport) data as of ${today}, compared with the baseline recorded when each plan was adopted`);
+  L.push('');
+  L.push('--------------------------------------------------------------------------------');
+  L.push('1. SUMMARY');
+  L.push('--------------------------------------------------------------------------------');
+  if (!rows.length) {
+    L.push('No Success Plan has been adopted for this scope, so there is no progress to report yet.');
+    const objs = _cspDraftObjectives(targetSystems, scopeTitle);
+    if (objs.length) {
+      L.push('');
+      L.push('OBJECTIVES THAT WOULD BE PLANNED');
+      L.push('  # | Objective | Measure | Today | Target | By');
+      objs.slice(0, 10).forEach((o, i) => { const ms = o.model.measures[0]; L.push(`  ${i + 1} | ${cell(o.s.title)} | ${cell(ms.label)} | ${ms.baseline} | ${cell(ms.targetText)} | ${ms.due}`); });
+      L.push('  Adopt them from the Success Plans tab; each adopted plan is tracked here from the next harvest.');
+    }
+    L.push('');
+    return L.join('\n');
+  }
+  const sumBase = rows.reduce((n, r) => n + r.baseN, 0), sumRes = rows.reduce((n, r) => n + r.cnt('resolved'), 0), msAll = rows.reduce((n, r) => n + r.ms.length, 0), msDone = rows.reduce((n, r) => n + r.ms.filter(m => m.status === 'COMPLETE').length, 0);
+  const lateMs = rows.reduce((n, r) => n + r.ms.filter(m => m.late).length, 0), lateAc = rows.reduce((n, r) => n + r.acts.filter(a => a.late).length, 0);
+  const hc = h => rows.filter(r => r.healthRaw === h).length;
+  L.push(`${rows.length} Success Plan${rows.length !== 1 ? 's are' : ' is'} being tracked. ${sumRes} of ${sumBase} covered systems ${sumRes === 1 ? 'has' : 'have'} been remediated (${pct(sumRes, sumBase)}%), and ${msDone} of ${msAll} milestones are complete. ${hc('GREEN')} plan${hc('GREEN') !== 1 ? 's are' : ' is'} on track, ${hc('YELLOW')} at risk and ${hc('RED')} critical. ${lateMs} milestone${lateMs !== 1 ? 's' : ''} and ${lateAc} action${lateAc !== 1 ? 's' : ''} ${lateMs + lateAc === 1 ? 'is' : 'are'} past ${lateMs + lateAc === 1 ? 'its' : 'their'} date.`);
+  L.push('');
+  L.push('PLANS AT A GLANCE');
+  L.push('  Plan | Health | Measure | Baseline | Now | Target | By | Systems remediated | Milestones');
+  rows.forEach(r => L.push(`  ${cell(r.name)} | ${cell(r.health)} | ${cell(r.label)} | ${r.base} | ${r.now} | ${cell(tgtTxt(r))} | ${f(r.end)} | ${r.cnt('resolved')} of ${r.baseN} | ${r.ms.filter(m => m.status === 'COMPLETE').length} of ${r.ms.length}`));
+  L.push('');
+  const done = [], back = [], fresh = [];
+  rows.forEach(r => Object.values(r.tsys).forEach(t => {
+    if (t.state === 'resolved' && t.resolvedAt && t.resolvedAt >= since) done.push(`${t.name} (${r.name}, ${t.resolvedAt})`);
+    if (t.reopenedAt && t.reopenedAt >= since && t.state !== 'resolved') back.push(`${t.name} (${r.name}, ${t.reopenedAt})`);
+    if (t.state === 'new' && t.firstSeen && t.firstSeen >= since) fresh.push(`${t.name} (${r.name})`);
+  }));
+  L.push('WHAT CHANGED IN THE LAST 30 DAYS');
+  L.push(`  - Remediated: ${done.length ? done.length + ' system' + (done.length !== 1 ? 's' : '') + ': ' + done.slice(0, 12).join('; ') + (done.length > 12 ? `; and ${done.length - 12} more` : '') : 'none recorded'}`);
+  L.push(`  - Affected again after being remediated: ${back.length ? back.slice(0, 12).join('; ') : 'none'}`);
+  L.push(`  - Newly affected since the plan was adopted: ${fresh.length ? fresh.length + ': ' + fresh.slice(0, 12).join('; ') + (fresh.length > 12 ? `; and ${fresh.length - 12} more` : '') : 'none'}`);
+  L.push('');
+  L.push('--------------------------------------------------------------------------------');
+  L.push('2. PROGRESS BY PLAN');
+  L.push('--------------------------------------------------------------------------------');
+  rows.forEach((r, i) => {
+    L.push(`PLAN ${i + 1}: ${r.name}`);
+    L.push(`  Lifecycle stage:     ${r.stage}`);
+    L.push(`  Health:              ${r.health}`);
+    L.push(`  Measure:             ${r.label}: baseline ${r.base}, now ${r.now}, target ${tgtTxt(r)} by ${f(r.end)}`);
+    L.push(`  Progress:            ${fracTxt(r)} of the way to the target${r.elapsed != null ? `, with ${Math.round(r.elapsed * 100)}% of the time elapsed` : ''}${r.elapsed != null ? (r.frac >= r.elapsed ? ' (on or ahead of the straight line)' : ' (behind the straight line)') : ''}`);
+    L.push(`  Systems:             ${r.cnt('resolved')} remediated, ${r.cnt('open')} still affected, ${r.cnt('new')} newly affected, ${r.cnt('gone')} no longer in the data (of ${r.baseN} covered when adopted)`);
+    L.push(`  Milestones:          ${r.ms.filter(m => m.status === 'COMPLETE').length} of ${r.ms.length} complete, ${r.ms.filter(m => m.late).length} late`);
+    L.push('');
+    L.push('  TREND');
+    if (r.hist.length < 2) L.push(`  The trend builds up with each harvest; the first point was recorded ${r.hist.length ? r.hist[0].d : today}.`);
+    else {
+      L.push('  Date | Measure | Remediated | Still affected | Newly affected');
+      const h = r.hist, step = Math.max(1, Math.ceil(h.length / 12)), pick = h.filter((_, k) => k % step === 0 || k === h.length - 1);
+      pick.forEach(p => L.push(`  ${p.d} | ${f(p.value)} | ${f(p.remediated)} | ${f(p.open)} | ${f(p.fresh)}`));
+    }
+    L.push('');
+    L.push('  MILESTONES');
+    L.push('  Milestone | Status | Due');
+    r.ms.forEach(m => L.push(`  ${cell(m.name)} | ${m.late ? 'LATE' : String(m.status).replace(/_/g, ' ').toLowerCase()} | ${f(m.due)}`));
+    const lateA = r.acts.filter(a => a.late);
+    if (lateA.length) {
+      L.push('');
+      L.push('  ACTIONS PAST THEIR DATE');
+      L.push('  Action | Owner | Was due');
+      lateA.slice(0, 15).forEach(a => L.push(`  ${cell(a.name)} | ${cell(a.owner)} | ${a.due}`));
+      if (lateA.length > 15) L.push(`  and ${lateA.length - 15} more`);
+    }
+    L.push('');
+  });
+  L.push('--------------------------------------------------------------------------------');
+  L.push('3. PROGRESS BY SYSTEM');
+  L.push('--------------------------------------------------------------------------------');
+  const bySys = new Map();
+  rows.forEach(r => r.states.forEach(x => { let e = bySys.get(x.serial); if (!e) { e = { name: x.name, res: [], open: [], fresh: [], gone: 0, since: null }; bySys.set(x.serial, e); }
+    if (x.state === 'resolved') { e.res.push(r.name); const t = r.tsys[x.serial]; if (t && t.resolvedAt && (!e.since || t.resolvedAt > e.since)) e.since = t.resolvedAt; }
+    else if (x.state === 'open') e.open.push(r.name); else if (x.state === 'new') e.fresh.push(r.name); else e.gone++; }));
+  const sysList = [...bySys.values()].sort((a, b) => (b.open.length + b.fresh.length) - (a.open.length + a.fresh.length) || a.name.localeCompare(b.name));
+  L.push(`${bySys.size} system${bySys.size !== 1 ? 's are' : ' is'} covered by at least one plan; ${sysList.filter(e => !e.open.length && !e.fresh.length).length} ${sysList.filter(e => !e.open.length && !e.fresh.length).length === 1 ? 'has' : 'have'} nothing left open under any plan.`);
+  L.push('');
+  L.push('  System | Remediated under | Still affected under | Newly affected under | Last remediated');
+  sysList.slice(0, 60).forEach(e => L.push(`  ${cell(e.name)} | ${e.res.length ? e.res.length + ' plan' + (e.res.length !== 1 ? 's' : '') : '-'} | ${e.open.length ? cell(e.open.join(', ')) : '-'} | ${e.fresh.length ? cell(e.fresh.join(', ')) : '-'} | ${e.since || '-'}`));
+  if (sysList.length > 60) L.push(`  and ${sysList.length - 60} more systems; the Success Plan Progress card on the Technical Audit tab shows any system.`);
+  L.push('');
+  L.push('--------------------------------------------------------------------------------');
+  L.push('4. OVERDUE AND AT RISK');
+  L.push('--------------------------------------------------------------------------------');
+  const risky = rows.filter(r => r.healthRaw === 'RED' || r.healthRaw === 'YELLOW' || r.ms.some(m => m.late) || r.acts.some(a => a.late) || (r.elapsed != null && r.elapsed >= 0.5 && r.frac < 0.1));
+  if (!risky.length) L.push('Nothing is overdue and no plan is at risk.');
+  else {
+    L.push('  Plan | Concern | Detail');
+    risky.forEach(r => {
+      const lm = r.ms.filter(m => m.late), la = r.acts.filter(a => a.late);
+      if (r.healthRaw === 'RED' || r.healthRaw === 'YELLOW') L.push(`  ${cell(r.name)} | Health ${cell(r.health)} | ${fracTxt(r)} of the way${r.elapsed != null ? ` with ${Math.round(r.elapsed * 100)}% of the time elapsed` : ''}`);
+      if (lm.length) L.push(`  ${cell(r.name)} | ${lm.length} late milestone${lm.length !== 1 ? 's' : ''} | ${cell(lm.slice(0, 3).map(m => m.name + ' (due ' + m.due + ')').join('; '))}`);
+      if (la.length) L.push(`  ${cell(r.name)} | ${la.length} late action${la.length !== 1 ? 's' : ''} | ${cell(la.slice(0, 2).map(a => a.name).join('; '))}${la.length > 2 ? '; and more' : ''}`);
+      if (r.elapsed != null && r.elapsed >= 0.5 && r.frac < 0.1) L.push(`  ${cell(r.name)} | Stalled | Half the time has gone and the measure has barely moved`);
+    });
+  }
+  L.push('');
+  L.push('--------------------------------------------------------------------------------');
+  L.push('5. NEXT PERIOD');
+  L.push('--------------------------------------------------------------------------------');
+  const nextMs = []; rows.forEach(r => r.ms.forEach(m => { if (m.status !== 'COMPLETE' && m.due && m.due >= today && m.due <= ahead) nextMs.push({ plan: r.name, name: m.name, due: m.due }); }));
+  nextMs.sort((a, b) => a.due.localeCompare(b.due));
+  L.push('MILESTONES DUE IN THE NEXT 30 DAYS');
+  if (!nextMs.length) L.push('  None.'); else { L.push('  Due | Plan | Milestone'); nextMs.forEach(m => L.push(`  ${m.due} | ${cell(m.plan)} | ${cell(m.name)}`)); }
+  L.push('');
+  L.push('SYSTEMS TO FIX NEXT');
+  const target = sysList.filter(e => e.open.length || e.fresh.length).slice(0, 12);
+  if (!target.length) L.push('  None: every covered system is remediated.'); else { L.push('  System | Open under'); target.forEach(e => L.push(`  ${cell(e.name)} | ${cell(e.open.concat(e.fresh).join(', '))}`)); }
+  L.push('');
+  L.push('DECISIONS NEEDED FROM THE CUSTOMER');
+  const dec = rows.filter(r => r.healthRaw === 'RED' || r.ms.some(m => m.late));
+  if (!dec.length) L.push('  None this period.'); else dec.forEach(r => L.push(`  - ${r.name}: agree change windows for the systems still affected, or accept the risk and move the date.`));
+  L.push('');
+  L.push('--------------------------------------------------------------------------------');
+  L.push('6. HOW PROGRESS IS MEASURED');
+  L.push('--------------------------------------------------------------------------------');
+  L.push('  - Each plan records the systems it covered when it was adopted. At every harvest each one is checked against the rule that raised the plan: no longer reported by Active IQ means remediated.');
+  L.push('  - The measure is recomputed from the same data, so a figure here changes only when Active IQ data changes, not when someone updates a status.');
+  L.push('  - Health is GREEN when the target is met or the plan is on or ahead of the straight line from baseline to target, YELLOW when it is improving but behind, and RED when a milestone date has passed with no improvement.');
+  L.push('  - A system that is remediated and later reported again is counted as affected again, and shown in section 1.');
+  L.push('');
+  return L.join('\n');
+}
+
 function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targetSystems, expiringContracts, allSupportCases, fw) {
   let totalCapTB = 0;
   let logicalCapTB = 0;
@@ -32440,11 +32617,89 @@ function _dfActionPlan(systems, allRisks, openCases) {
   plan.forEach(p => { for (const [re, f] of RULES) { const m = String(p.action).match(re); if (m) { const r = f(m); p.action = r.title; p.scope = r.scope; if (r.systems && r.systems.length && !(p.systems && p.systems.length)) p.systems = r.systems; break; } } });
   return plan.sort((a, b) => a.sev - b.sev);
 }
-function _dfDecisionsText(plan, indent) {
+// ── Document control: every document says who it is for and what it is for, and when it was made ───────────────────────────────────────────────
+const _DF_DOC_PURPOSE = {
+  exec: ['Executive sponsors and the customer\'s leadership', 'The risks that need a decision, in priority order, and what each decision is.'],
+  technical: ['Customer architects and storage leads', 'The technical changes proposed, how they are phased, and the compatibility checks behind them.'],
+  qbr: ['The customer and the NetApp account team at the quarterly review', 'The quarter\'s position: health, risks, lifecycle and capacity, and what comes next.'],
+  service: ['Service delivery managers', 'Service position by customer: health, SLA, incidents, capacity and contracts.'],
+  handover: ['The incoming TAM or account lead', 'What is needed to take over the account: profile, team, inventory, risks, contracts and open work.'],
+  remediation: ['Customer storage and security teams', 'Each finding with its corrective action, grouped for change windows.'],
+  security: ['Security and risk officers', 'Security posture: exposure, fixes, hardening and the order to apply them.'],
+  sales: ['The account manager and customer procurement', 'Renewal, refresh and expansion opportunities that follow from the data.'],
+  sustainability: ['Sustainability and finance leads', 'Efficiency, power and carbon figures, and the optimisations that improve them.'],
+  runbook: ['Change owners and operators', 'The commands and checks for each corrective action, system by system.'],
+  risks: ['Customer storage teams', 'Every distinct risk Active IQ reports, most severe first, with the corrective action for each.'],
+  advisories: ['Security officers and storage teams', 'Every security advisory that applies, most severe first, with the fixed release and the action.'],
+  osroadmap: ['Change owners', 'The release each system should move to and the supported route to get there.'],
+  recs: ['Customer storage leads', 'NetApp\'s recommendations for the installed base, with their scores.'],
+  tickets: ['The change advisory board and operators', 'One change ticket per system or cluster: scope, risk, window, verification and rollback.']
+};
+function _dfTamName(systems) {
+  const s = (systems || []).find(x => x.salesHealth && x.salesHealth.supportTam && x.salesHealth.supportTam !== 'Not Set');
+  return s ? String(s.salesHealth.supportTam).replace(/\s*\((TAM|SAM)\)\s*$/, '') : '';
+}
+function _dfControlText(kind, scopeTitle, systems, pad) {
+  const d = _DF_DOC_PURPOSE[kind]; if (!d) return '';
+  const cust = String(scopeTitle || '').replace(/^(Customer|Watchlist|Custom Group|System):\s*/, ''), tam = _dfTamName(systems), p = pad || '';
+  return [`${p}DOCUMENT CONTROL`, `${p}  Customer:            ${/^all (systems|customers)$/i.test(cust) || /^total portfolio$/i.test(cust) ? 'All customers in scope' : cust}`,
+    `${p}  Report date:         ${new Date().toISOString().slice(0, 10)}`, `${p}  Prepared by:         NetApp Technical Account Manager${tam ? ' (' + tam + ')' : ''}`,
+    `${p}  Audience:            ${d[0]}`, `${p}  Purpose:             ${d[1]}`, `${p}  Scope:               ${_dfScopeCountText(systems)}`,
+    `${p}  Data basis:          NetApp Active IQ (AutoSupport) data as of ${new Date().toISOString().slice(0, 10)}`, ''].join('\n');
+}
+// Documents whose sections were capital-letter titles with no number or rule get their sections as numbered chapters, so the Word contents lists them
+// and they are not nested under the first block. Only the body is touched: the banners that follow it keep their own form.
+function _dfChapterize(text) {
+  if (typeof text !== 'string') return text;
+  const L = text.split('\n'), eq = []; L.forEach((l, i) => { if (/^={20,}$/.test(l.trim())) eq.push(i); });
+  if (eq.length < 2) return text;
+  const end = eq.length >= 4 ? eq[2] : L.length, out = [];
+  const isRule = l => /^\s*[-\u2500=]{10,}\s*$/.test(l);
+  const title = (t, single) => /^[A-Z][A-Z0-9 &\/,'.\-]*[A-Z0-9)](?: \([^)]*\))?(?: \[[A-Z +&]+\])?:?$/.test(t) && (single || /\s/.test(t.replace(/\s*[(\[].*$/, ''))) && t.length <= 110 && !/\s{2,}/.test(t);
+  let n = 0;
+  for (let i = 0; i < L.length; i++) {
+    const l = L[i];
+    if (i > eq[1] && i < end && !/^\s{3,}/.test(l) && title(l.trim(), isRule(L[i + 1] || '') && !/^\s*=/.test(L[i + 1])) && !/^(DOCUMENT CONTROL|DECISIONS NEEDED|NOTE)\b/.test(l.trim()) && !L[i - 1].trim() && i + 1 < L.length && L[i + 1].trim()) {
+      const under = isRule(L[i + 1]) && !/^\s*=/.test(L[i + 1]);
+      out.push('-'.repeat(80), `${++n}. ${l.trim().replace(/:$/, '')}`, '-'.repeat(80));
+      if (under) i++;   // the rule that underlined it is replaced by the pair above and below
+      continue;
+    }
+    out.push(l);
+  }
+  return n >= 3 ? out.join('\n') : text;
+}
+// Sections numbered in order. Blocks added to a document later (2b, 3a, 7e, an unnumbered runway section) are given their place in the sequence.
+function _dfRenumber(text) {
+  if (typeof text !== 'string') return text;
+  const L = text.split('\n'), isRule = l => /^\s*[-\u2500]{20,}\s*$/.test(l) && !/^\s*[=\u2550]/.test(l), idx = [];
+  for (let i = 1; i < L.length - 1; i++) if (L[i].trim() && !isRule(L[i]) && ((isRule(L[i - 1]) && isRule(L[i + 1])) || (/^\d+[a-z]?\.\s+\S/.test(L[i]) && isRule(L[i + 1]) && !isRule(L[i - 1])))) idx.push(i);
+  const numbered = idx.filter(i => /^\s*\d+[a-z]?\.\s+\S/.test(L[i]));
+  if (numbered.length < 3) return text;
+  const plain = t => /^[A-Z0-9 &\/,()'.\-:]+$/.test(t.replace(/\s*\[[^\]]*\]\s*$/, '').replace(/\([^)]*\)/g, '').trim());
+  let n = 0;
+  idx.forEach(i => {
+    const m = L[i].match(/^(\s*)(\d+[a-z]?\.\s+)?(\S.*)$/); if (!m) return;
+    if (!m[2] && (!plain(m[3]) || m[3].length > 110)) return;
+    L[i] = `${m[1]}${++n}. ${m[3]}`;
+  });
+  return L.join('\n');
+}
+
+// What each decision is about, so a document shows the ones its readers act on
+const _DF_DECISION_KIND = [['contracts', /support contract|Reinstate|Renew/i], ['security', /Ransomware|exploited vulnerabilit/i], ['upgrade', /Upgrade ONTAP|Hold IOM6/i], ['telemetry', /AutoSupport/i],
+  ['replication', /replication/i], ['refresh', /hardware refresh/i], ['capacity', /capacity/i], ['risks', /critical risks/i]];
+const _DF_DECISION_AUDIENCE = {
+  security: ['security', 'upgrade', 'replication', 'risks', 'telemetry', 'contracts'], technical: ['upgrade', 'risks', 'security', 'telemetry', 'refresh', 'capacity', 'replication'],
+  service: ['contracts', 'telemetry', 'capacity', 'refresh', 'upgrade', 'replication'], remediation: ['upgrade', 'risks', 'security', 'replication', 'telemetry', 'contracts']
+};
+function _dfDecisionsText(plan, indent, kind) {
   const pad = indent || '';
-  const top = plan;
+  const allowed = kind && _DF_DECISION_AUDIENCE[kind];
+  const top = allowed ? plan.filter(p => { const k = (_DF_DECISION_KIND.find(([, re]) => re.test(String(p.action))) || ['other'])[0]; return allowed.includes(k) || k === 'other'; }) : plan;
+  if (allowed && !top.length && plan.length) return '';
   if (!top.length) return `${pad}DECISIONS NEEDED: none -- no corrective action is required at this time.\n`;
-  return `${pad}DECISIONS NEEDED (${top.length} priority item${top.length !== 1 ? 's' : ''}):\n` + top.map((p, i) => `${pad}  ${i + 1}. ${p.action}${p.scope ? `\n${pad}     Scope: ${p.scope}` : ''}\n${pad}     Why: ${p.why}\n${pad}     When: ${p.when}  |  Owner: ${p.owner}${p.systems && p.systems.length ? `\n${pad}     Systems: ${p.systems.join(', ')}` : ''}`).join('\n') + '\n';
+  return `${pad}DECISIONS NEEDED (${top.length} priority item${top.length !== 1 ? 's' : ''}):\n` + top.map((p, i) => `${pad}  ${i + 1}. ${p.action}${p.scope ? `\n${pad}     Scope: ${p.scope}` : ''}\n${pad}     Why: ${p.why}\n${pad}     When: ${p.when}  |  Owner: ${p.owner}${p.systems && p.systems.length ? `\n${pad}     Systems: ${p.systems.slice(0, 6).join(', ')}${p.systems.length > 6 ? ` and ${p.systems.length - 6} more` : ''}` : ''}`).join('\n') + '\n';
 }
 
 // ═══ Customer Value Report (text, one heading per slide) ══════════════════
@@ -34056,15 +34311,21 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
 
   // Decisions needed, up front, in the documents a reader opens first.
   const _bannerInsert = (t, block) => { const L = t.split('\n'); let eq = 0; for (let i = 0; i < L.length && i < 12; i++) { if (/^={20,}$/.test(L[i].trim())) { eq++; if (eq === 2) { L.splice(i + 1, 0, '', block.trimEnd(), ''); return L.join('\n'); } } } return block + '\n' + t; };
-  { const _dec = _dfDecisionsText(_dfActionPlan(targetSystems, allRisks, allSupportCases));
-    problemStatements = _bannerInsert(problemStatements, _dec);
-    qbrPack = _bannerInsert(qbrPack, _dec);
-    solutionProposals = _bannerInsert(solutionProposals, _dec);
+  { const _ap = _dfActionPlan(targetSystems, allRisks, allSupportCases), _dec = _dfDecisionsText(_ap), _ctl = k => _dfControlText(k, scopeTitle, targetSystems);
+    // the decisions go in first, then the document control above them; each document gets the decisions its readers act on
+    const _put = (t, kind, ctl, kd) => _bannerInsert(_bannerInsert(t, kd ? _dfDecisionsText(_ap, '', kd) : _dec), _ctl(ctl));
+    problemStatements = _put(problemStatements, 'exec', 'exec');
+    qbrPack = _put(qbrPack, 'qbr', 'qbr');
+    solutionProposals = _put(solutionProposals, 'technical', 'technical', 'technical');
     customerSuccessPlan = customerSuccessPlan.includes('@@DECISIONS@@') ? customerSuccessPlan.replace('@@DECISIONS@@', _dec.trimEnd()) : _bannerInsert(customerSuccessPlan, _dec);
-    handoverBrief = _bannerInsert(handoverBrief, _dec);
-    mspReport = _bannerInsert(mspReport, _dec);
-    riskRemediationBrief = _bannerInsert(riskRemediationBrief, _dec);
-    securityBrief = _bannerInsert(securityBrief, _dec); }
+    handoverBrief = _put(handoverBrief, 'handover', 'handover');
+    mspReport = _put(mspReport, 'service', 'service', 'service');
+    riskRemediationBrief = _put(riskRemediationBrief, 'remediation', 'remediation', 'remediation');
+    securityBrief = _put(securityBrief, 'security', 'security', 'security');
+    salesProposals = _bannerInsert(salesProposals, _ctl('sales'));
+    sustainabilityReport = _bannerInsert(sustainabilityReport, _ctl('sustainability'));
+    implementationPlans = _bannerInsert(implementationPlans, _ctl('runbook'));
+    changeTickets = _bannerInsert(changeTickets, _ctl('tickets')); }
   // Some source titles carry UTF-8 that was decoded as Latin-1 ("CVE-2026-20833" with
   // non-breaking hyphens came out as "CVEâ2026â20833"); repair it in every document.
   // Lines that say the same thing about many systems ("• <name>: AutoSupport not reporting" repeated 40 times) become one line listing the systems.
@@ -34117,6 +34378,9 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     { const _en = _dfBlock('FORECAST POWER AND CARBON (Active IQ)', _dfEnergyForecastText(targetSystems)); if (_en) sustainabilityReport = sustainabilityReport.replace(/\s*$/, '') + '\n\n' + _en; }
     { const _fu = _dfBlock('FEATURE USAGE (Active IQ)', _dfFeatureUsageText(targetSystems)); if (_fu) salesProposals = _dfInsertNcf(salesProposals, /(-{20,}\n)?COMMERCIAL CONTEXT/, _fu); }
   }
+  [problemStatements, solutionProposals, salesProposals, riskRemediationBrief] = [problemStatements, solutionProposals, salesProposals, riskRemediationBrief].map(_dfChapterize);
+  [qbrPack, mspReport, handoverBrief, securityBrief, solutionProposals, riskRemediationBrief, problemStatements, sustainabilityReport] =
+    [qbrPack, mspReport, handoverBrief, securityBrief, solutionProposals, riskRemediationBrief, problemStatements, sustainabilityReport].map(_dfRenumber);
   const _deliverables = {
     problemStatements,
     customerComms,
@@ -34125,6 +34389,7 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     implementationPlans,
     salesProposals,
     customerSuccessPlan,
+    progressReport: compileSuccessPlanProgressReport(targetSystems, scopeTitle),
     qbrPack,
     mspReport,
     handoverBrief,
@@ -39013,8 +39278,17 @@ function generateActionPlan() {
           <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">J. TAM Success &amp; Posture Optimization Plan${enrBadge('customerSuccessPlan')}</h4>
           <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('SUCCESS_PLAN')">Download TAM Success Plan</button>
         </div>
-        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">Phased TAM roadmap (Phase 1: critical mitigation, Phase 2: OS upgrades, Phase 3: compliance audits) with ITIL governance guidelines.</p>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">The plan a TAM delivers: document control, executive summary and scorecard, environment profile, success objectives with measures, milestones and actions, risk register, 90-day roadmap and governance, with the supporting evidence as Part B.</p>
         <textarea style="width: 100%; height: 220px; background: var(--bk-250); border: 1px solid var(--border-color); color: var(--text-primary); font-family: monospace; font-size: 0.8rem; padding: 10px; border-radius: var(--radius-sm); resize: vertical;" readonly>${docs.customerSuccessPlan}</textarea>
+      </div>
+
+      <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">J2. Success Plan Progress Report</h4>
+          <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('PROGRESS_REPORT')">Download Progress Report</button>
+        </div>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">For the plan review: every adopted plan against its baseline and target, the trend, milestones and what is late, progress by system, what changed in 30 days and what the next period needs.</p>
+        <textarea style="width: 100%; height: 220px; background: var(--bk-250); border: 1px solid var(--border-color); color: var(--text-primary); font-family: monospace; font-size: 0.8rem; padding: 10px; border-radius: var(--radius-sm); resize: vertical;" readonly>${docs.progressReport}</textarea>
       </div>
 
       <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
@@ -40065,7 +40339,11 @@ function downloadPlanSection(index) {
     const _rkAction = r => _rrGroupLines(allRisks.filter(x => x.description === r.description && x.category === r.category).map(x => ({ sys: _sysByNameR[x.systemName], r: x })));
     text = `NETAPP PRIORITIZED TECHNICAL RISKS REPORT
 Scope: ${scopeTitle}
-${_rrNaText(targetSystems) ? '\n' + _rrNaText(targetSystems) + '\n' : ''}
+
+${_dfControlText('risks', scopeTitle, targetSystems)}${_rrNaText(targetSystems) ? '\n' + _rrNaText(targetSystems) + '\n' : ''}
+--------------------------------------------------------------------------------
+1. RISKS AND CORRECTIVE ACTIONS
+--------------------------------------------------------------------------------
 ${allRisks.length === 0 ? "✓ No technical risk signatures identified across the monitored scope." :
   `${_rkList.length} distinct risk${_rkList.length !== 1 ? 's' : ''} across ${new Set(allRisks.map(r => r.systemName)).size} system${new Set(allRisks.map(r => r.systemName)).size !== 1 ? 's' : ''}, most severe first.\n\n` +
   _rkList.map((g, n) => { const r = g.r, plan = r.remediationPlan;
@@ -40098,7 +40376,11 @@ ${plan ? plan.options.map(o => `   * ${o}`).join("\n") : "   * Contact NetApp Su
     const _saList = [..._saGroups.values()].sort((x, y) => _saBySev(x.s, y.s) || (y.systems.length - x.systems.length));
     text = `NETAPP SECURITY ADVISORIES REPORT
 Scope: ${scopeTitle}
-${_rrNaText(targetSystems) ? '\n' + _rrNaText(targetSystems) + '\n' : ''}
+
+${_dfControlText('advisories', scopeTitle, targetSystems)}${_rrNaText(targetSystems) ? '\n' + _rrNaText(targetSystems) + '\n' : ''}
+--------------------------------------------------------------------------------
+1. ADVISORIES, MOST SEVERE FIRST
+--------------------------------------------------------------------------------
 ${allSecurityAdvisories.length === 0 ? "✓ No security vulnerabilities mapped against release baselines." :
   `${_saList.length} distinct advisor${_saList.length !== 1 ? 'ies' : 'y'}, most severe first.\n\n` +
   _saList.map((g, n) => `${n + 1}. ${_advIsNotice(g.s) ? 'NOTICE' : 'ADVISORY'}: ${_advDisplay(g.s)} [Severity: ${(g.s.severity || '').toUpperCase()}] -- ${g.systems.length} system${g.systems.length !== 1 ? 's' : ''}
@@ -40131,6 +40413,10 @@ ${cases.map(c => `Case ID: ${c.id} [Severity: ${c.severity}]
     text = `NETAPP RECOMMENDED OS UPGRADES ROADMAP
 Scope: ${scopeTitle}
 
+${_dfControlText('osroadmap', scopeTitle, targetSystems)}
+--------------------------------------------------------------------------------
+1. RECOMMENDED UPGRADES
+--------------------------------------------------------------------------------
 ${allUpgrades.length === 0 ? "✓ All systems are running target version baselines." :
   allUpgrades.map(u => {
     const origSys = targetSystems.find(s => s.systemName === u.systemName);
@@ -40206,10 +40492,13 @@ ${hopsText}`;
     };
     text = `NETAPP TAM RECOMMENDATIONS REPORT
 Scope: ${scopeTitle}
-Date Generated: ${new Date().toISOString().split('T')[0]}
-Generated By: AIQ Advisor v${APP_VERSION}
+
+${_dfControlText('recs', scopeTitle, targetSystems)}
 Total Recommendations: ${recs.length}
 ${multiAcct ? `NOTE: This scope spans multiple Active IQ accounts (${Object.values(scopeAcctLabels).join(', ')}). Recommendations are account/fleet-wide checks, not per-customer -- where the same check appears more than once below, each instance is a distinct account, tagged accordingly.\n` : ''}
+--------------------------------------------------------------------------------
+1. RECOMMENDATIONS BY CATEGORY
+--------------------------------------------------------------------------------
 ${recs.length === 0 ? "✓ No recommendations available. Run a data refresh to load TAM recommendations." :
   Object.keys(byCategory).map(cat => {
     const items = byCategory[cat];
@@ -40418,7 +40707,7 @@ ${sepThin}\n`;
 const _DELIVERABLE_CATEGORIES = {
   RISK: ['PROBLEM_STATEMENTS', 'TICKET', 'IMPLEMENTATION', 'CONFIGURATION_REVIEW'],
   SALES: ['EMAIL', 'SOLUTION_PROPOSAL', 'SALES_PROPOSAL', 'RISK_REMEDIATION_BRIEF', 'SECURITY_BRIEF', 'SUSTAINABILITY_REPORT'],
-  TAM: ['SUCCESS_PLAN', 'QBR_PACK', 'MSP_REPORT', 'HANDOVER_BRIEF', 'VALUE_REPORT', 'CUSTOMER_REPORT'],
+  TAM: ['SUCCESS_PLAN', 'PROGRESS_REPORT', 'QBR_PACK', 'MSP_REPORT', 'HANDOVER_BRIEF', 'VALUE_REPORT', 'CUSTOMER_REPORT'],
 };
 // Everything the Deliverables page offers: the 15 suite documents, the Action Planner sections that are documents in their own right (1-8 and 12),
 // the StorageGRID assessment (only when the scope has StorageGRID systems) and the As-Built sheet, which comes as an Excel workbook.
@@ -40519,6 +40808,8 @@ function downloadDeliverable(type) {
     triggerFileDownload(_dlFilename('ITIL Change Control and Dispatch Tickets', scopeLabel, 'txt'), docs.changeTickets);
   } else if (type === 'SUCCESS_PLAN') {
     triggerFileDownload(_dlFilename('TAM Success and Posture Optimization Plan', scopeLabel, 'txt'), docs.customerSuccessPlan);
+  } else if (type === 'PROGRESS_REPORT') {
+    triggerFileDownload(_dlFilename('Success Plan Progress Report', scopeLabel, 'txt'), docs.progressReport);
   } else if (type === 'PROBLEM_STATEMENTS') {
     triggerFileDownload(_dlFilename('Executive Risk Assessment', scopeLabel, 'txt'), docs.problemStatements);
   } else if (type === 'IMPLEMENTATION') {
@@ -41085,10 +41376,15 @@ function _dxParse(text, isMd, ctx) {
     else inMeta = false;
   }
   const strongCount = L.filter(l => /^[=\u2550]{20,}$/.test(l.trim())).length / 2;
-  const thinLvl = strongCount > 1 ? 2 : 1;
+  // A numbered section that comes before the second banner is a chapter of its own (it would otherwise nest under "Decisions needed");
+  // only when banners (Part A, a system, a ticket) come first do the numbered sections sit one level down.
+  const _strongAt = []; L.forEach((l, i) => { if (/^[=\u2550]{20,}$/.test(l.trim())) _strongAt.push(i); });
+  let _firstThin = -1; for (let i = 1; i < L.length - 1; i++) { if (/^\d+[a-z]?\.\s/.test(L[i].trim()) && _dxIsRule(L[i + 1]) && !/^[=\u2550]/.test(L[i + 1].trim()) && !/^[=\u2550]/.test(L[i - 1].trim())) { _firstThin = i; break; } }
+  const thinLvl = strongCount > 1 && !(_firstThin >= 0 && (_strongAt.length < 3 || _firstThin < _strongAt[2])) ? 2 : 1;
   for (let i = 0; i < L.length; i++) {
     const l = L[i], t = l.trim(); let m;
     if (skip.has(i)) continue;
+    if (/^DOCUMENT CONTROL$/.test(t) && i + 1 < L.length && L[i + 1].trim()) { setSection(1, 'Document control'); continue; }
     if (!t) { gap = true; continue; }
     if (_dxIsRule(l)) continue;
     {   // a run of "- Label: value | Label: value" lines is one table: the labels are the header and the values are the cells
@@ -41113,7 +41409,8 @@ function _dxParse(text, isMd, ctx) {
     const strong = /^[=\u2550]{6,}$/.test((L[i - 1] || '').trim());
     const noTag = s => s.replace(/\s*\[[^\]]*\]\s*$/, '').trim();
     const segNext = i + 1 < L.length ? _dxSegRule(L[i + 1]) : null;   // a rule made of separate column segments underlines a column header, not a title
-    if (prevRule && nextRule && !segNext && noTag(t) && (t.match(/ \| /g) || []).length < 2 && (ind < 3 || strong) && !(_dxSplitCols(l).length >= 3 && _dxLooksHeader(_dxSplitCols(l)))) {   // banner: rule / title / rule
+    const _rl = x => String(x || '').trim().length, similarRules = !prevRule || !nextRule || strong || Math.abs(_rl(L[i - 1]) - _rl(L[i + 1])) <= 12;
+    if (prevRule && nextRule && similarRules && !segNext && noTag(t) && (t.match(/ \| /g) || []).length < 2 && (ind < 3 || strong) && !(_dxSplitCols(l).length >= 3 && _dxLooksHeader(_dxSplitCols(l)))) {   // banner: rule / title / rule
       if (strong) { if (!doc.title) doc.title = _dxClean(noTag(t)); else setSection(1, _dxClean(noTag(t)), { brk: /^(CHANGE TICKET|SYSTEM \d+)/i.test(t) }); }
       else if (/^\d+[a-z]?\.\s/.test(t)) setSection(thinLvl, _dxClean(noTag(t)));
       else setSection(thinLvl, _dxClean(noTag(t)));
@@ -41172,7 +41469,7 @@ function _dxParse(text, isMd, ctx) {
     } }   // an action / finding / CVE entry with its detail lines -> one card
     if ((m = t.match(/^#{2,3}\s+(.+)$/))) { setSub(_dxClean(m[1])); continue; }
     if ((m = t.match(/^\[([A-Z][A-Z \-\/]{3,}(?: \([^)]*\))?)\]$/))) { setSub(_dxTitleCase(m[1])); continue; }   // "[POST-CHANGE VERIFICATION]"
-    if (/^DECISIONS NEEDED/i.test(t)) { setSection(1, _dxClean(t.replace(/:$/, ''))); continue; }
+    if (/^DECISIONS NEEDED/i.test(t) || /^DOCUMENT CONTROL$/.test(t)) { setSection(1, _dxClean(t.replace(/:$/, ''))); continue; }
     if ((m = t.match(/^---\s*(.+?)\s*---$/)) || (m = t.match(/^\u25ba\s*(.+)$/))) { setSub(_dxClean(m[1])); continue; }
     if (/^\[\d+\]\s+\[/.test(t) || /^Priority \d+: /.test(t)) { setItem(_dxClean(t)); continue; }
     if (/^\s{0,2}\*\s+[A-Z]/.test(l) && /:\s*$|\[[A-Z ]+\]/.test(t)) { setSub(_dxClean(noTag(t.replace(/^\*\s+/, '').replace(/:$/, '')))); continue; }
@@ -45751,6 +46048,7 @@ function _spSystemStates(plan, prog) {
   const nm = sn => { const s = present.get(sn); return s ? (s.systemName || sn) : sn; };
   base.forEach(sn => out.set(sn, { serial: sn, name: nm(sn), state: !present.has(sn) ? 'gone' : affected.has(sn) ? 'open' : 'resolved', details: affected.get(sn) || [] }));
   affected.forEach((d, sn) => { if (!base.has(sn)) out.set(sn, { serial: sn, name: nm(sn), state: 'new', details: d }); });
+  out.metric = cur ? cur.metricValue : (prog.targetDirection === 'down' ? 0 : prog.baselineValue);
   return out;
 }
 // what changed since the last check, and the tracking record to keep (nothing is stored here)
@@ -45767,7 +46065,12 @@ function _spTrackPlan(plan, prog) {
     if (!prev || prev.state !== x.state) r.changed = true;
     systems[sn] = rec;
   });
-  r.tracking = { v: 1, systems, updatedAt: new Date().toISOString() };
+  // one point a day: the measure and how many systems stand where, so the progress report can show a trend
+  const all = [...st.values()], pt = { d: today, value: st.metric, remediated: all.filter(x => x.state === 'resolved').length, open: all.filter(x => x.state === 'open').length, fresh: all.filter(x => x.state === 'new').length, gone: all.filter(x => x.state === 'gone').length };
+  const hist = ((prog.spec && prog.spec.tracking && prog.spec.tracking.history) || []).slice(), last = hist[hist.length - 1];
+  if (last && last.d === today) { if (JSON.stringify(last) !== JSON.stringify(pt)) { hist[hist.length - 1] = pt; r.changed = true; } }
+  else { hist.push(pt); r.changed = true; }
+  r.tracking = { v: 1, systems, history: hist.slice(-120), updatedAt: new Date().toISOString() };
   return r;
 }
 function _spTrackNote(tr) {

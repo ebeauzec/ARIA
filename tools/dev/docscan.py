@@ -40,7 +40,7 @@ STEP = r"""async ([code, fmt]) => {
 }"""
 
 DELIVERABLES = ['PROBLEM_STATEMENTS', 'TICKET', 'IMPLEMENTATION', 'CONFIGURATION_REVIEW', 'EMAIL', 'SOLUTION_PROPOSAL', 'SALES_PROPOSAL', 'RISK_REMEDIATION_BRIEF', 'SECURITY_BRIEF',
-                'SUSTAINABILITY_REPORT', 'SUCCESS_PLAN', 'QBR_PACK', 'MSP_REPORT', 'HANDOVER_BRIEF', 'VALUE_REPORT', 'CUSTOMER_REPORT']
+                'SUSTAINABILITY_REPORT', 'SUCCESS_PLAN', 'PROGRESS_REPORT', 'QBR_PACK', 'MSP_REPORT', 'HANDOVER_BRIEF', 'VALUE_REPORT', 'CUSTOMER_REPORT']
 STEPS = [(f"downloadDeliverable('{t}')", 'md', t) for t in DELIVERABLES] + [(f"downloadDeliverable('{t}')", 'docx', t + ' (word)') for t in ('EMAIL', 'SECURITY_BRIEF', 'IMPLEMENTATION')] \
     + [(f'downloadPlanSection({i})', 'md', f'tab {i}') for i in (1, 2, 3, 5, 6, 7, 8, 12, 29)] + [(f'downloadPlanSectionWord({i})', 'docx', f'tab {i} (word)') for i in (1, 6, 7, 29)]
 
