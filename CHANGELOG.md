@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.392 (2026-10-18)
+
+### Added
+- Health and Lifecycle Report, Customer Value Report, Configuration Review, Executive Summary, Operational Guidelines, Site Logistics and Switch Validation now open with a document control table (customer, date, preparer, audience, purpose, scope, data basis).
+- The Health and Lifecycle Report and the Configuration Review number their chapters in sequence: no lettered insertions, no unnumbered blocks, no missing number. The Customer Value Report continues its slides with the progress and what-changed blocks.
+
 ## 5.6.391 (2026-10-18)
 
 ### Added

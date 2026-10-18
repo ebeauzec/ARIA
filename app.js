@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.391";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.392";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.392",
+    date: "2026-10-18",
+    title: "Document control and numbering for the remaining reports",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Health and Lifecycle Report, Customer Value Report, Configuration Review, Executive Summary, Operational Guidelines, Site Logistics and Switch Validation now open with a document control table (customer, date, preparer, audience, purpose, scope, data basis).",
+          "The Health and Lifecycle Report and the Configuration Review number their chapters in sequence: no lettered insertions, no unnumbered blocks, no missing number. The Customer Value Report continues its slides with the progress and what-changed blocks.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.391",
     date: "2026-10-18",
@@ -32675,6 +32691,13 @@ const _DF_DOC_PURPOSE = {
   sales: ['The account manager and customer procurement', 'Renewal, refresh and expansion opportunities that follow from the data.'],
   sustainability: ['Sustainability and finance leads', 'Efficiency, power and carbon figures, and the optimisations that improve them.'],
   runbook: ['Change owners and operators', 'The commands and checks for each corrective action, system by system.'],
+  health: ['Customer leadership and storage leads', 'Health, lifecycle and the recommended plan for the estate.'],
+  value: ['Executives, as slides', 'The value delivered and the decisions ahead, one heading per slide.'],
+  configreview: ['Storage and network administrators', 'What is misconfigured or wrongly placed, and what to fix first.'],
+  execsummary: ['Executive sponsors', 'The overall position and the decisions needed, in a page or two.'],
+  nextsteps: ['Storage operations teams', 'The actions in order, how to change safely, and the review cadence.'],
+  logistics: ['The account team and logistics', 'Sites, contacts and the account team, and what is missing.'],
+  switches: ['Network administrators', 'Cluster switch firmware and monitoring status, and what to do about it.'],
   risks: ['Customer storage teams', 'Every distinct risk Active IQ reports, most severe first, with the corrective action for each.'],
   advisories: ['Security officers and storage teams', 'Every security advisory that applies, most severe first, with the fixed release and the action.'],
   osroadmap: ['Change owners', 'The release each system should move to and the supported route to get there.'],
@@ -32715,6 +32738,35 @@ function _dfChapterize(text) {
   }
   return n >= 3 ? out.join('\n') : text;
 }
+// The same for the markdown documents: a Document control table before the first chapter, chapters numbered in sequence, the slide tail of the value report.
+function _dfControlMd(kind, scopeTitle, systems) {
+  const d = _DF_DOC_PURPOSE[kind]; if (!d) return '';
+  const cust = String(scopeTitle || '').replace(/^(Customer|Watchlist|Custom Group|System):\s*/, '').replace(/_/g, ' '), tam = _dfTamName(systems), today = new Date().toISOString().slice(0, 10);
+  return ['## Document control', '', '| Item | Detail |', '|---|---|', `| Customer | ${/^all (systems|customers)$/i.test(cust) || /^total portfolio$/i.test(cust) ? 'All customers in scope' : cust} |`, `| Report date | ${today} |`,
+    `| Prepared by | NetApp Technical Account Manager${tam ? ' (' + tam + ')' : ''} |`, `| Audience | ${d[0]} |`, `| Purpose | ${d[1]} |`, `| Scope | ${_dfScopeCountText(systems)} |`, `| Data basis | NetApp Active IQ (AutoSupport) data as of ${today} |`, ''].join('\n');
+}
+function _dfInsertControlMd(text, kind, scopeTitle, systems) {
+  if (typeof text !== 'string' || /\n## Document control/.test(text)) return text;
+  const block = _dfControlMd(kind, scopeTitle, systems); if (!block) return text;
+  const i = text.search(/\n## /);
+  return i < 0 ? text + '\n\n' + block : text.slice(0, i + 1) + block + '\n' + text.slice(i + 1);
+}
+function _dfRenumberMd(text) {
+  if (typeof text !== 'string') return text;
+  const L = text.split('\n'); if (L.filter(l => /^## \d+[a-z]?\. /.test(l)).length < 3) return text;
+  let n = 0, fence = false;
+  return L.map(l => {
+    if (/^```/.test(l)) fence = !fence; if (fence) return l;
+    const m = l.match(/^## (?:\d+[a-z]?\. )?(.+)$/); if (!m || /^Document control$/i.test(m[1])) return l;
+    return `## ${++n}. ${m[1]}`;
+  }).join('\n');
+}
+function _dfSlideTail(text) {
+  if (typeof text !== 'string') return text;
+  let k = Math.max(0, ...[...text.matchAll(/^## Slide (\d+)\b/gm)].map(m => +m[1]));
+  return text.replace(/^## Progress Over 30, 60 and 90 Days[^\n]*$/m, () => `## Slide ${++k} -- Progress over 30, 60 and 90 days (better / unchanged / worse)`).replace(/^## Progress, What Changed \(Last 30 Days\)[^\n]*$/m, () => `## Slide ${++k} -- What changed in the last 30 days`);
+}
+
 // Sections numbered in order. Blocks added to a document later (2b, 3a, 7e, an unnumbered runway section) are given their place in the sequence.
 function _dfRenumber(text) {
   if (typeof text !== 'string') return text;
@@ -34459,6 +34511,8 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     _firmwareSummary: fw
   };
   _deliverables.customerReport = _dfAppendPointers(_dfAppendProgress(_dfAppendCfg(_dfAppendUnowned(_deliverables.customerReport, targetSystems, 'brief'), targetSystems, 'brief'), targetSystems, 30), targetSystems);
+  _deliverables.customerReport = _dfRenumberMd(_dfInsertControlMd(_deliverables.customerReport, 'health', scopeTitle, targetSystems));
+  _deliverables.valueReport = _dfSlideTail(_dfInsertControlMd(_deliverables.valueReport, 'value', scopeTitle, targetSystems));
   Object.keys(_deliverables).forEach(k => { if (typeof _deliverables[k] === 'string') _deliverables[k] = _dfUnbrand(_deliverables[k]); });
   return _deliverables;
 }
@@ -50902,3 +50956,14 @@ window.addEventListener('load', () => {
     input.addEventListener('change', () => _secretSave(f.id));
   });
 });
+
+// Markdown documents built by their own functions: document control first, chapters numbered in sequence.
+(function () {
+  [['compileExecutiveSummaryMd', 'execsummary'], ['compileNextStepsMd', 'nextsteps'], ['compileLogisticsMd', 'logistics'], ['compileSwitchesMd', 'switches'], ['compileConfigReviewMd', 'configreview']].forEach(([name, kind]) => {
+    const f = globalThis[name]; if (typeof f !== 'function') return;
+    globalThis[name] = function (systems, scopeTitle, ...rest) {
+      const out = f.call(this, systems, scopeTitle, ...rest);
+      return typeof out === 'string' ? _dfRenumberMd(_dfInsertControlMd(out, kind, scopeTitle, systems)) : out;
+    };
+  });
+})();

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.391",
+  "version": "5.6.392",
   "major": 5,
   "minor": 6,
-  "patch": 391,
+  "patch": 392,
   "date": "2026-10-18",
-  "notes": "Plan tracking tab and report summaries"
+  "notes": "Document control and numbering"
 }
