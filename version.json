@@ -1,8 +1,8 @@
 {
-  "version": "5.6.369",
+  "version": "5.6.370",
   "major": 5,
   "minor": 6,
-  "patch": 369,
+  "patch": 370,
   "date": "2026-10-18",
-  "notes": "Runway by months and days, capacity by site, grid and system, with red, amber and green bands"
+  "notes": "Timeline of contract and support end dates against today; percentage charts on a 0 to 100 scale; trend verdicts only where known"
 }

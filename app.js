@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.369";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.370";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.370",
+    date: "2026-10-18",
+    title: "Contract and support end timeline",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Contract and support end timeline in the Word documents: lapsed contracts by expiry date, support end dates per system, hardware support end dates, and hardware end of support by model are columns per month (per quarter when the range is long), each split by how far its dates are from today (already passed, next 3 months, next 12 months, later) with today marked and the year under its columns. Dates are compared with today exactly, not by month.",
+          "Charts check their own logic: percentages (health scores, coverage, capacity used) are drawn on a 0 to 100 scale, and the 90 day trend lines say 'better' or 'worse' only for measures whose direction is known; others show the change without a verdict.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.369",
     date: "2026-10-18",
@@ -40762,8 +40778,8 @@ function _dxCanvasPng(w, h, draw) {
   return { bytes: u, w, h };
 }
 // horizontal bars: items [{label, value, color}]
-function _dxBarChart(title, items) {
-  const W = 640, row = 28, top = 38, h = top + items.length * row + 10, labW = 190, max = Math.max(...items.map(i => i.value), 1);
+function _dxBarChart(title, items, scale) {
+  const W = 640, row = 28, top = 38, h = top + items.length * row + 10, labW = 190, max = scale || Math.max(...items.map(i => i.value), 1);
   return _dxCanvasPng(W, h, (g) => {
     g.font = 'bold 14px Calibri, Arial, sans-serif'; g.fillStyle = '#2A4D82'; g.textBaseline = 'middle'; g.fillText(title, 4, 18);
     g.font = 'bold 13px Calibri, Arial, sans-serif'; const avail = Math.max(120, W - labW - 22 - Math.max(...items.map(i => g.measureText(String(i.text != null ? i.text : i.value)).width)));
@@ -40830,13 +40846,13 @@ function _dxTrendChart(title, cols, rows) {
       g.textAlign = 'right'; g.font = '13px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937';
       g.fillText(_dxFit(g, r.label, labW - 12), labW - 6, y + row / 2);
       const first = vals[0], last = r.points[r.points.length - 1], delta = last != null && first != null ? last - first : 0;
-      const good = delta === 0 ? '#6B7280' : ((delta > 0) === !!r.upGood ? '#15803D' : '#B91C1C');
+      const good = delta === 0 || !r.dir ? '#6B7280' : ((delta > 0) === (r.dir === 1) ? '#15803D' : '#B91C1C');
       g.strokeStyle = good; g.lineWidth = 2; g.beginPath(); let started = false;
       r.points.forEach((v, i) => { if (v == null) return; const px = sx + sw * i / (r.points.length - 1), py = y + row - 8 - (row - 16) * (v - lo) / span; if (!started) { g.moveTo(px, py); started = true; } else g.lineTo(px, py); });
       g.stroke();
       r.points.forEach((v, i) => { if (v == null) return; const px = sx + sw * i / (r.points.length - 1), py = y + row - 8 - (row - 16) * (v - lo) / span; g.fillStyle = good; g.beginPath(); g.arc(px, py, 2.5, 0, Math.PI * 2); g.fill(); });
       g.textAlign = 'left'; g.font = 'bold 13px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillText(String(last == null ? '' : last), sx + sw + 18, y + row / 2);
-      g.font = '12px Calibri, Arial, sans-serif'; g.fillStyle = good; g.fillText(delta === 0 ? 'no change' : (delta > 0 ? '+' : '') + (Math.round(delta * 10) / 10) + (delta > 0 === !!r.upGood ? ' better' : ' worse'), sx + sw + 58, y + row / 2);
+      g.font = '12px Calibri, Arial, sans-serif'; g.fillStyle = good; g.fillText(delta === 0 ? 'no change' : (delta > 0 ? '+' : '') + (Math.round(delta * 10) / 10) + (!r.dir ? '' : (delta > 0) === (r.dir === 1) ? ' better' : ' worse'), sx + sw + 58, y + row / 2);
     });
     g.textAlign = 'left';
   });
@@ -40856,6 +40872,43 @@ function _dxLineChart(title, labels, values, unit) {
     g.textAlign = 'left';
   });
 }
+// A timeline of dates: items [{ ym (year * 12 + month), day, n }]. Columns are months, or quarters when the range is long. Every date is compared with today
+// exactly, so a column is split into what has passed, what falls in the next 3 months, in the next 12 months and later; today is marked.
+function _dxTimelineChart(title, items) {
+  const now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), nowYm = now.getFullYear() * 12 + now.getMonth(), DAY = 86400000;
+  const lo = Math.min(...items.map(i => i.ym), nowYm), hi = Math.max(...items.map(i => i.ym), nowYm);
+  const quarter = hi - lo + 1 > 18, step = quarter ? 3 : 1, start = quarter ? lo - (lo % 3) : lo, nb = Math.floor((hi - start) / step) + 1;
+  const CAT = [['Already passed', '#B91C1C'], ['Next 3 months', '#EA580C'], ['Next 12 months', '#3D6BB3'], ['Later', '#15803D']];
+  const buckets = Array.from({ length: nb }, (_, k) => ({ ym: start + k * step, c: [0, 0, 0, 0] }));
+  items.forEach(i => {
+    const d = new Date(Math.floor(i.ym / 12), i.ym % 12, i.day || 28).getTime(), diff = (d - t0) / DAY, cat = diff < 0 ? 0 : diff <= 92 ? 1 : diff <= 366 ? 2 : 3;
+    buckets[Math.floor((i.ym - start) / step)].c[cat] += i.n;
+  });
+  const total = b => b.c.reduce((a, v) => a + v, 0), grand = buckets.reduce((a, b) => a + total(b), 0);
+  const W = 640, h = 280, left = 42, right = 14, top = 74, bottom = 52, pw = W - left - right, ph = h - top - bottom, max = Math.max(...buckets.map(total), 1) * 1.12, bw = pw / nb;
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], showEvery = bw >= 17 ? 1 : 2;
+  return _dxCanvasPng(W, h, (g) => {
+    g.textBaseline = 'middle'; g.font = 'bold 14px Calibri, Arial, sans-serif'; g.fillStyle = '#2A4D82'; g.fillText(title + ' - ' + grand + ' in all', 4, 16);
+    let lx = 4; CAT.forEach((l, k) => { const n = buckets.reduce((a, b) => a + b.c[k], 0); if (!n) return; g.fillStyle = l[1]; g.fillRect(lx, 31, 12, 12); g.fillStyle = '#1F2937'; g.font = '12px Calibri, Arial, sans-serif'; const t = l[0] + ' (' + n + ')'; g.fillText(t, lx + 17, 37); lx += 36 + g.measureText(t).width; });
+    g.strokeStyle = '#E5E7EB'; g.lineWidth = 1; g.fillStyle = '#5B6577'; g.font = '11px Calibri, Arial, sans-serif'; g.textAlign = 'right';
+    for (let i = 0; i <= 3; i++) { const v = Math.round(max / 1.12 * i / 3), y = top + ph - ph * i / 3 * (1 / 1.12); g.beginPath(); g.moveTo(left, y); g.lineTo(W - right, y); g.stroke(); g.fillText(String(v), left - 6, y); }
+    g.textAlign = 'center';
+    buckets.forEach((b, k) => {
+      const x = left + k * bw, tot = total(b); let y = top + ph;
+      b.c.forEach((n, ci) => { if (!n) return; const bh = ph * n / max; g.fillStyle = CAT[ci][1]; g.fillRect(x + 2, y - bh, Math.max(3, bw - 4), bh); y -= bh; });
+      if (tot > 0 && (nb <= 16 || bw >= 17)) { g.fillStyle = '#1F2937'; g.font = 'bold 11px Calibri, Arial, sans-serif'; g.fillText(String(tot), x + bw / 2, y - 8); }
+      if (k % showEvery === 0) { g.fillStyle = '#4B5563'; g.font = '11px Calibri, Arial, sans-serif'; g.fillText(quarter ? 'Q' + (Math.floor((b.ym % 12) / 3) + 1) : mon[b.ym % 12], x + bw / 2, top + ph + 12); }
+    });
+    // the year under its own columns, with a tick where it starts
+    g.textAlign = 'left'; g.font = 'bold 11px Calibri, Arial, sans-serif';
+    for (let k = 0; k < nb; k++) { const b = buckets[k], yr = Math.floor(b.ym / 12), first = k === 0 || Math.floor(buckets[k - 1].ym / 12) !== yr; if (!first) continue; const x = left + k * bw; g.strokeStyle = '#9CA3AF'; g.beginPath(); g.moveTo(x, top + ph + 22); g.lineTo(x, top + ph + 38); g.stroke(); g.fillStyle = '#1F2937'; g.fillText(String(yr), x + 4, top + ph + 31); }
+    const tx = left + (((nowYm - start) / step) + (now.getDate() - 1) / 31 / step) * bw;
+    g.strokeStyle = '#1F2937'; g.setLineDash([4, 3]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(tx, top - 14); g.lineTo(tx, top + ph); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#1F2937'; g.font = 'bold 12px Calibri, Arial, sans-serif'; g.textAlign = tx > W - 60 ? 'right' : 'left'; g.fillText('Today', tx + (tx > W - 60 ? -5 : 5), top - 18);
+    g.textAlign = 'left';
+  });
+}
+function _dxYmd(t) { const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(String(t).trim()); return m ? { ym: +m[1] * 12 + (+m[2] - 1), day: m[3] ? +m[3] : 0 } : null; }
 function _dxRunwayColor(m) { return m <= 3 ? '#B91C1C' : m <= 6 ? '#EA580C' : m <= 12 ? '#CA8A04' : '#15803D'; }   // months until full
 function _dxRag(v, good, warn) { return v >= good ? '#15803D' : v >= warn ? '#CA8A04' : '#B91C1C'; }   // 0-100 scores: green, amber, red
 // the chart a table asks for, or null: { img, title }
@@ -40869,7 +40922,8 @@ function _dxChartFor(rows) {
     if (lc[0] === 'measure' && lc[1] === 'now' && head.length >= 4) {
       const order = head.map((hh, k) => k).filter(k => k > 0).reverse();   // oldest first, now last
       const rowsT = body.map(r => ({ label: _dxCellText(r[0]), points: order.map(k => _dxNum(r[k])) })).filter(r => r.points.filter(v => v != null).length >= 2 && r.points[r.points.length - 1] != null).slice(0, 10);
-      rowsT.forEach(r => { r.upGood = /protect|covered|coverage|compliant|score|health|active|reporting|enabled|available|upgraded|current/i.test(r.label) && !/not |un|lapsed|without/i.test(r.label); });
+      rowsT.forEach(r => { const neg = /not |unprotected|lapsed|expired|without|missing|overdue|outdated|downrev|critical|high|medium|low|risk|case|vulnerab|advisor|finding|failed|unowned|used|past|behind|bug|alert/i.test(r.label), pos = /protected|covered|coverage|compliant|score|health|active|reporting|enabled|available|upgraded|current|runway|headroom|saved|savings|efficiency|ratio|ransomware protection|healthy/i.test(r.label);
+        r.dir = neg ? -1 : pos ? 1 : 0; r.upGood = r.dir === 1; });
       if (rowsT.length >= 2) return { img: _dxTrendChart('Change over the last 90 days', order.map(k => head[k].replace(/\s*\*$/, '')), rowsT), title: 'Change over the last 90 days' };
     }
     // the estate at a glance: Measure | Value -> tiles for the systems, the health score and the capacity used
@@ -40891,12 +40945,12 @@ function _dxChartFor(rows) {
     if (/^system/.test(lc[0]) && col('aiq health score') > 0 || /^system/.test(lc[0]) && col('health score') > 0) {
       const k = col('aiq health score') > 0 ? col('aiq health score') : col('health score');
       const items = body.map(r => ({ label: _dxCellText(r[0]).replace(/\s*\(\d+ nodes?\)\s*$/, ''), value: _dxNum(r[k]) })).filter(i => i.value != null && i.value > 0).sort((x, y) => x.value - y.value).slice(0, 12).map(i => ({ ...i, color: _dxRag(i.value, 85, 70) }));
-      if (items.length >= 3) return { img: _dxBarChart('Active IQ health score, lowest first', items), title: 'Health score by system' };
+      if (items.length >= 3) return { img: _dxBarChart('Active IQ health score, lowest first (scale 0 to 100)', items, 100), title: 'Health score by system' };
     }
     // adoption: Feature | Enabled | Total | Coverage
     if (lc[0] === 'feature' && col('coverage') > 0) {
       const k = col('coverage'), items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(r[k]), text: _dxCellText(r[k]) })).filter(i => i.value != null).slice(0, 14).map(i => ({ ...i, color: _dxRag(i.value, 80, 50) }));
-      if (items.length >= 3) return { img: _dxBarChart('Coverage by feature (%)', items), title: 'Coverage by feature' };
+      if (items.length >= 3) return { img: _dxBarChart('Coverage by feature (%)', items, 100), title: 'Coverage by feature' };
     }
     // checks: how many clusters each is raised on, coloured by the worst severity
     if (lc[0] === 'check' || lc[1] === 'check') {
@@ -40917,6 +40971,21 @@ function _dxChartFor(rows) {
       const k = col('power (w)') > 0 ? col('power (w)') : col('forecast power'), items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(r[k]), color: '#3D6BB3' })).filter(i => i.value != null).sort((x, y) => y.value - x.value).slice(0, 10);
       if (items.length >= 3) return { img: _dxBarChart('Highest power by system (' + (head[k].match(/\(([^)]+)\)/) || [, 'as reported'])[1] + ')', items), title: 'Power by system' };
     }
+    // contract and support end dates: when they run out, month by month (or quarter by quarter), against today
+    if (lc[0] === 'contract expired' && col('systems') > 0 && body.length >= 2) {
+      const k = col('systems'), items = body.map(r => { const d = _dxYmd(_dxCellText(r[0])); return d && _dxNum(r[k]) != null ? { ym: d.ym, day: d.day, n: _dxNum(r[k]) } : null; }).filter(Boolean);
+      if (items.length >= 2) return { img: _dxTimelineChart('Lapsed contracts by expiry date (systems)', items), title: 'Lapsed contracts by expiry date' };
+    }
+    if (/^system/.test(lc[0]) && col('support ends') > 0 && body.length >= 10) {
+      const k = col('support ends'), kh = col('hardware support ends'), mk = c => body.map(r => { const d = _dxYmd(_dxCellText(r[c])); return d ? { ym: d.ym, day: d.day, n: 1 } : null; }).filter(Boolean);
+      const items = mk(k), hw = kh > 0 ? mk(kh) : [];
+      if (items.length >= 5) return { img: _dxTimelineChart('Support end dates (systems)', items), title: 'Support end dates',
+        also: hw.length >= 5 ? { img: _dxTimelineChart('Hardware support end dates (systems)', hw), title: 'Hardware support end dates' } : null };
+    }
+    if (lc[0] === 'model' && lc[1] === 'systems' && col('end of hardware support') > 0 && body.length >= 2) {
+      const k = col('end of hardware support'), items = body.map(r => { const d = _dxYmd(_dxCellText(r[k])); return d && _dxNum(r[1]) != null ? { ym: d.ym, day: d.day, n: _dxNum(r[1]) } : null; }).filter(Boolean);
+      if (items.length >= 2) return { img: _dxTimelineChart('Hardware end of support (systems)', items), title: 'Hardware end of support' };
+    }
     // capacity runway: months until an aggregate is full, in a few bands, and the aggregates closest to full
     if (/^system/.test(lc[0]) && col('months to full') > 0 && col('used now') > 0 && body.length >= 3) {
       const km = col('months to full'), ku = col('used now'), agg = col('aggregate');
@@ -40926,7 +40995,7 @@ function _dxChartFor(rows) {
         const items = bands.map(b => ({ label: b[0], value: rowsR.filter(r => r.months >= b[1] && r.months <= b[2]).length, color: b[3] }));
         const near = rowsR.slice().sort((x, y) => x.months - y.months || (y.used || 0) - (x.used || 0)).slice(0, 10).map(r => ({ label: r.sys + (r.agg ? ' / ' + r.agg : ''), value: r.used || 0, text: (r.used != null ? r.used + '% used, ' : '') + r.months + ' mo', color: _dxRunwayColor(r.months) }));
         return { img: _dxBarChart('Capacity runway: aggregates by months until full (' + rowsR.length + ' aggregates)', items), title: 'Capacity runway',
-          also: near.length >= 3 ? { img: _dxBarChart('Aggregates closest to full (bar = used now, label = months left)', near), title: 'Aggregates closest to full' } : null };
+          also: near.length >= 3 ? { img: _dxBarChart('Aggregates closest to full (bar = used now, label = months left)', near, 100), title: 'Aggregates closest to full' } : null };
       }
     }
     // runway in days per customer: Customer | ... | Runway (1737d)
@@ -40945,7 +41014,7 @@ function _dxChartFor(rows) {
     { const kp = col('used %') > 0 ? col('used %') : col('used of max %');
       if (kp > 0 && body.length >= 3 && (lc[0] === 'grid' || /^system/.test(lc[0]))) {
         const items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(r[kp]) })).filter(i => i.value != null).sort((x, y) => y.value - x.value).slice(0, 12).map(i => ({ ...i, text: i.value + '%', color: i.value >= 85 ? '#B91C1C' : i.value >= 70 ? '#CA8A04' : '#3D6BB3' }));
-        if (items.length >= 3) return { img: _dxBarChart(lc[0] === 'grid' ? 'Capacity used by grid (%)' : 'Systems closest to their maximum capacity (% used)', items), title: 'Capacity used' };
+        if (items.length >= 3) return { img: _dxBarChart(lc[0] === 'grid' ? 'Capacity used by grid (%)' : 'Systems closest to their maximum capacity (% used)', items, 100), title: 'Capacity used' };
       }
     }
     // availability by month

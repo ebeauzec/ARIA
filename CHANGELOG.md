@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.370 (2026-10-18)
+
+### Added
+- Contract and support end timeline in the Word documents: lapsed contracts by expiry date, support end dates per system, hardware support end dates, and hardware end of support by model are columns per month (per quarter when the range is long), each split by how far its dates are from today (already passed, next 3 months, next 12 months, later) with today marked and the year under its columns. Dates are compared with today exactly, not by month.
+- Charts check their own logic: percentages (health scores, coverage, capacity used) are drawn on a 0 to 100 scale, and the 90 day trend lines say 'better' or 'worse' only for measures whose direction is known; others show the change without a verdict.
+
 ## 5.6.369 (2026-10-18)
 
 ### Added
