@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.388 (2026-10-18)
+
+### Added
+- Customer Success Plan document restructured the way a TAM delivers it: document control, executive summary with a baseline-and-target scorecard, customer and environment profile, success objectives with measures, milestones and dated actions, risk register, 90-day roadmap, engagement model and governance, then the supporting evidence as Part B.
+- Adopted Success Plans track each covered system: remediated, still affected, newly affected or gone from the data, with the date a system was first seen remediated. The dated progress note written to Active IQ names the systems that moved.
+- New Success Plan Progress card on the Technical Audit tab shows, for the selected systems, where each stands under every adopted plan next to the plan's own progress; the same table is in the Customer Success Plan document.
+
 ## 5.6.387 (2026-10-18)
 
 ### Added

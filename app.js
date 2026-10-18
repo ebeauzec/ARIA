@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.387";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.388";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.388",
+    date: "2026-10-18",
+    title: "Success plan structure and per-system progress",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Customer Success Plan document restructured the way a TAM delivers it: document control, executive summary with a baseline-and-target scorecard, customer and environment profile, success objectives with measures, milestones and dated actions, risk register, 90-day roadmap, engagement model and governance, then the supporting evidence as Part B.",
+          "Adopted Success Plans track each covered system: remediated, still affected, newly affected or gone from the data, with the date a system was first seen remediated. The dated progress note written to Active IQ names the systems that moved.",
+          "New Success Plan Progress card on the Technical Audit tab shows, for the selected systems, where each stands under every adopted plan next to the plan's own progress; the same table is in the Customer Success Plan document.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.387",
     date: "2026-10-18",
@@ -17363,6 +17380,7 @@ function renderTAMTab() {
     if (sgView.grids.length > 0) { sgCard.style.display = "block"; renderStorageGridStatus(sgView); }
     else sgCard.style.display = "none";
   }
+  if (!selectedSystems.length) { const ppCard = document.getElementById("tamPlanProgressCard"); if (ppCard) ppCard.style.display = "none"; }
 
   if (selectedSystems.length > 0) {
     if (visualCard) {
@@ -17376,6 +17394,7 @@ function renderTAMTab() {
     
     const activeSys = selectedSystems.find(s => s.serialNumber === state.activeVisualizerNodeSerial) || selectedSystems[0];
     renderNodeVisualLayout(selectedSystems, activeSys);
+    try { renderSystemPlanProgress(selectedSystems); } catch (_e) { console.warn('[CSP] system plan progress failed', _e); }
     
     const _aPlatLower = activeSys ? (activeSys.platform || '').toLowerCase() : '';
     // _platformFamily() checks the authoritative platformType field first (fixed v5.6.145);
@@ -28674,6 +28693,208 @@ function compileSvmLifSummaryText(targetSystems) {
   return `* SVM & LIF NETWORK: ${totalSvms} SVMs across ${systemsWithData} system${systemsWithData !== 1 ? 's' : ''}, ${totalLifs} LIFs. ${totalDownLifs} LIF${totalDownLifs !== 1 ? 's' : ''} down/degraded and ${totalMigratedLifs} non-homed across ${systemsWithIssues} system${systemsWithIssues !== 1 ? 's' : ''} -- see the Risk & Remediation Brief for the full per-system breakdown.\n`;
 }
 
+// ── The Customer Success Plan a TAM delivers ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// Part A is the plan itself (document control, executive summary with a baseline-and-target scorecard, customer and environment profile, success
+// objectives with measures, milestones and actions, risk register, 90-day roadmap, engagement model and governance, status in Active IQ);
+// Part B is the evidence behind it. The objectives are the same plans the Success Plans tab proposes and writes to Active IQ (SUCCESS_PLAN_TEMPLATES
+// and _spComposePlan), so the document and the tool never disagree.
+const _cspCell = t => String(t == null ? '' : t).replace(/\s*\|\s*/g, ' / ').replace(/\s+/g, ' ').trim();
+const _cspWindow = d => d <= 30 ? 'Days 0-30' : d <= 60 ? 'Days 31-60' : d <= 90 ? 'Days 61-90' : 'After day 90';
+function _cspDraftObjectives(systems, scopeTitle) {
+  const first = (systems || [])[0] || {}, nagpId = first.nagpId || 'scope', nagpName = first.nagpName || first.customerName || scopeTitle;
+  const adopted = new Map();
+  (state.tamSuccessPlans || []).filter(p => p.status !== 'CLOSED').forEach(p => { const m = /\[template:(\w+)\]/.exec(p.tamNotes || ''); if (m && !adopted.has(m[1])) adopted.set(m[1], p); });
+  const out = [];
+  SUCCESS_PLAN_TEMPLATES.forEach(t => {
+    let r = null; try { r = t.evaluate(systems); } catch (_e) { r = null; }
+    if (!r) return;
+    const sg = { id: `${nagpId}::${t.key}`, nagpId, nagpName, templateKey: t.key, title: t.title, stage: t.stage, metrics: t.metrics, ...r };
+    let model = null; try { model = _spComposePlan(sg, {}); } catch (_e) { return; }
+    out.push({ s: sg, model, spec: _spSpec(t.key), adopted: adopted.get(t.key) || null });
+  });
+  return out;
+}
+function _cspObjectiveText(o, n) {
+  const m = o.model, ms = m.measures[0], sg = o.s, lines = [];
+  const status = o.adopted ? `Active in Active IQ (${SUCCESS_PLAN_HEALTH_LABELS[o.adopted.health] || o.adopted.health || 'health not set'})` : 'Proposed: not yet created in Active IQ';
+  lines.push(`OBJECTIVE ${n}: ${sg.title}`);
+  lines.push(`  Lifecycle stage:     ${SUCCESS_PLAN_STAGE_LABELS[m.stage] || m.stage}`);
+  lines.push(`  Customer outcome:    ${o.spec.objective}`);
+  if (o.spec.value) lines.push(`  Why it matters:      ${o.spec.value}`);
+  lines.push(`  Position today:      ${sg.challenges}`);
+  lines.push(`  Success measure:     ${ms.label}: baseline ${ms.baseline} (${ms.baselineDate}), interim ${ms.interim} by ${_spDay(Math.round((m.horizon || 90) * 0.5))}, target ${ms.targetText} by ${ms.due}`);
+  lines.push(`  Measured by:         ${ms.measuredBy}`);
+  lines.push(`  Scope:               ${m.unitsN} ${m.unitsN === 1 ? 'cluster, grid or array' : 'clusters, grids and arrays'}${m.nodesN !== m.unitsN ? ` (${m.nodesN} nodes)` : ''}`);
+  lines.push(`  Plan owner:          NetApp TAM, with the customer's storage team`);
+  lines.push(`  Status:              ${status}`);
+  lines.push('');
+  lines.push('  Milestone | Action | Owner | Due');
+  m.milestones.forEach((ml, i) => {
+    ml.actions.forEach((a, j) => lines.push(`  ${j === 0 ? `M${i + 1}: ${_cspCell(ml.name)}` : `M${i + 1}`} | ${_cspCell(a.name)} | ${_cspCell(a.owner)} | ${a.dueDay}`));
+  });
+  return lines.join('\n');
+}
+function _cspDueDate(when) {
+  const nums = (String(when || '').match(/\d+/g) || []).map(Number);
+  return nums.length ? _spDay(nums[nums.length - 1]) : '';
+}
+function _cspFrontText(c) {
+  const sys = c.targetSystems, L = [];
+  const pct = (a, b) => b > 0 ? Math.round(a / b * 100) : 0;
+  const today = _spDay(0), review = _spDay(90);
+  const objs = _cspDraftObjectives(sys, c.scopeTitle), shown = objs.slice(0, 6), cust = c.scopeTitle.replace(/^(Customer|Watchlist|Custom Group|System):\s*/, '');
+  const expired = (c.expiringContracts._expired || []).length, expiring = c.expiringContracts.length;
+  const sc = [
+    ['AutoSupport reporting (last 7 days)', `${c.asupCompliant}/${c.systemCount} (${pct(c.asupCompliant, c.systemCount)}%)`, '100%'],
+    ['Support contract coverage', `${c.contractActive}/${c.systemCount} (${pct(c.contractActive, c.systemCount)}%)`, '100%'],
+    ['Systems on the recommended ONTAP / OS release', c.fwKnown ? `${c.fwCurrent}/${c.fwKnown} (${pct(c.fwCurrent, c.fwKnown)}%)` : 'Not reported', c.fwKnown ? `${Math.max(80, pct(c.fwCurrent, c.fwKnown))}% or higher` : 'Agree at kick-off'],
+    ['Hardware firmware currency', (c.fw || {}).overallFwScore != null ? `${(c.fw || {}).overallFwScore}%` : 'Not reported', '90% or higher'],
+    ['ONTAP systems with Autonomous Ransomware Protection', c.ontapN ? `${c.arpCount}/${c.ontapN} (${pct(c.arpCount, c.ontapN)}%)` : 'No ONTAP systems', c.ontapN ? '100%' : 'Not applicable'],
+    ['Open critical findings', String(c.critCount), '0'],
+    ['Open high findings', String(c.highCount), String(c.highCount <= 10 ? 0 : Math.ceil(c.highCount * 0.25)) + ' or fewer'],
+    ['Systems projected to reach the capacity threshold in 12 months', String(c.capAtRisk), 'An agreed expansion or placement plan for each']
+  ];
+  L.push('================================================================================');
+  L.push('CUSTOMER SUCCESS PLAN');
+  L.push('================================================================================');
+  L.push('');
+  L.push('DOCUMENT CONTROL');
+  L.push(`  Customer:            ${cust}`);
+  L.push(`  Plan version:        1.0, draft for agreement with the customer`);
+  L.push(`  Plan date:           ${today}`);
+  L.push(`  Plan period:         90 days, to ${review}, then renewed quarterly`);
+  L.push(`  Plan owner:          NetApp Technical Account Manager (${c.tam})`);
+  L.push(`  Account team:        Account Manager ${c.am}; Sales representative ${c.sales}`);
+  L.push(`  Customer contact:    ${c.contact}`);
+  L.push(`  Scope:               ${_dfScopeCountText(sys)}`);
+  L.push(`  Review cadence:      Every two weeks until ${review}, then monthly; quarterly business review on or about ${review}`);
+  L.push(`  Data basis:          NetApp Active IQ (AutoSupport) data as of ${today}`);
+  L.push('');
+  L.push('@@DECISIONS@@');
+  L.push('');
+  L.push('================================================================================');
+  L.push('PART A. THE PLAN');
+  L.push('================================================================================');
+  L.push('');
+  L.push('--------------------------------------------------------------------------------');
+  L.push('1. EXECUTIVE SUMMARY');
+  L.push('--------------------------------------------------------------------------------');
+  L.push(`${cust} runs ${_dfScopeCountText(sys)}. Account health is ${c.allRisks.length > 0 ? 'in a warning state and needs action' : 'good'}: ${formatHealthScoreText(sys)}, calculated from the findings, support, lifecycle and capacity data collected from Active IQ. Active IQ reports ${c.critCount} critical, ${c.highCount} high and ${c.medCount} medium findings.`);
+  L.push('');
+  L.push('WHAT THIS PLAN SETS OUT TO ACHIEVE');
+  const goals = [];
+  if (expired) goals.push(`Restore support on the ${expired} system${expired !== 1 ? 's' : ''} whose contract has lapsed, and renew the ${expiring} contract${expiring !== 1 ? 's' : ''} due within 90 days.`);
+  if (c.asupIssues) goals.push(`Bring ${c.asupIssues} system${c.asupIssues !== 1 ? 's' : ''} back to reporting AutoSupport, so Active IQ can assess them.`);
+  if (c.critCount || c.highCount) goals.push(`Close the ${c.critCount} critical findings and cut the ${c.highCount} high findings to a quarter, starting with the fixes that clear the most risk per change window.`);
+  if (c.ontapN && c.arpCount < c.ontapN) goals.push(`Enable Autonomous Ransomware Protection on the ${c.ontapN - c.arpCount} ONTAP system${c.ontapN - c.arpCount !== 1 ? 's' : ''} without it.`);
+  if (c.upgrades) goals.push(`Move ${c.upgrades} system${c.upgrades !== 1 ? 's' : ''} to the release that clears their findings, by a supported route and in agreed change windows.`);
+  if (c.capAtRisk) goals.push(`Agree an expansion or data placement plan for the ${c.capAtRisk} system${c.capAtRisk !== 1 ? 's' : ''} projected to reach the capacity threshold within 12 months.`);
+  if (!goals.length) goals.push('Keep the environment healthy: hold the current results and review them every quarter.');
+  goals.forEach((g, i) => L.push(`  ${i + 1}. ${g}`));
+  L.push('');
+  L.push('SCORECARD: WHERE WE ARE AND WHERE WE INTEND TO BE');
+  L.push('  Measure | Today | Target in 90 days');
+  sc.forEach(r => L.push(`  ${_cspCell(r[0])} | ${_cspCell(r[1])} | ${_cspCell(r[2])}`));
+  L.push('  The targets are proposals, to be agreed with the customer at the kick-off review. Every figure comes from Active IQ and is recomputed at each harvest.');
+  L.push('');
+  L.push('--------------------------------------------------------------------------------');
+  L.push('2. CUSTOMER AND ENVIRONMENT PROFILE');
+  L.push('--------------------------------------------------------------------------------');
+  L.push('INSTALLED BASE');
+  L.push('  Platform | Systems');
+  _dfPlatformMix(sys).forEach(({ label, count }) => L.push(`  ${_cspCell(label)} | ${count}${/^StorageGRID/.test(label) ? ' node' : ' system'}${count > 1 ? 's' : ''}`));
+  L.push('');
+  L.push('STAKEHOLDERS');
+  L.push('  Role | Name | Part in this plan');
+  L.push(`  NetApp Technical Account Manager | ${_cspCell(c.tam)} | Owns the plan, the measures and the reviews`);
+  L.push(`  NetApp Account Manager | ${_cspCell(c.am)} | Contracts, renewals, commercial decisions`);
+  L.push(`  NetApp Sales representative | ${_cspCell(c.sales)} | Capacity, refresh and expansion proposals`);
+  L.push(`  Customer storage lead | ${_cspCell(c.contact)} | Owns the changes and the change windows`);
+  L.push('  Customer executive sponsor | To be confirmed at kick-off | Agrees the targets and removes blockers');
+  L.push('');
+  L.push('WHO DOES WHAT (R = responsible, A = accountable, C = consulted, I = informed)');
+  L.push('  Activity | NetApp TAM | NetApp Account team | Customer storage team | Customer management');
+  [['Risk remediation and fixes', 'R', 'I', 'A', 'I'], ['Upgrade planning and routes', 'R', 'C', 'A', 'I'], ['Change execution in the window', 'C', 'I', 'R / A', 'I'],
+   ['Support case escalation', 'R', 'C', 'A', 'I'], ['Contract renewal and reinstatement', 'C', 'R', 'A', 'I'], ['Capacity and refresh planning', 'R', 'R', 'A', 'C'],
+   ['Feature adoption (ransomware protection, replication)', 'R', 'I', 'A', 'I'], ['Plan reporting and quarterly review', 'R / A', 'C', 'C', 'I']].forEach(r => L.push(`  ${r.join(' | ')}`));
+  L.push('');
+  L.push('--------------------------------------------------------------------------------');
+  L.push('3. SUCCESS OBJECTIVES');
+  L.push('--------------------------------------------------------------------------------');
+  if (!objs.length) {
+    L.push('No objective is proposed: Active IQ shows nothing in this scope that needs a plan. Hold the current results and review them every quarter.');
+  } else {
+    L.push(`Each objective names the customer outcome, one measure with a baseline, an interim point and a target date, and the milestones and actions that deliver it. They follow the structure of NetApp's Success Plans in Active IQ (lifecycle stage, objective, milestones, actions), and the Success Plans tab can create them there.`);
+    L.push('');
+    L.push('OBJECTIVES AT A GLANCE');
+    L.push('  # | Objective | Stage | Today | Target | By | In Active IQ');
+    objs.forEach((o, i) => { const ms = o.model.measures[0]; L.push(`  ${i + 1} | ${_cspCell(o.s.title)} | ${_cspCell(SUCCESS_PLAN_STAGE_LABELS[o.model.stage] || o.model.stage)} | ${ms.baseline} | ${_cspCell(ms.targetText)} | ${ms.due} | ${o.adopted ? 'Active' : 'Proposed'}`); });
+    shown.forEach((o, i) => { L.push(''); L.push(_cspObjectiveText(o, i + 1)); });
+    if (objs.length > shown.length) { L.push(''); L.push(`The remaining ${objs.length - shown.length} objective${objs.length - shown.length !== 1 ? 's are' : ' is'} in the table above; the Success Plans tab shows the milestones and actions of each.`); }
+  }
+  L.push('');
+  L.push('--------------------------------------------------------------------------------');
+  L.push('4. RISK REGISTER');
+  L.push('--------------------------------------------------------------------------------');
+  const plan = c.actionPlan || [];
+  if (!plan.length) L.push('No open risk needs a decision at this time.');
+  else {
+    L.push('  ID | Risk | Rating | Impact if not addressed | Owner | Due | Status');
+    plan.forEach((p, i) => L.push(`  R${i + 1} | ${_cspCell(p.action + (p.scope ? ' (' + p.scope + ')' : ''))} | ${p.sev === 1 ? 'Critical' : p.sev === 2 ? 'High' : 'Medium'} | ${_cspCell(p.why)} | ${_cspCell(p.owner)} | ${_cspDueDate(p.when)} | Open`));
+    L.push('  Ratings follow Active IQ severity and the urgency of the exposure. The register is reviewed at every plan review; a closed risk keeps its row, marked Closed, until the quarterly review.');
+  }
+  L.push('');
+  L.push('--------------------------------------------------------------------------------');
+  L.push('5. 90-DAY ROADMAP');
+  L.push('--------------------------------------------------------------------------------');
+  const ms = []; shown.forEach((o, i) => o.model.milestones.forEach(m => ms.push({ due: m.due, name: m.name, obj: o.s.title, n: i + 1 })));
+  if (!ms.length) L.push('No milestone is scheduled: no objective is proposed.');
+  else {
+    ms.sort((a, b) => a.due - b.due);
+    L.push('  Window | Milestone | Objective | Due');
+    ms.forEach(m => L.push(`  ${_cspWindow(m.due)} | ${_cspCell(m.name)} | ${m.n}. ${_cspCell(m.obj)} | ${_spDay(m.due)}`));
+  }
+  L.push('');
+  L.push('--------------------------------------------------------------------------------');
+  L.push('6. ENGAGEMENT MODEL AND GOVERNANCE');
+  L.push('--------------------------------------------------------------------------------');
+  L.push('MEETING RHYTHM');
+  L.push('  Forum | When | Who | Purpose');
+  L.push('  Kick-off and plan agreement | Week 1 | TAM, customer storage lead, executive sponsor | Agree objectives, targets, owners and change windows');
+  L.push('  Plan review | Every two weeks until the end of the period, then monthly | TAM, customer storage lead | Progress against milestones, blockers, next change windows');
+  L.push('  Service review | Monthly | TAM, Account Manager, customer storage lead | Support cases, contracts, AutoSupport, upgrade schedule');
+  L.push('  Quarterly business review | Every quarter | TAM, Account team, executive sponsor | Outcomes against the measures, risks, next quarter\'s plan');
+  L.push('  Change and upgrade planning | Before each change window | TAM, customer storage team | Route, pre-checks, rollback and sign-off');
+  L.push('');
+  L.push('ESCALATION');
+  L.push('  Level | When | Who');
+  L.push('  1 | A milestone is at risk or an action is overdue | TAM with the customer storage lead');
+  L.push('  2 | A priority 1 or 2 support case, or a milestone is missed by more than two weeks | TAM raises the case with NetApp Support and informs the Account Manager');
+  L.push('  3 | A decision is needed that the working level cannot take (funding, a change freeze, risk acceptance) | Account Manager with the executive sponsor');
+  L.push('');
+  L.push('HOW PROGRESS IS REPORTED');
+  L.push('  - Progress is read from Active IQ measurements, not from status updates; each measure is recomputed at every harvest and compared with its baseline.');
+  L.push('  - Plan health is GREEN when the target is met or the plan is ahead of the straight line from baseline to target, YELLOW when it is improving but behind, and RED when a milestone date has passed with no improvement.');
+  L.push('  - Findings that need a purchase, a hardware replacement or a change to the customer\'s own applications are tracked here, but their delivery depends on the customer\'s decisions.');
+  L.push('');
+  L.push('ASSUMPTIONS AND DEPENDENCIES');
+  L.push('  - Change windows are agreed with the customer before any change; nothing in this plan is changed without one.');
+  L.push('  - Active IQ data is as of the last AutoSupport from each system; a fix shows in the measures after the next harvest.');
+  L.push('  - Systems that do not send AutoSupport cannot be measured, so restoring AutoSupport comes first.');
+  L.push('');
+  L.push('--------------------------------------------------------------------------------');
+  L.push('7. STATUS IN ACTIVE IQ');
+  L.push('--------------------------------------------------------------------------------');
+  L.push(c.alignment.trimEnd());
+  L.push('');
+  L.push('================================================================================');
+  L.push('PART B. SUPPORTING EVIDENCE');
+  L.push('================================================================================');
+  L.push('The sections below are the detail behind Part A: the fleet health figures, support and contract position, security findings, the remediation actions by phase and the change guidelines.');
+  L.push('');
+  return L.join('\n');
+}
+
 function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targetSystems, expiringContracts, allSupportCases, fw) {
   let totalCapTB = 0;
   let logicalCapTB = 0;
@@ -29018,45 +29239,15 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
   const _effCount = _dfEffectiveSystemCount(targetSystems);
 
 
-  return `================================================================================
-TAM SUCCESS PLAN (CSP) & ENVIRONMENTAL POSTURE OPTIMIZATION
-================================================================================
-CUSTOMER SCOPE       : ${scopeTitle.replace(/^(Customer|Watchlist|Custom Group|System):\s*/, '')}
-DATE GENERATED       : ${new Date().toISOString().split('T')[0]}
-ACCOUNT TEAM         : TAM: ${activeTAMOwner} | Account Manager: ${activeAMOwner}
-SUPPORT CASE HEALTH  : ${avgCsat} / 10.0 (Support & Account Hygiene)
-ENVIRONMENT HEALTH   : ${allRisks.length > 0 ? 'WARNING - Action Required' : 'OPTIMAL / COMPLIANT'}
-SYSTEMS IN SCOPE     : ${_dfScopeCountText(targetSystems)}
-
+  const _front = _cspFrontText({ scopeTitle, targetSystems, allRisks, expiringContracts, allSupportCases, fw, tam: activeTAMOwner, am: activeAMOwner, sales: activeSalesRep,
+    contact: `${activeContactName} (${activeContactEmail})`, asupCompliant, systemCount, contractActive, fwCurrent, fwKnown, ontapN: _ontapN, arpCount, critCount, highCount, medCount,
+    asupIssues: asupIssues.length, upgrades: allUpgrades.length, capAtRisk: capAtRisk.length, actionPlan: _dfActionPlan(targetSystems, allRisks, allSupportCases),
+    alignment: getSuccessPlanAlignmentText(targetSystems) + _spPlanSystemsText(targetSystems) });
+  return `${_front}
 --------------------------------------------------------------------------------
-1. EXECUTIVE SUMMARY & VALUE ALIGNMENT [METRICS]
+B1. FLEET HEALTH DETAIL [METRICS]
 --------------------------------------------------------------------------------
-This TAM Success Plan aligns storage operations to ITIL Change Control, NIST/SANS
-hardening, and NetApp Best Practices across ${_effCount} system${_effCount !== 1 ? 's' : ''} spanning:
-${platformLines}
-
-Account health score: ${formatHealthScoreText(targetSystems)}, calculated from the findings, support, lifecycle and capacity data collected from Active IQ.
-
-* STAKEHOLDER MATRIX & RACI [OWNERSHIP + PRIMARY CONTACTS]
-  TAM:                  ${activeTAMOwner}
-  Sales Representative: ${activeSalesRep}
-  Account Manager:      ${activeAMOwner}
-  Primary Contact:      ${activeContactName} (${activeContactEmail})
-  Domestic Parent:      ${domesticParent}
-
-  Role             | Responsible | Accountable | Consulted | Informed
-  ──────────────── | ─────────── | ─────────── | ───────── | ────────
-  Risk Remediation | TAM         | Customer    | Sales     | Management
-  Upgrade Planning | TAM         | Customer    | Sales     | Management
-  Warranty Renewal | Sales       | Customer    | TAM       | Management
-  Feature Adoption | TAM         | Customer    | TAM       | Sales
-
-* OPERATIONAL HEALTH SCORECARD:
-  - AutoSupport Compliance:  ${asupCompliant}/${systemCount} (${systemCount > 0 ? Math.round(asupCompliant/systemCount*100) : 0}%) — within 7-day telemetry window
-  - ARP Coverage:            ${_covTxt(arpCount, _ontapN)} — Anti-Ransomware Protection enabled${arpKnownSys.length < _ontapN ? ' (' + (_ontapN - arpKnownSys.length) + ' not reported by Active IQ)' : ''}
-  - OS Currency:             ${fwCurrent}/${fwKnown} (${fwKnown > 0 ? Math.round(fwCurrent/fwKnown*100) : 0}%) — running recommended OS baseline${fwKnown < systemCount ? ` (${systemCount - fwKnown} system${systemCount - fwKnown !== 1 ? 's' : ''} without a recommended version reported are excluded)` : ''}
-  - HW Firmware Currency:    ${(fw || {}).overallFwScore || 'N/A'}% (SP ${(fw || {}).spPct || 0}% / MB ${(fw || {}).mbPct || 0}% / DQP ${(fw || {}).dqpPct || 0}% / Shelf ${(fw || {}).shelfPct || 0}% / Drive ${(fw || {}).drivePct || 0}%)
-  - Support Contract Coverage: ${contractActive}/${systemCount} (${systemCount > 0 ? Math.round(contractActive/systemCount*100) : 0}%) — active per Active IQ's contract data
+Account health, firmware currency and the risk posture behind the scorecard in Part A. Platforms in scope: ${platformLines.replace(/\n/g, '; ').replace(/ {2}- /g, '')}.
 
 * FEATURE ADOPTION SCORECARD [STANDARDS & ADOPTION]
   Feature                       Enabled     Total    Coverage    CLI Command
@@ -29067,7 +29258,7 @@ Account health score: ${formatHealthScoreText(targetSystems)}, calculated from t
 
 * RISK POSTURE SUMMARY:
 ${_dfTable(['Critical', 'High', 'Medium'], [[critCount, highCount, medCount]])}
-  - Security-Related Risk Findings: ${secCount} (distinct from the unique CVE count in Section 3 below -- one CVE can produce multiple findings across systems)
+  - Security-Related Risk Findings: ${secCount} (distinct from the unique CVE count in Section B3 below -- one CVE can produce multiple findings across systems)
   - Switch Firmware Drift: ${switchDrift.length} switch${switchDrift.length !== 1 ? 'es' : ''} below validated baseline
   - Shelf Firmware Drift: ${shelfDrift.length} shelf module${shelfDrift.length !== 1 ? 's' : ''} below recommended version
   - SP/BMC Firmware Drift: ${spDrift.length} system${spDrift.length !== 1 ? 's' : ''} below recommended version
@@ -29141,7 +29332,7 @@ ${mccSystems.length > 0 ? `
   - Use SANtricity System Manager > Upgrade Center for non-disruptive controller upgrades.
 ` : ''}
 --------------------------------------------------------------------------------
-2. SUPPORT CASE & SERVICE RESOLUTION HYGIENE (SAM PRACTICE) [RISK EXPOSURE]
+B2. SUPPORT CASE & SERVICE RESOLUTION HYGIENE (SAM PRACTICE) [RISK EXPOSURE]
 --------------------------------------------------------------------------------
 Maintaining operational hygiene involves tracking and resolving support tickets promptly
 to prevent support SLA deviations and customer satisfaction impacts.
@@ -29157,7 +29348,7 @@ ${_dfLapsedText(expiringContracts)}
 ${asupIssues.length > 0 ? asupIssues.map(a => `  ⚠ ${a.name}: ${a.issue} — ${a.detail}`).join('\n') : "✓ All systems reporting AutoSupport telemetry within 7-day SLA window."}
 
 --------------------------------------------------------------------------------
-3. SECURITY POSTURE & CVE REMEDIATION [RISK EXPOSURE]
+B3. SECURITY POSTURE & CVE REMEDIATION [RISK EXPOSURE]
 --------------------------------------------------------------------------------
 ${secBulletins.length > 0 ? (() => {
     const critCount = secBulletins.filter(b => (b.severity || '').toLowerCase() === 'critical').length;
@@ -29204,7 +29395,7 @@ ${compilePerformanceText(targetSystems)}* FINANCIAL IMPACT & ROI SUMMARY [METRIC
   Warranty Coverage Gap Risk:          ${computeFleetWarrantyStatus(targetSystems).warrantyExpired} systems past hardware warranty end date
 
 --------------------------------------------------------------------------------
-4. PHASED ENVIRONMENTAL POSTURE REMEDIATION ROADMAP (TAM PRACTICE)
+B4. PHASED ENVIRONMENTAL POSTURE REMEDIATION ROADMAP (TAM PRACTICE)
 --------------------------------------------------------------------------------
 ${_ontapN < targetSystems.length ? `NOTE: The CLI commands in this roadmap are ONTAP commands. ${_ontapN === 0 ? 'No ONTAP systems are in this scope -- use SANtricity System Manager (E-Series) or Grid Manager (StorageGRID) for the equivalent tasks.' : 'They apply to the ' + _ontapN + ' ONTAP system(s) in scope only; the other ' + (targetSystems.length - _ontapN) + ' (E-Series/StorageGRID) are managed via SANtricity System Manager / Grid Manager.'}
 ` : ''}
@@ -29338,7 +29529,7 @@ ${_ontapN === 0 ? '  Recommended Refresh:   current-generation E-Series / Storag
   Recommended Refresh:   AFF A-Series/C-Series for EOS/EOA candidates`}
 
 --------------------------------------------------------------------------------
-5. ITIL CHANGE MANAGEMENT GOVERNANCE & RUNBOOK GUIDELINES [REMEDIATION PLAN]
+B5. ITIL CHANGE MANAGEMENT GOVERNANCE & RUNBOOK GUIDELINES [REMEDIATION PLAN]
 --------------------------------------------------------------------------------
 All operations under this plan must comply with standard ITIL Change Control procedures:
 1. PRE-CHANGE VERIFICATION: ${_ontapN === 0 ? 'Confirm array/grid health in SANtricity System Manager or Grid Manager (no open failures/alerts; controllers Optimal / nodes Connected).' : "Execute 'cluster show', 'system health alert show', and 'storage failover show' to verify cluster quorum, node health, and SFO state."}
@@ -33853,7 +34044,7 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     problemStatements = _bannerInsert(problemStatements, _dec);
     qbrPack = _bannerInsert(qbrPack, _dec);
     solutionProposals = _bannerInsert(solutionProposals, _dec);
-    customerSuccessPlan = _bannerInsert(customerSuccessPlan, _dec);
+    customerSuccessPlan = customerSuccessPlan.includes('@@DECISIONS@@') ? customerSuccessPlan.replace('@@DECISIONS@@', _dec.trimEnd()) : _bannerInsert(customerSuccessPlan, _dec);
     handoverBrief = _bannerInsert(handoverBrief, _dec);
     mspReport = _bannerInsert(mspReport, _dec);
     riskRemediationBrief = _bannerInsert(riskRemediationBrief, _dec);
@@ -45505,7 +45696,7 @@ async function adoptSelectedSuggestedPlans() {
       try {
         await fetch('/api/plan-progress', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ planId: pushed.planId, nagpId: s.nagpId, templateKey: s.templateKey, metricLabel: s.metricLabel, baselineValue: s.metricValue, targetDirection: s.targetDirection, affectedSerials: (s.affectedSystems || []).map(x => x.serial).filter(Boolean), spec: _spSpecRecord(model, pushed) })
+          body: JSON.stringify({ planId: pushed.planId, nagpId: s.nagpId, templateKey: s.templateKey, metricLabel: s.metricLabel, baselineValue: s.metricValue, targetDirection: s.targetDirection, affectedSerials: (s.affectedSystems || []).map(x => x.serial).filter(Boolean), spec: Object.assign(_spSpecRecord(model, pushed), { tracking: _spInitialTracking(s) }) })
         });
       } catch (e) { console.warn('Progress baseline save failed (non-fatal):', e); }
       if (pushed.failed.length) problems.push(`${s.title}: the plan was created, but Active IQ did not accept ${pushed.failed.length} item(s): ${pushed.failed.slice(0, 3).map(f => f.what + ' (' + f.error + ')').join('; ')}. Open the plan and use "Complete missing items".`);
@@ -45520,6 +45711,97 @@ async function adoptSelectedSuggestedPlans() {
   await loadPlanProgress();
   alert(`Adopted ${ok} Success Plan(s)${fail ? `, ${fail} failed` : ''}.` + (problems.length ? '\n\n' + problems.join('\n\n') : ''));
   renderSuccessPlansTab();
+}
+
+// ── Per-system tracking of an adopted plan ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// A plan records the systems it covered when it was adopted (baselineSerials). At every harvest each of them is checked against the plan's own rule
+// (the template's evaluate()): no longer affected = remediated, still affected, newly affected since, or gone from the data. The first time a system is
+// seen remediated its date is kept (spec.tracking), so the plan, the Active IQ note and the system's own view show who was fixed, and when.
+function _spAdoptedPlans() {
+  return (state.tamSuccessPlans || []).filter(p => String(p.status || 'ACTIVE') !== 'CLOSED')
+    .map(p => ({ plan: p, prog: (state.planProgress || []).find(b => String(b.planId) === String(p.id)) })).filter(x => x.prog && Array.isArray(x.prog.baselineSerials));
+}
+function _spInitialTracking(s) {
+  const systems = {}, today = new Date().toISOString().slice(0, 10);
+  (s.affectedSystems || []).forEach(a => { if (a.serial) systems[a.serial] = { name: a.name || a.serial, state: 'open', firstSeen: today }; });
+  return { v: 1, systems };
+}
+function _spSystemStates(plan, prog) {
+  const tmpl = SUCCESS_PLAN_TEMPLATES.find(t => t.key === prog.templateKey); if (!tmpl || !Array.isArray(prog.baselineSerials)) return null;
+  const cust = (state.systems || []).filter(s => s.nagpId === prog.nagpId); if (!cust.length) return null;
+  let cur = null; try { cur = tmpl.evaluate(cust); } catch (_e) { cur = null; }
+  const affected = new Map(); ((cur && cur.affectedSystems) || []).forEach(a => { if (!a.serial) return; if (!affected.has(a.serial)) affected.set(a.serial, []); if (a.detail) affected.get(a.serial).push(a.detail); });
+  const present = new Map(cust.map(s => [s.serialNumber, s])), base = new Set(prog.baselineSerials), out = new Map();
+  const nm = sn => { const s = present.get(sn); return s ? (s.systemName || sn) : sn; };
+  base.forEach(sn => out.set(sn, { serial: sn, name: nm(sn), state: !present.has(sn) ? 'gone' : affected.has(sn) ? 'open' : 'resolved', details: affected.get(sn) || [] }));
+  affected.forEach((d, sn) => { if (!base.has(sn)) out.set(sn, { serial: sn, name: nm(sn), state: 'new', details: d }); });
+  return out;
+}
+// what changed since the last check, and the tracking record to keep (nothing is stored here)
+function _spTrackPlan(plan, prog) {
+  const st = _spSystemStates(plan, prog); if (!st) return null;
+  const old = (prog.spec && prog.spec.tracking && prog.spec.tracking.systems) || {}, today = new Date().toISOString().slice(0, 10), systems = {};
+  const r = { newlyResolved: [], reopened: [], fresh: [], changed: false };
+  st.forEach((x, sn) => {
+    const prev = old[sn], rec = Object.assign({}, prev || { firstSeen: today }, { name: x.name, state: x.state, lastSeen: today });
+    if (x.state === 'resolved' && !(prev && prev.state === 'resolved')) { rec.resolvedAt = today; r.newlyResolved.push(x.name); }
+    else if (x.state === 'resolved') rec.resolvedAt = (prev && prev.resolvedAt) || today;
+    else if (prev && prev.state === 'resolved') { rec.resolvedAt = null; rec.reopenedAt = today; r.reopened.push(x.name); }
+    if (x.state === 'new' && !(prev && prev.state === 'new')) r.fresh.push(x.name);
+    if (!prev || prev.state !== x.state) r.changed = true;
+    systems[sn] = rec;
+  });
+  r.tracking = { v: 1, systems, updatedAt: new Date().toISOString() };
+  return r;
+}
+function _spTrackNote(tr) {
+  if (!tr) return '';
+  const lst = a => a.length > 6 ? a.slice(0, 6).join(', ') + ` and ${a.length - 6} more` : a.join(', ');
+  return (tr.newlyResolved.length ? ` Remediated since the last check: ${lst(tr.newlyResolved)}.` : '') + (tr.reopened.length ? ` Affected again: ${lst(tr.reopened)}.` : '') + (tr.fresh.length ? ` Newly affected: ${lst(tr.fresh)}.` : '');
+}
+async function _spSaveProg(prog) {
+  try { await fetch('/api/plan-progress', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ planId: prog.planId, nagpId: prog.nagpId, templateKey: prog.templateKey, metricLabel: prog.metricLabel, baselineValue: prog.baselineValue, targetDirection: prog.targetDirection, createdAt: prog.createdAt, affectedSerials: prog.baselineSerials || undefined, spec: prog.spec }) }); } catch (_e) { /* local bookkeeping */ }
+}
+// one row per adopted plan and system: where the system stands under each plan, with the plan's own progress beside it
+function computeSystemPlanProgress(systems) {
+  const want = new Set((systems || []).map(s => s.serialNumber)), rows = [];
+  _spAdoptedPlans().forEach(({ plan, prog }) => {
+    const st = _spSystemStates(plan, prog); if (!st) return;
+    const all = [...st.values()], baseN = prog.baselineSerials.length, resolved = all.filter(x => x.state === 'resolved').length;
+    const ms = (prog.spec && prog.spec.milestones) || [], trk = (prog.spec && prog.spec.tracking && prog.spec.tracking.systems) || {};
+    st.forEach((x, sn) => { if (!want.has(sn)) return;
+      rows.push({ planId: plan.id, planName: plan.name || plan.title || 'Untitled plan', health: plan.health, serial: sn, name: x.name, state: x.state, details: x.details, resolvedAt: (trk[sn] || {}).resolvedAt || null,
+        planResolved: resolved, planBase: baseN, planPct: baseN ? Math.round(resolved / baseN * 100) : null, msDone: ms.filter(m => m.status === 'COMPLETE').length, msTotal: ms.length });
+    });
+  });
+  return rows;
+}
+const _SP_SYS_LABEL = { resolved: 'Remediated', open: 'Still affected', new: 'Newly affected', gone: 'No longer in the data' };
+const _SP_SYS_COLOR = { resolved: 'var(--status-normal)', open: 'var(--status-warning)', new: 'var(--status-critical)', gone: 'var(--text-muted)' };
+function renderSystemPlanProgress(selectedSystems) {
+  const card = document.getElementById('tamPlanProgressCard'), box = document.getElementById('tamPlanProgressContainer'); if (!card || !box) return;
+  const rows = computeSystemPlanProgress(selectedSystems);
+  if (!rows.length) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;'), byPlan = new Map();
+  rows.forEach(r => { if (!byPlan.has(r.planId)) byPlan.set(r.planId, []); byPlan.get(r.planId).push(r); });
+  box.innerHTML = [...byPlan.values()].map(list => {
+    const p = list[0], mine = list.length;
+    return `<div style="border:1px solid var(--border-color);border-radius:6px;padding:10px 12px;margin-bottom:10px;"><div style="font-size:0.82rem;font-weight:600;">${esc(p.planName)}</div>`
+      + `<div style="font-size:0.74rem;color:var(--text-secondary);margin:2px 0 6px;">Plan progress: <b>${p.planResolved} of ${p.planBase}</b> systems remediated${p.planPct != null ? ` (${p.planPct}%)` : ''}${p.msTotal ? ` · ${p.msDone} of ${p.msTotal} milestones complete` : ''}${p.health ? ` · ${esc(SUCCESS_PLAN_HEALTH_LABELS[p.health] || p.health)}` : ''}</div>`
+      + `<div style="height:6px;background:var(--bk-200);border-radius:3px;overflow:hidden;margin-bottom:8px;"><div style="height:100%;width:${p.planPct || 0}%;background:var(--status-normal);"></div></div>`
+      + `<table style="width:100%;border-collapse:collapse;font-size:0.74rem;"><tr style="color:var(--text-muted);text-align:left;"><th style="padding:3px 6px;">System</th><th>Under this plan</th><th>Since</th><th>Findings</th></tr>`
+      + list.slice(0, 25).map(r => `<tr style="border-top:1px solid var(--wa-50);vertical-align:top;"><td style="padding:3px 6px;">${esc(r.name)}</td><td style="color:${_SP_SYS_COLOR[r.state]};font-weight:600;">${_SP_SYS_LABEL[r.state]}</td><td>${r.resolvedAt ? esc(r.resolvedAt) : ''}</td><td style="color:var(--text-secondary);">${r.details.length ? esc(r.details.slice(0, 2).join('; ')) + (r.details.length > 2 ? ` (+${r.details.length - 2})` : '') : (r.state === 'resolved' ? 'No longer reported by Active IQ' : '')}</td></tr>`).join('')
+      + `</table>${mine > 25 ? `<div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px;">and ${mine - 25} more selected systems</div>` : ''}</div>`;
+  }).join('');
+}
+// for the documents: each adopted plan with the systems remediated, still affected and newly affected
+function _spPlanSystemsText(systems) {
+  const rows = computeSystemPlanProgress(systems); if (!rows.length) return '';
+  const byPlan = new Map(); rows.forEach(r => { if (!byPlan.has(r.planId)) byPlan.set(r.planId, []); byPlan.get(r.planId).push(r); });
+  const out = ['', '  Progress by system, per adopted plan', '  Plan | System | Under this plan | Since'];
+  byPlan.forEach(list => { const order = { new: 0, open: 1, resolved: 2, gone: 3 }; list.sort((a, b) => order[a.state] - order[b.state]).slice(0, 40).forEach(r => out.push(`  ${String(r.planName).replace(/\s*\|\s*/g, ' / ')} | ${String(r.name).replace(/\s*\|\s*/g, ' / ')} | ${_SP_SYS_LABEL[r.state]} | ${r.resolvedAt || ''}`)); });
+  return out.join('\n') + '\n';
 }
 
 // ── Reporting progress back to Active IQ ─────────────────────────────────────────────────────────────────
@@ -45554,7 +45836,8 @@ function _spPlanSyncPlan(plan, prog) {
   const worse = dir === 'down' ? cur > base : cur < base;
   // no movement yet and nothing late: the health the plan was created with stays (a plan opened RED is not lowered by a harvest that shows no change)
   const health = met || frac >= elapsed * 0.8 ? 'GREEN' : (improving ? 'YELLOW' : (elapsed >= 0.5 || anyOverdue || worse ? 'RED' : (plan.health === 'RED' ? 'RED' : 'YELLOW')));
-  return { o, cur, base, tgt, met, frac, elapsed, health, ms, acts, noteText: `ARIA progress, ${todayS}: ${o.metricLabel} ${base} -> ${cur} (target ${dir === 'down' ? (tgt === 0 ? 'none' : tgt + ' or fewer') : tgt + ' or higher'}; ${Math.max(0, Math.round(frac * 100))}% of the way, ${Math.round(elapsed * 100)}% of the time elapsed). Health ${health}.${ms.length ? ' Milestones updated: ' + ms.map(x => `${x.m.name} -> ${x.status.replace('_', ' ').toLowerCase()}`).join('; ') + '.' : ''}` };
+  let tr = null; try { tr = _spTrackPlan(plan, prog); } catch (_e) { tr = null; }
+  return { o, cur, base, tgt, met, frac, elapsed, health, ms, acts, tr, noteText: `ARIA progress, ${todayS}: ${o.metricLabel} ${base} -> ${cur} (target ${dir === 'down' ? (tgt === 0 ? 'none' : tgt + ' or fewer') : tgt + ' or higher'}; ${Math.max(0, Math.round(frac * 100))}% of the way, ${Math.round(elapsed * 100)}% of the time elapsed). Health ${health}.${ms.length ? ' Milestones updated: ' + ms.map(x => `${x.m.name} -> ${x.status.replace('_', ' ').toLowerCase()}`).join('; ') + '.' : ''}${_spTrackNote(tr)}` };
 }
 // writes one sync (plan health + dated note, milestone and action statuses) to Active IQ and keeps the local record; returns the items Active IQ refused
 async function _spApplySync(plan, prog, r) {
@@ -45570,6 +45853,7 @@ async function _spApplySync(plan, prog, r) {
     try { const d = await _callAIQMutation(aiqQuery('UpdateCSPAction'), { nagpId, accountPlanId: id, milestoneAction: { id: x.a.id, actionStatus: x.status } }); if (d.updateSuccessPlan && d.updateSuccessPlan.success) x.a.status = x.status; else errs.push(x.a.name); } catch (e) { errs.push(`${_spClip(x.a.name, 50)} (${e.message})`); }
   }
   prog.spec.lastValue = r.cur; prog.spec.lastSync = new Date().toISOString(); prog.spec.lastHealth = r.health;
+  if (r.tr) prog.spec.tracking = r.tr.tracking;
   try { await fetch('/api/plan-progress', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ planId: id, nagpId, templateKey: prog.templateKey, metricLabel: prog.metricLabel, baselineValue: prog.baselineValue, targetDirection: prog.targetDirection, createdAt: prog.createdAt, affectedSerials: prog.baselineSerials || undefined, spec: prog.spec }) }); await loadPlanProgress(); } catch (e) { /* the record is local bookkeeping */ }
   return errs;
 }
@@ -45615,9 +45899,14 @@ async function autoSyncSuccessPlans() {
       if (r.error) continue;
       res.checked++;
       const last = prog.spec.lastValue != null ? Number(prog.spec.lastValue) : Number(prog.baselineValue);
-      const moved = r.cur !== last || r.ms.length || r.acts.length || (plan.health && r.health !== plan.health);
-      if (!moved) continue;
-      try { const errs = await _spApplySync(plan, prog, r); res.updated.push(`${plan.name}: ${r.base} → ${r.cur}`); errs.forEach(e => res.errors.push(`${plan.name}: ${e}`)); }
+      const sysMoved = !!(r.tr && (r.tr.newlyResolved.length || r.tr.reopened.length || r.tr.fresh.length));
+      const moved = r.cur !== last || r.ms.length || r.acts.length || sysMoved || (plan.health && r.health !== plan.health);
+      if (!moved) {
+        // nothing to write to Active IQ, but keep the local record of which systems stand where
+        if (r.tr && r.tr.changed) { prog.spec.tracking = r.tr.tracking; await _spSaveProg(prog); }
+        continue;
+      }
+      try { const errs = await _spApplySync(plan, prog, r); res.updated.push(`${plan.name}: ${r.base} → ${r.cur}${r.tr && r.tr.newlyResolved.length ? ', ' + r.tr.newlyResolved.length + ' system' + (r.tr.newlyResolved.length !== 1 ? 's' : '') + ' remediated' : ''}`); errs.forEach(e => res.errors.push(`${plan.name}: ${e}`)); }
       catch (e) { res.errors.push(`${plan.name}: ${e.message}`); }
     }
   } catch (e) { res.errors.push(String(e && e.message || e)); }
