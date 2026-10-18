@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.363";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.364";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.364",
+    date: "2026-10-18",
+    title: "Clearer actions and system lists in the documents",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Technical Risks: a finding whose fix is an upgrade with no published fixed release now shows one sentence of explanation and a table (move to at least, Active IQ recommends, outage window needed, systems, now on) instead of one run-on paragraph with the same long wording repeated for each release.",
+          "Several recommended actions for one finding (a different release for different systems) are one line each in every document, with the long wording shortened, instead of one line joined with ' | '. Multi-hop upgrade sequences read '9.9.1 -> 9.12.1, then 9.12.1 -> 9.16.1'.",
+          "Lists of 12 or more system names in a line are cut to 20 with the number left out ('..., and 240 more'), repeated names are dropped and raw node serial numbers are replaced by the system name where it is known. Lines over 2,500 characters in the generated documents fell from 133 to 9.",
+          "Generated documents are checked for wording that does not belong in a customer deliverable.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.363",
     date: "2026-10-18",
@@ -22083,16 +22101,55 @@ function _riskResolution(sys, r) {
   return res;
 }
 // pairs: [{sys, r}] for one distinct finding -> the distinct actions, most systems first, "(now X)" folded into one "systems now on" note
+// The long wording of an upgrade for which NetApp publishes no fixed release, shortened for one-line use:
+// "Upgrade ONTAP to at least 9.16.1P9 (clears every finding that has a published fix; Active IQ recommends 9.15.1P20; outage window needed)".
+function _rrShortAction(t) {
+  const m = /^Upgrade (.+?) to at least (\S+?), the release that clears every finding on this system with a published fix; no fixed release is published for this finding(?:, and Active IQ's recommended release is (\S+?))?( \(disruptive: needs an outage window\))?$/.exec(String(t));
+  if (!m) return t;
+  return `Upgrade ${m[1]} to at least ${m[2]} (clears every finding that has a published fix${m[3] ? '; Active IQ recommends ' + m[3] : ''}${m[4] ? '; outage window needed' : ''})`;
+}
+// Several recommended actions for one finding (a different target release for different systems) are one line each, not one run-on line joined with " | ".
+function _rrJoinActions(arr, mode) {
+  if (!arr || arr.length <= 1) return (arr || [])[0] || '';
+  return mode === 'text' ? arr.map(x => '\n      - ' + x).join('') : '\n\n' + arr.map(x => '- ' + x).join('\n');
+}
 function _rrGroupLines(pairs) {
   const g = new Map();
   (pairs || []).forEach(({ sys, r }) => {
     const x = riskResolution(sys, r); if (!x || !x.summary) return;
-    const text = x.summary.replace(/ \(now [^)]*\)/g, '');
+    const text = _rrShortAction(x.summary.replace(/ \(now [^)]*\)/g, ''));
     let e = g.get(text); if (!e) { e = { text, n: 0, cur: new Set() }; g.set(text, e); }
     e.n++; if (x.current) e.cur.add(x.current);
   });
   const arr = [...g.values()].sort((p, q) => q.n - p.n);
   return arr.map(e => e.text + (arr.length > 1 ? ` (${e.n} system${e.n !== 1 ? 's' : ''})` : '') + (e.cur.size && /^Upgrade/.test(e.text) ? ` [now on ${[...e.cur].slice(0, 4).join(', ')}${e.cur.size > 4 ? ', ...' : ''}]` : ''));
+}
+// The same grouping as _rrGroupLines, with the systems of each line, for a document that shows it as a table.
+function _rrGroupRows(pairs) {
+  const g = new Map();
+  (pairs || []).forEach(({ sys, r, name }) => {
+    const x = riskResolution(sys, r); if (!x || !x.summary) return;
+    const text = x.summary.replace(/ \(now [^)]*\)/g, '');
+    let e = g.get(text); if (!e) { e = { text, names: [], cur: new Set() }; g.set(text, e); }
+    if (name && !e.names.includes(name)) e.names.push(name);
+    if (x.current) e.cur.add(x.current);
+  });
+  return [...g.values()].map(e => ({ ...e, n: e.names.length || 1 })).sort((p, q) => q.n - p.n);
+}
+// "Recommended action" of one issue for a Word document: an upgrade with no published fix for this finding is one explanatory sentence and a table
+// (move to / Active IQ recommends / outage / systems / now on); any other action is a line, or a small table when systems differ.
+function _rrActionBlock(rows) {
+  if (!rows.length) return '';
+  const re = /^Upgrade (.+?) to at least (\S+?), the release that clears every finding on this system with a published fix; no fixed release is published for this finding(?:, and Active IQ's recommended release is (\S+?))?( \(disruptive: needs an outage window\))?$/;
+  const parsed = rows.map(r => ({ r, m: re.exec(r.text) }));
+  const names = r => r.names.slice().sort((x, y) => String(x).localeCompare(String(y), undefined, { numeric: true })).join(', ');
+  const cur = r => [...r.cur].slice(0, 4).join(', ') + (r.cur.size > 4 ? ', ...' : '');
+  if (parsed.every(x => x.m)) {
+    return `**Recommended action:** NetApp publishes no fixed release for this finding. Each system should move to the release that clears every finding on it that has a published fix; Active IQ's own recommended release is shown for comparison.\n\n` +
+      _wdTable(['Move to at least', 'Active IQ recommends', 'Outage window needed', 'Systems', 'Now on'], parsed.map(({ r, m }) => [m[2], m[3] || 'not given', m[4] ? 'Yes' : 'No', names(r) || r.n, cur(r) || '']));
+  }
+  if (rows.length === 1) return `**Recommended action:** ${rows[0].text}\n\n`;
+  return `**Recommended action:**\n\n` + _wdTable(['Action', 'Systems', 'Now on'], rows.map(r => [r.text, names(r) || r.n, cur(r) || '']));
 }
 // findings left out because their advisory affects other products only (Unified Manager ...): one sentence for the documents
 function _rrNaText(systems) {
@@ -24743,7 +24800,7 @@ function enrichSystemTelemetry(s) {
           }
           let mitText = '';
           if (r.remediationPlan && r.remediationPlan.steps && r.remediationPlan.steps.length > 0) {
-            mitText = r.remediationPlan.steps.map(s => s.replace(/^\d+\.\s*/, '')).join(' | ');
+            mitText = r.remediationPlan.steps.map((s, i) => (i + 1) + '. ' + s.replace(/^\d+\.\s*/, '')).join('  ');
           }
           if (!mitText || mitText.length < 10) mitText = r.recommendation || 'Upgrade to recommended OS version.';
           if (mitText.includes('See Security Advisory') || mitText.includes('See the Security Advisory')) {
@@ -26731,7 +26788,7 @@ ${top.map(g => `  - [${g.sev === 'best_practice' ? 'BEST PRACTICE' : g.sev.toUpp
   const more = rest > 0 ? `${rest} more issue${rest !== 1 ? 's' : ''} (lower severity or fewer systems) are not listed here; the complete list is in the Technical Risks report.` : '';
   if (md) {
     let o = `## ${pfx}Configuration & best-practice findings\n\n**Finding:** ${intro.split(' Each issue')[0]}.\n\n`;
-    shown.forEach((g, k) => { o += `### ${k + 1}. [${lab(g.sev)}] ${g.cat}: ${g.desc}\n\n**Finding:** ${g.systems.size} system${g.systems.size !== 1 ? 's' : ''}: ${names(g)}\n\n${g.res && g.res.length ? `**Recommended action:** ${g.res.join(' | ')}\n\n` : ''}${g.fix && g.fix !== g.desc ? `**General guidance (Active IQ):** ${String(g.fix).replace(/\s+/g, ' ').trim()}\n\n` : ''}`; });
+    shown.forEach((g, k) => { o += `### ${k + 1}. [${lab(g.sev)}] ${g.cat}: ${g.desc}\n\n**Finding:** ${g.systems.size} system${g.systems.size !== 1 ? 's' : ''}: ${names(g)}\n\n${g.res && g.res.length ? `**Recommended action:** ${_rrJoinActions(g.res, 'md')}\n\n` : ''}${g.fix && g.fix !== g.desc ? `**General guidance (Active IQ):** ${String(g.fix).replace(/\s+/g, ' ').trim()}\n\n` : ''}`; });
     return o + (more ? more + '\n\n' : '');
   }
   let o = `${pfx}CONFIGURATION & BEST-PRACTICE FINDINGS (NON-CVE) [FINDINGS + GUIDANCE]
@@ -26740,7 +26797,7 @@ FINDING: ${intro}
 `;
   shown.forEach((g, k) => {
     o += `\n► ${k + 1}. [${lab(g.sev)}] ${g.cat}: ${g.desc}
-   FINDING: ${g.systems.size} system${g.systems.size !== 1 ? 's' : ''}: ${names(g)}${g.res && g.res.length ? `\n   ACTION: ${g.res.join(' | ')}` : ''}${g.fix && g.fix !== g.desc ? `\n   GUIDANCE: ${String(g.fix).replace(/\s+/g, ' ').trim()}` : ''}`;
+   FINDING: ${g.systems.size} system${g.systems.size !== 1 ? 's' : ''}: ${names(g)}${g.res && g.res.length ? `\n   ACTION: ${_rrJoinActions(g.res, 'text')}` : ''}${g.fix && g.fix !== g.desc ? `\n   GUIDANCE: ${String(g.fix).replace(/\s+/g, ' ').trim()}` : ''}`;
   });
   return o + (more ? `\n\n${more}` : '') + '\n';
 }
@@ -28436,7 +28493,7 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
     const hops = calculateUpgradePath(u.platform, u.currentVersion || "", u.targetVersion);
     let hopDetails = "";
     if (hops.length > 1) {
-      hopDetails += `\n     [Multi-Hop Upgrade Required: ${hops.map(h => h.from + ' -> ' + h.to).join(' | ')}]`;
+      hopDetails += `\n     [Multi-Hop Upgrade Required: ${hops.map(h => h.from + ' -> ' + h.to).join(', then ')}]`;
     }
     hops.forEach((h, idx) => {
       hopDetails += `\n     * Hop ${idx + 1}: ${h.from} -> ${h.to}`;
@@ -32705,7 +32762,7 @@ OPERATIONAL HEALTH BASELINE:
       solutionProposals += `    Benefit: ${u.benefits || 'Security patches, performance improvements, and new features.'}\n`;
       const hops = u.hops || [];
       if (hops.length > 1) {
-        solutionProposals += `    Multi-hop sequence: ${hops.map(h => h.from + ' -> ' + h.to).join(' | ')}\n`;
+        solutionProposals += `    Multi-hop sequence: ${hops.map(h => h.from + ' -> ' + h.to).join(', then ')}\n`;
       }
       solutionProposals += '\n';
     });
@@ -38784,7 +38841,7 @@ function compileRisksWordMd(systems, scopeTitle) {
   o += _wdTable(['Severity', 'Findings', 'Systems affected'], Object.keys(bySev).sort((x, y) => (rank[x] ?? 4) - (rank[y] ?? 4)).map(k => [cap(k), bySev[k].n, bySev[k].s.size]));
   // distinct issues (same severity, category and description) with the systems they affect
   const issues = new Map();
-  all.forEach(({ sys, r, sysObj }) => { const k = sev(r) + '|' + r.category + '|' + r.description; let g = issues.get(k); if (!g) { g = { r, sys: new Set(), pairs: [] }; issues.set(k, g); } g.sys.add(sys); g.pairs.push({ sys: sysObj, r }); });
+  all.forEach(({ sys, r, sysObj }) => { const k = sev(r) + '|' + r.category + '|' + r.description; let g = issues.get(k); if (!g) { g = { r, sys: new Set(), pairs: [] }; issues.set(k, g); } g.sys.add(sys); g.pairs.push({ sys: sysObj, r, name: sys }); });
   const list = [...issues.values()].sort((x, y) => ((rank[sev(x.r)] ?? 4) - (rank[sev(y.r)] ?? 4)) || (y.sys.size - x.sys.size) || String(x.r.description).localeCompare(String(y.r.description)));
   o += `### Most widespread issues\n\n` + _wdTable(['Severity', 'Category', 'Issue', 'Systems'], list.slice().sort((x, y) => y.sys.size - x.sys.size).slice(0, 15).map(g => [cap(sev(g.r)), g.r.category, g.r.description, g.sys.size]));
   // per-system table
@@ -38807,7 +38864,7 @@ function compileRisksWordMd(systems, scopeTitle) {
     o += `**Severity:** ${cap(sev(r))}  |  **Category:** ${r.category}  |  **Safety classification:** ${String(getRiskSafetyTier(r) || '').toUpperCase()}\n\n`;
     if (String(r.description).length > 110) o += `**Issue:** ${r.description}\n\n`;
     o += `**Affected systems (${names.length}):** ${names.join(', ')}\n\n`;
-    { const _rl = _rrGroupLines([...(g.pairs || [])]); if (_rl.length) o += `**Recommended action:** ${_rl.join(' | ')}\n\n`; }
+    o += _rrActionBlock(_rrGroupRows([...(g.pairs || [])]));
     o += `**Finding (detected on the systems above)**\n\n**Root cause:** ${p && p.cause ? _wdClean(_dfCleanCause(p.cause)) : 'Undetermined'}\n\n**Operations impact:** ${p && p.impact ? _wdClean(p.impact) : 'Undetermined'}\n\n**General guidance (not specific to these systems; verify before applying)**\n\n`;
     const steps = _rrSteps((g.pairs && g.pairs[0] && g.pairs[0].sys) || null, r, p);
     o += `**Remediation steps**\n\n` + steps.map((s, k) => `${k + 1}. ${_wdClean(String(s).replace(/^\d+\.\s*/, ''))}`).join('\n') + '\n\n';
@@ -39263,7 +39320,7 @@ function downloadPlanSection(index) {
     const _rkList = [..._rkGroups.values()].sort((x, y) => _rkBySev(x.r, y.r) || (y.systems.length - x.systems.length));
     const _rkStep = s => String(s).replace(/^\s*\d+[.)]\s*/, '');   // the steps already carry their own numbers
     const _sysByNameR = {}; targetSystems.forEach(s => { _sysByNameR[s.systemName] = s; });
-    const _rkAction = r => _rrGroupLines(allRisks.filter(x => x.description === r.description && x.category === r.category).map(x => ({ sys: _sysByNameR[x.systemName], r: x }))).join(' | ');
+    const _rkAction = r => _rrGroupLines(allRisks.filter(x => x.description === r.description && x.category === r.category).map(x => ({ sys: _sysByNameR[x.systemName], r: x })));
     text = `NETAPP PRIORITIZED TECHNICAL RISKS REPORT
 Scope: ${scopeTitle}
 ${_rrNaText(targetSystems) ? '\n' + _rrNaText(targetSystems) + '\n' : ''}
@@ -39274,7 +39331,7 @@ ${allRisks.length === 0 ? "✓ No technical risk signatures identified across th
 - Systems: ${g.systems.join(', ')}
 - Safety Classification: ${getRiskSafetyTier(r).toUpperCase()}
 - FINDING (detected on these systems): ${r.description}
-${_rkAction(r) ? '- RECOMMENDED ACTION: ' + _rkAction(r) + '\n' : ''}- Root Cause: ${plan ? plan.cause : "Undetermined"}
+${_rkAction(r).length ? '- RECOMMENDED ACTION: ' + _rrJoinActions(_rkAction(r), 'text') + '\n' : ''}- Root Cause: ${plan ? plan.cause : "Undetermined"}
 - Operations Impact: ${plan ? plan.impact : "Undetermined"}
 - GENERAL GUIDANCE (not specific to a system) -- remediation steps:
 ${_rrSteps(_sysByNameR[g.systems[0]] || null, r, plan).map((s, i) => `   ${i + 1}. ${_rkStep(s)}`).join("\n")}
@@ -40890,11 +40947,32 @@ function _domRename(root) {
 })();
 // Wording filter for generated documents (the same rules as tools/guard_compliance.py): ids that do not belong in a deliverable are dropped.
 function _dfCompliance(text) {
-  return String(text).replace(/\s*\(\s*(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\s*\)/g, '').replace(/\s*\b(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\b/g, '').replace(/\s+(?:due to|caused by|see|per)\s*(?=[\n.,;:)\]]|$)/gi, '');
+  return String(text).replace(/[ \t]*[^.\n]*\b(?:support|customer) bulletins?\b[^.\n]*\.?/gi, '').replace(/\s*\(\s*(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\s*\)/g, '').replace(/\s*\b(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\b/g, '').replace(/\s+(?:due to|caused by|see|per)\s*(?=[\n.,;:)\]]|$)/gi, '');
+}
+// Lists of systems written as one line ("Systems: a, b, c, ...") can run to hundreds of names, and some entries are raw serial numbers of nodes
+// that have no name. Wherever a line has a run of 12 or more names (optionally with a model in brackets), serial numbers are replaced by the
+// system's name where it is known, repeated names are dropped, and a run longer than 20 is cut with the number left out ("..., and 240 more").
+const _DF_NAME_TOKEN = '[A-Za-z0-9](?:[\\w./-]*\\w)?(?: \\([^(),]{1,30}\\))?';
+const _DF_NAME_RUN = new RegExp(_DF_NAME_TOKEN + '(?:, ' + _DF_NAME_TOKEN + '){11,}', 'g');
+function _dfTidyLists(text) {
+  let names = null;
+  const nameOf = id => {
+    if (!names) { names = new Map(); (typeof state !== 'undefined' && Array.isArray(state.systems) ? state.systems : []).forEach(x => { const n = x.systemName || x.hostName || x.clusterName; if (x.serialNumber && n && String(n) !== String(x.serialNumber)) names.set(String(x.serialNumber), String(n)); }); }
+    return names.get(id) || id;
+  };
+  return String(text).split('\n').map(line => {
+    if (line.length < 200 || line.startsWith('|')) return line;
+    return line.replace(_DF_NAME_RUN, run => {
+      const seen = new Set(), out = [];
+      run.split(', ').forEach(x => { const n = /^\d{12,}$/.test(x.trim()) ? nameOf(x.trim()) : x.trim(); if (!seen.has(n)) { seen.add(n); out.push(n); } });
+      const MAX = 20, more = out.length - MAX;
+      return more > 0 ? out.slice(0, MAX).join(', ') + `, and ${more} more` : out.join(', ');
+    });
+  }).join('\n');
 }
 function _dfUnbrand(text) {
   if (typeof text !== 'string') return text;
-  let t = _dfMarketingNames(_dfCompliance(text));
+  let t = _dfMarketingNames(_dfTidyLists(_dfCompliance(text)));
   if (!/ARIA|AIQ Advisor|\b(?:this|the) tool\b/.test(t)) return t;
   _DF_UNBRAND.forEach(([re, to]) => { t = t.replace(re, to); });
   return t;

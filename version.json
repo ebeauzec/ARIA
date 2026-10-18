@@ -1,8 +1,8 @@
 {
-  "version": "5.6.363",
+  "version": "5.6.364",
   "major": 5,
   "minor": 6,
-  "patch": 363,
+  "patch": 364,
   "date": "2026-10-18",
-  "notes": "CVE advisories are pointed to instead of repeated, duplicate titles removed, advisory contents grouped by severity"
+  "notes": "Run-on actions become one line each or a table, long system lists are cut, serial numbers resolved to names"
 }

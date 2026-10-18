@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.364 (2026-10-18)
+
+### Fixed
+- Technical Risks: a finding whose fix is an upgrade with no published fixed release now shows one sentence of explanation and a table (move to at least, Active IQ recommends, outage window needed, systems, now on) instead of one run-on paragraph with the same long wording repeated for each release.
+- Several recommended actions for one finding (a different release for different systems) are one line each in every document, with the long wording shortened, instead of one line joined with ' | '. Multi-hop upgrade sequences read '9.9.1 -> 9.12.1, then 9.12.1 -> 9.16.1'.
+- Lists of 12 or more system names in a line are cut to 20 with the number left out ('..., and 240 more'), repeated names are dropped and raw node serial numbers are replaced by the system name where it is known. Lines over 2,500 characters in the generated documents fell from 133 to 9.
+- Generated documents are checked for wording that does not belong in a customer deliverable.
+
 ## 5.6.363 (2026-10-18)
 
 ### Fixed
