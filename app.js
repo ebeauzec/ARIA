@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.392";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.393";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.393",
+    date: "2026-10-18",
+    title: "Document control on the title page",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Word documents: the document control table is on the title page, above the contents, in every deliverable and every Action Planner export. It had been placed last in some documents, because the Word builder sorts sections by topic and the control block matched none.",
+          "The Action Planner Word exports (risks, advisories, OS upgrades, recommendations, support cases, firmware and the generic views) and the advisory email now carry the same document control table.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.392",
     date: "2026-10-18",
@@ -32698,10 +32714,13 @@ const _DF_DOC_PURPOSE = {
   nextsteps: ['Storage operations teams', 'The actions in order, how to change safely, and the review cadence.'],
   logistics: ['The account team and logistics', 'Sites, contacts and the account team, and what is missing.'],
   switches: ['Network administrators', 'Cluster switch firmware and monitoring status, and what to do about it.'],
+  cases: ['Customer storage leads and the account team', 'Open and recent support cases, how long they have been open and who owes the next step.'],
+  firmware: ['Storage administrators', 'Firmware currency of service processors, motherboards, shelves and drives, and what to update.'],
   risks: ['Customer storage teams', 'Every distinct risk Active IQ reports, most severe first, with the corrective action for each.'],
   advisories: ['Security officers and storage teams', 'Every security advisory that applies, most severe first, with the fixed release and the action.'],
   osroadmap: ['Change owners', 'The release each system should move to and the supported route to get there.'],
   recs: ['Customer storage leads', 'NetApp\'s recommendations for the installed base, with their scores.'],
+  email: ['Storage operations team of the customer', 'Two ready-to-send templates: an advisory email and a quarterly review summary.'],
   tickets: ['The change advisory board and operators', 'One change ticket per system or cluster: scope, risk, window, verification and rollback.']
 };
 function _dfTamName(systems) {
@@ -32739,8 +32758,8 @@ function _dfChapterize(text) {
   return n >= 3 ? out.join('\n') : text;
 }
 // The same for the markdown documents: a Document control table before the first chapter, chapters numbered in sequence, the slide tail of the value report.
-function _dfControlMd(kind, scopeTitle, systems) {
-  const d = _DF_DOC_PURPOSE[kind]; if (!d) return '';
+function _dfControlMd(kind, scopeTitle, systems, over) {
+  const d = over || _DF_DOC_PURPOSE[kind]; if (!d) return '';
   const cust = String(scopeTitle || '').replace(/^(Customer|Watchlist|Custom Group|System):\s*/, '').replace(/_/g, ' '), tam = _dfTamName(systems), today = new Date().toISOString().slice(0, 10);
   return ['## Document control', '', '| Item | Detail |', '|---|---|', `| Customer | ${/^all (systems|customers)$/i.test(cust) || /^total portfolio$/i.test(cust) ? 'All customers in scope' : cust} |`, `| Report date | ${today} |`,
     `| Prepared by | NetApp Technical Account Manager${tam ? ' (' + tam + ')' : ''} |`, `| Audience | ${d[0]} |`, `| Purpose | ${d[1]} |`, `| Scope | ${_dfScopeCountText(systems)} |`, `| Data basis | NetApp Active IQ (AutoSupport) data as of ${today} |`, ''].join('\n');
@@ -34421,6 +34440,7 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     riskRemediationBrief = _put(riskRemediationBrief, 'remediation', 'remediation', 'remediation');
     securityBrief = _put(securityBrief, 'security', 'security', 'security');
     salesProposals = _bannerInsert(salesProposals, _ctl('sales'));
+    customerComms = _bannerInsert(customerComms, _ctl('email'));
     sustainabilityReport = _bannerInsert(sustainabilityReport, _ctl('sustainability'));
     implementationPlans = _bannerInsert(implementationPlans, _ctl('runbook'));
     changeTickets = _bannerInsert(changeTickets, _ctl('tickets')); }
@@ -40322,7 +40342,7 @@ function downloadPlanSectionWord(index) {
   let md = _domToMarkdown(clone, 2).trim();
   md = _wdTidyPlanMd(md, index, _scopeSys, scopeTitle);
   if (!md) { alert('This view has no content to export.'); return; }
-  const text = `# ${title}\n\nScope: ${scopeTitle}\nDate Generated: ${new Date().toISOString().split('T')[0]}\n\n${md}\n`;
+  const text = `# ${title}\n\nScope: ${scopeTitle}\nDate Generated: ${new Date().toISOString().split('T')[0]}\n\n${_dfControlMd('planview', scopeTitle, _scopeSys, ['The account team', `The "${title}" view of the Action Planner as it stands on the report date.`])}\n${md}\n`;
   window.__dlScope = scopeTitle.replace(/_/g, ' ');
   triggerFileDownload(_dlFilename(title, scopeTitle.replace(/_/g, ' '), 'md'), text, { format: 'docx' });
 }
@@ -41759,7 +41779,7 @@ function _docxTable(rows, opts) {
 // them under a fixed set of topics, in a fixed order, instead of repeating the document order. First matching topic wins.
 const _DX_TOPICS = [
   ['Actions, plans and handover', /^(system|change ticket)\s*#?\d+\b/i],
-  ['Overview and decisions', /decisions? needed|at a glance|executive summary|^(\d+[a-z]?\.\s*)?summary|account overview|account profile|account team|service summary|per-customer|partner value|value (delivered|report)|health score|scorecard|operational health|baseline|portfolio benchmark|historical trend|risk trend|30-day|60-day|90-day|ownership|primary contact|adoption|benchmark|standards|success team|account &/i],
+  ['Overview and decisions', /^document control$|decisions? needed|at a glance|executive summary|^(\d+[a-z]?\.\s*)?summary|account overview|account profile|account team|service summary|per-customer|partner value|value (delivered|report)|health score|scorecard|operational health|baseline|portfolio benchmark|historical trend|risk trend|30-day|60-day|90-day|ownership|primary contact|adoption|benchmark|standards|success team|account &/i],
   ['References and knowledge base', /reference|knowledge|vendor|documentation|intelligence|troubleshoot|operational (guides|procedures)|enrichment|3rd-party|integration|certified|coverage by|supporting evidence|kb refs|\(\d+ documents?\)/i],
   ['Data protection and recovery', /data protection|disaster|replication|snapmirror|metrocluster|backup|recovery|immutab|ilm|dr (posture|coverage|health)|\bdr\b/i],
   ['Lifecycle, firmware and upgrades', /lifecycle|upgrade|firmware|version|end.of|refresh|tech refresh|roadmap|timeline|os &|switch|safety classification|change (control|safety)|drive inventory|adapter|interoperab|compatib|\bimt\b|eoa|eos/i],
@@ -42243,6 +42263,10 @@ function _dxRender(doc) {
   x += _dxP('Title', _dxRun(doc.title || 'Report'));
   x += _dxP('Subtitle', _dxRun((doc.customer ? doc.customer + '   \u00b7   ' : '') + doc.date));
   doc.meta.forEach(m => { x += _dxP('Meta', _dxRun(m)); });
+  // The document control table belongs on the title page, above the contents: it is lifted out of the body (heading and table) and set here.
+  { const i = B.findIndex(b => b.t === 'h' && /^document control$/i.test(String(_dxHeadText(b.text) || '').trim()));
+    if (i >= 0) { let j = i + 1; while (j < B.length && B[j].t === 'table') j++; const part = B.slice(i + 1, j);
+      if (part.length) { x += _dxP('SubLabel', _dxRun('Document control')); part.forEach(t => { x += _docxTable(t.rows, t); }); B.splice(i, j - i); } } }
   // Table of contents arranged by subject: topic groups in a fixed order, each listing its sections in document order as links to bookmarks on the
   // headings, with a page-number field (Word fills it in when it updates fields). It is a list, not a Word TOC field, because updating a TOC field
   // would rebuild it in document order and lose the grouping. Numbered [SEVERITY] issues and decorative sub-list headings are left out.
@@ -50959,7 +50983,7 @@ window.addEventListener('load', () => {
 
 // Markdown documents built by their own functions: document control first, chapters numbered in sequence.
 (function () {
-  [['compileExecutiveSummaryMd', 'execsummary'], ['compileNextStepsMd', 'nextsteps'], ['compileLogisticsMd', 'logistics'], ['compileSwitchesMd', 'switches'], ['compileConfigReviewMd', 'configreview']].forEach(([name, kind]) => {
+  [['compileExecutiveSummaryMd', 'execsummary'], ['compileNextStepsMd', 'nextsteps'], ['compileLogisticsMd', 'logistics'], ['compileSwitchesMd', 'switches'], ['compileConfigReviewMd', 'configreview'], ['compileUpgradesWordMd', 'osroadmap'], ['compileCasesWordMd', 'cases'], ['compileRecommendationsWordMd', 'recs'], ['compileRisksWordMd', 'risks'], ['compileAdvisoriesWordMd', 'advisories'], ['compileFirmwareWordMd', 'firmware']].forEach(([name, kind]) => {
     const f = globalThis[name]; if (typeof f !== 'function') return;
     globalThis[name] = function (systems, scopeTitle, ...rest) {
       const out = f.call(this, systems, scopeTitle, ...rest);

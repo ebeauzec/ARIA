@@ -61,7 +61,12 @@ try:
                     lv = {k: hs.count(k) for k in sorted(set(hs))}
                     xml = zipfile.ZipFile(io.BytesIO(raw)).read('word/document.xml').decode('utf-8', 'ignore')
                     toc = 'TOC' in xml
-                    print(f'{label:26s} OK {len(raw)//1024:>5} kB  paragraphs={len(d.paragraphs)} tables={len(d.tables)} headings={lv} toc={toc}')
+                    heads = [p.text for p in d.paragraphs if p.style.name.startswith('Heading 1')]
+                    texts = [p.text.strip().lower() for p in d.paragraphs]
+                    ci = texts.index('document control') if 'document control' in texts else -1
+                    stop = min([i for i, p in enumerate(d.paragraphs) if p.style.name.startswith('Heading') or p.style.name == 'TOC Heading'] or [10 ** 6])
+                    first = 'no-control' if ci < 0 else ('control-on-title-page' if ci < stop else 'control-in-body')
+                    print(f'{label:26s} OK {len(raw)//1024:>5} kB  paragraphs={len(d.paragraphs)} tables={len(d.tables)} headings={lv} toc={toc} {first}')
                 except Exception as e:
                     print(f'{label:26s} INVALID {e}')
         print('page errors', errs[:3])

@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.393 (2026-10-18)
+
+### Fixed
+- Word documents: the document control table is on the title page, above the contents, in every deliverable and every Action Planner export. It had been placed last in some documents, because the Word builder sorts sections by topic and the control block matched none.
+- The Action Planner Word exports (risks, advisories, OS upgrades, recommendations, support cases, firmware and the generic views) and the advisory email now carry the same document control table.
+
 ## 5.6.392 (2026-10-18)
 
 ### Added
