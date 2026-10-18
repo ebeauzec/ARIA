@@ -1,8 +1,8 @@
 {
-  "version": "5.6.368",
+  "version": "5.6.369",
   "major": 5,
   "minor": 6,
-  "patch": 368,
+  "patch": 369,
   "date": "2026-10-18",
-  "notes": "Trend, health, coverage, power and availability charts; colour for good and bad values in tables and text"
+  "notes": "Runway by months and days, capacity by site, grid and system, with red, amber and green bands"
 }

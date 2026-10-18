@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.368";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.369";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.369",
+    date: "2026-10-18",
+    title: "Capacity runway charts",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Capacity runway charts in the Word documents: aggregates grouped by months until full (3 or less, 4 to 6, 7 to 12, 13 to 24, more than 24) with the ten closest to full and how full they are, capacity runway in days by customer, capacity by StorageGRID site (used and usable left), capacity used by grid, and the systems closest to their maximum capacity. Red, amber and green show how soon capacity runs out.",
+          "Bar charts leave room for their longest value label, and the totals of stacked bars are rounded.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.368",
     date: "2026-10-18",
@@ -40750,8 +40766,9 @@ function _dxBarChart(title, items) {
   const W = 640, row = 28, top = 38, h = top + items.length * row + 10, labW = 190, max = Math.max(...items.map(i => i.value), 1);
   return _dxCanvasPng(W, h, (g) => {
     g.font = 'bold 14px Calibri, Arial, sans-serif'; g.fillStyle = '#2A4D82'; g.textBaseline = 'middle'; g.fillText(title, 4, 18);
+    g.font = 'bold 13px Calibri, Arial, sans-serif'; const avail = Math.max(120, W - labW - 22 - Math.max(...items.map(i => g.measureText(String(i.text != null ? i.text : i.value)).width)));
     items.forEach((it, k) => {
-      const y = top + k * row, bw = Math.max(2, (W - labW - 70) * it.value / max);
+      const y = top + k * row, bw = Math.max(2, avail * it.value / max);
       g.font = '13px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.textAlign = 'right';
       const lab = _dxFit(g, it.label, labW - 14);
       g.fillText(lab, labW - 8, y + row / 2 - 2);
@@ -40773,7 +40790,7 @@ function _dxStackChart(title, items, legend) {
       const lab = _dxFit(g, it.label, labW - 14);
       g.fillText(lab, labW - 8, y + row / 2 - 2);
       it.parts.forEach(p => { const bw = (W - labW - 50) * p.value / max; if (bw > 0) { g.fillStyle = p.color; g.fillRect(x, y + 4, bw, row - 10); x += bw; } });
-      g.textAlign = 'left'; g.font = 'bold 12px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillText(String(it.parts.reduce((a, p) => a + p.value, 0)), x + 6, y + row / 2 - 2);
+      g.textAlign = 'left'; g.font = 'bold 12px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillText(String(Math.round(it.parts.reduce((a, p) => a + p.value, 0) * 10) / 10), x + 6, y + row / 2 - 2);
     });
     g.textAlign = 'left';
   });
@@ -40839,6 +40856,7 @@ function _dxLineChart(title, labels, values, unit) {
     g.textAlign = 'left';
   });
 }
+function _dxRunwayColor(m) { return m <= 3 ? '#B91C1C' : m <= 6 ? '#EA580C' : m <= 12 ? '#CA8A04' : '#15803D'; }   // months until full
 function _dxRag(v, good, warn) { return v >= good ? '#15803D' : v >= warn ? '#CA8A04' : '#B91C1C'; }   // 0-100 scores: green, amber, red
 // the chart a table asks for, or null: { img, title }
 function _dxChartFor(rows) {
@@ -40898,6 +40916,37 @@ function _dxChartFor(rows) {
     if (/^system/.test(lc[0]) && (col('power (w)') > 0 || col('forecast power') > 0) && body.length >= 3) {
       const k = col('power (w)') > 0 ? col('power (w)') : col('forecast power'), items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(r[k]), color: '#3D6BB3' })).filter(i => i.value != null).sort((x, y) => y.value - x.value).slice(0, 10);
       if (items.length >= 3) return { img: _dxBarChart('Highest power by system (' + (head[k].match(/\(([^)]+)\)/) || [, 'as reported'])[1] + ')', items), title: 'Power by system' };
+    }
+    // capacity runway: months until an aggregate is full, in a few bands, and the aggregates closest to full
+    if (/^system/.test(lc[0]) && col('months to full') > 0 && col('used now') > 0 && body.length >= 3) {
+      const km = col('months to full'), ku = col('used now'), agg = col('aggregate');
+      const rowsR = body.map(r => ({ sys: _dxCellText(r[0]), agg: agg > 0 ? _dxCellText(r[agg]) : '', used: _dxNum(r[ku]), months: _dxNum(r[km]) })).filter(r => r.months != null);
+      if (rowsR.length >= 3) {
+        const bands = [['3 months or less', 0, 3, '#B91C1C'], ['4 to 6 months', 4, 6, '#EA580C'], ['7 to 12 months', 7, 12, '#CA8A04'], ['13 to 24 months', 13, 24, '#3D6BB3'], ['More than 24 months', 25, 1e9, '#15803D']];
+        const items = bands.map(b => ({ label: b[0], value: rowsR.filter(r => r.months >= b[1] && r.months <= b[2]).length, color: b[3] }));
+        const near = rowsR.slice().sort((x, y) => x.months - y.months || (y.used || 0) - (x.used || 0)).slice(0, 10).map(r => ({ label: r.sys + (r.agg ? ' / ' + r.agg : ''), value: r.used || 0, text: (r.used != null ? r.used + '% used, ' : '') + r.months + ' mo', color: _dxRunwayColor(r.months) }));
+        return { img: _dxBarChart('Capacity runway: aggregates by months until full (' + rowsR.length + ' aggregates)', items), title: 'Capacity runway',
+          also: near.length >= 3 ? { img: _dxBarChart('Aggregates closest to full (bar = used now, label = months left)', near), title: 'Aggregates closest to full' } : null };
+      }
+    }
+    // runway in days per customer: Customer | ... | Runway (1737d)
+    if (/^customer/.test(lc[0]) && col('runway') > 0 && body.length >= 2) {
+      const k = col('runway'), items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(_dxCellText(r[k]).replace(/\s*d(ays)?$/i, '')) })).filter(i => i.value != null && i.value < 9999).sort((x, y) => x.value - y.value).slice(0, 12).map(i => ({ ...i, text: i.value + ' days', color: i.value < 90 ? '#B91C1C' : i.value < 365 ? '#CA8A04' : '#15803D' }));
+      if (items.length >= 2) return { img: _dxBarChart('Capacity runway by customer (days)', items), title: 'Capacity runway by customer' };
+    }
+    // capacity by StorageGRID site: used and usable left
+    if (lc[0] === 'grid' && lc[1] === 'site' && col('used') > 0 && col('usable left') > 0 && col('used %') > 0 && body.length >= 2) {
+      const ku = col('used'), kl = col('usable left'), kp = col('used %');
+      const items = body.map(r => ({ label: _dxCellText(r[0]) + ' ' + _dxCellText(r[1]), pct: _dxNum(r[kp]), parts: [{ value: _dxNum(r[ku]) || 0, color: '#3D6BB3' }, { value: _dxNum(r[kl]) || 0, color: '#C9D3E3' }] })).filter(i => i.pct != null).sort((x, y) => y.pct - x.pct).slice(0, 12);
+      items.forEach(i => { i.parts[0].color = i.pct >= 85 ? '#B91C1C' : i.pct >= 70 ? '#CA8A04' : '#3D6BB3'; });
+      if (items.length >= 2) return { img: _dxStackChart('Capacity by site, TB (fullest first)', items, [{ name: 'Used', color: '#3D6BB3' }, { name: 'Used (70% or more)', color: '#CA8A04' }, { name: 'Used (85% or more)', color: '#B91C1C' }, { name: 'Usable left', color: '#C9D3E3' }]), title: 'Capacity by site' };
+    }
+    // used share: a grid inventory with Used %, or systems with Used of Max %
+    { const kp = col('used %') > 0 ? col('used %') : col('used of max %');
+      if (kp > 0 && body.length >= 3 && (lc[0] === 'grid' || /^system/.test(lc[0]))) {
+        const items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(r[kp]) })).filter(i => i.value != null).sort((x, y) => y.value - x.value).slice(0, 12).map(i => ({ ...i, text: i.value + '%', color: i.value >= 85 ? '#B91C1C' : i.value >= 70 ? '#CA8A04' : '#3D6BB3' }));
+        if (items.length >= 3) return { img: _dxBarChart(lc[0] === 'grid' ? 'Capacity used by grid (%)' : 'Systems closest to their maximum capacity (% used)', items), title: 'Capacity used' };
+      }
     }
     // availability by month
     if (lc[0] === 'month' && col('availability') > 0 && body.length >= 3) {
@@ -40984,7 +41033,7 @@ function _dxRender(doc) {
       case 'h': x += _dxP('Heading' + b.lvl, b._toc && b._tocId ? `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TC "${_xe(_dxTocText(b, _tocFlat).replace(/"/g, "'"))}" \\f ${b._tocId} \\l 2 </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:bookmarkStart w:id="${b._toc}" w:name="_Toc${100000 + b._toc}"/>${_dxRun(_dxHeadText(b.text))}<w:bookmarkEnd w:id="${b._toc}"/>` : _dxRun(_dxHeadText(b.text)), { brk: (b.brk && !firstBrk) || (_paged && b.lvl === 1 && _h1Seen > 0 && !b.brk && _secLen.get(b) >= 6000 && _prevLen >= 2500), keepNext: true }); if (b.brk) firstBrk = false;
         if (b.lvl === 1) { _h1Seen++; _prevLen = _secLen.get(b) || 0; if (doc._toc && _h1All.length >= 5) x += `<w:p><w:pPr><w:pStyle w:val="BackLink"/></w:pPr><w:hyperlink w:anchor="_Contents" w:history="1">${_dxRun('Back to contents', { color: _DX.GREY, sz: 16 })}</w:hyperlink></w:p>`; }
         break;
-      case 'table': { const ch = _dxChartFor(b.rows); x += _dxImageP(ch) + (ch && ch.only ? '' : _docxTable(b.rows, b)); break; }
+      case 'table': { const ch = _dxChartFor(b.rows); x += _dxImageP(ch) + (ch && ch.also ? _dxImageP(ch.also) : '') + (ch && ch.only ? '' : _docxTable(b.rows, b)); break; }
       case 'fix': {   // one card per corrective action: a navy title bar, then a label / detail row per field
         if (!(b.rows || []).length) {   // a one-line item has no fields to put under a banner: a numbered paragraph, severity first
           x += _dxP('NumItem', _dxRun((b.n || '') + '.', { b: 1, color: _DX.ACC }) + '<w:r><w:tab/></w:r>' + (b.sev ? _dxRun(b.sev + '  ', { b: 1, color: _DX.NAVY, sz: 17 }) : '') + _docxRuns((b.label ? b.label + '  \u00b7  ' : '') + b.title));

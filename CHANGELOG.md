@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.369 (2026-10-18)
+
+### Added
+- Capacity runway charts in the Word documents: aggregates grouped by months until full (3 or less, 4 to 6, 7 to 12, 13 to 24, more than 24) with the ten closest to full and how full they are, capacity runway in days by customer, capacity by StorageGRID site (used and usable left), capacity used by grid, and the systems closest to their maximum capacity. Red, amber and green show how soon capacity runs out.
+- Bar charts leave room for their longest value label, and the totals of stacked bars are rounded.
+
 ## 5.6.368 (2026-10-18)
 
 ### Added
