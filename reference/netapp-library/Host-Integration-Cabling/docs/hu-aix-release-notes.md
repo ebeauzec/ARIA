@@ -28,9 +28,9 @@ AIX Host Utilities 6.1 includes support for the memory fault issue that occurred
 | Bug ID | Affects version | Title | Description |
 | --- | --- | --- | --- |
 | N/A | 7.0 | SCSI UNMAP support for ONTAP iSCSI LUNs | AIX Host Utilities 7.0 only supports the SCSI UNMAP feature for FC devices. SCSI UNMAP support for iSCSI devices are not included in this release. |
-| 1069147 |  | AIX HU Sanlun reports incorrect HBA speed | Instances of sanlun displaying incorrect HBA speeds are reported while running the `sanlun fcp show adapter –v` command. The `sanlun fcp show adapter –v` command displays the HBA cards information, such as supported and negotiated speeds for the adapters. This seems to be a reporting issue only. To identify the actual speed, use the `fcstat fcsx` command. |
+| 1069147 (https://mysupport.netapp.com/site/bugs-online/product/HOSTUTILITIES/BURT/1069147) |  | AIX HU Sanlun reports incorrect HBA speed | Instances of sanlun displaying incorrect HBA speeds are reported while running the `sanlun fcp show adapter –v` command. The `sanlun fcp show adapter –v` command displays the HBA cards information, such as supported and negotiated speeds for the adapters. This seems to be a reporting issue only. To identify the actual speed, use the `fcstat fcsx` command. |
 
-NetApp Bugs Online provides complete information for most known issues, including suggested workarounds where possible. Some keyword combinations and bug types that you might want to use include the following:
+NetApp Bugs Online (https://mysupport.netapp.com/site/) provides complete information for most known issues, including suggested workarounds where possible. Some keyword combinations and bug types that you might want to use include the following:
 
 - FCP General: Displays FC and HBA bugs that are not associated with a specific host.
 - FCP - AIX

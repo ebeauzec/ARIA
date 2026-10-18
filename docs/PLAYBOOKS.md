@@ -15,7 +15,9 @@ ARIA never writes a procedure itself and never fetches one at run time; it runs 
 
 ### Only public information
 
-A procedure may cite and quote only pages that anyone can open without an account (docs.netapp.com, kb.netapp.com, security.netapp.com and the like). Nothing from NetApp's customer-only areas goes into a procedure, a document, the library or a commit message: no bulletin, customer-notice or engineering-change ids, no links into the support portal, no wording that points to customer-only content. `tools/guard_compliance.py` holds the rules; `validate()` refuses a procedure that breaks them, the commit and push checks (`tools/guard_sensitive.py`) stop any file or commit message that does, the library sync removes such links, and every generated document drops the ids. Where a finding itself carries such a reference, the procedure says "read the corrective action in the finding".
+A procedure may cite and quote only pages that anyone can open without an account (docs.netapp.com, kb.netapp.com, security.netapp.com and the like). Nothing from NetApp's customer-only areas goes into a procedure, a document, the library or a commit message: no bulletin, customer-notice or engineering-change ids, no links to unpublished pages, no wording that points to customer-only content. `tools/guard_compliance.py` holds the rules; `validate()` refuses a procedure that breaks them, the commit and push checks (`tools/guard_sensitive.py`) stop any file or commit message that does, the library sync removes such links, and every generated document drops the ids. Where a finding itself carries such a reference, the procedure says "read the corrective action in the finding".
+
+**Links to other NetApp sites**: allowed only when NetApp's own public documentation (docs.netapp.com or kb.netapp.com) publishes that exact address. `tools/public_portal_links.json` lists them; `python tools/dev/verify_portal_links.py` re-checks them (the maintenance routine does so weekly) and `--discover` finds new ones.
 
 ## Adding one
 

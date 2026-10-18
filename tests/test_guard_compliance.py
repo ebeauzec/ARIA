@@ -1,5 +1,7 @@
 """tools/guard_compliance.py: nothing from NetApp's customer-only areas may be shipped. No network, no repository needed."""
+import json
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -22,9 +24,12 @@ class RuleTests(unittest.TestCase):
     def test_links_and_wording_of_customer_only_areas(self):
         self.assertIn('NetApp customer-bulletin link', kinds('https://kb.netapp.com/' + 'Support_' + 'Bulletins/x'))
         self.assertIn('NetApp link that is not published', kinds('https://mysupport.netapp.com/site/article?id=1'))
-        self.assertIn('NetApp link that is not published', kinds('Download it from https://mysupport.netapp.com/site/downloads'))
-        self.assertIn('NetApp link that is not published', kinds('Portal: mysupport.netapp.com'))
-        self.assertEqual(gc.strip_gated_links('See [the downloads](https://mysupport.netapp.com/site/downloads) now and https://mysupport.netapp.com/ later.').strip(), 'See the downloads now and later.')
+        self.assertIn('NetApp link that is not published', kinds('Download it from https://mysupport.netapp.com/site/downloads/firmware/disk'))
+        self.assertEqual(kinds('Download it from https://mysupport.netapp.com/site/downloads'), set())      # NetApp publishes this address itself
+        self.assertEqual(kinds('Download it from http://mysupport.netapp.com/site/downloads/.'), set())
+        self.assertIn('NetApp link that is not published', kinds('Portal: mysupport.netapp.com/site/downloads/firmware/disk'))
+        self.assertEqual(gc.strip_gated_links('See [the disk page](https://mysupport.netapp.com/site/downloads/firmware/disk) now, [downloads](https://mysupport.netapp.com/site/downloads) and https://mysupport.netapp.com/site/downloads/firmware/disk-shelf-firmware later.').strip(),
+                         'See the disk page now, [downloads](https://mysupport.netapp.com/site/downloads) and later.')
         self.assertIn('NetApp customer-only wording', kinds('Read the ' + 'support ' + 'bulletin first'))
         self.assertIn('content behind a sign-in', kinds('It needs a ' + 'NetApp Support sign-in'))
         self.assertIn('content behind a sign-in', kinds('a support article that needs a sign-in'))
@@ -60,6 +65,24 @@ class PlaybookTests(unittest.TestCase):
         self.assertTrue(pb.validate(gated))
         text = dict(base, steps=['1. Read the ' + 'support ' + 'bulletin', '2. b', '3. c'])
         self.assertTrue(any('customer-only' in m for m in pb.validate(text)))
+
+
+class PortalListTests(unittest.TestCase):
+    def test_every_allowed_address_is_published_on_a_public_netapp_page(self):
+        with open(gc.PORTAL_FILE, encoding='utf-8') as fh:
+            links = json.load(fh)['links']
+        self.assertGreater(len(links), 5)
+        for e in links:
+            self.assertTrue(e['citedBy'], e['url'])
+            for page in e['citedBy']:
+                self.assertIn(page.split('/')[2], ('docs.netapp.com', 'kb.netapp.com'), e['url'])
+            self.assertEqual([k for k, _ in gc.scan_line(e['url']) if k != gc.PORTAL_KIND], [], e['url'])   # no bulletin, notice or change id in it
+
+    def test_the_list_in_app_js_is_the_list_in_the_json(self):
+        with open(os.path.join(ROOT, 'app.js'), encoding='utf-8') as fh:
+            m = re.search(r'const _PORTAL_OK = new Set\((\[.*?\])\);', fh.read())
+        self.assertTrue(m, '_PORTAL_OK not found in app.js')
+        self.assertEqual(sorted(json.loads(m.group(1))), sorted(gc.portal_allowed()))
 
 
 class RepositoryTests(unittest.TestCase):

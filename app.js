@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.377";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.378";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.378",
+    date: "2026-10-18",
+    title: "Verified link list",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Reference links: a list of verified NetApp addresses, used when links are placed in steps and documents, with a checker tool in tools/dev that the maintenance routine runs weekly.",
+          "Download steps use the verified addresses; other steps point to NetApp's public documentation.",
+          "The checker tool re-checks the list against NetApp's public pages; --discover adds new addresses.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.377",
     date: "2026-10-18",
@@ -17011,6 +17028,7 @@ function openRemediationModal(riskId) {
 
     // Software / Firmware upgrade
     if (cat.includes('software') || cat.includes('firmware') || desc.includes('upgrade') || desc.includes('version')) {
+      links.push({ label: '⬇ NetApp Software Downloads', url: 'https://mysupport.netapp.com/site/downloads' });
       links.push({ label: '✅ IMT Compatibility Matrix', url: 'https://imt.netapp.com/matrix/' });
       links.push({ label: '📖 ONTAP Upgrade Guide', url: 'https://docs.netapp.com/us-en/ontap/upgrade/index.html' });
     }
@@ -17774,6 +17792,9 @@ function renderTAMTab() {
 
     const fixedLink = b.fixedIn
       ? `<div style="font-size:0.7rem;color:var(--status-normal);margin-top:4px;">Fixed in: <strong>${b.fixedIn}</strong> &nbsp;
+           <a href="https://mysupport.netapp.com/site/downloads" target="_blank"
+              style="color:var(--status-normal);text-decoration:underline;font-size:0.65rem;"
+              onclick="window.open(this.href,'_blank');return false;">⬇ Download</a>
          </div>`
       : '';
 
@@ -25763,7 +25784,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       impact = "Exposure to known CVEs, missing S3 compatibility improvements, and unsupported ILM policy features.";
       steps  = [
         "1. Log in to the Primary Admin Node web interface.",
-        "2. Download the StorageGRID upgrade package (.upgrade) from NetApp's software and firmware download pages",
+        "2. Download the StorageGRID upgrade package (.upgrade) from NetApp Downloads: https://mysupport.netapp.com/site/downloads",
         "3. Navigate to MAINTENANCE > System > Software Update.",
         "4. Upload the upgrade package and the current Recovery Package (.zip) — both files are required.",
         "5. Click 'Apply' and monitor the upgrade progress via MAINTENANCE > Tasks > Grid Tasks.",
@@ -25821,7 +25842,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       cause  = "SANtricity OS or NVSRAM version is below the recommended baseline.";
       impact = "Exposure to resolved controller firmware bugs, potential I/O instability, and missing drive qualification updates.";
       steps  = [
-        "1. Download SANtricity OS firmware package (.dlp) and NVSRAM file from NetApp's software and firmware download pages",
+        "1. Download SANtricity OS firmware package (.dlp) and NVSRAM file from NetApp Downloads: https://mysupport.netapp.com/site/downloads",
         "2. Log in to SANtricity System Manager (https://<controller-IP>).",
         "3. Navigate to Support > Upgrade Center > SANtricity OS Software.",
         "4. Upload both the SANtricity OS .dlp file AND the NVSRAM .nvm file — both are required for a complete upgrade.",
@@ -25959,7 +25980,7 @@ function generateDynamicRemediationPlan(risk, sys) {
     impact = "Outdated NIC/HBA firmware may contain link stability bugs, poor error recovery, or lack support for required host-side features (e.g. NVMe-oF, RDMA).";
     steps  = [
       "1. Identify adapter model and current firmware: 'network device-discovery show' and 'system node hardware show'.",
-      "2. Download the qualified firmware version for your adapter from NetApp's software and firmware download pages",
+      "2. Download the qualified firmware version for your adapter from NetApp Downloads: https://mysupport.netapp.com/site/downloads",
       "3. Verify adapter firmware version compatibility in the IMT: https://imt.netapp.com/matrix/",
       "4. For Qlogic/Marvell FC HBAs: use the vendor's qaucli or qlxdump utility for firmware updates.",
       "5. For Broadcom/Emulex FC HBAs: use elxmgmt or OneCommand Manager.",
@@ -26097,7 +26118,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       steps  = [
         "1. Identify switch model and current firmware: ONTAP 'network switch show' or direct switch console.",
         "2. Verify qualified firmware version in NetApp IMT: https://imt.netapp.com/matrix/",
-        "3. Download qualified firmware from the vendor portal or NetApp's software and firmware download pages",
+        "3. Download qualified firmware from the vendor portal or NetApp Downloads: https://mysupport.netapp.com/site/downloads",
         "4. Follow vendor-specific upgrade procedure for your switch model.",
         "5. Perform rolling upgrade (one switch at a time) to maintain ONTAP cluster ISL redundancy.",
         "6. Verify ONTAP cluster health after each switch upgrade: 'cluster show' and 'network port show -ipspace cluster'"
@@ -26341,7 +26362,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       steps  = [
         "1. AFX minimum supported ONTAP version: 9.17.1. Target: 9.19.1 for full feature set.",
         "2. ONTAP 9.19.1 adds global deduplication across the entire SAZ (enabled by default), intelligent video prefetching, and per-SVM System Manager dashboards.",
-        "3. Download ONTAP 9.17.1 or later from NetApp's software and firmware download pages",
+        "3. Download ONTAP 9.17.1 or later from NetApp Downloads: https://mysupport.netapp.com/site/products/all/details/ontap9/downloads-tab",
         "4. Validate upgrade with: 'cluster image validate -version <target>'",
         "5. Run NDU upgrade: 'cluster image update -version <target>'",
         "6. Verify AFX-specific cluster switches (Cisco 9332D-GX2B or 9364D-GX2A) are running qualified firmware BEFORE upgrading ONTAP.",
@@ -26617,7 +26638,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       // Upgrade execution
       "UPGRADE EXECUTION:",
       isMultiHop ? `9. This is a MULTI-HOP UPGRADE (${sys.upgrades.hops.length} hops required): complete each intermediate hop fully before proceeding to the next.` : "",
-      `9. Download ONTAP ${targetVer} image from NetApp's software and firmware download pages`,
+      `9. Download ONTAP ${targetVer} image from NetApp Downloads: https://mysupport.netapp.com/site/products/all/details/ontap9/downloads-tab`,
       `10. Review Upgrade Advisor recommendations: https://activeiq.netapp.com (sign in with NSS credentials)`,
       `11. Validate upgrade: 'cluster image validate -version ${targetVer}' — fix any blocking items before proceeding.`,
       `12. Run NDU: 'cluster image update -version ${targetVer} -noconfirm'`,
@@ -33249,7 +33270,7 @@ ${_platformFamily(sys) === 'eseries' ? 'SANtricity' : _platformFamily(sys) === '
         }
         implementationPlans += `  Doc: ${h.docLink}\n`;
       } else {
-        implementationPlans += `  Download the upgrade package from NetApp's software and firmware download pages\n`;
+        implementationPlans += `  Download the upgrade package from NetApp Downloads: https://mysupport.netapp.com/site/downloads\n`;
         if (_platformFamily(sys) === 'ontap') implementationPlans += `  Follow: https://docs.netapp.com/us-en/ontap/upgrade/index.html\n`;
       }
     }
@@ -41808,9 +41829,12 @@ function _domRename(root) {
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
 // Wording filter for generated documents (the same rules as tools/guard_compliance.py): ids that do not belong in a deliverable are dropped.
+// Verified NetApp addresses (tools/public_portal_links.json; a test keeps the two equal).
+const _PORTAL_OK = new Set(["mysupport.netapp.com", "mysupport.netapp.com/NOW/download/tools/tape_config", "mysupport.netapp.com/documentation/docweb/index.html?productID=63368&language=en-US", "mysupport.netapp.com/documentation/docweb/index.html?productID=63593&language=en-US", "mysupport.netapp.com/documentation/docweb/index.html?productID=63945&language=en-US", "mysupport.netapp.com/documentation/docweb/index.html?productID=63946&language=en-US", "mysupport.netapp.com/documentation/productlibrary/index.html?archive=true&language=en&productID=61343", "mysupport.netapp.com/documentation/productlibrary/index.html?productID=61023", "mysupport.netapp.com/documentation/productlibrary/index.html?productID=62286", "mysupport.netapp.com/documentation/productlibrary/index.html?productID=62293", "mysupport.netapp.com/documentation/productlibrary/index.html?productID=62791", "mysupport.netapp.com/documentation/productlibrary/index.html?productID=63064", "mysupport.netapp.com/documentation/productlibrary/index.html?productID=63792", "mysupport.netapp.com/eservice/assistant", "mysupport.netapp.com/eservice/public/now.do", "mysupport.netapp.com/eservice/registerSNoAction.do?moduleName=RegisterMyProduct", "mysupport.netapp.com/info/eoa/df_eoa_category_page.html?category=Platforms", "mysupport.netapp.com/matrix", "mysupport.netapp.com/matrix/#welcome", "mysupport.netapp.com/site", "mysupport.netapp.com/site/bugs-online/product", "mysupport.netapp.com/site/bugs-online/product/HOSTUTILITIES/1508554", "mysupport.netapp.com/site/bugs-online/product/HOSTUTILITIES/BURT/1069147", "mysupport.netapp.com/site/bugs-online/product/HOSTUTILITIES/BURT/1385189", "mysupport.netapp.com/site/downloads", "mysupport.netapp.com/site/info/cisco-ethernet-switch", "mysupport.netapp.com/site/info/cli-comparison", "mysupport.netapp.com/site/info/neighborhood", "mysupport.netapp.com/site/info/netapp-cluster-switch", "mysupport.netapp.com/site/info/policies-and-offerings", "mysupport.netapp.com/site/info/version-support", "mysupport.netapp.com/site/info/version-support#ontap_svst", "mysupport.netapp.com/site/products/all/details/5d9f1107e01d9c0001ee50f6/guideme-tab", "mysupport.netapp.com/site/products/all/details/atto-fibrebridge/downloads-tab", "mysupport.netapp.com/site/products/all/details/element-software/guideme-tab", "mysupport.netapp.com/site/products/all/details/elementsra/downloads-tab", "mysupport.netapp.com/site/products/all/details/metrocluster-rcf/docsandkb-tab", "mysupport.netapp.com/site/products/all/details/netapp-console/downloads-tab/download/61906/4.4.0/downloads", "mysupport.netapp.com/site/products/all/details/netapp-xcp/downloads-tab", "mysupport.netapp.com/site/products/all/details/netapphci-solidfire-elementsoftware/tools-tab", "mysupport.netapp.com/site/products/all/details/ontap9/downloads-tab", "mysupport.netapp.com/site/products/all/details/otv/downloads-tab", "mysupport.netapp.com/site/products/all/details/otv10/downloads-tab", "mysupport.netapp.com/site/products/all/details/solidfire-vro/downloads-tab", "mysupport.netapp.com/site/products/all/details/solidfire-vss-provider/downloads-tab", "mysupport.netapp.com/site/tools/tool-eula/activeiq-configadvisor", "mysupport.netapp.com/site/tools/tool-eula/aiqum-mib", "mysupport.netapp.com/site/tools/tool-eula/elem-cli", "mysupport.netapp.com/site/tools/tool-eula/elem-powershell-tools"]);
+const _portalNorm = u => { const t = String(u).trim().replace(/^https?:\/\//i, '').replace(/[\/.]+$/, ''), i = t.indexOf('/'); return (i < 0 ? t : t.slice(0, i)).toLowerCase() + (i < 0 ? '' : t.slice(i)); };
 function _dfCompliance(text) {
-  // links into the support portal go, the words of a markdown link stay
-  return String(text).replace(/\[([^\]]*)\]\(\s*<?https?:\/\/mysupport\.netapp\.com[^)]*\)/gi, '$1').replace(/[ \t]*[(\[<][ \t]*(?:https?:\/\/)?mysupport\.netapp\.com[^\s)>\]]*[ \t]*[)\]>]/gi, '').replace(/[ \t]*(?:https?:\/\/)?\bmysupport\.netapp\.com[^\s)>\]"']*/gi, '').replace(/[ \t]*[^.\n]*\b(?:support|customer) bulletins?\b[^.\n]*\.?/gi, '').replace(/\s*\(\s*(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\s*\)/g, '').replace(/\s*\b(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\b/g, '').replace(/\s+(?:due to|caused by|see|per)\s*(?=[\n.,;:)\]]|$)/gi, ''); // compliance-ok: the filter that removes them
+  // unpublished links go (the words of a markdown link stay)
+  return String(text).replace(/\[([^\]]*)\]\(\s*<?(https?:\/\/mysupport\.netapp\.com[^)\s>]*)>?\s*\)/gi, (m, t, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : t).replace(/[ \t]*[(\[<][ \t]*((?:https?:\/\/)?mysupport\.netapp\.com[^\s)>\]]*)[ \t]*[)\]>]/gi, (m, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : '').replace(/[ \t]*((?:https?:\/\/)?\bmysupport\.netapp\.com[^\s)>\]"'`,;\\]*)/gi, (m, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : '').replace(/[ \t]*[^.\n]*\b(?:support|customer) bulletins?\b[^.\n]*\.?/gi, '').replace(/\s*\(\s*(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\s*\)/g, '').replace(/\s*\b(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\b/g, '').replace(/\s+(?:due to|caused by|see|per)\s*(?=[\n.,;:)\]]|$)/gi, ''); // compliance-ok: the filter that removes them
 }
 // Lists of systems written as one line ("Systems: a, b, c, ...") can run to hundreds of names, and some entries are raw serial numbers of nodes
 // that have no name. Wherever a line has a run of 12 or more names (optionally with a model in brackets), serial numbers are replaced by the

@@ -22,7 +22,7 @@ Posted by NetApp PSIRT / Published Date: 10/28/2021 / Bulletin ID: NTAP-SB-20211
 
 - NetApp has stopped maintaining the static tables that previously existed on the Scanner Results page.
 - The Bulletin > Security Vulnerabilities (formerly scanner results) (https://security.netapp.com/bulletins/ntap-sb-20211028-0001/) provides tables that can help you understand legacy security vulnerabilities related to NetApp products that third-party security scanners might report.
-- Recognizing that users are still interested in information related to potential security vulnerabilities, Common Vulnerability Exposure (CVE) identifiers are searchable in NetApp's Bug Tools, Knowledgebase, and Support sites.
+- Recognizing that users are still interested in information related to potential security vulnerabilities, Common Vulnerability Exposure (CVE) identifiers are searchable in NetApp's Bug Tools, Knowledgebase, and Support (http://mysupport.netapp.com/) sites.
 
 ## Additional Information
 

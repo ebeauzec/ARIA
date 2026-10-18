@@ -1,6 +1,6 @@
 # NetApp Reference Library — Index
 
-Curated index of NetApp technical reference material for PS/SA/SAM/TAM work.
+Curated index of NetApp technical reference material for PS/SA/SAM/TAM work. Sourced from public docs.netapp.com and netapp.com; NetApp Support Site (mysupport.netapp.com) content requires an authenticated session and is not included here — flag if you need a specific entitlement-gated TR/KB pulled via your logged-in browser session.
 
 **Read [OPERATING-PROTOCOL.md](OPERATING-PROTOCOL.md) first.** It governs how everything below is used to answer a technical question: version-correct verification, explicit disruption/data-loss risk classification on every recommended command, and rollback/pre-condition steps for anything state-changing. No answer sourced from this library should ever recommend a destructive or disruptive action without that risk being stated up front.
 

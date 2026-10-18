@@ -116,7 +116,7 @@ You must verify the health and connectivity of the MetroCluster FC configuration
    d. Perform a MetroCluster check: `metrocluster check run`
    e. Display the results of the MetroCluster check: `metrocluster check show`
    f. Check for any health alerts on the switches (if present): `storage switch show`
-   g. Run Config Advisor (NetApp Downloads: Config Advisor).
+   g. Run Config Advisor ([NetApp Downloads: Config Advisor](https://mysupport.netapp.com/site/tools/tool-eula/activeiq-configadvisor)).
    h. After running Config Advisor, review the tool's output and follow the recommendations to address any issues discovered.
 2. Verify that the nodes are in non-HA mode: `storage failover show`
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.378 (2026-10-18)
+
+### Fixed
+- Reference links: a list of verified NetApp addresses, used when links are placed in steps and documents, with a checker tool in tools/dev that the maintenance routine runs weekly.
+- Download steps use the verified addresses; other steps point to NetApp's public documentation.
+- The checker tool re-checks the list against NetApp's public pages; --discover adds new addresses.
+
 ## 5.6.377 (2026-10-18)
 
 ### Fixed

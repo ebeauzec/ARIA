@@ -6,7 +6,7 @@ ONTAP uses Asymmetric Logical Unit Access (ALUA) software for multipathing with 
 
 Beginning with ONTAP 9.5 multipath high availability (HA) pair failover/giveback is supported for NVMe hosts using Asynchronous Namespace Access (ANA). In ONTAP 9.4, NVMe supports only one path from host to target, so the application host must manage path failover to its HA partner.
 
-For information about which specific host configurations support ALUA or ANA, see the NetApp Interoperability Matrix Tool and ONTAP SAN Host Configuration (https://docs.netapp.com/us-en/ontap-sanhost/index.html) for your host operating system.
+For information about which specific host configurations support ALUA or ANA, see the NetApp Interoperability Matrix Tool (https://mysupport.netapp.com/matrix) and ONTAP SAN Host Configuration (https://docs.netapp.com/us-en/ontap-sanhost/index.html) for your host operating system.
 
 Multipathing software, also known as MPIO (multipath I/O) software, is recommended in HA configurations. The multipathing software is required on your SAN host so it can access a LUN or NVMe namespace through more than one path. It presents a single disk to the operating system for all paths to a LUN or NVMe namespace. Without it, the operating system could treat each path as a separate disk, leading to data corruption.
 

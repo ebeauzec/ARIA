@@ -154,7 +154,7 @@ You must verify the health and connectivity of the MetroCluster configuration pr
       ```
       metrocluster check show
       ```
-   6. Run Config Advisor. See NetApp Downloads: Config Advisor.
+   6. Run Config Advisor. See [NetApp Downloads: Config Advisor](https://mysupport.netapp.com/site/tools/tool-eula/activeiq-configadvisor).
    7. After running Config Advisor, review the tool's output and follow the recommendations in the output to address any issues discovered.
 
 2. Verify that the cluster is healthy:
