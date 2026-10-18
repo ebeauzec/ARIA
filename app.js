@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.372";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.373";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.373",
+    date: "2026-10-18",
+    title: "Charts in the remaining documents",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "More charts in the documents that had none: the change tickets (tickets by priority, corrective actions by how disruptive they are, the longest estimated change windows), the runbooks and procedure sections (the clusters each procedure applies to), the sales proposal (warranty status, support contracts by end date, hardware end of support), the operational guidelines (actions by horizon and by how disruptive, clusters to upgrade by the release they run), the TAM recommendations (score of every check, worst first), the OS upgrade roadmap (upgrade path length and target release), the support cases report (open cases by severity and by age) and the firmware report (currency of each component as a share of its own total).",
+          "Colour follows meaning in the new charts: non-disruptive is green, disruptive but data-safe amber, destructive or disruptive red; expired is red, expiring within 30 days orange, within 90 days amber. A chart whose bars are all equal, or that compares different units on one scale, is not drawn.",
+          "Columns of a timeline with few dates are no wider than 64 pixels; the summary tables the new charts are drawn from are added to the change tickets, the procedures section, the sales proposal and the operational guidelines.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.372",
     date: "2026-10-18",
@@ -23512,7 +23529,9 @@ function _dfAppendProcedures(doc, systems, kind) {
   const head = t => md ? `\n## ${t}\n\n` : `\n${'='.repeat(W)}\n${t.toUpperCase()}\n${'='.repeat(W)}\n`;
   const CAP = 30, shown = list.slice(0, CAP), nUnits = new Set(list.flatMap(g => [...g.units.keys()])).size;
   let o = head(kind === 'sec' ? 'Hardening procedures for the findings on these systems' : 'Procedures for the findings on these systems');
+  const _pbTop = list.slice().sort((x, y) => y.units.size - x.units.size).slice(0, 10);
   o += `${list.length} finding type${list.length !== 1 ? 's' : ''} on ${nUnits} system${nUnits !== 1 ? 's' : ''} have a documented procedure below, with commands written for the cluster, node and SVM the finding names. They follow NetApp's published procedures and best practice; run them under change control, one cluster at a time, and confirm each against the command reference for the release the cluster runs.\n`;
+  if (list.length >= 3) o += '\n' + _wdTable(['Procedure', 'Clusters'], _pbTop.map(g => [g.key.length > 140 ? g.key.slice(0, 137) + '...' : g.key, g.units.size]));
   shown.forEach(g => {
     const names = [...g.units.keys()], first = names[0], pl = _PB_UPGRADE.test(g.key) ? _pbUpgradeText(g.plan, g.key.split(' ')[0]) : g.plan;
     o += md ? `\n### ${g.key}\n\n` : `\n  ${g.key}\n`;
@@ -32705,6 +32724,8 @@ All changes must follow ITIL Change Control procedures. Obtain CAB approval, doc
 rollback plan, and confirm cluster health before initiating any corrective action.
 
 `;
+  changeTickets += '@@CHANGE_SUMMARY@@\n';
+  const _ctStats = [];
 
   let _ctNo = 0;
   const _ctNoChange = [];
@@ -32745,6 +32766,7 @@ rollback plan, and confirm cluster health before initiating any corrective actio
       const m = e.match(/(\d+)/); return sum + (m ? parseInt(m[1]) : 15);
     }, 0);
     if (sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date') estTotalEffort += 180;
+    _ctStats.push({ name: sys.systemName || sys.serialNumber, priority, minutes: estTotalEffort, tiers: _ctEntries.map(en => { const r0 = en.risks[0]; return classifyITILTier(r0.description + ' ' + (r0.recommendation || '') + ' ' + ((r0.remediationPlan || {}).steps || []).join(' ')); }) });
 
     const _ctSvms = getSystemSvms(sys) || [];
 
@@ -32875,6 +32897,16 @@ ${_nonOntapRollbackLines(sys).map(l => '  ' + l).join('\n')}
 
 `;
   });
+  { // what the tickets contain: by priority, by how disruptive each action is, and the longest change windows
+    const pc = {}, tc = {};
+    _ctStats.forEach(x => { pc[x.priority] = (pc[x.priority] || 0) + 1; x.tiers.forEach(t => { tc[t] = (tc[t] || 0) + 1; }); });
+    const prLabel = { CRITICAL: 'Critical', HIGH: 'High', STANDARD: 'Standard' }, tierLabel = { 'NON-DISRUPTIVE': 'Non-disruptive', 'DISRUPTIVE-SAFE': 'Disruptive but data-safe', DISRUPTIVE: 'Disruptive', DESTRUCTIVE: 'Destructive' };
+    const sum = _ctStats.length ? `## Change summary\n\n${_dfPlural(_ctStats.length, 'change ticket')} follow. The tables below count what they contain.\n\n`
+      + _wdTable(['Priority', 'Tickets'], ['CRITICAL', 'HIGH', 'STANDARD'].filter(k => pc[k]).map(k => [prLabel[k], pc[k]]))
+      + _wdTable(['Disruption', 'Corrective actions'], Object.keys(tc).sort((a, b) => ['NON-DISRUPTIVE', 'DISRUPTIVE-SAFE', 'DISRUPTIVE', 'DESTRUCTIVE'].indexOf(a) - ['NON-DISRUPTIVE', 'DISRUPTIVE-SAFE', 'DISRUPTIVE', 'DESTRUCTIVE'].indexOf(b)).map(k => [tierLabel[k] || k, tc[k]]))
+      + (_ctStats.length >= 3 ? _wdTable(['System', 'Est. change window (hours)'], _ctStats.slice().sort((a, b) => b.minutes - a.minutes).slice(0, 12).map(x => [x.name, Math.round(x.minutes / 6) / 10])) : '') : '';
+    changeTickets = changeTickets.replace('@@CHANGE_SUMMARY@@\n', sum);
+  }
   if (_ctNoChange.length > 0) {
     const _unassessed = _ctNoChange.filter(x => x.noTelemetry);
     changeTickets += `================================================================================
@@ -33229,6 +33261,16 @@ OPPORTUNITY INTELLIGENCE:
   HW Firmware:      ${fw.ontapCount === 0 ? 'N/A (SP/BMC, BIOS, DQP and drive-firmware tracking is ONTAP-only)' : fw.overallFwScore < 80 ? 'AT RISK (' + fw.overallFwScore + '%) — upgrade engagement opportunity' : 'CURRENT (' + fw.overallFwScore + '%)'}
 
 `;
+  { // renewals and refresh at a glance: the tables a chart is drawn from
+    const day = v => String(v || '').split('T')[0], byDate = new Map();
+    [...(expiringContracts._expired || []), ...expiringContracts].forEach(e => { const d = day(e.endDate); if (/^\d{4}-\d{2}-\d{2}$/.test(d)) byDate.set(d, (byDate.get(d) || 0) + 1); });
+    const refresh = new Map(); targetSystems.filter(x => x.lifecycle && (x.lifecycle.isNearEos || (x.ontapVersion || '').startsWith('9.5'))).forEach(x => { const d = day(x.lifecycle.eosDate); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; const k = (x.platform || 'Unknown') + '|' + d; refresh.set(k, (refresh.get(k) || 0) + 1); });
+    const w30 = warranty.expiring30 || 0, w90 = Math.max(0, (warranty.expiring90 || 0) - w30);
+    salesProposals += '## Renewals and refresh at a glance\n\n'
+      + _wdTable(['Warranty', 'Systems'], [['Expired', warranty.expired || 0], ['Expiring within 30 days', w30], ['Expiring in 31 to 90 days', w90]].filter(r => r[1] > 0))
+      + _wdTable(['Contract end', 'Systems'], [...byDate.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([d, n]) => [d, n]))
+      + _wdTable(['Model', 'Systems', 'End of hardware support'], [...refresh.entries()].map(([k, n]) => { const [m, d] = k.split('|'); return [m, n, d]; }).sort((a, b) => a[2].localeCompare(b[2])));
+  }
 
   // Contract renewals
   if ((expiringContracts._expired || []).length > 0) {
@@ -39286,6 +39328,8 @@ function compileNextStepsMd(systems, scopeTitle) {
     const startDay = p => { const m = String(p.when || '').match(/(\d+)\s*(?:-|to|\u2013)?\s*\d*\s*(day|week|month)?/i); if (!m) return 999; const n = +m[1], u = (m[2] || 'day').toLowerCase(); return u === 'month' ? n * 30 : u === 'week' ? n * 7 : n; };
     const groups = [['Now: within 30 days', p => startDay(p) < 30], ['Next: 30 to 90 days', p => startDay(p) >= 30 && startDay(p) < 90], ['Later: beyond 90 days', p => startDay(p) >= 90]];
     const ordered = []; let n = 0;
+    { const cls = p => /^non-disruptive/i.test(p.type || '') ? 'Non-disruptive' : /project|design/i.test(p.type || '') ? 'Project or design work' : 'Disruptive', cc = {}; plan.forEach(p => { cc[cls(p)] = (cc[cls(p)] || 0) + 1; });
+      o += _wdTable(['Horizon', 'Actions'], groups.map(([l, f]) => [l, plan.filter(f).length]).filter(r => r[1] > 0)) + _wdTable(['Disruption', 'Actions'], Object.entries(cc)); }
     groups.forEach(([label, f]) => { const g = plan.filter(f); if (g.length) { o += `### ${label}\n\n` + _wdTable(['#', 'Action', 'Scope', 'When', 'Owner', 'Disruption'], g.map(p => { ordered.push(p); return [++n, p.action, p.scope || '', p.when || '', p.owner || '', p.type || '']; })); } });
     o += `Why each matters:\n\n` + ordered.map((p, i) => `${i + 1}. **${p.action}.** ${p.why}${p.systems && p.systems.length ? ` Systems: ${_apNames(p.systems, 8, _apWhere(p.action))}.` : ''}`).join('\n') + '\n\n';
   }
@@ -40834,7 +40878,7 @@ let _dxImages = [];
 const _DX_SEV_COLOR = { critical: '#B91C1C', high: '#EA580C', medium: '#CA8A04', low: '#2563EB', info: '#6B7280', 'best practice': '#6B7280', 'best practices': '#6B7280', 'best-practice': '#6B7280' };
 const _DX_PALETTE = ['#3D6BB3', '#2A4D82', '#6B93CF', '#8FA9D3', '#5B6577', '#9CA3AF'];
 function _dxCellText(c) { return String(Array.isArray(c) ? c.join(' ') : c == null ? '' : c).replace(/\*\*/g, '').trim(); }
-function _dxNum(c) { const t = _dxCellText(c).replace(/[, ]/g, ''); return /^-?\d+(?:\.\d+)?%?$/.test(t) ? parseFloat(t) : null; }
+function _dxNum(c) { const t = _dxCellText(c).replace(/[, ]/g, '').replace(/^\{\{score:(\d+(?:\.\d+)?)\}\}$/, '$1%'); return /^-?\d+(?:\.\d+)?%?$/.test(t) ? parseFloat(t) : null; }   // {{score:N}} is a score that is drawn as N%
 function _dxFit(g, text, max) { let t = String(text); if (g.measureText(t).width <= max) return t; while (t.length > 3 && g.measureText(t + '\u2026').width > max) t = t.slice(0, -1); return t.trim() + '\u2026'; }
 function _dxCanvasPng(w, h, draw) {
   if (typeof document === 'undefined') return null;
@@ -40887,16 +40931,17 @@ function _dxBarChart(title, items, scale) {
   });
 }
 // stacked horizontal bars: items [{label, parts:[{value, color}]}], legend [{name, color}]
-function _dxStackChart(title, items, legend) {
-  const W = 640, top = 56, lay = _dxLabelLayout(items.map(i => i.label), '12px Calibri, Arial, sans-serif', 200, 300, 28), labW = lay.labW, row = lay.row, h = top + items.length * row + 10, max = Math.max(...items.map(i => i.parts.reduce((a, p) => a + p.value, 0)), 1);
+function _dxStackChart(title, items, legend, share) {
+  const W = 640, top = 56, lay = _dxLabelLayout(items.map(i => i.label), '12px Calibri, Arial, sans-serif', 200, 300, 28), labW = lay.labW, row = lay.row, h = top + items.length * row + 10, max = share ? 1 : Math.max(...items.map(i => i.parts.reduce((a, p) => a + p.value, 0)), 1);
   return _dxCanvasPng(W, h, (g) => {
     g.font = 'bold 14px Calibri, Arial, sans-serif'; g.fillStyle = '#2A4D82'; g.textBaseline = 'middle'; g.fillText(title, 4, 18);
     let lx = 4; legend.forEach(l => { g.fillStyle = l.color; g.fillRect(lx, 32, 12, 12); g.fillStyle = '#1F2937'; g.font = '12px Calibri, Arial, sans-serif'; g.fillText(l.name, lx + 17, 38); lx += 30 + g.measureText(l.name).width; });
     items.forEach((it, k) => {
       const y = top + k * row; let x = labW;
       g.font = '12px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; _dxDrawLabel(g, lay.lines[k], labW - 8, y + row / 2);
-      it.parts.forEach(p => { const bw = (W - labW - 50) * p.value / max; if (bw > 0) { g.fillStyle = p.color; g.fillRect(x, y + 5, bw, row - 12); x += bw; } });
-      g.textAlign = 'left'; g.font = 'bold 12px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillText(String(Math.round(it.parts.reduce((a, p) => a + p.value, 0) * 10) / 10), x + 6, y + row / 2);
+      const tot = it.parts.reduce((a, p) => a + p.value, 0) || 1;
+      it.parts.forEach(p => { const bw = (W - labW - (share ? 120 : 50)) * (share ? p.value / tot : p.value / max); if (bw > 0) { g.fillStyle = p.color; g.fillRect(x, y + 5, bw, row - 12); x += bw; } });
+      g.textAlign = 'left'; g.font = 'bold 12px Calibri, Arial, sans-serif'; g.fillStyle = '#1F2937'; g.fillText(share ? it.parts.map(p => p.value).join(' / ') : String(Math.round(it.parts.reduce((a, p) => a + p.value, 0) * 10) / 10), x + 6, y + row / 2);
     });
     g.textAlign = 'left';
   });
@@ -40985,7 +41030,8 @@ function _dxTimelineChart(title, items) {
     g.textAlign = 'center';
     buckets.forEach((b, k) => {
       const x = left + k * bw, tot = total(b); let y = top + ph;
-      b.c.forEach((n, ci) => { if (!n) return; const bh = ph * n / max; g.fillStyle = CAT[ci][1]; g.fillRect(x + 2, y - bh, Math.max(3, bw - 4), bh); y -= bh; });
+      const cw = Math.min(Math.max(3, bw - 4), 64), cx = x + (bw - cw) / 2;   // a column is never wider than 64 pixels
+      b.c.forEach((n, ci) => { if (!n) return; const bh = ph * n / max; g.fillStyle = CAT[ci][1]; g.fillRect(cx, y - bh, cw, bh); y -= bh; });
       if (tot > 0 && (nb <= 16 || bw >= 17)) { g.fillStyle = '#1F2937'; g.font = 'bold 11px Calibri, Arial, sans-serif'; g.fillText(String(tot), x + bw / 2, y - 8); }
       if (k % showEvery === 0) { g.fillStyle = '#4B5563'; g.font = '11px Calibri, Arial, sans-serif'; g.fillText(quarter ? 'Q' + (Math.floor((b.ym % 12) / 3) + 1) : mon[b.ym % 12], x + bw / 2, top + ph + 12); }
     });
@@ -41039,6 +41085,17 @@ function _dxPairChart(title, aName, bName, items) {
     });
     g.textAlign = 'left';
   });
+}
+function _dxLabelColor(label) {
+  const t = String(label).toLowerCase();
+  if (/non-disruptive/.test(t)) return '#15803D';
+  if (/data-safe/.test(t)) return '#CA8A04';
+  if (/\b(expired|lapsed|overdue|critical|not reporting|failed|destructive)\b|^disruptive( |$)/.test(t)) return '#B91C1C';
+  if (/\b(30 days|within 30|first|now|high)\b/.test(t)) return '#EA580C';
+  if (/\blater\b|beyond/.test(t)) return '#15803D';
+  if (/\b(90 days|within 90|next|medium|data-safe)\b/.test(t)) return '#CA8A04';
+  if (/\b(non-disruptive|active|current|later|healthy|up to date|standard|direct)\b/.test(t)) return '#15803D';
+  return null;
 }
 function _dxRunwayColor(m) { return m <= 3 ? '#B91C1C' : m <= 6 ? '#EA580C' : m <= 12 ? '#CA8A04' : '#15803D'; }   // months until full
 function _dxRag(v, good, warn) { return v >= good ? '#15803D' : v >= warn ? '#CA8A04' : '#B91C1C'; }   // 0-100 scores: green, amber, red
@@ -41106,6 +41163,62 @@ function _dxChartFor(rows) {
     if (lc[0] === 'severity' && lc[1] === 'now' && lc[2] && /^after/.test(lc[2]) && body.length >= 2 && body.every(r => sevOf(_dxCellText(r[0])) && _dxNum(r[1]) != null && _dxNum(r[2]) != null)) {
       const items = body.map(r => ({ label: _dxCellText(r[0]), a: _dxNum(r[1]), b: _dxNum(r[2]), color: sevOf(_dxCellText(r[0])) }));
       if (items.some(i => i.a > 0)) return { img: _dxPairChart('Open findings now and after the recommended upgrades', 'Now', 'After the upgrades', items), title: 'Open findings now and after the recommended upgrades' };
+    }
+    // the upgrade order: clusters by the release they run, split by First and Then
+    if (lc[0] === 'order' && col('running') > 0 && body.length >= 2) {
+      const kr = col('running'), orders = [...new Set(body.map(r => _dxCellText(r[0])))], colr = { First: '#B91C1C', Then: '#CA8A04' };
+      const rel = new Map(); body.forEach(r => { const v = _dxCellText(r[kr]); const e = rel.get(v) || {}; e[_dxCellText(r[0])] = (e[_dxCellText(r[0])] || 0) + 1; rel.set(v, e); });
+      const items = [...rel.entries()].map(([label, e]) => ({ label, parts: orders.map(o => ({ value: e[o] || 0, color: colr[o] || '#3D6BB3' })) })).sort((x, y) => y.parts.reduce((a, q) => a + q.value, 0) - x.parts.reduce((a, q) => a + q.value, 0)).slice(0, 12);
+      if (items.length >= 2) return { img: _dxStackChart('Clusters to upgrade, by the release they run now', items, orders.map(o => ({ name: o === 'First' ? 'First (critical findings or past full support)' : o, color: colr[o] || '#3D6BB3' }))), title: 'Upgrade order by release' };
+    }
+    // TAM recommendations: Area | Check | Score | ... -> the score of every check, worst first, on a 0-100 scale
+    if (lc[0] === 'area' && lc[1] === 'check' && col('score') > 0 && body.length >= 3) {
+      const k = col('score'), items = body.map(r => ({ label: _dxCellText(r[0]) + ': ' + _dxCellText(r[1]), value: _dxNum(r[k]), text: _dxNum(r[k]) + '%' })).filter(i => i.value != null).sort((x, y) => x.value - y.value).slice(0, 16).map(i => ({ ...i, color: _dxRag(i.value, 80, 50) }));
+      if (items.length >= 3) return { img: _dxBarChart('Score by check, lowest first (scale 0 to 100)', items, 100), title: 'Score by check' };
+    }
+    // change tickets and similar: counts by priority, by how disruptive, by horizon
+    if (/^(priority|disruption|horizon|change type|tier)$/.test(lc[0]) && /^(tickets|actions|corrective actions|changes|findings)$/.test(lc[1]) && body.length >= 2 && body.every(r => _dxNum(r[1]) != null)) {
+      const items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(r[1]), color: sevOf(_dxCellText(r[0])) || _dxLabelColor(_dxCellText(r[0])) || '#3D6BB3' }));
+      if (items.some(i => i.value > 0)) return { img: _dxBarChart(head[1].charAt(0).toUpperCase() + head[1].slice(1) + ' by ' + lc[0], items), title: head[1] + ' by ' + lc[0], only: head.length === 2 };
+    }
+    // the work in hours per system (change windows)
+    if (/^system/.test(lc[0]) && col('est. change window') > 0 && body.length >= 3) {
+      const k = col('est. change window'), items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(r[k]), text: _dxCellText(r[k]) })).filter(i => i.value != null).sort((x, y) => y.value - x.value).slice(0, 12).map(i => ({ ...i, color: '#3D6BB3' }));
+      if (items.length >= 3) return { img: _dxBarChart('Estimated change window, longest first', items), title: 'Estimated change window' };
+    }
+    // procedures: how many clusters each applies to
+    if (lc[0] === 'procedure' && (lc[1] === 'clusters' || lc[1] === 'systems') && body.length >= 2) {
+      const items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(r[1]), color: '#3D6BB3' })).filter(i => i.value != null).slice(0, 12);
+      if (items.length >= 2) return { img: _dxBarChart('Clusters each procedure applies to', items), title: 'Procedures by clusters' };
+    }
+    // contract renewals: Contract end | Systems on a timeline
+    if (/^contract end/.test(lc[0]) && lc[1] === 'systems' && body.length >= 2) {
+      const items = body.map(r => { const d = _dxYmd(_dxCellText(r[0])); return d && _dxNum(r[1]) != null ? { ym: d.ym, day: d.day, n: _dxNum(r[1]) } : null; }).filter(Boolean);
+      if (items.length >= 2) return { img: _dxTimelineChart('Support contracts by end date (systems)', items), title: 'Contracts by end date', only: true };
+    }
+    // firmware currency: Component | Current | Update available | Not reported | Total
+    if (lc[0] === 'component' && lc[1] === 'current' && col('update available') > 0 && col('not reported') > 0 && body.length >= 2) {
+      const ku = col('update available'), kn = col('not reported'), items = body.map(r => ({ label: _dxCellText(r[0]), parts: [{ value: _dxNum(r[1]) || 0, color: '#15803D' }, { value: _dxNum(r[ku]) || 0, color: '#CA8A04' }, { value: _dxNum(r[kn]) || 0, color: '#9CA3AF' }] })).filter(i => i.parts.reduce((a, q) => a + q.value, 0) > 0);
+      if (items.length >= 2) return { img: _dxStackChart('Firmware currency by component (share of each; counts: current / update available / not reported)', items, [{ name: 'Current', color: '#15803D' }, { name: 'Update available', color: '#CA8A04' }, { name: 'Not reported', color: '#9CA3AF' }], true), title: 'Firmware currency' };
+    }
+    // upgrade paths and target releases: System | Platform | Current | Target | ... | Path
+    if (/^system/.test(lc[0]) && col('path') > 0 && col('target') > 0 && body.length >= 3) {
+      const kp = col('path'), kt = col('target'), cnt = (k, f) => { const m = new Map(); body.forEach(r => { const v = f(_dxCellText(r[k])); if (v) m.set(v, (m.get(v) || 0) + 1); }); return [...m.entries()]; };
+      const paths = cnt(kp, v => /^direct$/i.test(v) ? 'Direct (one step)' : /^(\d+) hops?$/i.test(v) ? v.replace(/^(\d+) hops?$/i, '$1 steps') : '').sort((x, y) => x[0].localeCompare(y[0], undefined, { numeric: true }));
+      const tgt = cnt(kt, v => v).sort((x, y) => y[1] - x[1]).slice(0, 10);
+      if (paths.length >= 1) return { img: _dxBarChart('Upgrade path length (systems)', paths.map(([l, n]) => ({ label: l, value: n, color: /^Direct/.test(l) ? '#15803D' : '#CA8A04' }))), title: 'Upgrade path length',
+        also: tgt.length >= 2 ? { img: _dxBarChart('Target release (systems)', tgt.map(([l, n]) => ({ label: l, value: n, color: '#3D6BB3' }))), title: 'Target release' } : null };
+    }
+    // support cases: Case | Status | Severity | System | Title | Opened -> open cases by severity and by age
+    if (lc[0] === 'case' && lc[1] === 'status' && col('severity') > 0 && col('opened') > 0 && body.length >= 2) {
+      const ks = col('severity'), ko = col('opened'), open = body.filter(r => /open|processing/i.test(_dxCellText(r[1])));
+      if (open.length >= 1) {
+        const bySev = new Map(); open.forEach(r => { const v = _dxCellText(r[ks]) || 'Not set'; bySev.set(v, (bySev.get(v) || 0) + 1); });
+        const sevItems = [...bySev.entries()].sort((x, y) => x[0].localeCompare(y[0])).map(([l, n]) => ({ label: l, value: n, color: /1|critical|urgent/i.test(l) ? '#B91C1C' : /2|high/i.test(l) ? '#EA580C' : /3|medium/i.test(l) ? '#CA8A04' : '#3D6BB3' }));
+        const now = Date.now(), ages = [['Under 7 days', 0, 7, '#15803D'], ['7 to 30 days', 7, 31, '#CA8A04'], ['31 to 90 days', 31, 91, '#EA580C'], ['Over 90 days', 91, 1e9, '#B91C1C']];
+        const ageItems = ages.map(a => ({ label: a[0], value: open.filter(r => { const d = Date.parse(_dxCellText(r[ko])); if (isNaN(d)) return false; const days = (now - d) / 86400000; return days >= a[1] && days < a[2]; }).length, color: a[3] }));
+        return { img: _dxBarChart('Open cases by severity', sevItems), title: 'Open cases by severity', also: ageItems.some(i => i.value > 0) ? { img: _dxBarChart('Open cases by age', ageItems), title: 'Open cases by age' } : null };
+      }
     }
     // capacity now and in 3 months, as Active IQ forecasts it: "26.43% now, 21.59% in 3 months"
     if (/^system/.test(lc[0]) && col('system capacity') > 0 && body.length >= 3) {
@@ -41180,8 +41293,8 @@ function _dxChartFor(rows) {
       if (k > 0) { const items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(r[k]), color: sevOf(_dxCellText(r[0])) })); if (items.some(i => i.value > 0)) return { img: _dxBarChart(head[k] + ' by severity', items), title: head[k] + ' by severity', only: head.length === 2 }; }
     }
     // a category down the side and a number of systems beside it
-    if (!/^(system|customer|cve|#|order|check|feature|month|measure|severity)$/.test(lc[0]) && body.length >= 2 && body.length <= 14 && /^(systems|clusters|count|findings|grids|nodes|switches|number)$/.test(lc[1]) && body.every(r => _dxNum(r[1]) != null)) {
-      const items = body.map((r, k) => ({ label: _dxCellText(r[0]), value: _dxNum(r[1]), color: '#3D6BB3' }));
+    if (!/^(system|customer|cve|#|order|check|feature|month|measure|severity)$/.test(lc[0]) && body.length >= 2 && body.length <= 14 && /^(systems|clusters|count|findings|grids|nodes|switches|number)$/.test(lc[1]) && body.every(r => _dxNum(r[1]) != null) && new Set(body.map(r => _dxNum(r[1]))).size >= 2) {
+      const items = body.map((r, k) => ({ label: _dxCellText(r[0]), value: _dxNum(r[1]), color: _dxLabelColor(_dxCellText(r[0])) || '#3D6BB3' }));
       if (items.some(i => i.value > 0)) return { img: _dxBarChart(head[1].charAt(0).toUpperCase() + head[1].slice(1) + ' by ' + (/contract expired/.test(lc[0]) ? 'contract expiry date' : lc[0]), items), title: head[1] + ' by ' + lc[0], only: head.length === 2 };
     }
     // systems with their critical and high findings

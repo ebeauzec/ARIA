@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.373 (2026-10-18)
+
+### Added
+- More charts in the documents that had none: the change tickets (tickets by priority, corrective actions by how disruptive they are, the longest estimated change windows), the runbooks and procedure sections (the clusters each procedure applies to), the sales proposal (warranty status, support contracts by end date, hardware end of support), the operational guidelines (actions by horizon and by how disruptive, clusters to upgrade by the release they run), the TAM recommendations (score of every check, worst first), the OS upgrade roadmap (upgrade path length and target release), the support cases report (open cases by severity and by age) and the firmware report (currency of each component as a share of its own total).
+- Colour follows meaning in the new charts: non-disruptive is green, disruptive but data-safe amber, destructive or disruptive red; expired is red, expiring within 30 days orange, within 90 days amber. A chart whose bars are all equal, or that compares different units on one scale, is not drawn.
+- Columns of a timeline with few dates are no wider than 64 pixels; the summary tables the new charts are drawn from are added to the change tickets, the procedures section, the sales proposal and the operational guidelines.
+
 ## 5.6.372 (2026-10-18)
 
 ### Added

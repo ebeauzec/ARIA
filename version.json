@@ -1,8 +1,8 @@
 {
-  "version": "5.6.372",
+  "version": "5.6.373",
   "major": 5,
   "minor": 6,
-  "patch": 372,
+  "patch": 373,
   "date": "2026-10-18",
-  "notes": "Findings now and after the recommended upgrades in the other reports; chart labels wrap instead of being cut off"
+  "notes": "Charts for tickets, procedures, sales proposal, guidelines, TAM recommendations, upgrade roadmap, cases and firmware"
 }
