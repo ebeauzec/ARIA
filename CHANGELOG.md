@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.366 (2026-10-18)
+
+### Fixed
+- Change tickets: the findings that one upgrade closes are one action of the ticket ('ONTAP upgrade to 9.16.1P16: closes 4 findings') with the findings listed under it, one set of CLI steps, one interoperability note and the references listed once, instead of the same upgrade repeated for every finding with different target releases. The change tickets and runbooks are less than half their size. A ticket that is only an upgrade no longer has an empty corrective-actions section.
+- StorageGRID in the portfolio documents: the tenant table of hundreds of tenant ids is one row per grid, and the node roster is limited to 25 rows, with a pointer to the StorageGRID tab for the complete lists.
+
 ## 5.6.365 (2026-10-18)
 
 ### Fixed

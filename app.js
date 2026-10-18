@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.365";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.366";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.366",
+    date: "2026-10-18",
+    title: "Change tickets by upgrade, StorageGRID summaries",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Change tickets: the findings that one upgrade closes are one action of the ticket ('ONTAP upgrade to 9.16.1P16: closes 4 findings') with the findings listed under it, one set of CLI steps, one interoperability note and the references listed once, instead of the same upgrade repeated for every finding with different target releases. The change tickets and runbooks are less than half their size. A ticket that is only an upgrade no longer has an empty corrective-actions section.",
+          "StorageGRID in the portfolio documents: the tenant table of hundreds of tenant ids is one row per grid, and the node roster is limited to 25 rows, with a pointer to the StorageGRID tab for the complete lists.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.365",
     date: "2026-10-18",
@@ -22607,20 +22623,23 @@ function _dfStorageGridSummaryLine(v) {
 // Full plain-text section body (tables via _dfTable so it parses as real tables in Word exports).
 function _dfStorageGridText(v, opts) {
   if (!v || !v.grids.length) return '';
-  opts = opts || {}; const lim = Infinity;
+  opts = opts || {}; const lim = opts.nodeLimit || 25;   // a document lists a section's detail up to this many rows; the complete list is in the StorageGRID tab
   let o = `  ${_dfStorageGridSummaryLine(v)}.\n\n  Grid Inventory\n` +
     _dfTable(['Grid', 'Customer', 'Version', 'Sites', 'Nodes', 'Tenants', 'Buckets', 'ILM Rules', 'Used %', 'Support Ends'],
       v.grids.map(g => [g.gridName, g.customerName || '—', g.version || '—', g.sites.length || '—', g.nodeTotal ? g.nodeTotal + (g.nodesNoDetail ? ` (${g.nodes.length} with detail)` : '') : '—', g.tenants.length, g.buckets.length, g.rules.length, g.cap && g.cap.usedPct != null ? g.cap.usedPct : '—', g.supportEnd || '—'])) + '\n';
   const roleRows = []; v.grids.forEach(g => { const grp = {}; g.nodes.forEach(n => { const k = (n.storageNodeType || 'Unknown role') + '|' + _dfSgForm(n).label; grp[k] = (grp[k] || 0) + 1; }); Object.keys(grp).forEach(k => { const [r, f] = k.split('|'); roleRows.push([g.gridName, r, f, grp[k]]); }); if (g.nodesNoDetail) roleRows.push([g.gridName, 'Role not reported', 'Form factor not reported', g.nodesNoDetail]); });
   if (roleRows.length) o += `\n  Nodes by Role and Form Factor (admin, gateway, storage, archive; physical vs virtual)\n` + _dfTable(['Grid', 'Role', 'Form Factor', 'Nodes'], roleRows) + '\n';
   const nodeRows = []; v.grids.forEach(g => g.nodes.forEach(n => nodeRows.push([g.gridName, n.site, n.hostName || '—', n.storageNodeType || '—', _dfSgForm(n).label, n.reporting ? 'Yes' : 'No', n.health ? `${n.health.crit}/${n.health.high}` : '—', n.health && n.health.asupDays != null ? n.health.asupDays + 'd' : '—', n.raidMode || '—', n.driveType ? `${n.driveType}${n.driveSizeGB ? ' ' + n.driveSizeGB + ' GB' : ''}` : '—', n.osVersion || '—'])));
-  if (nodeRows.length) o += `\n  Node Roster (site, role, appliance)\n` + _dfTable(['Grid', 'Site', 'Node', 'Role', 'Appliance', 'Reports to Active IQ', 'Crit/High Risks', 'Last ASUP', 'RAID', 'Drives', 'Version'], nodeRows.slice(0, lim)) + (nodeRows.length > lim ? `\n  +${nodeRows.length - lim} more nodes` : '') + '\n';
+  if (nodeRows.length) o += `\n  Node Roster (site, role, appliance)\n` + _dfTable(['Grid', 'Site', 'Node', 'Role', 'Appliance', 'Reports to Active IQ', 'Crit/High Risks', 'Last ASUP', 'RAID', 'Drives', 'Version'], nodeRows.slice(0, lim)) + (nodeRows.length > lim ? `\n  +${nodeRows.length - lim} more nodes; the complete roster is in the StorageGRID tab of the Action Planner` : '') + '\n';
   const scRows = []; v.grids.forEach(g => g.siteCap.forEach(sc => scRows.push([g.gridName, sc.site, sc.totalTB, sc.usedTB, sc.usableLeftTB, sc.usedPct != null ? sc.usedPct : '—', sc.reportedOn || '—'])));
   if (scRows.length) o += `\n  Site Capacity (TB)\n` + _dfTable(['Grid', 'Site', 'Total', 'Used', 'Usable Left', 'Used %', 'Reported'], scRows) + '\n';
   const ruleRows = []; v.grids.forEach(g => g.rules.forEach(r => ruleRows.push([g.gridName, r.ruleName, r.isDefaultRule ? 'Yes' : 'No', r._p.text, r.referenceTime || '—', r.ingestBehavior || '—', r.filter ? (r.filter) : 'All objects'])));
   if (ruleRows.length) o += `\n  ILM Rules as Reported by Active IQ (Active IQ returns one ILM rule set per grid (from AutoSupport) and does not say which rules belong to the active policy. Confirm in Grid Manager > ILM > Policies.)\n` + _dfTable(['Grid', 'Rule', 'Default', 'Placement', 'Reference Time', 'Ingest', 'Applies To'], ruleRows) + '\n';
   const tenRows = []; v.grids.forEach(g => g.tenants.forEach(tn => { const b = tn.buckets || []; tenRows.push([g.gridName, tn.tenantId, b.length, b.filter(x => String(x.versioning || '').toUpperCase() === 'ENABLED').length, b.filter(x => x.isS3ObjectLockingEnabled || x.isLegacyComplianceEnabled).length, b.filter(x => x.isCloudMirror).length]); }));
-  if (tenRows.length) o += `\n  Tenants & Buckets\n` + _dfTable(['Grid', 'Tenant ID', 'Buckets', 'Versioned', 'Immutable', 'CloudMirror'], tenRows.slice(0, lim)) + (tenRows.length > lim ? `\n  +${tenRows.length - lim} more tenants; the complete list is in the StorageGRID tab of the Action Planner and the StorageGRID report` : '') + '\n';
+  if (tenRows.length > lim) {   // hundreds of tenant ids are not readable: one row per grid
+    const per = new Map(); tenRows.forEach(r => { const e = per.get(r[0]) || [r[0], 0, 0, 0, 0, 0]; e[1]++; for (let k = 2; k <= 5; k++) e[k] += Number(r[k]) || 0; per.set(r[0], e); });
+    o += `\n  Tenants & Buckets by Grid (${tenRows.length} tenants; the tenant-level list is in the StorageGRID tab of the Action Planner)\n` + _dfTable(['Grid', 'Tenants', 'Buckets', 'Versioned', 'Immutable', 'CloudMirror'], [...per.values()]) + '\n';
+  } else if (tenRows.length) o += `\n  Tenants & Buckets\n` + _dfTable(['Grid', 'Tenant ID', 'Buckets', 'Versioned', 'Immutable', 'CloudMirror'], tenRows) + '\n';
   { const recs = {}; v.findings.filter(f => f.severity !== 'info' && f.recommendation).forEach(f => { const r = recs[f.title] = recs[f.title] || { sev: f.severity, rec: f.recommendation, grids: new Set() }; r.grids.add(f.grid); });
     const rr = Object.keys(recs).map(t => [recs[t].sev.toUpperCase(), t, recs[t].grids.size, recs[t].rec]);
     if (rr.length) o += `\n  StorageGRID Recommendations\n` + _dfTable(['Severity', 'Finding', 'Grids', 'Recommendation'], rr) + '\n'; }
@@ -32578,6 +32597,14 @@ rollback plan, and confirm cluster health before initiating any corrective actio
       return;
     }
     _ctNo++;
+    // Findings that the same upgrade closes are one action of the ticket, not one each: an upgrade is made once, to the highest release any of them asks for.
+    const _ctBest = _pbBestUpgrade([sys]), _ctUnit = _unitOf(sys).name, _ctEntries = [], _ctByKey = new Map();
+    sysRisks.forEach(r => {
+      const gk = r.remediationPlan && r.remediationPlan.groupKey, up = /^(ONTAP|SANtricity|StorageGRID) upgrade to /.test(gk || '');
+      const eff = up ? (_ctBest.get(_ctUnit + '|' + gk.split(' ')[0]) || gk) : '';
+      if (eff) { let e = _ctByKey.get(eff); if (!e) { e = { group: eff, risks: [] }; _ctByKey.set(eff, e); _ctEntries.push(e); } e.risks.push(r); }
+      else _ctEntries.push({ group: '', risks: [r] });
+    });
 
     const sysCapRAG = computeCapacityRAG(sys);
     const sysRunway = (sys.projections && sys.projections.daysToLimit) || 'N/A';
@@ -32603,7 +32630,7 @@ CHANGE TICKET #${_ctNo} — ${sys.systemName}
   Site:     ${(l.deliveryAddress && l.deliveryAddress !== 'N/A') ? l.deliveryAddress : ([sys.siteCity, sys.siteCountry].filter(Boolean).join(', ') || 'Not recorded')}
   Contact:  ${ct.name && ct.name !== 'N/A' ? ct.name + (ct.phone && ct.phone !== 'N/A' ? ' | ' + ct.phone : '') : 'Not recorded'}
   Priority: ${priority}
-  Tasks:    ${sysRisks.length} corrective action${sysRisks.length !== 1 ? 's' : ''}${sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date' ? ' + 1 OS upgrade' : ''}
+  Tasks:    ${_ctEntries.length} corrective action${_ctEntries.length !== 1 ? 's' : ''}${sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date' ? ' + 1 OS upgrade' : ''}
   Est. Change Window: ~${estTotalEffort >= 60 ? Math.round(estTotalEffort / 60) + ' hr' + (Math.round(estTotalEffort / 60) !== 1 ? 's' : '') : estTotalEffort + ' min'}
 
   SYSTEM INTELLIGENCE:
@@ -32627,30 +32654,50 @@ ${_platformFamily(sys) !== 'ontap' ? _nonOntapVerifyLines(sys).map(l => '  ' + l
 `;
 
     if (sysRisks.length > 0) {
-      changeTickets += `--- CORRECTIVE ACTIONS (${sysRisks.length}) ---\n\n`;
-      sysRisks.forEach((r, rIdx) => {
-        const plan = r.remediationPlan || {};
-        const itilTier = classifyITILTier(r.description + ' ' + (r.recommendation || '') + ' ' + (plan.steps || []).join(' '));
-        const effort = estimateEffort(r.description + ' ' + (r.recommendation || ''));
-        changeTickets += `  [${rIdx + 1}] [${(r.severity || '').toUpperCase()}] [${itilTier}] ${r.description}\n`;
-        changeTickets += `      Effort:     ${effort}\n`;
-        { const _rt = _rrText(sys, r); if (_rt) changeTickets += `      Resolution: ${_rt}\n`; }
-        if (plan.cause) changeTickets += `      Root Cause: ${_dfCleanCause(plan.cause)}\n`;
-        if (plan.impact) changeTickets += `      Impact:     ${plan.impact}\n`;
-        if (plan.steps && plan.steps.length > 0) {
-          changeTickets += `      CLI Steps:\n`;
-          plan.steps.forEach(s => { changeTickets += `        ${s}\n`; });
-        } else if (r.recommendation) {
-          changeTickets += `      Action:     ${r.recommendation}\n`;
+      changeTickets += `--- CORRECTIVE ACTIONS (${_ctEntries.length}) ---\n\n`;
+      _ctEntries.forEach((en, eIdx) => {
+        const rank = x => ({ critical: 0, high: 1 })[String(x.severity || '').toLowerCase()] ?? 2;
+        if (!en.group || en.risks.length === 1) {
+          const r = en.risks[0];
+          const plan = r.remediationPlan || {};
+          const itilTier = classifyITILTier(r.description + ' ' + (r.recommendation || '') + ' ' + (plan.steps || []).join(' '));
+          const effort = estimateEffort(r.description + ' ' + (r.recommendation || ''));
+          changeTickets += `  [${eIdx + 1}] [${(r.severity || '').toUpperCase()}] [${itilTier}] ${r.description}\n`;
+          changeTickets += `      Effort:     ${effort}\n`;
+          { const _rt = _rrText(sys, r); if (_rt) changeTickets += `      Resolution: ${_rt}\n`; }
+          if (plan.cause) changeTickets += `      Root Cause: ${_dfCleanCause(plan.cause)}\n`;
+          if (plan.impact) changeTickets += `      Impact:     ${plan.impact}\n`;
+          if (plan.steps && plan.steps.length > 0) {
+            changeTickets += `      CLI Steps:\n`;
+            plan.steps.forEach(st => { changeTickets += `        ${st}\n`; });
+          } else if (r.recommendation) {
+            changeTickets += `      Action:     ${r.recommendation}\n`;
+          }
+          if (plan.thirdParty) changeTickets += `      Host/3rd-Party: ${plan.thirdParty}\n`;
+          const ref = findingRef(r);
+          if (ref) changeTickets += `      Reference:  ${ref}\n`;
+          changeTickets += '\n';
+          return;
         }
+        // one upgrade that closes several findings
+        const rs = en.risks.slice().sort((x, y) => rank(x) - rank(y)), top = rs[0], product = en.group.split(' ')[0];
+        const lead = rs.find(r => r.remediationPlan && r.remediationPlan.groupKey === en.group) || top, plan = lead.remediationPlan || {};
+        const itilTier = classifyITILTier(top.description + ' ' + (top.recommendation || '') + ' ' + (plan.steps || []).join(' '));
+        changeTickets += `  [${eIdx + 1}] [${String(top.severity || '').toUpperCase()}] [${itilTier}] ${en.group}: closes ${en.risks.length} findings\n`;
+        changeTickets += `      Effort:     ${estimateEffort(top.description + ' ' + (top.recommendation || ''))}\n`;
+        changeTickets += `      Findings closed by this upgrade:\n`;
+        rs.slice(0, 25).forEach(r => { changeTickets += `        - [${String(r.severity || '').toUpperCase()}] ${String(r.description || '').replace(/\s+/g, ' ').slice(0, 150)}\n`; });
+        if (rs.length > 25) changeTickets += `        - and ${rs.length - 25} more\n`;
+        changeTickets += `      Root Cause: The installed ${product} release (${sys.ontapVersion || sys.osVersion || sys.santricityVersion || 'current'}) contains the vulnerabilities and bugs above; a newer release fixes them.\n`;
+        changeTickets += `      Impact:     Until the system is upgraded these findings stay open; a bug that is hit can affect data access or cause unexpected downtime.\n`;
+        const steps = (plan.steps || []).filter(st => /^\d+\./.test(String(st)));
+        if (steps.length) { changeTickets += `      CLI Steps:\n`; steps.forEach(st => { changeTickets += `        ${st}\n`; }); }
         if (plan.thirdParty) changeTickets += `      Host/3rd-Party: ${plan.thirdParty}\n`;
-        const ref = findingRef(r);
-        if (ref) changeTickets += `      Reference:  ${ref}\n`;
+        const refs = [...new Set(rs.map(r => findingRef(r)).filter(Boolean))];
+        if (refs.length) { changeTickets += `      References:\n`; refs.slice(0, 8).forEach(u => { changeTickets += `        ${u}\n`; }); if (refs.length > 8) changeTickets += `        and ${refs.length - 8} more\n`; }
         changeTickets += '\n';
       });
-    } else {
-      changeTickets += '  No critical/high risks identified for this system.\n\n';
-    }
+    }   // a ticket that is only an upgrade has no corrective-actions section
 
     if (sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date') {
       const origVer = sys.santricityVersion || sys.ontapVersion || 'current';
