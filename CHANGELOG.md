@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.399 (2026-10-19)
+
+### Fixed
+- Documents no longer say that data is harvested: progress and plan texts read "from the latest Active IQ data" or "after the next Active IQ update", and a pointer to a screen (a tab, a card, the Action Planner, a deliverable letter) now names the report that holds the same list.
+- Customer Success Plan: each objective starts with its own heading, and sub-headings in every Word document have a tinted band, a thicker bar and larger navy type so they stand out.
+
 ## 5.6.398 (2026-10-19)
 
 ### Fixed

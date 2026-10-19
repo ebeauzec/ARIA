@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.398";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.399";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.399",
+    date: "2026-10-19",
+    title: "Active IQ wording and objective headings",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Documents no longer say that data is harvested: progress and plan texts read \"from the latest Active IQ data\" or \"after the next Active IQ update\", and a pointer to a screen (a tab, a card, the Action Planner, a deliverable letter) now names the report that holds the same list.",
+          "Customer Success Plan: each objective starts with its own heading, and sub-headings in every Word document have a tinted band, a thicker bar and larger navy type so they stand out.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.398",
     date: "2026-10-19",
@@ -23899,7 +23915,7 @@ function compileConfigReviewMd(systems, scopeTitle) {
   const by = new Map(); v.rows.forEach(r => { const e = by.get(r.ckey) || { name: r.name, customer: r.customer, nodeCount: r.nodeCount, n: 0, checks: [] }; e.n++; e.checks.push(_CFG_CHECKS.find(c => c.id === r.id).label); by.set(r.ckey, e); });
   const multi = [...by.values()].filter(e => e.n >= 2).sort((a, b) => b.n - a.n).slice(0, 15);
   if (multi.length) o += `## ${unowned.length ? 5 : 4}. Clusters with more than one finding\n\n` + _wdTable(['System', 'Customer', 'Findings', 'Which'], multi.map(e => [e.name + (e.nodeCount > 1 ? ` (${e.nodeCount} nodes)` : ''), e.customer, e.n, e.checks.join('; ')]));
-  if (v.hardening && v.hardening.length) o += `## ${(unowned.length ? 5 : 4) + (multi.length ? 1 : 0)}. Security configuration gaps\n\nActive IQ raises a gap on ${v.hardening.length} of the controls in ARIA's hardening scorecard. They are listed here so the configuration picture is in one place; the Security Posture Brief and the scorecard on the Technical Audit tab carry the systems and the references.\n\n` + _wdTable(['Area', 'Control', 'Systems with a gap'], v.hardening.map(r => [r.area, r.control, `${r.gap.length} of ${r.evaluated}`]));
+  if (v.hardening && v.hardening.length) o += `## ${(unowned.length ? 5 : 4) + (multi.length ? 1 : 0)}. Security configuration gaps\n\nActive IQ raises a gap on ${v.hardening.length} of the controls in ARIA's hardening scorecard. They are listed here so the configuration picture is in one place; the Security Posture Brief (Hardening Scorecard) carries the systems and the references.\n\n` + _wdTable(['Area', 'Control', 'Systems with a gap'], v.hardening.map(r => [r.area, r.control, `${r.gap.length} of ${r.evaluated}`]));
   o += `## What this review does and does not cover\n\n**Covered:** card in an unsupported slot, NS224 shelf cabling, takeover not possible, automatic giveback, two cluster LIFs on one port, a cluster network port offline, intercluster LIFs, a Service Processor with no address, AutoSupport over SMTP or HTTP, unowned drives, MetroCluster mediator and automatic switchover, card firmware with a known issue, the security configuration gaps of the hardening scorecard, and the cards of the two nodes of an HA pair compared slot by slot.\n\n**Not covered, because Active IQ does not report it:** switch and host-side configuration, multipathing and MTU on the customer's network beyond what ONTAP lists, cable-level cabling of controllers, and every setting that is not in the AutoSupport data. Run NetApp Config Advisor on each cluster for a complete cabling and configuration validation, and confirm every ARIA comparison on the array.\n`;
   return o;
 }
@@ -27199,7 +27215,7 @@ function getSuccessPlanAlignmentText(targetSystems) {
   const nagpIds = new Set(targetSystems.map(s => s.nagpId).filter(Boolean));
   const plans = (state.tamSuccessPlans || []).filter(p => nagpIds.has(p.nagpId) && p.status !== 'CLOSED');
   if (!plans.length) {
-    return '  No active Success Plan on file for this account -- see the Success Plans tab to create or adopt a suggested one.\n';
+    return '  No active Success Plan on file for this account -- the objectives proposed in this plan can be adopted as Success Plans in Active IQ.\n';
   }
   // one pipe-delimited table (header + a row per plan) -- reads cleanly as text and becomes a real table in the Word download
   const _msTxt = p => { const g = _cspProgress(p); return g.milestones ? `${g.complete}/${g.milestones} (${g.pct}%)` : '—'; };
@@ -28644,7 +28660,7 @@ function getFleetEnrichmentSections(targetSystems) {
       let block = `\n================================================================================\nENRICHMENT KNOWLEDGE BASE (${_handoverCatTotal} fleet-relevant documents)\n================================================================================\n`;
       block += `Fleet Profile: ${fleetCtx}\n`;
       block += `Source: ARIA Auto-Enrichment Scanner | Last Updated: ${(state.enrichmentKB && state.enrichmentKB.lastUpdated) || 'N/A'}\n\n`;
-      block += `This knowledge base was automatically curated by ARIA's enrichment engine,\nwhich scans vendor documentation, KB articles, and technical reports, then\nscores them for relevance against your deployed fleet profile.\n\n`;
+      block += `This knowledge base is drawn from NetApp's published documentation, KB articles\nand technical reports, scored for relevance against your deployed fleet profile.\n\n`;
       catOrder2.forEach(cat => {
         const arts = grouped[cat];
         if (arts && arts.length > 0) {
@@ -28881,7 +28897,8 @@ function _cspDraftObjectives(systems, scopeTitle) {
 function _cspObjectiveText(o, n) {
   const m = o.model, ms = m.measures[0], sg = o.s, lines = [];
   const status = o.adopted ? `Active in Active IQ (${SUCCESS_PLAN_HEALTH_LABELS[o.adopted.health] || o.adopted.health || 'health not set'})` : 'Proposed: not yet created in Active IQ';
-  lines.push(`OBJECTIVE ${n}: ${sg.title}`);
+  lines.push(`Objective ${n} -- ${sg.title}`);
+  lines.push('-'.repeat(72));
   lines.push(`  Lifecycle stage:     ${SUCCESS_PLAN_STAGE_LABELS[m.stage] || m.stage}`);
   lines.push(`  Customer outcome:    ${o.spec.objective}`);
   if (o.spec.value) lines.push(`  Why it matters:      ${o.spec.value}`);
@@ -28962,7 +28979,7 @@ function _cspFrontText(c) {
   L.push('SCORECARD: TODAY AGAINST TARGET');
   L.push('  Measure | Today | Target in 90 days');
   sc.forEach(r => L.push(`  ${_cspCell(r[0])} | ${_cspCell(r[1])} | ${_cspCell(r[2])}`));
-  L.push('  The targets are proposals, to be agreed with the customer at the kick-off review. Every figure comes from Active IQ and is recomputed at each harvest.');
+  L.push('  The targets are proposals, to be agreed with the customer at the kick-off review. Every figure comes from Active IQ and is recomputed whenever its data is updated.');
   L.push('');
   L.push('--------------------------------------------------------------------------------');
   L.push('2. CUSTOMER AND ENVIRONMENT PROFILE');
@@ -28997,7 +29014,7 @@ function _cspFrontText(c) {
     L.push('  # | Objective | Stage | Today | Target | By | In Active IQ');
     objs.forEach((o, i) => { const ms = o.model.measures[0]; L.push(`  ${i + 1} | ${_cspCell(o.s.title)} | ${_cspCell(SUCCESS_PLAN_STAGE_LABELS[o.model.stage] || o.model.stage)} | ${ms.baseline} | ${_cspCell(ms.targetText)} | ${ms.due} | ${o.adopted ? 'Active' : 'Proposed'}`); });
     shown.forEach((o, i) => { L.push(''); L.push(_cspObjectiveText(o, i + 1)); });
-    if (objs.length > shown.length) { L.push(''); L.push(`The remaining ${objs.length - shown.length} objective${objs.length - shown.length !== 1 ? 's are' : ' is'} in the table above; the Success Plans tab shows the milestones and actions of each.`); }
+    if (objs.length > shown.length) { L.push(''); L.push(`The remaining ${objs.length - shown.length} objective${objs.length - shown.length !== 1 ? 's are' : ' is'} in the table above; the milestones and actions of each are in the Success Plan Progress Report.`); }
   }
   L.push('');
   L.push('--------------------------------------------------------------------------------');
@@ -29040,13 +29057,13 @@ function _cspFrontText(c) {
   L.push('  3 | A decision is needed that the working level cannot take (funding, a change freeze, risk acceptance) | Account Manager with the executive sponsor');
   L.push('');
   L.push('HOW PROGRESS IS REPORTED');
-  L.push('  - Progress is read from Active IQ measurements, not from status updates; each measure is recomputed at every harvest and compared with its baseline.');
+  L.push('  - Progress is read from Active IQ measurements, not from status updates; each measure is recomputed from the latest Active IQ data and compared with its baseline.');
   L.push('  - Plan health is GREEN when the target is met or the plan is ahead of the straight line from baseline to target, YELLOW when it is improving but behind, and RED when a milestone date has passed with no improvement.');
   L.push('  - Findings that need a purchase, a hardware replacement or a change to the customer\'s own applications are tracked here, but their delivery depends on the customer\'s decisions.');
   L.push('');
   L.push('ASSUMPTIONS AND DEPENDENCIES');
   L.push('  - Change windows are agreed with the customer before any change; nothing in this plan is changed without one.');
-  L.push('  - Active IQ data is as of the last AutoSupport from each system; a fix shows in the measures after the next harvest.');
+  L.push('  - Active IQ data is as of the last AutoSupport from each system; a fix shows in the measures after the next Active IQ update.');
   L.push('  - Systems that do not send AutoSupport cannot be measured, so restoring AutoSupport comes first.');
   L.push('');
   L.push('--------------------------------------------------------------------------------');
@@ -29107,7 +29124,7 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
       L.push('OBJECTIVES THAT WOULD BE PLANNED');
       L.push('  # | Objective | Measure | Today | Target | By');
       objs.slice(0, 10).forEach((o, i) => { const ms = o.model.measures[0]; L.push(`  ${i + 1} | ${cell(o.s.title)} | ${cell(ms.label)} | ${ms.baseline} | ${cell(ms.targetText)} | ${ms.due}`); });
-      L.push('  Adopt them from the Success Plans tab; each adopted plan is tracked here from the next harvest.');
+      L.push('  Once a plan is adopted as a Success Plan in Active IQ, it is tracked here from the next Active IQ update.');
     }
     L.push('');
     return L.join('\n');
@@ -29145,7 +29162,7 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
     L.push(`  Milestones:          ${r.ms.filter(m => m.status === 'COMPLETE').length} of ${r.ms.length} complete, ${r.ms.filter(m => m.late).length} late`);
     L.push('');
     L.push('  TREND');
-    if (r.hist.length < 2) L.push(`  The trend builds up with each harvest; the first point was recorded ${r.hist.length ? r.hist[0].d : today}.`);
+    if (r.hist.length < 2) L.push(`  The trend builds up with each Active IQ update; the first point was recorded ${r.hist.length ? r.hist[0].d : today}.`);
     else {
       L.push('  Date | Measure | Remediated | Still affected | Newly affected');
       const h = r.hist, step = Math.max(1, Math.ceil(h.length / 12)), pick = h.filter((_, k) => k % step === 0 || k === h.length - 1);
@@ -29177,7 +29194,7 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
   L.push('');
   L.push('  System | Remediated under | Still affected under | Newly affected under | Last remediated');
   sysList.slice(0, 60).forEach(e => L.push(`  ${cell(e.name)} | ${e.res.length ? e.res.length + ' plan' + (e.res.length !== 1 ? 's' : '') : '-'} | ${e.open.length ? cell(e.open.join(', ')) : '-'} | ${e.fresh.length ? cell(e.fresh.join(', ')) : '-'} | ${e.since || '-'}`));
-  if (sysList.length > 60) L.push(`  and ${sysList.length - 60} more systems; the Success Plan Progress card on the Technical Audit tab shows any system.`);
+  if (sysList.length > 60) L.push(`  and ${sysList.length - 60} more systems; the Success Plan Progress Report covers every system.`);
   L.push('');
   L.push('--------------------------------------------------------------------------------');
   L.push('4. OVERDUE AND AT RISK');
@@ -29214,7 +29231,7 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
   L.push('--------------------------------------------------------------------------------');
   L.push('6. HOW PROGRESS IS MEASURED');
   L.push('--------------------------------------------------------------------------------');
-  L.push('  - Each plan records the systems it covered when it was adopted. At every harvest each one is checked against the rule that raised the plan: no longer reported by Active IQ means remediated.');
+  L.push('  - Each plan records the systems it covered when it was adopted. At every Active IQ update each one is checked against the rule that raised the plan: no longer reported by Active IQ means remediated.');
   L.push('  - The measure is recomputed from the same data, so a figure here changes only when Active IQ data changes, not when someone updates a status.');
   L.push('  - Health is GREEN when the target is met or the plan is on or ahead of the straight line from baseline to target, YELLOW when it is improving but behind, and RED when a milestone date has passed with no improvement.');
   L.push('  - A system that is remediated and later reported again is counted as affected again, and shown in section 1.');
@@ -40202,7 +40219,7 @@ function _apDocInputs(systems) {
 const _apNames = (list, n, where) => { const a = (list || []).map(x => typeof x === 'string' ? x : (x.systemName || x.name || x.model || '')).filter(Boolean); return a.slice(0, n || 6).join(', ') + (a.length > (n || 6) ? `, and ${a.length - (n || 6)} more${where ? ` (the complete list is in ${where})` : ''}` : ''); };
 // where the complete list behind a decision lives
 const _apWhere = text => { const t = String(text || '');
-  return /support|contract/i.test(t) ? 'the Customer Health and Lifecycle Report' : /ransomware|ARP/i.test(t) ? 'the Security Posture Brief and the hardening scorecard on the Technical Audit tab' : /replicat/i.test(t) ? 'the Risk & Remediation Brief'
+  return /support|contract/i.test(t) ? 'the Customer Health and Lifecycle Report' : /ransomware|ARP/i.test(t) ? 'the Security Posture Brief (Hardening Scorecard)' : /replicat/i.test(t) ? 'the Risk & Remediation Brief'
     : /upgrade/i.test(t) ? 'the OS Upgrade Roadmap' : /capacity/i.test(t) ? 'the Capacity Breakdown by Cluster, Grid or Array on the Value & ROI tab' : /critical|vulnerab/i.test(t) ? 'the Prioritized Technical Risks section' : 'the As-Built Configuration Document'; };
 // Site logistics, contacts and customer health: one row per cluster, grid or array. A record Active IQ does not hold is "not recorded". Pending record updates
 // are listed only for a system whose record differs from a recorded original, which is rare, so the section is usually a statement that none is pending.
@@ -42474,7 +42491,7 @@ function _dxStyles() {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${ns}><w:docDefaults><w:rPrDefault><w:rPr>${f('Calibri')}<w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>` +
     st('Normal', 'Normal', '', '<w:color w:val="1F2937"/>', null, null, true) +
     h(1, 34, _DX.NAVY, 360, 140, true) + h(2, 27, _DX.ACC, 280, 100) +
-    st('Heading3', 'heading 3', `<w:keepNext/><w:keepLines/><w:pBdr><w:left w:val="single" w:sz="24" w:space="6" w:color="${_DX.ACC}"/></w:pBdr><w:spacing w:before="220" w:after="80"/><w:ind w:left="140"/><w:outlineLvl w:val="2"/>`, `${f('Calibri')}<w:b/><w:color w:val="1F2937"/><w:sz w:val="23"/><w:szCs w:val="23"/>`, 'Normal', 'Normal') +
+    st('Heading3', 'heading 3', `<w:keepNext/><w:keepLines/><w:pBdr><w:left w:val="single" w:sz="36" w:space="6" w:color="${_DX.ACC}"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="${_DX.KV}"/><w:spacing w:before="260" w:after="100"/><w:ind w:left="140"/><w:outlineLvl w:val="2"/>`, `${f('Calibri')}<w:b/><w:color w:val="${_DX.NAVY}"/><w:sz w:val="27"/><w:szCs w:val="27"/>`, 'Normal', 'Normal') +
     st('SubLabel', 'Sub Label', '<w:keepNext/><w:spacing w:before="120" w:after="50"/>', `<w:b/><w:color w:val="${_DX.NAVY}"/>`, 'Normal', 'Normal') +
     st('BackLink', 'Back Link', '<w:spacing w:before="0" w:after="60"/><w:jc w:val="right"/>', '<w:sz w:val="16"/><w:szCs w:val="16"/>', 'Normal') +
     st('Title', 'Title', '<w:keepNext/><w:spacing w:before="0" w:after="80" w:line="240" w:lineRule="auto"/>', `<w:b/><w:color w:val="${_DX.NAVY}"/><w:sz w:val="52"/><w:szCs w:val="52"/>`, 'Normal', 'Normal') +
@@ -42846,9 +42863,30 @@ function _dfDedupeNotes(text) {
     seen.add(k); return true;
   }).map(l => _DF_PROC_NOTE.test(l) ? l.replace(/ for \d+(?:\.\d+)+(?:P\d+)?(?= with the command's help|, and run changes|\.| before running)/g, '') : l).join('\n');
 }
+// Wording that points at a screen of the tool, or says a tool collects from Active IQ, is rewritten where it appears in any document: a pointer to a tab becomes
+// a pointer to the report that holds the same list, and "harvest" reads as an update of the Active IQ data.
+const _DF_DETOOL = [
+  [/\s*\((?:the )?Action Planner tab and (?:the )?deliverable [A-Z]\)/g, ''],
+  [/\s+(?:and|or) the [A-Za-z][A-Za-z &\/-]{2,40} tab of the Action Planner/g, ''],
+  [/\s+and the [A-Za-z][A-Za-z ]{2,30} (?:card|scorecard|view) on the [A-Za-z][A-Za-z &]{2,20} tab/g, ''],
+  [/the Success Plan Progress card on the Technical Audit tab/g, 'the Success Plan Progress Report'],
+  [/the Capacity Breakdown by Cluster, Grid or Array on the Value & ROI tab/g, 'the Customer Value Report'],
+  [/the Prioritized Technical Risks section(?: of the Action Planner)?/g, 'the Prioritized Technical Risks report'],
+  [/\s+(?:and|or) the (?:Technical Audit|Overview|Value & ROI|Switch Validation|StorageGRID|Platform Insights|Success Plans) tab\b/g, ''],
+  [/\s*\((?:the )?Action Planner [A-Za-z &\/-]{3,40} tab\)/g, ''],
+  [/the ([A-Z][A-Za-z &\/-]{2,40}?) tab of the Action Planner and the \1 report/g, 'the $1 report'],
+  [/the ([A-Z][A-Za-z &\/-]{2,40}?) tab of the Action Planner/g, 'the $1 report'],
+  [/\b(next|every|each|latest|last) harvest\b/gi, '$1 Active IQ update'],
+  [/\b(?:run|re-run|rerun) (?:a|the) harvest\b/gi, 'refresh the data from Active IQ'],
+  [/\bharvested\b/gi, 'collected from Active IQ'],
+  [/\bharvesting\b/gi, 'collecting data from Active IQ'],
+  [/\bharvests?\b/gi, 'Active IQ data update'],
+  [/the Success Plans tab/g, 'Active IQ Success Plans'],
+];
+function _dfDetool(t) { _DF_DETOOL.forEach(([re, to]) => { t = t.replace(re, to); }); return t; }
 function _dfUnbrand(text) {
   if (typeof text !== 'string') return text;
-  let t = _dfMarketingNames(_dfDedupeNotes(_dfTidyLists(_dfCompliance(text))));
+  let t = _dfDetool(_dfMarketingNames(_dfDedupeNotes(_dfTidyLists(_dfCompliance(text)))));
   if (!/ARIA|AIQ Advisor|\b(?:this|the) tool\b/.test(t)) return t;
   _DF_UNBRAND.forEach(([re, to]) => { t = t.replace(re, to); });
   return t;
@@ -45996,7 +46034,7 @@ const SP_SPEC = {
   license_utilization: { objective: 'Increase value from licensed features', value: 'Licensed features that are not enabled are entitlement the customer pays for and does not use.', target: b => Math.ceil(b * 0.5), measure: 'Count of systems licensed for Anti-Ransomware Protection or SnapMirror without it active (Active IQ)' },
   sla_recovery: { objective: 'Resolve issues faster', value: 'The Remediation Tracker shows how well agreed fixes are being delivered; falling below 80% means findings are ageing without an owner.', target: b => 80, measure: 'Share of open Remediation Tracker items still within their due date or SLA policy, from this tool\'s tracker', horizon: 60 }
 };
-const SP_DEFAULT_SPEC = { objective: 'Reduce operational risk', horizon: 90, value: '', measure: 'Recomputed from Active IQ data by ARIA at every harvest', manual: false, red: false };
+const SP_DEFAULT_SPEC = { objective: 'Reduce operational risk', horizon: 90, value: '', measure: 'Recomputed from the latest Active IQ data', manual: false, red: false };
 const SP_MILESTONE_WORDS = { down: ['Reduce', 'to'], up: ['Raise', 'to'] };
 const _spSpec = key => Object.assign({}, SP_DEFAULT_SPEC, SP_SPEC[key] || {});
 const _spDay = days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
@@ -46065,7 +46103,7 @@ function _spComposePlan(s, over) {
   milestones.forEach(m => m.actions.sort((x, y) => x.dueDay.localeCompare(y.dueDay)));
   const noun = s.targetDirection === 'down' ? 'reduce' : 'raise';
   const summary = `${s.title} for ${s.nagpName}: ${noun} "${s.metricLabel}" from ${base} to ${tgtText} by ${end}, across ${unitNoun}${nodesN !== units.length ? ` (${nodesN} nodes)` : ''}.`;
-  const measures = [{ label: s.metricLabel, baseline: base, baselineDate: today, target: tgt, targetText: tgtText, interim: mid, due: end, direction: dir, measuredBy: spec.measure, how: manual ? 'Confirmed by the milestones; the count is tracked alongside' : 'ARIA recomputes this from the live Active IQ harvest and compares it with the baseline' }];
+  const measures = [{ label: s.metricLabel, baseline: base, baselineDate: today, target: tgt, targetText: tgtText, interim: mid, due: end, direction: dir, measuredBy: spec.measure, how: manual ? 'Confirmed by the milestones; the count is tracked alongside' : 'Recomputed from the latest Active IQ data and compared with the baseline' }];
   const goals = (s.objectives || []).map(t => _spClip(t, 220));
   const text = [
     'SUMMARY', summary, '',
@@ -46077,7 +46115,7 @@ function _spComposePlan(s, over) {
     'SCOPE', `${unitNoun}${nodesN !== units.length ? `, ${nodesN} nodes` : ''}, at ${today}.`, '@@SCOPE@@', '',
     'OUT OF SCOPE AND ASSUMPTIONS',
     '- Findings that need a hardware replacement, a purchase or a change to the customer\'s own applications are tracked here, but their delivery depends on the customer\'s decisions.',
-    '- Active IQ data is as of the last AutoSupport; a fix shows in the measure after the next harvest.', '',
+    '- Active IQ data is as of the last AutoSupport; a fix shows in the measure after the next Active IQ update.', '',
     'GOVERNANCE', `- Plan owner: the NetApp TAM. Review every two weeks until ${end}, then monthly.`, '- Progress is reported from Active IQ measurements, not from status updates.'
   ].join('\n').replace(/\n{3,}/g, '\n\n');
   // a plan text too long to read gives way to the notes, which carry the complete list
@@ -46087,7 +46125,7 @@ function _spComposePlan(s, over) {
   while (text2.length > 9000 && cap > 5) { cap = Math.floor(cap / 2); text2 = text.replace('@@SCOPE@@', scopeBlock(cap)); }
   const tamNote = `Plan basis: drafted from live Active IQ data on ${today} (${s.metricLabel}: ${base}). [template:${s.templateKey}]`;
   const notes = [tamNote,
-    `How progress is measured: ARIA recomputes "${s.metricLabel}" from each Active IQ harvest and compares it with the baseline of ${base}. Milestones 2 and 3 complete when the measure reaches ${mid} and ${tgt}; milestone 4 when the target still holds at the next harvest. ${manual ? 'This plan\'s measure is tracked, but its milestones are confirmed by hand.' : ''}`.trim(),
+    `How progress is measured: "${s.metricLabel}" is recomputed from each Active IQ data update and compared with the baseline of ${base}. Milestones 2 and 3 complete when the measure reaches ${mid} and ${tgt}; milestone 4 when the target still holds at the next Active IQ update. ${manual ? 'This plan\'s measure is tracked, but its milestones are confirmed by hand.' : ''}`.trim(),
     `Review cadence: every two weeks until ${end}, then monthly. Health: GREEN when the target is met or the plan is ahead of the straight line from baseline to target; YELLOW when it is improving but behind; RED when it is past a milestone date with no improvement.`,
     'Assumptions and dependencies: change windows are agreed with the customer; findings that need a purchase or a hardware change follow the customer\'s own approval process.'];
   const listText = units.length ? `Complete list of ${unitNoun} in scope at ${today}:\n${_spUnitLines(units)}` : '';
