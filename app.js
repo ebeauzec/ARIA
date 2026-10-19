@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.396";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.397";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.397",
+    date: "2026-10-19",
+    title: "Technical Audit lists only applicable findings",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Technical Audit: a finding whose own advisory shows it does not apply to the system (for example a baseboard controller advisory on a system running only the ONTAP software) is no longer listed as a risk; the header says how many were not listed, as the documents already did.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.396",
     date: "2026-10-19",
@@ -17633,8 +17648,11 @@ function renderTAMTab() {
   // Each system row shows severity pill counts; click expands per-risk detail rows.
   // Grouped per cluster, grid or array: a risk Active IQ reports on every node of a pair is one line, and a risk on only some nodes names them.
   const risksBySystem = {};
+  let _naHidden = 0;   // findings Active IQ attached to a system whose own advisory does not list that system's software: not applicable, so not shown as a risk (the documents leave them out too)
   getClusters(selectedSystems).forEach(c => {
     if (!c.risks.length) return;
+    const _shown = c.risks.filter(x => { try { const k = riskResolution(c.nodes[0], x.risk); if (k && k.kind === 'na') { _naHidden++; return false; } } catch (_e) { /* shown */ } return true; });
+    if (!_shown.length) return;
     const nameOf = new Map(c.nodes.map(x => [x.serialNumber, x.systemName || x.serialNumber]));
     const first = c.nodes[0], _isSGRiskSys = c.kind === 'grid' || c.kind === 'node';
     risksBySystem[c.key] = {
@@ -17642,7 +17660,7 @@ function renderTAMTab() {
       platform:   c.platform || '',
       osLabel:    first.santricityVersion ? 'SANtricity OS' : _isSGRiskSys ? 'StorageGRID' : 'ONTAP',
       version:    c.releases.join(' / ') || first.ontapVersion || first.santricityVersion || '',
-      risks: c.risks.map(x => ({ ...x.risk, systemName: c.name, nodeNote: c.nodeCount > 1 && !x.allNodes ? `only on ${x.serials.map(sr => nameOf.get(sr)).join(', ')}` : '' }))
+      risks: _shown.map(x => ({ ...x.risk, systemName: c.name, nodeNote: c.nodeCount > 1 && !x.allNodes ? `only on ${x.serials.map(sr => nameOf.get(sr)).join(', ')}` : '' }))
     };
   });
 
@@ -17695,7 +17713,8 @@ function renderTAMTab() {
             <span style="font-size:0.78rem;color:var(--text-muted);">
               <strong style="color:var(--text-primary);">${_uN(sortedSystemNames.map(k => risksBySystem[k].unitKind), sortedSystemNames.length)}</strong>
               · <strong style="color:var(--text-primary);">${totalRisks}</strong> distinct risks
-              · each risk is listed once per cluster, grid or array, and names the nodes when it is not on all of them — click a row to expand
+              · each risk is listed once per cluster, grid or array, and names the nodes when it is not on all of them — click a row to expand${_naHidden ? `
+              · ${_naHidden} finding${_naHidden !== 1 ? 's' : ''} Active IQ attached that do${_naHidden === 1 ? 'es' : ''} not apply to these systems ${_naHidden !== 1 ? 'are' : 'is'} not listed` : ''}
             </span>
             <button onclick="toggleAllRiskGroups(this)"
               style="font-size:0.72rem;padding:3px 10px;border:1px solid var(--border-color);

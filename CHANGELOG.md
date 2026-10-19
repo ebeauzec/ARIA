@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.397 (2026-10-19)
+
+### Fixed
+- Technical Audit: a finding whose own advisory shows it does not apply to the system (for example a baseboard controller advisory on a system running only the ONTAP software) is no longer listed as a risk; the header says how many were not listed, as the documents already did.
+
 ## 5.6.396 (2026-10-19)
 
 ### Fixed
