@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.400";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.401";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.401",
+    date: "2026-10-19",
+    title: "Contents lists chapters only",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Word documents: the contents list of a document in its authored order lists the chapters only, not every system or issue heading under them; names of clusters and grids in headings keep their case, and acronyms of three or four letters (SAS, NTP) are no longer lowered.",
+          "New checks for the contents list: no entry cut with an ellipsis, and no list longer than 60 entries.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.400",
     date: "2026-10-19",
@@ -41412,10 +41428,11 @@ function _dxTitleCase(s) {
 // Headings: ALL-CAPS -> Title Case; mixed-case headings only have their shouted words softened
 function _dxHeadText(t) {
   t = t.replace(/\s+/g, ' ').trim();
+  if (/^[A-Z0-9][A-Z0-9_.-]*\d[A-Z0-9_.-]*(?: \([^)]*\))?$/.test(t) && /[A-Z]/.test(t) && /-/.test(t)) return t;
   { const m = t.match(/^((?:SYSTEM|CHANGE TICKET)\s*#?\d+\s*[:—-]\s*)(.+)$/);   // a system heading keeps the name of the system as it is written
     if (m) return _dxTitleCase(m[1].trim()) + ' ' + m[2]; }
   if (_dxAllCaps(t) || /^(\d+[a-z]?\.\s+)?[A-Z][A-Z0-9 &/\-(),#]+$/.test(t)) return _dxTitleCase(t);
-  return t.split(' ').map((w, i) => (_dxAllCaps(w) && w.length >= 3 && !w.startsWith('[') && !/\d/.test(w)) ? _dxTitleCase(w)
+  return t.split(' ').map((w, i) => (_dxAllCaps(w) && w.length >= 5 && !w.startsWith('[') && !/\d/.test(w)) ? _dxTitleCase(w)
     : (i > 0 && /^[A-Z]{2}$/.test(w) && _DX_SMALL.has(w.toLowerCase())) ? w.toLowerCase() : w).join(' ');   // a shouted small word (BY, OF, TO ...) inside a heading
 }
 function _dxClean(s) {
@@ -42001,6 +42018,8 @@ function _dxSplitLongHeadings(B) {
     i++;
   }
 }
+// A document in the order its author gave it: numbered chapters in sequence, Part banners, a run of systems or tickets, or lettered templates.
+function _dxIsAuthored(B) { const h = B.filter(b => b.t === 'h' && b.lvl === 1 && !b.item), nums = h.map(b => { const m = String(b.text).match(/^\s*(\d+)([a-z]?)\.\s/i); return m ? +m[1] : null; }).filter(n => n != null); return h.some(b => /^\s*part [a-z0-9]+[.:]/i.test(String(b.text))) || h.filter(b => /^\s*(?:system|change ticket)\s*#?\d+|^\s*template [a-z]:/i.test(String(b.text))).length >= 2 || (nums.length >= 3 && nums.every((n, k) => k === 0 || n >= nums[k - 1])); }
 // ── Graphics in Word documents ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // A chart is drawn from a table the document already contains (a severity count, a list of urgencies, critical and high findings per system), so
 // no document needs to be changed to get one: the table stays under the chart with the exact numbers. The chart is a PNG drawn on a canvas and
@@ -42464,12 +42483,13 @@ function _dxRender(doc) {
   // A suite of lettered documents (A. ..., B. ...) lists the documents only, as a flat list.
   let _tocFlat = false; { const _let = _tocItems.filter(b => /^[A-Z]\.\s/.test(String(_dxHeadText(b.text)))); if (_let.length >= 3) { _tocItems.length = 0; _let.forEach(b => _tocItems.push(b)); _tocFlat = true; } }
   // Reports with one sub-heading per system or per issue would list hundreds of entries: keep the main sections only.
+  if (_dxIsAuthored(B) && !B.some(b => b.t === 'h' && b.lvl === 1 && /^\s*part [a-z0-9]+[.:]/i.test(String(b.text)))) { const _c1 = _tocItems.filter(b => b.lvl === 1); if (_c1.length >= 3) { _tocItems.length = 0; _c1.forEach(b => _tocItems.push(b)); } }
   if (_tocItems.length > 40) { const _l1 = _tocItems.filter(b => b.lvl === 1); if (_l1.length >= 3) { _tocItems.length = 0; _l1.forEach(b => _tocItems.push(b)); } }
   _tocItems.forEach((b, k) => { b._toc = k + 1; });
   // Short documents (roughly under four pages of text) get no contents list: it would be as long as the content it points to.
   const _docChars = B.reduce((n, b) => n + String(b.text || b.title || b.k || '').length + String(b.v || '').length + (b.rows ? b.rows.reduce((m, r) => m + (Array.isArray(r) ? r.reduce((q, c) => q + String(Array.isArray(c) ? c.join(' ') : c == null ? '' : c).length, 0) : 0), 0) : 0), 0);
   if (_tocItems.length >= 3 && _docChars >= 12000) {
-    const _authored = (() => { const h = B.filter(b => b.t === 'h' && b.lvl === 1 && !b.item), nums = h.map(b => { const m = String(b.text).match(/^\s*(\d+)([a-z]?)\.\s/i); return m ? +m[1] : null; }).filter(n => n != null); return h.some(b => /^\s*part [a-z0-9]+[.:]/i.test(String(b.text))) || h.filter(b => /^\s*(?:system|change ticket)\s*#?\d+|^\s*template [a-z]:/i.test(String(b.text))).length >= 2 || (nums.length >= 3 && nums.every((n, k) => k === 0 || n >= nums[k - 1])); })();
+    const _authored = _dxIsAuthored(B);
     if (_authored) _tocFlat = true;
     if (!_tocFlat && !_authored) { const _ord = _dxReorderSections(B, _tocItems); _tocItems.length = 0; _ord.forEach(b => _tocItems.push(b)); }
     x += _dxP('TOCHeading', '<w:bookmarkStart w:id="99990" w:name="_Contents"/>' + _dxRun('Contents') + '<w:bookmarkEnd w:id="99990"/>');

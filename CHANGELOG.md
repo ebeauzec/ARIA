@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.401 (2026-10-19)
+
+### Fixed
+- Word documents: the contents list of a document in its authored order lists the chapters only, not every system or issue heading under them; names of clusters and grids in headings keep their case, and acronyms of three or four letters (SAS, NTP) are no longer lowered.
+- New checks for the contents list: no entry cut with an ellipsis, and no list longer than 60 entries.
+
 ## 5.6.400 (2026-10-19)
 
 ### Fixed

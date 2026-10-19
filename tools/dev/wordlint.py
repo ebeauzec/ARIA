@@ -64,7 +64,7 @@ def lint(path, data=None):
                 out.append((name, 'heading ends with a colon', t[:80]))
             if t[:1].islower() and re.match(r'^[a-z]+(\s|$)', t):
                 out.append((name, 'heading starts in lower case', t[:80]))
-            if _is_caps(re.sub(r'^\d+[a-z]?\.\s+', '', t)) and len(t) > 8:
+            if _is_caps(re.sub(r'^\d+[a-z]?\.\s+', '', t)) and len(t) > 8 and not re.search(r'\d', t):
                 out.append((name, 'heading in capitals', t[:80]))
             if not t:
                 out.append((name, 'empty heading', ''))
@@ -178,6 +178,10 @@ def lint(path, data=None):
         nums_h1 = [int(m.group(1)) for tx in h1 for m in [re.match(r'^(\d+)\.\s', tx)] if m]
         if grouped and len(nums_h1) >= 3 and nums_h1 == sorted(nums_h1):
             out.append((name, 'contents grouped by topic although the chapters are numbered in order', ''))
+        if any('…' in tx for _, tx in toc):
+            out.append((name, 'contents entry cut with an ellipsis', next(tx for _, tx in toc if '…' in tx)[:60]))
+        if not grouped and len(toc) > 60 and not re.search(r'(?i)runbook|ticket', name):
+            out.append((name, 'contents longer than 60 entries', str(len(toc))))
         if not grouped:
             heads = [re.sub(r'^\s*[A-Z]?\d+[a-z]?\.\s+', '', tx).strip().lower() for st, tx in body if st in ('Heading 1', 'Heading 2')]
             entries = [re.sub(r'^\s*[A-Z]?\d+[a-z]?\.\s+', '', tx).strip().lower() for _, tx in toc]
