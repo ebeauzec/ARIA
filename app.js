@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.394";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.395";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.395",
+    date: "2026-10-19",
+    title: "Word formatting consistency and SnapMirror section",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "SnapMirror Health lists only replication findings: the MetroCluster and cluster peering rows, which are not SnapMirror, are no longer in it (the intercluster LIF check stays in the Configuration Review).",
+          "Word formatting made consistent: runs of Label: value lines are tables whatever the label length, the configuration review in plain-text documents is a table like the others, list items no longer chain to the next block and leave a gap at the foot of a page, and a running header names a section only where sections start on their own page.",
+          "A section with nothing under it says so instead of showing a heading alone; the wording filter removes the sentence it targets, not the whole recommendation; a watchlist or group scope is named by its name; two titles the Word builder could not style are reworded.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.394",
     date: "2026-10-19",
@@ -23938,7 +23955,7 @@ function _dfAppendCfg(doc, systems, kind) {
   }
   o += `${v.rows.length} finding${v.rows.length !== 1 ? 's' : ''} on ${v.clusters} cluster${v.clusters !== 1 ? 's' : ''}. Findings marked "Active IQ" are raised by Active IQ; "ARIA comparison" findings are derived by ARIA from the inventory Active IQ reports (Active IQ does not raise them) and should be confirmed on the array.\n\n`;
   if (md) o += '| Check | Source | Clusters | Worst severity | Recommendation |\n|---|---|---|---|---|\n' + checks.map(c => `| ${cell(c.check.label)} | ${_cfgSrcLabel(c.check.src)} | ${c.rows.length} | ${cell(c.rows.slice().sort((a, b) => a.sevRank - b.sevRank)[0].severity)} | ${cell(c.check.rec)} |`).join('\n') + '\n';
-  else o += checks.map(c => `  ${c.check.label} [${_cfgSrcLabel(c.check.src)}, ${c.rows.length} cluster${c.rows.length !== 1 ? 's' : ''}, worst ${c.rows.slice().sort((a, b) => a.sevRank - b.sevRank)[0].severity}]\n    Recommendation: ${c.check.rec}`).join('\n') + '\n';
+  else o += '\n  Check | Source | Clusters | Worst severity | Recommendation\n' + checks.map(c => `  ${cell(c.check.label)} | ${_cfgSrcLabel(c.check.src)} | ${c.rows.length} | ${cell(c.rows.slice().sort((a, b) => a.sevRank - b.sevRank)[0].severity)} | ${cell(c.check.rec)}`).join('\n') + '\n';
   const own = v.rows.filter(r => r.src !== 'aiq');
   if (own.length && kind !== 'full') o += `\n${md ? '**' : ''}Evidence for the ARIA comparisons${md ? '**' : ''}\n` + own.slice(0, 10).map(r => `${md ? '- ' : '  '}${r.name} (${r.customer || '-'}): ${r.evidence}`).join('\n') + (own.length > 10 ? `\n${md ? '- ' : '  '}and ${own.length - 10} more` : '') + '\n';
   if (kind === 'full') {
@@ -23992,8 +24009,6 @@ function _dfAppendPointers(doc, systems) {
 const _SM_CLASSES = [
   { id: 'failing', label: 'Updates failing', rank: 0, rx: /snap ?mirror update failure|snapmirror.*(fail|lag|stalled|broken)/i, action: 'Check the relationship state and last transfer error (snapmirror show -fields state,status,last-transfer-error), then resume or resync it.' },
   { id: 'dest', label: 'Destination disrupted', rank: 1, rx: /snap ?mirror destination|consistency group or flexgroup snap/i, action: 'Confirm the destination cluster finished its upgrade and that the relationships are healthy again.' },
-  { id: 'mc', label: 'MetroCluster', rank: 2, rx: /metrocluster|\bMC-(core|stor|net)|mediator|tiebreaker|syncmirror|checksum errors may be reported on remote disks/i, action: 'Run metrocluster check run and metrocluster check show; fix any component that is not ok.' },
-  { id: 'peer', label: 'Cluster peering and intercluster network', rank: 3, rx: /intercluster|cluster peer|peering/i, action: 'Give each node two intercluster LIFs, list every remote node address in the peer, and enable peering encryption.' }
 ];
 const _smClassOf = r => { const t = String((r && (r.description || r.title)) || '') + ' ' + String((r && r.shortName) || ''); return _SM_CLASSES.find(c => c.rx.test(t)) || null; };
 function _snapMirrorHealth(systems) {
@@ -24015,7 +24030,7 @@ function _snapMirrorHealth(systems) {
   });
   rows.sort((a, b) => a.classes[0].cls.rank - b.classes[0].cls.rank || a.sevRank - b.sevRank || (b.days || 0) - (a.days || 0));
   const count = id => rows.filter(r => r.classes.some(k => k.cls.id === id)).length;
-  return { rows, withRel, totalRel, noRel, failing: count('failing'), dest: count('dest'), mc: count('mc'), peer: count('peer') };
+  return { rows, withRel, totalRel, noRel, failing: count('failing'), dest: count('dest') };
 }
 function renderSnapMirrorCard() {
   const card = document.getElementById('overviewSnapMirrorCard'); if (!card) return;
@@ -24026,7 +24041,7 @@ function renderSnapMirrorCard() {
   const th = 'text-align:left;padding:5px 8px;font-size:0.66rem;color:var(--text-muted);text-transform:uppercase;border-bottom:1px solid var(--border-color);white-space:nowrap;', td = 'padding:6px 8px;border-bottom:1px solid var(--wa-40);vertical-align:top;font-size:0.74rem;';
   const open = !!state.smOpen, shown = open ? v.rows : v.rows.slice(0, 10);
   let h = `<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:baseline;"><div class="section-title" style="margin:0;">SnapMirror health</div><div style="font-size:0.74rem;color:var(--text-muted);">${v.withRel} cluster${v.withRel !== 1 ? 's' : ''} with relationships (${v.totalRel.toLocaleString()} in all) &middot; ${v.noRel} with none</div></div>`
-    + `<div style="font-size:0.8rem;margin:8px 0 6px;">${v.rows.length ? `<b>${v.rows.length}</b> cluster${v.rows.length !== 1 ? 's' : ''} with a finding about replication: ${[v.failing ? `<b style="color:var(--status-critical);">${v.failing} with updates failing</b>` : '', v.dest ? `${v.dest} with a disrupted destination` : '', v.mc ? `${v.mc} MetroCluster` : '', v.peer ? `${v.peer} with peering or intercluster network gaps` : ''].filter(Boolean).join(' &middot; ')}.` : 'No replication finding on any cluster in scope.'} Active IQ reports the number of relationships but not their source, destination, policy or lag, so health here comes from the findings it raises; the exact state is on the array (<code>snapmirror show</code>).</div>`;
+    + `<div style="font-size:0.8rem;margin:8px 0 6px;">${v.rows.length ? `<b>${v.rows.length}</b> cluster${v.rows.length !== 1 ? 's' : ''} with a finding about replication: ${[v.failing ? `<b style="color:var(--status-critical);">${v.failing} with updates failing</b>` : '', v.dest ? `${v.dest} with a disrupted destination` : ''].filter(Boolean).join(' &middot; ')}.` : 'No replication finding on any cluster in scope.'} Active IQ reports the number of relationships but not their source, destination, policy or lag, so health here comes from the findings it raises; the exact state is on the array (<code>snapmirror show</code>).</div>`;
   if (v.rows.length) {
     h += `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;"><thead><tr>` + ['Cluster', 'Customer', 'Relationships', 'Findings', 'Severity', 'Open for', 'What Active IQ says', 'Next step'].map(c => `<th style="${th}">${c}</th>`).join('') + `</tr></thead><tbody>`
       + shown.map(r => `<tr><td style="${td}"><a href="#" data-ckey="${esc2(r.ckey)}" onclick="selectCluster(this.dataset.ckey);return false;">${esc2(r.name)}</a><div style="color:var(--text-muted);font-size:0.68rem;">${r.nodes} node${r.nodes !== 1 ? 's' : ''} &middot; ${esc2(r.release)}</div></td><td style="${td}">${esc2(r.customer)}</td>`
@@ -28840,7 +28855,7 @@ function _cspFrontText(c) {
   const sys = c.targetSystems, L = [];
   const pct = (a, b) => b > 0 ? Math.round(a / b * 100) : 0;
   const today = _spDay(0), review = _spDay(90);
-  const objs = _cspDraftObjectives(sys, c.scopeTitle), shown = objs.slice(0, 6), cust = c.scopeTitle.replace(/^(Customer|Watchlist|Custom Group|System):\s*/, '');
+  const objs = _cspDraftObjectives(sys, c.scopeTitle), shown = objs.slice(0, 6), cust = _dfScopeName(c.scopeTitle);
   const expired = (c.expiringContracts._expired || []).length, expiring = c.expiringContracts.length;
   const allScope = /^all (systems|customers)$/i.test(cust), subj = allScope ? 'The environment in scope' : cust;
   const sc = [
@@ -28891,7 +28906,7 @@ function _cspFrontText(c) {
   if (!goals.length) goals.push('Keep the environment healthy: hold the current results and review them every quarter.');
   goals.forEach((g, i) => L.push(`  ${i + 1}. ${g}`));
   L.push('');
-  L.push('SCORECARD: WHERE WE ARE AND WHERE WE INTEND TO BE');
+  L.push('SCORECARD: TODAY AGAINST TARGET');
   L.push('  Measure | Today | Target in 90 days');
   sc.forEach(r => L.push(`  ${_cspCell(r[0])} | ${_cspCell(r[1])} | ${_cspCell(r[2])}`));
   L.push('  The targets are proposals, to be agreed with the customer at the kick-off review. Every figure comes from Active IQ and is recomputed at each harvest.');
@@ -29012,7 +29027,7 @@ function _prPlanRows(targetSystems) {
   return rows;
 }
 function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
-  const cust = scopeTitle.replace(/^(Customer|Watchlist|Custom Group|System):\s*/, ''), allScope = /^all (systems|customers)$/i.test(cust), today = _spDay(0), since = _spDay(-30), ahead = _spDay(30);
+  const cust = _dfScopeName(scopeTitle), allScope = /^all (systems|customers)$/i.test(cust), today = _spDay(0), since = _spDay(-30), ahead = _spDay(30);
   const rows = _prPlanRows(targetSystems), L = [], pct = (a, b) => b > 0 ? Math.round(a / b * 100) : 0, cell = _cspCell;
   const f = x => x == null ? '' : String(x), fracTxt = r => `${Math.max(0, Math.min(100, Math.round(r.frac * 100)))}%`;
   const tgtTxt = r => r.dir === 'down' ? (r.tgt === 0 ? 'none (0)' : `${r.tgt} or fewer`) : `${r.tgt} or higher`;
@@ -29059,7 +29074,7 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
     if (t.reopenedAt && t.reopenedAt >= since && t.state !== 'resolved') back.push(`${t.name} (${r.name}, ${t.reopenedAt})`);
     if (t.state === 'new' && t.firstSeen && t.firstSeen >= since) fresh.push(`${t.name} (${r.name})`);
   }));
-  L.push('WHAT CHANGED IN THE LAST 30 DAYS');
+  L.push('WHAT CHANGED IN THE LAST MONTH');
   L.push(`  - Remediated: ${done.length ? done.length + ' system' + (done.length !== 1 ? 's' : '') + ': ' + done.slice(0, 12).join('; ') + (done.length > 12 ? `; and ${done.length - 12} more` : '') : 'none recorded'}`);
   L.push(`  - Affected again after being remediated: ${back.length ? back.slice(0, 12).join('; ') : 'none'}`);
   L.push(`  - Newly affected since the plan was adopted: ${fresh.length ? fresh.length + ': ' + fresh.slice(0, 12).join('; ') + (fresh.length > 12 ? `; and ${fresh.length - 12} more` : '') : 'none'}`);
@@ -29132,7 +29147,7 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
   L.push('--------------------------------------------------------------------------------');
   const nextMs = []; rows.forEach(r => r.ms.forEach(m => { if (m.status !== 'COMPLETE' && m.due && m.due >= today && m.due <= ahead) nextMs.push({ plan: r.name, name: m.name, due: m.due }); }));
   nextMs.sort((a, b) => a.due.localeCompare(b.due));
-  L.push('MILESTONES DUE IN THE NEXT 30 DAYS');
+  L.push('MILESTONES DUE IN THE NEXT MONTH');
   if (!nextMs.length) L.push('  None.'); else { L.push('  Due | Plan | Milestone'); nextMs.forEach(m => L.push(`  ${m.due} | ${cell(m.plan)} | ${cell(m.name)}`)); }
   L.push('');
   L.push('SYSTEMS TO FIX NEXT');
@@ -32737,13 +32752,16 @@ const _DF_DOC_PURPOSE = {
   email: ['Storage operations team of the customer', 'Two ready-to-send templates: an advisory email and a quarterly review summary.'],
   tickets: ['The change advisory board and operators', 'One change ticket per system or cluster: scope, risk, window, verification and rollback.']
 };
+function _dfScopeName(t) {
+  return String(t || '').replace(/_/g, ' ').replace(/^(?:Customer|Watchlist|Custom Group|System):\s*/, '').replace(/^(?:Watchlist|Custom Group|Group)\s+(?=\S)/, '').trim();
+}
 function _dfTamName(systems) {
   const s = (systems || []).find(x => x.salesHealth && x.salesHealth.supportTam && x.salesHealth.supportTam !== 'Not Set');
   return s ? String(s.salesHealth.supportTam).replace(/\s*\((TAM|SAM)\)\s*$/, '') : '';
 }
 function _dfControlText(kind, scopeTitle, systems, pad) {
   const d = _DF_DOC_PURPOSE[kind]; if (!d) return '';
-  const cust = String(scopeTitle || '').replace(/^(Customer|Watchlist|Custom Group|System):\s*/, ''), tam = _dfTamName(systems), p = pad || '';
+  const cust = _dfScopeName(scopeTitle), tam = _dfTamName(systems), p = pad || '';
   return [`${p}DOCUMENT CONTROL`, `${p}  Customer:            ${/^all (systems|customers)$/i.test(cust) || /^total portfolio$/i.test(cust) ? 'All customers in scope' : cust}`,
     `${p}  Report date:         ${new Date().toISOString().slice(0, 10)}`, `${p}  Prepared by:         NetApp Technical Account Manager${tam ? ' (' + tam + ')' : ''}`,
     `${p}  Audience:            ${d[0]}`, `${p}  Purpose:             ${d[1]}`, `${p}  Scope:               ${_dfScopeCountText(systems)}`,
@@ -32774,7 +32792,7 @@ function _dfChapterize(text) {
 // The same for the markdown documents: a Document control table before the first chapter, chapters numbered in sequence, the slide tail of the value report.
 function _dfControlMd(kind, scopeTitle, systems, over) {
   const d = over || _DF_DOC_PURPOSE[kind]; if (!d) return '';
-  const cust = String(scopeTitle || '').replace(/^(Customer|Watchlist|Custom Group|System):\s*/, '').replace(/_/g, ' '), tam = _dfTamName(systems), today = new Date().toISOString().slice(0, 10);
+  const cust = _dfScopeName(scopeTitle), tam = _dfTamName(systems), today = new Date().toISOString().slice(0, 10);
   return ['## Document control', '', '| Item | Detail |', '|---|---|', `| Customer | ${/^all (systems|customers)$/i.test(cust) || /^total portfolio$/i.test(cust) ? 'All customers in scope' : cust} |`, `| Report date | ${today} |`,
     `| Prepared by | NetApp Technical Account Manager${tam ? ' (' + tam + ')' : ''} |`, `| Audience | ${d[0]} |`, `| Purpose | ${d[1]} |`, `| Scope | ${_dfScopeCountText(systems)} |`, `| Data basis | NetApp Active IQ (AutoSupport) data as of ${today} |`, ''].join('\n');
 }
@@ -32800,6 +32818,21 @@ function _dfSlideTail(text) {
   return text.replace(/^## Progress Over 30, 60 and 90 Days[^\n]*$/m, () => `## Slide ${++k} -- Progress over 30, 60 and 90 days (better / unchanged / worse)`).replace(/^## Progress, What Changed \(Last 30 Days\)[^\n]*$/m, () => `## Slide ${++k} -- What changed in the last 30 days`);
 }
 
+// A section with nothing under it (or only its source line) says so, instead of leaving a heading with no content.
+function _dfFillEmptySections(text) {
+  if (typeof text !== 'string') return text;
+  const L = text.split('\n'), isRule = l => /^\s*[-\u2500]{20,}\s*$/.test(l) && !/^\s*[=\u2550]/.test(l), heads = [];
+  for (let i = 1; i < L.length - 1; i++) if (L[i].trim() && !isRule(L[i]) && isRule(L[i - 1]) && isRule(L[i + 1])) heads.push(i);
+  const adds = [];
+  heads.forEach((h, k) => {
+    const from = h + 2, to = k + 1 < heads.length ? heads[k + 1] - 1 : L.length, body = [];
+    for (let j = from; j < to; j++) if (L[j].trim() && !/^\s*={20,}\s*$/.test(L[j])) body.push(j);
+    if (!body.length) adds.push([from, '  Nothing to report in this scope.']);
+    else if (body.length === 1 && /^\s*Source:/.test(L[body[0]])) adds.push([body[0] + 1, '  Nothing to report in this scope: no item was returned for this section.']);
+  });
+  adds.reverse().forEach(([at, line]) => L.splice(at, 0, line));
+  return L.join('\n');
+}
 // Sections numbered in order. Blocks added to a document later (2b, 3a, 7e, an unnumbered runway section) are given their place in the sequence.
 function _dfRenumber(text) {
   if (typeof text !== 'string') return text;
@@ -34512,7 +34545,7 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
   }
   [problemStatements, solutionProposals, salesProposals, riskRemediationBrief] = [problemStatements, solutionProposals, salesProposals, riskRemediationBrief].map(_dfChapterize);
   [qbrPack, mspReport, handoverBrief, securityBrief, solutionProposals, riskRemediationBrief, problemStatements, sustainabilityReport] =
-    [qbrPack, mspReport, handoverBrief, securityBrief, solutionProposals, riskRemediationBrief, problemStatements, sustainabilityReport].map(_dfRenumber);
+    [qbrPack, mspReport, handoverBrief, securityBrief, solutionProposals, riskRemediationBrief, problemStatements, sustainabilityReport].map(t => _dfRenumber(_dfFillEmptySections(t)));
   const _deliverables = {
     problemStatements,
     customerComms,
@@ -41674,7 +41707,7 @@ function _dxParse(text, isMd, ctx) {
       }
     }
     // aligned "Label:   value" runs -> key/value table
-    const loose = x => /^\s{0,4}[A-Za-z<][A-Za-z0-9 \/&()<>%≤.\-']{1,38}:\s+\S/.test(x) && x.trim().split(':')[0].split(' ').length <= 5 && !_dxIsCli(x);
+    const loose = x => /^\s{0,4}[A-Za-z<][A-Za-z0-9 \/&()<>%≤.\-']{1,38}:\s+\S/.test(x) && x.trim().split(':')[0].split(' ').length <= 8 && !_dxIsCli(x);
     if (_DX_KV_ALIGNED.test(l) || (loose(l) && i + 1 < L.length && _DX_KV_ALIGNED.test(L[i + 1]))) {   // a run may open with a single-spaced line
       const rows = []; let j = i; while (j < L.length && (_DX_KV_ALIGNED.test(L[j]) || loose(L[j])) && !skip.has(j)) { const mm = L[j].match(/^\s*([^:]+):\s+(.*)$/); rows.push([_dxClean(mm[1].trim()), _dxClean(mm[2].trim())]); j++; }
       if (rows.length >= 2) { i = j - 1; push({ t: 'table', rows, header: false, keyCol: true }); continue; }
@@ -42315,7 +42348,7 @@ function _dxRender(doc) {
     x += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
   }
   let firstBrk = true;
-  const _h1All = B.filter(b => b.t === 'h' && b.lvl === 1), _paged = _h1All.length >= 4 && _h1All.length <= 40 && _docChars / _h1All.length >= 4500;   // a document of a few main sections starts each on a new page
+  const _h1All = B.filter(b => b.t === 'h' && b.lvl === 1), _paged = _h1All.length >= 4 && _h1All.length <= 40 && _docChars / _h1All.length >= 4500; doc._paged = _paged;   // a document of a few main sections starts each on a new page
   let _h1Seen = 0;
   const _secLen = new Map(); { let cur = null; B.forEach(b => { if (b.t === 'h' && b.lvl === 1) { cur = b; _secLen.set(b, 0); } else if (cur) _secLen.set(cur, _secLen.get(cur) + String(b.text || b.title || b.k || '').length + String(b.v || '').length + (b.rows ? b.rows.length * 90 : 0)); }); }
   let _prevLen = 0;
@@ -42368,7 +42401,7 @@ function _dxStyles() {
     st('TOC2', 'toc 2', `<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="${_DX.W}"/></w:tabs><w:spacing w:before="0" w:after="10"/><w:ind w:left="280"/>`, `<w:color w:val="1F2937"/><w:sz w:val="20"/><w:szCs w:val="20"/>`, 'Normal', 'Normal') +
     st('Meta', 'Meta', '<w:spacing w:after="40"/>', `<w:color w:val="${_DX.GREY}"/><w:sz w:val="19"/><w:szCs w:val="19"/>`, 'Normal') +
     st('Detail', 'Detail', '<w:spacing w:after="50"/><w:ind w:left="284"/>', '<w:sz w:val="20"/><w:szCs w:val="20"/>', 'Normal') +
-    st('NumItem', 'Numbered Item', '<w:keepNext/><w:tabs><w:tab w:val="left" w:pos="360"/></w:tabs><w:spacing w:before="100" w:after="40"/><w:ind w:left="360" w:hanging="360"/>', '', 'Normal') +
+    st('NumItem', 'Numbered Item', '<w:tabs><w:tab w:val="left" w:pos="360"/></w:tabs><w:spacing w:before="100" w:after="40"/><w:ind w:left="360" w:hanging="360"/>', '', 'Normal') +
     st('StepItem', 'Step Item', '<w:tabs><w:tab w:val="left" w:pos="680"/></w:tabs><w:spacing w:after="40"/><w:ind w:left="680" w:hanging="340"/>', '<w:sz w:val="20"/><w:szCs w:val="20"/>', 'Normal') +
     st('BulletItem', 'Bullet Item', '<w:spacing w:after="50"/>', '', 'Normal') +
     st('CodeBlock', 'Code Block', `<w:pBdr><w:left w:val="single" w:sz="18" w:space="6" w:color="${_DX.ACC}"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="F3F4F6"/><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:ind w:left="200" w:right="100"/>`, `${f('Consolas')}<w:color w:val="1F2937"/><w:sz w:val="17"/><w:szCs w:val="17"/>`, 'Normal') +
@@ -42388,7 +42421,7 @@ function _buildDocx(title, text, opts) {
   if (!doc.date) { const d = new Date(); doc.date = d.getDate() + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getMonth()] + ' ' + d.getFullYear(); }
   _dxLinks = []; _dxImages = [];
   const body = _dxRender(doc);
-  { const _f = doc.blocks.find(b => b.t === 'h' && b.lvl === 1); doc._h1First = _f ? _dxHeadText(_f.text) : ''; }
+  { const _f = doc.blocks.find(b => b.t === 'h' && b.lvl === 1); doc._h1First = _f && doc._paged ? _dxHeadText(_f.text) : ''; }
   const sect = `<w:sectPr><w:headerReference w:type="default" r:id="rId3"/><w:headerReference w:type="first" r:id="rId4"/><w:footerReference w:type="default" r:id="rId5"/><w:footerReference w:type="first" r:id="rId6"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1247" w:right="1134" w:bottom="1134" w:left="1134" w:header="560" w:footer="500" w:gutter="0"/><w:titlePg/></w:sectPr>`;
   const tabs = `<w:tabs><w:tab w:val="right" w:pos="${_DX.W}"/></w:tabs>`, rr = t => `<w:r><w:rPr><w:sz w:val="16"/><w:color w:val="${_DX.GREY}"/></w:rPr><w:t xml:space="preserve">${_xe(t)}</w:t></w:r>`;
   const fld = ins => `<w:fldSimple w:instr=" ${ins} "><w:r><w:rPr><w:sz w:val="16"/><w:color w:val="${_DX.GREY}"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>`;
@@ -42696,7 +42729,7 @@ const _PORTAL_OK = new Set(["mysupport.netapp.com", "mysupport.netapp.com/NOW/do
 const _portalNorm = u => { const t = String(u).trim().replace(/^https?:\/\//i, '').replace(/[\/.]+$/, ''), i = t.indexOf('/'); return (i < 0 ? t : t.slice(0, i)).toLowerCase() + (i < 0 ? '' : t.slice(i)); };
 function _dfCompliance(text) {
   // unpublished links go (the words of a markdown link stay)
-  return String(text).replace(/\[([^\]]*)\]\(\s*<?(https?:\/\/mysupport\.netapp\.com[^)\s>]*)>?\s*\)/gi, (m, t, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : t).replace(/[ \t]*[(\[<][ \t]*((?:https?:\/\/)?mysupport\.netapp\.com[^\s)>\]]*)[ \t]*[)\]>]/gi, (m, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : '').replace(/[ \t]*((?:https?:\/\/)?\bmysupport\.netapp\.com[^\s)>\]"'`,;\\]*)/gi, (m, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : '').replace(/[ \t]*[^.\n]*\b(?:support|customer) bulletins?\b[^.\n]*\.?/gi, '').replace(/\s*\(\s*(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\s*\)/g, '').replace(/\s*\b(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\b/g, '').replace(/\s+(?:due to|caused by|see|per)\s*(?=[\n.,;:)\]]|$)/gi, ''); // compliance-ok: the filter that removes them
+  return String(text).replace(/\[([^\]]*)\]\(\s*<?(https?:\/\/mysupport\.netapp\.com[^)\s>]*)>?\s*\)/gi, (m, t, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : t).replace(/[ \t]*[(\[<][ \t]*((?:https?:\/\/)?mysupport\.netapp\.com[^\s)>\]]*)[ \t]*[)\]>]/gi, (m, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : '').replace(/[ \t]*((?:https?:\/\/)?\bmysupport\.netapp\.com[^\s)>\]"'`,;\\]*)/gi, (m, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : '').replace(/(?:^|(?<=[.!?\]]\s+))[ \t]*[^.\n\]]*\b(?:support|customer) bulletins?\b[^.\n]*\.?/gim, '').replace(/\s*\(\s*(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\s*\)/g, '').replace(/\s*\b(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\b/g, '').replace(/\s+(?:due to|caused by|see|per)\s*(?=[\n.,;:)\]]|$)/gi, '').replace(/^[ \t]*[•*-][ \t]*(?:\[Score[^\]]*\])?[ \t]*\n/gm, ''); // compliance-ok: the filter that removes them
 }
 // Lists of systems written as one line ("Systems: a, b, c, ...") can run to hundreds of names, and some entries are raw serial numbers of nodes
 // that have no name. Wherever a line has a run of 12 or more names (optionally with a model in brackets), serial numbers are replaced by the

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.395 (2026-10-19)
+
+### Fixed
+- SnapMirror Health lists only replication findings: the MetroCluster and cluster peering rows, which are not SnapMirror, are no longer in it (the intercluster LIF check stays in the Configuration Review).
+- Word formatting made consistent: runs of Label: value lines are tables whatever the label length, the configuration review in plain-text documents is a table like the others, list items no longer chain to the next block and leave a gap at the foot of a page, and a running header names a section only where sections start on their own page.
+- A section with nothing under it says so instead of showing a heading alone; the wording filter removes the sentence it targets, not the whole recommendation; a watchlist or group scope is named by its name; two titles the Word builder could not style are reworded.
+
 ## 5.6.394 (2026-10-19)
 
 ### Fixed
