@@ -3,7 +3,7 @@ and has headings.  python tools/dev/wordcheck.py "<part of a customer name>" <ou
 """
 import base64, io, os, re, sys, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import devlib, docscan
+import devlib, docscan, wordlint
 from playwright.sync_api import sync_playwright
 out = sys.argv[2]; cust = sys.argv[1]
 os.makedirs(out, exist_ok=True)
@@ -41,6 +41,7 @@ try:
         pg.wait_for_timeout(4000)
         steps = [(f"downloadDeliverable('{t}')", t) for t in docscan.DELIVERABLES + ['PROGRESS_REPORT']] + [(f'downloadPlanSectionWord({i})', f'tab {i}') for i in (1, 2, 3, 5, 6, 7, 8, 12, 29, 30)]
         import docx
+        lint_all = []
         if len(sys.argv) > 3:
             steps = []
             print(pg.evaluate("() => { switchPlanTab(30); const s = document.querySelector('.plan-section[data-section-index=\"30\"]'); return s ? s.innerText.slice(0, 1800) : 'NO SECTION'; }"))
@@ -66,10 +67,15 @@ try:
                     ci = texts.index('document control') if 'document control' in texts else -1
                     stop = min([i for i, p in enumerate(d.paragraphs) if p.style.name.startswith('Heading') or p.style.name == 'TOC Heading'] or [10 ** 6])
                     first = 'no-control' if ci < 0 else ('control-on-title-page' if ci < stop else 'control-in-body')
+                    lint_all.extend(wordlint.lint(name, raw))
                     print(f'{label:26s} OK {len(raw)//1024:>5} kB  paragraphs={len(d.paragraphs)} tables={len(d.tables)} headings={lv} toc={toc} {first}')
                 except Exception as e:
                     print(f'{label:26s} INVALID {e}')
+        print('layout findings:', len(lint_all))
+        for f_ in lint_all[:40]:
+            print('  ', f_)
         print('page errors', errs[:3])
         b.close()
 finally:
     devlib.stop_server()
+sys.exit(1 if lint_all else 0)

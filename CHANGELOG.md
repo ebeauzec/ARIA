@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.398 (2026-10-19)
+
+### Fixed
+- Word documents: one numbering for chapters in every document (banner sections and added blocks included, no numbers below chapter level); documents numbered in order keep their authored order instead of being re-sorted by topic; a heading that was a sentence keeps its first words with the rest under it; three or more Label: value lines are a table; double spaces and double full stops are removed; the score card shows Hold at X where a target is already met.
+- Upgrade targets stay on the release line the system runs: when no newer release of the line is known the target is Up to Date, and Active IQ's suggestion of a new line is shown as optional.
+- New layout checks for the Word documents (tools/dev/wordlint.py, run by tools/dev/wordcheck.py and by the test suite with ARIA_WORD_TESTS=1): every deliverable and planner section for ten customers was generated and checked.
+
 ## 5.6.397 (2026-10-19)
 
 ### Fixed

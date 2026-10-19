@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.397";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.398";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.398",
+    date: "2026-10-19",
+    title: "Word layout sweep and same-line targets",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Word documents: one numbering for chapters in every document (banner sections and added blocks included, no numbers below chapter level); documents numbered in order keep their authored order instead of being re-sorted by topic; a heading that was a sentence keeps its first words with the rest under it; three or more Label: value lines are a table; double spaces and double full stops are removed; the score card shows Hold at X where a target is already met.",
+          "Upgrade targets stay on the release line the system runs: when no newer release of the line is known the target is Up to Date, and Active IQ's suggestion of a new line is shown as optional.",
+          "New layout checks for the Word documents (tools/dev/wordlint.py, run by tools/dev/wordcheck.py and by the test suite with ARIA_WORD_TESTS=1): every deliverable and planner section for ten customers was generated and checked.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.397",
     date: "2026-10-19",
@@ -22867,7 +22884,7 @@ function _applyUpgradeLineTargets(systems) {
       u.crossLine = true;
       const b = best.get(key(cur));
       if (b && _dfVerCmp(b.v, cur) > 0) { u.targetVersion = b.v.text; u.benefits = `Newest ${key(cur)} release ARIA knows of (same line). Active IQ suggests ${u.aiqTarget}, a new release line: optional.`; }
-      else u.benefits = `Active IQ recommends ${u.aiqTarget}, a new release line; no newer ${key(cur)} release is known to ARIA.`;
+      else { u.targetVersion = 'Up to Date'; u.urgency = 'None'; u.benefits = `No newer ${key(cur)} release is known; the system is on the newest release of its line that ARIA knows of. Active IQ suggests ${u.aiqTarget}, a new release line: optional, and a project of its own.`; }
     }
     // A target on the system's own line is never below that line's minimum safe release (the first release with no known high or critical advisory open).
     // Active IQ's own same-line recommendation can be older than that, and a document must not tell a customer to stop short of it.
@@ -28892,15 +28909,17 @@ function _cspFrontText(c) {
   const objs = _cspDraftObjectives(sys, c.scopeTitle), shown = objs.slice(0, 6), cust = _dfScopeName(c.scopeTitle);
   const expired = (c.expiringContracts._expired || []).length, expiring = c.expiringContracts.length;
   const allScope = /^all (systems|customers)$/i.test(cust), subj = allScope ? 'The environment in scope' : cust;
+  // a target is what has to change; a measure already there is held, not "100% or higher"
+  const tgt = (now, goal, unit) => now >= goal ? `Hold at ${now}${unit}` : `${goal}${unit}`;
   const sc = [
-    ['AutoSupport reporting (last 7 days)', `${c.asupCompliant}/${c.systemCount} (${pct(c.asupCompliant, c.systemCount)}%)`, '100%'],
-    ['Support contract coverage', `${c.contractActive}/${c.systemCount} (${pct(c.contractActive, c.systemCount)}%)`, '100%'],
-    ['Systems on the recommended ONTAP / OS release', c.fwKnown ? `${c.fwCurrent}/${c.fwKnown} (${pct(c.fwCurrent, c.fwKnown)}%)` : 'Not reported', c.fwKnown ? `${Math.max(80, pct(c.fwCurrent, c.fwKnown))}% or higher` : 'Agree at kick-off'],
-    ['Hardware firmware currency', (c.fw || {}).overallFwScore != null ? `${(c.fw || {}).overallFwScore}%` : 'Not reported', '90% or higher'],
-    ['ONTAP systems with Autonomous Ransomware Protection', c.ontapN ? `${c.arpCount}/${c.ontapN} (${pct(c.arpCount, c.ontapN)}%)` : 'No ONTAP systems', c.ontapN ? '100%' : 'Not applicable'],
-    ['Open critical findings', String(c.critCount), '0'],
-    ['Open high findings', String(c.highCount), String(c.highCount <= 10 ? 0 : Math.ceil(c.highCount * 0.25)) + ' or fewer'],
-    ['Systems projected to reach the capacity threshold in 12 months', String(c.capAtRisk), 'An agreed expansion or placement plan for each']
+    ['AutoSupport reporting (last 7 days)', `${c.asupCompliant}/${c.systemCount} (${pct(c.asupCompliant, c.systemCount)}%)`, tgt(pct(c.asupCompliant, c.systemCount), 100, '%')],
+    ['Support contract coverage', `${c.contractActive}/${c.systemCount} (${pct(c.contractActive, c.systemCount)}%)`, tgt(pct(c.contractActive, c.systemCount), 100, '%')],
+    ['Systems on the recommended ONTAP / OS release', c.fwKnown ? `${c.fwCurrent}/${c.fwKnown} (${pct(c.fwCurrent, c.fwKnown)}%)` : 'Not reported', c.fwKnown ? (pct(c.fwCurrent, c.fwKnown) >= 80 ? `Hold at ${pct(c.fwCurrent, c.fwKnown)}%` : '80% or higher') : 'Agree at kick-off'],
+    ['Hardware firmware currency', (c.fw || {}).overallFwScore != null ? `${(c.fw || {}).overallFwScore}%` : 'Not reported', (c.fw || {}).overallFwScore != null ? ((c.fw || {}).overallFwScore >= 90 ? `Hold at ${(c.fw || {}).overallFwScore}%` : '90% or higher') : 'Agree at kick-off'],
+    ['ONTAP systems with Autonomous Ransomware Protection', c.ontapN ? `${c.arpCount}/${c.ontapN} (${pct(c.arpCount, c.ontapN)}%)` : 'No ONTAP systems', c.ontapN ? tgt(pct(c.arpCount, c.ontapN), 100, '%') : 'Not applicable'],
+    ['Open critical findings', String(c.critCount), c.critCount ? '0' : 'Hold at 0'],
+    ['Open high findings', String(c.highCount), c.highCount === 0 ? 'Hold at 0' : c.highCount <= 10 ? '0' : String(Math.ceil(c.highCount * 0.25)) + ' or fewer'],
+    ['Systems projected to reach the capacity threshold in 12 months', String(c.capAtRisk), c.capAtRisk ? 'An agreed expansion or placement plan for each' : 'None to plan; review each quarter']
   ];
   L.push('================================================================================');
   L.push('CUSTOMER SUCCESS PLAN');
@@ -29186,7 +29205,7 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
   L.push('');
   L.push('SYSTEMS TO FIX NEXT');
   const target = sysList.filter(e => e.open.length || e.fresh.length).slice(0, 12);
-  if (!target.length) L.push('  None: every covered system is remediated.'); else { L.push('  System | Open under'); target.forEach(e => L.push(`  ${cell(e.name)} | ${cell(e.open.concat(e.fresh).join(', '))}`)); }
+  if (!target.length) L.push('  None: every covered system is remediated.'); else { L.push('  System | Open under | Plans open'); target.forEach(e => L.push(`  ${cell(e.name)} | ${cell(e.open.concat(e.fresh).join(', '))} | ${e.open.length + e.fresh.length}`)); }
   L.push('');
   L.push('DECISIONS NEEDED FROM THE CUSTOMER');
   const dec = rows.filter(r => r.healthRaw === 'RED' || r.ms.some(m => m.late));
@@ -40328,7 +40347,7 @@ function compileNextStepsMd(systems, scopeTitle) {
   if (hasVM) pre.push(`**VMware.** Confirm the hosts use round-robin multipathing (VMW_PSP_RR, IOPS limit 1) and that the datastores are healthy; do not take a node offline until VMs have a path through its partner.`);
   if (hasK8s) pre.push(`**Kubernetes / Trident.** Coordinate any Trident upgrade with the ONTAP change; check persistent volume mounts afterwards.`);
   if (sw.n && (sw.behind.length || sw.disc + sw.conn)) pre.push(`**Switches.** ${sw.behind.length ? `${_dfPlural(sw.behind.length, 'switch', 'switches')} below the firmware baseline: upgrade one switch at a time and confirm the cluster network and interconnect are healthy (\`network port show -ipspace Cluster\`, \`network interface show -role cluster\`) before its partner. ` : ''}${sw.disc + sw.conn ? `${_dfPlural(sw.disc + sw.conn, 'switch', 'switches')} not monitored by CSHM: enable monitoring first so the health check means something.` : ''}`);
-  if (cr.rows.length) pre.push(`**Configuration findings (${cr.rows.length} on ${cr.clusters} clusters).** Fix the HA and cluster-network findings (${cr.checks.filter(c => ['High availability', 'Cluster network'].includes(c.check.group)).map(c => c.check.label).join('; ') || 'none'}) before an upgrade: they are what make a takeover or a network change risky.`);
+  if (cr.rows.length) pre.push(`**Configuration findings (${cr.rows.length} on ${cr.clusters} cluster${cr.clusters !== 1 ? "s" : ""}).** Fix the HA and cluster-network findings (${cr.checks.filter(c => ['High availability', 'Cluster network'].includes(c.check.group)).map(c => c.check.label).join('; ') || 'none'}) before an upgrade: they are what make a takeover or a network change risky.`);
   o += pre.length ? pre.map(x => '- ' + x).join('\n') + '\n\n' : '';
   // 4. change control
   o += `## 4. Change control\n\n- Raise one change per cluster (the Change Control and Dispatch Tickets deliverable has one per system): pre-checks, change, verification and rollback written out.\n- Agree the window with the customer, and the rollback point: with ONTAP that is before the first takeover.\n- Generate the plan in the Upgrade Advisor in Active IQ for the exact current and target releases, and attach it.\n- Take a configuration backup (\`system configuration backup show\`) and send an AutoSupport that marks the maintenance window.\n- Disk, firmware and switch changes go in the off-peak window agreed with the customer; one change at a time on a pair.\n\n`;
@@ -41341,7 +41360,7 @@ function _dxHeadText(t) {
     : (i > 0 && /^[A-Z]{2}$/.test(w) && _DX_SMALL.has(w.toLowerCase())) ? w.toLowerCase() : w).join(' ');   // a shouted small word (BY, OF, TO ...) inside a heading
 }
 function _dxClean(s) {
-  return String(s).replace(/ -- /g, ' \u2014 ').replace(/->/g, '\u2192').replace(/\d+\.\d{5,}/g, m => (+m).toFixed(1)).replace(/:\s{2,}(?=\S)/g, ': ');
+  return String(s).replace(/(?<=\S) {2,}(?=\S)/g, ' ').replace(/(?<![.\d])\.\.(?![.\d])/g, '.').replace(/ -- /g, ' \u2014 ').replace(/->/g, '\u2192').replace(/\d+\.\d{5,}/g, m => (+m).toFixed(1)).replace(/:\s{2,}(?=\S)/g, ': ');
 }
 function _dxLongDate(s) {
   const m = String(s).match(/\b(20\d\d)-(\d\d)-(\d\d)\b/); if (!m) return null;
@@ -41742,7 +41761,7 @@ function _dxParse(text, isMd, ctx) {
     }
     // aligned "Label:   value" runs -> key/value table
     const loose = x => /^\s{0,4}[A-Za-z<][A-Za-z0-9 \/&()<>%≤.\-']{1,38}:\s+\S/.test(x) && x.trim().split(':')[0].split(' ').length <= 8 && !_dxIsCli(x);
-    if (_DX_KV_ALIGNED.test(l) || (loose(l) && i + 1 < L.length && _DX_KV_ALIGNED.test(L[i + 1]))) {   // a run may open with a single-spaced line
+    if (_DX_KV_ALIGNED.test(l) || (loose(l) && i + 1 < L.length && _DX_KV_ALIGNED.test(L[i + 1])) || (loose(l) && loose(L[i + 1] || '') && loose(L[i + 2] || '') && !skip.has(i + 1) && !skip.has(i + 2))) {   // a run may open with a single-spaced line
       const rows = []; let j = i; while (j < L.length && (_DX_KV_ALIGNED.test(L[j]) || loose(L[j])) && !skip.has(j)) { const mm = L[j].match(/^\s*([^:]+):\s+(.*)$/); rows.push([_dxClean(mm[1].trim()), _dxClean(mm[2].trim())]); j++; }
       if (rows.length >= 2) { i = j - 1; push({ t: 'table', rows, header: false, keyCol: true }); continue; }
     }
@@ -41895,6 +41914,33 @@ function _dxReorderSections(blocks, heads) {
   out.forEach(b => { ['text', 'v', 'title'].forEach(f => { if (typeof b[f] === 'string' && /ections?\s+\d/.test(b[f]) && !(b.t === 'h' && b === b)) b[f] = fixRefs(b[f]); }); if (b.rows) b.rows.forEach(r => { if (Array.isArray(r)) for (let i = 0; i < r.length; i++) if (typeof r[i] === 'string' && /ections?\s+\d/.test(r[i])) r[i] = fixRefs(r[i]); }); });
   blocks.splice(0, blocks.length, ...out);
   return secs.map(s => s.h);
+}
+// Chapter numbers of a document that numbers its chapters: one sequence over every chapter (a banner section such as the configuration review, or a
+// block added later as "3a", counts like the others), and no number on the headings below them. Decisions needed, Document control and a "Part" banner
+// stay unnumbered. A document with no numbered chapters (runbooks, tickets, templates) is left as it is.
+function _dxNumberChapters(B) {
+  const h1 = B.filter(b => b.t === 'h' && b.lvl === 1 && !b.item);
+  if (h1.filter(b => /^\s*\d+[a-z]?\.\s/i.test(String(b.text))).length < 3) return;
+  let n = 0;
+  h1.forEach(b => { const t = String(b.text); if (/^\s*(decisions? needed|document control|part [a-z0-9]+[.:])/i.test(t)) return; b.text = (/^(\s*)\d+[a-z]?\.\s+/i.test(t) ? t.replace(/^(\s*)\d+[a-z]?\.\s+/i, '$1') : t).replace(/^(\s*)/, '$1' + (++n) + '. '); });
+  B.forEach(b => { if (b.t === 'h' && b.lvl > 1 && /^\s*\d+[a-z]?\.\s/i.test(String(b.text))) b.text = String(b.text).replace(/^(\s*)\d+[a-z]?\.\s+/i, '$1'); });
+}
+// A heading is a title: when a finding or a list of systems has been used as one, the heading keeps its first words and the rest is the first line under it.
+function _dxSplitLongHeadings(B) {
+  const MAX = 110;
+  for (let i = 0; i < B.length; i++) {
+    const b = B[i]; if (b.t !== 'h') continue;
+    const t = String(b.text || '').trim(); if (t.length <= MAX) continue;
+    let cut = -1;
+    const paren = t.indexOf(' (', 20), colon = t.indexOf(': ', 20), dash = t.indexOf(' \u2014 ', 20);
+    [paren, colon, dash].filter(k => k >= 20 && k <= MAX - 10).sort((x, y) => x - y).forEach(k => { if (cut < 0) cut = k; });
+    if (cut < 0) { cut = t.lastIndexOf(' ', MAX - 14); if (cut < 20) cut = MAX - 14; }
+    const head = t.slice(0, cut).replace(/[\s,;:\u2014-]+$/, '') + (cut >= t.length ? '' : (/[(:\u2014]/.test(t[cut + 1] || '') || t.slice(cut).startsWith(': ') || t.slice(cut).startsWith(' \u2014 ') ? '' : '\u2026'));
+    const rest = t.replace(/^\d+[a-z]?\.\s+/, ''), num = (t.match(/^\d+[a-z]?\.\s+/) || [''])[0];
+    b.text = num && !head.startsWith(num) ? num + head : head;
+    B.splice(i + 1, 0, { t: 'p', text: rest, gap: false });
+    i++;
+  }
 }
 // ── Graphics in Word documents ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // A chart is drawn from a table the document already contains (a severity count, a list of urgencies, critical and high findings per system), so
@@ -42348,6 +42394,7 @@ function _dxRender(doc) {
   { const i = B.findIndex(b => b.t === 'h' && /^document control$/i.test(String(_dxHeadText(b.text) || '').trim()));
     if (i >= 0) { let j = i + 1; while (j < B.length && B[j].t === 'table') j++; const part = B.slice(i + 1, j);
       if (part.length) { x += _dxP('SubLabel', _dxRun('Document control')); part.forEach(t => { x += _docxTable(t.rows, t); }); B.splice(i, j - i); } } }
+  _dxSplitLongHeadings(B);
   // Table of contents arranged by subject: topic groups in a fixed order, each listing its sections in document order as links to bookmarks on the
   // headings, with a page-number field (Word fills it in when it updates fields). It is a list, not a Word TOC field, because updating a TOC field
   // would rebuild it in document order and lose the grouping. Numbered [SEVERITY] issues and decorative sub-list headings are left out.
@@ -42362,7 +42409,8 @@ function _dxRender(doc) {
   // Short documents (roughly under four pages of text) get no contents list: it would be as long as the content it points to.
   const _docChars = B.reduce((n, b) => n + String(b.text || b.title || b.k || '').length + String(b.v || '').length + (b.rows ? b.rows.reduce((m, r) => m + (Array.isArray(r) ? r.reduce((q, c) => q + String(Array.isArray(c) ? c.join(' ') : c == null ? '' : c).length, 0) : 0), 0) : 0), 0);
   if (_tocItems.length >= 3 && _docChars >= 12000) {
-    if (!_tocFlat) { const _ord = _dxReorderSections(B, _tocItems); _tocItems.length = 0; _ord.forEach(b => _tocItems.push(b)); }
+    const _authored = (() => { const h = B.filter(b => b.t === 'h' && b.lvl === 1 && !b.item), nums = h.map(b => { const m = String(b.text).match(/^\s*(\d+)([a-z]?)\.\s/i); return m ? +m[1] : null; }).filter(n => n != null); return h.some(b => /^\s*part [a-z0-9]+[.:]/i.test(String(b.text))) || (nums.length >= 3 && nums.every((n, k) => k === 0 || n >= nums[k - 1])); })();
+    if (!_tocFlat && !_authored) { const _ord = _dxReorderSections(B, _tocItems); _tocItems.length = 0; _ord.forEach(b => _tocItems.push(b)); }
     x += _dxP('TOCHeading', '<w:bookmarkStart w:id="99990" w:name="_Contents"/>' + _dxRun('Contents') + '<w:bookmarkEnd w:id="99990"/>');
     // One Word TOC field per topic, built from the TC marks on that topic's headings (\f identifier): Word then works out the page numbers itself when
     // it updates fields on opening (settings.xml asks for that), and the entries below are the same list written out for viewers that do not update.
@@ -42381,6 +42429,7 @@ function _dxRender(doc) {
     doc._toc = true;
     x += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
   }
+  _dxNumberChapters(B);
   let firstBrk = true;
   const _h1All = B.filter(b => b.t === 'h' && b.lvl === 1), _paged = _h1All.length >= 4 && _h1All.length <= 40 && _docChars / _h1All.length >= 4500; doc._paged = _paged;   // a document of a few main sections starts each on a new page
   let _h1Seen = 0;
@@ -42395,7 +42444,7 @@ function _dxRender(doc) {
       case 'table': { const ch = _dxChartFor(b.rows); x += _dxImageP(ch) + (ch && ch.also ? _dxImageP(ch.also) : '') + (ch && ch.only ? '' : _docxTable(b.rows, b)); break; }
       case 'fix': {   // one card per corrective action: a navy title bar, then a label / detail row per field
         if (!(b.rows || []).length) {   // a one-line item has no fields to put under a banner: a numbered paragraph, severity first
-          x += _dxP('NumItem', _dxRun((b.n || '') + '.', { b: 1, color: _DX.ACC }) + '<w:r><w:tab/></w:r>' + (b.sev ? _dxRun(b.sev + '  ', { b: 1, color: _DX.NAVY, sz: 17 }) : '') + _docxRuns((b.label ? b.label + '  \u00b7  ' : '') + b.title));
+          x += _dxP('NumItem', _dxRun((b.n || '') + '.', { b: 1, color: _DX.ACC }) + '<w:r><w:tab/></w:r>' + (b.sev ? _dxRun(b.sev + '\u00a0\u00a0', { b: 1, color: _DX.NAVY, sz: 17 }) : '') + _docxRuns((b.label ? b.label + '  \u00b7  ' : '') + b.title));
           break;
         }
         { const hl = _dxHeadline(b.title); if (hl.rest) { b.rows = [['Detail', [hl.rest]], ...b.rows]; b.title = hl.head; } }
