@@ -1,8 +1,8 @@
 {
-  "version": "5.6.395",
+  "version": "5.6.396",
   "major": 5,
   "minor": 6,
-  "patch": 395,
+  "patch": 396,
   "date": "2026-10-19",
-  "notes": "Word formatting consistency"
+  "notes": "Wording clean-up"
 }

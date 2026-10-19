@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.396 (2026-10-19)
+
+### Fixed
+- Wording clean-up.
+
 ## 5.6.395 (2026-10-19)
 
 ### Fixed
