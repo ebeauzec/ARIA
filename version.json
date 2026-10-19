@@ -1,8 +1,8 @@
 {
-  "version": "5.6.393",
+  "version": "5.6.394",
   "major": 5,
   "minor": 6,
-  "patch": 393,
-  "date": "2026-10-18",
-  "notes": "Document control placement"
+  "patch": 394,
+  "date": "2026-10-19",
+  "notes": "Word heading and case fixes"
 }

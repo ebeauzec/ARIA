@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.394 (2026-10-19)
+
+### Fixed
+- Word documents: a sub-heading that follows another section's heading rule (the 30-day view in the quarterly review pack) is a heading like its sibling instead of plain capitals, and the trend figures under it are a table.
+- Word documents: host names and serial numbers in capitals before a colon keep their case instead of being re-cased; the generic hardening reference has a short heading with its explanation underneath.
+
 ## 5.6.393 (2026-10-18)
 
 ### Fixed

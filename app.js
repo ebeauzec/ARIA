@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.393";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.394";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.394",
+    date: "2026-10-19",
+    title: "Word heading and case fixes",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Word documents: a sub-heading that follows another section's heading rule (the 30-day view in the quarterly review pack) is a heading like its sibling instead of plain capitals, and the trend figures under it are a table.",
+          "Word documents: host names and serial numbers in capitals before a colon keep their case instead of being re-cased; the generic hardening reference has a short heading with its explanation underneath.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.393",
     date: "2026-10-18",
@@ -29646,9 +29662,8 @@ ${(() => {
           ? `ARP GAP: ${_arpOff} of ${_arpKnown.length} system(s) with known ARP status do NOT have Anti-Ransomware Protection enabled.\n\n`
           : `✓ Anti-Ransomware Protection (ARP) is enabled on all ${_arpKnown.length} system(s) with known status.\n\n`)
       : '';
-    return `${arpLine}GENERIC ONTAP HARDENING REFERENCE (not a per-customer finding -- Active IQ
-does not expose per-SVM protocol/MAV/TLS/audit settings; verify current
-status directly on-cluster before applying):
+    return `${arpLine}GENERIC ONTAP HARDENING REFERENCE
+Not a per-customer finding: Active IQ does not expose per-SVM protocol, MAV, TLS or audit settings, so verify the current status on the cluster before applying.
   - Disable SMBv1: 'vserver cifs options modify -vserver <svm> -smb1-enabled false'
   - Enforce NFS root squash: 'vserver export-policy rule modify -policyname default -ruleindex 1 -superuser none'
   - AES Kerberos (KB5073381): 'vserver cifs security modify -vserver <svm> -advertised-enc-types aes-128,aes-256'
@@ -30103,7 +30118,7 @@ function compileQBRPack(targetSystems, allRisks, allUpgrades, expiringContracts,
       const effDelta = effN > 0 ? (effNowSum / effN) - (effThenSum / effN) : null;
       let out = `  Comparing ${matched}/${total} system(s) against their nearest snapshot from ~${daysAgo} days ago:\n`;
       out += `    Critical/High Risks:  ${riskThenTotal} → ${riskNowTotal}  [${fmt(riskDelta, true)}]\n`;
-      out += `    Support Cases (all statuses, on record): ${caseThenTotal} → ${caseNowTotal}  [${fmt(caseDelta, true)}]\n`;
+      out += `    Support Cases (all statuses): ${caseThenTotal} → ${caseNowTotal}  [${fmt(caseDelta, true)}]\n`;
       if (effDelta !== null) out += `    Avg Efficiency Ratio: ${(effThenSum / effN).toFixed(2)}:1 → ${(effNowSum / effN).toFixed(2)}:1  [${fmt(Math.round(effDelta * 100) / 100, false)}]\n`;
       if (adoptN > 0) {
         const adoptThenAvg = adoptThenSum / adoptN, adoptNowAvg = adoptNowSum / adoptN;
@@ -30186,9 +30201,8 @@ ${(() => {
           : `  ✓ Anti-Ransomware Protection (ARP) is enabled on all ${_arpKnown.length} system(s) with known status.\n`)
       : '';
     return `${arpLine}
-  GENERIC ONTAP HARDENING REFERENCE (not a per-customer finding -- Active IQ
-  does not expose per-SVM protocol/MAV/TLS/audit settings; verify current
-  status directly on-cluster before applying):
+  GENERIC ONTAP HARDENING REFERENCE
+  Not a per-customer finding: Active IQ does not expose per-SVM protocol, MAV, TLS or audit settings, so verify the current status on the cluster before applying.
   • Disable SMBv1:    vserver cifs options modify -vserver <svm> -smb1-enabled false
   • Enable ARP:       security anti-ransomware volume enable -volume <vol> -vserver <svm>
   • Enable MAV:       security multi-admin-verify enable  (ONTAP 9.11.1+)
@@ -41576,7 +41590,7 @@ function _dxParse(text, isMd, ctx) {
       else setSection(thinLvl, _dxClean(noTag(t)));
       continue;
     }
-    if (nextRule && !prevRule && !segNext && noTag(t) && (t.match(/ \| /g) || []).length < 2 && ind < 4 && t.length < 100 && !/^\s*[\u2192\u2022\u25B8\u203A\u00BB*+-]/.test(l) && !/[.!?;,]$/.test(t) && !/^[a-z]/.test(t) && !/^[A-Za-z][A-Za-z0-9 \/&\-.()#<>%]{1,32}:\s+\S/.test(t) && !(_dxSplitCols(l).length >= 3 && _dxLooksHeader(_dxSplitCols(l)))) {   // heading with an underline
+    if (nextRule && (!prevRule || !similarRules) && !segNext && noTag(t) && (t.match(/ \| /g) || []).length < 2 && ind < 4 && t.length < 100 && !/^\s*[\u2192\u2022\u25B8\u203A\u00BB*+-]/.test(l) && !/[.!?;,]$/.test(t) && !/^[a-z]/.test(t) && !/^[A-Za-z][A-Za-z0-9 \/&\-.()#<>%]{1,32}:\s+\S/.test(t) && !(_dxSplitCols(l).length >= 3 && _dxLooksHeader(_dxSplitCols(l)))) {   // heading with an underline
       if (/^\d+[a-z]?\.\s/.test(t)) setSection(thinLvl, _dxClean(noTag(t))); else setSub(_dxClean(noTag(t)));
       continue;
     }
@@ -41674,7 +41688,7 @@ function _dxParse(text, isMd, ctx) {
         const kids = []; let j = i + 1;
         while (j < L.length) { const bm = L[j].match(/^(\s*)([•\-*→▪●]|->)\s+(.*)$/); if (!bm || bm[1].length <= m[1].length) break; kids.push('• ' + _dxClean(bm[3])); j++; }
         if (kids.length) { i = j - 1; push({ t: 'fix', n: '', sev: '', cls: '', label: '', title: rest, rows: [['Details', kids]] }); continue; }
-      } const cm = rest.match(/^([A-Z][A-Z0-9 &\/()\-#]{3,30}):\s+(.*)$/); push({ t: 'bullet', lvl: m[1].length > bulletBase ? Math.min(2, Math.ceil((m[1].length - bulletBase) / 3)) : 0, text: cm && _dxAllCaps(cm[1]) ? _dxTitleCase(cm[1]) + ': ' + cm[2] : rest }); continue;
+      } const cm = rest.match(/^([A-Z][A-Z0-9 &\/()\-#]{3,30}):\s+(.*)$/); push({ t: 'bullet', lvl: m[1].length > bulletBase ? Math.min(2, Math.ceil((m[1].length - bulletBase) / 3)) : 0, text: cm && _dxAllCaps(cm[1]) && !/\d/.test(cm[1]) ? _dxTitleCase(cm[1]) + ': ' + cm[2] : rest }); continue;
     }
     if ((m = l.match(/^(\s*)(\d+)\.\s+(.*)$/))) { push({ t: m[1].length >= 6 ? 'step' : 'num', n: m[2], text: _dxClean(m[3]) }); continue; }
     if (_dxIsCli(l) || /^\s{2,}\$ /.test(l)) { push({ t: 'code', text: t }); continue; }
@@ -41684,7 +41698,7 @@ function _dxParse(text, isMd, ctx) {
     if (!km && (ind >= 5 || /:\s{2,}\S/.test(l))) km = t.match(_DX_KV);
     if (!km) { const k2 = t.match(_DX_KV); if (k2 && k2[1].split(' ').length <= 4 && k2[2].length < 110 && !k2[2].startsWith('//')) km = k2; }
     if (km && /^(Caveats|Steps|Notes)$/.test(km[1].trim()) && / \| /.test(km[2])) { push({ t: 'label', text: km[1].trim() }); _dxSplitPipe(km[2]).forEach(x => push({ t: 'bullet', lvl: 0, text: x })); continue; }   // "a | b | c" -> one bullet each
-    if (km) { const lab = km[1].trim(); push({ t: 'kv', k: _dxAllCaps(lab) ? _dxTitleCase(lab) : lab, v: _dxClean(km[2].trim()), deep: ind >= 5 }); continue; }
+    if (km) { const lab = km[1].trim(); push({ t: 'kv', k: _dxAllCaps(lab) && !/\d/.test(lab) ? _dxTitleCase(lab) : lab, v: _dxClean(km[2].trim()), deep: ind >= 5 }); continue; }
     push({ t: 'p', text: _dxClean(t).replace(/\s{3,}/g, '   \u00b7   ').replace(/ \* /g, ' \u2014 '), ind });
   }
   // rejoin lines that were hard-wrapped mid-sentence
