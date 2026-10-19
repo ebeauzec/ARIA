@@ -171,6 +171,19 @@ def lint(path, data=None):
                 if c and re.search(rx, c):
                     out.append((name, 'leaked markup in a table: ' + what, c[:70]))
                     break
+    # the contents list follows the document: flat and in the order of the headings, or grouped by topic only where the chapters are not numbered in order
+    toc = [(st, tx) for st, tx in body if st.lower().startswith('toc') and st != 'TOC Heading']
+    if toc:
+        grouped = any(st == 'toc 1' for st, _ in toc)
+        nums_h1 = [int(m.group(1)) for tx in h1 for m in [re.match(r'^(\d+)\.\s', tx)] if m]
+        if grouped and len(nums_h1) >= 3 and nums_h1 == sorted(nums_h1):
+            out.append((name, 'contents grouped by topic although the chapters are numbered in order', ''))
+        if not grouped:
+            heads = [re.sub(r'^\s*[A-Z]?\d+[a-z]?\.\s+', '', tx).strip().lower() for st, tx in body if st in ('Heading 1', 'Heading 2')]
+            entries = [re.sub(r'^\s*[A-Z]?\d+[a-z]?\.\s+', '', tx).strip().lower() for _, tx in toc]
+            pos = [heads.index(e) for e in entries if e in heads]
+            if pos != sorted(pos):
+                out.append((name, 'contents not in document order', entries[0][:40]))
     # page furniture
     z = zipfile.ZipFile(io.BytesIO(data) if data is not None else path)
     wide = 0

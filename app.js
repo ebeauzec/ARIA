@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.399";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.400";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.400",
+    date: "2026-10-19",
+    title: "Document order and contents",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Word documents: the contents list follows the document. A document whose chapters are numbered in order (or that has Part banners, or is a run of systems, tickets or templates) keeps its authored order and has a flat contents list with the chapter numbers; the runbooks and change tickets no longer start with their closing sections; Part B of the success plan numbers every section B1, B2 and so on.",
+          "Word documents: Part A. The Plan, StoragePerf and system names in headings keep their intended case; new checks confirm the contents order and the grouping for every document.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.399",
     date: "2026-10-19",
@@ -32903,6 +32919,28 @@ function _dfFillEmptySections(text) {
   adds.reverse().forEach(([at, line]) => L.splice(at, 0, line));
   return L.join('\n');
 }
+// The evidence sections of the Customer Success Plan: whatever follows the Part B banner (the configuration review, the interoperability check, a runway block
+// added later) is a section of Part B and is numbered B1, B2 ... in the order it stands.
+function _dfRenumberPartB(text) {
+  if (typeof text !== 'string') return text;
+  const L = text.split('\n'), isThin = l => /^-{80}$/.test(l.trim()), isEq = l => /^={20,}$/.test(l.trim());
+  const start = L.findIndex((l, i) => /^PART B\./i.test(l.trim()) && i > 0 && isEq(L[i - 1]));
+  if (start < 0) return text;
+  const out = L.slice(0, start + 2); let n = 0;
+  for (let i = start + 2; i < L.length; i++) {
+    const t = L[i].trim();
+    // a banner (rule of =, title, rule of =) becomes a section like the others
+    if (isEq(L[i]) && i + 2 < L.length && L[i + 1].trim() && isEq(L[i + 2]) && !/^PART /i.test(L[i + 1].trim())) {
+      out.push('-'.repeat(80), `B${++n}. ${L[i + 1].trim().replace(/^[A-Z]?\d+[a-z]?\.\s+/, '')}`, '-'.repeat(80)); i += 2; continue;
+    }
+    // a section between two thin rules gets its place in the sequence
+    if (isThin(L[i - 1] || '') && t && !isThin(L[i]) && i + 1 < L.length && isThin(L[i + 1])) {
+      out.push(`${L[i].match(/^\s*/)[0]}B${++n}. ${t.replace(/^[A-Z]?\d+[a-z]?\.\s+/, '')}`); continue;
+    }
+    out.push(L[i]);
+  }
+  return out.join('\n');
+}
 // Sections numbered in order. Blocks added to a document later (2b, 3a, 7e, an unnumbered runway section) are given their place in the sequence.
 function _dfRenumber(text) {
   if (typeof text !== 'string') return text;
@@ -34614,6 +34652,7 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     { const _fu = _dfBlock('FEATURE USAGE (Active IQ)', _dfFeatureUsageText(targetSystems)); if (_fu) salesProposals = _dfInsertNcf(salesProposals, /(-{20,}\n)?COMMERCIAL CONTEXT/, _fu); }
   }
   [problemStatements, solutionProposals, salesProposals, riskRemediationBrief] = [problemStatements, solutionProposals, salesProposals, riskRemediationBrief].map(_dfChapterize);
+  customerSuccessPlan = _dfRenumberPartB(customerSuccessPlan);
   [qbrPack, mspReport, handoverBrief, securityBrief, solutionProposals, riskRemediationBrief, problemStatements, sustainabilityReport] =
     [qbrPack, mspReport, handoverBrief, securityBrief, solutionProposals, riskRemediationBrief, problemStatements, sustainabilityReport].map(t => _dfRenumber(_dfFillEmptySections(t)));
   const _deliverables = {
@@ -41353,16 +41392,17 @@ function _mdToPlain(t) { return t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/(^|[\
 // text on the fills; just not near-black.
 const _DX = { NAVY: '2A4D82', ACC: '3D6BB3', GREY: '5B6577', RULE: 'C9D3E3', BAND: 'F4F7FB', KV: 'EAF0F8', W: 9638 };   // W: A4 portrait, 2 cm margins -> usable width in twips
 const _DX_ACRONYMS = new Set(['ontap', 'cve', 'cves', 'arp', 'qbr', 'msp', 'tam', 'csp', 'esg', 'cli', 'dr', 'ha', 'svm', 'svms', 'lif', 'lifs', 'cisa', 'kev', 'nas', 'san', 'sla', 'os', 'fw', 'sp', 'bmc', 'raid', 'nist', 'sans', 'itil', 'cab', 'cvss', 'ems', 'dqp', 'hw', 'aff', 'fas', 'iq', 'raci', 'sam', 'asup', 'eosa', 'fru', 'csm', 'ntap', 'api', 'nfs', 'smb', 'cifs', 'iscsi', 'fc', 'ip', 'dns', 'ntp', 'ssh', 'tls', 'ssl', 'ai', 'it', 'coi', 'rbac', 'mfa', 'sso', 'imt', 'eoa', 'eos', 'ilm', 'nic', 'crc', 'cpu', 'vm']);
-const _DX_SPECIAL = { autosupport: 'AutoSupport', storagegrid: 'StorageGRID', netapp: 'NetApp', 'e-series': 'E-Series', snapmirror: 'SnapMirror', metrocluster: 'MetroCluster', snapshot: 'Snapshot', santricity: 'SANtricity', flexgroup: 'FlexGroup' };
+const _DX_SPECIAL = { autosupport: 'AutoSupport', storagegrid: 'StorageGRID', netapp: 'NetApp', 'e-series': 'E-Series', snapmirror: 'SnapMirror', metrocluster: 'MetroCluster', snapshot: 'Snapshot', santricity: 'SANtricity', flexgroup: 'FlexGroup', storageperf: 'StoragePerf' };
 const _DX_SMALL = new Set(['and', 'of', 'the', 'to', 'in', 'for', 'on', 'a', 'an', 'or', 'vs', 'with', 'by', 'at', 'as', 'is', 'be', 'if', 'from', 'into', 'via', 'per', '&']);
 function _dxAllCaps(s) { const l = String(s).replace(/[^A-Za-z]/g, ''); return l.length >= 3 && l === l.toUpperCase(); }
 function _dxTitleCase(s) {
-  return String(s).split(' ').map((w, i) => {
+  const _arr = String(s).split(' ');
+  return _arr.map((w, i) => {
     const m = w.match(/^([^A-Za-z]*)([A-Za-z][A-Za-z\-/]*)(.*)$/); if (!m) return w;
     let [, pre, core, post] = m; const lc = core.toLowerCase();
     if (_DX_SPECIAL[lc]) core = _DX_SPECIAL[lc];
     else if (_DX_ACRONYMS.has(lc) || (core.length <= 2 && core === core.toUpperCase() && core.length > 1 && !_DX_SMALL.has(lc))) core = core.toUpperCase();
-    else if (_DX_SMALL.has(lc) && i > 0 && core.length > 1) core = lc;
+    else if (_DX_SMALL.has(lc) && i > 0 && core.length > 1 && !/[.:]$/.test(_arr[i - 1])) core = lc;
     else if (core.length === 1) core = core.toUpperCase();
     else if (/[-/]/.test(core)) core = core.replace(/[A-Za-z]+/g, x => _DX_SPECIAL[x.toLowerCase()] || (_DX_ACRONYMS.has(x.toLowerCase()) ? x.toUpperCase() : x.charAt(0).toUpperCase() + x.slice(1).toLowerCase()));
     else core = core.charAt(0).toUpperCase() + core.slice(1).toLowerCase();
@@ -41372,6 +41412,8 @@ function _dxTitleCase(s) {
 // Headings: ALL-CAPS -> Title Case; mixed-case headings only have their shouted words softened
 function _dxHeadText(t) {
   t = t.replace(/\s+/g, ' ').trim();
+  { const m = t.match(/^((?:SYSTEM|CHANGE TICKET)\s*#?\d+\s*[:—-]\s*)(.+)$/);   // a system heading keeps the name of the system as it is written
+    if (m) return _dxTitleCase(m[1].trim()) + ' ' + m[2]; }
   if (_dxAllCaps(t) || /^(\d+[a-z]?\.\s+)?[A-Z][A-Z0-9 &/\-(),#]+$/.test(t)) return _dxTitleCase(t);
   return t.split(' ').map((w, i) => (_dxAllCaps(w) && w.length >= 3 && !w.startsWith('[') && !/\d/.test(w)) ? _dxTitleCase(w)
     : (i > 0 && /^[A-Z]{2}$/.test(w) && _DX_SMALL.has(w.toLowerCase())) ? w.toLowerCase() : w).join(' ');   // a shouted small word (BY, OF, TO ...) inside a heading
@@ -42412,6 +42454,7 @@ function _dxRender(doc) {
     if (i >= 0) { let j = i + 1; while (j < B.length && B[j].t === 'table') j++; const part = B.slice(i + 1, j);
       if (part.length) { x += _dxP('SubLabel', _dxRun('Document control')); part.forEach(t => { x += _docxTable(t.rows, t); }); B.splice(i, j - i); } } }
   _dxSplitLongHeadings(B);
+  _dxNumberChapters(B);
   // Table of contents arranged by subject: topic groups in a fixed order, each listing its sections in document order as links to bookmarks on the
   // headings, with a page-number field (Word fills it in when it updates fields). It is a list, not a Word TOC field, because updating a TOC field
   // would rebuild it in document order and lose the grouping. Numbered [SEVERITY] issues and decorative sub-list headings are left out.
@@ -42426,7 +42469,8 @@ function _dxRender(doc) {
   // Short documents (roughly under four pages of text) get no contents list: it would be as long as the content it points to.
   const _docChars = B.reduce((n, b) => n + String(b.text || b.title || b.k || '').length + String(b.v || '').length + (b.rows ? b.rows.reduce((m, r) => m + (Array.isArray(r) ? r.reduce((q, c) => q + String(Array.isArray(c) ? c.join(' ') : c == null ? '' : c).length, 0) : 0), 0) : 0), 0);
   if (_tocItems.length >= 3 && _docChars >= 12000) {
-    const _authored = (() => { const h = B.filter(b => b.t === 'h' && b.lvl === 1 && !b.item), nums = h.map(b => { const m = String(b.text).match(/^\s*(\d+)([a-z]?)\.\s/i); return m ? +m[1] : null; }).filter(n => n != null); return h.some(b => /^\s*part [a-z0-9]+[.:]/i.test(String(b.text))) || (nums.length >= 3 && nums.every((n, k) => k === 0 || n >= nums[k - 1])); })();
+    const _authored = (() => { const h = B.filter(b => b.t === 'h' && b.lvl === 1 && !b.item), nums = h.map(b => { const m = String(b.text).match(/^\s*(\d+)([a-z]?)\.\s/i); return m ? +m[1] : null; }).filter(n => n != null); return h.some(b => /^\s*part [a-z0-9]+[.:]/i.test(String(b.text))) || h.filter(b => /^\s*(?:system|change ticket)\s*#?\d+|^\s*template [a-z]:/i.test(String(b.text))).length >= 2 || (nums.length >= 3 && nums.every((n, k) => k === 0 || n >= nums[k - 1])); })();
+    if (_authored) _tocFlat = true;
     if (!_tocFlat && !_authored) { const _ord = _dxReorderSections(B, _tocItems); _tocItems.length = 0; _ord.forEach(b => _tocItems.push(b)); }
     x += _dxP('TOCHeading', '<w:bookmarkStart w:id="99990" w:name="_Contents"/>' + _dxRun('Contents') + '<w:bookmarkEnd w:id="99990"/>');
     // One Word TOC field per topic, built from the TC marks on that topic's headings (\f identifier): Word then works out the page numbers itself when

@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.400 (2026-10-19)
+
+### Fixed
+- Word documents: the contents list follows the document. A document whose chapters are numbered in order (or that has Part banners, or is a run of systems, tickets or templates) keeps its authored order and has a flat contents list with the chapter numbers; the runbooks and change tickets no longer start with their closing sections; Part B of the success plan numbers every section B1, B2 and so on.
+- Word documents: Part A. The Plan, StoragePerf and system names in headings keep their intended case; new checks confirm the contents order and the grouping for every document.
+
 ## 5.6.399 (2026-10-19)
 
 ### Fixed
