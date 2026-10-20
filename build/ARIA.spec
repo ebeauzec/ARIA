@@ -35,6 +35,7 @@ web_datas = [
     (os.path.join(SPECPATH, '..', 'chart.js'),   '.'),
     (os.path.join(SPECPATH, '..', 'index_src.html'), '.'),
     (os.path.join(SPECPATH, '..', 'pptxgen.bundle.js'), '.'),
+    (os.path.join(SPECPATH, '..', 'decks.js'), '.'),
     (os.path.join(SPECPATH, '..', 'version.json'), '.'),
     # Every Active IQ endpoint and query (edit by hand; a copy next to the exe overrides this one)
     (os.path.join(SPECPATH, '..', 'api_queries.json'), '.'),

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.403 (2026-10-20)
+
+### Added
+- New: PowerPoint decks for the monthly call (Executive Review and Success Plan Progress) on the Deliverables page, built from the same figures as the documents, with speaker notes.
+
 ## 5.6.402 (2026-10-20)
 
 ### Added
