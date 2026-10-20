@@ -131,6 +131,41 @@
       "note": "The KB article does not name a fixed firmware here, so none is recorded; read it before changing the card firmware.",
       "url": "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CFDIAGS-40",
       "source": "NetApp KB CFDIAGS-40 (2026-09-18), recorded in the NetApp Reference Library on 2026-10-11"
+    },
+    {
+      "id": "CFBMC-3996",
+      "component": "BMC",
+      "families": [
+        "A400",
+        "C400",
+        "FAS8700",
+        "FAS8300"
+      ],
+      "versions": [
+        "13.10P1"
+      ],
+      "summary": "A node can reboot unexpectedly after the BMC stops answering its heartbeat (sp.heartbeat.stopped, then an emergency shutdown to recover the BMC)",
+      "note": "The KB article does not name a fixed release here; read it before acting. Before a planned BMC update, confirm HA health with 'storage failover show'.",
+      "url": "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CFBMC-3996",
+      "source": "NetApp KB CFBMC-3996 (public article), recorded 2026-10-20"
+    },
+    {
+      "id": "CFBMC-6022",
+      "component": "BMC",
+      "families": [
+        "A400",
+        "C400",
+        "FAS8700",
+        "FAS8300"
+      ],
+      "versions": [
+        "13.11",
+        "13.11P1"
+      ],
+      "summary": "A partner takeover can follow a BMC SoC hang with missed and stopped heartbeats and an ONTAP emergency shutdown to recover the BMC",
+      "note": "The KB article does not name a fixed release here; read it before acting. Before a planned BMC update, confirm HA health with 'storage failover show'.",
+      "url": "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CFBMC-6022",
+      "source": "NetApp KB CFBMC-6022 (public article), recorded 2026-10-20"
     }
   ],
   "upgradePathKnownIssues": [

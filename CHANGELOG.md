@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.417 (2026-10-20)
+
+### Added
+- Reference data refreshed: two more known-issue checks for BMC firmware and the review record updated.
+
 ## 5.6.416 (2026-10-20)
 
 ### Added
