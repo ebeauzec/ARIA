@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.409 (2026-10-20)
+
+### Added
+- New: Management Summary, one Word document of about two pages and one PowerPoint deck of about six slides for leadership, written from the same model as each other. Both are in Download All.
+
 ## 5.6.408 (2026-10-20)
 
 ### Fixed

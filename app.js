@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.408";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.409";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.409",
+    date: "2026-10-20",
+    title: "Management summary document and deck",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "New: Management Summary, one Word document of about two pages and one PowerPoint deck of about six slides for leadership, written from the same model as each other. Both are in Download All.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.408",
     date: "2026-10-20",
@@ -32934,6 +32949,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
 }
 // ── Document control: every document says who it is for and what it is for, and when it was made ───────────────────────────────────────────────
 const _DF_DOC_PURPOSE = {
+  summary: ['The customer\'s leadership and management', 'The position in six areas, what changed, what needs attention, the decisions requested and the next 90 days.'],
   exec: ['Executive sponsors and the customer\'s leadership', 'The risks that need a decision, in priority order, and what each decision is.'],
   technical: ['Customer architects and storage leads', 'The technical changes proposed, how they are phased, and the compatibility checks behind them.'],
   qbr: ['The customer and the NetApp account team at the quarterly review', 'The quarter\'s position: health, risks, lifecycle and capacity, and what comes next.'],
@@ -34786,6 +34802,7 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     salesProposals,
     customerSuccessPlan,
     progressReport: compileSuccessPlanProgressReport(targetSystems, scopeTitle),
+    managementSummary: (typeof compileManagementSummary === 'function') ? compileManagementSummary(targetSystems, scopeTitle) : '',
     qbrPack,
     mspReport,
     handoverBrief,
@@ -39672,6 +39689,17 @@ function generateActionPlan() {
       </div>
 
       <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; flex-wrap: wrap;">
+          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">J0. Management Summary (one document, one deck)</h4>
+          <span>
+            <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('MANAGEMENT_SUMMARY')">Download Summary Document</button>
+            <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeck('summary')">Download Summary Deck</button>
+          </span>
+        </div>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">The leadership view, and the only pair of files management needs: the position in six areas, what changed in 30 days, what needs attention and what it puts at risk, the decisions requested and the next 90 days. The document is about two pages and the deck about six slides, both written from one model, so they agree with each other and with the working reports.</p>
+      </div>
+
+      <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
           <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">J. TAM Success &amp; Posture Optimization Plan${enrBadge('customerSuccessPlan')}</h4>
           <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('SUCCESS_PLAN')">Download TAM Success Plan</button>
@@ -41159,10 +41187,10 @@ ${sepThin}\n`;
 const _DELIVERABLE_CATEGORIES = {
   RISK: ['PROBLEM_STATEMENTS', 'TICKET', 'IMPLEMENTATION', 'CONFIGURATION_REVIEW'],
   SALES: ['EMAIL', 'SOLUTION_PROPOSAL', 'SALES_PROPOSAL', 'RISK_REMEDIATION_BRIEF', 'SECURITY_BRIEF', 'SUSTAINABILITY_REPORT'],
-  TAM: ['SUCCESS_PLAN', 'PROGRESS_REPORT', 'QBR_PACK', 'MSP_REPORT', 'HANDOVER_BRIEF', 'VALUE_REPORT', 'CUSTOMER_REPORT'],
+  TAM: ['MANAGEMENT_SUMMARY', 'SUCCESS_PLAN', 'PROGRESS_REPORT', 'QBR_PACK', 'MSP_REPORT', 'HANDOVER_BRIEF', 'VALUE_REPORT', 'CUSTOMER_REPORT'],
 };
 // The monthly call decks (decks.js), downloaded with the documents
-const _DECK_DOWNLOADS = ['exec', 'ops', 'security', 'capacity', 'progress'];
+const _DECK_DOWNLOADS = ['summary', 'exec', 'ops', 'security', 'capacity', 'progress'];
 // Everything the Deliverables page offers: the 16 suite documents, the Action Planner sections that are documents in their own right (1-8 and 12),
 // the StorageGRID assessment (only when the scope has StorageGRID systems) and the As-Built sheet, which comes as an Excel workbook.
 function _allDeliverableJobs() {
@@ -41264,6 +41292,8 @@ function downloadDeliverable(type) {
     triggerFileDownload(_dlFilename('ITIL Change Control and Dispatch Tickets', scopeLabel, 'txt'), docs.changeTickets);
   } else if (type === 'SUCCESS_PLAN') {
     triggerFileDownload(_dlFilename('TAM Success and Posture Optimization Plan', scopeLabel, 'txt'), docs.customerSuccessPlan);
+  } else if (type === 'MANAGEMENT_SUMMARY') {
+    triggerFileDownload(_dlFilename('Management Summary', scopeLabel, 'txt'), docs.managementSummary);
   } else if (type === 'PROGRESS_REPORT') {
     triggerFileDownload(_dlFilename('Success Plan Progress Report', scopeLabel, 'txt'), docs.progressReport);
   } else if (type === 'PROBLEM_STATEMENTS') {

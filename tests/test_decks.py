@@ -83,6 +83,14 @@ class RuleTests(unittest.TestCase):
         items = [{"what": "w", "who": "x" * 33, "when": "d"}]
         self.assertTrue(any("owner" in m for m in _lint(_deck(_slide(type="decisions", items=items, tiles=None)))))
 
+    def test_scorecard_area_count(self):
+        d = [{"name": "A", "tone": "good", "status": "Good", "line": "fine"}]
+        self.assertTrue(any("3 to 6 areas" in m for m in _lint(_deck(_slide(type="scorecard", domains=d, tiles=None, verdict="v")))))
+
+    def test_timeline_action_too_long(self):
+        cols = [{"head": "30", "items": ["x" * 79]}, {"head": "60", "items": []}, {"head": "90", "items": []}]
+        self.assertTrue(any("78 characters" in m for m in _lint(_deck(_slide(type="timeline", cols=cols, tiles=None)))))
+
     def test_chart_without_data(self):
         c = _slide(type="chart", series=[{"name": "a", "values": [0, 0]}], tiles=None)
         self.assertTrue(any("no data" in m for m in _lint(_deck(c))))
@@ -98,7 +106,7 @@ class FullTests(unittest.TestCase):
             r = subprocess.run([sys.executable, str(ROOT / "tools" / "dev" / "deckcheck.py"), "Harbourview", d], capture_output=True, text=True, timeout=600, cwd=str(ROOT))
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("lint problems: 0", r.stdout)
-            for kind in ("exec", "ops", "security", "capacity", "progress"):
+            for kind in ("summary", "exec", "ops", "security", "capacity", "progress"):
                 f = Path(d) / (kind + ".pptx")
                 self.assertTrue(f.exists(), kind)
                 with zipfile.ZipFile(f) as z:

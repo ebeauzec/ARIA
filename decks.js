@@ -492,6 +492,149 @@ function deckBuild_capacity(systems, scopeTitle) {
   return spec;
 }
 
+// ── Management summary: one model, a deck and a document ─────────────────────────────────────────────────
+// The leadership view of everything the working decks and reports cover, in six areas, the decisions needed and the next 90 days. The deck and the Word
+// document are written from this one model, so they cannot disagree with each other or with the working reports (same helpers, same counts).
+function _dkMgmtModel(systems, scopeTitle) {
+  const m = { cust: _dkCustomer(scopeTitle), date: _dkMonth(), domains: [], attention: [], decisions: [], roadmap: { d30: [], d60: [], d90: [] }, value: [] };
+  const cnt = _dkCounts(systems), cost = computeCostOfInaction(systems);
+  let kev = { rows: [], systems: 0 }; try { kev = _kevExposure(systems); } catch (e) {}
+  let hard = { rows: [] }; try { hard = _dfHardeningRows(systems); } catch (e) {}
+  const gaps = hard.rows.filter(r => r.gap.length).length, kevN = kev.rows.length;
+  const arp = _dfArpFacts(systems), arpPct = arp.ontap ? Math.round(arp.enabled / arp.ontap * 100) : null;
+  let out = null; try { out = _dfOutlook(systems); } catch (e) {}
+  const cleared = out ? out.fixed.critical + out.fixed.high : 0, crit = cnt.n.critical, high = cnt.n.high;
+  const cf = _dfContractFacts(systems), bySerial = new Map(systems.map(x => [x.serialNumber, x]));
+  const units = recs => _dfUnitReps(recs.map(r => bySerial.get(r.serialNumber)).filter(Boolean));
+  const lapsed = units(cf.expired), exp90 = units(cf.expiring90);
+  const eosU = new Map(); systems.filter(s => s.lifecycle && s.lifecycle.isNearEos).forEach(s => { const k = _clusterKeyOf(s); if (!eosU.has(k)) eosU.set(k, s); });
+  let waves = { wave1: [], wave2: [] }; try { waves = _dfUpgradeWaves(systems); } catch (e) {}
+  const ups = waves.wave1.length + waves.wave2.length, pri = waves.wave1.length;
+  let refresh = []; try { refresh = _dfRefreshPlan(systems); } catch (e) {}
+  const soon = _dfUnitReps(systems).filter(x => x.projections && x.projections.daysToLimit != null && x.projections.daysToLimit <= 180).map(x => ({ name: _unitOf(x).name, days: Math.max(0, Math.round(x.projections.daysToLimit)) })).sort((a, b) => a.days - b.days);
+  let plans = []; try { plans = _prPlanRows(systems); } catch (e) {}
+  let cap = null, up = null; try { cap = computeFleetCapacitySummary(systems); up = computeFleetUptimeSummary(systems); } catch (e) {}
+  const pn = _dkN;
+  m.n = { crit, high, cves: cost.cves, kev: kevN, gaps, lapsed: lapsed.length, exp90: exp90.length, ups, pri, eos: eosU.size, soon: soon.length, cleared };
+
+  // the six areas
+  m.domains.push({ name: 'Security', tone: (kevN || crit) ? 'bad' : (cost.cves || gaps ? 'warn' : 'good'), status: (kevN || crit) ? 'Act' : (cost.cves || gaps ? 'Watch' : 'Good'),
+    line: `${pn(cost.cves, 'published vulnerability', 'published vulnerabilities')}, ${kevN} known to be exploited; ${pn(gaps, 'hardening gap')}` });
+  m.domains.push({ name: 'Support and contracts', tone: lapsed.length ? 'bad' : (exp90.length ? 'warn' : 'good'), status: lapsed.length ? 'Act' : (exp90.length ? 'Watch' : 'Good'),
+    line: lapsed.length ? `${pn(lapsed.length, 'system')} without a support contract${exp90.length ? '; ' + exp90.length + ' more end within 90 days' : ''}` : (exp90.length ? `${pn(exp90.length, 'contract')} end within 90 days` : 'All support contracts are current') });
+  m.domains.push({ name: 'Software and hardware lifecycle', tone: (pri || (refresh[0] && refresh[0].days <= 365)) ? 'bad' : (ups || refresh.length ? 'warn' : 'good'), status: (pri || (refresh[0] && refresh[0].days <= 365)) ? 'Act' : (ups || refresh.length ? 'Watch' : 'Good'),
+    line: (ups || eosU.size || refresh.length) ? [ups ? `${pn(ups, 'cluster')} to upgrade${pri ? ', ' + pri + ' as a priority' : ''}` : '', eosU.size ? `${pn(eosU.size, 'system')} near end of support` : (refresh.length ? `${pn(refresh.reduce((n, r) => n + r.n, 0), 'system')} reach end of support within 36 months` : '')].filter(Boolean).join('; ') : 'Software and hardware are on supported releases' });
+  m.domains.push({ name: 'Capacity', tone: soon[0] && soon[0].days <= 60 ? 'bad' : (soon.length ? 'warn' : 'good'), status: soon[0] && soon[0].days <= 60 ? 'Act' : (soon.length ? 'Watch' : 'Good'),
+    line: soon.length ? `${pn(soon.length, 'system')} with under 180 days left; nearest ${soon[0].days} days` : 'No system is within 180 days of its limit' });
+  if (arpPct != null) m.domains.push({ name: 'Data protection', tone: arpPct < 50 ? 'bad' : (arpPct < 100 ? 'warn' : 'good'), status: arpPct < 50 ? 'Act' : (arpPct < 100 ? 'Watch' : 'Good'),
+    line: `Ransomware protection is on for ${arp.enabled} of ${arp.ontap} ONTAP clusters (${arpPct}%)` });
+  if (plans.length) { const base = plans.reduce((a, r) => a + r.baseN, 0), res = plans.reduce((a, r) => a + r.cnt('resolved'), 0), late = plans.some(r => r.healthRaw === 'RED' || r.ms.some(x => x.late));
+    m.domains.push({ name: 'Plan delivery', tone: late ? 'warn' : 'good', status: late ? 'Watch' : 'Good', line: `${base ? Math.round(res / base * 100) : 0}% of covered systems remediated; ${plans.reduce((a, r) => a + r.ms.filter(x => x.status === 'COMPLETE').length, 0)} of ${plans.reduce((a, r) => a + r.ms.length, 0)} milestones complete` }); }
+  const act = m.domains.filter(d => d.status === 'Act'), watch = m.domains.filter(d => d.status === 'Watch');
+  m.tone = act.length ? (act.length >= 3 ? 'bad' : 'warn') : (watch.length ? 'warn' : 'good');
+  m.verdict = act.length ? `${act.length} of ${m.domains.length} areas need action this month: ${act.map(d => d.name.toLowerCase()).join(', ')}.` + (watch.length ? ` ${watch.length} more to watch.` : '')
+    : (watch.length ? `Nothing needs urgent action. ${watch.length} of ${m.domains.length} areas to watch: ${watch.map(d => d.name.toLowerCase()).join(', ')}.` : 'All areas are in good order.');
+
+  // what changed
+  try { const sc = _dfScorecard(_dfTrendScope(systems)); if (sc && sc.rows.length) m.changed = { tally: sc.tally[0], from: sc.wins[0].from, partial: sc.wins[0].partial }; } catch (e) {}
+
+  // what needs attention, in business terms (most serious first)
+  if (kevN) m.attention.push({ what: `${pn(kevN, 'vulnerability', 'vulnerabilities')} known to be exploited ${kevN === 1 ? 'is' : 'are'} present on ${pn(kev.systems, 'system')}`, risk: 'Data exposure and ransomware', urgency: 'Now' });
+  if (crit) m.attention.push({ what: `${pn(crit, 'critical finding')} open across the estate`, risk: 'Outage or data loss', urgency: 'Now' });
+  if (lapsed.length) m.attention.push({ what: `${pn(lapsed.length, 'system')} with no active support contract`, risk: 'No vendor help in an incident', urgency: 'Now' });
+  if (soon[0] && soon[0].days <= 60) m.attention.push({ what: `${soon[0].name} runs out of capacity in ${soon[0].days} days`, risk: 'Outage when full', urgency: 'Now' });
+  if (pri) m.attention.push({ what: `${pn(pri, 'cluster')} on software that needs a priority upgrade`, risk: 'Unsupported or exposed software', urgency: 'Soon' });
+  if (refresh[0] && refresh[0].days <= 365) m.attention.push({ what: `${refresh[0].model} reaches end of support in ${refresh[0].days} days`, risk: 'Unsupported hardware', urgency: 'Soon' });
+  if (arp.disabled) m.attention.push({ what: `Ransomware protection is off on ${pn(arp.disabled, 'ONTAP cluster')}`, risk: 'Slower detection of an attack', urgency: 'Soon' });
+  if (gaps && m.attention.length < 5) m.attention.push({ what: `${pn(gaps, 'hardening control')} with a gap`, risk: 'Weaker security posture', urgency: 'Planned' });
+  if (ups > pri && m.attention.length < 5) m.attention.push({ what: `${pn(ups - pri, 'cluster')} behind the recommended release`, risk: 'Known issues stay open', urgency: 'Planned' });
+  m.attention = m.attention.slice(0, 5);
+
+  // decisions for leadership, with what each secures
+  if (lapsed.length) m.decisions.push({ what: `Renew support, or confirm retirement, for ${pn(lapsed.length, 'system')}`, why: 'Restores fixes and vendor help', who: 'Customer', when: 'Next call' });
+  if (kevN || cleared) m.decisions.push({ what: `Approve a change window for the recommended upgrades${cleared ? ', which clear ' + cleared + ' critical and high findings' : ''}`, why: 'Closes the most serious exposure', who: 'Customer operations', when: kevN ? 'Within 14 days' : 'Within 30 days' });
+  if (soon.length) m.decisions.push({ what: `Decide how to add capacity for ${soon.slice(0, 2).map(r => r.name).join(' and ')}${soon.length > 2 ? ' and ' + (soon.length - 2) + ' more' : ''}`, why: 'Avoids running out of space', who: 'Customer and NetApp', when: soon[0].days <= 60 ? 'Within 14 days' : 'Within 30 days' });
+  if (refresh.length) m.decisions.push({ what: `Plan the refresh of ${refresh[0].model} ahead of end of support`, why: 'Keeps the platform supported', who: 'Customer and NetApp', when: refresh[0].days <= 365 ? 'Within 30 days' : 'Within 90 days' });
+  if (arp.disabled) m.decisions.push({ what: `Turn on ransomware protection on ${pn(arp.disabled, 'ONTAP cluster')}`, why: 'Earlier warning of an attack', who: 'Customer storage team', when: 'Within 30 days' });
+  m.decisions = m.decisions.slice(0, 5);
+
+  // the next 90 days
+  if (kevN) m.roadmap.d30.push(`Upgrade the systems exposed to known exploited vulnerabilities`);
+  if (lapsed.length || exp90.length) m.roadmap.d30.push(`Settle ${pn(lapsed.length + exp90.length, 'support contract')} that ${lapsed.length + exp90.length === 1 ? 'has' : 'have'} lapsed or end soon`);
+  if (soon.length) m.roadmap.d30.push(`Decide the capacity plan for ${soon[0].name}${soon.length > 1 ? ' and ' + (soon.length - 1) + ' more' : ''}`);
+  if (arp.disabled) m.roadmap.d30.push('Turn on ransomware protection where it is off');
+  if (pri) m.roadmap.d60.push(`Upgrade the ${pn(pri, 'priority cluster')}`);
+  if (ups > pri) m.roadmap.d60.push(`Schedule the other ${pn(ups - pri, 'cluster upgrade')}`);
+  if (gaps) m.roadmap.d60.push(`Close the ${pn(gaps, 'hardening gap')}`);
+  if (refresh.length) m.roadmap.d90.push(`Order replacement for ${refresh[0].model} before ${refresh[0].orderBy === 'now' ? 'its end-of-support date' : _dkDay(refresh[0].orderBy)}`);
+  if (plans.length) m.roadmap.d90.push('Review progress against each success plan');
+  m.roadmap.d90.push('Re-run this review and confirm the measures have moved');
+
+  // value
+  if (cap && cap.savedTB > 0) m.value.push({ label: 'Capacity saved by data reduction', value: _fmtCap(cap.savedTB, 1), sub: 'reported by Active IQ', tone: 'good' });
+  if (up) m.value.push({ label: 'Unplanned downtime', value: up.systemsWithEvents ? up.totalOutageMinutes + ' min' : 'None', sub: up.systemsWithEvents ? `${pn(up.systemsWithEvents, 'system')} affected` : 'no outage events recorded', tone: up.systemsWithEvents ? 'warn' : 'good' });
+  if (cap && cap.totalAvailTB > 0) m.value.push({ label: 'Capacity in use', value: cap.utilPct + '%', sub: `${_fmtCap(cap.totalPhysTB, 1)} of ${_fmtCap(cap.totalAvailTB, 1)}`, tone: cap.utilPct >= 85 ? 'bad' : (cap.utilPct >= 70 ? 'warn' : 'good') });
+  return m;
+}
+
+function deckBuild_summary(systems, scopeTitle) {
+  const m = _dkMgmtModel(systems, scopeTitle), spec = { kind: 'summary', title: 'Management Summary', customer: m.cust, date: m.date, slides: [] };
+  _dkSlideBase(spec, { type: 'scorecard', title: 'Where we stand', verdict: m.verdict, verdictTone: m.tone, domains: m.domains.map(d => ({ name: d.name, tone: d.tone, status: d.status, line: _dkClip(d.line, 84) })),
+    notes: 'One page for the whole account. Green is in good order, amber needs watching, red needs action this month. Each area is detailed in the team reviews.' });
+  _dkChangesSlide(spec, systems);
+  if (m.attention.length) _dkSlideBase(spec, { type: 'decisions', title: 'What needs attention', lead: 'The issues that matter to the business, and what each puts at risk.', headWho: 'What it puts at risk', headWhen: 'Urgency',
+    items: m.attention.map(a => ({ what: _dkClip(a.what, 100), who: a.risk, when: a.urgency, tone: a.urgency === 'Now' ? 'bad' : (a.urgency === 'Soon' ? 'warn' : undefined) })),
+    notes: 'Start at the top. The team reviews carry the technical detail, the systems and the steps.' });
+  if (m.decisions.length) _dkSlideBase(spec, { type: 'decisions', title: 'What we need from you', lead: 'Decisions that unblock the work, and what each secures.', headWho: 'Owner', headWhen: 'By when',
+    items: m.decisions.map(d => ({ what: _dkClip(d.what + ': ' + d.why.toLowerCase(), 112), who: d.who, when: d.when })), callout: 'Agree an owner and a date for each line before the call ends.',
+    notes: 'Do not leave without an owner and a date for each decision.' });
+  const cols = [['Next 30 days', m.roadmap.d30], ['31 to 60 days', m.roadmap.d60], ['61 to 90 days', m.roadmap.d90]].map(([h, items]) => ({ head: h, items: items.slice(0, 4).map(x => _dkClip(x, 74)) }));
+  if (cols.some(c => c.items.length)) _dkSlideBase(spec, { type: 'timeline', title: 'The next 90 days', lead: 'What happens, in order.', cols,
+    notes: 'The detailed schedule, owners and change windows are in the Operations and Security reviews.' });
+  if (m.value.length >= 2) _dkSlideBase(spec, { type: 'kpis', title: 'What the environment delivers', lead: 'Measured from the systems themselves.', tiles: m.value.slice(0, 4),
+    notes: 'Balance the risk discussion with what the platform is already saving and protecting.' });
+  return spec;
+}
+
+// The same model as a Word document of about two pages.
+function compileManagementSummary(systems, scopeTitle) {
+  const m = _dkMgmtModel(systems, scopeTitle), L = [], cell = _cspCell, rule = '-'.repeat(80);
+  L.push('='.repeat(80), 'MANAGEMENT SUMMARY', '='.repeat(80), '');
+  L.push(_dfControlText('summary', scopeTitle, systems));
+  L.push(rule, '1. THE POSITION', rule);
+  L.push(m.verdict, '');
+  L.push('  Area | Status | In brief');
+  m.domains.forEach(d => L.push(`  ${cell(d.name)} | ${d.status} | ${cell(d.line)}`));
+  L.push('');
+  L.push(rule, '2. WHAT CHANGED IN THE LAST 30 DAYS', rule);
+  if (m.changed) {
+    const t = m.changed.tally;
+    L.push(`Compared with ${m.changed.from}${m.changed.partial ? ' (the history recorded is shorter than 30 days)' : ''}, ${t.better} ${t.better === 1 ? 'measure is' : 'measures are'} better, ${t.unchanged} unchanged and ${t.worse} worse.`);
+  } else L.push('The history needed for a comparison is not yet recorded.');
+  L.push('');
+  L.push(rule, '3. WHAT NEEDS ATTENTION', rule);
+  if (m.attention.length) { L.push('  Issue | What it puts at risk | Urgency'); m.attention.forEach(a => L.push(`  ${cell(a.what)} | ${cell(a.risk)} | ${a.urgency}`)); }
+  else L.push('Nothing needs attention beyond routine work.');
+  L.push('');
+  if (m.value.length) {
+    L.push(rule, '4. WHAT THE ENVIRONMENT DELIVERS', rule);
+    m.value.forEach(v => L.push(`- ${v.label}: ${v.value} (${v.sub}).`));
+    L.push('');
+  }
+  L.push(rule, `${m.value.length ? 5 : 4}. DECISIONS REQUESTED`, rule);
+  if (m.decisions.length) { L.push('  Decision | What it secures | Owner | By when'); m.decisions.forEach(d => L.push(`  ${cell(d.what)} | ${cell(d.why)} | ${cell(d.who)} | ${d.when}`)); }
+  else L.push('No decision is needed this month.');
+  L.push('');
+  L.push(rule, `${m.value.length ? 6 : 5}. THE NEXT 90 DAYS`, rule);
+  L.push('  Period | Actions');
+  [['Next 30 days', m.roadmap.d30], ['31 to 60 days', m.roadmap.d60], ['61 to 90 days', m.roadmap.d90]].forEach(([h, a]) => { if (a.length) L.push(`  ${h} | ${cell(a.join('; '))}`); });
+  L.push('');
+  L.push(rule, `${m.value.length ? 7 : 6}. WHERE THE DETAIL IS`, rule);
+  L.push('This summary is the only document leadership needs. The working detail (systems, versions, steps and owners) is in the Operations, Security and Capacity reviews that the storage and security teams use.');
+  L.push('');
+  return L.join('\n');
+}
+
 // ── lint ─────────────────────────────────────────────────────────────────────────────────────────────────
 // The definition of a correct slide. A defect found in a real deck becomes a rule here.
 function deckLint(spec) {
@@ -509,6 +652,8 @@ function deckLint(spec) {
     if (s.tiles && (s.tiles.length < 2 || s.tiles.length > 5)) err(i, `${s.tiles.length} tiles (2 to 5 allowed)`);
     (s.tiles || []).forEach(t => { if (String(t.value).length > 8) err(i, `tile value too long: ${t.value}`); if (t.sub && t.sub.length > 60) err(i, `tile text too long: ${t.sub}`); });
     if (s.items && s.items.length > 6) err(i, 'more than 6 rows');
+    if (s.type === 'scorecard') { if ((s.domains || []).length < 3 || s.domains.length > 6) err(i, 'a scorecard has 3 to 6 areas'); s.domains.forEach(d => { if (d.line.length > 90) err(i, 'an area line is over 90 characters'); }); }
+    if (s.type === 'timeline') { if (!(s.cols || []).some(c => c.items.length)) err(i, 'timeline with no actions'); s.cols.forEach(c => { if (c.items.length > 4) err(i, 'more than 4 actions in a column'); c.items.forEach(x => { if (x.length > 78) err(i, 'an action is over 78 characters'); }); }); }
     if (s.type === 'grid') { if (!s.rows || !s.rows.length) err(i, 'grid with no rows'); if ((s.rows || []).length > 6) err(i, 'more than 6 rows'); (s.rows || []).forEach(r => { if (r.cells.length !== s.head.length) err(i, 'a row does not match the header'); r.cells.forEach(c => { if (String(c).length > 80) err(i, 'a cell is over 80 characters'); }); }); }
     (s.items || []).forEach(it => { if ((it.what || it.text || '').length > 130) err(i, 'a row is over 130 characters'); });
     (s.items || []).forEach(it => { if (it.who && it.who.length > 32) err(i, 'an owner is over 32 characters: ' + it.who); });
@@ -656,6 +801,34 @@ function _dkDraw(pptx, spec, s, n) {
       });
       if (col.more) slide.addText('and ' + col.more + ' more in the full report', { x: x + 0.3, y: 6.15, w: w - 0.6, h: 0.3, fontFace: DK.font, fontSize: 11, italic: true, color: c.mute, margin: 0 });
     });
+  } else if (s.type === 'scorecard') {
+    const tone = s.verdictTone || 'info';
+    _dkCard(slide, DK.M, 1.3, Wd, 1.2);
+    slide.addShape('rect', { x: DK.M, y: 1.3, w: 0.14, h: 1.2, fill: { color: _dkCol(tone) }, line: { color: _dkCol(tone), width: 0 } });
+    slide.addText(_dkTxt(s.verdict), { x: DK.M + 0.45, y: 1.3, w: Wd - 0.75, h: 1.2, fontFace: DK.font, fontSize: 20, color: c.ink, valign: 'middle', margin: 0, fit: 'shrink' });
+    const gap = 0.28, cw = (Wd - gap * 2) / 3, ch = 1.8;
+    s.domains.forEach((d, i) => {
+      const x = DK.M + (i % 3) * (cw + gap), y = 2.75 + Math.floor(i / 3) * (ch + 0.22);
+      _dkCard(slide, x, y, cw, ch);
+      slide.addShape('rect', { x, y: y + 0.14, w: 0.07, h: ch - 0.28, fill: { color: _dkCol(d.tone) }, line: { color: _dkCol(d.tone), width: 0 } });
+      slide.addText(_dkTxt(d.name), { x: x + 0.3, y: y + 0.18, w: cw - 1.75, h: 0.5, fontFace: DK.font, fontSize: 16, bold: true, color: c.ink, margin: 0, valign: 'top' });
+      _dkChip(slide, d.status, d.tone, x + cw - 1.3, y + 0.2, 1.05);
+      slide.addText(_dkTxt(d.line), { x: x + 0.3, y: y + 0.8, w: cw - 0.55, h: ch - 0.95, fontFace: DK.font, fontSize: 14, color: c.text, margin: 0, valign: 'top' });
+    });
+  } else if (s.type === 'timeline') {
+    const gap = 0.28, cw = (Wd - gap * 2) / 3, tones = ['bad', 'warn', 'info'];
+    s.cols.forEach((col, i) => {
+      const x = DK.M + i * (cw + gap), y = top;
+      _dkCard(slide, x, y, cw, 4.5);
+      slide.addShape('rect', { x, y, w: cw, h: 0.1, fill: { color: _dkCol(tones[i]) }, line: { color: _dkCol(tones[i]), width: 0 } });
+      slide.addText(_dkTxt(col.head), { x: x + 0.3, y: y + 0.25, w: cw - 0.6, h: 0.5, fontFace: DK.font, fontSize: 20, bold: true, color: c.ink, margin: 0, valign: 'middle' });
+      if (!col.items.length) slide.addText('Nothing scheduled.', { x: x + 0.3, y: y + 1.0, w: cw - 0.6, h: 0.4, fontFace: DK.font, fontSize: 14, italic: true, color: c.mute, margin: 0 });
+      col.items.forEach((it, k) => {
+        const yy = y + 1.0 + k * 0.85;
+        slide.addShape('ellipse', { x: x + 0.3, y: yy + 0.1, w: 0.16, h: 0.16, fill: { color: _dkCol(tones[i]) }, line: { color: _dkCol(tones[i]), width: 0 } });
+        slide.addText(_dkTxt(it), { x: x + 0.6, y: yy, w: cw - 0.9, h: 0.75, fontFace: DK.font, fontSize: 14, color: c.text, margin: 0, valign: 'top' });
+      });
+    });
   } else if (s.type === 'grid') {
     const n = s.rows.length, rh = n <= 3 ? 1.0 : n <= 4 ? 0.9 : n <= 5 ? 0.82 : 0.74, xs = []; let acc = DK.M + 0.3;
     s.widths.forEach(w => { xs.push(acc); acc += w; });
@@ -755,7 +928,7 @@ function deckRender(spec) {
 }
 
 // ── entry points ─────────────────────────────────────────────────────────────────────────────────────────
-const DECK_KINDS = { exec: { build: deckBuild_exec, label: 'Executive Review' }, ops: { build: deckBuild_ops, label: 'Operations and Lifecycle Review' }, security: { build: deckBuild_security, label: 'Security and Compliance Review' }, capacity: { build: deckBuild_capacity, label: 'Capacity and Efficiency Review' }, progress: { build: deckBuild_progress, label: 'Success Plan Progress' } };
+const DECK_KINDS = { exec: { build: deckBuild_exec, label: 'Executive Review' }, ops: { build: deckBuild_ops, label: 'Operations and Lifecycle Review' }, security: { build: deckBuild_security, label: 'Security and Compliance Review' }, summary: { build: deckBuild_summary, label: 'Management Summary' }, capacity: { build: deckBuild_capacity, label: 'Capacity and Efficiency Review' }, progress: { build: deckBuild_progress, label: 'Success Plan Progress' } };
 function _deckScope() {   // the scope the Deliverables page is on, as downloadDeliverable() reads it
   let systems = [], title = 'All_Systems';
   if (state.activeFilterType === 'ALL') { systems = getFilteredSystems(); if ((state.activeSearchQuery || '').trim()) title = 'Filtered_Portfolio'; }
