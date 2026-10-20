@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.408 (2026-10-20)
+
+### Fixed
+- Reference data refresh; Security Review deck shows the published name of each known exploited vulnerability.
+
 ## 5.6.407 (2026-10-20)
 
 ### Fixed

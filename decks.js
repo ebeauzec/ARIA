@@ -358,13 +358,13 @@ function deckBuild_security(systems, scopeTitle) {
     // CISA's own name for the vulnerability when the catalogue has it, else the title of NetApp's advisory for the CVE (month and "in NetApp Products" removed), else the component
     const vname = r => {
       const e = (typeof _kevCves !== 'undefined' && _kevCves && _kevCves.get(r.id)) || {};
-      if (e.vulnerabilityName) return e.vulnerabilityName;
+      if (e.vulnerabilityName) return String(e.vulnerabilityName).replace(/\s+Vulnerability$/i, '');
       const adv = (typeof ADVISORY_RES !== 'undefined' && r.ntap && ADVISORY_RES[r.ntap]) || null;
       const t = adv && adv.title ? String(adv.title).replace(/\s+in NetApp Products?\s*$/i, '').replace(/^\s*CVE-\d{4}-\d{4,}\s*[:\-]?\s*/i, '').replace(/^(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}\s+/i, '').trim() : '';
       return t || r.name || '';
     };
     _dkSlideBase(spec, { type: 'grid', title: 'Known exploited vulnerabilities', lead: 'Listed by CISA as exploited in the wild, and present on these NetApp systems.',
-      head: ['Vulnerability', 'Name / component', 'Product and release', 'Systems', 'Federal due'], widths: [1.9, 3.5, 2.1, 0.9, 1.5],
+      head: ['Vulnerability', 'Name', 'Product and release', 'Systems', 'Federal due'], widths: [1.9, 3.5, 2.1, 0.9, 1.5],
       rows: kev.rows.slice(0, 6).map(r => { const due = Date.parse(r.due), late = !isNaN(due) && due < now; return { cells: [r.id, _dkClip(vname(r), 40), _dkClip(products(r), 26), String(r.systems.length), r.due ? _dkDay(r.due) : 'not set'], chip: /^known$/i.test(String(r.ransomware || '').trim()) ? { text: 'Ransomware use', tone: 'bad' } : (late ? { text: 'Past due', tone: 'bad' } : { text: 'Exploited', tone: 'warn' }) }; }),
       more: Math.max(0, kev.rows.length - 6),
       notes: 'These come first. The fix is the lowest fixed release on the cluster\'s own line; the Security Advisories report lists the release for each system.' });

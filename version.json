@@ -1,8 +1,8 @@
 {
-  "version": "5.6.407",
+  "version": "5.6.408",
   "major": 5,
   "minor": 6,
-  "patch": 407,
+  "patch": 408,
   "date": "2026-10-20",
-  "notes": "Security deck names corrected."
+  "notes": "Reference data refreshed."
 }
