@@ -942,6 +942,16 @@ function deckRender(spec) {
   return pptx;
 }
 
+// The library sizes the notes page as the slide turned on its side (7.5 x 13.3 inches), which does not fit the notes master it ships, so the speaker notes
+// came out as a strip across the top of the page. The notes page is set to the standard 7.5 x 10 inches the master is drawn for.
+async function deckBlob(spec) {
+  const buf = await deckRender(spec).write({ outputType: 'arraybuffer' });
+  if (typeof JSZip !== 'function') return new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+  const zip = await JSZip.loadAsync(buf), f = zip.file('ppt/presentation.xml');
+  if (f) zip.file('ppt/presentation.xml', (await f.async('string')).replace(/<p:notesSz[^>]*\/>/, '<p:notesSz cx="6858000" cy="9144000"/>'));
+  return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', compression: 'DEFLATE' });
+}
+
 // ── entry points ─────────────────────────────────────────────────────────────────────────────────────────
 const DECK_KINDS = { exec: { build: deckBuild_exec, label: 'Executive Review' }, ops: { build: deckBuild_ops, label: 'Operations and Lifecycle Review' }, security: { build: deckBuild_security, label: 'Security and Compliance Review' }, summary: { build: deckBuild_summary, label: 'Management Summary' }, capacity: { build: deckBuild_capacity, label: 'Capacity and Efficiency Review' }, progress: { build: deckBuild_progress, label: 'Success Plan Progress' } };
 function _deckScope() {   // the scope the Deliverables page is on, as downloadDeliverable() reads it
@@ -959,6 +969,6 @@ async function downloadDeck(kind) {
   if (!sc.systems.length) { alert('No active systems found in the current scope. Please adjust your Account Filters.'); return; }
   const spec = deckSpec(kind, sc.systems, sc.title), problems = deckLint(spec);
   if (problems.length) console.warn('[deck lint]', problems);
-  try { await deckRender(spec).writeFile({ fileName: _dlFilename(k.label, sc.title.replace(/_/g, ' '), 'pptx') }); }
+  try { _dlBlob(_dlFilename(k.label, sc.title.replace(/_/g, ' '), 'pptx'), await deckBlob(spec)); }
   catch (e) { console.error('Deck generation failed:', e); alert('The deck could not be generated. Check the browser console.'); }
 }

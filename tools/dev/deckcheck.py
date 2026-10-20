@@ -28,7 +28,8 @@ BUILD = """async ([kind]) => {
   const sc = { systems: state.systems.filter(s => s.customerName === window.__custName), title: 'Customer_' + window.__custName };
   const spec = deckSpec(kind, sc.systems, sc.title);
   const problems = deckLint(spec);
-  const b64 = await deckRender(spec).write({ outputType: 'base64' });
+  const blob = await deckBlob(spec);
+  const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
   return { slides: spec.slides.map(s => s.type + ': ' + s.title), problems, b64 };
 }"""
 devlib.start_server()

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.412 (2026-10-20)
+
+### Fixed
+- Decks: speaker notes now sit in the notes box of the notes page, not as a strip across the top.
+
 ## 5.6.411 (2026-10-20)
 
 ### Added

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.411",
+  "version": "5.6.412",
   "major": 5,
   "minor": 6,
-  "patch": 411,
+  "patch": 412,
   "date": "2026-10-20",
-  "notes": "Overlapping documents retired; content moved."
+  "notes": "Speaker notes layout corrected."
 }

@@ -114,6 +114,7 @@ class FullTests(unittest.TestCase):
                     names = z.namelist()
                     self.assertGreaterEqual(len([n for n in names if n.startswith("ppt/slides/slide")]), 3)
                     self.assertTrue(any(n.startswith("ppt/notesSlides/") for n in names), "speaker notes")
+                    self.assertIn('<p:notesSz cx="6858000" cy="9144000"/>', z.read("ppt/presentation.xml").decode("utf-8"), "notes page size")
 
 
 if __name__ == "__main__":
