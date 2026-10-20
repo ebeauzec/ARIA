@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.419";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.420";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.420",
+    date: "2026-10-20",
+    title: "Scorecard per system",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Customer Success scorecard counts systems, not nodes: each check passes for a cluster, grid or array when every node it applies to passes, and the failing systems are listed once under their own name.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.419",
     date: "2026-10-20",
@@ -19887,12 +19902,10 @@ function renderCSMTab() {
     // this uses the same honest framing: detected/matched, not a claim that
     // each one was individually remediated (this tool can't verify that
     // without re-querying every system's current patch state per CVE).
-    const _viTelemetryConnected = targetCSMSystems.filter(s => {
-      if (!s.latestAsupDate) return false;
-      const d = new Date(s.latestAsupDate);
-      return !isNaN(d) && (Date.now() - d.getTime()) <= 7 * 24 * 60 * 60 * 1000;
-    }).length;
-    const _viTelemetryPct = targetCSMSystems.length > 0 ? Math.round(_viTelemetryConnected / targetCSMSystems.length * 100) : 0;
+    const _viNodeOk = s => { if (!s.latestAsupDate) return false; const d = new Date(s.latestAsupDate); return !isNaN(d) && (Date.now() - d.getTime()) <= 7 * 24 * 60 * 60 * 1000; };
+    const _viUnits = new Map(); targetCSMSystems.forEach(s => { const k = _clusterKeyOf(s); _viUnits.set(k, (_viUnits.get(k) !== false) && _viNodeOk(s)); });
+    const _viTelemetryConnected = [..._viUnits.values()].filter(Boolean).length, _viUnitN = _viUnits.size;
+    const _viTelemetryPct = _viUnitN > 0 ? Math.round(_viTelemetryConnected / _viUnitN * 100) : 0;
     // Same union as computeCostOfInaction()/the Security Brief/Customer Value
     // Report PPTX -- this tile used to read securityBulletins only, which
     // disagreed with every other CVE count on this exact tab (the intelligence
@@ -19988,7 +20001,7 @@ function renderCSMTab() {
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-color); flex-wrap: wrap; gap: 10px;">
           <span style="font-size: 0.72rem; color: var(--text-muted);">Last Update: ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
           <div style="display: flex; align-items: center; gap: 8px; min-width: 220px;" title="Systems that reported AutoSupport (ASUP) within the last 7 days &mdash; same real field/window used by the Account Health Score's own ASUP-compliance KPI.">
-            <span style="font-size: 0.72rem; color: var(--text-muted); white-space: nowrap;">Telemetry Connected: ${_viTelemetryPct}% (${_viTelemetryConnected}/${targetCSMSystems.length})</span>
+            <span style="font-size: 0.72rem; color: var(--text-muted); white-space: nowrap;">Telemetry Connected: ${_viTelemetryPct}% (${_viTelemetryConnected}/${_viUnitN})</span>
             <div style="flex: 1; min-width: 80px; height: 6px; background: var(--wa-80); border-radius: 3px; overflow: hidden;">
               <div style="width: ${_viTelemetryPct}%; height: 100%; background: var(--accent-cyan);"></div>
             </div>
@@ -20160,7 +20173,7 @@ function renderCSMTab() {
         _configDriftPass = 0, _mttrPass = 0;
 
     // every system that fails a check, with the value that fails it, so a failing row can list them all when clicked
-    const _fl = {}, _fail = (k, s, why) => { (_fl[k] = _fl[k] || []).push({ name: s.systemName || s.serialNumber || '', why: why || '' }); };
+    const _fl = {}, _fail = (k, s, why) => { (_fl[k] = _fl[k] || []).push({ name: s.systemName || s.serialNumber || '', why: why || '', unit: s && s.serialNumber ? _clusterKeyOf(s) : (s && s.systemName) || '', uname: s && s.serialNumber ? _unitOf(s).name : ((s && s.systemName) || '') }); };
     let _arpNA = 0, _haNA = 0;   // systems that do not report the setting: counted in neither the passes nor the total
     let _verDetails = [], _capDetails = [], _caseDetails = [], _haDetails = [];
     let _portDetails = [], _cotermDetails = [], _adoptDetails = [];
@@ -20171,7 +20184,13 @@ function renderCSMTab() {
     let _nOntap = 0, _nCap = 0;
     const _famSet = new Set();
 
+    // Every check is decided for each node by the code below, then combined per cluster, grid or array after the loop: a system passes when every node that
+    // the check applies to passes, so the scorecard counts systems (as the documents and the other cards do), not nodes.
+    const _SN = () => [_verPass, _effPass, _asupPass, _hwPass, _secPass, _capPass, _haPass, _casePass, _arpPass, _fsaPass, _portHealthPass, _fwCurrPass, _cisaKevPass, _asupCfgPass, _minSafePass,
+      _drPass, _riskPass, _contractPass, _svmPass, _clonePass, _adoptPass, _configDriftPass, _mttrPass, _nOntap, _nCap, _haNA, _arpNA, _minSafeKnown];
+    const _unitNodes = new Map();
     targetCSMSystems.forEach(s => {
+      const _before = _SN();
       const _fam = _platformFamily(s);
       const _isOnt = _fam === 'ontap';
       _famSet.add(_fam);
@@ -20322,7 +20341,28 @@ function renderCSMTab() {
       });
       if (_staleCases.length === 0) _mttrPass++;
       else _fail('mttr', s, `${_staleCases.length} case${_staleCases.length > 1 ? 's' : ''} open over 90 days`);
+      const _after = _SN(), _uk = _clusterKeyOf(s);
+      if (!_unitNodes.has(_uk)) _unitNodes.set(_uk, []);
+      _unitNodes.get(_uk).push(_after.map((v, i) => v - _before[i]));
     });
+    {
+      const U = [..._unitNodes.values()], every = (list, k) => list.every(d => d[k] === 1);
+      const uni = k => U.filter(l => every(l, k)).length;                                  // applies to every node
+      const ont = k => U.filter(l => l.some(d => d[23]) && every(l, k)).length;             // ONTAP only
+      const ontUnits = U.filter(l => l.some(d => d[23])).length;
+      const part = (k, naK) => { const ap = U.map(l => l.filter(d => d[23] === 1 && (naK == null || d[naK] === 0))).filter(l => l.length); return { n: ap.length, pass: ap.filter(l => every(l, k)).length }; };
+      const cap = U.map(l => l.filter(d => d[24] === 1)).filter(l => l.length), ms = U.map(l => l.filter(d => d[27] === 1)).filter(l => l.length);
+      const ha = part(6, 25), arp = part(8, 26);
+      _verPass = uni(0); _effPass = ont(1); _asupPass = uni(2); _hwPass = uni(3); _secPass = ont(4); _fsaPass = uni(9); _portHealthPass = ont(10); _fwCurrPass = uni(11);
+      _cisaKevPass = ont(12); _asupCfgPass = uni(13); _drPass = ont(15); _riskPass = uni(16); _contractPass = uni(17); _svmPass = ont(18); _clonePass = ont(19); _adoptPass = ont(20);
+      _configDriftPass = ont(21); _mttrPass = uni(22); _casePass = uni(7);
+      _capPass = cap.filter(l => every(l, 5)).length; _nCap = cap.length;
+      _minSafePass = ms.filter(l => every(l, 14)).length; _minSafeKnown = ms.length;
+      _haPass = ha.pass; _haNA = ontUnits - ha.n; _arpPass = arp.pass; _arpNA = ontUnits - arp.n; _nOntap = ontUnits;
+      { const _af = _dfArpFacts(targetCSMSystems); _arpPass = _af.enabled; _arpNA = _af.unknown; }   // ransomware protection: the same count as every document
+      // a system that fails is listed once, under its own name
+      Object.keys(_fl).forEach(k => { const seen = new Set(); _fl[k] = _fl[k].filter(e => { if (!e.unit || seen.has(e.unit)) return false; seen.add(e.unit); return true; }).map(e => Object.assign({}, e, { name: e.uname || e.name })); });
+    }
 
     // 25. Contract co-term alignment (fleet-level check)
     const _cotermGroups = (typeof computeCoTermOpportunities === 'function') ? computeCoTermOpportunities(targetCSMSystems) : [];
@@ -20332,7 +20372,7 @@ function renderCSMTab() {
       _cotermGroups.forEach((g, gi) => (Array.isArray(g) ? g : []).forEach(x => _fail('coterm', typeof x === 'string' ? { systemName: x } : x, `co-term group ${gi + 1}: contracts end on different dates`)));
     }
 
-    const _n = targetCSMSystems.length;
+    const _n = _unitNodes.size;
     const _vDetail = _verDetails.length > 0
       ? _verDetails.slice(0, 2).join(' | ') + (_verDetails.length > 2 ? ` +${_verDetails.length - 2} more` : '')
       : '';
@@ -20389,7 +20429,7 @@ function renderCSMTab() {
       { name: 'MTTR Posture (no stale cases \u003e 90 days)',             completedCount: _mttrPass, fails: _fl.mttr,           detail: '', tip: 'Systems with no support case open longer than 90 days. Cases open that long usually indicate a stuck escalation, a resourcing gap, or a fix waiting on the customer.' },
       // — Contracts & Lifecycle —
       { cat: 'CONTRACTS \u0026 LIFECYCLE', name: 'Support Contract Active (\u003e 90 days remaining)',   completedCount: _contractPass, fails: _fl.contract,  detail: '', tip: 'Systems with more than 90 days remaining on their support contract (real isContractActive/overallContractEndDate from Active IQ), i.e. not yet in the renewal-urgency window.' },
-      { name: 'Warranty Co-Term Alignment',                            fails: _fl.coterm, completedCount: _cotermOk ? _n : Math.max(_n - _cotermGroups.reduce((s, g) => s + g.length, 0), 0), detail: _cotermDetails.join(' | '), tip: 'Whether this account systems share a common warranty end date. Staggered (non-co-termed) end dates across a fleet create renewal admin overhead and forfeit bundling/volume-discount opportunities -- co-terming them onto one renewal date simplifies procurement for both sides.' },
+      { name: 'Warranty Co-Term Alignment',                            fails: _fl.coterm, completedCount: _cotermOk ? _n : Math.max(_n - new Set(_cotermGroups.flatMap(g => (Array.isArray(g) ? g : []).map(x => (x && x.serialNumber) ? _clusterKeyOf(x) : String(typeof x === 'string' ? x : (x && x.systemName) || '')))).size, 0), detail: _cotermDetails.join(' | '), tip: 'Whether this account systems share a common warranty end date. Staggered (non-co-termed) end dates across a fleet create renewal admin overhead and forfeit bundling/volume-discount opportunities -- co-terming them onto one renewal date simplifies procurement for both sides.' },
     ];
 
     // ── Render helper ───────────────────────────────────────────────────────

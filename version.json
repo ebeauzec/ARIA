@@ -1,8 +1,8 @@
 {
-  "version": "5.6.419",
+  "version": "5.6.420",
   "major": 5,
   "minor": 6,
-  "patch": 419,
+  "patch": 420,
   "date": "2026-10-20",
-  "notes": "Dashboard card counts made consistent."
+  "notes": "Scorecard counted per system."
 }

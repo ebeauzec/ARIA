@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.420 (2026-10-20)
+
+### Fixed
+- Customer Success scorecard counts systems, not nodes: each check passes for a cluster, grid or array when every node it applies to passes, and the failing systems are listed once under their own name.
+
 ## 5.6.419 (2026-10-20)
 
 ### Fixed
