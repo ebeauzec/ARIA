@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.422 (2026-10-20)
+
+### Fixed
+- Success Plan for a scope of several customers: named for the scope, and only plans adopted for customers in the scope count as already adopted.
+
 ## 5.6.421 (2026-10-20)
 
 ### Fixed

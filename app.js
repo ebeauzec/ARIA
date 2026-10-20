@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.421";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.422";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.422",
+    date: "2026-10-20",
+    title: "Success plan for several customers",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Success Plan for a scope of several customers: named for the scope, and only plans adopted for customers in the scope count as already adopted.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.421",
     date: "2026-10-20",
@@ -29301,9 +29316,11 @@ function compileSvmLifSummaryText(targetSystems) {
 const _cspCell = t => String(t == null ? '' : t).replace(/\s*\|\s*/g, ' / ').replace(/\s+/g, ' ').trim();
 const _cspWindow = d => d <= 30 ? 'Days 0-30' : d <= 60 ? 'Days 31-60' : d <= 90 ? 'Days 61-90' : 'After day 90';
 function _cspDraftObjectives(systems, scopeTitle) {
-  const first = (systems || [])[0] || {}, nagpId = first.nagpId || 'scope', nagpName = first.nagpName || first.customerName || scopeTitle;
+  const first = (systems || [])[0] || {}, scopeNagps = new Set((systems || []).map(x => x.nagpId).filter(Boolean)), several = scopeNagps.size > 1;
+  // Several customers in the scope: the plan is for the scope, not for the first customer's name, and only plans adopted for customers in the scope count as adopted.
+  const nagpId = several ? 'scope' : (first.nagpId || 'scope'), nagpName = several ? _dfScopeName(scopeTitle) : (first.nagpName || first.customerName || scopeTitle);
   const adopted = new Map();
-  (state.tamSuccessPlans || []).filter(p => p.status !== 'CLOSED').forEach(p => { const m = /\[template:(\w+)\]/.exec(p.tamNotes || ''); if (m && !adopted.has(m[1])) adopted.set(m[1], p); });
+  (state.tamSuccessPlans || []).filter(p => p.status !== 'CLOSED' && (!scopeNagps.size || scopeNagps.has(p.nagpId))).forEach(p => { const m = /\[template:(\w+)\]/.exec(p.tamNotes || ''); if (m && !adopted.has(m[1])) adopted.set(m[1], p); });
   const out = [];
   SUCCESS_PLAN_TEMPLATES.forEach(t => {
     let r = null; try { r = t.evaluate(systems); } catch (_e) { r = null; }
