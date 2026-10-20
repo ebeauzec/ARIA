@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.413";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.414";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.414",
+    date: "2026-10-20",
+    title: "Success plan write via server account",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Success Plans are now written to Active IQ by the server using the saved token of the account that owns the customer, so no token has to be saved in the browser.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.413",
     date: "2026-10-20",
@@ -13525,9 +13540,35 @@ async function getValidAccessToken() {
 // three functions are the exception. Always gated behind an explicit user
 // confirmation dialog before firing — never call these from a render/init path.
 // ─────────────────────────────────────────────────────────────────────────────
+// Success Plan writes go through the server when it can make them: it holds the refresh token of the Active IQ account that owns the customer (the same way
+// risk acknowledgements are written), so the browser does not need a token of its own. Without a usable server account the browser's own token is used.
+const _SP_SERVER_OPS = ['CreateCSP', 'CreateCSPMilestone', 'CreateCSPAction', 'UpdateCSP', 'UpdateCSPMilestone', 'UpdateCSPAction'];
+const _spNagpOf = v => (v && (v.nagpId || (v.accountPlan || {}).nagpId || (v.milestones || {}).nagpId || (v.actions || {}).nagpId)) || '';
+const _spAccountOf = nagpId => ((state.systems || []).find(x => x.nagpId === nagpId) || {}).accountId || '';
+async function _spServerCall(payload) {
+  try {
+    const r = await fetch('/api/success-plan/mutate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const j = await r.json().catch(() => null);
+    return j || { ok: false, code: 'HTTP', error: `the server answered HTTP ${r.status}` };
+  } catch (e) { return { ok: false, code: 'NET', error: String(e && e.message || e) }; }
+}
+// can this customer's plans be written now: by the server (saved account token) or by the browser (token saved in Settings)?
+async function _spCanWrite(nagpId) {
+  if (safeGetItem('aiq_refresh_token')) return { ok: true, via: 'browser' };
+  if (!state.isRunningViaProxy) return { ok: false, why: 'no token' };
+  const j = await _spServerCall({ op: 'check', accountId: _spAccountOf(nagpId) });
+  return j.ok ? { ok: true, via: 'server', account: j.account } : { ok: false, why: j.error || 'no token' };
+}
 async function _callAIQMutation(mutationQuery, variables) {
   if (state.mockMode) {
     throw new Error("Write-back actions are disabled in Mock Server Mode — connect a real Active IQ refresh token first.");
+  }
+  const op = (/mutation\s+(\w+)/.exec(String(mutationQuery || '')) || [])[1];
+  if (state.isRunningViaProxy && _SP_SERVER_OPS.includes(op)) {
+    const j = await _spServerCall({ op, accountId: _spAccountOf(_spNagpOf(variables)), variables });
+    if (j.ok) { const resp = j.response || {}; if (resp.errors && resp.errors.length) throw new Error(resp.errors.map(e => e.message).join('; ')); return resp.data; }
+    if (j.code !== 'NO_ACCOUNT' && !safeGetItem('aiq_refresh_token')) throw new Error(j.error || 'the server could not write to Active IQ');
+    if (j.code !== 'NO_ACCOUNT') console.warn('[success plan] server write failed, using the browser token:', j.error);
   }
   const token = await getValidAccessToken();
   const gqlUrl = state.isRunningViaProxy
@@ -46616,7 +46657,10 @@ async function adoptSelectedSuggestedPlans() {
   const suggestions = state._suggestedPlans || [];
   const toAdopt = checkedIdx.map(i => suggestions[i]).filter(Boolean);
   if (!toAdopt.length) return;
-  if (!state.mockMode && !safeGetItem('aiq_refresh_token')) { alert(`Adopting a Success Plan writes it to Active IQ, which needs your Active IQ refresh token saved in Settings at this browser address (${window.location.host}).\n\nThe token is kept per address: one saved while using another address or port is not shared. Save it in Settings, then adopt again. Nothing was written.`); return; }
+  if (!state.mockMode) {
+    const cw = await _spCanWrite(toAdopt[0].nagpId);
+    if (!cw.ok) { alert(`Adopting a Success Plan writes it to Active IQ. No saved Active IQ account on this server could make the write${cw.why && cw.why !== 'no token' ? ' (' + cw.why + ')' : ''}, and no refresh token is saved in Settings at this browser address (${window.location.host}).\n\nSave the account's refresh token in Settings > Connection (on the server) or in Settings here, then adopt again. Nothing was written.`); return; }
+  }
   const models = toAdopt.map(s => _spComposePlan(s)), nMs = models.reduce((n, m) => n + m.milestones.length, 0), nAc = models.reduce((n, m) => n + m.milestones.reduce((k, x) => k + x.actions.length, 0), 0);
   if (!confirm(`⚠ This will WRITE BACK to the customer's live Active IQ account.\n\nCreate ${toAdopt.length} Success Plan(s) from the selected suggestion(s), each with its summary, objectives, success metrics, stakeholders, notes, milestones and actions (${nMs} milestones and ${nAc} actions in all)?`)) return;
   const btn = document.getElementById('adoptSuggestedPlansBtn'), keep = btn ? btn.textContent : '';

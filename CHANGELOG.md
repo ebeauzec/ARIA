@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.414 (2026-10-20)
+
+### Added
+- Success Plans are now written to Active IQ by the server using the saved token of the account that owns the customer, so no token has to be saved in the browser.
+
 ## 5.6.413 (2026-10-20)
 
 ### Fixed

@@ -1362,6 +1362,47 @@ def _ack_run(body):
     return {"ok": all(not r.get("error") for r in results), "dryRun": dry, "acknowledge": flag, "results": results}
 
 
+# ── Success Plan write-back (server side) ───────────────────────────────────────────────────────────────────
+# Like the risk acknowledgement above, the write is made here with the refresh token of the Active IQ account that owns the customer: the tokens are kept in
+# this server's configuration, so the browser does not need its own copy. Only the six Success Plan operations are accepted, and the query text is the
+# one in api_queries.json (never text sent by the browser), so this cannot be used as a general write channel.
+_SP_OPS = ("CreateCSP", "CreateCSPMilestone", "CreateCSPAction", "UpdateCSP", "UpdateCSPMilestone", "UpdateCSPAction")
+
+
+def _sp_account(body):
+    accounts = {a["id"]: a for a in _get_accounts()}
+    acct = accounts.get(str(body.get("accountId") or ""))
+    if not acct and len(accounts) == 1:
+        acct = list(accounts.values())[0]
+    return acct
+
+
+def _sp_mutate(body):
+    """Run one Success Plan operation (or check that it could be run). body: {op, accountId, variables}. op 'check' only exchanges the token."""
+    op = str(body.get("op") or "")
+    acct = _sp_account(body)
+    if not acct:
+        return {"ok": False, "code": "NO_ACCOUNT", "error": "no Active IQ account with a saved refresh token owns this customer"}
+    if op == "check":
+        try:
+            _access_token_for(acct)
+            return {"ok": True, "account": acct.get("label") or acct.get("id")}
+        except Exception as e:
+            return {"ok": False, "code": "TOKEN", "error": str(e)[:300]}
+    if op not in _SP_OPS:
+        return {"ok": False, "code": "OP", "error": "operation not allowed"}
+    variables = body.get("variables")
+    if not isinstance(variables, dict):
+        return {"ok": False, "code": "ARGS", "error": "variables are required"}
+    try:
+        tok = _access_token_for(acct)
+        st, resp = _gql(tok, _Q(op), variables)
+    except Exception as e:
+        return {"ok": False, "code": "TOKEN", "error": str(e)[:300]}
+    print(f"  [SUCCESS-PLAN] {op} for account '{acct.get('label')}': HTTP {st}", flush=True)
+    return {"ok": True, "status": st, "response": resp if isinstance(resp, dict) else {}}
+
+
 def _recent_harvest_warnings(db, days=14):
     try:
         cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
@@ -10644,6 +10685,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_changes()
         elif self.path == '/api/risk/ack':
             self.handle_risk_ack()
+        elif self.path == '/api/success-plan/mutate':
+            self.handle_success_plan_write()
         elif self.path == '/api/history/annotate':
             self.handle_history_annotate()
         elif self.path == '/api/webhook/test':
@@ -10872,6 +10915,20 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self._json_response(200 if res.get("ok") or res.get("results") else 400, res)
         except Exception as e:
             print(f"  [ACK] error: {e}", flush=True)
+            self._json_response(500, {"ok": False, "error": str(e)})
+
+    def handle_success_plan_write(self):
+        """POST /api/success-plan/mutate: a Success Plan write made with the owning account's saved token (see _sp_mutate). Administrators only."""
+        try:
+            if (getattr(self, '_user', None) or {}).get('role') == 'viewer':
+                self._json_response(403, {"ok": False, "error": "Viewers cannot write to Active IQ"}); return
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > 2_000_000:
+                self._json_response(413, {"ok": False, "error": "request too large"}); return
+            body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+            self._json_response(200, _sp_mutate(body))
+        except Exception as e:
+            print(f"  [SUCCESS-PLAN] error: {e}", flush=True)
             self._json_response(500, {"ok": False, "error": str(e)})
 
     def handle_risk_ack_log(self):
