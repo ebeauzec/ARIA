@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.422";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.423";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.423",
+    date: "2026-10-20",
+    title: "Success plan common steps",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Success Plan document: the steps that are the same in every objective are written once, ahead of the objectives, instead of repeated under each.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.422",
     date: "2026-10-20",
@@ -29331,7 +29346,17 @@ function _cspDraftObjectives(systems, scopeTitle) {
   });
   return out;
 }
-function _cspObjectiveText(o, n) {
+// The actions that every objective of a plan carries in the same milestone (who owns what, the support-case rule, sharing the result, the monthly review) are
+// written once, ahead of the objectives; each objective then lists only what is its own. The plan written to Active IQ is not changed: this is only the document.
+function _cspCommonSteps(objs) {
+  if (!objs || objs.length < 2) return { keys: new Set(), rows: [] };
+  const cnt = new Map();
+  objs.forEach(o => o.model.milestones.forEach((ml, i) => ml.actions.forEach(a => { const k = i + '|' + a.name; cnt.set(k, (cnt.get(k) || 0) + 1); })));
+  const keys = new Set([...cnt].filter(([, c]) => c === objs.length).map(([k]) => k)), rows = [];
+  objs[0].model.milestones.forEach((ml, i) => ml.actions.forEach(a => { if (keys.has(i + '|' + a.name)) rows.push({ i, ml, a }); }));
+  return { keys, rows };
+}
+function _cspObjectiveText(o, n, common) {
   const m = o.model, ms = m.measures[0], sg = o.s, lines = [];
   const status = o.adopted ? `Active in Active IQ (${SUCCESS_PLAN_HEALTH_LABELS[o.adopted.health] || o.adopted.health || 'health not set'})` : 'Proposed: not yet created in Active IQ';
   lines.push(`Objective ${n} -- ${sg.title}`);
@@ -29348,7 +29373,9 @@ function _cspObjectiveText(o, n) {
   lines.push('');
   lines.push('  Milestone | Action | Owner | Due');
   m.milestones.forEach((ml, i) => {
-    ml.actions.forEach((a, j) => lines.push(`  ${j === 0 ? `M${i + 1}: ${_cspCell(ml.name)}` : `M${i + 1}`} | ${_cspCell(a.name)} | ${_cspCell(a.owner)} | ${a.dueDay}`));
+    const own = common && common.keys.size ? ml.actions.filter(a => !common.keys.has(i + '|' + a.name)) : ml.actions;
+    if (!own.length && ml.actions.length) { const last = ml.actions[ml.actions.length - 1]; lines.push(`  M${i + 1}: ${_cspCell(ml.name)} | Common steps (above) | ${_cspCell(ml.actions[0].owner)} | ${last.dueDay}`); return; }
+    own.forEach((a, j) => lines.push(`  ${j === 0 ? `M${i + 1}: ${_cspCell(ml.name)}` : `M${i + 1}`} | ${_cspCell(a.name)} | ${_cspCell(a.owner)} | ${a.dueDay}`));
   });
   return lines.join('\n');
 }
@@ -29450,7 +29477,17 @@ function _cspFrontText(c) {
     L.push('OBJECTIVES AT A GLANCE');
     L.push('  # | Objective | Stage | Today | Target | By | In Active IQ');
     objs.forEach((o, i) => { const ms = o.model.measures[0]; L.push(`  ${i + 1} | ${_cspCell(o.s.title)} | ${_cspCell(SUCCESS_PLAN_STAGE_LABELS[o.model.stage] || o.model.stage)} | ${ms.baseline} | ${_cspCell(ms.targetText)} | ${ms.due} | ${o.adopted ? 'Active' : 'Proposed'}`); });
-    shown.forEach((o, i) => { L.push(''); L.push(_cspObjectiveText(o, i + 1)); });
+    const _common = _cspCommonSteps(shown);
+    if (_common.rows.length) {
+      L.push('');
+      L.push('COMMON STEPS FOR EVERY OBJECTIVE');
+      L.push('-'.repeat(72));
+      L.push('These steps are the same for every objective below and are carried out once for the plan; each objective then lists only its own actions.');
+      L.push('');
+      L.push('  Milestone | Action | Owner | Due');
+      _common.rows.forEach(({ i, ml, a }) => L.push(`  M${i + 1}: ${_cspCell(/^Reach the target/i.test(ml.name) ? 'Reach the target' : ml.name)} | ${_cspCell(a.name)} | ${_cspCell(a.owner)} | ${a.dueDay}`));
+    }
+    shown.forEach((o, i) => { L.push(''); L.push(_cspObjectiveText(o, i + 1, _common)); });
     if (objs.length > shown.length) { L.push(''); L.push(`The remaining ${objs.length - shown.length} objective${objs.length - shown.length !== 1 ? 's are' : ' is'} in the table above; the milestones and actions of each are in the Success Plan Progress Report.`); }
   }
   L.push('');

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.423 (2026-10-20)
+
+### Fixed
+- Success Plan document: the steps that are the same in every objective are written once, ahead of the objectives, instead of repeated under each.
+
 ## 5.6.422 (2026-10-20)
 
 ### Fixed
