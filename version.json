@@ -1,8 +1,8 @@
 {
-  "version": "5.6.412",
+  "version": "5.6.413",
   "major": 5,
   "minor": 6,
-  "patch": 412,
+  "patch": 413,
   "date": "2026-10-20",
-  "notes": "Speaker notes layout corrected."
+  "notes": "Clearer message when no token is saved."
 }

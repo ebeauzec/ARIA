@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.412";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.413";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.413",
+    date: "2026-10-20",
+    title: "Success plan adoption message",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Adopting a Success Plan without a saved refresh token now explains that the token is kept per browser address and stops before anything is attempted.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.412",
     date: "2026-10-20",
@@ -13477,7 +13492,7 @@ async function getValidAccessToken() {
   const expiry = parseFloat(safeGetItem("aiq_token_expiry") || "0");
 
   if (!refresh) {
-    throw new Error("API Refresh Token not configured. Please visit the Settings tab.");
+    throw new Error(`API Refresh Token not configured for this browser address (${window.location.host}). Writing to Active IQ needs the token saved in Settings at this address; a token saved while using another address or port is not shared.`);
   }
 
   if (access && expiry > (Date.now() / 1000) + 300) {
@@ -46601,6 +46616,7 @@ async function adoptSelectedSuggestedPlans() {
   const suggestions = state._suggestedPlans || [];
   const toAdopt = checkedIdx.map(i => suggestions[i]).filter(Boolean);
   if (!toAdopt.length) return;
+  if (!state.mockMode && !safeGetItem('aiq_refresh_token')) { alert(`Adopting a Success Plan writes it to Active IQ, which needs your Active IQ refresh token saved in Settings at this browser address (${window.location.host}).\n\nThe token is kept per address: one saved while using another address or port is not shared. Save it in Settings, then adopt again. Nothing was written.`); return; }
   const models = toAdopt.map(s => _spComposePlan(s)), nMs = models.reduce((n, m) => n + m.milestones.length, 0), nAc = models.reduce((n, m) => n + m.milestones.reduce((k, x) => k + x.actions.length, 0), 0);
   if (!confirm(`⚠ This will WRITE BACK to the customer's live Active IQ account.\n\nCreate ${toAdopt.length} Success Plan(s) from the selected suggestion(s), each with its summary, objectives, success metrics, stakeholders, notes, milestones and actions (${nMs} milestones and ${nAc} actions in all)?`)) return;
   const btn = document.getElementById('adoptSuggestedPlansBtn'), keep = btn ? btn.textContent : '';

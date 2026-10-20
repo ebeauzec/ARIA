@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.413 (2026-10-20)
+
+### Fixed
+- Adopting a Success Plan without a saved refresh token now explains that the token is kept per browser address and stops before anything is attempted.
+
 ## 5.6.412 (2026-10-20)
 
 ### Fixed
