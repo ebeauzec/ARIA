@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.423";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.424";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.424",
+    date: "2026-10-20",
+    title: "Less repeated text in reports",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Reports: text that repeated on every system is written once. The CLI runbooks carry a common upgrade and change block and a Security Fixes by CVE section; the change tickets point to the same CVE section; one-line notes replace repeated sentences in the Security Posture Brief and other reports.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.423",
     date: "2026-10-20",
@@ -16655,6 +16670,66 @@ function getOntapHopInfo(from, to) {
   return { from, to, steps, recommendations, considerations, docLink };
 }
 
+// The caveats and the documentation link that come with every upgrade of a product are the same for every system. A document that lists many upgrades writes them once
+// (_hopCommonLines) and each system lists only what is its own (_hopOwn); a link that differs from the product's usual one is still shown.
+function _hopBase() {
+  if (_hopBase._c) return _hopBase._c;
+  const cons = new Set(), docs = new Set(), by = {};
+  [['ONTAP', getOntapHopInfo('9.0', '9.1')], ['StorageGRID', getStoragegridHopInfo('11.0', '11.1')], ['SANtricity', getSantricityHopInfo('11.0', '11.1')]].forEach(([p, h]) => {
+    const base = h.considerations.slice(0, 2); base.forEach(c => cons.add(c));
+    by[p] = { cons: base, doc: p === 'StorageGRID' ? '' : h.docLink }; if (p !== 'StorageGRID') docs.add(h.docLink);
+  });
+  return (_hopBase._c = { cons, docs, by });
+}
+const _hopOwn = h => (h.considerations || []).filter(c => !_hopBase().cons.has(c));
+const _hopDocShown = h => !!h.docLink && !_hopBase().docs.has(h.docLink);
+const _hopProductOf = s => { const f = _platformFamily(s); return f === 'ontap' ? 'ONTAP' : f === 'storagegrid' ? 'StorageGRID' : f === 'eseries' ? 'SANtricity' : ''; };
+// the lines for the products that appear in a document's upgrades
+function _hopCommonLines(systems, pad) {
+  const b = _hopBase().by, seen = new Set((systems || []).filter(x => x && x.upgrades && x.upgrades.targetVersion && x.upgrades.targetVersion !== 'Up to Date').map(_hopProductOf).filter(Boolean)), out = [];
+  [...seen].sort().forEach(p => { out.push(`${pad}${p}:`); b[p].cons.forEach(c => out.push(`${pad}  - ${c}`)); if (b[p].doc) out.push(`${pad}  Documentation: ${b[p].doc}`); });
+  return out;
+}
+// A published-vulnerability finding has the same cause, impact and steps on every system it affects. The documents written system by system (the CLI runbooks and the
+// change tickets) write those once, under the CVE, and each system keeps its own resolution and a pointer. Only a finding that is identical on at least two systems is grouped.
+const _cveKey = r => { const p = r.remediationPlan || {}; return [r.description, p.cause, p.impact, (p.steps || []).join('|'), (p.options || []).join('|'), p.thirdParty, (typeof findingRef === 'function' ? findingRef(r) : '')].join('\u00a6'); };
+const _cveId = r => (String(r.description || '').match(/CVE-\d{4}-\d{3,}/i) || String(r.description || '').match(/NTAP-\d{8}-\d{4}/i) || ['this advisory'])[0].toUpperCase();
+function _cveUnits(targetSystems) {   // key -> the clusters, grids or arrays that have it
+  const m = new Map();
+  (targetSystems || []).forEach(sys => (sys.risks || []).forEach(r => {
+    const sv = String(r.severity || '').toLowerCase(); if ((sv !== 'critical' && sv !== 'high') || !_spIsCve(r)) return;
+    const k = _cveKey(r); if (!m.has(k)) m.set(k, new Set()); m.get(k).add(_clusterKeyOf(sys));
+  }));
+  return m;
+}
+// the section that holds each grouped CVE once; entries: Map key -> { r, plan, ref, systems:Set(names), itil, effort }
+function _cveSectionText(done, kind) {
+  if (!done.size) return '';
+  const rule = '-'.repeat(80), L = [], nameList = set => { const a = [...set]; return a.slice(0, 40).join(', ') + (a.length > 40 ? ` and ${a.length - 40} more` : ''); };
+  L.push('='.repeat(80), 'SECURITY FIXES BY CVE', '='.repeat(80));
+  L.push(`Each CVE below affects several systems and its cause, impact and steps are the same on every one of them, so they are written once here. The ${kind === 'ticket' ? 'ticket of each system' : 'action under each system'} gives the resolution for that system and points to the CVE.`, '');
+  [...done.values()].sort((a, b) => _cveId(a.r).localeCompare(_cveId(b.r))).forEach(e => {
+    const p = e.plan, r = e.r;
+    L.push(rule, `[${String(r.severity || '').toUpperCase()}] [${e.itil}] ${new RegExp(_cveId(r).replace(/[-]/g, '[-]'), 'i').test(r.description || '') ? '' : _cveId(r) + ': '}${r.description}`, rule);
+    L.push(`  Systems (${e.systems.size}): ${nameList(e.systems)}`);
+    L.push(`  Effort:       ${e.effort}`);
+    if (p.cause) L.push(`  Root Cause:   ${_dfCleanCause(p.cause)}`);
+    if (p.impact) L.push(`  Impact:       ${p.impact}`);
+    if (p.steps && p.steps.length) { L.push('  CLI Steps:'); p.steps.forEach(st => L.push(`    ${st}`)); } else if (r.recommendation) L.push(`  Action:       ${r.recommendation}`);
+    if (p.options && p.options.length) { L.push('  Remediation Options:'); p.options.forEach(o => L.push(`    → ${o}`)); }
+    if (p.thirdParty) L.push(`  Host/3rd-Party: ${p.thirdParty}`);
+    if (e.ref) L.push(`  Reference:    ${e.ref}`);
+    L.push('');
+  });
+  return L.join('\n') + '\n';
+}
+// A sentence that a document repeats on many lines is replaced by a mark, and written once as a note at the end of the document.
+function _dfFactorPhrase(text, phrase, mark, note, min) {
+  if (typeof text !== 'string' || !phrase) return text;
+  const parts = text.split(phrase);
+  if (parts.length - 1 < (min || 4)) return text;
+  return parts.join(mark).replace(/\s*$/, '') + `\n\nNote: ${note}\n`;
+}
 function getStoragegridHopInfo(from, to) {
   let steps = [
     "1. Download StorageGRID software update package (version " + to + ") and recovery package from NetApp Support.",
@@ -30020,8 +30095,8 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
     hops.forEach((h, idx) => {
       hopDetails += `\n     * Hop ${idx + 1}: ${h.from} -> ${h.to}`;
       if (h.steps && h.steps.length > 0) hopDetails += `\n       Steps:` + h.steps.map(s => `\n         - ${s.replace(/<[^>]*>/g, "")}`).join("");
-      if (h.considerations && h.considerations.length > 0) hopDetails += `\n       Caveats:` + h.considerations.map(c => `\n         - ${c.replace(/<[^>]*>/g, "")}`).join("");
-      if (h.docLink) hopDetails += `\n       Ref: ${h.docLink}`;
+      if (_hopOwn(h).length > 0) hopDetails += `\n       Caveats:` + _hopOwn(h).map(c => `\n         - ${c.replace(/<[^>]*>/g, "")}`).join("");
+      if (_hopDocShown(h)) hopDetails += `\n       Ref: ${h.docLink}`;
     });
     return `- Upgrade ${u.systemName} (${u.platform || u.model || ''}) from ${u.currentVersion || "current"} to ${u.targetVersion} (${u.urgency})\n     -> Benefit: ${u.benefits || 'Security patches, performance improvements, and new features.'}${hopDetails}`;
   }).join("\n");
@@ -30279,7 +30354,7 @@ packages to NetApp validated baselines.
   - Cross-reference NetApp IMT: https://imt.netapp.com/matrix/
   - Pre-upgrade checklist: ${_ontapN === 0 ? 'confirm Optimal/Connected status in SANtricity System Manager / Grid Manager and review host/client compatibility before each upgrade' : 'cluster show | storage failover show | system health alert show | disk show -fields firmware-revision'}
   - Upgrade Targets:
-${allUpgrades.length > 0 ? upgradesText : "  ✓ All systems are running recommended stable software baselines."}
+${allUpgrades.length > 0 ? ((c) => c.length ? 'Caveats and documentation that apply to every upgrade below:\n' + c.join('\n') + '\n\n' : '')(_hopCommonLines(targetSystems, '  ')) + upgradesText : "  ✓ All systems are running recommended stable software baselines."}
 
 * ACTION 2.2: Interconnect Switch Firmware Upgrades
   - Standard: Update Cisco Nexus (ISSU 'install all'), Brocade FOS ('firmwaredownload' + 'fastboot'),
@@ -34187,6 +34262,7 @@ rollback plan, and confirm cluster health before initiating any corrective actio
   const _ctStats = [];
 
   let _ctNo = 0;
+  const _ctCveUnits = _cveUnits(targetSystems), _ctCveDone = new Map();
   const _ctNoChange = [];
   targetSystems.forEach((sys, sidx) => {
     const sysRisks = (sys.risks || [])
@@ -34274,6 +34350,15 @@ ${_platformFamily(sys) !== 'ontap' ? _nonOntapVerifyLines(sys).map(l => '  ' + l
           changeTickets += `  [${eIdx + 1}] [${(r.severity || '').toUpperCase()}] [${itilTier}] ${r.description}\n`;
           changeTickets += `      Effort:     ${effort}\n`;
           { const _rt = _rrText(sys, r); if (_rt) changeTickets += `      Resolution: ${_rt}\n`; }
+          { const _ck = _spIsCve(r) ? _cveKey(r) : null;
+            if (_ck && (_ctCveUnits.get(_ck) || new Set()).size >= 2) {
+              if (!_ctCveDone.has(_ck)) _ctCveDone.set(_ck, { r, plan, ref: findingRef(r), itil: itilTier, effort, systems: new Set() });
+              _ctCveDone.get(_ck).systems.add(sys.clusterName || sys.systemName);
+              changeTickets += `      Details:    see ${_cveId(r)} under SECURITY FIXES BY CVE at the end of this document\n`;
+              { const _rf = findingRef(r); if (_rf) changeTickets += `      Reference:  ${_rf}\n`; }
+              changeTickets += '\n';
+              return;
+            } }
           if (plan.cause) changeTickets += `      Root Cause: ${_dfCleanCause(plan.cause)}\n`;
           if (plan.impact) changeTickets += `      Impact:     ${plan.impact}\n`;
           if (plan.steps && plan.steps.length > 0) {
@@ -34321,8 +34406,8 @@ ${_platformFamily(sys) !== 'ontap' ? _nonOntapVerifyLines(sys).map(l => '  ' + l
           if (h.steps && h.steps.length > 0) {
             h.steps.forEach(s => { changeTickets += `      • ${s.replace(/<[^>]*>/g, '')}\n`; });
           }
-          if (h.considerations && h.considerations.length > 0) {
-            changeTickets += `      Caveats:\n` + h.considerations.map(c => `        - ${c.replace(/<[^>]*>/g, '')}\n`).join('');
+          if (_hopOwn(h).length > 0) {
+            changeTickets += `      Caveats:\n` + _hopOwn(h).map(c => `        - ${c.replace(/<[^>]*>/g, '')}\n`).join('');
           }
         });
       } else if (hops.length === 1) {
@@ -34356,6 +34441,7 @@ ${_nonOntapRollbackLines(sys).map(l => '  ' + l).join('\n')}
 
 `;
   });
+  changeTickets += _cveSectionText(_ctCveDone, 'ticket');
   { // what the tickets contain: by priority, by how disruptive each action is, and the longest change windows
     const pc = {}, tc = {};
     _ctStats.forEach(x => { pc[x.priority] = (pc[x.priority] || 0) + 1; x.tiers.forEach(t => { tc[t] = (tc[t] || 0) + 1; }); });
@@ -34524,6 +34610,23 @@ GLOBAL PRE-FLIGHT CHECKS (run before any system):${_ontapNE === 0 ? `
 
 `;
 
+  {
+    const _common = _hopCommonLines(targetSystems, '  ');
+    if (_common.length || _ontapNE > 0) {
+      implementationPlans += `COMMON TO EVERY UPGRADE AND CHANGE
+--------------------------------------------------------------------------------
+These notes and checks are the same for every system below; each system lists only what is its own.
+${_common.length ? `\nCaveats and documentation for the upgrades in this document:\n${_common.join('\n')}\n` : ''}${_ontapNE > 0 ? `\nPost-change verification (every ONTAP system; add 'snapmirror show -fields state,lag-time,healthy' where the system has SnapMirror relationships):
+    system health alert show
+    storage failover show
+    network interface show
+    event log show -severity EMERGENCY,ALERT -time-range -1h
+    cluster ping-cluster -node *
+` : ''}
+`;
+    }
+  }
+
   if (imtFindings.length > 0) {
     implementationPlans += `INTEROPERABILITY PRE-FLIGHT VALIDATION (IMT)
 --------------------------------------------------------------------------------
@@ -34541,7 +34644,7 @@ ${imtFindings.map((f, i) => {
 
 
   let _ipNo = 0;
-  const _ipNoChange = [];
+  const _ipNoChange = [], _rbCveUnits = _cveUnits(targetSystems), _rbCveDone = new Map();
   targetSystems.forEach((sys, sysIdx) => {
     const sysRisks = (sys.risks || [])
       .filter(r => { const s = (r.severity||'').toLowerCase(); return s === 'critical' || s === 'high'; })
@@ -34590,6 +34693,13 @@ ACTION ${rIdx + 1}: [${(r.severity||'').toUpperCase()}] [${itilTier}] ${r.descri
   Effort: ${effort}
 --------------------------------------------------------------------------------`;
         { const _rt = _rrText(sys, r); if (_rt) implementationPlans += `\n  Resolution:   ${_rt}`; }
+        { const _ck = _spIsCve(r) ? _cveKey(r) : null;
+          if (_ck && (_rbCveUnits.get(_ck) || new Set()).size >= 2) {
+            if (!_rbCveDone.has(_ck)) _rbCveDone.set(_ck, { r, plan, ref: findingRef(r), itil: itilTier, effort, systems: new Set() });
+            _rbCveDone.get(_ck).systems.add(sys.clusterName || sys.systemName);
+            implementationPlans += `\n  Details:      see ${_cveId(r)} under SECURITY FIXES BY CVE\n`;
+            return;
+          } }
         if (plan.cause)    implementationPlans += `\n  Root Cause:   ${_dfCleanCause(plan.cause)}`;
         if (plan.impact)   implementationPlans += `\n  Impact:       ${plan.impact}`;
         implementationPlans += '\n';
@@ -34628,20 +34738,20 @@ ${_platformFamily(sys) === 'eseries' ? 'SANtricity' : _platformFamily(sys) === '
           if (h.recommendations && h.recommendations.length > 0) {
             implementationPlans += `    Recommendations:\n` + h.recommendations.map(r => `      - ${r.replace(/<[^>]*>/g,'')}\n`).join('');
           }
-          if (h.considerations && h.considerations.length > 0) {
-            implementationPlans += `    Caveats:\n` + h.considerations.map(c => `      - ${c.replace(/<[^>]*>/g,'')}\n`).join('');
+          if (_hopOwn(h).length > 0) {
+            implementationPlans += `    Caveats:\n` + _hopOwn(h).map(c => `      - ${c.replace(/<[^>]*>/g,'')}\n`).join('');
           }
-          implementationPlans += `    Doc: ${h.docLink}\n\n`;
+          implementationPlans += (_hopDocShown(h) ? `    Doc: ${h.docLink}\n` : '') + '\n';
         });
       } else if (hops.length === 1) {
         const h = hops[0];
         if (h.steps && h.steps.length > 0) {
           h.steps.forEach(s => { implementationPlans += `  ${s.replace(/<[^>]*>/g, '')}\n`; });
         }
-        if (h.considerations && h.considerations.length > 0) {
-          implementationPlans += `  Caveats:\n` + h.considerations.map(c => `    - ${c.replace(/<[^>]*>/g,'')}\n`).join('');
+        if (_hopOwn(h).length > 0) {
+          implementationPlans += `  Caveats:\n` + _hopOwn(h).map(c => `    - ${c.replace(/<[^>]*>/g,'')}\n`).join('');
         }
-        implementationPlans += `  Doc: ${h.docLink}\n`;
+        if (_hopDocShown(h)) implementationPlans += `  Doc: ${h.docLink}\n`;
       } else {
         implementationPlans += `  Download the upgrade package from NetApp Downloads: https://mysupport.netapp.com/site/downloads\n`;
         if (_platformFamily(sys) === 'ontap') implementationPlans += `  Follow: https://docs.netapp.com/us-en/ontap/upgrade/index.html\n`;
@@ -34671,15 +34781,10 @@ ${_platformFamily(sys) === 'eseries' ? 'SANtricity' : _platformFamily(sys) === '
     implementationPlans += _platformFamily(sys) !== 'ontap' ? `
   [POST-CHANGE VERIFICATION]
 ${_nonOntapVerifyLines(sys).map(l => '    ' + l).join('\n')}
-` : `
+` : (rbSmCount > 0 ? `
   [POST-CHANGE VERIFICATION]
-    system health alert show
-    storage failover show
-    network interface show
-    event log show -severity EMERGENCY,ALERT -time-range -1h
-    cluster ping-cluster -node *
-${rbSmCount > 0 ? '    snapmirror show -fields state,lag-time,healthy\n' : ''}
-`;
+    The common checks, plus: snapmirror show -fields state,lag-time,healthy
+` : '');
     // Feature gap enablement CLI (best-practice items not yet enabled)
     const featureGaps = [];
     if (_platformFamily(sys) === 'ontap' && sys.isARPEnabled === false) featureGaps.push('  ARP:        security anti-ransomware volume enable -volume <vol> -vserver <svm>');
@@ -34690,6 +34795,7 @@ ${rbSmCount > 0 ? '    snapmirror show -fields state,lag-time,healthy\n' : ''}
       implementationPlans += '\n';
     }
   });
+  implementationPlans += _cveSectionText(_rbCveDone, 'runbook');
   if (_ipNoChange.length > 0) {
     const _un = _ipNoChange.filter(x => x.noTelemetry);
     implementationPlans += `================================================================================
@@ -35127,6 +35233,12 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     // Technical Solution and Architecture Proposal: the architecture roadmap and technology refresh
     solutionProposals = mv(solutionProposals, /$^/, [_dfMoved(Q(/ARCHITECTURE ROADMAP & TECH REFRESH/), '')]);
   } catch (e) { console.warn('[moved sections]', e); }
+  // the same line "no specific change is published" on many findings: defined once per document
+  { const _np = 'No specific change is published for this finding; review it with NetApp support', _nm = 'No change published (‡)', _nn = "‡ NetApp publishes no specific change for this finding; review it with NetApp support.";
+    riskRemediationBrief = _dfFactorPhrase(riskRemediationBrief, _np, _nm, _nn); handoverBrief = _dfFactorPhrase(handoverBrief, _np, _nm, _nn); solutionProposals = _dfFactorPhrase(solutionProposals, _np, _nm, _nn);
+    mspReport = _dfFactorPhrase(mspReport, _np, _nm, _nn); customerSuccessPlan = _dfFactorPhrase(customerSuccessPlan, _np, _nm, _nn); securityBrief = _dfFactorPhrase(securityBrief, _np, _nm, _nn);
+    implementationPlans = _dfFactorPhrase(implementationPlans, _np, _nm, _nn); changeTickets = _dfFactorPhrase(changeTickets, _np, _nm, _nn);
+    securityBrief = _dfFactorPhrase(securityBrief, '(target release for the line the system runs -- confirm it contains this fix in the advisory)', '(\u2020)', "\u2020 The release is Active IQ's recommended target for the release line the system runs; confirm in the advisory that it contains the fix."); }
   [problemStatements, solutionProposals, salesProposals, riskRemediationBrief] = [problemStatements, solutionProposals, salesProposals, riskRemediationBrief].map(_dfChapterize);
   customerSuccessPlan = _dfRenumberPartB(customerSuccessPlan);
   [qbrPack, mspReport, handoverBrief, securityBrief, solutionProposals, riskRemediationBrief, problemStatements, sustainabilityReport] =
@@ -41221,7 +41333,7 @@ ${(() => { if (!allUpgrades.length) return 'Every system is on its target releas
 2. RECOMMENDED UPGRADES, STEP BY STEP
 --------------------------------------------------------------------------------
 ${allUpgrades.length === 0 ? "✓ All systems are running target version baselines." :
-  allUpgrades.map(u => {
+  ((c) => c.length ? 'Caveats and documentation that apply to every upgrade below:\n' + c.join('\n') + '\n\n' : '')(_hopCommonLines(targetSystems, '  ')) + allUpgrades.map(u => {
     const origSys = targetSystems.find(s => s.serialNumber === u.serialNumber) || targetSystems.find(s => s.systemName === u.systemName);
     const currentVer = u.currentVersion || (origSys ? (origSys.santricityVersion ? origSys.santricityVersion : origSys.ontapVersion) : "unknown");
     const hops = calculateUpgradePath(u.platform, currentVer, u.targetVersion);
@@ -41239,8 +41351,8 @@ ${hop.steps.map(s => `     - ${s.replace(/<[^>]*>/g, "")}`).join("\n")}
    * Pre-upgrade Recommendations:
 ${hop.recommendations.map(r => `     - ${r.replace(/<[^>]*>/g, "")}`).join("\n")}
    * Important Considerations:
-${hop.considerations.map(c => `     - ${c.replace(/<[^>]*>/g, "")}`).join("\n")}
-   * Documentation Link: ${hop.docLink}
+${_hopOwn(hop).map(c => `     - ${c.replace(/<[^>]*>/g, "")}`).join("\n")}${_hopDocShown(hop) ? `
+   * Documentation Link: ${hop.docLink}` : ''}
 `;
       });
     }

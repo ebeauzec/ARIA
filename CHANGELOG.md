@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.424 (2026-10-20)
+
+### Fixed
+- Reports: text that repeated on every system is written once. The CLI runbooks carry a common upgrade and change block and a Security Fixes by CVE section; the change tickets point to the same CVE section; one-line notes replace repeated sentences in the Security Posture Brief and other reports.
+
 ## 5.6.423 (2026-10-20)
 
 ### Fixed
