@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.420";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.421";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.421",
+    date: "2026-10-20",
+    title: "Recommendations for several customers",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "TAM Recommendations for a scope of several customers: each customer shown with its own figures instead of every check repeated for every customer of the account.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.420",
     date: "2026-10-20",
@@ -35751,8 +35766,23 @@ function _recAppliesToScope(r, targetSystems) {
   return !/\bONTAP\b|SnapMirror|MetroCluster|FabricPool|Service Processor|\bSVM\b|\b9\.\d{1,2}\.\d/i.test(txt);
 }
 
-function _getScopedRecommendations(targetSystems) {
+function _getScopedRecommendations(targetSystems, opts) {
   const scopeCustomerIds = [...new Set((targetSystems || []).map(s => s.customerId).filter(Boolean))];
+  // Several customers, each with figures of its own: the account-wide list is not used, because it carries a complete set of checks for every customer of the account
+  // (a watchlist of two customers showed each check up to seven times). With opts.perCustomer the rows are each customer's own, tagged with the customer; otherwise
+  // there is one row per check, its score the average over the customers in scope weighted by the number of systems each has.
+  if (scopeCustomerIds.length > 1) {
+    const entries = scopeCustomerIds.map(id => (state.tamCustomerRecommendations || []).find(c => c.customerId === id)).filter(e => e && e.recommendations && e.recommendations.length);
+    if (entries.length === scopeCustomerIds.length) {
+      const per = [];
+      entries.forEach(e => e.recommendations.forEach(r => { if (_recAppliesToScope(r, targetSystems)) per.push(Object.assign({}, r, { _customerId: e.customerId, _customer: e.customerName || e.customerId })); }));
+      if (opts && opts.perCustomer) return { recs: per, usingRealCustomerRecs: true, perCustomer: true };
+      const wt = new Map(scopeCustomerIds.map(id => [id, (targetSystems || []).filter(x => x.customerId === id).length || 1]));
+      const by = new Map();
+      per.forEach(r => { const k = (r.category || '') + '|' + (r.subCategory || ''), e = by.get(k) || { base: r, sum: 0, w: 0 }, w = wt.get(r._customerId) || 1; e.sum += (Number(r.score) || 0) * w; e.w += w; by.set(k, e); });
+      return { recs: [...by.values()].map(e => Object.assign({}, e.base, { score: Math.round(e.sum / e.w), _customerId: undefined, _customer: undefined })), usingRealCustomerRecs: true };
+    }
+  }
   const customerRecEntry = scopeCustomerIds.length === 1
     ? (state.tamCustomerRecommendations || []).find(c => c.customerId === scopeCustomerIds[0])
     : null;
@@ -40415,6 +40445,16 @@ Prepared ${today} from the recommendations Active IQ publishes for this customer
     + `A score is the percentage of systems meeting the check; 100% means all clear.
 
 `;
+  const _per = systems && new Set((systems || []).map(x => x.customerId).filter(Boolean)).size > 1 ? _getScopedRecommendations(systems, { perCustomer: true }) : null;
+  if (_per && _per.perCustomer) {
+    // several customers: one row per customer and check, counted on that customer's own systems
+    const prow = _per.recs.map(r => {
+      const mine = systems.filter(x => x.customerId === r._customerId), { effectiveScore, isAllClear } = _resolveRecommendationScore(r), real = _realRecommendationCount(r.subCategory, mine), n = mine.length;
+      return [r._customer, nice(r.category), nice(r.subCategory), '{{score:' + (isAllClear ? 100 : effectiveScore) + '}}', real == null ? 'n/a' : (real > n ? `${real} items across ${n} systems` : `${real} of ${n}`)];
+    });
+    prow.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    o += _wdTable(['Customer', 'Area', 'Check', 'Score', 'Systems not meeting it'], prow);
+  } else
   o += _wdTable(['Area', 'Check', 'Score', 'Systems not meeting it'], rows.map(x => [nice(x.r.category), nice(x.r.subCategory), x.score != null ? '{{score:' + x.score + '}}' : 'n/a', cnt(x)]));
   o += `## 2. Recommendations by area
 

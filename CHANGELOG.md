@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.421 (2026-10-20)
+
+### Fixed
+- TAM Recommendations for a scope of several customers: each customer shown with its own figures instead of every check repeated for every customer of the account.
+
 ## 5.6.420 (2026-10-20)
 
 ### Fixed
