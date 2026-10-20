@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.403";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.404";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.404",
+    date: "2026-10-20",
+    title: "Operations and security decks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "New: Operations Review and Security Review PowerPoint decks for the monthly call, beside the Executive Review and Success Plan Progress decks.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.403",
     date: "2026-10-20",
@@ -39619,10 +39634,12 @@ function generateActionPlan() {
           <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">J3. Monthly Call Decks (PowerPoint)</h4>
           <span>
             <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeck('exec')">Download Executive Review</button>
+            <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeck('ops')">Download Operations Review</button>
+            <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeck('security')">Download Security Review</button>
             <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeck('progress')">Download Success Plan Progress</button>
           </span>
         </div>
-        <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">Slide decks for the monthly cadence call, built from the same figures as the documents for the selected scope. The Executive Review gives the verdict, what changed in 30 days, what needs attention first, the effect of the recommended upgrades, support and lifecycle, value delivered and the decisions needed. The Success Plan Progress deck takes each adopted plan against its baseline and target, with the trend, milestones, what is overdue and what is due next. A slide with nothing to report is left out, and every slide has speaker notes.</p>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">Slide decks for the monthly cadence call, built from the same figures as the documents for the selected scope. The Executive Review gives the verdict, what changed in 30 days, what needs attention first, the effect of the recommended upgrades, support and lifecycle, value delivered and the decisions needed. The Operations Review covers the upgrade plan, capacity runway, hardware reaching end of support and configuration issues. The Security Review covers known exploited vulnerabilities, advisories and what the upgrades clear, and the hardening scorecard. The Success Plan Progress deck takes each adopted plan against its baseline and target, with the trend, milestones, what is overdue and what is due next. A slide with nothing to report is left out, and every slide has speaker notes.</p>
       </div>
 
       <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">

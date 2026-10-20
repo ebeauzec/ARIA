@@ -42,6 +42,22 @@ function _dkCustomer(scopeTitle) {
 }
 function _dkSlideBase(spec, s) { spec.slides.push(Object.assign({ notes: '', source: _dkSource() }, s)); return s; }
 
+// "What changed in the last 30 days" from the daily snapshots, shared by every deck
+function _dkChangesSlide(spec, systems) {
+  try {
+    const sc = _dfScorecard(_dfTrendScope(systems));
+    if (sc && sc.rows.length) {
+      const pick = sc.rows.filter(r => r.cells[0] && r.cells[0].verdict !== 'n/a').slice(0, 7);
+      const tone = v => v === 'Better' ? 'good' : v === 'Worse' ? 'bad' : 'mute';
+      const t = sc.tally[0];
+      _dkSlideBase(spec, { type: 'changes', title: 'What changed in the last 30 days',
+        lead: 'The measures that matter, now against the same day last month.', tally: t, from: sc.wins[0].from, partial: sc.wins[0].partial,
+        rows: pick.map(r => ({ label: r.label, now: r.now, then: r.cells[0].then, verdict: r.cells[0].verdict, tone: tone(r.cells[0].verdict) })),
+        notes: `Compared with the daily Active IQ snapshot of ${sc.wins[0].from}. Walk the "worse" rows first, then credit what improved.` });
+    }
+  } catch (e) { console.warn('[deck changes]', e); }
+}
+
 // ── builder: Executive Review ────────────────────────────────────────────────────────────────────────────
 function deckBuild_exec(systems, scopeTitle) {
   const cust = _dkCustomer(scopeTitle), spec = { kind: 'exec', title: 'Monthly Executive Review', customer: cust, date: _dkMonth(), slides: [] };
@@ -78,18 +94,7 @@ function deckBuild_exec(systems, scopeTitle) {
     notes: `Open with the verdict. Health score ${score}/100 (grade ${grade}). Findings are counted once per cluster, grid or array. Ask whether anything in the business changed since last month (new projects, freezes, audits) that moves these priorities.` });
 
   // 2 what changed
-  try {
-    const sc = _dfScorecard(_dfTrendScope(systems));
-    if (sc && sc.rows.length) {
-      const pick = sc.rows.filter(r => r.cells[0] && r.cells[0].verdict !== 'n/a').slice(0, 7);
-      const tone = v => v === 'Better' ? 'good' : v === 'Worse' ? 'bad' : 'mute';
-      const t = sc.tally[0];
-      _dkSlideBase(spec, { type: 'changes', title: 'What changed in the last 30 days',
-        lead: 'The measures that matter, now against the same day last month.', tally: t, from: sc.wins[0].from, partial: sc.wins[0].partial,
-        rows: pick.map(r => ({ label: r.label, now: r.now, then: r.cells[0].then, verdict: r.cells[0].verdict, tone: tone(r.cells[0].verdict) })),
-        notes: `Compared with the daily Active IQ snapshot of ${sc.wins[0].from}. Walk the "worse" rows first, then credit what improved.` });
-    }
-  } catch (e) { console.warn('[deck changes]', e); }
+  _dkChangesSlide(spec, systems);
 
   // 3 top findings
   {
@@ -232,6 +237,159 @@ function deckBuild_progress(systems, scopeTitle) {
   return spec;
 }
 
+// ── builder: Operations & Lifecycle ──────────────────────────────────────────────────────────────────────
+function deckBuild_ops(systems, scopeTitle) {
+  const cust = _dkCustomer(scopeTitle), spec = { kind: 'ops', title: 'Operations & Lifecycle Review', customer: cust, date: _dkMonth(), slides: [] };
+  let waves = { wave1: [], wave2: [] }; try { waves = _dfUpgradeWaves(systems); } catch (e) {}
+  const ups = waves.wave1.map(c => ({ c, pri: true })).concat(waves.wave2.map(c => ({ c, pri: false })));
+  const reps = _dfUnitReps(systems);
+  const runway = reps.filter(x => x.projections && x.projections.daysToLimit != null && x.projections.daysToLimit <= 365).map(x => ({ name: _unitOf(x).name, days: Math.max(0, Math.round(x.projections.daysToLimit)) })).sort((a, b) => a.days - b.days);
+  const capSoon = runway.filter(r => r.days <= 180);
+  let refresh = []; try { refresh = _dfRefreshPlan(systems); } catch (e) {}
+  let nc = { list: [], total: 0 }; try { nc = _dfNonCveFindings(systems); } catch (e) {}
+  let fw = null; try { fw = _dfCardFwSummary(systems); } catch (e) {}
+  const fwHits = fw ? fw.reduce((n, o) => n + o.hits.length, 0) : 0;
+  const refreshN = refresh.reduce((n, r) => n + r.n, 0);
+  const pri = waves.wave1.length;
+
+  const parts = [];
+  parts.push(ups.length ? `${_dkN(ups.length, 'cluster')} should move to the recommended ONTAP release${pri ? ', ' + pri + ' as a priority' : ''}` : 'Every ONTAP cluster is on the recommended release');
+  if (capSoon.length) parts.push(`${_dkN(capSoon.length, 'system')} ${capSoon.length === 1 ? 'runs' : 'run'} out of capacity within 180 days`);
+  if (refresh.length) parts.push(`${_dkN(refreshN, 'system')} ${refreshN === 1 ? 'reaches' : 'reach'} end of support within 36 months`);
+  const tiles = [
+    { label: 'ONTAP upgrades due', value: String(ups.length), sub: ups.length ? (pri ? `${pri} as a priority` : 'planned, none urgent') : 'all on the recommended release', tone: pri ? 'bad' : (ups.length ? 'warn' : 'good') },
+    { label: 'Capacity within 180 days', value: String(capSoon.length), sub: capSoon.length ? `nearest: ${capSoon[0].name}, ${capSoon[0].days} days` : (runway.length ? 'next runway is beyond 180 days' : 'no system near its limit'), tone: capSoon.length ? (capSoon[0].days <= 60 ? 'bad' : 'warn') : 'good' },
+    { label: 'Hardware reaching end of support', value: String(refreshN), sub: refresh.length ? `earliest: ${refresh[0].model}, ${_dkDay(refresh[0].eos)}` : 'none within 36 months', tone: refresh.length ? (refresh[0].days <= 365 ? 'bad' : 'warn') : 'good' },
+    { label: 'Configuration issues open', value: String(nc.list.length), sub: nc.list.length ? `${nc.total} findings across the systems` : 'none open', tone: nc.list.length ? 'info' : 'good' }
+  ];
+  if (fw) tiles.push({ label: 'Adapter firmware issues', value: String(fwHits), sub: fwHits ? 'cards on firmware with a known issue' : 'no card on affected firmware', tone: fwHits ? 'warn' : 'good' });
+  _dkSlideBase(spec, { type: 'headline', title: 'Operations: what is due', verdict: parts.join('; ') + '.', verdictTone: pri || (capSoon[0] && capSoon[0].days <= 60) ? 'bad' : (ups.length || capSoon.length || refresh.length ? 'warn' : 'good'), tiles,
+    notes: 'Open with what is due this month: upgrades, capacity and hardware. Ask which change windows are available.' });
+
+  _dkChangesSlide(spec, systems);
+
+  if (ups.length) {
+    const ver = c => String([...c.vers][0] || '');
+    const tgt = c => /^latest 9\.15\.1/i.test(c.target) ? 'Latest 9.15.1 patch' : (c.target || 'Latest on its line');
+    _dkSlideBase(spec, { type: 'grid', title: 'ONTAP upgrade plan', lead: 'Clusters first that carry the most serious findings or run software past support.',
+      head: ['Cluster', 'Running', 'Target', 'Why'], widths: [2.7, 1.5, 2.0, 4.0],
+      rows: ups.slice(0, 6).map(u => ({ cells: [_dkClip(u.c.name, 26), ver(u.c), _dkClip(tgt(u.c), 22), _dkClip(u.c.reasons.length ? u.c.reasons.join(', ') : 'Not on the recommended release', 56)], chip: { text: u.pri ? 'Priority' : 'Planned', tone: u.pri ? 'bad' : 'info' } })),
+      more: Math.max(0, ups.length - 6),
+      notes: 'Upgrades stay on the release line the cluster runs wherever possible. Confirm the order, the change window and the pre-checks for each cluster. The upgrade tickets carry the steps.' });
+  }
+
+  if (runway.length) {
+    const top = runway.slice(0, 8);
+    _dkSlideBase(spec, { type: 'chart', title: 'Capacity runway', kind: 'bar', horizontal: true, labels: top.map(r => _dkClip(r.name, 28)).reverse(),
+      series: [{ name: 'Days of capacity left', values: top.map(r => r.days).reverse(), colors: top.map(r => r.days <= 60 ? DK.c.bad : r.days <= 180 ? DK.c.warn : DK.c.teal).reverse() }],
+      points: [`${_dkN(capSoon.length, 'system')} ${capSoon.length === 1 ? 'has' : 'have'} less than 180 days of capacity left${runway[0] ? ', the nearest in ' + runway[0].days + ' days' : ''}.`,
+        'Runway is projected by Active IQ from the recent growth of each system.',
+        'Options are to expand, tier cold data, reclaim space or move workloads; each needs lead time, so decide early.'],
+      notes: 'Red is under 60 days, amber under 180. Ask whether growth has changed since the projection (new projects, migrations).' });
+  }
+
+  if (refresh.length) {
+    _dkSlideBase(spec, { type: 'grid', title: 'Hardware reaching end of support', lead: 'Order and migrate in time: hardware support ends on the date shown.',
+      head: ['Platform', 'Systems', 'End of support', 'Order by', 'Migrate by'], widths: [3.0, 1.2, 2.2, 2.0, 2.0],
+      rows: refresh.slice(0, 6).map(r => ({ cells: [_dkClip(r.model, 28), String(r.n), _dkDay(r.eos), r.orderBy === 'now' ? 'Now' : _dkDay(r.orderBy), r.migrateBy === 'now' ? 'Now' : _dkDay(r.migrateBy)], chip: r.days <= 365 ? { text: 'Act now', tone: 'bad' } : { text: 'Plan', tone: 'warn' } })),
+      more: Math.max(0, refresh.length - 6),
+      notes: 'Order lead time is about a year, migration 90 days before end of support. A purchase decision is needed for anything marked Act now.' });
+  }
+
+  if (nc.list.length) {
+    const lab = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', best_practice: 'Best practice' }, tn = { critical: 'bad', high: 'warn', medium: 'info', low: 'mute', best_practice: 'mute' };
+    const merged = new Map();
+    nc.list.forEach(g => { const t = _dkSentence(String(g.desc || '').replace(/^\s*[A-Za-z][A-Za-z0-9 _.-]{1,28}:\s+(?=[A-Z])/, ''), 110), k = g.sev + '|' + t; const e = merged.get(k) || { sev: g.sev, text: t, units: new Set() }; g.systems.forEach(x => e.units.add(x)); merged.set(k, e); });
+    const mlist = [...merged.values()].sort((a, b) => ({ critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 }[a.sev] ?? 5) - ({ critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 }[b.sev] ?? 5) || b.units.size - a.units.size);
+    _dkSlideBase(spec, { type: 'findings', title: 'Configuration issues to work through', lead: 'Grouped, most serious and most widespread first. None of these is a published vulnerability.',
+      items: mlist.slice(0, 6).map(g => ({ sev: g.sev, label: lab[g.sev] || 'Info', tone: tn[g.sev] || 'mute', text: g.text, systems: g.units.size })),
+      notes: 'These are in the Technical Risks report with the systems and the procedure for each. Pick the ones to schedule this month.' });
+  }
+
+  const d = [];
+  if (pri) d.push({ what: `Schedule ONTAP upgrades for ${waves.wave1.slice(0, 3).map(c => c.name).join(', ')}${pri > 3 ? ' and ' + (pri - 3) + ' more' : ''}`, who: 'Customer storage team', when: 'Within 30 days' });
+  if (ups.length > pri) d.push({ what: `Plan the ${pri ? 'remaining ' : ''}${_dkN(ups.length - pri, 'cluster upgrade')} into the next change windows`, who: 'Customer storage team', when: 'Within 60 days' });
+  if (capSoon.length) d.push({ what: `Decide how to add capacity for ${capSoon.slice(0, 2).map(r => r.name).join(' and ')}${capSoon.length > 2 ? ' and ' + (capSoon.length - 2) + ' more' : ''}`, who: 'Customer, with the NetApp account team', when: capSoon[0].days <= 60 ? 'Within 14 days' : 'Within 30 days' });
+  if (refresh.length) d.push({ what: `Raise the purchase for ${refresh[0].model} before ${refresh[0].orderBy === 'now' ? 'its end-of-support date' : _dkDay(refresh[0].orderBy)}`, who: 'Customer and NetApp account team', when: refresh[0].days <= 365 ? 'Within 30 days' : 'Within 90 days' });
+  if (nc.list.length) d.push({ what: `Work the ${_dkN(nc.list.length, 'configuration issue')}, starting with the most widespread`, who: 'Customer storage team', when: 'Within 60 days' });
+  if (d.length) _dkSlideBase(spec, { type: 'decisions', title: 'Actions for the next 30 to 90 days', lead: 'What the operations team needs to schedule.', items: d.slice(0, 5), callout: 'Agree an owner and a change window for each line before the call ends.',
+    notes: 'Record owners and dates. The upgrade tickets and the CLI runbooks carry the detailed steps.' });
+  return spec;
+}
+
+// ── builder: Security & Compliance ───────────────────────────────────────────────────────────────────────
+function deckBuild_security(systems, scopeTitle) {
+  const cust = _dkCustomer(scopeTitle), spec = { kind: 'security', title: 'Security & Compliance Review', customer: cust, date: _dkMonth(), slides: [] };
+  const cost = computeCostOfInaction(systems), cnt = _dkCounts(systems);
+  let kev = { rows: [], systems: 0 }; try { kev = _kevExposure(systems); } catch (e) {}
+  let hard = { rows: [], evaluated: 0 }; try { hard = _dfHardeningRows(systems); } catch (e) {}
+  const arp = _dfArpFacts(systems), out = (() => { try { return _dfOutlook(systems, { security: true }); } catch (e) { return null; } })();
+  const cf = _dfContractFacts(systems), bySerial = new Map(systems.map(x => [x.serialNumber, x]));
+  const lapsedN = _dfUnitReps(cf.expired.map(r => bySerial.get(r.serialNumber)).filter(Boolean)).length;
+  const gaps = hard.rows.filter(r => r.gap.length), cleared = out ? out.fixed.critical + out.fixed.high : 0;
+  const arpPct = arp.ontap ? Math.round(arp.enabled / arp.ontap * 100) : null;
+  const kevN = kev.rows.length;
+
+  const parts = [];
+  parts.push(cost.cves ? `${_dkN(cost.cves, 'published vulnerability', 'published vulnerabilities')} apply across ${_dkN(cost.cveAffectedSystems, 'system')}` : 'No published vulnerability applies to the installed releases');
+  parts.push(kevN ? `${kevN} ${kevN === 1 ? 'is' : 'are'} known to be exploited` : 'none is known to be exploited');
+  if (gaps.length) parts.push(`${_dkN(gaps.length, 'hardening control')} ${gaps.length === 1 ? 'has' : 'have'} a gap`);
+  const tiles = [
+    { label: 'Security advisories', value: String(cost.cves), sub: cost.cves ? `affecting ${_dkN(cost.cveAffectedSystems, 'system')}` : 'none apply', tone: cnt.n.critical ? 'bad' : (cost.cves ? 'warn' : 'good') },
+    { label: 'Known exploited', value: String(kevN), sub: kevN ? `on ${_dkN(kev.systems, 'system')}; CISA catalogue` : 'none confirmed on these systems', tone: kevN ? 'bad' : 'good' },
+    { label: 'Hardening gaps', value: String(gaps.length), sub: hard.rows.length ? `of ${hard.rows.length} controls Active IQ can check` : 'no ONTAP systems', tone: gaps.length ? (gaps.length >= 4 ? 'bad' : 'warn') : 'good' }
+  ];
+  if (arpPct != null) tiles.push({ label: 'Ransomware protection on', value: arpPct + '%', sub: `${arp.enabled} of ${arp.ontap} ONTAP clusters${arp.unknown ? '; ' + arp.unknown + ' not reported' : ''}`, tone: arpPct === 100 ? 'good' : (arpPct >= 50 ? 'warn' : 'bad') });
+  if (cleared) tiles.push({ label: 'Cleared by upgrades', value: String(cleared), sub: 'critical and high advisories', tone: 'info' });
+  _dkSlideBase(spec, { type: 'headline', title: 'Security posture this month', verdict: parts.join('; ') + '.', verdictTone: (kevN || cnt.n.critical) ? 'bad' : (cost.cves || gaps.length ? 'warn' : 'good'), tiles: tiles.slice(0, 5),
+    notes: 'Lead with exploited vulnerabilities, then the hardening gaps. Advisories are matched to the installed release of each system.' });
+
+  _dkChangesSlide(spec, systems);
+
+  if (kevN) {
+    const now = Date.now();
+    _dkSlideBase(spec, { type: 'grid', title: 'Known exploited vulnerabilities', lead: 'Listed by CISA as exploited in the wild, and present on these systems.',
+      head: ['Vulnerability', 'Product', 'Systems', 'Federal due date'], widths: [2.4, 3.9, 1.3, 2.4],
+      rows: kev.rows.slice(0, 6).map(r => { const due = Date.parse(r.due), late = !isNaN(due) && due < now; return { cells: [r.id, _dkClip(r.name || '', 38), String(r.systems.length), r.due ? _dkDay(r.due) : 'not set'], chip: /known/i.test(r.ransomware || '') ? { text: 'Ransomware use', tone: 'bad' } : (late ? { text: 'Past due', tone: 'bad' } : { text: 'Exploited', tone: 'warn' }) }; }),
+      more: Math.max(0, kev.rows.length - 6),
+      notes: 'These come first. The fix is the lowest fixed release on the cluster\'s own line; the Security Advisories report lists the release for each system.' });
+  }
+
+  if (out && (out.now.critical + out.now.high + out.now.medium) > 0) {
+    _dkSlideBase(spec, { type: 'chart', title: 'Security advisories now, and after the recommended upgrades', kind: 'bar', labels: ['Critical', 'High', 'Medium'],
+      series: [{ name: 'Open now', values: [out.now.critical, out.now.high, out.now.medium], color: DK.c.bad }, { name: 'After the recommended upgrades', values: [out.after.critical, out.after.high, out.after.medium], color: DK.c.teal }],
+      points: [`${cleared} of ${out.now.critical + out.now.high} critical and high advisories are cleared by upgrading to the release that fixes them.`,
+        'An advisory counts as cleared only where NetApp publishes a fixed release and the recommended upgrade reaches it.',
+        'What remains has no published fix, or needs a configuration change.'],
+      notes: 'This is the security case for the upgrade window.' });
+  }
+
+  if (hard.rows.length) {
+    const order = hard.rows.slice().sort((a, b) => (b.gap.length > 0) - (a.gap.length > 0) || b.gap.length - a.gap.length);
+    const shown = order.slice(0, 6);
+    _dkSlideBase(spec, { type: 'grid', title: 'Hardening scorecard', lead: `${gaps.length} of ${hard.rows.length} controls have a gap on at least one of the ${_dkN(hard.evaluated, 'ONTAP system')}.`,
+      head: ['Area', 'Control'], widths: [2.5, 6.9],
+      rows: shown.map(r => ({ cells: [_dkClip(r.area, 24), _dkClip(r.control, 68)], chip: r.gap.length ? { text: `Gap on ${r.gap.length} of ${r.evaluated}`, tone: 'bad' } : (r.hasConfirm && r.enabled.length ? { text: 'No gap', tone: 'good' } : { text: 'None raised', tone: 'mute' }) })),
+      more: Math.max(0, order.length - 6),
+      notes: 'Each control is tied to the Active IQ check that evidences the gap. The Security Posture Brief lists the systems for each.' });
+  }
+
+  let unobs = []; try { unobs = (typeof HARDENING_UNOBSERVED !== 'undefined') ? HARDENING_UNOBSERVED : []; } catch (e) {}
+  if (unobs.length) _dkSlideBase(spec, { type: 'decisions', title: 'Controls to confirm on the arrays', lead: 'Active IQ does not report these, so they cannot be scored from here.',
+    items: unobs.slice(0, 5).map(u => ({ what: _dkClip(u.control, 115), who: 'Customer security team', when: 'Next call' })), callout: 'Bring the evidence to the next call; the Security Posture Brief has the commands.',
+    notes: 'These are best-practice controls (NetApp TR-4569 and the ONTAP documentation). Ask for evidence rather than assurance.' });
+
+  const d = [];
+  if (kevN) d.push({ what: `Upgrade the ${_dkN(kev.systems, 'system')} exposed to known exploited vulnerabilities`, who: 'Customer storage team', when: 'Within 14 days', tone: 'bad' });
+  if (arp.disabled) d.push({ what: `Turn on ransomware protection on ${_dkN(arp.disabled, 'ONTAP cluster')} where it is off`, who: 'Customer storage team', when: 'Within 30 days' });
+  if (cleared) d.push({ what: `Agree the change window for the upgrades that clear ${cleared} critical and high advisories`, who: 'Customer operations', when: 'Within 30 days' });
+  if (gaps.length) d.push({ what: `Close the hardening gaps, starting with ${_dkClip(gaps.sort((a, b) => b.gap.length - a.gap.length)[0].control, 60)}`, who: 'Customer security and storage teams', when: 'Within 60 days' });
+  if (lapsedN) d.push({ what: `Renew support on ${_dkN(lapsedN, 'system')} with a lapsed contract: fixes and advisories need an entitlement`, who: 'Customer, with the NetApp account team', when: 'Next call' });
+  if (d.length) _dkSlideBase(spec, { type: 'decisions', title: 'What we need from you', lead: 'Decisions and actions for the coming month.', items: d.slice(0, 5), callout: 'Agree an owner and a date for each line before the call ends.',
+    notes: 'Record the outcome; it opens the next call.' });
+  return spec;
+}
+
 // ── lint ─────────────────────────────────────────────────────────────────────────────────────────────────
 // The definition of a correct slide. A defect found in a real deck becomes a rule here.
 function deckLint(spec) {
@@ -249,6 +407,7 @@ function deckLint(spec) {
     if (s.tiles && (s.tiles.length < 2 || s.tiles.length > 5)) err(i, `${s.tiles.length} tiles (2 to 5 allowed)`);
     (s.tiles || []).forEach(t => { if (String(t.value).length > 8) err(i, `tile value too long: ${t.value}`); if (t.sub && t.sub.length > 60) err(i, `tile text too long: ${t.sub}`); });
     if (s.items && s.items.length > 6) err(i, 'more than 6 rows');
+    if (s.type === 'grid') { if (!s.rows || !s.rows.length) err(i, 'grid with no rows'); if ((s.rows || []).length > 6) err(i, 'more than 6 rows'); (s.rows || []).forEach(r => { if (r.cells.length !== s.head.length) err(i, 'a row does not match the header'); r.cells.forEach(c => { if (String(c).length > 80) err(i, 'a cell is over 80 characters'); }); }); }
     (s.items || []).forEach(it => { if ((it.what || it.text || '').length > 130) err(i, 'a row is over 130 characters'); });
     if (s.rows && s.type === 'plans' && s.rows.length > 6) err(i, 'more than 6 plans');
     if (s.type === 'chart' && !(s.series || []).some(x => x.values.some(v => v > 0))) err(i, 'chart with no data');
@@ -356,15 +515,16 @@ function _dkDraw(pptx, spec, s, n) {
       const y = top + i * rh, h = rh - 0.14;
       _dkCard(slide, DK.M, y, Wd, h);
       slide.addShape('rect', { x: DK.M, y: y + 0.1, w: 0.07, h: h - 0.2, fill: { color: _dkCol(it.tone) }, line: { color: _dkCol(it.tone), width: 0 } });
-      _dkChip(slide, it.sev === 'critical' ? 'Critical' : 'High', it.tone, DK.M + 0.3, y + (h - 0.3) / 2, 1.05);
-      slide.addText(_dkTxt(it.text), { x: DK.M + 1.6, y, w: Wd - 3.7, h, fontFace: DK.font, fontSize: 16, color: c.text, valign: 'middle', margin: 0 });
+      _dkChip(slide, it.label || (it.sev === 'critical' ? 'Critical' : 'High'), it.tone, DK.M + 0.3, y + (h - 0.3) / 2, 1.2);
+      slide.addText(_dkTxt(it.text), { x: DK.M + 1.75, y, w: Wd - 3.85, h, fontFace: DK.font, fontSize: 16, color: c.text, valign: 'middle', margin: 0 });
       slide.addText([{ text: String(it.systems), options: { fontSize: 24, bold: true, color: c.ink } }, { text: it.systems === 1 ? '  system' : '  systems', options: { fontSize: 12, color: c.mute } }], { x: DK.W - DK.M - 2.0, y, w: 1.8, h, fontFace: DK.font, align: 'right', valign: 'middle', margin: 0 });
     });
   } else if (s.type === 'chart') {
     const cw = 7.6;
     _dkCard(slide, DK.M, 1.3, cw, 5.3);
     const data = s.series.map(x => ({ name: x.name, labels: s.labels, values: x.values }));
-    slide.addChart((pptx.charts || pptx.ChartType).BAR, data, { x: DK.M + 0.2, y: 1.45, w: cw - 0.4, h: 5.0, barDir: 'col', barGrouping: 'clustered', chartColors: s.series.map(x => x.color), showLegend: true, legendPos: 'b', legendFontFace: DK.font, legendFontSize: 12, legendColor: c.text,
+    const hz = !!s.horizontal;
+    slide.addChart((pptx.charts || pptx.ChartType).BAR, data, { x: DK.M + 0.2, y: 1.45, w: cw - 0.4, h: 5.0, barDir: hz ? 'bar' : 'col', barGrouping: 'clustered', chartColors: (s.series.length === 1 && s.series[0].colors) ? s.series[0].colors : s.series.map(x => x.color), showLegend: !hz, legendPos: 'b', legendFontFace: DK.font, legendFontSize: 12, legendColor: c.text,
       catAxisLabelFontFace: DK.font, catAxisLabelFontSize: 13, catAxisLabelColor: c.text, valAxisLabelFontSize: 11, valAxisLabelColor: c.mute, valGridLine: { color: c.line, size: 0.5 }, catGridLine: { style: 'none' }, showValue: true, dataLabelFontSize: 12, dataLabelFontBold: true, dataLabelColor: c.ink, dataLabelPosition: 'outEnd', barGapWidthPct: 60, valAxisMinVal: 0 });
     const px = DK.M + cw + 0.3, pw = DK.W - DK.M - px;
     s.points.forEach((p, i) => {
@@ -392,6 +552,18 @@ function _dkDraw(pptx, spec, s, n) {
       });
       if (col.more) slide.addText('and ' + col.more + ' more in the full report', { x: x + 0.3, y: 6.15, w: w - 0.6, h: 0.3, fontFace: DK.font, fontSize: 11, italic: true, color: c.mute, margin: 0 });
     });
+  } else if (s.type === 'grid') {
+    const n = s.rows.length, rh = n <= 3 ? 1.0 : n <= 4 ? 0.9 : n <= 5 ? 0.82 : 0.74, xs = []; let acc = DK.M + 0.3;
+    s.widths.forEach(w => { xs.push(acc); acc += w; });
+    s.head.forEach((h, k) => slide.addText(String(h).toUpperCase(), { x: xs[k], y: top - 0.32, w: s.widths[k] - 0.1, h: 0.28, fontFace: DK.font, fontSize: 10, bold: true, color: c.mute, margin: 0, charSpacing: 1 }));
+    s.rows.forEach((r, i) => {
+      const y = top + i * rh, h = rh - 0.14;
+      _dkCard(slide, DK.M, y, Wd, h);
+      r.cells.forEach((cell, k) => slide.addText(_dkTxt(cell), { x: xs[k], y, w: s.widths[k] - 0.15, h, fontFace: DK.font, fontSize: k === 0 ? 15 : 13, bold: k === 0, color: k === 0 ? c.ink : c.text, valign: 'middle', margin: 0, fit: 'shrink' }));
+      if (r.chip) _dkChip(slide, r.chip.text, r.chip.tone, DK.W - DK.M - 1.75, y + (h - 0.3) / 2, 1.55);
+    });
+    if (s.more) slide.addText('and ' + s.more + ' more in the report', { x: DK.M, y: top + n * rh - 0.08, w: Wd, h: 0.3, fontFace: DK.font, fontSize: 11, italic: true, color: c.mute, margin: 0 });
+    _dkCallout(slide, s.callout, Math.max(top + n * rh + 0.25, 5.85));
   } else if (s.type === 'plans') {
     const rh = _dkRow(s.rows.length);
     slide.addText('BASELINE  →  NOW  →  TARGET', { x: DK.M + 4.7 + 3.4 + 0.2, y: top - 0.32, w: 2.6, h: 0.28, fontFace: DK.font, fontSize: 10, bold: true, color: c.mute, margin: 0, charSpacing: 1 });
@@ -479,7 +651,7 @@ function deckRender(spec) {
 }
 
 // ── entry points ─────────────────────────────────────────────────────────────────────────────────────────
-const DECK_KINDS = { exec: { build: deckBuild_exec, label: 'Executive Review' }, progress: { build: deckBuild_progress, label: 'Success Plan Progress' } };
+const DECK_KINDS = { exec: { build: deckBuild_exec, label: 'Executive Review' }, ops: { build: deckBuild_ops, label: 'Operations and Lifecycle Review' }, security: { build: deckBuild_security, label: 'Security and Compliance Review' }, progress: { build: deckBuild_progress, label: 'Success Plan Progress' } };
 function _deckScope() {   // the scope the Deliverables page is on, as downloadDeliverable() reads it
   let systems = [], title = 'All_Systems';
   if (state.activeFilterType === 'ALL') { systems = getFilteredSystems(); if ((state.activeSearchQuery || '').trim()) title = 'Filtered_Portfolio'; }

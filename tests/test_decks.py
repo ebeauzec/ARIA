@@ -94,7 +94,7 @@ class FullTests(unittest.TestCase):
             r = subprocess.run([sys.executable, str(ROOT / "tools" / "dev" / "deckcheck.py"), "Harbourview", d], capture_output=True, text=True, timeout=600, cwd=str(ROOT))
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("lint problems: 0", r.stdout)
-            for kind in ("exec", "progress"):
+            for kind in ("exec", "ops", "security", "progress"):
                 f = Path(d) / (kind + ".pptx")
                 self.assertTrue(f.exists(), kind)
                 with zipfile.ZipFile(f) as z:

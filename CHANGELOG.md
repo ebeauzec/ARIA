@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.404 (2026-10-20)
+
+### Added
+- New: Operations Review and Security Review PowerPoint decks for the monthly call, beside the Executive Review and Success Plan Progress decks.
+
 ## 5.6.403 (2026-10-20)
 
 ### Added
