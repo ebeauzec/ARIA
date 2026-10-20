@@ -5210,7 +5210,6 @@
     "rollback": "Reconnect the old switch"
    },
    "sources": [
-    "https://docs.netapp.com/us-en/ontap-systems-switches/overview-eod.html",
     "https://docs.netapp.com/us-en/ontap-systems/eoa-hardware.html",
     "https://docs.netapp.com/us-en/ontap-systems-switches/switch-netapp-cn1610/replace-cn1610-switch.html",
     "https://docs.netapp.com/us-en/ontap-systems-switches/switch-bes-53248/migrate-cn1610.html",
@@ -5914,6 +5913,220 @@
    "matchOn": "description",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-18"
+  },
+  {
+   "id": "storagegrid.appliance-remote-login",
+   "status": "approved",
+   "family": "storagegrid",
+   "security": true,
+   "match": "remote login is enabled",
+   "cause": "Remote login (SSH) to the storage controllers of the appliance {node} is enabled. The finding says: {detail}",
+   "impact": "Remote login is meant for NetApp Support at their request. Left on, it gives anyone who can reach the controller management network a shell prompt to attack.",
+   "steps": [
+    "1. Confirm with the storage team that NetApp Support is not working on the appliance now: remote login is meant for technical support only.",
+    "2. Open SANtricity System Manager for the appliance: in Grid Manager select Nodes, then the appliance Storage Node, then the SANtricity System Manager tab. If that tab is not available or the login page does not appear, browse to the IP address of a storage controller.",
+    "3. In SANtricity System Manager select Hardware, then Controllers and components. Click the controller (the graphic changes to show controllers), then Configure remote login (SSH) in its menu (named Change remote login in SANtricity 11.73 and earlier).",
+    "4. Clear the Enable remote login check box and save. Disabling it ends any current SSH sessions and rejects new logins.",
+    "5. On a duplex array, if remote login is also enabled on the second controller, a confirmation dialog opens and lets you disable it there too; otherwise repeat for the second controller.",
+    "6. If NetApp Support needs it later, turn it on for the session only. On SANtricity 11.74 and later you can require an SSH key, or an SSH key and a password, for remote login."
+   ],
+   "options": [
+    "Option A: Disable on both controllers (recommended).",
+    "Option B: Keep it on only while a support case needs it, and record who turned it off again."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "Select Enable remote login again in the same dialog, only if NetApp Support asks for it"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid-appliances/installconfig/accessing-and-configuring-santricity-system-manager.html",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-hardware/allow-remote-login.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-20"
+  },
+  {
+   "id": "storagegrid.appliance-fc-hba-port",
+   "status": "approved",
+   "family": "storagegrid",
+   "match": "Fibre Channel HBA port (is )?(failure|failing)|HBA ports? (have|has) failed|Appliance Fibre Channel HBA port",
+   "cause": "A Fibre Channel HBA port of the appliance {node} is failing or has failed. The finding says: {detail}",
+   "impact": "NetApp lists this as a hardware alert: Grid Manager reports the Appliance Fibre Channel HBA port failure alert, and storage connectivity between the compute and the storage controller can be degraded.",
+   "steps": [
+    "1. In Grid Manager open the alert (Alerts, then Current) and note the appliance node it names. NetApp's article lists these signs: the alerts Appliance Fibre Channel HBA port failure and Storage connectivity degraded, and SANtricity software reporting Needs attention for a component.",
+    "2. Find the affected port: in Grid Manager select Support, then Tools, then Metrics, and run the query NetApp gives, which lists the ports whose transmit bias current is 9.25 or above: (storagegrid_private_appliance_fc_hba_statistics{statistic=\"TxBiasCurrentMa\"}) >= 9.25. Add instance=\"<node name>\" to the selector to look at one node.",
+    "3. Open SANtricity System Manager for the node (Nodes, the appliance Storage Node, SANtricity System Manager tab) and check which component Needs attention in the Hardware view.",
+    "4. NetApp's article applies to the SG6060 and SGF6024 appliances on StorageGRID 11.4.0.3 and later. Read the resolution in that article (linked below), and open a NetApp Support case with the node name and the query result to arrange the repair.",
+    "5. Confirm the alert clears in Grid Manager and the query no longer lists the port."
+   ],
+   "options": [
+    "Option A: Raise the case at once; the alert names a failing hardware port.",
+    "Option B: Keep the node under watch with the query while the case is open."
+   ],
+   "ticket": {
+    "risk": "Medium (a hardware repair on an appliance node)",
+    "window": "Planned window agreed with NetApp Support",
+    "rollback": "Not applicable; the repair replaces a failing part"
+   },
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Hybrid_Cloud_Infrastructure/StorageGRID/StorageGRID_reports_Appliance_Fibre_Channel_HBA_port_Failure",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/alerts-reference.html",
+    "https://docs.netapp.com/us-en/storagegrid-appliances/installconfig/accessing-and-configuring-santricity-system-manager.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-20"
+  },
+  {
+   "id": "storagegrid.appliance-drive-firmware",
+   "status": "approved",
+   "family": "storagegrid",
+   "match": "Downrev drives may cause increased EMI|might exceed FCC radiated EMI|rapid media error|does not contain critical firmware updates|exposed to Bug CFDISK|running a firmware version that is exposed",
+   "cause": "Drives in the appliance {node} run firmware that NetApp lists as needing an update. The finding says: {detail}",
+   "impact": "NetApp's findings of this kind name drive firmware that can cause drive failures or media errors, or that lets a drive model exceed an emissions limit; a later firmware revision fixes it.",
+   "steps": [
+    "1. Note the drive model, the firmware version it runs and the firmware version the finding gives as the fix. Read the corrective action in the finding; it names the drives and the action.",
+    "2. See the drives of the appliance: in Grid Manager select Nodes, then the appliance Storage Node, then the SANtricity System Manager tab, and look at the drives in the Hardware view for the models the finding names.",
+    "3. Do not upgrade the drive firmware from SANtricity System Manager on your own: NetApp states that features there such as upgrading firmware do not apply to monitoring a StorageGRID appliance, and that you should always follow the hardware installation and maintenance instructions for your appliance.",
+    "4. Open a NetApp Support case with the node name, the drive models and the finding, and ask for the update route for your appliance model and StorageGRID release.",
+    "5. After the update, check in SANtricity System Manager that the drives show the new firmware and the array reports Optimal, and that Grid Manager shows no new alert for the node."
+   ],
+   "options": [
+    "Option A: Update through NetApp Support's instructions for the appliance (recommended).",
+    "Option B: Replace a drive that already shows media errors, as NetApp Support advises."
+   ],
+   "ticket": {
+    "risk": "Medium (drive firmware on an appliance node)",
+    "window": "Planned window agreed with NetApp Support",
+    "rollback": "Follow the route NetApp Support gives; do not return to the older firmware without their advice"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid-appliances/installconfig/accessing-and-configuring-santricity-system-manager.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-20"
+  },
+  {
+   "id": "ontap.incorrect-sas-cabling",
+   "status": "approved",
+   "family": "ontap",
+   "match": "not cabled correctly|incorrect SAS cabling|shelf stack that contains shelf ID",
+   "cause": "A SAS shelf stack of {cluster} is not cabled as the SAS cabling rules require. The finding says: {detail}",
+   "impact": "NetApp warns that incorrect cabling can lead to the system not seeing its disks or to a loss of redundant paths to them.",
+   "steps": [
+    "1. List the shelves and their IDs: storage shelf show -fields shelf-id. The finding names the shelf ID of the stack that is not cabled correctly; a duplicate shelf ID shows up in the same list.",
+    "2. See the shelf ports: storage shelf port show",
+    "3. Run Config Advisor against the system. It reports SAS cabling errors and duplicate shelf IDs, and gives the corrective action for each; follow it.",
+    "4. Compare the stack with the SAS cabling rules for your shelf type (controller-to-stack and shelf-to-shelf connections; linked below) and change only the connection that differs. Change one connection at a time and look at the shelves again after each change, so you can see its effect.",
+    "5. Confirm: storage shelf show -fields shelf-id ; storage shelf port show ; and run Config Advisor again until it reports no cabling error."
+   ],
+   "options": [
+    "Option A: Correct the cabling in a maintenance window with the Config Advisor result in hand (recommended)."
+   ],
+   "ticket": {
+    "risk": "Medium (a physical change on a shelf stack)",
+    "window": "Maintenance window agreed with the storage team",
+    "rollback": "Return the cable to its former port"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/install-cabling-rules.html",
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/install-new-system.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-port-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-20"
+  },
+  {
+   "id": "ontap.adapter-speed-mismatch",
+   "status": "approved",
+   "family": "ontap",
+   "match": "adapters operate at the same speed|adapters are operating at different speeds",
+   "cause": "Related storage adapters of {cluster} run at different speeds. The finding says: {detail}",
+   "impact": "NetApp's rule for a fabric-attached MetroCluster is that all storage adapters are operated at the highest common speed; adapters at different speeds do not follow it.",
+   "steps": [
+    "1. List the storage ports and the speed each runs at: storage port show -port-type FC",
+    "2. Work out the highest speed that every storage adapter and the switch ports they connect to can run at. NetApp's example: a node with 32 Gbps and 16 Gbps ports on a 32 Gbps backend switch runs all its storage ports at 16 Gbps.",
+    "3. Bring the adapters that differ to that speed, as NetApp's article and the documentation of the adapter and the switch describe (linked below); it is not a storage port modify setting.",
+    "4. Confirm the ports now show the same speed: storage port show -port-type FC ; and check the MetroCluster configuration: metrocluster check run ; metrocluster check show"
+   ],
+   "options": [
+    "Option A: Set the faster adapters down to the highest common speed (recommended by NetApp)."
+   ],
+   "ticket": {
+    "risk": "Medium (a storage path is re-negotiated)",
+    "window": "Maintenance window; one path at a time",
+    "rollback": "Set the previous speed"
+   },
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Protection_and_Security/MetroCluster/Which_speed_should_the_MetroCluster_storage_adapters_have",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-port-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-run.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-20"
+  },
+  {
+   "id": "ontap.chassis-psu-state",
+   "status": "approved",
+   "family": "ontap",
+   "match": "PSU is in a non-normal state|reporting errors on the following PSU|Power supply error",
+   "cause": "A power supply (PSU) of {node} is not in a normal state. The finding says: {detail}",
+   "impact": "A power supply that is not normal can fail, and with a second one lost the node loses power.",
+   "steps": [
+    "1. List the sensors of the node and look for a power supply sensor that is not in a normal state: system node environment sensors show -node {node}",
+    "2. See the state of the chassis parts: system chassis fru show",
+    "3. See whether ONTAP raised an alert for it: system health alert show",
+    "4. Check the power cable and the power source of the unit the finding names (it names the PSU, for example PSU1). If the state does not return to normal, replace the power supply as the hardware replacement guide for your model describes (docs.netapp.com, ONTAP hardware systems), and open a NetApp Support case for the part.",
+    "5. Confirm: system node environment sensors show -node {node} ; system chassis fru show"
+   ],
+   "options": [
+    "Option A: Replace the power supply with the part NetApp Support sends (recommended when the state stays non-normal)."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (a hot-swap part; the node stays up on the other supply)",
+    "window": "Any; no outage when the other supply is healthy",
+    "rollback": "Not applicable; the part is replaced"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-environment-sensors-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-chassis-fru-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-20"
+  },
+  {
+   "id": "ontap.kdc-etype-not-supported",
+   "status": "approved",
+   "family": "ontap",
+   "match": "KDC has no support for (Kerberos )?encryption type|KRB\\d?KDC[_ ]ERR[_ ]ETYPE[_ ]NOSUPP|AES encryption is enabled on the Vserver",
+   "cause": "The domain controller (KDC) does not support the encryption type that the SMB server of {svm} requested. The finding says: {detail}",
+   "impact": "NetApp's article says Kerberos authentication can fail, hurting client authentication, or be delayed or time out.",
+   "steps": [
+    "1. See the encryption types the SMB server advertises (ONTAP 9.12.1 and later): vserver cifs security show -vserver {svm} -fields advertised-enc-types",
+    "2. Enable the AES types (ONTAP 9.12.1 and later): vserver cifs security modify -vserver {svm} -advertised-enc-types aes-128,aes-256. On ONTAP 9.11.1 and earlier use: vserver cifs security modify -vserver {svm} -is-aes-encryption-enabled true",
+    "3. ONTAP changes the machine account password of the SMB server in Active Directory when this option is modified; it may ask for the credentials of an AD account that can reset it in the organizational unit that holds the account.",
+    "4. Confirm: vserver cifs security show -vserver {svm} -fields advertised-enc-types",
+    "5. If the SVM is a SnapMirror disaster recovery destination with identity-preserve set to false, the SMB server security settings are not replicated: make the same change on the destination SVM."
+   ],
+   "options": [
+    "Option A: Use AES-256 and AES-128 (recommended; AES is on by default from ONTAP 9.13.1)."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (the machine account password is reset)",
+    "window": "Off-peak; keep an AD administrator available",
+    "rollback": "vserver cifs security modify -vserver {svm} -advertised-enc-types des,rc4 (this replaces the previous setting and re-enables the weaker types)"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-KBs/Active_IQ_Wellness_Risk%3A_KDC_has_no_support_for_encryption_type_(KRB5KDC_ERR_ETYPE_NOSUPP)_Events",
+    "https://docs.netapp.com/us-en/ontap/smb-admin/enable-disable-aes-encryption-kerberos-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-security-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-security-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-20"
   }
  ]
 }

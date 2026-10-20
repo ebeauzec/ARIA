@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.402 (2026-10-20)
+
+### Added
+- More step-by-step procedures from NetApp documentation
+- Reference review items closed
+
 ## 5.6.401 (2026-10-19)
 
 ### Fixed
