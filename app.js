@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.404";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.405";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.405",
+    date: "2026-10-20",
+    title: "Capacity deck and decks in Download All",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "New: Capacity and Efficiency Review PowerPoint deck. All monthly call decks are now included in Download All.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.404",
     date: "2026-10-20",
@@ -39636,10 +39651,11 @@ function generateActionPlan() {
             <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeck('exec')">Download Executive Review</button>
             <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeck('ops')">Download Operations Review</button>
             <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeck('security')">Download Security Review</button>
+            <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeck('capacity')">Download Capacity Review</button>
             <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeck('progress')">Download Success Plan Progress</button>
           </span>
         </div>
-        <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">Slide decks for the monthly cadence call, built from the same figures as the documents for the selected scope. The Executive Review gives the verdict, what changed in 30 days, what needs attention first, the effect of the recommended upgrades, support and lifecycle, value delivered and the decisions needed. The Operations Review covers the upgrade plan, capacity runway, hardware reaching end of support and configuration issues. The Security Review covers known exploited vulnerabilities, advisories and what the upgrades clear, and the hardening scorecard. The Success Plan Progress deck takes each adopted plan against its baseline and target, with the trend, milestones, what is overdue and what is due next. A slide with nothing to report is left out, and every slide has speaker notes.</p>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">Slide decks for the monthly cadence call, built from the same figures as the documents for the selected scope. The Executive Review gives the verdict, what changed in 30 days, what needs attention first, the effect of the recommended upgrades, support and lifecycle, value delivered and the decisions needed. The Operations Review covers the upgrade plan, capacity runway, hardware reaching end of support and configuration issues. The Security Review covers known exploited vulnerabilities, advisories and what the upgrades clear, and the hardening scorecard. The Capacity Review covers utilisation, growth and runway, data reduction and aggregates forecast to fill. The Success Plan Progress deck takes each adopted plan against its baseline and target, with the trend, milestones, what is overdue and what is due next. A slide with nothing to report is left out, and every slide has speaker notes.</p>
       </div>
 
       <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
@@ -39968,7 +39984,7 @@ function generateActionPlan() {
           <button class="plan-tab-btn featured" data-tab-index="23" onclick="switchPlanTab(23)" title="Customer &amp; Sales deliverables (D-I): Customer Advisory/QBR Comms, Solution &amp; Sales Proposals, Risk &amp; Security Briefs, Sustainability Report.">Customer &amp; Sales</button>
           <button class="plan-tab-btn featured" data-tab-index="24" onclick="switchPlanTab(24)" title="TAM / MSP Operations deliverables (J-O): TAM Success Plan, QBR Pack, MSP Service Report, Handover Brief, Customer Value &amp; Health Reports.">TAM / MSP</button>
           <button class="plan-tab-btn featured" data-tab-index="19" onclick="switchPlanTab(19)" title="Complete as-built configuration document — every parameter and setting needed to audit or rebuild each system from scratch.">As-Built Document</button>
-          <button class="plan-tab-btn featured" style="margin-left:auto;" onclick="downloadAllDeliverables()" title="Download every document on the Deliverables page (the 16 suite deliverables, the Action Planner reports and the As-Built sheet as an Excel workbook) as individual files, in the format you choose when you click.">⬇ Download All (${_allDeliverableJobs().length})</button>
+          <button class="plan-tab-btn featured" style="margin-left:auto;" onclick="downloadAllDeliverables()" title="Download every document on the Deliverables page (the 16 suite deliverables, the Action Planner reports, the monthly call decks as PowerPoint and the As-Built sheet as an Excel workbook) as individual files, in the format you choose when you click.">⬇ Download All (${_allDeliverableJobs().length})</button>
         </div>
       </div>
     `;
@@ -41100,11 +41116,14 @@ const _DELIVERABLE_CATEGORIES = {
   SALES: ['EMAIL', 'SOLUTION_PROPOSAL', 'SALES_PROPOSAL', 'RISK_REMEDIATION_BRIEF', 'SECURITY_BRIEF', 'SUSTAINABILITY_REPORT'],
   TAM: ['SUCCESS_PLAN', 'PROGRESS_REPORT', 'QBR_PACK', 'MSP_REPORT', 'HANDOVER_BRIEF', 'VALUE_REPORT', 'CUSTOMER_REPORT'],
 };
+// The monthly call decks (decks.js), downloaded with the documents
+const _DECK_DOWNLOADS = ['exec', 'ops', 'security', 'capacity', 'progress'];
 // Everything the Deliverables page offers: the 16 suite documents, the Action Planner sections that are documents in their own right (1-8 and 12),
 // the StorageGRID assessment (only when the scope has StorageGRID systems) and the As-Built sheet, which comes as an Excel workbook.
 function _allDeliverableJobs() {
   const jobs = [];
   [..._DELIVERABLE_CATEGORIES.RISK, ..._DELIVERABLE_CATEGORIES.SALES, ..._DELIVERABLE_CATEGORIES.TAM].forEach(t => jobs.push({ fmt: true, run: () => downloadDeliverable(t) }));
+  if (typeof downloadDeck === 'function') _DECK_DOWNLOADS.forEach(k => jobs.push({ fmt: false, run: () => downloadDeck(k) }));
   if (document.getElementById('planTargetSelect')) {
     [1, 2, 3, 4, 5, 6, 7, 8, 12].forEach(n => jobs.push({ fmt: true, run: () => downloadPlanSection(n) }));
     let hasSg = false;
@@ -41134,6 +41153,7 @@ function downloadDeliverableCategory(cat) {
     setTimeout(() => { window.__dlFmtOverride = _fmtAll; try { downloadDeliverable(type); } finally { window.__dlFmtOverride = null; } }, delay);
     delay += 200;
   });
+  if (cat === 'TAM' && typeof downloadDeck === 'function') _DECK_DOWNLOADS.forEach(k => { setTimeout(() => { try { downloadDeck(k); } catch (e) { console.error('[download all]', e); } }, delay); delay += 300; });
 }
 
 // Download deliverables helper by type and active environment scope

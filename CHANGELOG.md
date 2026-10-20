@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.405 (2026-10-20)
+
+### Added
+- New: Capacity and Efficiency Review PowerPoint deck. All monthly call decks are now included in Download All.
+
 ## 5.6.404 (2026-10-20)
 
 ### Added

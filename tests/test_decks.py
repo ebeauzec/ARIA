@@ -79,6 +79,10 @@ class RuleTests(unittest.TestCase):
         items = [{"what": "w", "who": "o", "when": "d"}] * 7
         self.assertTrue(any("more than 6" in m for m in _lint(_deck(_slide(type="decisions", items=items, tiles=None)))))
 
+    def test_owner_too_long(self):
+        items = [{"what": "w", "who": "x" * 33, "when": "d"}]
+        self.assertTrue(any("owner" in m for m in _lint(_deck(_slide(type="decisions", items=items, tiles=None)))))
+
     def test_chart_without_data(self):
         c = _slide(type="chart", series=[{"name": "a", "values": [0, 0]}], tiles=None)
         self.assertTrue(any("no data" in m for m in _lint(_deck(c))))
@@ -94,7 +98,7 @@ class FullTests(unittest.TestCase):
             r = subprocess.run([sys.executable, str(ROOT / "tools" / "dev" / "deckcheck.py"), "Harbourview", d], capture_output=True, text=True, timeout=600, cwd=str(ROOT))
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("lint problems: 0", r.stdout)
-            for kind in ("exec", "ops", "security", "progress"):
+            for kind in ("exec", "ops", "security", "capacity", "progress"):
                 f = Path(d) / (kind + ".pptx")
                 self.assertTrue(f.exists(), kind)
                 with zipfile.ZipFile(f) as z:

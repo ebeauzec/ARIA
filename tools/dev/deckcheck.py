@@ -46,7 +46,7 @@ try:
         pg.evaluate("n => { window.__custName = n; }", r['name'])
         print(pg.evaluate(SEED))
         bad = 0
-        for kind in ('exec', 'ops', 'security', 'progress'):
+        for kind in ('exec', 'ops', 'security', 'capacity', 'progress'):
             res = pg.evaluate(BUILD, [kind])
             print(kind, len(res['slides']) + 1, 'slides'); [print('   ', s) for s in res['slides']]
             for m in res['problems']: print('   LINT', m)
