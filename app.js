@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.410";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.411";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.411",
+    date: "2026-10-20",
+    title: "Documents consolidated",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Consolidation: the Executive Risk Assessment, QBR Pack, Customer Health Report and Customer Value Report are retired; the sections only they carried are now in the MSP Service Delivery Report, the Risk & Remediation Brief and the Technical Solution Proposal, and the Management Summary covers the leadership view.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.410",
     date: "2026-10-20",
@@ -14501,7 +14516,7 @@ function _dfChangesText(systems, heading, days, max) {
   if (nr.total) {
     o += `**Finding:** ${nr.total} risk${nr.total !== 1 ? 's were' : ' was'} first raised by Active IQ in the last ${days} days, on ${_uN(nr.kinds, nr.systems)} (` + ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].filter(k => nr.bySev[k]).map(k => `${nr.bySev[k]} ${k.toLowerCase()}`).join(', ') + `).\n\n`;
     o += '| Severity | Risk | Systems |\n|---|---|---|\n' + nr.groups.slice(0, max || Infinity).map(g => `| ${cell(g.sev.toLowerCase())} | ${cell(g.title)} | ${g.systems.size} |`).join('\n') + '\n\n';
-    if (max && nr.groups.length > max) o += `The ${max} most serious of ${nr.groups.length} kinds of new risk; the complete list is in the Customer Value Report (Progress, What Changed) and the What changed card on the Overview tab.\n\n`;
+    if (max && nr.groups.length > max) o += `The ${max} most serious of ${nr.groups.length} kinds of new risk; the complete list is in the Technical Risks report (What Changed) and the What changed card on the Overview tab.\n\n`;
   } else o += `**Finding:** no risk was first raised on these systems in the last ${days} days.\n\n`;
   if (data && data.available) {
     const t = data.totals || {};
@@ -24221,9 +24236,9 @@ function _dfPointerRows(systems) {
     if (sm.rows.length) rows.push({ re: /SnapMirror Health/i, topic: 'SnapMirror replication findings', here: `${sm.rows.length} cluster${sm.rows.length !== 1 ? 's' : ''}${sm.failing ? `, ${sm.failing} with updates failing` : ''}`, where: 'the Security Posture Brief (SnapMirror Health) and the Overview tab' });
     const sw = _dfSwitchInventory(systems), swn = sw.disc + sw.conn + sw.behind.length + sw.expired.length;
     if (sw.n && swn) rows.push({ re: /Network Switch and Fabric Validation/i, topic: 'Switches needing attention', here: `${swn} of ${sw.n} switches`, where: 'the Network Switch and Fabric Validation document (Action Planner Switch Validation tab)' });
-    { const nr = _chgNewRisks(systems, 30); if (nr.total) rows.push({ re: /What Changed/i, topic: 'Risks first raised in the last 30 days', here: `${nr.total} on ${_uN(nr.kinds, nr.systems)}`, where: 'the Customer Value Report (Progress, What Changed) and the Overview tab' }); }
+    { const nr = _chgNewRisks(systems, 30); if (nr.total) rows.push({ re: /What Changed/i, topic: 'Risks first raised in the last 30 days', here: `${nr.total} on ${_uN(nr.kinds, nr.systems)}`, where: 'the Technical Risks report (What Changed) and the Overview tab' }); }
     const rf = _dfRefreshPlan(systems);
-    if (rf.length) rows.push({ re: /hardware refresh plan|Hardware end of support/i, topic: 'Hardware end of support', here: `${rf.length} hardware model${rf.length !== 1 ? 's' : ''}`, where: 'the Customer Health and Lifecycle Report and the Sales Refresh and Renewal Proposals' });
+    if (rf.length) rows.push({ re: /hardware refresh plan|Hardware end of support/i, topic: 'Hardware end of support', here: `${rf.length} hardware model${rf.length !== 1 ? 's' : ''}`, where: 'the MSP Service Delivery Report and the Sales Refresh and Renewal Proposals' });
   } catch (e) { console.warn('[pointers]', e); }
   _ptrCache = { systems, rows };
   return rows;
@@ -27738,6 +27753,42 @@ function _dfFeatureUsageText(systems) {
   return `Active IQ's most and least used ONTAP features in the latest quarter it reports; the number in brackets is how many of the customer's systems use the feature. Features that are barely used are the adoption conversation.\n\n` + _dfTable(['Customer', 'Quarter', 'Systems', 'Most used', 'Least used'], rows);
 }
 // Inserts a block before the first match of `re` (a section heading); if the heading is not found the block is appended, so it is never lost.
+// ── Moving sections between documents ───────────────────────────────────────────────────────────────────────
+// The Executive Risk Assessment, the QBR Pack and the Customer Health & Lifecycle Report are no longer deliverables of their own: what they carried that no other
+// report had is moved into the working reports. The sections are taken from the compiled text of the source document (it is still compiled, as a source only),
+// so the move cannot drift from the numbers the other sections of the same run use.
+const _DF_PULL_RULE = /^\s*[-=\u2500]{20,}\s*$/;
+const _DF_PULL_HEAD = /^(?:\d+[a-z]?\.\s+)?[A-Z][A-Z0-9 &'\/,.\-]{5,}(?:\s\(.*\))?(?:\s\[[A-Z &+\/]+\])?\s*$/;
+// a section of a plain-text document: "N. TITLE" or "TITLE" between or above a rule, until the next such heading
+function _dfPullText(text, titleRe) {
+  const L = String(text || '').split('\n'), isRule = l => _DF_PULL_RULE.test(l || ''), isHead = l => _DF_PULL_HEAD.test((l || '').replace(/\s+$/, '')) && !/^\s/.test(l || '');
+  let a = -1, plain = false;
+  for (let i = 0; i < L.length - 1; i++) { if (isHead(L[i]) && titleRe.test(L[i]) && isRule(L[i + 1])) { a = i; break; } }
+  if (a < 0) { for (let i = 0; i < L.length - 1; i++) { if (isHead(L[i]) && titleRe.test(L[i]) && (i === 0 || !L[i - 1].trim()) && !isRule(L[i + 1])) { a = i; plain = true; break; } } }   // a capital-letter title with no rule under it
+  if (a < 0) return null;
+  const from = plain ? a + 1 : a + 2;
+  let e = L.length;
+  for (let j = from; j < L.length - 1; j++) {
+    if ((isRule(L[j]) && isHead(L[j + 1]) && isRule(L[j + 2])) || (isHead(L[j]) && isRule(L[j + 1]))) { e = j; break; }
+    if (plain && isHead(L[j]) && !L[j - 1].trim()) { e = j; break; }
+    if (/^={20,}\s*$/.test(L[j])) { e = j; break; }
+  }
+  const body = L.slice(from, e); while (body.length && !body[body.length - 1].trim()) body.pop();
+  if (!body.some(x => x.trim())) return null;
+  return { title: L[a].replace(/^\d+[a-z]?\.\s+/, '').replace(/\s+\[[A-Z &+\/]+\]\s*$/, '').trim(), body: body.join('\n') };
+}
+// a section of a Markdown document: "## N. Title" until the next "## " heading ("### " parts stay with it, as plain capital lines)
+function _dfPullMd(text, titleRe) {
+  const L = String(text || '').split('\n'); let a = -1;
+  for (let i = 0; i < L.length; i++) { if (/^##\s+\d+\.\s/.test(L[i]) && titleRe.test(L[i])) { a = i; break; } }
+  if (a < 0) return null;
+  let e = L.length; for (let j = a + 1; j < L.length; j++) if (/^##\s/.test(L[j])) { e = j; break; }
+  const body = L.slice(a + 1, e).map(l => l.replace(/^###\s+(.*)$/, (m, t) => t.toUpperCase())).join('\n').replace(/^\s+|\s+$/g, '');
+  if (!body) return null;
+  return { title: L[a].replace(/^##\s+\d+\.\s+/, '').trim(), body };
+}
+// the pulled section as a block of the receiving text document ("prefix" is the "6a. " style number that _dfRenumber turns into the sequence)
+function _dfMoved(sec, prefix) { return sec ? _dfBlock((prefix || '') + String(sec.title).toUpperCase(), sec.body) : ''; }
 function _dfInsertNcf(text, re, block) {
   if (!block) return text;
   const t = String(text || ''), m = re.exec(t);
@@ -34804,6 +34855,23 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     { const _en = _dfBlock('FORECAST POWER AND CARBON (Active IQ)', _dfEnergyForecastText(targetSystems)); if (_en) sustainabilityReport = sustainabilityReport.replace(/\s*$/, '') + '\n\n' + _en; }
     { const _fu = _dfBlock('FEATURE USAGE (Active IQ)', _dfFeatureUsageText(targetSystems)); if (_fu) salesProposals = _dfInsertNcf(salesProposals, /(-{20,}\n)?COMMERCIAL CONTEXT/, _fu); }
   }
+  // Sections that only the retired reports carried, moved to the working report they belong to (the others were already in a report of their own)
+  try {
+    const _srcC = compileCustomerReport(targetSystems, allRisks, expiringContracts, allSupportCases, scopeTitle);
+    const P = re => _dfPullText(problemStatements, re), Q = re => _dfPullText(qbrPack, re), C = re => _dfPullMd(_srcC, re);
+    const mv = (doc, re, secs) => _dfInsertNcf(doc, re, secs.map(x => x).filter(Boolean).join('\n'));
+    // MSP Service Delivery Report: operations, capacity, support and contracts
+    mspReport = mv(mspReport, /(-{20,}\n)\d+\. CAPACITY CONSUMPTION/, [_dfMoved(P(/OPERATIONAL HEALTH/), '3c. '), _dfMoved(C(/Monitoring & Reliability/i), '3d. ')]);
+    mspReport = mv(mspReport, /(-{20,}\n)\d+\. INCIDENT/, [_dfMoved(P(/CAPACITY RISK/), '4b. '), _dfMoved(C(/Capacity Trend/i), '4c. ')]);
+    mspReport = mv(mspReport, /(-{20,}\n)\d+\. CONTRACT PORTFOLIO/, [_dfMoved(C(/Support Cases/i), '5b. '), _dfMoved(P(/^(?:\d+\.\s+)?AUTOSUPPORT ISSUES/), '5c. ')]);
+    mspReport = mv(mspReport, /(-{20,}\n)\d+\. DATA PROTECTION/, [_dfMoved(P(/LAPSED SUPPORT CONTRACTS/), '6a. '), _dfMoved(P(/EXPIRING SUPPORT CONTRACTS/), '6b. '), _dfMoved(Q(/LIFECYCLE & RENEWAL PIPELINE/), '6c. ')]);
+    mspReport = mv(mspReport, /(-{20,}\n)\d+\. CAPACITY & EFFICIENCY/, [_dfMoved(Q(/SUSTAINABILITY & EFFICIENCY/), '10a. ')]);
+    mspReport = mv(mspReport, /(-{20,}\n)\d+\. NEXT PERIOD OBJECTIVES/, [_dfMoved(Q(/PRIOR QUARTER ACTION REVIEW/), '13a. ')]);
+    // Risk & Remediation Brief: release floors, the ordered fixes, upgrade order and compatibility
+    riskRemediationBrief = mv(riskRemediationBrief, /(={20,}\n)?SUPPORTING EVIDENCE/, [_dfMoved(P(/MINIMUM SAFE RELEASE PER ONTAP LINE/), ''), _dfMoved(P(/PRIORITISED CORRECTIVE ACTIONS/), ''), _dfMoved(C(/Upgrade Sequence/i), '')]);
+    // Technical Solution and Architecture Proposal: the architecture roadmap and technology refresh
+    solutionProposals = mv(solutionProposals, /$^/, [_dfMoved(Q(/ARCHITECTURE ROADMAP & TECH REFRESH/), '')]);
+  } catch (e) { console.warn('[moved sections]', e); }
   [problemStatements, solutionProposals, salesProposals, riskRemediationBrief] = [problemStatements, solutionProposals, salesProposals, riskRemediationBrief].map(_dfChapterize);
   customerSuccessPlan = _dfRenumberPartB(customerSuccessPlan);
   [qbrPack, mspReport, handoverBrief, securityBrief, solutionProposals, riskRemediationBrief, problemStatements, sustainabilityReport] =
@@ -39575,15 +39643,6 @@ function generateActionPlan() {
 
       <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">A. Executive Risk Assessment <span style="font-size: 0.7rem; font-weight: 400; color: var(--text-secondary);">(detail report, on request)</span>${enrBadge('problemStatements')}</h4>
-          <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('PROBLEM_STATEMENTS')">Download Draft</button>
-        </div>
-        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">Consolidated risk posture with account team context, operational health scorecard (ASUP/ARP/firmware/contract compliance), and prioritized corrective actions grouped by fix.</p>
-        <textarea style="width: 100%; height: 160px; background: var(--bk-250); border: 1px solid var(--border-color); color: var(--text-primary); font-family: monospace; font-size: 0.8rem; padding: 10px; border-radius: var(--radius-sm); resize: vertical;" readonly>${docs.problemStatements}</textarea>
-      </div>
-
-      <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
           <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">B. ITIL Change Control &amp; Dispatch Tickets${enrBadge('changeTickets')}</h4>
           <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('TICKET')">Download Draft</button>
         </div>
@@ -39625,7 +39684,7 @@ function generateActionPlan() {
         <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">Customer &amp; Sales Deliverables</h2>
         <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px; border-color: rgba(255,215,0,0.3); color: var(--hx-ffd700);" onclick="downloadDeliverableCategory('SALES')" data-tooltip="Download all 6 deliverables in this tab as individual files in the format chosen on the left.">⬇ Download All (6)</button>
       </div>
-      <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0 0 20px; line-height: 1.5; max-width: 700px;">Part of the ★ Executable Account Deliverables Suite (16 total, split by audience across three tabs) -- customer communications, technical and sales proposals, and the risk/security briefs a sales cycle needs.</p>
+      <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0 0 20px; line-height: 1.5; max-width: 700px;">Part of the ★ Executable Account Deliverables Suite (14 total, split by audience across three tabs) -- customer communications, technical and sales proposals, and the risk/security briefs a sales cycle needs.</p>
 
       <!-- Category 2: Customer & Sales -->
       <div style="margin-bottom: 8px; margin-top: 32px; display: flex; align-items: center; gap: 8px;">
@@ -39695,7 +39754,7 @@ function generateActionPlan() {
         <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">TAM / MSP Operations Deliverables</h2>
         <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px; border-color: rgba(255,215,0,0.3); color: var(--hx-ffd700);" onclick="downloadDeliverableCategory('TAM')" data-tooltip="Download all 6 deliverables in this tab as individual files in the format chosen on the left.">⬇ Download All (6)</button>
       </div>
-      <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0 0 20px; line-height: 1.5; max-width: 700px;">Part of the ★ Executable Account Deliverables Suite (16 total, split by audience across three tabs) -- account plans, QBR/handover material, and customer-facing lifecycle reporting.</p>
+      <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0 0 20px; line-height: 1.5; max-width: 700px;">Part of the ★ Executable Account Deliverables Suite (14 total, split by audience across three tabs) -- account plans, QBR/handover material, and customer-facing lifecycle reporting.</p>
 
       <!-- Category 3: TAM/MSP Operations -->
       <div style="margin-bottom: 8px; margin-top: 32px; display: flex; align-items: center; gap: 8px;">
@@ -39711,7 +39770,7 @@ function generateActionPlan() {
             <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeck('summary')">Download Summary Deck</button>
           </span>
         </div>
-        <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">The leadership view, and the only pair of files management needs: the position in six areas, what changed in 30 days, what needs attention and what it puts at risk, the decisions requested and the next 90 days. The document is about two pages and the deck about six slides, both written from one model, so they agree with each other and with the working reports. It replaces the Customer Value Report, and the Executive Risk Assessment, QBR Pack and Customer Health Report are now detail reports for the working teams: still available from their own cards, no longer part of Download All.</p>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">The leadership view, and the only pair of files management needs: the position in six areas, what changed in 30 days, what needs attention and what it puts at risk, the decisions requested and the next 90 days. The document is about two pages and the deck about six slides, both written from one model, so they agree with each other and with the working reports. It replaces the Customer Value Report, the Executive Risk Assessment, the QBR Pack and the Customer Health Report: what only they carried is now in the MSP Service Delivery Report, the Risk & Remediation Brief and the Technical Solution Proposal.</p>
       </div>
 
       <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
@@ -39748,15 +39807,6 @@ function generateActionPlan() {
 
       <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">K. TAM Quarterly Business Review (QBR) Pack <span style="font-size: 0.7rem; font-weight: 400; color: var(--text-secondary);">(detail report, on request)</span>${enrBadge('qbrPack')}</h4>
-          <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('QBR_PACK')">Download QBR Pack</button>
-        </div>
-        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">Structured QBR document with account overview, operational health scorecard (A-F grade), sustainability metrics, lifecycle pipeline, AIQ recommendations, and templated action items.</p>
-        <textarea style="width: 100%; height: 220px; background: var(--bk-250); border: 1px solid var(--border-color); color: var(--text-primary); font-family: monospace; font-size: 0.8rem; padding: 10px; border-radius: var(--radius-sm); resize: vertical;" readonly>${docs.qbrPack}</textarea>
-      </div>
-
-      <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
           <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">L. MSP Service Delivery Report${enrBadge('mspReport')}</h4>
           <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('MSP_REPORT')">Download MSP Report</button>
         </div>
@@ -39773,14 +39823,6 @@ function generateActionPlan() {
         <textarea style="width: 100%; height: 220px; background: var(--bk-250); border: 1px solid var(--border-color); color: var(--text-primary); font-family: monospace; font-size: 0.8rem; padding: 10px; border-radius: var(--radius-sm); resize: vertical;" readonly>${docs.handoverBrief}</textarea>
       </div>
 
-      <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">O. Customer Health &amp; Lifecycle Report <span style="font-size: 0.7rem; font-weight: 400; color: var(--text-secondary);">(detail report, on request)</span></h4>
-          <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('CUSTOMER_REPORT')">Download Report</button>
-        </div>
-        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">Customer-facing report: estate, support and lifecycle dates, security, monitoring, capacity, data protection, open cases and next steps. Contains only this customer's data; no internal notes.</p>
-        <textarea style="width: 100%; height: 160px; background: var(--bk-250); border: 1px solid var(--border-color); color: var(--text-primary); font-family: monospace; font-size: 0.8rem; padding: 10px; border-radius: var(--radius-sm); resize: vertical;" readonly>${docs.customerReport}</textarea>
-      </div>
     </div>
 
     <!-- ═══ SECTION 10: Contracts & Lifecycle ═══ -->
@@ -40059,11 +40101,11 @@ function generateActionPlan() {
         <div class="plan-tab-group-header"><span class="plan-tab-group-label">★ Customer Deliverables</span></div>
         <div class="plan-tab-group-desc">Ready to export and present, built from the analysis above. Fifteen documents for the selected customer or group (Risk &amp; Remediation, Customer &amp; Sales, TAM / MSP), each downloadable as Text, Markdown or Word. Download All adds the Action Planner reports and the As-Built sheet (Excel). Equally usable for an enterprise's own fleet: scope to a business unit, data center or environment.</div>
         <div class="plan-tab-group-row">
-          <button class="plan-tab-btn featured" data-tab-index="9" onclick="switchPlanTab(9)" title="Risk &amp; Remediation deliverables (A-C): Executive Risk Assessment, ITIL Change Control Tickets, CLI Runbooks &amp; Upgrade Plans.">Risk &amp; Remediation</button>
+          <button class="plan-tab-btn featured" data-tab-index="9" onclick="switchPlanTab(9)" title="Risk &amp; Remediation deliverables (B-C): ITIL Change Control Tickets, CLI Runbooks &amp; Upgrade Plans.">Risk &amp; Remediation</button>
           <button class="plan-tab-btn featured" data-tab-index="23" onclick="switchPlanTab(23)" title="Customer &amp; Sales deliverables (D-I): Customer Advisory/QBR Comms, Solution &amp; Sales Proposals, Risk &amp; Security Briefs, Sustainability Report.">Customer &amp; Sales</button>
-          <button class="plan-tab-btn featured" data-tab-index="24" onclick="switchPlanTab(24)" title="TAM / MSP Operations deliverables (J-O): TAM Success Plan, QBR Pack, MSP Service Report, Handover Brief, Customer Value &amp; Health Reports.">TAM / MSP</button>
+          <button class="plan-tab-btn featured" data-tab-index="24" onclick="switchPlanTab(24)" title="TAM / MSP Operations deliverables (J-M): Management Summary, TAM Success Plan, Progress Report, MSP Service Report, Handover Brief.">TAM / MSP</button>
           <button class="plan-tab-btn featured" data-tab-index="19" onclick="switchPlanTab(19)" title="Complete as-built configuration document — every parameter and setting needed to audit or rebuild each system from scratch.">As-Built Document</button>
-          <button class="plan-tab-btn featured" style="margin-left:auto;" onclick="downloadAllDeliverables()" title="Download every document on the Deliverables page (the 16 suite deliverables, the Action Planner reports, the monthly call decks as PowerPoint and the As-Built sheet as an Excel workbook) as individual files, in the format you choose when you click.">⬇ Download All (${_allDeliverableJobs().length})</button>
+          <button class="plan-tab-btn featured" style="margin-left:auto;" onclick="downloadAllDeliverables()" title="Download every document on the Deliverables page (the 14 suite deliverables, the Action Planner reports, the monthly call decks as PowerPoint and the As-Built sheet as an Excel workbook) as individual files, in the format you choose when you click.">⬇ Download All (${_allDeliverableJobs().length})</button>
         </div>
       </div>
     `;
@@ -40428,7 +40470,7 @@ function _apDocInputs(systems) {
 const _apNames = (list, n, where) => { const a = (list || []).map(x => typeof x === 'string' ? x : (x.systemName || x.name || x.model || '')).filter(Boolean); return a.slice(0, n || 6).join(', ') + (a.length > (n || 6) ? `, and ${a.length - (n || 6)} more${where ? ` (the complete list is in ${where})` : ''}` : ''); };
 // where the complete list behind a decision lives
 const _apWhere = text => { const t = String(text || '');
-  return /support|contract/i.test(t) ? 'the Customer Health and Lifecycle Report' : /ransomware|ARP/i.test(t) ? 'the Security Posture Brief (Hardening Scorecard)' : /replicat/i.test(t) ? 'the Risk & Remediation Brief'
+  return /support|contract/i.test(t) ? 'the MSP Service Delivery Report' : /ransomware|ARP/i.test(t) ? 'the Security Posture Brief (Hardening Scorecard)' : /replicat/i.test(t) ? 'the Risk & Remediation Brief'
     : /upgrade/i.test(t) ? 'the OS Upgrade Roadmap' : /capacity/i.test(t) ? 'the Capacity Breakdown by Cluster, Grid or Array on the Value & ROI tab' : /critical|vulnerab/i.test(t) ? 'the Prioritized Technical Risks section' : 'the As-Built Configuration Document'; };
 // Site logistics, contacts and customer health: one row per cluster, grid or array. A record Active IQ does not hold is "not recorded". Pending record updates
 // are listed only for a system whose record differs from a recorded original, which is rare, so the section is usually a statement that none is pending.
@@ -41190,21 +41232,18 @@ ${sepThin}\n`;
 // below, so the two can't silently drift out of sync with each other again
 // (downloadAllDeliverables() previously omitted VALUE_REPORT/CUSTOMER_REPORT,
 // the two deliverables added after it was last touched).
-// Detail reports kept for the working teams and available from their own card, but not part of either Download All: the Management Summary and the team decks
-// cover their management content. (The Customer Value Report is folded into the Management Summary and has no card; downloadDeliverable('VALUE_REPORT') still works.)
-const _DETAIL_ON_REQUEST = ['PROBLEM_STATEMENTS', 'QBR_PACK', 'CUSTOMER_REPORT'];
 const _DELIVERABLE_CATEGORIES = {
-  RISK: ['PROBLEM_STATEMENTS', 'TICKET', 'IMPLEMENTATION', 'CONFIGURATION_REVIEW'],
+  RISK: ['TICKET', 'IMPLEMENTATION', 'CONFIGURATION_REVIEW'],
   SALES: ['EMAIL', 'SOLUTION_PROPOSAL', 'SALES_PROPOSAL', 'RISK_REMEDIATION_BRIEF', 'SECURITY_BRIEF', 'SUSTAINABILITY_REPORT'],
-  TAM: ['MANAGEMENT_SUMMARY', 'SUCCESS_PLAN', 'PROGRESS_REPORT', 'QBR_PACK', 'MSP_REPORT', 'HANDOVER_BRIEF', 'CUSTOMER_REPORT'],
+  TAM: ['MANAGEMENT_SUMMARY', 'SUCCESS_PLAN', 'PROGRESS_REPORT', 'MSP_REPORT', 'HANDOVER_BRIEF'],
 };
 // The monthly call decks (decks.js), downloaded with the documents
 const _DECK_DOWNLOADS = ['summary', 'exec', 'ops', 'security', 'capacity', 'progress'];
-// Everything the Deliverables page offers: the 16 suite documents, the Action Planner sections that are documents in their own right (1-8 and 12),
+// Everything the Deliverables page offers: the 14 suite documents, the Action Planner sections that are documents in their own right (1-8 and 12),
 // the StorageGRID assessment (only when the scope has StorageGRID systems) and the As-Built sheet, which comes as an Excel workbook.
 function _allDeliverableJobs() {
   const jobs = [];
-  [..._DELIVERABLE_CATEGORIES.RISK, ..._DELIVERABLE_CATEGORIES.SALES, ..._DELIVERABLE_CATEGORIES.TAM].filter(t => !_DETAIL_ON_REQUEST.includes(t)).forEach(t => jobs.push({ fmt: true, run: () => downloadDeliverable(t) }));
+  [..._DELIVERABLE_CATEGORIES.RISK, ..._DELIVERABLE_CATEGORIES.SALES, ..._DELIVERABLE_CATEGORIES.TAM].forEach(t => jobs.push({ fmt: true, run: () => downloadDeliverable(t) }));
   if (typeof downloadDeck === 'function') _DECK_DOWNLOADS.forEach(k => jobs.push({ fmt: false, run: () => downloadDeck(k) }));
   if (document.getElementById('planTargetSelect')) {
     [1, 2, 3, 4, 5, 6, 7, 8, 12].forEach(n => jobs.push({ fmt: true, run: () => downloadPlanSection(n) }));
@@ -41228,7 +41267,7 @@ function downloadAllDeliverables() {
 // Download just one Deliverables Suite tab's worth (Risk/Sales/TAM).
 function downloadDeliverableCategory(cat) {
   if (!window.__dlFmtOverride) return _askFormat(() => downloadDeliverableCategory(cat), 'Applies to every deliverable in this tab', 6000);
-  const types = (_DELIVERABLE_CATEGORIES[cat] || []).filter(t => !_DETAIL_ON_REQUEST.includes(t));
+  const types = _DELIVERABLE_CATEGORIES[cat] || [];
   let delay = 0;
   const _fmtAll = window.__dlFmtOverride;
   types.forEach(type => {

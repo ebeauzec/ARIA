@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.411 (2026-10-20)
+
+### Added
+- Consolidation: the Executive Risk Assessment, QBR Pack, Customer Health Report and Customer Value Report are retired; the sections only they carried are now in the MSP Service Delivery Report, the Risk & Remediation Brief and the Technical Solution Proposal, and the Management Summary covers the leadership view.
+
 ## 5.6.410 (2026-10-20)
 
 ### Added
