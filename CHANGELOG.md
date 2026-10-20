@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.415 (2026-10-20)
+
+### Added
+- Reference data refreshed: newer BMC firmware baselines, drive firmware models, and the reference library copy.
+
 ## 5.6.414 (2026-10-20)
 
 ### Added

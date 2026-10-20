@@ -272,7 +272,7 @@ def aria_holdings(base_dir):
     data = os.path.join(base_dir, 'data')
     ids, versions = set(), {}
     text_blobs = []
-    for fname in ('security_bulletins.json', 'advisory_index.json', 'advisory_resolutions.json', 'knowledge_base.json', 'firmware_baselines.json', 'imt_interop.json', 'derived_reference.json', 'ontap_release_notes.json', 'eoa_database.json'):
+    for fname in ('kb_reviewed.json', 'security_bulletins.json', 'advisory_index.json', 'advisory_resolutions.json', 'knowledge_base.json', 'firmware_baselines.json', 'imt_interop.json', 'derived_reference.json', 'ontap_release_notes.json', 'eoa_database.json'):
         try:
             with open(os.path.join(data, fname), 'r', encoding='utf-8', errors='replace') as fh:
                 text_blobs.append(fh.read())
