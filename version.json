@@ -1,8 +1,8 @@
 {
-  "version": "5.6.418",
+  "version": "5.6.419",
   "major": 5,
   "minor": 6,
-  "patch": 418,
+  "patch": 419,
   "date": "2026-10-20",
-  "notes": "Support contract summary corrected."
+  "notes": "Dashboard card counts made consistent."
 }

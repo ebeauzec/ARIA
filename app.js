@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.418";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.419";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.419",
+    date: "2026-10-20",
+    title: "Dashboard card counts",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Systems tab and Customer Success tab: counts of systems, data protection, protocols, end of support and expiring contracts are now per cluster, grid or array, matching the Support Contract Summary.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.418",
     date: "2026-10-20",
@@ -18907,11 +18922,13 @@ function renderSAMTab() {
       </div>
     `;
 
-    // 2. Lifecycle aggregate
+    // 2. Lifecycle aggregate (per cluster, grid or array; the node count is shown beside it)
+    const _samUnits = _dfUnitReps(targetSAMSystems);
     let nearEosCount = 0;
-    targetSAMSystems.forEach(s => {
+    _samUnits.forEach(s => {
       if (s.lifecycle && s.lifecycle.isNearEos) nearEosCount++;
     });
+    const _nearEosNodes = targetSAMSystems.filter(s => s.lifecycle && s.lifecycle.isNearEos).length;
     let lBadge = `<span class="badge normal">Active</span>`;
     if (nearEosCount > 0) lBadge = `<span class="badge critical">${nearEosCount} Near EOS</span>`;
     document.getElementById("samLifecycleCard").innerHTML = `
@@ -18920,10 +18937,10 @@ function renderSAMTab() {
         ${lBadge}
       </div>
       <div style="font-size: 1.25rem; font-weight: 700; margin-bottom: 6px;">
-        ${targetSAMSystems.length} Hardware Assets
+        ${_samUnits.length} System${_samUnits.length !== 1 ? 's' : ''}${_samUnits.length !== targetSAMSystems.length ? ` <span style="font-size:0.8rem; font-weight:500; color: var(--text-muted);">(${targetSAMSystems.length} nodes)</span>` : ''}
       </div>
       <div style="font-size: 0.8rem; color: var(--text-muted);">
-        Near End-of-Support: <strong style="color: ${nearEosCount > 0 ? "var(--status-critical)" : "var(--status-normal)"};">${nearEosCount} nodes</strong>
+        Near End-of-Support: <strong style="color: ${nearEosCount > 0 ? "var(--status-critical)" : "var(--status-normal)"};">${nearEosCount} system${nearEosCount !== 1 ? 's' : ''}</strong>${_nearEosNodes !== nearEosCount ? ` (${_nearEosNodes} nodes)` : ''}
       </div>
     `;
 
@@ -18933,7 +18950,7 @@ function renderSAMTab() {
     // never actually populate (no such field exists in Active IQ's API).
     const protocolCoverageCounts = {};
     let sanCoverageCount = 0, nasCoverageCount = 0, noProtoCoverageCount = 0;
-    targetSAMSystems.forEach(s => {
+    _samUnits.forEach(s => {
       const prof = getSystemProtocolProfile(s);
       if (!prof || !prof.hasData) { noProtoCoverageCount++; return; }
       prof.protocols.forEach(p => protocolCoverageCounts[p] = (protocolCoverageCounts[p] || 0) + 1);
@@ -18951,7 +18968,7 @@ function renderSAMTab() {
         ${distinctProtoCount} Protocol${distinctProtoCount !== 1 ? 's' : ''} In Use
       </div>
       <div style="font-size: 0.8rem; color: var(--text-muted);">
-        SAN: <strong style="color: var(--text-secondary);">${sanCoverageCount}/${targetSAMSystems.length}</strong> | NAS: <strong style="color: var(--text-secondary);">${nasCoverageCount}/${targetSAMSystems.length}</strong>
+        SAN: <strong style="color: var(--text-secondary);">${sanCoverageCount}/${_samUnits.length}</strong> | NAS: <strong style="color: var(--text-secondary);">${nasCoverageCount}/${_samUnits.length}</strong>
       </div>
     `;
 
@@ -18990,7 +19007,7 @@ function renderSAMTab() {
     // hypervisor/database/backup vendor-detection card that had no backing
     // field anywhere in Active IQ's API and always showed "Not Reported".
     let sanAgg = {}, nasAgg = {}, sanSysCount = 0, nasSysCount = 0, noSvmConceptCount = 0, noProtoDataCount = 0;
-    targetSAMSystems.forEach(s => {
+    _samUnits.forEach(s => {
       const prof = getSystemProtocolProfile(s);
       if (prof === null) { noSvmConceptCount++; return; }
       if (!prof.hasData) { noProtoDataCount++; return; }
@@ -18999,9 +19016,9 @@ function renderSAMTab() {
     });
     const _samSmCount = (s) => s.snapmirrorCount || s.snapMirrorCount || (s.snapmirror && s.snapmirror.totalCount) || 0;
     const _samHasHA = (s) => s.haConfigured || s.isHAConfigured || (s.snapmirror && s.snapmirror.isHAConfigured);
-    const smSysCount = targetSAMSystems.filter(s => _samSmCount(s) > 0).length;
-    const haSysCount = targetSAMSystems.filter(s => _samHasHA(s)).length;
-    const mcSysCount = targetSAMSystems.filter(s => s.isMetroCluster).length;
+    const smSysCount = _samUnits.filter(s => _samSmCount(s) > 0).length;
+    const haSysCount = _samUnits.filter(s => _samHasHA(s)).length;
+    const mcSysCount = _samUnits.filter(s => s.isMetroCluster).length;
     const _noCoverageNote = (noSvmConceptCount + noProtoDataCount) > 0
       ? `<div style="margin-top: 8px; font-size: 0.72rem; color: var(--text-muted); font-style: italic;">${noSvmConceptCount > 0 ? `${noSvmConceptCount} system(s) have no SVM concept (StorageGRID/E-Series). ` : ''}${noProtoDataCount > 0 ? `${noProtoDataCount} system(s): no LIF/protocol data reported by Active IQ.` : ''}</div>`
       : '';
@@ -19030,8 +19047,8 @@ function renderSAMTab() {
         <h5 style="font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; margin: 0;">Storage-Native Data Protection</h5>
       </div>
       <div style="font-size: 0.8rem; color: var(--text-primary); line-height: 1.5;">
-        <div>SnapMirror: <strong>${smSysCount}/${targetSAMSystems.length}</strong> system${targetSAMSystems.length !== 1 ? 's' : ''}</div>
-        <div>HA Configured: <strong>${haSysCount}/${targetSAMSystems.length}</strong> system${targetSAMSystems.length !== 1 ? 's' : ''}</div>
+        <div>SnapMirror: <strong>${smSysCount}/${_samUnits.length}</strong> system${_samUnits.length !== 1 ? 's' : ''}</div>
+        <div>HA Configured: <strong>${haSysCount}/${_samUnits.length}</strong> system${_samUnits.length !== 1 ? 's' : ''}</div>
         ${mcSysCount > 0 ? `<div>MetroCluster: <strong>${mcSysCount}</strong> system${mcSysCount !== 1 ? 's' : ''}</div>` : ''}
       </div>
     `;
@@ -19840,7 +19857,7 @@ function renderCSMTab() {
     const _mAdoptScore = _mFeat.perSystem.reduce((s, p) => s + p.score, 0);
     const _mAdoptTotal = _mFeat.perSystem.reduce((s, p) => s + p.total, 0);
     const _mCritRisks = targetCSMSystems.reduce((sum, s) => sum + (s.risks || []).filter(r => (r.severity || '').toLowerCase() === 'critical').length, 0);
-    const _mExpiring90 = targetCSMSystems.filter(s => s.contracts && s.contracts.daysRemaining != null && s.contracts.daysRemaining >= 0 && s.contracts.daysRemaining <= 90).length;
+    const _mExpiring90 = _dfUnitReps(targetCSMSystems).filter(s => s.contracts && s.contracts.daysRemaining != null && s.contracts.daysRemaining >= 0 && s.contracts.daysRemaining <= 90).length;
     // Unique CVE count via the same union as computeCostOfInaction() (securityBulletins
     // UNION risks[].cveDetails, deduped by CVE ID) -- this widget used to count only raw
     // securityBulletins matches (even double-counting a bulletin with 2 CVE mentions),
@@ -19850,7 +19867,7 @@ function renderCSMTab() {
     const _mEosaCount = _realRecommendationCount('EOS_AND_PLAT_AND_HW', targetCSMSystems) || 0;
     const _mAllCases = targetCSMSystems.reduce((arr, s) => arr.concat(s.supportCases || []), []);
     const _mCaseHealth = computeSupportCaseHealth({ supportCases: _mAllCases });
-    const _mRefreshCandidates = targetCSMSystems.filter(s => s.lifecycle && s.lifecycle.isNearEos).length;
+    const _mRefreshCandidates = _dfUnitReps(targetCSMSystems).filter(s => s.lifecycle && s.lifecycle.isNearEos).length;
     // Value Insights (Phase 3): reuses computeFleetUptimeSummary() (Phase 1)
     // and computeFleetCapacitySummary()'s savedTB
     // (Phase 2) to regroup this same real, already-computed data under NetApp

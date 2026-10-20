@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.419 (2026-10-20)
+
+### Fixed
+- Systems tab and Customer Success tab: counts of systems, data protection, protocols, end of support and expiring contracts are now per cluster, grid or array, matching the Support Contract Summary.
+
 ## 5.6.418 (2026-10-20)
 
 ### Fixed
