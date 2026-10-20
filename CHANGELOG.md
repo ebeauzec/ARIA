@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.410 (2026-10-20)
+
+### Added
+- Consolidation: the Customer Value Report is folded into the Management Summary, and the Executive Risk Assessment, QBR Pack and Customer Health Report are detail reports available on request, no longer part of Download All.
+
 ## 5.6.409 (2026-10-20)
 
 ### Added

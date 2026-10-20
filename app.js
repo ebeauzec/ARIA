@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.409";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.410";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.410",
+    date: "2026-10-20",
+    title: "Document consolidation",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Consolidation: the Customer Value Report is folded into the Management Summary, and the Executive Risk Assessment, QBR Pack and Customer Health Report are detail reports available on request, no longer part of Download All.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.409",
     date: "2026-10-20",
@@ -39560,7 +39575,7 @@ function generateActionPlan() {
 
       <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">A. Executive Risk Assessment${enrBadge('problemStatements')}</h4>
+          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">A. Executive Risk Assessment <span style="font-size: 0.7rem; font-weight: 400; color: var(--text-secondary);">(detail report, on request)</span>${enrBadge('problemStatements')}</h4>
           <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('PROBLEM_STATEMENTS')">Download Draft</button>
         </div>
         <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">Consolidated risk posture with account team context, operational health scorecard (ASUP/ARP/firmware/contract compliance), and prioritized corrective actions grouped by fix.</p>
@@ -39696,7 +39711,7 @@ function generateActionPlan() {
             <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeck('summary')">Download Summary Deck</button>
           </span>
         </div>
-        <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">The leadership view, and the only pair of files management needs: the position in six areas, what changed in 30 days, what needs attention and what it puts at risk, the decisions requested and the next 90 days. The document is about two pages and the deck about six slides, both written from one model, so they agree with each other and with the working reports.</p>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">The leadership view, and the only pair of files management needs: the position in six areas, what changed in 30 days, what needs attention and what it puts at risk, the decisions requested and the next 90 days. The document is about two pages and the deck about six slides, both written from one model, so they agree with each other and with the working reports. It replaces the Customer Value Report, and the Executive Risk Assessment, QBR Pack and Customer Health Report are now detail reports for the working teams: still available from their own cards, no longer part of Download All.</p>
       </div>
 
       <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
@@ -39733,7 +39748,7 @@ function generateActionPlan() {
 
       <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">K. TAM Quarterly Business Review (QBR) Pack${enrBadge('qbrPack')}</h4>
+          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">K. TAM Quarterly Business Review (QBR) Pack <span style="font-size: 0.7rem; font-weight: 400; color: var(--text-secondary);">(detail report, on request)</span>${enrBadge('qbrPack')}</h4>
           <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('QBR_PACK')">Download QBR Pack</button>
         </div>
         <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">Structured QBR document with account overview, operational health scorecard (A-F grade), sustainability metrics, lifecycle pipeline, AIQ recommendations, and templated action items.</p>
@@ -39760,16 +39775,7 @@ function generateActionPlan() {
 
       <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">N. Customer Value Report</h4>
-          <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('VALUE_REPORT')">Download Report</button>
-        </div>
-        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">Executive summary, value delivered, security and planning, optimisation opportunities, renewals and decisions needed -- as plain text with one heading per slide, to copy into your own template.</p>
-        <textarea style="width: 100%; height: 160px; background: var(--bk-250); border: 1px solid var(--border-color); color: var(--text-primary); font-family: monospace; font-size: 0.8rem; padding: 10px; border-radius: var(--radius-sm); resize: vertical;" readonly>${docs.valueReport}</textarea>
-      </div>
-
-      <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">O. Customer Health &amp; Lifecycle Report</h4>
+          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">O. Customer Health &amp; Lifecycle Report <span style="font-size: 0.7rem; font-weight: 400; color: var(--text-secondary);">(detail report, on request)</span></h4>
           <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('CUSTOMER_REPORT')">Download Report</button>
         </div>
         <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">Customer-facing report: estate, support and lifecycle dates, security, monitoring, capacity, data protection, open cases and next steps. Contains only this customer's data; no internal notes.</p>
@@ -41184,10 +41190,13 @@ ${sepThin}\n`;
 // below, so the two can't silently drift out of sync with each other again
 // (downloadAllDeliverables() previously omitted VALUE_REPORT/CUSTOMER_REPORT,
 // the two deliverables added after it was last touched).
+// Detail reports kept for the working teams and available from their own card, but not part of either Download All: the Management Summary and the team decks
+// cover their management content. (The Customer Value Report is folded into the Management Summary and has no card; downloadDeliverable('VALUE_REPORT') still works.)
+const _DETAIL_ON_REQUEST = ['PROBLEM_STATEMENTS', 'QBR_PACK', 'CUSTOMER_REPORT'];
 const _DELIVERABLE_CATEGORIES = {
   RISK: ['PROBLEM_STATEMENTS', 'TICKET', 'IMPLEMENTATION', 'CONFIGURATION_REVIEW'],
   SALES: ['EMAIL', 'SOLUTION_PROPOSAL', 'SALES_PROPOSAL', 'RISK_REMEDIATION_BRIEF', 'SECURITY_BRIEF', 'SUSTAINABILITY_REPORT'],
-  TAM: ['MANAGEMENT_SUMMARY', 'SUCCESS_PLAN', 'PROGRESS_REPORT', 'QBR_PACK', 'MSP_REPORT', 'HANDOVER_BRIEF', 'VALUE_REPORT', 'CUSTOMER_REPORT'],
+  TAM: ['MANAGEMENT_SUMMARY', 'SUCCESS_PLAN', 'PROGRESS_REPORT', 'QBR_PACK', 'MSP_REPORT', 'HANDOVER_BRIEF', 'CUSTOMER_REPORT'],
 };
 // The monthly call decks (decks.js), downloaded with the documents
 const _DECK_DOWNLOADS = ['summary', 'exec', 'ops', 'security', 'capacity', 'progress'];
@@ -41195,7 +41204,7 @@ const _DECK_DOWNLOADS = ['summary', 'exec', 'ops', 'security', 'capacity', 'prog
 // the StorageGRID assessment (only when the scope has StorageGRID systems) and the As-Built sheet, which comes as an Excel workbook.
 function _allDeliverableJobs() {
   const jobs = [];
-  [..._DELIVERABLE_CATEGORIES.RISK, ..._DELIVERABLE_CATEGORIES.SALES, ..._DELIVERABLE_CATEGORIES.TAM].forEach(t => jobs.push({ fmt: true, run: () => downloadDeliverable(t) }));
+  [..._DELIVERABLE_CATEGORIES.RISK, ..._DELIVERABLE_CATEGORIES.SALES, ..._DELIVERABLE_CATEGORIES.TAM].filter(t => !_DETAIL_ON_REQUEST.includes(t)).forEach(t => jobs.push({ fmt: true, run: () => downloadDeliverable(t) }));
   if (typeof downloadDeck === 'function') _DECK_DOWNLOADS.forEach(k => jobs.push({ fmt: false, run: () => downloadDeck(k) }));
   if (document.getElementById('planTargetSelect')) {
     [1, 2, 3, 4, 5, 6, 7, 8, 12].forEach(n => jobs.push({ fmt: true, run: () => downloadPlanSection(n) }));
@@ -41219,7 +41228,7 @@ function downloadAllDeliverables() {
 // Download just one Deliverables Suite tab's worth (Risk/Sales/TAM).
 function downloadDeliverableCategory(cat) {
   if (!window.__dlFmtOverride) return _askFormat(() => downloadDeliverableCategory(cat), 'Applies to every deliverable in this tab', 6000);
-  const types = _DELIVERABLE_CATEGORIES[cat] || [];
+  const types = (_DELIVERABLE_CATEGORIES[cat] || []).filter(t => !_DETAIL_ON_REQUEST.includes(t));
   let delay = 0;
   const _fmtAll = window.__dlFmtOverride;
   types.forEach(type => {

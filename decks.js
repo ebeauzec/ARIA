@@ -535,8 +535,12 @@ function _dkMgmtModel(systems, scopeTitle) {
   m.verdict = act.length ? `${act.length} of ${m.domains.length} areas need action this month: ${act.map(d => d.name.toLowerCase()).join(', ')}.` + (watch.length ? ` ${watch.length} more to watch.` : '')
     : (watch.length ? `Nothing needs urgent action. ${watch.length} of ${m.domains.length} areas to watch: ${watch.map(d => d.name.toLowerCase()).join(', ')}.` : 'All areas are in good order.');
 
-  // what changed
-  try { const sc = _dfScorecard(_dfTrendScope(systems)); if (sc && sc.rows.length) m.changed = { tally: sc.tally[0], from: sc.wins[0].from, partial: sc.wins[0].partial }; } catch (e) {}
+  // what changed (30, 60 and 90 days)
+  try { const sc = _dfScorecard(_dfTrendScope(systems)); if (sc && sc.rows.length) m.changed = { tally: sc.tally[0], from: sc.wins[0].from, partial: sc.wins[0].partial, windows: sc.wins.map((w, i) => ({ n: w.n, from: w.from, partial: w.partial, t: sc.tally[i] })) }; } catch (e) {}
+  // contracts to settle: lapsed first, then the ones ending within 90 days
+  const dateOf = x => { const r = cf.expired.concat(cf.expiring90).find(q => q.serialNumber === x.serialNumber) || {}; return r.endDate ? _dkDay(r.endDate) : 'date not reported'; };
+  m.renewals = lapsed.slice(0, 5).map(x => ({ name: _unitOf(x).name, state: 'Lapsed', date: dateOf(x) })).concat(exp90.slice(0, Math.max(0, 5 - Math.min(5, lapsed.length))).map(x => ({ name: _unitOf(x).name, state: 'Ends soon', date: dateOf(x) })));
+  m.renewalsMore = Math.max(0, lapsed.length + exp90.length - m.renewals.length);
 
   // what needs attention, in business terms (most serious first)
   if (kevN) m.attention.push({ what: `${pn(kevN, 'vulnerability', 'vulnerabilities')} known to be exploited ${kevN === 1 ? 'is' : 'are'} present on ${pn(kev.systems, 'system')}`, risk: 'Data exposure and ransomware', urgency: 'Now' });
@@ -609,28 +613,39 @@ function compileManagementSummary(systems, scopeTitle) {
   L.push(rule, '2. WHAT CHANGED IN THE LAST 30 DAYS', rule);
   if (m.changed) {
     const t = m.changed.tally;
-    L.push(`Compared with ${m.changed.from}${m.changed.partial ? ' (the history recorded is shorter than 30 days)' : ''}, ${t.better} ${t.better === 1 ? 'measure is' : 'measures are'} better, ${t.unchanged} unchanged and ${t.worse} worse.`);
+    L.push(`Compared with ${m.changed.from}${m.changed.partial ? ' (the history recorded is shorter than 30 days)' : ''}, ${t.better} ${t.better === 1 ? 'measure is' : 'measures are'} better, ${t.unchanged} unchanged and ${t.worse} worse.`, '');
+    L.push('  Period | Better | Unchanged | Worse');
+    m.changed.windows.forEach(w => L.push(`  Last ${w.n} days${w.partial ? ' (shorter history)' : ''} | ${w.t.better} | ${w.t.unchanged} | ${w.t.worse}`));
   } else L.push('The history needed for a comparison is not yet recorded.');
   L.push('');
   L.push(rule, '3. WHAT NEEDS ATTENTION', rule);
   if (m.attention.length) { L.push('  Issue | What it puts at risk | Urgency'); m.attention.forEach(a => L.push(`  ${cell(a.what)} | ${cell(a.risk)} | ${a.urgency}`)); }
   else L.push('Nothing needs attention beyond routine work.');
   L.push('');
+  const sn = n => (m.renewals.length ? n + 1 : n);
+  if (m.renewals.length) {
+    L.push(rule, '4. SUPPORT CONTRACTS TO SETTLE', rule);
+    L.push('  System | Position | Contract end');
+    m.renewals.forEach(r => L.push(`  ${cell(r.name)} | ${r.state} | ${r.date}`));
+    if (m.renewalsMore) L.push(`  and ${m.renewalsMore} more | | `);
+    L.push('');
+  }
   if (m.value.length) {
-    L.push(rule, '4. WHAT THE ENVIRONMENT DELIVERS', rule);
+    L.push(rule, `${sn(3) + 1}. WHAT THE ENVIRONMENT DELIVERS`, rule);
     m.value.forEach(v => L.push(`- ${v.label}: ${v.value} (${v.sub}).`));
     L.push('');
   }
-  L.push(rule, `${m.value.length ? 5 : 4}. DECISIONS REQUESTED`, rule);
+  L.push(rule, `${sn(3) + (m.value.length ? 2 : 1)}. DECISIONS REQUESTED`, rule);
   if (m.decisions.length) { L.push('  Decision | What it secures | Owner | By when'); m.decisions.forEach(d => L.push(`  ${cell(d.what)} | ${cell(d.why)} | ${cell(d.who)} | ${d.when}`)); }
   else L.push('No decision is needed this month.');
   L.push('');
-  L.push(rule, `${m.value.length ? 6 : 5}. THE NEXT 90 DAYS`, rule);
-  L.push('  Period | Actions');
-  [['Next 30 days', m.roadmap.d30], ['31 to 60 days', m.roadmap.d60], ['61 to 90 days', m.roadmap.d90]].forEach(([h, a]) => { if (a.length) L.push(`  ${h} | ${cell(a.join('; '))}`); });
+  L.push(rule, `${sn(3) + (m.value.length ? 3 : 2)}. THE NEXT 90 DAYS`, rule);
+  L.push('  Period | Action | Area');
+  const areaOf = t => /vulnerab|hardening/i.test(t) ? 'Security' : /support contract/i.test(t) ? 'Support' : /capacity/i.test(t) ? 'Capacity' : /ransomware/i.test(t) ? 'Data protection' : /upgrade|replacement|order/i.test(t) ? 'Lifecycle' : /plan|review|measures/i.test(t) ? 'Plan delivery' : 'General';
+  [['Next 30 days', m.roadmap.d30], ['31 to 60 days', m.roadmap.d60], ['61 to 90 days', m.roadmap.d90]].forEach(([h, a]) => a.forEach(x => L.push(`  ${h} | ${cell(x)} | ${areaOf(x)}`)));
   L.push('');
-  L.push(rule, `${m.value.length ? 7 : 6}. WHERE THE DETAIL IS`, rule);
-  L.push('This summary is the only document leadership needs. The working detail (systems, versions, steps and owners) is in the Operations, Security and Capacity reviews that the storage and security teams use.');
+  L.push(rule, `${sn(3) + (m.value.length ? 4 : 3)}. WHERE THE DETAIL IS`, rule);
+  L.push('This summary is the only document leadership needs; it covers what the separate value, executive risk, quarterly review and customer health reports used to carry for management. The working detail (systems, versions, steps and owners) is in the Operations, Security and Capacity reviews and the technical reports that the storage and security teams use.');
   L.push('');
   return L.join('\n');
 }
