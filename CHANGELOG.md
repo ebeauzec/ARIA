@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.407 (2026-10-20)
+
+### Fixed
+- Security Review deck: known exploited vulnerabilities show the name of the vulnerability where it is known, falling back to the advisory title.
+
 ## 5.6.406 (2026-10-20)
 
 ### Fixed
