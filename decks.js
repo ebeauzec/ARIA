@@ -348,9 +348,17 @@ function deckBuild_security(systems, scopeTitle) {
 
   if (kevN) {
     const now = Date.now();
-    _dkSlideBase(spec, { type: 'grid', title: 'Known exploited vulnerabilities', lead: 'Listed by CISA as exploited in the wild, and present on these systems.',
-      head: ['Vulnerability', 'Product', 'Systems', 'Federal due date'], widths: [2.4, 3.9, 1.3, 2.4],
-      rows: kev.rows.slice(0, 6).map(r => { const due = Date.parse(r.due), late = !isNaN(due) && due < now; return { cells: [r.id, _dkClip(r.name || '', 38), String(r.systems.length), r.due ? _dkDay(r.due) : 'not set'], chip: /known/i.test(r.ransomware || '') ? { text: 'Ransomware use', tone: 'bad' } : (late ? { text: 'Past due', tone: 'bad' } : { text: 'Exploited', tone: 'warn' }) }; }),
+    // the NetApp products and releases that carry each one (the CISA "product" is the component, such as a kernel or a web server)
+    const famName = { ontap: 'ONTAP', storagegrid: 'StorageGRID', eseries: 'E-Series' }, bySer = new Map(systems.map(x => [x.serialNumber, x]));
+    const products = r => {
+      const g = new Map();
+      r.systems.forEach(c => { const sys = bySer.get(c.serial), fam = famName[sys ? _platformFamily(sys) : ''] || 'NetApp'; const e = g.get(fam) || new Set(); String(c.release || '').split(' / ').filter(Boolean).forEach(v => e.add(v)); g.set(fam, e); });
+      return [...g.entries()].map(([f, v]) => { const vs = [...v]; return f + (vs.length ? ' ' + vs.slice(0, 2).join(', ') + (vs.length > 2 ? ' +' + (vs.length - 2) : '') : ''); }).join(' · ');
+    };
+    const vname = r => { const e = (typeof _kevCves !== 'undefined' && _kevCves && _kevCves.get(r.id)) || {}; return e.vulnerabilityName || r.name || ''; };
+    _dkSlideBase(spec, { type: 'grid', title: 'Known exploited vulnerabilities', lead: 'Listed by CISA as exploited in the wild, and present on these NetApp systems.',
+      head: ['Vulnerability', 'Name / component', 'NetApp product and release', 'Systems', 'Federal due'], widths: [1.9, 2.9, 2.6, 0.9, 1.6],
+      rows: kev.rows.slice(0, 6).map(r => { const due = Date.parse(r.due), late = !isNaN(due) && due < now; return { cells: [r.id, _dkClip(vname(r), 34), _dkClip(products(r), 34), String(r.systems.length), r.due ? _dkDay(r.due) : 'not set'], chip: /^known$/i.test(String(r.ransomware || '').trim()) ? { text: 'Ransomware use', tone: 'bad' } : (late ? { text: 'Past due', tone: 'bad' } : { text: 'Exploited', tone: 'warn' }) }; }),
       more: Math.max(0, kev.rows.length - 6),
       notes: 'These come first. The fix is the lowest fixed release on the cluster\'s own line; the Security Advisories report lists the release for each system.' });
   }

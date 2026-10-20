@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.406 (2026-10-20)
+
+### Fixed
+- Security Review deck: known exploited vulnerabilities now show the NetApp product and release, and the ransomware flag is read correctly.
+
 ## 5.6.405 (2026-10-20)
 
 ### Added

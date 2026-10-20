@@ -6820,7 +6820,7 @@ class EnrichmentScheduler:
                 'vulnerabilities': [{k: v for k, v in entry.items()
                                      if k in ('cveID', 'vendorProject', 'product',
                                               'dateAdded', 'dueDate', 'requiredAction',
-                                              'knownRansomwareCampaignUse')}
+                                              'knownRansomwareCampaignUse', 'vulnerabilityName')}
                                     for entry in kev_cves.values()],
             }
             KEV_PATH.parent.mkdir(parents=True, exist_ok=True)

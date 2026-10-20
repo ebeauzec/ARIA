@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.405";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.406";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.406",
+    date: "2026-10-20",
+    title: "Security deck vulnerability table",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Security Review deck: known exploited vulnerabilities now show the NetApp product and release, and the ransomware flag is read correctly.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.405",
     date: "2026-10-20",
