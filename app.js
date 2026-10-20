@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.424";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.425";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.425",
+    date: "2026-10-20",
+    title: "Less repeated sections",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Documents: the grid and platform sections are written in full in one report each; the other reports carry a short summary with the most widespread findings and a pointer to it.",
+          "Risk & Remediation Brief: the same grid finding across several grids is one entry with the grids listed under it.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.424",
     date: "2026-10-20",
@@ -23526,7 +23542,7 @@ function applyStorageGridRisks(systems) {
       const rec = _dfSgRec(f.title);
       const id = 'sg-' + g.system.serialNumber + '-' + String(f.title).toLowerCase().replace(/[^a-z0-9]+/g, '-');
       if (sys.risks.some(r => r.id === id)) return;
-      sys.risks.push({ id, severity: f.severity, category: 'StorageGRID', description: `${g.gridName}: ${f.title}. ${f.detail}`, shortName: f.title,
+      sys.risks.push({ id, severity: f.severity, category: 'StorageGRID', description: `${g.gridName}: ${f.title}. ${f.detail}`, shortName: f.title, sgTitle: f.title,
         recommendation: rec.recommendation || 'Review the grid in Grid Manager.', advisoryUrl: 'https://docs.netapp.com/us-en/storagegrid/', cveDetails: [], ariaGenerated: true,
         remediationPlan: { cause: f.detail, impact: f.title, steps: (rec.steps || []).map((x, i) => `${i + 1}. ${x}`), options: [], thirdParty: '' } });
       added++;
@@ -23712,10 +23728,18 @@ function _dfStorageGridSummaryLine(v) {
   const hi = v.findings.filter(f => f.severity === 'high').length, md = v.findings.filter(f => f.severity === 'medium').length;
   return `${_dfPlural(v.grids.length, 'StorageGRID grid')} across ${_dfPlural(v.totals.sites, 'site')} and ${_dfPlural(v.totals.nodes, 'node')}; ${_dfPlural(v.totals.tenants, 'tenant')} with ${_dfPlural(v.totals.buckets, 'bucket')}; ${_dfPlural(v.totals.rules, 'ILM rule')}. ${hi} high and ${md} medium finding${md !== 1 ? 's' : ''}`;
 }
+// A section whose full detail lives in one other document: the summary line, the most widespread findings, and a pointer.
+function _dfSummaryWithPointer(line, items, unitWord, pointer) {
+  const by = new Map(); items.forEach(it => { const k = it.sev + '|' + it.title; const e = by.get(k) || { sev: it.sev, title: it.title, units: new Set() }; e.units.add(it.unit); by.set(k, e); });
+  const rank = { high: 0, medium: 1 };
+  const top = [...by.values()].sort((a, b) => ((rank[a.sev] ?? 2) - (rank[b.sev] ?? 2)) || (b.units.size - a.units.size) || a.title.localeCompare(b.title)).slice(0, 4);
+  return `  ${line}\n` + (top.length ? `\n  Most widespread findings:\n` + top.map(e => `  - [${String(e.sev).toUpperCase()}] ${e.title} (${e.units.size} ${unitWord}${e.units.size !== 1 ? 's' : ''})`).join('\n') + '\n' : '') + `\n  ${pointer}\n`;
+}
 // Full plain-text section body (tables via _dfTable so it parses as real tables in Word exports).
 function _dfStorageGridText(v, opts) {
   if (!v || !v.grids.length) return '';
   opts = opts || {}; const lim = opts.nodeLimit || 25;   // a document lists a section's detail up to this many rows; the complete list is in the StorageGRID tab
+  if (opts.summaryIn) return _dfSummaryWithPointer(`${_dfStorageGridSummaryLine(v)}.`, v.findings.filter(f => f.severity !== 'info').map(f => ({ sev: f.severity, title: f.title, unit: f.grid })), 'grid', `The grid inventory, node roster, site capacity, findings and recommendations are in ${opts.summaryIn}.`);
   let o = `  ${_dfStorageGridSummaryLine(v)}.\n\n  Grid Inventory\n` +
     _dfTable(['Grid', 'Customer', 'Version', 'Sites', 'Nodes', 'Tenants', 'Buckets', 'ILM Rules', 'Used %', 'Support Ends'],
       v.grids.map(g => [g.gridName, g.customerName || '—', g.version || '—', g.sites.length || '—', g.nodeTotal ? g.nodeTotal + (g.nodesNoDetail ? ` (${g.nodes.length} with detail)` : '') : '—', g.tenants.length, g.buckets.length, g.rules.length, g.cap && g.cap.usedPct != null ? g.cap.usedPct : '—', g.supportEnd || '—'])) + '\n';
@@ -23875,6 +23899,7 @@ function _dfPlatformInsightsSummaryLine(v) {
 function _dfPlatformInsightsText(v, which, opts) {
   if (!v || !v.withExtras) return '';
   which = which || ['energy', 'drives', 'history', 'headroom', 'files', 'adapters', 'ci', 'talking', 'findings']; opts = opts || {}; const lim = Infinity;
+  if (opts.summaryIn) return _dfSummaryWithPointer(`${_dfPlatformInsightsSummaryLine(v)}.`, v.findings.filter(f => f.severity !== 'info').map(f => ({ sev: f.severity, title: f.title, unit: String(f.system).replace(/\s*\([^)]*\)\s*$/, '') })), 'system', `The platform findings, drive inventory and firmware, upgrade history and hardware headroom are in ${opts.summaryIn}.`);
   const more = (n, w) => n > lim ? `\n  +${n - lim} more ${w}; the complete list is in the Platform Insights tab of the Action Planner` : '';
   let o = `  ${_dfPlatformInsightsSummaryLine(v)}.\n`;
   if (which.includes('energy') && v.splitRows && v.splitRows.length) {
@@ -27894,8 +27919,8 @@ function _dfNonCveFindings(systems) {
   const rank = { critical: 0, high: 1, medium: 2, low: 3, best_practice: 4, info: 5 }, groups = new Map();
   (systems || []).forEach(s => (s.risks || []).forEach(r => {
     if (_spIsCve(r)) return;
-    const sev = String(r.severity || 'info').toLowerCase(), key = sev + '|' + (r.category || '') + '|' + (r.description || '');
-    let g = groups.get(key); if (!g) { g = { sev, cat: r.category || 'General', desc: String(r.description || '').replace(/\s+/g, ' ').trim(), fix: r.recommendation || '', systems: new Set(), pairs: [] }; groups.set(key, g); }
+    const sev = String(r.severity || 'info').toLowerCase(), sgT = r.sgTitle ? String(r.sgTitle) : '', key = sev + '|' + (r.category || '') + '|' + (sgT || r.description || '');   // a grid finding is one issue across grids (its detail is per grid)
+    let g = groups.get(key); if (!g) { g = { sev, cat: r.category || 'General', desc: sgT || String(r.description || '').replace(/\s+/g, ' ').trim(), fix: r.recommendation || '', systems: new Set(), pairs: [] }; groups.set(key, g); }
     { const lb = _dfLbl(s, r); if (!g.systems.has(lb)) g.pairs.push({ sys: s, r }); g.systems.add(lb); }   // once per cluster, grid or array
     if (!g.fix && r.recommendation) g.fix = r.recommendation;
   }));
@@ -30199,10 +30224,10 @@ ${(() => { const t = _dfSwitchInventoryText(targetSystems, { limit: 30 }); if (!
 ${t}`; })()}
 ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) return ''; return `
 * STORAGEGRID GRID TOPOLOGY, TENANTS & ILM:
-${_dfStorageGridText(v)}`; })()}
+${_dfStorageGridText(v, { summaryIn: 'the Risk & Remediation Brief' })}`; })()}
 ${(() => { const v = _dfPlatformInsights(targetSystems); if (!v.withExtras) return ''; return `
 * PLATFORM INSIGHTS (Power, Drives, Upgrade History, Headroom):
-${_dfPlatformInsightsText(v, null, { limit: 10 })}`; })()}
+${_dfPlatformInsightsText(v, null, { limit: 10, summaryIn: 'the Account Handover and Transition Brief' })}`; })()}
 
 ${compileSvmLifSummaryText(targetSystems)}
 
@@ -31185,7 +31210,7 @@ ${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount ==
 ${compilePerformanceText(targetSystems)}--------------------------------------------------------------------------------
 ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) return ''; return `7a. STORAGEGRID OBJECT STORAGE [RISK EXPOSURE]
 --------------------------------------------------------------------------------
-${_dfStorageGridText(v, { nodeLimit: 20 })}
+${_dfStorageGridText(v, { nodeLimit: 20, summaryIn: 'the Risk & Remediation Brief' })}
 --------------------------------------------------------------------------------
 `; })()}8. SVM & NETWORK HEALTH [RISK EXPOSURE]
 --------------------------------------------------------------------------------
@@ -31471,7 +31496,7 @@ ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) ret
 ${_dfStorageGridText(v, { nodeLimit: 12 })}
 `; })()}${(() => { const v = _dfPlatformInsights(targetSystems); if (!v.withExtras) return ''; return `  PLATFORM RISK (Drives, Headroom, Upgrade Cadence)
   ────────────────────────────────────────────────────────────────────────
-${_dfPlatformInsightsText(v, ['drives', 'headroom', 'findings'], { limit: 10 })}
+${_dfPlatformInsightsText(v, ['drives', 'headroom', 'findings'], { limit: 10, summaryIn: 'the Account Handover and Transition Brief' })}
 `; })()}  PRIMARY CONTACT
   ─────────────────────────────────────────────────────────────────────────────
     Primary Contact:          ${primContact}
@@ -31781,7 +31806,7 @@ ${t}----------------------------------------------------------------------------
 `; })()}
 ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) return ''; return `7c. STORAGEGRID GRIDS (Topology, Tenants, ILM)
 --------------------------------------------------------------------------------
-${_dfStorageGridText(v)}
+${_dfStorageGridText(v, { summaryIn: 'the Risk & Remediation Brief' })}
 --------------------------------------------------------------------------------
 `; })()}${(() => { const v = _dfPlatformInsights(targetSystems); if (!v.withExtras) return ''; return `7d. PLATFORM INSIGHTS (Upgrade History, Drives, Headroom)
 --------------------------------------------------------------------------------
@@ -32070,10 +32095,10 @@ ${t}  ────────────────────────�
 `; })()}
 ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) return ''; return `  6a. STORAGEGRID DATA PROTECTION & IMMUTABILITY
   ────────────────────────────────────────────────────────────────────────
-${_dfStorageGridText(v, { nodeLimit: 12 })}
+${_dfStorageGridText(v, { nodeLimit: 12, summaryIn: 'the Risk & Remediation Brief' })}
 `; })()}${(() => { const v = _dfPlatformInsights(targetSystems); if (!v.withExtras || (!v.fileRows.length && !v.findings.length)) return ''; return `  6b. PLATFORM CURRENCY (Drive Firmware, ARP/AI and Timezone Files, Upgrade Cadence)
   ────────────────────────────────────────────────────────────────────────
-${_dfPlatformInsightsText(v, ['files', 'history', 'findings'], { limit: 10 })}
+${_dfPlatformInsightsText(v, ['files', 'history', 'findings'], { limit: 10, summaryIn: 'the Account Handover and Transition Brief' })}
 `; })()}  7. SECURITY ACTIONS
   ────────────────────────────────────────────────────────────────────────────
 ${(() => {
@@ -34065,10 +34090,10 @@ ${(() => { const t = _dfSystemIssueRankingText(targetSystems); if (!t) return ''
 ${t}
 `; })()}
 ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) return ''; return `STORAGEGRID GRID RISK (Topology, Data Protection, Tenants)
-${_dfStorageGridText(v)}
+${_dfStorageGridText(v, { summaryIn: 'the Risk & Remediation Brief' })}
 `; })()}
 ${(() => { const v = _dfPlatformInsights(targetSystems); if (!v.withExtras) return ''; return `PLATFORM RISK (Drive Firmware/End of Support, Capacity Headroom, Upgrade Cadence)
-${_dfPlatformInsightsText(v, ['headroom', 'findings'], { limit: 12 })}
+${_dfPlatformInsightsText(v, ['headroom', 'findings'], { limit: 12, summaryIn: 'the Account Handover and Transition Brief' })}
 `; })()}
 
 ${imtFindings.length > 0 ? `INTEROPERABILITY VALIDATION (IMT)

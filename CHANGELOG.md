@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.425 (2026-10-20)
+
+### Fixed
+- Documents: the grid and platform sections are written in full in one report each; the other reports carry a short summary with the most widespread findings and a pointer to it.
+- Risk & Remediation Brief: the same grid finding across several grids is one entry with the grids listed under it.
+
 ## 5.6.424 (2026-10-20)
 
 ### Fixed

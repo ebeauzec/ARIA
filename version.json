@@ -1,8 +1,8 @@
 {
-  "version": "5.6.424",
+  "version": "5.6.425",
   "major": 5,
   "minor": 6,
-  "patch": 424,
+  "patch": 425,
   "date": "2026-10-20",
-  "notes": "Repeated report text written once."
+  "notes": "Grid and platform sections in one report, summaries elsewhere; grouped grid findings"
 }
