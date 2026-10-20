@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.417";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.418";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.418",
+    date: "2026-10-20",
+    title: "Support contract summary counts",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Support Contract Summary: counted once per cluster, grid or array and classified like the documents, so expired contracts are no longer shown as active.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.417",
     date: "2026-10-20",
@@ -18864,12 +18879,10 @@ function renderSAMTab() {
     `;
 
     // 1. Contract aggregate
-    let activeCount = 0, warningCount = 0, criticalCount = 0;
-    targetSAMSystems.forEach(s => {
-      if (s.contracts.status === "critical") criticalCount++;
-      else if (s.contracts.status === "warning") warningCount++;
-      else activeCount++;
-    });
+    // One count per cluster, grid or array (a node of a pair or a grid is not a contract of its own), classified as the documents and decks classify them.
+    // The status words in the data are "expired", "warning", "normal" and "unknown"; the card used to test for "critical", so it never saw an expired contract.
+    const _cf = _dfContractFacts(_dfUnitReps(targetSAMSystems));
+    const criticalCount = _cf.expired.length, warningCount = _cf.expiring90.length, unknownCount = _cf.unknown.length, activeCount = _cf.active.length - _cf.expiring90.length;
     let cBadge = `<span class="badge normal">Active</span>`;
     let cColor = "var(--text-primary)";
     if (criticalCount > 0) {
@@ -18890,7 +18903,7 @@ function renderSAMTab() {
       <div style="font-size: 0.8rem; color: var(--text-muted); display: flex; gap: 8px;">
         <span style="color: var(--status-normal);">Active: ${activeCount}</span> | 
         <span style="color: var(--status-warning);">Expiring: ${warningCount}</span> | 
-        <span style="color: var(--status-critical);">Expired: ${criticalCount}</span>
+        <span style="color: var(--status-critical);">Expired: ${criticalCount}</span>${unknownCount ? ` | <span style="color: var(--text-muted);" title="Active IQ reports no contract end date or status for these">Not reported: ${unknownCount}</span>` : ''}
       </div>
     `;
 
@@ -19254,7 +19267,7 @@ function renderSAMTab() {
   // Contract details
   let contractBadge = `<span class="badge normal">Active</span>`;
   let expiryColor = "var(--text-primary)";
-  if (sys.contracts.status === "critical") {
+  if (sys.contracts.status === "critical" || sys.contracts.status === "expired") {
     contractBadge = `<span class="badge critical">Expired</span>`;
     expiryColor = "var(--status-critical)";
   } else if (sys.contracts.status === "warning") {

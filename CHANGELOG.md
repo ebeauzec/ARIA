@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.418 (2026-10-20)
+
+### Fixed
+- Support Contract Summary: counted once per cluster, grid or array and classified like the documents, so expired contracts are no longer shown as active.
+
 ## 5.6.417 (2026-10-20)
 
 ### Added
