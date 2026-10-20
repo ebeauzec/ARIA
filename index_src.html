@@ -42,11 +42,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- CSS Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=5.6.415-1">
+  <link rel="stylesheet" href="styles.css?v=5.6.416-1">
   
   <!-- Load Chart.js locally -->
-  <script src="chart.js?v=5.6.415-1"></script>
-  <script src="pptxgen.bundle.js?v=5.6.415-1"></script>
+  <script src="chart.js?v=5.6.416-1"></script>
+  <script src="pptxgen.bundle.js?v=5.6.416-1"></script>
 <script>
   /* theme: 'dark' (default), 'light' or 'system'; applied before the page paints */
   (function () { var m = 'dark'; try { m = localStorage.getItem('aria_theme') || 'dark'; } catch (e) {}
@@ -1312,6 +1312,13 @@
             </div>
             <div id="refUpdaterSummary" style="color:var(--text-secondary); margin-top:6px;">Loading…</div>
             <div id="refUpdaterQueue" style="margin-top:8px;"></div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; padding-top:8px; border-top:1px solid var(--wa-50);">
+              <span style="font-weight:600;">Reference update file</span>
+              <button class="action-btn secondary" style="font-size:0.72rem; padding:4px 10px;" onclick="exportReferencePack()" id="refPackExportBtn" title="One file with everything this ARIA holds that does not come from Active IQ: enrichment results, reference tables, rules, procedures and the reference library">Export</button>
+              <button class="action-btn secondary" style="font-size:0.72rem; padding:4px 10px;" onclick="document.getElementById('refPackFile').click()">Import…</button>
+              <input type="file" id="refPackFile" accept=".zip" style="display:none" onchange="importReferencePack(this)">
+              <span id="refPackInfo" style="color:var(--text-muted);"></span>
+            </div>
             <details id="refTablesDetails" style="margin-top:8px;"><summary style="cursor:pointer; color:var(--text-muted);">Curated reference tables (<span id="refTablesCount"></span>)</summary><div id="refTablesList" style="margin-top:6px;"></div></details>
           </div>
           <div id="upkeepPanel" style="border:1px solid var(--border-color); border-radius:8px; padding:10px 12px; margin-bottom:14px; font-size:0.76rem;">
@@ -1711,10 +1718,10 @@
   <input type="file" id="importFileInput" style="display: none;" accept=".json" onchange="handleJSONImport(event)">
 
   <!-- Javascript File -->
-  <script src="aria-api.js?v=5.6.415-1"></script>
-  <script src="data/reference_library.js?v=5.6.415-1"></script>
-  <script src="app.js?v=5.6.415-1" onerror="alert('❌ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
-  <script src="decks.js?v=5.6.415-1"></script>
+  <script src="aria-api.js?v=5.6.416-1"></script>
+  <script src="data/reference_library.js?v=5.6.416-1"></script>
+  <script src="app.js?v=5.6.416-1" onerror="alert('❌ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
+  <script src="decks.js?v=5.6.416-1"></script>
   <script>
     // Verify app.js parsed OK — if APP_VERSION is undefined, the file had a parse error
     if (typeof APP_VERSION === 'undefined') {

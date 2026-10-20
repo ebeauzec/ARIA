@@ -11540,6 +11540,33 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 n = int(self.headers.get('Content-Length') or 0)
                 body = json.loads(self.rfile.read(n) or b'{}')
                 self._send_json(200, {'ok': True, 'closed': _lu.ack(str(SCRIPT_DIR / 'data'), [str(i) for i in (body.get('ids') or [])], str(body.get('note') or '')[:200])})
+            elif method == 'GET' and route == '/api/library/pack/export':
+                if (getattr(self, '_user', None) or {}).get('role') != 'admin':
+                    self._send_json(403, {'error': 'Administrators only'}); return
+                import reference_pack as _rp
+                try:
+                    data = _rp.build(str(SCRIPT_DIR))
+                except _rp.PackError as e:
+                    self._send_json(409, {'error': str(e)}); return
+                self._send_bytes(200, data, 'application/zip', [('Content-Disposition', 'attachment; filename="ARIA-reference-update-%s.zip"' % time.strftime('%Y-%m-%d'))])
+            elif method == 'POST' and route == '/api/library/pack/import':
+                if (getattr(self, '_user', None) or {}).get('role') != 'admin':
+                    self._send_json(403, {'error': 'Administrators only'}); return
+                import reference_pack as _rp
+                n = int(self.headers.get('Content-Length') or 0)
+                if n <= 0 or n > 300 * 1024 * 1024:
+                    self._send_json(413, {'error': 'The file is empty or larger than 300 MB'}); return
+                raw = self.rfile.read(n)
+                try:
+                    if (q.get('dryRun') or ['0'])[0] == '1':
+                        self._send_json(200, dict(_rp.inspect(str(SCRIPT_DIR), raw), ok=True, dryRun=True))
+                    else:
+                        self._send_json(200, dict(_rp.apply(str(SCRIPT_DIR), raw, force=(q.get('force') or ['0'])[0] == '1'), ok=True))
+                except _rp.PackError as e:
+                    self._send_json(400, {'ok': False, 'error': str(e)})
+            elif method == 'GET' and route == '/api/library/pack/status':
+                import reference_pack as _rp
+                self._send_json(200, {'ok': True, 'last': _rp._last_import(str(SCRIPT_DIR)), 'canExport': bool(os.path.exists(str(SCRIPT_DIR / 'tools' / 'guard_sensitive.py')))})
             elif method == 'POST' and route == '/api/library/refresh':
                 if not _enrichment_scheduler:
                     self._send_json(503, {'error': 'Scanner is not running'}); return

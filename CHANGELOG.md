@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.416 (2026-10-20)
+
+### Added
+- Reference update file: export everything ARIA holds that does not come from Active IQ as one file, and import it on another ARIA, from Settings > Data & Sync.
+
 ## 5.6.415 (2026-10-20)
 
 ### Added

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.415",
+  "version": "5.6.416",
   "major": 5,
   "minor": 6,
-  "patch": 415,
+  "patch": 416,
   "date": "2026-10-20",
-  "notes": "Reference data refreshed."
+  "notes": "Export and import of reference and enrichment data."
 }

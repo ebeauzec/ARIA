@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.415";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.416";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.416",
+    date: "2026-10-20",
+    title: "Reference update file",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference update file: export everything ARIA holds that does not come from Active IQ as one file, and import it on another ARIA, from Settings > Data & Sync.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.415",
     date: "2026-10-20",
@@ -44551,6 +44566,42 @@ async function loadReferenceStatus() {
     const info = document.getElementById('libraryPathInfo'); if (info) info.textContent = lib.found ? `Using ${lib.path} (${lib.source}).` : 'Not found.';
   } catch (e) { tbl.textContent = 'Could not load reference status: ' + e.message; }
 }
+// Reference update file: everything held here that does not come from Active IQ, as one file (tools/reference_pack.py), to import on another ARIA.
+async function exportReferencePack() {
+  const btn = document.getElementById('refPackExportBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Preparing…'; }
+  try {
+    const r = await fetch('/api/library/pack/export', { cache: 'no-store' });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || ('HTTP ' + r.status)); }
+    const blob = await r.blob(), name = ((r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/) || [])[1] || 'ARIA-reference-update.zip';
+    _dlBlob(name, blob); showToast('Reference update file ready (' + (blob.size / 1048576).toFixed(1) + ' MB).', 'success');
+  } catch (e) { alert('The reference update file could not be made.\n\n' + e.message); }
+  if (btn) { btn.disabled = false; btn.textContent = 'Export'; }
+}
+async function importReferencePack(input) {
+  const f = input && input.files && input.files[0]; if (!f) return;
+  input.value = '';
+  const post = async q => { const r = await fetch('/api/library/pack/import' + q, { method: 'POST', body: f }); return { ok: r.ok, d: await r.json().catch(() => ({})) }; };
+  try {
+    const a = await post('?dryRun=1');
+    if (!a.ok) throw new Error(a.d.error || 'The file could not be read');
+    const i = a.d;
+    if (!i.changed && !i.new) { showToast('This reference update is already in place; nothing to import.', 'success'); return; }
+    const older = i.older ? `\n\nThis file (${i.created}) is OLDER than the last one imported (${i.lastImported}).` : '';
+    if (!confirm(`Import the reference update made ${i.created} (ARIA ${i.ariaVersion || '?'})?\n\n${i.changed} file(s) will be replaced, ${i.new} added, ${i.same} are already the same. What is replaced is copied to data/reference_backup first.${older}`)) return;
+    const b = await post(i.older ? '?force=1' : '');
+    if (!b.ok) throw new Error(b.d.error || 'The import failed');
+    showToast(`Imported: ${b.d.applied} file(s) updated. Reload the page to use them.`, 'success');
+    loadLibraryUpdater(); loadReferencePackInfo();
+  } catch (e) { alert('The reference update was not imported.\n\n' + e.message); }
+}
+async function loadReferencePackInfo() {
+  const el = document.getElementById('refPackInfo'); if (!el) return;
+  try {
+    const d = await (await fetch('/api/library/pack/status', { cache: 'no-store' })).json(), l = d.last || {};
+    el.textContent = l.at ? `Last import ${l.at.slice(0, 10)} (file made ${String(l.created || '').slice(0, 10)}, ${l.applied} file(s) updated).` : 'Nothing imported yet.';
+    const ex = document.getElementById('refPackExportBtn'); if (ex && d.canExport === false) { ex.disabled = true; ex.title = 'Export is made on the development machine, where the sensitive-data guard is present.'; }
+  } catch (e) { /* the panel works without the line */ }
+}
 // The reference updater (tools/library_updater.py): sweeps the pages the library is built from, checks what is new against ARIA's data, keeps a review queue.
 async function loadLibraryUpdater() {
   const sum = document.getElementById('refUpdaterSummary'); if (!sum) return;
@@ -44561,6 +44612,7 @@ async function loadLibraryUpdater() {
     const ev = (d.events || []).filter(e => e.kind === 'new-version').map(e => `${_esc(e.product)} ${_esc(e.was)} → ${_esc(e.now)}`);
     sum.innerHTML = d.enabled === false ? 'The reference updater is switched off (libraryUpdateEnabled in aiq_config.json).'
       : `Last sweep ${_esc(ago(d.lastRun))}: ${d.checked || 0} page${d.checked === 1 ? '' : 's'} read of ${d.sources || '?'} sources (${d.pagesKnown || 0} known so far; ${d.neverChecked || 0} not read yet), ${d.changedPages || 0} changed${d.baselined ? `, ${d.baselined} read for the first time` : ''}, ${(d.unreachable || []).length} not readable.` + (ev.length ? ` <b>Newer releases seen:</b> ${ev.join('; ')}.` : '') + (d.library && d.library.autoMarkedHarvested ? ' The library changelog was read and needs nothing.' : '') + ` Each sweep reads the key pages plus the stalest sources, one request a second; it runs by itself every day.`;
+    loadReferencePackInfo();
     const q = d.queue || [];
     document.getElementById('refUpdaterQueue').innerHTML = q.length ? `<div style="font-weight:600; margin-bottom:4px;">${q.length} item${q.length === 1 ? '' : 's'} for a person to review</div>` + q.map(i => `<div style="padding:6px 0; border-top:1px solid var(--wa-50);"><div><b>${_esc(i.title)}</b> <span style="color:var(--text-muted);">(${_esc(i.kind)}${i.category ? ', ' + _esc(i.category) : ''}, ${_esc(i.firstSeen || '')})</span></div><div style="color:var(--text-secondary);">${_esc(i.detail || '')}</div>`
       + `<div style="margin-top:3px;">${i.url ? `<a href="${_esc(i.url)}" target="_blank" rel="noopener">source page</a> · ` : ''}${(i.stubs || []).length ? `<a href="#" data-id="${_esc(i.id)}" onclick="copyLibraryStub(this.dataset.id);return false;">copy rule stub${i.stubs.length > 1 ? 's' : ''}</a> · ` : ''}<a href="#" data-id="${_esc(i.id)}" onclick="ackLibraryItem(this.dataset.id);return false;">done, close it</a></div></div>`).join('') : '<div style="color:var(--text-muted);">Nothing waits for review.</div>';
