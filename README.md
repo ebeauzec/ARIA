@@ -52,7 +52,7 @@ Everything below applies to both: a TAM scoping a report to one customer and an 
 | Gap in Active IQ | What the Advisor Dashboard does |
 |---|---|
 | **One customer at a time** — you must manually switch contexts and re-filter for every account | **Cross-customer fleet view** — all customers, all systems in a single pane. Filter to any customer in one click |
-| **No deliverable generation** — you take screenshots or copy/paste into documents | **15 ready-to-share deliverables** — QBR Pack, Technical Account Plan, MSP Report, Handover Brief, CLI Runbook, MEDDPICC Brief, Security Brief, Sustainability Report, Solution Proposals, Implementation Plans, Sales Proposals, Customer Comms, and Change Tickets — generated in seconds, each enriched with fleet-relevant KB references |
+| **No deliverable generation** — you take screenshots or copy/paste into documents | **15 ready-to-share deliverables** — QBR Pack, TAM Success Plan, MSP Report, Handover Brief, CLI Runbook, MEDDPICC Brief, Security Brief, Sustainability Report, Solution Proposals, Implementation Plans, Sales Proposals, Customer Comms, and Change Tickets — generated in seconds, each enriched with fleet-relevant KB references |
 | **No upgrade path calculator** — AIQ shows your current version; you have to figure out the hop sequence yourself | **Automatic hop-by-hop upgrade paths** — direct paths where available; multi-hop sequences with intermediate versions and per-version notes for ONTAP, StorageGRID, E-Series (SANtricity), and all live API platforms |
 | **CVE matching is generic** — you see advisories but must manually check which of your systems are actually affected | **Per-system CVE cross-referencing** — every system's ONTAP version is tested against **tracked CVEs** (from MITRE, NVD, CISA KEV, NetApp PSIRT, GitHub) with CVSS scores, affected ranges, fix versions, and exact CLI remediation steps. Includes 2 CISA KEV-confirmed actively exploited entries. |
 | **Capacity trend is per-system** — no fleet-wide growth rate or cross-customer runway view | **Fleet-wide capacity projection** — 6-month historical trend, growth rate in GB/day, per-node breakdown, and runway estimate per node |
@@ -330,7 +330,7 @@ In a single sync, the tool harvests your complete fleet telemetry from the Activ
 2. Read the findings and recommendations (above the tenants table): nodes not reporting AutoSupport, single admin or gateway node, single-site grid, single-copy or default-only ILM rules, buckets without versioning or S3 Object Lock, mixed node software versions, capacity, and support term.
 3. Review the **ILM rules** (placements, storage pools, ingest behaviour, copy counts / erasure-coding scheme, time periods in days), **tenants and buckets**, and per-site capacity.
 4. Click **Download Word** for the full **StorageGRID Assessment Report** (executive summary, prioritised findings and recommended actions, per-grid node roster, ILM rules, tenants and buckets).
-5. The same data feeds the Technical Account Plan, QBR, Executive Risk Assessment, Handover, MSP, Risk & Remediation, Security Brief and Customer Health deliverables, and StorageGRID findings are injected into the risk engine so they appear in Technical Risks and the Remediation Tracker.
+5. The same data feeds the TAM Success Plan, QBR, Executive Risk Assessment, Handover, MSP, Risk & Remediation, Security Brief and Customer Health deliverables, and StorageGRID findings are injected into the risk engine so they appear in Technical Risks and the Remediation Tracker.
 
 **Output:** A grid-accurate inventory and a prioritised, recommendation-backed assessment, as a screen view and a formatted Word document.
 
@@ -537,7 +537,7 @@ Click **Action Planner** in the sidebar, then **Generate**. Every section is bui
 | **Guidelines** | ITIL change control tiers — Non-Disruptive / Disruptive but Data-Safe / Destructive — with pre/post actions |
 | **★ Risk & Remediation** | Deliverables A-C: Executive Risk Assessment, ITIL Change Control & Dispatch Tickets, CLI Runbooks & Upgrade Execution Plans — with its own scoped "Download All" |
 | **★ Customer & Sales** | Deliverables D-I: Customer Advisory & QBR Communications, Technical Solution & Architecture Proposals, Sales Refresh & Renewal Proposals, Risk & Remediation Brief, Security Posture Executive Brief, Sustainability & ESG Report — with its own scoped "Download All" |
-| **★ TAM / MSP** | Deliverables J-O: Technical Account Plan, TAM QBR Pack, MSP Service Delivery Report, Account Handover & Transition Brief, Customer Value Report, Customer Health & Lifecycle Report — with its own scoped "Download All" |
+| **★ TAM / MSP** | Deliverables J-O: TAM Success & Posture Optimization Plan, TAM QBR Pack, MSP Service Delivery Report, Account Handover & Transition Brief, Customer Value Report, Customer Health & Lifecycle Report — with its own scoped "Download All" |
 | **★ As-Built Document** | Complete as-built configuration document — every parameter needed to audit or rebuild each system from scratch. Downloadable as TXT/MD/DOCX like every other deliverable, plus a dedicated **Export Excel** button producing a 4-sheet workbook (Systems, Shelves, SVMs & LIFs, Risks) for scopes large enough to want filtering/sorting/pivoting instead of reading top to bottom |
 
 **StorageGRID, Platform Insights and Success Plans:**
@@ -575,7 +575,7 @@ All deliverables are generated in the browser from your local data. Nothing is u
 | **G** | **Risk & Remediation Brief** | TAM / Sales / Exec | Metrics, ownership, feature adoption, efficiency, network health, contracts, risk exposure, modernization outlook; StorageGRID and Platform Insights sections |
 | **H** | **Security Posture Executive Brief** | CISO / Security | CVE remediation matrix (real CVE ids, one inventory across all documents), ARP coverage, feature gaps; StorageGRID and Platform Insights sections |
 | **I** | **Sustainability & ESG Report** | Exec / ESG | Active IQ sustainability score (per-system average, never the account-wide figure), data reduction impact, optimization roadmap. No power/CO2 estimates; Platform Insights (power and heat) section |
-| **J** | **Technical Account Plan** | TAM | Phased roadmap, ITIL governance guidelines, KB enrichment by category; StorageGRID and Platform Insights sections |
+| **J** | **TAM Success & Posture Optimization Plan** | TAM | Phased roadmap, ITIL governance guidelines, KB enrichment by category; StorageGRID and Platform Insights sections |
 | **K** | **TAM Quarterly Business Review (QBR) Pack** | TAM / Exec | KPI scorecard, risk posture, lifecycle & renewal pipeline, data protection, capacity forecast, Active IQ recommendations, action items; StorageGRID and Platform Insights sections |
 | **L** | **MSP Service Delivery Report** | MSP / Storage Ops Reporting | SLA compliance matrix, incident management, contract portfolio, capacity and efficiency; StorageGRID and Platform Insights sections |
 | **M** | **Account Handover & Transition Brief** | TAM Transitions | Environment inventory, personnel, risk posture, contract status, recent activity, talking points (internal); StorageGRID and Platform Insights sections |

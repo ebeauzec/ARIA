@@ -58,7 +58,7 @@ const APP_CHANGELOG = [
         label: "Fixed",
         color: "#22c55e",
         items: [
-          "The document formerly called the Customer Success Plan is now the Technical Account Plan (title, file name, card and button); the Success Plans tab and the Success Plan Progress report keep their names, as they are the plans held in Active IQ.",
+          "The title and headings of the TAM plan document read Technical Account Plan, not Customer Success Plan; the Success Plans tab and the Success Plan Progress report keep their names, as they are the plans held in Active IQ.",
         ],
       },
     ],
@@ -40337,8 +40337,8 @@ function generateActionPlan() {
 
       <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">J. Technical Account Plan${enrBadge('customerSuccessPlan')}</h4>
-          <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('SUCCESS_PLAN')">Download Technical Account Plan</button>
+          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">J. TAM Success &amp; Posture Optimization Plan${enrBadge('customerSuccessPlan')}</h4>
+          <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('SUCCESS_PLAN')">Download TAM Success Plan</button>
         </div>
         <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">The plan a TAM delivers: document control, executive summary and scorecard, environment profile, success objectives with measures, milestones and actions, risk register, 90-day roadmap and governance, with the supporting evidence as Part B.</p>
         <textarea style="width: 100%; height: 220px; background: var(--bk-250); border: 1px solid var(--border-color); color: var(--text-primary); font-family: monospace; font-size: 0.8rem; padding: 10px; border-radius: var(--radius-sm); resize: vertical;" readonly>${docs.customerSuccessPlan}</textarea>
@@ -40665,7 +40665,7 @@ function generateActionPlan() {
         <div class="plan-tab-group-row">
           <button class="plan-tab-btn featured" data-tab-index="9" onclick="switchPlanTab(9)" title="Risk &amp; Remediation deliverables (B-C): ITIL Change Control Tickets, CLI Runbooks &amp; Upgrade Plans.">Risk &amp; Remediation</button>
           <button class="plan-tab-btn featured" data-tab-index="23" onclick="switchPlanTab(23)" title="Customer &amp; Sales deliverables (D-I): Customer Advisory/QBR Comms, Solution &amp; Sales Proposals, Risk &amp; Security Briefs, Sustainability Report.">Customer &amp; Sales</button>
-          <button class="plan-tab-btn featured" data-tab-index="24" onclick="switchPlanTab(24)" title="TAM / MSP Operations deliverables (J-M): Management Summary, Technical Account Plan, Progress Report, MSP Service Report, Handover Brief.">TAM / MSP</button>
+          <button class="plan-tab-btn featured" data-tab-index="24" onclick="switchPlanTab(24)" title="TAM / MSP Operations deliverables (J-M): Management Summary, TAM Success Plan, Progress Report, MSP Service Report, Handover Brief.">TAM / MSP</button>
           <button class="plan-tab-btn featured" data-tab-index="19" onclick="switchPlanTab(19)" title="Complete as-built configuration document — every parameter and setting needed to audit or rebuild each system from scratch.">As-Built Document</button>
           <button class="plan-tab-btn featured" style="margin-left:auto;" onclick="downloadAllDeliverables()" title="Download every document on the Deliverables page (the 14 suite deliverables, the Action Planner reports, the monthly call decks as PowerPoint and the As-Built sheet as an Excel workbook) as individual files, in the format you choose when you click.">⬇ Download All (${_allDeliverableJobs().length})</button>
         </div>
@@ -41911,7 +41911,7 @@ function downloadDeliverable(type) {
   } else if (type === 'TICKET') {
     triggerFileDownload(_dlFilename('ITIL Change Control and Dispatch Tickets', scopeLabel, 'txt'), docs.changeTickets);
   } else if (type === 'SUCCESS_PLAN') {
-    triggerFileDownload(_dlFilename('Technical Account Plan', scopeLabel, 'txt'), docs.customerSuccessPlan);
+    triggerFileDownload(_dlFilename('TAM Success and Posture Optimization Plan', scopeLabel, 'txt'), docs.customerSuccessPlan);
   } else if (type === 'MANAGEMENT_SUMMARY') {
     triggerFileDownload(_dlFilename('Management Summary', scopeLabel, 'txt'), docs.managementSummary);
   } else if (type === 'PROGRESS_REPORT') {
