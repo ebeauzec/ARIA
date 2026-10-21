@@ -1,8 +1,8 @@
 {
-  "version": "5.6.437",
+  "version": "5.6.438",
   "major": 5,
   "minor": 6,
-  "patch": 437,
+  "patch": 438,
   "date": "2026-10-21",
-  "notes": "Five summary cards in one row"
+  "notes": "No empty panel for unknown models"
 }

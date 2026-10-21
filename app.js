@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.437";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.438";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.438",
+    date: "2026-10-21",
+    title: "Port panel without layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Port topology: a model with no drawing and no reported ports shows a short message instead of an empty black panel, and the captions no longer claim a standard layout is drawn.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.437",
     date: "2026-10-21",
@@ -49813,9 +49828,11 @@ function _buildControllerBackplate(sys, ports, _plat, isEseries, isCloud, isStor
     sub = 'Physical layout for this model is not built in; ports are grouped by the slot in their name (e0x = onboard, eNx = slot N)';
     const slots = [...new Set(ports.filter(_isPhys).map(p => (p.name.match(/^e(\d+)/) || [])[1]).filter(x => x !== undefined))].map(Number).sort((a, b) => a - b);
     const cells = slots.map((sn, i) => ({ sn, ps: ports.filter(p => new RegExp('^e' + sn + '[a-z]$', 'i').test(p.name)) }));
+    if (!cells.length) sub = '';   // the message below says it
     let x = 6; const parts = [];
     cells.forEach(c => { c.ps.forEach(p => _usedNames.add(p.name)); const cw = c.ps.length * 26 + 8; parts.push(`<rect x="${x}" y="14" width="${cw}" height="40" rx="2" fill="#1a2030" stroke="#3b4557" stroke-width="0.7"/><text x="${x + 3}" y="10" font-size="5.5" font-weight="700" fill="#94a3b8">${c.sn === 0 ? 'ONBOARD' : 'SLOT ' + c.sn}</text>` + c.ps.map((p, k) => _pName(p.name, _speedKind(p), x + 5 + k * 26, 26, 't')).join('')); x += cw + 8; });
-    inner = `<svg viewBox="0 0 ${Math.max(x, 120)} 64" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:${Math.round(Math.max(x, 120) * 2.4)}px;display:block;">${parts.join('')}</svg>`;
+    inner = cells.length ? `<svg viewBox="0 0 ${Math.max(x, 120)} 64" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:${Math.round(Math.max(x, 120) * 2.4)}px;display:block;">${parts.join('')}</svg>`
+      : `<div data-nolayout="1" style="font-size:0.72rem;color:#94a3b8;line-height:1.5;padding:2px 0;">There is no drawing of this model yet, and Active IQ reported no network ports for it, so there is nothing to place here.</div>`;
   }
 
   const extra = ports.filter(p => _isPhys(p) && !_usedNames.has(p.name));
@@ -49823,7 +49840,7 @@ function _buildControllerBackplate(sys, ports, _plat, isEseries, isCloud, isStor
   const _uniqBo = [...new Set(_boNotes)];
   const notes = (_uniqBo.length ? `<div style="margin-top:6px;font-size:0.55rem;color:#94a3b8;">Breakout: ${_uniqBo.join('; ')}. ONTAP lists each lane as its own port (e.g. e4a-e4h), which is why one slot can show more than four ports.</div>` : '') + (extra.length ? `<div style="margin-top:6px;font-size:0.55rem;color:#94a3b8;">Other reported ports (no position on this drawing): ${extra.map(p => `<code style="color:#cbd5e1;">${p.name}</code>`).join(', ')}</div>` : '') +
     (logical.length ? `<div style="margin-top:6px;font-size:0.55rem;color:#94a3b8;">Logical interfaces on this node (interface groups / VLANs, not physical connectors): ${logical.map(p => `<code style="color:#cbd5e1;">${p.name}</code>`).join(', ')}</div>` : '') +
-    (!ports.length ? `<div style="margin-top:6px;font-size:0.55rem;color:#94a3b8;">Active IQ reported no network ports for this system, so no port state is shown; connector positions are from the NetApp hardware diagram.</div>` : '');
+    (!ports.length && _LAY[layout] ? `<div style="margin-top:6px;font-size:0.55rem;color:#94a3b8;">Active IQ reported no network ports for this system, so no port state is shown; connector positions are from the NetApp hardware diagram.</div>` : '');
   return _frame(`${_ctrlAB ? 'CONTROLLER B' : 'CONTROLLER A'} — REAR PANEL`, sub, inner, notes);
 }
 
@@ -50313,7 +50330,8 @@ function _bpFillCards(sys) {
   const note = 'font-size:0.68rem;color:var(--text-muted);margin-top:8px;';
   const th = 'text-align:left;padding:5px 8px;font-size:0.66rem;color:var(--text-muted);text-transform:uppercase;border-bottom:1px solid var(--border-color);', td = 'padding:5px 8px;font-size:0.72rem;border-bottom:1px solid var(--wa-40);';
   if (!adapters.length) {
-    el.innerHTML = `<div style="${note}">Active IQ reports no adapter inventory for this system, so the drawing shows the platform's standard layout with the ports Active IQ reports. The installed cards are not known.</div>`;
+    const _nl = !!document.querySelector('#tamNodeVisualContainer [data-nolayout]');
+    el.innerHTML = `<div style="${note}">${_nl ? 'Active IQ reports no adapter inventory for this system, so the installed cards are not known.' : "Active IQ reports no adapter inventory for this system, so the drawing shows the platform's standard layout with the ports Active IQ reports. The installed cards are not known."}</div>`;
     return;
   }
   const ports = window._bpCurPorts || [];

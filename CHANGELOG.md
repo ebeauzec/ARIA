@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.438 (2026-10-21)
+
+### Fixed
+- Port topology: a model with no drawing and no reported ports shows a short message instead of an empty black panel, and the captions no longer claim a standard layout is drawn.
+
 ## 5.6.437 (2026-10-21)
 
 ### Fixed
