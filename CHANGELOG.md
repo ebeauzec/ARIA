@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.432 (2026-10-21)
+
+### Fixed
+- Success Plan Progress deck: the what-changed slide counts and names clusters, grids and arrays, not nodes.
+
 ## 5.6.431 (2026-10-21)
 
 ### Fixed

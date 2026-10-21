@@ -1,8 +1,8 @@
 {
-  "version": "5.6.431",
+  "version": "5.6.432",
   "major": 5,
   "minor": 6,
-  "patch": 431,
+  "patch": 432,
   "date": "2026-10-21",
-  "notes": "Footnote on the what-changed slide"
+  "notes": "Progress slide counts systems per cluster"
 }

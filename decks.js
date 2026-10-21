@@ -217,11 +217,13 @@ function deckBuild_progress(systems, scopeTitle) {
       notes: `${r.stage}. ${lateM ? lateM + ' milestone(s) late. ' : ''}Ask what is blocking the next milestone.` });
   });
   // what changed
-  const done = [], back = [], fresh = [];
-  rows.forEach(r => Object.values(r.tsys).forEach(t => {
-    if (t.state === 'resolved' && t.resolvedAt && t.resolvedAt >= since) done.push(t.name);
-    if (t.reopenedAt && t.reopenedAt >= since && t.state !== 'resolved') back.push(t.name);
-    if (t.state === 'new' && t.firstSeen && t.firstSeen >= since) fresh.push(t.name);
+  // tracked per node record; shown per cluster, grid or array, once each
+  const done = [], back = [], fresh = [], _seen = { done: new Set(), back: new Set(), fresh: new Set() };
+  const _put = (bucket, list, sn, t) => { const sys = (state.systems || []).find(x => x.serialNumber === sn), key = sys ? _clusterKeyOf(sys) : sn; if (_seen[bucket].has(key)) return; _seen[bucket].add(key); list.push(sys ? _unitOf(sys).name : t.name); };
+  rows.forEach(r => Object.entries(r.tsys).forEach(([sn, t]) => {
+    if (t.state === 'resolved' && t.resolvedAt && t.resolvedAt >= since) _put('done', done, sn, t);
+    if (t.reopenedAt && t.reopenedAt >= since && t.state !== 'resolved') _put('back', back, sn, t);
+    if (t.state === 'new' && t.firstSeen && t.firstSeen >= since) _put('fresh', fresh, sn, t);
   }));
   _dkSlideBase(spec, { type: 'kpis', title: 'What changed in the last 30 days', lead: 'Systems that moved under the plans since ' + _dkDay(since) + '.', tiles: [
     { label: 'Remediated', value: String(done.length), sub: done.length ? _dkClip([...new Set(done)].slice(0, 3).join(', ') + (done.length > 3 ? ' and more' : ''), 46) : 'none recorded', tone: 'good' },
