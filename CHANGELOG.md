@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.439 (2026-10-21)
+
+### Fixed
+- Speed: while advisory data was still being fetched, the page re-processed the same answer every few seconds, clearing its caches and redrawing the view each time, which made every click slow. It now ignores answers that carry nothing new and stops waiting after three of them.
+
 ## 5.6.438 (2026-10-21)
 
 ### Fixed

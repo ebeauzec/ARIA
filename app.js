@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.438";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.439";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.439",
+    date: "2026-10-21",
+    title: "Page lag after load",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Speed: while advisory data was still being fetched, the page re-processed the same answer every few seconds, clearing its caches and redrawing the view each time, which made every click slow. It now ignores answers that carry nothing new and stops waiting after three of them.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.438",
     date: "2026-10-21",
@@ -23707,13 +23722,19 @@ async function loadAdvisoryResolutions(systems) {
     if (!_kevCves) { try { await loadKevCatalog(); } catch (_e) { /* offline */ } }
     if (_kevCves) _kevCves.forEach((v, k) => cves.add(k));   // every known exploited CVE: the server finds the ones NetApp has an advisory for
     if (!ids.size && !cves.size) return;
+    let _lastBody = null, _applied = false, _stall = 0;   // _stall: answers in a row with nothing new while the server still reports pending ones; after three the wait ends   // while the server is still working the answer comes back unchanged: re-applying it would drop every memo (the version below) and make the whole app recompute every four seconds
     for (let i = 0; i < 60; i++) {
       const resp = await fetch('/api/advisory-resolutions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [...ids], cves: [...cves] }), cache: 'no-store' });
       if (!resp.ok) { _retry = true; break; }
-      const d = await resp.json();
+      const _txt = await resp.text(), _body = _txt.replace(/"fetched": "[^"]*"/g, ''), _same = _body === _lastBody; _lastBody = _body;   // the fetch time of an advisory the server keeps retrying changes on every answer
+      const d = JSON.parse(_txt);
+      if (_same) {   // nothing new: no re-apply, no memo reset, no redraw
+        if ((!d.pending && (d.indexReady || !cves.size)) || i === 59 || ++_stall >= 3) { if (_applied) { try { switchTab(state.currentTab); } catch (_e) { /* view refreshes on next navigation */ } } break; }
+        await new Promise(res => setTimeout(res, 4000)); continue;
+      }
       if (d.rules && d.rules.productClasses) { RESOLUTION_RULES = { ...RESOLUTION_RULES, ...d.rules }; _rrClassRx = null; }
       ADVISORY_RES = d.resolutions || {}; ADVISORY_NOT_FOUND = new Set((d.notFound || []).map(x => String(x).toLowerCase())); ADVISORY_BY_CVE = d.byCve || {}; ADVISORY_INDEX_READY = !!d.indexReady; _advResVersion++;
-      const moved = _applyAdvisoryApplicability(state.systems);
+      const moved = _applyAdvisoryApplicability(state.systems); _applied = true;
       if ((!d.pending && (d.indexReady || !cves.size)) || i === 59) { if (moved || i > 0) { try { switchTab(state.currentTab); } catch (_e) { /* view refreshes on next navigation */ } } break; }
       await new Promise(res => setTimeout(res, 4000));
     }
