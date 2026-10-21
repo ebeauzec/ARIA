@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.428";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.429";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.429",
+    date: "2026-10-21",
+    title: "Change scorecard counts",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Change scorecard: ransomware protection is one row (systems with it on, of those reporting) instead of an on row and an off row that counted every change twice.",
+          "Change scorecard: ransomware protection and lapsed contracts are counted once per cluster, grid or array, like the rest of the documents and decks.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.428",
     date: "2026-10-21",
@@ -22474,19 +22490,19 @@ function _dfTrendScope(systems) {
 // 30, 60 and 90 days: each measure now against the same measure that many days ago, and whether that is better, unchanged or worse.
 const _DF_SCORE_MEASURES = [
   { k: 'critical', label: 'Critical risks', good: -1 }, { k: 'high', label: 'High risks', good: -1 }, { k: 'medium', label: 'Medium risks', good: -1 },
-  { k: 'openCriticalCases', label: 'Open severity 1 and 2 cases', good: -1 }, { k: 'arpEnabled', label: 'Systems with ransomware protection on', good: 1 },
-  { k: 'arpDisabled', label: 'Systems with ransomware protection off', good: -1 }, { k: 'contractsLapsed', label: 'Systems with a lapsed contract', good: -1 },
+  { k: 'openCriticalCases', label: 'Open severity 1 and 2 cases', good: -1 }, { k: 'arpEnabled', label: 'Systems with ransomware protection on', good: 1, of: ['arpEnabled', 'arpDisabled'] },   // one row: "off" is the rest of the same count, so a second row counted every change twice
+  { k: 'contractsLapsed', label: 'Systems with a lapsed contract', good: -1 },
   { k: 'avgEfficiency', label: 'Average efficiency ratio', good: 1, dec: 2 }, { k: 'systemCount', label: 'System records in scope', good: 0 }
 ];
 function _dfScorecard(customer) {
   const trend = _dfTrendData(customer, 90); if (!trend) return null;
   const last = trend[trend.length - 1], lastT = Date.parse(last.date);
   const wins = [30, 60, 90].map(n => { const cutoff = new Date(lastT - n * 86400000).toISOString().slice(0, 10), start = trend.find(t => t.date >= cutoff) || trend[0]; return { n, from: start.date, partial: start.date > cutoff, start }; });
-  const fmt = (m, v) => v == null ? '' : (m.dec ? Number(v).toFixed(m.dec) : String(v));
-  const rows = _DF_SCORE_MEASURES.filter(m => last[m.k] != null).map(m => ({ label: m.label, now: fmt(m, last[m.k]), good: m.good, cells: wins.map(w => {
+  const fmt = (m, v, rec) => { if (v == null) return ''; const t = m.of && rec ? m.of.reduce((a, k) => a + (Number(rec[k]) || 0), 0) : 0; return (m.dec ? Number(v).toFixed(m.dec) : String(v)) + (t > 0 ? ` of ${t}` : ''); };   // "82 of 217": how many of the systems that report it
+  const rows = _DF_SCORE_MEASURES.filter(m => last[m.k] != null).map(m => ({ label: m.label, now: fmt(m, last[m.k], last), good: m.good, cells: wins.map(w => {
     const then = w.start[m.k]; if (then == null) return null;
     const d = +(Number(last[m.k]) - Number(then)).toFixed(3), tol = m.dec ? 0.05 : 0;
-    return { then: fmt(m, then), now: fmt(m, last[m.k]), verdict: m.good === 0 ? 'n/a' : (Math.abs(d) <= tol ? 'Unchanged' : (d * m.good > 0 ? 'Better' : 'Worse')) };
+    return { then: fmt(m, then, w.start), now: fmt(m, last[m.k], last), verdict: m.good === 0 ? 'n/a' : (Math.abs(d) <= tol ? 'Unchanged' : (d * m.good > 0 ? 'Better' : 'Worse')) };
   }) }));
   const tally = wins.map((w, i) => { const t = { better: 0, unchanged: 0, worse: 0 }; rows.forEach(r => { const c = r.cells[i]; if (c && c.verdict !== 'n/a') t[c.verdict.toLowerCase()]++; }); return t; });
   return { rows, wins, tally, last };
@@ -22502,7 +22518,7 @@ function _dfTrendText(customerName, heading) {
     : ['  ' + head.join(' | ')].concat(cells.map(c => '  ' + c.join(' | '))).join('\n');
   const verdictLine = sc.wins.map((w, i) => `${w.n} days: ${sc.tally[i].better} better, ${sc.tally[i].unchanged} unchanged, ${sc.tally[i].worse} worse`).join('; ');
   return `\n${heading || 'PROGRESS OVER 30, 60 AND 90 DAYS (BETTER / UNCHANGED / WORSE)'}\n\n${md ? '' : '  '}${verdictLine}.\n\n${rows}\n\n`
-    + `${md ? '' : '  '}Each measure is the total over the system records ARIA captured on that day for this scope, compared with ${[...new Set(sc.wins.map(w => w.from))].join(' and ')}. A record is a node, so a risk on both nodes of a pair counts twice: read the direction, not the absolute number.${sc.wins.some(w => w.partial) ? ` An asterisk (*) means fewer days of history exist than the window asks for (ARIA's history for this scope starts ${sc.wins[2].from}), so the change is over the span ARIA has${new Set(sc.wins.map(w => w.from)).size === 1 ? '; all three windows compare with the same day and will differ as history builds up' : ''}.` : ''}\n\n`;
+    + `${md ? '' : '  '}Each measure is the total over the system records ARIA captured on that day for this scope, compared with ${[...new Set(sc.wins.map(w => w.from))].join(' and ')}. Risks are counted per record and a record is a node, so a risk on both nodes of a pair counts twice: read the direction, not the absolute number. Ransomware protection and lapsed contracts are counted once per cluster, grid or array.${sc.wins.some(w => w.partial) ? ` An asterisk (*) means fewer days of history exist than the window asks for (ARIA's history for this scope starts ${sc.wins[2].from}), so the change is over the span ARIA has${new Set(sc.wins.map(w => w.from)).size === 1 ? '; all three windows compare with the same day and will differ as history builds up' : ''}.` : ''}\n\n`;
 }
 // Open findings now, and after the recommended upgrades. A finding counts as cleared only where NetApp publishes a release that fixes it and the
 // recommended upgrade reaches that release (the target of a system is the highest fixed release of its findings, so it reaches all of them); findings with no

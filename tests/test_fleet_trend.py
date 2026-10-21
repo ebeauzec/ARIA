@@ -23,9 +23,10 @@ import server
 
 def _db(rows):
     db = sqlite3.connect(":memory:")
-    db.execute("CREATE TABLE system_snapshots (serial_number TEXT, snapshot_date TEXT, customer_name TEXT, system_name TEXT, snapshot_json TEXT, captured_at TEXT, PRIMARY KEY (serial_number, snapshot_date))")
+    db.execute("CREATE TABLE system_snapshots (serial_number TEXT, snapshot_date TEXT, customer_name TEXT, system_name TEXT, cluster_name TEXT, snapshot_json TEXT, captured_at TEXT, PRIMARY KEY (serial_number, snapshot_date))")
     for serial, day, cust, snap in rows:
-        db.execute("INSERT INTO system_snapshots VALUES (?, ?, ?, ?, ?, ?)", (serial, day, cust, serial, json.dumps(snap), day))
+        cluster = snap.pop("_cluster", serial) if isinstance(snap, dict) else serial   # a test names the cluster its node belongs to; by default a node is its own cluster
+        db.execute("INSERT INTO system_snapshots VALUES (?, ?, ?, ?, ?, ?, ?)", (serial, day, cust, serial, cluster, json.dumps(snap), day))
     return db
 
 
@@ -40,6 +41,16 @@ def _rec(crit=0, high=0, med=0, low=0, **kw):
 
 
 class FleetTrend(unittest.TestCase):
+    def test_ransomware_and_contracts_count_once_per_cluster(self):
+        db = _db([
+            ("A1", _d(0), "Acme", _rec(isARPEnabled=False, contractActive=False, _cluster="C1")),
+            ("A2", _d(0), "Acme", _rec(isARPEnabled=False, contractActive=False, _cluster="C1")),
+            ("B1", _d(0), "Acme", _rec(isARPEnabled=True, contractActive=True, _cluster="C2")),
+            ("B2", _d(0), "Acme", _rec(isARPEnabled=True, contractActive=True, _cluster="C2")),
+        ])
+        d = server._get_fleet_trend(db, days=90, customer_name="Acme")[0]
+        self.assertEqual((d["arpEnabled"], d["arpDisabled"], d["contractsLapsed"], d["systemCount"]), (1, 1, 1, 4))
+
     def test_daily_totals_for_the_systems_of_the_latest_snapshot(self):
         db = _db([
             ("A", _d(30), "Acme", _rec(3, 4, 5, 1, openCriticalCases=1, isARPEnabled=False, contractActive=True, contractEndDate="2099-01-01", efficiencyRatio=3.0)),

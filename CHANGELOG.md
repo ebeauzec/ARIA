@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.429 (2026-10-21)
+
+### Fixed
+- Change scorecard: ransomware protection is one row (systems with it on, of those reporting) instead of an on row and an off row that counted every change twice.
+- Change scorecard: ransomware protection and lapsed contracts are counted once per cluster, grid or array, like the rest of the documents and decks.
+
 ## 5.6.428 (2026-10-21)
 
 ### Fixed

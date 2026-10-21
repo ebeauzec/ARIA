@@ -1697,7 +1697,7 @@ def _get_fleet_trend(db, days=90, customer_name=None, serials=None):
     fewer than 70% of those systems were captured, or when far more of them than today have no risks recorded (a harvest that stored none). `coverage` is
     the share of those systems captured that day. Callers draw and compare only the valid days.
     """
-    sel = "SELECT snapshot_date, serial_number, snapshot_json FROM system_snapshots WHERE snapshot_date >= date('now', ?)"
+    sel = "SELECT snapshot_date, serial_number, snapshot_json, cluster_name, customer_name FROM system_snapshots WHERE snapshot_date >= date('now', ?)"
     if serials is not None:
         wanted = set(str(x) for x in serials)
         rows = [r for r in db.execute(sel + " ORDER BY snapshot_date ASC", (f"-{days} days",)).fetchall() if str(r[1]) in wanted]
@@ -1707,11 +1707,12 @@ def _get_fleet_trend(db, days=90, customer_name=None, serials=None):
         rows = db.execute(sel + " ORDER BY snapshot_date ASC", (f"-{days} days",)).fetchall()
 
     by_date = {}
-    for date_str, serial, snap_json in rows:
+    for date_str, serial, snap_json, cluster, cust in rows:
         try:
             rec = json.loads(snap_json)
         except Exception:
             continue
+        rec["_unit"] = f"{cust or ''}|{cluster or serial}"   # one cluster, grid or array: ransomware protection and the contract belong to it, not to each node
         by_date.setdefault(date_str, {})[str(serial)] = rec
     if not by_date:
         return []
@@ -1733,6 +1734,7 @@ def _get_fleet_trend(db, days=90, customer_name=None, serials=None):
         d = {"date": date_str, "critical": 0, "high": 0, "medium": 0, "low": 0, "openCriticalCases": 0, "systemCount": len(recs),
              "arpEnabled": 0, "arpDisabled": 0, "contractsLapsed": 0, "coverage": round(coverage, 3)}
         eff_sum, eff_n = 0.0, 0
+        arp_on, arp_off, lapsed = set(), set(), set()
         for rec in recs.values():
             rc = rec.get("riskCounts") or {}
             d["critical"] += int(rc.get("critical") or 0)
@@ -1741,12 +1743,12 @@ def _get_fleet_trend(db, days=90, customer_name=None, serials=None):
             d["low"] += int(rc.get("low") or 0)
             d["openCriticalCases"] += int(rec.get("openCriticalCases") or 0)
             if rec.get("isARPEnabled") is True:
-                d["arpEnabled"] += 1
+                arp_on.add(rec["_unit"])
             elif rec.get("isARPEnabled") is False:
-                d["arpDisabled"] += 1
+                arp_off.add(rec["_unit"])
             end = str(rec.get("contractEndDate") or "")[:10]
             if rec.get("contractActive") is False or (end and end < date_str):
-                d["contractsLapsed"] += 1
+                lapsed.add(rec["_unit"])
             try:
                 eff = float(rec.get("efficiencyRatio"))
                 if eff > 0:
@@ -1754,6 +1756,7 @@ def _get_fleet_trend(db, days=90, customer_name=None, serials=None):
                     eff_n += 1
             except (TypeError, ValueError):
                 pass
+        d["arpEnabled"], d["arpDisabled"], d["contractsLapsed"] = len(arp_on), len(arp_off - arp_on), len(lapsed)   # per cluster, grid or array
         d["avgEfficiency"] = round(eff_sum / eff_n, 2) if eff_n else None
         d["valid"] = bool(recs) and coverage >= 0.7 and _zero_share(recs) <= ref_zero + 0.25
         out.append(d)
