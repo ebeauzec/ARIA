@@ -1,6 +1,6 @@
 # ARIA — Active IQ Risk Intelligence Advisor
 
-[![Version](https://img.shields.io/badge/version-5.6.429-0066cc)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-5.6.430-0066cc)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Proprietary-red)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.8+-3776AB?logo=python&logoColor=white)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)]()
@@ -470,7 +470,7 @@ Storage efficiency and capacity intelligence:
 - **SnapMirror** — async/sync relationship counts (shown for ONTAP only; never for a StorageGRID or E-Series node)
 - **StorageGRID** — licensed and used capacity per grid (more in the Action Planner StorageGRID tab)
 - **Capacity Projection Chart** — toggle between **Aggregate** (fleet-wide) and **Per Node** (individual node trend lines)
-- **Capacity Breakdown by Cluster, Grid or Array** — one row per unit: Raw TB, Usable TB (what is left of raw after RAID parity, spares and reserves), Used TB (the nodes' figures added up), **Used / usable** (calculated, so the columns reconcile; above 100% when the used figure includes capacity outside the local aggregates, such as an object-store tier) and Active IQ's own utilization for the fullest node, labelled as Active IQ's: Active IQ does not say how that percentage is derived and it is often neither used / raw nor used / usable. Capacity is shown as TB below 1,000 and PB from 1,000 up, everywhere in the app, from one formatter. Sorting by Runway sorts by days (an over-limit system first, *> 10 Yrs* last)
+- **Capacity Breakdown by Cluster, Grid or Array** — one row per unit: Raw TB, Usable TB (what is left of raw after RAID parity, spares and reserves), Used TB (the nodes' figures added up), **Used / usable** (calculated, so the columns reconcile; above 100% when the used figure includes capacity outside the local aggregates, such as an object-store tier) and a **Utilization** bar that follows used / usable, the figure the runway and the 90% limit use. Where Active IQ reports a different utilization the row shows it underneath: Active IQ does not say how that percentage is derived. A unit whose used capacity is above its usable capacity (and for which Active IQ reports no utilization) has no runway figure, shown as *Not available*, never as 0 days. Capacity is shown as TB below 1,000 and PB from 1,000 up, everywhere in the app, from one formatter. Sorting by Runway sorts by days (an over-limit system first, *> 10 Yrs* last)
 
 > **Per Node toggle:** Click **Per Node** in the top-right of the chart to see each cluster node as a separate trend line. Raw TB shows "N/A" where the API reports capacity at cluster-aggregate level only — used TB and utilisation fall back to the actual monthly telemetry data (the same source the chart uses).
 
@@ -612,7 +612,7 @@ Every document and deliverable is an interpretation of the data collected from N
 
 ### Progress, and where a long list is
 
-Documents that report on a period carry **What changed** (risks first raised in the last 30 days, the most serious kinds first) and a **Better / Unchanged / Worse** scorecard: critical, high and medium risks, open severity 1 and 2 cases, systems with ransomware protection on and off, systems with a lapsed contract, the average efficiency ratio and the number of system records, each compared with 30, 60 and 90 days ago from the daily snapshots ARIA keeps. Where less history exists than the window asks for, the note says so.
+Documents that report on a period carry **What changed** (risks first raised in the last 30 days, the most serious kinds first) and a **Better / Unchanged / Worse** scorecard: critical, high and medium risks, open severity 1 and 2 cases, systems with ransomware protection on (of the systems that report it), systems with a lapsed contract (both counted once per cluster, grid or array), the average efficiency ratio and the number of system records, each compared with 30, 60 and 90 days ago from the daily snapshots ARIA keeps. Where less history exists than the window asks for, the note says so.
 
 A topic that is too long to repeat in every document is summarised where it applies, and the document says where the complete list is: a **Related Findings, and Where the Complete List Is** section gives the count in the scope for known exploited vulnerabilities, hardening gaps, configuration findings, unowned drives, SnapMirror findings, switches needing attention, new risks and hardware end of support, and names the document (and tab) that holds the whole list. A list cut inside a document ends with where the rest is.
 

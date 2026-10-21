@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.429";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.430";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.430",
+    date: "2026-10-21",
+    title: "Runway with tiered capacity",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Capacity runway: a system whose used capacity is above its usable capacity (an object-store tier counted in the used figure) shows no runway figure instead of 0 days, in the tables, decks, documents and the fleet runway card.",
+          "Documentation: the runway and change scorecard rules are written down.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.429",
     date: "2026-10-21",
@@ -20725,7 +20741,7 @@ function renderCSMTab() {
     let bestGrowthSource = 'estimated';
     const growthSourcePriority = { 'actual-monthly': 4, 'qoq': 3, 'yoy': 2, 'estimated': 1, 'unavailable': 0 };
     
-    const aggHist = Array(6).fill(0);
+    const aggHist = Array(6).fill(0), aggHistCmp = Array(6).fill(0);
     const aggProj = Array(3).fill(0);
     
     // Sum fleet totals for capacity-based runway calculation
@@ -20754,9 +20770,10 @@ function renderCSMTab() {
 
       // Fleet capacity totals from efficiency data (not projection data)
       // only systems with measured history count: the chart and the growth rate cover those systems alone, so the ceiling and the used figure must too
-      if (_hasHist) {
+      if (_hasHist && !p._usedAboveUsable) {   // a unit whose used capacity includes an object-store tier cannot be set against its usable capacity
         fleetPhysicalTB += s.efficiency?.physicalUsedTB || 0;
         fleetUsableTB   += s.efficiency?.usableCapacityTB || 0;
+        for (let m = 0; m < 6; m++) aggHistCmp[m] += (p.historicalCapacityMonths || [])[m] || 0;
       }
     });
     
@@ -20765,7 +20782,7 @@ function renderCSMTab() {
     // ── Fleet-level runway from actual capacity totals ──
     const fleetGrowthTBPerDay = totalGrowthGB / 1024;
     const fleetCeiling = fleetUsableTB > 0 ? fleetUsableTB * 0.9 : 0;  // 90% threshold
-    const _lastHistUsed = aggHist[aggHist.length - 1] || 0;
+    const _lastHistUsed = aggHistCmp[aggHistCmp.length - 1] || 0;
     const _fleetUsedTB = _lastHistUsed > 0 ? _lastHistUsed : fleetPhysicalTB;   // the used figure the chart ends on, so the runway card agrees with the chart
     const fleetRemaining = Math.max(0, fleetCeiling - _fleetUsedTB);
     const fleetDaysToLimit = (fleetGrowthTBPerDay > 0 && fleetCeiling > 0)
@@ -20787,8 +20804,8 @@ function renderCSMTab() {
     document.getElementById("csmGrowthRateText").innerText = `Aggregate Growth: +${(totalGrowthGB || 0).toFixed(0)} GB/day (${srcLabel}) -- measured on ${_measuredN} of ${_csmUnits.size} system${_csmUnits.size !== 1 ? 's' : ''}`;
     
     const limitLabel = document.getElementById("csmDaysToLimitText");
-    if (_measuredN === 0) {
-      limitLabel.innerText = 'N/A';          // no measured growth anywhere in scope: runway is unknown, not '> 10 Years'
+    if (_measuredN === 0 || fleetCeiling === 0) {
+      limitLabel.innerText = 'N/A';          // no measured growth anywhere in scope (or no unit whose used capacity can be set against its usable capacity): runway is unknown, not '> 10 Years'
       limitLabel.style.color = 'var(--text-muted)';
     } else if (fleetDaysToLimit == null || fleetDaysToLimit >= 9999) {
       limitLabel.innerText = '> 10 Years';
@@ -20800,6 +20817,7 @@ function renderCSMTab() {
     
     document.getElementById("csmLimitDateText").innerText = _measuredN === 0
       ? 'Runway unavailable: Active IQ reports no capacity history for these systems'
+      : fleetCeiling === 0 ? 'Runway unavailable: the used capacity includes data outside the local aggregates (an object-store tier, for example)'
       : fleetLimitDate !== 'N/A'
       ? `Est. fleet capacity ceiling (90%) reached: ${fleetLimitDate}`
       : 'Fleet capacity runway exceeds 10 years at current growth rate';
@@ -21300,10 +21318,10 @@ function renderCSMTab() {
   document.getElementById("csmGrowthRateText").innerText = _sHasHist ? `Average Growth: +${proj.growthRateGBPerDay ?? 0} GB/day (${srcLabel})` : 'Growth: not available (no capacity history reported)';
   
   const limitLabel = document.getElementById("csmDaysToLimitText");
-  limitLabel.innerText = !_sHasHist ? 'N/A' : (proj.daysToLimit == null || proj.daysToLimit >= 9999) ? '> 10 Years' : `${(proj.daysToLimit ?? 9999).toLocaleString()} Days`;
+  limitLabel.innerText = (!_sHasHist || proj._usedAboveUsable) ? 'N/A' : (proj.daysToLimit == null || proj.daysToLimit >= 9999) ? '> 10 Years' : `${(proj.daysToLimit ?? 9999).toLocaleString()} Days`;
   limitLabel.style.color = (proj.daysToLimit != null && proj.daysToLimit <= 60) ? "var(--status-critical)" : ((proj.daysToLimit != null && proj.daysToLimit <= 120) ? "var(--status-warning)" : "var(--status-normal)");
   
-  document.getElementById("csmLimitDateText").innerText = (_sHasHist && proj.limitDate) ? `Est. Limit reached: ${proj.limitDate}` : 'Limit date: N/A (insufficient capacity data)';
+  document.getElementById("csmLimitDateText").innerText = proj._usedAboveUsable ? 'Runway not available: the used capacity includes data outside the local aggregates (an object-store tier, for example)' : (_sHasHist && proj.limitDate) ? `Est. Limit reached: ${proj.limitDate}` : 'Limit date: N/A (insufficient capacity data)';
   document.getElementById("csmPeakIopsText").innerHTML = proj.peakIops > 0
     ? `${(proj.peakIops || 0).toLocaleString()} IOPS`
     : '<span style="font-size:0.85rem;color:var(--text-muted);font-weight:400;">Not available via API</span>';
@@ -25431,9 +25449,12 @@ function enrichSystemTelemetry(s) {
     // Used capacity for the runway is Active IQ's own utilisation of the usable capacity when it reports one: the physical-used figure can exceed the usable
     // capacity (tiered or logical data counted in it), which made a system at 6% used show no runway at all. Same single source as _capacityHeadroomPct.
     const _usedForRunway = (s.clusterCapacityUtilPct > 0 && s.clusterCapacityUtilPct <= 100 && (s.clusterUsableCapacityTB || 0) > 0) ? s.clusterUsableCapacityTB * s.clusterCapacityUtilPct / 100 : physTB;
+    // Used above usable, with no utilisation from Active IQ to go by: the used figure includes capacity outside the local aggregates (an object-store tier, for example), so
+    // it cannot be set against the usable capacity. That is "no runway figure", never "0 days".
+    const _usedAboveUsable = !(s.clusterCapacityUtilPct > 0 && s.clusterCapacityUtilPct <= 100) && (s.clusterUsableCapacityTB || 0) > 0 && _usedForRunway > s.clusterUsableCapacityTB;
     const remainingTB = Math.max(0, ceilingTB - _usedForRunway);
-    const daysToLimit = growthPerDayTB > 0 ? Math.round(remainingTB / growthPerDayTB) : 9999;
-    const limitDate   = new Date(Date.now() + daysToLimit * 86400000).toISOString().split('T')[0];
+    const daysToLimit = _usedAboveUsable ? null : (growthPerDayTB > 0 ? Math.round(remainingTB / growthPerDayTB) : 9999);
+    const limitDate   = daysToLimit == null ? 'N/A' : new Date(Date.now() + daysToLimit * 86400000).toISOString().split('T')[0];
 
     // growthSource 'estimated' means NO measured history and no QoQ/YoY: the growth rate was invented from raw capacity
     // (0.5%/month), and so were the back-filled history and the projection. Do not present any of it as data.
@@ -25451,7 +25472,8 @@ function enrichSystemTelemetry(s) {
       growthRateGBPerDay: Math.round(growthPerDayTB * 1024),
       growthSource: growthSource,
       daysToLimit: daysToLimit,
-      limitDate: daysToLimit > 3650 ? 'N/A' : limitDate,
+      _usedAboveUsable: _usedAboveUsable,
+      limitDate: (daysToLimit == null || daysToLimit > 3650) ? 'N/A' : limitDate,
       peakIops: 0,
       avgLatencyMs: 0,
       historicalCapacityMonths: hist,

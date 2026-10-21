@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.430 (2026-10-21)
+
+### Fixed
+- Capacity runway: a system whose used capacity is above its usable capacity (an object-store tier counted in the used figure) shows no runway figure instead of 0 days, in the tables, decks, documents and the fleet runway card.
+- Documentation: the runway and change scorecard rules are written down.
+
 ## 5.6.429 (2026-10-21)
 
 ### Fixed
