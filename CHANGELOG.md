@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.436 (2026-10-21)
+
+### Fixed
+- Procedures section: an upgrade procedure that is the same as the first one for the product is not written again; it says which release and system replace the first ones. The systems a procedure applies to are named once, in its table, and a long list of fixed findings ends with a count instead of an ellipsis.
+
 ## 5.6.435 (2026-10-21)
 
 ### Fixed

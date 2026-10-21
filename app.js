@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.435";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.436";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.436",
+    date: "2026-10-21",
+    title: "Shorter upgrade procedures",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Procedures section: an upgrade procedure that is the same as the first one for the product is not written again; it says which release and system replace the first ones. The systems a procedure applies to are named once, in its table, and a long list of fixed findings ends with a count instead of an ellipsis.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.435",
     date: "2026-10-21",
@@ -24670,14 +24685,25 @@ function _dfAppendProcedures(doc, systems, kind, owner) {   // owner: this docum
   const _pbTop = list.slice().sort((x, y) => y.units.size - x.units.size).slice(0, 10);
   o += `${list.length} finding type${list.length !== 1 ? 's' : ''} on ${nUnits} system${nUnits !== 1 ? 's' : ''} have a documented procedure below, with commands written for the cluster, node and SVM the finding names. They follow NetApp's published procedures and best practice; run them under change control, one cluster at a time, and confirm each against the command reference for the release the cluster runs.\n`;
   if (list.length >= 3) o += '\n' + _wdTable(['Procedure', 'Clusters'], _pbTop.map(g => [g.key.length > 140 ? g.key.slice(0, 137) + '...' : g.key, g.units.size]));
+  const _upg = {};   // product -> the first upgrade procedure written, to refer back to
   shown.forEach(g => {
     const names = [...g.units.keys()], first = names[0], pl = _PB_UPGRADE.test(g.key) ? _pbUpgradeText(g.plan, g.key.split(' ')[0]) : g.plan;
     o += md ? `\n### ${g.key}\n\n` : `\n  ${g.key}\n`;
-    o += `${md ? '**' : ''}Applies to${md ? '**' : ''}: ${names.length} system${names.length !== 1 ? 's' : ''} (${names.slice(0, 8).join(', ')}${names.length > 8 ? ', ...' : ''}). Commands below are written for ${first}.\n`;
-    o += `${md ? '**' : ''}Why it matters${md ? '**' : ''}: ${pl.impact}\n\n${md ? '**' : ''}Steps${md ? '**' : ''}\n` + (pl.fullSteps || pl.steps || []).map(x => `${md ? '' : '  '}${x}`).join(md ? '\n\n' : '\n') + '\n';
+    o += `${md ? '**' : ''}Applies to${md ? '**' : ''}: ${names.length} system${names.length !== 1 ? 's' : ''}${names.length > 1 ? ' (listed below)' : ` (${first})`}. Commands below are written for ${first}.\n`;
+    const _steps = pl.fullSteps || pl.steps || [], _isUp = _PB_UPGRADE.test(g.key), _prod = g.key.split(' ')[0], _ver = _isUp ? (g.key.match(/ to (.+)$/) || [])[1] : null;
+    const _norm = x => String(x).split(first).join('<SYSTEM>').split(_ver || '<none>').join('<VER>').replace(/<SYSTEM>-[A-Za-z0-9]+/g, '<SYSTEM>-N').replace(/\d+\.\d+(?:\.\d+)?(?:P\d+)?/g, '<VER>');
+    const _prev = _isUp ? _upg[_prod] : null;
+    const _same = _prev && _prev.steps.length === _steps.length && _steps.every((x, k) => _norm(x) === _prev.norm[k]);
+    if (_isUp && !_prev) _upg[_prod] = { key: g.key, ver: _ver, first, steps: _steps, norm: _steps.map(_norm) };
+    if (_same) {   // identical to the first upgrade procedure apart from the release and the system named: say so, keep only the step that is specific to this release line
+      const own = _steps.find(x => /^2[.]/.test(String(x)));
+      o += `${md ? '**' : ''}Steps${md ? '**' : ''}: the same ${_steps.length} steps as ${_prev.key} (above), with ${_ver} in place of ${_prev.ver}, and ${first} in place of ${_prev.first} (and its node names) in the commands.${own ? (md ? '\n\n' : '\n') + `${md ? '' : '  '}${own}` : ''}\n`;
+    } else {
+    o += `${md ? '**' : ''}Why it matters${md ? '**' : ''}: ${pl.impact}\n\n${md ? '**' : ''}Steps${md ? '**' : ''}\n` + _steps.map(x => `${md ? '' : '  '}${x}`).join(md ? '\n\n' : '\n') + '\n';
+    }
     if (names.length > 1) {
       const cap = owner ? 60 : 12, rows = [...g.units.values()].slice(0, cap);
-      const say = u => u.refs.size ? `${u.refs.size} finding${u.refs.size !== 1 ? 's' : ''} fixed by this release: ${[...u.refs].slice(0, 4).join(', ')}${u.refs.size > 4 ? ', ...' : ''}` : cell(u.detail).slice(0, 200);
+      const say = u => u.refs.size ? `${u.refs.size} finding${u.refs.size !== 1 ? 's' : ''} fixed by this release: ${[...u.refs].slice(0, 4).join(', ')}${u.refs.size > 4 ? ` and ${u.refs.size - 4} more` : ''}` : cell(u.detail).slice(0, 200);
       o += md ? `\n| System | Customer | Nodes | What the finding says |\n|---|---|---|---|\n` + rows.map(u => `| ${cell(u.name)} | ${cell(u.customer)} | ${u.nodes.size} | ${say(u)} |`).join('\n') + '\n'
         : '\n' + _wdTable(['System', 'Customer', 'Nodes', 'What the finding says'], rows.map(u => [u.name, u.customer || '-', u.nodes.size, say(u)]));
       if (names.length > rows.length) o += `... and ${names.length - rows.length} more system${names.length - rows.length !== 1 ? 's' : ''}; ${owner ? 'the Technical Risks report lists every one' : 'each is listed in the Risk & Remediation Brief'}.\n`;
