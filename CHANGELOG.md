@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.431 (2026-10-21)
+
+### Fixed
+- Decks: the what-changed slide carries a footnote on how each measure is counted, and a long table no longer runs into the footer line.
+
 ## 5.6.430 (2026-10-21)
 
 ### Fixed

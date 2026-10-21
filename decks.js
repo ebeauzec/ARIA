@@ -51,7 +51,8 @@ function _dkChangesSlide(spec, systems) {
       const tone = v => v === 'Better' ? 'good' : v === 'Worse' ? 'bad' : 'mute';
       const t = sc.tally[0];
       _dkSlideBase(spec, { type: 'changes', title: 'What changed in the last 30 days',
-        lead: 'The measures that matter, now against the same day last month.', tally: t, from: sc.wins[0].from, partial: sc.wins[0].partial,
+        lead: 'The measures that matter, now against the same day last month.', tally: t, from: sc.wins[0].from, partial: sc.wins[0].partial && pick.length <= 5,   // a long table leaves no room for the callout: the note goes in the footnote instead
+        footnote: 'Risks are counted per node, so a risk on both nodes of a pair counts twice: read the direction. Ransomware protection and contracts are counted per cluster, grid or array.' + (sc.wins[0].partial && pick.length > 5 ? ' Less than 30 days of history is recorded, so this compares a shorter span.' : ''),
         rows: pick.map(r => ({ label: r.label, now: r.now, then: r.cells[0].then, verdict: r.cells[0].verdict, tone: tone(r.cells[0].verdict) })),
         notes: `Compared with the daily Active IQ snapshot of ${sc.wins[0].from}. Walk the "worse" rows first, then credit what improved.` });
     }
@@ -752,7 +753,7 @@ function _dkDraw(pptx, spec, s, n) {
     _dkDrawTiles(slide, s.tiles, top + 0.35, 3.2);
     _dkCallout(slide, s.callout, top + 0.35 + 3.2 + 0.35);
   } else if (s.type === 'changes') {
-    const x0 = DK.M, w0 = 8.1, rh = s.rows.length <= 3 ? 0.9 : s.rows.length <= 5 ? 0.76 : 0.66, ch = 0.95 + s.rows.length * rh;
+    const x0 = DK.M, w0 = 8.1, rh = s.rows.length <= 3 ? 0.9 : s.rows.length <= 5 ? 0.74 : 0.56, ch = 0.65 + s.rows.length * rh + (s.footnote ? 0.5 : 0.3);   // the card ends above the footer line
     _dkCard(slide, x0, top, w0, ch);
     slide.addText('MEASURE', { x: x0 + 0.3, y: top + 0.2, w: 3.8, h: 0.3, fontFace: DK.font, fontSize: 10, bold: true, color: c.mute, margin: 0, charSpacing: 1 });
     ['THEN', 'NOW'].forEach((h, k) => slide.addText(h, { x: x0 + 4.2 + k * 1.2, y: top + 0.2, w: 1.1, h: 0.3, fontFace: DK.font, fontSize: 10, bold: true, color: c.mute, align: 'center', margin: 0, charSpacing: 1 }));
@@ -764,6 +765,7 @@ function _dkDraw(pptx, spec, s, n) {
       slide.addText(_dkTxt(r.now), { x: x0 + 5.4, y, w: 1.1, h: rh - 0.1, fontFace: DK.font, fontSize: 17, bold: true, color: c.ink, align: 'center', valign: 'middle', margin: 0 });
       _dkChip(slide, r.verdict, r.tone, x0 + 6.65, y + (rh - 0.1 - 0.3) / 2, 1.25);
     });
+    if (s.footnote) slide.addText(_dkTxt(s.footnote), { x: x0 + 0.3, y: top + ch - 0.52, w: w0 - 0.6, h: 0.42, fontFace: DK.font, fontSize: 10, color: c.mute, valign: 'middle', margin: 0 });
     const px = x0 + w0 + 0.3, pw = DK.W - DK.M - px, cell = (ch - 1.05) / 3;
     _dkCard(slide, px, top, pw, ch, { fill: { color: c.navy }, line: { color: c.navy, width: 0 } });
     slide.addText('Compared with ' + _dkDay(s.from), { x: px + 0.3, y: top + 0.25, w: pw - 0.6, h: 0.3, fontFace: DK.font, fontSize: 12, color: 'B8C6D4', margin: 0 });

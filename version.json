@@ -1,8 +1,8 @@
 {
-  "version": "5.6.430",
+  "version": "5.6.431",
   "major": 5,
   "minor": 6,
-  "patch": 430,
+  "patch": 431,
   "date": "2026-10-21",
-  "notes": "No runway figure when used exceeds usable"
+  "notes": "Footnote on the what-changed slide"
 }

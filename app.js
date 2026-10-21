@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.430";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.431";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.431",
+    date: "2026-10-21",
+    title: "Changes slide footnote",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Decks: the what-changed slide carries a footnote on how each measure is counted, and a long table no longer runs into the footer line.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.430",
     date: "2026-10-21",
