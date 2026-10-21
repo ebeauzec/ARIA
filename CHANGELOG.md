@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.433 (2026-10-21)
+
+### Fixed
+- Capacity breakdown: where the used capacity is above the usable capacity (an object-store tier counted in it) the bar shows Active IQ's utilization if it reports one, otherwise nothing, never a figure above 100%.
+
 ## 5.6.432 (2026-10-21)
 
 ### Fixed

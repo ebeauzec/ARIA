@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.432";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.433";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.433",
+    date: "2026-10-21",
+    title: "Utilization bar above usable",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Capacity breakdown: where the used capacity is above the usable capacity (an object-store tier counted in it) the bar shows Active IQ's utilization if it reports one, otherwise nothing, never a figure above 100%.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.432",
     date: "2026-10-21",
@@ -21681,7 +21696,10 @@ function renderNodeBreakdownTable(systems) {
     const usedTB = getUsedTB(s);
     const aiqUtil = (s.clusterCapacityUtilPct > 0) ? s.clusterCapacityUtilPct : 0;   // what Active IQ reports; it does not say how it is derived
     const _usable0 = s.clusterUsableCapacityTB || 0;
-    const util   = (_usable0 > 0 && usedTB > 0) ? usedTB / _usable0 * 100 : getUtilPct(s, usedTB, rawTB);   // the bar follows used / usable, the same figure the runway and the 90% limit use
+    // The bar follows used / usable, the figure the runway and the 90% limit use. Used above usable means the used figure includes capacity outside the local aggregates
+    // (an object-store tier, for example), so the ratio is not a utilisation: the bar then shows Active IQ's figure if it reports one, else nothing.
+    const _usedAbove = _usable0 > 0 && usedTB > _usable0;
+    const util   = _usedAbove ? aiqUtil : (_usable0 > 0 && usedTB > 0) ? usedTB / _usable0 * 100 : getUtilPct(s, usedTB, rawTB);
     const proj   = s.projections || {};
     const growthGBd = proj.growthRateGBPerDay || 0;
     // No projection at all (no measured capacity history) is "not available", never "more than 10 years"; 0 days means the system is already at the 90% threshold
@@ -21718,7 +21736,7 @@ function renderNodeBreakdownTable(systems) {
             <div style="width:${Math.min(util, 100).toFixed(1)}%;height:100%;background:${barColor};border-radius:3px;transition:width 0.4s;"></div>
           </div>
           <span style="font-size:0.78rem;color:${barColor};font-weight:600;min-width:38px;">${util > 0 ? util.toFixed(1) + '%' : '<span style="color:var(--text-muted)">—</span>'}</span>
-        </div>${(ratio != null && aiqUtil > 0 && Math.abs(ratio - aiqUtil) > 15) ? `<div title="The bar is used / usable, from the figures in this row; the runway and the 90% limit use the same figures. Active IQ reports ${aiqUtil.toFixed(1)}% for this system and does not say how it is derived." style="font-size:0.68rem;color:var(--text-muted);margin-top:2px;">Active IQ reports ${aiqUtil.toFixed(0)}%</div>` : ''}
+        </div>${_usedAbove ? `<div title="The used figure is above the usable capacity, so it includes capacity outside the local aggregates (an object-store tier, for example) and used / usable is not a utilisation." style="font-size:0.68rem;color:var(--text-muted);margin-top:2px;">${aiqUtil > 0 ? 'Active IQ reports ' + aiqUtil.toFixed(0) + '%; used includes a tier' : 'Used includes capacity outside the aggregates'}</div>` : (ratio != null && aiqUtil > 0 && Math.abs(ratio - aiqUtil) > 15) ? `<div title="The bar is used / usable, from the figures in this row; the runway and the 90% limit use the same figures. Active IQ reports ${aiqUtil.toFixed(1)}% for this system and does not say how it is derived." style="font-size:0.68rem;color:var(--text-muted);margin-top:2px;">Active IQ reports ${aiqUtil.toFixed(0)}%</div>` : ''}
       </td>
       <td data-sort="${growthGBd > 0 ? growthGBd : ''}" style="padding:9px 10px;text-align:right;font-size:0.82rem;">${growthGBd > 0 ? '+' + growthGBd.toFixed(1) + ' GB' : '—'}</td>
       <td data-sort="${days == null ? '' : days === 0 ? -1 : days}" style="padding:9px 10px;text-align:right;font-weight:700;color:${runwayColor};">${runway}</td>
