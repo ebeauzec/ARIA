@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.434";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.435";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.435",
+    date: "2026-10-21",
+    title: "Procedure tables",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Procedures section: the systems each procedure applies to are a table in Word, not lines separated by slashes; the Risk & Remediation Brief lists up to 60 systems per procedure and no longer points to itself for the rest.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.434",
     date: "2026-10-21",
@@ -24633,7 +24648,7 @@ function _dfAppendProcedureTickets(doc, systems) {
   if (list.length > shown.length) o += `\n${list.length - shown.length} further finding types have a procedure; the complete procedures are in the Implementation Plans and the Risk & Remediation Brief.\n`;
   return doc.replace(/\s*$/, '\n') + o;
 }
-function _dfAppendProcedures(doc, systems, kind) {
+function _dfAppendProcedures(doc, systems, kind, owner) {   // owner: this document is the one that lists every system (the Risk & Remediation Brief)
   if (typeof doc !== 'string') return doc;
   const groups = new Map(), best = _pbBestUpgrade(systems);
   (systems || []).forEach(sys => (sys.risks || []).forEach(r => {
@@ -24661,11 +24676,11 @@ function _dfAppendProcedures(doc, systems, kind) {
     o += `${md ? '**' : ''}Applies to${md ? '**' : ''}: ${names.length} system${names.length !== 1 ? 's' : ''} (${names.slice(0, 8).join(', ')}${names.length > 8 ? ', ...' : ''}). Commands below are written for ${first}.\n`;
     o += `${md ? '**' : ''}Why it matters${md ? '**' : ''}: ${pl.impact}\n\n${md ? '**' : ''}Steps${md ? '**' : ''}\n` + (pl.fullSteps || pl.steps || []).map(x => `${md ? '' : '  '}${x}`).join(md ? '\n\n' : '\n') + '\n';
     if (names.length > 1) {
-      const rows = [...g.units.values()].slice(0, 12);
+      const cap = owner ? 60 : 12, rows = [...g.units.values()].slice(0, cap);
       const say = u => u.refs.size ? `${u.refs.size} finding${u.refs.size !== 1 ? 's' : ''} fixed by this release: ${[...u.refs].slice(0, 4).join(', ')}${u.refs.size > 4 ? ', ...' : ''}` : cell(u.detail).slice(0, 200);
       o += md ? `\n| System | Customer | Nodes | What the finding says |\n|---|---|---|---|\n` + rows.map(u => `| ${cell(u.name)} | ${cell(u.customer)} | ${u.nodes.size} | ${say(u)} |`).join('\n') + '\n'
-        : `\n  System / customer / nodes / what the finding says\n` + rows.map(u => `    ${u.name} / ${u.customer || '-'} / ${u.nodes.size} / ${say(u)}`).join('\n') + '\n';
-      if (names.length > rows.length) o += `... and ${names.length - rows.length} more system${names.length - rows.length !== 1 ? 's' : ''}; each is listed in the Risk & Remediation Brief.\n`;
+        : '\n' + _wdTable(['System', 'Customer', 'Nodes', 'What the finding says'], rows.map(u => [u.name, u.customer || '-', u.nodes.size, say(u)]));
+      if (names.length > rows.length) o += `... and ${names.length - rows.length} more system${names.length - rows.length !== 1 ? 's' : ''}; ${owner ? 'the Technical Risks report lists every one' : 'each is listed in the Risk & Remediation Brief'}.\n`;
     }
   });
   if (list.length > shown.length) o += `\n${list.length - shown.length} further finding type${list.length - shown.length !== 1 ? 's' : ''} with a procedure (${list.slice(CAP).map(g => g.key.slice(0, 60)).slice(0, 12).join('; ')}${list.length - CAP > 12 ? '; ...' : ''}): the Risk & Remediation Brief and the Action Planner (Risk Remediation tab) carry the procedure for each.\n`;
@@ -35261,7 +35276,7 @@ ${_eosOverlap.map(g => `  ${g.model}: also approaching EOS for ${g.customers.len
   riskRemediationBrief = _dfAppendCfg(riskRemediationBrief, targetSystems, 'full');
   securityBrief = _dfAppendCfg(securityBrief, targetSystems, 'full');
   // the procedures for the findings on these systems, with the commands for each cluster
-  riskRemediationBrief = _dfAppendProcedures(riskRemediationBrief, targetSystems, 'full');
+  riskRemediationBrief = _dfAppendProcedures(riskRemediationBrief, targetSystems, 'full', true);
   implementationPlans = _dfAppendProcedures(implementationPlans, targetSystems, 'full');
   changeTickets = _dfAppendProcedureTickets(changeTickets, targetSystems);
   handoverBrief = _dfAppendProcedures(handoverBrief, targetSystems, 'full');

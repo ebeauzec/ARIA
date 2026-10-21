@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.435 (2026-10-21)
+
+### Fixed
+- Procedures section: the systems each procedure applies to are a table in Word, not lines separated by slashes; the Risk & Remediation Brief lists up to 60 systems per procedure and no longer points to itself for the rest.
+
 ## 5.6.434 (2026-10-21)
 
 ### Fixed
