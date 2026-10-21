@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.427";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.428";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.428",
+    date: "2026-10-21",
+    title: "Utilization follows used / usable",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Capacity breakdown: the utilization bar and percentage follow used divided by usable, the same figure the runway and the 90% limit use; a different figure reported by Active IQ is shown under the bar.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.427",
     date: "2026-10-21",
@@ -21600,7 +21615,9 @@ function renderNodeBreakdownTable(systems) {
   tbody.innerHTML = sorted.map(s => {
     const rawTB  = getRawTB(s);
     const usedTB = getUsedTB(s);
-    const util   = getUtilPct(s, usedTB, rawTB);
+    const aiqUtil = (s.clusterCapacityUtilPct > 0) ? s.clusterCapacityUtilPct : 0;   // what Active IQ reports; it does not say how it is derived
+    const _usable0 = s.clusterUsableCapacityTB || 0;
+    const util   = (_usable0 > 0 && usedTB > 0) ? usedTB / _usable0 * 100 : getUtilPct(s, usedTB, rawTB);   // the bar follows used / usable, the same figure the runway and the 90% limit use
     const proj   = s.projections || {};
     const growthGBd = proj.growthRateGBPerDay || 0;
     // No projection at all (no measured capacity history) is "not available", never "more than 10 years"; 0 days means the system is already at the 90% threshold
@@ -21637,7 +21654,7 @@ function renderNodeBreakdownTable(systems) {
             <div style="width:${Math.min(util, 100).toFixed(1)}%;height:100%;background:${barColor};border-radius:3px;transition:width 0.4s;"></div>
           </div>
           <span style="font-size:0.78rem;color:${barColor};font-weight:600;min-width:38px;">${util > 0 ? util.toFixed(1) + '%' : '<span style="color:var(--text-muted)">—</span>'}</span>
-        </div>${(ratio != null && util > 0 && Math.abs(ratio - util) > 15) ? `<div title="Active IQ reports ${util.toFixed(1)}% for this system and does not say how it is derived. Used / usable, from the figures in this row, is ${ratio.toFixed(0)}%. The runway and the 90% limit use the used and usable figures." style="font-size:0.68rem;color:var(--status-warning);margin-top:2px;">Active IQ figure; used / usable is ${ratio.toFixed(0)}%</div>` : ''}
+        </div>${(ratio != null && aiqUtil > 0 && Math.abs(ratio - aiqUtil) > 15) ? `<div title="The bar is used / usable, from the figures in this row; the runway and the 90% limit use the same figures. Active IQ reports ${aiqUtil.toFixed(1)}% for this system and does not say how it is derived." style="font-size:0.68rem;color:var(--text-muted);margin-top:2px;">Active IQ reports ${aiqUtil.toFixed(0)}%</div>` : ''}
       </td>
       <td data-sort="${growthGBd > 0 ? growthGBd : ''}" style="padding:9px 10px;text-align:right;font-size:0.82rem;">${growthGBd > 0 ? '+' + growthGBd.toFixed(1) + ' GB' : '—'}</td>
       <td data-sort="${days == null ? '' : days === 0 ? -1 : days}" style="padding:9px 10px;text-align:right;font-weight:700;color:${runwayColor};">${runway}</td>

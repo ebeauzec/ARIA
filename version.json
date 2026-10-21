@@ -1,8 +1,8 @@
 {
-  "version": "5.6.427",
+  "version": "5.6.428",
   "major": 5,
   "minor": 6,
-  "patch": 427,
+  "patch": 428,
   "date": "2026-10-21",
-  "notes": "Header counts systems; utilization mismatch flagged"
+  "notes": "Utilization bar uses used / usable"
 }

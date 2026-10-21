@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.428 (2026-10-21)
+
+### Fixed
+- Capacity breakdown: the utilization bar and percentage follow used divided by usable, the same figure the runway and the 90% limit use; a different figure reported by Active IQ is shown under the bar.
+
 ## 5.6.427 (2026-10-21)
 
 ### Fixed
