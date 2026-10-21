@@ -1,8 +1,8 @@
 {
-  "version": "5.6.425",
+  "version": "5.6.426",
   "major": 5,
   "minor": 6,
-  "patch": 425,
-  "date": "2026-10-20",
-  "notes": "Grid and platform sections in one report, summaries elsewhere; grouped grid findings"
+  "patch": 426,
+  "date": "2026-10-21",
+  "notes": "Runway card uses the chart's systems and used figure"
 }

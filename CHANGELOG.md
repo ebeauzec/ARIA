@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.426 (2026-10-21)
+
+### Fixed
+- Capacity runway card: the ceiling and used capacity now come from the same systems and the same used figure as the forecast chart, so the card no longer shows 0 days beside a chart far below the ceiling.
+
 ## 5.6.425 (2026-10-20)
 
 ### Fixed

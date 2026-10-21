@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.425";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.426";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.426",
+    date: "2026-10-21",
+    title: "Runway matches chart",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Capacity runway card: the ceiling and used capacity now come from the same systems and the same used figure as the forecast chart, so the card no longer shows 0 days beside a chart far below the ceiling.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.425",
     date: "2026-10-20",
@@ -20691,8 +20706,11 @@ function renderCSMTab() {
       }
 
       // Fleet capacity totals from efficiency data (not projection data)
-      fleetPhysicalTB += s.efficiency?.physicalUsedTB || 0;
-      fleetUsableTB   += s.efficiency?.usableCapacityTB || 0;
+      // only systems with measured history count: the chart and the growth rate cover those systems alone, so the ceiling and the used figure must too
+      if (_hasHist) {
+        fleetPhysicalTB += s.efficiency?.physicalUsedTB || 0;
+        fleetUsableTB   += s.efficiency?.usableCapacityTB || 0;
+      }
     });
     
     const avgLatency = countAvgLatency > 0 ? (sumAvgLatency / countAvgLatency) : 0;
@@ -20700,10 +20718,12 @@ function renderCSMTab() {
     // ── Fleet-level runway from actual capacity totals ──
     const fleetGrowthTBPerDay = totalGrowthGB / 1024;
     const fleetCeiling = fleetUsableTB > 0 ? fleetUsableTB * 0.9 : 0;  // 90% threshold
-    const fleetRemaining = Math.max(0, fleetCeiling - fleetPhysicalTB);
+    const _lastHistUsed = aggHist[aggHist.length - 1] || 0;
+    const _fleetUsedTB = _lastHistUsed > 0 ? _lastHistUsed : fleetPhysicalTB;   // the used figure the chart ends on, so the runway card agrees with the chart
+    const fleetRemaining = Math.max(0, fleetCeiling - _fleetUsedTB);
     const fleetDaysToLimit = (fleetGrowthTBPerDay > 0 && fleetCeiling > 0)
       ? Math.round(fleetRemaining / fleetGrowthTBPerDay)
-      : (fleetPhysicalTB > 0 ? 9999 : null);
+      : (_fleetUsedTB > 0 ? 9999 : null);
     const fleetLimitDate = (fleetDaysToLimit != null && fleetDaysToLimit < 3650)
       ? new Date(Date.now() + fleetDaysToLimit * 86400000).toISOString().split('T')[0]
       : 'N/A';
