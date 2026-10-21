@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.426";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.427";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.427",
+    date: "2026-10-21",
+    title: "Capacity header and utilization note",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Capacity forecast header counts systems (clusters, grids, arrays) like the table below it, not nodes.",
+          "Capacity breakdown: where the utilization Active IQ reports differs from used divided by usable by more than 15 points, the row says so and shows the used / usable figure.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.426",
     date: "2026-10-21",
@@ -20735,8 +20751,9 @@ function renderCSMTab() {
     }
 
     const srcLabel = {'actual-monthly':'Actual','qoq':'QoQ','yoy':'YoY','estimated':'Est.','unavailable':'Est.'}[bestGrowthSource] || 'Est.';
-    const _measuredN = targetCSMSystems.filter(s => ((s.projections || {}).historicalCapacityMonths || []).some(v => v > 0)).length;
-    document.getElementById("csmGrowthRateText").innerText = `Aggregate Growth: +${(totalGrowthGB || 0).toFixed(0)} GB/day (${srcLabel}) -- measured on ${_measuredN} of ${targetCSMSystems.length} systems`;
+    const _csmUnits = new Set(targetCSMSystems.map(_clusterKeyOf)), _measuredUnits = new Set(targetCSMSystems.filter(s => ((s.projections || {}).historicalCapacityMonths || []).some(v => v > 0)).map(_clusterKeyOf));
+    const _measuredN = _measuredUnits.size;   // counted per cluster, grid or array, like the table below
+    document.getElementById("csmGrowthRateText").innerText = `Aggregate Growth: +${(totalGrowthGB || 0).toFixed(0)} GB/day (${srcLabel}) -- measured on ${_measuredN} of ${_csmUnits.size} system${_csmUnits.size !== 1 ? 's' : ''}`;
     
     const limitLabel = document.getElementById("csmDaysToLimitText");
     if (_measuredN === 0) {
@@ -21620,7 +21637,7 @@ function renderNodeBreakdownTable(systems) {
             <div style="width:${Math.min(util, 100).toFixed(1)}%;height:100%;background:${barColor};border-radius:3px;transition:width 0.4s;"></div>
           </div>
           <span style="font-size:0.78rem;color:${barColor};font-weight:600;min-width:38px;">${util > 0 ? util.toFixed(1) + '%' : '<span style="color:var(--text-muted)">—</span>'}</span>
-        </div>
+        </div>${(ratio != null && util > 0 && Math.abs(ratio - util) > 15) ? `<div title="Active IQ reports ${util.toFixed(1)}% for this system and does not say how it is derived. Used / usable, from the figures in this row, is ${ratio.toFixed(0)}%. The runway and the 90% limit use the used and usable figures." style="font-size:0.68rem;color:var(--status-warning);margin-top:2px;">Active IQ figure; used / usable is ${ratio.toFixed(0)}%</div>` : ''}
       </td>
       <td data-sort="${growthGBd > 0 ? growthGBd : ''}" style="padding:9px 10px;text-align:right;font-size:0.82rem;">${growthGBd > 0 ? '+' + growthGBd.toFixed(1) + ' GB' : '—'}</td>
       <td data-sort="${days == null ? '' : days === 0 ? -1 : days}" style="padding:9px 10px;text-align:right;font-weight:700;color:${runwayColor};">${runway}</td>

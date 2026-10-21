@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.427 (2026-10-21)
+
+### Fixed
+- Capacity forecast header counts systems (clusters, grids, arrays) like the table below it, not nodes.
+- Capacity breakdown: where the utilization Active IQ reports differs from used divided by usable by more than 15 points, the row says so and shows the used / usable figure.
+
 ## 5.6.426 (2026-10-21)
 
 ### Fixed
