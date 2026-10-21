@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.433";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.434";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.434",
+    date: "2026-10-21",
+    title: "Technical Account Plan",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The document formerly called the Customer Success Plan is now the Technical Account Plan (title, file name, card and button); the Success Plans tab and the Success Plan Progress report keep their names, as they are the plans held in Active IQ.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.433",
     date: "2026-10-21",
@@ -29563,7 +29578,7 @@ function compileSvmLifSummaryText(targetSystems) {
   return `* SVM & LIF NETWORK: ${totalSvms} SVMs across ${systemsWithData} system${systemsWithData !== 1 ? 's' : ''}, ${totalLifs} LIFs. ${totalDownLifs} LIF${totalDownLifs !== 1 ? 's' : ''} down/degraded and ${totalMigratedLifs} non-homed across ${systemsWithIssues} system${systemsWithIssues !== 1 ? 's' : ''} -- see the Risk & Remediation Brief for the full per-system breakdown.\n`;
 }
 
-// ── The Customer Success Plan a TAM delivers ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// ── The Technical Account Plan a TAM delivers (not a NetApp Success Plan: those are the plans in Active IQ that the Success Plans tab adopts) ─────────────────────────────────────────────────────────────────────────────────────────────────────
 // Part A is the plan itself (document control, executive summary with a baseline-and-target scorecard, customer and environment profile, success
 // objectives with measures, milestones and actions, risk register, 90-day roadmap, engagement model and governance, status in Active IQ);
 // Part B is the evidence behind it. The objectives are the same plans the Success Plans tab proposes and writes to Active IQ (SUCCESS_PLAN_TEMPLATES
@@ -29643,7 +29658,7 @@ function _cspFrontText(c) {
     ['Systems projected to reach the capacity threshold in 12 months', String(c.capAtRisk), c.capAtRisk ? 'An agreed expansion or placement plan for each' : 'None to plan; review each quarter']
   ];
   L.push('================================================================================');
-  L.push('CUSTOMER SUCCESS PLAN');
+  L.push('TECHNICAL ACCOUNT PLAN');
   L.push('================================================================================');
   L.push('');
   L.push('DOCUMENT CONTROL');
@@ -33618,7 +33633,7 @@ function _dfFillEmptySections(text) {
   adds.reverse().forEach(([at, line]) => L.splice(at, 0, line));
   return L.join('\n');
 }
-// The evidence sections of the Customer Success Plan: whatever follows the Part B banner (the configuration review, the interoperability check, a runway block
+// The evidence sections of the Technical Account Plan: whatever follows the Part B banner (the configuration review, the interoperability check, a runway block
 // added later) is a section of Part B and is numbered B1, B2 ... in the order it stands.
 function _dfRenumberPartB(text) {
   if (typeof text !== 'string') return text;
@@ -40322,8 +40337,8 @@ function generateActionPlan() {
 
       <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">J. TAM Success &amp; Posture Optimization Plan${enrBadge('customerSuccessPlan')}</h4>
-          <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('SUCCESS_PLAN')">Download TAM Success Plan</button>
+          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">J. Technical Account Plan${enrBadge('customerSuccessPlan')}</h4>
+          <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('SUCCESS_PLAN')">Download Technical Account Plan</button>
         </div>
         <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">The plan a TAM delivers: document control, executive summary and scorecard, environment profile, success objectives with measures, milestones and actions, risk register, 90-day roadmap and governance, with the supporting evidence as Part B.</p>
         <textarea style="width: 100%; height: 220px; background: var(--bk-250); border: 1px solid var(--border-color); color: var(--text-primary); font-family: monospace; font-size: 0.8rem; padding: 10px; border-radius: var(--radius-sm); resize: vertical;" readonly>${docs.customerSuccessPlan}</textarea>
@@ -40650,7 +40665,7 @@ function generateActionPlan() {
         <div class="plan-tab-group-row">
           <button class="plan-tab-btn featured" data-tab-index="9" onclick="switchPlanTab(9)" title="Risk &amp; Remediation deliverables (B-C): ITIL Change Control Tickets, CLI Runbooks &amp; Upgrade Plans.">Risk &amp; Remediation</button>
           <button class="plan-tab-btn featured" data-tab-index="23" onclick="switchPlanTab(23)" title="Customer &amp; Sales deliverables (D-I): Customer Advisory/QBR Comms, Solution &amp; Sales Proposals, Risk &amp; Security Briefs, Sustainability Report.">Customer &amp; Sales</button>
-          <button class="plan-tab-btn featured" data-tab-index="24" onclick="switchPlanTab(24)" title="TAM / MSP Operations deliverables (J-M): Management Summary, TAM Success Plan, Progress Report, MSP Service Report, Handover Brief.">TAM / MSP</button>
+          <button class="plan-tab-btn featured" data-tab-index="24" onclick="switchPlanTab(24)" title="TAM / MSP Operations deliverables (J-M): Management Summary, Technical Account Plan, Progress Report, MSP Service Report, Handover Brief.">TAM / MSP</button>
           <button class="plan-tab-btn featured" data-tab-index="19" onclick="switchPlanTab(19)" title="Complete as-built configuration document — every parameter and setting needed to audit or rebuild each system from scratch.">As-Built Document</button>
           <button class="plan-tab-btn featured" style="margin-left:auto;" onclick="downloadAllDeliverables()" title="Download every document on the Deliverables page (the 14 suite deliverables, the Action Planner reports, the monthly call decks as PowerPoint and the As-Built sheet as an Excel workbook) as individual files, in the format you choose when you click.">⬇ Download All (${_allDeliverableJobs().length})</button>
         </div>
@@ -41896,7 +41911,7 @@ function downloadDeliverable(type) {
   } else if (type === 'TICKET') {
     triggerFileDownload(_dlFilename('ITIL Change Control and Dispatch Tickets', scopeLabel, 'txt'), docs.changeTickets);
   } else if (type === 'SUCCESS_PLAN') {
-    triggerFileDownload(_dlFilename('TAM Success and Posture Optimization Plan', scopeLabel, 'txt'), docs.customerSuccessPlan);
+    triggerFileDownload(_dlFilename('Technical Account Plan', scopeLabel, 'txt'), docs.customerSuccessPlan);
   } else if (type === 'MANAGEMENT_SUMMARY') {
     triggerFileDownload(_dlFilename('Management Summary', scopeLabel, 'txt'), docs.managementSummary);
   } else if (type === 'PROGRESS_REPORT') {

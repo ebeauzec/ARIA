@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.434 (2026-10-21)
+
+### Fixed
+- The document formerly called the Customer Success Plan is now the Technical Account Plan (title, file name, card and button); the Success Plans tab and the Success Plan Progress report keep their names, as they are the plans held in Active IQ.
+
 ## 5.6.433 (2026-10-21)
 
 ### Fixed

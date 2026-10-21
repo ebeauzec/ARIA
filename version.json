@@ -1,8 +1,8 @@
 {
-  "version": "5.6.433",
+  "version": "5.6.434",
   "major": 5,
   "minor": 6,
-  "patch": 433,
+  "patch": 434,
   "date": "2026-10-21",
-  "notes": "No over-100% utilization bar"
+  "notes": "Success plan document renamed"
 }
