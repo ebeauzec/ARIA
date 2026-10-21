@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.437 (2026-10-21)
+
+### Fixed
+- Overview: the five summary cards sit in one row on a wide screen, and when the row wraps the last cards fill it instead of leaving empty space.
+
 ## 5.6.436 (2026-10-21)
 
 ### Fixed

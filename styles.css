@@ -306,6 +306,18 @@ body {
   margin-bottom: 32px;
 }
 
+/* The Overview row holds five cards: all five in one row on a wide screen, and the last row filled (never one card alone) when it wraps */
+.kpi-row.kpi-five { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+.kpi-row.kpi-five > .card { grid-column: span 2; }
+@media (max-width: 1250px) {
+  .kpi-row.kpi-five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .kpi-row.kpi-five > .card:nth-child(4), .kpi-row.kpi-five > .card:nth-child(5) { grid-column: span 3; }
+}
+@media (max-width: 760px) {
+  .kpi-row.kpi-five > .card { grid-column: span 3; }
+  .kpi-row.kpi-five > .card:nth-child(5) { grid-column: span 6; }
+}
+
 .card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);

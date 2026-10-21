@@ -42,11 +42,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- CSS Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=5.6.436-1">
+  <link rel="stylesheet" href="styles.css?v=5.6.437-1">
   
   <!-- Load Chart.js locally -->
-  <script src="chart.js?v=5.6.436-1"></script>
-  <script src="pptxgen.bundle.js?v=5.6.436-1"></script>
+  <script src="chart.js?v=5.6.437-1"></script>
+  <script src="pptxgen.bundle.js?v=5.6.437-1"></script>
 <script>
   /* theme: 'dark' (default), 'light' or 'system'; applied before the page paints */
   (function () { var m = 'dark'; try { m = localStorage.getItem('aria_theme') || 'dark'; } catch (e) {}
@@ -212,7 +212,7 @@
       <!-- VIEW: OVERVIEW DASHBOARD -->
       <div id="overviewTab" class="tab-content active">
         <!-- KPI Cards Row -->
-        <div class="kpi-row">
+        <div class="kpi-row kpi-five">
           <div class="card kpi-card" id="kpiCardAll" onclick="setKpiFilter('ALL')" style="cursor: pointer;" data-tooltip="Number of ONTAP clusters, StorageGRID grids and E-Series arrays monitored in Active IQ (a node that cannot be placed counts as its own). Click to show all of them in the table below.">
             <div class="card-title">Systems</div>
             <div class="card-value" id="kpiTotalSystems">0</div>
@@ -1718,10 +1718,10 @@
   <input type="file" id="importFileInput" style="display: none;" accept=".json" onchange="handleJSONImport(event)">
 
   <!-- Javascript File -->
-  <script src="aria-api.js?v=5.6.436-1"></script>
-  <script src="data/reference_library.js?v=5.6.436-1"></script>
-  <script src="app.js?v=5.6.436-1" onerror="alert('❌ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
-  <script src="decks.js?v=5.6.436-1"></script>
+  <script src="aria-api.js?v=5.6.437-1"></script>
+  <script src="data/reference_library.js?v=5.6.437-1"></script>
+  <script src="app.js?v=5.6.437-1" onerror="alert('❌ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
+  <script src="decks.js?v=5.6.437-1"></script>
   <script>
     // Verify app.js parsed OK — if APP_VERSION is undefined, the file had a parse error
     if (typeof APP_VERSION === 'undefined') {

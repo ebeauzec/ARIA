@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.436";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.437";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.437",
+    date: "2026-10-21",
+    title: "Overview card row",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Overview: the five summary cards sit in one row on a wide screen, and when the row wraps the last cards fill it instead of leaving empty space.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.436",
     date: "2026-10-21",
