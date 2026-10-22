@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.441 (2026-10-22)
+
+### Added
+- Plans and procedures: where NetApp publishes the fix only for customers with a Support account, the plan ends with a line pointing to NetApp's own page (taken from the link Active IQ gives with the finding), telling the reader to log in and read it; the documents keep that line.
+
 ## 5.6.440 (2026-10-22)
 
 ### Added

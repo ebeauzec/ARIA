@@ -1,8 +1,8 @@
 {
-  "version": "5.6.440",
+  "version": "5.6.441",
   "major": 5,
   "minor": 6,
-  "patch": 440,
+  "patch": 441,
   "date": "2026-10-22",
-  "notes": "27 procedures for findings without one"
+  "notes": "Plans point to the official fix page"
 }

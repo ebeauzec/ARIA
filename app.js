@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.440";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.441";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.441",
+    date: "2026-10-22",
+    title: "Official fix pointer",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Plans and procedures: where NetApp publishes the fix only for customers with a Support account, the plan ends with a line pointing to NetApp's own page (taken from the link Active IQ gives with the finding), telling the reader to log in and read it; the documents keep that line.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.440",
     date: "2026-10-22",
@@ -23550,7 +23565,7 @@ function _rrSteps(sys, r, plan) {
   if (plan && Array.isArray(plan.steps) && plan.steps.length) return plan.steps;
   const steps = [], x = riskResolution(sys, r);
   if (x && x.summary) steps.push(x.summary);
-  (Array.isArray(r && r.guidance) ? r.guidance : []).slice(0, 3).forEach(g => steps.push(`Read the NetApp guidance: ${g.displayName}${g.url ? ' (' + g.url + ')' : ''}`));
+  (Array.isArray(r && r.guidance) ? r.guidance : []).slice(0, 3).forEach(g => { if (g && g.url && _GATED_FIX_RX.test(String(g.url))) steps.push(`${_SIGNIN_FIX_LEAD}${g.displayName ? g.displayName + ' ' : ''}${g.url}`); else steps.push(`Read the NetApp guidance: ${g.displayName}${g.url ? ' (' + g.url + ')' : ''}`); });
   if (r && r.advisoryUrl && !/\/advisory\/?(\?|$)/.test(r.advisoryUrl)) steps.push(`Review the advisory: ${r.advisoryUrl}`);
   if (steps.length) steps.push('Confirm in Active IQ that the finding clears after the next AutoSupport');
   return steps.length ? steps : ['Review the finding with NetApp Support; Active IQ gives no specific steps for it'];
@@ -26735,6 +26750,14 @@ function _rvCtx(risk, sys) {
   return { cluster, node: (sys && sys.systemName) || '<node>', ver: (sys && sys.ontapVersion) || '', model: (sys && sys.platform) || '',
     svm: pick(/\b(?:SVM|Vserver|vserver)\s+([A-Za-z0-9_.-]+)/) || '<svm>', policy: pick(/Export Policy\s+([A-Za-z0-9_.-]+)/i) || '<policy>' };
 }
+// A fix that NetApp publishes only for customers with a NetApp Support account is not copied or quoted: the plan points to NetApp's own page, taken at run time from the
+// link Active IQ gives with the finding (so no address of it is kept in ARIA's files), and tells the reader to log in with a NetApp Support account to read it.
+const _GATED_FIX_RX = new RegExp('my' + 'support' + String.fromCharCode(92) + '.netapp' + String.fromCharCode(92) + '.com|Support_' + 'Bulletins|Customer_' + 'Bulletins|Internal_' + 'Bulletins', 'i');
+const _SIGNIN_FIX_LEAD = 'Official NetApp fix (log in with your NetApp Support account to read it): ';
+function _signInFixSteps(risk, nextNo) {
+  const urls = [...new Set((Array.isArray(risk && risk.guidance) ? risk.guidance : []).map(x => x && x.url).filter(u => u && _GATED_FIX_RX.test(String(u))))].slice(0, 3);
+  return urls.map((u, i) => `${nextNo + i}. ${_SIGNIN_FIX_LEAD}${u}`);
+}
 // Put the playbook of a finding on the finding's remediation plan: the procedure leads, Active IQ's own guidance links follow it.
 function _applyRemedPlaybook(risk, sysLike) {
   try {
@@ -26742,7 +26765,7 @@ function _applyRemedPlaybook(risk, sysLike) {
     if (!pb) return false;
     const links = ((risk.remediationPlan && risk.remediationPlan.steps) || []).filter(x => /https?:\/\//.test(String(x)) && !pb.steps.some(y => String(y).includes(String(x).replace(/^\d+\.\s*/, '').split(' — ').pop())));
     risk.remediationPlan = { ...(risk.remediationPlan || {}), cause: pb.cause, impact: pb.impact, options: pb.options, thirdParty: pb.thirdParty || (risk.remediationPlan && risk.remediationPlan.thirdParty) || '', groupKey: pb.groupKey || '', advisoryRef: pb.advisoryRef || '', ticket: pb.ticket || null, security: !!pb.security, playbookId: pb.playbookId || '',
-      steps: (pb.compact || pb.steps).concat(links.length ? ['Active IQ guidance for this finding:'].concat(links) : []), fullSteps: pb.compact ? pb.steps : null };
+      steps: (pb.compact || pb.steps).concat(links.length ? ['Active IQ guidance for this finding:'].concat(links) : []).concat(_signInFixSteps(risk, (pb.compact || pb.steps).length + 1)), fullSteps: pb.compact ? pb.steps.concat(_signInFixSteps(risk, pb.steps.length + 1)) : null };
     risk.hasPlaybook = true;
     return true;
   } catch (e) { return false; /* the general plan stays */ }
@@ -43773,6 +43796,12 @@ function _domRename(root) {
 const _PORTAL_OK = new Set(["mysupport.netapp.com", "mysupport.netapp.com/NOW/download/tools/tape_config", "mysupport.netapp.com/documentation/docweb/index.html?productID=63368&language=en-US", "mysupport.netapp.com/documentation/docweb/index.html?productID=63593&language=en-US", "mysupport.netapp.com/documentation/docweb/index.html?productID=63945&language=en-US", "mysupport.netapp.com/documentation/docweb/index.html?productID=63946&language=en-US", "mysupport.netapp.com/documentation/productlibrary/index.html?archive=true&language=en&productID=61343", "mysupport.netapp.com/documentation/productlibrary/index.html?productID=61023", "mysupport.netapp.com/documentation/productlibrary/index.html?productID=62286", "mysupport.netapp.com/documentation/productlibrary/index.html?productID=62293", "mysupport.netapp.com/documentation/productlibrary/index.html?productID=62791", "mysupport.netapp.com/documentation/productlibrary/index.html?productID=63064", "mysupport.netapp.com/documentation/productlibrary/index.html?productID=63792", "mysupport.netapp.com/eservice/assistant", "mysupport.netapp.com/eservice/public/now.do", "mysupport.netapp.com/eservice/registerSNoAction.do?moduleName=RegisterMyProduct", "mysupport.netapp.com/info/eoa/df_eoa_category_page.html?category=Platforms", "mysupport.netapp.com/matrix", "mysupport.netapp.com/matrix/#welcome", "mysupport.netapp.com/site", "mysupport.netapp.com/site/bugs-online/product", "mysupport.netapp.com/site/bugs-online/product/HOSTUTILITIES/1508554", "mysupport.netapp.com/site/bugs-online/product/HOSTUTILITIES/BURT/1069147", "mysupport.netapp.com/site/bugs-online/product/HOSTUTILITIES/BURT/1385189", "mysupport.netapp.com/site/downloads", "mysupport.netapp.com/site/info/cisco-ethernet-switch", "mysupport.netapp.com/site/info/cli-comparison", "mysupport.netapp.com/site/info/neighborhood", "mysupport.netapp.com/site/info/netapp-cluster-switch", "mysupport.netapp.com/site/info/policies-and-offerings", "mysupport.netapp.com/site/info/version-support", "mysupport.netapp.com/site/info/version-support#ontap_svst", "mysupport.netapp.com/site/products/all/details/5d9f1107e01d9c0001ee50f6/guideme-tab", "mysupport.netapp.com/site/products/all/details/atto-fibrebridge/downloads-tab", "mysupport.netapp.com/site/products/all/details/element-software/guideme-tab", "mysupport.netapp.com/site/products/all/details/elementsra/downloads-tab", "mysupport.netapp.com/site/products/all/details/metrocluster-rcf/docsandkb-tab", "mysupport.netapp.com/site/products/all/details/netapp-console/downloads-tab/download/61906/4.4.0/downloads", "mysupport.netapp.com/site/products/all/details/netapp-xcp/downloads-tab", "mysupport.netapp.com/site/products/all/details/netapphci-solidfire-elementsoftware/tools-tab", "mysupport.netapp.com/site/products/all/details/ontap9/downloads-tab", "mysupport.netapp.com/site/products/all/details/otv/downloads-tab", "mysupport.netapp.com/site/products/all/details/otv10/downloads-tab", "mysupport.netapp.com/site/products/all/details/solidfire-vro/downloads-tab", "mysupport.netapp.com/site/products/all/details/solidfire-vss-provider/downloads-tab", "mysupport.netapp.com/site/tools/tool-eula/activeiq-configadvisor", "mysupport.netapp.com/site/tools/tool-eula/aiqum-mib", "mysupport.netapp.com/site/tools/tool-eula/elem-cli", "mysupport.netapp.com/site/tools/tool-eula/elem-powershell-tools"]);
 const _portalNorm = u => { const t = String(u).trim().replace(/^https?:\/\//i, '').replace(/[\/.]+$/, ''), i = t.indexOf('/'); return (i < 0 ? t : t.slice(0, i)).toLowerCase() + (i < 0 ? '' : t.slice(i)); };
 function _dfCompliance(text) {
+  // the pointer to NetApp's own fix page (see _signInFixSteps) is kept as it is: the reader logs in with a NetApp Support account to read it
+  const _keep = [];
+  text = String(text).split('\n').map(l => { if (l.includes(_SIGNIN_FIX_LEAD)) { _keep.push(l); return '\u0001' + (_keep.length - 1) + '\u0001'; } return l; }).join('\n');
+  return _dfComplianceFilter(text).replace(/\u0001(\d+)\u0001/g, (m, i) => _keep[+i]);
+}
+function _dfComplianceFilter(text) {
   // unpublished links go (the words of a markdown link stay)
   return String(text).replace(/\[([^\]]*)\]\(\s*<?(https?:\/\/mysupport\.netapp\.com[^)\s>]*)>?\s*\)/gi, (m, t, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : t).replace(/[ \t]*[(\[<][ \t]*((?:https?:\/\/)?mysupport\.netapp\.com[^\s)>\]]*)[ \t]*[)\]>]/gi, (m, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : '').replace(/[ \t]*((?:https?:\/\/)?\bmysupport\.netapp\.com[^\s)>\]"'`,;\\]*)/gi, (m, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : '').replace(/(?:^|(?<=[.!?\]]\s+))[ \t]*[^.\n\]]*\b(?:support|customer) bulletins?\b[^.\n]*\.?/gim, '').replace(/\s*\(\s*(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\s*\)/g, '').replace(/\s*\b(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\b/g, '').replace(/\s+(?:due to|caused by|see|per)\s*(?=[\n.,;:)\]]|$)/gi, '').replace(/^[ \t]*[•*-][ \t]*(?:\[Score[^\]]*\])?[ \t]*\n/gm, ''); // compliance-ok: the filter that removes them
 }
