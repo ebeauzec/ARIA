@@ -1,8 +1,8 @@
 {
-  "version": "5.6.443",
+  "version": "5.6.444",
   "major": 5,
   "minor": 6,
-  "patch": 443,
+  "patch": 444,
   "date": "2026-10-22",
-  "notes": "A or B by place for unnamed nodes"
+  "notes": "6 procedures for findings without one"
 }

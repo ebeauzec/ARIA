@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.444 (2026-10-22)
+
+### Added
+- 6 new procedures for findings that had none (cluster network cabling and redundancy, RAID scrub options, interface group mode, takeover setting) and a corrected match for the drive firmware procedure; every command in them is checked against NetApp's command reference.
+
 ## 5.6.443 (2026-10-22)
 
 ### Fixed

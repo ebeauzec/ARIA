@@ -6372,7 +6372,7 @@
    "id": "ontap.drive-firmware-hakpen",
    "status": "approved",
    "family": "ontap",
-   "match": "HAKPEN drives",
+   "match": "drives [0-9]+ year firmware risk|HAKP[A-Z0-9]+ drives",
    "cause": "Drives of the HAKPEN type in {node} run a firmware version that NetApp lists as at risk. The finding says: {detail}",
    "impact": "NetApp's finding says drives of this type carry a firmware risk that a newer revision fixes; a drive that fails because of it triggers a rebuild and, with several, an outage risk.",
    "steps": [
@@ -7005,6 +7005,198 @@
     "risk": "Medium (an ONTAP upgrade)",
     "window": "Planned window",
     "rollback": "Not applicable"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.cluster-ports-single-switch",
+   "status": "approved",
+   "family": "ontap",
+   "match": "plugged into a single (cluster )?switch",
+   "cause": "All cluster network ports of {node} are cabled to one cluster switch. The finding says: {detail}",
+   "impact": "NetApp's cabling guidance says there should always be two or more cluster connections to each node; with every cluster port on one switch, a failure or reboot of that switch cuts the node off from the cluster network.",
+   "steps": [
+    "1. See which switch each cluster port reaches: network device-discovery show -node {node} -protocol lldp (use -protocol cdp if the switch speaks CDP), and network port show -node {node} -ipspace Cluster",
+    "2. Confirm the cluster has a second cluster switch: system switch ethernet show",
+    "3. Move one cluster port of each node to the second switch, one node and one port at a time, following the cabling plan for the platform in NetApp's cabling guidance (linked below). Keep the other port connected while you move the first.",
+    "4. After each move confirm the port is up and the cluster LIF is healthy: network port show -node {node} -ipspace Cluster, and network interface show -vserver Cluster -fields is-home,status-oper",
+    "5. Confirm every node has a cluster connection to each switch: network device-discovery show -node {node} -protocol lldp, and cluster show"
+   ],
+   "options": [
+    "Option A: Cable one cluster port of every node to each cluster switch (recommended).",
+    "Option B: If only one cluster switch exists, add the second switch first."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/networking/network_cabling_guidelines.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-device-discovery-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
+   ],
+   "ticket": {
+    "risk": "Medium (cluster network cabling; one link at a time)",
+    "window": "Planned window",
+    "rollback": "Move the cable back to its previous port"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.cluster-node-switch-redundant-connection",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Node Redundant Connection|Node missing connectivity to a cluster switch",
+   "cause": "Node {node} has no working connection to one of the cluster switches. The finding says: {detail}",
+   "impact": "A node that reaches only one cluster switch has no redundancy on the cluster network: a switch failure or maintenance on it cuts the node off.",
+   "steps": [
+    "1. See each cluster port and its link state: network port show -node {node} -ipspace Cluster",
+    "2. See which switch each port connects to: network device-discovery show -node {node} -protocol lldp (or -protocol cdp)",
+    "3. Check the switch side of the missing link: the port, the cable and the transceiver; then the cluster switch monitoring state: system switch ethernet show",
+    "4. If the port is administratively down, bring it up: network port modify -node {node} -port <port> -up-admin true",
+    "5. Check the cluster LIFs are home and up: network interface show -vserver Cluster -fields is-home,status-oper; send any that are not home back: network interface revert -vserver Cluster -lif <lif>",
+    "6. NetApp's reference article lists the installation and configuration documents for each cluster switch model (linked below). Confirm the node reaches both switches: network device-discovery show -node {node} -protocol lldp"
+   ],
+   "options": [
+    "Option A: Repair the cable, transceiver or switch port on the missing link (recommended)."
+   ],
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/ONTAP_OS/How_to_setup_and_configure_the_Cluster_Network_Switch",
+    "https://docs.netapp.com/us-en/ontap/networking/network_cabling_guidelines.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-revert.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-device-discovery-show.html"
+   ],
+   "ticket": {
+    "risk": "Medium (cluster network hardware)",
+    "window": "Planned window",
+    "rollback": "Not applicable; the steps repair a missing link"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.clam-takeover-nas",
+   "status": "approved",
+   "family": "ontap",
+   "match": "CLAM takeover",
+   "cause": "{node} is a NAS-only system running an ONTAP release for which NetApp recommends enabling CLAM takeover, and it is not enabled. The finding says: {detail}",
+   "impact": "NetApp recommends this setting for NAS-only systems on the releases the finding names; without it a takeover does not use the faster path NetApp describes for them.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the affected release, hardware or firmware and the action NetApp asks for.",
+    "2. Confirm the system serves only NAS: vserver show -fields allowed-protocols, and network interface show -fields data-protocol",
+    "3. See the failover configuration and state: storage failover show, and storage failover show -instance",
+    "4. Make the change exactly as the corrective action in the finding says; it gives the command and value for the release. Do it one node at a time with the partner healthy.",
+    "5. Confirm: storage failover show, then check the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Apply the corrective action in the finding (recommended)."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
+   ],
+   "ticket": {
+    "risk": "Low to Medium",
+    "window": "Planned window",
+    "rollback": "Set the previous value with the same command"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.raid-scrub-disabled",
+   "status": "approved",
+   "family": "ontap",
+   "match": "raid\\.scrub\\.enable option is (currently )?disabled",
+   "cause": "The RAID scrub option raid.scrub.enable is switched off on the nodes of {cluster}. The finding says: {detail}",
+   "impact": "RAID scrubs read every block of the RAID groups to find and repair silent media errors before a drive failure turns them into data loss; with the option off, no scheduled scrub runs.",
+   "steps": [
+    "1. See the option on each node: storage raid-options show -node * -name raid.scrub.enable",
+    "2. Switch it on: storage raid-options modify -node {node} -name raid.scrub.enable -value on. Do it for every node that shows off.",
+    "3. See the scrub state of the aggregates afterwards: storage aggregate scrub -aggregate <aggregate> -action status",
+    "4. Confirm the option: storage raid-options show -node * -name raid.scrub.enable, and the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Turn the option on for every node (recommended).",
+    "Option B: Keep it off only if NetApp Support asked for it, and record the case number."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-raid-options-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-raid-options-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-scrub.html"
+   ],
+   "ticket": {
+    "risk": "Low (a background scrub uses some disk bandwidth)",
+    "window": "Any; no outage",
+    "rollback": "storage raid-options modify -node {node} -name raid.scrub.enable -value off"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.raid-media-scrub-disabled",
+   "status": "approved",
+   "family": "ontap",
+   "match": "raid\\.media_scrub\\.enable option disabled|media_scrub\\.(spares\\.)?enable",
+   "cause": "The media scrub options raid.media_scrub.enable and raid.media_scrub.spares.enable are switched off on the nodes of {cluster}. The finding says: {detail}",
+   "impact": "Media scrubs read drives in the background to find media errors early; with them off, a latent error can stay hidden until a rebuild needs the block.",
+   "steps": [
+    "1. See the options on each node: storage raid-options show -node * -name raid.media_scrub.enable, and storage raid-options show -node * -name raid.media_scrub.spares.enable",
+    "2. Switch them on, for every node that shows off: storage raid-options modify -node {node} -name raid.media_scrub.enable -value on, and storage raid-options modify -node {node} -name raid.media_scrub.spares.enable -value on",
+    "3. Confirm: storage raid-options show -node * -name raid.media_scrub.enable, and the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Turn both options on for every node (recommended).",
+    "Option B: Keep them off only if NetApp Support asked for it, and record the case number."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-raid-options-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-raid-options-modify.html"
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "storage raid-options modify -node {node} -name raid.media_scrub.enable -value off"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.ifgrp-single-mode",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Single mode ifgrps are not recommended|Ifgrp are set to Single Mode",
+   "cause": "An interface group of {node} is set to single mode. The finding says: {detail}",
+   "impact": "A single-mode interface group keeps one link active and the others idle, so it gives failover but no extra bandwidth; NetApp's networking guidance recommends multimode groups (preferably LACP) where the switch supports them.",
+   "steps": [
+    "1. See the groups and their mode: network port ifgrp show -node {node}",
+    "2. Check the switch side: ports for a multimode LACP group must be in a matching port-channel (LACP active) on the switch, so plan the switch change together with the network team.",
+    "3. Move the LIFs off the group: network interface migrate -vserver <svm> -lif <lif> -destination-node <node> -destination-port <port>, for each LIF on the group.",
+    "4. Re-create the group in the new mode: network port ifgrp remove-port -node {node} -ifgrp {ifgrp} -port <port> for each port, network port ifgrp delete -node {node} -ifgrp {ifgrp}, then network port ifgrp create -node {node} -ifgrp {ifgrp} -mode multimode_lacp -distr-func ip, and network port ifgrp add-port -node {node} -ifgrp {ifgrp} -port <port> for each port.",
+    "5. Send the LIFs home: network interface revert -vserver <svm> -lif <lif>, and confirm: network port ifgrp show -node {node}, and network interface show -fields is-home,status-oper"
+   ],
+   "options": [
+    "Option A: Change to multimode LACP with a matching switch configuration (recommended).",
+    "Option B: Leave single mode where the switch ports cannot be configured for a port-channel."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-ifgrp-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-ifgrp-create.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-ifgrp-add-port.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-ifgrp-remove-port.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-ifgrp-delete.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-migrate.html"
+   ],
+   "ticket": {
+    "risk": "Medium (client connections on the group are interrupted while it is re-created)",
+    "window": "Planned window",
+    "rollback": "Re-create the group in single mode with the same commands and mode single"
+   },
+   "vars": {
+    "ifgrp": "\\(([a-z][0-9a-z]*)\\)"
    },
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-22"
