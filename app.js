@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.439";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.440";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.440",
+    date: "2026-10-22",
+    title: "New procedures",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "27 new procedures for findings that had none (directory services, MetroCluster, time service, hardware and firmware, storage and network configuration); every command in them is checked against NetApp's command reference.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.439",
     date: "2026-10-21",

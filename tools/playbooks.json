@@ -6127,6 +6127,887 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-20"
+  },
+  {
+   "id": "ontap.ad-ldap-session-security-none",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Active Directory LDAP bind failures|LDAP session security set to none",
+   "cause": "The SVM {svm} uses the default LDAP client session security of none for its Active Directory LDAP connections. The finding says: {detail}",
+   "impact": "NetApp's article states that after Microsoft's October 2026 domain controller security updates an SVM with this setting cannot bind to Active Directory LDAP: CIFS server creation and modification, name mapping, and user and group lookups can fail.",
+   "steps": [
+    "1. See the setting on the SVM: vserver cifs security show -vserver {svm} -fields session-security-for-ad-ldap",
+    "2. Ask the Active Directory administrator what the domain controllers now require for LDAP (signing or sealing), and confirm the date the October 2026 domain controller updates reach the controllers the SVM uses.",
+    "3. Set the session security the domain controllers accept: vserver cifs security modify -vserver {svm} -session-security-for-ad-ldap sign. Use seal instead of sign if the domain requires LDAP channel encryption.",
+    "4. Confirm the SVM finds and uses its domain controllers: vserver cifs domain discovered-servers show -vserver {svm}",
+    "5. Confirm CIFS and name lookups work: vserver cifs show -vserver {svm}, then test a user lookup and a client connection from a Windows host.",
+    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Set sign (or seal if the domain demands it) before the domain controller update date (recommended).",
+    "Option B: Delay the Microsoft update on the domain controllers the SVM uses until the setting is changed; this only postpones the failure."
+   ],
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-Issues/CONTAP-821088",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-security-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-security-show.html"
+   ],
+   "ticket": {
+    "risk": "Medium (a change to CIFS authentication)",
+    "window": "Planned window; existing CIFS sessions can reconnect",
+    "rollback": "vserver cifs security modify -vserver {svm} -session-security-for-ad-ldap none"
+   },
+   "security": true,
+   "vars": {
+    "svm": "Vserver\\s+([A-Za-z0-9_.-]+)"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.metrocluster-mediator-unreachable",
+   "status": "approved",
+   "family": "ontap",
+   "match": "MC-MED mediator unreachable|mediator (service )?(is )?not reachable",
+   "cause": "The ONTAP Mediator service is not reachable from one or more nodes of the MetroCluster of {cluster}. The finding says: {detail}",
+   "impact": "NetApp's article says an automatic unplanned switchover cannot occur while the Mediator is unreachable; a site failure then needs a manual switchover.",
+   "steps": [
+    "1. See the Mediator connection from each node (NetApp's check): storage iscsi-initiator show -label mediator. An entry that shows down means ONTAP has not made a connection to the Mediator service.",
+    "2. See how the MetroCluster sees the Mediator: metrocluster configuration-settings mediator show",
+    "3. Check the network path from the cluster to the Mediator host {ip}: network ping -vserver {svm} -lif {lif} -destination {ip}, from each node's intercluster or management LIF as the Mediator was configured, and check that no firewall blocks the Mediator ports.",
+    "4. On the Mediator host, verify that the ONTAP Mediator service is running, using the status steps in NetApp's Mediator documentation (linked below).",
+    "5. After the service is reachable, confirm the MetroCluster state: metrocluster show, then metrocluster check run and metrocluster check show.",
+    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Restore the Mediator service or the network path (recommended).",
+    "Option B: If the Mediator host is lost, install a new Mediator and reconfigure it (see NetApp's Mediator documentation); until then plan manual switchover for a site failure."
+   ],
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Protection_and_Security/MetroCluster/ONTAP_Mediator_Service_is_not_reachable",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-iscsi-initiator-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-configuration-settings-mediator-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-run.html"
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "Not applicable; the steps only read state"
+   },
+   "vars": {
+    "ip": "((?:\\d{1,3}\\.){3}\\d{1,3})",
+    "svm": "Vserver\\s+([A-Za-z0-9_.-]+)",
+    "lif": "LIF\\s+([A-Za-z0-9_.-]+)"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.ntp-management-ntp-client-lif",
+   "status": "approved",
+   "family": "ontap",
+   "match": "management-ntp-client",
+   "cause": "After an ONTAP upgrade the LIF service management-ntp-client was added to the LIFs of {cluster}, so NTP queries may now leave through LIFs that cannot reach the NTP servers. The finding says: {detail}",
+   "impact": "If the configured NTP servers cannot be reached from the LIFs ONTAP now uses, the cluster clock can drift and NTP requests fail; time drift breaks Kerberos authentication, MetroCluster and SnapMirror schedules, and log correlation.",
+   "steps": [
+    "1. List the NTP servers and their state: cluster time-service ntp server show, and cluster time-service ntp status show",
+    "2. Find the LIFs that now carry the NTP client service: network interface service-policy show, and network interface show -fields service-policy,address",
+    "3. From each of those LIFs, test the path to every NTP server: network ping -vserver {svm} -lif {lif} -destination <ntp-server>",
+    "4. If a server is unreachable from those LIFs, either allow the NTP traffic from the LIF addresses on the firewall or router, or point the cluster at a server that is reachable: cluster time-service ntp server create -server <reachable-server>",
+    "5. Confirm the cluster time is in sync: cluster time-service ntp status show, then cluster date show",
+    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Open the network path from the LIFs to the NTP servers (recommended).",
+    "Option B: Add an NTP server the LIFs can reach."
+   ],
+   "sources": [
+    "https://kb.netapp.com/onprem/ontap/os/Digital_Advisor_reports_NTP_risk_after_updating_to_ONTAP_9.10.1",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-time-service-ntp-server-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-time-service-ntp-status-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-service-policy-show.html"
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "cluster time-service ntp server delete -server <server-added>"
+   },
+   "vars": {
+    "svm": "Vserver\\s+([A-Za-z0-9_.-]+)",
+    "lif": "LIF'?s?\\s+([A-Za-z0-9_.-]+)"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.bmc-firmware-update",
+   "status": "approved",
+   "family": "ontap",
+   "match": "BMC firmware [0-9.]+ improves",
+   "cause": "The BMC (baseboard management controller) of {node} runs firmware that NetApp lists as needing an update. The finding says: {detail}",
+   "impact": "NetApp's finding says the newer BMC firmware improves BMC reliability and system stability; running the older one leaves the node exposed to what that release fixes.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the affected release, hardware or firmware and the action NetApp asks for.",
+    "2. See the BMC firmware each node runs: system service-processor show -node {node} -fields firmware-version",
+    "3. See the BMC firmware image the node has and whether automatic update is on: system service-processor image show -node {node}",
+    "4. Update through the ONTAP update path NetApp documents for the node's model, not by hand. Take the ONTAP release the finding or Upgrade Advisor names; the BMC firmware is delivered with it. To update on the current release from a downloaded package: system service-processor image update -node {node} -package <package-file> and use the package NetApp's firmware page lists for the model.",
+    "5. Confirm the new version: system service-processor show -node {node} -fields firmware-version",
+    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Update the BMC firmware in the next planned window (recommended).",
+    "Option B: Include it in the planned ONTAP upgrade if that upgrade is due within weeks."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-update.html"
+   ],
+   "ticket": {
+    "risk": "Medium (the BMC restarts; the node stays up)",
+    "window": "Planned window",
+    "rollback": "Reinstall the previous package with the same update command, only if NetApp Support advises it"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.high-latency-ssd-failure-disabled",
+   "status": "approved",
+   "family": "ontap",
+   "match": "disabled failure of high latency SSDs",
+   "cause": "The node {node} has the failure of high-latency SSDs switched off. The finding says: {detail}",
+   "impact": "NetApp lists this as a high-severity finding: with that protection off, an SSD that responds slowly stays in service instead of being failed out, and slow I/O can reach clients.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the affected release, hardware or firmware and the action NetApp asks for.",
+    "2. See the SSDs and their state on the node: storage disk show -owner {node} -fields model,firmware-revision,container-type, and storage disk show -broken",
+    "3. See the performance impact now: statistics disk show -node {node}, and look for a disk whose latency is far above its neighbours.",
+    "4. Apply the action the finding names (for most findings of this kind a newer ONTAP release or a node setting change that NetApp Support gives). Do not change a node option without the exact value in the finding or from NetApp Support.",
+    "5. After the change, confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Follow the corrective action in the finding (recommended).",
+    "Option B: Upgrade ONTAP to the release the finding names."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/statistics-disk-show.html"
+   ],
+   "ticket": {
+    "risk": "Low to Medium",
+    "window": "Planned window if a restart is needed",
+    "rollback": "Not applicable; the change follows NetApp's instruction"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.nis-servers-unreachable",
+   "status": "approved",
+   "family": "ontap",
+   "match": "NIS server disconnect|NIS servers? (is|are) (not )?reachable|nis\\.server\\.not\\.available",
+   "cause": "None of the NIS servers configured for the SVM {svm} can be contacted from the storage controller. The finding says: {detail}",
+   "impact": "NetApp's article states that when no configured NIS server can be reached the SVM logs ypbind: nis.server.not.available and a timeout can cause a CIFS outage.",
+   "steps": [
+    "1. See the NIS configuration: vserver services name-service nis-domain show -vserver {svm}",
+    "2. See which server ONTAP is bound to and its state: vserver services name-service nis-domain show-bound -vserver {svm}",
+    "3. Check the network path from the SVM to each NIS server: network ping -vserver {svm} -lif {lif} -destination <nis-server>. Check routes and firewalls for the NIS ports.",
+    "4. Check the EMS log for the error: event log show -message-name nis.server.not.available",
+    "5. Correct the server list so at least one reachable server is configured: vserver services name-service nis-domain modify -vserver {svm} -domain <domain> -servers <reachable-servers>",
+    "6. Confirm a server is bound: vserver services name-service nis-domain show-bound -vserver {svm}"
+   ],
+   "options": [
+    "Option A: Restore the NIS server or the network path to it (recommended).",
+    "Option B: Add a second reachable NIS server to the list."
+   ],
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/ONTAP_OS/NIS_server_timeout_can_potentially_cause_CIFS_outage",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-services-name-service-nis-domain-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-services-name-service-nis-domain-modify.html"
+   ],
+   "ticket": {
+    "risk": "Medium (name lookups for the SVM change)",
+    "window": "Planned window",
+    "rollback": "vserver services name-service nis-domain modify -vserver {svm} -domain <domain> -servers <previous-servers>"
+   },
+   "vars": {
+    "svm": "(?:SVM|Vserver)\\s+'?([A-Za-z0-9_.-]+)",
+    "lif": "LIF\\s+([A-Za-z0-9_.-]+)"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.drive-firmware-risk-fas-aff",
+   "status": "approved",
+   "family": "ontap",
+   "match": "FAS/AFF drive firmware risk",
+   "cause": "Drives in {node} run firmware that NetApp lists as needing an update. The finding says: {detail}",
+   "impact": "NetApp's finding of this kind names drive firmware that can cause drive failures or media errors; a later firmware revision fixes it.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the affected release, hardware or firmware and the action NetApp asks for.",
+    "2. List the drives and their firmware: storage disk show -owner {node} -fields model,firmware-revision,serial-number",
+    "3. See whether background drive firmware update is on: storage disk option show -fields bkg-firmware-update",
+    "4. Update the drive firmware the way NetApp documents: with background drive firmware update (automatic with the ONTAP firmware package), or with storage disk firmware update after you load the package named in the finding. Take only the firmware version the finding names.",
+    "5. Confirm every drive shows the new revision: storage disk show -fields model,firmware-revision",
+    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Update the drive firmware in the next window (recommended).",
+    "Option B: If an ONTAP upgrade is due soon, update the drives with it."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-firmware-update.html"
+   ],
+   "ticket": {
+    "risk": "Medium (drive firmware update; I/O continues)",
+    "window": "Planned window",
+    "rollback": "Not applicable; firmware is updated forward only"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.drive-firmware-hakpen",
+   "status": "approved",
+   "family": "ontap",
+   "match": "HAKPEN drives",
+   "cause": "Drives of the HAKPEN type in {node} run a firmware version that NetApp lists as at risk. The finding says: {detail}",
+   "impact": "NetApp's finding says drives of this type carry a firmware risk that a newer revision fixes; a drive that fails because of it triggers a rebuild and, with several, an outage risk.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the affected release, hardware or firmware and the action NetApp asks for.",
+    "2. Find the drives: storage disk show -owner {node} -fields model,firmware-revision,serial-number, and note those the finding names.",
+    "3. Check the RAID state before touching them: storage aggregate show-status -node {node}, and storage disk show -broken",
+    "4. Update the firmware with the package the finding names: storage disk firmware update, or let ONTAP do it with the firmware package for the release. Do it when the aggregates are healthy.",
+    "5. Confirm the new revision: storage disk show -fields model,firmware-revision",
+    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Update the firmware in the next window (recommended).",
+    "Option B: Replace drives that already show errors first, then update."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-status.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-firmware-update.html"
+   ],
+   "ticket": {
+    "risk": "Medium (drive firmware update; I/O continues)",
+    "window": "Planned window",
+    "rollback": "Not applicable; firmware is updated forward only"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.low-available-memory",
+   "status": "approved",
+   "family": "ontap",
+   "match": "low available memory",
+   "cause": "The node {node} is exposed to instability because of low available memory. The finding says: {detail}",
+   "impact": "NetApp lists this as a high-severity finding: a node that runs out of memory can stall or panic, which triggers a takeover and a short outage for the clients of that node.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the affected release, hardware or firmware and the action NetApp asks for.",
+    "2. See the node's memory and recent panics: system node show -node {node} -fields memory, and system node coredump show -node {node}",
+    "3. Check the event log for memory events: event log show -node {node} -message-name *mem*",
+    "4. Apply the action in the finding, which is normally an ONTAP release that fixes the memory use; plan it with Upgrade Advisor.",
+    "5. Until then, avoid new workload on the node and check EMS for memory events: event log show -node {node} -severity ERROR",
+    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Upgrade to the ONTAP release the finding names (recommended).",
+    "Option B: Move workload off the node until the upgrade."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-coredump-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ],
+   "ticket": {
+    "risk": "Medium",
+    "window": "Planned window",
+    "rollback": "Not applicable; the steps only read state until the upgrade"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.node-root-volume-full",
+   "status": "approved",
+   "family": "ontap",
+   "match": "root volume (vol0 )?is [0-9-]+% (full|utilized)|[Nn]ode root volume is",
+   "cause": "The root volume of node {node} is nearly full. The finding says: {detail}",
+   "impact": "A full node root volume (vol0) can stop the node from logging, saving configuration and core files, and can cause the node to stop serving or fail to boot.",
+   "steps": [
+    "1. See the size and use of the root volume: volume show -vserver {node} -volume vol0 -fields size,used,available,percent-used",
+    "2. See what holds the space: volume snapshot show -vserver {node} -volume vol0, and system configuration backup show -node {node}",
+    "3. Delete Snapshot copies of vol0 you do not need: volume snapshot delete -vserver {node} -volume vol0 -snapshot <snapshot>",
+    "4. Delete configuration backups that are not needed (copy them off the node first): system configuration backup delete -node {node} -backup <backup-name>",
+    "5. Check for core files that fill the volume: system node coredump show -node {node}, upload what support needs, then delete the rest: system node coredump delete -node {node} -corename <core-file>",
+    "6. Confirm the free space: volume show -vserver {node} -volume vol0 -fields available,percent-used. If the volume is still too small, see NetApp's documentation on increasing the root volume size."
+   ],
+   "options": [
+    "Option A: Clear Snapshot copies, old backups and old core files (recommended).",
+    "Option B: Increase the root volume size if it is below the size NetApp lists for the platform."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-delete.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-configuration-backup-delete.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-coredump-delete.html"
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "Not applicable; deleted copies cannot be restored, copy any backup off the node first"
+   },
+   "vars": {
+    "node": "(?:node|Node)\\s+([A-Za-z0-9_.-]+)"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.volume-or-aggregate-offline",
+   "status": "approved",
+   "family": "ontap",
+   "match": "volume or aggregate \\(local tier\\) is offline|volume or aggregate .* is offline",
+   "cause": "At least one volume or aggregate (local tier) on {cluster} is offline. The finding says: {detail}",
+   "impact": "NetApp's upgrade checks fail while a volume or aggregate is offline (the automated nondisruptive upgrade stops with the error that volumes or aggregates must be online), and the data in an offline volume is not available to clients.",
+   "steps": [
+    "1. Find what is offline: volume show -state offline, and storage aggregate show -state offline",
+    "2. For each offline volume, bring it online if it should be in use: volume online -vserver {svm} -volume {volume}. If the volume is meant to be offline (decommissioned), delete it so it no longer shows: volume offline then volume delete, only after you confirm with the owner.",
+    "3. For each offline aggregate, check why: storage aggregate show -aggregate <aggregate> -fields state,raid-status, and storage disk show -broken",
+    "4. Bring a healthy aggregate online: storage aggregate online -aggregate <aggregate>. If the state is failed, do not force it: open a NetApp Support case with the output of the commands above.",
+    "5. Confirm nothing is offline: volume show -state offline and storage aggregate show -state offline should list no entries.",
+    "6. Re-run the upgrade check if this finding came from an upgrade validation."
+   ],
+   "options": [
+    "Option A: Bring in-use volumes and aggregates online (recommended).",
+    "Option B: Delete volumes that are decommissioned, after the owner agrees."
+   ],
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/ANDU_validation_fails_reporting_offline_volumes",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-online.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-online.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
+   ],
+   "ticket": {
+    "risk": "Low to Medium",
+    "window": "Any; clients regain access when a volume is online",
+    "rollback": "volume offline -vserver {svm} -volume {volume}"
+   },
+   "vars": {
+    "volume": "[Vv]olume\\s+([A-Za-z0-9_.:-]+)",
+    "svm": "Vserver\\s+([A-Za-z0-9_.-]+)"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.metrocluster-intercluster-peering",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Intercluster peering is up|Cluster peering/CRS is down|CRS is down",
+   "cause": "Cluster peering between the MetroCluster sites of {cluster} is down, so the Configuration Replication Service (CRS) cannot replicate configuration. The finding says: {detail}",
+   "impact": "NetApp's article states that peering and the Configuration Replication Service are down; configuration changes on one site are then not copied to the other, and a switchover would use stale configuration.",
+   "steps": [
+    "1. See the peering state: cluster peer show, and cluster peer health show",
+    "2. See the intercluster LIFs and their state: network interface show -role intercluster",
+    "3. Test the path between the sites from each intercluster LIF: network ping -vserver {svm} -lif {lif} -destination <peer-intercluster-address>",
+    "4. See the MetroCluster state: metrocluster show, then metrocluster check run and metrocluster check show.",
+    "5. Fix the link or LIF problem found (a down port, a firewall, a wrong address), then confirm: cluster peer show must list the peer as Available, and cluster peer health show must be healthy.",
+    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Restore the intercluster network path (recommended).",
+    "Option B: If peering was removed in error, re-create it: cluster peer create."
+   ],
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Protection_and_Security/MetroCluster/Cluster_peering%2F%2FCRS_is_down",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-peer-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-peer-health-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-run.html"
+   ],
+   "ticket": {
+    "risk": "Medium (replication between the sites is affected until fixed)",
+    "window": "Any; fix as soon as possible",
+    "rollback": "Not applicable; the steps repair a broken link"
+   },
+   "vars": {
+    "svm": "Vserver\\s+([A-Za-z0-9_.-]+)",
+    "lif": "LIF\\s+([A-Za-z0-9_.-]+)"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.chassis-fan-not-normal",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Chassis Fan is in a non-normal state|chassis fan",
+   "cause": "A chassis fan of {node} is not in a normal state. The finding says: {detail}",
+   "impact": "A failed or slow fan reduces cooling; if it is not replaced, the node can reach its temperature limit and shut down.",
+   "steps": [
+    "1. See which fan reports a problem: system node environment sensors show -node {node}, and look for fan entries that are not normal.",
+    "2. See the hardware health of the node: system health subsystem show, and system health alert show",
+    "3. Use the hardware action in the corrective action of the finding for the replacement part and procedure of this model.",
+    "4. Open a NetApp Support case for the fan or fan module replacement with the output of step 1 and the serial number of the node.",
+    "5. After the replacement, confirm the fan is normal: system node environment sensors show -node {node}, and the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Replace the fan module under the support contract (recommended)."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-environment-sensors-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-subsystem-show.html"
+   ],
+   "ticket": {
+    "risk": "Medium (a hardware replacement)",
+    "window": "Planned window agreed with NetApp Support",
+    "rollback": "Not applicable"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.freespace-reallocation-enabled",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Freespace reallocation is enabled|free-space-realloc",
+   "cause": "Aggregate free-space reallocation (continuous segment cleaning) is enabled on an aggregate of {cluster}. The finding says: {detail}",
+   "impact": "NetApp's article states that with this flag on, ONTAP continuously rearranges unused blocks in the aggregate in the background; it is on by default only as off, is meant for rare HDD edge cases, and is never expected on AFF or all-SSD aggregates.",
+   "steps": [
+    "1. See where it is on: storage aggregate show -fields free-space-realloc",
+    "2. Check whether NetApp Support asked for it on a particular aggregate. If so, keep it and record the case number.",
+    "3. If nobody asked for it, turn it off: storage aggregate modify -aggregate {aggregate} -free-space-realloc off",
+    "4. Confirm: storage aggregate show -aggregate {aggregate} -fields free-space-realloc",
+    "5. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Turn it off on all-SSD and AFF aggregates (recommended).",
+    "Option B: Keep it on an HDD aggregate only while a support case asks for it."
+   ],
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/ONTAP_OS/How_to_disable_aggregate_freespace_reallocation",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html"
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "storage aggregate modify -aggregate {aggregate} -free-space-realloc on"
+   },
+   "vars": {
+    "aggregate": "[Aa]ggregate\\s+([A-Za-z0-9_.-]+)"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.switch-monitoring-broadcom",
+   "status": "approved",
+   "family": "ontap",
+   "match": "monitoring is not enabled for the Broadcom switches",
+   "cause": "Cluster switch health monitoring is not set up for the Broadcom cluster switches of {cluster}. The finding says: {detail}",
+   "impact": "Without the cluster switch health monitor ONTAP does not watch the switch (temperature, ports, sensors) and does not raise an alert when it degrades.",
+   "steps": [
+    "1. See the switches ONTAP knows and whether they are monitored: system switch ethernet show",
+    "2. Make sure the cluster can reach each switch with SNMP: NetApp's guide lists the community string or SNMPv3 user to configure on the switch for the monitor (linked below).",
+    "3. Add a switch that is missing: system switch ethernet create -device <switch-name> -address <switch-ip> -snmp-version SNMPv2c -community-or-username <community> -model BES-53248 -type cluster-network",
+    "4. Check the monitor has data for the switch: system switch ethernet show -device <switch-name>, and system health alert show.",
+    "5. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Configure SNMPv3 for the monitor (recommended where the switch supports it).",
+    "Option B: Use SNMPv2c with a restricted read-only community."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-bes-53248/CSHM_snmpv3.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-create.html"
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "system switch ethernet delete -device <switch-name>"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.duplicate-ip-address",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Duplicate IP address",
+   "cause": "ONTAP on {node} reports that an IP address it uses is also used by another device on the network. The finding says: {detail}",
+   "impact": "NetApp's article describes intermittent connectivity (a gateway that answers sometimes) and the EMS message netinet.ethr.duplct.ipAdrr, because two devices answer for one address.",
+   "steps": [
+    "1. Find the message and the MAC address of the other device: event log show -message-name netinet.ethr.duplct.ipAdrr",
+    "2. Find which LIF uses the address: network interface show -address {ip}",
+    "3. Find the other device by its MAC address on the switch or in the DHCP/IPAM records, and decide which device keeps the address.",
+    "4. If the LIF must change address: network interface modify -vserver {svm} -lif {lif} -address <new-address> -netmask <netmask>. Otherwise change the other device.",
+    "5. Confirm the message no longer appears and connectivity is stable: event log show -message-name netinet.ethr.duplct.ipAdrr, then network ping -vserver {svm} -lif {lif} -destination <gateway>."
+   ],
+   "options": [
+    "Option A: Give the LIF an address nobody else uses (recommended when the other device cannot move).",
+    "Option B: Move the other device to a free address."
+   ],
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/ONTAP_OS/EMS_message_for_duplicate_IP_address_(netinet.ethr.duplct.ipAdrr%3Aerror)",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-modify.html"
+   ],
+   "ticket": {
+    "risk": "Medium (clients of the LIF reconnect)",
+    "window": "Planned window",
+    "rollback": "network interface modify -vserver {svm} -lif {lif} -address {ip} -netmask <netmask>"
+   },
+   "vars": {
+    "ip": "((?:\\d{1,3}\\.){3}\\d{1,3})",
+    "svm": "Vserver\\s+([A-Za-z0-9_.-]+)",
+    "lif": "LIF\\s+([A-Za-z0-9_.-]+)"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.volume-tmp-after-transition",
+   "status": "approved",
+   "family": "ontap",
+   "match": "TMP status|TMP after (the )?(7-Mode|7MTT)",
+   "cause": "A volume of {cluster} still shows the type TMP after a 7-Mode transition. The finding says: {detail}",
+   "impact": "A transitioned volume that keeps the temporary (TMP) type is not a normal read-write volume; leaving it can confuse operations and automation and may keep a transition relationship open.",
+   "steps": [
+    "1. See the volume types: volume show -fields type, and note the volumes of type TMP.",
+    "2. Check the transition state of those volumes: snapmirror show -destination-path {svm}:{volume}, and make sure the transition (7-Mode Transition Tool) finished and the relationship was broken or completed.",
+    "3. Do not change the volume type by hand: use the corrective action in the finding.",
+    "4. If the transition is complete and the type stays TMP, open a NetApp Support case with the output of volume show -vserver {svm} -volume {volume} -instance.",
+    "5. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Complete or clean up the transition, then check the type (recommended)."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-show.html"
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "Not applicable; the steps only read state"
+   },
+   "vars": {
+    "volume": "[Vv]olume\\s+([A-Za-z0-9_.:-]+)",
+    "svm": "Vserver\\s+([A-Za-z0-9_.-]+)"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.disk-incorrect-firmware-version",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Disk drives reporting incorrect firmware version",
+   "cause": "Drives of {node} report a firmware version that does not match the firmware they run. The finding says: {detail}",
+   "impact": "NetApp lists this as a best-practice finding: a wrong reported firmware version makes firmware compliance checks unreliable and can hide drives that need an update.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the affected release, hardware or firmware and the action NetApp asks for.",
+    "2. See what ONTAP reports for the drives: storage disk show -owner {node} -fields model,firmware-revision,serial-number",
+    "3. Check whether background drive firmware update is on: storage disk option show -fields bkg-firmware-update",
+    "4. Apply the action in the finding; if it is a drive firmware update, use storage disk firmware update with the package it names, otherwise open a NetApp Support case with the output of step 2.",
+    "5. Confirm the drives report the expected revision and the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Follow the corrective action in the finding (recommended)."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-firmware-update.html"
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "Not applicable"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.iom-firmware-upgrade-io-delay",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Firmware upgrade on IOM\\w* can cause IO delays",
+   "cause": "A shelf IOM (I/O module) firmware update on {node} can cause I/O delays of up to the time the finding gives. The finding says: {detail}",
+   "impact": "NetApp's finding warns that updating shelf module firmware can pause I/O briefly on the shelf; during a busy period clients may notice latency.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the affected release, hardware or firmware and the action NetApp asks for.",
+    "2. See the shelf module firmware now, for the shelves the finding names: storage shelf show -instance",
+    "3. Plan the update for a quiet period and tell application owners about the possible pause.",
+    "4. Update the shelf firmware the way NetApp documents (storage shelf firmware update, with the package for the release), one shelf at a time.",
+    "5. Confirm the new firmware: storage shelf show -instance, and the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Update in a quiet window, one shelf at a time (recommended).",
+    "Option B: Wait for the ONTAP release that carries the firmware if one is due soon."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-firmware-update.html"
+   ],
+   "ticket": {
+    "risk": "Medium (a short I/O pause on the shelf)",
+    "window": "Planned quiet window",
+    "rollback": "Not applicable; firmware is updated forward only"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.hdd-high-latency-disk-failure",
+   "status": "approved",
+   "family": "ontap",
+   "match": "HDD failure due to incorrectly reported high I/O latency|Incorrect HDD IO latency",
+   "cause": "{node} runs an ONTAP release that can fail healthy hard disk drives because it calculates their I/O latency incorrectly. The finding says: {detail}",
+   "impact": "NetApp's article is titled 'Incorrect HDD IO latency calculation leads to disk failure': healthy drives can be marked failed, which starts needless rebuilds and can put the aggregate at risk.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the affected release, hardware or firmware and the action NetApp asks for.",
+    "2. See the drives already failed or broken: storage disk show -broken, and storage aggregate show-status -node {node}",
+    "3. Do not replace drives marked failed because of this finding until NetApp Support confirms the cause; open a case with the output of step 2.",
+    "4. Plan the ONTAP upgrade to the release that fixes it (Upgrade Advisor lists the path), on the line the node runs.",
+    "5. After the upgrade, confirm no new drive failures and the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Upgrade to the fixed ONTAP release (recommended).",
+    "Option B: Keep spare drives available until the upgrade."
+   ],
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Systems/FAS_Systems/Incorrect_HDD_IO_latency_calculation_leads_to_disk_failure",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-status.html"
+   ],
+   "ticket": {
+    "risk": "Medium",
+    "window": "Planned window for the upgrade",
+    "rollback": "Not applicable"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.duplicate-shelf-id",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Duplicate Shelf ID",
+   "cause": "Two shelves attached to {cluster} use the same shelf ID. The finding says: {detail}",
+   "impact": "NetApp lists duplicate shelf IDs as a best-practice finding: two shelves with one ID make drive paths ambiguous and complicate cabling checks and replacements.",
+   "steps": [
+    "1. See the shelf IDs: storage shelf show -fields shelf-id,serial-number,module-type, and find the duplicates.",
+    "2. NetApp's procedure for changing a shelf ID is in the shelf documentation (linked below): it needs the shelf to be powered off and back on after the ID is set, one shelf at a time, with the stack healthy.",
+    "3. Check the stack is healthy before you start: storage shelf show, storage disk show -broken, and system health alert show.",
+    "4. Set a unique ID on the shelf as NetApp's procedure says, then power-cycle that shelf only.",
+    "5. Confirm the IDs are unique: storage shelf show -fields shelf-id, and the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Give each shelf a unique ID in a planned window (recommended)."
+   ],
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/ONTAP_OS/What_are_the_best_practices__of_shelf_numbering__for_attaching_SAS_shelves_to_a_storage_system%3F",
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/install-change-shelf-id.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html"
+   ],
+   "ticket": {
+    "risk": "Medium (a shelf power cycle)",
+    "window": "Planned window; one shelf at a time",
+    "rollback": "Set the previous ID and power-cycle the shelf again, only if the stack does not come up"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.sp-rlm-not-configured",
+   "status": "approved",
+   "family": "ontap",
+   "match": "RLM module or Service Processor|Service Processor \\(SP\\) is installed but not configured|SP is installed but not configured",
+   "cause": "The Service Processor (SP) or Remote LAN Module (RLM) of {node} has no network configuration. The finding says: {detail}",
+   "impact": "NetApp lists this as a best-practice finding: without a configured SP the node cannot be managed out of band, and NetApp Support and AutoSupport cannot use the SP to power-cycle or collect a console log of a hung node.",
+   "steps": [
+    "1. See the SP state of each node: system service-processor show -node {node}",
+    "2. Choose an address on the management network for the SP and check it is free.",
+    "3. Configure the network of the SP: system service-processor network modify -node {node} -address-family IPv4 -enable true -ip-address <ip> -netmask <netmask> -gateway <gateway>",
+    "4. Check the SP is reachable: system service-processor network show -node {node}, then ping the address from the management network, and log in over SSH with the SP account.",
+    "5. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Configure the SP with a static address (recommended).",
+    "Option B: Use DHCP for the SP if the site allows it."
+   ],
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Systems/FAS_Systems/What_is_a_Service_Processor_and_how_do_I_use_it%3F",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-network-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-show.html"
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "system service-processor network modify -node {node} -address-family IPv4 -enable false"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.flash-cache-nvme-failed",
+   "status": "approved",
+   "family": "ontap",
+   "match": "NVMe Flash Cache module|Flash Cache NVMe",
+   "cause": "A Flash Cache NVMe module of {node} has a failed status. The finding says: {detail}",
+   "impact": "NetApp's article states that a directly attached NVMe module goes offline after a critical failure or when it is no longer reliable; the cache stops working and read performance on that node falls.",
+   "steps": [
+    "1. See the module state (NetApp's check): system node run -node {node} -command sysconfig, and look for the Flash Cache NVMe slot with State failed.",
+    "2. Look for the call-home event: event log show -severity * -message-name callhome*",
+    "3. Note the firmware version of the module. NetApp's article says: if it is not the latest firmware, update it as the article 'How to update an offline NVMe Flash Cache' describes; if it already is the latest, contact NetApp Support.",
+    "4. Open a NetApp Support case with the sysconfig output and the node serial number; the solution can be a part replacement.",
+    "5. After the repair, confirm the module state is normal in sysconfig and the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Update the module firmware if it is behind, otherwise raise the case at once (recommended)."
+   ],
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Flash_Cache_NVMe_Offline_-_AutoSupport_Message",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-run.html"
+   ],
+   "ticket": {
+    "risk": "Medium (a hardware repair)",
+    "window": "Planned window agreed with NetApp Support",
+    "rollback": "Not applicable"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.foreign-aggregate",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Foreign Aggregates? (are|is) present|foreign aggregate",
+   "cause": "One or more foreign aggregates are present on {cluster}: aggregates built from disks that came from another system. The finding says: {detail}",
+   "impact": "NetApp's article states that a foreign aggregate reports failed and foreign, and EMS can log RAID assimilation failures during reboot or takeover (raid.assim errors); it can confuse takeover and boot.",
+   "steps": [
+    "1. Find them: storage aggregate show -state failed, and on each node system node run -node {node} -command aggr status, which marks them foreign.",
+    "2. Make sure the disks are not wanted: confirm with the owner of the other system that the data on them is not needed. Removing the aggregate destroys that data.",
+    "3. NetApp's article describes how to remove the foreign aggregate or access it; read the steps there (linked below), which differ by release. Do not unassign disks of an aggregate that is in use.",
+    "4. After the aggregate is removed, make the disks usable again: storage disk removeowner -disk <disk>, then storage disk assign -disk <disk> -owner {node} if they are to be spares, and zero them: storage disk zerospares.",
+    "5. Confirm nothing foreign remains: system node run -node {node} -command aggr status, and the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Remove the foreign aggregate and reuse the disks as spares (recommended when the data is not needed).",
+    "Option B: Move the disks back to the system they came from."
+   ],
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/ONTAP_OS/How_to_remove_or_access_a_foreign_aggregate_(an_aggregate_made_out_of_orphaned_disks)_in_clustered_Data_ONTAP",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-removeowner.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-assign.html"
+   ],
+   "ticket": {
+    "risk": "High (destroys the data on the foreign disks)",
+    "window": "Planned window after the owner agrees",
+    "rollback": "Not applicable; the data on removed disks cannot be restored"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.bmc-manual-switch-config",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Manual BMC commands have not been run",
+   "cause": "The manual BMC commands that update the internal switch configuration have not been run on {node}. The finding says: {detail}",
+   "impact": "NetApp lists this as a high-severity finding for the platform: after a software change the internal switch configuration needs commands to be run by hand, and without them the node keeps the old switch configuration.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the affected release, hardware or firmware and the action NetApp asks for. The commands are model-specific and NetApp gives them with the finding; do not reuse commands from another platform.",
+    "2. See the BMC state of each node: system service-processor show -node {node}",
+    "3. Apply the commands the finding names at the BMC prompt of each node, one node at a time, after the partner is healthy. See the BMC image first: system service-processor image show -node {node}",
+    "4. Confirm the node is healthy afterwards: system health subsystem show, storage failover show.",
+    "5. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Run the commands the finding names, one node at a time (recommended)."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html"
+   ],
+   "ticket": {
+    "risk": "Medium",
+    "window": "Planned window; one node at a time",
+    "rollback": "Not applicable; follow NetApp's instruction"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.bug-aff-an-fas-nxx",
+   "status": "approved",
+   "family": "ontap",
+   "match": "AFF-[A-Z0-9]+(, AFF-[A-Z0-9]+)*, FAS[A-Za-z0-9]+ vulnerable to BUG",
+   "cause": "{node} is a platform that NetApp lists as vulnerable to a bug that a newer ONTAP release fixes. The finding says: {detail}",
+   "impact": "NetApp's finding names the platforms and the bug; until the release that fixes it is installed the node can show the failure the bug describes.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the affected release, hardware or firmware and the action NetApp asks for.",
+    "2. See the ONTAP release and platform of each node: system node show -node {node} -fields model,version, and version.",
+    "3. Plan the ONTAP upgrade to the release the finding names (or a later patch on the same line): Upgrade Advisor creates the plan for the cluster.",
+    "4. Check the cluster is ready for the upgrade: cluster show, storage failover show, system health alert show.",
+    "5. After the upgrade, confirm the release and the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Upgrade to the release the finding names (recommended)."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-show.html"
+   ],
+   "ticket": {
+    "risk": "Medium (an ONTAP upgrade)",
+    "window": "Planned window",
+    "rollback": "Not applicable; follow NetApp's upgrade documentation for a revert"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.snapmirror-controller-disruption",
+   "status": "approved",
+   "family": "ontap",
+   "match": "controller disruption might occur during SnapMirror",
+   "cause": "A platform controller disruption can occur on {node} during SnapMirror transfers. The finding says: {detail}",
+   "impact": "NetApp's finding says a bug in the running ONTAP release can disrupt the controller while SnapMirror transfers run; the disruption triggers a takeover.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the affected release, hardware or firmware and the action NetApp asks for.",
+    "2. See the transfers and their schedules: snapmirror show -fields state,status,schedule, and job schedule show.",
+    "3. Plan the ONTAP upgrade to the release the finding names; Upgrade Advisor creates the plan.",
+    "4. Until the upgrade, move large transfers away from busy periods and watch for takeover events: event log show -message-name *takeover*.",
+    "5. After the upgrade, confirm the release and the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Upgrade to the release the finding names (recommended).",
+    "Option B: Reduce SnapMirror concurrency until then."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/job-schedule-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ],
+   "ticket": {
+    "risk": "Medium (an ONTAP upgrade)",
+    "window": "Planned window",
+    "rollback": "Not applicable"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-22"
   }
  ]
 }

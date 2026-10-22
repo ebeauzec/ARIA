@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.440 (2026-10-22)
+
+### Added
+- 27 new procedures for findings that had none (directory services, MetroCluster, time service, hardware and firmware, storage and network configuration); every command in them is checked against NetApp's command reference.
+
 ## 5.6.439 (2026-10-21)
 
 ### Fixed
