@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.443 (2026-10-22)
+
+### Fixed
+- Port topology: nodes that Active IQ gives no name (their name is a serial number) are drawn as controller A or B by their place among the unnamed nodes of the same customer and model, instead of by the last digit of the serial number, which put most of them on controller B.
+
 ## 5.6.442 (2026-10-22)
 
 ### Fixed

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.442";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.443";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.443",
+    date: "2026-10-22",
+    title: "Controller position",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Port topology: nodes that Active IQ gives no name (their name is a serial number) are drawn as controller A or B by their place among the unnamed nodes of the same customer and model, instead of by the last digit of the serial number, which put most of them on controller B.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.442",
     date: "2026-10-22",
@@ -50385,6 +50400,12 @@ function selectVisualNode(serial) {
 // (even = B); otherwise by the node's place among its cluster's nodes.
 function _bpNodePos(sy) {
   const nm = String((sy && sy.systemName) || ''), m = nm.match(/(\d+)$/);
+  // A node Active IQ gives no name (its name is its serial number) says nothing in its last digit: take its place among the unit's nodes in serial order (first of a pair = A, second = B)
+  if (/^\d{8,}$/.test(nm) && sy) {
+    // the nodes that have no cluster name are drawn as one group, so the peers are the unnamed nodes of the same customer and model
+    const unnamed = x => !x.clusterName || x.clusterName === x.serialNumber, peers = (state.systems || []).filter(x => unnamed(x) && (x.customerName || '') === (sy.customerName || '') && (x.platform || '') === (sy.platform || '') && (x.accountId || '') === (sy.accountId || '')).map(x => String(x.serialNumber || x.systemName)).sort(), i = peers.indexOf(String(sy.serialNumber || sy.systemName));
+    return i >= 0 && i % 2 === 1 ? 1 : 0;
+  }
   if (m) return parseInt(m[1], 10) % 2 === 0 ? 1 : 0;
   if (/b$/i.test(nm)) return 1;
   const peers = (state.systems || []).filter(x => x.clusterName && x.clusterName === sy.clusterName).map(x => x.systemName).sort();
