@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.441";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.442";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.442",
+    date: "2026-10-22",
+    title: "Mediator procedure update",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "MetroCluster mediator procedure: requirements for the link and host, protocol choice and IPv6 support brought up to date with NetApp's documentation.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.441",
     date: "2026-10-22",

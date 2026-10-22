@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.442 (2026-10-22)
+
+### Fixed
+- MetroCluster mediator procedure: requirements for the link and host, protocol choice and IPv6 support brought up to date with NetApp's documentation.
+
 ## 5.6.441 (2026-10-22)
 
 ### Added

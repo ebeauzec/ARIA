@@ -3126,8 +3126,8 @@
    "impact": "Without a third site that watches both clusters, automatic unplanned switchover cannot tell a site failure from a failed link, so a site disaster needs a manual switchover.",
    "steps": [
     "1. See the state: metrocluster configuration-settings mediator show ; metrocluster show",
-    "2. Install the ONTAP Mediator on a Linux host at a third site that both clusters can reach (the linked page lists the supported systems and the ports to open). The Tiebreaker and the Mediator cannot both be used with the same MetroCluster.",
-    "3. Add it from either cluster: metrocluster configuration-settings mediator add -mediator-address <ip>. You are asked for the Mediator user name and password. By default the connection uses iSCSI; from ONTAP 9.19.1 with Mediator 1.12 HTTPS can be chosen.",
+    "2. Install the ONTAP Mediator on a Linux host at a third site that both clusters can reach, over two independent failure domains (the linked page lists the supported systems and the ports to open). Per DR group the link needs a round-trip latency under 75 ms, jitter of at most 5 ms, an MTU of at least 1400, packet loss under 0.01% and at least 20 Mbps; the host needs at least 30 GB of extra disk plus up to 200 MB per DR group. The Tiebreaker and the Mediator cannot both be used with the same MetroCluster.",
+    "3. Add it from either cluster: metrocluster configuration-settings mediator add -mediator-address <ip>. You are asked for the Mediator user name and password. Without the -type parameter the connection uses iSCSI; from ONTAP 9.19.1 with Mediator 1.12 you can choose HTTPS (a Mediator installed for HTTPS only cannot be configured for iSCSI). IPv6 is supported from ONTAP 9.18.1 with Mediator 1.11 or later.",
     "4. Confirm it is connected and automatic unplanned switchover is on: metrocluster configuration-settings mediator show ; metrocluster show",
     "5. Run the health check: metrocluster check run ; metrocluster check show"
    ],
