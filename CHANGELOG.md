@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.456 (2026-10-23)
+
+### Fixed
+- The Systems Direct page follows the configured systems.
+
 ## 5.6.455 (2026-10-23)
 
 ### Added

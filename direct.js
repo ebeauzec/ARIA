@@ -32,6 +32,7 @@
     const ct = r.headers.get('Content-Type') || '';
     const data = ct.includes('json') ? await r.json() : await r.text();
     if (r.status === 403) throw new Error('Administrators only');
+    if (method !== 'GET' && r.ok && window.DirectFleet) DirectFleet.load(true);   // the Systems Direct page appears or disappears with the configured systems
     return { status: r.status, data };
   }
   const root = () => document.getElementById('directRoot');

@@ -37,7 +37,7 @@
       } catch (e) { FLEET.systems = []; FLEET.sources = []; }
       FLEET.loaded = true; FLEET.at = Date.now();
       const nav = document.getElementById('navDirect');   // the page exists only once something has been configured or read
-      if (nav) nav.style.display = (FLEET.systems.length || FLEET.sources.length) ? '' : 'none';
+      if (nav) { const any = FLEET.systems.length || FLEET.sources.length; nav.style.display = any ? '' : 'none'; if (!any && nav.classList.contains('active') && window.switchTab) switchTab('overview'); }
       return FLEET;
     })();
     return FLEET.promise;
