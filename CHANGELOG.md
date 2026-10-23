@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.459 (2026-10-23)
+
+### Fixed
+- Dark site mode now also stops the Active IQ sync at start-up and on Refresh.
+
 ## 5.6.458 (2026-10-23)
 
 ### Fixed

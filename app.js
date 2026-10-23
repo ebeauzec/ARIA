@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.458";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.459";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.459",
+    date: "2026-10-23",
+    title: "Dark site start-up",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Dark site mode now also stops the Active IQ sync at start-up and on Refresh.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.458",
     date: "2026-10-23",
@@ -46215,8 +46230,28 @@ function _watchSyncThenReload() {
   }, 15000);
 }
 
+// Dark site mode (Settings > Direct collection): Active IQ is not used, so nothing starts a sync; the systems read directly stand in (direct_adapter.js).
+async function _darkSiteOn() {
+  try {
+    if (state.mockMode) return false;
+    const r = await fetch('/api/dark-site-status', { cache: 'no-store' });
+    if (!r.ok) return false;
+    const on = !!(await r.json()).enabled;
+    state.darkSite = on;
+    return on;
+  } catch (e) { return false; }
+}
 async function loadProductionData(forceRefresh = false) {
   await _ensureDataPlaybooks();
+  if (await _darkSiteOn()) {
+    const _tl = document.getElementById('connectionStatusText'), _ind = document.querySelector('.indicator');
+    if (_tl) _tl.innerText = 'Dark site mode: Active IQ is not used';
+    if (_ind) _ind.className = 'indicator warning';
+    state.systems = (state.systems || []).filter(s => s._direct);
+    try { if (window.DirectFleet) await DirectFleet.load(true); } catch (e) { /* none */ }
+    try { refreshUIState(); } catch (e) { /* none */ }
+    return;
+  }
 
   const textLabel = document.getElementById("connectionStatusText");
   const indicator  = document.querySelector(".indicator");

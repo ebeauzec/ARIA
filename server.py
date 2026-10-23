@@ -292,6 +292,12 @@ try:
         print('  [DARK SITE] mode is on: connections outside the local network are blocked', flush=True)
 except Exception as _e:
     print('  [DARK SITE] not available: ' + repr(_e)[:120], flush=True)
+def _dark_on():
+    """True while dark site mode is on: nothing may reach Active IQ or any other address outside the local network."""
+    try:
+        return bool(_dark_site.enabled())
+    except Exception:
+        return False
 # Guards concurrent read-modify-write access to BULLETINS_PATH — scanners 1-4
 # (CISA KEV, PSIRT, NVD, EPSS) all upsert into the same security_bulletins.json
 # and now run concurrently via a thread pool, so each must hold this lock for
@@ -5686,6 +5692,8 @@ def _enrich_all_versions(harvest_result):
 
 def _background_sync():
     """Run a full harvest in the background. Errors are logged, not raised."""
+    if _dark_on():
+        return          # dark site mode: Active IQ is not used
     try:
         # Read all watchlist IDs from config for background sync.
         # These are the LEGACY top-level fields (see _get_accounts()'s docstring:
@@ -10288,6 +10296,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.send_header('Cache-Control', 'no-store')
             self.end_headers()
             self.wfile.write(body)
+        elif self.path.startswith('/api/dark-site-status'):      # the screens need to know that Active IQ is not used
+            self._send_json(200, {'enabled': _dark_on()})
         elif self.path.startswith('/api/harvest'):
             self.handle_harvest()
         elif self.path.startswith('/api/sync-status'):
@@ -10505,6 +10515,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(res_bytes)
 
     def handle_harvest(self):
+        if _dark_on():
+            self._send_json(503, {'error': 'Dark site mode is on: Active IQ is not used', 'darkSite': True}); return
         """Server-side harvest with SQLite cache layer.
         
         Default: serve cached data instantly, trigger background re-sync.

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.458",
+  "version": "5.6.459",
   "major": 5,
   "minor": 6,
-  "patch": 458,
+  "patch": 459,
   "date": "2026-10-23",
-  "notes": "Wording clean-up"
+  "notes": "Dark site start-up"
 }
