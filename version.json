@@ -1,8 +1,8 @@
 {
-  "version": "5.6.453",
+  "version": "5.6.454",
   "major": 5,
   "minor": 6,
-  "patch": 453,
+  "patch": 454,
   "date": "2026-10-23",
-  "notes": "Wording clean-up"
+  "notes": "Sortable estate table"
 }

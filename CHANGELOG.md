@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.454 (2026-10-23)
+
+### Added
+- Sortable columns in the Systems Direct estate table.
+
 ## 5.6.453 (2026-10-23)
 
 ### Fixed

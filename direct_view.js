@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const FLEET = { systems: [], sources: [], loaded: false, mode: null, at: 0, promise: null };
-  const V = { vendor: '', customer: '', open: null };
+  const V = { vendor: '', customer: '', open: null, sort: null, dir: 1 };
   const DD = () => window.DirectDocs;
   const nf = (n, d) => n == null || isNaN(n) ? '–' : Number(n).toLocaleString('en-US', { maximumFractionDigits: d == null ? 1 : d });
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -174,9 +174,17 @@
     root.appendChild(el('h3', { style: 'font-size:1.05rem;margin:18px 0 8px;', text: 'Estate' }));
     if (!ms.length) { root.appendChild(el('div', { style: 'padding:16px;border:1px dashed var(--border-color);border-radius:8px;color:var(--text-muted);font-size:0.82rem;', text: FLEET.loaded ? 'Nothing has been read for this selection yet. Add systems under Settings > Direct collection.' : 'Loading…' })); return; }
     const t = el('table', { style: 'width:100%;border-collapse:collapse;font-size:0.78rem;' });
-    t.appendChild(el('thead', {}, [el('tr', {}, ['System', 'Customer / site', 'Type and model', 'Software', 'Capacity used', 'Trend', 'Runway', 'Findings', 'Alerts', 'Read by', 'Read'].map(th))]));
+    // a click on a heading sorts by it, a second click reverses; the default order is the most findings, then the fullest
+    const slope = m => { const p = (m.series || []).map(d => 100 * d.used_tb / d.capacity_tb).filter(v => isFinite(v)); return p.length > 2 ? p[p.length - 1] - p[0] : -Infinity; };
+    const days = m => m.runway && m.runway.days != null ? m.runway.days : m.runway ? 1e9 : 2e9;
+    const COLS = [['System', m => String(m.name || '').toLowerCase()], ['Customer / site', m => String((m.customer || '') + ' ' + (m.site || '')).toLowerCase()], ['Type and model', m => String((m.product || '') + ' ' + (m.model || '')).toLowerCase()],
+      ['Software', m => String((m.os || '') + ' ' + (m.release || '')).toLowerCase()], ['Capacity used', m => m.pct == null ? -1 : m.pct], ['Trend', slope], ['Runway', days],
+      ['Findings', m => m.high * 1000 + m.medium], ['Alerts', m => m.alerts || 0], ['Read by', m => String(m.via || '').toLowerCase()], ['Read', m => String(m.collected_at || '')]];
+    const sth = (c, i) => { const on = V.sort === i, h = th(c[0] + (on ? (V.dir > 0 ? ' \u25B2' : ' \u25BC') : '')); h.style.cursor = 'pointer'; h.style.userSelect = 'none'; h.title = 'Sort by ' + c[0].toLowerCase(); h.onclick = () => { if (V.sort === i) V.dir = -V.dir; else { V.sort = i; V.dir = 1; } render(); }; return h; };
+    t.appendChild(el('thead', {}, [el('tr', {}, COLS.map(sth))]));
     const tb = el('tbody'); t.appendChild(tb);
-    ms.sort((a, b) => b.high - a.high || (b.pct || 0) - (a.pct || 0));
+    if (V.sort == null) ms.sort((a, b) => b.high - a.high || (b.pct || 0) - (a.pct || 0));
+    else { const f = COLS[V.sort][1]; ms.sort((a, b) => { const x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * V.dir; }); }
     ms.forEach((m, i) => {
       const key = m.name + '|' + m.customer;
       const rw = m.runway && m.runway.days === 0 ? 'at the limit' : m.runway && m.runway.days != null ? m.runway.days + ' d' : m.runway ? 'not growing' : '–';
