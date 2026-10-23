@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.452";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.453";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.453",
+    date: "2026-10-23",
+    title: "Wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Wording clean-up.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.452",
     date: "2026-10-23",
@@ -75,7 +90,7 @@ const APP_CHANGELOG = [
         color: "#3b82f6",
         items: [
           "Further facts from direct collection appear in the reports and screens that suit them, only where a system gave them.",
-          "New Pure & Direct tab, shown once direct data exists.",
+          "New Systems Direct tab, shown once direct data exists.",
           "Content checks and layout clean-up.",
         ],
       },
@@ -50277,7 +50292,7 @@ function renderNodeVisualLayout(selectedSystems, sys) {
   const _strip = _dfNodeStrip(selectedSystems);
   const _hidden = _strip.filter(e => e.unverified);
   const _shown = _strip.filter(e => !e.unverified || state._showUnverifiedNodes || e.s.serialNumber === sys.serialNumber);
-  // Pure Storage arrays read directly (Pure & Direct) sit beside the NetApp boxes, in orange; they have no Active IQ port data, so a click opens their own page
+  // Pure Storage arrays read directly (Systems Direct) sit beside the NetApp boxes, in orange; they have no Active IQ port data, so a click opens their own page
   let _pureArrays = [];
   try {
     const _cn = [...new Set((selectedSystems || []).map(s => s.customerName || s.customer).filter(Boolean))];
@@ -50312,7 +50327,7 @@ function renderNodeVisualLayout(selectedSystems, sys) {
       tabsHtml += `<div style="border:2px solid rgba(249,115,22,0.6);border-radius:var(--radius-sm);padding:6px 8px;background:rgba(249,115,22,0.06);"><div style="font-size:0.62rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#fb923c;margin-bottom:5px;">Pure Storage: ${String(c).replace(/</g, '&lt;')} <span style="font-weight:500;">(${arr.length} array${arr.length !== 1 ? 's' : ''})</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;">`;
       arr.forEach(p => {
         const nm = ((p.facts.identity || {}).name || p.source.label || '').replace(/</g, '&lt;');
-        tabsHtml += `<button class="action-btn" style="background:rgba(249,115,22,0.15);color:#fdba74;border-color:rgba(249,115,22,0.6);padding:5px 12px;font-size:0.72rem;border-radius:var(--radius-sm);" title="Pure Storage arrays are read directly: opens the Pure &amp; Direct page" data-pname="${encodeURIComponent(nm)}" data-pcust="${encodeURIComponent(p.source.customer || '')}" onclick="DirectFleet.openSystem(decodeURIComponent(this.dataset.pname), decodeURIComponent(this.dataset.pcust))">Array: ${nm}<div style="font-size:0.58rem;font-weight:500;opacity:0.8;margin-top:1px;">${(p.facts.identity || {}).product || 'Pure Storage'}</div></button>`;
+        tabsHtml += `<button class="action-btn" style="background:rgba(249,115,22,0.15);color:#fdba74;border-color:rgba(249,115,22,0.6);padding:5px 12px;font-size:0.72rem;border-radius:var(--radius-sm);" title="Pure Storage arrays are read directly: opens the Systems Direct page" data-pname="${encodeURIComponent(nm)}" data-pcust="${encodeURIComponent(p.source.customer || '')}" onclick="DirectFleet.openSystem(decodeURIComponent(this.dataset.pname), decodeURIComponent(this.dataset.pcust))">Array: ${nm}<div style="font-size:0.58rem;font-weight:500;opacity:0.8;margin-top:1px;">${(p.facts.identity || {}).product || 'Pure Storage'}</div></button>`;
       });
       tabsHtml += `</div></div>`;
     });

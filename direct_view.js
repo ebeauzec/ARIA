@@ -1,4 +1,4 @@
-/* AutoTAM "Pure & Direct" view: the estate that was read directly (Pure Storage arrays, Pure1, and NetApp systems read through their own APIs), shown next to
+/* AutoTAM "Systems Direct" view: the estate that was read directly (Pure Storage arrays, Pure1, and NetApp systems read through their own APIs), shown next to
  * what Active IQ reports for the same customers.
  *
  * Additive: it adds one navigation page and a cache of the collected data (window.DirectFleet) that the deliverables use for their appendix. It reads
@@ -81,11 +81,11 @@
     const cols = PURE_COLS[kind], id = '#dvPure_' + kind;
     const css = '<style>' + id + ' .dv-sub{color:var(--text-muted);font-size:0.68rem;}' + id + ' td,' + id + ' th{padding:7px 10px;text-align:left;}</style>';
     const head = cols.map(c => '<th style="font-weight:600;color:var(--text-secondary);">' + esc(c[0]) + '</th>').join('');
-    const body = rows.map(r => '<tr style="border-bottom:1px solid var(--wa-50);cursor:pointer;" data-n="' + encodeURIComponent(r.m.name) + '" data-c="' + encodeURIComponent(r.m.customer || '') + '" onclick="DirectFleet.openSystem(decodeURIComponent(this.dataset.n), decodeURIComponent(this.dataset.c))" title="Open on the Pure &amp; Direct page">' + cols.map(c => '<td>' + c[1](r) + '</td>').join('') + '</tr>').join('');
+    const body = rows.map(r => '<tr style="border-bottom:1px solid var(--wa-50);cursor:pointer;" data-n="' + encodeURIComponent(r.m.name) + '" data-c="' + encodeURIComponent(r.m.customer || '') + '" onclick="DirectFleet.openSystem(decodeURIComponent(this.dataset.n), decodeURIComponent(this.dataset.c))" title="Open on the Systems Direct page">' + cols.map(c => '<td>' + c[1](r) + '</td>').join('') + '</tr>').join('');
     tab.appendChild(el('div', { id: 'dvPure_' + kind, class: 'card', style: 'margin-top:24px;padding:20px;border:2px solid rgba(249,115,22,0.6);background:rgba(249,115,22,0.04);',
       html: css + '<div style="font-weight:700;color:' + PURE_ORANGE + ';margin-bottom:10px;">' + esc(PURE_TITLE[kind]) + ' <span style="font-weight:500;color:var(--text-muted);font-size:0.75rem;">(' + rows.length + ' array' + (rows.length !== 1 ? 's' : '') + ', not part of the Active IQ figures above)</span></div><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:0.78rem;"><thead><tr style="text-align:left;border-bottom:1px solid var(--border-color);">' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>' }));
   }
-  // Opens the Pure & Direct page with one system's detail showing (used by the Technical Audit node strip).
+  // Opens the Systems Direct page with one system's detail showing (used by the Technical Audit node strip).
   function openSystem(name, customer) { V.vendor = ''; V.customer = ''; V.open = name + '|' + customer; if (window.switchTab) switchTab('direct'); }
   window.DirectFleet = { mountCard, openSystem, get systems() { return FLEET.systems; }, get sources() { return FLEET.sources; }, get loaded() { return FLEET.loaded; }, load, ensure, forCustomers };
 
@@ -151,7 +151,7 @@
       onclick: () => { V.vendor = f; V.open = null; render(); } })));
     const sel = el('select', { class: 'form-input', style: 'padding:8px 14px;border-radius:var(--radius-sm);font-weight:600;min-width:200px;background-color:var(--bg-card);', onchange: ev => { V.customer = ev.target.value; V.open = null; render(); } },
       [el('option', { value: '', text: 'All customers' })].concat(customers().map(c => el('option', Object.assign({ value: c, text: c }, V.customer === c ? { selected: 'selected' } : {})))));
-    root.appendChild(el('div', { class: 'table-header-row', style: 'margin-bottom:16px;flex-wrap:wrap;gap:12px;' }, [el('div', {}, [el('h2', { style: 'font-weight:700;font-size:1.5rem;', text: 'Pure & Direct' }),
+    root.appendChild(el('div', { class: 'table-header-row', style: 'margin-bottom:16px;flex-wrap:wrap;gap:12px;' }, [el('div', {}, [el('h2', { style: 'font-weight:700;font-size:1.5rem;', text: 'Systems Direct' }),
       el('div', { style: 'font-size:0.8rem;color:var(--text-muted);margin-top:2px;', text: 'Systems read straight from their own management APIs and from Pure1, beside what Active IQ reports. Read-only.' + (isMock() ? ' Demo data.' : '') })]),
       el('div', { style: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap;' }, [sel, tabs,
         el('button', { type: 'button', class: 'action-btn secondary', style: 'font-size:0.74rem;', text: 'Manage systems and reports', onclick: () => { switchTab('settings'); settingsShowPane('direct'); if (window.directUiOpen) directUiOpen(); } })])]));

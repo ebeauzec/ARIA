@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.453 (2026-10-23)
+
+### Fixed
+- Wording clean-up.
+
 ## 5.6.452 (2026-10-23)
 
 ### Added
@@ -10,7 +15,7 @@
 
 ### Added
 - Further facts from direct collection appear in the reports and screens that suit them, only where a system gave them.
-- New Pure & Direct tab, shown once direct data exists.
+- New Systems Direct tab, shown once direct data exists.
 - Content checks and layout clean-up.
 
 ## 5.6.450 (2026-10-23)

@@ -79,7 +79,7 @@ is recorded in `extra_missing` and never makes the read partial. Nothing below a
 | E-Series (SANtricity) | Controller firmware, boot and NVSRAM; drive firmware by product | Handover Brief (controller and drive firmware) |
 | StorageGRID | ILM policies and rules; administrator identity source | Handover Brief (ILM), Security Brief (identity source) |
 
-In the program: the Pure & Direct tab (hidden until a source or result exists) shows the estate with a capacity trend and, per system, blocks for these facts, and a comparison with Active IQ
+In the program: the Systems Direct tab (hidden until a source or result exists) shows the estate with a capacity trend and, per system, blocks for these facts, and a comparison with Active IQ
 per cluster (both agree, releases differ, Active IQ only, direct only). The appendices in the Word reports are added only when a customer has direct data.
 Demo mode carries a simulated estate (`reference/demo/direct_demo.json`, built by `tools/dev/build_demo_direct.py`).
 
