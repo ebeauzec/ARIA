@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.464 (2026-10-23)
+
+### Fixed
+- Data & Sync settings: the cards now sit side by side and the reference list scrolls inside its card instead of running off the page.
+
 ## 5.6.463 (2026-10-23)
 
 ### Added
