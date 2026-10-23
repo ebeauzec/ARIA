@@ -1,4 +1,4 @@
-"""Simulated systems for testing ARIA's direct collection without real hardware: a FlashArray, a FlashBlade, (and the NetApp interfaces, added as they are built).
+"""Simulated systems for testing AutoTAM's direct collection without real hardware: a FlashArray, a FlashBlade, (and the NetApp interfaces, added as they are built).
 
     python tools/dev/direct_sim.py fa  [port]       run one on 127.0.0.1 until stopped
     from direct_sim import Sim; s = Sim('fa', token='t', fail={...}); s.start(); ... s.url ... s.stop()

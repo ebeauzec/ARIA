@@ -4,10 +4,10 @@ Guard against customer or other sensitive data reaching git or GitHub.
 It looks for two kinds of thing in what is about to be committed or pushed:
 
   1. Generic patterns: access tokens and keys, private keys, e-mail addresses, private IP addresses, Windows user paths, 12-digit serial numbers
-     next to the words serial/system, and ARIA's own secret files.
-  2. Your own data: every customer, site, system, cluster and contact name, serial number, e-mail address, domain and token that ARIA has
+     next to the words serial/system, and AutoTAM's own secret files.
+  2. Your own data: every customer, site, system, cluster and contact name, serial number, e-mail address, domain and token that AutoTAM has
      harvested on this machine. That list is built from the local cache and configuration into `.aria_guard_terms.json` (git-ignored; it never
-     leaves this machine) with `python tools/guard_sensitive.py --refresh`. ARIA refreshes it after every sync.
+     leaves this machine) with `python tools/guard_sensitive.py --refresh`. AutoTAM refreshes it after every sync.
 
 Modes:
   --staged            what is staged for the next commit (the pre-commit hook)

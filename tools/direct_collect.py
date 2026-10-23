@@ -6,7 +6,7 @@
   * "pin" mode with no fingerprint yet learns it on the first connection (trust on first use) when `learn_pins` is on, and holds every later connection to it
   * a source collected less than `min_age_minutes` ago is skipped unless `force` is set, so a schedule and a manual run do not repeat each other
 
-Nothing here runs unless something calls it: ARIA's server starts it only when at least one source is configured and the owner has turned collection on.
+Nothing here runs unless something calls it: AutoTAM's server starts it only when at least one source is configured and the owner has turned collection on.
 """
 import threading
 import time

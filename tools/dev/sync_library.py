@@ -1,4 +1,4 @@
-"""Copy the NetApp Reference Library into the repository (reference/netapp-library/), so ARIA ships with it and works without any external folder.
+"""Copy the NetApp Reference Library into the repository (reference/netapp-library/), so AutoTAM ships with it and works without any external folder.
 
     python tools/dev/sync_library.py [--source PATH] [--check]
 
@@ -98,7 +98,7 @@ def behind(src=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--source', help='the library folder; default: the one ARIA finds outside the repository')
+    ap.add_argument('--source', help='the library folder; default: the one AutoTAM finds outside the repository')
     ap.add_argument('--check', action='store_true')
     a = ap.parse_args(argv)
     src = a.source

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Build data/demo_storageperf.json -- the StoragePerf (Plumb) data ARIA's Demo mode shows.
+"""Build data/demo_storageperf.json -- the StoragePerf (Plumb) data AutoTAM's Demo mode shows.
 
 StoragePerf ships a built-in demo fleet (Config > "Use mock data"): Pure Storage and NetApp
 arrays with realistic performance waveforms. This tool captures that fleet's real
 `plumb.aria-export/1` snapshot from a running StoragePerf 0.21.0+ in mock mode, keeps only the
-NetApp arrays (ARIA is a NetApp Active IQ tool; Pure systems have no place in it), and writes it
-for ARIA's demo mode to associate with one mock customer's systems (see
+NetApp arrays (AutoTAM is a NetApp Active IQ tool; Pure systems have no place in it), and writes it
+for AutoTAM's demo mode to associate with one mock customer's systems (see
 _demoInjectStoragePerfCustomer in app.js).
 
 Usage:
@@ -35,8 +35,8 @@ def main():
     exp["arrays"] = kept
     keep_ids = {a["id"] for a in kept}
     exp["events"] = [e for e in exp.get("events", []) if e.get("array_id") in keep_ids]
-    # It is StoragePerf's demo fleet by construction; ARIA's demo mode presents it as a customer's
-    # StoragePerf, and ARIA's importer (correctly) refuses anything flagged mock_data.
+    # It is StoragePerf's demo fleet by construction; AutoTAM's demo mode presents it as a customer's
+    # StoragePerf, and AutoTAM's importer (correctly) refuses anything flagged mock_data.
     exp["mock_data"] = False
     exp["_demo_note"] = "Captured from StoragePerf's built-in demo fleet (NetApp arrays only); not customer data."
     with open(OUT, "w", encoding="utf-8") as f:

@@ -1,26 +1,28 @@
-# Running ARIA for a team (Docker and Kubernetes)
+# Running AutoTAM for a team (Docker and Kubernetes)
 
-By default ARIA is a single-user tool: it listens on `127.0.0.1` and has no sign-in. For a team it can run in a container with sign-in, roles and persistent storage. Nothing about the application changes; only how it is hosted and who may use it.
+By default AutoTAM is a single-user tool: it listens on `127.0.0.1` and has no sign-in. For a team it can run in a container with sign-in, roles and persistent storage. Nothing about the application changes; only how it is hosted and who may use it.
 
 ## What you get
 
-- **Sign-in** with ARIA's own accounts (`ARIA_AUTH=local`), or single sign-on through a reverse proxy you already run (`ARIA_AUTH=header`).
+- **Sign-in** with AutoTAM's own accounts (`ARIA_AUTH=local`), or single sign-on through a reverse proxy you already run (`ARIA_AUTH=header`).
 - **A default administrator** so there is always a way in on the first start (`admin` / `Changeme1!`), which has to choose a new password at the first sign-in before anything else works.
 - **User administration in Settings** (Settings > Access): add and remove people, set roles, reset passwords, change your own password.
 - **Two roles.** `admin` can do everything. `viewer` can read dashboards, the Action Planner, reports and exports from the data already synced.
 - **Hardened by default.** Non-root user, read-only root filesystem, no capabilities, host-name check, same-origin check, signed session cookies, login throttling, security headers, an audit line for every state-changing call.
-- **One volume** for everything ARIA writes: Active IQ tokens, the cache database, user accounts, reference data.
-- **A refusal to start open.** ARIA will not listen on a non-loopback address without sign-in unless you set `ARIA_INSECURE_NO_AUTH=1`.
+- **One volume** for everything AutoTAM writes: Active IQ tokens, the cache database, user accounts, reference data.
+- **A refusal to start open.** AutoTAM will not listen on a non-loopback address without sign-in unless you set `ARIA_INSECURE_NO_AUTH=1`.
 
 Important points before you start:
 
 - **One instance only.** The cache is a SQLite file and one sync runs at a time. Run a single replica.
 - **Everyone who signs in sees all the data that was synced.** There is no per-customer restriction. If different people may only see different customers, run separate instances with separate Active IQ tokens.
 - **Check your Active IQ terms** before giving other people access to data pulled with one person's token.
-- **Use HTTPS** in front of ARIA. Passwords and session cookies are sent on every request.
+- **Use HTTPS** in front of AutoTAM. Passwords and session cookies are sent on every request.
 - **The volume holds Active IQ refresh tokens.** Use encrypted storage and restrict who can read it.
 
 ## Settings
+
+Every `ARIA_*` setting below can also be written `AUTOTAM_*` (for example `AUTOTAM_AUTH`); when both are set the `ARIA_*` one wins, so an existing deployment keeps working unchanged.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -28,15 +30,15 @@ Important points before you start:
 | `ARIA_PORT` | `8080` | Port |
 | `ARIA_DATA_DIR` | program folder (`/var/lib/aria` in the image) | Where tokens, cache and accounts live |
 | `ARIA_AUTH` | `none` (`local` in the image) | `none`, `local` or `header` |
-| `ARIA_ALLOWED_HOSTS` | *(only localhost)* | Comma-separated host names people use to reach ARIA. `*` accepts any (use only with sign-in on) |
+| `ARIA_ALLOWED_HOSTS` | *(only localhost)* | Comma-separated host names people use to reach AutoTAM. `*` accepts any (use only with sign-in on) |
 | `ARIA_ADMIN_USER`, `ARIA_ADMIN_PASSWORD` | | Creates the first administrator, with a password you choose, when there are no users yet (instead of the default one). Remove the password afterwards |
 | `ARIA_ADMIN_MUST_CHANGE` | off | `1` makes that administrator choose a new password at the first sign-in too |
 | `ARIA_DEFAULT_ADMIN_USER`, `ARIA_DEFAULT_ADMIN_PASSWORD` | `admin`, `Changeme1!` | The starting administrator used when `ARIA_ADMIN_*` is not set. Always has to be changed at the first sign-in |
 | `ARIA_SESSION_HOURS` | `12` | Sign-in lifetime |
 | `ARIA_SESSION_SECRET` | generated, stored on the volume | Key that signs session cookies |
-| `ARIA_COOKIE_SECURE` | off | Set to `1` when ARIA is served over HTTPS (it is also set automatically when `X-Forwarded-Proto: https` arrives) |
+| `ARIA_COOKIE_SECURE` | off | Set to `1` when AutoTAM is served over HTTPS (it is also set automatically when `X-Forwarded-Proto: https` arrives) |
 | `ARIA_CA_BUNDLE` | | Path to extra trusted CA certificates (for example a TLS inspection CA) |
-| `ARIA_NO_PROXY` | off | `1` makes every connection direct, ignoring the system proxy. Without it ARIA retries once without the proxy when a proxy answers an Active IQ request with 401 or 407 |
+| `ARIA_NO_PROXY` | off | `1` makes every connection direct, ignoring the system proxy. Without it AutoTAM retries once without the proxy when a proxy answers an Active IQ request with 401 or 407 |
 | `ARIA_HEADER_USER`, `ARIA_HEADER_GROUPS` | `X-Forwarded-User`, `X-Forwarded-Groups` | Header mode: where the proxy puts the user name and groups |
 | `ARIA_ADMIN_USERS`, `ARIA_ADMIN_GROUPS` | | Header mode: who is an administrator (user names / group names). Everyone else is a viewer |
 | `ARIA_VIEWER_GROUPS` | | Header mode: if set, only people in these groups (or an admin group) may sign in |
@@ -44,7 +46,7 @@ Important points before you start:
 
 ## First sign-in and the default administrator
 
-When ARIA starts with sign-in on (`ARIA_AUTH=local`) and there are no users yet, it creates one administrator:
+When AutoTAM starts with sign-in on (`ARIA_AUTH=local`) and there are no users yet, it creates one administrator:
 
 | User name | Password |
 |---|---|
@@ -56,8 +58,8 @@ Because the default is public, **do not leave a new instance reachable by other 
 
 ## Switching sign-in on or off
 
-- **Settings > Access** has a switch ("Turn on sign-in" / "Turn off sign-in"). The choice is stored and applies the next time ARIA starts. It is hidden from changing when `ARIA_AUTH` is set in the environment (that setting always wins) or when single sign-on is used.
-- **The desktop program (ARIA.exe)**: start it once with `ARIA.exe --sign-in` to turn sign-in on (or `--no-sign-in` to turn it off); or use the switch in Settings > Access and restart. Its settings, tokens, cache and user accounts are kept next to `ARIA.exe` (or in `%LOCALAPPDATA%\ARIA` when that folder cannot be written to; set `ARIA_DATA_DIR` to use another folder). On the first start with sign-in on, sign in as `admin` with the default password and choose a new one.
+- **Settings > Access** has a switch ("Turn on sign-in" / "Turn off sign-in"). The choice is stored and applies the next time AutoTAM starts. It is hidden from changing when `ARIA_AUTH` is set in the environment (that setting always wins) or when single sign-on is used.
+- **The desktop program (AutoTAM.exe)**: start it once with `AutoTAM.exe --sign-in` to turn sign-in on (or `--no-sign-in` to turn it off); or use the switch in Settings > Access and restart. Its settings, tokens, cache and user accounts are kept next to `AutoTAM.exe` (or in `%LOCALAPPDATA%\ARIA` when that folder cannot be written to; set `ARIA_DATA_DIR` to use another folder). On the first start with sign-in on, sign in as `admin` with the default password and choose a new one.
 - **Python**: `python server.py --sign-in`, or `ARIA_AUTH=local`.
 
 ## Managing users (Settings)
@@ -113,7 +115,7 @@ Keep the strategy at `Recreate` and `replicas: 1`. Use an encrypted storage clas
 
 ## Single sign-on through a proxy (header mode)
 
-Run an authenticating proxy in front of ARIA (for example oauth2-proxy with your OIDC provider, or an ingress with external auth) that sets `X-Forwarded-User` and, if you want group-based roles, `X-Forwarded-Groups`. Then:
+Run an authenticating proxy in front of AutoTAM (for example oauth2-proxy with your OIDC provider, or an ingress with external auth) that sets `X-Forwarded-User` and, if you want group-based roles, `X-Forwarded-Groups`. Then:
 
 ```yaml
 - {name: ARIA_AUTH, value: header}
@@ -122,7 +124,7 @@ Run an authenticating proxy in front of ARIA (for example oauth2-proxy with your
 - {name: ARIA_TRUSTED_PROXIES, value: 10.0.0.0/8}     # the proxy's address range
 ```
 
-ARIA trusts that header completely, so ARIA must not be reachable except through the proxy. The network policy in `deploy/k8s` is what enforces that; keep it. ARIA has no login page or user store in this mode.
+AutoTAM trusts that header completely, so AutoTAM must not be reachable except through the proxy. The network policy in `deploy/k8s` is what enforces that; keep it. AutoTAM has no login page or user store in this mode.
 
 ## What each role can do
 
@@ -143,13 +145,13 @@ A viewer who clicks an administrator-only action gets a "Your role does not allo
 
 ## Outbound access
 
-The container needs outbound HTTPS to the Active IQ services (`api.activeiq.netapp.com`, `gql.aiq.netapp.com`) and, for the reference scanners and the reference updater, to the public sources listed in [DATA_SOURCES.md](DATA_SOURCES.md) (cisa.gov, nvd.nist.gov, api.first.org, security.netapp.com, kb.netapp.com, docs.netapp.com, github.com and a few others). The updater makes one request a second to public pages only and never signs in anywhere. Where outbound access is restricted, allow those hosts or switch the scanners and the updater off in Settings > Data & Sync; ARIA keeps working from the reference files already in the volume.
+The container needs outbound HTTPS to the Active IQ services (`api.activeiq.netapp.com`, `gql.aiq.netapp.com`) and, for the reference scanners and the reference updater, to the public sources listed in [DATA_SOURCES.md](DATA_SOURCES.md) (cisa.gov, nvd.nist.gov, api.first.org, security.netapp.com, kb.netapp.com, docs.netapp.com, github.com and a few others). The updater makes one request a second to public pages only and never signs in anywhere. Where outbound access is restricted, allow those hosts or switch the scanners and the updater off in Settings > Data & Sync; AutoTAM keeps working from the reference files already in the volume.
 
-**Automatic Success Plan updates** run in the browser of a signed-in administrator after each harvest loads, not in the server: with nobody signed in, plans are not updated until an administrator opens ARIA.
+**Automatic Success Plan updates** run in the browser of a signed-in administrator after each harvest loads, not in the server: with nobody signed in, plans are not updated until an administrator opens AutoTAM.
 
 ## Corporate TLS inspection
 
-On Windows ARIA reads the machine's certificate store. A Linux container does not have it, so mount your CA certificate (PEM) and set `ARIA_CA_BUNDLE` to its path (the compose file and the deployment have commented examples).
+On Windows AutoTAM reads the machine's certificate store. A Linux container does not have it, so mount your CA certificate (PEM) and set `ARIA_CA_BUNDLE` to its path (the compose file and the deployment have commented examples).
 
 ## Backup and upgrade
 

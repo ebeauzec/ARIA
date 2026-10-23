@@ -1,14 +1,14 @@
 # tools/dev: the development helpers
 
-Scripts for working on ARIA, not part of ARIA. They live in the repository so a second workstation (or a new session) has the same tools as the first. They
+Scripts for working on AutoTAM, not part of AutoTAM. They live in the repository so a second workstation (or a new session) has the same tools as the first. They
 contain no customer names, tokens or machine paths: customers are command-line arguments, paths come from the repository root, and everything they write goes to
 `data/dev/` (git-ignored).
 
 | Script | What for |
 |---|---|
 | `bootstrap.py` | Run first on a workstation: tools present, git hooks path, stale lock, uncommitted work, unpushed commits. `--fix` sets the hooks path. |
-| `maintenance.py` | The automatic upkeep: starts the full reference sweep at every assistant session start (hook in the hook settings file), prints the queue and the standing instruction. `report`, `sweep`, `check`. The sweep, the approval and verification of procedures and the link check also run inside ARIA every week (`tools/upkeep.py`). |
-| `verify_portal_links.py` | Re-checks the list of verified NetApp addresses (`tools/public_portal_links.json`) against NetApp's public pages; `--discover` adds new ones. ARIA runs the same check by itself every week (`tools/upkeep.py`). |
+| `maintenance.py` | The automatic upkeep: starts the full reference sweep at every assistant session start (hook in the hook settings file), prints the queue and the standing instruction. `report`, `sweep`, `check`. The sweep, the approval and verification of procedures and the link check also run inside AutoTAM every week (`tools/upkeep.py`). |
+| `verify_portal_links.py` | Re-checks the list of verified NetApp addresses (`tools/public_portal_links.json`) against NetApp's public pages; `--discover` adds new ones. AutoTAM runs the same check by itself every week (`tools/upkeep.py`). |
 | `release.py` | Version bump in all five places (`version.json`, `app.js` APP_VERSION + APP_CHANGELOG, `CHANGELOG.md`, `index_src.html` stamps, README badge). Does not commit or push. |
 | `wordcheck.py` | Generates every deliverable and Action Planner section as Word, seeds one adopted Success Plan, checks that each .docx opens, has its headings and the document control table on the title page, and runs `wordlint.py` over it; exits 1 on any finding. Run it (and `ARIA_WORD_TESTS=1 python tests/run_tests.py`) before a release that touches the document code in app.js. |
 | `deckcheck.py` | Builds the monthly call decks for one customer through the browser code, lints the specs, saves the .pptx files and, with `png` on Windows with PowerPoint, exports every slide to an image. Run it before a release that touches `decks.js`. |

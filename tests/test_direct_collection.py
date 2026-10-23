@@ -1,8 +1,8 @@
 """
-test_direct_collection.py - ARIA's direct collection from storage systems: the Pure Storage client, the source/credential store, and (as they are added) the
+test_direct_collection.py - AutoTAM's direct collection from storage systems: the Pure Storage client, the source/credential store, and (as they are added) the
 NetApp interfaces and the collector, all against the simulated systems in tools/dev/direct_sim.py.
 
-Everything here is additive: these modules are not loaded by the rest of ARIA until a source is configured.
+Everything here is additive: these modules are not loaded by the rest of AutoTAM until a source is configured.
 
 Run via: python tests/run_tests.py  (or directly: python tests/test_direct_collection.py)
 """

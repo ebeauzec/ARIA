@@ -1,4 +1,4 @@
-# ARIA container image. Standard library only; the one package installed is the optional 7z reader for offline AutoSupport imports.
+# AutoTAM container image. Standard library only; the one package installed is the optional 7z reader for offline AutoSupport imports.
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \

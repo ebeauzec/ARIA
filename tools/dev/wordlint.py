@@ -1,4 +1,4 @@
-"""Layout lint for the Word documents ARIA generates: headings, numbering, tables, leaked markup, plain text that should have been formatted.
+"""Layout lint for the Word documents AutoTAM generates: headings, numbering, tables, leaked markup, plain text that should have been formatted.
 
     python tools/dev/wordlint.py <folder or .docx files>      (needs python-docx)
 

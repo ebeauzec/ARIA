@@ -1,4 +1,4 @@
-"""Collect one NetApp ONTAP cluster through its REST API and reduce it to the facts ARIA uses beside what Active IQ reports.
+"""Collect one NetApp ONTAP cluster through its REST API and reduce it to the facts AutoTAM uses beside what Active IQ reports.
 
 What Active IQ lacks and this reads: the configuration of each SVM (CIFS and NFS security settings, audit), encryption and anti-ransomware state per volume,
 SnapMirror relationships (destination, lag, health), volume-level space, certificates, multi-admin verification, key managers, current EMS alerts, performance,

@@ -97,7 +97,7 @@ class RunTests(unittest.TestCase):
         r2 = self.sweep('<h1>Releases</h1><p>ONTAP 9.19.1 is the newest release.</p><p>ONTAP 9.18.1 before it.</p>' + FILLER)
         ev = [e for e in r2['events'] if e['kind'] == 'new-version']
         self.assertEqual((ev[0]['was'], ev[0]['now']), ('9.18.1', '9.19.1'))
-        self.assertFalse(ev[0]['covered'])   # ARIA's catalogue does not hold 9.19 yet
+        self.assertFalse(ev[0]['covered'])   # AutoTAM's catalogue does not hold 9.19 yet
         self.assertTrue(r2['scannersNeeded'])
         st = lu.status(self.base)
         self.assertEqual(st['queue'][0]['kind'], 'new-version')

@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.447";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.448";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.448",
+    date: "2026-10-23",
+    title: "AutoTAM",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The product is now called AutoTAM: window and page titles, sign-in pages, documents, installer, shortcuts and desktop program names.",
+          "Settings, accounts and data stay where they are: an install that kept its data in the earlier folder keeps using it, and the ARIA_* environment variables still work (AUTOTAM_* names are accepted too).",
+          "The Add system form shows only the sign-in fields for the chosen type.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.447",
     date: "2026-10-23",
@@ -533,7 +550,7 @@ const APP_CHANGELOG = [
         label: "Added",
         color: "#3b82f6",
         items: [
-          "Reference update file: export everything ARIA holds that does not come from Active IQ as one file, and import it on another ARIA, from Settings > Data & Sync.",
+          "Reference update file: export everything AutoTAM holds that does not come from Active IQ as one file, and import it on another AutoTAM, from Settings > Data & Sync.",
         ],
       },
     ],
@@ -1079,7 +1096,7 @@ const APP_CHANGELOG = [
         label: "Fixed",
         color: "#22c55e",
         items: [
-          "The Automatic upkeep card (Settings > Data & Sync) now reaches the server: its status and Run now calls were sent to a path the server did not handle, so the button reported that the job could not be started. Restart ARIA to pick this up.",
+          "The Automatic upkeep card (Settings > Data & Sync) now reaches the server: its status and Run now calls were sent to a path the server did not handle, so the button reported that the job could not be started. Restart AutoTAM to pick this up.",
         ],
       },
     ],
@@ -1094,7 +1111,7 @@ const APP_CHANGELOG = [
         label: "Added",
         color: "#3b82f6",
         items: [
-          "Automatic upkeep, built into ARIA (tools/upkeep.py): once a week, with no AI and nothing to start by hand, ARIA runs a full sweep of every reference source, approves the procedure drafts that pass every automatic check, verifies every command and menu path of the procedures against NetApp's documentation and checks its list of verified links. The server looks every 6 hours and runs the job when it is due, so a machine that was off catches up; upkeepEnabled and upkeepIntervalHours in aiq_config.json. A link that is no longer published becomes a review item that names where it is still used.",
+          "Automatic upkeep, built into AutoTAM (tools/upkeep.py): once a week, with no AI and nothing to start by hand, AutoTAM runs a full sweep of every reference source, approves the procedure drafts that pass every automatic check, verifies every command and menu path of the procedures against NetApp's documentation and checks its list of verified links. The server looks every 6 hours and runs the job when it is due, so a machine that was off catches up; upkeepEnabled and upkeepIntervalHours in aiq_config.json. A link that is no longer published becomes a review item that names where it is still used.",
           "Settings > Data & Sync has an Automatic upkeep card with the result of the last run, step by step, and a Run now button.",
         ],
       },
@@ -1163,7 +1180,7 @@ const APP_CHANGELOG = [
           "Four procedures added in the previous release duplicated ones that already existed (thin provisioning, aggregate deduplication, broadcast domain with one port, LUN volume with a junction path); the duplicates are removed.",
           "The SnapMirror update failure procedure now matches the finding's title, and StorageGRID vulnerability findings whose detail is empty now get the StorageGRID upgrade procedure.",
           "Drive firmware baselines moved to the revisions NetApp's public knowledge base articles name (NA04, NA53, NA57).",
-          "Library: two source pages that had moved were replaced (MetroCluster Tiebreaker, disaster recovery), the Tiebreaker release notes joined the watch, the review queue was worked and the library copy that ships with ARIA is current.",
+          "Library: two source pages that had moved were replaced (MetroCluster Tiebreaker, disaster recovery), the Tiebreaker release notes joined the watch, the review queue was worked and the library copy that ships with AutoTAM is current.",
         ],
       },
     ],
@@ -1487,7 +1504,7 @@ const APP_CHANGELOG = [
   {
     version: "5.6.356",
     date: "2026-10-17",
-    title: "All procedures as data, checked against NetApp's documentation; the library ships with ARIA",
+    title: "All procedures as data, checked against NetApp's documentation; the library ships with AutoTAM",
     sections: [
       {
         icon: "✨",
@@ -1496,7 +1513,7 @@ const APP_CHANGELOG = [
         items: [
           "Every remediation procedure is now a data entry. The ONTAP procedures that were written in the program (about 40: multi-admin verification, configuration backup, log forwarding, tamperproof snapshots, FPolicy, FIPS, encryption, export rules, anti-ransomware, SMB signing, gateways, Vscan, tiering, FlexCache, firmware, volumes near full, end-of-availability refresh, the ONTAP upgrade for advisories and bugs, and more) moved into tools/playbooks.json beside the SANtricity and StorageGRID ones (63 in all), so a procedure is added or corrected by editing a data file, with no release. The move was tested against the old code over 3,563 distinct real findings: nothing was lost; the differences are corrections (a procedure now ends with one confirmation step, values are trimmed, the upgrade group of a bug with no fixed release is named).",
           "Procedures are checked against NetApp's own documentation, with no AI. tools/playbook_verify.py looks up every ONTAP command in the ONTAP command reference (the page must exist and each option must be on it) and every E-Series and StorageGRID menu path in the pages the procedure cites, and records the result. A procedure whose commands were all checked says so at its end, with the date; Settings > Data & Sync > Procedure coverage shows the totals and what needs a person; the command pages join the page watch so a change to a command raises a review item naming the playbook. The first run found thirteen wrong or missing commands and options in procedures written before the check existed (a route-modify command that does not exist, wrong options on switch log collection, FabricPool, FlexCache, service processor and shelf firmware commands); all were corrected from the command reference. Playbooks must also cite NetApp pages only, may not put ONTAP commands in an E-Series or StorageGRID procedure, and may not name the tool.",
-          "The NetApp Reference Library now ships with ARIA (reference/netapp-library/, 190 digests of NetApp's public documentation, each with its source URL). ARIA finds it by itself when no other library is configured or found; a maintained copy elsewhere is still preferred. tools/dev/sync_library.py refreshes it (it leaves out the maintenance log and failed-fetch lists, removes a personal first name and e-mail addresses, and the sensitive-data guard checks it). The desktop build includes the folder.",
+          "The NetApp Reference Library now ships with AutoTAM (reference/netapp-library/, 190 digests of NetApp's public documentation, each with its source URL). AutoTAM finds it by itself when no other library is configured or found; a maintained copy elsewhere is still preferred. tools/dev/sync_library.py refreshes it (it leaves out the maintenance log and failed-fetch lists, removes a personal first name and e-mail addresses, and the sensitive-data guard checks it). The desktop build includes the folder.",
           "Fixed: Word documents too short to carry a contents list had a stray 'undefined' in each heading's hidden contents-entry field. The document scan (tools/dev/docscan.py) now checks the document XML for it.",
           "The documentation and the changelog no longer refer to how the development folder is synchronised; docs/WORKSTATIONS.md describes sharing the project folder between workstations in general terms.",
           "Tests: tests/test_playbook_verify.py (11): command and menu-path parsing, verification against fake NetApp pages, the record and the page watch; tests/test_library_copy.py (5): the shipped library is found, a configured one wins, it can be searched, nothing personal is in it, the sync cleaning; compliance checks in tests/test_playbooks_data.py.",
@@ -1516,7 +1533,7 @@ const APP_CHANGELOG = [
         items: [
           "Page watch for the remediation playbooks: the reference updater now reads the NetApp pages that every approved playbook lists as its sources (about 26 pages), and when one of them changes (a real change, not a date) it adds a review item that names the playbook(s) and says what was added and removed, so a person re-reads the procedure against the page. Settings > Data & Sync > Procedure coverage shows how many source pages are watched and how many changed since. A sign-in host is never watched.",
           "Working from more than one workstation: docs/WORKSTATIONS.md describes the shared project folder as the whole project (code, history, notes, tools, data), what travels and what does not, first-time setup, and the rules for sharing it (one machine at a time, commit and push before leaving, wait for the sync). tools/dev/ holds the development helpers that used to live in a session scratchpad: bootstrap.py (checks a workstation and sets the git hooks), release.py (the version bump in all five places), patchlib.py (line-ending-safe edits for patch scripts), coverage.py and docscan.py (procedure coverage and document scans), devlib.py (test server and browser helpers). None contains a customer name, a token or a machine path.",
-          "Automatic upkeep every time the project is worked on: a session-start hook (shared through the folder) runs tools/dev/maintenance.py, which starts a sweep of all the reference updater's sources in the background, then records procedure coverage with a headless load of the fleet, and prints the review queue, the largest procedure gaps, drafts waiting for approval and the standing instruction to work that queue before other work. The weekly scheduled job runs the same routine and now also corrects playbooks whose source page changed and drafts playbooks for the largest gaps. ARIA itself still needs no AI and no internet to run.",
+          "Automatic upkeep every time the project is worked on: a session-start hook (shared through the folder) runs tools/dev/maintenance.py, which starts a sweep of all the reference updater's sources in the background, then records procedure coverage with a headless load of the fleet, and prints the review queue, the largest procedure gaps, drafts waiting for approval and the standing instruction to work that queue before other work. The weekly scheduled job runs the same routine and now also corrects playbooks whose source page changed and drafts playbooks for the largest gaps. AutoTAM itself still needs no AI and no internet to run.",
           "Tests: tests/test_dev_tools.py (6): patch helpers keep CRLF/LF and refuse an ambiguous anchor, the release bump covers every file and survives CRLF, the maintenance report and the no-double-start lock; the updater test covers the playbook page watch.",
         ],
       },
@@ -1744,8 +1761,8 @@ const APP_CHANGELOG = [
         items: [
           "Unowned drives are now a risk and a recommendation in the reports and deliverables, not only in the Security Posture Brief. A section 'Unowned Drives (risk and recommendation)' states the risk (unowned drives cannot serve as spares or hold data, so spare coverage and usable capacity are lower than the drive count suggests; Active IQ's severity, the count and how long it has been open), the recommendation, and the commands to list, assign and verify. It is in the Executive Risk Assessment, the Customer Advisory, the Technical Solution Proposals, the TAM Success Plan, the QBR Pack, the MSP Service Report, the Account Handover Brief, the Customer Health and Lifecycle Report and the Risk & Remediation Brief (full table); the Change Control tickets get one change per cluster (pre-check, change, verify, rollback), and the CLI Runbooks the commands. A document for a customer with no unowned drives is unchanged.",
           "New Configuration review, on the Overview (a card folded to one line) and in the documents, for the configuration problems that sit beside unowned drives. It groups what Active IQ already flags: a card in an unsupported slot, NS224 shelf cabling that does not follow best practice, takeover not possible, automatic giveback off, two cluster LIFs on one port, a cluster network port offline, intercluster LIFs below best practice, a Service Processor with no address, AutoSupport sent by SMTP, and unowned drives. For each: what to do and the commands that show and fix it, with the clusters and Active IQ's own evidence. On the current fleet: 151 findings on 123 clusters.",
-          "Three comparisons Active IQ does not raise, derived by ARIA from the inventory Active IQ reports and labelled 'ARIA comparison' (confirm them on the array): the two nodes of an HA pair with different cards in the same slot (found on 3 of 213 two-node clusters, for example a card or Flash Cache present on one node only), ports of one broadcast domain with different MTUs (data ports against each other; the fixed 1500 management port e0M is excluded, which removed every hit on the current fleet), and AutoSupport over plain HTTP. A card's slot is deliberately not judged against the documentation: NetApp's slot rules differ by platform (an Ethernet card in a storage slot is correct for NS224 shelves), so only Active IQ's own unsupported-slot finding is used.",
-          "In the documents the review is a table of the checks with the recommendation (and the evidence for ARIA's own comparisons), the full per-cluster list in the Risk & Remediation Brief and the Security Posture Brief, and the commands in the CLI Runbooks.",
+          "Three comparisons Active IQ does not raise, derived by AutoTAM from the inventory Active IQ reports and labelled 'AutoTAM comparison' (confirm them on the array): the two nodes of an HA pair with different cards in the same slot (found on 3 of 213 two-node clusters, for example a card or Flash Cache present on one node only), ports of one broadcast domain with different MTUs (data ports against each other; the fixed 1500 management port e0M is excluded, which removed every hit on the current fleet), and AutoSupport over plain HTTP. A card's slot is deliberately not judged against the documentation: NetApp's slot rules differ by platform (an Ethernet card in a storage slot is correct for NS224 shelves), so only Active IQ's own unsupported-slot finding is used.",
+          "In the documents the review is a table of the checks with the recommendation (and the evidence for AutoTAM's own comparisons), the full per-cluster list in the Risk & Remediation Brief and the Security Posture Brief, and the commands in the CLI Runbooks.",
         ],
       },
     ],
@@ -1776,7 +1793,7 @@ const APP_CHANGELOG = [
         label: "Added",
         color: "#3b82f6",
         items: [
-          "Success Plans now follow the data. After every harvest ARIA re-measures each active plan it created and, when the measure has moved, a milestone or action changes status, or the health changes, writes the update to Active IQ itself: the plan's health, the status of each milestone and action, and one dated progress note (for example 'Open critical findings 16 -> 10, 50% of the way, 20% of the time elapsed'). A plan whose measure has not changed is not written to, and closed plans are left alone. The Success Plans tab shows when the last check ran and what it updated, and a checkbox there turns the automatic updates off (the update button on a plan still works).",
+          "Success Plans now follow the data. After every harvest AutoTAM re-measures each active plan it created and, when the measure has moved, a milestone or action changes status, or the health changes, writes the update to Active IQ itself: the plan's health, the status of each milestone and action, and one dated progress note (for example 'Open critical findings 16 -> 10, 50% of the way, 20% of the time elapsed'). A plan whose measure has not changed is not written to, and closed plans are left alone. The Success Plans tab shows when the last check ran and what it updated, and a checkbox there turns the automatic updates off (the update button on a plan still works).",
           "Health is no longer lowered by a harvest that shows no change: a plan opened RED stays RED until it improves or the date passes.",
           "The New Success Plan form now captures what a well-shaped plan holds: title, customer challenges and goals, summary, objectives, Active IQ success metrics (chosen from the list Active IQ accepts), success measures with baseline, target and date, key stakeholders (name, e-mail, role), the NetApp team, notes, and milestones with dated actions, owners and statuses. It is written to Active IQ the same way as a composed plan (plan, then milestones, then actions), and anything Active IQ refuses is listed. Editing a plan can now change its title, challenges and goals and stakeholders as well. The window is wider and scrolls.",
         ],
@@ -1793,9 +1810,9 @@ const APP_CHANGELOG = [
         label: "Added",
         color: "#3b82f6",
         items: [
-          "Success Plans are now drafted the way a well-shaped customer success plan reads, and written to Active IQ in full. Each plan has a one-line summary, challenges and goals (what was found, why it matters, the scope with every cluster and its nodes), the Essential or Elite tier, a lifecycle stage, up to three objectives named for the outcome, and a success measure with a baseline, interim targets and a final target with dates. ARIA sets the opening health from the findings (RED, YELLOW or GREEN).",
+          "Success Plans are now drafted the way a well-shaped customer success plan reads, and written to Active IQ in full. Each plan has a one-line summary, challenges and goals (what was found, why it matters, the scope with every cluster and its nodes), the Essential or Elite tier, a lifecycle stage, up to three objectives named for the outcome, and a success measure with a baseline, interim targets and a final target with dates. AutoTAM sets the opening health from the findings (RED, YELLOW or GREEN).",
           "The plan structure is created in Active IQ, not only the text: five milestones (confirm scope and baseline, first measurable result, halfway target, target reached, verified and handed over), each with its actions, owner, due date and status, written with the milestone and action mutations in that order. Key stakeholders and the internal team are listed, and the plan notes carry the full scope, the measure, the review cadence and a [template] marker so a plan is never created twice. If Active IQ rejects the objectives the plan is retried with Other plus a description; if it rejects the long text a shorter text is sent and the complete list goes into the notes; anything it still refuses is reported and kept for later.",
-          "The preview before adopting shows the complete plan as it will be written. After adoption ARIA keeps the plan's structure, and the plan window gains 'Update Active IQ from ARIA's measurement' (re-measures from the live data, sets each milestone and action status by its own rule, sets the plan's health from progress against time, and adds a dated progress note) and 'Complete missing items' (creates what Active IQ did not accept the first time). Both ask before writing to the customer's account.",
+          "The preview before adopting shows the complete plan as it will be written. After adoption AutoTAM keeps the plan's structure, and the plan window gains 'Update Active IQ from AutoTAM's measurement' (re-measures from the live data, sets each milestone and action status by its own rule, sets the plan's health from progress against time, and adds a dated progress note) and 'Complete missing items' (creates what Active IQ did not accept the first time). Both ask before writing to the customer's account.",
           "Checked against Active IQ's own input definitions for all 17 templates (323 create and 3 update payloads, no problems); the writes have not yet been exercised against a live account.",
         ],
       },
@@ -1804,15 +1821,15 @@ const APP_CHANGELOG = [
   {
     version: "5.6.338",
     date: "16 Oct 2026",
-    title: "Reference updater built into ARIA",
+    title: "Reference updater built into AutoTAM",
     sections: [
       {
         icon: "✨",
         label: "Added",
         color: "#3b82f6",
         items: [
-          "The weekly library routine is now built into the ARIA engine (tools/library_updater.py), so reference data and the NetApp library are kept current without anyone running a job. Each sweep (four minutes after start-up, then every 24 hours; 'Sweep now' in Settings > Data & Sync) reads the key official pages (release lists, What's new pages, end-of-availability, TR indexes) and the stalest of the 160 source pages the library's documents name, one request a second and public pages only, keeps a searchable copy of each page, and compares it with the last read: a newer release number, new KB, CVE or advisory ids, or lines added and removed.",
-          "Every new release or id is looked up in ARIA's own data; what ARIA holds is covered, the rest goes to a review queue in Settings with the page, the changed lines and, for known-issue ids, a ready rules stub. A change to a release, end-of-availability, advisory or What's new page runs the existing scanners straight away. The library's unseen CHANGELOG entries are read the same way, and one that says no material changes and names nothing ARIA lacks is recorded as harvested by itself.",
+          "The weekly library routine is now built into the AutoTAM engine (tools/library_updater.py), so reference data and the NetApp library are kept current without anyone running a job. Each sweep (four minutes after start-up, then every 24 hours; 'Sweep now' in Settings > Data & Sync) reads the key official pages (release lists, What's new pages, end-of-availability, TR indexes) and the stalest of the 160 source pages the library's documents name, one request a second and public pages only, keeps a searchable copy of each page, and compares it with the last read: a newer release number, new KB, CVE or advisory ids, or lines added and removed.",
+          "Every new release or id is looked up in AutoTAM's own data; what AutoTAM holds is covered, the rest goes to a review queue in Settings with the page, the changed lines and, for known-issue ids, a ready rules stub. A change to a release, end-of-availability, advisory or What's new page runs the existing scanners straight away. The library's unseen CHANGELOG entries are read the same way, and one that says no material changes and names nothing AutoTAM lacks is recorded as harvested by itself.",
           "The Curated reference tables row no longer says 'static (manual)': Settings lists all 21 tables as kept up to date by a scanner (9), partly by a scanner (5) or by hand (7), and for the hand-kept ones names the official pages that changed since the file was compiled. A compatibility range, a prose best-practice fact or a new kind of check is never written by the updater; those stay with a person. Eleven tests cover it (65 in all).",
         ],
       },
@@ -1846,7 +1863,7 @@ const APP_CHANGELOG = [
         color: "#22c55e",
         items: [
           "Capacity is now shown the same way everywhere. One formatter (TB below 1,000, PB from 1,000 up, with thousands separators; PB is TB divided by 1,000, so a number never changes meaning from one screen to another) now drives the Overview donut, bar and capacity charts and their tooltips, the Value and ROI tiles, the Customer Success capacity cards and tables, the per-system capacity tables, the StorageGRID and E-Series capacity text, the StorageGRID licence capacity, every document (capacity, savings, growth, headroom, LUN and volume sizes) and the customer PowerPoint. The Value tile that showed '9.92 PiB' next to '10154.7 TB' now shows '10.15 PB' with the TB figure beneath it, and the StorageGRID and E-Series figures that said TiB now say TB or PB like the rest.",
-          "Figures held in the data are KiB divided by 1024 cubed, which is strictly TiB; ARIA has always labelled them TB, and keeps doing so, so the PB figure is the TB figure divided by 1,000. Text that Active IQ itself writes (for example a risk saying a site is 84% full (3442.79 of 4077.3 TB)) is shown as Active IQ wrote it.",
+          "Figures held in the data are KiB divided by 1024 cubed, which is strictly TiB; AutoTAM has always labelled them TB, and keeps doing so, so the PB figure is the TB figure divided by 1,000. Text that Active IQ itself writes (for example a risk saying a site is 84% full (3442.79 of 4077.3 TB)) is shown as Active IQ wrote it.",
         ],
       },
     ],
@@ -2034,7 +2051,7 @@ const APP_CHANGELOG = [
         label: "Added",
         color: "#3b82f6",
         items: [
-          "The known exploited vulnerabilities check now covers every KEV CVE that NetApp has an advisory for, not only the 13 ARIA happened to have loaded: NetApp's advisory index names 84 of the 1,739 CISA KEV CVEs, and ARIA now requests all of them. Result on the current fleet: 9 known exploited CVEs on 392 systems (it was 4 on 365). New confirmed exposures: CVE-2023-46604 (Apache ActiveMQ) on 27 SANtricity systems, fixed in SANtricity OS 11.81, and five Linux kernel CVEs on the BMC firmware (CVE-2023-0266, CVE-2021-22600, CVE-2022-0185, CVE-2022-0847, CVE-2024-1086) on 6 to 20 systems each.",
+          "The known exploited vulnerabilities check now covers every KEV CVE that NetApp has an advisory for, not only the 13 AutoTAM happened to have loaded: NetApp's advisory index names 84 of the 1,739 CISA KEV CVEs, and AutoTAM now requests all of them. Result on the current fleet: 9 known exploited CVEs on 392 systems (it was 4 on 365). New confirmed exposures: CVE-2023-46604 (Apache ActiveMQ) on 27 SANtricity systems, fixed in SANtricity OS 11.81, and five Linux kernel CVEs on the BMC firmware (CVE-2023-0266, CVE-2021-22600, CVE-2022-0185, CVE-2022-0847, CVE-2024-1086) on 6 to 20 systems each.",
           "BMC firmware advisories are now decided per system: the fixed firmware is read from the advisory's download file names (such as BMC_FW_308-04160_13.10P1.zip) for the system's own model, and the system is listed when its BMC firmware is older.",
           "The card and the Security Posture Brief list the other KEV CVEs NetApp has advisories for (75) and why each is not counted: cannot be confirmed because the advisory publishes no fixed release for the product, no usable advisory data, already fixed or fixed only on older release lines, or no system in scope runs an affected product.",
           "Product matching: \"Data ONTAP Edge\" (the old virtual edition) and components such as the Antivirus Connector, SMI-S Provider, Manageability SDK, VASA Provider and 7-Mode are no longer treated as ONTAP the array. That removed 1,296 false matches for CVE-2017-1000253 and most of the Heartbleed matches.",
@@ -2118,7 +2135,7 @@ const APP_CHANGELOG = [
         color: "#3b82f6",
         items: [
           "Risk acknowledgement, rebuilt. The write is now made by the server, with the token of the Active IQ account that owns each system, instead of from the browser (which only held one token and could write with the wrong account). Acknowledging a risk now offers Active IQ's own five justifications (resolution planned, system to be decommissioned, risk allowed for this system, workaround applied, other), a comment, and an optional expiry date. One risk can be acknowledged on several systems in one go, with a checklist of the systems in scope, a \"this customer\" shortcut, a count of customers in the confirmation, and a limit of 500 systems at a time.",
-          "An acknowledgement can be withdrawn from ARIA (the same mutation with the flag off), from the Technical Risks tab and from the risk detail in Technical Audit. Acknowledged risks show a badge with who, when, why and the expiry. Every change is recorded in a log (Acknowledgements made from ARIA) with an Undo button. POST /api/risk/ack has a dry-run mode that checks the owning account's token without changing anything, and is administrator-only.",
+          "An acknowledgement can be withdrawn from AutoTAM (the same mutation with the flag off), from the Technical Risks tab and from the risk detail in Technical Audit. Acknowledged risks show a badge with who, when, why and the expiry. Every change is recorded in a log (Acknowledgements made from AutoTAM) with an Undo button. POST /api/risk/ack has a dry-run mode that checks the owning account's token without changing anything, and is administrator-only.",
         ],
       },
     ],
@@ -2211,7 +2228,7 @@ const APP_CHANGELOG = [
         label: "Added",
         color: "#3b82f6",
         items: [
-          "Automatic update settings are now shown. Active IQ reports, for each system, whether security files, storage firmware, SP/BMC firmware and system files (such as the disk qualification package) are installed automatically or only notified. ARIA collected these but never displayed them. The hardening scorecard has three new controls for them: a system set to notify-only counts as a gap (an administrator has to act), a system set to automatic does not, and a system that reports nothing is counted apart as not reported, never as a pass.",
+          "Automatic update settings are now shown. Active IQ reports, for each system, whether security files, storage firmware, SP/BMC firmware and system files (such as the disk qualification package) are installed automatically or only notified. AutoTAM collected these but never displayed them. The hardening scorecard has three new controls for them: a system set to notify-only counts as a gap (an administrator has to act), a system set to automatic does not, and a system that reports nothing is counted apart as not reported, never as a pass.",
         ],
       },
     ],
@@ -2242,7 +2259,7 @@ const APP_CHANGELOG = [
         label: "Added",
         color: "#3b82f6",
         items: [
-          "Success Plans now show measured outcomes. When a suggested plan is adopted, ARIA stores the systems it covers next to the baseline metric. The Success Plans tab then shows, per plan, how many of those systems are no longer affected, whether the finding that triggered the plan no longer applies (\"target met: consider closing\"), and plans not updated for 60 days or more.",
+          "Success Plans now show measured outcomes. When a suggested plan is adopted, AutoTAM stores the systems it covers next to the baseline metric. The Success Plans tab then shows, per plan, how many of those systems are no longer affected, whether the finding that triggered the plan no longer applies (\"target met: consider closing\"), and plans not updated for 60 days or more.",
           "The plan dialog has an outcome panel: the metric from baseline to now, and the systems no longer affected, still affected, no longer in the data, and newly affected. \"Add this evidence to the notes\" puts a dated evidence sentence in the notes field; nothing is sent to Active IQ until you save the plan, as before.",
           "Closing a plan now keeps its record with the result at closing instead of deleting it, so closed plans still show their outcome.",
           "Account documents that list the account's Success Plans now include a table of outcomes: metric at adoption and now, systems no longer affected, and the result.",
@@ -2279,7 +2296,7 @@ const APP_CHANGELOG = [
         label: "Fixed",
         color: "#22c55e",
         items: [
-          "A system proxy that cannot be authenticated to (common on macOS: VPN and security gateways) answered the Active IQ token request with HTTP 401, which looked like a rejected refresh token and left the app with no data. A 401 or 407 that comes back through a proxy is now retried once without the proxy; when that works, ARIA keeps going direct (a log line says so). Setting ARIA_NO_PROXY=1 forces direct connections from the start. Resolved watchlist names are now merged into aiq_config.json across accounts instead of one account overwriting the other's.",
+          "A system proxy that cannot be authenticated to (common on macOS: VPN and security gateways) answered the Active IQ token request with HTTP 401, which looked like a rejected refresh token and left the app with no data. A 401 or 407 that comes back through a proxy is now retried once without the proxy; when that works, AutoTAM keeps going direct (a log line says so). Setting ARIA_NO_PROXY=1 forces direct connections from the start. Resolved watchlist names are now merged into aiq_config.json across accounts instead of one account overwriting the other's.",
         ],
       },
     ],
@@ -2423,7 +2440,7 @@ const APP_CHANGELOG = [
           "The minimum safe release of each ONTAP line (derived from the advisories' fixed releases) is now used: a health-checklist item for the fleet and for each system, a Minimum safe column and summary line in the OS Upgrade Roadmap, a note on the upgrade card, and a section in the text report beside the security fix floor. In this fleet 877 systems run below their line's minimum.",
           "An upgrade target is never below its line's minimum safe release. Active IQ's own same-line recommendation was lower for some systems, and 121 systems that Active IQ reports as up to date were below the minimum: all now have a same-line target (125 raised).",
           "Firmware and upgrade-path known issues from the NetApp Reference Library, kept in resolution_rules.json so they need no code change: CFBMC-8277 (BMC 13.12 can shut a node down after a lost heartbeat; 64 systems in this fleet), CFBMC-6454 (BMC watchdog reboot, 13.10 and later; 90 systems), CFBMC-2358 (A250 backup-image reading) and CONTAP-799924 (the 9.16.1P1 to 9.19.1 upgrade path). They are listed under the SP/BMC drift and with the upgrade path, with the fixed release stated only where NetApp publishes it.",
-          "A weekly harvest routine (docs/LIBRARY_HARVEST_ROUTINE.md, run by a scheduled job): it reads the library entries ARIA has not absorbed yet, checks the other NetApp sources (releases, advisories, firmware, platforms, best practices, interoperability) and applies what is confirmed. ARIA records which library entries are harvested and Settings > Data & Sync shows how many are not. ARIA itself still uses no AI.",
+          "A weekly harvest routine (docs/LIBRARY_HARVEST_ROUTINE.md, run by a scheduled job): it reads the library entries AutoTAM has not absorbed yet, checks the other NetApp sources (releases, advisories, firmware, platforms, best practices, interoperability) and applies what is confirmed. AutoTAM records which library entries are harvested and Settings > Data & Sync shows how many are not. AutoTAM itself still uses no AI.",
         ],
       },
       {
@@ -2466,7 +2483,7 @@ const APP_CHANGELOG = [
         label: "Added",
         color: "#38bdf8",
         items: [
-          "ARIA reads the newest ONTAP tools for VMware vSphere version from NetApp's release-notes page (10.6; the compatibility table recommends 10.3) and lists it with the other integrations whose newest release is ahead of the table. Found while cross-checking ARIA against the NetApp Reference Library.",
+          "AutoTAM reads the newest ONTAP tools for VMware vSphere version from NetApp's release-notes page (10.6; the compatibility table recommends 10.3) and lists it with the other integrations whose newest release is ahead of the table. Found while cross-checking AutoTAM against the NetApp Reference Library.",
         ],
       },
     ],
@@ -2489,7 +2506,7 @@ const APP_CHANGELOG = [
         label: "Added",
         color: "#38bdf8",
         items: [
-          "The remaining hand-kept reference tables are derived by ARIA from data it already collects (tools/derived_reference.py): the latest release per ONTAP line (9.16.1P15, was P11), the minimum safe release per line from the advisories' own fixed releases (now including 9.19.1), the current platform list (minus end-of-availability models), upgrade caveats and MetroCluster feature versions from the release notes, and the Trident note. Hand-kept entries stay beside the derived ones where they hold judgement; where both give a minimum, the higher wins and both reasons are shown.",
+          "The remaining hand-kept reference tables are derived by AutoTAM from data it already collects (tools/derived_reference.py): the latest release per ONTAP line (9.16.1P15, was P11), the minimum safe release per line from the advisories' own fixed releases (now including 9.19.1), the current platform list (minus end-of-availability models), upgrade caveats and MetroCluster feature versions from the release notes, and the Trident note. Hand-kept entries stay beside the derived ones where they hold judgement; where both give a minimum, the higher wins and both reasons are shown.",
           "Each harvest records which ONTAP releases are installed in or recommended for the fleet (data/fleet_evidence.json), which feeds the latest-release derivation.",
         ],
       },
@@ -2515,8 +2532,8 @@ const APP_CHANGELOG = [
         label: "Added",
         color: "#38bdf8",
         items: [
-          "The end-of-availability platform list is read from NetApp's page by ARIA (new tools/eoa_list.py): 16 platforms were missing, among them the AFF A150, A250, A400 and A900, the ASA A150 to A900 and the FAS8300, FAS8700 and FAS9500.",
-          "ARIA reads the newest released Host Utilities and SnapCenter versions (docs.netapp.com) and Veeam, Proxmox VE and vSphere (endoflife.date) and lists, in Settings > Data & Sync, every integration whose newest release is ahead of its compatibility table. It does not invent the compatibility ranges for those releases.",
+          "The end-of-availability platform list is read from NetApp's page by AutoTAM (new tools/eoa_list.py): 16 platforms were missing, among them the AFF A150, A250, A400 and A900, the ASA A150 to A900 and the FAS8300, FAS8700 and FAS9500.",
+          "AutoTAM reads the newest released Host Utilities and SnapCenter versions (docs.netapp.com) and Veeam, Proxmox VE and vSphere (endoflife.date) and lists, in Settings > Data & Sync, every integration whose newest release is ahead of its compatibility table. It does not invent the compatibility ranges for those releases.",
         ],
       },
     ],
@@ -2540,15 +2557,15 @@ const APP_CHANGELOG = [
   {
     version: "5.6.294",
     date: "8 October 2026",
-    title: "ARIA Builds Its Own Reference Data",
+    title: "AutoTAM Builds Its Own Reference Data",
     sections: [
       {
         icon: "🧭",
         label: "Added",
         color: "#38bdf8",
         items: [
-          "ARIA reads NetApp's public ONTAP What's new pages itself and builds the per-release highlights from them (new tools/ontap_release_notes.py, data/ontap_release_notes.json). A new release appears without anyone editing a table.",
-          "ARIA's own scanner data is applied over the hand-kept reference file when the page loads: release list, end-of-availability dates, interoperability versions, switch firmware baselines and release highlights. A fresh install, such as a new Mac, no longer starts with empty tables, and a stale hand-kept value is replaced by the live one.",
+          "AutoTAM reads NetApp's public ONTAP What's new pages itself and builds the per-release highlights from them (new tools/ontap_release_notes.py, data/ontap_release_notes.json). A new release appears without anyone editing a table.",
+          "AutoTAM's own scanner data is applied over the hand-kept reference file when the page loads: release list, end-of-availability dates, interoperability versions, switch firmware baselines and release highlights. A fresh install, such as a new Mac, no longer starts with empty tables, and a stale hand-kept value is replaced by the live one.",
           "A harvest that comes back much smaller than the last one (a failed or rate-limited call) no longer shrinks the data silently: the watchlist lookup is tried three times, customers and sites missing from a result that dropped by 10% or more are kept from the previous harvest, and every such case shows as a warning in Settings > Data & Sync.",
         ],
       },
@@ -2594,7 +2611,7 @@ const APP_CHANGELOG = [
         label: "Changed",
         color: "#22c55e",
         items: [
-          "The upgrade target no longer jumps release lines by default. Active IQ often recommends a different line (9.16.1 to 9.19.1) even when the findings do not need it. ARIA now targets the newest release on the line the system runs (from NetApp advisories, Active IQ figures and the fleet), and prints Active IQ's own recommendation as an option. Lines that are out of support still go to Active IQ's target. The OS Upgrade Roadmap column is now called Recommended target.",
+          "The upgrade target no longer jumps release lines by default. Active IQ often recommends a different line (9.16.1 to 9.19.1) even when the findings do not need it. AutoTAM now targets the newest release on the line the system runs (from NetApp advisories, Active IQ figures and the fleet), and prints Active IQ's own recommendation as an option. Lines that are out of support still go to Active IQ's target. The OS Upgrade Roadmap column is now called Recommended target.",
         ],
       },
     ],
@@ -2688,8 +2705,8 @@ const APP_CHANGELOG = [
         label: "Fixed",
         color: "#22c55e",
         items: [
-          "Data audit against NetApp's own sources. ARIA now downloads NetApp's complete advisory index each day (about 4,500 advisories, mapped CVE to advisory) and every advisory a finding names, so any finding or advisory entry that names a CVE is checked against the real advisory, whatever its source. Hand-entered rows are replaced by the real advisory's title, severity and CVSS score, or dropped when no NetApp advisory backs them: 9 advisory IDs in the local database do not exist, 6 rows paired a CVE with the wrong advisory, 15 rows had invented IDs and a generic link, and the reference library's own advisories included three CVEs NetApp has no advisory for (CVE-2025-27082, CVE-2025-22399 and a Microsoft CVE, CVE-2026-20833) and one (CVE-2024-50379) whose real advisory affects only the HCI compute node, not ONTAP.",
-          "Findings ARIA builds itself from its reference library are kept only when NetApp's advisory names ONTAP (or the system's own software) as affected, so an advisory that names no product yet no longer produces a finding on every system (852 systems for CVE-2026-4747).",
+          "Data audit against NetApp's own sources. AutoTAM now downloads NetApp's complete advisory index each day (about 4,500 advisories, mapped CVE to advisory) and every advisory a finding names, so any finding or advisory entry that names a CVE is checked against the real advisory, whatever its source. Hand-entered rows are replaced by the real advisory's title, severity and CVSS score, or dropped when no NetApp advisory backs them: 9 advisory IDs in the local database do not exist, 6 rows paired a CVE with the wrong advisory, 15 rows had invented IDs and a generic link, and the reference library's own advisories included three CVEs NetApp has no advisory for (CVE-2025-27082, CVE-2025-22399 and a Microsoft CVE, CVE-2026-20833) and one (CVE-2024-50379) whose real advisory affects only the HCI compute node, not ONTAP.",
+          "Findings AutoTAM builds itself from its reference library are kept only when NetApp's advisory names ONTAP (or the system's own software) as affected, so an advisory that names no product yet no longer produces a finding on every system (852 systems for CVE-2026-4747).",
           "End of availability: the finding named the platform 'ONTAP' instead of the model and fired for dates still in the future. It now names the model (for example 'Platform AFF-A800'), and the checklist's hardware row uses Active IQ's own date for each system first; the hand-compiled table disagreed with Active IQ on most models and omitted several.",
           "Active IQ Talking Points are a table, one row per system (age, highest-use aggregate, cluster capacity, system capacity, next best action) instead of one long stream of sentences. Active IQ quotes a system's age in two places and the figures can differ (0.93 and 1.13 years for one system): when they differ the age shows as Active IQ's rounded age with both figures, so one system no longer has two ages.",
           "Knowledge-base links: 277 of 854 were pages NetApp does not serve (205 'gap analysis' links and 9 'feature' links were addresses the scanner guessed). They are removed, gap-analysis entries point at the real Interoperability Matrix Tool, and a feature page is added only when NetApp serves it.",
@@ -2708,7 +2725,7 @@ const APP_CHANGELOG = [
         label: "Fixed",
         color: "#22c55e",
         items: [
-          "Findings ARIA made up are no longer listed. ARIA's reference library produced its own 'Security' findings (a version range matched against hand-written advisories) and its own platform end-of-availability finding, and added them to every system in range alongside what Active IQ reported: about 4,100 security findings on 898 systems in the largest fleet. 513 cited advisories NetApp does not publish, 465 were for releases that already have the fix, and the end-of-availability note duplicated Active IQ's own on systems where Active IQ reports it. A finding Active IQ did not raise is now kept only when a real NetApp advisory confirms it for the installed release; the documents say how many were left out.",
+          "Findings AutoTAM made up are no longer listed. AutoTAM's reference library produced its own 'Security' findings (a version range matched against hand-written advisories) and its own platform end-of-availability finding, and added them to every system in range alongside what Active IQ reported: about 4,100 security findings on 898 systems in the largest fleet. 513 cited advisories NetApp does not publish, 465 were for releases that already have the fix, and the end-of-availability note duplicated Active IQ's own on systems where Active IQ reports it. A finding Active IQ did not raise is now kept only when a real NetApp advisory confirms it for the installed release; the documents say how many were left out.",
           "Advisory entries built from a finding that is no longer listed go with it (one account, for example, still cited three advisory IDs NetApp does not publish).",
           "A finding with no published fix names the system's single upgrade target even when Active IQ reports no recommended release. One report said 'upgrade to a release that contains the fix' for a system whose other documents said 9.15.1P20.",
           "'Total Risks' in the Handover Brief and Security Brief now says how many best-practice findings it leaves out, so it no longer reads as a different total from the best-practice count elsewhere.",
@@ -2744,11 +2761,11 @@ const APP_CHANGELOG = [
         label: "Fixed",
         color: "#22c55e",
         items: [
-          "Advisories that do not exist: the local advisory database held hand-entered rows with advisory IDs that NetApp does not publish (they return 'not found'), with placeholder ranges ('9.0 to check advisory') that matched every system. Nine such IDs produced about 3,100 system-advisory entries across the fleet (one, 'Intel Ethernet Controller Info Disclosure', on 832 systems). ARIA now checks every database advisory against NetApp's own advisory service and drops those it cannot find; the documents say how many were left out.",
+          "Advisories that do not exist: the local advisory database held hand-entered rows with advisory IDs that NetApp does not publish (they return 'not found'), with placeholder ranges ('9.0 to check advisory') that matched every system. Nine such IDs produced about 3,100 system-advisory entries across the fleet (one, 'Intel Ethernet Controller Info Disclosure', on 832 systems). AutoTAM now checks every database advisory against NetApp's own advisory service and drops those it cannot find; the documents say how many were left out.",
           "Impossible capacity figures: used capacity above 100% (for example '809% used', '-709% free') came from physical-used compared with usable capacity, two figures that do not always describe the same thing. Headroom, the used-capacity lines and the runway now use Active IQ's own utilisation figure first, and a computed figure that is not between 0 and 100 is not printed. Systems at 6% used no longer appear in the red capacity zone with no runway.",
           "'Up to date' and 'needs an upgrade' no longer contradict each other: a system counts as on a current release for the OS Currency figures and the checklist only when NetApp's advisories also need no newer release (43 systems Active IQ called up to date still had fixes available in a later release). The checklist row names the release needed.",
           "Findings that Active IQ still reports although the installed release is at or beyond the fixed release (731 findings on 525 systems in the largest fleet) are one 'check in Active IQ' action instead of being counted as upgrade work, and each says Active IQ still reports it.",
-          "ARIA's own stock sentence ('Upgrade to ONTAP x which includes the patch') is no longer quoted as the recommended action.",
+          "AutoTAM's own stock sentence ('Upgrade to ONTAP x which includes the patch') is no longer quoted as the recommended action.",
         ],
       },
     ],
@@ -2763,7 +2780,7 @@ const APP_CHANGELOG = [
         label: "Fixed",
         color: "#22c55e",
         items: [
-          "Advisories matched to a system by software version are no longer listed when the installed release already contains the fix. The local advisory database holds some entries with a placeholder range ('ONTAP 9.0 up to current, check advisory'), which made every ONTAP version look affected, so systems on 9.16.1P13 were listed for fixes released in 9.16.1P4. ARIA now compares the installed release with the fixed releases in NetApp's own advisory (fetched automatically) and drops those advisories. The documents say how many were left out and why. Findings that Active IQ itself raised stay listed and say what to confirm.",
+          "Advisories matched to a system by software version are no longer listed when the installed release already contains the fix. The local advisory database holds some entries with a placeholder range ('ONTAP 9.0 up to current, check advisory'), which made every ONTAP version look affected, so systems on 9.16.1P13 were listed for fixes released in 9.16.1P4. AutoTAM now compares the installed release with the fixed releases in NetApp's own advisory (fetched automatically) and drops those advisories. The documents say how many were left out and why. Findings that Active IQ itself raised stay listed and say what to confirm.",
         ],
       },
     ],
@@ -2894,7 +2911,7 @@ const APP_CHANGELOG = [
         label: "Changed",
         color: "#22c55e",
         items: [
-          "The sidebar footer is one horizontal line: ARIA, the version, the signed-in user and Sign out sit side by side (wrapping only when the sidebar is too narrow), saving vertical space.",
+          "The sidebar footer is one horizontal line: AutoTAM, the version, the signed-in user and Sign out sit side by side (wrapping only when the sidebar is too narrow), saving vertical space.",
         ],
       },
     ],
@@ -2932,7 +2949,7 @@ const APP_CHANGELOG = [
           "Download All now covers every document on the Deliverables page (the 16 suite deliverables, the Action Planner reports, the StorageGRID assessment when the scope has one) and saves the As-Built sheet as an Excel workbook; the button shows the real count.",
           "When sign-in is on and a session has lapsed, the open page now goes to the sign-in page instead of showing empty lists and buttons that do nothing.",
           "No money or invented rates anywhere. The Value Reporting setting (cost per TiB per month) and every dollar figure built from it are gone, along with the unused support-cost and incident-cost constants; savings are shown as terabytes saved, as Active IQ reports them.",
-          "Active IQ is the only source of figures. An upgrade target is shown only when Active IQ reports one (its recommended version, or for E-Series its minimum recommended version); ARIA no longer works one out from the version number. Recommendation counts for a customer are those measured on its own systems; a count is no longer extrapolated from an account-wide score.",
+          "Active IQ is the only source of figures. An upgrade target is shown only when Active IQ reports one (its recommended version, or for E-Series its minimum recommended version); AutoTAM no longer works one out from the version number. Recommendation counts for a customer are those measured on its own systems; a count is no longer extrapolated from an account-wide score.",
         ],
       },
     ],
@@ -2949,11 +2966,11 @@ const APP_CHANGELOG = [
         items: [
           "Settings is now seven tabs (Connection, Data & Sync, Policies & Reports, Fleet, StoragePerf, Access, Advanced) with the cards in two columns, so far less scrolling. Users & Access is always there, with a switch to turn sign-in on or off.",
           "Keys and tokens (Active IQ refresh token, NVD key, GitHub token, webhook URL) save when you leave the field and show \"Saved on the server\" after a reload, with a Clear link. Before, they were only stored by the Save Configuration button and looked empty afterwards.",
-          "The desktop program (ARIA.exe) now runs the full server, so it has sync, cache, reports and optional sign-in: ARIA.exe --sign-in, or the switch in Settings > Access. The default administrator password is now Changeme1!, to be changed at the first sign-in.",
+          "The desktop program (AutoTAM.exe) now runs the full server, so it has sync, cache, reports and optional sign-in: AutoTAM.exe --sign-in, or the switch in Settings > Access. The default administrator password is now Changeme1!, to be changed at the first sign-in.",
           "Removed the System Metadata & Logistics Editor.",
           "AutoSupport freshness now uses the newest AutoSupport of any type (regular, management log, performance, user-triggered, E-Series). Active IQ's own \"latest\" is often an older regular message, so systems that were still sending showed as having stopped.",
           "Deliverable formatting audit across all customers: removed \"Benefit: undefined\" and a \"TBD\" placeholder, lists written with pipes (upgrade steps, recommendations, caveats) are now bullet lists, contract rows are a proper table with a header, a sentence or list item above a rule is no longer turned into a heading, decision items sit one level under their heading, headings are no longer printed over empty sections, and HTML in advisory titles is removed.",
-          "Browsers re-check ARIA's own files on every load, so an old style sheet is no longer shown after an update.",
+          "Browsers re-check AutoTAM's own files on every load, so an old style sheet is no longer shown after an update.",
         ],
       },
     ],
@@ -2984,9 +3001,9 @@ const APP_CHANGELOG = [
         label: "Added",
         color: "#22c55e",
         items: [
-          "ARIA can run in a container for a team: Dockerfile, docker-compose.yml and Kubernetes manifests (deploy/k8s), one persistent volume for tokens, cache and accounts, and a /healthz probe. See docs/DEPLOY.md.",
+          "AutoTAM can run in a container for a team: Dockerfile, docker-compose.yml and Kubernetes manifests (deploy/k8s), one persistent volume for tokens, cache and accounts, and a /healthz probe. See docs/DEPLOY.md.",
           "Sign-in with two roles (admin, viewer): ARIA_AUTH=local gives a login page with accounts stored as scrypt hashes and signed session cookies; ARIA_AUTH=header takes the user from a single sign-on proxy. Viewers are read-only; administrators can sync, change settings and write back to Active IQ.",
-          "Settings from the environment: ARIA_BIND, ARIA_PORT, ARIA_DATA_DIR, ARIA_ALLOWED_HOSTS, ARIA_CA_BUNDLE and others. ARIA refuses to listen on a non-loopback address without sign-in.",
+          "Settings from the environment: ARIA_BIND, ARIA_PORT, ARIA_DATA_DIR, ARIA_ALLOWED_HOSTS, ARIA_CA_BUNDLE and others. AutoTAM refuses to listen on a non-loopback address without sign-in.",
           "A signed-in user badge with Sign out appears on team deployments. DELETE and HEAD requests now go through the same host and sign-in checks as the other requests.",
         ],
       },
@@ -3005,7 +3022,7 @@ const APP_CHANGELOG = [
           "Every Active IQ endpoint, GraphQL query, mutation and REST diagnostic is defined in the editable flat file api_queries.json. The server and the browser read it at start-up (the server again whenever the file changes); no query text is built into the program. A copy placed next to the executable overrides the bundled one.",
           "Corrected the output fields selected by the risk acknowledge, risk mitigation and qualified-version mutations and by the firmware probe queries; they named fields that are not in the schema. Every query is now validated against the published schema (tools/validate_api_queries.py).",
           "The contact roles retentionSpecialist and solutionEngineerSpecialist (which replace the deprecated csm) and the lifecycle eventDate (which replaces daysToEvent) are fetched in their own small pass, because adding them to the main systems field list exceeds Active IQ's field-count limit. The new fields are used when present; the deprecated csm and daysToEvent are still requested and used as the fallback. The Customer Success Manager name shown in reports now comes from the solution engineer or retention specialist when one is assigned.",
-          "New Service History tab in the Action Planner, from Active IQ data ARIA did not use before: monthly uptime and downtime, ARP coverage, risks found and resolved, and auto-resolved cases per month; per-volume protection gaps (no ARP, not encrypted, over 90% full, not online); Active IQ's own aggregate capacity forecast (months until 90% and 100%); and what kind of change fixes the open risks, with whether it is disruptive. The SAN & NAS table no longer fails for a system that has no data volumes.",
+          "New Service History tab in the Action Planner, from Active IQ data AutoTAM did not use before: monthly uptime and downtime, ARP coverage, risks found and resolved, and auto-resolved cases per month; per-volume protection gaps (no ARP, not encrypted, over 90% full, not online); Active IQ's own aggregate capacity forecast (months until 90% and 100%); and what kind of change fixes the open risks, with whether it is disruptive. The SAN & NAS table no longer fails for a system that has no data volumes.",
         ],
       },
     ],
@@ -3399,7 +3416,7 @@ const APP_CHANGELOG = [
         color: "#22c55e",
         items: [
           "The Word export of the TAM Recommendations tab was converted from the on-screen cards, which split every web address at its colon into 'https' and '//...' table rows, repeated 'Metric / Value' tables and left empty headings. It now has its own report: a summary table (area, check, score, systems not meeting it), then one block per check with the Finding (Active IQ's score and the measured or estimated count) kept apart from Active IQ's General guidance text, with all links intact.",
-          "Counts that are item counts (for example 141 drives) are no longer shown as 'of 8 systems', and a check where ARIA measures 0 systems but Active IQ's account-wide score is lower says so.",
+          "Counts that are item counts (for example 141 drives) are no longer shown as 'of 8 systems', and a check where AutoTAM measures 0 systems but Active IQ's account-wide score is lower says so.",
         ],
       },
     ],
@@ -3453,7 +3470,7 @@ const APP_CHANGELOG = [
         label: "Fixed -- Thick Volumes Are Not a Defect",
         color: "#22c55e",
         items: [
-          "ARIA used to flag any customer with under 50% thin volumes and scored it in the Feature Adoption Score. NetApp supports both: thin (space guarantee none, the default on AFF) and thick (space guarantee volume, which reserves the full size in the aggregate so writes can never fail for lack of space). Root volumes are thick by design. The thin share is now shown for information only, counts data volumes only, and is not scored.",
+          "AutoTAM used to flag any customer with under 50% thin volumes and scored it in the Feature Adoption Score. NetApp supports both: thin (space guarantee none, the default on AFF) and thick (space guarantee volume, which reserves the full size in the aggregate so writes can never fail for lack of space). Root volumes are thick by design. The thin share is now shown for information only, counts data volumes only, and is not scored.",
           "Thick volumes become a finding only on a system that is also 80% or more full, where their reserved space is worth reviewing; the remediation says to set the space guarantee to none only where the workload does not need a write guarantee. The harvest now records data volumes and their thin count separately (older cached data counts all volumes until the next harvest).",
         ],
       },
@@ -3469,7 +3486,7 @@ const APP_CHANGELOG = [
         label: "New -- Is This Switch's Firmware or RCF Out of Date?",
         color: "#22c55e",
         items: [
-          "Active IQ reports only what is running on a switch (firmware version and the RCF applied), never whether it is current. The switch inventory now has a 'Version check' column comparing the running firmware with the baseline ARIA keeps for that switch family (Nexus 9000-series and 9336C-FX2 NX-OS, EFOS, Cumulus, Brocade FOS, MDS); the result is below baseline, at or above it, or not assessed.",
+          "Active IQ reports only what is running on a switch (firmware version and the RCF applied), never whether it is current. The switch inventory now has a 'Version check' column comparing the running firmware with the baseline AutoTAM keeps for that switch family (Nexus 9000-series and 9336C-FX2 NX-OS, EFOS, Cumulus, Brocade FOS, MDS); the result is below baseline, at or above it, or not assessed.",
           "Switches with no baseline (IOS, Nexus 3000-series, unmodelled or unmonitored switches) are shown as 'Not assessed' rather than judged against the wrong family. The RCF is labelled 'RCF applied' and flagged only when switches of the same model run different RCF versions. The Technical Audit switch table and the deliverables use the same wording.",
           "Baselines in data/firmware_baselines.json may now list the switch models they apply to, so coverage can be extended without code changes.",
         ],
@@ -3696,7 +3713,7 @@ const APP_CHANGELOG = [
         label: "Fixed -- Forecast Built From Raw Capacity, Not Data",
         color: "#ef4444",
         items: [
-          "When Active IQ reports no monthly capacity history, quarter-over-quarter or year-over-year growth for a system, ARIA assumed 0.5% of its raw capacity per month and back-filled history and a projection from that, so a nearly empty system (13 GB used on 118 TB raw) showed a forecast climbing to 2 TB. This affected 593 systems on the live fleet: all StorageGRID and E-Series records and 248 ONTAP systems. They now show no growth, runway or limit date, the chart says no capacity history is reported, the aggregate states how many systems growth was measured on, and the aggregate runway is N/A when none were instead of '> 10 Years'.",
+          "When Active IQ reports no monthly capacity history, quarter-over-quarter or year-over-year growth for a system, AutoTAM assumed 0.5% of its raw capacity per month and back-filled history and a projection from that, so a nearly empty system (13 GB used on 118 TB raw) showed a forecast climbing to 2 TB. This affected 593 systems on the live fleet: all StorageGRID and E-Series records and 248 ONTAP systems. They now show no growth, runway or limit date, the chart says no capacity history is reported, the aggregate states how many systems growth was measured on, and the aggregate runway is N/A when none were instead of '> 10 Years'.",
         ],
       },
     ],
@@ -3819,7 +3836,7 @@ const APP_CHANGELOG = [
         label: "New -- Download Any View as a Formatted Word Document",
         color: "#22c55e",
         items: [
-          "Every Action Planner tab (Summary, Risks, Security Advisories, OS Upgrades, Switch Validation, Support Cases, Operational Health, DR & Replication, Feature Adoption, Firmware Currency, SAN & NAS, Platform Insights, Performance, VMware, Contracts, Compliance, Sustainability, Recommendations, Account Intelligence, Logistics, Guidelines, Portfolio) now has a 'Download Word' button. The tab's content is converted into real Word headings, tables and lists with the standard ARIA title block, header and footer.",
+          "Every Action Planner tab (Summary, Risks, Security Advisories, OS Upgrades, Switch Validation, Support Cases, Operational Health, DR & Replication, Feature Adoption, Firmware Currency, SAN & NAS, Platform Insights, Performance, VMware, Contracts, Compliance, Sustainability, Recommendations, Account Intelligence, Logistics, Guidelines, Portfolio) now has a 'Download Word' button. The tab's content is converted into real Word headings, tables and lists with the standard AutoTAM title block, header and footer.",
           "The StorageGRID tab has a fuller dedicated report: executive summary, every finding in one table with prioritised recommended actions and remediation steps, then per-grid sections with the node roster (role, form factor, reports to Active IQ, risks, last AutoSupport, drives, version), site capacity, ILM rules, tenants and buckets. Nothing is truncated.",
         ],
       },
@@ -3928,7 +3945,7 @@ const APP_CHANGELOG = [
         label: "Clarified -- ILM Rules vs the Active Policy",
         color: "#22c55e",
         items: [
-          "Active IQ returns one ILM rule set per grid (checked on all 12 grids: one entry each, no duplicate rule names) but has no policy, active or inactive field, so ARIA cannot mark which rules are in the active policy. The ILM tables in the GUI, the deliverables and the Customer Report now say so and point to Grid Manager > ILM > Policies, instead of implying the rules are confirmed active.",
+          "Active IQ returns one ILM rule set per grid (checked on all 12 grids: one entry each, no duplicate rule names) but has no policy, active or inactive field, so AutoTAM cannot mark which rules are in the active policy. The ILM tables in the GUI, the deliverables and the Customer Report now say so and point to Grid Manager > ILM > Policies, instead of implying the rules are confirmed active.",
         ],
       },
     ],
@@ -4006,7 +4023,7 @@ const APP_CHANGELOG = [
         label: "Fixed -- Correct StorageGRID Node Counts Throughout",
         color: "#22c55e",
         items: [
-          "ARIA only saw StorageGRID nodes that happen to send AutoSupport, so a grid with 8 nodes showed as 1-2 systems in totals and the platform mix. The harvest now requests StorageGRID node systems (includeStorageGridNodes), and every total uses the grid's installed node count and topology as reported by the admin node, whichever nodes send AutoSupport themselves.",
+          "AutoTAM only saw StorageGRID nodes that happen to send AutoSupport, so a grid with 8 nodes showed as 1-2 systems in totals and the platform mix. The harvest now requests StorageGRID node systems (includeStorageGridNodes), and every total uses the grid's installed node count and topology as reported by the admin node, whichever nodes send AutoSupport themselves.",
           "Nodes are broken out by role (primary/non-primary admin, gateway, storage, archive) and by form factor: physical StorageGRID appliance (e.g. SG5760), VMware virtual machine, or bare metal. A node whose appliance type is not reported but whose model is an SG-series appliance is correctly treated as physical. Nodes the grid knows about but cannot describe are counted as 'role not reported'.",
           "Applied to the TAM Success Plan platform mix and system count, Customer Report, MSP/Handover totals, the Overview total, and the StorageGRID card and tab.",
         ],
@@ -4031,7 +4048,7 @@ const APP_CHANGELOG = [
         label: "Fixed -- StorageGRID Topology, ILM and Tenants Missing From the GUI",
         color: "#ef4444",
         items: [
-          "The same system can arrive from two Active IQ accounts with different field coverage. ARIA kept the first copy and discarded the other, so when the copy without StorageGRID topology came first, the grid's sites, tenants and ILM rules were lost. Duplicates are now merged, filling any field the kept copy lacks.",
+          "The same system can arrive from two Active IQ accounts with different field coverage. AutoTAM kept the first copy and discarded the other, so when the copy without StorageGRID topology came first, the grid's sites, tenants and ILM rules were lost. Duplicates are now merged, filling any field the kept copy lacks.",
           "StorageGRID details are carried by each grid's admin-node system. Selecting a node (or any scope without the admin node) now resolves to its grid, so topology, tenants, buckets and ILM rules show for node systems too.",
           "The browser-side systems cache was versioned (v16) so older caches that predate these fields are dropped and re-pulled automatically.",
         ],
@@ -4056,7 +4073,7 @@ const APP_CHANGELOG = [
         label: "Fixed -- Success Plans Harvest Was Silently Failing",
         color: "#ef4444",
         items: [
-          "The Success Plans query asked for 'objectives' without sub-fields and for a field that does not exist (tamNotes; the real field is notes), so Active IQ rejected the whole query and ARIA silently received no plans. Fixed: plans now load with their objectives, milestones, actions, notes and stakeholders.",
+          "The Success Plans query asked for 'objectives' without sub-fields and for a field that does not exist (tamNotes; the real field is notes), so Active IQ rejected the whole query and AutoTAM silently received no plans. Fixed: plans now load with their objectives, milestones, actions, notes and stakeholders.",
         ],
       },
       {
@@ -4082,7 +4099,7 @@ const APP_CHANGELOG = [
         label: "New -- Platform Insights Across ONTAP, E-Series and StorageGRID",
         color: "#22c55e",
         items: [
-          "Active IQ reports far more per system than ARIA used. Now harvested (confirmed live on real systems, inside Active IQ's field-count limit): power draw and heat (measured average where reported, otherwise NetApp's projected or published typical figure), drive inventory with current vs recommended firmware and end-of-support, ONTAP OS upgrade history, platform hardware limits (maximum capacity), E-Series NVSRAM currency, ARP/AI and timezone file currency, and per-site StorageGRID capacity.",
+          "Active IQ reports far more per system than AutoTAM used. Now harvested (confirmed live on real systems, inside Active IQ's field-count limit): power draw and heat (measured average where reported, otherwise NetApp's projected or published typical figure), drive inventory with current vs recommended firmware and end-of-support, ONTAP OS upgrade history, platform hardware limits (maximum capacity), E-Series NVSRAM currency, ARP/AI and timezone file currency, and per-site StorageGRID capacity.",
           "New Platform Insights tab in the Action Planner and per-site capacity in the StorageGRID view. Findings: drive firmware behind recommended, drive models past or nearing end of support, systems at or near their platform capacity limit, no recorded ONTAP upgrade in 2+ years, E-Series NVSRAM behind, unbalanced or nearly full grid sites.",
           "Deliverables: new sections in the TAM Success Plan, QBR Pack, Executive Risk Assessment, Handover Brief (7d), MSP Service Report (7b), Risk & Remediation Brief, Security Posture Brief (6b), Sustainability Report (3a power, heat and energy), Customer Health Report (7c) and the Value Report; findings in the Solution and Sales proposals and the Remediation Tracker import. Real tables in Word exports.",
         ],
@@ -4099,7 +4116,7 @@ const APP_CHANGELOG = [
         label: "New -- StorageGRID Topology, Tenants & ILM",
         color: "#22c55e",
         items: [
-          "Active IQ exposes much more about StorageGRID than ARIA used: grid sites and nodes (role, appliance model, RAID mode, drive type/size, software version), tenants and their buckets (versioning, S3 Object Lock, legacy compliance, CloudMirror), and the grid's ILM rules (placements, storage pools and the sites they cover, ingest behaviour, which tenant accounts a rule applies to). ARIA harvested only capacity before. All of it is now harvested (confirmed live against real grids, within Active IQ's field-count limit) and analysed.",
+          "Active IQ exposes much more about StorageGRID than AutoTAM used: grid sites and nodes (role, appliance model, RAID mode, drive type/size, software version), tenants and their buckets (versioning, S3 Object Lock, legacy compliance, CloudMirror), and the grid's ILM rules (placements, storage pools and the sites they cover, ingest behaviour, which tenant accounts a rule applies to). AutoTAM harvested only capacity before. All of it is now harvested (confirmed live against real grids, within Active IQ's field-count limit) and analysed.",
           "Findings: single-site grid, no default ILM rule, default rule keeping one copy, single-copy rules, multi-site grid with no cross-site rule, buckets without versioning, no bucket with object lock/compliance, mixed node software versions, fewer than 3 storage nodes, software support term ended/ending, capacity above 70%/85%.",
           "New StorageGRID card on the Technical Audit tab and a new StorageGRID tab in the Action Planner (shown when the scope has StorageGRID systems). New sections in the TAM Success Plan, QBR Pack, Executive Risk Assessment, Account Handover Brief, MSP Service Report, Risk & Remediation Brief, Security Posture Brief and the Customer Health Report; StorageGRID findings also feed the Technical Solution Proposal, the Sales Proposal and the Remediation Tracker import. All tables are real tables in the Word exports.",
         ],
@@ -4503,7 +4520,7 @@ const APP_CHANGELOG = [
         label: "Fixed -- Some ASA Systems Showed 'Ratio N/A, 0.0 TB' Instead of Reporting Anything",
         color: "#22c55e",
         items: [
-          "Active IQ returns no usable/physical/raw capacity at all for some ASA (All-SAN Array) clusters -- confirmed live on ASA-A70/A90/A30 systems. That used to render as a normal-looking capacity card full of 'N/A' and '0.0 TB', indistinguishable from a real empty system and easy to read as 'ARIA isn't reporting on ASA'. It now shows the same honest 'no capacity data' note already used for StorageGRID and E-Series gaps, labelled ASA Block SAN Array. ASA systems that do report capacity (most ASA-A800/A250 in the fleet) are unaffected.",
+          "Active IQ returns no usable/physical/raw capacity at all for some ASA (All-SAN Array) clusters -- confirmed live on ASA-A70/A90/A30 systems. That used to render as a normal-looking capacity card full of 'N/A' and '0.0 TB', indistinguishable from a real empty system and easy to read as 'AutoTAM isn't reporting on ASA'. It now shows the same honest 'no capacity data' note already used for StorageGRID and E-Series gaps, labelled ASA Block SAN Array. ASA systems that do report capacity (most ASA-A800/A250 in the fleet) are unaffected.",
         ],
       },
     ],
@@ -4761,7 +4778,7 @@ const APP_CHANGELOG = [
         label: "Changed -- The Success Plan Now Names What to Act On",
         color: "#22c55e",
         items: [
-          "Asked to make the TAM Success & Posture Optimization Plan a real, executable plan -- the kind uploaded into Active IQ Digital Advisor's own Success Plans and committed against -- rather than a document a TAM has to go re-derive targets for. Three fixes: (1) the risk-group system list (\"IDENTIFIED PHASE 1 ITEMS\") truncated to '+N more' past 3 systems -- removed the truncation; a plan meant to be executed needs every affected system named, not a count hiding which ones. (2) ACTION 3.2 (Capacity Management) only ever gave a generic 'volume show' command with no target -- now lists the actual named systems approaching their capacity threshold (reusing computeFleetCapacityForecast()'s real per-system atRisk data), sorted soonest-first. (3) ACTION 4.3 (Anti-Ransomware Protection) only ever showed a coverage percentage -- now lists the actual named ONTAP systems with ARP confirmed disabled. **Honest limit, not fixed**: the request's own example asked for actual volume names specifically -- checked, and Active IQ's GraphQL schema this tool queries never returns individual volume objects, only per-system/per-cluster volume counts, so no per-volume identifier exists anywhere in the harvest to surface. Every fix above names the deepest real identifier ARIA actually has (the system), not a fabricated volume name.",
+          "Asked to make the TAM Success & Posture Optimization Plan a real, executable plan -- the kind uploaded into Active IQ Digital Advisor's own Success Plans and committed against -- rather than a document a TAM has to go re-derive targets for. Three fixes: (1) the risk-group system list (\"IDENTIFIED PHASE 1 ITEMS\") truncated to '+N more' past 3 systems -- removed the truncation; a plan meant to be executed needs every affected system named, not a count hiding which ones. (2) ACTION 3.2 (Capacity Management) only ever gave a generic 'volume show' command with no target -- now lists the actual named systems approaching their capacity threshold (reusing computeFleetCapacityForecast()'s real per-system atRisk data), sorted soonest-first. (3) ACTION 4.3 (Anti-Ransomware Protection) only ever showed a coverage percentage -- now lists the actual named ONTAP systems with ARP confirmed disabled. **Honest limit, not fixed**: the request's own example asked for actual volume names specifically -- checked, and Active IQ's GraphQL schema this tool queries never returns individual volume objects, only per-system/per-cluster volume counts, so no per-volume identifier exists anywhere in the harvest to surface. Every fix above names the deepest real identifier AutoTAM actually has (the system), not a fabricated volume name.",
         ],
       },
     ],
@@ -4936,7 +4953,7 @@ const APP_CHANGELOG = [
         label: "Changed -- Risk Trend Is Now Fixed 30/60/90-Day Windows",
         color: "#f87171",
         items: [
-          "The v5.6.152 trend section's customer-facing headings ('Since Last Check-In' / 'Since Last Review') implied ARIA tracks when a TAM actually met with or spoke to a customer. It doesn't, and never has: there is no calendar, CRM, or meeting-log integration anywhere in this tool, only harvest-sync history (system_snapshots, captured automatically every sync, by default every 4 hours). Rather than just rename the heading, replaced the single ambiguous window entirely: _dfTrendWindows() now computes real 30/60/90-day critical/high-risk and open-case deltas from one fetch of the widest series, each window explicitly labeled by calendar days ('30 days', '60 days', '90 days') with no claim about anything except the data -- and a '*' flag plus footnote when less sync history exists than a window asks for, so a short-history fleet never gets a misleading full-window number. Now in the QBR Pack, Risk & Remediation Brief, Security Brief, Customer Advisory emails, and both customer-facing reports. Same fix applied to README.md's Digital Advisor comparison table.",
+          "The v5.6.152 trend section's customer-facing headings ('Since Last Check-In' / 'Since Last Review') implied AutoTAM tracks when a TAM actually met with or spoke to a customer. It doesn't, and never has: there is no calendar, CRM, or meeting-log integration anywhere in this tool, only harvest-sync history (system_snapshots, captured automatically every sync, by default every 4 hours). Rather than just rename the heading, replaced the single ambiguous window entirely: _dfTrendWindows() now computes real 30/60/90-day critical/high-risk and open-case deltas from one fetch of the widest series, each window explicitly labeled by calendar days ('30 days', '60 days', '90 days') with no claim about anything except the data -- and a '*' flag plus footnote when less sync history exists than a window asks for, so a short-history fleet never gets a misleading full-window number. Now in the QBR Pack, Risk & Remediation Brief, Security Brief, Customer Advisory emails, and both customer-facing reports. Same fix applied to README.md's Digital Advisor comparison table.",
         ],
       },
     ],
@@ -4967,7 +4984,7 @@ const APP_CHANGELOG = [
         label: "New -- Multi-Account Portfolio Intelligence",
         color: "#8b5cf6",
         items: [
-          "MSP Service Delivery Report: a new Portfolio Benchmark section compares this customer's ASUP/ARP/contract-coverage compliance against the same rates computed across every OTHER managed customer in the fleet -- a comparison only possible because ARIA sees a TAM/MSP's whole book of business in one place, not one customer's dashboard at a time. Gated on at least 20 other systems existing to benchmark against, so it never fabricates a comparison from a handful of unrelated systems.",
+          "MSP Service Delivery Report: a new Portfolio Benchmark section compares this customer's ASUP/ARP/contract-coverage compliance against the same rates computed across every OTHER managed customer in the fleet -- a comparison only possible because AutoTAM sees a TAM/MSP's whole book of business in one place, not one customer's dashboard at a time. Gated on at least 20 other systems existing to benchmark against, so it never fabricates a comparison from a handful of unrelated systems.",
           "Sales Refresh & Renewal Proposals: a new Portfolio Refresh Overlap section flags when a hardware model approaching end-of-support in this account is ALSO approaching EOS for other managed customers in the same window -- a bundled-pricing/coordinated-refresh angle invisible to a single-tenant view. Verified live: found a real 5-customer overlap on AFF-A300 EOS timing.",
         ],
       },
@@ -6073,7 +6090,7 @@ const APP_CHANGELOG = [
         label: "Demo Mode -- One Customer, Real StoragePerf Data",
         color: "#38bdf8",
         items: [
-          "The demo's StoragePerf data is no longer synthetic. It is StoragePerf's own built-in demo fleet, captured as a real plumb.aria-export/1 snapshot (data/demo_storageperf.json, built by tools/build_demo_storageperf.py) with the Pure Storage arrays removed, since ARIA is a NetApp tool. Nothing in it is customer data.",
+          "The demo's StoragePerf data is no longer synthetic. It is StoragePerf's own built-in demo fleet, captured as a real plumb.aria-export/1 snapshot (data/demo_storageperf.json, built by tools/build_demo_storageperf.py) with the Pure Storage arrays removed, since AutoTAM is a NetApp tool. Nothing in it is customer data.",
           "It is attached to one new demo customer, Harbourview Distribution, whose 12 systems are built from the snapshot's eight NetApp arrays: four ONTAP clusters (8 nodes, matched by the node serial numbers in the snapshot), three StorageGRID grids and one E-Series array (matched by name). Every StoragePerf feature can be shown end to end on it: the Action Planner performance section, the Value & ROI card, and the QBR, MSP and customer success sections. No other demo customer has StoragePerf data.",
           "Direct pull, file import and delete are served from memory in demo mode as before, so importing a real StoragePerf export file in the demo works for any demo customer.",
         ],
@@ -6090,7 +6107,7 @@ const APP_CHANGELOG = [
         label: "New -- Add Measured Performance From the Customer's StoragePerf",
         color: "#38bdf8",
         items: [
-          "Active IQ says what a system is and what NetApp saw in its last AutoSupport; it can't say how the system is performing or whether a slowdown is the array or the network path. A customer's StoragePerf (0.21.0 or later) measures exactly that on site. ARIA now takes its snapshot two ways: DIRECT PULL when the customer's StoragePerf is reachable (Settings > StoragePerf Integration: customer, address, optional token, schedule, period; Test and Pull now), or FILE IMPORT when it is not (dark site, no VPN): upload the export file StoragePerf produces. Every snapshot is kept as history per customer. Read-only in both directions.",
+          "Active IQ says what a system is and what NetApp saw in its last AutoSupport; it can't say how the system is performing or whether a slowdown is the array or the network path. A customer's StoragePerf (0.21.0 or later) measures exactly that on site. AutoTAM now takes its snapshot two ways: DIRECT PULL when the customer's StoragePerf is reachable (Settings > StoragePerf Integration: customer, address, optional token, schedule, period; Test and Pull now), or FILE IMPORT when it is not (dark site, no VPN): upload the export file StoragePerf produces. Every snapshot is kept as history per customer. Read-only in both directions.",
           "Arrays are matched to Active IQ systems by node serial number (exact; StoragePerf reads ONTAP node serials), then cluster name, then name. Arrays that can't be matched are listed rather than dropped. Demo-fleet data from a StoragePerf running in mock mode is refused so it can never be filed against a real customer, and a newer, incompatible export schema is rejected with an explanation.",
           "Where it shows: Action Planner > 16. Performance (health per array, latency avg/p95 and trend, worst metric, capacity runway, findings with investigate/remediate steps, EMS events, 'look upstream' calls); a card on Value & ROI (per customer, or per system with its findings); and a Performance & Capacity Runway section in the QBR pack, MSP service report and customer success plan. Customers with no StoragePerf snapshot see none of it.",
           "Demo mode includes StoragePerf snapshots for nine demo customers (some pulled, some imported, none for the rest) and serves the same endpoints from memory, so the whole flow -- test, pull, import, delete -- can be demonstrated without a StoragePerf.",
@@ -6108,7 +6125,7 @@ const APP_CHANGELOG = [
         label: "Demo Mode -- Real-Shaped, Anonymized Telemetry",
         color: "#38bdf8",
         items: [
-          "Demo (mock) mode only carried a small subset of what a real Active IQ harvest returns, so large parts of ARIA were empty when demonstrated: firmware coverage (SP/BMC, BIOS, DQP, drive and shelf firmware), shelves and drives, network ports, licences, ASUP history, SVM/LIF and protocol detail, ARP/FabricPool/SnapMirror adoption, lifecycle events, TAM recommendations, sites, sustainability history, health scores, the OS catalogue, renewals and success plans.",
+          "Demo (mock) mode only carried a small subset of what a real Active IQ harvest returns, so large parts of AutoTAM were empty when demonstrated: firmware coverage (SP/BMC, BIOS, DQP, drive and shelf firmware), shelves and drives, network ports, licences, ASUP history, SVM/LIF and protocol detail, ARP/FabricPool/SnapMirror adoption, lifecycle events, TAM recommendations, sites, sustainability history, health scores, the OS catalogue, renewals and success plans.",
           "New data/demo_dataset.json (built by tools/build_demo_dataset.py) copies those structures from a real harvest and strips every identifier (customer, site, host, cluster and contact names, serials, licence serials, ASUP ids, MAC/IP/WWPN addresses, vserver/LIF/domain names); the build fails if any identifying token from the source survives. Only technical values are kept: firmware versions, drive/shelf models, licence packages, port roles, protocol mixes, ASUP cadence, score histories and NetApp's public catalogue.",
           "The curated 140-system mock fleet is unchanged and never overwritten; the dataset fills in what it lacks (114 ASUP-healthy systems, ~60% ARP adoption, FabricPool and SnapMirror mixes, 3,700+ drives across 390+ shelves, lifecycle events, support cases and a low-severity risk tail on quiet systems, E-Series and StorageGRID capacity panels, vCenters, per-month carbon and auto-resolved-case stats, a few downtime events) and builds the account-level datasets for the 13 demo customers (33 sites, 13 health scores and recommendation sets, renewals, 3 acknowledged-then-exploited KEV escalations, 6 success plans).",
         ],
@@ -8617,7 +8634,7 @@ const APP_CHANGELOG = [
         items: [
           "acknowledgeRiskInAIQ() / mitigateRiskInAIQ() — Technical Risks tab now has Acknowledge/Mark Mitigated buttons that call the real riskAcknowledge/riskMitigation GraphQL mutations, writing back to the customer's live Active IQ account",
           "updateQualifiedVersionInAIQ() — OS Upgrades tab can now set a Customer Qualified Version directly in Active IQ",
-          "Every write-back action is clearly labeled 'Writes to Active IQ' in the UI and requires an explicit confirmation/justification prompt before firing — everywhere else ARIA remains fully read-only"
+          "Every write-back action is clearly labeled 'Writes to Active IQ' in the UI and requires an explicit confirmation/justification prompt before firing — everywhere else AutoTAM remains fully read-only"
         ]
       },
       {
@@ -8828,7 +8845,7 @@ const APP_CHANGELOG = [
   {
     version: "4.0.0",
     date: "01 August 2026",
-    title: "Version/branding unified to ARIA across all files.",
+    title: "Version/branding unified to AutoTAM across all files.",
     sections: [
       {
         icon: "🚀",
@@ -9066,8 +9083,8 @@ const APP_CHANGELOG = [
         label: "Branding",
         color: "#818cf8",
         items: [
-          "Browser tab title updated: 'NetApp Active IQ Account Report Dashboard' → 'ARIA — Active IQ Risk Intelligence Advisor'",
-          "Policy compliance statement corrected: ARIA is now explicitly described as an independent, third-party tool not affiliated with or endorsed by NetApp, Inc."
+          "Browser tab title updated: 'NetApp Active IQ Account Report Dashboard' → 'AutoTAM — Active IQ Risk Intelligence Advisor'",
+          "Policy compliance statement corrected: AutoTAM is now explicitly described as an independent, third-party tool not affiliated with or endorsed by NetApp, Inc."
         ]
       }
     ]
@@ -9126,7 +9143,7 @@ const APP_CHANGELOG = [
     ]
   }
 ];
-if (APP_CHANGELOG[0] && APP_CHANGELOG[0].version !== APP_VERSION) console.warn('[ARIA] APP_VERSION (' + APP_VERSION + ') does not match the latest APP_CHANGELOG entry (' + APP_CHANGELOG[0].version + ')');
+if (APP_CHANGELOG[0] && APP_CHANGELOG[0].version !== APP_VERSION) console.warn('[AutoTAM] APP_VERSION (' + APP_VERSION + ') does not match the latest APP_CHANGELOG entry (' + APP_CHANGELOG[0].version + ')');
 
 
 // 1. Mock Data Definitions (ONTAP, StorageGRID, CVO, MetroCluster, SnapMirror, Hypervisors, Logistics, Contacts, Sales Health, Capacity Projections, Security Bulletins, Support Cases)
@@ -12562,7 +12579,7 @@ window.state = state;
 // Active IQ says what a system IS and what NetApp saw in its AutoSupport; it can't
 // say how the system is PERFORMING or whether a slowness complaint is the array or
 // the path in front of it. StoragePerf measures that on the customer's site and
-// publishes a versioned JSON snapshot ("plumb.aria-export/1"). ARIA gets it two
+// publishes a versioned JSON snapshot ("plumb.aria-export/1"). AutoTAM gets it two
 // ways -- pulled from the customer's StoragePerf (sources, see Settings) or imported
 // from a downloaded file -- stores it per customer (server: perf_integration.py) and
 // matches arrays to systems by node serial number, then cluster name, then name.
@@ -12666,7 +12683,7 @@ function _renderPerformanceSection(systems) {
   if (sc.entries.length === 0) html += `<div style="color:var(--text-muted);font-size:0.85rem;">None of the monitored arrays could be matched to a system in this scope (see below).</div>`;
   else {
     html += `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;"><thead><tr>
-      <th style="${th}">Array</th><th style="${th}">ARIA system(s)</th><th style="${th}">Health</th><th style="${th}">Latency avg / p95</th><th style="${th}">Trend</th><th style="${th}">Worst metric</th><th style="${th}">Capacity runway</th></tr></thead><tbody>`;
+      <th style="${th}">Array</th><th style="${th}">AutoTAM system(s)</th><th style="${th}">Health</th><th style="${th}">Latency avg / p95</th><th style="${th}">Trend</th><th style="${th}">Worst metric</th><th style="${th}">Capacity runway</th></tr></thead><tbody>`;
     sc.entries.forEach(e => {
       const a = e.array, lat = a.latency, wm = _pfWorstMetric(a), cap = (a.capacity || []).sort((x, y) => x.days_to_critical - y.days_to_critical)[0];
       const latSeries = ((a.metrics || []).find(m => lat && m.id === lat.metric_id) || {}).sparkline;
@@ -12697,7 +12714,7 @@ function _renderPerformanceSection(systems) {
   }
   if (sc.unmatched.length) {
     html += `<div style="margin-top:18px;padding:12px 14px;border:1px solid var(--border-color);border-radius:8px;font-size:0.78rem;color:var(--text-secondary);line-height:1.6;"><strong>${sc.unmatched.length} monitored array(s) not matched to an Active IQ system in this scope:</strong> ${sc.unmatched.map(u => _esc(u.array.name)).join(', ')}.<br>
-      ARIA matches by node serial number, then cluster name, then name. E-Series and StorageGRID publish no serial numbers, so their name in StoragePerf must equal the system or cluster name in Active IQ; an ONTAP cluster StoragePerf could not reach also falls back to name.</div>`;
+      AutoTAM matches by node serial number, then cluster name, then name. E-Series and StorageGRID publish no serial numbers, so their name in StoragePerf must equal the system or cluster name in Active IQ; an ONTAP cluster StoragePerf could not reach also falls back to name.</div>`;
   }
   return html;
 }
@@ -12799,7 +12816,7 @@ async function renderPerfSettings() {
         <div><label class="form-label">Customer</label><select id="perfSrcCustomer" ${inp}>${_pfCustomerOptions(ed.customerName)}</select></div>
         <div><label class="form-label">Label <span style="color:var(--text-muted);">(optional)</span></label><input id="perfSrcLabel" ${inp} value="${_esc(ed.label || '')}" placeholder="e.g. Dallas DC"></div>
         <div><label class="form-label">StoragePerf address</label><input id="perfSrcUrl" ${inp} value="${_esc(ed.baseUrl || '')}" placeholder="http://plumb.customer.example:8000"></div>
-        <div><label class="form-label">Token ${ed.id && ed.hasToken ? '<span style="color:var(--text-muted);">(blank = keep)</span>' : '<span style="color:var(--text-muted);">(if set)</span>'}</label><input id="perfSrcToken" type="password" ${inp} placeholder="ARIA export token"></div>
+        <div><label class="form-label">Token ${ed.id && ed.hasToken ? '<span style="color:var(--text-muted);">(blank = keep)</span>' : '<span style="color:var(--text-muted);">(if set)</span>'}</label><input id="perfSrcToken" type="password" ${inp} placeholder="AutoTAM export token"></div>
         <div><label class="form-label">Pull</label><select id="perfSrcInterval" ${inp}>${[[0, 'Manual only'], [6, 'Every 6 h'], [12, 'Every 12 h'], [24, 'Every 24 h'], [48, 'Every 48 h']].map(([v, t]) => `<option value="${v}"${(ed.intervalHours != null ? ed.intervalHours : 24) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
         <div><label class="form-label">Period</label><select id="perfSrcPeriod" ${inp}>${[[24, '24 hours'], [72, '3 days'], [168, '7 days'], [720, '30 days']].map(([v, t]) => `<option value="${v}"${(ed.periodHours || 168) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
         <div><label class="form-label">Certificate</label><select id="perfSrcTls" ${inp}><option value="1"${ed.verifyTls === false ? '' : ' selected'}>Verify (https)</option><option value="0"${ed.verifyTls === false ? ' selected' : ''}>Accept self-signed</option></select></div>
@@ -12813,7 +12830,7 @@ async function renderPerfSettings() {
         <div><label class="form-label">Export file (.json)</label><input id="perfImpFile" type="file" accept=".json,application/json" ${inp}></div>
         <button class="action-btn" onclick="perfImportFile()">Import</button>
       </div>
-      <div style="font-size:0.72rem;color:var(--text-muted);margin-top:6px;">In StoragePerf: Config &rarr; ARIA integration &rarr; Download ARIA export (or use the scheduled files in its data/aria-exports/ folder). Each import is kept as history for that customer.</div>
+      <div style="font-size:0.72rem;color:var(--text-muted);margin-top:6px;">In StoragePerf: Config &rarr; AutoTAM integration &rarr; Download AutoTAM export (or use the scheduled files in its data/aria-exports/ folder). Each import is kept as history for that customer.</div>
       <div id="perfImpStatus" style="font-size:0.78rem;margin-top:6px;min-height:1.2em;"></div>
 
       <div style="font-weight:700;font-size:0.85rem;margin:18px 0 6px;">Latest snapshot per customer</div>
@@ -13642,7 +13659,7 @@ function _installDemoFetchShim() {
 // ── Demo StoragePerf snapshot ──────────────────────────────────────────────
 // StoragePerf's own demo fleet (its "mock data" mode), captured as a real
 // plumb.aria-export/1 snapshot by tools/build_demo_storageperf.py with the Pure
-// Storage arrays removed (ARIA is a NetApp tool). It is attached to ONE demo
+// Storage arrays removed (AutoTAM is a NetApp tool). It is attached to ONE demo
 // customer whose systems are built from that snapshot's arrays, so the serial /
 // name matching a real export needs is genuinely exercised end to end.
 const _DEMO_PERF_CUSTOMER = 'Harbourview Distribution';
@@ -13725,7 +13742,7 @@ function _demoPerfShim(path, method, body, query, json) {
   }
   if (path === '/api/perf/import' && method === 'POST') {
     const b = body(), p = b.payload;
-    if (!p || !String(p.schema || '').startsWith('plumb.aria-export/') || !Array.isArray(p.arrays)) return json({ ok: false, error: 'The file is not a StoragePerf ARIA export.' });
+    if (!p || !String(p.schema || '').startsWith('plumb.aria-export/') || !Array.isArray(p.arrays)) return json({ ok: false, error: 'The file is not a StoragePerf AutoTAM export.' });
     if (!b.customerName) return json({ ok: false, error: 'A customer must be chosen so the snapshot can be matched to that customer\'s systems.' });
     const rec = { id: 2000 + _demoPerf.seq++, sourceId: null, customerName: b.customerName, siteLabel: p.site || '', plumbVersion: p.plumb_version || '', generatedAt: p.generated_at || _demoIso(Date.now()),
       periodHours: p.period_hours || 0, arrayCount: p.arrays.length, via: 'import', filename: b.filename || '', mockData: false, importedAt: _demoIso(Date.now()), payload: p };
@@ -14041,7 +14058,7 @@ async function getValidAccessToken() {
 // ─────────────────────────────────────────────────────────────────────────────
 // ⚠ WRITE-BACK MUTATIONS — these send real, permanent changes to the customer's
 // live NetApp Active IQ account (risk acknowledgement/mitigation status, CQV).
-// Everywhere ARIA is otherwise 100% read-only (reports on Active IQ data), these
+// Everywhere AutoTAM is otherwise 100% read-only (reports on Active IQ data), these
 // three functions are the exception. Always gated behind an explicit user
 // confirmation dialog before firing — never call these from a render/init path.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -14098,7 +14115,7 @@ async function _callAIQMutation(mutationQuery, variables) {
 }
 
 // Marks a risk as mitigated in Active IQ — writes back to the real customer
-// account, visible in the actual Active IQ portal, not just inside ARIA.
+// account, visible in the actual Active IQ portal, not just inside AutoTAM.
 async function mitigateRiskInAIQ(riskId, serialNumber, riskTitle) {
   if (riskId && riskId.dataset) { const x = _ackArgs(riskId); riskId = x[0]; serialNumber = x[1]; riskTitle = x[2]; }
   if (!confirm(
@@ -14117,7 +14134,7 @@ async function mitigateRiskInAIQ(riskId, serialNumber, riskTitle) {
     mitigationDate: new Date().toISOString(),
     status: "SUCCESS",
     tool: "CLOUD_MANAGER",
-    toolUser: (window.currentUser && window.currentUser.name) || "ARIA User"
+    toolUser: (window.currentUser && window.currentUser.name) || "AutoTAM User"
   };
   try {
     await _callAIQMutation(mutation, variables);
@@ -15144,7 +15161,7 @@ function renderChangesCard() {
   // 2. snapshot comparison
   h += `<div style="font-size:0.78rem;font-weight:600;margin:14px 0 4px;border-top:1px solid var(--border-color);padding-top:10px;">Compared with an earlier daily snapshot</div>`;
   if (data === undefined) h += `<div style="font-size:0.76rem;color:var(--text-muted);">Loading the comparison…</div>`;
-  else if (!data || !data.available) h += `<div style="font-size:0.76rem;color:var(--text-muted);">${esc2((data && data.reason) || 'No snapshot history is available yet.')} ARIA stores one snapshot per system per harvest day, so this fills in as the days pass.</div>`;
+  else if (!data || !data.available) h += `<div style="font-size:0.76rem;color:var(--text-muted);">${esc2((data && data.reason) || 'No snapshot history is available yet.')} AutoTAM stores one snapshot per system per harvest day, so this fills in as the days pass.</div>`;
   else {
     const t = data.totals || {}, titles = _chgRiskTitles(systems);
     const tile = (n, label) => `<div style="padding:8px 12px;border:1px solid var(--border-color);border-radius:6px;min-width:110px;"><div style="font-size:1.1rem;font-weight:700;">${n}</div><div style="font-size:0.68rem;color:var(--text-muted);">${label}</div></div>`;
@@ -15971,7 +15988,7 @@ function showEnrichLog() {
       if (bg  > 0) parts.push(`${bg} bug${bg>1?'s':''}`);
       if (wn  > 0) parts.push(`${wn} what's-new`);
       summary = parts.length ? parts.join(' · ') : '✓ clean';
-      // what was actually added: the identifiers and the first titles, so the log says what the release now carries in ARIA
+      // what was actually added: the identifiers and the first titles, so the log says what the release now carries in AutoTAM
       const lines = [];
       const ids = (e.data.relatedCVEs || []).map(c => (c && c.id) || c).filter(Boolean);
       if (ids.length) lines.push(`<b>CVEs:</b> ${_esc(ids.slice(0, 6).join(', '))}${ids.length > 6 ? ` +${ids.length - 6} more` : ''}`);
@@ -15987,7 +16004,7 @@ function showEnrichLog() {
       detail = _esc(_cut(e.data.description || e.data.summary || '', 160));
     } else if (e.type === '_catalog') {
       summary = 'Release catalogue refreshed';
-      detail = 'The list of ONTAP, StorageGRID and SANtricity releases ARIA knows about, read from docs.netapp.com.';
+      detail = 'The list of ONTAP, StorageGRID and SANtricity releases AutoTAM knows about, read from docs.netapp.com.';
     }
     return `<tr style="border-bottom:1px solid var(--wa-50);">
       <td style="padding:5px 8px; color:var(--hx-2dd4bf); font-family:monospace; font-size:0.75rem;">${e.id}</td>
@@ -16005,7 +16022,7 @@ function showEnrichLog() {
     <div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius);padding:24px;max-width:1100px;width:95%;max-height:80vh;overflow:auto;position:relative;">
       <button onclick="this.closest('[style*=fixed]').remove()" style="position:absolute;top:12px;right:14px;background:none;border:none;color:var(--text-secondary);font-size:1.2rem;cursor:pointer;">✕</button>
       <div style="font-size:1rem;font-weight:700;color:var(--hx-2dd4bf);margin-bottom:4px;">🔍 Enrichment Log</div>
-      <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:16px;">Public data ARIA holds for the versions and CVEs in your fleet (NVD, docs.netapp.com, security.netapp.com), with the date it was fetched. Cached entries were fetched on an earlier day and reused. No customer data was transmitted.</div>
+      <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:16px;">Public data AutoTAM holds for the versions and CVEs in your fleet (NVD, docs.netapp.com, security.netapp.com), with the date it was fetched. Cached entries were fetched on an earlier day and reused. No customer data was transmitted.</div>
       <table style="width:100%;border-collapse:collapse;">
         <thead>
           <tr style="border-bottom:1px solid var(--wa-100);">
@@ -18019,7 +18036,7 @@ function openRiskAckDialog(riskId, serialNumber, riskTitle, withdraw) {
       <a href="#" onclick="document.querySelectorAll('#riskAckList input').forEach(x=>x.checked=true);_ackCount();return false;" style="font-size:0.72rem;margin-left:6px;">all (${list.length})</a>
       <a href="#" onclick="document.querySelectorAll('#riskAckList input').forEach(x=>x.checked=false);_ackCount();return false;" style="font-size:0.72rem;margin-left:6px;">none</a></div>
     <div id="riskAckList" style="max-height:170px;overflow:auto;border:1px solid var(--border-color);border-radius:6px;padding:6px 8px;margin-bottom:12px;font-size:0.76rem;">${list.map(x => `<label style="display:flex;gap:8px;align-items:center;padding:2px 0;"><input type="checkbox" value="${_esc(x.serial)}" data-cust="${_esc(x.customer)}" ${x.serial === serialNumber ? 'checked' : ''} onchange="_ackCount()"> <span>${_esc(x.name)}</span><span style="color:var(--text-muted);">${_esc(x.customer)}</span></label>`).join('')}</div>
-    ${withdraw ? `<div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:10px;">The acknowledgement is withdrawn with the comment "Acknowledgement withdrawn from ARIA" unless you write another below.</div>` : `
+    ${withdraw ? `<div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:10px;">The acknowledgement is withdrawn with the comment "Acknowledgement withdrawn from AutoTAM" unless you write another below.</div>` : `
     <div style="margin-bottom:10px;"><label style="font-size:0.78rem;font-weight:600;">Justification</label><select id="riskAckJust" style="${inp}">${_ACK_JUSTIFICATIONS.map(j => `<option value="${j[0]}">${_esc(j[1])}${j[2] ? ' (' + _esc(j[2]) + ')' : ''}</option>`).join('')}</select></div>`}
     <div style="margin-bottom:10px;"><label style="font-size:0.78rem;font-weight:600;">Comment</label><textarea id="riskAckComment" style="${inp}min-height:60px;" maxlength="500" placeholder="${withdraw ? 'optional' : 'why this risk is acknowledged'}"></textarea></div>
     ${withdraw ? '' : `<div style="margin-bottom:12px;"><label style="font-size:0.78rem;font-weight:600;">Expires <span style="font-weight:400;color:var(--text-muted);">(optional; never expires if empty)</span></label><input id="riskAckExpiry" type="date" min="${new Date(Date.now() + 86400000).toISOString().slice(0, 10)}" style="${inp}max-width:200px;"></div>`}
@@ -18049,7 +18066,7 @@ async function _ackSubmit(riskId, withdraw) {
     const j = await _ackSend({ riskId, riskTitle: title, serials, acknowledge: !withdraw, justification: just, comments, expiry });
     const lines = (j.results || []).map(r => `${r.account || 'unassigned systems'}: ${r.error ? '✖ ' + r.error : '✔ ' + (r.updated || r.systems) + ' system' + ((r.updated || r.systems) !== 1 ? 's' : '') + ' ' + (withdraw ? 'withdrawn' : 'acknowledged')}`);
     const okSerials = (j.results || []).filter(r => !r.error && r.serials).flatMap(r => r.serials);
-    if (okSerials.length) { _ackApplyLocal(riskId, okSerials, !withdraw, { by: 'ARIA', date: new Date().toISOString(), justification: just, comments, expiry: expiry || null }); }
+    if (okSerials.length) { _ackApplyLocal(riskId, okSerials, !withdraw, { by: 'AutoTAM', date: new Date().toISOString(), justification: just, comments, expiry: expiry || null }); }
     msg.style.color = j.ok ? 'var(--status-normal)' : 'var(--status-critical)'; msg.innerHTML = lines.map(_esc).join('<br>');
     if (okSerials.length) setTimeout(() => { closeRiskAckDialog(); try { switchTab(state.currentTab); if (document.getElementById('remediationModal') && document.getElementById('remediationModal').style.display === 'flex') openRemediationModal(riskId); } catch (e) { /* redrawn on the next navigation */ } }, 1800);
     else go.disabled = false;
@@ -18059,13 +18076,13 @@ async function showAckLog() {
   document.getElementById('riskAckLogModal') && document.getElementById('riskAckLogModal').remove();
   const wrap = document.createElement('div'); wrap.id = 'riskAckLogModal';
   wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
-  wrap.innerHTML = '<div style="background:var(--bg-sidebar);border:1px solid var(--border-color);border-radius:12px;max-width:900px;width:100%;max-height:90vh;overflow:auto;padding:22px;"><div style="display:flex;justify-content:space-between;"><div style="font-size:1.05rem;font-weight:700;">Acknowledgements made from ARIA</div><button class="action-btn secondary" onclick="document.getElementById(\'riskAckLogModal\').remove()" style="padding:2px 10px;">✕</button></div><div id="riskAckLogBody" style="margin-top:12px;font-size:0.78rem;">Loading…</div></div>';
+  wrap.innerHTML = '<div style="background:var(--bg-sidebar);border:1px solid var(--border-color);border-radius:12px;max-width:900px;width:100%;max-height:90vh;overflow:auto;padding:22px;"><div style="display:flex;justify-content:space-between;"><div style="font-size:1.05rem;font-weight:700;">Acknowledgements made from AutoTAM</div><button class="action-btn secondary" onclick="document.getElementById(\'riskAckLogModal\').remove()" style="padding:2px 10px;">✕</button></div><div id="riskAckLogBody" style="margin-top:12px;font-size:0.78rem;">Loading…</div></div>';
   wrap.addEventListener('click', e => { if (e.target === wrap) wrap.remove(); });
   document.body.appendChild(wrap);
   const body = document.getElementById('riskAckLogBody');
   try {
     const r = await fetch('/api/risk/ack-log', { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(), items = j.items || [];
-    if (!items.length) { body.textContent = 'Nothing has been acknowledged or withdrawn from ARIA yet.'; return; }
+    if (!items.length) { body.textContent = 'Nothing has been acknowledged or withdrawn from AutoTAM yet.'; return; }
     window._ackLogItems = items;
     body.innerHTML = `<table style="width:100%;border-collapse:collapse;"><thead><tr style="text-align:left;color:var(--text-muted);font-size:0.7rem;text-transform:uppercase;"><th style="padding:4px 6px;">When</th><th>Action</th><th>Risk</th><th>Systems</th><th>Result</th><th></th></tr></thead><tbody>` + items.map((it, i) => {
       const later = items.slice(0, i).some(x => x.riskId === it.riskId && x.account === it.account && !x.acknowledged && !x.error);
@@ -18852,7 +18869,7 @@ function renderTAMTab() {
       // server.py, sourced from Active IQ's harvested rcfVersion field, distinct
       // from firmware currency (a switch can be on current firmware but still
       // running a stale/wrong RCF, or vice versa).
-      let rcfBadge = sw.rcfVersion ? `<div style="margin-top:4px;"><span style="font-size:0.68rem;color:var(--text-muted);" title="The Reference Configuration File applied to this switch, as Active IQ reports it. ARIA has no per-model recommended-RCF list to compare it with.">RCF applied: ${sw.rcfVersion}</span></div>` : '';
+      let rcfBadge = sw.rcfVersion ? `<div style="margin-top:4px;"><span style="font-size:0.68rem;color:var(--text-muted);" title="The Reference Configuration File applied to this switch, as Active IQ reports it. AutoTAM has no per-model recommended-RCF list to compare it with.">RCF applied: ${sw.rcfVersion}</span></div>` : '';
       if (false && sw.rcfCompliant === true) {
         rcfBadge = `<div style="margin-top:4px;"><span style="font-size:0.68rem;color:var(--status-normal);" title="Current RCF version: ${sw.rcfVersion}">✓ RCF Compliant</span></div>`;
       } else if (false && sw.rcfCompliant === false) {
@@ -18888,7 +18905,7 @@ function renderTAMTab() {
           <td><span style="font-size: 0.8rem; font-weight: 500;">${sw.type}</span>${mcNote}${portNote}</td>
           <td>
             <div style="font-size: 0.8rem; color: var(--text-secondary);">Current: <code style="color: var(--text-muted);">${sw.firmware || '—'}</code></div>
-            ${(() => { const _vc = _dfSwitchVersionCheck({ model: sw.model, vendor: sw.vendor, fwRaw: sw.firmware && !/^not reported$/i.test(sw.firmware) ? sw.firmware : '', monitored: sw.isMonitored }); const _col = _vc.status === 'behind' ? 'var(--status-warning)' : _vc.status === 'current' ? 'var(--status-normal)' : 'var(--text-muted)'; return `<div style="font-size: 0.75rem; color: ${_col};" title="ARIA compares the running firmware with the baseline it keeps for this switch family. Active IQ reports what is running, not whether it is current.">${_vc.text}</div>`; })()}
+            ${(() => { const _vc = _dfSwitchVersionCheck({ model: sw.model, vendor: sw.vendor, fwRaw: sw.firmware && !/^not reported$/i.test(sw.firmware) ? sw.firmware : '', monitored: sw.isMonitored }); const _col = _vc.status === 'behind' ? 'var(--status-warning)' : _vc.status === 'current' ? 'var(--status-normal)' : 'var(--text-muted)'; return `<div style="font-size: 0.75rem; color: ${_col};" title="AutoTAM compares the running firmware with the baseline it keeps for this switch family. Active IQ reports what is running, not whether it is current.">${_vc.text}</div>`; })()}
             <div style="margin-top:4px;">
               <a href="${fwLink.url}" target="_blank"
                  style="font-size:0.68rem;color:var(--accent-cyan);text-decoration:underline;"
@@ -19112,7 +19129,7 @@ function _dfSwFwShort(fw) {
 }
 // ---- Is a switch's firmware / RCF in need of an upgrade? ----
 // Active IQ reports what is RUNNING on a switch (firmware version, and the Reference Configuration File (RCF) applied to it) but does not say
-// whether either is current. ARIA therefore compares the running firmware with the baseline it keeps per switch family
+// whether either is current. AutoTAM therefore compares the running firmware with the baseline it keeps per switch family
 // (data/firmware_baselines.json, from NetApp's published guidance), and for RCFs flags only versions that differ between switches of the same model.
 function _dfSwVerNums(v) { return (String(v || '').replace(/[()]/g, '.').match(/\d+/g) || []).slice(0, 4).map(Number); }
 function _dfSwVerCmp(x, y) { for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d < 0 ? -1 : 1; } return 0; }
@@ -19142,7 +19159,7 @@ function _dfSwBaseline(model, vendor, fwRaw) {
 function _dfSwitchVersionCheck(e) {
   if (!e.monitored && !e.fwRaw) return { status: 'unknown', text: 'Not assessed: switch not monitored, no firmware reported' };
   const b = _dfSwBaseline(e.model, e.vendor, e.fwRaw);
-  if (!b.key || !b.recommended) return { status: 'unknown', text: `Not assessed: ARIA keeps no firmware baseline for ${e.model || e.vendor || 'this switch'}` };
+  if (!b.key || !b.recommended) return { status: 'unknown', text: `Not assessed: AutoTAM keeps no firmware baseline for ${e.model || e.vendor || 'this switch'}` };
   if (!b.version) return { status: 'unknown', text: 'Not assessed: firmware version not reported or not recognised' };
   const cmp = _dfSwVerCmp(_dfSwVerNums(b.version), _dfSwVerNums(b.recommended));
   return cmp >= 0 ? { status: 'current', text: `At or above the ${b.recommended} baseline`, recommended: b.recommended }
@@ -19211,7 +19228,7 @@ function _switchInventoryHtml(v) {
   if (v.weak.length) notes.push(`${v.weak.length} switch${v.weak.length !== 1 ? 'es use' : ' uses'} SNMPv1/v2c (community-string authentication). NetApp recommends SNMPv3 for CSHM.`);
   if (v.noRcf.length) notes.push(`${v.noRcf.length} monitored switch${v.noRcf.length !== 1 ? 'es have' : ' has'} no Reference Configuration File version reported, so RCF compliance cannot be assessed.`);
   if (v.ontapNoSw) notes.push(`${v.ontapNoSw} ONTAP system${v.ontapNoSw !== 1 ? 's' : ''} in scope ha${v.ontapNoSw !== 1 ? 've' : 's'} no switch records at all (CSHM not configured, or switch data not reaching Active IQ).`);
-  notes.push(`<strong>How to tell whether firmware or RCF needs an upgrade.</strong> Active IQ reports only what is <em>running</em> on a switch: its firmware version and the RCF (Reference Configuration File) applied to it. It does not say whether either is current. The <em>Version check</em> column compares the running firmware with the baseline ARIA keeps for that switch family; the RCF is shown as applied, and ARIA has no per-model recommended-RCF list, so it flags only RCF versions that differ between switches of the same model (see the table below). Confirm any upgrade against NetApp's switch upgrade documentation and the Interoperability Matrix for your ONTAP version.`);
+  notes.push(`<strong>How to tell whether firmware or RCF needs an upgrade.</strong> Active IQ reports only what is <em>running</em> on a switch: its firmware version and the RCF (Reference Configuration File) applied to it. It does not say whether either is current. The <em>Version check</em> column compares the running firmware with the baseline AutoTAM keeps for that switch family; the RCF is shown as applied, and AutoTAM has no per-model recommended-RCF list, so it flags only RCF versions that differ between switches of the same model (see the table below). Confirm any upgrade against NetApp's switch upgrade documentation and the Interoperability Matrix for your ONTAP version.`);
   if (notes.length) h += `<ul style="margin:0 0 12px 18px;padding:0;font-size:0.8rem;color:var(--text-secondary);">${notes.map(x => `<li>${x}</li>`).join('')}</ul>`;
   h += `<div style="overflow-x:auto;margin-bottom:10px;"><table style="width:100%;border-collapse:collapse;"><thead><tr>${['Switch', 'Vendor / model', 'Network', 'Firmware', 'Version check', 'RCF applied', 'Monitoring', 'SNMP', 'Contract ends', 'Clusters served'].map(x => `<th style="${th}">${x}</th>`).join('')}</tr></thead><tbody>` +
     v.list.map(e => `<tr><td style="${td}font-weight:600;">${esc(e.name)}${e.ip ? `<div style="font-size:0.66rem;color:var(--text-muted);">${esc(e.ip)}${e.serial && !/^(unknown|not available)$/i.test(e.serial) ? ' &middot; S/N ' + esc(e.serial) : ''}</div>` : ''}</td><td style="${td}">${esc([e.vendor, e.model].filter(Boolean).join(' ') || '\u2014')}</td><td style="${td}">${esc(e.type || '\u2014')}${e.mc ? ' <span style="color:var(--hx-ff9800);font-size:0.66rem;">MetroCluster</span>' : ''}</td><td style="${td}">${esc(e.fw || '\u2014')}</td><td style="${td}${e.check.status === 'behind' ? 'color:var(--status-warning);font-weight:600;' : e.check.status === 'current' ? 'color:var(--status-normal);' : 'color:var(--text-muted);'}">${esc(e.check.text)}</td><td style="${td}">${esc(e.rcf || '\u2014')}</td><td style="${td}">${esc(e.source)}</td><td style="${td}${e.weakSnmp ? 'color:var(--status-warning);' : ''}">${esc(e.snmpLabel || '\u2014')}</td><td style="${td}${e.daysToContractEnd != null && e.daysToContractEnd < 180 ? 'color:var(--status-warning);' : ''}">${e.contractEnd ? esc(String(e.contractEnd).slice(0, 10)) + (e.daysToContractEnd != null && e.daysToContractEnd < 0 ? ' (expired)' : '') : '\u2014'}</td><td style="${td}">${esc([...e.clusters].join(', '))}</td></tr>`).join('') + `</tbody></table></div>`;
@@ -19227,7 +19244,7 @@ function _dfSwitchInventoryText(systems, opts) {
   if (!v.n) return '';
   const lim = opts.limit || 40, one = t => String(t == null || t === '' ? '\u2014' : t).replace(/\s+/g, ' ');
   let o = `  ${v.n} distinct cluster switch${v.n !== 1 ? 'es' : ''} serving ${v.systemsWithSw} system${v.systemsWithSw !== 1 ? 's' : ''}: ${v.mon} monitored by the Cluster Switch Health Monitor (CSHM), ${v.disc} discovered but not monitored, ${v.conn} seen only through port connectivity.\n`;
-  o += `  Firmware: ${v.behind.length} switch${v.behind.length !== 1 ? 'es are' : ' is'} below the baseline ARIA tracks, ${v.currentFw.length} at or above it, ${v.notAssessed.length} not assessed. Active IQ reports what is running, not whether it is current; the RCF is shown as applied (ARIA has no per-model recommended-RCF list).\n`;
+  o += `  Firmware: ${v.behind.length} switch${v.behind.length !== 1 ? 'es are' : ' is'} below the baseline AutoTAM tracks, ${v.currentFw.length} at or above it, ${v.notAssessed.length} not assessed. Active IQ reports what is running, not whether it is current; the RCF is shown as applied (AutoTAM has no per-model recommended-RCF list).\n`;
   if (v.snmpReported) o += `  SNMP: ${v.weak.length} of ${v.snmpReported} reporting switches use SNMPv1/v2c (community strings); NetApp recommends SNMPv3 for CSHM.\n`;
   if (v.disc + v.conn) o += `  ${v.disc + v.conn} switch${(v.disc + v.conn) !== 1 ? 'es are' : ' is'} not monitored, so Active IQ holds no model, firmware, RCF or contract data for ${(v.disc + v.conn) !== 1 ? 'them' : 'it'}; enable CSHM on the cluster to get health alerts and firmware recommendations.\n`;
   if (v.ontapNoSw) o += `  ${v.ontapNoSw} ONTAP system${v.ontapNoSw !== 1 ? 's' : ''} in scope ha${v.ontapNoSw !== 1 ? 've' : 's'} no switch records at all.\n`;
@@ -22722,7 +22739,7 @@ function _dfTrendData(customerName, days) {
 // Three fixed windows (30/60/90 days) computed from ONE fetch of the widest
 // (90-day) series, rather than three separate requests. Deliberately NOT
 // framed as "since last sync"/"since last check-in" -- that wording (used in
-// an earlier pass) implied ARIA tracks when a TAM actually engaged a
+// an earlier pass) implied AutoTAM tracks when a TAM actually engaged a
 // customer, which it doesn't: there is no calendar, CRM, or meeting-log
 // integration anywhere in this tool, only harvest-sync history
 // (system_snapshots, captured automatically every sync). Fixed windows in
@@ -22800,7 +22817,7 @@ function _dfTrendText(customerName, heading) {
     : ['  ' + head.join(' | ')].concat(cells.map(c => '  ' + c.join(' | '))).join('\n');
   const verdictLine = sc.wins.map((w, i) => `${w.n} days: ${sc.tally[i].better} better, ${sc.tally[i].unchanged} unchanged, ${sc.tally[i].worse} worse`).join('; ');
   return `\n${heading || 'PROGRESS OVER 30, 60 AND 90 DAYS (BETTER / UNCHANGED / WORSE)'}\n\n${md ? '' : '  '}${verdictLine}.\n\n${rows}\n\n`
-    + `${md ? '' : '  '}Each measure is the total over the system records ARIA captured on that day for this scope, compared with ${[...new Set(sc.wins.map(w => w.from))].join(' and ')}. Risks are counted per record and a record is a node, so a risk on both nodes of a pair counts twice: read the direction, not the absolute number. Ransomware protection and lapsed contracts are counted once per cluster, grid or array.${sc.wins.some(w => w.partial) ? ` An asterisk (*) means fewer days of history exist than the window asks for (ARIA's history for this scope starts ${sc.wins[2].from}), so the change is over the span ARIA has${new Set(sc.wins.map(w => w.from)).size === 1 ? '; all three windows compare with the same day and will differ as history builds up' : ''}.` : ''}\n\n`;
+    + `${md ? '' : '  '}Each measure is the total over the system records AutoTAM captured on that day for this scope, compared with ${[...new Set(sc.wins.map(w => w.from))].join(' and ')}. Risks are counted per record and a record is a node, so a risk on both nodes of a pair counts twice: read the direction, not the absolute number. Ransomware protection and lapsed contracts are counted once per cluster, grid or array.${sc.wins.some(w => w.partial) ? ` An asterisk (*) means fewer days of history exist than the window asks for (AutoTAM's history for this scope starts ${sc.wins[2].from}), so the change is over the span AutoTAM has${new Set(sc.wins.map(w => w.from)).size === 1 ? '; all three windows compare with the same day and will differ as history builds up' : ''}.` : ''}\n\n`;
 }
 // Open findings now, and after the recommended upgrades. A finding counts as cleared only where NetApp publishes a release that fixes it and the
 // recommended upgrade reaches that release (the target of a system is the highest fixed release of its findings, so it reaches all of them); findings with no
@@ -22966,7 +22983,7 @@ function _dfCriticalHighFixFloor(sys) {
     return { product: t.product, version: t.vtext, cveIds: t.drivers.map(r => _rrCveOf(r) || String(r.advisoryId || '').toUpperCase() || String(r.description || '').slice(0, 60)).filter(Boolean), alreadyMet: false }; }
 }
 
-// Minimum safe release per ONTAP line (REFERENCE_LIBRARY_PRELEASE_MINIMUMS, derived by ARIA from the fixed releases NetApp lists in the advisories rated
+// Minimum safe release per ONTAP line (REFERENCE_LIBRARY_PRELEASE_MINIMUMS, derived by AutoTAM from the fixed releases NetApp lists in the advisories rated
 // high or critical for ONTAP 9). It answers a different question from the security fix floor above: the floor is what THIS system's own Active IQ
 // findings need; the minimum safe release is the first release of the line with no known high or critical advisory open against it, whether or not
 // Active IQ has raised that advisory on the system. A system can be above its floor and still below the minimum, never the reverse by design.
@@ -23357,7 +23374,7 @@ function _dfSgRec(title) {
 // Active IQ says WHAT is wrong; engineers need to know what fixes it. Sources, best first:
 //   1. the NetApp advisory itself (products affected, fixed releases per product, published workaround) --
 //      fetched by the server (/api/advisory-resolutions) for EVERY advisory a finding refers to, so new advisories
-//      are handled the day Active IQ raises them, with no change to ARIA;
+//      are handled the day Active IQ raises them, with no change to AutoTAM;
 //   2. Active IQ's own fix data on the risk (fixedVersions, fixAction / fixActionSub, bug numbers, linked guidance);
 //   3. the sentence in Active IQ's own text that says what to change.
 // riskResolution() turns them into ONE short line ("Upgrade ONTAP to at least 9.12.1P19 (now 9.12.1P12)",
@@ -23560,7 +23577,7 @@ function _riskResolution(sys, r) {
     res.kind = 'firmware'; parts.push(`Update ${(RESOLUTION_RULES.firmwareLabels || {})[r.fixActionSub] || (RESOLUTION_RULES.firmwareLabels || {}).NONE || 'firmware'} to the current release`);
   } else if (r.fixAction === 'OS_UPGRADE' || (bug && !isSecurity)) {
     res.kind = 'upgrade';
-    if (target) { res.minVersion = `${prod} ${target}`; parts.push(`Upgrade ${prod} to ${target}${cur ? ` (now ${cur.text})` : ''}, ${sys.upgrades && sys.upgrades.crossLine ? 'the newest release ARIA knows on the line this system runs (a P-release, not a new release line)' : "Active IQ's recommended release"}${bug ? `; check that it contains the fix for bug ${bug[2]}` : '; no fixed release is published for this finding'}`); }
+    if (target) { res.minVersion = `${prod} ${target}`; parts.push(`Upgrade ${prod} to ${target}${cur ? ` (now ${cur.text})` : ''}, ${sys.upgrades && sys.upgrades.crossLine ? 'the newest release AutoTAM knows on the line this system runs (a P-release, not a new release line)' : "Active IQ's recommended release"}${bug ? `; check that it contains the fix for bug ${bug[2]}` : '; no fixed release is published for this finding'}`); }
     else parts.push(`Upgrade ${prod} to a release that contains the fix${bug ? ' for bug ' + bug[2] : ''}`);
   }
   if (res.workaround && !parts.length && /^(upgrade|update|apply|install)\b/i.test(res.workaround)) { res.kind = 'upgrade'; parts.push(res.workaround.replace(/\.$/, '')); res.workaround = ''; }
@@ -23645,7 +23662,7 @@ function _rrNaText(systems) {
   let n = 0, cl = 0; const adv = new Set();
   (systems || []).forEach(s => { (s.risksNotApplicable || []).forEach(r => { n++; const id = _advIdOf(r); if (id) adv.add(id.toUpperCase()); }); cl += (s.bulletinsCleared || []).length; });
   let un = 0, st = 0, ow = 0; (systems || []).forEach(s => { un += (s.bulletinsUnverified || []).length; st += (s.risksStale || []).length; ow += (s.risksUnverified || []).length; });
-  const owText = ow ? `${ow} finding${ow !== 1 ? 's' : ''} that ARIA's own reference library produced, and Active IQ did not raise, ${ow !== 1 ? 'were' : 'was'} left out: no advisory that NetApp publishes confirms ${ow !== 1 ? 'them' : 'it'} for the installed release, the release already has the fix, or Active IQ reports the same thing itself.` : '';
+  const owText = ow ? `${ow} finding${ow !== 1 ? 's' : ''} that AutoTAM's own reference library produced, and Active IQ did not raise, ${ow !== 1 ? 'were' : 'was'} left out: no advisory that NetApp publishes confirms ${ow !== 1 ? 'them' : 'it'} for the installed release, the release already has the fix, or Active IQ reports the same thing itself.` : '';
   const stText = st ? `${st} finding${st !== 1 ? 's' : ''} that Active IQ last reported more than two weeks ago, on a release that already contains the fix, ${st !== 1 ? 'were' : 'was'} left out as resolved by an upgrade.` : '';
   const unText = un ? `${un} version-matched advisory entr${un !== 1 ? 'ies' : 'y'} were left out because NetApp publishes no advisory with that ID.` : '';
   const clText0 = cl ? `${cl} advisor${cl !== 1 ? 'ies' : 'y'} matched to these systems by software version ${cl !== 1 ? 'were' : 'was'} also left out: the installed release is at or beyond the fixed release in NetApp's advisory.` : '';
@@ -23654,7 +23671,7 @@ function _rrNaText(systems) {
   const ex = [...adv].sort().slice(0, 3).join(', ');
   return `${n} finding${n !== 1 ? 's' : ''} that Active IQ attached to these systems${adv.size ? ` (${adv.size} advisor${adv.size !== 1 ? 'ies' : 'y'}${ex ? ', for example ' + ex : ''})` : ''} ${n !== 1 ? 'are' : 'is'} left out: NetApp's advisory lists only other products (for example Active IQ Unified Manager) as affected, so there is nothing to change on these systems.${clText ? ' ' + clText : ''}`;
 }
-// the sentences ARIA itself wrote when Active IQ gave no advice ("Upgrade to ONTAP x which includes the patch"): say less than the resolution, and can disagree with it
+// the sentences AutoTAM itself wrote when Active IQ gave no advice ("Upgrade to ONTAP x which includes the patch"): say less than the resolution, and can disagree with it
 const _rrIsStockText = t => /^(Upgrade to .* which includes the patch|Upgrade to the latest recommended OS version|Apply the corrective action per NetApp|See (the )?Security Advisory)/i.test(String(t || ''));
 const _rrIsStockAdvice = r => { const x = riskResolution(null, r); return !!(x && x.summary && x.kind !== 'review' && /^(Upgrade to .* which includes the patch|Upgrade to the latest recommended OS version|Apply the corrective action per NetApp|See (the )?Security Advisory)/i.test(String((r && r.recommendation) || ''))); };
 function _rrSteps(sys, r, plan) {
@@ -23710,7 +23727,7 @@ function _rrIsStale(s, r) {
   const t = Date.parse((r && r.lastSeen) || ''); if (isNaN(t) || (Date.now() - t) <= _RR_STALE_DAYS * 864e5) return false;
   const x = _rrBase(s, r); return !!(x && x.cleared);
 }
-// Title, severity and score of an advisory entry or ARIA-built finding are NetApp's own (a hand-typed copy had 'critical 9.9' where NetApp says high 8.8).
+// Title, severity and score of an advisory entry or AutoTAM-built finding are NetApp's own (a hand-typed copy had 'critical 9.9' where NetApp says high 8.8).
 const _rrSevOf = rec => ({ critical: 'critical', high: 'high', medium: 'medium', low: 'low' })[String((rec && rec.severity) || '').toLowerCase()] || '';
 function _rrAlignRisk(r) {
   const a = _advIdOf(r) || _advIdFromCve(_rrCveOf(r)), rec = a && ADVISORY_RES[a]; if (!rec) return;
@@ -23726,7 +23743,7 @@ function _rrAlignBulletin(b, rec, a) {
   const sev = _rrSevOf(rec); if (sev) b.severity = sev;
   if (rec.score != null) b.cvss = rec.score;
 }
-// A finding Active IQ never raised: ARIA built it from its own reference library (a security advisory matched by version range, or a platform lifecycle note)
+// A finding Active IQ never raised: AutoTAM built it from its own reference library (a security advisory matched by version range, or a platform lifecycle note)
 const _rrIsOwn = r => !!r && !('fixAction' in r) && typeof r.id === 'number' && (r.category === 'Security' || r.category === 'Lifecycle');
 function _rrOwnRejected(s, r, hasAiqEol) {
   if (r.category === 'Lifecycle') return hasAiqEol && /End-of-Availability|End-of-Support/i.test(String(r.description || ''));   // Active IQ already reports the platform's end of availability
@@ -23738,7 +23755,7 @@ function _rrOwnRejected(s, r, hasAiqEol) {
 }
 // Active IQ's recommended ONTAP release is often a different release line from the one a customer runs (9.16.1 -> 9.19.1). A new line is a project of its own
 // and customers rarely take it, while P-releases on the line they run carry the fixes NetApp ships there. So the upgrade target stays on the installed line
-// whenever ARIA knows a newer release on it (from the releases named in NetApp advisories, Active IQ's own figures and what the fleet runs);
+// whenever AutoTAM knows a newer release on it (from the releases named in NetApp advisories, Active IQ's own figures and what the fleet runs);
 // Active IQ's recommendation is kept as u.aiqTarget and printed as an option, never as the minimum.
 function _applyUpgradeLineTargets(systems) {
   const key = v => v.n.slice(0, v.major === 9 ? 3 : 2).join('.'), best = new Map();
@@ -23756,8 +23773,8 @@ function _applyUpgradeLineTargets(systems) {
       if (!isNaN(eos) && eos < Date.now()) return;
       u.crossLine = true;
       const b = best.get(key(cur));
-      if (b && _dfVerCmp(b.v, cur) > 0) { u.targetVersion = b.v.text; u.benefits = `Newest ${key(cur)} release ARIA knows of (same line). Active IQ suggests ${u.aiqTarget}, a new release line: optional.`; }
-      else { u.targetVersion = 'Up to Date'; u.urgency = 'None'; u.benefits = `No newer ${key(cur)} release is known; the system is on the newest release of its line that ARIA knows of. Active IQ suggests ${u.aiqTarget}, a new release line: optional, and a project of its own.`; }
+      if (b && _dfVerCmp(b.v, cur) > 0) { u.targetVersion = b.v.text; u.benefits = `Newest ${key(cur)} release AutoTAM knows of (same line). Active IQ suggests ${u.aiqTarget}, a new release line: optional.`; }
+      else { u.targetVersion = 'Up to Date'; u.urgency = 'None'; u.benefits = `No newer ${key(cur)} release is known; the system is on the newest release of its line that AutoTAM knows of. Active IQ suggests ${u.aiqTarget}, a new release line: optional, and a project of its own.`; }
     }
     // A target on the system's own line is never below that line's minimum safe release (the first release with no known high or critical advisory open).
     // Active IQ's own same-line recommendation can be older than that, and a document must not tell a customer to stop short of it.
@@ -23765,8 +23782,8 @@ function _applyUpgradeLineTargets(systems) {
     if (m && mv && ((t && _dfSameBranch(t, mv) && _dfVerCmp(t, mv) < 0) || (!t && m.behind))) {
       const nb = best.get(key(cur)), to = nb && _dfVerCmp(nb.v, mv) >= 0 ? nb.v : mv;
       u.targetVersion = to.text; u.raisedToMinimum = true; if (!u.urgency || u.urgency === 'None') u.urgency = 'Recommended';
-      u.benefits = t ? `${to.text} is the newest ${m.line} release ARIA knows of and not below ${m.minSafe}, the minimum safe release for the line. Active IQ recommended ${u.aiqTarget}.`
-                     : `${m.current} is below ${m.minSafe}, the minimum safe release for ${m.line} (the first release with no known high or critical NetApp advisory open), although Active IQ reports no newer release. Target: ${to.text}, the newest ${m.line} release ARIA knows of.`;
+      u.benefits = t ? `${to.text} is the newest ${m.line} release AutoTAM knows of and not below ${m.minSafe}, the minimum safe release for the line. Active IQ recommended ${u.aiqTarget}.`
+                     : `${m.current} is below ${m.minSafe}, the minimum safe release for ${m.line} (the first release with no known high or critical NetApp advisory open), although Active IQ reports no newer release. Target: ${to.text}, the newest ${m.line} release AutoTAM knows of.`;
     }
   });
 }
@@ -23980,7 +23997,7 @@ function _dfStorageGridView(systems) {
     grids.push(g);
   });
   // ── Node-level findings. Nodes the grid knows about (admin-node topology) but that are not visible in Active IQ as their
-  // own systems are not sending their own AutoSupport, so their health, risks and capacity are invisible to ARIA. ──
+  // own systems are not sending their own AutoSupport, so their health, risks and capacity are invisible to AutoTAM. ──
   // A node reports to Active IQ if ANY system in scope has its serial or name -- appliance nodes usually appear as their
   // E-Series controller system (a different platform family), not as a StorageGRID system.
   const _sysBySerial = new Map(), _sysByName = new Map();
@@ -24625,10 +24642,10 @@ function _dfAppendUnowned(doc, systems, kind) {
 }
 // ── Configuration review ──────────────────────────────────────────────────────────────────────────────────────
 // Configuration problems that sit beside unowned drives: a card in an unsupported slot, shelf cabling, failover that cannot happen, a cluster network with a
-// port offline or two LIFs on one port, a Service Processor with no address, AutoSupport sent by SMTP. Active IQ raises these as findings ('aiq'); ARIA groups
-// them, says what to do and which command shows it. Three more are ARIA's own comparison of the inventory Active IQ reports ('aria'), because Active IQ does not
+// port offline or two LIFs on one port, a Service Processor with no address, AutoSupport sent by SMTP. Active IQ raises these as findings ('aiq'); AutoTAM groups
+// them, says what to do and which command shows it. Three more are AutoTAM's own comparison of the inventory Active IQ reports ('aria'), because Active IQ does not
 // raise them: the two nodes of an HA pair with different cards in the same slot, ports of one broadcast domain with different MTUs, and AutoSupport over plain
-// HTTP. Those are labelled as ARIA's comparison and carry the exact evidence, so they can be confirmed on the array. A card's slot is NOT judged by ARIA
+// HTTP. Those are labelled as AutoTAM's comparison and carry the exact evidence, so they can be confirmed on the array. A card's slot is NOT judged by AutoTAM
 // against the documentation: NetApp's own slot rules differ by platform (an Ethernet card in a "storage" slot is correct for NS224 shelves), so only Active
 // IQ's own unsupported-slot finding is used for that.
 const _CFG_CHECKS = [
@@ -24666,7 +24683,7 @@ const _CFG_CHECKS = [
     rec: 'Restore the ONTAP Mediator (or Tiebreaker) and automatic unplanned switchover: without them a site failure needs an operator to switch over by hand. Fix the mediator connection, then confirm every node reports the feature enabled.',
     cmd: ['metrocluster show', 'metrocluster configuration-settings mediator show', 'metrocluster check run', 'metrocluster check show'] },
   { id: 'cardfw', group: 'Hardware', label: 'Card firmware with a known issue', src: 'rule',
-    rec: 'Read the NetApp KB article named in the evidence before changing anything: The article may not name a fix, so ARIA records the issue and the affected firmware, not a fix. Open a case if the card shows the symptom.',
+    rec: 'Read the NetApp KB article named in the evidence before changing anything: The article may not name a fix, so AutoTAM records the issue and the affected firmware, not a fix. Open a case if the card shows the symptom.',
     cmd: ['system controller slot module show', 'system node run -node <node> -command sysconfig -a'] },
   { id: 'ha-asym', group: 'High availability', label: 'HA partners have different cards', src: 'aria',
     rec: 'Make the two nodes identical: the same card in the same slot. A LIF that fails over to a port the partner does not have cannot fail over. Confirm on the array; if the inventory is right, install the missing card (or remove the extra one) in a maintenance window.',
@@ -24679,7 +24696,7 @@ const _CFG_CHECKS = [
     cmd: ['system node autosupport show -fields transport', 'system node autosupport modify -node * -transport https'] }
 ];
 const _CFG_GROUPS = ['High availability', 'Hardware', 'Disks', 'Cluster network', 'Management'];
-const _cfgSrcLabel = src => src === 'aria' ? 'ARIA comparison' : src === 'rule' ? 'NetApp known-issue rule' : 'Active IQ';
+const _cfgSrcLabel = src => src === 'aria' ? 'AutoTAM comparison' : src === 'rule' ? 'NetApp known-issue rule' : 'Active IQ';
 function _cfgReview(systems) {
   const units = getClusters(systems || []), rank = { critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 }, rows = [];
   const lbl = v => String(v || '').replace(/_/g, ' ');
@@ -24750,7 +24767,7 @@ function _cfgHardeningHtml(v) {
   return `<details style="border:1px solid var(--border-color);border-radius:6px;margin-bottom:6px;"><summary style="cursor:pointer;padding:8px 10px;font-size:0.8rem;"><b>Security configuration gaps</b> <span style="color:var(--text-muted);font-size:0.68rem;">${v.hardening.length} of the scorecard's controls have a gap raised by Active IQ · see the hardening scorecard on the Technical Audit tab</span></summary><div style="padding:4px 10px 10px;overflow-x:auto;"><table style="width:100%;border-collapse:collapse;"><thead><tr>${['Area', 'Control', 'Systems with a gap'].map(x => `<th style="${th}">${x}</th>`).join('')}</tr></thead><tbody>${v.hardening.map(r => `<tr><td style="${td}">${e2(r.area)}</td><td style="${td}">${e2(r.control)}</td><td style="${td}">${r.gap.length} of ${r.evaluated}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
 function _cfgIntroHtml(v) {
-  return `<div style="font-size:0.8rem;margin:8px 0 10px;"><b>${v.rows.length}</b> configuration finding${v.rows.length !== 1 ? 's' : ''} on <b>${v.clusters}</b> cluster, grid or array${v.clusters !== 1 ? 's' : ''} (${v.customers} customer${v.customers !== 1 ? 's' : ''}). Most are findings Active IQ raises, grouped with what to do and the command that shows each. <b>ARIA comparison</b> marks three that Active IQ does not raise and ARIA derives from the inventory Active IQ reports (partner cards, MTU, AutoSupport transport): confirm those on the array.</div>`;
+  return `<div style="font-size:0.8rem;margin:8px 0 10px;"><b>${v.rows.length}</b> configuration finding${v.rows.length !== 1 ? 's' : ''} on <b>${v.clusters}</b> cluster, grid or array${v.clusters !== 1 ? 's' : ''} (${v.customers} customer${v.customers !== 1 ? 's' : ''}). Most are findings Active IQ raises, grouped with what to do and the command that shows each. <b>AutoTAM comparison</b> marks three that Active IQ does not raise and AutoTAM derives from the inventory Active IQ reports (partner cards, MTU, AutoSupport transport): confirm those on the array.</div>`;
 }
 function renderCfgReviewCard() {
   const card = document.getElementById('overviewCfgCard'); if (!card) return;
@@ -24766,8 +24783,8 @@ function compileConfigReviewMd(systems, scopeTitle) {
   let o = `# ${cust} -- Configuration Review\n\nPrepared ${today} from the configuration and inventory Active IQ holds for ${_dfScopeCountText(systems)}. It collects what is misconfigured or placed wrongly, says what to do about each, and gives the command that shows it on the array.\n\n`;
   if (!v.rows.length) return o + `## 1. Summary\n\nNo configuration finding is open for the systems in scope: no card in an unsupported slot, no shelf cabling or failover problem, no cluster network or intercluster LIF issue, no Service Processor or AutoSupport transport issue, no unowned drives, and no difference between the cards of the two nodes of an HA pair.\n\n## What this review covers\n\nThe checks are listed in section "What this review does and does not cover" of the Configuration Review when a finding exists; run NetApp Config Advisor for a full validation of cabling and configuration.\n`;
   const aiq = v.rows.filter(r => r.src === 'aiq').length, own = v.rows.filter(r => r.src === 'aria').length;
-  o += `## 1. Summary\n\n` + _wdTable(['Findings', 'Clusters, grids or arrays', 'Customers', 'From Active IQ', 'ARIA comparisons', 'With unowned drives'], [[v.rows.length, v.clusters, v.customers, aiq, own, unowned.length]]);
-  o += `Findings marked **Active IQ** are raised by Active IQ itself. Those marked **ARIA comparison** are derived by ARIA from the inventory Active IQ reports (HA partners with different cards in the same slot, ports of one broadcast domain with different MTUs, AutoSupport sent over plain HTTP): Active IQ does not raise them, so confirm each on the array before acting. A card's slot is not judged against the documentation by ARIA, because NetApp's slot rules differ by platform; only Active IQ's own unsupported-slot finding is used.\n\n`;
+  o += `## 1. Summary\n\n` + _wdTable(['Findings', 'Clusters, grids or arrays', 'Customers', 'From Active IQ', 'AutoTAM comparisons', 'With unowned drives'], [[v.rows.length, v.clusters, v.customers, aiq, own, unowned.length]]);
+  o += `Findings marked **Active IQ** are raised by Active IQ itself. Those marked **AutoTAM comparison** are derived by AutoTAM from the inventory Active IQ reports (HA partners with different cards in the same slot, ports of one broadcast domain with different MTUs, AutoSupport sent over plain HTTP): Active IQ does not raise them, so confirm each on the array before acting. A card's slot is not judged against the documentation by AutoTAM, because NetApp's slot rules differ by platform; only Active IQ's own unsupported-slot finding is used.\n\n`;
   const order = v.checks.slice().sort((a, b) => a.worst - b.worst || ['High availability', 'Cluster network', 'Hardware', 'Disks', 'Management'].indexOf(a.check.group) - ['High availability', 'Cluster network', 'Hardware', 'Disks', 'Management'].indexOf(b.check.group) || b.rows.length - a.rows.length);
   o += `## 2. What to fix first\n\nOrdered by the most severe finding, then by area (high availability and the cluster network come before the rest: they decide whether a takeover or a network change is safe).\n\n` + _wdTable(['#', 'Check', 'Area', 'Source', 'Clusters', 'Worst severity', 'Recommendation'],
     order.map((c, i) => [i + 1, c.check.label, c.check.group, _cfgSrcLabel(c.check.src), c.rows.length, c.rows.slice().sort((a, b) => a.sevRank - b.sevRank)[0].severity, c.check.rec]));
@@ -24783,12 +24800,12 @@ function compileConfigReviewMd(systems, scopeTitle) {
   });
   if (unowned.length) o += _dfUnownedText(systems, '## 4. Unowned drives in detail').replace(/\n+$/, '\n\n');
   { const dated = v.rows.filter(r => r.days != null), w = n => dated.filter(r => r.days <= n).length;
-    o += `## What changed\n\n` + (dated.length ? `Findings Active IQ first raised on these systems: ${w(30)} in the last 30 days, ${w(60)} in the last 60, ${w(90)} in the last 90, and ${dated.length - w(90)} before that. ARIA's own comparisons carry no date, so they are not counted. For how the whole estate has moved (risks, cases, ransomware protection, contracts), see the Progress section of the Risk & Remediation Brief or the Executive Summary.\n\n` : `The dates of the findings are not available.\n\n`); }
+    o += `## What changed\n\n` + (dated.length ? `Findings Active IQ first raised on these systems: ${w(30)} in the last 30 days, ${w(60)} in the last 60, ${w(90)} in the last 90, and ${dated.length - w(90)} before that. AutoTAM's own comparisons carry no date, so they are not counted. For how the whole estate has moved (risks, cases, ransomware protection, contracts), see the Progress section of the Risk & Remediation Brief or the Executive Summary.\n\n` : `The dates of the findings are not available.\n\n`); }
   const by = new Map(); v.rows.forEach(r => { const e = by.get(r.ckey) || { name: r.name, customer: r.customer, nodeCount: r.nodeCount, n: 0, checks: [] }; e.n++; e.checks.push(_CFG_CHECKS.find(c => c.id === r.id).label); by.set(r.ckey, e); });
   const multi = [...by.values()].filter(e => e.n >= 2).sort((a, b) => b.n - a.n).slice(0, 15);
   if (multi.length) o += `## ${unowned.length ? 5 : 4}. Clusters with more than one finding\n\n` + _wdTable(['System', 'Customer', 'Findings', 'Which'], multi.map(e => [e.name + (e.nodeCount > 1 ? ` (${e.nodeCount} nodes)` : ''), e.customer, e.n, e.checks.join('; ')]));
-  if (v.hardening && v.hardening.length) o += `## ${(unowned.length ? 5 : 4) + (multi.length ? 1 : 0)}. Security configuration gaps\n\nActive IQ raises a gap on ${v.hardening.length} of the controls in ARIA's hardening scorecard. They are listed here so the configuration picture is in one place; the Security Posture Brief (Hardening Scorecard) carries the systems and the references.\n\n` + _wdTable(['Area', 'Control', 'Systems with a gap'], v.hardening.map(r => [r.area, r.control, `${r.gap.length} of ${r.evaluated}`]));
-  o += `## What this review does and does not cover\n\n**Covered:** card in an unsupported slot, NS224 shelf cabling, takeover not possible, automatic giveback, two cluster LIFs on one port, a cluster network port offline, intercluster LIFs, a Service Processor with no address, AutoSupport over SMTP or HTTP, unowned drives, MetroCluster mediator and automatic switchover, card firmware with a known issue, the security configuration gaps of the hardening scorecard, and the cards of the two nodes of an HA pair compared slot by slot.\n\n**Not covered, because Active IQ does not report it:** switch and host-side configuration, multipathing and MTU on the customer's network beyond what ONTAP lists, cable-level cabling of controllers, and every setting that is not in the AutoSupport data. Run NetApp Config Advisor on each cluster for a complete cabling and configuration validation, and confirm every ARIA comparison on the array.\n`;
+  if (v.hardening && v.hardening.length) o += `## ${(unowned.length ? 5 : 4) + (multi.length ? 1 : 0)}. Security configuration gaps\n\nActive IQ raises a gap on ${v.hardening.length} of the controls in AutoTAM's hardening scorecard. They are listed here so the configuration picture is in one place; the Security Posture Brief (Hardening Scorecard) carries the systems and the references.\n\n` + _wdTable(['Area', 'Control', 'Systems with a gap'], v.hardening.map(r => [r.area, r.control, `${r.gap.length} of ${r.evaluated}`]));
+  o += `## What this review does and does not cover\n\n**Covered:** card in an unsupported slot, NS224 shelf cabling, takeover not possible, automatic giveback, two cluster LIFs on one port, a cluster network port offline, intercluster LIFs, a Service Processor with no address, AutoSupport over SMTP or HTTP, unowned drives, MetroCluster mediator and automatic switchover, card firmware with a known issue, the security configuration gaps of the hardening scorecard, and the cards of the two nodes of an HA pair compared slot by slot.\n\n**Not covered, because Active IQ does not report it:** switch and host-side configuration, multipathing and MTU on the customer's network beyond what ONTAP lists, cable-level cabling of controllers, and every setting that is not in the AutoSupport data. Run NetApp Config Advisor on each cluster for a complete cabling and configuration validation, and confirm every AutoTAM comparison on the array.\n`;
   return o;
 }
 // Procedures for the findings on these systems: the playbook of each finding (see _remedPlaybook), shown once with the first cluster's own names, and a
@@ -24889,7 +24906,7 @@ function _dfAppendProcedures(doc, systems, kind, owner) {   // owner: this docum
   if (list.length > shown.length) o += `\n${list.length - shown.length} further finding type${list.length - shown.length !== 1 ? 's' : ''} with a procedure (${list.slice(CAP).map(g => g.key.slice(0, 60)).slice(0, 12).join('; ')}${list.length - CAP > 12 ? '; ...' : ''}): the Risk & Remediation Brief and the Action Planner (Risk Remediation tab) carry the procedure for each.\n`;
   return doc.replace(/\s*$/, '\n') + o;
 }
-// The review in the documents. kind: 'brief' (a table of the checks with the recommendation, and the evidence of ARIA's own comparisons), 'full' (also every
+// The review in the documents. kind: 'brief' (a table of the checks with the recommendation, and the evidence of AutoTAM's own comparisons), 'full' (also every
 // cluster), 'cli' (the commands). Markdown or plain text, following the document. A document with nothing to report is returned unchanged.
 function _dfAppendCfg(doc, systems, kind) {
   const v = _cfgReview(systems || []);
@@ -24903,11 +24920,11 @@ function _dfAppendCfg(doc, systems, kind) {
     v.checks.forEach(c => { o += `${md ? '### ' : ''}${c.check.label}  (${c.rows.length} cluster${c.rows.length !== 1 ? 's' : ''}: ${c.rows.slice(0, 8).map(r => r.name).join(', ')}${c.rows.length > 8 ? ', ...' : ''})\n${md ? '```\n' : ''}${c.check.cmd.map(x => (md ? '' : '  ') + x).join('\n')}\n${md ? '```\n' : ''}\n`; });
     return doc.replace(/\s*$/, '\n') + o;
   }
-  o += `${v.rows.length} finding${v.rows.length !== 1 ? 's' : ''} on ${v.clusters} cluster${v.clusters !== 1 ? 's' : ''}. Findings marked "Active IQ" are raised by Active IQ; "ARIA comparison" findings are derived by ARIA from the inventory Active IQ reports (Active IQ does not raise them) and should be confirmed on the array.\n\n`;
+  o += `${v.rows.length} finding${v.rows.length !== 1 ? 's' : ''} on ${v.clusters} cluster${v.clusters !== 1 ? 's' : ''}. Findings marked "Active IQ" are raised by Active IQ; "AutoTAM comparison" findings are derived by AutoTAM from the inventory Active IQ reports (Active IQ does not raise them) and should be confirmed on the array.\n\n`;
   if (md) o += '| Check | Source | Clusters | Worst severity | Recommendation |\n|---|---|---|---|---|\n' + checks.map(c => `| ${cell(c.check.label)} | ${_cfgSrcLabel(c.check.src)} | ${c.rows.length} | ${cell(c.rows.slice().sort((a, b) => a.sevRank - b.sevRank)[0].severity)} | ${cell(c.check.rec)} |`).join('\n') + '\n';
   else o += '\n  Check | Source | Clusters | Worst severity | Recommendation\n' + checks.map(c => `  ${cell(c.check.label)} | ${_cfgSrcLabel(c.check.src)} | ${c.rows.length} | ${cell(c.rows.slice().sort((a, b) => a.sevRank - b.sevRank)[0].severity)} | ${cell(c.check.rec)}`).join('\n') + '\n';
   const own = v.rows.filter(r => r.src !== 'aiq');
-  if (own.length && kind !== 'full') o += `\n${md ? '**' : ''}Evidence for the ARIA comparisons${md ? '**' : ''}\n` + own.slice(0, 10).map(r => `${md ? '- ' : '  '}${r.name} (${r.customer || '-'}): ${r.evidence}`).join('\n') + (own.length > 10 ? `\n${md ? '- ' : '  '}and ${own.length - 10} more` : '') + '\n';
+  if (own.length && kind !== 'full') o += `\n${md ? '**' : ''}Evidence for the AutoTAM comparisons${md ? '**' : ''}\n` + own.slice(0, 10).map(r => `${md ? '- ' : '  '}${r.name} (${r.customer || '-'}): ${r.evidence}`).join('\n') + (own.length > 10 ? `\n${md ? '- ' : '  '}and ${own.length - 10} more` : '') + '\n';
   if (kind === 'full') {
     const list = v.rows.filter(r => r.id !== 'unowned').sort((a, b) => a.sevRank - b.sevRank || a.name.localeCompare(b.name)).slice(0, 80);
     o += `\n${md ? '**' : ''}Every cluster${md ? '**' : ''}\n`;
@@ -25298,7 +25315,7 @@ function enrichSystemTelemetry(s) {
       source: 'active-iq',
     };
   } else if (!upgrades && isLiveData) {
-    // Live API path: Active IQ reported no recommended OS version for this system. ARIA does not invent one: the only target shown is one that
+    // Live API path: Active IQ reported no recommended OS version for this system. AutoTAM does not invent one: the only target shown is one that
     // Active IQ itself reports (the recommended version, or for E-Series its minimum recommended version). Anything else is "no recommendation reported".
     if (isEseries && s.swRecMin && s.osVersion && versionLt(s.osVersion, s.swRecMin)) {
       upgrades = { targetVersion: s.swRecMin, urgency: 'Recommended', benefits: `Upgrade to ${s.swRecMin} recommended by Active IQ minimum baseline.`, source: 'active-iq' };
@@ -26847,7 +26864,7 @@ function _rvCtx(risk, sys) {
     svm: pick(/\b(?:SVM|Vserver|vserver)\s+([A-Za-z0-9_.-]+)/) || '<svm>', policy: pick(/Export Policy\s+([A-Za-z0-9_.-]+)/i) || '<policy>' };
 }
 // A fix that NetApp publishes only for customers with a NetApp Support account is not copied or quoted: the plan points to NetApp's own page, taken at run time from the
-// link Active IQ gives with the finding (so no address of it is kept in ARIA's files), and tells the reader to log in with a NetApp Support account to read it.
+// link Active IQ gives with the finding (so no address of it is kept in AutoTAM's files), and tells the reader to log in with a NetApp Support account to read it.
 const _GATED_FIX_RX = new RegExp('my' + 'support' + String.fromCharCode(92) + '.netapp' + String.fromCharCode(92) + '.com|Support_' + 'Bulletins|Customer_' + 'Bulletins|Internal_' + 'Bulletins', 'i');
 const _SIGNIN_FIX_LEAD = 'Official NetApp fix (log in with your NetApp Support account to read it): ';
 function _signInFixSteps(risk, nextNo) {
@@ -29506,7 +29523,7 @@ function getFleetEnrichmentSections(targetSystems) {
       let block = `\n================================================================================\nENRICHMENT KNOWLEDGE BASE — FLEET-SPECIFIC INTELLIGENCE\n================================================================================\n`;
       block += `Fleet Profile: ${fleetCtx}\n`;
       block += `Total Documents: ${allArticles.length} | Last Updated: ${(state.enrichmentKB && state.enrichmentKB.lastUpdated) || 'N/A'}\n`;
-      block += `Source: ARIA Enrichment Engine (automated vendor documentation discovery)\n\n`;
+      block += `Source: AutoTAM Enrichment Engine (automated vendor documentation discovery)\n\n`;
       const catOrder = ['security', 'remediation', 'compliance', 'troubleshooting', 'operations', 'upgrade',
                         'performance', 'data_protection', 'configuration', 'integration',
                         'automation', 'monitoring', 'cloud', 'lifecycle', 'migration', 'best_practices'];
@@ -29590,7 +29607,7 @@ function getFleetEnrichmentSections(targetSystems) {
       catOrder2.forEach(cat => { if (grouped[cat] && grouped[cat].length > 0) _handoverCatTotal += grouped[cat].length; });
       let block = `\n================================================================================\nENRICHMENT KNOWLEDGE BASE (${_handoverCatTotal} fleet-relevant documents)\n================================================================================\n`;
       block += `Fleet Profile: ${fleetCtx}\n`;
-      block += `Source: ARIA Auto-Enrichment Scanner | Last Updated: ${(state.enrichmentKB && state.enrichmentKB.lastUpdated) || 'N/A'}\n\n`;
+      block += `Source: AutoTAM Auto-Enrichment Scanner | Last Updated: ${(state.enrichmentKB && state.enrichmentKB.lastUpdated) || 'N/A'}\n\n`;
       block += `This knowledge base is drawn from NetApp's published documentation, KB articles\nand technical reports, scored for relevance against your deployed fleet profile.\n\n`;
       catOrder2.forEach(cat => {
         const arts = grouped[cat];
@@ -30346,7 +30363,7 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
   const fwCurrent = targetSystems.filter(_osIsCurrent).length;
   const fwKnown = targetSystems.filter(_osKnown).length;
   const contractActive = targetSystems.filter(s => s.contractActive === true).length;
-  // Named at-risk-capacity systems (ARIA has no per-volume harvest -- Active IQ's
+  // Named at-risk-capacity systems (AutoTAM has no per-volume harvest -- Active IQ's
   // GraphQL schema this tool queries never returns individual volume objects, only
   // counts -- so this names the SYSTEM to check, not the volume within it).
   const capAtRisk = computeFleetCapacityForecast(targetSystems).atRisk.slice().sort((a, b) => (a.runway || 0) - (b.runway || 0));
@@ -33385,7 +33402,7 @@ function _dfRefreshPlan(systems) {
 // Hardware models approaching EOS in THIS scope that are ALSO approaching EOS
 // for OTHER customers in the fleet within the same window -- a genuine
 // negotiating/consolidation opportunity ("you're not the only one refreshing
-// this model this year") that only exists because ARIA sees every managed
+// this model this year") that only exists because AutoTAM sees every managed
 // customer's fleet, not just this one.
 function _dfPortfolioEosOverlap(targetSystems) {
   const allSystems = (typeof state !== 'undefined' && state.systems) || [];
@@ -35669,7 +35686,7 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     // Headings deliberately say "90-Day Trend", not "Since Last Check-In/Review" --
     // this is a trend over harvest-sync history (system_snapshots, captured
     // automatically every sync, by default every 4 hours), not a record of when
-    // a TAM actually last spoke with or met this customer. ARIA has no calendar,
+    // a TAM actually last spoke with or met this customer. AutoTAM has no calendar,
     // CRM, or meeting-log integration of any kind; don't imply one.
     customerReport: _dfInsertNcf(compileCustomerReport(targetSystems, allRisks, expiringContracts, allSupportCases, scopeTitle), /## 5\. Monitoring & Reliability/, _dfNonCveFindingsText(targetSystems, { prefix: '4a. ', md: true })) + (_riskTrendText ? _dfTrendText(_trendCustomer, '## Fleet Health, Risk Trend (30/60/90 Days)') : ''),
     valueReport: compileValueReport(targetSystems, allRisks, allSupportCases, scopeTitle) + (_riskTrendText ? _dfTrendText(_trendCustomer, '## Progress Over 30, 60 and 90 Days (Better / Unchanged / Worse)') : '') + _dfChangesText(targetSystems, '## Progress, What Changed (Last 30 Days)', 30),
@@ -36750,7 +36767,7 @@ function _renderLicenseComplianceSection(systems) {
 // ── Service History & Resilience ─────────────────────────────────────────────────────────────────────────────────────
 // Built from Active IQ's own monthly statistics (uptime, ARP coverage, risks found/resolved, auto-resolved cases), the per-volume protection
 // settings, Active IQ's aggregate capacity forecast and the risk metadata (what kind of change fixes each risk, and whether it is disruptive).
-// Every figure is Active IQ's; nothing here is estimated by ARIA.
+// Every figure is Active IQ's; nothing here is estimated by AutoTAM.
 function _shTable(heads, rows, rightFrom) {
   const th = 'text-align:left;padding:6px 10px;border-bottom:2px solid var(--border-color);color:var(--accent-cyan);font-size:0.75rem;';
   const td = 'padding:5px 10px;border-bottom:1px solid var(--wa-40);';
@@ -37507,7 +37524,7 @@ function _renderSanNasStorageSection(systems) {
       ${kpi('Protocols', summary.protocols.join(', ') || '—')}
     </div>
     <div style="font-size:0.78rem;color:var(--text-secondary);background:rgba(59,130,246,0.06);border:1px solid rgba(59,130,246,0.25);border-radius:var(--radius-sm);padding:10px 14px;margin:-4px 0 16px 0;line-height:1.55;">
-      <strong>How to read these sizes.</strong> <em>Provisioned</em> (configured) size is what a LUN or volume is set to: the size hosts see. With thin provisioning it is a promise, not space used, so it can be larger than the system's <em>usable</em> capacity. <em>Physical used</em> is the space actually consumed after dedupe and compression. LUNs are stored inside volumes, so LUN size and volume size overlap and are never added together, and none of these sizes is part of the capacity totals elsewhere in ARIA. The real risk is not overcommitment by itself but overcommitment on a system that is also nearly full (shown in the findings and the last two columns below). Active IQ exposes snapshot count and reserve usage per volume but no per-snapshot detail.
+      <strong>How to read these sizes.</strong> <em>Provisioned</em> (configured) size is what a LUN or volume is set to: the size hosts see. With thin provisioning it is a promise, not space used, so it can be larger than the system's <em>usable</em> capacity. <em>Physical used</em> is the space actually consumed after dedupe and compression. LUNs are stored inside volumes, so LUN size and volume size overlap and are never added together, and none of these sizes is part of the capacity totals elsewhere in AutoTAM. The real risk is not overcommitment by itself but overcommitment on a system that is also nearly full (shown in the findings and the last two columns below). Active IQ exposes snapshot count and reserve usage per volume but no per-snapshot detail.
     </div>
     <h3 style="font-size:0.95rem;margin:0 0 8px 0;">Best-Practice Findings</h3>
     ${findingsHtml}
@@ -37838,7 +37855,7 @@ function _renderFirmwareCurrencySection(systems, opts) {
     // Bays were all checked via live introspection) -- Active IQ tracks shelf
     // firmware currency only as a fleet-wide outdated COUNT internally, never the
     // actual version string per shelf. So "Current FW" is genuinely unreported by
-    // the API for every shelf, not an ARIA harvesting gap -- shown honestly below
+    // the API for every shelf, not an AutoTAM harvesting gap -- shown honestly below
     // instead of a silent blank column.
     const moduleEntries = Object.entries(shelfModules);
     if (moduleEntries.length > 0) {
@@ -39507,7 +39524,7 @@ function generateActionPlan() {
           <div>
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1L10 6H15L11 9.5L12.5 15L8 11.5L3.5 15L5 9.5L1 6H6L8 1Z" fill="#8b5cf6" opacity="0.9"/></svg>
-              <span style="font-size:0.82rem;font-weight:700;color:var(--hx-e2e8f0);letter-spacing:0.5px;">ARIA Knowledge Base Intelligence</span>
+              <span style="font-size:0.82rem;font-weight:700;color:var(--hx-e2e8f0);letter-spacing:0.5px;">AutoTAM Knowledge Base Intelligence</span>
               <span style="font-size:0.6rem;background:rgba(139,92,246,0.15);color:var(--hx-a78bfa);border:1px solid rgba(139,92,246,0.3);border-radius:8px;padding:1px 6px;font-weight:600;">v4.0</span>
             </div>
             <p style="font-size:0.78rem;color:var(--text-muted);margin:0;line-height:1.5;">
@@ -40224,7 +40241,7 @@ function generateActionPlan() {
           <strong>Firmware Upgrade Steps:</strong>
           <ol style="margin-left: 20px; margin-top: 4px; font-family: monospace; font-size: 0.78rem; line-height: 1.4;">
             <li>1. Back up switch running configuration: <code>copy running-config tftp://...</code></li>
-            <li>2. Download the firmware package matching the version NetApp validates for your ONTAP release${(() => { const _b = _dfSwBaseline(sw.model, sw.vendor, sw.firmware); return _b.recommended ? ' (ARIA baseline: ' + _b.recommended + ')' : ''; })()}.</li>
+            <li>2. Download the firmware package matching the version NetApp validates for your ONTAP release${(() => { const _b = _dfSwBaseline(sw.model, sw.vendor, sw.firmware); return _b.recommended ? ' (AutoTAM baseline: ' + _b.recommended + ')' : ''; })()}.</li>
             <li>3. Run system flash upgrade check and reboot switch during maintenance window.</li>
           </ol>
         `;
@@ -41013,7 +41030,7 @@ Prepared ${today} from the recommendations Active IQ publishes for this customer
 
 ` + (usingRealCustomerRecs
     ? `Scores are this customer's own Active IQ figures. `
-    : `Active IQ scores these checks per account, not per customer. Where ARIA has its own per-system data for a check the count is measured on these systems; where it has none, the count is shown as n/a rather than worked out from the account figure. `)
+    : `Active IQ scores these checks per account, not per customer. Where AutoTAM has its own per-system data for a check the count is measured on these systems; where it has none, the count is shown as n/a rather than worked out from the account figure. `)
     + `A score is the percentage of systems meeting the check; 100% means all clear.
 
 `;
@@ -41042,7 +41059,7 @@ For each check: the **Finding** is what Active IQ measured for this customer; th
       o += `#### ${nice(x.r.subCategory) || 'Check'}
 
 `;
-      o += `**Finding:** Active IQ score ${x.score != null ? x.score + '%' : 'n/a'}${x.failing != null ? `; ${x.measured ? 'ARIA measured' : 'estimated'}: ${cnt(x)} not meeting this check` : ''}${x.measured && x.failing === 0 && x.score != null && x.score < 100 ? ' (Active IQ scores the whole account, so its score can be lower than what ARIA measures on these systems)' : ''}.
+      o += `**Finding:** Active IQ score ${x.score != null ? x.score + '%' : 'n/a'}${x.failing != null ? `; ${x.measured ? 'AutoTAM measured' : 'estimated'}: ${cnt(x)} not meeting this check` : ''}${x.measured && x.failing === 0 && x.score != null && x.score < 100 ? ' (Active IQ scores the whole account, so its score can be lower than what AutoTAM measures on these systems)' : ''}.
 
 `;
       const txt = rescope(plain(x.r.recommendation), x);
@@ -41418,7 +41435,7 @@ function compileNextStepsMd(systems, scopeTitle) {
   // 4. change control
   o += `## 4. Change control\n\n- Raise one change per cluster (the Change Control and Dispatch Tickets deliverable has one per system): pre-checks, change, verification and rollback written out.\n- Agree the window with the customer, and the rollback point: with ONTAP that is before the first takeover.\n- Generate the plan in the Upgrade Advisor in Active IQ for the exact current and target releases, and attach it.\n- Take a configuration backup (\`system configuration backup show\`) and send an AutoSupport that marks the maintenance window.\n- Disk, firmware and switch changes go in the off-peak window agreed with the customer; one change at a time on a pair.\n\n`;
   // 5. after
-  o += `## 5. After the change\n\n\`\`\`\nsystem health alert show\nstorage failover show\nnetwork interface show -is-home false\nevent log show -severity EMERGENCY,ALERT -time-range -1h\ncluster ping-cluster -node *\nsnapmirror show -fields state,lag-time,healthy\n\`\`\`\n\nThen: confirm the node reports the new release in Active IQ at the next AutoSupport, close the change, and re-run the harvest in ARIA so the finding clears from the plan.\n\n`;
+  o += `## 5. After the change\n\n\`\`\`\nsystem health alert show\nstorage failover show\nnetwork interface show -is-home false\nevent log show -severity EMERGENCY,ALERT -time-range -1h\ncluster ping-cluster -node *\nsnapmirror show -fields state,lag-time,healthy\n\`\`\`\n\nThen: confirm the node reports the new release in Active IQ at the next AutoSupport, close the change, and re-run the harvest in AutoTAM so the finding clears from the plan.\n\n`;
   // 6. cadence
   o += `## 6. Review cadence\n\n| When | What |\n|---|---|\n| Weekly | Open cases, new critical findings, AutoSupport reporting, any known exploited CVE |\n| Monthly | The decisions in section 1, contract and capacity runway, change in risk trend |\n| Quarterly | Upgrade order and release targets, hardware refresh, switch firmware and RCF, the Success Plans |\n`;
   return o;
@@ -41440,7 +41457,7 @@ function compileSwitchesMd(systems, scopeTitle) {
   const modelOf = e => { const m = [e.vendor, e.model].filter(Boolean).join(' '); return !m || m === e.name || /^(other|unknown)$/i.test(m) ? 'not identified' : m; };
   o += `## 1. Summary\n\n` + _wdTable(['Switches', 'Monitored (CSHM)', 'Not monitored', 'Below firmware baseline', 'At or above baseline', 'Not assessed', 'SNMPv1/v2c', 'Contract ended', 'Need action'],
     [[v.n, v.mon, v.disc + v.conn, v.behind.length, v.currentFw.length, v.notAssessed.length, v.weak.length, v.expired.length, need.length]]);
-  o += `Firmware is judged against the baselines ARIA keeps for the switch models NetApp supports in a cluster network; "not assessed" means Active IQ reports no firmware, or ARIA keeps no baseline for the model, so it is neither a pass nor a fail.${v.ontapNoSw ? ` ${_dfPlural(v.ontapNoSw, 'ONTAP system')} in scope ${v.ontapNoSw === 1 ? 'has' : 'have'} no switch records at all.` : ''}\n\n`;
+  o += `Firmware is judged against the baselines AutoTAM keeps for the switch models NetApp supports in a cluster network; "not assessed" means Active IQ reports no firmware, or AutoTAM keeps no baseline for the model, so it is neither a pass nor a fail.${v.ontapNoSw ? ` ${_dfPlural(v.ontapNoSw, 'ONTAP system')} in scope ${v.ontapNoSw === 1 ? 'has' : 'have'} no switch records at all.` : ''}\n\n`;
   o += `## 2. Switches that need action\n\n`;
   if (!need.length) o += `None: every switch is monitored, has no firmware below its baseline and no support or RCF issue.${v.weak.length ? ' SNMP is the only open point (section 3).' : ''}\n\n`;
   else {
@@ -42363,7 +42380,7 @@ async function generateCVRPptx(targetSystems, cleanScope) {
 
 // ── Downloads ────────────────────────────────────────────────────────────
 // Every text deliverable downloads as .txt, .md and .docx. The .docx is built here, offline
-// (no library), to the ARIA Word standard described at _DX below (title block, running
+// (no library), to the AutoTAM Word standard described at _DX below (title block, running
 // header/footer, styled tables, CLI blocks, real lists) so it needs no reformatting.
 function _dlBlob(filename, blob) {
   const url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -42394,7 +42411,7 @@ function _zipStored(files) {   // files: [{name, data: Uint8Array}] -> Uint8Arra
 }
 function _xe(t) { return String(t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function _mdToPlain(t) { return t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/(^|[\s(])_(.+?)_(?=[\s).,;:]|$)/g, '$1$2').replace(/`([^`]+)`/g, '$1').replace(/^#{1,6}\s+/gm, '').replace(/^\|?\s*-{3,}[\s|:-]*\|?\s*$/gm, ''); }
-// ── ARIA Word deliverable standard ───────────────────────────────────────────────────────────────
+// ── AutoTAM Word deliverable standard ───────────────────────────────────────────────────────────────
 // Every Word (.docx) deliverable is built here to one house standard so nothing needs reformatting
 // after download: title block (title, customer, date), Calibri body, navy heading scale, navy-header
 // banded tables, shaded monospace CLI blocks, real bullet lists, a running header, and a
@@ -43796,40 +43813,40 @@ function _dfWithReadingGuide(text) {
 }
 // ── Documents carry no product name ─────────────────────────────────────────────────────────────────────────────────────────
 // A document and a deliverable are an interpretation of the data collected from NetApp Active IQ, and say so; they do not name the tool that produced them.
-// Every download passes through _dfUnbrand, which rewrites the product name where it appears in the wording ("ARIA keeps no baseline for X" reads "no baseline is
+// Every download passes through _dfUnbrand, which rewrites the product name where it appears in the wording ("AutoTAM keeps no baseline for X" reads "no baseline is
 // held for X"); the preview of each deliverable on screen is rewritten the same way.
 const _DF_BASIS = 'This document is an interpretation of the data collected from NetApp Active IQ for the systems in scope. Figures that Active IQ itself reports are labelled as Active IQ\'s; anything derived from them is marked as derived.';
 const _DF_UNBRAND = [
   [/Generated By: AIQ Advisor v[\d.]+/g, 'Source: an interpretation of the data collected from NetApp Active IQ'],
-  [/Compiled from Active IQ telemetry via ARIA[^\n'"]*/g, 'Compiled from NetApp Active IQ telemetry'],
-  [/ARIA Knowledge Base Intelligence/g, 'Knowledge Base Intelligence'],
-  [/ARIA's own reference library/g, 'the reference library'],
-  [/ARIA's own comparisons/g, 'the derived comparisons'],
-  [/ARIA's hardening scorecard/g, 'the hardening scorecard'],
-  [/(below|above|against) the baseline ARIA tracks/g, '$1 the baseline tracked'],
-  [/the baselines ARIA keeps( for)?/g, (m, f) => 'the baselines held' + (f || '')],
-  [/ARIA keeps no (firmware )?baseline for/g, 'no $1baseline is held for'],
-  [/ARIA has no per-model recommended-RCF list/g, 'no per-model recommended-RCF list is held'],
-  [/(?:the )?newest ([\d.]+) release ARIA knows of/gi, 'the newest $1 release known'],
-  [/the newest release ARIA knows on the line/g, 'the newest release known on the line'],
-  [/release ARIA knows of/g, 'release known'],
-  [/ARIA measured:/g, 'measured from the collected data:'],
-  [/what ARIA measures on these systems/g, 'what is measured on these systems'],
-  [/(?:ARIA's|this tool's) own health scoring/g, 'the health scoring'],
+  [/Compiled from Active IQ telemetry via AutoTAM[^\n'"]*/g, 'Compiled from NetApp Active IQ telemetry'],
+  [/AutoTAM Knowledge Base Intelligence/g, 'Knowledge Base Intelligence'],
+  [/AutoTAM's own reference library/g, 'the reference library'],
+  [/AutoTAM's own comparisons/g, 'the derived comparisons'],
+  [/AutoTAM's hardening scorecard/g, 'the hardening scorecard'],
+  [/(below|above|against) the baseline AutoTAM tracks/g, '$1 the baseline tracked'],
+  [/the baselines AutoTAM keeps( for)?/g, (m, f) => 'the baselines held' + (f || '')],
+  [/AutoTAM keeps no (firmware )?baseline for/g, 'no $1baseline is held for'],
+  [/AutoTAM has no per-model recommended-RCF list/g, 'no per-model recommended-RCF list is held'],
+  [/(?:the )?newest ([\d.]+) release AutoTAM knows of/gi, 'the newest $1 release known'],
+  [/the newest release AutoTAM knows on the line/g, 'the newest release known on the line'],
+  [/release AutoTAM knows of/g, 'release known'],
+  [/AutoTAM measured:/g, 'measured from the collected data:'],
+  [/what AutoTAM measures on these systems/g, 'what is measured on these systems'],
+  [/(?:AutoTAM's|this tool's) own health scoring/g, 'the health scoring'],
   [/not calculated by this tool/g, 'not calculated in this analysis'],
-  [/so ARIA cannot score them/g, 'so they cannot be scored'],
-  [/capacity totals elsewhere in ARIA/g, 'capacity totals elsewhere in this report'],
-  [/re-run the harvest in ARIA so/g, 'refresh the data collected from Active IQ so'],
-  [/derived by ARIA from/g, 'derived from'],
-  [/ARIA comparisons/g, 'derived comparisons'],
-  [/ARIA comparison/g, 'derived comparison'],
-  [/\s+by ARIA\b/g, ''],
-  [/ARIA captured/g, 'captured'],
-  [/\(ARIA's history/g, '(the history'],
-  [/the span ARIA has/g, 'the span available'],
-  [/\bARIA's\b/g, "this analysis's"],
-  [/\bARIA ([a-z]+)/g, 'this analysis $1'],
-  [/\bARIA\b/g, 'this analysis'],
+  [/so AutoTAM cannot score them/g, 'so they cannot be scored'],
+  [/capacity totals elsewhere in AutoTAM/g, 'capacity totals elsewhere in this report'],
+  [/re-run the harvest in AutoTAM so/g, 'refresh the data collected from Active IQ so'],
+  [/derived by AutoTAM from/g, 'derived from'],
+  [/AutoTAM comparisons/g, 'derived comparisons'],
+  [/AutoTAM comparison/g, 'derived comparison'],
+  [/\s+by AutoTAM\b/g, ''],
+  [/AutoTAM captured/g, 'captured'],
+  [/\(AutoTAM's history/g, '(the history'],
+  [/the span AutoTAM has/g, 'the span available'],
+  [/\bAutoTAM's\b/g, "this analysis's"],
+  [/\bAutoTAM ([a-z]+)/g, 'this analysis $1'],
+  [/\bAutoTAM\b/g, 'this analysis'],
   [/\b(?:this|the) tool's\b/g, "this analysis's"],
   [/\b(?:this|the) tool\b/g, 'this analysis']
 ];
@@ -43956,8 +43973,8 @@ const _DF_DETOOL = [
 function _dfDetool(t) { _DF_DETOOL.forEach(([re, to]) => { t = t.replace(re, to); }); return t; }
 function _dfUnbrand(text) {
   if (typeof text !== 'string') return text;
-  let t = _dfDetool(_dfMarketingNames(_dfDedupeNotes(_dfTidyLists(_dfCompliance(text)))));
-  if (!/ARIA|AIQ Advisor|\b(?:this|the) tool\b/.test(t)) return t;
+  let t = _dfDetool(_dfMarketingNames(_dfDedupeNotes(_dfTidyLists(_dfCompliance(text))))).replace(/\bARIA\b/g, 'AutoTAM');   // text saved before the rename still says ARIA
+  if (!/AutoTAM|AIQ Advisor|\b(?:this|the) tool\b/.test(t)) return t;
   _DF_UNBRAND.forEach(([re, to]) => { t = t.replace(re, to); });
   return t;
 }
@@ -45253,29 +45270,29 @@ async function loadReferenceStatus() {
     const d = await r.json(), lib = d.library || {};
     const age = h => h == null ? '' : h < 1 ? '< 1 h' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' days';
     let rows = (d.data || []).map(x => `<tr><td style="padding:3px 8px 3px 0;">${_esc(x.label)}${x.file === 'reference_library.js' && x.note ? `<div style="font-size:0.68rem;color:var(--text-muted);">${_esc(x.note)}</div>` : ''}</td><td style="padding:3px 8px;color:var(--text-muted);">${x.present ? _esc(x.updated) + ' (' + age(x.ageHours) + ' ago)' : _esc(x.note || 'not present')}</td><td style="padding:3px 0;color:${x.stale ? '#f59e0b' : (x.static ? 'var(--text-muted)' : 'var(--accent-green)')};">${x.stale ? (x.file === 'reference_library.js' ? 'review' : 'stale') : (x.static ? 'static (manual)' : (x.present ? 'current' : 'missing'))}</td></tr>`).join('');
-    if (lib.found) rows += `<tr><td style="padding:3px 8px 3px 0;">NetApp Reference Library (${lib.docs} documents)</td><td style="padding:3px 8px;color:var(--text-muted);">compiled ${_esc(lib.compiled || '?')}, newest file ${_esc(lib.newestFile || '?')}${lib.updater && lib.updater.lastRun ? `<div style="font-size:0.68rem;">ARIA's own sweep: ${_esc(String(lib.updater.lastRun).slice(0, 10))}, ${lib.updater.pagesKnown} source pages followed, ${lib.updater.openItems} to review</div>` : ''}</td><td style="padding:3px 0;color:${lib.stale ? '#f59e0b' : 'var(--accent-green)'};">${lib.stale ? 'stale' : 'current'}</td></tr>`;
+    if (lib.found) rows += `<tr><td style="padding:3px 8px 3px 0;">NetApp Reference Library (${lib.docs} documents)</td><td style="padding:3px 8px;color:var(--text-muted);">compiled ${_esc(lib.compiled || '?')}, newest file ${_esc(lib.newestFile || '?')}${lib.updater && lib.updater.lastRun ? `<div style="font-size:0.68rem;">AutoTAM's own sweep: ${_esc(String(lib.updater.lastRun).slice(0, 10))}, ${lib.updater.pagesKnown} source pages followed, ${lib.updater.openItems} to review</div>` : ''}</td><td style="padding:3px 0;color:${lib.stale ? '#f59e0b' : 'var(--accent-green)'};">${lib.stale ? 'stale' : 'current'}</td></tr>`;
     tbl.innerHTML = `<table style="width:100%;border-collapse:collapse;">${rows}</table>`;
     loadLibraryUpdater(); loadUpkeep(); loadPlaybookCoverage();
     const stale = (d.data || []).filter(x => x.stale && x.present).map(x => x.label);
     const msgs = [];
     if (stale.length) msgs.push(`Not refreshed recently: ${stale.join(', ')}. Use "Refresh all reference data now".`);
-    if (lib.found && lib.stale) msgs.push(`The NetApp Reference Library was last compiled ${lib.compiled || 'on an unknown date'} (${lib.ageDays == null ? 'age unknown' : lib.ageDays + ' days ago'}). ARIA reads that folder but does not update it.`);
-    (d.imtNewer || []).forEach(x => msgs.push(`${x.name}: version ${x.latest} is released, ARIA's compatibility table recommends ${x.ours}. The table needs its compatibility range for ${x.latest} before it can recommend it.`));
+    if (lib.found && lib.stale) msgs.push(`The NetApp Reference Library was last compiled ${lib.compiled || 'on an unknown date'} (${lib.ageDays == null ? 'age unknown' : lib.ageDays + ' days ago'}). AutoTAM reads that folder but does not update it.`);
+    (d.imtNewer || []).forEach(x => msgs.push(`${x.name}: version ${x.latest} is released, AutoTAM's compatibility table recommends ${x.ours}. The table needs its compatibility range for ${x.latest} before it can recommend it.`));
     const _seenW = new Set(); (d.harvestWarnings || []).forEach(w => { const m = 'Harvest warning: ' + w.message; if (!_seenW.has(m)) { _seenW.add(m); msgs.push(m + ' (' + String(w.at).slice(0, 10) + ')'); } });
-    if (lib.found && lib.harvest && lib.harvest.unharvested && lib.harvest.unharvested.length) msgs.push(`The NetApp Reference Library has ${lib.harvest.unharvested.length} entr${lib.harvest.unharvested.length === 1 ? 'y' : 'ies'} newer than the last harvest into ARIA (newest: ${lib.harvest.unharvested[0]}). ARIA's reference updater reads them on each sweep and lists anything it cannot settle itself under "Reference updater" below${lib.updater && lib.updater.openItems ? ` (${lib.updater.openItems} waiting)` : ''}.`);
+    if (lib.found && lib.harvest && lib.harvest.unharvested && lib.harvest.unharvested.length) msgs.push(`The NetApp Reference Library has ${lib.harvest.unharvested.length} entr${lib.harvest.unharvested.length === 1 ? 'y' : 'ies'} newer than the last harvest into AutoTAM (newest: ${lib.harvest.unharvested[0]}). AutoTAM's reference updater reads them on each sweep and lists anything it cannot settle itself under "Reference updater" below${lib.updater && lib.updater.openItems ? ` (${lib.updater.openItems} waiting)` : ''}.`);
     if (!lib.found) msgs.push('The NetApp Reference Library folder was not found on this machine. Enter its path below to enable the library search.');
     ban.style.display = msgs.length ? '' : 'none'; ban.style.background = 'rgba(245,158,11,0.10)'; ban.style.border = '1px solid rgba(245,158,11,0.35)'; ban.innerHTML = msgs.map(m => _esc(m)).join('<br>');
     const inp = document.getElementById('libraryPathInput'); if (inp && document.activeElement !== inp) inp.value = lib.configured || '';
     const info = document.getElementById('libraryPathInfo'); if (info) info.textContent = lib.found ? `Using ${lib.path} (${lib.source}).` : 'Not found.';
   } catch (e) { tbl.textContent = 'Could not load reference status: ' + e.message; }
 }
-// Reference update file: everything held here that does not come from Active IQ, as one file (tools/reference_pack.py), to import on another ARIA.
+// Reference update file: everything held here that does not come from Active IQ, as one file (tools/reference_pack.py), to import on another AutoTAM.
 async function exportReferencePack() {
   const btn = document.getElementById('refPackExportBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Preparing…'; }
   try {
     const r = await fetch('/api/library/pack/export', { cache: 'no-store' });
     if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || ('HTTP ' + r.status)); }
-    const blob = await r.blob(), name = ((r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/) || [])[1] || 'ARIA-reference-update.zip';
+    const blob = await r.blob(), name = ((r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/) || [])[1] || 'AutoTAM-reference-update.zip';
     _dlBlob(name, blob); showToast('Reference update file ready (' + (blob.size / 1048576).toFixed(1) + ' MB).', 'success');
   } catch (e) { alert('The reference update file could not be made.\n\n' + e.message); }
   if (btn) { btn.disabled = false; btn.textContent = 'Export'; }
@@ -45290,7 +45307,7 @@ async function importReferencePack(input) {
     const i = a.d;
     if (!i.changed && !i.new) { showToast('This reference update is already in place; nothing to import.', 'success'); return; }
     const older = i.older ? `\n\nThis file (${i.created}) is OLDER than the last one imported (${i.lastImported}).` : '';
-    if (!confirm(`Import the reference update made ${i.created} (ARIA ${i.ariaVersion || '?'})?\n\n${i.changed} file(s) will be replaced, ${i.new} added, ${i.same} are already the same. What is replaced is copied to data/reference_backup first.${older}`)) return;
+    if (!confirm(`Import the reference update made ${i.created} (AutoTAM ${i.ariaVersion || '?'})?\n\n${i.changed} file(s) will be replaced, ${i.new} added, ${i.same} are already the same. What is replaced is copied to data/reference_backup first.${older}`)) return;
     const b = await post(i.older ? '?force=1' : '');
     if (!b.ok) throw new Error(b.d.error || 'The import failed');
     showToast(`Imported: ${b.d.applied} file(s) updated. Reload the page to use them.`, 'success');
@@ -45305,7 +45322,7 @@ async function loadReferencePackInfo() {
     const ex = document.getElementById('refPackExportBtn'); if (ex && d.canExport === false) { ex.disabled = true; ex.title = 'Export is made on the development machine, where the sensitive-data guard is present.'; }
   } catch (e) { /* the panel works without the line */ }
 }
-// The reference updater (tools/library_updater.py): sweeps the pages the library is built from, checks what is new against ARIA's data, keeps a review queue.
+// The reference updater (tools/library_updater.py): sweeps the pages the library is built from, checks what is new against AutoTAM's data, keeps a review queue.
 async function loadLibraryUpdater() {
   const sum = document.getElementById('refUpdaterSummary'); if (!sum) return;
   try {
@@ -46338,7 +46355,7 @@ async function loadProductionData(forceRefresh = false) {
     // ── Persistent enrichment: pre-load from server SQLite cache, then fill gaps ──
     // Non-blocking: runs after render, never delays the UI
     setTimeout(() => enrichmentEngine.syncFromServer(state.systems), 1200);
-    // plans created by ARIA follow the new data: re-measure and write what changed (can be switched off on the Success Plans tab)
+    // plans created by AutoTAM follow the new data: re-measure and write what changed (can be switched off on the Success Plans tab)
     if (!result._stillSyncingInBackground) setTimeout(() => { try { reportPlaybookGaps(); loadPlaybookCoverage(); } catch (e) { /* settings page only */ } }, 6000);
     if (!result._stillSyncingInBackground) setTimeout(() => { try { autoSyncSuccessPlans(); } catch (e) { console.warn('[CSP] auto update failed:', e); } }, 4000);
 
@@ -47118,7 +47135,7 @@ const SUCCESS_PLAN_TEMPLATES = [
 //   milestone name, status, blockerNotes, lifecycleStage             (under the plan)
 //   action    name, actionOwner, actionStatus, dueDate, objective     (under a milestone; `objective` is one of the plan's objective names)
 // Nothing here is invented: baselines are the live Active IQ measurements the suggestion was built from, a target is a plain rule stated in the
-// plan, and ARIA re-measures the same metric on every harvest (computePlanOutcome) so the plan can report real progress (syncPlanToActiveIQ).
+// plan, and AutoTAM re-measures the same metric on every harvest (computePlanOutcome) so the plan can report real progress (syncPlanToActiveIQ).
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
 const SP_SPEC = {
   critical_risk: { objective: 'Reduce operational risk', red: true, value: 'Open critical and high findings are the conditions Active IQ associates with outages and data loss. Clearing them lowers the chance of an unplanned event and of an escalated support case.', target: b => b <= 10 ? 0 : Math.ceil(b * 0.25), measure: 'Count of open critical and high risk findings (published CVE advisories excluded) in Active IQ' },
@@ -47126,7 +47143,7 @@ const SP_SPEC = {
   security_hardening: { objective: 'Strengthen security and ransomware resilience', value: 'Anti-Ransomware Protection and a current security baseline are what limit the damage of a ransomware event; systems without them depend entirely on backups and on detecting the event by other means.', target: b => 0, measure: 'Count of ONTAP systems on which Anti-Ransomware Protection is not enabled, from Active IQ', horizon: 60 },
   tech_refresh: { objective: 'Modernize the infrastructure', value: 'Hardware past end of support loses parts and fixes; planning the replacement 12 months ahead avoids a forced, rushed migration.', target: b => b, measure: 'Systems within 12 months of hardware end of support (Active IQ lifecycle data); the plan is on track when a refresh plan is approved for each, so the count is tracked, not expected to fall to zero in this period', horizon: 180, manual: true },
   contract_renewal: { objective: 'Maintain support coverage', value: 'A lapsed contract removes break-fix, software updates and AutoSupport-based proactive support; renewals started early avoid a gap.', target: b => 0, measure: 'Count of systems whose support contract ends within 90 days (Active IQ contract data)', horizon: 60 },
-  operational_health: { objective: 'Improve operational efficiency', value: 'The account health score summarizes AutoSupport, ransomware protection, firmware, contracts, risks and capacity; raising it means fewer surprises.', target: b => Math.min(100, Math.max(80, b + 10)), measure: 'ARIA account health score, recomputed from Active IQ data at every harvest' },
+  operational_health: { objective: 'Improve operational efficiency', value: 'The account health score summarizes AutoSupport, ransomware protection, firmware, contracts, risks and capacity; raising it means fewer surprises.', target: b => Math.min(100, Math.max(80, b + 10)), measure: 'AutoTAM account health score, recomputed from Active IQ data at every harvest' },
   onboarding: { objective: 'Onboard and implement successfully', value: 'New systems are easiest to get right in their first months: registered, on AutoSupport, with the recommended release, protection and monitoring.', target: b => b, measure: 'Systems shipped in the last six months, each taken through the onboarding checklist; completion is confirmed by the milestones, not by the count (which only falls as systems age)', manual: true },
   storage_efficiency: { objective: 'Reduce cost per TB', value: 'Deduplication and compression left off on some aggregates means paying for capacity the same data would not need.', target: b => 0, measure: 'Count of systems with efficiency features disabled on some aggregates (Active IQ efficiency data)' },
   dr_readiness: { objective: 'Improve data protection and recovery', value: 'A system with no SnapMirror, MetroCluster or SyncMirror protection has no second copy of its data if the site or the system is lost.', target: b => b <= 5 ? 0 : Math.ceil(b * 0.5), measure: 'Count of ONTAP systems with no replication configured (Active IQ), re-read at every harvest', horizon: 120 },
@@ -47175,7 +47192,7 @@ function _spPeople(s) {
   });
   return { stakeholders: stake.slice(0, 8), internalTeamMembers: [...team.entries()].slice(0, 8).map(([n, r]) => `${n} (${r})`).join('; ') };
 }
-// → the complete plan: everything Active IQ stores, plus the rules ARIA uses to measure it
+// → the complete plan: everything Active IQ stores, plus the rules AutoTAM uses to measure it
 function _spComposePlan(s, over) {
   over = over || {};
   const spec = _spSpec(s.templateKey), dir = s.targetDirection, base = Number(s.metricValue), tgt = _spTargetValue(s, spec), horizon = over.horizon || spec.horizon, today = _spDay(0), end = _spDay(horizon);
@@ -47205,7 +47222,7 @@ function _spComposePlan(s, over) {
         A('Share the result with the customer: what was fixed, what remains and why', 'tam', horizon + 7),
         A('Close the plan, or agree the next one for what remains', 'tam', horizon + 7)] },
     { key: 'sustain', name: 'Sustain: regular review', stage, status: 'NOT_STARTED', due: horizon + 30, criterion: { type: 'manual' },
-      actions: [A('Add this measure to the regular service review', 'tam', horizon + 14), A('Re-run ARIA monthly to catch any regression early', 'tam', horizon + 30)] }
+      actions: [A('Add this measure to the regular service review', 'tam', horizon + 14), A('Re-run AutoTAM monthly to catch any regression early', 'tam', horizon + 30)] }
   ];
   milestones.forEach(m => m.actions.sort((x, y) => x.dueDay.localeCompare(y.dueDay)));
   const noun = s.targetDirection === 'down' ? 'reduce' : 'raise';
@@ -47269,7 +47286,7 @@ function _spPreviewHtml(s, model, idx) {
     + `<div style="font-size:0.76rem;color:var(--text-secondary);"><b>Title</b> ${_spEsc(model.title)}</div>`
     + hd('Summary and plan text (Customer Challenges &amp; Goals)') + `<div style="${box}max-height:280px;overflow:auto;">${_spEsc(model.challengesText)}</div>`
     + hd('Objectives') + `<ul style="margin:0;padding-left:18px;font-size:0.78rem;color:var(--text-secondary);">${model.objectives.map(o => `<li>${_spEsc(o)}</li>`).join('')}</ul>`
-    + hd('Success metrics (Active IQ) and how ARIA measures them') + `<div style="font-size:0.76rem;color:var(--text-secondary);margin-bottom:4px;">${model.metrics.map(m => _spEsc(m.replace(/_/g, ' ').toLowerCase())).join(' &middot; ')}</div>`
+    + hd('Success metrics (Active IQ) and how AutoTAM measures them') + `<div style="font-size:0.76rem;color:var(--text-secondary);margin-bottom:4px;">${model.metrics.map(m => _spEsc(m.replace(/_/g, ' ').toLowerCase())).join(' &middot; ')}</div>`
     + `<table style="width:100%;border-collapse:collapse;font-size:0.74rem;"><tr style="color:var(--text-muted);text-align:left;"><th style="padding:3px 6px;">Measure</th><th>Baseline</th><th>Interim</th><th>Target</th><th>By</th></tr>${model.measures.map(m => `<tr style="border-top:1px solid var(--wa-50);"><td style="padding:3px 6px;">${_spEsc(m.label)}</td><td>${m.baseline}</td><td>${model.interim}</td><td>${_spEsc(m.targetText)}</td><td>${m.due}</td></tr>`).join('')}</table>`
     + hd(`Milestones and actions (${model.milestones.length} milestones, ${model.milestones.reduce((n, m) => n + m.actions.length, 0)} actions)`)
     + model.milestones.map((m, i) => `<div style="margin-bottom:6px;"><div style="font-size:0.78rem;font-weight:600;">${i + 1}. ${_spEsc(m.name)} <span style="font-weight:400;color:${st[m.status] || 'inherit'};">${m.status.replace('_', ' ').toLowerCase()}</span> <span style="font-weight:400;color:var(--text-muted);">due ${_spDay(m.due)}</span></div>`
@@ -47316,7 +47333,7 @@ async function _spPushPlan(s, model, log) {
   }
   return out;
 }
-// the structure ARIA keeps locally so it can report progress later: milestone ids, due dates and the rule that completes each
+// the structure AutoTAM keeps locally so it can report progress later: milestone ids, due dates and the rule that completes each
 function _spSpecRecord(model, pushed) {
   const objName = _spObjectiveForAction(model, pushed.opts);
   return { v: 1, horizon: model.horizon, start: model.startDay, end: model.endDay, tier: model.tier, objective: objName, target: model.target, interim: model.interim, direction: model.direction, measures: model.measures, stage: model.stage,
@@ -47574,7 +47591,7 @@ function _spProgressFraction(dir, base, cur, tgt) {
   return base === tgt ? (cur >= tgt ? 1 : 0) : (cur - base) / (tgt - base);
 }
 function _spPlanSyncPlan(plan, prog) {
-  const spec = prog && prog.spec; if (!spec) return { error: 'No plan structure is stored for this plan (it was not created by ARIA).' };
+  const spec = prog && prog.spec; if (!spec) return { error: 'No plan structure is stored for this plan (it was not created by AutoTAM).' };
   const o = computePlanOutcome(plan); if (!o || o.currentValue == null) return { error: 'The measure cannot be recomputed from the current data.' };
   const dir = spec.direction, base = Number(o.baselineValue), cur = Number(o.currentValue), tgt = Number(spec.target);
   const todayS = new Date().toISOString().slice(0, 10), met = dir === 'down' ? cur <= tgt : cur >= tgt, frac = _spProgressFraction(dir, base, cur, tgt);
@@ -47599,7 +47616,7 @@ function _spPlanSyncPlan(plan, prog) {
   // no movement yet and nothing late: the health the plan was created with stays (a plan opened RED is not lowered by a harvest that shows no change)
   const health = met || frac >= elapsed * 0.8 ? 'GREEN' : (improving ? 'YELLOW' : (elapsed >= 0.5 || anyOverdue || worse ? 'RED' : (plan.health === 'RED' ? 'RED' : 'YELLOW')));
   let tr = null; try { tr = _spTrackPlan(plan, prog); } catch (_e) { tr = null; }
-  return { o, cur, base, tgt, met, frac, elapsed, health, ms, acts, tr, noteText: `ARIA progress, ${todayS}: ${o.metricLabel} ${base} -> ${cur} (target ${dir === 'down' ? (tgt === 0 ? 'none' : tgt + ' or fewer') : tgt + ' or higher'}; ${Math.max(0, Math.round(frac * 100))}% of the way, ${Math.round(elapsed * 100)}% of the time elapsed). Health ${health}.${ms.length ? ' Milestones updated: ' + ms.map(x => `${x.m.name} -> ${x.status.replace('_', ' ').toLowerCase()}`).join('; ') + '.' : ''}${_spTrackNote(tr)}` };
+  return { o, cur, base, tgt, met, frac, elapsed, health, ms, acts, tr, noteText: `AutoTAM progress, ${todayS}: ${o.metricLabel} ${base} -> ${cur} (target ${dir === 'down' ? (tgt === 0 ? 'none' : tgt + ' or fewer') : tgt + ' or higher'}; ${Math.max(0, Math.round(frac * 100))}% of the way, ${Math.round(elapsed * 100)}% of the time elapsed). Health ${health}.${ms.length ? ' Milestones updated: ' + ms.map(x => `${x.m.name} -> ${x.status.replace('_', ' ').toLowerCase()}`).join('; ') + '.' : ''}${_spTrackNote(tr)}` };
 }
 // writes one sync (plan health + dated note, milestone and action statuses) to Active IQ and keeps the local record; returns the items Active IQ refused
 async function _spApplySync(plan, prog, r) {
@@ -47623,14 +47640,14 @@ async function syncPlanToActiveIQ(id) {
   const plan = (state.tamSuccessPlans || []).find(p => String(p.id) === String(id)), prog = (state.planProgress || []).find(b => String(b.planId) === String(id));
   if (!plan) return;
   const r = _spPlanSyncPlan(plan, prog); if (r.error) { alert(r.error); return; }
-  if (!confirm(`⚠ This will WRITE BACK to the customer's live Active IQ account.\n\nUpdate Success Plan "${plan.name}" from ARIA's measurement (${r.o.metricLabel}: ${r.base} → ${r.cur}):\n- health ${plan.health || '?'} → ${r.health}\n- ${r.ms.length} milestone status change(s), ${r.acts.length} action status change(s)\n- one dated progress note`)) return;
+  if (!confirm(`⚠ This will WRITE BACK to the customer's live Active IQ account.\n\nUpdate Success Plan "${plan.name}" from AutoTAM's measurement (${r.o.metricLabel}: ${r.base} → ${r.cur}):\n- health ${plan.health || '?'} → ${r.health}\n- ${r.ms.length} milestone status change(s), ${r.acts.length} action status change(s)\n- one dated progress note`)) return;
   let errs;
   try { errs = await _spApplySync(plan, prog, r); } catch (e) { alert('Could not update the plan: ' + e.message); return; }
   alert(errs.length ? `Plan and health updated; ${errs.length} item(s) were not accepted: ${errs.slice(0, 4).join('; ')}` : 'Active IQ updated.');
   closeSuccessPlanModal(); renderSuccessPlansTab();
 }
 // ── Automatic updates after every harvest ────────────────────────────────────────────────────────────────
-// When fresh Active IQ data arrives, every active plan ARIA created is re-measured. A plan is written to only when something moved: the measure
+// When fresh Active IQ data arrives, every active plan AutoTAM created is re-measured. A plan is written to only when something moved: the measure
 // differs from the value last reported, a milestone or action changed status, or the health changed. Switched on by default (the checkbox on the
 // Success Plans tab turns it off); the result of the last pass is shown on that tab. Nothing is written for a plan whose measure has not changed.
 const SP_AUTOSYNC_KEY = 'aria_plan_autosync';
@@ -47740,7 +47757,7 @@ function computePlanOutcome(plan) {
   return o;
 }
 function _cspOutcomeText(plan, o) {
-  let t = `ARIA evidence, ${new Date().toISOString().slice(0, 10)}: ${o.metricLabel || 'plan metric'} ${o.baselineValue} -> ${o.currentValue}.`;
+  let t = `AutoTAM evidence, ${new Date().toISOString().slice(0, 10)}: ${o.metricLabel || 'plan metric'} ${o.baselineValue} -> ${o.currentValue}.`;
   if (o.hasSystems) t += ` Of ${o.baselineCount} systems covered when the plan was adopted, ${o.resolved.length} are no longer affected, ${o.still.length} still are${o.gone.length ? `, ${o.gone.length} are no longer in the data` : ''}.${o.fresh.length ? ` ${o.fresh.length} other system${o.fresh.length !== 1 ? 's are' : ' is'} newly affected.` : ''}`;
   if (o.targetMet) t += ' The finding that triggered this plan no longer applies.';
   return t;
@@ -47765,13 +47782,13 @@ function _cspOutcomesText(plans) {
 function _cspRenderEvidence(plan) {
   const el = document.getElementById('successPlanEvidence'); if (!el) return;
   const o = plan ? computePlanOutcome(plan) : null;
-  if (!o) { el.innerHTML = plan ? `<div style="font-size:0.72rem;color:var(--text-muted);">No outcome measurement for this plan: it was not adopted from an ARIA suggestion, so there is no baseline to compare with.</div>` : ''; return; }
+  if (!o) { el.innerHTML = plan ? `<div style="font-size:0.72rem;color:var(--text-muted);">No outcome measurement for this plan: it was not adopted from an AutoTAM suggestion, so there is no baseline to compare with.</div>` : ''; return; }
   const esc2 = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const list = (label, arr, col) => arr && arr.length ? `<div style="font-size:0.72rem;margin-top:4px;"><span style="color:${col};font-weight:600;">${label} (${arr.length}):</span> ${arr.map(esc2).join(', ')}</div>` : '';
-  el.innerHTML = `<div style="border:1px solid var(--border-color);border-radius:6px;padding:10px 12px;"><div style="font-size:0.78rem;font-weight:600;margin-bottom:4px;">Outcome measured by ARIA ${o.closed ? '(recorded at closing)' : ''}</div>`
+  el.innerHTML = `<div style="border:1px solid var(--border-color);border-radius:6px;padding:10px 12px;"><div style="font-size:0.78rem;font-weight:600;margin-bottom:4px;">Outcome measured by AutoTAM ${o.closed ? '(recorded at closing)' : ''}</div>`
     + `<div style="font-size:0.76rem;">${esc2(o.metricLabel || '')}: <b>${esc2(o.baselineValue)} → ${esc2(o.currentValue)}</b> ${o.targetMet && !o.closed ? '<span style="color:var(--status-normal);font-weight:600;">· target met, consider closing this plan</span>' : ''}${o.staleDays ? `<span style="color:var(--hx-f59e0b);"> · plan not updated for ${o.staleDays} days</span>` : ''}</div>`
     + (o.hasSystems && !o.closed ? list('No longer affected', o.resolved, 'var(--status-normal)') + list('Still affected', o.still, 'var(--status-warning)') + list('No longer in the data', o.gone, 'var(--text-muted)') + list('Newly affected since', o.fresh, 'var(--status-critical)')
-      : (o.closed ? '' : `<div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px;">This plan was adopted before ARIA stored the covered systems, so only the metric is compared.</div>`))
+      : (o.closed ? '' : `<div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px;">This plan was adopted before AutoTAM stored the covered systems, so only the metric is compared.</div>`))
     + (!o.closed ? `<div style="margin-top:8px;"><button class="action-btn secondary" onclick="addPlanEvidenceToNotes('${esc2(String(plan.id))}')">Add this evidence to the notes</button> <span style="font-size:0.68rem;color:var(--text-muted);">Nothing is sent to Active IQ until you save the plan.</span></div>` : '')
     + `</div>`;
 }
@@ -51101,7 +51118,7 @@ function _dfHardeningText(systems, heading) {
   const withGap = h.rows.filter(r => r.gap.length).length;
   let o = `\n${heading || '## Hardening Scorecard'}\n\n**Finding:** of ${h.rows.length} controls that Active IQ can evidence, ${withGap} have a gap raised on at least one of the ${h.evaluated} ONTAP systems in scope and ${h.rows.length - withGap} have no gap raised. "No gap raised" means Active IQ ran its check and raised nothing; it does not confirm the setting.\n\n`;
   o += '| Area | Control | Result | Systems with a gap | Reference |\n|---|---|---|---|---|\n' + h.rows.map(r => `| ${cell(r.area)} | ${cell(r.control)} | ${r.gap.length ? `Gap on ${r.gap.length} of ${r.evaluated}` : `No gap raised on ${r.evaluated}` + (r.hasConfirm ? ` (enabled on ${r.enabled.length})` : '')}${r.unreported ? `; ${r.unreported} not reported` : ''} | ${cell(r.gap.join(', '))} | ${cell(r.ref)} |`).join('\n') + '\n\n';
-  o += '**Not reported by Active IQ.** These controls matter for hardening but Active IQ does not report their state, so ARIA cannot score them. Check them on the array:\n\n| Control | Command | Reference |\n|---|---|---|\n' + HARDENING_UNOBSERVED.map(u => `| ${cell(u.control)} | ${cell(u.cmd)} | ${cell(u.ref)} |`).join('\n') + '\n\n';
+  o += '**Not reported by Active IQ.** These controls matter for hardening but Active IQ does not report their state, so AutoTAM cannot score them. Check them on the array:\n\n| Control | Command | Reference |\n|---|---|---|\n' + HARDENING_UNOBSERVED.map(u => `| ${cell(u.control)} | ${cell(u.cmd)} | ${cell(u.ref)} |`).join('\n') + '\n\n';
   o += '**General guidance:** NetApp recommends reviewing the ONTAP security hardening guide (TR-4569) against each cluster and confirming command names for the installed ONTAP release.\n\n';
   return o;
 }
@@ -51119,7 +51136,7 @@ function renderHardeningScorecard() {
     + h.rows.map(r => { const bad = r.gap.length > 0, col = bad ? 'var(--status-warning)' : 'var(--status-normal)'; const names = r.gap.slice(0, 6).map(esc2).join(', ') + (r.gap.length > 6 ? ` +${r.gap.length - 6} more` : '');
       return `<tr><td style="${td}">${esc2(r.area)}</td><td style="${td}">${esc2(r.control)}<div style="font-size:0.66rem;color:var(--text-muted);">${esc2(r.ref)}</div></td><td style="${td}color:${col};font-weight:600;white-space:nowrap;">${bad ? `Gap on ${r.gap.length} of ${r.evaluated}` : `No gap raised`}${r.hasConfirm ? `<div style="font-weight:400;color:var(--text-muted);font-size:0.68rem;">enabled on ${r.enabled.length}</div>` : ''}${r.unreported ? `<div style="font-weight:400;color:var(--text-muted);font-size:0.68rem;">${r.unreported} not reported</div>` : ''}</td><td style="${td}">${names}</td></tr>`; }).join('')
     + `</tbody></table>`
-    + `<div style="font-size:0.78rem;font-weight:600;margin:14px 0 4px;">Not reported by Active IQ</div><div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:6px;">ARIA cannot score these. Check them on the array.</div>`
+    + `<div style="font-size:0.78rem;font-weight:600;margin:14px 0 4px;">Not reported by Active IQ</div><div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:6px;">AutoTAM cannot score these. Check them on the array.</div>`
     + `<table style="width:100%;border-collapse:collapse;"><tbody>` + HARDENING_UNOBSERVED.map(u => `<tr><td style="${td}">${esc2(u.control)}</td><td style="${td}font-family:monospace;">${esc2(u.cmd)}</td></tr>`).join('') + `</tbody></table>`;
 }
 
@@ -52124,25 +52141,25 @@ function _signInRender() {
     status.textContent = 'Sign-in is handled by your single sign-on proxy';
     detail.textContent = 'Who is an administrator is set with ARIA_ADMIN_USERS and ARIA_ADMIN_GROUPS; everyone else is a read-only viewer.';
   } else if (m === 'local') {
-    status.textContent = pending ? 'Sign-in is on now and will be off after ARIA restarts' : 'Sign-in is on';
+    status.textContent = pending ? 'Sign-in is on now and will be off after AutoTAM restarts' : 'Sign-in is on';
     detail.textContent = info.source === 'environment' ? 'It is set by the ARIA_AUTH setting of the environment; change it there.' : 'People sign in with their own user name and password. Administrators and viewers have different rights (below).';
     if (canChange) { btn.textContent = pending ? 'Keep sign-in on' : 'Turn off sign-in'; btn.dataset.target = pending ? 'local' : 'none'; btn.style.display = ''; }
   } else {
-    status.textContent = pending ? 'Sign-in is off now and will be on after ARIA restarts' : 'Sign-in is off';
+    status.textContent = pending ? 'Sign-in is off now and will be on after AutoTAM restarts' : 'Sign-in is off';
     detail.textContent = info.source === 'environment' ? 'It is set by the ARIA_AUTH setting of the environment; change it there.'
-      : (pending ? 'Restart ARIA, then sign in as admin with the default password Changeme1!. You will be asked to choose a new password straight away.'
-        : 'Anyone who can open ARIA has full access. Turning sign-in on adds a sign-in page and administrator / viewer roles; it takes effect when ARIA is restarted.');
+      : (pending ? 'Restart AutoTAM, then sign in as admin with the default password Changeme1!. You will be asked to choose a new password straight away.'
+        : 'Anyone who can open AutoTAM has full access. Turning sign-in on adds a sign-in page and administrator / viewer roles; it takes effect when AutoTAM is restarted.');
     if (canChange && info.source !== 'environment') { btn.textContent = pending ? 'Cancel (keep it off)' : 'Turn on sign-in'; btn.dataset.target = pending ? 'none' : 'local'; btn.style.display = ''; }
   }
 }
 async function signInToggle() {
   const btn = document.getElementById('signInToggle'), target = btn.dataset.target;
-  const ask = target === 'local' ? 'Turn on sign-in? After you restart ARIA, everyone has to sign in. The first account is admin with the default password Changeme1!, which must be changed at the first sign-in.' : 'Turn off sign-in? After you restart ARIA, anyone who can open it has full access.';
+  const ask = target === 'local' ? 'Turn on sign-in? After you restart AutoTAM, everyone has to sign in. The first account is admin with the default password Changeme1!, which must be changed at the first sign-in.' : 'Turn off sign-in? After you restart AutoTAM, anyone who can open it has full access.';
   if (!confirm(ask)) return;
   try {
     const d = await _uaCall('POST', '/api/auth/mode', { mode: target });
     window._ariaAuth.mode = d; _signInRender();
-    _uaMsg(d.restart_needed ? 'Saved. Restart ARIA to apply it.' : 'Saved.');
+    _uaMsg(d.restart_needed ? 'Saved. Restart AutoTAM to apply it.' : 'Saved.');
   } catch (e) { _uaMsg(e.message, true); }
 }
 // ── Settings: tabbed panes ──

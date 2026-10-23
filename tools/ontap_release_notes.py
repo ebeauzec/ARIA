@@ -1,4 +1,4 @@
-"""ONTAP "What's new" harvester: ARIA builds its own per-release highlights from docs.netapp.com.
+"""ONTAP "What's new" harvester: AutoTAM builds its own per-release highlights from docs.netapp.com.
 
 No AI and no sign-in: it reads NetApp's public release-notes pages (docs.netapp.com/us-en/ontap/release-notes/whats-new-<release>.html),
 splits each into its sections and feature titles with plain HTML parsing, and writes data/ontap_release_notes.json. The app overlays

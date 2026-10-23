@@ -1,4 +1,4 @@
-"""Built-in upkeep job: what tools/dev/maintenance.py sweep and the link check do, run by ARIA itself on a schedule (no AI, nothing to start by hand).
+"""Built-in upkeep job: what tools/dev/maintenance.py sweep and the link check do, run by AutoTAM itself on a schedule (no AI, nothing to start by hand).
 
 One run does, in order (a step that fails is reported and the next one still runs):
   1. a full sweep of every source the reference updater knows (the daily sweep reads a batch; this one reads them all), unless the daily sweep is running;

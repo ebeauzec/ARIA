@@ -58,7 +58,7 @@ echo.
 echo [3/4] Building Windows executable with PyInstaller...
 echo.
 cd /d "%~dp0.."
-pyinstaller build\ARIA.spec --noconfirm
+pyinstaller build\AutoTAM.spec --noconfirm
 if errorlevel 1 (
     echo.
     echo [ERROR] PyInstaller build failed. See output above for details.
@@ -76,10 +76,10 @@ echo [4/4] Packaging complete!
 echo.
 echo ================================================================
 echo   Output location:
-echo   dist\ARIA\ARIA.exe
+echo   dist\AutoTAM\AutoTAM.exe
 echo.
-echo   Distribute the entire dist\ARIA\ folder.
-echo   Users double-click ARIA.exe to launch.
+echo   Distribute the entire dist\AutoTAM\ folder.
+echo   Users double-click AutoTAM.exe to launch.
 echo.
 echo   NOTE: Target Windows machines must have the WebView2 Runtime
 echo   installed. It is pre-installed on Windows 10 (1803+) and

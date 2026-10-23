@@ -63,7 +63,7 @@ class ComplianceTests(unittest.TestCase):
         e = entry(family='eseries', steps=['1. Run: cluster image show', '2. b', '3. c'])
         self.assertIn('ONTAP command in an E-Series', ' '.join(pb.validate(e)))
         self.assertEqual(pb.validate(entry(family='eseries', steps=['1. Select Support > Upgrade center.', '2. b', '3. c'])), [])
-        self.assertIn('names the tool', ' '.join(pb.validate(entry(cause='ARIA found it'))))
+        self.assertIn('names the tool', ' '.join(pb.validate(entry(cause='AutoTAM found it'))))
 
 
 class GapTests(unittest.TestCase):

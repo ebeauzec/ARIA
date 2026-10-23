@@ -1,5 +1,5 @@
 #!/bin/sh
-# Everything ARIA writes (Active IQ tokens, cache, user accounts, reference data) lives on the volume at $ARIA_DATA_DIR.
+# Everything AutoTAM writes (Active IQ tokens, cache, user accounts, reference data) lives on the volume at $ARIA_DATA_DIR.
 # /app/data is a link to /var/lib/aria/data made when the image is built; if you change ARIA_DATA_DIR, mount the volume at the new path
 # and keep it a directory that contains a "data" folder.
 set -e

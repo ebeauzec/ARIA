@@ -35,18 +35,18 @@
   </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ARIA — Active IQ Risk Intelligence Advisor</title>
+  <title>AutoTAM — Active IQ Risk Intelligence Advisor</title>
   <!-- Load Inter Font from Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- CSS Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=5.6.447-1">
+  <link rel="stylesheet" href="styles.css?v=5.6.448-1">
   
   <!-- Load Chart.js locally -->
-  <script src="chart.js?v=5.6.447-1"></script>
-  <script src="pptxgen.bundle.js?v=5.6.447-1"></script>
+  <script src="chart.js?v=5.6.448-1"></script>
+  <script src="pptxgen.bundle.js?v=5.6.448-1"></script>
 <script>
   /* theme: 'dark' (default), 'light' or 'system'; applied before the page paints */
   (function () { var m = 'dark'; try { m = localStorage.getItem('aria_theme') || 'dark'; } catch (e) {}
@@ -113,7 +113,7 @@
 
       
       <div class="nav-footer">
-        <span id="navFooterToolName" style="font-weight:600;letter-spacing:0.02em;">ARIA</span>
+        <span id="navFooterToolName" style="font-weight:600;letter-spacing:0.02em;">AutoTAM</span>
         <span id="navFooterVersion" style="font-size:0.7rem;opacity:0.65;">v4.0.0</span>
       </div>
     </div>
@@ -984,7 +984,7 @@
             <textarea id="successPlanNotes" class="form-input" style="min-height:70px;"></textarea>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px;">
-            <button class="action-btn secondary" id="successPlanSyncBtn" style="display:none;" onclick="syncPlanToActiveIQ(this.dataset.id)" title="Writes ARIA's measurement to Active IQ: the plan's health, the status of each milestone and a dated progress note.">Update Active IQ from ARIA's measurement</button>
+            <button class="action-btn secondary" id="successPlanSyncBtn" style="display:none;" onclick="syncPlanToActiveIQ(this.dataset.id)" title="Writes AutoTAM's measurement to Active IQ: the plan's health, the status of each milestone and a dated progress note.">Update Active IQ from AutoTAM's measurement</button>
             <button class="action-btn secondary" id="successPlanCompleteBtn" style="display:none;" onclick="completePlanStructure(this.dataset.id)" title="Creates the milestones and actions Active IQ did not accept when the plan was created.">Complete missing items</button>
             <button class="action-btn secondary" id="successPlanDeleteBtn" style="display:none; border-color:rgba(239,68,68,0.4); color:var(--hx-ef4444);" onclick="closeSuccessPlanFromModal()">Close Plan</button>
             <div style="display:flex; gap:10px; margin-left:auto;">
@@ -1002,7 +1002,7 @@
         <div class="settings-header">
           <div>
             <h2 class="settings-title">Settings &amp; Configuration</h2>
-            <p class="settings-subtitle">Connect your Active IQ API, configure watchlists, and set how ARIA refreshes and reports.</p>
+            <p class="settings-subtitle">Connect your Active IQ API, configure watchlists, and set how AutoTAM refreshes and reports.</p>
           </div>
           <div style="display: flex; gap: 8px; align-items: center; flex-shrink: 0;">
             <button class="action-btn" onclick="manualRefresh()" style="padding: 10px 16px; font-size: 0.86rem; font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 7px; border-color: rgba(56,189,248,0.45); color: var(--hx-60a5fa); background: rgba(56,189,248,0.10);">
@@ -1315,7 +1315,7 @@
             <div id="refUpdaterQueue" style="margin-top:8px;"></div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; padding-top:8px; border-top:1px solid var(--wa-50);">
               <span style="font-weight:600;">Reference update file</span>
-              <button class="action-btn secondary" style="font-size:0.72rem; padding:4px 10px;" onclick="exportReferencePack()" id="refPackExportBtn" title="One file with everything this ARIA holds that does not come from Active IQ: enrichment results, reference tables, rules, procedures and the reference library">Export</button>
+              <button class="action-btn secondary" style="font-size:0.72rem; padding:4px 10px;" onclick="exportReferencePack()" id="refPackExportBtn" title="One file with everything this AutoTAM holds that does not come from Active IQ: enrichment results, reference tables, rules, procedures and the reference library">Export</button>
               <button class="action-btn secondary" style="font-size:0.72rem; padding:4px 10px;" onclick="document.getElementById('refPackFile').click()">Import…</button>
               <input type="file" id="refPackFile" accept=".zip" style="display:none" onchange="importReferencePack(this)">
               <span id="refPackInfo" style="color:var(--text-muted);"></span>
@@ -1726,12 +1726,12 @@
   <input type="file" id="importFileInput" style="display: none;" accept=".json" onchange="handleJSONImport(event)">
 
   <!-- Javascript File -->
-  <script src="aria-api.js?v=5.6.447-1"></script>
-  <script src="data/reference_library.js?v=5.6.447-1"></script>
-  <script src="app.js?v=5.6.447-1" onerror="alert('❌ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
-  <script src="decks.js?v=5.6.447-1"></script>
-  <script src="direct_docs.js?v=5.6.447-1"></script>
-  <script src="direct.js?v=5.6.447-1"></script>
+  <script src="aria-api.js?v=5.6.448-1"></script>
+  <script src="data/reference_library.js?v=5.6.448-1"></script>
+  <script src="app.js?v=5.6.448-1" onerror="alert('❌ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
+  <script src="decks.js?v=5.6.448-1"></script>
+  <script src="direct_docs.js?v=5.6.448-1"></script>
+  <script src="direct.js?v=5.6.448-1"></script>
   <script>
     // Verify app.js parsed OK — if APP_VERSION is undefined, the file had a parse error
     if (typeof APP_VERSION === 'undefined') {
@@ -1832,7 +1832,7 @@
       <div style="font-weight:700;font-size:0.85rem;margin-bottom:12px;color:var(--text-primary);">📊 Import Coverage Report</div>
       <div style="font-size:0.75rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">Parsed from Bundle</div>
       <div id="asupCoverageSections" style="margin-bottom:16px;"></div>
-      <div style="font-size:0.75rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">Computed by ARIA (no API needed)</div>
+      <div style="font-size:0.75rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">Computed by AutoTAM (no API needed)</div>
       <div id="asupCoverageComputed" style="margin-bottom:16px;"></div>
       <div style="font-size:0.75rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">Not Available Offline</div>
       <div id="asupCoverageUnavailable" style="margin-bottom:16px;"></div>

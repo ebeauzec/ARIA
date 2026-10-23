@@ -1,4 +1,4 @@
-# CONTEXT.md — Active IQ Reporting Tool (ARIA)
+# CONTEXT.md — Active IQ Reporting Tool (AutoTAM)
 
 > **Reconstructed**: 2026-07-28 from full codebase analysis + previous conversation artifacts.
 > **Current Version**: 5.6.340 (per `version.json`, dated 2026-10-16). Addenda run through v5.6.340; the last one is "Cluster-level reporting ... Success Plans" at the end of this file.
@@ -11,14 +11,14 @@
 
 ## 1. What This Project Is
 
-**ARIA** (*Active IQ Risk Intelligence Advisor*) is a standalone desktop application that connects to NetApp's Active IQ (AIQ) cloud platform, harvests system health and configuration data across a customer's entire storage fleet, and presents it in a rich interactive dashboard.
+**AutoTAM** (*Active IQ Risk Intelligence Advisor*) is a standalone desktop application that connects to NetApp's Active IQ (AIQ) cloud platform, harvests system health and configuration data across a customer's entire storage fleet, and presents it in a rich interactive dashboard.
 
 It is designed for **NetApp SEs, TAMs, SAMs, CSMs, and partners** who need to generate customer-facing reports (QBRs, security posture reviews, capacity plans, account handovers) without manual data gathering from the AIQ portal.
 
 ### Key Value Proposition
-Active IQ's web portal is single-system-focused. ARIA provides **fleet-wide cross-customer views**: aggregated risk registers, fleet firmware audits, hop-by-hop upgrade path calculators, per-system CVE cross-referencing, capacity runway projections, and downloadable deliverables (CSP, QBR Pack, MSP Report, Handover Brief, CLI Runbook).
+Active IQ's web portal is single-system-focused. AutoTAM provides **fleet-wide cross-customer views**: aggregated risk registers, fleet firmware audits, hop-by-hop upgrade path calculators, per-system CVE cross-referencing, capacity runway projections, and downloadable deliverables (CSP, QBR Pack, MSP Report, Handover Brief, CLI Runbook).
 
-For how ARIA actually compares to NetApp's own Digital Advisor product -- verified overlap, genuine structural
+For how AutoTAM actually compares to NetApp's own Digital Advisor product -- verified overlap, genuine structural
 edges, one previously-claimed edge that turned out to be false, and prioritized next work -- see the
 "Competitive positioning vs NetApp Digital Advisor" addendum near the end of this file.
 
@@ -61,7 +61,7 @@ edges, one previously-claimed edge that turned out to be false, and prioritized 
 - **Charting**: Chart.js (bundled as `chart.js`)
 - **Desktop Wrapper**: pywebview (WebView2 on Windows, WKWebView on macOS)
 - **Packaging**: PyInstaller (Windows `.exe`, macOS `.app`)
-- **Installer**: Custom tkinter GUI installer (`Install_ARIA.py`)
+- **Installer**: Custom tkinter GUI installer (`Install_AutoTAM.py`)
 
 ### Data Sources
 1. **AIQ GraphQL API** (`gql.aiq.netapp.com`) — Watchlists, system inventory, TAM info, cluster configs, switches, shelves, support cases
@@ -103,9 +103,9 @@ edges, one previously-claimed edge that turned out to be false, and prioritized 
 | `chart.js` | 208KB | Bundled Chart.js library |
 | `hw_docs_harvester.py` | — | Fetches NetApp's official hardware/cabling documentation per platform, writes `data/platform_hardware.json` |
 | `launcher.py` | 7.8KB | Desktop launcher (pywebview native window + embedded CORS proxy + fallback browser) |
-| `tools/asup_parser.py` | 25KB | Offline ASUP bundle parser (ONTAP, StorageGRID, E-Series) with ARIA schema normalization |
+| `tools/asup_parser.py` | 25KB | Offline ASUP bundle parser (ONTAP, StorageGRID, E-Series) with AutoTAM schema normalization |
 | `tools/reference_harvester.py` | — | Dedicated reference harvester tool for harvesting and updating offline reference libraries, data catalogs, IMT interop (20+ vendors), and EOA databases |
-| `tools/library_updater.py` | — | The reference updater: sweeps the pages the NetApp Reference Library is built from, compares each with its last read, checks new releases and ids against ARIA's own data, keeps a review queue and the status of every curated reference table; scheduled by the server (`Scheduler`), shown in Settings > Data & Sync. No AI. See docs/LIBRARY_HARVEST_ROUTINE.md |
+| `tools/library_updater.py` | — | The reference updater: sweeps the pages the NetApp Reference Library is built from, compares each with its last read, checks new releases and ids against AutoTAM's own data, keeps a review queue and the status of every curated reference table; scheduled by the server (`Scheduler`), shown in Settings > Data & Sync. No AI. See docs/LIBRARY_HARVEST_ROUTINE.md |
 
 ### Configuration & Data Files
 
@@ -115,13 +115,13 @@ edges, one previously-claimed edge that turned out to be false, and prioritized 
 | `api_queries.json` | Every Active IQ endpoint, query, mutation and fragment; the program has no query text of its own |
 | `resolution_rules.json` | Finding-resolution wording and product matching, firmware and upgrade-path known issues (a copy in `data/` overrides it) |
 | `tools/library_sources.json` | The page list of the reference updater (key pages and the library's `Source:` urls) |
-| `reference/netapp-library/` | The NetApp Reference Library as it ships with ARIA: 190 markdown digests of NetApp's public documentation, each with its source URL (README in `reference/`). Found by `library_manager.find_library` when no other library is configured or detected; refreshed by `tools/dev/sync_library.py`, never by hand |
-| `tools/dev/` | Development helpers (not part of ARIA): `bootstrap.py` (workstation check), `maintenance.py` (the automatic upkeep, run by the session-start hook), `release.py`, `patchlib.py`, `coverage.py`, `docscan.py`, `devlib.py`; see its README. How to work from a shared project folder on more than one workstation: `docs/WORKSTATIONS.md` |
+| `reference/netapp-library/` | The NetApp Reference Library as it ships with AutoTAM: 190 markdown digests of NetApp's public documentation, each with its source URL (README in `reference/`). Found by `library_manager.find_library` when no other library is configured or detected; refreshed by `tools/dev/sync_library.py`, never by hand |
+| `tools/dev/` | Development helpers (not part of AutoTAM): `bootstrap.py` (workstation check), `maintenance.py` (the automatic upkeep, run by the session-start hook), `release.py`, `patchlib.py`, `coverage.py`, `docscan.py`, `devlib.py`; see its README. How to work from a shared project folder on more than one workstation: `docs/WORKSTATIONS.md` |
 | `tools/playbook_verify.py` | Checks playbooks against NetApp's documentation (ONTAP commands against the command reference, menu paths against the cited pages) and records it in `data/playbook_verification.json`; the result is shown in the procedures' closing note, the coverage card and the page watch |
 | `tools/playbooks.py`, `tools/playbooks.json` | Remediation playbooks as data: loader, validation, the gap record (`data/playbook_gaps.json`) and the review-queue items; the shipped set. `data/playbooks_local.json` adds to it. Format and rules: `docs/PLAYBOOKS.md` |
 | `data/library_update_*.json`, `data/library_refreshed/` | Reference updater state, review queue, report and the kept copy of each page read |
 | `data/cisa_kev.json`, `data/advisory_index.json`, `data/advisory_resolutions.json` | CISA KEV catalog, NetApp's CVE-to-advisory index, and the resolution (fixed release / workaround) of each advisory |
-| `data/derived_reference.json`, `data/fleet_evidence.json`, `data/ontap_release_notes.json` | Reference tables ARIA derives itself, evidence recorded at each harvest, release highlights |
+| `data/derived_reference.json`, `data/fleet_evidence.json`, `data/ontap_release_notes.json` | Reference tables AutoTAM derives itself, evidence recorded at each harvest, release highlights |
 | `version.json` | Source of truth for version number (read it; the app, `CHANGELOG.md` and the `?v=` stamps must match) |
 | `data/platform_hardware.json` | Harvested per-platform port/slot assignments from NetApp's official docs (feeds the rear-panel documentation panel) |
 | `data/firmware_baselines.json` | Ground-truth firmware recommendations (ONTAP, SP/BMC, shelf, disk, StorageGRID, SANtricity) |
@@ -135,21 +135,21 @@ edges, one previously-claimed edge that turned out to be false, and prioritized 
 
 | File | Purpose |
 |------|---------|
-| `ARIA.spec` | PyInstaller build spec (Windows + macOS) |
+| `AutoTAM.spec` | PyInstaller build spec (Windows + macOS) |
 | `build_windows.bat` | Automated Windows build script |
 | `build_mac.sh` | Automated macOS build script |
 | `bump_version.ps1` | PowerShell SemVer version management + git tagging |
 | `Start-Dashboard.ps1` | PowerShell launcher (kills port 8080, starts server + browser) |
 | `start_dashboard.bat` | Batch file launcher (same purpose) |
-| `Install_ARIA.py` | GUI/CLI installer with shortcuts, registry entries, desktop icon |
-| `dist/ARIA/` | Pre-built Windows executable (5.1MB) |
+| `Install_AutoTAM.py` | GUI/CLI installer with shortcuts, registry entries, desktop icon |
+| `dist/AutoTAM/` | Pre-built Windows executable (5.1MB) |
 
 ### Documentation & Legal
 
 | File | Purpose |
 |------|---------|
 | `README.md` | Comprehensive user & developer manual (1,200 lines) |
-| `PLATFORM_COVERAGE.md` | What ARIA shows per platform family and what Active IQ does not provide |
+| `PLATFORM_COVERAGE.md` | What AutoTAM shows per platform family and what Active IQ does not provide |
 | `docs/DEPLOY.md` | Containers, Kubernetes, sign-in and roles |
 | `docs/DATA_SOURCES.md` | Where every piece of data comes from |
 | `docs/OFFLINE.md` | The offline / dark-site path (AutoSupport import) |
@@ -284,7 +284,7 @@ Also includes: `brace_report.txt` (JS syntax audit), `fix_guidelines.ps1` (one-o
 - **Version Intel UI** — expanded card showing KB articles with remediation steps, upgrade path advisor with direct/multi-hop badges, and best practice TR references
 
 ### Build & Distribution
-- PyInstaller single-dir EXE (Windows, working — `dist/ARIA.exe`)
+- PyInstaller single-dir EXE (Windows, working — `dist/AutoTAM.exe`)
 - Mac `.app` build script
 - GUI/CLI installer with desktop shortcuts, Start Menu entry, registry integration
 - Version bump automation with git tagging
@@ -293,7 +293,7 @@ Also includes: `brace_report.txt` (JS syntax audit), `fix_guidelines.ps1` (one-o
 ### ASUP Offline Import (v3.7.0)
 - `asup_parser.py` — Full parser for `.7z`, `.tgz`, `.zip`, `.xml`, `.gz` bundles
 - Supports ONTAP, StorageGRID, and E-Series bundle formats
-- ARIA normalized schema output with full Reference Library enrichment
+- AutoTAM normalized schema output with full Reference Library enrichment
 - Coverage report showing parsed vs. unavailable telemetry
 - `index_src.html` contains full ASUP import modal with drag-and-drop upload
 
@@ -354,7 +354,7 @@ Also includes: `brace_report.txt` (JS syntax audit), `fix_guidelines.ps1` (one-o
 | B5 | MetroCluster partner status sometimes stale | Low | Cache TTL issue |
 | B6 | ASUP upload fails for files >50MB | Low | Need chunked upload |
 | B8 | `build_mac.sh` line 22 has corrupted string | Low | Windows Store error text copy-paste artifact |
-| B9 | `ARIA.spec` macOS bundle version hardcoded to `3.0.0` | Low | Should read from `version.json` |
+| B9 | `AutoTAM.spec` macOS bundle version hardcoded to `3.0.0` | Low | Should read from `version.json` |
 | B10 | `aiq_config.json` has empty watchlistId/tamName/tamEmail fields | Low | Populated at runtime; may confuse new users |
 
 ---
@@ -428,7 +428,7 @@ The previous agent conversation (ID: `73665ae2-...`) produced these planning/rev
 1. **Sync `index.html` with `index_src.html`** — the ASUP modal DOM from `index_src.html` should be in the production file
 2. ~~**Add v3.7.0 entry to CHANGELOG.md**~~ — ✅ Done (all versions through 4.0.2 documented)
 3. ~~**Update README.md version badge**~~ — ✅ Done (badge shows 4.0.2)
-4. **Fix `ARIA.spec` macOS version** — hardcoded 3.0.0
+4. **Fix `AutoTAM.spec` macOS version** — hardcoded 3.0.0
 5. **Fix `build_mac.sh` corrupted string** on line 22
 
 ### Feature Work
@@ -563,9 +563,9 @@ Key metric calculations are implemented in `app.js` at the following locations:
 
 ## Competitive positioning vs NetApp Digital Advisor (2026-09-28)
 
-Asked to compare ARIA against NetApp's own product -- Active IQ Digital Advisor, recently renamed "Digital
+Asked to compare AutoTAM against NetApp's own product -- Active IQ Digital Advisor, recently renamed "Digital
 Advisor" and folded into BlueXP. Researched live (not from training-data memory) via NetApp's own docs/
-community pages, then cross-checked every claim against ARIA's actual code, not assumption. Recorded here so
+community pages, then cross-checked every claim against AutoTAM's actual code, not assumption. Recorded here so
 a future session doesn't have to redo the research, and so deliverable copy doesn't oversell a claim already
 found to be false.
 
@@ -575,21 +575,21 @@ handles mixed-patch-level clusters and EOL-with-grace-period targets, PDF/Excel 
 (unified ONTAP security posture across clusters/SVMs/volumes); sustainability score (power/carbon/heat,
 now on E-Series/StorageGRID too); VMware inventory (vCenter/ESXi/VMs) for interop checks; tiered feature
 depth per platform (e.g. ClusterViewer is ONTAP/CVO-only -- the same "not every platform gets equal
-treatment" pattern this session spent hours untangling in ARIA's own `_platformFamily()`).
+treatment" pattern this session spent hours untangling in AutoTAM's own `_platformFamily()`).
 Sources: [Digital Advisor features](https://docs.netapp.com/us-en/active-iq/concept_understand_activeiq_features.html),
 [What's new](https://docs.netapp.com/us-en/active-iq/reference_new_activeiq.html),
 [Upgrade Advisor](https://docs.netapp.com/us-en/active-iq/upgrade_advisor_overview.html),
 [Watchlists](https://community.netapp.com/t5/Active-IQ-and-AutoSupport-Docs-and-Resources/Active-IQ-now-has-unified-Digital-Advisor-and-Discovery-Dashboard-watchlists/ta-p/165773),
 [Sustainability/StorageGRID](https://community.netapp.com/t5/Tech-ONTAP-Blogs/The-GRID-is-coming-into-view-in-Active-IQ/ba-p/165454).
 
-**Overlap is wider than ARIA's own code comments claim credit for.** Checked each area against the actual
+**Overlap is wider than AutoTAM's own code comments claim credit for.** Checked each area against the actual
 codebase: watchlist-scoped fleet views, upgrade planning with CLI steps, firmware currency (SP/MB/DQP/Shelf/
 Drive composite), security/CVE posture (Security Posture Brief), sustainability score, VMware inventory
 (`vcenters`, harvested and surfaced), and tiered multi-vendor coverage (E-Series/StorageGRID/HCI) are all
-real parity, not ARIA-only. Before claiming any of these as a differentiator in a pitch or deliverable copy,
+real parity, not AutoTAM-only. Before claiming any of these as a differentiator in a pitch or deliverable copy,
 assume parity, not an edge, unless a specific depth difference is verified (see below).
 
-**One claim corrected**: sustainability was wrongly listed as an ARIA strength in the first pass of this
+**One claim corrected**: sustainability was wrongly listed as an AutoTAM strength in the first pass of this
 analysis. Checked `computeHonestSustainabilityScore()` (`app.js` ~24528) -- it's a pass-through of Active
 IQ's own `sustainabilityScorePercentage` field, not an independent carbon/power model. This is parity at
 best (possibly sub-parity vs Digital Advisor's own native UI polish around the same number), not an edge.
@@ -608,15 +608,15 @@ Don't repeat this claim.
    in one customer's scope shows which other managed customers are also exposed, in the Security Advisories
    tab and two deliverables) are both direct, now-shipped manifestations of this edge -- not just the
    underlying capability, but features a TAM/MSP can actually open and use.
-2. **Physical rear-panel diagrams.** Digital Advisor shows telemetry, not a chassis. ARIA's rear-panel
+2. **Physical rear-panel diagrams.** Digital Advisor shows telemetry, not a chassis. AutoTAM's rear-panel
    program (the majority of this session's earlier work) draws the actual physical layout -- real port
    roles, cabling legend, LIF-to-physical-port mapping. Nothing in Active IQ's own UI does this. Hardest to
    replicate, highest-value edge.
 3. **Offline/dark-site path.** Digital Advisor is SaaS-only -- a customer that won't send AutoSupport to
    NetApp's cloud cannot use it at all. `asup_parser` (see architecture diagram, section 2) ingests raw ASUP
-   bundles locally, no cloud dependency. Real structural gap in Digital Advisor that ARIA already closes, but
+   bundles locally, no cloud dependency. Real structural gap in Digital Advisor that AutoTAM already closes, but
    currently reads as an internal fallback rather than a marketed capability.
-4. **TAM-authored, branded deliverables.** Digital Advisor exports fixed-format PDF/Excel. ARIA generates 15
+4. **TAM-authored, branded deliverables.** Digital Advisor exports fixed-format PDF/Excel. AutoTAM generates 15
    narrative, editable deliverables (QBR pack, handover brief, as-built doc, CLI runbook) as structured
    `.docx`/`.md`/`.txt` in the TAM's own voice.
 5. **CISA KEV-first CVE triage.** `_check_acknowledged_risks_vs_kev` cross-references NetApp's own advisory
@@ -679,7 +679,7 @@ verified results:**
   a `Set`, lists them in the "Running" column, and proceeds to recommend one common target regardless. Both
   match Digital Advisor's stated behavior (don't block on mixed patch levels within a major release) without
   any change needed. No equivalent of Digital Advisor's explicit "9-month EOL grace period" rule was found or
-  added -- ARIA already treats past-end-of-limited-support as an urgency signal (`_unsupported()`'s
+  added -- AutoTAM already treats past-end-of-limited-support as an urgency signal (`_unsupported()`'s
   `pastLimited` check) rather than a hard block, which has the same practical effect, but this wasn't verified
   against a specific 9-month boundary since Active IQ doesn't expose one to check against.
 
@@ -697,9 +697,9 @@ v5.6.151.
   cached (`_trendCache`/`_trendInFlight` Maps), fetched on first use per scope, returns `undefined` (not yet
   loaded, render nothing) rather than blocking or fabricating -- the section simply appears on the next
   re-render once cached, the same degrade-honestly pattern used for `state.imt_interop`.
-  **Two corrections, same day, after the first version shipped**: (1) user asked "how does ARIA know when I
+  **Two corrections, same day, after the first version shipped**: (1) user asked "how does AutoTAM know when I
   had my last meeting with a customer?" -- the original heading ("Since Last Sync"/"Since Last Check-In"/
-  "Since Last Review") implied ARIA tracks actual TAM-customer engagements. It doesn't -- there is no
+  "Since Last Review") implied AutoTAM tracks actual TAM-customer engagements. It doesn't -- there is no
   calendar, CRM, or meeting-log integration anywhere in this tool, only harvest-sync history. (2) User then
   asked to replace the single ambiguous window with explicit 30/60/90-day deltas. Rather than just rename
   the heading, replaced the whole design: `_dfTrendWindows(customerName)` fetches the widest (90-day) series
@@ -719,7 +719,7 @@ v5.6.151.
   sanitized documents. Same fix applied to `README.md`'s Digital Advisor comparison table (row was titled
   "What changed since I last engaged this customer" -- renamed to "Historical risk/case trend", now describes
   the 30/60/90-day design with an explicit "not a meeting or CRM log" note).
-- **Separately, same day**: user asked whether ARIA works while their own machine is offline (distinct from
+- **Separately, same day**: user asked whether AutoTAM works while their own machine is offline (distinct from
   the dark-site/ASUP-import capability, which is about the *customer's* storage system not phoning home to
   NetApp). Answer, confirmed against the architecture: yes, once at least one sync has completed. `server.py`
   runs entirely locally (SQLite + local JSON reference files); the dashboard, all 21 Action Planner sections,
@@ -762,7 +762,7 @@ v5.6.151.
   Proposals, F Sales Refresh & Renewal Proposals, G Risk & Remediation Brief, H Security Posture Brief, I
   Sustainability & ESG Report, J TAM Success & Posture Plan, K TAM QBR Pack, L MSP Service Delivery Report, M
   Account Handover Brief, N Customer Value Report, O Customer Health & Lifecycle Report. As-Built Document
-  untouched this pass -- already ARIA's strongest edge (rear-panel diagrams), no gap found there. Sustainability
+  untouched this pass -- already AutoTAM's strongest edge (rear-panel diagrams), no gap found there. Sustainability
   (I) deliberately left alone -- still a pass-through of Active IQ's own score, not something to fake a
   differentiator on top of.
 
@@ -926,11 +926,11 @@ shape changes; write JS edit scripts with the Write tool, not heredocs (escape m
 ## Settings tabs, exe sign-in, saved secrets (v5.6.267)
 
 - Settings is seven tabbed panes (`settingsPane-*`, `settingsShowPane()`, CSS `.settings-tabbar/.settings-grid` in styles.css): Connection, Data & Sync, Policies & Reports, Fleet, StoragePerf (`#settingsPerfHost` is filled by JS), Access, Advanced. The Access pane (Users & Access) is always shown; it holds the sign-in switch (`/api/auth/mode`, stored in `aria_settings.json`, applies at the next start; `ARIA_AUTH` in the environment wins).
-- The desktop program (`launcher.py`) now runs the real server (`server.main(block=False)`), so the exe has sync, cache, reports and optional sign-in. Data lives next to the exe, or in %LOCALAPPDATA%\ARIA when that is read-only (`ARIA_DATA_DIR` overrides); `ARIA.exe --sign-in` / `--no-sign-in` / `--add-user ...`. The port probe must not use SO_REUSEADDR on Windows (two programs would share a port).
+- The desktop program (`launcher.py`) now runs the real server (`server.main(block=False)`), so the exe has sync, cache, reports and optional sign-in. Data lives next to the exe, or in %LOCALAPPDATA%\ARIA when that is read-only (`ARIA_DATA_DIR` overrides); `AutoTAM.exe --sign-in` / `--no-sign-in` / `--add-user ...`. The port probe must not use SO_REUSEADDR on Windows (two programs would share a port).
 - Keys and tokens in Settings (`_SECRET_FIELDS` at the end of app.js) save when the field is left, show "Saved on the server" after a reload (the server only returns has-flags), and can be cleared (`clear: [...]` in `POST /api/config`).
 - The server sends `Cache-Control: no-cache` for the program's own files, so a browser never keeps an old style sheet or script.
 
-- **Deliverable formatting audit:** paste `tools/audit_formatting.js` into the browser console of a running ARIA and run `await ariaAudit.run()`. Fixed in this pass (`_dxParse` and the generators): pipe-joined prose lists, a run of `- Label: value | Label: value` lines is one table, text above a rule no longer becomes a heading, `[n] [SEV]` items are one level under their heading, no heading over an empty section. Very long paragraphs (hundreds of system names) are normal for the largest accounts.
+- **Deliverable formatting audit:** paste `tools/audit_formatting.js` into the browser console of a running AutoTAM and run `await ariaAudit.run()`. Fixed in this pass (`_dxParse` and the generators): pipe-joined prose lists, a run of `- Label: value | Label: value` lines is one table, text above a rule no longer becomes a heading, `[n] [SEV]` items are one level under their heading, no heading over an empty section. Very long paragraphs (hundreds of system names) are normal for the largest accounts.
 
 ## More Active IQ data (v5.6.268)
 
@@ -975,7 +975,7 @@ Data provenance rule (5.6.282): nothing is shown as a finding unless Active IQ r
 
 Read `CHANGELOG.md` for each release; this is the map of what changed in how the code is organised.
 
-**Findings and upgrade targets (5.6.276-291).** One upgrade target per system (`_sysFixTarget`), on the release line the system runs; a P-release on that line is the default fix; Active IQ's cross-line recommendation is shown as an option. Findings Active IQ still reports although the installed release contains the fix are one *check in Active IQ* action (`riskResolution(...).cleared`). Findings ARIA made up from its own reference library are no longer listed (5.6.281): a finding exists only if Active IQ raised it or a NetApp advisory confirms it. NetApp's complete advisory index (about 4,500 advisories, CVE to advisory) is downloaded daily and refreshed only where NetApp's own last-updated date changed. MFG_TEST units are excluded. Word tables: SLA matrix, SVM/LIF summary, recommendation scores.
+**Findings and upgrade targets (5.6.276-291).** One upgrade target per system (`_sysFixTarget`), on the release line the system runs; a P-release on that line is the default fix; Active IQ's cross-line recommendation is shown as an option. Findings Active IQ still reports although the installed release contains the fix are one *check in Active IQ* action (`riskResolution(...).cleared`). Findings AutoTAM made up from its own reference library are no longer listed (5.6.281): a finding exists only if Active IQ raised it or a NetApp advisory confirms it. NetApp's complete advisory index (about 4,500 advisories, CVE to advisory) is downloaded daily and refreshed only where NetApp's own last-updated date changed. MFG_TEST units are excluded. Word tables: SLA matrix, SVM/LIF summary, recommendation scores.
 
 **Reference data without AI (5.6.292-306).** `tools/derived_reference.py`, `eoa_list.py`, `ontap_release_notes.py`, `netapp_docs_versions.py` compute the reference tables from NetApp's public pages and the fleet; `data/reference_library.js` is optional and the scanners' data is applied over it. The harvest keeps a previous result when a new one lost 10% or more of customers/sites; `/api/harvest` is built once per cache version and gzip-compressed; cache metadata is its own table (`harvest_cache_meta`). Token cleaning (newline, quotes, `Bearer `), a 401/407 through a proxy is retried without the proxy (5.6.309), and an account whose harvest fails is flagged in Settings until one succeeds.
 
@@ -985,17 +985,17 @@ Read `CHANGELOG.md` for each release; this is the map of what changed in how the
 
 **Interface (5.6.310-329).** *What changed* card (`/api/history/changes`; daily snapshots now record risk ids, SP/BMC version and watchlists), Success Plan outcomes, light/dark theme (`applyTheme`, `setTheme`; every chart is recoloured on change), sidebar counts that say what they count (open risks, open cases only).
 
-**Fix that NetApp publishes only for Support-account holders (owner, 2026-10-22).** A finding whose fix NetApp publishes only for customers with a Support account gets, in its procedure and in the general plan, the line "Official NetApp fix (log in with your NetApp Support account to read it): <link>", the link being the one Active IQ gives with the finding (`_signInFixSteps`, `_GATED_FIX_RX` in app.js); `_dfCompliance` keeps that line in the documents, and nothing else from those areas is copied, quoted or stored in ARIA's files.
+**Fix that NetApp publishes only for Support-account holders (owner, 2026-10-22).** A finding whose fix NetApp publishes only for customers with a Support account gets, in its procedure and in the general plan, the line "Official NetApp fix (log in with your NetApp Support account to read it): <link>", the link being the one Active IQ gives with the finding (`_signInFixSteps`, `_GATED_FIX_RX` in app.js); `_dfCompliance` keeps that line in the documents, and nothing else from those areas is copied, quoted or stored in AutoTAM's files.
 
-**Direct collection (5.6.445).** Pure Storage and NetApp systems read through their own APIs, additive and off until a system is added: `tools/pure_client.py` (the request loop: time limits, retries, error classes, TLS modes with certificate pinning), `tools/direct_rest.py` (basic and bearer clients), collectors `direct_pure.py`, `direct_ontap.py`, `direct_santricity.py`, `direct_storagegrid.py` (each fail-soft per endpoint and defensive per field, and each derives findings with the command that shows them), `direct_collect.py` (parallel, bounded per site, one result per source), `direct_store.py` (sources, credentials in their own file, results and a daily summary in `aiq_cache.db` tables `direct_*`), `direct_api.py` (the `/api/direct/*` routes, the schedule, settings) with `handle_direct` in server.py (admin only), and `direct.js` (the Settings pane). The data is not yet merged into ARIA's fleet or documents (a later step); tests use the simulated systems in `tools/dev/direct_sim.py`, and `tools/dev/baseline.py` captures every deliverable from the demo data so a change can be compared against it (rule: do not break what is in place). `docs/DIRECT_COLLECTION.md` has the set-up and the assumptions.
+**Direct collection (5.6.445).** Pure Storage and NetApp systems read through their own APIs, additive and off until a system is added: `tools/pure_client.py` (the request loop: time limits, retries, error classes, TLS modes with certificate pinning), `tools/direct_rest.py` (basic and bearer clients), collectors `direct_pure.py`, `direct_ontap.py`, `direct_santricity.py`, `direct_storagegrid.py` (each fail-soft per endpoint and defensive per field, and each derives findings with the command that shows them), `direct_collect.py` (parallel, bounded per site, one result per source), `direct_store.py` (sources, credentials in their own file, results and a daily summary in `aiq_cache.db` tables `direct_*`), `direct_api.py` (the `/api/direct/*` routes, the schedule, settings) with `handle_direct` in server.py (admin only), and `direct.js` (the Settings pane). The data is not yet merged into AutoTAM's fleet or documents (a later step); tests use the simulated systems in `tools/dev/direct_sim.py`, and `tools/dev/baseline.py` captures every deliverable from the demo data so a change can be compared against it (rule: do not break what is in place). `docs/DIRECT_COLLECTION.md` has the set-up and the assumptions.
 
 **Capacity runway (5.6.426-430).** `projections.daysToLimit` is null, with `_usedAboveUsable` set, when a unit's used capacity is above its usable capacity and Active IQ reports no utilization (the used figure then includes an object-store tier): every consumer reads null as "no runway figure", never 0 days. The fleet runway card and the forecast chart's ceiling use only the units with measured history that can be compared (`aggHistCmp`); the Capacity Breakdown bar follows used / usable. The change scorecard (`_DF_SCORE_MEASURES`, `_get_fleet_trend` in server.py) counts ransomware protection and lapsed contracts once per cluster, grid or array, and has one ransomware row (on, of the systems that report it); risks stay per node record, as its note says.
 
-**Known data quirk: used capacity above usable (decision 2026-10-21: keep Active IQ's numbers).** On some systems (Cloud Volumes ONTAP with an object-store tier, and some AFF clusters) the per-node `clusterPhysicalUsedTB` Active IQ returns is several times the node's raw capacity, so Used TB and Used / usable in the Capacity Breakdown come out at 200% to 1,200%. It does not reconcile with Active IQ's own `clusterCapacityUtilPct` (about 74% on such a node, which times the usable capacity gives roughly a seventh of the used figure) and it looks like a before-efficiency or tiered figure; what it measures is not confirmed. ARIA adds the nodes' figures up as reported and shows them unchanged, marked with an asterisk; only the *derived* displays were changed to stay sane: the utilization bar shows Active IQ's figure (or nothing) when used is above usable, the runway uses usable x Active IQ's utilization when Active IQ reports one (and is *Not available* otherwise, never 0 days), and the fleet runway card leaves such units out. **If we later decide to show used as usable x Active IQ's utilization in the table and totals** (it would reconcile with the runway and with Active IQ's percentage), do it in `renderNodeBreakdownTable` and the fleet capacity summary together, label the derived rows, and keep the raw figure available, since it may be real information about the data stored.
+**Known data quirk: used capacity above usable (decision 2026-10-21: keep Active IQ's numbers).** On some systems (Cloud Volumes ONTAP with an object-store tier, and some AFF clusters) the per-node `clusterPhysicalUsedTB` Active IQ returns is several times the node's raw capacity, so Used TB and Used / usable in the Capacity Breakdown come out at 200% to 1,200%. It does not reconcile with Active IQ's own `clusterCapacityUtilPct` (about 74% on such a node, which times the usable capacity gives roughly a seventh of the used figure) and it looks like a before-efficiency or tiered figure; what it measures is not confirmed. AutoTAM adds the nodes' figures up as reported and shows them unchanged, marked with an asterisk; only the *derived* displays were changed to stay sane: the utilization bar shows Active IQ's figure (or nothing) when used is above usable, the runway uses usable x Active IQ's utilization when Active IQ reports one (and is *Not available* otherwise, never 0 days), and the fleet runway card leaves such units out. **If we later decide to show used as usable x Active IQ's utilization in the table and totals** (it would reconcile with the runway and with Active IQ's percentage), do it in `renderNodeBreakdownTable` and the fleet capacity summary together, label the derived rows, and keep the raw figure available, since it may be real information about the data stored.
 
 **Cluster, grid and array as the unit of reporting (5.6.330-337).** `_unitOf(system)` returns {key, name, kind} for an ONTAP cluster, a StorageGRID grid or an E-Series array; `getClusters`, `_uN` (noun: cluster, grid, array), `_dfLbl`, `_dfNodeTag`, `_dfUnitInputs`, `_dfUnitReps`, `_dfScopeCountText` carry it into the Overview, Technical Audit, the system picker, the sidebar and every document; a risk on only some nodes is *node-specific*. Scopes `CLUSTER:` and `GRID:` are selectable on Support & Ops and Customer Success. Capacity: raw capacity is the sum of the node figures (checked against Active IQ's cluster total; a per-pair rule tried in 5.6.334 was wrong and reverted in 5.6.335); `_fmtCap` shows TB below 1,000 and PB above, everywhere; the runway sort compares days. SnapMirror health (`_snapMirrorHealth`, `renderSnapMirrorCard`): the API has only `snapMirrorRelationships.totalCount`, so health comes from the findings Active IQ raises.
 
-**Configuration review and unowned drives in the documents (5.6.342).** `_dfAppendUnowned(doc, systems, kind)` and `_dfAppendCfg(doc, systems, kind)` append a section (Markdown or plain text, detected from the document) to the documents that carry findings; kinds `brief`, `full`, `ticket` (unowned only) and `cli`; both are applied in `compileExtendedDeliverables` just before the KB enrichment is injected, and the customer report is post-processed on the returned object. `_cfgReview(systems)` runs `_CFG_CHECKS` over `getClusters`: `src:'aiq'` checks match Active IQ findings by regex (unsupported slot, shelf cabling, takeover, auto giveback, cluster LIF/port, intercluster LIF, SP not configured, SMTP, unowned drives); `src:'aria'` checks compare reported inventory (`platformExtras.adapters` of the two nodes of a same-model pair, `networkPorts` per broadcast domain without VLAN and node-management ports, `asupTransport`). Rule: ARIA does not judge a slot against `platform_hardware.json` (NetApp's slot rules differ by platform; the documented roles of a slot are evidence text, not a whitelist). `renderCfgReviewCard` draws the Overview card (`overviewCfgCard`).
+**Configuration review and unowned drives in the documents (5.6.342).** `_dfAppendUnowned(doc, systems, kind)` and `_dfAppendCfg(doc, systems, kind)` append a section (Markdown or plain text, detected from the document) to the documents that carry findings; kinds `brief`, `full`, `ticket` (unowned only) and `cli`; both are applied in `compileExtendedDeliverables` just before the KB enrichment is injected, and the customer report is post-processed on the returned object. `_cfgReview(systems)` runs `_CFG_CHECKS` over `getClusters`: `src:'aiq'` checks match Active IQ findings by regex (unsupported slot, shelf cabling, takeover, auto giveback, cluster LIF/port, intercluster LIF, SP not configured, SMTP, unowned drives); `src:'aria'` checks compare reported inventory (`platformExtras.adapters` of the two nodes of a same-model pair, `networkPorts` per broadcast domain without VLAN and node-management ports, `asupTransport`). Rule: AutoTAM does not judge a slot against `platform_hardware.json` (NetApp's slot rules differ by platform; the documented roles of a slot are evidence text, not a whitelist). `renderCfgReviewCard` draws the Overview card (`overviewCfgCard`).
 
 **Playbooks as data (5.6.353).** `tools/playbooks.py` loads `tools/playbooks.json` + `data/playbooks_local.json` (approved entries only), `app.js` `_dataPlaybook` applies them before the procedures written in code (`_ensureDataPlaybooks` fetches `/api/library/playbooks` before the first harvest is enriched), `reportPlaybookGaps` posts what had no procedure to `/api/library/playbooks/gaps`, `loadPlaybookCoverage` draws the Settings card. Six code procedures were moved; the rest remain in `_remedPlaybook`. Shipped data lives in `tools/` because `data/*` is git-ignored.
 
@@ -1015,7 +1015,7 @@ Read `CHANGELOG.md` for each release; this is the map of what changed in how the
 - Model: `_spComposePlan(s, over)` returns the complete plan: name, title, tier (ESSENTIAL | ELITE), stage, status, health, objectives (the template's outcome plus a sustain objective), summary, `challengesText` (summary / what Active IQ shows / why it matters / goals / success measures / scope / assumptions / governance, capped near 9,000 characters with the complete scope list moved to the notes), `metrics` (the Active IQ `SuccessMetric` enum), `measures` (baseline, interim, target, dates, how measured), five milestones (scope and baseline, halfway, target, verify, sustain) each with actions sorted by due date, stakeholders and the NetApp team (`_spPeople`), notes and `listText`. Per-template objective, value statement, target rule, horizon and measure text are in `SP_SPEC`; a target is a plain rule stated in the plan.
 - Write: `_spPushPlan` calls `CreateCSP`, then `CreateCSPMilestone` for each milestone, then `CreateCSPAction` for each action (`accountPlanObjectiveId` is the milestone id; `objective` must equal one of the plan's objective names). Fallbacks: if Active IQ rejects objectives the plan is retried with `["Other"]` plus `objectiveOther`; if it rejects the text a shorter text is sent and the scope list goes to the notes; items still refused are returned in `failed` and listed, and `completePlanStructure` creates them later. The mutations are in `api_queries.json` (`CreateCSP`, `CreateCSPMilestone`, `CreateCSPAction`, `UpdateCSP`, `UpdateCSPMilestone`, `UpdateCSPAction`, `CloseCSP`).
 - Local record: `_spSpecRecord` stores milestone ids, due dates, completion rules, action ids/owners/status, objective, target and `lastValue` in `success_plan_progress.spec_json` through `POST /api/plan-progress` (the server keeps the previous spec if a save omits it). Plans created before 5.6.339 have no spec.
-- Progress: `computePlanOutcome` re-measures; `_spPlanSyncPlan` decides each milestone/action status by its rule and the plan health from progress against elapsed time (a RED plan stays RED until it improves); `_spApplySync` writes `UpdateCSP` (health and a dated note), `UpdateCSPMilestone` and `UpdateCSPAction`; `syncPlanToActiveIQ` is the confirmed, manual route; `autoSyncSuccessPlans` runs 4 seconds after each completed `loadProductionData` for every ACTIVE plan with a spec and writes only when the measure, a status or the health changed. Switch: localStorage `aria_plan_autosync` (checkbox `successAutoSyncToggle` on the Success Plans tab, status line `successAutoSyncStatus`). It runs only while ARIA is open in a browser.
+- Progress: `computePlanOutcome` re-measures; `_spPlanSyncPlan` decides each milestone/action status by its rule and the plan health from progress against elapsed time (a RED plan stays RED until it improves); `_spApplySync` writes `UpdateCSP` (health and a dated note), `UpdateCSPMilestone` and `UpdateCSPAction`; `syncPlanToActiveIQ` is the confirmed, manual route; `autoSyncSuccessPlans` runs 4 seconds after each completed `loadProductionData` for every ACTIVE plan with a spec and writes only when the measure, a status or the health changed. Switch: localStorage `aria_plan_autosync` (checkbox `successAutoSyncToggle` on the Success Plans tab, status line `successAutoSyncStatus`). It runs only while AutoTAM is open in a browser.
 - Manual plans: the modal (`successPlanModal`) has title, challenges and goals, stakeholders (name, e-mail, role), and on create: template, summary, objectives, metrics, measures, milestones/actions (`Name | date | status`, then `- Action | owner | date | status`) and the NetApp team; `_spReadManualForm` validates (at least one metric; every stakeholder needs an e-mail) and the create goes through `_spPushPlan`. Manual plans have no measure spec, so they are not auto-updated. Editing can change title, challenges and goals, stakeholders, name, status, stage, health and owner; objectives, metrics and template are create-only because Active IQ's update input has no such fields.
 - Verification method: stub `_callAIQMutation` in a browser (Playwright), capture every payload, and validate it against the live input-type definitions of Active IQ's schema (introspection dump). All 17 reachable templates pass (323 create payloads and the three update shapes). **Not yet exercised against a live account**: Active IQ's objective picklist is unknown (hence the *Other* fallback) and the live write test needs a token that can write plans.
 

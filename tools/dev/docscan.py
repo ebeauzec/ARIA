@@ -44,7 +44,7 @@ DELIVERABLES = ['TICKET', 'IMPLEMENTATION', 'CONFIGURATION_REVIEW', 'EMAIL', 'SO
 STEPS = [(f"downloadDeliverable('{t}')", 'md', t) for t in DELIVERABLES] + [(f"downloadDeliverable('{t}')", 'docx', t + ' (word)') for t in ('EMAIL', 'SECURITY_BRIEF', 'IMPLEMENTATION')] \
     + [(f'downloadPlanSection({i})', 'md', f'tab {i}') for i in (1, 2, 3, 5, 6, 7, 8, 12, 29)] + [(f'downloadPlanSectionWord({i})', 'docx', f'tab {i} (word)') for i in (1, 6, 7, 29)]
 
-BRAND = re.compile(r'ARIA|AIQ Advisor|\bthis tool\b|\bthe tool\b')
+BRAND = re.compile(r'AutoTAM|AIQ Advisor|\bthis tool\b|\bthe tool\b')
 CODES = re.compile(r'(?<![\w(-])((?:AFF|ASA)-[A-Z]?\d+\w*|FDvM\d+|CDvM\d+)(?![\w-])')
 LEAK = re.compile(r'\$\{|\bundefined\b|\bNaN\b|\[object')
 

@@ -1,5 +1,5 @@
 """
-Hardware documentation harvester for ARIA.
+Hardware documentation harvester for AutoTAM.
 
 Pulls the current slot / port / module facts for every NetApp platform from NetApp's official
 documentation source (the NetAppDocs AsciiDoc that publishes docs.netapp.com/us-en/ontap-systems)
@@ -20,7 +20,7 @@ OUT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'pla
 REPO = 'NetAppDocs/ontap-systems'
 RAW = 'https://raw.githubusercontent.com/%s/main/' % REPO
 SITE = 'https://docs.netapp.com/us-en/ontap-systems/'
-UA = 'ARIA-hardware-docs-harvester (+local desktop tool)'
+UA = 'AutoTAM-hardware-docs-harvester (+local desktop tool)'
 
 # documentation directory -> model names it covers
 PLATFORMS = {

@@ -1,7 +1,7 @@
 # Direct collection
 
-ARIA can read storage systems directly through their own management APIs, beside what Active IQ reports. It is **off until a system is added**, read-only, and
-changes nothing that ARIA already does. It works where there is no Active IQ and no internet.
+AutoTAM can read storage systems directly through their own management APIs, beside what Active IQ reports. It is **off until a system is added**, read-only, and
+changes nothing that AutoTAM already does. It works where there is no Active IQ and no internet.
 
 | Type | Interface | Port | What is read |
 |---|---|---|---|
@@ -20,7 +20,7 @@ E-Series and StorageGRID capacity and health, performance) and lets a finding be
 Settings → **Direct collection** (administrators only).
 
 1. **Credentials.** One credential can be shared by many systems (a read-only account per customer or site), or each system can have its own. A Pure Storage
-   credential is an API token; the NetApp types use a user name and password. Secrets are kept on the ARIA server (`direct_credentials.json`, git-ignored,
+   credential is an API token; the NetApp types use a user name and password. Secrets are kept on the AutoTAM server (`direct_credentials.json`, git-ignored,
    owner-only where the system allows it), never in the browser, never in the database, never in a CSV, and they are not shown again after saving.
 2. **Systems.** Add them one by one, or import a CSV with the columns `label, vendor, host, port, customer, site, credential, tls, pin, ca_file, enabled, tags, notes`
    (`vendor` is `pure`, `ontap`, `santricity` or `storagegrid`; only `host` and `vendor` are required). A bad row is reported and skipped, the rest are applied.
@@ -53,7 +53,7 @@ open the system in the table to see *Not available from this system*, and `tools
 The collectors are tested against simulated systems (`tools/dev/direct_sim.py`), so the behaviour (pagination, retries, session renewal, rate limits, partial answers,
 timeouts, wrong credentials) is tested; the exact field names are not tested against real hardware until the first real run.
 
-Pure1 needs the `cryptography` package (it signs the JWT with RS256; the Docker image and the desktop build include it) and an API application in Pure1 (Administration, API Registration): its application id, an unencrypted RSA private key in PEM form and optionally its key id are the credential. Pure1 is read from where ARIA runs, so it needs internet access; on-prem arrays do not. The Pure1 metric names are from Pure's reference and unverified on a real account: a metric that is not offered is left out and listed under *Not available*. Daily history (runway) is kept per source, so Pure1 arrays have none until per-array history is added.
+Pure1 needs the `cryptography` package (it signs the JWT with RS256; the Docker image and the desktop build include it) and an API application in Pure1 (Administration, API Registration): its application id, an unencrypted RSA private key in PEM form and optionally its key id are the credential. Pure1 is read from where AutoTAM runs, so it needs internet access; on-prem arrays do not. The Pure1 metric names are from Pure's reference and unverified on a real account: a metric that is not offered is left out and listed under *Not available*. Daily history (runway) is kept per source, so Pure1 arrays have none until per-array history is added.
 
 Not covered: OAuth for on-prem Pure Storage, StorageGRID single sign-on, the SANtricity Web Services *Proxy* (many arrays behind one address).
 
@@ -65,7 +65,7 @@ up the others, a result is saved per system whatever happened, and a daily summa
 ## Safety
 
 Every call is a GET (the only POST is StorageGRID's sign-in). The web API is for administrators only; viewers are refused. No route returns a secret.
-The collection code is in separate modules that nothing else loads until a system is added; with no system configured the rest of ARIA is exactly as it was.
+The collection code is in separate modules that nothing else loads until a system is added; with no system configured the rest of AutoTAM is exactly as it was.
 
 ## Files
 

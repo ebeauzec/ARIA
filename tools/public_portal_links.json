@@ -1,5 +1,5 @@
 {
- "note": "Addresses on NetApp's support portal that NetApp's own public documentation (docs.netapp.com, kb.netapp.com) publishes. Only these may appear in ARIA (tools/guard_compliance.py). Each entry names the public pages that carry it. Re-check with python tools/dev/verify_portal_links.py; find new ones with --discover.",
+ "note": "Addresses on NetApp's support portal that NetApp's own public documentation (docs.netapp.com, kb.netapp.com) publishes. Only these may appear in AutoTAM (tools/guard_compliance.py). Each entry names the public pages that carry it. Re-check with python tools/dev/verify_portal_links.py; find new ones with --discover.",
  "links": [
   {
    "url": "http://mysupport.netapp.com/NOW/download/tools/tape_config",

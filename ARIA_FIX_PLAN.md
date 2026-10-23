@@ -2,7 +2,7 @@
 > is superseded by `CHANGELOG.md` (release history) and `CONTEXT.md` (current architecture). It is kept only as a record; do not treat the "uncommitted" and
 > "mid-session conflict" remarks below as current state.
 
-# ARIA Fix Plan — Round 3: enrichment optimizations implemented
+# AutoTAM Fix Plan — Round 3: enrichment optimizations implemented
 
 Rounds 1 (contract-null cascade, asup_parser, mock badge, sustainabilityScore/
 osVersions/recommendations wiring) and 2 (native `Risk.cves` wiring) are done —

@@ -34,7 +34,7 @@
     .\bump_version.ps1 minor "Add What's New startup modal"
 
     # Breaking release:
-    .\bump_version.ps1 major "Rename to ARIA, overhaul API layer"
+    .\bump_version.ps1 major "Rename to AutoTAM, overhaul API layer"
 #>
 
 param(

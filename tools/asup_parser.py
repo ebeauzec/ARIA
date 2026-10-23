@@ -1,8 +1,8 @@
 """
-asup_parser.py - ARIA AutoSupport Bundle Import Parser
+asup_parser.py - AutoTAM AutoSupport Bundle Import Parser
 =======================================================
 Parses NetApp AutoSupport (ASUP) bundles in any format (7z, tgz, zip, xml.gz, xml)
-into ARIA normalized system schema for offline use when Active IQ is unreachable.
+into AutoTAM normalized system schema for offline use when Active IQ is unreachable.
 """
 
 import io
@@ -34,7 +34,7 @@ _AGGR_INFO_STEMS      = {"aggr-info", "aggr_info"}
 _SHELF_XML_STEMS      = {"storage-shelf", "storage_shelf"}
 _SHELF_TXT_STEMS      = {"storage-shelf", "storage_shelf"}  # same file can carry both the XML ROWs and the text blocks
 
-# Structured licenses.xml <package> name -> the canonical label ARIA/AIQ use
+# Structured licenses.xml <package> name -> the canonical label AutoTAM/AIQ use
 # elsewhere for the same feature (matches Active IQ's licenses.package values
 # where they overlap, so the UI doesn't need two naming schemes).
 _LICENSE_PACKAGE_NAMES = {
@@ -364,7 +364,7 @@ def _parse_sas_host_adapters(b):
     catches them — confirmed against a real customer bundle where a platform's
     static port-count catalog entry (2 ports) was wrong versus the real ASUP
     (4 real SAS Host Adapters). Returns a list of {"name", "status"} ("up"/
-    "down") or None. This does not attempt per-node attribution (ARIA's
+    "down") or None. This does not attempt per-node attribution (AutoTAM's
     schema is cluster/system-level, not the multi-node text-block model
     NetAppModeler's UI needs) -- every adapter found in the dump is returned.
     """
@@ -514,7 +514,7 @@ def _build_system_dict(cluster, sysconfig, aggrs, df_info, snapmirrors,
         "snapMirrorRelationships":snapmirrors or [],
         "asupStatus":"enabled" if asup.get("enabled") else ("disabled" if asup_info else None),
         "asupTransport":asup.get("transport") or None,"asupOnDemand":asup.get("onDemand") or None,
-        "latestAsupDate":asup.get("lastSent") or now[:10],"latestAsupSubject":"ARIA Offline Import",
+        "latestAsupDate":asup.get("lastSent") or now[:10],"latestAsupSubject":"AutoTAM Offline Import",
         "latestAsupType":"manual","latestAsupIsManual":True,"latestAsupId":"","asupHistory":[],"asupByType":[],
         "isARPEnabled":None,"isMetroCluster":None,"isAllFlashOptimized":None,"isFlexPod":None,"autoUpdateEnabled":None,
         "contractActive":None,"contractEndDate":None,"contractHWEndDate":None,"contractSWEndDate":None,
@@ -559,7 +559,7 @@ def _build_coverage(cluster, sysconfig, aggrs, df_info, snapmirrors,
     ]
     computed=[
         {"label":"CVE / Security Advisory Matching","note":"Matched from OS version by Reference Library"},
-        {"label":"Upgrade Path Calculation","note":"Computed from OS version by ARIA engine"},
+        {"label":"Upgrade Path Calculation","note":"Computed from OS version by AutoTAM engine"},
         {"label":"EOA / Hardware Detection","note":"Computed from platform by Reference Library"},
         {"label":"TAM/MSP 15-Point Readiness","note":"Partial; AIQ-dependent checks show N/A"},
     ]

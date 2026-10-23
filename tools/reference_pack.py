@@ -1,7 +1,7 @@
 """
-reference_pack.py - export ARIA's reference and enrichment data as one file, and import such a file on another ARIA.
+reference_pack.py - export AutoTAM's reference and enrichment data as one file, and import such a file on another AutoTAM.
 
-A pack is a zip with a manifest.json (format, date, ARIA version, and the path, size and SHA-256 of every file) and the files themselves under their own
+A pack is a zip with a manifest.json (format, date, AutoTAM version, and the path, size and SHA-256 of every file) and the files themselves under their own
 relative paths. It holds everything this installation knows that does not come from Active IQ: the results of the enrichment sources (security advisories and their
 resolutions, CISA known exploited vulnerabilities, the knowledge base, version catalogue, end-of-availability and platform hardware data, release notes), the
 curated reference tables (firmware baselines, interoperability, derived reference), the matching rules, the remediation procedures with their verification
@@ -167,9 +167,9 @@ def _read(zip_bytes):
     try:
         man = json.loads(z.read('manifest.json').decode('utf-8'))
     except Exception:
-        raise PackError('This is not an ARIA reference pack (no manifest)')
+        raise PackError('This is not an AutoTAM reference pack (no manifest)')
     if man.get('kind') != KIND or man.get('format') != FORMAT:
-        raise PackError('This is not an ARIA reference pack of a format this ARIA understands')
+        raise PackError('This is not an AutoTAM reference pack of a format this AutoTAM understands')
     entries = man.get('files')
     if not isinstance(entries, list) or not entries:
         raise PackError('The pack lists no files')
@@ -274,7 +274,7 @@ def apply(base_dir, zip_bytes, force=False):
 def main(argv):
     base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if len(argv) >= 1 and argv[0] == 'export':
-        out = argv[1] if len(argv) > 1 else 'ARIA-reference-update-%s.zip' % time.strftime('%Y-%m-%d')
+        out = argv[1] if len(argv) > 1 else 'AutoTAM-reference-update-%s.zip' % time.strftime('%Y-%m-%d')
         try:
             data = build(base)
         except PackError as e:

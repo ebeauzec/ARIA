@@ -1,4 +1,4 @@
-/* ARIA direct collection: the Settings page for reading Pure Storage arrays and NetApp systems through their own APIs.
+/* AutoTAM direct collection: the Settings page for reading Pure Storage arrays and NetApp systems through their own APIs.
  *
  * Self-contained and additive: it adds one Settings pane ("Direct collection") and talks only to /api/direct/*. It changes nothing else in the page, and it
  * does nothing until the pane is opened. Administrators only (the server refuses everyone else). Secrets go in through the credential form and are never
@@ -72,9 +72,9 @@
     r.appendChild(reportsBox(c));
     r.appendChild(el('div', { style: 'font-size:0.7rem;color:var(--text-muted);margin-top:12px;line-height:1.5;', html:
       'Every call is read-only. Use an account that can only read: for Pure Storage an API token of a read-only user; for ONTAP a user with a read-only REST role; for StorageGRID a group with view permissions; for E-Series a monitor account. ' +
-      'Secrets are kept on the ARIA server, never in the browser and never in git, and are not shown again after they are saved. Last runs: ' + ((s.runs || []).map(x => esc(x.started_at.slice(0, 16).replace('T', ' ')) + ' (' + x.reached + ' of ' + x.total + ')').join(', ') || 'none') + '.' }));
+      'Secrets are kept on the AutoTAM server, never in the browser and never in git, and are not shown again after they are saved. Last runs: ' + ((s.runs || []).map(x => esc(x.started_at.slice(0, 16).replace('T', ' ')) + ' (' + x.reached + ' of ' + x.total + ')').join(', ') || 'none') + '.' }));
   }
-  // Reports written from what was read (direct_docs.js): same Word pipeline as every other ARIA document, in each platform's own terms.
+  // Reports written from what was read (direct_docs.js): same Word pipeline as every other AutoTAM document, in each platform's own terms.
   function reportsBox(c) {
     const kinds = (window.DirectDocs && window.DirectDocs.kinds) || [];
     const box = el('details', { style: 'margin-top:12px;font-size:0.78rem;' }, [el('summary', { text: 'Reports from direct collection', style: 'cursor:pointer;color:var(--accent-cyan);' })]);
@@ -124,25 +124,25 @@
 
   function sourceForm(e) {
     const f = {}, nc = {}; const names = ((state.status && state.status.credentials) || []).map(c => c.name);
-    const field = (key, label, node, hint) => el('label', { style: 'font-size:0.72rem;color:var(--text-secondary);display:flex;flex-direction:column;gap:2px;min-width:150px;flex:1;' }, [label, node, hint ? el('span', { style: 'color:var(--text-muted);font-size:0.65rem;', text: hint }) : '']);
+    const field = (key, label, node, hint, extra) => el('label', { style: 'font-size:0.72rem;color:var(--text-secondary);display:flex;flex-direction:column;gap:2px;min-width:150px;flex:1;' + (extra || '') }, [label, node, hint ? el('span', { style: 'color:var(--text-muted);font-size:0.65rem;', text: hint }) : '']);
     const text = (key, ph) => (f[key] = el('input', { type: 'text', value: e[key] == null ? '' : e[key], placeholder: ph || '' }));
     const sel = (key, opts) => (f[key] = el('select', {}, opts.map(([v, t]) => el('option', { value: v, text: t, selected: String(e[key]) === String(v) }))));
     const form = el('div', { style: 'border:1px solid var(--border-color);border-radius:8px;padding:12px;margin-bottom:12px;' }, [
       el('div', { style: 'font-weight:700;margin-bottom:8px;', text: e.id ? 'Edit system' : 'Add a system' }),
       el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;' }, [
-        field('vendor', 'Type', sel('vendor', Object.entries(VENDORS))), field('host', 'Address (name or IP)', text('host', 'fa01.example.com')), field('port', 'Port', text('port', 'default')),
+        field('vendor', 'Type', sel('vendor', Object.entries(VENDORS)), '', 'min-width:300px;flex:2;'), field('host', 'Address (name or IP)', text('host', 'fa01.example.com')), field('port', 'Port', text('port', 'default')),
         field('label', 'Label', text('label', 'optional')), field('customer', 'Customer', text('customer')), field('site', 'Site', text('site')),
         field('credential', 'Credential', sel('credential', [['', '(none yet)']].concat(names.map(n => [n, n])))), field('tls', 'Certificate', sel('tls', [['verify', 'Verify (trusted CA)'], ['pin', 'Pin its fingerprint'], ['insecure', 'Do not check (not recommended)']])),
         field('pin', 'Fingerprint (SHA-256)', text('pin', 'leave empty to learn on the first test'), 'Used when the certificate is pinned.'), field('ca_file', 'CA file on the server', text('ca_file'), 'For a private certificate authority.')]),
       el('div', { style: 'margin-top:10px;padding-top:8px;border-top:1px solid var(--wa-50);' }, [
-        el('div', { style: 'font-size:0.72rem;color:var(--text-secondary);margin-bottom:6px;', text: e.id ? 'Sign-in: leave empty to keep the credential above, or enter a new one here.' : 'Sign-in for this system (or pick a saved credential above). It is stored on the ARIA server and is not shown again.' }),
+        el('div', { style: 'font-size:0.72rem;color:var(--text-secondary);margin-bottom:6px;', text: e.id ? 'Sign-in: leave empty to keep the credential above, or enter a new one here.' : 'Sign-in for this system (or pick a saved credential above). It is stored on the AutoTAM server and is not shown again.' }),
         el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;' }, [
-          field('', 'API token (Pure Storage)', (nc.tok = el('input', { type: 'password', autocomplete: 'off', placeholder: 'read-only user token' }))),
-          field('', 'User name (NetApp)', (nc.usr = el('input', { type: 'text', autocomplete: 'off', placeholder: 'read-only account' }))),
-          field('', 'Password (NetApp)', (nc.pw = el('input', { type: 'password', autocomplete: 'new-password' }))),
-          field('', 'Pure1 application id', (nc.app = el('input', { type: 'text', autocomplete: 'off', placeholder: 'pure1:apikey:...' }))),
-          field('', 'Pure1 key id (optional)', (nc.kid = el('input', { type: 'text', autocomplete: 'off' }))),
-          field('', 'Pure1 private key (PEM)', (nc.pem = el('textarea', { rows: '3', autocomplete: 'off', placeholder: 'paste the PEM private key here', style: 'font-family:monospace;font-size:0.65rem;' })), 'Unencrypted RSA key of a Pure1 API application. Leave the address empty to use the Pure1 service.')])]),
+          (nc.fTok = field('', 'API token (Pure Storage)', (nc.tok = el('input', { type: 'password', autocomplete: 'off', placeholder: 'read-only user token' })))),
+          (nc.fUsr = field('', 'User name (NetApp)', (nc.usr = el('input', { type: 'text', autocomplete: 'off', placeholder: 'read-only account' })))),
+          (nc.fPw = field('', 'Password (NetApp)', (nc.pw = el('input', { type: 'password', autocomplete: 'new-password' })))),
+          (nc.fApp = field('', 'Pure1 application id', (nc.app = el('input', { type: 'text', autocomplete: 'off', placeholder: 'pure1:apikey:...' })))),
+          (nc.fKid = field('', 'Pure1 key id (optional)', (nc.kid = el('input', { type: 'text', autocomplete: 'off' })))),
+          (nc.fPem = field('', 'Pure1 private key (PEM)', (nc.pem = el('textarea', { rows: '3', autocomplete: 'off', placeholder: 'paste the PEM private key here', style: 'font-family:monospace;font-size:0.65rem;' })), 'Unencrypted RSA key of a Pure1 API application. Leave the address empty to use the Pure1 service.'))])]),
       el('div', { style: 'display:flex;gap:8px;margin-top:10px;align-items:center;' }, [
         el('label', { style: 'font-size:0.75rem;display:flex;gap:6px;align-items:center;' }, [(f.enabled = el('input', { type: 'checkbox', checked: e.enabled !== 0 })), 'Enabled']),
         btn('Save', async () => {
@@ -168,6 +168,13 @@
           const added = ((state.status && state.status.sources) || []).find(x => (!body.host || x.host === body.host) && x.vendor === body.vendor && (!body.port || String(x.port) === String(body.port)));
           if (added && body.enabled) testOne(added.id);
         }), btn('Cancel', () => { state.edit = null; render(); }, 'secondary')])]);
+    const syncSignin = () => {
+      const v = f.vendor.value, show = (n, on) => { n.style.display = on ? 'flex' : 'none'; };
+      show(nc.fTok, v === 'pure'); show(nc.fUsr, v === 'ontap' || v === 'santricity' || v === 'storagegrid'); show(nc.fPw, v === 'ontap' || v === 'santricity' || v === 'storagegrid');
+      show(nc.fApp, v === 'pure1'); show(nc.fKid, v === 'pure1'); show(nc.fPem, v === 'pure1');
+      f.host.parentNode.firstChild.textContent = v === 'pure1' ? 'Address (empty = Pure1 service)' : 'Address (name or IP)';
+    };
+    f.vendor.addEventListener('change', syncSignin); syncSignin();
     return form;
   }
 

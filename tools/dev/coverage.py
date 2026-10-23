@@ -56,7 +56,7 @@ def main():
         with sync_playwright() as p:
             b, pg = devlib.open_fleet(p)
             if a.cmd == 'record':
-                # what ARIA does by itself 6 s after a load: put the procedures on late findings, count what is covered and post the gaps to the server
+                # what AutoTAM does by itself 6 s after a load: put the procedures on late findings, count what is covered and post the gaps to the server
                 pg.evaluate("applyPlaybooksToFleet(); reportPlaybookGaps();")
                 pg.wait_for_timeout(4000)
                 st = pg.evaluate("fetch('/api/library/playbooks/status').then(r => r.json())")

@@ -1,12 +1,12 @@
 """
-ARIA sign-in and access control for team (container / Kubernetes) deployments.
+AutoTAM sign-in and access control for team (container / Kubernetes) deployments.
 
 Modes, chosen with the ARIA_AUTH environment variable:
 
   none    No sign-in. Only for a single user on this machine (the server then only binds to a loopback address).
-  local   ARIA's own accounts: a login page, passwords stored as scrypt hashes in aria_users.json, signed session cookies.
-  header  A reverse proxy in front of ARIA (oauth2-proxy, an ingress with OIDC/SAML, Azure App Proxy ...) signs people in and passes the
-          user name in a header (default X-Forwarded-User). ARIA then only decides the role. Only use it when ARIA cannot be reached except
+  local   AutoTAM's own accounts: a login page, passwords stored as scrypt hashes in aria_users.json, signed session cookies.
+  header  A reverse proxy in front of AutoTAM (oauth2-proxy, an ingress with OIDC/SAML, Azure App Proxy ...) signs people in and passes the
+          user name in a header (default X-Forwarded-User). AutoTAM then only decides the role. Only use it when AutoTAM cannot be reached except
           through that proxy (a NetworkPolicy, or ARIA_TRUSTED_PROXIES).
 
 Roles:
@@ -352,7 +352,7 @@ class Auth:
 
 
 LOGIN_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sign in - ARIA</title>
+<title>Sign in - AutoTAM</title>
 <style>
 :root{--bg:#0f1626;--card:#16203a;--text:#e6ebf5;--muted:#8a96b0;--accent:#38bdf8;--err:#f87171}
 @media (prefers-color-scheme: light){:root{--bg:#f3f5fa;--card:#fff;--text:#1a2238;--muted:#5d6a86;--accent:#0369a1;--err:#b91c1c}}
@@ -364,7 +364,7 @@ input{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:6px;border
 button{margin-top:20px;width:100%;padding:10px;border:0;border-radius:6px;background:var(--accent);color:#04121f;font-weight:600;font-size:1rem;cursor:pointer}
 .err{color:var(--err);font-size:.85rem;margin-top:12px;min-height:1.2em}
 </style></head><body>
-<form method="post" action="/login" id="f"><h1>ARIA</h1><p>Active IQ Risk Intelligence Advisor</p>
+<form method="post" action="/login" id="f"><h1>AutoTAM</h1><p>Active IQ Risk Intelligence Advisor</p>
 <input type="hidden" name="next" value="__NEXT__">
 <label for="u">User name</label><input id="u" name="username" autocomplete="username" autofocus required>
 <label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required>
@@ -372,7 +372,7 @@ button{margin-top:20px;width:100%;padding:10px;border:0;border-radius:6px;backgr
 
 
 CHANGE_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Choose a new password - ARIA</title>
+<title>Choose a new password - AutoTAM</title>
 <style>
 :root{--bg:#0f1626;--card:#16203a;--text:#e6ebf5;--muted:#8a96b0;--accent:#38bdf8;--err:#f87171}
 @media (prefers-color-scheme: light){:root{--bg:#f3f5fa;--card:#fff;--text:#1a2238;--muted:#5d6a86;--accent:#0369a1;--err:#b91c1c}}
@@ -384,7 +384,7 @@ input{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:6px;border
 button{margin-top:20px;width:100%;padding:10px;border:0;border-radius:6px;background:var(--accent);color:#04121f;font-weight:600;font-size:1rem;cursor:pointer}
 .err{color:var(--err);font-size:.85rem;margin-top:12px;min-height:1.2em}
 </style></head><body>
-<form id="f"><h1>Choose a new password</h1><p>__WHO__ must set a new password before using ARIA. At least 10 characters, different from the current one.</p>
+<form id="f"><h1>Choose a new password</h1><p>__WHO__ must set a new password before using AutoTAM. At least 10 characters, different from the current one.</p>
 <label for="o">Current password</label><input id="o" type="password" autocomplete="current-password" required>
 <label for="n">New password</label><input id="n" type="password" autocomplete="new-password" minlength="10" required>
 <label for="c">New password again</label><input id="c" type="password" autocomplete="new-password" minlength="10" required>

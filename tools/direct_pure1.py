@@ -1,8 +1,8 @@
 """Pure1 (Pure Storage's cloud service) as a direct source: one source is the Pure1 account, and it returns the facts of every array Pure1 manages.
 
-Sign-in is OAuth 2.0 token exchange: ARIA signs a short-lived JWT (RS256) with the private key of a Pure1 API application, trades it at
+Sign-in is OAuth 2.0 token exchange: AutoTAM signs a short-lived JWT (RS256) with the private key of a Pure1 API application, trades it at
 POST /oauth2/1.0/token for an access token, then reads with 'Authorization: Bearer <token>'. The credential is {app_id, private_key (PEM), key_id (optional)}.
-Signing needs the `cryptography` package; when it is not installed the source says so (no other part of ARIA needs it).
+Signing needs the `cryptography` package; when it is not installed the source says so (no other part of AutoTAM needs it).
 
 Read-only, fail-soft per endpoint, defensive per field, like the other collectors. The field and metric names follow Pure's published REST 1.x
 reference as far as it could be read; the first run on a real account shows what to correct (endpoint_errors names every endpoint that did not answer).

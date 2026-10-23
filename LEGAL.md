@@ -1,7 +1,7 @@
 # Legal Notice & Intellectual Property Declaration
 
 > This document accompanies the [LICENSE](LICENSE) file and provides the full
-> legal and intellectual property context for **ARIA** (Active IQ Risk
+> legal and intellectual property context for **AutoTAM** (Active IQ Risk
 > Intelligence Advisor, formerly named the NetApp Active IQ Advisor Dashboard).
 > Both documents together constitute the complete terms governing this
 > Software.
@@ -193,4 +193,4 @@ output.
 
 ## Data policy
 
-ARIA is distributed as source code only. Data obtained from NetApp, Active IQ or other third-party sources is retrieved by each user, with their own credentials, onto their own machine, and is stored locally (git-ignored `data/` folder and local cache). It is not redistributed with the Software and must not be committed to the repository. ARIA is an independent tool and is not affiliated with, endorsed by or sponsored by NetApp, Inc.; NetApp and Active IQ are trademarks of NetApp, Inc.
+AutoTAM is distributed as source code only. Data obtained from NetApp, Active IQ or other third-party sources is retrieved by each user, with their own credentials, onto their own machine, and is stored locally (git-ignored `data/` folder and local cache). It is not redistributed with the Software and must not be committed to the repository. AutoTAM is an independent tool and is not affiliated with, endorsed by or sponsored by NetApp, Inc.; NetApp and Active IQ are trademarks of NetApp, Inc.

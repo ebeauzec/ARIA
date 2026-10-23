@@ -1,4 +1,4 @@
-"""The web API of ARIA's direct collection, as plain functions so the server needs only a few lines to expose it (and tests need no server).
+"""The web API of AutoTAM's direct collection, as plain functions so the server needs only a few lines to expose it (and tests need no server).
 
     handle(ctx, method, route, query, body) -> (status, object)      or (status, ("text/csv", text)) for the CSV export
 

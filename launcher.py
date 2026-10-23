@@ -1,28 +1,33 @@
 """
-ARIA - Desktop Launcher
+AutoTAM - Desktop Launcher
 =======================
-Runs the ARIA server (the same code as server.py: Active IQ sync, cache, reports, optional sign-in) in a background thread and opens the
+Runs the AutoTAM server (the same code as server.py: Active IQ sync, cache, reports, optional sign-in) in a background thread and opens the
 dashboard in a native window (WebView2 on Windows, WKWebView on macOS). No browser and no Python installation are needed when it is
 distributed as a PyInstaller bundle.
 
-Where ARIA keeps its settings, Active IQ tokens, cache and user accounts: the folder that contains the program (ARIA.exe), or, when that folder
-cannot be written to, %LOCALAPPDATA%\\ARIA. Set ARIA_DATA_DIR to choose another folder.
+Where AutoTAM keeps its settings, Active IQ tokens, cache and user accounts: the folder that contains the program (AutoTAM.exe), or, when that folder
+cannot be written to, %LOCALAPPDATA%\\AutoTAM (or %LOCALAPPDATA%\\ARIA when an earlier install kept it there). Set ARIA_DATA_DIR to choose another folder.
 
 Sign-in (off by default for a single user on one machine):
-  ARIA.exe --sign-in        turn sign-in on (stored; applies from the next start)
-  ARIA.exe --no-sign-in     turn it off again
+  AutoTAM.exe --sign-in        turn sign-in on (stored; applies from the next start)
+  AutoTAM.exe --no-sign-in     turn it off again
   or use Settings > Access in the program, or set ARIA_AUTH=local in the environment.
-User accounts: ARIA.exe --add-user NAME --role viewer | --set-password NAME | --remove-user NAME | --list-users
+User accounts: AutoTAM.exe --add-user NAME --role viewer | --set-password NAME | --remove-user NAME | --list-users
 
 Run directly:  python launcher.py        Build Windows: build_windows.bat        Build macOS: ./build_mac.sh
 """
 import os
+# AUTOTAM_* environment variables are accepted as well as the ARIA_* names every earlier install uses; the old names win when both are set
+for _k, _v in list(os.environ.items()):
+    if _k.startswith('AUTOTAM_'):
+        os.environ.setdefault('ARIA_' + _k[8:], _v)
+
 import socket
 import sys
 import time
 from pathlib import Path
 
-APP_NAME = "ARIA — Active IQ Risk Intelligence Advisor"
+APP_NAME = "AutoTAM — Active IQ Risk Intelligence Advisor"
 APP_PORT = int(os.environ.get("ARIA_PORT") or 8080)
 
 if getattr(sys, "frozen", False):
@@ -51,7 +56,9 @@ def _data_dir():
         return BASE_DIR
     if _writable(EXE_DIR):
         return EXE_DIR
-    return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "ARIA"
+    base = Path(os.environ.get("LOCALAPPDATA") or Path.home())
+    old = base / "ARIA"      # the folder the program had before it was renamed: an existing install keeps its data there
+    return old if old.is_dir() and not (base / "AutoTAM").is_dir() else base / "AutoTAM"
 
 
 DATA_DIR = _data_dir()
@@ -97,7 +104,7 @@ def main():
     port = _find_free_port(APP_PORT)
     srv = aria_server.main(block=False, port=port)
     if srv is None or not _wait_for_server(port):
-        sys.exit(f"ERROR: the ARIA server did not start on port {port}.")
+        sys.exit(f"ERROR: the AutoTAM server did not start on port {port}.")
     url = f"http://127.0.0.1:{port}/"
     try:
         import webview
@@ -109,7 +116,7 @@ def main():
             webview.start(debug=False)
     except ImportError:
         import webbrowser
-        print(f"\n[ARIA] pywebview not found. Opening the browser: {url}\nInstall it with:  pip install pywebview\n")
+        print(f"\n[AutoTAM] pywebview not found. Opening the browser: {url}\nInstall it with:  pip install pywebview\n")
         webbrowser.open(url)
         try:
             input("Press Enter to stop the server...\n")

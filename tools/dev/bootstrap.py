@@ -1,4 +1,4 @@
-"""Check a workstation before working on ARIA from the shared folder, and say what is left to do. Run it first on every machine and every time you sit down:
+"""Check a workstation before working on AutoTAM from the shared folder, and say what is left to do. Run it first on every machine and every time you sit down:
 
     python tools/dev/bootstrap.py            report
     python tools/dev/bootstrap.py --fix      also set the things that are safe to set (the git hooks path)
@@ -34,7 +34,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--fix', action='store_true')
     a = ap.parse_args()
-    print(f'ARIA folder: {ROOT}\n')
+    print(f'AutoTAM folder: {ROOT}\n')
 
     # tools
     py = sys.version_info

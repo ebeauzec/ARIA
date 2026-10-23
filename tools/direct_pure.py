@@ -1,11 +1,11 @@
-"""Collect one Pure Storage array (FlashArray or FlashBlade) through its REST 2.x API and reduce it to the facts ARIA uses.
+"""Collect one Pure Storage array (FlashArray or FlashBlade) through its REST 2.x API and reduce it to the facts AutoTAM uses.
 
 collect(source, credential, **opts) never raises: it returns {"ok", "partial", "error", "payload", ...}. A missing endpoint (an older Purity), a refused read or
 a field that is not there is recorded in payload["endpoint_errors"] / left empty, and the rest of the array is still collected, so one gap does not hide a
 whole array. Every field is read defensively: the shapes follow Pure's published REST 2.x documentation as far as it could be read, and a field that was not
 confirmed is read with a fallback and listed in FIELD_NOTES, so the first run on a real array shows what to correct (see diagnose()).
 
-Capacity is kept in TB as ARIA keeps it for NetApp (binary terabytes: bytes / 1024^4).
+Capacity is kept in TB as AutoTAM keeps it for NetApp (binary terabytes: bytes / 1024^4).
 """
 import time
 from datetime import datetime, timezone
@@ -173,7 +173,7 @@ def normalise(raw, kind, version, now_ms=None):
 
 
 def derive_findings(ident, cap, perf, health, alerts, prot, sec, inv):
-    """Things worth a person's attention that follow directly from what the array reported. No threshold is invented beyond the ones NetApp-side ARIA already uses (80 and 90% capacity)."""
+    """Things worth a person's attention that follow directly from what the array reported. No threshold is invented beyond the ones NetApp-side AutoTAM already uses (80 and 90% capacity)."""
     f = []
 
     def add(fid, sev, title, detail, evidence=None):

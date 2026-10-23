@@ -1,7 +1,7 @@
-"""Where ARIA keeps the systems it collects from directly (Pure Storage arrays, and NetApp ONTAP, E-Series and StorageGRID systems), the credentials used,
+"""Where AutoTAM keeps the systems it collects from directly (Pure Storage arrays, and NetApp ONTAP, E-Series and StorageGRID systems), the credentials used,
 and what each collection returned.
 
-Nothing here changes what ARIA already does: the tables are created on first use and nothing reads them unless a source is configured.
+Nothing here changes what AutoTAM already does: the tables are created on first use and nothing reads them unless a source is configured.
 
   * sources      one row per system: vendor, address, customer, site, how to trust its certificate, which credential to use
   * credentials  kept in their own file (direct_credentials.json, git-ignored, owner-only where the system allows it), never in the database, never

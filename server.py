@@ -19,6 +19,12 @@ Endpoints:
   POST /api/app/update       — git pull
 """
 
+# AUTOTAM_* environment variables are accepted as well as the ARIA_* names every earlier install uses; the old names win when both are set
+import os as _os_env
+for _k, _v in list(_os_env.environ.items()):
+    if _k.startswith('AUTOTAM_'):
+        _os_env.environ.setdefault('ARIA_' + _k[8:], _v)
+
 import http.server
 import urllib.request
 import urllib.error
@@ -1161,7 +1167,7 @@ def _doctor_run(test_tokens=False):
         ver = json.loads((SCRIPT_DIR / "version.json").read_text(encoding="utf-8")).get("version", "?")
     except Exception:
         ver = "?"
-    add("version", "info", "ARIA version", f"{ver}; Python {sys.version.split()[0]}; {sys.platform}")
+    add("version", "info", "AutoTAM version", f"{ver}; Python {sys.version.split()[0]}; {sys.platform}")
 
     accounts = _get_accounts()
     if not accounts:
@@ -1184,8 +1190,8 @@ def _doctor_run(test_tokens=False):
     if os.environ.get("ARIA_NO_PROXY"):
         add("proxy", "info", "Proxy", "ARIA_NO_PROXY is set: every connection is made directly.")
     elif px:
-        add("proxy", "info" if not _proxy_bypass else "warn", "Proxy", "System proxy in use: " + ", ".join(f"{k} {_mask(v)}" for k, v in px.items() if k in ("http", "https")) + ("; ARIA found that the proxy answered 401/407 and now connects directly." if _proxy_bypass else ""),
-            "If Active IQ requests fail with 401 or 407 through this proxy, ARIA retries once without it. Set ARIA_NO_PROXY=1 to skip the proxy from the start." if not _proxy_bypass else "")
+        add("proxy", "info" if not _proxy_bypass else "warn", "Proxy", "System proxy in use: " + ", ".join(f"{k} {_mask(v)}" for k, v in px.items() if k in ("http", "https")) + ("; AutoTAM found that the proxy answered 401/407 and now connects directly." if _proxy_bypass else ""),
+            "If Active IQ requests fail with 401 or 407 through this proxy, AutoTAM retries once without it. Set ARIA_NO_PROXY=1 to skip the proxy from the start." if not _proxy_bypass else "")
     else:
         add("proxy", "info", "Proxy", "No system proxy detected.")
 
@@ -1314,7 +1320,7 @@ def _ack_run(body):
     just = str(body.get("justification") or "OTHER").upper() if flag else "OTHER"
     comments = str(body.get("comments") or "").strip()[:500]
     if not flag and not comments:
-        comments = "Acknowledgement withdrawn from ARIA"
+        comments = "Acknowledgement withdrawn from AutoTAM"
     dry = bool(body.get("dryRun"))
     if not risk_id or not risk_id.replace("-", "").replace("_", "").isalnum():
         return {"ok": False, "error": "riskId is required"}
@@ -1337,7 +1343,7 @@ def _ack_run(body):
         expiry = d.strftime("%Y-%m-%dT%H:%M:%SZ")
     accounts = {a["id"]: a for a in _get_accounts()}
     cfg = _load_config()
-    who = (cfg.get("tamEmail") or cfg.get("tamName") or "ARIA").strip() or "ARIA"
+    who = (cfg.get("tamEmail") or cfg.get("tamName") or "AutoTAM").strip() or "AutoTAM"
     db = _init_db()
     try:
         _ack_log_table(db)
@@ -1684,7 +1690,7 @@ def _maybe_send_webhook_alert(db, result, account_label):
         if not should_alert:
             return
 
-        lines = [f"ARIA Alert: {account_label}"]
+        lines = [f"AutoTAM Alert: {account_label}"]
         if critical_delta is not None and critical_delta > 0:
             lines.append(f"Critical risks increased by {critical_delta} (was {prev_critical}, now {today_critical}).")
         else:
@@ -8931,10 +8937,10 @@ class EnrichmentScheduler:
 
 
 def _reference_overlay_js():
-    """The reference tables ARIA keeps current itself, as a script that runs AFTER data/reference_library.js and wins over it.
+    """The reference tables AutoTAM keeps current itself, as a script that runs AFTER data/reference_library.js and wins over it.
     A machine with no hand-compiled file (a fresh install) therefore still gets the release list, end-of-availability dates, interoperability
-    versions, switch firmware baselines and ONTAP release highlights from ARIA's own scanners, and a stale hand-compiled value is
-    replaced by the live one. Curated tables ARIA cannot derive (platform replacements, upgrade caveats, best practices) stay in the file."""
+    versions, switch firmware baselines and ONTAP release highlights from AutoTAM's own scanners, and a stale hand-compiled value is
+    replaced by the live one. Curated tables AutoTAM cannot derive (platform replacements, upgrade caveats, best practices) stay in the file."""
     d = SCRIPT_DIR / 'data'
     def load(name):
         try:
@@ -9255,7 +9261,7 @@ def _search_nvd_for_version(version, cpe_product_keyword, nvd_api_key=None):
 
 
 def _search_netapp_bugs_online(version, product_keyword):
-    """Not used: ARIA does not query that bug search."""
+    """Not used: AutoTAM does not query that bug search."""
     return []
 
 
@@ -9965,7 +9971,7 @@ def _host_allowed(host):
     return name in _LOCAL_HOSTS or name in _ALLOWED_HOSTS or '*' in _ALLOWED_HOSTS
 
 def _request_is_local(headers):
-    """The request is for a host name ARIA serves (this machine, or the names in ARIA_ALLOWED_HOSTS) and, when it carries an
+    """The request is for a host name AutoTAM serves (this machine, or the names in ARIA_ALLOWED_HOSTS) and, when it carries an
     Origin, the page that sent it came from that same host. Keeps other web sites (cross-origin requests, DNS rebinding) out."""
     host = (headers.get('Host') or '').strip().lower()
     if not _host_allowed(host):
@@ -10078,7 +10084,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self._send_json(400, {'error': 'mode must be local or none'})
             return
         if new == 'none' and BIND_ADDRESS not in ('127.0.0.1', 'localhost', '::1') and os.environ.get('ARIA_INSECURE_NO_AUTH') != '1':
-            self._send_json(409, {'error': 'Sign-in cannot be switched off while ARIA listens on a network address.'})
+            self._send_json(409, {'error': 'Sign-in cannot be switched off while AutoTAM listens on a network address.'})
             return
         aria_auth.save_auth_setting(DATA_ROOT, new)
         print(f"  [AUTH] sign-in {'switched on' if new == 'local' else 'switched off'} for the next start by {user['name']}", flush=True)
@@ -10155,7 +10161,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             if html_nav and AUTH.mode == 'local':
                 self._send_bytes(303, b'', extra=[('Location', '/login?next=' + urllib.parse.quote(self.path, safe=''))])
             elif html_nav:
-                self._send_bytes(403, b'Not signed in. Open ARIA through the single sign-on address.')
+                self._send_bytes(403, b'Not signed in. Open AutoTAM through the single sign-on address.')
             else:
                 self._send_json(401, {'error': 'Not signed in'})
             return False
@@ -10239,7 +10245,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_header('Expires', '0')
         elif not has_cc:
             # Files of the program itself are re-checked on every load (a cheap 304 when unchanged), so a browser never keeps showing an old
-            # style sheet or script after ARIA has been updated.
+            # style sheet or script after AutoTAM has been updated.
             self.send_header('Cache-Control', 'no-cache')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('X-Frame-Options', 'SAMEORIGIN')
@@ -10332,7 +10338,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         elif self.path.startswith('/api/'):
             self.handle_proxy('GET')
         elif self.path.split('?', 1)[0] == '/data/reference_library.js':
-            # The hand-compiled file is built on one machine and is not part of the repository; ARIA's own scanner data is applied over it
+            # The hand-compiled file is built on one machine and is not part of the repository; AutoTAM's own scanner data is applied over it
             # (or over an empty table on a fresh install), so no machine depends on that file for what the scanners already keep current.
             _f = SCRIPT_DIR / 'data' / 'reference_library.js'
             try:
@@ -10964,7 +10970,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self._json_response(500, {"ok": False, "error": str(e)})
 
     def handle_risk_ack_log(self):
-        """GET /api/risk/ack-log: what has been acknowledged or withdrawn from ARIA, newest first."""
+        """GET /api/risk/ack-log: what has been acknowledged or withdrawn from AutoTAM, newest first."""
         try:
             db = _init_db()
             try:
@@ -11524,7 +11530,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             elif method == 'GET' and route == '/api/library/doc':
                 root = _lm.find_library(cfg).get('path')
                 _dpath = (q.get('path') or [''])[0]
-                if _dpath.startswith('refreshed/'):   # a copy ARIA's reference updater made itself
+                if _dpath.startswith('refreshed/'):   # a copy AutoTAM's reference updater made itself
                     text = _lm.read_doc(str(SCRIPT_DIR / 'data' / 'library_refreshed'), _dpath[len('refreshed/'):])
                 else:
                     text = _lm.read_doc(root, _dpath) if root else None
@@ -11607,7 +11613,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     data = _rp.build(str(SCRIPT_DIR))
                 except _rp.PackError as e:
                     self._send_json(409, {'error': str(e)}); return
-                self._send_bytes(200, data, 'application/zip', [('Content-Disposition', 'attachment; filename="ARIA-reference-update-%s.zip"' % time.strftime('%Y-%m-%d'))])
+                self._send_bytes(200, data, 'application/zip', [('Content-Disposition', 'attachment; filename="AutoTAM-reference-update-%s.zip"' % time.strftime('%Y-%m-%d'))])
             elif method == 'POST' and route == '/api/library/pack/import':
                 if (getattr(self, '_user', None) or {}).get('role') != 'admin':
                     self._send_json(403, {'error': 'Administrators only'}); return
@@ -11720,7 +11726,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self._json_response(400, {"ok": False, "error": "No webhook URL configured or provided"})
                 return
             payload = {
-                "text": "ARIA test notification -- if you're seeing this, your webhook is configured correctly.",
+                "text": "AutoTAM test notification -- if you're seeing this, your webhook is configured correctly.",
                 "test": True,
                 "timestamp": datetime.now(timezone.utc).isoformat(),
             }
@@ -11968,7 +11974,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         GET    /api/perf/sources | /api/perf/latest | /api/perf/snapshots[?customer=]
         POST   /api/perf/sources | /api/perf/test | /api/perf/pull | /api/perf/import
         DELETE /api/perf/sources?id= | /api/perf/snapshots?id=
-        Read-only towards StoragePerf and Active IQ; only ARIA's own SQLite tables are written."""
+        Read-only towards StoragePerf and Active IQ; only AutoTAM's own SQLite tables are written."""
         from urllib.parse import urlparse, parse_qs
         try:
             parsed = urlparse(self.path)
@@ -12698,7 +12704,7 @@ def _user_command(argv):
 
 
 def main(block=True, port=None):
-    """Start ARIA. block=False (used by the desktop program) starts serving in a thread and returns the server."""
+    """Start AutoTAM. block=False (used by the desktop program) starts serving in a thread and returns the server."""
     global PORT, _enrichment_scheduler, _harvest_scheduler   # module-level: as locals here, every handler and the Settings page saw "no scheduler"
     if port:
         PORT = int(port)
@@ -12766,7 +12772,7 @@ def main(block=True, port=None):
         print(f'  [STARTUP] Enrichment scheduler failed to start: {_sched_err}', flush=True)
 
     # Reference updater: sweeps the pages the NetApp Reference Library is built from, compares them with the last read, checks what is new against
-    # ARIA's own data and keeps the review queue (what the weekly library routine did by hand). Public pages only; no AI.
+    # AutoTAM's own data and keeps the review queue (what the weekly library routine did by hand). Public pages only; no AI.
     try:
         global _library_updater
         _cfg_lu = json.loads(CONFIG_PATH.read_text(encoding='utf-8')) if CONFIG_PATH.exists() else {}

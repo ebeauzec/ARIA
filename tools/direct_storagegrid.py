@@ -1,6 +1,6 @@
-"""Collect one StorageGRID grid through its Grid Management API (the Admin Node) and reduce it to the facts ARIA uses.
+"""Collect one StorageGRID grid through its Grid Management API (the Admin Node) and reduce it to the facts AutoTAM uses.
 
-Active IQ gives ARIA little for StorageGRID capacity and health, so this reads node health, active alerts, capacity from the grid's own metrics, and the
+Active IQ gives AutoTAM little for StorageGRID capacity and health, so this reads node health, active alerts, capacity from the grid's own metrics, and the
 configuration worth checking (license, certificate, NTP, DNS, SNMP, audit). Read-only: the only POST is the sign-in. The account needs the "Root access"
 or a group with view permissions for the sections read (see docs/DIRECT_COLLECTION.md). Single sign-on is not supported by a script: use a local account.
 """

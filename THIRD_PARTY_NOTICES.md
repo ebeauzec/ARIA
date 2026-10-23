@@ -1,9 +1,9 @@
 # Third-party notices
 
-ARIA is proprietary software (see [LICENSE](LICENSE) and [LEGAL.md](LEGAL.md)). It includes or depends on the
-open-source components below. Each remains under its own licence, which is not changed by ARIA's licence.
+AutoTAM is proprietary software (see [LICENSE](LICENSE) and [LEGAL.md](LEGAL.md)). It includes or depends on the
+open-source components below. Each remains under its own licence, which is not changed by AutoTAM's licence.
 Full licence texts are in the upstream projects and, where a package ships them, in the `*.dist-info` folders
-under `dist/ARIA/_internal/`.
+under `dist/AutoTAM/_internal/`.
 
 ## Browser libraries (vendored in the repository root)
 
@@ -36,11 +36,11 @@ under `dist/ARIA/_internal/`.
 ## Data and trademarks
 
 * "NetApp", "Active IQ", "ONTAP", "StorageGRID", "SANtricity" and related names are trademarks of NetApp, Inc.
-  ARIA is an independent tool and is not affiliated with, endorsed by or sponsored by NetApp, Inc.
+  AutoTAM is an independent tool and is not affiliated with, endorsed by or sponsored by NetApp, Inc.
 * `data/` holds reference data compiled from public sources (NetApp documentation and security advisories, the
   CISA Known Exploited Vulnerabilities catalogue, and similar). Those sources keep their own terms; check them before
   redistributing the data outside your organisation.
-* Customer data read through the Active IQ API stays on the machine that runs ARIA and is not part of this repository.
+* Customer data read through the Active IQ API stays on the machine that runs AutoTAM and is not part of this repository.
 
 ## API reference
 
@@ -48,4 +48,4 @@ The Active IQ GraphQL schema reference used to check `api_queries.json` is the p
 
 ## Data sources
 
-ARIA ships no third-party data. At run time it reads the user's own Active IQ account and public sources; the list is in [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md). Each source's own terms of use apply to that use.
+AutoTAM ships no third-party data. At run time it reads the user's own Active IQ account and public sources; the list is in [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md). Each source's own terms of use apply to that use.

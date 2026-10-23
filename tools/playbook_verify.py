@@ -1,7 +1,7 @@
 """Check a remediation playbook against NetApp's own documentation, with no AI.
 
 A playbook (tools/playbooks.json, data/playbooks_local.json) is only as good as the commands and menu paths in it. This module reads each approved playbook and
-checks what it says against the official pages, then records the result (data/playbook_verification.json) for the rest of ARIA to use:
+checks what it says against the official pages, then records the result (data/playbook_verification.json) for the rest of AutoTAM to use:
 
   ONTAP commands   every command in the steps ("storage failover modify -node * -auto-giveback true") is looked up in NetApp's ONTAP command reference
                    (docs.netapp.com/us-en/ontap-cli/<command>.html): the page must exist and every -parameter used must be on it.

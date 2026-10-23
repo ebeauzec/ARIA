@@ -1,6 +1,6 @@
 """Shared helpers for the development scripts in this folder: start/stop a test server, open the fleet in a browser, run node.
 
-Nothing here is used by ARIA itself. Outputs go to data/dev/ (git-ignored; it sits in the shared folder, so another workstation sees them too, but treat them as
+Nothing here is used by AutoTAM itself. Outputs go to data/dev/ (git-ignored; it sits in the shared folder, so another workstation sees them too, but treat them as
 scratch). Customer names are never written in these scripts: pass them on the command line.
 
 Rules the helpers keep (they come from hard lessons, see the handoff notes):

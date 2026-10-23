@@ -37,7 +37,7 @@ echo ""
 # 4. Build
 echo "[3/4] Building .app bundle with PyInstaller..."
 cd "$(dirname "$0")/.."
-pyinstaller build/ARIA.spec --noconfirm
+pyinstaller build/AutoTAM.spec --noconfirm
 echo "[OK] Build complete."
 echo ""
 

@@ -1,4 +1,4 @@
-# Run ARIA for a team:  docker compose up -d --build
+# Run AutoTAM for a team:  docker compose up -d --build
 # Optional: create .env next to this file to choose the first administrator's password yourself (otherwise the default admin / Changeme1! is
 # created and has to be changed at the first sign-in, so sign in before anyone else can reach it). Delete the password line after the first start:
 #   ARIA_ADMIN_USER=admin

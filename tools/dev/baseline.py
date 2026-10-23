@@ -1,4 +1,4 @@
-"""Regression baseline for the deliverables: capture what ARIA generates from its demo data, and compare a later run against it.
+"""Regression baseline for the deliverables: capture what AutoTAM generates from its demo data, and compare a later run against it.
 
     python tools/dev/baseline.py capture <tag>      generate every deliverable and planner section for the demo customers, save them under data/dev/baseline/<tag>
     python tools/dev/baseline.py compare <tag>      generate again and report every document whose text differs from the saved one
@@ -106,12 +106,14 @@ def load(tag):
     return out
 
 
-def compare(old, new, show=6):
+def compare(old, new, show=6, loose=False):
+    """loose: ignore runs of spaces and table rules, for a change that can only move column padding (such as a renamed product)."""
+    norm = (lambda t: re.sub(r'[ 	─]+', ' ', t)) if loose else (lambda t: t)
     changed = 0
     for cust in sorted(set(old) | set(new)):
         a, b = old.get(cust, {}), new.get(cust, {})
         for label in sorted(set(a) | set(b)):
-            if a.get(label) == b.get(label):
+            if (norm(a[label]) == norm(b[label])) if (label in a and label in b) else (a.get(label) == b.get(label)):
                 continue
             changed += 1
             print(f'DIFFERENT  {cust} / {label}' + ('  (missing now)' if label not in b else '  (new)' if label not in a else ''))
@@ -135,7 +137,7 @@ def main():
         old = load(tag)
         if not old:
             sys.exit('no baseline named ' + tag)
-        n = compare(old, generate())
+        n = compare(old, generate(), loose=len(sys.argv) > 3 and sys.argv[3] == 'loose')
         print('RESULT: ' + ('identical to the baseline' if not n else f'{n} document(s) differ'))
         sys.exit(1 if n else 0)
     else:

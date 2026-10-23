@@ -1,7 +1,7 @@
 @echo off
-title ARIA — Active IQ Risk Intelligence Advisor
+title AutoTAM — Active IQ Risk Intelligence Advisor
 echo ===================================================
-echo   ARIA — Active IQ Risk Intelligence Advisor
+echo   AutoTAM — Active IQ Risk Intelligence Advisor
 echo ===================================================
 echo.
 

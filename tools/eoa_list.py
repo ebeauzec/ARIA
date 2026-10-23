@@ -1,7 +1,7 @@
 """End-of-availability platform list, read from docs.netapp.com (no AI, no sign-in).
 
 NetApp's page https://docs.netapp.com/us-en/ontap-systems/endofavail/ lists the ONTAP hardware systems that are no longer for sale
-(AFF, ASA, FAS, and a few switches). It gives names only, no dates; per-system dates come from Active IQ. ARIA uses the names as the fallback
+(AFF, ASA, FAS, and a few switches). It gives names only, no dates; per-system dates come from Active IQ. AutoTAM uses the names as the fallback
 when a system carries no end-of-availability date of its own. The harvester that tried to read dates from per-model pages found nothing on
 today's page, so the list was stuck at an old snapshot.
 """
@@ -24,7 +24,7 @@ def _lines(page):
 
 
 def parse(page):
-    """-> {'platforms': [names as ARIA matches them], 'switches': [model names]}"""
+    """-> {'platforms': [names as AutoTAM matches them], 'switches': [model names]}"""
     lines = _lines(page)
     platforms, switches, in_systems, in_more = [], [], False, False
     for l in lines:

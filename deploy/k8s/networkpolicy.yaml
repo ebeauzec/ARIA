@@ -1,4 +1,4 @@
-# ARIA accepts traffic only from the ingress controller and sends traffic only to DNS and HTTPS (Active IQ and the public reference sources).
+# AutoTAM accepts traffic only from the ingress controller and sends traffic only to DNS and HTTPS (Active IQ and the public reference sources).
 # Set the ingress controller's namespace label below. In header mode this policy is what stops anyone else from sending the user-name header.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

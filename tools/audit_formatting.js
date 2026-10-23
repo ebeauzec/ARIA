@@ -1,6 +1,6 @@
-// Formatting audit of the downloadable deliverables (Word, Markdown and text), run in the browser console of a running ARIA with data loaded.
+// Formatting audit of the downloadable deliverables (Word, Markdown and text), run in the browser console of a running AutoTAM with data loaded.
 //
-//   1. Open ARIA (http://localhost:8080/), wait until the fleet has loaded, open the browser console and paste this whole file.
+//   1. Open AutoTAM (http://localhost:8080/), wait until the fleet has loaded, open the browser console and paste this whole file.
 //   2. Run:  await ariaAudit.run()          (every customer; takes a few minutes for a large fleet; it works in short slices)
 //            ariaAudit.one('Customer name') (one customer; returns the list of issues)
 //   3. ariaAudit.summary() counts issues by document and kind; ariaAudit.results holds the details.

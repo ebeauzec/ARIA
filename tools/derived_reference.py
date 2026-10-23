@@ -1,4 +1,4 @@
-"""Reference tables that used to be kept by hand, derived from data ARIA already collects (no AI, no extra network access).
+"""Reference tables that used to be kept by hand, derived from data AutoTAM already collects (no AI, no extra network access).
 
 Inputs, all local files the scanners keep current:
   advisory_resolutions.json   NetApp advisories with their fixed releases per product

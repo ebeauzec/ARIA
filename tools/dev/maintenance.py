@@ -1,4 +1,4 @@
-"""Keep ARIA's reference data and remediation playbooks up to date from NetApp's documentation, every time someone works on the project.
+"""Keep AutoTAM's reference data and remediation playbooks up to date from NetApp's documentation, every time someone works on the project.
 
     python tools/dev/maintenance.py session-start   the session-start hook (the hook settings file): start the sweep in the background, print the report
     python tools/dev/maintenance.py report          print the report only
@@ -10,8 +10,8 @@ What a session start does (nothing here needs an AI; the AI-written part is what
      pages every playbook was written from), then, when Playwright is installed, a headless load of the fleet that records which findings have no procedure.
      A sweep that started less than 45 minutes ago is not started twice.
   1b. Once a week (not more often, on any workstation sharing the data folder) re-checks that NetApp's public documentation still publishes each verified
-     address ARIA may carry (tools/dev/verify_portal_links.py); an address NetApp stopped publishing is removed from tools/public_portal_links.json and the report
-     says where ARIA still uses it, so the commit guard does not surprise anyone later.
+     address AutoTAM may carry (tools/dev/verify_portal_links.py); an address NetApp stopped publishing is removed from tools/public_portal_links.json and the report
+     says where AutoTAM still uses it, so the commit guard does not surprise anyone later.
   2. Prints what is waiting: the open review items by kind, the procedure coverage and the largest gaps, drafts that did not pass the checks, library entries not yet absorbed.
   3. Prints the standing instruction for the session (the handoff notes, "Session start"): work the queue before other work.
 
@@ -61,7 +61,7 @@ def _age(iso):
 
 
 def portal_check(root=ROOT, force=False, verify=None, now=None):
-    """Once a week: are the verified addresses ARIA may carry still published on NetApp's public pages? Returns a sentence.
+    """Once a week: are the verified addresses AutoTAM may carry still published on NetApp's public pages? Returns a sentence.
     `verify` is the function that does the check (verify_portal_links.verify); it returns the addresses that are no longer published."""
     p = _paths(root)
     now = now or datetime.now(timezone.utc)
@@ -194,7 +194,7 @@ def report(root=ROOT, started_note=None):
     state = _jload(p['state'])
     st = _jload(p['status'])
     gaps = _jload(p['gaps'])
-    out = [f"== ARIA maintenance, {datetime.now().strftime('%Y-%m-%d %H:%M')} (automatic at session start) =="]
+    out = [f"== AutoTAM maintenance, {datetime.now().strftime('%Y-%m-%d %H:%M')} (automatic at session start) =="]
     if started_note:
         out.append('Sweep: ' + started_note + '.')
     if st.get('finishedAt'):
@@ -236,7 +236,7 @@ def report(root=ROOT, started_note=None):
     try:
         import sync_library as _sl
         if _sl.behind():
-            out.append('The library copy that ships with ARIA (reference/netapp-library/) is behind the external library: python tools/dev/sync_library.py, then release.')
+            out.append('The library copy that ships with AutoTAM (reference/netapp-library/) is behind the external library: python tools/dev/sync_library.py, then release.')
     except Exception:
         pass
     try:

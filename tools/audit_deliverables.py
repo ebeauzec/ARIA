@@ -1,7 +1,7 @@
 """Deliverable consistency audit (local, parallel).
 
 Generates every Action Planner deliverable for every customer scope (plus the whole fleet) in
-N headless browsers at once against a running ARIA server, writes them to audit_out/, and flags:
+N headless browsers at once against a running AutoTAM server, writes them to audit_out/, and flags:
 placeholder or invented-figure phrases, NaN/undefined, numbers that disagree between documents
 of one scope (ARP, open cases, lapsed contracts), and other customers' names.
 Known benign hits: an account's own ASP / site names that contain another customer's name.
@@ -24,7 +24,7 @@ ts.forEach(sys=>{ (sys.risks||[]).forEach(r=>R.push({systemName:sys.systemName,s
  try { const d = compileExtendedDeliverables(ts,R,U,C,K,'Customer: '+(cust||'All')); const o={}; for (const [k,v] of Object.entries(d)) if (typeof v==='string') o[k]=v; return o; } catch(e) { return {__error: e.message + ' ' + (e.stack||'').split('\\n')[1]}; } }"""
 
 FORBIDDEN = [r'all tenants', r'unpatched CVE', r'Real date reported', r'Review vendor alignment', r'validated for your fleet',
-             r'ARIA enrichment', r'\bNaN\b', r'undefined', r'\[object', r'\b9999d\b', r'N/A:1', r'\(estimated\)', r'DR Partner',
+             r'AutoTAM enrichment', r'\bNaN\b', r'undefined', r'\[object', r'\b9999d\b', r'N/A:1', r'\(estimated\)', r'DR Partner',
              r'this tool', r'\bInfinity\b', r'null%', r'Fleet Sustainability Score', r'\$X', r'kW avoided', r'kg/year', r'illustrative', r'est\. \$', r'Real date', r'(?<![\w.])-\d+ system', r'\(0d\)', r'(?<![\d<])0d runway']
 
 def work(args):

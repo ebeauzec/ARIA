@@ -3,7 +3,7 @@
     python tools/dev/verify_portal_links.py              confirm each address is still published on the public page(s) named for it; drop one that is not
     python tools/dev/verify_portal_links.py --discover   read every public page the reference updater watches and add the addresses they publish
 
-The same check runs inside ARIA (tools/upkeep.py, weekly) and from tools/dev/maintenance.py.
+The same check runs inside AutoTAM (tools/upkeep.py, weekly) and from tools/dev/maintenance.py.
 """
 import os
 import sys

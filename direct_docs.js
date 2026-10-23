@@ -1,7 +1,7 @@
-/* ARIA reports from directly collected systems (Pure Storage, and NetApp systems read through their own APIs).
+/* AutoTAM reports from directly collected systems (Pure Storage, and NetApp systems read through their own APIs).
  *
- * Additive and DOM-free: `DirectDocs.build(kind, systems, opts)` returns Markdown that ARIA's existing Word converter turns into a document (the Settings
- * pane calls triggerFileDownload with it). Nothing in the existing deliverables is touched. The set follows what ARIA delivers for NetApp systems from
+ * Additive and DOM-free: `DirectDocs.build(kind, systems, opts)` returns Markdown that AutoTAM's existing Word converter turns into a document (the Settings
+ * pane calls triggerFileDownload with it). Nothing in the existing deliverables is touched. The set follows what AutoTAM delivers for NetApp systems from
  * Active IQ (a summary, an as-built handover, a risk brief, capacity and efficiency, a security posture brief, data protection).
  *
  * Vendors are kept apart. Each report is written for one vendor family at a time, in that family's own terms (Pure Storage: array, controller, blade,
@@ -124,7 +124,7 @@
       const c = cap(s), cp = s.facts.capacity || {}, r = runway(s);
       return [name(s), product(s), nf(c.total), nf(c.used), c.pct != null ? nf(c.pct) + '%' : '–', cp.data_reduction ? nf(cp.data_reduction, 1) + ':1' : '–', r ? nf(r.perDay, 3) : 'needs a week of readings', r ? (r.days == null ? 'not growing' : r.days) : '–'];
     }));
-    o += 'Growth and days to 90% are worked out from the daily readings ARIA keeps for each system, so they appear after a week of collection.\n\n';
+    o += 'Growth and days to 90% are worked out from the daily readings AutoTAM keeps for each system, so they appear after a week of collection.\n\n';
     const perf = systems.filter(s => s.facts.performance);
     if (perf.length) o += '## Performance at the last reading\n\n' + tbl([T.sys, 'Read IOPS', 'Write IOPS', 'Read latency (ms)', 'Write latency (ms)', 'IOPS', 'Latency (ms)'], perf.map(s => { const p = s.facts.performance; return [name(s), p.read_iops, p.write_iops, p.read_latency_ms, p.write_latency_ms, p.iops_total, p.latency_ms]; }));
     const hot = systems.filter(s => (cap(s).pct || 0) >= 80);

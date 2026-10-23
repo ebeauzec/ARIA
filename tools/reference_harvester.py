@@ -2,7 +2,7 @@
 """
 Reference Library Harvester — Comprehensive multi-source knowledge discovery engine.
 
-Automatically discovers, scrapes, and enriches the ARIA reference database
+Automatically discovers, scrapes, and enriches the AutoTAM reference database
 from all public NetApp data sources using fuzzy-logic matching and structured APIs.
 
 Data Source Tiers:
@@ -46,7 +46,7 @@ USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
-GITHUB_UA = "ARIA-ReferenceHarvester/1.0"
+GITHUB_UA = "AutoTAM-ReferenceHarvester/1.0"
 
 # GitHub Personal Access Token — raises API rate limit from 60 to 5,000 req/hr.
 # Set via: (1) env var GITHUB_TOKEN, (2) aiq_config.json "githubToken" field,

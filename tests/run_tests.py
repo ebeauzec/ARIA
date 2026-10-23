@@ -1,5 +1,5 @@
 """
-run_tests.py - ARIA regression suite entry point
+run_tests.py - AutoTAM regression suite entry point
 =============================================================
 Stdlib-only. Run before committing changes to tools/asup_parser.py or
 server.py's multi-account logic:

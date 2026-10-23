@@ -1,5 +1,5 @@
 """
-test_reference_pack.py - the reference update file (tools/reference_pack.py): export on one ARIA, import on another.
+test_reference_pack.py - the reference update file (tools/reference_pack.py): export on one AutoTAM, import on another.
 
 Pins what a pack may hold (reference and enrichment definitions, never anything pulled from Active IQ or kept about a customer), that an import accepts only
 those paths and only files that match the manifest, keeps a copy of what it replaces, and does not go back to an older pack by accident.

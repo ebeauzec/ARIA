@@ -1,5 +1,5 @@
 """Collect one E-Series array through SANtricity Web Services (embedded in the controllers of the E2800, E5700, EF300, EF600 and newer; port 8443 by default,
-base path /devmgr/v2) and reduce it to the facts ARIA uses. Active IQ gives ARIA almost no capacity or health detail for E-Series, so this reads the array's own
+base path /devmgr/v2) and reduce it to the facts AutoTAM uses. Active IQ gives AutoTAM almost no capacity or health detail for E-Series, so this reads the array's own
 pools, drives, controllers and its Recovery Guru failures. Read-only (GET only). Embedded Web Services manages only the array it is installed on (system id 1);
 a Web Services Proxy that manages many arrays is a separate source type, not covered here.
 """

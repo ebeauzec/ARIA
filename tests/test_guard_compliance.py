@@ -38,7 +38,7 @@ class RuleTests(unittest.TestCase):
 
     def test_ordinary_text_passes(self):
         for t in ('Security bulletins are matched by CVE and NTAP advisory id.',
-                  'ARIA sign-in uses local accounts or single sign-on.',
+                  'AutoTAM sign-in uses local accounts or single sign-on.',
                   'See https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Some_article and NTAP-20240101-0001.',
                   'Node SU1 and the SUN platform'):
             self.assertEqual(kinds(t), set(), t)

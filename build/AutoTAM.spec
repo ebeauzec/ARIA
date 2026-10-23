@@ -4,12 +4,12 @@ PyInstaller spec for NetApp Active IQ Advisor
 Builds a native desktop app from the existing HTML/JS dashboard + Python proxy.
 
 Usage:
-  Windows:  pyinstaller ARIA.spec
-  macOS:    pyinstaller ARIA.spec
+  Windows:  pyinstaller AutoTAM.spec
+  macOS:    pyinstaller AutoTAM.spec
 
 Output:
-  Windows:  dist\ARIA\ARIA.exe  (+ support files)
-  macOS:    dist/ARIA.app
+  Windows:  dist\AutoTAM\AutoTAM.exe  (+ support files)
+  macOS:    dist/AutoTAM.app
 """
 
 import sys
@@ -49,7 +49,7 @@ web_datas = [
     (os.path.join(SPECPATH, '..', 'data', 'platform_hardware.json'), 'data'),
     # The shipped remediation playbooks (tools/playbooks.json); data/playbooks_local.json beside the exe adds to them
     (os.path.join(SPECPATH, '..', 'tools', 'playbooks.json'), 'tools'),
-    # The NetApp Reference Library that ships with ARIA (a library the user points to is used instead when present)
+    # The NetApp Reference Library that ships with AutoTAM (a library the user points to is used instead when present)
     (os.path.join(SPECPATH, '..', 'reference', 'netapp-library'), os.path.join('reference', 'netapp-library')),
 ]
 web_datas = [d for d in web_datas if os.path.exists(d[0])]
@@ -105,7 +105,7 @@ if IS_MAC:
     exe = EXE(
         pyz, a.scripts, [],
         exclude_binaries=True,
-        name='ARIA',
+        name='AutoTAM',
         debug=False,
         bootloader_ignore_signals=False,
         strip=False,
@@ -119,19 +119,19 @@ if IS_MAC:
     coll = COLLECT(
         exe, a.binaries, a.zipfiles, a.datas,
         strip=False, upx=False, upx_exclude=[],
-        name='ARIA',
+        name='AutoTAM',
     )
     app = BUNDLE(
         coll,
-        name='ARIA.app',
+        name='AutoTAM.app',
         icon=None,                          # drop icon.icns here to use it
         bundle_identifier='com.netapp.aiqadvisor',
         version=_APP_VERSION,
         info_plist={
             'NSPrincipalClass': 'NSApplication',
             'NSAppleScriptEnabled': False,
-            'CFBundleName': 'ARIA',
-            'CFBundleDisplayName': 'ARIA',
+            'CFBundleName': 'AutoTAM',
+            'CFBundleDisplayName': 'AutoTAM',
             'CFBundleShortVersionString': _APP_VERSION,
             'LSMinimumSystemVersion': '10.13.0',
             'NSHighResolutionCapable': True,
@@ -145,7 +145,7 @@ else:
     exe = EXE(
         pyz, a.scripts, [],
         exclude_binaries=True,
-        name='ARIA',
+        name='AutoTAM',
         debug=False,
         bootloader_ignore_signals=False,
         strip=False,
@@ -161,5 +161,5 @@ else:
     coll = COLLECT(
         exe, a.binaries, a.zipfiles, a.datas,
         strip=False, upx=True, upx_exclude=[],
-        name='ARIA',
+        name='AutoTAM',
     )

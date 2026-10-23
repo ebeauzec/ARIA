@@ -1,4 +1,4 @@
-"""Compliance rules: ARIA may show and ship only NetApp information that anyone can open without signing in.
+"""Compliance rules: AutoTAM may show and ship only NetApp information that anyone can open without signing in.
 
 Owner's rule (2026-10-17; 2026-10-18: a link to any other NetApp site is allowed only when NetApp's own public documentation publishes that exact address): nothing taken from NetApp's customer-only areas (support bulletins, customer communications and end-of-availability
 notices, engineering change ids, pages behind a NetApp Support sign-in) may appear in the code, the documentation, the shipped library, the

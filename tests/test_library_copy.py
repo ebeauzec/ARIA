@@ -1,4 +1,4 @@
-"""The NetApp Reference Library that ships with ARIA (reference/netapp-library/) and how it is found and kept."""
+"""The NetApp Reference Library that ships with AutoTAM (reference/netapp-library/) and how it is found and kept."""
 import os
 import sys
 import tempfile
@@ -26,7 +26,7 @@ class ShippedCopyTests(unittest.TestCase):
         saved = os.environ.pop('ARIA_LIBRARY_PATH', None)
         try:
             found = lm.find_library({})
-            self.assertEqual(found['source'], 'bundled with ARIA')
+            self.assertEqual(found['source'], 'bundled with AutoTAM')
             self.assertTrue(found['path'].replace('\\', '/').endswith('reference/netapp-library'))
             self.assertEqual(lm.find_library({}, include_bundled=False)['source'], 'not found')
         finally:

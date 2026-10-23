@@ -8,7 +8,7 @@ defaults to the next patch number. It edits, keeping each file's line endings:
 
 It does NOT run the tests, the guard, commit or push. The rest of the routine, in order:
   node --check app.js ; python tests/run_tests.py ; python tools/guard_sensitive.py --tree HEAD   (the commit and push hooks run the guard again)
-  git add -A ; git commit -m "ARIA <version>: <summary>"       (no assistant credit trailer, ever; never --no-verify)
+  git add -A ; git commit -m "AutoTAM <version>: <summary>"       (no assistant credit trailer, ever; never --no-verify)
   git push origin main   (about 15 minutes with the pre-push guard: run it in the background with stdin from /dev/null, then check git status -sb)
 """
 import argparse
@@ -83,7 +83,7 @@ def main(argv=None):
     edit('index_src.html', lambda t: t.replace('?v=' + old, '?v=' + new))
     edit('README.md', lambda t: t.replace(f'badge/version-{old}-', f'badge/version-{new}-'))
     print('updated: version.json, app.js, CHANGELOG.md, index_src.html, README.md')
-    print('next: node --check app.js ; python tests/run_tests.py ; guard ; commit "ARIA %s: ..." (no assistant trailer) ; push in the background' % new)
+    print('next: node --check app.js ; python tests/run_tests.py ; guard ; commit "AutoTAM %s: ..." (no assistant trailer) ; push in the background' % new)
     return 0
 
 

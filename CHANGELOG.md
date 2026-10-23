@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.448 (2026-10-23)
+
+### Added
+- The product is now called AutoTAM: window and page titles, sign-in pages, documents, installer, shortcuts and desktop program names.
+- Settings, accounts and data stay where they are: an install that kept its data in the earlier folder keeps using it, and the ARIA_* environment variables still work (AUTOTAM_* names are accepted too).
+- The Add system form shows only the sign-in fields for the chosen type.
+
 ## 5.6.447 (2026-10-23)
 
 ### Added

@@ -5,13 +5,13 @@ say how the system is performing right now, or whether a slowness complaint is t
 array or the network in front of it. StoragePerf (Plumb) measures exactly that on
 the customer's site and publishes a versioned JSON snapshot ("plumb.aria-export/1").
 
-ARIA gets that snapshot two ways, both ending in the same table:
+AutoTAM gets that snapshot two ways, both ending in the same table:
 
   * PULL   -- the customer's Plumb is reachable from the MSP (VPN, routed network):
               a "source" (customer + base URL + optional token) is fetched on demand
               and on a schedule from GET <base_url>/api/aria/export.
   * IMPORT -- it is not (dark site, no VPN): the customer sends the JSON file
-              (Plumb: Config > ARIA integration > Download, or the scheduled files in
+              (Plumb: Config > AutoTAM integration > Download, or the scheduled files in
               data/aria-exports/) and it is uploaded here.
 
 Snapshots are kept per customer (history, so trends can be shown), and the browser
@@ -80,13 +80,13 @@ def validate_export(obj, allow_mock=False):
     """Return (ok, error). Deliberately strict about the envelope and lenient about
     everything inside it: consumers must ignore fields they don't know."""
     if not isinstance(obj, dict):
-        return False, "The file is not a StoragePerf ARIA export (expected a JSON object)."
+        return False, "The file is not a StoragePerf AutoTAM export (expected a JSON object)."
     schema = str(obj.get("schema") or "")
     if not schema.startswith(SCHEMA_PREFIX):
-        return False, "The file is not a StoragePerf ARIA export (missing schema '%s...')." % SCHEMA_PREFIX
+        return False, "The file is not a StoragePerf AutoTAM export (missing schema '%s...')." % SCHEMA_PREFIX
     if schema[len(SCHEMA_PREFIX):].split(".")[0] != SUPPORTED_MAJOR:
-        return False, ("This export uses schema '%s'; this version of ARIA understands major version %s. "
-                       "Update ARIA or re-export from a matching StoragePerf." % (schema, SUPPORTED_MAJOR))
+        return False, ("This export uses schema '%s'; this version of AutoTAM understands major version %s. "
+                       "Update AutoTAM or re-export from a matching StoragePerf." % (schema, SUPPORTED_MAJOR))
     arrays = obj.get("arrays")
     if not isinstance(arrays, list):
         return False, "The export has no 'arrays' list."
@@ -237,7 +237,7 @@ def delete_source(db, source_id):
 
 # ── pulling ────────────────────────────────────────────────────────────────────
 def _open(url, token, verify_tls, timeout):
-    req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "ARIA-perf-integration"})
+    req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "AutoTAM-perf-integration"})
     if token:
         req.add_header("Authorization", "Bearer " + token)
     ctx = None
@@ -251,9 +251,9 @@ def _open(url, token, verify_tls, timeout):
 def _explain(exc):
     if isinstance(exc, urllib.error.HTTPError):
         if exc.code == 401:
-            return "StoragePerf rejected the token (HTTP 401). Check the ARIA export token in StoragePerf > Config."
+            return "StoragePerf rejected the token (HTTP 401). Check the AutoTAM export token in StoragePerf > Config."
         if exc.code == 404:
-            return ("StoragePerf answered 404 for /api/aria/export -- it is running a version without the ARIA "
+            return ("StoragePerf answered 404 for /api/aria/export -- it is running a version without the AutoTAM "
                     "integration (needs StoragePerf 0.21.0 or later).")
         return "StoragePerf returned HTTP %s." % exc.code
     if isinstance(exc, urllib.error.URLError):
@@ -272,7 +272,7 @@ def test_source(base_url, token="", verify_tls=True):
     except Exception as exc:  # noqa: BLE001 -- surfaced to the user verbatim below
         return {"ok": False, "error": _explain(exc)}
     if not str(info.get("schema") or "").startswith(SCHEMA_PREFIX):
-        return {"ok": False, "error": "That address answered, but it is not a StoragePerf with the ARIA integration."}
+        return {"ok": False, "error": "That address answered, but it is not a StoragePerf with the AutoTAM integration."}
     return {"ok": True, "info": info}
 
 

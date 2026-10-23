@@ -3,12 +3,12 @@
 No AI and no network access: this module only reads files on disk. It
 
   * finds the library folder (config `libraryPath`, env ARIA_LIBRARY_PATH, or the usual cloud-storage locations on
-    Windows and macOS; failing those, the copy that ships with ARIA in reference/netapp-library/),
+    Windows and macOS; failing those, the copy that ships with AutoTAM in reference/netapp-library/),
   * reports how fresh the library is (INDEX.md "Last compiled", newest CHANGELOG entry, newest file),
   * builds a searchable index of its markdown files and answers keyword searches with snippets,
-  * lists how old every reference data file ARIA keeps is, so a stale source is visible instead of silent.
+  * lists how old every reference data file AutoTAM keeps is, so a stale source is visible instead of silent.
 
-The library itself is kept up to date by whatever maintains that folder; ARIA only reads it.
+The library itself is kept up to date by whatever maintains that folder; AutoTAM only reads it.
 """
 import glob
 import json
@@ -46,7 +46,7 @@ def _candidate_paths():
 
 
 def bundled_paths():
-    """The copy of the library that ships with ARIA (reference/netapp-library/), in the source tree and in a packaged build."""
+    """The copy of the library that ships with AutoTAM (reference/netapp-library/), in the source tree and in a packaged build."""
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     out = [os.path.join(here, 'reference', 'netapp-library')]
     mei = getattr(sys, '_MEIPASS', '')
@@ -56,8 +56,8 @@ def bundled_paths():
 
 
 def find_library(cfg=None, include_bundled=True):
-    """Return {'path', 'source'} for the library folder, or {'path': '', 'source': 'not found'}. A library the user points to (or one auto-detected outside ARIA) is
-    preferred, because something maintains it; the copy that ships with ARIA is the fallback, so a bare install always has a library."""
+    """Return {'path', 'source'} for the library folder, or {'path': '', 'source': 'not found'}. A library the user points to (or one auto-detected outside AutoTAM) is
+    preferred, because something maintains it; the copy that ships with AutoTAM is the fallback, so a bare install always has a library."""
     cfg = cfg or {}
     tried = []
     for src, p in (('config (libraryPath)', (cfg.get('libraryPath') or '').strip()),
@@ -73,7 +73,7 @@ def find_library(cfg=None, include_bundled=True):
     if include_bundled:
         for p in bundled_paths():
             if os.path.isfile(os.path.join(p, _LIB_MARKER)):
-                return {'path': p, 'source': 'bundled with ARIA'}
+                return {'path': p, 'source': 'bundled with AutoTAM'}
     return {'path': '', 'source': 'not found', 'tried': tried}
 
 
@@ -121,7 +121,7 @@ def harvest_state(data_dir):
 
 
 def unharvested(root, data_dir):
-    """Library CHANGELOG entries not yet harvested into ARIA; None when no harvest has ever been recorded."""
+    """Library CHANGELOG entries not yet harvested into AutoTAM; None when no harvest has ever been recorded."""
     state = harvest_state(data_dir)
     if not state.get('harvested'):
         return None
@@ -130,7 +130,7 @@ def unharvested(root, data_dir):
 
 
 def mark_harvested(root, data_dir, note=''):
-    """Record that every CHANGELOG entry now in the library has been read and its ARIA-relevant facts applied (or rejected, with the reason in the report)."""
+    """Record that every CHANGELOG entry now in the library has been read and its AutoTAM-relevant facts applied (or rejected, with the reason in the report)."""
     state = {'harvested': changelog_headings(root), 'lastRun': datetime.now(timezone.utc).isoformat(), 'note': note}
     tmp = os.path.join(data_dir, STATE_NAME + '.tmp')
     with open(tmp, 'w', encoding='utf-8') as fh:
@@ -236,7 +236,7 @@ def _snippet(text, lower, terms, width=240):
 
 def search(root, query, limit=25, extra=None):
     """Keyword search: every term must appear in the document; title hits and repeated hits rank higher. `extra` is a second folder of markdown
-    (the copies ARIA refreshed itself), listed under 'refreshed/'."""
+    (the copies AutoTAM refreshed itself), listed under 'refreshed/'."""
     terms = [t for t in re.findall(r'[A-Za-z0-9][A-Za-z0-9._\-/]*', (query or '').lower()) if len(t) > 1]
     if (not root and not extra) or not terms:
         return {'query': query, 'results': [], 'total': 0}
@@ -271,7 +271,7 @@ def read_doc(root, rel):
     return _read(full)
 
 
-# ── reference data freshness (everything ARIA refreshes on its own) ──────────
+# ── reference data freshness (everything AutoTAM refreshes on its own) ──────────
 # (label, file, refreshed by, stale after hours, note)
 _SOURCES = [
     ('ONTAP / StorageGRID / SANtricity release list', 'version_catalog.json', 'built-in scanner (docs.netapp.com)', 48, ''),
@@ -306,7 +306,7 @@ def data_freshness(data_dir):
 
 
 if __name__ == '__main__':
-    # python tools/library_manager.py --unharvested     print the library CHANGELOG entries not yet harvested into ARIA
+    # python tools/library_manager.py --unharvested     print the library CHANGELOG entries not yet harvested into AutoTAM
     # python tools/library_manager.py --mark-harvested  record that every entry now in the library has been dealt with
     import argparse
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

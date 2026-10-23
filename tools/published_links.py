@@ -2,7 +2,7 @@
 
 A link to a NetApp site other than docs, kb and security is allowed only if NetApp's own public documentation (docs.netapp.com or kb.netapp.com)
 publishes that exact address. `verify` fetches the public pages named for each address and confirms the address is still there (an address that no
-public page carries any more is removed from the list); `discover` reads every public page ARIA's reference updater watches and adds the addresses
+public page carries any more is removed from the list); `discover` reads every public page AutoTAM's reference updater watches and adds the addresses
 they publish. Only public pages are read, one request every quarter of a second. An address that carries a bulletin, notice or change id is never added.
 
 Used by tools/upkeep.py (the built-in scheduled job) and tools/dev/verify_portal_links.py (command line).

@@ -12,7 +12,7 @@ Why Python instead of a .bat or .exe?
   - No PowerShell ExecutionPolicy bypass needed.
   - No Mark-of-the-Web issues with unsigned executables.
 
-Double-click to run, or:  python Install_ARIA.py
+Double-click to run, or:  python Install_AutoTAM.py
 """
 
 import sys
@@ -54,18 +54,18 @@ FONT_HED = ("Segoe UI", 11, "bold")
 # Installer logic (runs in a background thread)
 # ─────────────────────────────────────────────────────────────────────────────
 
-INSTALL_DIR = Path.home() / "ARIA"
+INSTALL_DIR = Path.home() / "ARIA" if (Path.home() / "ARIA").is_dir() and not (Path.home() / "AutoTAM").is_dir() else Path.home() / "AutoTAM"   # an earlier install keeps its folder
 
 SOURCE_CANDIDATES = [
-    Path.home() / "Documents" / "ARIA",
-    Path(os.environ.get("LOCALAPPDATA", "")) / "ARIA",
+    Path.home() / "Documents" / "AutoTAM",
+    Path(os.environ.get("LOCALAPPDATA", "")) / "AutoTAM",
     # Also check the directory this script lives in
     Path(__file__).parent,
 ]
 
 APP_FILES = [
     "index.html", "app.js", "styles.css", "chart.js",
-    "launcher.py", "server.py", "ARIA.spec",
+    "launcher.py", "server.py", "AutoTAM.spec",
     "build_windows.bat", "build_mac.sh", "requirements_desktop.txt",
     "README.md", "CHANGELOG.md",
 ]
@@ -151,7 +151,7 @@ def create_launchers(vbs_path: Path, install_dir: Path, pythonw: str, log_fn) ->
 
     # --- 1. Desktop .lnk ---
     desktop = get_real_desktop()
-    lnk = desktop / "ARIA.lnk"
+    lnk = desktop / "AutoTAM.lnk"
     try:
         ps = (
             f'$ws = New-Object -ComObject WScript.Shell;'
@@ -176,7 +176,7 @@ def create_launchers(vbs_path: Path, install_dir: Path, pythonw: str, log_fn) ->
     try:
         start_menu = Path(os.environ.get("APPDATA", "")) / \
             "Microsoft" / "Windows" / "Start Menu" / "Programs"
-        start_lnk = start_menu / "ARIA.lnk"
+        start_lnk = start_menu / "AutoTAM.lnk"
         ps2 = (
             f'$ws = New-Object -ComObject WScript.Shell;'
             f'$sc = $ws.CreateShortcut(\'{start_lnk}\');'
@@ -492,7 +492,7 @@ class InstallerApp:
             except Exception as e:
                 self._log(f"      ERROR: {e}", "err")
                 self._log(
-                    "      TIP: Place this installer inside the ARIA\n"
+                    "      TIP: Place this installer inside the AutoTAM\n"
                     "           project folder and re-run.", "warn"
                 )
                 self._mark_step("step3", "error")
@@ -534,8 +534,8 @@ class InstallerApp:
 
         self._log("\n━━━ Installation complete! ━━━", "ok")
         self._log(f"  App folder:    {INSTALL_DIR}\\", "dim")
-        self._log( "  Desktop:       'ARIA' shortcut", "dim")
-        self._log( "  Start Menu:    Search 'ARIA'", "dim")
+        self._log( "  Desktop:       'AutoTAM' shortcut", "dim")
+        self._log( "  Start Menu:    Search 'AutoTAM'", "dim")
         self._log(f"  Inside folder: double-click 'Start App.bat'", "dim")
         self._log("\nClick 'Launch Now' to open the dashboard.", "info")
         self._done = True
@@ -584,7 +584,7 @@ def console_install():
 
     print(f"\n Installation complete!")
     print(f" App folder: {INSTALL_DIR}")
-    print(" Desktop shortcut: ARIA\n")
+    print(" Desktop shortcut: AutoTAM\n")
     go = input(" Launch now? [y/N]: ")
     if go.strip().lower() == "y":
         os.startfile(str(vbs))

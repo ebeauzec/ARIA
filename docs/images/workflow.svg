@@ -1,4 +1,4 @@
-<svg viewBox="0 0 1000 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ARIA's four-step pipeline: Harvest pulls the full fleet from Active IQ in one sync, Enrich cross-references it against a local reference library Active IQ doesn't provide, Aggregate computes fleet-wide rollups once, and Deliver turns that into 15 customer-ready outputs as text, Markdown or Word documents — each step feeding the next.">
+<svg viewBox="0 0 1000 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AutoTAM's four-step pipeline: Harvest pulls the full fleet from Active IQ in one sync, Enrich cross-references it against a local reference library Active IQ doesn't provide, Aggregate computes fleet-wide rollups once, and Deliver turns that into 15 customer-ready outputs as text, Markdown or Word documents — each step feeding the next.">
   <defs>
     <marker id="wfArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#5FD4E3"/>

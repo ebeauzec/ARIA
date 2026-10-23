@@ -1,6 +1,6 @@
-"""Read-only client for the REST 2.x APIs of Pure Storage FlashArray (Purity//FA) and FlashBlade (Purity//FB), written for ARIA's collector.
+"""Read-only client for the REST 2.x APIs of Pure Storage FlashArray (Purity//FA) and FlashBlade (Purity//FB), written for AutoTAM's collector.
 
-Standard library only, like the rest of ARIA, so it runs where nothing can be installed. Every call is a GET except the login and logout of the session;
+Standard library only, like the rest of AutoTAM, so it runs where nothing can be installed. Every call is a GET except the login and logout of the session;
 the client never changes anything on an array. It is built for many arrays at once: each failure is classified (so a table can say *why* an array was
 not reached), every request has a time budget, transient errors are retried with a back-off, and a missing endpoint on an older Purity release is reported
 as "not supported", not as a failure of the whole array.
@@ -24,7 +24,7 @@ import time
 import urllib.parse
 from http.client import HTTPConnection, HTTPSConnection, HTTPException
 
-USER_AGENT = "ARIA-collector/1.0 (read-only)"
+USER_AGENT = "AutoTAM-collector/1.0 (read-only)"
 
 # error kinds, in the words a table shows
 K_DNS, K_REFUSED, K_TIMEOUT, K_TLS_CERT, K_TLS, K_AUTH, K_FORBIDDEN = "dns", "refused", "timeout", "certificate", "tls", "auth", "forbidden"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build data/demo_dataset.json -- the anonymized, real-shaped telemetry ARIA's
+"""Build data/demo_dataset.json -- the anonymized, real-shaped telemetry AutoTAM's
 Demo (mock) mode uses to show every feature.
 
 The hand-written MOCK_SYSTEMS in app.js only carry a small subset of the fields a

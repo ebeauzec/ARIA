@@ -1,20 +1,20 @@
-"""ARIA reference updater: the weekly library routine, built into the engine (no AI).
+"""AutoTAM reference updater: the weekly library routine, built into the engine (no AI).
 
-What the maintenance routine used to do by hand, ARIA now does itself:
+What the maintenance routine used to do by hand, AutoTAM now does itself:
 
   1. Sources.   Every page the NetApp Reference Library is built from (the `Source:` line of each library document), plus a short list of key
-                pages ARIA always checks (release lists, What's new pages, end-of-availability, TR indexes). With no library folder on the
+                pages AutoTAM always checks (release lists, What's new pages, end-of-availability, TR indexes). With no library folder on the
                 machine the list that ships in tools/library_sources.json is used, so a bare install still keeps itself current.
   2. Sweep.     Fetch the key pages every run and the stalest of the others (a budget per run, one request a second), reduce each page to its text,
                 and keep a refreshed copy in data/library_refreshed/ (same Source:/Fetched: layout as the library; the library search reads it).
   3. Diff.      Compare each page with the copy from the last run: a newer release number than before, new KB / CVE / advisory / TR ids, or
                 lines that were added or removed. Nothing is ever guessed: an event is only what the page text shows.
-  4. Check.     Every new id or release number is looked up in ARIA's own data (bulletins, advisories, rules, release catalogue). What ARIA already
+  4. Check.     Every new id or release number is looked up in AutoTAM's own data (bulletins, advisories, rules, release catalogue). What AutoTAM already
                 holds is "covered"; the rest goes to the review queue with the page, the lines that changed and, for known-issue ids, a rules stub.
   5. Tables.    The curated reference tables (data/reference_library.js) are classed as kept up to date by a scanner, partly scanner and partly
                 by hand, or by hand. For the hand-kept ones the updater lists which official pages changed since the table was last compiled.
-  6. Library.   Entries in the library's CHANGELOG that ARIA has not seen are read for ids and versions and cross-checked the same way; an entry
-                that says "no material changes" and names nothing ARIA lacks is recorded as handled.
+  6. Library.   Entries in the library's CHANGELOG that AutoTAM has not seen are read for ids and versions and cross-checked the same way; an entry
+                that says "no material changes" and names nothing AutoTAM lacks is recorded as handled.
 
 Only public pages are read. The support portal, IMT and library.netapp.com are never requested. A compatibility range, a prose
 best-practice change or a new kind of check is never written by this module: those go to the review queue for a person.
@@ -35,7 +35,7 @@ import urllib.request
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 
-UA = 'Mozilla/5.0 (compatible; ARIA-reference-updater/1.0)'
+UA = 'Mozilla/5.0 (compatible; AutoTAM-reference-updater/1.0)'
 RATE_SECONDS = 1.0
 MAX_BYTES = 2_500_000
 TIMEOUT = 20
@@ -258,7 +258,7 @@ def extract_facts(text):
     return {'versions': versions, 'ids': ids}
 
 
-# ── what ARIA already holds ────────────────────────────────────────────────────────────────────
+# ── what AutoTAM already holds ────────────────────────────────────────────────────────────────────
 def _jload(path):
     try:
         with open(path, 'r', encoding='utf-8') as fh:
@@ -268,7 +268,7 @@ def _jload(path):
 
 
 def aria_holdings(base_dir):
-    """The ids and release numbers ARIA's own data already carries."""
+    """The ids and release numbers AutoTAM's own data already carries."""
     data = os.path.join(base_dir, 'data')
     ids, versions = set(), {}
     text_blobs = []
@@ -439,7 +439,7 @@ def kb_stub(kb_id, page_title, page_url, today):
     """A rules-file stub for a known-issue article id. Nothing is invented: the summary is left for the reader to fill from the article."""
     comp = {'CFBMC': 'BMC', 'CFSP': 'SP', 'CFDIAGS': 'CARD', 'CFNSM': 'SHELF', 'CFIOM': 'SHELF', 'CFHWD': 'DISK'}.get(kb_id.split('-')[0], '')
     return {'id': kb_id, 'component': comp or '(set from the article)', 'families': [], 'versions': [], 'summary': '(read the article: what the issue is)',
-            'url': f'https://kb.netapp.com/on-prem/ontap/OHW/OHW-Kbs/{kb_id}', 'source': f'Named on {page_title}' + (f' ({page_url})' if page_url else '') + f'; recorded by the ARIA reference updater on {today}; article body not read'}
+            'url': f'https://kb.netapp.com/on-prem/ontap/OHW/OHW-Kbs/{kb_id}', 'source': f'Named on {page_title}' + (f' ({page_url})' if page_url else '') + f'; recorded by the AutoTAM reference updater on {today}; article body not read'}
 
 
 def load_queue(data_dir):
@@ -504,7 +504,7 @@ def _iso_ts(s):
 
 # ── library changelog cross-check ───────────────────────────────────────────────────────────
 def crosscheck_library(base_dir, library_root, lm):
-    """Read the library's unseen CHANGELOG entries for ids and release numbers and look each up in ARIA's data."""
+    """Read the library's unseen CHANGELOG entries for ids and release numbers and look each up in AutoTAM's data."""
     if not library_root or lm is None:
         return {'entries': [], 'items': []}
     data_dir = os.path.join(base_dir, 'data')
@@ -519,7 +519,7 @@ def crosscheck_library(base_dir, library_root, lm):
         facts = extract_facts(text)
         gaps = []
         for kind, ids in facts['ids'].items():
-            if kind == 'tr':   # a Technical Report number is a document reference, not data ARIA keeps
+            if kind == 'tr':   # a Technical Report number is a document reference, not data AutoTAM keeps
                 continue
             for i in ids:
                 if i not in hold['ids']:
@@ -530,7 +530,7 @@ def crosscheck_library(base_dir, library_root, lm):
         quiet = bool(re.search(r'no material changes', text, re.I))
         entries.append({'heading': h, 'quiet': quiet, 'gaps': len(gaps)})
         if gaps:
-            items.append({'id': _item_id('library', h, len(gaps)), 'kind': 'library-entry', 'title': f'Library entry {h}', 'detail': f'{len(gaps)} id or release number named that ARIA does not hold: ' + ', '.join(g['id'] for g in gaps[:12]),
+            items.append({'id': _item_id('library', h, len(gaps)), 'kind': 'library-entry', 'title': f'Library entry {h}', 'detail': f'{len(gaps)} id or release number named that AutoTAM does not hold: ' + ', '.join(g['id'] for g in gaps[:12]),
                           'url': '', 'category': 'Library', 'stubs': [kb_stub(g['id'], f'library entry {h}', '', today) for g in gaps if g['kind'] == 'kb'][:8]})
     return {'entries': entries, 'items': items, 'todo': todo}
 
@@ -617,7 +617,7 @@ def run_update(base_dir, cfg=None, fetch=http_get, budget=30, log=print, sleep=t
         rec.update({'hash': digest, 'fetchedAt': started.isoformat(), 'bytes': len(text), 'facts': {'versions': {k: v[-6:] for k, v in facts['versions'].items()}, 'ids': {k: v[:300] for k, v in facts['ids'].items()}}})
         os.makedirs(os.path.dirname(cache), exist_ok=True)
         with open(cache, 'w', encoding='utf-8') as fh:
-            fh.write(f'# {title or src["title"]}\nSource: {url}\nFetched: {today}\nAuto-refreshed by the ARIA reference updater (text of the page; no AI). The curated library copy, if any, is separate.\n\n{text}')
+            fh.write(f'# {title or src["title"]}\nSource: {url}\nFetched: {today}\nAuto-refreshed by the AutoTAM reference updater (text of the page; no AI). The curated library copy, if any, is separate.\n\n{text}')
         for e in ev:
             if e['kind'] == 'changed' and url in pbmap:
                 ids = pbmap[url]
@@ -634,13 +634,13 @@ def run_update(base_dir, cfg=None, fetch=http_get, budget=30, log=print, sleep=t
                 e['covered'] = covered
                 if not covered:
                     iid = _item_id('version', e['product'], e['now'])
-                    queue.setdefault(iid, {'id': iid, 'kind': 'new-version', 'title': f'{e["product"]} {e["now"]}', 'detail': f'{e["product"]} {e["now"]} appears on "{src["title"]}" (the page showed {e["was"]} last time). ARIA\'s release data does not hold it yet; the release scanner is run, and if it still does not, the page needs reading.', 'url': url, 'category': src['category'], 'firstSeen': today, 'status': 'open'})
+                    queue.setdefault(iid, {'id': iid, 'kind': 'new-version', 'title': f'{e["product"]} {e["now"]}', 'detail': f'{e["product"]} {e["now"]} appears on "{src["title"]}" (the page showed {e["was"]} last time). AutoTAM\'s release data does not hold it yet; the release scanner is run, and if it still does not, the page needs reading.', 'url': url, 'category': src['category'], 'firstSeen': today, 'status': 'open'})
             elif e['kind'] == 'new-id':
                 miss = [i for i in e['ids'] if i not in hold['ids']]
                 e['covered'] = not miss
                 if miss:
                     iid = _item_id('ids', url, ','.join(miss))
-                    queue.setdefault(iid, {'id': iid, 'kind': 'new-id', 'title': f'{len(miss)} new {e["idKind"].upper()} id{"s" if len(miss) != 1 else ""}: ' + ', '.join(miss[:6]), 'detail': f'Named on "{src["title"]}" and not in ARIA\'s data.', 'url': url, 'category': src['category'], 'firstSeen': today, 'status': 'open',
+                    queue.setdefault(iid, {'id': iid, 'kind': 'new-id', 'title': f'{len(miss)} new {e["idKind"].upper()} id{"s" if len(miss) != 1 else ""}: ' + ', '.join(miss[:6]), 'detail': f'Named on "{src["title"]}" and not in AutoTAM\'s data.', 'url': url, 'category': src['category'], 'firstSeen': today, 'status': 'open',
                                            'stubs': [kb_stub(i, src['title'], url, today) for i in miss if e['idKind'] == 'kb'][:8]})
             elif e['kind'] == 'changed' and src['key'] and not any(x['kind'] in ('new-version', 'new-id') for x in ev):   # a change a new release or id already explains is not queued twice
                 iid = _item_id('changed', url, digest[:8])
@@ -656,7 +656,7 @@ def run_update(base_dir, cfg=None, fetch=http_get, budget=30, log=print, sleep=t
     auto_marked = False
     if lib['entries'] and len(quiet_done) == len(lib['entries']) and lm is not None:
         try:
-            lm.mark_harvested(lib_root, data_dir, 'auto: every unseen entry says no material changes and names nothing ARIA lacks (ARIA reference updater)')
+            lm.mark_harvested(lib_root, data_dir, 'auto: every unseen entry says no material changes and names nothing AutoTAM lacks (AutoTAM reference updater)')
             auto_marked = True
         except Exception:
             pass

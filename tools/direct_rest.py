@@ -1,4 +1,4 @@
-"""REST clients for the NetApp systems ARIA can read directly: ONTAP (HTTP basic), E-Series SANtricity Web Services (HTTP basic) and StorageGRID's Grid
+"""REST clients for the NetApp systems AutoTAM can read directly: ONTAP (HTTP basic), E-Series SANtricity Web Services (HTTP basic) and StorageGRID's Grid
 Management API (a bearer token from a sign-in). They reuse the request loop of pure_client (time limits, retries, error classes, TLS modes, certificate
 pinning) so every vendor fails and reports in the same way. Read-only: nothing here sends anything but GET, apart from StorageGRID's sign-in.
 """

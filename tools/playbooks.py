@@ -105,7 +105,7 @@ def validate(e):
             if _ONTAP_CLI.search(str(s)):
                 bad.append('an ONTAP command in an E-Series or StorageGRID procedure: ' + str(s)[:70])
                 break
-    if re.search(r'\bARIA\b', json.dumps(e, ensure_ascii=False)):
+    if re.search(r'\b(?:AutoTAM|ARIA)\b', json.dumps(e, ensure_ascii=False)):
         bad.append('the procedure names the tool (documents are an interpretation of data collected from Active IQ and carry no product name)')
     declared = set((e.get('vars') or {}).keys()) | KNOWN_VARS
     texts = [str(e.get('cause') or ''), str(e.get('impact') or '')] + [str(s) for s in (steps or [])] + [str(s) for s in (e.get('options') or [])]

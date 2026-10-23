@@ -1,23 +1,23 @@
 # Remediation playbooks as data
 
-A playbook is the procedure for one kind of finding: the cause, the impact, numbered steps with the exact commands (or menu paths), the options, and the NetApp pages it was written from. ARIA fills in the names of the system the finding is on, so the steps read as written for that system.
+A playbook is the procedure for one kind of finding: the cause, the impact, numbered steps with the exact commands (or menu paths), the options, and the NetApp pages it was written from. AutoTAM fills in the names of the system the finding is on, so the steps read as written for that system.
 
 Procedures live in two places:
 
 * **Data files** (this document): `tools/playbooks.json` (shipped) and `data/playbooks_local.json` (yours, never overwritten by an update). A new entry applies on the next load of the fleet, with no new release.
 * **Code**: `_remedPlaybook` in `app.js` (the first ~35 ONTAP procedures, written before this existed). A data entry whose `match` fits a finding is used first, so a data entry replaces a code procedure; new work goes in data.
 
-## How ARIA finds out what is missing
+## How AutoTAM finds out what is missing
 
 After every load of the fleet the front end counts the findings that got no procedure and reports them (`POST /api/library/playbooks/gaps`). They are kept in `data/playbook_gaps.json` and shown in **Settings > Data & Sync > Procedure coverage** (percentage covered, the kinds of finding with none, drafts waiting for approval, entries that are invalid). The 25 largest are also added to the reference updater's review queue as `playbook-gap` items, which is how the weekly maintenance job (`docs/LIBRARY_HARVEST_ROUTINE.md`) learns what to write. A kind of finding that gets a procedure leaves the record and its queue item closes by itself.
 
-ARIA never writes a procedure itself and never fetches one at run time; it runs unchanged where no AI and no internet are allowed. Procedures are written by a person or by the maintenance job from NetApp's documentation. They are approved automatically (the owner's standing instruction): a draft becomes approved as soon as it passes every automatic check below (valid, and every command and menu path checked against NetApp's documentation); one that fails stays a draft, with the reasons.
+AutoTAM never writes a procedure itself and never fetches one at run time; it runs unchanged where no AI and no internet are allowed. Procedures are written by a person or by the maintenance job from NetApp's documentation. They are approved automatically (the owner's standing instruction): a draft becomes approved as soon as it passes every automatic check below (valid, and every command and menu path checked against NetApp's documentation); one that fails stays a draft, with the reasons.
 
 ### Only public information
 
 A procedure may cite and quote only pages that anyone can open without an account (docs.netapp.com, kb.netapp.com, security.netapp.com and the like). Nothing from NetApp's customer-only areas goes into a procedure, a document, the library or a commit message: no bulletin, customer-notice or engineering-change ids, no links to unpublished pages, no wording that points to customer-only content. `tools/guard_compliance.py` holds the rules; `validate()` refuses a procedure that breaks them, the commit and push checks (`tools/guard_sensitive.py`) stop any file or commit message that does, the library sync removes such links, and every generated document drops the ids. Where a finding itself carries such a reference, the procedure says "read the corrective action in the finding".
 
-**A fix that NetApp publishes only for customers with a NetApp Support account** (owner, 2026-10-22): the procedure never copies or quotes it, and no address of it is stored in ARIA's files. When the finding itself carries such a link from Active IQ, the plan of that finding ends with the line *Official NetApp fix (log in with your NetApp Support account to read it): <link>*, added at run time by `_signInFixSteps` in `app.js` (and in the general plan of a finding that has no procedure), and the documents keep that line (`_dfCompliance`). The reader logs in and reads NetApp's own article.
+**A fix that NetApp publishes only for customers with a NetApp Support account** (owner, 2026-10-22): the procedure never copies or quotes it, and no address of it is stored in AutoTAM's files. When the finding itself carries such a link from Active IQ, the plan of that finding ends with the line *Official NetApp fix (log in with your NetApp Support account to read it): <link>*, added at run time by `_signInFixSteps` in `app.js` (and in the general plan of a finding that has no procedure), and the documents keep that line (`_dfCompliance`). The reader logs in and reads NetApp's own article.
 
 **Links to other NetApp sites**: allowed only when NetApp's own public documentation (docs.netapp.com or kb.netapp.com) publishes that exact address. `tools/public_portal_links.json` lists them; `python tools/dev/verify_portal_links.py` re-checks them (the maintenance routine does so weekly) and `--discover` finds new ones.
 
@@ -75,7 +75,7 @@ A procedure may cite and quote only pages that anyone can open without an accoun
 | `groupKey`, `compact`, `advisoryRef` | For a procedure one upgrade serves for many findings (the advisories an ONTAP, SANtricity or StorageGRID upgrade closes): `groupKey` (for example `SANtricity upgrade to {target} (fixes security advisories)`) names the group the documents print once per system, `compact` is the one-line form shown in each finding's own plan, `advisoryRef` is the id listed for the system. |
 | `noVerify`, `note` | Leave out the closing "confirm the finding clears" step; replace the closing note about syntax. |
 
-Placeholders: `{cluster}`, `{node}`, `{svm}`, `{policy}`, `{version}`, `{model}`, `{ref}` (the advisory link), `{detail}` (the finding's own detail text), `{target}` (the release the finding asks for, "Upgrade to SANtricity 11.90R6", otherwise the release Active IQ recommends for the system), `{recommended}`, `{finding}` (the CVE or the NetApp advisory id), `{cve}`, `{advisory}`, and any name declared in `vars` (a regular expression tested on the finding's title, detail and recommendation). A value ARIA cannot find is printed as `<name>`, never guessed; `{name|text}` prints `text` instead when there is no value. A placeholder that is not declared makes the entry invalid (the coverage card names the problem).
+Placeholders: `{cluster}`, `{node}`, `{svm}`, `{policy}`, `{version}`, `{model}`, `{ref}` (the advisory link), `{detail}` (the finding's own detail text), `{target}` (the release the finding asks for, "Upgrade to SANtricity 11.90R6", otherwise the release Active IQ recommends for the system), `{recommended}`, `{finding}` (the CVE or the NetApp advisory id), `{cve}`, `{advisory}`, and any name declared in `vars` (a regular expression tested on the finding's title, detail and recommendation). A value AutoTAM cannot find is printed as `<name>`, never guessed; `{name|text}` prints `text` instead when there is no value. A placeholder that is not declared makes the entry invalid (the coverage card names the problem).
 
 ## Checked against NetApp's documentation
 

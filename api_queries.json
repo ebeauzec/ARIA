@@ -1,13 +1,13 @@
 {
   "_readme": [
-    "ARIA api_queries.json: every Active IQ endpoint and query ARIA sends is defined in this file. The program has no endpoint URLs or query text of its own.",
+    "AutoTAM api_queries.json: every Active IQ endpoint and query AutoTAM sends is defined in this file. The program has no endpoint URLs or query text of its own.",
     "HOW IT IS USED: server.py (and launcher.py in the packaged app) read this file when they start and again whenever it changes on disk; the browser receives the same content from /aria-api.js (reload the page to pick up a change).",
     "WHERE IT IS LOOKED FOR: a copy next to the executable is used first, then the copy bundled with the program.",
     "SECTIONS: endpoints (base URLs), proxy (how local /api/... paths are forwarded), rest (named REST calls), graphql (named queries and mutations), fragments (reusable field lists), arguments (optional request arguments), rest_diagnostics (paths tried by the Settings diagnostics page).",
-    "PLACEHOLDERS: <<name>> is replaced by the value ARIA supplies when it sends the request (a cursor, a watchlist id, a serial number...). <<@NAME>> inserts the fragment NAME from \"fragments\". A placeholder with no value becomes empty text.",
-    "OPTIONAL ARGUMENTS: \"arguments\" holds snippets such as , after: \"<<value>>\". ARIA adds a snippet to the query only when it has a value for it (for example the cursor is empty on the first page).",
-    "TO CHANGE A FIELD LIST: edit the matching entry under \"fragments\". The systems queries are sent in three sizes (SYSTEMS_FIELDS_TAM, then _EFFICIENCY, then _MINIMAL): ARIA falls back to the next size when Active IQ rejects the larger one or its field-count limit is exceeded, so keep the smaller ones small.",
-    "TO ADD A QUERY: add an entry under \"graphql\" with a name, a description and the query text. Existing names are looked up by ARIA; a new name is only used by code that asks for it, so it is for experiments and for the diagnostics tools until a feature uses it.",
+    "PLACEHOLDERS: <<name>> is replaced by the value AutoTAM supplies when it sends the request (a cursor, a watchlist id, a serial number...). <<@NAME>> inserts the fragment NAME from \"fragments\". A placeholder with no value becomes empty text.",
+    "OPTIONAL ARGUMENTS: \"arguments\" holds snippets such as , after: \"<<value>>\". AutoTAM adds a snippet to the query only when it has a value for it (for example the cursor is empty on the first page).",
+    "TO CHANGE A FIELD LIST: edit the matching entry under \"fragments\". The systems queries are sent in three sizes (SYSTEMS_FIELDS_TAM, then _EFFICIENCY, then _MINIMAL): AutoTAM falls back to the next size when Active IQ rejects the larger one or its field-count limit is exceeded, so keep the smaller ones small.",
+    "TO ADD A QUERY: add an entry under \"graphql\" with a name, a description and the query text. Existing names are looked up by AutoTAM; a new name is only used by code that asks for it, so it is for experiments and for the diagnostics tools until a feature uses it.",
     "TO POINT A CALL AT ANOTHER ENDPOINT: change \"endpoints\" (graphql, rest_base, graphql_v2) or the \"path\" of a \"rest\" entry.",
     "AFTER EDITING: check that the file is valid JSON, then start a new sync. A syntax error in this file stops the server from calling Active IQ, and the server log names the file it loaded (\"[API] Loaded API definitions from ...\").",
     "The \"description\" fields describe each entry; the program ignores them.",
@@ -63,7 +63,7 @@
   "arguments_descriptions": {
     "after": "Paging cursor returned by the previous page.",
     "scope": "Limits the query to one watchlist.",
-    "product_types": "Adds a productTypes filter with the list ARIA supplies.",
+    "product_types": "Adds a productTypes filter with the list AutoTAM supplies.",
     "all_product_types": "Adds all six product types: FILER, SWApp, NON_FILER, UNKNOWN, SWITCH, AIDE_DCN.",
     "nested_after": "Offset for paging a nested list (LUNs, volumes, namespaces).",
     "sustainability_call": "Unscoped sustainabilityScore field.",
@@ -91,7 +91,7 @@
     "SYSTEMS_FIELDS_EFFICIENCY": "Medium systems field list: the full list without the utilization percentages and monthly capacity that can fail with null Float values, plus PVRs and downtime events. Second choice.",
     "ESERIES_CAP_FIELDS": "Extra platform data fetched as its own pass (E-Series and StorageGRID capacity, power and heat, drives, upgrade history). Kept separate so the main query stays under Active IQ's field-count limit.",
     "ONTAP_EXTRA2_FIELDS": "ONTAP-only second extra pass: adapter and FC inventory, Cloud Insights hosts, talking points. Separate because combined with the first extra pass it exceeds the field-count limit.",
-    "LUN_VOLUME_FIELDS": "LUN and volume inventory for ONTAP systems (counts, sizes, snapshot reserve, thin provisioning flag). The nested lists use pageSize 100000; <<nested_after>> pages them when a system has more. Volume sizes are in KiB. Active IQ has no igroup or LUN-to-host mapping data. Also requests per-volume protection settings (state, encryption, ARP, SnapLock mode, tiering policy, auto-size, percent used); ARIA turns them into per-system counts.",
+    "LUN_VOLUME_FIELDS": "LUN and volume inventory for ONTAP systems (counts, sizes, snapshot reserve, thin provisioning flag). The nested lists use pageSize 100000; <<nested_after>> pages them when a system has more. Volume sizes are in KiB. Active IQ has no igroup or LUN-to-host mapping data. Also requests per-volume protection settings (state, encryption, ARP, SnapLock mode, tiering policy, auto-size, percent used); AutoTAM turns them into per-system counts.",
     "SHELVES_SUMMARY_FIELDS": "Shelf module counts and firmware currency. Fetched on its own because adding it to the main query exceeded the field-count limit.",
     "OTHER_PRODUCT_FIELDS": "Fields for non-controller records (switches and similar products) that Active IQ also tracks.",
     "SUCCESS_PLAN_FIELDS": "Success Plan fields: plan, objectives, milestones, actions, stakeholders and notes.",
@@ -127,7 +127,7 @@
       "schema_check": "validated against the public schema reference"
     },
     "asar2_systems_page": {
-      "description": "Provisioned LUN and namespace size for ASA r2 systems only (ontapPersonalities: [ASAR2]). usableKiB on these objects reports bytes, not KiB; ARIA converts it. <<nested_after>> pages the nested lists (the value is an offset).",
+      "description": "Provisioned LUN and namespace size for ASA r2 systems only (ontapPersonalities: [ASAR2]). usableKiB on these objects reports bytes, not KiB; AutoTAM converts it. <<nested_after>> pages the nested lists (the value is an offset).",
       "type": "query",
       "query": "{\n  systems(pageSize: 50, ontapPersonalities: [ASAR2]<<scope>><<after>>) {\n    cursor\n    systems {\n      serialNumber\n      ... on ONTAPSystem {\n        ontapPersonality\n        luns(pageSize: 100000<<nested_after>>) { totalCount luns { capacity { usableKiB } } }\n        namespaces(pageSize: 100000<<nested_after>>) { totalCount namespaces { capacity { usableKiB } } }\n      }\n    }\n  }\n}",
       "schema_check": "validated against the public schema reference"
@@ -151,7 +151,7 @@
       "schema_check": "validated against the public schema reference"
     },
     "cases_page": {
-      "description": "One page (200) of support cases. <<product_types>> adds all six product types (a plain query returns only controller records); ARIA retries without it if Active IQ rejects the argument.",
+      "description": "One page (200) of support cases. <<product_types>> adds all six product types (a plain query returns only controller records); AutoTAM retries without it if Active IQ rejects the argument.",
       "type": "query",
       "query": "{ cases(pageSize: 200<<after>><<product_types>><<scope>>) {\n  totalCount cursor\n  cases {\n    caseId symptom description status priority highestPriority\n    created lastUpdated closed type category subCategory\n    caseReceivedVia bugIds resolution\n    rmaParts { partNumber partDescription partRequestDeliveryDate }\n    reporterContact { name }\n    system { serialNumber hostName }\n  }\n} }",
       "schema_check": "validated against the public schema reference"
@@ -211,7 +211,7 @@
       "schema_check": "validated against the public schema reference"
     },
     "os_versions_by_name": {
-      "description": "OS catalog entries for specific versions that were not on the catalog pages. <<versions>> is a JSON list of version strings (ARIA sends 50 at a time).",
+      "description": "OS catalog entries for specific versions that were not on the catalog pages. <<versions>> is a JSON list of version strings (AutoTAM sends 50 at a time).",
       "type": "query",
       "query": "{ osVersions(osVersions: <<versions>>, pageSize: 500) { osVersions {\n    <<@OS_VERSION_FIELDS>>\n} } }",
       "schema_check": "validated against the public schema reference"
