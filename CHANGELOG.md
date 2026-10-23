@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.458 (2026-10-23)
+
+### Fixed
+- Dark site mode is a switch.
+
 ## 5.6.457 (2026-10-23)
 
 ### Added

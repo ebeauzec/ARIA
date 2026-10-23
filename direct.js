@@ -151,7 +151,7 @@
     allow.value = (d.allow || []).join('\n');
     return card(icon, 'Dark site mode', 'For sites with no internet. While on, AutoTAM makes no connection outside the local network: no Active IQ, no Pure1, no reference updates. Reports and screens are built from the systems read directly.', [
       el('div', { style: 'display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;' }, [
-        el('label', { style: 'font-size:0.82rem;display:flex;gap:8px;align-items:center;font-weight:600;' }, [el('input', { type: 'checkbox', id: 'dcDark', checked: !!d.enabled }), 'Dark site mode']),
+        el('div', { style: 'font-size:0.82rem;display:flex;gap:12px;align-items:center;font-weight:600;' }, [el('label', { class: 'switch' }, [el('input', { type: 'checkbox', id: 'dcDark', checked: !!d.enabled }), el('span', { class: 'slider' })]), el('span', { text: d.enabled ? 'On' : 'Off' })]),
         allow, btn('Save', saveDark)]),
       d.enabled ? el('div', { style: 'margin-top:10px;font-size:0.76rem;color:var(--status-warning);', text: 'On: connections to addresses outside the local network are refused. Systems on public addresses must be listed above.' }) : '']);
   }
