@@ -1,6 +1,6 @@
 # AutoTAM — Active IQ Risk Intelligence Advisor
 
-[![Version](https://img.shields.io/badge/version-5.6.448-0066cc)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-5.6.449-0066cc)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Proprietary-red)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.8+-3776AB?logo=python&logoColor=white)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)]()
@@ -1250,7 +1250,7 @@ All permitted uses must retain this notice:
 ---
 
 <p align="center">
-  <strong>NetApp Active IQ Advisor Dashboard</strong><br>
+  <strong>AutoTAM</strong><br>
   Copyright &copy; 2025&ndash;2026 <strong>Obi1 - FZCO</strong>. All Rights Reserved.<br>
   <a href="LICENSE">Proprietary License</a> &middot; <a href="LEGAL.md">Legal &amp; IP</a> &middot; <a href="CHANGELOG.md">Changelog</a>
 </p>

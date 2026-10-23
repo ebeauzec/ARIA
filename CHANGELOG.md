@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.449 (2026-10-23)
+
+### Fixed
+- The sidebar logo and the README heading now say AutoTAM.
+
 ## 5.6.448 (2026-10-23)
 
 ### Added
