@@ -84,6 +84,7 @@
     const body = rows.map(r => '<tr style="border-bottom:1px solid var(--wa-50);cursor:pointer;" data-n="' + encodeURIComponent(r.m.name) + '" data-c="' + encodeURIComponent(r.m.customer || '') + '" onclick="DirectFleet.openSystem(decodeURIComponent(this.dataset.n), decodeURIComponent(this.dataset.c))" title="Open on the Systems Direct page">' + cols.map(c => '<td>' + c[1](r) + '</td>').join('') + '</tr>').join('');
     tab.appendChild(el('div', { id: 'dvPure_' + kind, class: 'card', style: 'margin-top:24px;padding:20px;border:2px solid rgba(249,115,22,0.6);background:rgba(249,115,22,0.04);',
       html: css + '<div style="font-weight:700;color:' + PURE_ORANGE + ';margin-bottom:10px;">' + esc(PURE_TITLE[kind]) + ' <span style="font-weight:500;color:var(--text-muted);font-size:0.75rem;">(' + rows.length + ' array' + (rows.length !== 1 ? 's' : '') + ', not part of the Active IQ figures above)</span></div><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:0.78rem;"><thead><tr style="text-align:left;border-bottom:1px solid var(--border-color);">' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>' }));
+    sortable(document.querySelector('#dvPure_' + kind + ' table'));
   }
   // Opens the Systems Direct page with one system's detail showing (used by the Technical Audit node strip).
   function openSystem(name, customer) { V.vendor = ''; V.customer = ''; V.open = name + '|' + customer; if (window.switchTab) switchTab('direct'); }
@@ -103,6 +104,26 @@
       el('span', { style: 'font-size:0.72rem;width:38px;text-align:right;', text: pct == null ? '–' : nf(pct, 0) + '%' })]);
   }
   const th = x => el('th', { style: 'text-align:left;padding:6px 8px;border-bottom:2px solid var(--border-color);color:var(--accent-cyan);font-size:0.7rem;white-space:nowrap;', text: x });
+  // Makes any plain table sortable: a click on a heading sorts by that column (numbers as numbers), a second click reverses. Used on every table of this page and its cards.
+  function sortable(t) {
+    const head = t.querySelector('thead tr'), body = t.querySelector('tbody');
+    if (!head || !body) return t;
+    const val = c => { const x = (c ? c.textContent : '').trim(), n = parseFloat(x.replace(/,/g, '')); return x !== '' && !isNaN(n) && /^[-+]?[0-9][0-9,]*(\.[0-9]+)?/.test(x) ? n : x.toLowerCase(); };
+    [].forEach.call(head.children, (h, i) => {
+      const base = h.textContent; h.style.cursor = 'pointer'; h.style.userSelect = 'none'; h.title = 'Sort by ' + base.toLowerCase();
+      h.onclick = () => {
+        const dir = h.dataset.dir === '1' ? -1 : 1;
+        [].forEach.call(head.children, o => { o.dataset.dir = ''; o.textContent = o.dataset.base || o.textContent.replace(/ [\u25B2\u25BC]$/, ''); });
+        h.dataset.dir = String(dir); h.textContent = base + (dir > 0 ? ' \u25B2' : ' \u25BC');
+        const rows = [].slice.call(body.children).filter(r => r.children.length === head.children.length);
+        const blank = c => { const x = (c ? c.textContent : '').trim(); return x === '' || x === '–'; };
+        rows.sort((a, b) => { const x = val(a.children[i]), y = val(b.children[i]); if (blank(a.children[i]) !== blank(b.children[i])) return blank(a.children[i]) ? 1 : -1; return (typeof x === typeof y ? (x < y ? -1 : x > y ? 1 : 0) : typeof x === 'number' ? -1 : 1) * dir; });
+        rows.forEach(r => body.appendChild(r));
+      };
+      h.dataset.base = base;
+    });
+    return t;
+  }
   const td = (kids, style) => el('td', { style: 'padding:6px 8px;' + (style || '') }, [].concat(kids));
 
   function spark(series) {
@@ -231,6 +252,7 @@
     t.appendChild(el('thead', {}, [el('tr', {}, ['Cluster / system', 'Customer', 'Release (Active IQ)', 'Release (direct)', 'Used TB (Active IQ)', 'Used TB (direct)', 'State'].map(th))]));
     const tb = el('tbody'); t.appendChild(tb);
     rows.slice(0, 200).forEach(r => tb.appendChild(el('tr', { style: 'border-bottom:1px solid var(--wa-50);' }, [td(el('b', { text: r.name })), td(r.customer), td(r.aiqRel), td(r.dRel), td(nf(r.aiqUsed)), td(nf(r.dUsed)), td(el('span', { style: 'font-weight:600;color:' + r.color + ';', text: r.status }))])));
+    sortable(t);
     root.appendChild(t);
   }
 
@@ -243,6 +265,7 @@
     const tb = el('tbody'); t.appendChild(tb);
     bad.forEach(x => tb.appendChild(el('tr', { style: 'border-bottom:1px solid var(--wa-50);' }, [td(el('b', { text: x.label })), td([x.customer, x.site].filter(Boolean).join(' / ')), td(x.vendor),
       td(el('span', { style: 'color:' + (x.ok === 0 ? 'var(--status-critical)' : 'var(--text-muted)') + ';font-weight:600;', text: x.ok === 0 ? (x.error_detail || x.error_kind || 'Failed') : 'Not read yet' }))])));
+    sortable(t);
     root.appendChild(t);
   }
 

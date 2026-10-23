@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.455 (2026-10-23)
+
+### Added
+- Every table of the Systems Direct page and its cards is sortable.
+
 ## 5.6.454 (2026-10-23)
 
 ### Added
