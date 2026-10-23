@@ -153,10 +153,24 @@ def _eseries_data(seed):
     }
 
 
+def _pure1_data(seed):
+    arrays = [{"id": f"id-fa-{seed}", "name": f"fa-cloud-{seed}", "model": "FA-X70R3", "os": "Purity//FA", "version": "6.5.10", "fqdn": f"fa-cloud-{seed}.example.com"},
+              {"id": f"id-fb-{seed}", "name": f"fb-cloud-{seed}", "model": "FB-S500", "os": "Purity//FB", "version": "4.4.2", "fqdn": ""}]
+    t = 1700000000000
+    tb = 1024 ** 4
+    hist = [{"name": "array_total_capacity", "resources": [{"id": arrays[0]["id"], "name": arrays[0]["name"]}], "data": [[t, 100 * tb], [t + 3600000, 100 * tb]]},
+            {"name": "array_total_used", "resources": [{"id": arrays[0]["id"], "name": arrays[0]["name"]}], "data": [[t, 90 * tb], [t + 3600000, 92 * tb]]},
+            {"name": "array_total_capacity", "resources": [{"id": arrays[1]["id"], "name": arrays[1]["name"]}], "data": [[t, 500 * tb]]}]
+    alerts = [{"id": 1, "severity": "critical", "state": "open", "summary": "Fan failed", "component_name": "CH0.FAN1", "created": t, "context": {"id": arrays[0]["id"], "name": arrays[0]["name"]}},
+              {"id": 2, "severity": "warning", "state": "open", "summary": "Capacity above 80%", "component_name": "array", "created": t, "context": {"id": arrays[1]["id"], "name": arrays[1]["name"]}}]
+    return {"arrays": arrays, "alerts": alerts, "metrics": [{"name": "array_total_capacity"}, {"name": "array_total_used"}], "metrics/history": hist}
+
+
 class Sim:
     def __init__(self, kind="fa", token="good-token", seed=1, fail=None, versions=None):
         self.kind, self.token, self.seed, self.fail = kind, token, seed, dict(fail or {})
-        self.data = {"fa": _fa_data, "fb": _fb_data, "ontap": _ontap_data, "grid": _grid_data, "eseries": _eseries_data}[kind](seed)
+        self.data = {"fa": _fa_data, "fb": _fb_data, "ontap": _ontap_data, "grid": _grid_data, "eseries": _eseries_data, "pure1": _pure1_data}[kind](seed)
+        self.app_id = "pure1:apikey:demo"
         self.user, self.password = "readonly", "good-pass"   # ONTAP and StorageGRID sign in with these
         self.versions = versions or (["1.0", "1.17", "2.0", "2.4", "2.38"] if kind == "fa" else ["1.0", "1.12", "2.0", "2.9", "2.17"])
         if self.fail.get("oldapi"):
@@ -207,6 +221,8 @@ class Sim:
                     return self._ontap(method, path, q)
                 if sim.kind == "grid":
                     return self._grid(method, path, q)
+                if sim.kind == "pure1":
+                    return self._pure1(method, path, q)
                 if path == "/api/api_version":
                     return self._send(200, {"version": sim.versions} if sim.kind == "fa" else {"versions": sim.versions})
                 login_ok = (sim.kind == "fa" and path.startswith("/api/2.") and path.endswith("/login")) or (sim.kind == "fb" and path == "/api/login")
@@ -282,6 +298,34 @@ class Sim:
                     body["_links"] = {"next": {"href": f"{path}?max_records={per}&start={start + per}"}}
                 return self._send(200, body)
 
+            def _pure1(self, method, path, q):
+                import base64 as _b
+                if method == "POST" and path == "/oauth2/1.0/token":
+                    form = parse_qs((sim._last_raw or b"").decode())
+                    try:
+                        p = form["subject_token"][0].split(".")
+                        pay = json.loads(_b.urlsafe_b64decode(p[1] + "=" * (-len(p[1]) % 4)))
+                        ok = len(p) == 3 and pay.get("iss") == sim.app_id and form.get("grant_type", [""])[0].endswith("token-exchange")
+                    except Exception:
+                        ok = False
+                    if sim.fail.get("auth") or not ok:
+                        return self._send(400, {"error": "invalid_request"})
+                    tok = f"P1-{random.randrange(10 ** 9)}"
+                    sim.sessions.add(tok)
+                    return self._send(200, {"access_token": tok, "token_type": "Bearer", "expires_in": 3600})
+                if self.headers.get("Authorization", "")[7:] not in sim.sessions:
+                    return self._send(401, {"message": "unauthorized"})
+                ep = path[len("/api/1.latest/"):] if path.startswith("/api/1.latest/") else None
+                if ep is None or ep in sim.fail.get("missing", ()) or ep not in sim.data:
+                    return self._send(404, {"message": "not found"})
+                if ep in sim.fail.get("server_error", ()):
+                    return self._send(500, {"message": "error"})
+                items = sim.data[ep]
+                per = int(sim.fail.get("pages") or (len(items) or 1))
+                start = int(q.get("continuation_token", ["0"])[0] or 0)
+                body = {"items": items[start:start + per], "total_item_count": len(items), "continuation_token": str(start + per) if start + per < len(items) else None}
+                return self._send(200, body)
+
             def _grid(self, method, path, q):
                 if method == "POST" and path.endswith("/authorize"):
                     import json as _j
@@ -318,8 +362,10 @@ class Sim:
             def do_POST(self):
                 n = int(self.headers.get("Content-Length") or 0)
                 sim._last_body = None
+                sim._last_raw = b""
                 if n:
                     raw = self.rfile.read(n)
+                    sim._last_raw = raw
                     try:
                         sim._last_body = json.loads(raw.decode("utf-8"))
                     except ValueError:

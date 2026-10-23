@@ -6,6 +6,7 @@ changes nothing that ARIA already does. It works where there is no Active IQ and
 | Type | Interface | Port | What is read |
 |---|---|---|---|
 | Pure Storage FlashArray / FlashBlade | REST 2.x (Purity//FA, Purity//FB) | 443 | array, space and data reduction, performance, controllers or blades, hardware, drives, alerts, volumes or file systems and buckets, hosts, pods, protection groups, replication, certificates, administrators, directory service, DNS |
+| Pure1 (Pure Storage cloud) | REST 1.x, OAuth 2.0 token exchange | 443 (api.pure1.purestorage.com) | every array the account manages: model, version, open alerts, capacity from the metrics history. One source is the account; each array is a system in the reports |
 | NetApp ONTAP | REST API | 443 | cluster, nodes and HA, aggregates and volumes (space, state, encryption, anti-ransomware), SVMs, CIFS and NFS security settings, audit, igroups, certificates, key managers, multi-admin verification, accounts, SnapMirror (destination, lag, health), cluster peers, mediator, AutoSupport, current EMS events, LIFs and ports, cluster metrics, RAID options |
 | NetApp E-Series | SANtricity Web Services (embedded in the controllers) | 8443 | system, controllers, drives, storage pools, volumes, hosts, Recovery Guru failures |
 | NetApp StorageGRID | Grid Management API (Admin Node) | 443 | node health, active alerts, capacity from the grid's own metrics, license, certificate, NTP, DNS, SNMP, audit, tenants |
@@ -52,7 +53,9 @@ open the system in the table to see *Not available from this system*, and `tools
 The collectors are tested against simulated systems (`tools/dev/direct_sim.py`), so the behaviour (pagination, retries, session renewal, rate limits, partial answers,
 timeouts, wrong credentials) is tested; the exact field names are not tested against real hardware until the first real run.
 
-Not covered: Pure1 (later), OAuth/JWT sign-in for Pure Storage, StorageGRID single sign-on, the SANtricity Web Services *Proxy* (many arrays behind one address).
+Pure1 needs the `cryptography` package (it signs the JWT with RS256; the Docker image and the desktop build include it) and an API application in Pure1 (Administration, API Registration): its application id, an unencrypted RSA private key in PEM form and optionally its key id are the credential. Pure1 is read from where ARIA runs, so it needs internet access; on-prem arrays do not. The Pure1 metric names are from Pure's reference and unverified on a real account: a metric that is not offered is left out and listed under *Not available*. Daily history (runway) is kept per source, so Pure1 arrays have none until per-array history is added.
+
+Not covered: OAuth for on-prem Pure Storage, StorageGRID single sign-on, the SANtricity Web Services *Proxy* (many arrays behind one address).
 
 ## Scale
 

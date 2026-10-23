@@ -450,6 +450,27 @@ class ApiTests(unittest.TestCase):
             time.sleep(0.05)
         self.fail("the run did not finish")
 
+    def test_pure1_source_expands_to_one_entry_per_array(self):
+        try:
+            from cryptography.hazmat.primitives.asymmetric import rsa
+            from cryptography.hazmat.primitives import serialization
+        except ImportError:
+            self.skipTest("cryptography not installed")
+        pem = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()).decode()
+        sim = Sim("pure1", seed=2).start()
+        self.sims.append(sim)
+        self.assertEqual(self.call("POST", "/api/direct/credentials", {"name": "p1", "app_id": sim.app_id, "private_key": pem, "key_id": "k"})[0], 200)
+        code, r = self.call("GET", "/api/direct/status")
+        self.assertEqual([c["kind"] for c in r["credentials"]], ["pure1"])
+        self.assertEqual(self.call("POST", "/api/direct/sources", {"source": {"vendor": "pure1", "host": "127.0.0.1", "port": sim.port, "credential": "p1", "customer": "Acme"}})[0], 200)
+        self.call("POST", "/api/direct/collect", {"force": True})
+        self.wait()
+        code, fl = self.call("GET", "/api/direct/fleet")
+        names = [x["facts"]["identity"]["name"] for x in fl["systems"]]
+        self.assertEqual(names, ["fa-cloud-2", "fb-cloud-2"])
+        self.assertTrue(all(x["source"]["customer"] == "Acme" for x in fl["systems"]))
+        self.assertNotIn("private_key", json.dumps(self.call("GET", "/api/direct/status")[1]))
+
     def test_the_whole_flow_without_a_server(self):
         fa, fb, og = Sim("fa", seed=1).start(), Sim("fb", seed=1).start(), Sim("ontap", seed=1).start()
         self.sims += [fa, fb, og]
@@ -671,6 +692,59 @@ class StoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class Pure1Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        try:
+            from cryptography.hazmat.primitives.asymmetric import rsa
+            from cryptography.hazmat.primitives import serialization
+        except ImportError:
+            raise unittest.SkipTest("cryptography not installed")
+        k = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        cls.pem = k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()).decode()
+
+    def go(self, sim, cred=None):
+        import direct_pure1 as p1
+        c = {"app_id": sim.app_id, "private_key": self.pem} if cred is None else cred
+        return p1.collect({"host": "127.0.0.1", "port": sim.port, "tls": "verify"}, c, scheme="http", sleep=lambda s: None, now_ms=1700000003600)
+
+    def test_arrays_and_alerts(self):
+        s = Sim("pure1", seed=4).start()
+        try:
+            r = self.go(s)
+            self.assertTrue(r["ok"], r["error"])
+            sy = r["payload"]["systems"]
+            self.assertEqual([x["identity"]["product"] for x in sy], ["FlashArray", "FlashBlade"])
+            self.assertEqual(sy[0]["capacity"]["capacity_tb"], 100.0)
+            self.assertEqual(sy[0]["capacity"]["used_pct"], 92.0)
+            self.assertTrue(any(f["id"] == "capacity-90" for f in sy[0]["findings"]))
+            self.assertEqual(sy[1]["alerts"]["open"], 1)
+        finally:
+            s.stop()
+
+    def test_wrong_application_and_missing_credential(self):
+        s = Sim("pure1").start()
+        try:
+            r = self.go(s, {"app_id": "other", "private_key": self.pem})
+            self.assertEqual(r["error"]["kind"], "auth")
+            r = self.go(s, {})
+            self.assertEqual(r["error"]["kind"], "auth")
+            r = self.go(s, {"app_id": s.app_id, "private_key": "not a key"})
+            self.assertEqual(r["error"]["kind"], "auth")
+        finally:
+            s.stop()
+
+    def test_missing_metrics_is_partial(self):
+        s = Sim("pure1", fail={"missing": ["metrics"]}).start()
+        try:
+            r = self.go(s)
+            self.assertTrue(r["ok"] and r["partial"])
+            self.assertIn("metrics", r["payload"]["endpoint_errors"])
+            self.assertEqual(r["payload"]["systems"][0]["capacity"], {})
+        finally:
+            s.stop()
 
 
 class DirectDocsTests(unittest.TestCase):

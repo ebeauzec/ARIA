@@ -163,7 +163,7 @@ def handle(ctx, method, route, query, body):
         if method == "GET" and route == "/api/direct/export":
             return 200, ("text/csv; charset=utf-8", st.export_csv())
         if method == "POST" and route == "/api/direct/credentials":
-            fields = {k: body.get(k) for k in ("api_token", "username", "password") if body.get(k)}
+            fields = {k: body.get(k) for k in ("api_token", "username", "password", "app_id", "private_key", "key_id") if body.get(k)}
             st.set_credential(body.get("name"), fields)
             return 200, {"ok": True, "credentials": st.credential_names()}
         if method == "POST" and route == "/api/direct/credentials/delete":
@@ -187,7 +187,12 @@ def handle(ctx, method, route, query, body):
             for s in st.sources():
                 r = st.result(s["id"])
                 if r and r["ok"] and r.get("payload"):
-                    out.append({"source": _src_public(s), "collected_at": r["collected_at"], "partial": bool(r["partial"]), "api_version": r["api_version"], "facts": r["payload"], "history": st.history(s["id"], 120)})
+                    base = {"source": _src_public(s), "collected_at": r["collected_at"], "partial": bool(r["partial"]), "api_version": r["api_version"]}
+                    if isinstance(r["payload"].get("systems"), list):   # a cloud source (Pure1): one entry per array it manages
+                        for n, f in enumerate(r["payload"]["systems"]):
+                            out.append(dict(base, source=dict(base["source"], label=(f.get("identity") or {}).get("name") or base["source"]["label"], via=base["source"]["label"]), facts=f, history=[]))
+                    else:
+                        out.append(dict(base, facts=r["payload"], history=st.history(s["id"], 120)))
             return 200, {"ok": True, "systems": out}
         if method == "POST" and route == "/api/direct/settings":
             return 200, {"ok": True, "settings": ctx.save_settings(body)}

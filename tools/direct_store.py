@@ -22,10 +22,10 @@ import threading
 import time
 from datetime import datetime, timezone
 
-VENDORS = ("pure", "ontap", "santricity", "storagegrid")
+VENDORS = ("pure", "pure1", "ontap", "santricity", "storagegrid")
 TLS_MODES = ("verify", "pin", "insecure")
 CSV_COLUMNS = ["label", "vendor", "host", "port", "customer", "site", "credential", "tls", "pin", "ca_file", "enabled", "tags", "notes"]
-DEFAULT_PORT = {"pure": 443, "ontap": 443, "santricity": 8443, "storagegrid": 443}
+DEFAULT_PORT = {"pure": 443, "pure1": 443, "ontap": 443, "santricity": 8443, "storagegrid": 443}
 _HOST_RX = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.\-]{0,251}[A-Za-z0-9])?$|^\[[0-9A-Fa-f:.]+\]$")
 
 SCHEMA = """
@@ -95,7 +95,7 @@ class Store:
         out["vendor"] = str(s.get("vendor") or "").strip().lower()
         if out["vendor"] not in VENDORS:
             bad.append("vendor must be one of " + ", ".join(VENDORS))
-        out["host"] = clean_host(s.get("host"))
+        out["host"] = clean_host(s.get("host") or ("api.pure1.purestorage.com" if out["vendor"] == "pure1" else ""))
         if not out["host"]:
             bad.append("host is missing or not a host name or address")
         try:
@@ -244,7 +244,7 @@ class Store:
         name = str(name or "").strip()[:80]
         if not name or not isinstance(fields, dict) or not fields:
             raise ValueError("a credential needs a name and its fields")
-        clean = {k: str(v) for k, v in fields.items() if k in ("api_token", "username", "password") and str(v)}
+        clean = {k: str(v) for k, v in fields.items() if k in ("api_token", "username", "password", "app_id", "private_key", "key_id") and str(v)}
         if not clean:
             raise ValueError("nothing to store: give api_token, or username and password")
         with self._lock:
@@ -275,7 +275,7 @@ class Store:
         uses = {}
         for s in self.sources():
             uses[s["credential"]] = uses.get(s["credential"], 0) + 1
-        return [{"name": n, "kind": "token" if "api_token" in v else "login", "updated": v.get("updated", ""), "used_by": uses.get(n, 0)} for n, v in sorted(d.items())]
+        return [{"name": n, "kind": "token" if "api_token" in v else "pure1" if "app_id" in v else "login", "updated": v.get("updated", ""), "used_by": uses.get(n, 0)} for n, v in sorted(d.items())]
 
     def credential_for(self, source):
         """The secret fields for a source: for the collector only."""

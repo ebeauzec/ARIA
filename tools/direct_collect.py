@@ -13,7 +13,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 
-ADAPTER_MODULES = {"pure": "direct_pure", "ontap": "direct_ontap", "santricity": "direct_santricity", "storagegrid": "direct_storagegrid"}
+ADAPTER_MODULES = {"pure": "direct_pure", "pure1": "direct_pure1", "ontap": "direct_ontap", "santricity": "direct_santricity", "storagegrid": "direct_storagegrid"}
 
 
 def adapter(vendor):

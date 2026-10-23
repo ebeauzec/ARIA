@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const API = '/api/direct';
-  const VENDORS = { pure: 'Pure Storage (FlashArray / FlashBlade)', ontap: 'NetApp ONTAP', santricity: 'NetApp E-Series (SANtricity)', storagegrid: 'NetApp StorageGRID' };
+  const VENDORS = { pure: 'Pure Storage (FlashArray / FlashBlade)', pure1: 'Pure1 (Pure Storage cloud, all arrays of the account)', ontap: 'NetApp ONTAP', santricity: 'NetApp E-Series (SANtricity)', storagegrid: 'NetApp StorageGRID' };
   const ERR_TEXT = {
     dns: 'The name does not resolve', refused: 'Connection refused', timeout: 'No answer in time', certificate: 'Certificate not trusted', tls: 'TLS failed', auth: 'Login refused',
     forbidden: 'Not allowed', 'api-too-old': 'API too old', 'not-supported': 'Not supported here', 'rate-limit': 'Slowed down', server: 'Array error', network: 'Network error',
@@ -126,14 +126,23 @@
         el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;' }, [
           field('', 'API token (Pure Storage)', (nc.tok = el('input', { type: 'password', autocomplete: 'off', placeholder: 'read-only user token' }))),
           field('', 'User name (NetApp)', (nc.usr = el('input', { type: 'text', autocomplete: 'off', placeholder: 'read-only account' }))),
-          field('', 'Password (NetApp)', (nc.pw = el('input', { type: 'password', autocomplete: 'new-password' })))])]),
+          field('', 'Password (NetApp)', (nc.pw = el('input', { type: 'password', autocomplete: 'new-password' }))),
+          field('', 'Pure1 application id', (nc.app = el('input', { type: 'text', autocomplete: 'off', placeholder: 'pure1:apikey:...' }))),
+          field('', 'Pure1 key id (optional)', (nc.kid = el('input', { type: 'text', autocomplete: 'off' }))),
+          field('', 'Pure1 private key (PEM)', (nc.pem = el('textarea', { rows: '3', autocomplete: 'off', placeholder: 'paste the PEM private key here', style: 'font-family:monospace;font-size:0.65rem;' })), 'Unencrypted RSA key of a Pure1 API application. Leave the address empty to use the Pure1 service.')])]),
       el('div', { style: 'display:flex;gap:8px;margin-top:10px;align-items:center;' }, [
         el('label', { style: 'font-size:0.75rem;display:flex;gap:6px;align-items:center;' }, [(f.enabled = el('input', { type: 'checkbox', checked: e.enabled !== 0 })), 'Enabled']),
         btn('Save', async () => {
           const body = {}; Object.keys(f).forEach(k => { body[k] = f[k].type === 'checkbox' ? (f[k].checked ? 1 : 0) : f[k].value.trim(); });
-          if (!body.host) { alert('Enter the address of the system.'); return; }
-          const isPure = body.vendor === 'pure', tok = nc.tok.value, usr = nc.usr.value.trim(), pw = nc.pw.value;
-          if (isPure ? tok : (usr || pw)) {
+          if (!body.host && body.vendor !== 'pure1') { alert('Enter the address of the system.'); return; }
+          const isPure1 = body.vendor === 'pure1', isPure = body.vendor === 'pure', tok = nc.tok.value, usr = nc.usr.value.trim(), pw = nc.pw.value;
+          if (isPure1 && (nc.app.value.trim() || nc.pem.value.trim())) {
+            if (!(nc.app.value.trim() && nc.pem.value.trim())) { alert('Enter both the Pure1 application id and the private key.'); return; }
+            const cname = body.credential || ((body.customer || 'pure1') + '-pure1').replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 60);
+            const cr = await call('POST', '/credentials', { name: cname, app_id: nc.app.value.trim(), private_key: nc.pem.value.trim(), key_id: nc.kid.value.trim() });
+            if (cr.status !== 200) { alert((cr.data && cr.data.error) || 'The sign-in was not saved'); return; }
+            body.credential = cname; nc.app.value = nc.pem.value = nc.kid.value = '';
+          } else if (!isPure1 && (isPure ? tok : (usr || pw))) {
             if (!isPure && !(usr && pw)) { alert('Enter both the user name and the password.'); return; }
             const cname = body.credential || ((body.customer || body.host) + (isPure ? '-token' : '-login')).replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 60);
             const cr = await call('POST', '/credentials', isPure ? { name: cname, api_token: tok } : { name: cname, username: usr, password: pw });
@@ -143,7 +152,7 @@
           const r = await call('POST', '/sources', { source: body });
           if (r.data && r.data.errors && r.data.errors.length) { alert(r.data.errors.map(x => x.problem).join('\n')); return; }
           state.edit = null; await load();
-          const added = ((state.status && state.status.sources) || []).find(x => x.host === body.host && x.vendor === body.vendor && (!body.port || String(x.port) === String(body.port)));
+          const added = ((state.status && state.status.sources) || []).find(x => (!body.host || x.host === body.host) && x.vendor === body.vendor && (!body.port || String(x.port) === String(body.port)));
           if (added && body.enabled) testOne(added.id);
         }), btn('Cancel', () => { state.edit = null; render(); }, 'secondary')])]);
     return form;
@@ -192,7 +201,7 @@
   function credentialsBox(creds) {
     const wrap = el('details', { style: 'margin-top:14px;font-size:0.78rem;' }, [el('summary', { text: 'Credentials (' + creds.length + ')', style: 'cursor:pointer;color:var(--accent-cyan);' })]);
     const list = el('div', { style: 'margin:8px 0;' });
-    creds.forEach(c => list.appendChild(el('div', { style: 'display:flex;gap:10px;align-items:center;padding:3px 0;' }, [el('b', { text: c.name }), el('span', { style: 'color:var(--text-muted);', text: (c.kind === 'token' ? 'API token' : 'user name and password') + ' · used by ' + c.used_by + ' system(s) · saved ' + when(c.updated) }),
+    creds.forEach(c => list.appendChild(el('div', { style: 'display:flex;gap:10px;align-items:center;padding:3px 0;' }, [el('b', { text: c.name }), el('span', { style: 'color:var(--text-muted);', text: (c.kind === 'token' ? 'API token' : c.kind === 'pure1' ? 'Pure1 application key' : 'user name and password') + ' · used by ' + c.used_by + ' system(s) · saved ' + when(c.updated) }),
       btn('Delete', async () => { if (confirm('Delete the credential "' + c.name + '"? Systems that use it will not be readable until another is set.')) { await call('POST', '/credentials/delete', { name: c.name }); load(); } }, 'secondary')])));
     wrap.appendChild(list);
     const f = {};

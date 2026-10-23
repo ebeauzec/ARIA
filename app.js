@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.445";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.446";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.446",
+    date: "2026-10-23",
+    title: "Pure1 and one-step add",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Direct collection reads Pure1: one source for the account returns every array it manages (model, version, open alerts, capacity), each shown as its own system in the reports.",
+          "Systems can be added in the interface with their sign-in in the same form; the system is read straight after saving.",
+          "The Direct collection pane loads itself when the page is reloaded with it open.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.445",
     date: "2026-10-23",

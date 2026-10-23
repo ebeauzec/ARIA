@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.446 (2026-10-23)
+
+### Added
+- Direct collection reads Pure1: one source for the account returns every array it manages (model, version, open alerts, capacity), each shown as its own system in the reports.
+- Systems can be added in the interface with their sign-in in the same form; the system is read straight after saving.
+- The Direct collection pane loads itself when the page is reloaded with it open.
+
 ## 5.6.445 (2026-10-23)
 
 ### Added
