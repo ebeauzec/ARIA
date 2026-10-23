@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.450 (2026-10-23)
+
+### Added
+- Demo data for direct collection and Pure1: 22 Pure arrays (read directly, through Pure1, or both) and a direct read for most demo NetApp clusters, with unreachable and not-yet-read systems
+- Pure library: advisory version ranges now stay with their product (FlashArray or FlashBlade), so a FlashBlade release is no longer matched against a FlashArray range
+- Reports list an array that is read directly and also seen by Pure1 once
+
 ## 5.6.449 (2026-10-23)
 
 ### Fixed

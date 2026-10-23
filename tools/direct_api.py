@@ -39,9 +39,28 @@ class Context:
         self.settings_path = os.path.join(self.data_dir, "direct_settings.json")
         self.lock = threading.Lock()
         self.run = {"running": False, "done": 0, "total": 0, "started": None, "summary": None, "errors": []}
+        self.library_running = False
         self.adapter_opts = {}     # extra options for the adapters (the tests use plain HTTP and no waiting)
         if os.environ.get("ARIA_DIRECT_PLAIN_HTTP") == "1":   # test switch only: lets a development server read the simulated systems, which have no certificate
             self.adapter_opts["scheme"] = "http"
+
+    def start_library_sweep(self):
+        """Refresh the Pure library from the NVD in the background (one at a time). False when one is already running."""
+        with self.lock:
+            if self.library_running:
+                return False
+            self.library_running = True
+
+        def work():
+            try:
+                import pure_library as pl
+                pl.sweep(self.data_dir)
+            except Exception:
+                pass
+            finally:
+                self.library_running = False
+        threading.Thread(target=work, name="pure-library", daemon=True).start()
+        return True
 
     # ── settings ──────────────────────────────────────────────────────────────────────────────────
     def settings(self):
@@ -194,6 +213,22 @@ def handle(ctx, method, route, query, body):
                     else:
                         out.append(dict(base, facts=r["payload"], history=st.history(s["id"], 120)))
             return 200, {"ok": True, "systems": out}
+        if method == "GET" and route == "/api/direct/demo":     # the demo estate shown while demo mode is on (reference/demo/direct_demo.json, built by tools/dev/build_demo_direct.py)
+            p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "reference", "demo", "direct_demo.json")
+            try:
+                with open(p, encoding="utf-8") as fh:
+                    return 200, json.load(fh)
+            except (OSError, ValueError):
+                return 404, {"ok": False, "error": "no demo data"}
+        if method == "GET" and route == "/api/direct/library":
+            import pure_library as pl
+            return 200, {"ok": True, "library": dict(pl.status(ctx.data_dir), running=ctx.library_running)}
+        if method == "POST" and route == "/api/direct/library/sweep":
+            return (202 if ctx.start_library_sweep() else 409), {"ok": True}
+        if method == "POST" and route == "/api/direct/library/import":
+            import pure_library as pl
+            r = pl.import_releases(ctx.data_dir, body.get("text"), body.get("format"), body.get("source") or "imported in Settings")
+            return 200, dict(r, ok=not r["errors"] or bool(r["added"] or r["updated"]))
         if method == "POST" and route == "/api/direct/settings":
             return 200, {"ok": True, "settings": ctx.save_settings(body)}
     except ValueError as e:

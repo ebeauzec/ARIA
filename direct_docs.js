@@ -177,10 +177,27 @@
     }));
   }
 
+  // An array read directly and also listed in Pure1 is one system: keep the direct read (the fuller one) and note that Pure1 sees it too.
+  function dedupe(list) {
+    const seen = new Map(), out = [];
+    list.forEach(s => {
+      const nm = ((s.facts && s.facts.identity && s.facts.identity.name) || (s.source && s.source.label) || '').toLowerCase();
+      const key = nm ? family(s) + '|' + nm : null;
+      if (!key) { out.push(s); return; }
+      const have = seen.get(key);
+      if (!have) { seen.set(key, s); out.push(s); return; }
+      const direct = !s.source.via ? s : have, cloud = direct === s ? have : s;
+      if (direct !== have) out[out.indexOf(have)] = direct;
+      seen.set(key, direct);
+      direct.alsoVia = cloud.source.via || 'Pure1';
+    });
+    return out;
+  }
+
   function build(kind, systems, opts) {
     const k = KINDS[kind]; if (!k) throw new Error('no such report: ' + kind);
     opts = opts || {};
-    let list = (systems || []).slice();
+    let list = dedupe((systems || []).slice());
     if (opts.vendor && FAMILIES.includes(opts.vendor)) list = list.filter(s => family(s) === opts.vendor);
     const groups = FAMILIES.map(f => [f, list.filter(s => family(s) === f)]).filter(g => g[1].length);
     if (!groups.length) return header(k[0], list, opts) + 'No system has been read yet.\n';

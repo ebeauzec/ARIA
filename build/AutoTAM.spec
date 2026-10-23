@@ -51,6 +51,8 @@ web_datas = [
     (os.path.join(SPECPATH, '..', 'tools', 'playbooks.json'), 'tools'),
     # The NetApp Reference Library that ships with AutoTAM (a library the user points to is used instead when present)
     (os.path.join(SPECPATH, '..', 'reference', 'netapp-library'), os.path.join('reference', 'netapp-library')),
+    (os.path.join(SPECPATH, '..', 'reference', 'pure-library'), os.path.join('reference', 'pure-library')),
+    (os.path.join(SPECPATH, '..', 'reference', 'demo'), os.path.join('reference', 'demo')),
 ]
 web_datas = [d for d in web_datas if os.path.exists(d[0])]
 
@@ -61,7 +63,7 @@ webview_datas, webview_binaries, webview_hidden = collect_all('webview')
 
 all_datas    = web_datas    + webview_datas
 all_binaries = webview_binaries
-all_hidden   = webview_hidden + collect_submodules('webview') + ['server', 'aria_auth', 'reference_pack', 'perf_integration', 'hw_docs_harvester', 'asup_parser', 'playbooks', 'dqp_parser', 'firmware_harvester', 'reference_harvester', 'library_manager', 'ontap_release_notes', 'eoa_list', 'netapp_docs_versions', 'derived_reference', 'direct_api', 'direct_store', 'direct_collect', 'direct_pure', 'pure_client', 'direct_rest', 'direct_ontap', 'direct_storagegrid', 'direct_santricity', 'direct_pure1', 'cryptography']
+all_hidden   = webview_hidden + collect_submodules('webview') + ['server', 'aria_auth', 'reference_pack', 'perf_integration', 'hw_docs_harvester', 'asup_parser', 'playbooks', 'dqp_parser', 'firmware_harvester', 'reference_harvester', 'library_manager', 'ontap_release_notes', 'eoa_list', 'netapp_docs_versions', 'derived_reference', 'direct_api', 'direct_store', 'direct_collect', 'direct_pure', 'pure_client', 'direct_rest', 'direct_ontap', 'direct_storagegrid', 'direct_santricity', 'direct_pure1', 'pure_library', 'cryptography']
 
 # Platform-specific hidden imports
 if IS_WIN:

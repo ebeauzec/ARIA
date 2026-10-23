@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.449";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.450";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.450",
+    date: "2026-10-23",
+    title: "Demo data",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Demo data for direct collection and Pure1: 22 Pure arrays (read directly, through Pure1, or both) and a direct read for most demo NetApp clusters, with unreachable and not-yet-read systems",
+          "Pure library: advisory version ranges now stay with their product (FlashArray or FlashBlade), so a FlashBlade release is no longer matched against a FlashArray range",
+          "Reports list an array that is read directly and also seen by Pure1 once",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.449",
     date: "2026-10-23",
@@ -13615,6 +13632,41 @@ function _demoSyntheticHistory(sys, days) {
   return out;
 }
 
+// Direct collection in demo mode: the pane and the reports read the shipped demo estate (reference/demo/direct_demo.json) instead of the server's own sources.
+let _demoDirect = null;
+async function _demoDirectShim(path, method, query, realFetch, json) {
+  if (!_demoDirect) {
+    try { _demoDirect = await (await realFetch('/api/direct/demo', { cache: 'no-store' })).json(); } catch (e) { _demoDirect = null; }
+    if (!_demoDirect || !_demoDirect.sources) { _demoDirect = null; return json({ ok: false, error: 'No demo data for direct collection' }, 404); }
+  }
+  const D = _demoDirect, now = Date.now();
+  const iso = m => new Date(now - m * 60000).toISOString();
+  const day = n => new Date(now - n * 86400000).toISOString().slice(0, 10);
+  if (method !== 'GET') return json({ ok: false, error: 'This is demo data: switch demo mode off to add or read real systems.' }, 200);
+  const rows = D.sources.map(s => Object.assign({}, s, { collected_at: s.age_min == null ? null : iso(s.age_min) }));
+  if (path === '/api/direct/status') {
+    return json({ ok: true, demo: true, settings: { interval_hours: 24, workers: 8, per_site: 4, connect_timeout: 8, read_timeout: 45, auto: true }, running: {}, sources: rows,
+      credentials: D.credentials.map(n => ({ name: n, kind: /pure1/.test(n) ? 'pure1' : /^pure/.test(n) ? 'token' : 'login', updated: iso(60 * 24 * 12), used_by: rows.filter(r => r.credential === n).length })),
+      runs: [{ started_at: iso(95), reached: rows.filter(r => r.ok).length, failed: rows.filter(r => r.ok === 0).length, total: rows.length }],
+      counts: { sources: rows.length, reached: rows.filter(r => r.ok).length, failed: rows.filter(r => r.ok === 0).length, never: rows.filter(r => r.ok == null).length } });
+  }
+  if (path === '/api/direct/sources') return json({ ok: true, sources: rows });
+  if (path === '/api/direct/fleet') {
+    return json({ ok: true, systems: D.fleet.map(f => Object.assign({}, f, { collected_at: iso(f.age_min), history: (f.history || []).map(h => Object.assign({}, h, { day: day(h.ago) })) })) });
+  }
+  if (path === '/api/direct/result') {
+    const id = parseInt(query.get('id'), 10), s = rows.find(r => r.id === id);
+    if (!s) return json({ ok: false, error: 'no such source' }, 404);
+    if (!s.ok) return json({ ok: true, result: { ok: 0, error_kind: s.error_kind, error_detail: s.error_detail, payload: null } });
+    const mine = D.fleet.filter(f => f.source.id === id);
+    const payload = s.vendor === 'pure1' ? { systems: mine.map(f => f.facts), summary: { arrays: mine.length } } : (mine[0] && mine[0].facts);
+    return json({ ok: true, result: { ok: 1, partial: s.partial, collected_at: s.collected_at, api_version: s.api_version, payload } });
+  }
+  if (path === '/api/direct/library') return json({ ok: true, library: { advisories: (D.library || {}).advisories || 0, releases: 0, shipped: true, last_sweep: null, running: false, sweep_errors: [] } });
+  if (path === '/api/direct/export') return Promise.resolve(new Response('label,vendor,host\n', { status: 200, headers: { 'Content-Type': 'text/csv' } }));
+  return json({ ok: false, error: 'unknown route' }, 404);
+}
+
 function _installDemoFetchShim() {
   if (_demoFetchShimInstalled) return;
   _demoFetchShimInstalled = true;
@@ -13628,6 +13680,7 @@ function _installDemoFetchShim() {
     const qi = path.indexOf('?'); const query = qi >= 0 ? new URLSearchParams(path.slice(qi + 1)) : new URLSearchParams(); if (qi >= 0) path = path.slice(0, qi);
     const body = () => { try { return JSON.parse((init && init.body) || '{}'); } catch (e) { return {}; } };
 
+    if (path.startsWith('/api/direct/') && path !== '/api/direct/demo') return _demoDirectShim(path, method, query, realFetch, json);
     if (path.startsWith('/api/perf/')) { const pr = _demoPerfShim(path, method, body, query, json); if (pr) return pr; }
     if (path === '/api/tracker/update' && method === 'POST') {
       const b = body(); const it = _demoTrackerItems.find(x => x.id === b.id);

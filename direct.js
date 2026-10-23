@@ -70,9 +70,34 @@
     r.appendChild(sourcesTable(rows));
     r.appendChild(credentialsBox(s.credentials));
     r.appendChild(reportsBox(c));
+    r.appendChild(libraryBox());
     r.appendChild(el('div', { style: 'font-size:0.7rem;color:var(--text-muted);margin-top:12px;line-height:1.5;', html:
       'Every call is read-only. Use an account that can only read: for Pure Storage an API token of a read-only user; for ONTAP a user with a read-only REST role; for StorageGRID a group with view permissions; for E-Series a monitor account. ' +
       'Secrets are kept on the AutoTAM server, never in the browser and never in git, and are not shown again after they are saved. Last runs: ' + ((s.runs || []).map(x => esc(x.started_at.slice(0, 16).replace('T', ' ')) + ' (' + x.reached + ' of ' + x.total + ')').join(', ') || 'none') + '.' }));
+  }
+  // The Pure reference library: CVEs from the public NVD feed, and release / lifecycle tables imported from a file (Pure's own release pages need a login).
+  function libraryBox() {
+    const box = el('details', { style: 'margin-top:12px;font-size:0.78rem;' }, [el('summary', { text: 'Pure reference library', style: 'cursor:pointer;color:var(--accent-cyan);' })]);
+    const info = el('div', { style: 'margin:8px 0;color:var(--text-secondary);', text: 'Loading…' });
+    const row = el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;' });
+    const file = el('input', { type: 'file', accept: '.csv,.json,text/csv,application/json', style: 'display:none', onchange: async ev => {
+      const f = ev.target.files && ev.target.files[0]; if (!f) return; const text = await f.text(); ev.target.value = '';
+      const r = await call('POST', '/library/import', { text, source: f.name });
+      alert('Added ' + (r.data.added || 0) + ', updated ' + (r.data.updated || 0) + (r.data.errors && r.data.errors.length ? ' Problems: ' + r.data.errors.slice(0, 8).join('; ') : '')); refresh(); } });
+    row.appendChild(btn('Update vulnerabilities (NVD)', async () => { const r = await call('POST', '/library/sweep', {}); if (r.status === 409) alert('An update is already running.'); setTimeout(refresh, 1500); }, 'secondary', 'Read the public National Vulnerability Database for Pure Storage CVEs'));
+    row.appendChild(btn('Import releases…', () => file.click(), 'secondary', 'JSON or CSV with product, version, date, type, end_of_life, source_url'));
+    row.appendChild(file);
+    box.appendChild(info); box.appendChild(row);
+    box.appendChild(el('div', { style: 'margin-top:8px;font-size:0.68rem;color:var(--text-muted);line-height:1.5;', text: 'Vulnerabilities are read from the public NVD feed. Pure Storage restricts its release notes, end-of-life dates and security bulletins to customer accounts, so AutoTAM does not read them: export that table from your Pure account and import it here (columns: product FA or FB, version, date, type, end_of_life, source_url). Each system running Purity is checked against both and the findings show in its details and in the reports.' }));
+    async function refresh() {
+      try {
+        const r = await call('GET', '/library'); const l = r.data.library || {};
+        info.textContent = l.running ? 'Updating from the NVD…' : (l.advisories || 0) + ' vulnerabilities, ' + (l.releases || 0) + ' releases held. Last NVD update: ' + (l.last_sweep ? when(l.last_sweep) : 'never') + (l.last_import ? '; last import ' + when(l.last_import) : '') + (l.last_sweep_failed && (!l.last_sweep || l.last_sweep_failed > l.last_sweep) ? '; the last update failed' : '') + '.';
+        if (l.running) setTimeout(refresh, 3000);
+      } catch (e) { info.textContent = 'Not available.'; }
+    }
+    refresh();
+    return box;
   }
   // Reports written from what was read (direct_docs.js): same Word pipeline as every other AutoTAM document, in each platform's own terms.
   function reportsBox(c) {

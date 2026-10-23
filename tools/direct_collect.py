@@ -8,6 +8,7 @@
 
 Nothing here runs unless something calls it: AutoTAM's server starts it only when at least one source is configured and the owner has turned collection on.
 """
+import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -49,6 +50,12 @@ def collect_one(store, source, learn_pins=False, **adapter_opts):
         res = fn(source, cred, **adapter_opts)
     except Exception as e:   # an adapter must not take the run down: report it as an internal error of that source
         res = {"ok": False, "error": {"kind": "internal", "message": "the collector failed for this system", "detail": repr(e)[:300], "status": None, "path": ""}, "payload": None}
+    if res.get("ok") and source["vendor"] in ("pure", "pure1") and isinstance(res.get("payload"), dict):   # what the Pure library knows about the Purity release (never fails the collection)
+        try:
+            import pure_library
+            pure_library.enrich(res["payload"], os.path.dirname(store.db_path))
+        except Exception:
+            pass
     if learn_pins and source.get("tls") == "pin" and not source.get("pin") and res.get("seen_fingerprint"):
         store.set_pin(source["id"], res["seen_fingerprint"])
     store.save_result(source["id"], bool(res.get("ok")), res.get("payload"), error=res.get("error"), duration_ms=res.get("duration_ms") or int((time.time() - started) * 1000),

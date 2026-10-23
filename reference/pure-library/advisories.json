@@ -1,0 +1,1229 @@
+{
+ "items": [
+  {
+   "cvss": {
+    "score": 7.2,
+    "severity": "high",
+    "version": "2.0"
+   },
+   "id": "CVE-2002-1124",
+   "modified": "2026-06-16",
+   "products": [],
+   "published": "2002-09-24",
+   "ranges": [],
+   "source": "National Vulnerability Database",
+   "summary": "Multiple buffer overflows in purity 1-16 allow local users to gain privileges and modify high scores tables.",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2002-1124"
+  },
+  {
+   "cvss": {
+    "score": 5.4,
+    "severity": "medium",
+    "version": "3.1"
+   },
+   "id": "CVE-2017-7352",
+   "modified": "2026-06-17",
+   "products": [],
+   "published": "2017-10-11",
+   "ranges": [
+    {
+     "from": "4.7.5",
+     "product": null,
+     "to": "4.7.5",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "Stored Cross-site scripting (XSS) vulnerability in Pure Storage Purity 4.7.5 allows remote authenticated users to inject arbitrary web script or HTML via the \"host\" parameter on the 'System > Configuration > SNMP > Add SNMP Trap Manager' screen.",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2017-7352"
+  },
+  {
+   "cvss": {
+    "score": 9.3,
+    "severity": "critical",
+    "version": "3.1"
+   },
+   "id": "CVE-2022-31524",
+   "modified": "2026-06-17",
+   "products": [],
+   "published": "2022-07-11",
+   "ranges": [
+    {
+     "from": null,
+     "product": null,
+     "to": "1.1.5",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "The PureStorage-OpenConnect/swagger repository through 1.1.5 on GitHub allows absolute path traversal because the Flask send_file function is used unsafely.",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-31524"
+  },
+  {
+   "cvss": {
+    "score": 8.8,
+    "severity": "high",
+    "version": "3.1"
+   },
+   "id": "CVE-2022-32552",
+   "modified": "2026-06-17",
+   "products": [
+    "FA",
+    "FB"
+   ],
+   "published": "2022-06-23",
+   "ranges": [
+    {
+     "from": null,
+     "product": "FA",
+     "to": "5.3.18",
+     "to_inclusive": false
+    },
+    {
+     "from": "6.0.0",
+     "product": "FA",
+     "to": "6.0.9",
+     "to_inclusive": false
+    },
+    {
+     "from": "6.1.0",
+     "product": "FA",
+     "to": "6.1.13",
+     "to_inclusive": false
+    },
+    {
+     "from": "6.2.0",
+     "product": "FA",
+     "to": "6.2.4",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "product": "FB",
+     "to": "3.1.13",
+     "to_inclusive": false
+    },
+    {
+     "from": "3.2.0",
+     "product": "FB",
+     "to": "3.2.5",
+     "to_inclusive": false
+    },
+    {
+     "from": "3.3.0",
+     "product": "FB",
+     "to": "3.3.1",
+     "to_inclusive": false
+    },
+    {
+     "from": "6.2.0",
+     "from_text": true,
+     "product": "FA",
+     "to": "6.2.3",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.1.0",
+     "from_text": true,
+     "product": "FA",
+     "to": "6.1.12",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.0.0",
+     "from_text": true,
+     "product": "FA",
+     "to": "6.0.8",
+     "to_inclusive": true
+    },
+    {
+     "from": "5.3.0",
+     "from_text": true,
+     "product": "FA",
+     "to": "5.3.17",
+     "to_inclusive": true
+    },
+    {
+     "from": "3.2.0",
+     "from_text": true,
+     "product": "FB",
+     "to": "3.2.4",
+     "to_inclusive": true
+    },
+    {
+     "from": "3.1.0",
+     "from_text": true,
+     "product": "FB",
+     "to": "3.1.12",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "Pure Storage FlashArray products running Purity//FA 6.2.0 - 6.2.3, 6.1.0 - 6.1.12, 6.0.0 - 6.0.8, 5.3.0 - 5.3.17, 5.2.x and prior Purity//FA releases, and Pure Storage FlashBlade products running Purity//FB 3.3.0, 3.2.0 - 3.2.4, 3.1.0 - 3.1.12, 3.0.x and prior Purity//FB releases are vulnerable to a privilege escalation via the manipulation of Python environment variables which can be exploited by a logged-in user to escape a restricted shell to an unrestricted shell with root privileges. No other Pure Storage products or services are affected. Remediation is available from Pure Storage via a ",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-32552"
+  },
+  {
+   "cvss": {
+    "score": 8.8,
+    "severity": "high",
+    "version": "3.1"
+   },
+   "id": "CVE-2022-32553",
+   "modified": "2026-06-17",
+   "products": [
+    "FA",
+    "FB"
+   ],
+   "published": "2022-06-23",
+   "ranges": [
+    {
+     "from": null,
+     "product": "FA",
+     "to": "5.3.18",
+     "to_inclusive": false
+    },
+    {
+     "from": "6.0.0",
+     "product": "FA",
+     "to": "6.0.9",
+     "to_inclusive": false
+    },
+    {
+     "from": "6.1.0",
+     "product": "FA",
+     "to": "6.1.13",
+     "to_inclusive": false
+    },
+    {
+     "from": "6.2.0",
+     "product": "FA",
+     "to": "6.2.4",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "product": "FB",
+     "to": "3.1.13",
+     "to_inclusive": false
+    },
+    {
+     "from": "3.2.0",
+     "product": "FB",
+     "to": "3.2.5",
+     "to_inclusive": false
+    },
+    {
+     "from": "3.3.0",
+     "product": "FB",
+     "to": "3.3.1",
+     "to_inclusive": false
+    },
+    {
+     "from": "6.2.0",
+     "from_text": true,
+     "product": "FA",
+     "to": "6.2.3",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.1.0",
+     "from_text": true,
+     "product": "FA",
+     "to": "6.1.12",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.0.0",
+     "from_text": true,
+     "product": "FA",
+     "to": "6.0.8",
+     "to_inclusive": true
+    },
+    {
+     "from": "5.3.0",
+     "from_text": true,
+     "product": "FA",
+     "to": "5.3.17",
+     "to_inclusive": true
+    },
+    {
+     "from": "3.2.0",
+     "from_text": true,
+     "product": "FB",
+     "to": "3.2.4",
+     "to_inclusive": true
+    },
+    {
+     "from": "3.1.0",
+     "from_text": true,
+     "product": "FB",
+     "to": "3.1.12",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "Pure Storage FlashArray products running Purity//FA 6.2.0 - 6.2.3, 6.1.0 - 6.1.12, 6.0.0 - 6.0.8, 5.3.0 - 5.3.17, 5.2.x and prior Purity//FA releases, and Pure Storage FlashBlade products running Purity//FB 3.3.0, 3.2.0 - 3.2.4, 3.1.0 - 3.1.12, 3.0.x and prior Purity//FB releases are vulnerable to a privilege escalation via the manipulation of environment variables which can be exploited by a logged-in user to escape a restricted shell to an unrestricted shell with root privileges. No other Pure Storage products or services are affected. Remediation is available from Pure Storage via a self-se",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-32553"
+  },
+  {
+   "cvss": {
+    "score": 9.8,
+    "severity": "critical",
+    "version": "3.1"
+   },
+   "id": "CVE-2022-32554",
+   "modified": "2026-06-17",
+   "products": [
+    "FA",
+    "FB"
+   ],
+   "published": "2022-06-23",
+   "ranges": [
+    {
+     "from": null,
+     "product": "FA",
+     "to": "5.3.18",
+     "to_inclusive": false
+    },
+    {
+     "from": "6.0.0",
+     "product": "FA",
+     "to": "6.0.9",
+     "to_inclusive": false
+    },
+    {
+     "from": "6.1.0",
+     "product": "FA",
+     "to": "6.1.13",
+     "to_inclusive": false
+    },
+    {
+     "from": "6.2.0",
+     "product": "FA",
+     "to": "6.2.4",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "product": "FB",
+     "to": "3.1.13",
+     "to_inclusive": false
+    },
+    {
+     "from": "3.2.0",
+     "product": "FB",
+     "to": "3.2.5",
+     "to_inclusive": false
+    },
+    {
+     "from": "3.3.0",
+     "product": "FB",
+     "to": "3.3.1",
+     "to_inclusive": false
+    },
+    {
+     "from": "6.2.0",
+     "from_text": true,
+     "product": "FA",
+     "to": "6.2.3",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.1.0",
+     "from_text": true,
+     "product": "FA",
+     "to": "6.1.12",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.0.0",
+     "from_text": true,
+     "product": "FA",
+     "to": "6.0.8",
+     "to_inclusive": true
+    },
+    {
+     "from": "5.3.0",
+     "from_text": true,
+     "product": "FA",
+     "to": "5.3.17",
+     "to_inclusive": true
+    },
+    {
+     "from": "3.2.0",
+     "from_text": true,
+     "product": "FB",
+     "to": "3.2.4",
+     "to_inclusive": true
+    },
+    {
+     "from": "3.1.0",
+     "from_text": true,
+     "product": "FB",
+     "to": "3.1.12",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "Pure Storage FlashArray products running Purity//FA 6.2.0 - 6.2.3, 6.1.0 - 6.1.12, 6.0.0 - 6.0.8, 5.3.0 - 5.3.17, 5.2.x and prior Purity//FA releases, and Pure Storage FlashBlade products running Purity//FB 3.3.0, 3.2.0 - 3.2.4, 3.1.0 - 3.1.12, 3.0.x and prior Purity//FB releases are vulnerable to possibly exposed credentials for accessing the product\u2019s management interface. The password may be known outside Pure Storage and could be used on an affected system, if reachable, to execute arbitrary instructions with root privileges. No other Pure Storage products or services are affected. Remedia",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-32554"
+  },
+  {
+   "cvss": {
+    "score": 6.1,
+    "severity": "medium",
+    "version": "3.1"
+   },
+   "id": "CVE-2023-2813",
+   "modified": "2026-06-17",
+   "products": [],
+   "published": "2023-09-04",
+   "ranges": [
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.1.13",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.8.6",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "2.1",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.1.4",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.5.1",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "3.0.2",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.22",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.2.4",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.2.1",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.4.2",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.2.9",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.3.0",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.2.10",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.1.9",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.1.3",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.1.0",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.4.6",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.5.5",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.3.2",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.0.2",
+     "to_inclusive": false
+    },
+    {
+     "from": null,
+     "from_text": true,
+     "product": null,
+     "to": "1.2.7",
+     "to_inclusive": false
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "All of the above Aapna WordPress theme through 1.3, Anand WordPress theme through 1.2, Anfaust WordPress theme through 1.1, Arendelle WordPress theme before 1.1.13, Atlast Business WordPress theme through 1.5.8.5, Bazaar Lite WordPress theme before 1.8.6, Brain Power WordPress theme through 1.2, BunnyPressLite WordPress theme before 2.1, Cafe Bistro WordPress theme before 1.1.4, College WordPress theme before 1.5.1, Connections Reloaded WordPress theme through 3.1, Counterpoint WordPress theme through 1.8.1, Digitally WordPress theme through 1.0.8, Directory WordPress theme before 3.0.2, Drop ",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-2813"
+  },
+  {
+   "cvss": {
+    "score": 6.5,
+    "severity": "medium",
+    "version": "3.1"
+   },
+   "id": "CVE-2023-28372",
+   "modified": "2026-06-17",
+   "products": [
+    "FB"
+   ],
+   "published": "2023-10-02",
+   "ranges": [
+    {
+     "from": null,
+     "product": null,
+     "to": "4.1.0",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "A flaw exists in FlashBlade Purity (OE) Version 4.1.0 whereby a user with privileges to extend an object\u2019s retention period can  affect the availability of the object lock.\n",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-28372"
+  },
+  {
+   "cvss": {
+    "score": 4.4,
+    "severity": "medium",
+    "version": "3.1"
+   },
+   "id": "CVE-2023-28373",
+   "modified": "2026-06-17",
+   "products": [
+    "FA"
+   ],
+   "published": "2023-10-03",
+   "ranges": [
+    {
+     "from": "6.1.0",
+     "product": "FA",
+     "to": "6.1.22",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.2.0",
+     "product": "FA",
+     "to": "6.2.15",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.3.0",
+     "product": "FA",
+     "to": "6.3.6",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.4.0",
+     "product": "FA",
+     "to": "6.4.0",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "A flaw exists in FlashArray Purity whereby an array administrator by configuring an external key manager can affect the availability of data on the system including snapshots protected by SafeMode. \n",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-28373"
+  },
+  {
+   "cvss": {
+    "score": 7.7,
+    "severity": "high",
+    "version": "3.1"
+   },
+   "id": "CVE-2023-31042",
+   "modified": "2026-06-17",
+   "products": [
+    "FB"
+   ],
+   "published": "2023-10-02",
+   "ranges": [
+    {
+     "from": null,
+     "product": null,
+     "to": "3.3.6",
+     "to_inclusive": true
+    },
+    {
+     "from": "4.0.0",
+     "product": null,
+     "to": "4.0.4",
+     "to_inclusive": true
+    },
+    {
+     "from": "4.1.0",
+     "product": null,
+     "to": "4.1.1",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "A flaw exists in FlashBlade Purity whereby an authenticated user with access to FlashBlade\u2019s object store protocol can impact the availability of the system\u2019s data access and replication protocols. \n\n",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-31042"
+  },
+  {
+   "cvss": {
+    "score": 6.5,
+    "severity": "medium",
+    "version": "3.1"
+   },
+   "id": "CVE-2023-32572",
+   "modified": "2026-06-17",
+   "products": [
+    "FA"
+   ],
+   "published": "2023-10-03",
+   "ranges": [
+    {
+     "from": "6.3.0",
+     "product": "FA",
+     "to": "6.3.7",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.4.0",
+     "product": "FA",
+     "to": "6.4.1",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "A flaw exists in FlashArray Purity wherein under limited circumstances, an array administrator can alter the retention lock of a pgroup and disable pgroup SafeMode protection.  \n",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-32572"
+  },
+  {
+   "cvss": {
+    "score": 7.7,
+    "severity": "high",
+    "version": "3.1"
+   },
+   "id": "CVE-2023-36627",
+   "modified": "2026-06-17",
+   "products": [
+    "FB"
+   ],
+   "published": "2023-10-02",
+   "ranges": [
+    {
+     "from": null,
+     "product": null,
+     "to": "3.3.7",
+     "to_inclusive": true
+    },
+    {
+     "from": "4.0.0",
+     "product": null,
+     "to": "4.0.5",
+     "to_inclusive": true
+    },
+    {
+     "from": "4.1.0",
+     "product": null,
+     "to": "4.1.2",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "A flaw exists in FlashBlade Purity whereby a user with access to an administrative account on a FlashBlade that is configured with timezone-dependent snapshot schedules can configure a timezone to prevent the schedule from functioning properly. \n",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-36627"
+  },
+  {
+   "cvss": {
+    "score": 8.8,
+    "severity": "high",
+    "version": "3.1"
+   },
+   "id": "CVE-2023-36628",
+   "modified": "2026-06-17",
+   "products": [
+    "FA"
+   ],
+   "published": "2023-10-03",
+   "ranges": [
+    {
+     "from": "6.1.0",
+     "product": "FA",
+     "to": "6.3.11",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.4.0",
+     "product": "FA",
+     "to": "6.4.5",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "A flaw exists in VASA which allows users with access to a vSphere/ESXi VMware admin on a FlashArray to gain root access through privilege escalation.\n",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-36628"
+  },
+  {
+   "cvss": {
+    "score": 10.0,
+    "severity": "critical",
+    "version": "3.1"
+   },
+   "id": "CVE-2024-0001",
+   "modified": "2026-06-17",
+   "products": [
+    "FA"
+   ],
+   "published": "2024-09-23",
+   "ranges": [
+    {
+     "from": "6.3.0",
+     "product": "FA",
+     "to": "6.3.14",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.4.0",
+     "product": "FA",
+     "to": "6.4.10",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "A condition exists in FlashArray Purity whereby a local account intended for initial array configuration remains active potentially allowing a malicious actor to gain elevated privileges.",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-0001"
+  },
+  {
+   "cvss": {
+    "score": 10.0,
+    "severity": "critical",
+    "version": "3.1"
+   },
+   "id": "CVE-2024-0002",
+   "modified": "2026-06-17",
+   "products": [
+    "FA"
+   ],
+   "published": "2024-09-23",
+   "ranges": [
+    {
+     "from": "5.3.17",
+     "product": "FA",
+     "to": "5.3.21",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.0.7",
+     "product": "FA",
+     "to": "6.0.9",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.1.8",
+     "product": "FA",
+     "to": "6.1.25",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.2.0",
+     "product": "FA",
+     "to": "6.2.17",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.3.0",
+     "product": "FA",
+     "to": "6.3.14",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.4.0",
+     "product": "FA",
+     "to": "6.4.10",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.5.0",
+     "product": "FA",
+     "to": "6.5.0",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "A condition exists in FlashArray Purity whereby an attacker can employ a privileged account allowing remote access to the array.",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-0002"
+  },
+  {
+   "cvss": {
+    "score": 9.1,
+    "severity": "critical",
+    "version": "3.1"
+   },
+   "id": "CVE-2024-0003",
+   "modified": "2026-06-17",
+   "products": [
+    "FA"
+   ],
+   "published": "2024-09-23",
+   "ranges": [
+    {
+     "from": "5.3.17",
+     "product": "FA",
+     "to": "5.3.21",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.0.7",
+     "product": "FA",
+     "to": "6.0.9",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.1.8",
+     "product": "FA",
+     "to": "6.1.25",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.2.0",
+     "product": "FA",
+     "to": "6.2.17",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.3.0",
+     "product": "FA",
+     "to": "6.3.14",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.4.0",
+     "product": "FA",
+     "to": "6.4.10",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.5.0",
+     "product": "FA",
+     "to": "6.5.0",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "A condition exists in FlashArray Purity whereby a malicious user could use a remote administrative service to create an account on the array allowing privileged access.",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-0003"
+  },
+  {
+   "cvss": {
+    "score": 9.1,
+    "severity": "critical",
+    "version": "3.1"
+   },
+   "id": "CVE-2024-0004",
+   "modified": "2026-06-17",
+   "products": [
+    "FA"
+   ],
+   "published": "2024-09-23",
+   "ranges": [
+    {
+     "from": "5.0.0",
+     "product": "FA",
+     "to": "5.0.11",
+     "to_inclusive": true
+    },
+    {
+     "from": "5.1.0",
+     "product": "FA",
+     "to": "5.1.17",
+     "to_inclusive": true
+    },
+    {
+     "from": "5.2.0",
+     "product": "FA",
+     "to": "5.2.7",
+     "to_inclusive": true
+    },
+    {
+     "from": "5.3.0",
+     "product": "FA",
+     "to": "5.3.21",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.0.0",
+     "product": "FA",
+     "to": "6.0.9",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.1.0",
+     "product": "FA",
+     "to": "6.1.25",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.2.0",
+     "product": "FA",
+     "to": "6.2.17",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.3.0",
+     "product": "FA",
+     "to": "6.3.14",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.4.0",
+     "product": "FA",
+     "to": "6.4.10",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.5.0",
+     "product": "FA",
+     "to": "6.5.0",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "A condition exists in FlashArray Purity whereby an user with array admin role can execute arbitrary commands remotely to escalate privilege on the array.",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-0004"
+  },
+  {
+   "cvss": {
+    "score": 9.1,
+    "severity": "critical",
+    "version": "3.1"
+   },
+   "id": "CVE-2024-0005",
+   "modified": "2026-06-17",
+   "products": [
+    "FA",
+    "FB"
+   ],
+   "published": "2024-09-23",
+   "ranges": [
+    {
+     "from": "5.0.0",
+     "product": "FA",
+     "to": "5.0.11",
+     "to_inclusive": true
+    },
+    {
+     "from": "5.1.0",
+     "product": "FA",
+     "to": "5.1.17",
+     "to_inclusive": true
+    },
+    {
+     "from": "5.2.0",
+     "product": "FA",
+     "to": "5.2.7",
+     "to_inclusive": true
+    },
+    {
+     "from": "5.3.0",
+     "product": "FA",
+     "to": "5.3.21",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.0.0",
+     "product": "FA",
+     "to": "6.0.9",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.1.0",
+     "product": "FA",
+     "to": "6.1.25",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.2.0",
+     "product": "FA",
+     "to": "6.2.17",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.3.0",
+     "product": "FA",
+     "to": "6.3.14",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.4.0",
+     "product": "FA",
+     "to": "6.4.10",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.5.0",
+     "product": "FA",
+     "to": "6.5.0",
+     "to_inclusive": true
+    },
+    {
+     "from": "6.6.0",
+     "product": "FA",
+     "to": "6.6.0",
+     "to_inclusive": true
+    },
+    {
+     "from": "3.0.0",
+     "product": "FB",
+     "to": "3.0.9",
+     "to_inclusive": true
+    },
+    {
+     "from": "3.1.0",
+     "product": "FB",
+     "to": "3.1.5",
+     "to_inclusive": true
+    },
+    {
+     "from": "3.2.0",
+     "product": "FB",
+     "to": "3.2.10",
+     "to_inclusive": true
+    },
+    {
+     "from": "3.3.0",
+     "product": "FB",
+     "to": "3.3.11",
+     "to_inclusive": true
+    },
+    {
+     "from": "4.0.0",
+     "product": "FB",
+     "to": "4.0.6",
+     "to_inclusive": true
+    },
+    {
+     "from": "4.1.0",
+     "product": "FB",
+     "to": "4.1.10",
+     "to_inclusive": true
+    },
+    {
+     "from": "4.2.0",
+     "product": "FB",
+     "to": "4.2.3",
+     "to_inclusive": true
+    },
+    {
+     "from": "4.3.0",
+     "product": "FB",
+     "to": "4.3.0",
+     "to_inclusive": true
+    },
+    {
+     "from": "4.3.1",
+     "product": "FB",
+     "to": "4.3.1",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "A condition exists in FlashArray and FlashBlade Purity whereby a malicious user could execute arbitrary commands remotely through a specifically crafted SNMP configuration.",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-0005"
+  },
+  {
+   "cvss": {
+    "score": 7.1,
+    "severity": "high",
+    "version": "3.1"
+   },
+   "id": "CVE-2024-43348",
+   "modified": "2026-06-17",
+   "products": [],
+   "published": "2024-08-18",
+   "ranges": [],
+   "source": "National Vulnerability Database",
+   "summary": "Improper Neutralization of Input During Web Page Generation (XSS or 'Cross-site Scripting') vulnerability in Iznyn Purity Of Soul allows Reflected XSS.This issue affects Purity Of Soul: from n/a through 1.9.",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-43348"
+  },
+  {
+   "cvss": {
+    "score": 1.0,
+    "severity": "low",
+    "version": "4.0"
+   },
+   "id": "CVE-2024-51481",
+   "modified": "2026-06-17",
+   "products": [],
+   "published": "2024-10-31",
+   "ranges": [],
+   "source": "National Vulnerability Database",
+   "summary": "Nix is a package manager for Linux and other Unix systems. On macOS, built-in builders (such as `builtin:fetchurl`, exposed to users with `import <nix/fetchurl.nix>`) were not executed in the macOS sandbox. Thus, these builders (which are running under the `nixbld*` users) had read access to world-readable paths and write access to world-writable paths outside of the sandbox. This issue is fixed in 2.18.9, 2.19.7, 2.20.9, 2.21.5, 2.22.4, 2.23.4, and 2.24.10. Note that sandboxing is not enabled by default on macOS. The Nix sandbox is not primarily intended as a security mechanism, but as an aid",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-51481"
+  },
+  {
+   "cvss": {
+    "score": 5.5,
+    "severity": "medium",
+    "version": "3.1"
+   },
+   "id": "CVE-2025-9127",
+   "modified": "2026-10-18",
+   "products": [],
+   "published": "2025-12-04",
+   "ranges": [
+    {
+     "from": "3.1.1",
+     "product": null,
+     "to": "3.1.9",
+     "to_inclusive": false
+    },
+    {
+     "from": "3.2.0",
+     "product": null,
+     "to": "3.2.4",
+     "to_inclusive": false
+    },
+    {
+     "from": "3.3.1",
+     "product": null,
+     "to": "3.3.1.3",
+     "to_inclusive": false
+    },
+    {
+     "from": "2.13.12",
+     "product": null,
+     "to": "2.13.12",
+     "to_inclusive": true
+    },
+    {
+     "from": "3.3.0",
+     "product": null,
+     "to": "3.3.0",
+     "to_inclusive": true
+    }
+   ],
+   "source": "National Vulnerability Database",
+   "summary": "A vulnerability exists in PX Enterprise whereby sensitive information may be logged under specific conditions.",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-9127"
+  },
+  {
+   "cvss": {
+    "score": 6.9,
+    "severity": "medium",
+    "version": "4.0"
+   },
+   "id": "CVE-2026-0209",
+   "modified": "2026-06-17",
+   "products": [
+    "FA"
+   ],
+   "published": "2026-04-14",
+   "ranges": [],
+   "source": "National Vulnerability Database",
+   "summary": "Under certain administrative conditions, FlashArray Purity may apply snapshot retention policies earlier or later than configured.",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-0209"
+  },
+  {
+   "cvss": {
+    "score": 8.6,
+    "severity": "high",
+    "version": "4.0"
+   },
+   "id": "CVE-2026-6444",
+   "modified": "2026-07-23",
+   "products": [
+    "FA"
+   ],
+   "published": "2026-06-09",
+   "ranges": [],
+   "source": "National Vulnerability Database",
+   "summary": "A flaw exists in the FlashArray Purity management interface where an authenticated low-privileged user may, under specific conditions, access functionality beyond their assigned privileges.",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-6444"
+  },
+  {
+   "cvss": {
+    "score": 8.7,
+    "severity": "high",
+    "version": "4.0"
+   },
+   "id": "CVE-2026-6445",
+   "modified": "2026-07-23",
+   "products": [
+    "FA"
+   ],
+   "published": "2026-06-09",
+   "ranges": [],
+   "source": "National Vulnerability Database",
+   "summary": "A flaw exists in FlashArray Purity where insufficient filtering of certain data paths could expose sensitive information to an authenticated user with low privileges.",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-6445"
+  }
+ ],
+ "source": "NVD",
+ "updated": "2026-10-23T06:32:45Z"
+}

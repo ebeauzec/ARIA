@@ -690,6 +690,33 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(ds.clean_host("bad host"), "")
 
 
+class DemoDataTests(unittest.TestCase):
+    """The demo estate shown in demo mode (reference/demo/direct_demo.json) must cover every kind of system, and must not hold anything real."""
+    @classmethod
+    def setUpClass(cls):
+        d = tempfile.mkdtemp()
+        st, cls.demo = dapi.handle(dapi.Context(d), "GET", "/api/direct/demo", {}, {})
+        assert st == 200, st
+
+    def test_covers_every_kind_of_system(self):
+        fl = self.demo["fleet"]
+        fam = {"pure": "pure", "pure1": "pure", "ontap": "netapp", "santricity": "netapp", "storagegrid": "netapp"}
+        self.assertEqual({fam[f["source"]["vendor"]] for f in fl}, {"pure", "netapp"})
+        self.assertEqual({f["source"]["vendor"] for f in fl}, {"pure", "pure1", "ontap", "santricity", "storagegrid"})
+        names = {}
+        for f in fl:
+            names.setdefault(f["facts"]["identity"]["name"], set()).add("pure1" if f["source"].get("via") else "direct")
+        kinds = {tuple(sorted(v)) for k, v in names.items() if k.startswith(("fa-", "fb-"))}
+        self.assertEqual(kinds, {("direct",), ("pure1",), ("direct", "pure1")})   # direct only, Pure1 only, and both
+        self.assertTrue(any(s.get("ok") == 0 for s in self.demo["sources"]))        # unreachable systems
+        self.assertTrue(any(s.get("ok") is None for s in self.demo["sources"]))     # one never read
+
+    def test_nothing_real(self):
+        blob = json.dumps(self.demo)
+        self.assertNotRegex(blob, r"(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+(?:\.\d+)?")
+        self.assertNotIn("BEGIN", blob)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
@@ -745,6 +772,69 @@ class Pure1Tests(unittest.TestCase):
             self.assertEqual(r["payload"]["systems"][0]["capacity"], {})
         finally:
             s.stop()
+
+
+class PureLibraryTests(unittest.TestCase):
+    NVD = {"totalResults": 2, "vulnerabilities": [
+        {"cve": {"id": "CVE-2099-0001", "published": "2099-01-02T00:00:00", "descriptions": [{"lang": "en", "value": "Pure Storage FlashArray products running Purity//FA 6.2.0 - 6.2.3, 6.1.0 - 6.1.12 allow a thing."}],
+                 "metrics": {"cvssMetricV31": [{"cvssData": {"baseScore": 9.8, "baseSeverity": "CRITICAL", "version": "3.1"}}]},
+                 "configurations": [{"nodes": [{"cpeMatch": [{"criteria": "cpe:2.3:a:purestorage:purity\\/\\/fa:*:*:*:*:*:*:*:*"}]}]}]}},
+        {"cve": {"id": "CVE-2099-0002", "descriptions": [{"lang": "en", "value": "Something unrelated to storage."}], "configurations": []}}]}
+
+    def setUp(self):
+        import pure_library as pl
+        self.pl, self.d = pl, tempfile.mkdtemp()
+
+    def test_ranges_stay_with_their_product(self):
+        """A range written for Purity//FA must not match a FlashBlade release, and the other way round."""
+        text = "FlashArray products running Purity//FA 6.2.0 - 6.2.3 and FlashBlade products running Purity//FB 3.2.0 - 3.2.4 are vulnerable."
+        e = self.pl.parse_cve({"cve": {"id": "CVE-2099-0003", "descriptions": [{"lang": "en", "value": text}], "configurations": []}})
+        by = {(r["from"], r["product"]) for r in e["ranges"]}
+        self.assertEqual(by, {("6.2.0", "FA"), ("3.2.0", "FB")})
+        import os, json
+        d = os.path.join(self.d, "pure_library")
+        os.makedirs(d)
+        json.dump({"items": [dict(e, products=["FA", "FB"])]}, open(os.path.join(d, "advisories.json"), "w"))
+        self.assertEqual(len(self.pl.assess(self.d, "FA", "6.2.1")["advisories"]), 1)
+        self.assertEqual(len(self.pl.assess(self.d, "FB", "6.2.1")["advisories"]), 0)
+        self.assertEqual(len(self.pl.assess(self.d, "FB", "3.2.1")["advisories"]), 1)
+
+    def fetch(self, url):
+        return json.dumps(self.NVD), None
+
+    def test_sweep_parses_ranges_and_ignores_other_vendors(self):
+        r = self.pl.sweep(self.d, fetch=self.fetch, sleep=lambda s: None)
+        self.assertEqual(r["advisories"], 1)
+        a = self.pl.assess(self.d, "FA", "6.2.1")["advisories"]
+        self.assertEqual([x["id"] for x in a], ["CVE-2099-0001"])
+        self.assertEqual(self.pl.assess(self.d, "FA", "6.2.4")["advisories"], [])
+        self.assertEqual(self.pl.assess(self.d, "FB", "6.2.1")["advisories"], [])
+        f = self.pl.findings_for(self.d, "FA", "6.1.12")
+        self.assertEqual(f[0]["severity"], "critical")
+
+    def test_a_failed_sweep_keeps_what_is_held(self):
+        self.pl.sweep(self.d, fetch=self.fetch, sleep=lambda s: None)
+        r = self.pl.sweep(self.d, fetch=lambda u: (None, "HTTP 503"), sleep=lambda s: None)
+        self.assertTrue(r["errors"])
+        self.assertEqual(self.pl.status(self.d)["advisories"], 1)
+
+    def test_release_import_and_lifecycle_findings(self):
+        csv_text = "\n".join(["product,version,date,type,end_of_life,source_url", "FA,6.4.10,2024-01-01,LLR,2020-01-01,", "FA,6.4.5,2023-01-01,,,", "XX,1.0,,,,", "FA,6.4.9,bad,,,"])
+        r = self.pl.import_releases(self.d, csv_text, source="test.csv")
+        self.assertEqual((r["added"], len(r["errors"])), (2, 2))
+        ids = {x["id"] for x in self.pl.findings_for(self.d, "FA", "6.4.5")}
+        self.assertIn("pure-release-eol", ids)
+        self.assertIn("pure-release-behind", ids)
+        self.assertEqual(self.pl.import_releases(self.d, json.dumps([{"product": "FB", "version": "4.5.1"}]))["added"], 1)
+
+    def test_enrich_is_safe_on_any_payload(self):
+        self.pl.sweep(self.d, fetch=self.fetch, sleep=lambda s: None)
+        p = {"identity": {"product": "FlashArray", "os_version": "6.2.1"}, "findings": []}
+        self.pl.enrich(p, self.d)
+        self.assertEqual(p["library"]["advisories"], 1)
+        self.pl.enrich({"systems": [{"identity": {"product": "FlashBlade", "os_version": "4.1.0"}}, {}]}, self.d)
+        self.pl.enrich({}, self.d)
+        self.pl.enrich({"identity": None}, self.d)
 
 
 class DirectDocsTests(unittest.TestCase):

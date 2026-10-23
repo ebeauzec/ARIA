@@ -57,6 +57,15 @@ Pure1 needs the `cryptography` package (it signs the JWT with RS256; the Docker 
 
 Not covered: OAuth for on-prem Pure Storage, StorageGRID single sign-on, the SANtricity Web Services *Proxy* (many arrays behind one address).
 
+## Pure reference library
+
+`tools/pure_library.py` is the Pure counterpart of the NetApp Reference Library, kept in `<data dir>/pure_library/` (advisories.json, releases.json, state.json).
+
+- **Vulnerabilities** come from the public National Vulnerability Database: every CVE whose CPE vendor is purestorage (about two dozen today). The affected Purity versions are read from the CVE's own text and CPE ranges; a CVE with no readable range is held but never reported as a finding. Update from Settings > Direct collection > Pure reference library, or `pure_library.sweep(data_dir)`.
+- **Releases and lifecycle** (release dates, Long Life Release or feature release, end of life) are on Pure's release centre, end-of-life schedule and security bulletins, which need a Pure sign-in and are not read by AutoTAM. Someone with access exports the table and imports it (JSON or CSV with `product` FA or FB, `version`, `date`, `type`, `end_of_life`, `source_url`, `note`). It is stored as given with the import date and file name; nothing about releases is invented.
+- **Use.** At every collection of a Pure array (or a Pure1 account) the Purity release is checked against both: a CVE that covers the release, a line past or within six months of its end of life, and a newer release in the same line become findings (ids `pure-advisory-<CVE>`, `pure-release-eol`, `pure-release-eol-soon`, `pure-release-behind`) in the system's details and in the reports. A CVE finding is a pointer to check against Pure's own bulletin, not a verdict.
+- Not yet built (needs Pure's gated material): best-practice tables, procedures (playbooks) and firmware baselines for Pure. Playbooks must come from Pure's public documentation only, like the NetApp ones, so they wait for a source that can be read without a sign-in.
+
 ## Scale
 
 Dozens to hundreds of systems: collection is parallel but bounded (`systems at once`, `per site`), every system has its own time budget, a dead or slow system never holds
