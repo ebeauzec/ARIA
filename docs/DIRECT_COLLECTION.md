@@ -105,3 +105,21 @@ The collection code is in separate modules that nothing else loads until a syste
 `tools/direct_santricity.py`, `tools/direct_storagegrid.py` (collectors), `tools/direct_collect.py` (parallel runner), `tools/direct_store.py` (sources, credentials, results),
 `tools/direct_api.py` (the API and the schedule), `direct.js` (the Settings pane), `tests/test_direct_collection.py`, `tools/dev/direct_sim.py` (simulated systems),
 `tools/dev/baseline.py` (regression baseline of every deliverable).
+
+## What stands in for Active IQ in direct-only and dark site mode
+
+`direct_adapter.js` builds one system record per ONTAP node (one per array or grid for the others) from the direct reads. Anything a direct read cannot give stays empty and shows N/A; nothing is estimated.
+
+| Screen / document content | Active IQ gives | Direct-only mode builds it from | Limit |
+|---|---|---|---|
+| System list, names, models, serials | Systems inventory | Identity and node list read from the system | Same fields; no Active IQ customer or site hierarchy, so customer and site come from the source settings |
+| Software release | System version record | OS version read from the system | Same |
+| Capacity, used, trend | Capacity history | Aggregate, array or grid capacity read from the system; trend from the stored direct read history (`history`) | Trend starts at the first read, not months back |
+| Risks and findings | Active IQ risk catalogue | Findings the collector derives from the read (settings, health, thresholds) | Smaller catalogue than Active IQ |
+| Vulnerabilities (CVE) | Active IQ advisory match | The shipped advisory and CVE data (`seed_pack.zip`) matched to the release read from the system | Only as current as the last reference pack |
+| End of life, upgrade targets | Release and lifecycle records | The shipped release, lifecycle and firmware tables matched to the release read | Same |
+| Corrective steps, KB, playbooks | Fix link on each risk | Shipped playbooks, knowledge base and library, matched by finding and release | No Active IQ fix link |
+| Support contract, renewals | Contract records | Not available | N/A |
+| Support cases, field actions, AutoSupport history | Case and AutoSupport records | Not available | N/A |
+| Health score, peer comparison, fleet risk history | Active IQ score and benchmarks | Not available | N/A |
+| Success Plans | Success Plan service | Not available | Greyed out |

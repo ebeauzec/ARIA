@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.463 (2026-10-23)
+
+### Added
+- Documentation clean-up.
+
 ## 5.6.462 (2026-10-23)
 
 ### Fixed
