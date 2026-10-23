@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.460";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.461";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.461",
+    date: "2026-10-23",
+    title: "Dark site greying",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Dark site mode greys out the cards, views and tabs that need Active IQ; the rest of the screen is unchanged.",
+          "Dark site mode can be tried in demo mode.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.460",
     date: "2026-10-23",
@@ -13788,7 +13804,7 @@ function _demoSyntheticHistory(sys, days) {
 
 // Direct collection in demo mode: the pane and the reports read the shipped demo estate (reference/demo/direct_demo.json) instead of the server's own sources.
 let _demoDirect = null;
-async function _demoDirectShim(path, method, query, realFetch, json) {
+async function _demoDirectShim(path, method, query, realFetch, json, body) {
   if (!_demoDirect) {
     try { _demoDirect = await (await realFetch('/api/direct/demo', { cache: 'no-store' })).json(); } catch (e) { _demoDirect = null; }
     if (!_demoDirect || !_demoDirect.sources) { _demoDirect = null; return json({ ok: false, error: 'No demo data for direct collection' }, 404); }
@@ -13797,10 +13813,15 @@ async function _demoDirectShim(path, method, query, realFetch, json) {
   try { if (localStorage.getItem('autotam_direct_demo') === 'off') { D.sources = []; D.fleet = []; D.credentials = []; } } catch (e) { /* storage unavailable */ }
   const iso = m => new Date(now - m * 60000).toISOString();
   const day = n => new Date(now - n * 86400000).toISOString().slice(0, 10);
+  const _darkDemo = () => { try { return JSON.parse(localStorage.getItem('autotam_dark_demo') || '{}'); } catch (e) { return {}; } };
+  if (path === '/api/direct/dark-site') {
+    if (method !== 'GET') { try { const b = body(); const cur = _darkDemo(); localStorage.setItem('autotam_dark_demo', JSON.stringify({ enabled: b.enabled != null ? !!b.enabled : !!cur.enabled, allow: Array.isArray(b.allow) ? b.allow : (cur.allow || []) })); } catch (e) { /* storage unavailable */ } }
+    const d = _darkDemo(); return json({ ok: true, enabled: !!d.enabled, allow: d.allow || [] });
+  }
   if (method !== 'GET') return json({ ok: false, error: 'This is demo data: switch demo mode off to add or read real systems.' }, 200);
   const rows = D.sources.map(s => Object.assign({}, s, { collected_at: s.age_min == null ? null : iso(s.age_min) }));
   if (path === '/api/direct/status') {
-    return json({ ok: true, demo: true, settings: { interval_hours: 24, workers: 8, per_site: 4, connect_timeout: 8, read_timeout: 45, auto: true }, running: {}, sources: rows,
+    return json({ ok: true, demo: true, dark_site: { enabled: !!_darkDemo().enabled, allow: _darkDemo().allow || [] }, settings: { interval_hours: 24, workers: 8, per_site: 4, connect_timeout: 8, read_timeout: 45, auto: true }, running: {}, sources: rows,
       credentials: D.credentials.map(n => ({ name: n, kind: /pure1/.test(n) ? 'pure1' : /^pure/.test(n) ? 'token' : 'login', updated: iso(60 * 24 * 12), used_by: rows.filter(r => r.credential === n).length })),
       runs: [{ started_at: iso(95), reached: rows.filter(r => r.ok).length, failed: rows.filter(r => r.ok === 0).length, total: rows.length }],
       counts: { sources: rows.length, reached: rows.filter(r => r.ok).length, failed: rows.filter(r => r.ok === 0).length, never: rows.filter(r => r.ok == null).length } });
@@ -13835,7 +13856,7 @@ function _installDemoFetchShim() {
     const qi = path.indexOf('?'); const query = qi >= 0 ? new URLSearchParams(path.slice(qi + 1)) : new URLSearchParams(); if (qi >= 0) path = path.slice(0, qi);
     const body = () => { try { return JSON.parse((init && init.body) || '{}'); } catch (e) { return {}; } };
 
-    if (path.startsWith('/api/direct/') && path !== '/api/direct/demo') return _demoDirectShim(path, method, query, realFetch, json);
+    if (path.startsWith('/api/direct/') && path !== '/api/direct/demo') return _demoDirectShim(path, method, query, realFetch, json, body);
     if (path.startsWith('/api/perf/')) { const pr = _demoPerfShim(path, method, body, query, json); if (pr) return pr; }
     if (path === '/api/tracker/update' && method === 'POST') {
       const b = body(); const it = _demoTrackerItems.find(x => x.id === b.id);
@@ -46248,7 +46269,7 @@ function _watchSyncThenReload() {
 // Dark site mode (Settings > Direct collection): Active IQ is not used, so nothing starts a sync; the systems read directly stand in (direct_adapter.js).
 async function _darkSiteOn() {
   try {
-    if (state.mockMode) return false;
+    if (state.mockMode) { const on = !!JSON.parse(localStorage.getItem('autotam_dark_demo') || '{}').enabled; state.darkSite = on; return on; }   // demo mode keeps the switch in the browser
     const r = await fetch('/api/dark-site-status', { cache: 'no-store' });
     if (!r.ok) return false;
     const on = !!(await r.json()).enabled;
@@ -52597,4 +52618,71 @@ window.addEventListener('load', () => {
   wrap('renderTAMTab', 'tamTab', 'tam', null);
   wrap('renderSAMTab', 'samTab', 'sam', 'selectedSAMSystemSerial');
   wrap('renderCSMTab', 'csmTab', 'csm', 'selectedCSMSystemSerial');
+})();
+
+// Dark site mode: the Action Planner sections that live on Active IQ data (cases, account personnel, its monthly figures, its recommendations, Success Plans,
+// contracts and warranty, vCenter inventory, site logistics, sustainability scores) are greyed out and cannot be opened. The rest is built from the systems read directly.
+const _DARK_PLAN_TABS = { 4: 'support cases', 7: 'site logistics and contacts', 11: 'sustainability scores', 12: 'Active IQ recommendations', 13: 'account personnel and sites',
+  14: 'contract and warranty status', 21: 'the vCenter inventory', 28: "Active IQ's monthly service figures", 30: 'Success Plans' };
+function _darkGreyPlanTabs() {
+  const on = !!(typeof state !== 'undefined' && state.darkSite);
+  document.querySelectorAll('.plan-tab-btn[data-tab-index]').forEach(b => {
+    const i = parseInt(b.getAttribute('data-tab-index')), why = _DARK_PLAN_TABS[i];
+    if (b.dataset.origTitle === undefined) b.dataset.origTitle = b.getAttribute('title') || '';
+    if (on && why) {
+      b.classList.add('dark-disabled'); b.style.opacity = '0.35'; b.style.cursor = 'not-allowed'; b.setAttribute('aria-disabled', 'true');
+      b.setAttribute('title', 'Not available in dark site mode: this section needs ' + why + ' from Active IQ.');
+    } else if (b.classList.contains('dark-disabled')) {
+      b.classList.remove('dark-disabled'); b.style.opacity = ''; b.style.cursor = ''; b.removeAttribute('aria-disabled'); b.setAttribute('title', b.dataset.origTitle);
+    }
+  });
+}
+(function () {
+  const wrapPlan = name => {
+    const orig = window[name]; if (typeof orig !== 'function') return;
+    window[name] = function (index) {
+      if (name === 'switchPlanTab' && state.darkSite && _DARK_PLAN_TABS[index]) index = 1;   // a greyed section does not open
+      const r = orig.apply(this, name === 'switchPlanTab' ? [index] : arguments);
+      try { _darkGreyPlanTabs(); } catch (e) { /* cosmetic */ }
+      return r;
+    };
+  };
+  wrapPlan('switchPlanTab'); wrapPlan('generateActionPlan');
+})();
+
+// Dark site mode: every card, view and tab that lives on Active IQ data is greyed out and cannot be used; nothing else on the screen is touched.
+// [selector, nearest ancestor to grey instead (or null), what it needs]
+const _DARK_GREY = [
+  ['.nav-item[data-tab="success"]', null, 'Success Plans (Active IQ)'],
+  ['.settings-tab[data-pane="connection"]', null, 'the Active IQ connection'],
+  ['#kpiCardContract', null, 'support contracts from Active IQ'], ['#kpiCardHealthScore', null, "Active IQ's health score"], ['#overviewTrendCard', null, "Active IQ's risk history"],
+  ['#samContractCard', null, 'support contracts from Active IQ'], ['#samHypervisorCard', null, 'the vCenter inventory from Active IQ'], ['#samAutoSupportCard', null, 'AutoSupport records from Active IQ'],
+  ['#samLogisticsCard', null, 'site logistics from Active IQ'], ['#samSalesHealthCard', null, 'account data from Active IQ'],
+  ['#samSupportCasesBody', '.card', 'support cases from Active IQ'], ['#samFieldActionsBody', '.card', 'field actions from Active IQ'],
+  ['#csmHealthScoreCard', null, "Active IQ's health score"], ['#csmHistoryCard', null, "Active IQ's history"], ['#csmUptimeCard', null, "Active IQ's monthly uptime"],
+  ['#tamPlanProgressCard', null, 'Success Plans (Active IQ)']
+];
+function _darkGreyCards() {
+  const on = !!(typeof state !== 'undefined' && state.darkSite);
+  _DARK_GREY.forEach(([sel, up, why]) => {
+    document.querySelectorAll(sel).forEach(el0 => {
+      const el = up ? el0.closest(up) : el0; if (!el) return;
+      if (on) { el.classList.add('dark-unavailable'); el.setAttribute('data-dark-why', 'Needs ' + why); el.setAttribute('aria-disabled', 'true'); }
+      else if (el.classList.contains('dark-unavailable')) { el.classList.remove('dark-unavailable'); el.removeAttribute('data-dark-why'); el.removeAttribute('aria-disabled'); }
+    });
+  });
+  document.querySelectorAll('.tree-section-header').forEach(h => {       // the Active IQ watchlists in the sidebar, up to the next heading
+    if ((h.textContent || '').trim() !== 'Active IQ Watchlists') return;
+    for (let n = h; n && (n === h || !n.classList.contains('tree-section-header')); n = n.nextElementSibling) {
+      if (on) { n.classList.add('dark-unavailable'); n.setAttribute('aria-disabled', 'true'); } else { n.classList.remove('dark-unavailable'); n.removeAttribute('aria-disabled'); }
+    }
+  });
+  try { _darkGreyPlanTabs(); } catch (e) { /* cosmetic */ }
+}
+(function () {
+  const sw = window.switchTab;
+  if (typeof sw === 'function') window.switchTab = function () { const r = sw.apply(this, arguments); try { _darkGreyCards(); } catch (e) { /* cosmetic */ } return r; };
+  let timer = null;
+  new MutationObserver(() => { if (!(typeof state !== 'undefined' && state.darkSite) && !document.querySelector('.dark-unavailable')) return; clearTimeout(timer); timer = setTimeout(() => { try { _darkGreyCards(); } catch (e) { /* cosmetic */ } }, 250); })
+    .observe(document.body, { childList: true, subtree: true });
 })();

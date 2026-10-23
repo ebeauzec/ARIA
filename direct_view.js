@@ -35,6 +35,7 @@
         FLEET.systems = f && Array.isArray(f.systems) ? f.systems : [];
         FLEET.sources = s && Array.isArray(s.sources) ? s.sources : [];
         FLEET.dark = !!(s && s.dark_site && s.dark_site.enabled);   // dark site mode: the direct reads stand in for Active IQ
+        try { if (typeof state !== 'undefined') state.darkSite = FLEET.dark; if (typeof _darkGreyPlanTabs === 'function') _darkGreyPlanTabs(); } catch (e) { /* cosmetic */ }
       } catch (e) { FLEET.systems = []; FLEET.sources = []; }
       FLEET.loaded = true; FLEET.at = Date.now();
       try { if (window.DirectAdapter && DirectAdapter.merge() && typeof refreshUIState === 'function') refreshUIState(); } catch (e) { /* direct-only mode is optional */ }   // no Active IQ system: the direct reads stand in for them

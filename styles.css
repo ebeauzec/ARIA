@@ -2103,3 +2103,8 @@ input[type="file"]::file-selector-button:hover { background: var(--wa-120); }
 .ov-folded > :not(:first-child) { display: none !important; }
 .ov-folded > .ov-sum { display: block !important; }
 .ov-sum { display: none; }
+
+/* Dark site mode: a card, view or tab that needs Active IQ is greyed out and cannot be used (app.js _darkGreyCards) */
+.dark-unavailable { opacity: 0.38; filter: grayscale(1); pointer-events: none; position: relative; user-select: none; }
+.dark-unavailable[data-dark-why]::after { content: attr(data-dark-why); position: absolute; top: 6px; right: 8px; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.03em; padding: 1px 8px; border-radius: 9px; background: rgba(0,0,0,0.55); color: #cbd5e1; pointer-events: none; }
+.nav-item.dark-unavailable[data-dark-why]::after, .settings-tab.dark-unavailable[data-dark-why]::after { display: none; }

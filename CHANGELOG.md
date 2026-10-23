@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.461 (2026-10-23)
+
+### Added
+- Dark site mode greys out the cards, views and tabs that need Active IQ; the rest of the screen is unchanged.
+- Dark site mode can be tried in demo mode.
+
 ## 5.6.460 (2026-10-23)
 
 ### Fixed
