@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.460 (2026-10-23)
+
+### Fixed
+- The dark site switch takes effect as soon as it is moved.
+
 ## 5.6.459 (2026-10-23)
 
 ### Fixed

@@ -151,13 +151,16 @@
     allow.value = (d.allow || []).join('\n');
     return card(icon, 'Dark site mode', 'For sites with no internet. While on, AutoTAM makes no connection outside the local network: no Active IQ, no Pure1, no reference updates. Reports and screens are built from the systems read directly.', [
       el('div', { style: 'display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;' }, [
-        el('div', { style: 'font-size:0.82rem;display:flex;gap:12px;align-items:center;font-weight:600;' }, [el('label', { class: 'switch' }, [el('input', { type: 'checkbox', id: 'dcDark', checked: !!d.enabled }), el('span', { class: 'slider' })]), el('span', { text: d.enabled ? 'On' : 'Off' })]),
+        el('div', { style: 'font-size:0.82rem;display:flex;gap:12px;align-items:center;font-weight:600;' }, [el('label', { class: 'switch' }, [el('input', { type: 'checkbox', id: 'dcDark', checked: !!d.enabled, onchange: () => saveDark(true) }), el('span', { class: 'slider' })]), el('span', { id: 'dcDarkLabel', text: d.enabled ? 'On' : 'Off' })]),
         allow, btn('Save', saveDark)]),
       d.enabled ? el('div', { style: 'margin-top:10px;font-size:0.76rem;color:var(--status-warning);', text: 'On: connections to addresses outside the local network are refused. Systems on public addresses must be listed above.' }) : '']);
   }
-  async function saveDark() {
+  async function saveDark(switched) {
     const on = document.getElementById('dcDark').checked, allow = document.getElementById('dcDarkAllow').value.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean);
-    await call('POST', '/dark-site', { enabled: on, allow });
+    const lab = document.getElementById('dcDarkLabel'); if (lab) lab.textContent = on ? 'On' : 'Off';
+    const r = await call('POST', '/dark-site', { enabled: on, allow });
+    if (r.status !== 200) { alert('Dark site mode could not be saved: ' + ((r.data && r.data.error) || r.status)); load(); return; }
+    if (switched) { location.reload(); return; }   // the switch takes effect at once: the page restarts without Active IQ (or with it again)
     if (window.DirectFleet) DirectFleet.load(true);
     load();
   }
