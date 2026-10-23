@@ -13,7 +13,11 @@
     forbidden: 'Not allowed', 'api-too-old': 'API too old', 'not-supported': 'Not supported here', 'rate-limit': 'Slowed down', server: 'Array error', network: 'Network error',
     'bad-response': 'Unexpected answer', 'pin-mismatch': 'Certificate changed', 'unknown-array': 'Not the expected system', unsupported: 'No collector', internal: 'Collector error'
   };
-  let state = { status: null, edit: null, open: null, poll: null, busy: false };
+  let state = { status: null, edit: null, open: null, poll: null, busy: false, vendor: '' };
+  const FAMILY = { pure: 'pure', pure1: 'pure', ontap: 'netapp', santricity: 'netapp', storagegrid: 'netapp' };
+  const FAMILY_NAME = { '': 'All systems', pure: 'Pure Storage', netapp: 'NetApp' };
+  const inView = s => !state.vendor || FAMILY[s.vendor] === state.vendor;
+  try { state.vendor = localStorage.getItem('aria_direct_vendor') || ''; } catch (e) { /* storage unavailable */ }
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function el(tag, attrs, kids) {
@@ -48,19 +52,22 @@
 
   function render() {
     const r = root(); if (!r) return;
-    const s = state.status, c = s.counts, run = s.running || {};
+    const s = state.status, run = s.running || {};
+    const rows = (s.sources || []).filter(inView);
+    const c = { sources: rows.length, reached: rows.filter(x => x.ok).length, failed: rows.filter(x => x.ok === 0).length, never: rows.filter(x => x.ok == null).length };
     r.textContent = '';
+    r.appendChild(vendorTabs(s.sources || []));
     r.appendChild(el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;' }, [
       stat('Systems', c.sources), stat('Reached', c.reached, c.reached ? 'var(--status-normal)' : ''), stat('Failed', c.failed, c.failed ? 'var(--status-critical)' : ''), stat('Not collected yet', c.never),
       el('div', { style: 'flex:1' }),
-      btn(run.running ? 'Collecting… ' + (run.done || 0) + ' of ' + (run.total || '?') : 'Collect now', () => collect(), run.running ? 'secondary' : '', 'Read every enabled system now'),
+      btn(run.running ? 'Collecting… ' + (run.done || 0) + ' of ' + (run.total || '?') : 'Collect now', () => collect(), run.running ? 'secondary' : '', 'Read every enabled system' + (state.vendor ? ' of ' + FAMILY_NAME[state.vendor] : '') + ' now'),
       btn('Add system', () => { state.edit = { vendor: 'pure', port: '', tls: 'verify', enabled: 1 }; render(); }),
       btn('Import CSV…', () => document.getElementById('directCsv').click(), 'secondary'), btn('Export CSV', exportCsv, 'secondary')
     ]));
     const inp = el('input', { type: 'file', id: 'directCsv', accept: '.csv,text/csv', style: 'display:none', onchange: ev => importCsv(ev.target) }); r.appendChild(inp);
     r.appendChild(settingsBox(s.settings));
     if (state.edit) r.appendChild(sourceForm(state.edit));
-    r.appendChild(sourcesTable(s.sources));
+    r.appendChild(sourcesTable(rows));
     r.appendChild(credentialsBox(s.credentials));
     r.appendChild(reportsBox(c));
     r.appendChild(el('div', { style: 'font-size:0.7rem;color:var(--text-muted);margin-top:12px;line-height:1.5;', html:
@@ -73,7 +80,7 @@
     const box = el('details', { style: 'margin-top:12px;font-size:0.78rem;' }, [el('summary', { text: 'Reports from direct collection', style: 'cursor:pointer;color:var(--accent-cyan);' })]);
     const row = el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;' });
     const cust = el('select', { id: 'directRepCust', style: 'font-size:0.72rem;' }, [el('option', { value: '', text: 'All customers' })]);
-    ((state.status && state.status.sources) || []).map(x => x.customer).filter((v, i, a) => v && a.indexOf(v) === i).sort().forEach(v => cust.appendChild(el('option', { value: v, text: v })));
+    ((state.status && state.status.sources) || []).filter(inView).map(x => x.customer).filter((v, i, a) => v && a.indexOf(v) === i).sort().forEach(v => cust.appendChild(el('option', { value: v, text: v })));
     row.appendChild(cust);
     kinds.forEach(k => row.appendChild(btn(k.title, () => report(k), 'secondary', 'Download as a document'), ));
     if (!c.reached) row.appendChild(el('span', { style: 'color:var(--text-muted);', text: 'Available once a system has been read.' }));
@@ -85,13 +92,19 @@
       const r = await call('GET', '/fleet');
       if (r.status !== 200) throw new Error((r.data && r.data.error) || 'Could not read the collected data');
       const cu = (document.getElementById('directRepCust') || {}).value || '';
-      const systems = r.data.systems.filter(s => !cu || s.source.customer === cu);
+      const systems = r.data.systems.filter(s => (!cu || s.source.customer === cu) && (!state.vendor || FAMILY[s.source.vendor] === state.vendor));
       if (!systems.length) { alert('No system has been read' + (cu ? ' for ' + cu : '') + ' yet.'); return; }
-      const unreached = ((state.status && state.status.sources) || []).filter(s => (!cu || s.customer === cu) && s.enabled !== 0 && !systems.some(x => x.source.id === s.id)).length;
-      const md = window.DirectDocs.build(k.key, systems, { scope: cu || 'All customers', unreached });
+      const unreached = ((state.status && state.status.sources) || []).filter(s => (!cu || s.customer === cu) && inView(s) && s.enabled !== 0 && !systems.some(x => x.source.id === s.id && !x.source.via) && !systems.some(x => x.source.via === s.label)).length;
+      const md = window.DirectDocs.build(k.key, systems, { scope: [cu || 'All customers', state.vendor ? FAMILY_NAME[state.vendor] : ''].filter(Boolean).join(', '), unreached, vendor: state.vendor });
       window.__dlScope = cu;
-      triggerFileDownload(_dlFilename(k.title, cu, 'md'), md, { format: 'docx' });
+      triggerFileDownload(_dlFilename(k.title + (state.vendor ? ' - ' + FAMILY_NAME[state.vendor] : ''), cu, 'md'), md, { format: 'docx' });
     } catch (e) { alert('Could not build the report: ' + e.message); }
+  }
+  function vendorTabs(all) {
+    const n = f => all.filter(x => !f || FAMILY[x.vendor] === f).length;
+    return el('div', { style: 'display:flex;gap:6px;margin-bottom:12px;align-items:center;' }, [''].concat(['pure', 'netapp']).map(f => el('button', {
+      type: 'button', class: 'action-btn' + (state.vendor === f ? '' : ' secondary'), style: 'font-size:0.74rem;padding:4px 14px;', title: f ? 'Show only ' + FAMILY_NAME[f] + ' systems, and build reports for them alone' : 'Show every system; reports have a part for each vendor',
+      onclick: () => { state.vendor = f; state.open = null; try { localStorage.setItem('aria_direct_vendor', f); } catch (e) { /* storage unavailable */ } render(); } }, [FAMILY_NAME[f] + ' (' + n(f) + ')'])));
   }
   function stat(label, n, color) { return el('div', { style: 'background:var(--wa-30);border-radius:8px;padding:6px 14px;text-align:center;min-width:80px;' }, [el('div', { style: 'font-size:1.2rem;font-weight:700;' + (color ? 'color:' + color : ''), text: String(n == null ? 0 : n) }), el('div', { style: 'font-size:0.66rem;color:var(--text-muted);', text: label })]); }
 
@@ -217,7 +230,7 @@
     return wrap;
   }
 
-  async function collect() { state.busy = true; const r = await call('POST', '/collect', {}); if (r.status === 409) alert(r.data.message); load(); }
+  async function collect() { state.busy = true; const ids = ((state.status && state.status.sources) || []).filter(inView).map(x => x.id); const r = await call('POST', '/collect', state.vendor ? { ids } : {}); if (r.status === 409) alert(r.data.message); load(); }
   async function testOne(id) { const r = await call('POST', '/test', { id, learn_pins: true }); load(); if (r.data && r.data.result && !r.data.result.ok) alert((ERR_TEXT[(r.data.result.error || {}).kind] || 'Failed') + ((r.data.result.error || {}).detail ? '\n' + r.data.result.error.detail : '')); }
   async function del(s) { if (confirm('Remove "' + s.label + '" and what was collected from it?')) { await call('POST', '/sources/delete', { id: s.id }); load(); } }
   async function exportCsv() { const r = await fetch(API + '/export', { cache: 'no-store' }); const b = await r.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'aria-direct-systems.csv'; document.body.appendChild(a); a.click(); a.remove(); }

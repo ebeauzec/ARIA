@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.447 (2026-10-23)
+
+### Added
+- Direct collection keeps Pure Storage and NetApp apart: a vendor filter (All, Pure Storage, NetApp) on the Direct collection pane drives the table, the counts, collection and the reports.
+- Each report is written in its vendor's own terms; with both vendors present it has a common overview and a separate part for each, and with one vendor it is that vendor's document alone.
+- Direct reports state their own basis instead of the Active IQ note.
+
 ## 5.6.446 (2026-10-23)
 
 ### Added

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.446",
+  "version": "5.6.447",
   "major": 5,
   "minor": 6,
-  "patch": 446,
+  "patch": 447,
   "date": "2026-10-23",
-  "notes": "Pure1 source and one-step add in Direct collection"
+  "notes": "Pure Storage and NetApp views and reports in Direct collection"
 }

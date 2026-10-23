@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.446";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.447";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.447",
+    date: "2026-10-23",
+    title: "Vendor views",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Direct collection keeps Pure Storage and NetApp apart: a vendor filter (All, Pure Storage, NetApp) on the Direct collection pane drives the table, the counts, collection and the reports.",
+          "Each report is written in its vendor's own terms; with both vendors present it has a common overview and a separate part for each, and with one vendor it is that vendor's document alone.",
+          "Direct reports state their own basis instead of the Active IQ note.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.446",
     date: "2026-10-23",
@@ -43947,7 +43964,7 @@ function _dfUnbrand(text) {
 // one basis line under the title of every document
 function _dfAddBasis(text) {
   const t = String(text == null ? '' : text);
-  if (!t.trim() || t.includes('is an interpretation of the data collected from NetApp Active IQ')) return t;
+  if (!t.trim() || t.includes('is an interpretation of the data collected from NetApp Active IQ') || t.includes('**Basis:** read directly from')) return t;   // a direct-collection report states its own basis (direct_docs.js)
   if (/^#\s/.test(t.trimStart())) {
     const lead = t.length - t.trimStart().length, nl = t.indexOf('\n', lead);
     if (nl < 0) return t;

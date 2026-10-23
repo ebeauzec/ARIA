@@ -2,11 +2,14 @@
  *
  * Additive and DOM-free: `DirectDocs.build(kind, systems, opts)` returns Markdown that ARIA's existing Word converter turns into a document (the Settings
  * pane calls triggerFileDownload with it). Nothing in the existing deliverables is touched. The set follows what ARIA delivers for NetApp systems from
- * Active IQ (a summary, an as-built handover, a risk brief, capacity and efficiency, a security posture brief, data protection), in the terms of each
- * platform: for Pure Storage array, controller, blade, DirectFlash module, Purity//FA, pod, protection group, data reduction; for ONTAP cluster, node,
- * aggregate, SVM, SnapMirror.
+ * Active IQ (a summary, an as-built handover, a risk brief, capacity and efficiency, a security posture brief, data protection).
  *
- * `systems` is the answer of GET /api/direct/fleet: [{source, collected_at, partial, api_version, facts}], optionally with `history` (daily summaries).
+ * Vendors are kept apart. Each report is written for one vendor family at a time, in that family's own terms (Pure Storage: array, controller, blade,
+ * DirectFlash module, Purity, pod, protection group; NetApp: cluster, node, aggregate, SVM, SnapMirror). Given one family the document is that family's
+ * alone; given both it has a short common overview and then a part for each, so a Pure-only or NetApp-only document is the same document without the
+ * other part. `opts.vendor` ('pure' | 'netapp' | '') limits the systems.
+ *
+ * `systems` is the answer of GET /api/direct/fleet: [{source, collected_at, partial, api_version, facts, history}].
  */
 (function (root) {
   'use strict';
@@ -18,9 +21,26 @@
   const tbl = (head, rows) => rows.length ? '| ' + head.join(' | ') + ' |\n|' + head.map(() => '---').join('|') + '|\n' + rows.map(r => '| ' + r.map(cell).join(' | ') + ' |').join('\n') + '\n\n' : '';
   const day = iso => String(iso || '').slice(0, 10);
 
+  // ── vendor families and their terms ───────────────────────────────────────────────────────────────
+  const FAMILIES = ['pure', 'netapp'];
+  const TERMS = {
+    pure: {
+      name: 'Pure Storage', sys: 'Array', systems: 'arrays', unit: 'array',
+      guide: 'Terms used in this part: an array is a FlashArray (two controllers and DirectFlash modules) or a FlashBlade (blades in a chassis) running Purity. Capacity is physical space after data reduction (compression and deduplication), shown with the reduction ratio. Protection is by replication connections, pods (ActiveCluster stretched volumes with a mediator) and protection groups (snapshot and replication schedules).'
+    },
+    netapp: {
+      name: 'NetApp', sys: 'System', systems: 'systems', unit: 'system',
+      guide: 'Terms used in this part: an ONTAP cluster is made of nodes (in HA pairs) that hold aggregates, and serves data through storage virtual machines (SVMs) with their volumes and LIFs. Protection is by SnapMirror relationships. An E-Series array has controllers, drives, pools and volumes, and reports through Recovery Guru. A StorageGRID grid has nodes in sites and reports through alerts.'
+    }
+  };
+  const family = s => {
+    const p = (s.facts.identity || {}).product || '';
+    if (p === 'FlashArray' || p === 'FlashBlade') return 'pure';
+    if (p === 'ONTAP' || p === 'E-Series' || p === 'StorageGRID') return 'netapp';
+    return /^pure/.test((s.source || {}).vendor || '') ? 'pure' : 'netapp';
+  };
   const product = s => (s.facts.identity || {}).product || '';
   const UNIT = { FlashArray: 'array', FlashBlade: 'array', ONTAP: 'cluster', 'E-Series': 'array', StorageGRID: 'grid' };
-  const unitWord = s => ({ FlashArray: 'array', FlashBlade: 'array', ONTAP: 'cluster', 'E-Series': 'array', StorageGRID: 'grid' }[product(s)] || 'system');
   const name = s => (s.facts.identity || {}).name || s.source.label;
   const osName = s => ({ FlashArray: 'Purity//FA', FlashBlade: 'Purity//FB', ONTAP: 'ONTAP', 'E-Series': 'SANtricity', StorageGRID: 'StorageGRID' }[product(s)] || 'Software');
   const cap = s => {
@@ -28,20 +48,13 @@
     return { total: c.capacity_tb != null ? c.capacity_tb : c.size_tb != null ? c.size_tb : c.total_tb, used: c.used_tb, pct: c.used_pct };
   };
   const findings = s => (s.facts.findings || []).map(f => Object.assign({ system: name(s), customer: s.source.customer, product: product(s) }, f));
-  const allFindings = systems => [].concat(...systems.map(findings)).sort((a, b) => (SEV_RANK[a.severity] ?? 3) - (SEV_RANK[b.severity] ?? 3) || a.title.localeCompare(b.title));
-  const header = (title, systems, opts) => {
-    const cust = [...new Set(systems.map(s => s.source.customer).filter(Boolean))];
-    const when = systems.map(s => s.collected_at).filter(Boolean).sort();
-    return '# ' + title + '\n\n' + (opts.scope ? '**Scope:** ' + opts.scope + '\n\n' : '') +
-      '**Basis:** read directly from ' + plural(systems.length, 'system') + (cust.length ? ' for ' + plural(cust.length, 'customer') : '') + ' through their own management APIs' +
-      (when.length ? ', ' + day(when[0]) + (day(when[when.length - 1]) !== day(when[0]) ? ' to ' + day(when[when.length - 1]) : '') : '') + '. Read-only; nothing on the systems was changed.' +
-      (opts.unreached ? ' ' + plural(opts.unreached, 'configured system was', 'configured systems were') + ' not reached and ' + (opts.unreached === 1 ? 'is' : 'are') + ' not included.' : '') + '\n\n';
-  };
+  const allFindings = systems => [].concat(...systems.map(findings)).sort((a, b) => (SEV_RANK[a.severity] ?? 3) - (SEV_RANK[b.severity] ?? 3) || String(a.title).localeCompare(String(b.title)));
   const counts = systems => {
-    const o = { critical: 0, high: 0, medium: 0, info: 0 };
+    const o = { high: 0, medium: 0, info: 0 };
     allFindings(systems).forEach(f => { const k = SEV_RANK[f.severity] === 0 ? 'high' : SEV_RANK[f.severity] === 1 ? 'medium' : 'info'; o[k]++; });
     return o;
   };
+  const sums = systems => ({ total: systems.reduce((t, s) => t + (cap(s).total || 0), 0), used: systems.reduce((t, s) => t + (cap(s).used || 0), 0) });
 
   // runway in days to 90% from the daily history of a system (needs at least a week of readings)
   function runway(s) {
@@ -55,27 +68,25 @@
     return { perDay: rate, days: left <= 0 ? 0 : Math.round(left / rate) };
   }
 
-  // ── the reports ──────────────────────────────────────────────────────────────────────────────────
-  function summary(systems, opts) {
-    const f = counts(systems), tot = systems.reduce((t, s) => t + (cap(s).total || 0), 0), used = systems.reduce((t, s) => t + (cap(s).used || 0), 0);
+  // ── the report bodies: one vendor family each, headings at level 2 ───────────────────────────────
+  function summary(systems, T) {
+    const f = counts(systems), t = sums(systems);
     const byProd = {}; systems.forEach(s => { byProd[product(s)] = (byProd[product(s)] || 0) + 1; });
-    let o = header('Storage Estate Summary', systems, opts);
-    o += '## Position\n\n';
+    let o = '## Position\n\n';
     o += tbl(['Area', 'Where it stands'], [
-      ['Estate', plural(systems.length, 'system') + ' (' + Object.entries(byProd).map(([k, v]) => v + ' ' + k).join(', ') + ')'],
-      ['Capacity', nf(used) + ' TB used of ' + nf(tot) + ' TB' + (tot ? ' (' + nf(100 * used / tot) + '%)' : '') + '; ' + systems.filter(s => (cap(s).pct || 0) >= 80).length + ' at or above 80%'],
+      ['Estate', plural(systems.length, T.unit) + ' (' + Object.entries(byProd).map(([k, v]) => v + ' ' + k).join(', ') + ')'],
+      ['Capacity', nf(t.used) + ' TB used of ' + nf(t.total) + ' TB' + (t.total ? ' (' + nf(100 * t.used / t.total) + '%)' : '') + '; ' + systems.filter(s => (cap(s).pct || 0) >= 80).length + ' at or above 80%'],
       ['Health', plural(f.high, 'high-severity finding') + ', ' + plural(f.medium, 'medium-severity finding') + ', ' + plural(f.info, 'item') + ' for information'],
-      ['Alerts', plural(systems.reduce((t, s) => t + (((s.facts.alerts || {}).open) || ((s.facts.alerts || {}).active) || 0), 0), 'open alert')],
-      ['Protection', plural(systems.reduce((t, s) => t + (((s.facts.protection || {}).replication_links || []).length + ((s.facts.protection || {}).relationships || []).length), 0), 'replication relationship')]]);
+      ['Alerts', plural(systems.reduce((t_, s) => t_ + (((s.facts.alerts || {}).open) || ((s.facts.alerts || {}).active) || 0), 0), 'open alert')],
+      ['Protection', plural(systems.reduce((t_, s) => t_ + (((s.facts.protection || {}).replication_links || []).length + ((s.facts.protection || {}).relationships || []).length), 0), 'replication relationship')]]);
     const top = allFindings(systems).filter(x => SEV_RANK[x.severity] === 0).slice(0, 8);
-    o += '## What needs attention\n\n' + (top.length ? top.map(x => '- **' + x.title + '** (' + x.system + (x.customer ? ', ' + x.customer : '') + ')' + (x.detail ? ': ' + x.detail : '')).join('\n') + '\n\n' : 'No high-severity finding was reported by the systems read.\n\n');
-    o += '## By customer\n\n' + tbl(['Customer', 'Systems', 'Used (TB)', 'Capacity (TB)', 'High', 'Medium'], Object.entries(systems.reduce((m, s) => { const k = s.source.customer || '(none)'; (m[k] = m[k] || []).push(s); return m; }, {})).map(([k, v]) => [k, v.length, nf(v.reduce((t, s) => t + (cap(s).used || 0), 0)), nf(v.reduce((t, s) => t + (cap(s).total || 0), 0)), counts(v).high, counts(v).medium]));
+    o += '## What needs attention\n\n' + (top.length ? top.map(x => '- **' + x.title + '** (' + x.system + (x.customer ? ', ' + x.customer : '') + ')' + (x.detail ? ': ' + x.detail : '')).join('\n') + '\n\n' : 'No high-severity finding was reported by the ' + T.systems + ' read.\n\n');
+    o += '## By customer\n\n' + tbl(['Customer', T.sys + 's', 'Used (TB)', 'Capacity (TB)', 'High', 'Medium'], Object.entries(systems.reduce((m, s) => { const k = s.source.customer || '(none)'; (m[k] = m[k] || []).push(s); return m; }, {})).map(([k, v]) => [k, v.length, nf(sums(v).used), nf(sums(v).total), counts(v).high, counts(v).medium]));
     return o;
   }
 
-  function handover(systems, opts) {
-    let o = header('Account Handover and Transition Brief', systems, opts);
-    o += '## Systems\n\n' + tbl(['System', 'Type', 'Model', 'Software', 'Customer', 'Site', 'Capacity (TB)', 'Used (TB)', 'Used %'], systems.map(s => {
+  function handover(systems, T) {
+    let o = '## ' + T.sys + 's\n\n' + tbl([T.sys, 'Type', 'Model', 'Software', 'Customer', 'Site', 'Capacity (TB)', 'Used (TB)', 'Used %'], systems.map(s => {
       const id = s.facts.identity || {}, c = cap(s);
       return [name(s), id.product, id.model || (id.models || []).join(', '), osName(s) + ' ' + (id.os_version || ''), s.source.customer, s.source.site, nf(c.total), nf(c.used), c.pct != null ? nf(c.pct) + '%' : '–'];
     }));
@@ -94,52 +105,48 @@
     return o;
   }
 
-  function risk(systems, opts) {
+  function risk(systems, T) {
     const fs = allFindings(systems), groups = {};
     fs.forEach(x => { const k = x.severity + '|' + x.title; (groups[k] = groups[k] || { sev: x.severity, title: x.title, items: [] }).items.push(x); });
-    let o = header('Risk and Remediation Brief', systems, opts);
     const c = counts(systems);
-    o += plural(fs.length, 'finding') + ' across ' + plural(systems.length, 'system') + ' (' + c.high + ' high, ' + c.medium + ' medium, ' + c.info + ' for information). Each finding is what the system itself reports; the command that shows it is given where there is one.\n\n';
+    let o = plural(fs.length, 'finding') + ' across ' + plural(systems.length, T.unit) + ' (' + c.high + ' high, ' + c.medium + ' medium, ' + c.info + ' for information). Each finding is what the system itself reports; the command that shows it is given where there is one.\n\n';
     o += '## Findings by issue\n\n';
     Object.values(groups).sort((a, b) => (SEV_RANK[a.sev] ?? 3) - (SEV_RANK[b.sev] ?? 3) || b.items.length - a.items.length).forEach((g, i) => {
       const cmds = [...new Set(g.items.map(x => x.command).filter(Boolean))];
-      o += '### ' + (i + 1) + '. [' + (SEV_LABEL[g.sev] || g.sev).toUpperCase() + '] ' + g.title + '\n\n**Affected:** ' + plural(g.items.length, UNIT[g.items[0].product] || 'system') + ': ' + g.items.map(x => x.system + (x.detail ? ' (' + x.detail + ')' : '')).slice(0, 12).join('; ') + (g.items.length > 12 ? '; and ' + (g.items.length - 12) + ' more' : '') + '\n\n' + (cmds.length ? '**Check:** `' + cmds[0] + '`\n\n' : '');
+      o += '**' + (i + 1) + '. [' + (SEV_LABEL[g.sev] || g.sev).toUpperCase() + '] ' + g.title + '**\n\nAffected: ' + plural(g.items.length, UNIT[g.items[0].product] || 'system') + ': ' + g.items.map(x => x.system + (x.detail ? ' (' + x.detail + ')' : '')).slice(0, 12).join('; ') + (g.items.length > 12 ? '; and ' + (g.items.length - 12) + ' more' : '') + '\n\n' + (cmds.length ? 'Check: `' + cmds[0] + '`\n\n' : '');
     });
-    o += '## By system\n\n' + tbl(['System', 'Customer', 'High', 'Medium', 'Information'], systems.map(s => { const k = counts([s]); return [name(s), s.source.customer, k.high, k.medium, k.info]; }));
+    o += '## By ' + T.unit + '\n\n' + tbl([T.sys, 'Customer', 'High', 'Medium', 'Information'], systems.map(s => { const k = counts([s]); return [name(s), s.source.customer, k.high, k.medium, k.info]; }));
     return o;
   }
 
-  function capacity(systems, opts) {
-    let o = header('Capacity and Efficiency Report', systems, opts);
-    o += '## Capacity\n\n' + tbl(['System', 'Type', 'Capacity (TB)', 'Used (TB)', 'Used %', 'Data reduction', 'Growth (TB/day)', 'Days to 90%'], systems.map(s => {
+  function capacity(systems, T) {
+    let o = '## Capacity\n\n' + tbl([T.sys, 'Type', 'Capacity (TB)', 'Used (TB)', 'Used %', 'Data reduction', 'Growth (TB/day)', 'Days to 90%'], systems.map(s => {
       const c = cap(s), cp = s.facts.capacity || {}, r = runway(s);
       return [name(s), product(s), nf(c.total), nf(c.used), c.pct != null ? nf(c.pct) + '%' : '–', cp.data_reduction ? nf(cp.data_reduction, 1) + ':1' : '–', r ? nf(r.perDay, 3) : 'needs a week of readings', r ? (r.days == null ? 'not growing' : r.days) : '–'];
     }));
     o += 'Growth and days to 90% are worked out from the daily readings ARIA keeps for each system, so they appear after a week of collection.\n\n';
     const perf = systems.filter(s => s.facts.performance);
-    if (perf.length) o += '## Performance at the last reading\n\n' + tbl(['System', 'Read IOPS', 'Write IOPS', 'Read latency (ms)', 'Write latency (ms)', 'IOPS', 'Latency (ms)'], perf.map(s => { const p = s.facts.performance; return [name(s), p.read_iops, p.write_iops, p.read_latency_ms, p.write_latency_ms, p.iops_total, p.latency_ms]; }));
+    if (perf.length) o += '## Performance at the last reading\n\n' + tbl([T.sys, 'Read IOPS', 'Write IOPS', 'Read latency (ms)', 'Write latency (ms)', 'IOPS', 'Latency (ms)'], perf.map(s => { const p = s.facts.performance; return [name(s), p.read_iops, p.write_iops, p.read_latency_ms, p.write_latency_ms, p.iops_total, p.latency_ms]; }));
     const hot = systems.filter(s => (cap(s).pct || 0) >= 80);
-    o += '## Systems at or above 80% used\n\n' + (hot.length ? hot.map(s => '- ' + name(s) + ': ' + nf(cap(s).pct) + '% of ' + nf(cap(s).total) + ' TB').join('\n') + '\n\n' : 'None.\n\n');
+    o += '## At or above 80% used\n\n' + (hot.length ? hot.map(s => '- ' + name(s) + ': ' + nf(cap(s).pct) + '% of ' + nf(cap(s).total) + ' TB').join('\n') + '\n\n' : 'None.\n\n');
     return o;
   }
 
-  function security(systems, opts) {
+  function security(systems, T) {
     const ids = /certificate|admin|directory|audit|smb|nfs|anonymous|mav|ntp|dns|snmp|autosupport|token|license/i;
     const fs = allFindings(systems).filter(x => ids.test(x.id || '') || ids.test(x.title));
-    let o = header('Security Posture Brief', systems, opts);
-    o += 'Configuration read from the systems themselves: certificates, administrators, directory services, protocol security settings, audit and time. It covers what the APIs report; it is not a penetration test.\n\n';
-    o += '## Findings\n\n' + (fs.length ? tbl(['Severity', 'System', 'Customer', 'Finding', 'Detail'], fs.map(x => [SEV_LABEL[x.severity] || x.severity, x.system, x.customer, x.title, x.detail])) : 'No security-configuration finding was reported by the systems read.\n\n');
-    o += '## Certificates\n\n' + tbl(['System', 'Certificate', 'Days left'], [].concat(...systems.map(s => (((s.facts.security || {}).certificates) || []).map(c => [name(s), c.name + (c.svm ? ' (' + c.svm + ')' : ''), c.days_left]))).filter(r => r[2] != null).sort((a, b) => a[2] - b[2]).slice(0, 60));
+    let o = 'Configuration read from the systems themselves: certificates, administrators, directory services, protocol security settings, audit and time. It covers what the APIs report; it is not a penetration test.\n\n';
+    o += '## Findings\n\n' + (fs.length ? tbl(['Severity', T.sys, 'Customer', 'Finding', 'Detail'], fs.map(x => [SEV_LABEL[x.severity] || x.severity, x.system, x.customer, x.title, x.detail])) : 'No security-configuration finding was reported by the ' + T.systems + ' read.\n\n');
+    o += '## Certificates\n\n' + tbl([T.sys, 'Certificate', 'Days left'], [].concat(...systems.map(s => (((s.facts.security || {}).certificates) || []).map(c => [name(s), c.name + (c.svm ? ' (' + c.svm + ')' : ''), c.days_left]))).filter(r => r[2] != null).sort((a, b) => a[2] - b[2]).slice(0, 60));
     const svms = [].concat(...systems.map(s => (s.facts.svms || []).filter(v => v.cifs).map(v => [name(s), v.name, v.cifs.smb_signing, v.cifs.smb_encryption, v.cifs.smb1 ? 'enabled' : 'off', v.audit_enabled])));
     if (svms.length) o += '## CIFS settings by SVM\n\n' + tbl(['Cluster', 'SVM', 'Signing required', 'Encryption', 'SMB1', 'Audit'], svms);
     return o;
   }
 
-  function protection(systems, opts) {
-    let o = header('Data Protection Report', systems, opts);
+  function protection(systems, T) {
     const rep = [].concat(...systems.map(s => (((s.facts.protection || {}).replication_links) || []).map(l => [name(s), l.remote, l.type, l.status])));
     const sm = [].concat(...systems.map(s => (((s.facts.protection || {}).relationships) || []).map(r => [name(s), r.source, r.destination, r.policy, r.state, r.healthy, r.lag_hours != null ? r.lag_hours + ' h' : '–'])));
-    o += '## Replication connections\n\n' + (rep.length ? tbl(['System', 'Remote', 'Type', 'Status'], rep) : 'None reported.\n\n');
+    let o = '## Replication connections\n\n' + (rep.length ? tbl([T.sys, 'Remote', 'Type', 'Status'], rep) : 'None reported.\n\n');
     if (sm.length) o += '## SnapMirror relationships\n\n' + tbl(['Cluster', 'Source', 'Destination', 'Policy', 'State', 'Healthy', 'Lag'], sm);
     const pods = [].concat(...systems.map(s => (((s.facts.protection || {}).pods) || []).map(p => [name(s), p.name, (p.status || []).join(' / '), p.mediator_status, p.promotion])));
     if (pods.length) o += '## Pods\n\n' + tbl(['Array', 'Pod', 'Member status', 'Mediator', 'Promotion'], pods);
@@ -152,6 +159,42 @@
 
   const KINDS = { summary: ['Storage Estate Summary', summary], handover: ['Account Handover and Transition Brief', handover], risk: ['Risk and Remediation Brief', risk], capacity: ['Capacity and Efficiency Report', capacity],
     security: ['Security Posture Brief', security], protection: ['Data Protection Report', protection] };
-  root.DirectDocs = { kinds: Object.entries(KINDS).map(([k, v]) => ({ key: k, title: v[0] })), build(kind, systems, opts) { const k = KINDS[kind]; if (!k) throw new Error('no such report: ' + kind); return k[1](systems || [], opts || {}); }, runway };
+
+  // ── assembly ─────────────────────────────────────────────────────────────────────────────────────
+  const demote = md => md.replace(/^## /gm, '### ');
+  function header(title, systems, opts, scopeNote) {
+    const cust = [...new Set(systems.map(s => s.source.customer).filter(Boolean))];
+    const when = systems.map(s => s.collected_at).filter(Boolean).sort();
+    return '# ' + title + '\n\n' + (opts.scope || scopeNote ? '**Scope:** ' + [opts.scope, scopeNote].filter(Boolean).join(', ') + '\n\n' : '') +
+      '**Basis:** read directly from ' + plural(systems.length, 'system') + (cust.length ? ' for ' + plural(cust.length, 'customer') : '') + ' through their own management APIs' +
+      (when.length ? ', ' + day(when[0]) + (day(when[when.length - 1]) !== day(when[0]) ? ' to ' + day(when[when.length - 1]) : '') : '') + '. Read-only; nothing on the systems was changed.' +
+      (opts.unreached ? ' ' + plural(opts.unreached, 'configured system was', 'configured systems were') + ' not reached and ' + (opts.unreached === 1 ? 'is' : 'are') + ' not included.' : '') + '\n\n';
+  }
+  function estate(groups) {
+    return '## Estate at a glance\n\n' + tbl(['Vendor', 'Systems', 'Customers', 'Capacity (TB)', 'Used (TB)', 'High', 'Medium'], groups.map(([fam, sy]) => {
+      const t = sums(sy), c = counts(sy);
+      return [TERMS[fam].name, sy.length, new Set(sy.map(s => s.source.customer).filter(Boolean)).size, nf(t.total), nf(t.used), c.high, c.medium];
+    }));
+  }
+
+  function build(kind, systems, opts) {
+    const k = KINDS[kind]; if (!k) throw new Error('no such report: ' + kind);
+    opts = opts || {};
+    let list = (systems || []).slice();
+    if (opts.vendor && FAMILIES.includes(opts.vendor)) list = list.filter(s => family(s) === opts.vendor);
+    const groups = FAMILIES.map(f => [f, list.filter(s => family(s) === f)]).filter(g => g[1].length);
+    if (!groups.length) return header(k[0], list, opts) + 'No system has been read yet.\n';
+    if (groups.length === 1) {
+      const [fam, sy] = groups[0];
+      return header(k[0] + ' (' + TERMS[fam].name + ')', sy, opts) + '*' + TERMS[fam].guide + '*\n\n' + k[1](sy, TERMS[fam]);
+    }
+    let o = header(k[0], list, opts, 'Pure Storage and NetApp') + '## How this document is organised\n\nPure Storage and NetApp systems are described separately, each in its own terms: Part A covers Pure Storage, Part B covers NetApp. The overview below is common to both.\n\n' + estate(groups);
+    groups.forEach(([fam, sy], i) => {
+      o += '## Part ' + 'AB'[i] + ': ' + TERMS[fam].name + '\n\n*' + TERMS[fam].guide + '*\n\n' + demote(k[1](sy, TERMS[fam]));
+    });
+    return o;
+  }
+
+  root.DirectDocs = { kinds: Object.entries(KINDS).map(([key, v]) => ({ key, title: v[0] })), build, runway, family, TERMS };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.DirectDocs;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -770,3 +770,36 @@ class DirectDocsTests(unittest.TestCase):
         self.assertTrue(all(t.startswith("# ") for _, t in out))
         out = self._run([{"source": src, "collected_at": None, "facts": {"identity": {"product": "FlashArray"}, "findings": [{"severity": "weird", "title": "t"}], "capacity": {}}}])
         self.assertEqual(len(out), 6)
+
+    def _full(self, systems, kind, opts):
+        import shutil, subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        js = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "direct_docs.js")
+        code = "const D=require(process.argv[1]);console.log(D.build(process.argv[3],JSON.parse(process.argv[2]),JSON.parse(process.argv[4])))"
+        r = subprocess.run([node, "-e", code, js, json.dumps(systems), kind, json.dumps(opts)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def test_vendors_are_kept_apart(self):
+        mk = lambda prod, nm: {"source": {"id": 1, "label": nm, "customer": "Acme", "vendor": "pure" if prod.startswith("Flash") else "ontap"}, "collected_at": "2026-01-01T00:00:00Z",
+                               "facts": {"identity": {"product": prod, "name": nm}, "capacity": {"capacity_tb": 10, "used_tb": 5, "used_pct": 50}, "findings": []}}
+        both = [mk("FlashArray", "fa1"), mk("ONTAP", "cl1")]
+        for kind in ("summary", "handover", "risk", "capacity", "security", "protection"):
+            t = self._full(both, kind, {})
+            self.assertIn("## Part A: Pure Storage", t, kind)
+            self.assertIn("## Part B: NetApp", t, kind)
+            self.assertIn("## Estate at a glance", t, kind)
+            lists = kind in ("handover", "risk", "capacity")   # the reports that name every system
+            if lists:
+                self.assertLess(t.index("fa1"), t.index("cl1"), kind)
+            only = self._full(both, kind, {"vendor": "netapp"})
+            self.assertNotIn("Part A", only)
+            self.assertNotIn("fa1", only)
+            self.assertIn("(NetApp)", only.splitlines()[0])
+            self.assertTrue(not lists or "cl1" in only)
+            pure = self._full(both, kind, {"vendor": "pure"})
+            self.assertIn("(Pure Storage)", pure.splitlines()[0])
+            self.assertNotIn("cl1", pure)
+
