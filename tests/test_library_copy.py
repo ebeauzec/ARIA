@@ -49,6 +49,8 @@ class ShippedCopyTests(unittest.TestCase):
         bad = []
         for dp, _d, fs in os.walk(os.path.join(ROOT, 'reference')):
             for f in fs:
+                if f.endswith('.zip'):   # the seed pack is checked by the export guard
+                    continue
                 if f in ('CHANGELOG.md',) or f.endswith('_FAILED.md'):
                     bad.append(f)
                     continue

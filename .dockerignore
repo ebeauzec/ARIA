@@ -6,11 +6,9 @@ build
 data
 docs
 tests
-tools/*
-!tools/asup_parser.py
-!tools/dqp_parser.py
-!tools/firmware_harvester.py
-!tools/reference_harvester.py
+tools/dev
+tools/__pycache__
+**/__pycache__
 deploy
 aiq_config.json
 aiq_cache.db

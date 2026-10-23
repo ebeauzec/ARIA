@@ -292,6 +292,13 @@ try:
         print('  [DARK SITE] mode is on: connections outside the local network are blocked', flush=True)
 except Exception as _e:
     print('  [DARK SITE] not available: ' + repr(_e)[:120], flush=True)
+try:
+    import reference_pack as _rp_seed
+    _seeded = _rp_seed.seed_missing(str(SCRIPT_DIR))   # reference data a new installation does not have yet comes from the pack shipped with the program
+    if _seeded:
+        print('  [REFERENCE] %d reference datasets filled in from the pack shipped with the program' % _seeded, flush=True)
+except Exception as _e:
+    print('  [REFERENCE] seed not applied: ' + repr(_e)[:120], flush=True)
 def _dark_on():
     """True while dark site mode is on: nothing may reach Active IQ or any other address outside the local network."""
     try:
@@ -505,6 +512,8 @@ def _tls_probe_and_refresh(host=None, port=443):
     If the default SSL context fails, auto-scrape cert stores and retry.
     This runs once at server startup and logs the result clearly."""
     global _ssl_probe_done
+    if _dark_on():
+        return
     if _ssl_probe_done:
         return
     _ssl_probe_done = True
@@ -12785,7 +12794,7 @@ def main(block=True, port=None):
     # Start enrichment scheduler
     try:
         _cfg = json.loads(CONFIG_PATH.read_text(encoding='utf-8')) if CONFIG_PATH.exists() else {}
-        if _cfg.get('enrichEnabled', True):
+        if _cfg.get('enrichEnabled', True) and not _dark_on():
             _enrich_interval = int(_cfg.get('enrichIntervalHours', 6))
             _nvd_key = _cfg.get('nvdApiKey') or None
             _kb_interval = int(_cfg.get('kb_interval_hours', 168))
@@ -12799,7 +12808,7 @@ def main(block=True, port=None):
     try:
         global _library_updater
         _cfg_lu = json.loads(CONFIG_PATH.read_text(encoding='utf-8')) if CONFIG_PATH.exists() else {}
-        if _cfg_lu.get('libraryUpdateEnabled', True):
+        if _cfg_lu.get('libraryUpdateEnabled', True) and not _dark_on():
             _t = str(SCRIPT_DIR / 'tools')
             if _t not in sys.path:
                 sys.path.insert(0, _t)
@@ -12824,7 +12833,7 @@ def main(block=True, port=None):
     try:
         global _upkeep
         _cfg_uk = json.loads(CONFIG_PATH.read_text(encoding='utf-8')) if CONFIG_PATH.exists() else {}
-        if _cfg_uk.get('upkeepEnabled', True):
+        if _cfg_uk.get('upkeepEnabled', True) and not _dark_on():
             _t = str(SCRIPT_DIR / 'tools')
             if _t not in sys.path:
                 sys.path.insert(0, _t)
@@ -12843,7 +12852,7 @@ def main(block=True, port=None):
     # data schedulers above don't cover.
     try:
         _cfg2 = json.loads(CONFIG_PATH.read_text(encoding='utf-8')) if CONFIG_PATH.exists() else {}
-        if _cfg2.get('autoHarvestEnabled', True):
+        if _cfg2.get('autoHarvestEnabled', True) and not _dark_on():
             _auto_harvest_interval = int(_cfg2.get('autoHarvestIntervalHours', 4))
             _harvest_scheduler = HarvestScheduler(interval_hours=_auto_harvest_interval)
             _harvest_scheduler.start()
@@ -12878,8 +12887,11 @@ def main(block=True, port=None):
             _fh_time.sleep(_fh_interval)
 
     try:
-        threading.Thread(target=_firmware_harvest_loop, daemon=True, name="fw-baseline-harvester").start()
-        print("  [STARTUP] Firmware baseline harvester scheduled (48h interval, first run in 5min)", flush=True)
+        if _dark_on():
+            print('  [DARK SITE] background reference updates and Active IQ syncs are not started; restart AutoTAM after switching dark site mode off', flush=True)
+        else:
+            threading.Thread(target=_firmware_harvest_loop, daemon=True, name="fw-baseline-harvester").start()
+            print("  [STARTUP] Firmware baseline harvester scheduled (48h interval, first run in 5min)", flush=True)
     except Exception as _fh_start_err:
         print(f"  [STARTUP] Firmware harvester failed to start: {_fh_start_err}", flush=True)
 

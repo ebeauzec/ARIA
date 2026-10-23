@@ -1,8 +1,8 @@
 {
-  "version": "5.6.461",
+  "version": "5.6.462",
   "major": 5,
   "minor": 6,
-  "patch": 461,
+  "patch": 462,
   "date": "2026-10-23",
-  "notes": "Dark site mode greys out unavailable views"
+  "notes": "Dark site switch stays in Settings; reference data shipped for new installs"
 }

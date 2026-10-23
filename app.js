@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.461";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.462";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.462",
+    date: "2026-10-23",
+    title: "Dark site start",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The dark site switch keeps you in Settings after it restarts the page.",
+          "A new installation fills in its reference data from a pack shipped with the program.",
+          "Dark site mode no longer starts background update jobs.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.461",
     date: "2026-10-23",

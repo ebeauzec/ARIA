@@ -271,6 +271,35 @@ def apply(base_dir, zip_bytes, force=False):
     return dict(info, applied=done, backup=stamp if done else '')
 
 
+SEED = os.path.join('reference', 'seed', 'seed_pack.zip')
+
+
+def seed_missing(base_dir):
+    """First start on a new installation (for example a site with no internet): fill in the reference datasets that are not there yet from the pack shipped with the program.
+    Files that already exist are never touched. Returns the number of files written."""
+    src = os.path.join(base_dir, SEED)
+    if not os.path.exists(src):
+        return 0
+    try:
+        with open(src, 'rb') as fh:
+            man, files = _read(fh.read())
+    except (PackError, OSError):
+        return 0
+    n = 0
+    for rel, data in files.items():
+        if not rel.startswith('data/'):
+            continue
+        p = _dest(base_dir, rel)
+        if os.path.exists(p):
+            continue
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p + '.importing', 'wb') as fh:
+            fh.write(data)
+        os.replace(p + '.importing', p)
+        n += 1
+    return n
+
+
 def main(argv):
     base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if len(argv) >= 1 and argv[0] == 'export':

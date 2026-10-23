@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.462 (2026-10-23)
+
+### Fixed
+- The dark site switch keeps you in Settings after it restarts the page.
+- A new installation fills in its reference data from a pack shipped with the program.
+- Dark site mode no longer starts background update jobs.
+
 ## 5.6.461 (2026-10-23)
 
 ### Added

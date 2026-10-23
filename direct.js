@@ -160,10 +160,23 @@
     const lab = document.getElementById('dcDarkLabel'); if (lab) lab.textContent = on ? 'On' : 'Off';
     const r = await call('POST', '/dark-site', { enabled: on, allow });
     if (r.status !== 200) { alert('Dark site mode could not be saved: ' + ((r.data && r.data.error) || r.status)); load(); return; }
-    if (switched) { location.reload(); return; }   // the switch takes effect at once: the page restarts without Active IQ (or with it again)
+    if (switched) { try { sessionStorage.setItem('autotam_return', 'direct'); } catch (e) { /* none */ } location.reload(); return; }   // the switch takes effect at once: the page restarts without Active IQ (or with it again)
     if (window.DirectFleet) DirectFleet.load(true);
     load();
   }
+  // After the page restarts for the dark site switch, come back to this Settings pane instead of the start screen.
+  (function () {
+    let back = ''; try { back = sessionStorage.getItem('autotam_return') || ''; sessionStorage.removeItem('autotam_return'); } catch (e) { /* none */ }
+    if (back !== 'direct') return;
+    let tries = 0;
+    const t = setInterval(() => {
+      tries++;
+      if (typeof window.switchTab === 'function' && typeof window.settingsShowPane === 'function' && document.getElementById('directRoot') !== undefined && window.state && window.state.systems !== undefined && document.querySelector('.nav-item')) {
+        clearInterval(t);
+        setTimeout(() => { try { window.switchTab('settings'); window.settingsShowPane('direct'); if (window.directUiOpen) window.directUiOpen(); } catch (e) { /* none */ } }, 1500);
+      } else if (tries > 40) clearInterval(t);
+    }, 250);
+  })();
   function settingsBox(st) {
     const mk = (id, label, val, w) => el('label', { style: lab }, [label, el('input', { id, type: 'number', min: '1', value: val, style: 'width:' + (w || 70) + 'px;' })]);
     return card(ICON.clock, 'Schedule and limits', 'How often the systems are read automatically, and how many at a time', [
