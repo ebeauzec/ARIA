@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.452 (2026-10-23)
+
+### Added
+- Pure Storage arrays read directly now appear, in orange, beside the NetApp systems in the Technical Audit, Support & Ops and Value & ROI tabs, only where a customer has them.
+- Layout clean-up.
+
 ## 5.6.451 (2026-10-23)
 
 ### Added

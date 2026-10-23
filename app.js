@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.451";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.452";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.452",
+    date: "2026-10-23",
+    title: "Pure arrays in the main tabs",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Pure Storage arrays read directly now appear, in orange, beside the NetApp systems in the Technical Audit, Support & Ops and Value & ROI tabs, only where a customer has them.",
+          "Layout clean-up.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.451",
     date: "2026-10-23",
@@ -50244,7 +50260,7 @@ function renderNodeVisualLayout(selectedSystems, sys) {
   // With a large port-mapping table + animated slots, re-rendering the same
   // node is expensive and the primary cause of hangs when clicking between nodes.
   // Skip when the already-displayed system + node-set fingerprint is unchanged.
-  const _nodeLayoutFP = (state._showUnverifiedNodes ? 'U' : 'u') + '|' + (sys ? sys.serialNumber : '') + '|' +
+  const _nodeLayoutFP = (state._showUnverifiedNodes ? 'U' : 'u') + '|' + (window.DirectFleet && DirectFleet.loaded ? DirectFleet.systems.length : 0) + '|' + (sys ? sys.serialNumber : '') + '|' +
                         (selectedSystems ? selectedSystems.map(s => s.serialNumber).join(',') : '');
   if (renderNodeVisualLayout._lastFP === _nodeLayoutFP) return;
   renderNodeVisualLayout._lastFP = _nodeLayoutFP;
@@ -50261,7 +50277,13 @@ function renderNodeVisualLayout(selectedSystems, sys) {
   const _strip = _dfNodeStrip(selectedSystems);
   const _hidden = _strip.filter(e => e.unverified);
   const _shown = _strip.filter(e => !e.unverified || state._showUnverifiedNodes || e.s.serialNumber === sys.serialNumber);
-  if (_shown.length > 1 || _hidden.length) {
+  // Pure Storage arrays read directly (Pure & Direct) sit beside the NetApp boxes, in orange; they have no Active IQ port data, so a click opens their own page
+  let _pureArrays = [];
+  try {
+    const _cn = [...new Set((selectedSystems || []).map(s => s.customerName || s.customer).filter(Boolean))];
+    _pureArrays = (window.DirectFleet && DirectFleet.loaded ? DirectFleet.forCustomers(_cn) : []).filter(s => /^Flash(Array|Blade)$/.test((s.facts.identity || {}).product || ''));
+  } catch (e) { _pureArrays = []; }
+  if (_shown.length > 1 || _hidden.length || _pureArrays.length) {
     tabsHtml = `<div class="node-tabs-row" style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin-bottom: ${_hidden.length ? 6 : 16}px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">`;
     // cluster members are always grouped together: one box per cluster (or StorageGRID grid), nodes sorted by name inside it
     const _groups = new Map();
@@ -50283,6 +50305,16 @@ function renderNodeVisualLayout(selectedSystems, sys) {
       `;
     });
     tabsHtml += `</div></div>`;
+    });
+    const _pg = new Map();
+    _pureArrays.forEach(p => { const c = p.source.customer || 'Pure Storage'; if (!_pg.has(c)) _pg.set(c, []); _pg.get(c).push(p); });
+    _pg.forEach((arr, c) => {
+      tabsHtml += `<div style="border:2px solid rgba(249,115,22,0.6);border-radius:var(--radius-sm);padding:6px 8px;background:rgba(249,115,22,0.06);"><div style="font-size:0.62rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#fb923c;margin-bottom:5px;">Pure Storage: ${String(c).replace(/</g, '&lt;')} <span style="font-weight:500;">(${arr.length} array${arr.length !== 1 ? 's' : ''})</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;">`;
+      arr.forEach(p => {
+        const nm = ((p.facts.identity || {}).name || p.source.label || '').replace(/</g, '&lt;');
+        tabsHtml += `<button class="action-btn" style="background:rgba(249,115,22,0.15);color:#fdba74;border-color:rgba(249,115,22,0.6);padding:5px 12px;font-size:0.72rem;border-radius:var(--radius-sm);" title="Pure Storage arrays are read directly: opens the Pure &amp; Direct page" data-pname="${encodeURIComponent(nm)}" data-pcust="${encodeURIComponent(p.source.customer || '')}" onclick="DirectFleet.openSystem(decodeURIComponent(this.dataset.pname), decodeURIComponent(this.dataset.pcust))">Array: ${nm}<div style="font-size:0.58rem;font-weight:500;opacity:0.8;margin-top:1px;">${(p.facts.identity || {}).product || 'Pure Storage'}</div></button>`;
+      });
+      tabsHtml += `</div></div>`;
     });
     tabsHtml += `</div>`;
     if (_hidden.length) tabsHtml += `<div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:12px;">${state._showUnverifiedNodes ? 'Showing' : 'Hiding'} ${_hidden.length} StorageGRID record${_hidden.length !== 1 ? 's' : ''} that the grid's own node list does not include (decommissioned, never joined, or duplicate registrations; see the StorageGRID findings). <a href="javascript:void(0)" onclick="state._showUnverifiedNodes = !state._showUnverifiedNodes; renderNodeVisualLayout._lastFP = null; selectVisualNode(state.activeVisualizerNodeSerial);" style="color:var(--accent-cyan);">${state._showUnverifiedNodes ? 'Hide' : 'Show'}</a></div>`;
@@ -52392,4 +52424,25 @@ window.addEventListener('load', () => {
       return typeof out === 'string' ? _dfRenumberMd(_dfInsertControlMd(out, kind, scopeTitle, systems)) : out;
     };
   });
+})();
+
+// Pure Storage arrays read directly are added at the end of three tabs, only when the customers in view have some (direct_view.js). The Active IQ code above is untouched.
+(function () {
+  const wrap = (name, tabId, kind, scopeVar) => {
+    const orig = window[name]; if (typeof orig !== 'function') return;
+    window[name] = function () {
+      const r = orig.apply(this, arguments);
+      try {
+        const old = document.getElementById('dvPure_' + kind); if (old) old.remove();
+        if (window.DirectFleet && DirectFleet.loaded && (!scopeVar || state[scopeVar] === 'ALL' || state[scopeVar] == null)) {
+          const names = [...new Set(getFilteredSystems().map(s => s.customerName || s.customer).filter(Boolean))];
+          DirectFleet.mountCard(tabId, kind, names);
+        }
+      } catch (e) { /* the card is optional */ }
+      return r;
+    };
+  };
+  wrap('renderTAMTab', 'tamTab', 'tam', null);
+  wrap('renderSAMTab', 'samTab', 'sam', 'selectedSAMSystemSerial');
+  wrap('renderCSMTab', 'csmTab', 'csm', 'selectedCSMSystemSerial');
 })();

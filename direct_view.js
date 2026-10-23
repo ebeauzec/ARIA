@@ -49,7 +49,45 @@
     const set = names && names.length ? new Set(names) : null;
     return DD() ? DD().dedupe(FLEET.systems.filter(s => !set || set.has(s.source.customer))) : [];
   }
-  window.DirectFleet = { get systems() { return FLEET.systems; }, get sources() { return FLEET.sources; }, get loaded() { return FLEET.loaded; }, load, ensure, forCustomers };
+
+  // ── Pure Storage arrays inside the Technical Audit, Support & Ops and Value & ROI tabs ─────────────────────────
+  // One card at the end of each tab, in orange (NetApp stays blue). It exists only when the customers in view have a Pure array read directly; otherwise nothing is added.
+  const PURE_ORANGE = '#f97316';
+  function pureRows(customers) {
+    return forCustomers(customers).filter(s => /^Flash(Array|Blade)$/.test(((s.facts || {}).identity || {}).product || '')).map(s => ({ s, m: DD().metrics(s) }));
+  }
+  const cust = r => esc(r.m.customer || '') + '<div class="dv-sub">' + esc(r.m.site || '') + '</div>';
+  const PURE_COLS = {
+    tam: [['Array', r => '<b>' + esc(r.m.name) + '</b>'], ['Customer / site', cust], ['Model', r => esc((r.m.product || '') + ' ' + (r.m.model || ''))],
+      ['Purity release', r => esc(r.m.release || '–')], ['Findings (high / medium)', r => r.m.high + ' / ' + r.m.medium], ['Alerts', r => nf(r.m.alerts, 0)],
+      ['Read', r => esc(String(r.m.collected_at || '').slice(0, 16).replace('T', ' ')) + (r.m.partial ? ' (partial)' : '')]],
+    sam: [['Array', r => '<b>' + esc(r.m.name) + '</b>'], ['Customer / site', cust],
+      ['Support contract', r => { const c = (r.m.extra || {}).support_contract; return c ? esc((c.description || 'Contract') + ', ends ' + (c.ends || '–') + (c.days_left != null ? ' (' + c.days_left + ' d)' : '')) : '–'; }],
+      ['Phone home', r => { const e = r.m.extra || {}; return e.support ? (e.support.phone_home ? 'on' : '<span style="color:var(--status-warning);">off</span>') + (e.support.remote_assist ? ', Remote Assist open' : '') : '–'; }],
+      ['Open alerts', r => nf(r.m.alerts, 0)], ['Findings (high / medium)', r => r.m.high + ' / ' + r.m.medium]],
+    csm: [['Array', r => '<b>' + esc(r.m.name) + '</b>'], ['Customer / site', cust],
+      ['Capacity used', r => r.m.pct == null ? '–' : nf(r.m.pct, 0) + '% of ' + nf(r.m.total, 0) + ' TB'],
+      ['Data reduction', r => { const c = (r.s.facts || {}).capacity || {}; return c.data_reduction ? nf(c.data_reduction, 1) + ' : 1' : '–'; }],
+      ['Runway', r => r.m.runway && r.m.runway.days === 0 ? 'at the limit' : r.m.runway && r.m.runway.days != null ? r.m.runway.days + ' d' : r.m.runway ? 'not growing' : '–'],
+      ['Replica links', r => { const l = (r.m.extra || {}).replica_links; return l ? l.length + (l.some(x => x.lag_seconds != null) ? ', worst lag ' + nf(Math.max.apply(null, l.map(x => x.lag_seconds || 0)), 0) + ' s' : '') : '–'; }],
+      ['Snapshot policies', r => { const p = (r.m.extra || {}).policies; return p ? p.length + ' (' + p.filter(x => x.enabled !== false).length + ' enabled)' : '–'; }]]
+  };
+  const PURE_TITLE = { tam: 'Pure Storage arrays (read directly)', sam: 'Pure Storage support and alerts (read directly)', csm: 'Pure Storage capacity, efficiency and protection (read directly)' };
+  function mountCard(tabId, kind, customers) {
+    const tab = document.getElementById(tabId); if (!tab) return;
+    const old = document.getElementById('dvPure_' + kind); if (old) old.remove();
+    let rows = []; try { rows = pureRows(customers); } catch (e) { rows = []; }
+    if (!rows.length) return;
+    const cols = PURE_COLS[kind], id = '#dvPure_' + kind;
+    const css = '<style>' + id + ' .dv-sub{color:var(--text-muted);font-size:0.68rem;}' + id + ' td,' + id + ' th{padding:7px 10px;text-align:left;}</style>';
+    const head = cols.map(c => '<th style="font-weight:600;color:var(--text-secondary);">' + esc(c[0]) + '</th>').join('');
+    const body = rows.map(r => '<tr style="border-bottom:1px solid var(--wa-50);cursor:pointer;" data-n="' + encodeURIComponent(r.m.name) + '" data-c="' + encodeURIComponent(r.m.customer || '') + '" onclick="DirectFleet.openSystem(decodeURIComponent(this.dataset.n), decodeURIComponent(this.dataset.c))" title="Open on the Pure &amp; Direct page">' + cols.map(c => '<td>' + c[1](r) + '</td>').join('') + '</tr>').join('');
+    tab.appendChild(el('div', { id: 'dvPure_' + kind, class: 'card', style: 'margin-top:24px;padding:20px;border:2px solid rgba(249,115,22,0.6);background:rgba(249,115,22,0.04);',
+      html: css + '<div style="font-weight:700;color:' + PURE_ORANGE + ';margin-bottom:10px;">' + esc(PURE_TITLE[kind]) + ' <span style="font-weight:500;color:var(--text-muted);font-size:0.75rem;">(' + rows.length + ' array' + (rows.length !== 1 ? 's' : '') + ', not part of the Active IQ figures above)</span></div><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:0.78rem;"><thead><tr style="text-align:left;border-bottom:1px solid var(--border-color);">' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>' }));
+  }
+  // Opens the Pure & Direct page with one system's detail showing (used by the Technical Audit node strip).
+  function openSystem(name, customer) { V.vendor = ''; V.customer = ''; V.open = name + '|' + customer; if (window.switchTab) switchTab('direct'); }
+  window.DirectFleet = { mountCard, openSystem, get systems() { return FLEET.systems; }, get sources() { return FLEET.sources; }, get loaded() { return FLEET.loaded; }, load, ensure, forCustomers };
 
   // ── the page ──────────────────────────────────────────────────────────────────────────────────────────────
   const rel = v => { const m = String(v || '').match(/9\.\d+(?:\.\d+)?(?:P\d+)?/); return m ? m[0] : String(v || ''); };
