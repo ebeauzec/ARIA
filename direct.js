@@ -1,0 +1,227 @@
+/* ARIA direct collection: the Settings page for reading Pure Storage arrays and NetApp systems through their own APIs.
+ *
+ * Self-contained and additive: it adds one Settings pane ("Direct collection") and talks only to /api/direct/*. It changes nothing else in the page, and it
+ * does nothing until the pane is opened. Administrators only (the server refuses everyone else). Secrets go in through the credential form and are never
+ * shown again: the server returns only the names of credentials.
+ */
+(function () {
+  'use strict';
+  const API = '/api/direct';
+  const VENDORS = { pure: 'Pure Storage (FlashArray / FlashBlade)', ontap: 'NetApp ONTAP', santricity: 'NetApp E-Series (SANtricity)', storagegrid: 'NetApp StorageGRID' };
+  const ERR_TEXT = {
+    dns: 'The name does not resolve', refused: 'Connection refused', timeout: 'No answer in time', certificate: 'Certificate not trusted', tls: 'TLS failed', auth: 'Login refused',
+    forbidden: 'Not allowed', 'api-too-old': 'API too old', 'not-supported': 'Not supported here', 'rate-limit': 'Slowed down', server: 'Array error', network: 'Network error',
+    'bad-response': 'Unexpected answer', 'pin-mismatch': 'Certificate changed', 'unknown-array': 'Not the expected system', unsupported: 'No collector', internal: 'Collector error'
+  };
+  let state = { status: null, edit: null, open: null, poll: null, busy: false };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function el(tag, attrs, kids) {
+    const e = document.createElement(tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => { if (k === 'text') e.textContent = v; else if (k === 'html') e.innerHTML = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v); });
+    (kids || []).forEach(c => e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
+    return e;
+  }
+  async function call(method, path, body) {
+    const r = await fetch(API + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    const ct = r.headers.get('Content-Type') || '';
+    const data = ct.includes('json') ? await r.json() : await r.text();
+    if (r.status === 403) throw new Error('Administrators only');
+    return { status: r.status, data };
+  }
+  const root = () => document.getElementById('directRoot');
+  const when = iso => { if (!iso) return 'never'; const d = new Date(iso); const m = Math.round((Date.now() - d.getTime()) / 60000); return m < 1 ? 'just now' : m < 90 ? m + ' min ago' : m < 2880 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
+  const btn = (text, fn, cls, title) => el('button', { class: 'action-btn' + (cls ? ' ' + cls : ''), style: 'font-size:0.72rem;padding:4px 10px;', onclick: fn, title: title || false, type: 'button' }, [text]);
+
+  async function load() {
+    try {
+      const r = await call('GET', '/status');
+      state.status = r.data;
+      if (r.status !== 200) throw new Error((r.data && r.data.error) || 'Could not read the status');
+      render();
+      if (state.status.running && state.status.running.running) schedulePoll();
+    } catch (e) {
+      const r = root(); if (r) { r.textContent = ''; r.appendChild(el('div', { style: 'color:var(--text-muted);font-size:0.8rem;', text: e.message === 'Administrators only' ? 'Direct collection is managed by administrators.' : 'Direct collection is not available: ' + e.message })); }
+    }
+  }
+  function schedulePoll() { clearTimeout(state.poll); state.poll = setTimeout(load, 2000); }
+
+  function render() {
+    const r = root(); if (!r) return;
+    const s = state.status, c = s.counts, run = s.running || {};
+    r.textContent = '';
+    r.appendChild(el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;' }, [
+      stat('Systems', c.sources), stat('Reached', c.reached, c.reached ? 'var(--status-normal)' : ''), stat('Failed', c.failed, c.failed ? 'var(--status-critical)' : ''), stat('Not collected yet', c.never),
+      el('div', { style: 'flex:1' }),
+      btn(run.running ? 'Collecting… ' + (run.done || 0) + ' of ' + (run.total || '?') : 'Collect now', () => collect(), run.running ? 'secondary' : '', 'Read every enabled system now'),
+      btn('Add system', () => { state.edit = { vendor: 'pure', port: '', tls: 'verify', enabled: 1 }; render(); }),
+      btn('Import CSV…', () => document.getElementById('directCsv').click(), 'secondary'), btn('Export CSV', exportCsv, 'secondary')
+    ]));
+    const inp = el('input', { type: 'file', id: 'directCsv', accept: '.csv,text/csv', style: 'display:none', onchange: ev => importCsv(ev.target) }); r.appendChild(inp);
+    r.appendChild(settingsBox(s.settings));
+    if (state.edit) r.appendChild(sourceForm(state.edit));
+    r.appendChild(sourcesTable(s.sources));
+    r.appendChild(credentialsBox(s.credentials));
+    r.appendChild(reportsBox(c));
+    r.appendChild(el('div', { style: 'font-size:0.7rem;color:var(--text-muted);margin-top:12px;line-height:1.5;', html:
+      'Every call is read-only. Use an account that can only read: for Pure Storage an API token of a read-only user; for ONTAP a user with a read-only REST role; for StorageGRID a group with view permissions; for E-Series a monitor account. ' +
+      'Secrets are kept on the ARIA server, never in the browser and never in git, and are not shown again after they are saved. Last runs: ' + ((s.runs || []).map(x => esc(x.started_at.slice(0, 16).replace('T', ' ')) + ' (' + x.reached + ' of ' + x.total + ')').join(', ') || 'none') + '.' }));
+  }
+  // Reports written from what was read (direct_docs.js): same Word pipeline as every other ARIA document, in each platform's own terms.
+  function reportsBox(c) {
+    const kinds = (window.DirectDocs && window.DirectDocs.kinds) || [];
+    const box = el('details', { style: 'margin-top:12px;font-size:0.78rem;' }, [el('summary', { text: 'Reports from direct collection', style: 'cursor:pointer;color:var(--accent-cyan);' })]);
+    const row = el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;' });
+    const cust = el('select', { id: 'directRepCust', style: 'font-size:0.72rem;' }, [el('option', { value: '', text: 'All customers' })]);
+    ((state.status && state.status.sources) || []).map(x => x.customer).filter((v, i, a) => v && a.indexOf(v) === i).sort().forEach(v => cust.appendChild(el('option', { value: v, text: v })));
+    row.appendChild(cust);
+    kinds.forEach(k => row.appendChild(btn(k.title, () => report(k), 'secondary', 'Download as a document'), ));
+    if (!c.reached) row.appendChild(el('span', { style: 'color:var(--text-muted);', text: 'Available once a system has been read.' }));
+    box.appendChild(row);
+    return box;
+  }
+  async function report(k) {
+    try {
+      const r = await call('GET', '/fleet');
+      if (r.status !== 200) throw new Error((r.data && r.data.error) || 'Could not read the collected data');
+      const cu = (document.getElementById('directRepCust') || {}).value || '';
+      const systems = r.data.systems.filter(s => !cu || s.source.customer === cu);
+      if (!systems.length) { alert('No system has been read' + (cu ? ' for ' + cu : '') + ' yet.'); return; }
+      const unreached = ((state.status && state.status.sources) || []).filter(s => (!cu || s.customer === cu) && s.enabled !== 0 && !systems.some(x => x.source.id === s.id)).length;
+      const md = window.DirectDocs.build(k.key, systems, { scope: cu || 'All customers', unreached });
+      window.__dlScope = cu;
+      triggerFileDownload(_dlFilename(k.title, cu, 'md'), md, { format: 'docx' });
+    } catch (e) { alert('Could not build the report: ' + e.message); }
+  }
+  function stat(label, n, color) { return el('div', { style: 'background:var(--wa-30);border-radius:8px;padding:6px 14px;text-align:center;min-width:80px;' }, [el('div', { style: 'font-size:1.2rem;font-weight:700;' + (color ? 'color:' + color : ''), text: String(n == null ? 0 : n) }), el('div', { style: 'font-size:0.66rem;color:var(--text-muted);', text: label })]); }
+
+  function settingsBox(st) {
+    const mk = (id, label, val, w) => el('label', { style: 'font-size:0.72rem;color:var(--text-secondary);display:flex;flex-direction:column;gap:2px;' }, [label, el('input', { id, type: 'number', min: '1', value: val, style: 'width:' + (w || 70) + 'px;' })]);
+    return el('details', { style: 'margin-bottom:12px;font-size:0.78rem;' }, [el('summary', { text: 'Schedule and limits', style: 'cursor:pointer;color:var(--accent-cyan);' }),
+      el('div', { style: 'display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:8px;' }, [
+        el('label', { style: 'font-size:0.78rem;display:flex;gap:6px;align-items:center;' }, [el('input', { type: 'checkbox', id: 'dcEnabled', checked: st.enabled }), 'Collect automatically']),
+        mk('dcInterval', 'Every (hours)', st.interval_hours), mk('dcWorkers', 'Systems at once', st.workers), mk('dcPerSite', 'Per site at once', st.per_site), mk('dcMinAge', 'Skip if read within (min)', st.min_age_minutes, 90),
+        btn('Save', saveSettings)])]);
+  }
+  async function saveSettings() {
+    const v = id => document.getElementById(id).value;
+    await call('POST', '/settings', { enabled: document.getElementById('dcEnabled').checked, interval_hours: v('dcInterval'), workers: v('dcWorkers'), per_site: v('dcPerSite'), min_age_minutes: v('dcMinAge') });
+    load();
+  }
+
+  function sourceForm(e) {
+    const f = {}, nc = {}; const names = ((state.status && state.status.credentials) || []).map(c => c.name);
+    const field = (key, label, node, hint) => el('label', { style: 'font-size:0.72rem;color:var(--text-secondary);display:flex;flex-direction:column;gap:2px;min-width:150px;flex:1;' }, [label, node, hint ? el('span', { style: 'color:var(--text-muted);font-size:0.65rem;', text: hint }) : '']);
+    const text = (key, ph) => (f[key] = el('input', { type: 'text', value: e[key] == null ? '' : e[key], placeholder: ph || '' }));
+    const sel = (key, opts) => (f[key] = el('select', {}, opts.map(([v, t]) => el('option', { value: v, text: t, selected: String(e[key]) === String(v) }))));
+    const form = el('div', { style: 'border:1px solid var(--border-color);border-radius:8px;padding:12px;margin-bottom:12px;' }, [
+      el('div', { style: 'font-weight:700;margin-bottom:8px;', text: e.id ? 'Edit system' : 'Add a system' }),
+      el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;' }, [
+        field('vendor', 'Type', sel('vendor', Object.entries(VENDORS))), field('host', 'Address (name or IP)', text('host', 'fa01.example.com')), field('port', 'Port', text('port', 'default')),
+        field('label', 'Label', text('label', 'optional')), field('customer', 'Customer', text('customer')), field('site', 'Site', text('site')),
+        field('credential', 'Credential', sel('credential', [['', '(none yet)']].concat(names.map(n => [n, n])))), field('tls', 'Certificate', sel('tls', [['verify', 'Verify (trusted CA)'], ['pin', 'Pin its fingerprint'], ['insecure', 'Do not check (not recommended)']])),
+        field('pin', 'Fingerprint (SHA-256)', text('pin', 'leave empty to learn on the first test'), 'Used when the certificate is pinned.'), field('ca_file', 'CA file on the server', text('ca_file'), 'For a private certificate authority.')]),
+      el('div', { style: 'margin-top:10px;padding-top:8px;border-top:1px solid var(--wa-50);' }, [
+        el('div', { style: 'font-size:0.72rem;color:var(--text-secondary);margin-bottom:6px;', text: e.id ? 'Sign-in: leave empty to keep the credential above, or enter a new one here.' : 'Sign-in for this system (or pick a saved credential above). It is stored on the ARIA server and is not shown again.' }),
+        el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;' }, [
+          field('', 'API token (Pure Storage)', (nc.tok = el('input', { type: 'password', autocomplete: 'off', placeholder: 'read-only user token' }))),
+          field('', 'User name (NetApp)', (nc.usr = el('input', { type: 'text', autocomplete: 'off', placeholder: 'read-only account' }))),
+          field('', 'Password (NetApp)', (nc.pw = el('input', { type: 'password', autocomplete: 'new-password' })))])]),
+      el('div', { style: 'display:flex;gap:8px;margin-top:10px;align-items:center;' }, [
+        el('label', { style: 'font-size:0.75rem;display:flex;gap:6px;align-items:center;' }, [(f.enabled = el('input', { type: 'checkbox', checked: e.enabled !== 0 })), 'Enabled']),
+        btn('Save', async () => {
+          const body = {}; Object.keys(f).forEach(k => { body[k] = f[k].type === 'checkbox' ? (f[k].checked ? 1 : 0) : f[k].value.trim(); });
+          if (!body.host) { alert('Enter the address of the system.'); return; }
+          const isPure = body.vendor === 'pure', tok = nc.tok.value, usr = nc.usr.value.trim(), pw = nc.pw.value;
+          if (isPure ? tok : (usr || pw)) {
+            if (!isPure && !(usr && pw)) { alert('Enter both the user name and the password.'); return; }
+            const cname = body.credential || ((body.customer || body.host) + (isPure ? '-token' : '-login')).replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 60);
+            const cr = await call('POST', '/credentials', isPure ? { name: cname, api_token: tok } : { name: cname, username: usr, password: pw });
+            if (cr.status !== 200) { alert((cr.data && cr.data.error) || 'The sign-in was not saved'); return; }
+            body.credential = cname; nc.tok.value = nc.usr.value = nc.pw.value = '';
+          }
+          const r = await call('POST', '/sources', { source: body });
+          if (r.data && r.data.errors && r.data.errors.length) { alert(r.data.errors.map(x => x.problem).join('\n')); return; }
+          state.edit = null; await load();
+          const added = ((state.status && state.status.sources) || []).find(x => x.host === body.host && x.vendor === body.vendor && (!body.port || String(x.port) === String(body.port)));
+          if (added && body.enabled) testOne(added.id);
+        }), btn('Cancel', () => { state.edit = null; render(); }, 'secondary')])]);
+    return form;
+  }
+
+  function sourcesTable(rows) {
+    if (!rows.length) return el('div', { style: 'color:var(--text-muted);font-size:0.8rem;padding:14px;border:1px dashed var(--border-color);border-radius:8px;', text: 'No systems yet. Press Add system, enter its address and sign-in, and it is read straight away. (A CSV import is there for adding many at once.)' });
+    const t = el('table', { style: 'width:100%;border-collapse:collapse;font-size:0.76rem;' });
+    const th = x => el('th', { style: 'text-align:left;padding:6px 8px;border-bottom:2px solid var(--border-color);color:var(--accent-cyan);font-size:0.7rem;', text: x });
+    t.appendChild(el('thead', {}, [el('tr', {}, ['System', 'Type', 'Customer / site', 'Last read', 'Result', ''].map(th))]));
+    const tb = el('tbody'); t.appendChild(tb);
+    rows.forEach(s => {
+      const bad = s.ok === 0, never = s.ok == null;
+      const res = never ? el('span', { style: 'color:var(--text-muted);', text: 'Not read yet' }) : bad ? el('span', { style: 'color:var(--status-critical);font-weight:600;', text: ERR_TEXT[s.error_kind] || s.error_kind || 'Failed', title: s.error_detail || '' })
+        : el('span', { style: 'color:' + (s.partial ? 'var(--status-warning)' : 'var(--status-normal)') + ';font-weight:600;', text: s.partial ? 'Read, some data missing' : 'Read', title: (s.api_version ? 'API ' + s.api_version : '') });
+      const tr = el('tr', { style: 'border-bottom:1px solid var(--wa-50);' + (s.enabled ? '' : 'opacity:0.5;') }, [
+        el('td', { style: 'padding:6px 8px;font-weight:600;cursor:pointer;', title: 'Show what was collected', onclick: () => toggleOpen(s.id) }, [s.label, el('div', { style: 'font-weight:400;color:var(--text-muted);font-size:0.68rem;', text: s.host + ':' + s.port + (s.tls === 'insecure' ? ' · certificate not checked' : s.tls === 'pin' ? ' · pinned' : '') })]),
+        el('td', { style: 'padding:6px 8px;', text: VENDORS[s.vendor] ? VENDORS[s.vendor].split(' (')[0] : s.vendor }),
+        el('td', { style: 'padding:6px 8px;', text: [s.customer, s.site].filter(Boolean).join(' / ') || '–' }),
+        el('td', { style: 'padding:6px 8px;color:var(--text-secondary);', text: when(s.collected_at) }), el('td', { style: 'padding:6px 8px;' }, [res]),
+        el('td', { style: 'padding:6px 8px;white-space:nowrap;text-align:right;' }, [btn('Test', () => testOne(s.id), 'secondary'), ' ', btn('Edit', () => { state.edit = Object.assign({}, s); render(); }, 'secondary'), ' ', btn('Delete', () => del(s), 'secondary')])]);
+      tb.appendChild(tr);
+      if (state.open === s.id) tb.appendChild(el('tr', {}, [el('td', { colspan: '6', id: 'directDetail', style: 'padding:8px 8px 14px;background:var(--wa-10);' }, ['Loading…'])]));
+    });
+    if (state.open != null) setTimeout(loadDetail, 0);
+    return t;
+  }
+  function toggleOpen(id) { state.open = state.open === id ? null : id; render(); }
+  async function loadDetail() {
+    const box = document.getElementById('directDetail'); if (!box) return;
+    const r = await call('GET', '/result?id=' + state.open);
+    box.textContent = '';
+    if (r.status !== 200 || !r.data.result) { box.textContent = 'Nothing collected yet.'; return; }
+    const res = r.data.result, p = res.payload;
+    if (!res.ok || !p) { box.appendChild(el('div', { style: 'color:var(--status-critical);', text: (ERR_TEXT[res.error_kind] || res.error_kind) + (res.error_detail ? ': ' + res.error_detail : '') })); return; }
+    const sm = p.summary || {};
+    const facts = Object.entries(sm).filter(([k, v]) => v != null).map(([k, v]) => k.replace(/_/g, ' ') + ': ' + v).join(' · ');
+    box.appendChild(el('div', { style: 'color:var(--text-secondary);margin-bottom:6px;', text: facts }));
+    const f = p.findings || [];
+    box.appendChild(el('div', { style: 'font-weight:600;margin:6px 0 4px;', text: f.length ? f.length + ' finding(s) from what the system reports' : 'No finding from what the system reports.' }));
+    f.slice(0, 60).forEach(x => box.appendChild(el('div', { style: 'padding:2px 0;' }, [el('span', { style: 'display:inline-block;min-width:62px;font-weight:700;color:' + ({ critical: 'var(--status-critical)', high: 'var(--status-critical)', warning: 'var(--status-warning)', medium: 'var(--status-warning)' }[x.severity] || 'var(--text-muted)'), text: String(x.severity || '').toUpperCase() }), x.title + (x.detail ? ' — ' + x.detail : '') + (x.command ? '  [' + x.command + ']' : '')])));
+    const ee = p.endpoint_errors || {};
+    if (Object.keys(ee).length) box.appendChild(el('div', { style: 'margin-top:8px;color:var(--status-warning);', text: 'Not available from this system: ' + Object.entries(ee).map(([k, v]) => k + ' (' + (ERR_TEXT[v.kind] || v.kind) + ')').join(', ') }));
+  }
+
+  function credentialsBox(creds) {
+    const wrap = el('details', { style: 'margin-top:14px;font-size:0.78rem;' }, [el('summary', { text: 'Credentials (' + creds.length + ')', style: 'cursor:pointer;color:var(--accent-cyan);' })]);
+    const list = el('div', { style: 'margin:8px 0;' });
+    creds.forEach(c => list.appendChild(el('div', { style: 'display:flex;gap:10px;align-items:center;padding:3px 0;' }, [el('b', { text: c.name }), el('span', { style: 'color:var(--text-muted);', text: (c.kind === 'token' ? 'API token' : 'user name and password') + ' · used by ' + c.used_by + ' system(s) · saved ' + when(c.updated) }),
+      btn('Delete', async () => { if (confirm('Delete the credential "' + c.name + '"? Systems that use it will not be readable until another is set.')) { await call('POST', '/credentials/delete', { name: c.name }); load(); } }, 'secondary')])));
+    wrap.appendChild(list);
+    const f = {};
+    const kind = el('select', {}, [el('option', { value: 'token', text: 'API token (Pure Storage)' }), el('option', { value: 'login', text: 'User name and password (NetApp)' })]);
+    const name = el('input', { type: 'text', placeholder: 'name, for example customer-a-readonly' }), tok = el('input', { type: 'password', placeholder: 'API token', autocomplete: 'off' });
+    const usr = el('input', { type: 'text', placeholder: 'user name', autocomplete: 'off', style: 'display:none' }), pw = el('input', { type: 'password', placeholder: 'password', autocomplete: 'new-password', style: 'display:none' });
+    kind.addEventListener('change', () => { const t = kind.value === 'token'; tok.style.display = t ? '' : 'none'; usr.style.display = pw.style.display = t ? 'none' : ''; });
+    wrap.appendChild(el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;' }, [kind, name, tok, usr, pw, btn('Save credential', async () => {
+      const body = { name: name.value.trim() }; if (kind.value === 'token') body.api_token = tok.value; else { body.username = usr.value; body.password = pw.value; }
+      const r = await call('POST', '/credentials', body); if (r.status !== 200) { alert((r.data && r.data.error) || 'Not saved'); return; }
+      tok.value = pw.value = usr.value = name.value = ''; load();
+    })]));
+    return wrap;
+  }
+
+  async function collect() { state.busy = true; const r = await call('POST', '/collect', {}); if (r.status === 409) alert(r.data.message); load(); }
+  async function testOne(id) { const r = await call('POST', '/test', { id, learn_pins: true }); load(); if (r.data && r.data.result && !r.data.result.ok) alert((ERR_TEXT[(r.data.result.error || {}).kind] || 'Failed') + ((r.data.result.error || {}).detail ? '\n' + r.data.result.error.detail : '')); }
+  async function del(s) { if (confirm('Remove "' + s.label + '" and what was collected from it?')) { await call('POST', '/sources/delete', { id: s.id }); load(); } }
+  async function exportCsv() { const r = await fetch(API + '/export', { cache: 'no-store' }); const b = await r.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'aria-direct-systems.csv'; document.body.appendChild(a); a.click(); a.remove(); }
+  async function importCsv(input) {
+    const file = input.files && input.files[0]; if (!file) return; const text = await file.text(); input.value = '';
+    const dry = await call('POST', '/import', { csv: text, dry_run: true });
+    const e = (dry.data.errors || []).map(x => 'line ' + x[0] + ': ' + x[1]);
+    if (!confirm(dry.data.rows + ' row(s) read' + (e.length ? ', ' + e.length + ' with a problem:\n' + e.slice(0, 8).join('\n') + (e.length > 8 ? '\n…' : '') + '\n\nThe other rows will be applied.' : '.') + '\n\nImport now?')) return;
+    const r = await call('POST', '/import', { csv: text }); alert('Added ' + r.data.added + ', updated ' + r.data.updated + (r.data.errors.length ? ', skipped ' + r.data.errors.length : '') + '.'); load();
+  }
+
+  window.directUiOpen = function () { load(); };
+  // a reload restores the last Settings pane without a click: load when this one is already showing
+  window.addEventListener('load', () => setTimeout(() => { const p = document.getElementById('settingsPane-direct'); if (p && p.classList.contains('active')) load(); }, 0));
+  window.directUi = { load };
+})();

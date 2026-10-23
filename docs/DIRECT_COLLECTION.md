@@ -1,0 +1,72 @@
+# Direct collection
+
+ARIA can read storage systems directly through their own management APIs, beside what Active IQ reports. It is **off until a system is added**, read-only, and
+changes nothing that ARIA already does. It works where there is no Active IQ and no internet.
+
+| Type | Interface | Port | What is read |
+|---|---|---|---|
+| Pure Storage FlashArray / FlashBlade | REST 2.x (Purity//FA, Purity//FB) | 443 | array, space and data reduction, performance, controllers or blades, hardware, drives, alerts, volumes or file systems and buckets, hosts, pods, protection groups, replication, certificates, administrators, directory service, DNS |
+| NetApp ONTAP | REST API | 443 | cluster, nodes and HA, aggregates and volumes (space, state, encryption, anti-ransomware), SVMs, CIFS and NFS security settings, audit, igroups, certificates, key managers, multi-admin verification, accounts, SnapMirror (destination, lag, health), cluster peers, mediator, AutoSupport, current EMS events, LIFs and ports, cluster metrics, RAID options |
+| NetApp E-Series | SANtricity Web Services (embedded in the controllers) | 8443 | system, controllers, drives, storage pools, volumes, hosts, Recovery Guru failures |
+| NetApp StorageGRID | Grid Management API (Admin Node) | 443 | node health, active alerts, capacity from the grid's own metrics, license, certificate, NTP, DNS, SNMP, audit, tenants |
+
+It supplements Active IQ. Active IQ stays the source for history, advisories, contracts and the fleet-wide view. Direct collection fills what Active IQ does not
+report (see the list in the private handoff notes / the changelog: per-SVM protocol and security settings, encryption state, SnapMirror detail, volume-level space,
+E-Series and StorageGRID capacity and health, performance) and lets a finding be confirmed on the system itself.
+
+## Setting it up
+
+Settings → **Direct collection** (administrators only).
+
+1. **Credentials.** One credential can be shared by many systems (a read-only account per customer or site), or each system can have its own. A Pure Storage
+   credential is an API token; the NetApp types use a user name and password. Secrets are kept on the ARIA server (`direct_credentials.json`, git-ignored,
+   owner-only where the system allows it), never in the browser, never in the database, never in a CSV, and they are not shown again after saving.
+2. **Systems.** Add them one by one, or import a CSV with the columns `label, vendor, host, port, customer, site, credential, tls, pin, ca_file, enabled, tags, notes`
+   (`vendor` is `pure`, `ontap`, `santricity` or `storagegrid`; only `host` and `vendor` are required). A bad row is reported and skipped, the rest are applied.
+   Export gives the same CSV, so the list can be kept in a spreadsheet.
+3. **Certificate.** Arrays often have a self-signed certificate. Choose **Verify** (the system trust store, or a CA file on the server), **Pin** (accept only the
+   certificate with this SHA-256 fingerprint; leave it empty and press *Test* to learn it on the first connection) or **Do not check** (marked in the table).
+4. **Test, then Collect now.** The table says, per system, when it was last read and the result, and why when it was not: name does not resolve, connection refused,
+   no answer in time, certificate not trusted, login refused, not allowed, API too old, not supported here (an older release without that endpoint).
+   A system read with some endpoints missing is shown as *Read, some data missing*, with the list in its details.
+5. **Schedule.** *Schedule and limits* turns on automatic collection (default off), sets the interval, how many systems are read at once and how many per site.
+
+### Read-only accounts
+
+- **ONTAP.** Create a REST role with read-only access and a login that uses it, for example (check the options for your release in NetApp's command
+  reference: [security login rest-role create](https://docs.netapp.com/us-en/ontap-cli/security-login-rest-role-create.html),
+  [security login create](https://docs.netapp.com/us-en/ontap-cli/security-login-create.html)):
+  `security login rest-role create -vserver <cluster> -role aria_readonly -api /api -access readonly`, then
+  `security login create -vserver <cluster> -user-or-group-name aria_ro -application http -authentication-method password -role aria_readonly`.
+  RAID options are read through the CLI passthrough (`/api/private/cli`), which needs its own readonly entry in the role; without it that one item is reported as
+  "not available" and everything else is still collected.
+- **Pure Storage.** An API token of a user that has only the read-only role.
+- **StorageGRID.** A local user in a group with view permissions only (single sign-on cannot be used from a script).
+- **E-Series.** A monitor account.
+
+## What is assumed, and how the first run on a real system corrects it
+
+The field names follow each vendor's published documentation as far as it could be read, and the collectors read every field defensively. A field that is missing,
+or an endpoint that a release does not have, is recorded and left empty; it never fails the whole system. The first run on a real system therefore shows what to correct:
+open the system in the table to see *Not available from this system*, and `tools/direct_pure.py diagnose()` returns the same report (names only, no values).
+The collectors are tested against simulated systems (`tools/dev/direct_sim.py`), so the behaviour (pagination, retries, session renewal, rate limits, partial answers,
+timeouts, wrong credentials) is tested; the exact field names are not tested against real hardware until the first real run.
+
+Not covered: Pure1 (later), OAuth/JWT sign-in for Pure Storage, StorageGRID single sign-on, the SANtricity Web Services *Proxy* (many arrays behind one address).
+
+## Scale
+
+Dozens to hundreds of systems: collection is parallel but bounded (`systems at once`, `per site`), every system has its own time budget, a dead or slow system never holds
+up the others, a result is saved per system whatever happened, and a daily summary of each system is kept so trends exist without any other history.
+
+## Safety
+
+Every call is a GET (the only POST is StorageGRID's sign-in). The web API is for administrators only; viewers are refused. No route returns a secret.
+The collection code is in separate modules that nothing else loads until a system is added; with no system configured the rest of ARIA is exactly as it was.
+
+## Files
+
+`tools/pure_client.py` (request loop, errors, TLS modes), `tools/direct_rest.py` (basic and bearer clients), `tools/direct_pure.py`, `tools/direct_ontap.py`,
+`tools/direct_santricity.py`, `tools/direct_storagegrid.py` (collectors), `tools/direct_collect.py` (parallel runner), `tools/direct_store.py` (sources, credentials, results),
+`tools/direct_api.py` (the API and the schedule), `direct.js` (the Settings pane), `tests/test_direct_collection.py`, `tools/dev/direct_sim.py` (simulated systems),
+`tools/dev/baseline.py` (regression baseline of every deliverable).

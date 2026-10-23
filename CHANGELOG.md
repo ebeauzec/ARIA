@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.445 (2026-10-23)
+
+### Added
+- New Settings pane, Direct collection: read Pure Storage FlashArray and FlashBlade and NetApp ONTAP, E-Series and StorageGRID systems through their own APIs, read-only, off until a system is added.
+- Systems added one by one or from a CSV, credentials kept on the server, certificate verify, pin or skip, scheduled and on-demand collection for large numbers of systems.
+- Six reports from the collected data (summary, handover, risk and remediation, capacity, security, data protection), in each platform's own terms.
+
 ## 5.6.444 (2026-10-22)
 
 ### Added

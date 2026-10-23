@@ -1,0 +1,698 @@
+"""
+test_direct_collection.py - ARIA's direct collection from storage systems: the Pure Storage client, the source/credential store, and (as they are added) the
+NetApp interfaces and the collector, all against the simulated systems in tools/dev/direct_sim.py.
+
+Everything here is additive: these modules are not loaded by the rest of ARIA until a source is configured.
+
+Run via: python tests/run_tests.py  (or directly: python tests/test_direct_collection.py)
+"""
+import json
+import os
+import socket
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "dev"))
+import pure_client as pc  # noqa: E402
+import direct_pure as dp  # noqa: E402
+import direct_ontap as do  # noqa: E402
+import direct_rest as dr  # noqa: E402
+import direct_storagegrid as dg  # noqa: E402
+import direct_santricity as dsa  # noqa: E402
+import direct_api as dapi  # noqa: E402
+import direct_store as ds  # noqa: E402
+import direct_collect as dcol  # noqa: E402
+from direct_sim import Sim  # noqa: E402
+
+
+def client(sim, **kw):
+    kw.setdefault("retries", 2)
+    kw.setdefault("sleep", lambda s: None)
+    return pc.PureClient("127.0.0.1", kw.pop("token", sim.token), port=sim.port, scheme="http", **kw)
+
+
+class PureClientTests(unittest.TestCase):
+    def test_flasharray_session_and_kind(self):
+        s = Sim("fa").start()
+        try:
+            c = client(s).connect()
+            self.assertEqual(c.kind, "flasharray")
+            self.assertEqual(c.version, "2.38")
+            self.assertTrue(c.session)
+            self.assertEqual(c.get("arrays")[0]["os"], "Purity//FA")
+            c.logout()
+            self.assertIsNone(c.session)
+        finally:
+            s.stop()
+
+    def test_flashblade_is_found_by_the_login_that_works(self):
+        s = Sim("fb").start()
+        try:
+            c = client(s).connect()
+            self.assertEqual(c.kind, "flashblade")
+            self.assertEqual(c.version, "2.17")
+            self.assertEqual(c.get("arrays")[0]["os"], "Purity//FB")
+        finally:
+            s.stop()
+
+    def test_wrong_token_is_reported_as_auth(self):
+        s = Sim("fa").start()
+        try:
+            with self.assertRaises(pc.PureError) as cx:
+                client(s, token="wrong").connect()
+            self.assertEqual(cx.exception.kind, pc.K_AUTH)
+        finally:
+            s.stop()
+
+    def test_array_without_rest_2_is_api_too_old(self):
+        s = Sim("fa", fail={"oldapi": True}).start()
+        try:
+            with self.assertRaises(pc.PureError) as cx:
+                client(s).connect()
+            self.assertEqual(cx.exception.kind, pc.K_API_OLD)
+        finally:
+            s.stop()
+
+    def test_every_page_is_read(self):
+        s = Sim("fa", fail={"pages": 5}).start()
+        try:
+            c = client(s).connect()
+            self.assertEqual(len(c.get("volumes")), 24)
+            self.assertGreaterEqual(sum(1 for m, p in s.log if p.endswith("/volumes")), 5)
+        finally:
+            s.stop()
+
+    def test_missing_endpoint_is_not_supported_and_does_not_stop_the_rest(self):
+        s = Sim("fa", fail={"missing": ["drives"]}).start()
+        try:
+            c = client(s).connect()
+            data, err = c.try_get("drives", default=[])
+            self.assertEqual(data, [])
+            self.assertEqual(err["kind"], pc.K_NOT_FOUND)
+            self.assertEqual(len(c.get("controllers")), 2)
+        finally:
+            s.stop()
+
+    def test_rate_limit_is_retried(self):
+        s = Sim("fa", fail={"ratelimit": 2}).start()
+        try:
+            c = client(s, retries=3).connect()
+            self.assertEqual(c.version, "2.38")
+        finally:
+            s.stop()
+
+    def test_server_error_is_retried_then_reported(self):
+        s = Sim("fa", fail={"server_error": ["alerts"]}).start()
+        try:
+            c = client(s).connect()
+            with self.assertRaises(pc.PureError) as cx:
+                c.get("alerts")
+            self.assertEqual(cx.exception.kind, pc.K_SERVER)
+            self.assertEqual(sum(1 for m, p in s.log if p.endswith("/alerts")), 3)   # the first try and two retries
+        finally:
+            s.stop()
+
+    def test_an_expired_session_is_renewed(self):
+        s = Sim("fa", fail={"expire": 5, "pages": 3}).start()
+        try:
+            c = client(s).connect()
+            self.assertEqual(len(c.get("volumes")), 24)
+        finally:
+            s.stop()
+
+    def test_text_that_is_not_json_is_reported(self):
+        s = Sim("fa", fail={"bad_json": ["hosts"]}).start()
+        try:
+            c = client(s).connect()
+            with self.assertRaises(pc.PureError) as cx:
+                c.get("hosts")
+            self.assertEqual(cx.exception.kind, pc.K_BAD)
+        finally:
+            s.stop()
+
+    def test_a_closed_port_is_refused(self):
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        sock.close()
+        c = pc.PureClient("127.0.0.1", "t", port=port, scheme="http", retries=0, sleep=lambda s: None)
+        with self.assertRaises(pc.PureError) as cx:
+            c.connect()
+        self.assertEqual(cx.exception.kind, pc.K_REFUSED)
+
+    def test_a_silent_array_times_out(self):
+        s = Sim("fa", fail={"slow": 2}).start()
+        try:
+            c = pc.PureClient("127.0.0.1", s.token, port=s.port, scheme="http", read_timeout=0.3, retries=0, sleep=lambda x: None)
+            with self.assertRaises(pc.PureError) as cx:
+                c.connect()
+            self.assertEqual(cx.exception.kind, pc.K_TIMEOUT)
+        finally:
+            s.stop()
+
+    def test_fingerprint_helpers(self):
+        fp = pc.fingerprint(b"abc")
+        self.assertEqual(len(fp.split(":")), 32)
+        self.assertEqual(pc.norm_fingerprint(fp.upper()), pc.norm_fingerprint(fp))
+        self.assertEqual(pc.norm_fingerprint("AA:bb cc"), "aabbcc")
+
+    def test_error_classes(self):
+        self.assertEqual(pc.classify(socket.gaierror()), pc.K_DNS)
+        self.assertEqual(pc.classify(ConnectionRefusedError()), pc.K_REFUSED)
+        self.assertEqual(pc.classify(socket.timeout()), pc.K_TIMEOUT)
+        self.assertEqual(pc.classify(ConnectionResetError()), pc.K_NETWORK)
+
+
+class PureCollectTests(unittest.TestCase):
+    def src(self, sim):
+        return {"host": "127.0.0.1", "port": sim.port, "tls": "verify"}
+
+    def run_collect(self, sim, cred=None, **kw):
+        return dp.collect(self.src(sim), {"api_token": sim.token} if cred is None else cred, scheme="http", sleep=lambda s: None, **kw)
+
+    def test_flasharray_facts(self):
+        s = Sim("fa", seed=3).start()
+        try:
+            r = self.run_collect(s)
+            self.assertTrue(r["ok"])
+            self.assertFalse(r["partial"])
+            p = r["payload"]
+            self.assertEqual(p["identity"]["product"], "FlashArray")
+            self.assertEqual(p["identity"]["name"], "fa-sim-03")
+            self.assertGreater(p["capacity"]["capacity_tb"], 10)
+            self.assertTrue(0 < p["capacity"]["used_pct"] < 100)
+            self.assertGreater(p["capacity"]["data_reduction"], 1)
+            self.assertEqual(p["health"]["controllers"][0]["name"], "CT0")
+            self.assertEqual(p["inventory"]["volumes"], 24)
+            self.assertEqual(p["inventory"]["hosts"], 6)
+            self.assertEqual(p["summary"]["alerts_open"], p["alerts"]["open"])
+            self.assertTrue(p["security"]["certificates"])
+        finally:
+            s.stop()
+
+    def test_flashblade_facts(self):
+        s = Sim("fb", seed=2).start()
+        try:
+            r = self.run_collect(s)
+            self.assertTrue(r["ok"])
+            p = r["payload"]
+            self.assertEqual(p["identity"]["product"], "FlashBlade")
+            self.assertEqual(p["inventory"]["file_systems"], 12)
+            self.assertEqual(p["inventory"]["buckets"], 6)
+            self.assertIn("blades_total", p["health"])
+            self.assertIn("bucket-versioning-off", [f["id"] for f in p["findings"]])
+        finally:
+            s.stop()
+
+    def test_one_missing_endpoint_makes_it_partial_not_failed(self):
+        s = Sim("fa", fail={"missing": ["drives", "pods"]}).start()
+        try:
+            r = self.run_collect(s)
+            self.assertTrue(r["ok"] and r["partial"])
+            self.assertEqual(sorted(r["payload"]["endpoint_errors"]), ["drives", "pods"])
+            self.assertEqual(r["payload"]["endpoint_errors"]["drives"]["kind"], "not-supported")
+            self.assertEqual(r["payload"]["inventory"]["volumes"], 24)
+        finally:
+            s.stop()
+
+    def test_unreachable_wrong_token_and_no_credential(self):
+        s = Sim("fa").start()
+        try:
+            r = self.run_collect(s, cred={"api_token": "bad"})
+            self.assertFalse(r["ok"])
+            self.assertEqual(r["error"]["kind"], "auth")
+            r = self.run_collect(s, cred={})
+            self.assertFalse(r["ok"])
+            self.assertEqual(r["error"]["kind"], "auth")
+        finally:
+            s.stop()
+        r = self.run_collect(s)   # the simulator is stopped now
+        self.assertFalse(r["ok"])
+        self.assertIn(r["error"]["kind"], ("refused", "network", "timeout"))
+
+    def test_findings_follow_the_facts(self):
+        s = Sim("fa", seed=17).start()   # seed 17: a critical hardware component
+        try:
+            ids = [f["id"] for f in self.run_collect(s)["payload"]["findings"]]
+            self.assertIn("hardware-status", ids)
+        finally:
+            s.stop()
+        pl = dp.normalise({"arrays": [{"name": "x", "os": "Purity//FA", "version": "6.5.8"}], "arrays/space": [{"capacity": 100 * dp.TB, "space": {"total_physical": 95 * dp.TB}}],
+                           "controllers": [{"name": "CT0", "status": "ready"}, {"name": "CT1", "status": "failed"}], "array-connections": [{"management_address": "192.0.2.1", "status": "disconnected"}]}, "flasharray", "2.38")
+        ids = [f["id"] for f in pl["findings"]]
+        self.assertIn("capacity-90", ids)
+        self.assertIn("controller-state", ids)
+        self.assertIn("replication-link", ids)
+
+    def test_an_empty_answer_does_not_break_the_reduction(self):
+        pl = dp.normalise({}, "flasharray", "2.0")
+        self.assertEqual(pl["identity"]["product"], "FlashArray")
+        self.assertIsNone(pl["capacity"]["capacity_tb"])
+        self.assertIsNone(pl["capacity"]["used_tb"])
+        self.assertEqual(pl["findings"], [])
+
+    def test_diagnose_names_what_was_missing(self):
+        s = Sim("fb", fail={"missing": ["blades"]}).start()
+        try:
+            d = dp.diagnose(self.src(s), {"api_token": s.token}, scheme="http", sleep=lambda x: None)
+            self.assertTrue(d["ok"])
+            self.assertIn("blades", d["endpoint_errors"])
+            self.assertNotIn(s.token, repr(d))
+        finally:
+            s.stop()
+
+
+class OntapCollectTests(unittest.TestCase):
+    def src(self, sim):
+        return {"host": "127.0.0.1", "port": sim.port, "tls": "verify"}
+
+    def go(self, sim, cred=None, **kw):
+        return do.collect(self.src(sim), {"username": sim.user, "password": sim.password} if cred is None else cred, scheme="http", sleep=lambda s: None, **kw)
+
+    def test_cluster_facts(self):
+        s = Sim("ontap", seed=3).start()
+        try:
+            r = self.go(s)
+            self.assertTrue(r["ok"], r["error"])
+            p = r["payload"]
+            self.assertEqual(p["identity"]["name"], "ontap-sim-03")
+            self.assertIn("9.15.1P7", p["identity"]["os_version"])
+            self.assertEqual(p["identity"]["nodes"], 4)
+            self.assertEqual(p["volumes"]["data_volumes"], 40)
+            self.assertEqual(p["volumes"]["by_state"].get("offline"), 1)
+            self.assertEqual(len(p["capacity"]["aggregates"]), 3)
+            self.assertEqual(len(p["protection"]["relationships"]), 4)
+            self.assertEqual(len(p["protection"]["unhealthy"]), 1)
+            self.assertEqual(len(p["protection"]["lagging"]), 1)
+            self.assertEqual(p["protection"]["relationships"][1]["lag_hours"], 26.0)
+            self.assertEqual(p["performance"]["latency_ms"], 0.65)
+        finally:
+            s.stop()
+
+    def test_every_page_of_the_volumes_is_read(self):
+        s = Sim("ontap", seed=3, fail={"pages": 7}).start()
+        try:
+            p = self.go(s)["payload"]
+            self.assertEqual(p["volumes"]["total"], 41)
+            self.assertGreaterEqual(sum(1 for m, q in s.log if q == "/api/storage/volumes"), 6)
+        finally:
+            s.stop()
+
+    def test_findings_from_the_settings(self):
+        s = Sim("ontap", seed=5).start()
+        try:
+            ids = {f["id"] for f in self.go(s)["payload"]["findings"]}
+            for want in ("takeover-not-possible", "volumes-offline", "volumes-90", "cifs-signing-off", "cifs-smb1", "cifs-anonymous", "audit-off", "snapmirror-unhealthy", "snapmirror-lag",
+                         "certificate-expiry", "mav-off", "ntp-count", "autosupport-transport", "raid-scrub-enable", "disks-failed", "lifs-down", "lifs-not-home", "nfs-udp"):
+                self.assertIn(want, ids)
+            for f in self.go(s)["payload"]["findings"]:
+                self.assertIn(f["severity"], ("high", "medium", "info"))
+        finally:
+            s.stop()
+
+    def test_a_role_without_access_or_an_old_ontap_makes_it_partial(self):
+        s = Sim("ontap", seed=2, fail={"forbidden": ["/api/security/accounts"], "missing": ["/api/security/multi-admin-verify", "/api/private/cli/storage/raid-options"]}).start()
+        try:
+            r = self.go(s)
+            self.assertTrue(r["ok"] and r["partial"])
+            e = r["payload"]["endpoint_errors"]
+            self.assertEqual(e["accounts"]["kind"], "forbidden")
+            self.assertEqual(e["mav"]["kind"], "not-supported")
+            self.assertEqual(r["payload"]["identity"]["nodes"], 2)
+        finally:
+            s.stop()
+
+    def test_wrong_password_and_not_an_ontap(self):
+        s = Sim("ontap").start()
+        try:
+            r = self.go(s, cred={"username": "readonly", "password": "nope"})
+            self.assertEqual((r["ok"], r["error"]["kind"]), (False, "auth"))
+            self.assertEqual(self.go(s, cred={})["error"]["kind"], "auth")
+        finally:
+            s.stop()
+        f = Sim("fa").start()
+        try:
+            r = do.collect(self.src(f), {"username": "a", "password": "b"}, scheme="http", sleep=lambda x: None)
+            self.assertFalse(r["ok"])
+            self.assertIn(r["error"]["kind"], ("not-supported", "unknown-array", "auth"))
+        finally:
+            f.stop()
+
+    def test_lag_durations(self):
+        self.assertEqual(dr.iso_duration_seconds("PT2H3M"), 7380)
+        self.assertEqual(dr.iso_duration_seconds("P1DT30M"), 88200)
+        self.assertEqual(dr.iso_duration_seconds("PT45S"), 45)
+        self.assertIsNone(dr.iso_duration_seconds("soon"))
+
+    def test_an_empty_cluster_does_not_break_the_reduction(self):
+        pl = do.normalise({"cluster": {"name": "x", "version": {"full": "9.9.1"}}})
+        self.assertEqual(pl["identity"]["nodes"], 0)
+        self.assertEqual(pl["findings"], [])
+
+
+class GridCollectTests(unittest.TestCase):
+    def go(self, sim, cred=None, **kw):
+        src = {"host": "127.0.0.1", "port": sim.port, "tls": "verify", "label": "grid-1"}
+        return dg.collect(src, {"username": sim.user, "password": sim.password} if cred is None else cred, scheme="http", sleep=lambda s: None, **kw)
+
+    def test_grid_facts(self):
+        s = Sim("grid").start()
+        try:
+            r = self.go(s)
+            self.assertTrue(r["ok"], r["error"])
+            self.assertEqual(r["api_version"], "v4")
+            p = r["payload"]
+            self.assertEqual(p["identity"]["nodes"], 5)
+            self.assertEqual(p["identity"]["os_version"], "11.8.0.1")
+            self.assertAlmostEqual(p["capacity"]["used_tb"] * 2 ** 40 / 10 ** 12, 70.5 + 42 + 91, places=0)
+            self.assertEqual(p["capacity"]["per_node"][2]["node"], "DC1-S3")
+            self.assertGreater(p["capacity"]["per_node"][2]["used_pct"], 90)
+            ids = {f["id"] for f in p["findings"]}
+            for want in ("node-health", "alerts-major", "node-capacity-90", "certificate-expiry", "snmp-off"):
+                self.assertIn(want, ids)
+        finally:
+            s.stop()
+
+    def test_wrong_password_old_api_and_missing_pieces(self):
+        s = Sim("grid", fail={"missing": ["/api/v4/grid/license", "/api/v4/grid/snmp"]}).start()
+        try:
+            self.assertEqual(self.go(s, cred={"username": "readonly", "password": "bad"})["error"]["kind"], "auth")
+            r = self.go(s)
+            self.assertTrue(r["ok"] and r["partial"])
+            self.assertEqual(sorted(k for k in r["payload"]["endpoint_errors"]), ["license", "snmp"])
+        finally:
+            s.stop()
+
+    def test_an_empty_grid_does_not_break_the_reduction(self):
+        pl = dg.normalise({})
+        self.assertEqual(pl["identity"]["nodes"], 0)
+        self.assertEqual(pl["findings"], [])
+
+
+class SantricityCollectTests(unittest.TestCase):
+    def go(self, sim, cred=None, **kw):
+        src = {"host": "127.0.0.1", "port": sim.port, "tls": "verify"}
+        return dsa.collect(src, {"username": sim.user, "password": sim.password} if cred is None else cred, scheme="http", sleep=lambda s: None, **kw)
+
+    def test_array_facts(self):
+        s = Sim("eseries", seed=2).start()
+        try:
+            r = self.go(s)
+            self.assertTrue(r["ok"], r["error"])
+            p = r["payload"]
+            self.assertEqual(p["identity"]["name"], "eseries-sim-02")
+            self.assertEqual(p["identity"]["model"], "2824")
+            self.assertEqual(p["health"]["drives"], 24)
+            self.assertEqual(len(p["health"]["drives_not_optimal"]), 1)
+            self.assertEqual(p["inventory"]["volumes"], 12)
+            ids = {f["id"] for f in p["findings"]}
+            for want in ("recovery-guru", "drive-status", "controller-status", "pool-90"):
+                self.assertIn(want, ids)
+        finally:
+            s.stop()
+
+    def test_partial_wrong_password_and_empty(self):
+        s = Sim("eseries", fail={"missing": ["/devmgr/v2/storage-systems/1/hardware-inventory"]}).start()
+        try:
+            self.assertEqual(self.go(s, cred={"username": "readonly", "password": "x"})["error"]["kind"], "auth")
+            r = self.go(s)
+            self.assertTrue(r["ok"] and r["partial"])
+            self.assertEqual(list(r["payload"]["endpoint_errors"]), ["hardware"])
+        finally:
+            s.stop()
+        pl = dsa.normalise({})
+        self.assertEqual(pl["findings"], [])
+
+
+class ApiTests(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.ctx = dapi.Context(self.d)
+        self.ctx.adapter_opts = {"scheme": "http", "sleep": lambda s: None, "read_timeout": 2, "retries": 0}
+        self.sims = []
+
+    def tearDown(self):
+        for s in self.sims:
+            s.stop()
+
+    def call(self, method, route, body=None, query=None):
+        return dapi.handle(self.ctx, method, route, query or {}, body or {})
+
+    def wait(self):
+        import time
+        for _ in range(600):
+            if not self.ctx.run["running"]:
+                return
+            time.sleep(0.05)
+        self.fail("the run did not finish")
+
+    def test_the_whole_flow_without_a_server(self):
+        fa, fb, og = Sim("fa", seed=1).start(), Sim("fb", seed=1).start(), Sim("ontap", seed=1).start()
+        self.sims += [fa, fb, og]
+        self.assertEqual(self.call("POST", "/api/direct/credentials", {"name": "pure-ro", "api_token": "good-token"})[0], 200)
+        self.assertEqual(self.call("POST", "/api/direct/credentials", {"name": "ontap-ro", "username": "readonly", "password": "good-pass"})[0], 200)
+        code, r = self.call("POST", "/api/direct/sources", {"sources": [
+            {"vendor": "pure", "host": "127.0.0.1", "port": fa.port, "customer": "A", "site": "S1", "credential": "pure-ro", "label": "fa"},
+            {"vendor": "pure", "host": "127.0.0.1", "port": fb.port, "customer": "A", "site": "S1", "credential": "pure-ro", "label": "fb"},
+            {"vendor": "ontap", "host": "127.0.0.1", "port": og.port, "customer": "B", "site": "S2", "credential": "ontap-ro", "label": "cluster"},
+            {"vendor": "ontap", "host": "", "label": "bad"}]})
+        self.assertEqual((code, r["added"], len(r["errors"])), (207, 3, 1))
+        self.assertEqual(self.call("POST", "/api/direct/collect", {})[0], 202)
+        self.wait()
+        code, st = self.call("GET", "/api/direct/status")
+        self.assertEqual((st["counts"]["sources"], st["counts"]["reached"], st["counts"]["failed"]), (3, 3, 0))
+        self.assertNotIn("good-token", json.dumps(st))
+        self.assertNotIn("good-pass", json.dumps(st))
+        self.assertEqual(sorted(c["name"] for c in st["credentials"]), ["ontap-ro", "pure-ro"])
+        code, fleet = self.call("GET", "/api/direct/fleet")
+        self.assertEqual(len(fleet["systems"]), 3)
+        self.assertEqual({x["facts"]["identity"]["product"] for x in fleet["systems"]}, {"FlashArray", "FlashBlade", "ONTAP"})
+        self.assertNotIn("good-pass", json.dumps(fleet))
+        sid = fleet["systems"][0]["source"]["id"]
+        self.assertEqual(self.call("GET", "/api/direct/result", query={"id": [str(sid)]})[0], 200)
+        self.assertEqual(self.call("GET", "/api/direct/export")[1][0].split(";")[0], "text/csv")
+        code, r = self.call("POST", "/api/direct/test", {"id": sid})
+        self.assertTrue(r["result"]["ok"])
+
+    def test_one_run_at_a_time_and_unknown_routes(self):
+        s = Sim("fa", fail={"slow": 0.15}).start()
+        self.sims.append(s)
+        self.call("POST", "/api/direct/credentials", {"name": "c", "api_token": "good-token"})
+        self.call("POST", "/api/direct/sources", {"source": {"vendor": "pure", "host": "127.0.0.1", "port": s.port, "credential": "c"}})
+        self.ctx.adapter_opts["read_timeout"] = 5
+        self.assertEqual(self.call("POST", "/api/direct/collect", {})[0], 202)
+        self.assertEqual(self.call("POST", "/api/direct/collect", {})[0], 409)
+        self.wait()
+        self.assertEqual(self.call("GET", "/api/direct/nothing")[0], 404)
+
+    def test_settings_are_bounded_and_the_scheduler_is_idle_until_enabled(self):
+        code, r = self.call("POST", "/api/direct/settings", {"enabled": "true", "interval_hours": 100000, "workers": 0, "per_site": "x"})
+        self.assertTrue(r["settings"]["enabled"])
+        self.assertEqual(r["settings"]["interval_hours"], 168)
+        self.assertEqual(r["settings"]["workers"], 1)
+        self.assertEqual(r["settings"]["per_site"], 3)
+        ctx2 = dapi.Context(tempfile.mkdtemp())
+        self.assertFalse(ctx2.settings()["enabled"])
+        sch = dapi.Scheduler(ctx2, poll_seconds=0.05, log=lambda m: None)
+        sch.start()
+        import time
+        time.sleep(0.3)
+        self.assertEqual(ctx2.store.last_runs(), [])   # nothing configured: nothing ran
+        sch.stop()
+
+    def test_csv_through_the_api(self):
+        code, r = self.call("POST", "/api/direct/import", {"csv": "host,vendor,customer\nfa1.example.com,pure,A\nsg1.example.com,storagegrid,B\n,pure,C\n"})
+        self.assertEqual(r["added"], 2)
+        self.assertEqual(len(r["errors"]), 1)
+        code, r = self.call("POST", "/api/direct/import", {"csv": "host,vendor\nfa9.example.com,pure\n", "dry_run": True})
+        self.assertTrue(r["dry_run"])
+        self.assertEqual(len(self.ctx.store.sources()), 2)
+
+
+class CollectorTests(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.st = ds.Store(os.path.join(self.d, "c.db"), os.path.join(self.d, "creds.json"))
+        self.sims = []
+
+    def tearDown(self):
+        for s in self.sims:
+            s.stop()
+
+    def add(self, kind, seed, customer="Customer A", site="S1", token="good-token", fail=None, cred="shared"):
+        s = Sim(kind, seed=seed, token=token, fail=fail).start()
+        self.sims.append(s)
+        _, i = self.st.upsert_source({"vendor": "pure", "host": "127.0.0.1", "port": s.port, "customer": customer, "site": site, "credential": cred, "label": f"{kind}-{seed}"})
+        return i
+
+    def test_a_run_reaches_what_it_can_and_says_why_not(self):
+        self.st.set_credential("shared", {"api_token": "good-token"})
+        good = [self.add("fa", n) for n in range(1, 7)] + [self.add("fb", n) for n in range(1, 4)]
+        bad_auth = self.add("fa", 20, token="a-different-token")
+        old = self.add("fa", 21, fail={"oldapi": True})
+        slow = self.add("fa", 22, fail={"slow": 3})
+        gone = self.add("fa", 23)
+        self.sims[-1].stop()
+        res = dcol.run(self.st, workers=6, per_site=4, scheme="http", sleep=lambda s: None, read_timeout=0.6, retries=0, connect_timeout=1)
+        self.assertEqual(res["total"], 13)
+        self.assertEqual(res["reached"], 9)
+        self.assertEqual(res["failed"], 4)
+        by = res["failed_by_kind"]
+        self.assertEqual(by.get("auth"), 1)
+        self.assertEqual(by.get("api-too-old"), 1)
+        self.assertGreaterEqual(by.get("timeout", 0), 1)   # the silent array; a stopped one is refused or, on some systems, also times out
+        self.assertEqual(by.get("timeout", 0) + by.get("refused", 0) + by.get("network", 0), 2)
+        for i in good:
+            self.assertTrue(self.st.result(i)["ok"])
+        self.assertEqual(self.st.result(bad_auth)["error_kind"], "auth")
+        self.assertEqual(self.st.status()[0]["ok"] is not None, True)
+        self.assertEqual(len(self.st.last_runs()), 1)
+
+    def test_only_the_asked_sources_are_collected(self):
+        self.st.set_credential("shared", {"api_token": "good-token"})
+        a, b = self.add("fa", 1), self.add("fb", 1)
+        res = dcol.run(self.st, ids=[b], scheme="http", sleep=lambda s: None)
+        self.assertEqual(res["total"], 1)
+        self.assertIsNone(self.st.result(a))
+        self.assertTrue(self.st.result(b)["ok"])
+
+    def test_disabled_sources_are_left_alone_and_recent_ones_are_skipped(self):
+        self.st.set_credential("shared", {"api_token": "good-token"})
+        a = self.add("fa", 1)
+        s = self.st.source(a)
+        self.st.upsert_source(dict(s, enabled=0))
+        self.assertEqual(dcol.run(self.st, scheme="http")["total"], 0)
+        self.st.upsert_source(dict(s, enabled=1))
+        self.assertEqual(dcol.run(self.st, scheme="http", sleep=lambda x: None)["reached"], 1)
+        self.assertEqual(dcol.run(self.st, force=False, min_age_minutes=60, scheme="http")["total"], 0)
+
+    def test_a_vendor_without_a_collector_is_reported_not_crashed(self):
+        _, i = self.st.upsert_source({"vendor": "santricity", "host": "e1.example.com"})
+        real = dcol.ADAPTER_MODULES["santricity"]
+        dcol.ADAPTER_MODULES["santricity"] = "no_such_collector"
+        try:
+            res = dcol.run(self.st, scheme="http")
+        finally:
+            dcol.ADAPTER_MODULES["santricity"] = real
+        self.assertEqual(res["failed"], 1)
+        self.assertEqual(self.st.result(i)["error_kind"], "unsupported")
+
+    def test_a_crashing_adapter_does_not_take_the_run_down(self):
+        self.st.set_credential("shared", {"api_token": "good-token"})
+        a, b = self.add("fa", 1), self.add("fa", 2)
+        real = dcol.adapter
+        def boom(vendor):
+            def fn(source, cred, **kw):
+                if source["id"] == a:
+                    raise RuntimeError("bug in an adapter")
+                return real(vendor)(source, cred, **kw)
+            return fn
+        dcol.adapter = boom
+        try:
+            res = dcol.run(self.st, scheme="http", sleep=lambda x: None)
+        finally:
+            dcol.adapter = real
+        self.assertEqual((res["reached"], res["failed"]), (1, 1))
+        self.assertEqual(self.st.result(a)["error_kind"], "internal")
+
+
+class StoreTests(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.st = ds.Store(os.path.join(self.d, "c.db"), os.path.join(self.d, "creds.json"))
+
+    def test_add_update_delete(self):
+        what, i = self.st.upsert_source({"vendor": "pure", "host": "https://fa01.example.com/", "customer": "Customer A", "site": "S1"})
+        self.assertEqual(what, "added")
+        s = self.st.source(i)
+        self.assertEqual((s["host"], s["port"], s["tls"], s["enabled"]), ("fa01.example.com", 443, "verify", 1))
+        what, j = self.st.upsert_source({"vendor": "pure", "host": "fa01.example.com", "customer": "Customer B"})
+        self.assertEqual((what, j), ("updated", i))
+        self.assertEqual(self.st.source(i)["customer"], "Customer B")
+        self.assertEqual(self.st.delete_source(i), 1)
+        self.assertEqual(self.st.sources(), [])
+
+    def test_bad_rows_are_refused(self):
+        for bad in ({"vendor": "x", "host": "a"}, {"vendor": "pure", "host": ""}, {"vendor": "pure", "host": "a b"}, {"vendor": "pure", "host": "a", "port": 70000}, {"vendor": "pure", "host": "a", "tls": "pin", "pin": "12"}):
+            with self.assertRaises(ValueError):
+                self.st.upsert_source(bad)
+
+    def test_csv_import_reports_bad_rows_and_applies_the_rest(self):
+        text = "label,vendor,host,port,customer,site,credential,tls\nA,pure,fa1.example.com,,Cust,S1,shared,verify\nB,pure,,,Cust,S1,,verify\nC,ontap,203.0.113.5,,Cust,S2,,insecure\n"
+        r = self.st.import_csv(text)
+        self.assertEqual((r["added"], r["updated"], len(r["errors"])), (2, 0, 1))
+        self.assertEqual(r["errors"][0][0], 3)
+        r = self.st.import_csv(text)
+        self.assertEqual((r["added"], r["updated"]), (0, 2))
+        out = self.st.export_csv()
+        self.assertIn("fa1.example.com", out)
+        self.assertEqual(out.splitlines()[0], ",".join(ds.CSV_COLUMNS))
+
+    def test_a_secret_column_in_a_csv_is_refused(self):
+        r = self.st.import_csv("host,vendor,api_token\nfa1.example.com,pure,SECRET\n")
+        self.assertEqual(r["added"], 1)
+        self.assertTrue(any("never goes in a CSV" in e[1] for e in r["errors"]))
+        self.assertNotIn("SECRET", self.st.export_csv())
+
+    def test_credentials_are_kept_apart_and_never_listed(self):
+        self.st.set_credential("shared", {"api_token": "TOPSECRET"})
+        _, i = self.st.upsert_source({"vendor": "pure", "host": "fa1", "credential": "shared"})
+        names = self.st.credential_names()
+        self.assertEqual(names[0]["name"], "shared")
+        self.assertEqual(names[0]["used_by"], 1)
+        self.assertNotIn("TOPSECRET", repr(names))
+        self.assertNotIn("TOPSECRET", repr(self.st.sources()))
+        self.assertEqual(self.st.credential_for(self.st.source(i))["api_token"], "TOPSECRET")
+        with open(os.path.join(self.d, "c.db"), "rb") as fh:
+            self.assertNotIn(b"TOPSECRET", fh.read())
+        self.assertTrue(self.st.delete_credential("shared"))
+
+    def test_results_and_daily_history(self):
+        _, i = self.st.upsert_source({"vendor": "pure", "host": "fa1"})
+        self.st.save_result(i, True, {"summary": {"used_tb": 10.5, "reduction": 3.1}}, api_version="2.38")
+        r = self.st.result(i)
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["payload"]["summary"]["used_tb"], 10.5)
+        self.assertEqual(self.st.history(i)[0]["used_tb"], 10.5)
+        self.st.save_result(i, False, None, error={"kind": "refused", "detail": "x"})
+        st = self.st.status()[0]
+        self.assertEqual((st["ok"], st["error_kind"]), (0, "refused"))
+
+    def test_host_cleaning(self):
+        self.assertEqual(ds.clean_host("https://user:pw@fa1.example.com:8443/path"), "fa1.example.com")
+        self.assertEqual(ds.clean_host("203.0.113.3"), "203.0.113.3")
+        self.assertEqual(ds.clean_host("[fe80::1]"), "[fe80::1]")
+        self.assertEqual(ds.clean_host("bad host"), "")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
+
+
+class DirectDocsTests(unittest.TestCase):
+    """direct_docs.js turns collected facts into Markdown for the Word pipeline; it must cope with any shape, including empty facts."""
+
+    def _run(self, systems):
+        import shutil, subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        js = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "direct_docs.js")
+        code = ("const D=require(process.argv[1]);const s=JSON.parse(process.argv[2]);"
+                "console.log(JSON.stringify(D.kinds.map(k=>[k.key,D.build(k.key,s,{scope:'x',unreached:1}).split(String.fromCharCode(10))[0]])))")
+        r = subprocess.run([node, "-e", code, js, json.dumps(systems)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_empty_and_sparse_facts(self):
+        src = {"id": 1, "label": "a", "customer": "", "site": ""}
+        out = self._run([])
+        self.assertEqual(len(out), 6)
+        out = self._run([{"source": src, "collected_at": "2026-01-01T00:00:00Z", "facts": {}}])
+        self.assertTrue(all(t.startswith("# ") for _, t in out))
+        out = self._run([{"source": src, "collected_at": None, "facts": {"identity": {"product": "FlashArray"}, "findings": [{"severity": "weird", "title": "t"}], "capacity": {}}}])
+        self.assertEqual(len(out), 6)

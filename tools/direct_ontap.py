@@ -1,0 +1,273 @@
+"""Collect one NetApp ONTAP cluster through its REST API and reduce it to the facts ARIA uses beside what Active IQ reports.
+
+What Active IQ lacks and this reads: the configuration of each SVM (CIFS and NFS security settings, audit), encryption and anti-ransomware state per volume,
+SnapMirror relationships (destination, lag, health), volume-level space, certificates, multi-admin verification, key managers, current EMS alerts, performance,
+and settings that Active IQ cannot see (RAID scrub options, LIF and port state). It supplements Active IQ, it does not replace it.
+
+Read-only (GET only), fail-soft per endpoint (an older ONTAP, or a role without access, is recorded and the rest is still collected), and every field is read
+defensively. The account needs only a read-only REST role; see docs/DIRECT_COLLECTION.md for the role to create.
+"""
+import time
+from datetime import datetime, timezone
+
+import direct_rest as dr
+import pure_client as pc
+from direct_pure import g, num, first   # same small helpers
+
+TB = float(1024 ** 4)
+GB = float(1024 ** 3)
+
+# (key, path, params). A path missing on an older ONTAP, or refused by the role, is recorded in endpoint_errors.
+ENDPOINTS = [
+    ("cluster", "/api/cluster", {"fields": "name,uuid,version,location,contact,management_interfaces,dns_domains,name_servers,timezone,san_optimized,disaggregated"}),
+    ("nodes", "/api/cluster/nodes", {"fields": "name,uuid,model,serial_number,version,state,uptime,ha,location,membership,system_id,controller"}),
+    ("peers", "/api/cluster/peers", {"fields": "name,status,remote,encryption"}),
+    ("licenses", "/api/cluster/licensing/licenses", {"fields": "name,state,scope,licenses"}),
+    ("ntp", "/api/cluster/ntp/servers", {"fields": "server,version,authentication_enabled"}),
+    ("metrocluster", "/api/cluster/metrocluster", {}),
+    ("mediators", "/api/cluster/mediators", {"fields": "ip_address,port,peer_cluster,reachable"}),
+    ("aggregates", "/api/storage/aggregates", {"fields": "name,state,node,home_node,space,data_encryption,block_storage.primary.disk_type"}),
+    ("volumes", "/api/storage/volumes", {"fields": "name,state,type,style,svm,space,nas.path,encryption.enabled,anti_ransomware.state,snaplock.type,tiering.policy,snapshot_policy.name,"
+                                                    "snapmirror.is_protected,efficiency.compression,efficiency.dedupe,qos.policy.name"}),
+    ("disks", "/api/storage/disks", {"fields": "name,state,container_type,model,firmware_version,type,node.name"}),
+    ("svms", "/api/svm/svms", {"fields": "name,state,subtype,language,nfs.enabled,cifs.enabled,iscsi.enabled,fcp.enabled,nvme.enabled,s3.enabled"}),
+    ("cifs", "/api/protocols/cifs/services", {"fields": "svm.name,name,enabled,security,options"}),
+    ("nfs", "/api/protocols/nfs/services", {"fields": "svm.name,enabled,protocol,transport,security"}),
+    ("audit", "/api/protocols/audit", {"fields": "svm.name,enabled,log.format,log.retention,log.rotation"}),
+    ("igroups", "/api/protocols/san/igroups", {"fields": "name,svm.name,os_type,protocol,initiators"}),
+    ("certificates", "/api/security/certificates", {"fields": "name,type,svm.name,common_name,expiry_time,scope"}),
+    ("key_managers", "/api/security/key-managers", {"fields": "svm.name,external,onboard,volume_encryption"}),
+    ("mav", "/api/security/multi-admin-verify", {}),
+    ("accounts", "/api/security/accounts", {"fields": "name,owner.name,role.name,locked,applications,scope"}),
+    ("snapmirror", "/api/snapmirror/relationships", {"fields": "uuid,source,destination,state,healthy,lag_time,policy,unhealthy_reason,transfer"}),
+    ("autosupport", "/api/support/autosupport", {"fields": "enabled,transport,is_minimal,from,to"}),
+    ("ems", "/api/support/ems/events", {"fields": "node.name,index,message,log_message,time", "message.severity": "emergency|alert|error", "order_by": "time desc", "max_records": "100"}),
+    ("interfaces", "/api/network/ip/interfaces", {"fields": "name,svm.name,state,ip.address,location,service_policy.name,enabled"}),
+    ("ports", "/api/network/ethernet/ports", {"fields": "name,node.name,state,type,speed,mtu,enabled,broadcast_domain.name,lag.member_ports"}),
+    ("metrics", "/api/cluster/metrics", {"interval": "1h", "fields": "iops,throughput,latency,timestamp,status"}),
+    ("raid_options", "/api/private/cli/storage/raid-options", {"fields": "name,value,node"}),
+]
+
+
+def collect(source, credential, connect_timeout=8, read_timeout=45, deadline=300, retries=2, scheme="https", sleep=time.sleep, endpoints=None, max_volume_pages=40):
+    started = time.time()
+    out = {"ok": False, "partial": False, "error": None, "payload": None, "api_version": "", "seen_fingerprint": "", "duration_ms": 0, "kind": "ontap"}
+    cred = credential or {}
+    if not cred.get("username") or not cred.get("password"):
+        out["error"] = {"kind": "auth", "message": "no credential with a user name and password is set for this source", "detail": "", "status": None, "path": ""}
+        return out
+    c = dr.BasicRest(source["host"], cred["username"], cred["password"], port=source.get("port") or 443, tls=source.get("tls") or "verify", ca_file=source.get("ca_file") or None,
+                     pin=source.get("pin") or None, connect_timeout=connect_timeout, read_timeout=read_timeout, deadline=deadline, retries=retries, scheme=scheme, sleep=sleep)
+    try:
+        cl = c.connect("/api/cluster", {"fields": "name,uuid,version"}, kind="ontap")
+        if not isinstance(cl, dict) or "version" not in cl:
+            raise pc.PureError(pc.K_UNKNOWN_ARRAY, "no ONTAP cluster in the answer", path="/api/cluster")
+    except pc.PureError as e:
+        out["error"] = e.as_dict()
+        out["seen_fingerprint"] = c.seen_fingerprint or ""
+        out["duration_ms"] = int((time.time() - started) * 1000)
+        c.close()
+        return out
+    out["seen_fingerprint"] = c.seen_fingerprint or ""
+    out["api_version"] = str(g(cl, "version.full") or "")
+    raw, errs = {"cluster": cl}, {}
+    for key, path, params in (endpoints and [e for e in ENDPOINTS if e[0] in endpoints] or ENDPOINTS):
+        if key == "cluster":
+            data, err = c.try_jget(path, params)
+        elif key in ("metrocluster", "mav", "autosupport"):
+            data, err = c.try_jget(path, params, default={})
+        else:
+            data, err = c.try_records(path, params, max_pages=max_volume_pages if key == "volumes" else 20)
+        raw[key] = data
+        if err:
+            errs[key] = err
+    c.close()
+    if "cluster" in errs:
+        out["error"] = errs["cluster"]
+        out["duration_ms"] = int((time.time() - started) * 1000)
+        return out
+    payload = normalise(raw)
+    payload["endpoint_errors"] = {k: {"kind": v["kind"], "detail": v["detail"]} for k, v in errs.items()}
+    out.update(ok=True, partial=bool(errs), payload=payload, duration_ms=int((time.time() - started) * 1000))
+    return out
+
+
+def _days_to(ts, now):
+    try:
+        t = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+        return int((t - now).total_seconds() // 86400)
+    except (TypeError, ValueError):
+        return None
+
+
+def normalise(raw, now=None):
+    now = now or datetime.now(timezone.utc)
+    cl = raw.get("cluster") or {}
+    nodes = raw.get("nodes") or []
+    ident = {"vendor": "NetApp", "product": "ONTAP", "name": cl.get("name") or "", "uuid": cl.get("uuid") or "", "os_version": g(cl, "version.full") or "", "location": cl.get("location") or "",
+             "nodes": len(nodes), "models": sorted({n.get("model") for n in nodes if n.get("model")}), "serials": [n.get("serial_number") for n in nodes if n.get("serial_number")],
+             "kind": "ontap", "timezone": g(cl, "timezone.name")}
+    node_rows = [{"name": n.get("name"), "model": n.get("model"), "serial": n.get("serial_number"), "state": n.get("state"), "version": g(n, "version.full"), "uptime_days": round(num(n.get("uptime")) / 86400, 1) if n.get("uptime") is not None else None,
+                  "ha_enabled": g(n, "ha.enabled"), "takeover_possible": g(n, "ha.takeover.possible"), "giveback_state": g(n, "ha.giveback.state"), "partners": [p.get("name") for p in (g(n, "ha.partners") or [])]} for n in nodes]
+
+    aggs = raw.get("aggregates") or []
+    agg_rows, size_t, used_t = [], 0.0, 0.0
+    for a in aggs:
+        bs = g(a, "space.block_storage") or {}
+        sz, us = num(bs.get("size")), num(bs.get("used"))
+        size_t, used_t = size_t + sz, used_t + us
+        agg_rows.append({"name": a.get("name"), "state": a.get("state"), "node": g(a, "node.name"), "size_tb": round(sz / TB, 2), "used_tb": round(us / TB, 2), "used_pct": round(100 * us / sz, 1) if sz else None,
+                         "full_threshold": bs.get("full_threshold_percent"), "efficiency_ratio": g(a, "space.efficiency.ratio"), "encrypted": g(a, "data_encryption.software_encryption_enabled")})
+    vols = [v for v in (raw.get("volumes") or []) if g(v, "type") != "dp" or True]
+    data_vols = [v for v in vols if str(v.get("style", "")).startswith("flex") and not str(g(v, "name") or "").startswith("MDV_") and v.get("name") != "vol0" and str(v.get("type")) in ("rw", "dp", "ls", "None", "")]
+    states = {}
+    for v in vols:
+        states[str(v.get("state"))] = states.get(str(v.get("state")), 0) + 1
+    arp = {}
+    for v in data_vols:
+        s = str(g(v, "anti_ransomware.state") or "unknown")
+        arp[s] = arp.get(s, 0) + 1
+    enc = sum(1 for v in data_vols if g(v, "encryption.enabled"))
+    top = sorted(data_vols, key=lambda v: -num(g(v, "space.used")))[:10]
+    snap_none = [v for v in data_vols if str(v.get("type")) == "rw" and str(g(v, "snapshot_policy.name") or "").lower() in ("none", "")][:50]
+    vol_inv = {"total": len(vols), "data_volumes": len(data_vols), "by_state": states, "offline": [{"name": v.get("name"), "svm": g(v, "svm.name")} for v in vols if str(v.get("state")) == "offline"][:50],
+               "anti_ransomware": arp, "encrypted": enc, "largest": [{"name": v.get("name"), "svm": g(v, "svm.name"), "used_gb": round(num(g(v, "space.used")) / GB, 1), "size_gb": round(num(g(v, "space.size")) / GB, 1),
+                                                                      "used_pct": round(100 * num(g(v, "space.used")) / num(g(v, "space.size")), 1) if num(g(v, "space.size")) else None} for v in top],
+               "no_snapshot_policy": [{"name": v.get("name"), "svm": g(v, "svm.name")} for v in snap_none],
+               "full": [{"name": v.get("name"), "svm": g(v, "svm.name"), "used_pct": round(100 * num(g(v, "space.used")) / num(g(v, "space.size")), 1)} for v in data_vols
+                        if num(g(v, "space.size")) and num(g(v, "space.used")) / num(g(v, "space.size")) >= 0.9][:50]}
+    cap = {"aggregates": agg_rows, "size_tb": round(size_t / TB, 2), "used_tb": round(used_t / TB, 2), "used_pct": round(100 * used_t / size_t, 1) if size_t else None}
+
+    svm_rows = []
+    cifs = {g(c, "svm.name"): c for c in (raw.get("cifs") or [])}
+    nfs = {g(n, "svm.name"): n for n in (raw.get("nfs") or [])}
+    audit = {g(a, "svm.name"): a for a in (raw.get("audit") or [])}
+    for s in raw.get("svms") or []:
+        n_ = s.get("name")
+        c_, f_ = cifs.get(n_), nfs.get(n_)
+        svm_rows.append({"name": n_, "state": s.get("state"), "subtype": s.get("subtype"),
+                         "protocols": [p for p in ("nfs", "cifs", "iscsi", "fcp", "nvme", "s3") if g(s, p + ".enabled")],
+                         "cifs": {"enabled": g(c_, "enabled"), "smb_signing": g(c_, "security.smb_signing"), "smb_encryption": g(c_, "security.smb_encryption"), "kdc_encryption": g(c_, "security.kdc_encryption"),
+                                  "restrict_anonymous": g(c_, "security.restrict_anonymous"), "lm_compatibility_level": g(c_, "security.lm_compatibility_level"), "use_ldaps": g(c_, "security.use_ldaps"),
+                                  "smb1": g(c_, "options.smb1_enabled"), "aes_netlogon": g(c_, "security.aes_netlogon_enabled")} if c_ else None,
+                         "nfs": {"enabled": g(f_, "enabled"), "v3": g(f_, "protocol.v3_enabled"), "v40": g(f_, "protocol.v40_enabled"), "v41": g(f_, "protocol.v41_enabled"), "udp": g(f_, "transport.udp_enabled")} if f_ else None,
+                         "audit_enabled": g(audit.get(n_), "enabled")})
+
+    sm = raw.get("snapmirror") or []
+    sm_rows, now_s = [], now.timestamp()
+    for r in sm:
+        lag = dr.iso_duration_seconds(r.get("lag_time"))
+        sm_rows.append({"source": g(r, "source.path"), "destination": g(r, "destination.path"), "policy": g(r, "policy.name"), "policy_type": g(r, "policy.type"), "state": r.get("state"), "healthy": r.get("healthy"),
+                        "lag_hours": round(lag / 3600, 1) if lag is not None else None, "reason": [u.get("message") for u in (r.get("unhealthy_reason") or []) if isinstance(u, dict)][:2]})
+    prot = {"relationships": sm_rows, "unhealthy": [r for r in sm_rows if r["healthy"] is False], "lagging": [r for r in sm_rows if (r["lag_hours"] or 0) > 24],
+            "peers": [{"name": p.get("name"), "status": g(p, "status.state"), "encryption": g(p, "encryption.state")} for p in (raw.get("peers") or [])],
+            "mediators": [{"ip": m.get("ip_address"), "reachable": m.get("reachable")} for m in (raw.get("mediators") or [])], "metrocluster": (raw.get("metrocluster") or {}).get("configuration_state") or (raw.get("metrocluster") or {}).get("local", {}).get("configuration_state") if isinstance(raw.get("metrocluster"), dict) else None}
+
+    certs = [{"name": c_.get("name"), "type": c_.get("type"), "svm": g(c_, "svm.name"), "days_left": _days_to(c_.get("expiry_time"), now)} for c_ in (raw.get("certificates") or [])]
+    mav = raw.get("mav") if isinstance(raw.get("mav"), dict) else {}
+    km = raw.get("key_managers") or []
+    accounts = raw.get("accounts") or []
+    sec = {"certificates": certs, "mav_enabled": mav.get("enabled"), "key_managers": len(km), "onboard_key_manager": any(g(k, "onboard.enabled") for k in km) if km else None,
+           "external_key_manager": any(g(k, "external.servers") for k in km) if km else None,
+           "accounts": len(accounts), "locked_accounts": [a.get("name") for a in accounts if a.get("locked")][:30],
+           "accounts_without_mfa_hint": None}
+
+    ems = [{"severity": g(e, "message.severity") or e.get("severity"), "name": g(e, "message.name"), "node": g(e, "node.name"), "time": e.get("time"), "text": str(e.get("log_message") or "")[:200]} for e in (raw.get("ems") or [])]
+    asup = raw.get("autosupport") if isinstance(raw.get("autosupport"), dict) else {}
+    disks = raw.get("disks") or []
+    d_states = {}
+    for d in disks:
+        d_states[str(d.get("state"))] = d_states.get(str(d.get("state")), 0) + 1
+    ports_down = [{"node": g(p, "node.name"), "name": p.get("name"), "type": p.get("type")} for p in (raw.get("ports") or []) if str(p.get("state")) == "down" and p.get("enabled", True)]
+    lifs = raw.get("interfaces") or []
+    lif_not_home = [{"name": l.get("name"), "svm": g(l, "svm.name")} for l in lifs if g(l, "location.is_home") is False]
+    lif_down = [{"name": l.get("name"), "svm": g(l, "svm.name")} for l in lifs if str(l.get("state")) == "down" and l.get("enabled", True)]
+    ro = {}
+    for r in raw.get("raid_options") or []:
+        ro.setdefault(str(r.get("name")), []).append({"node": r.get("node"), "value": r.get("value")})
+    ntp_n = len(raw.get("ntp") or []) if "ntp" in raw and "ntp" not in (raw.get("_errors") or {}) else None
+    health = {"nodes_not_healthy": [n["name"] for n in node_rows if str(n.get("state")) not in ("up", "None") and n.get("state")], "takeover_not_possible": [n["name"] for n in node_rows if n.get("takeover_possible") is False],
+              "disk_states": d_states, "disks_failed": [d.get("name") for d in disks if str(d.get("state")) in ("broken", "failed")][:50], "ems_events": ems[:100],
+              "autosupport_enabled": asup.get("enabled"), "autosupport_transport": asup.get("transport"), "ports_down": ports_down[:50], "lifs_not_home": lif_not_home[:50], "lifs_down": lif_down[:50],
+              "ntp_servers": ntp_n, "ntp_known": "ntp" in raw and bool(raw.get("ntp")), "raid_options": ro}
+    mt = (raw.get("metrics") or [])
+    last = mt[0] if mt else {}
+    perf = {"iops_total": g(last, "iops.total"), "throughput_mbps": round(num(g(last, "throughput.total")) / 1e6, 1) if g(last, "throughput.total") is not None else None,
+            "latency_ms": round(num(g(last, "latency.total")) / 1000, 2) if g(last, "latency.total") is not None else None}
+
+    findings = derive_findings(ident, node_rows, cap, vol_inv, svm_rows, prot, sec, health)
+    summary = {"used_tb": cap["used_tb"], "capacity_tb": cap["size_tb"], "used_pct": cap["used_pct"], "volumes": vol_inv["data_volumes"], "snapmirror_unhealthy": len(prot["unhealthy"]),
+               "ems_critical": sum(1 for e in ems if str(e["severity"]).lower() in ("emergency", "alert")), "arp_enabled": arp.get("enabled", 0), "iops": perf["iops_total"], "latency_ms": perf["latency_ms"]}
+    return {"identity": ident, "nodes": node_rows, "capacity": cap, "volumes": vol_inv, "svms": svm_rows, "protection": prot, "security": sec, "health": health, "performance": perf,
+            "findings": findings, "summary": summary, "collected": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+def derive_findings(ident, nodes, cap, vols, svms, prot, sec, health):
+    """What follows directly from the settings read from the cluster. Each carries the evidence and the command that shows it, so a ticket can quote it."""
+    f = []
+
+    def add(fid, sev, title, detail, cmd="", evidence=None):
+        f.append({"id": fid, "severity": sev, "title": title, "detail": detail, "command": cmd, "evidence": evidence or {}})
+    if health["takeover_not_possible"]:
+        add("takeover-not-possible", "high", "Takeover is not possible on a node", ", ".join(health["takeover_not_possible"]), "storage failover show", {"nodes": health["takeover_not_possible"]})
+    if health["nodes_not_healthy"]:
+        add("node-state", "high", "A node is not up", ", ".join(health["nodes_not_healthy"]), "cluster show", {"nodes": health["nodes_not_healthy"]})
+    if vols["offline"]:
+        add("volumes-offline", "medium", f"{len(vols['offline'])} volume(s) offline", ", ".join(f"{v['svm']}:{v['name']}" for v in vols["offline"][:8]), "volume show -state offline", {"volumes": vols["offline"][:30]})
+    if vols["full"]:
+        add("volumes-90", "medium", f"{len(vols['full'])} volume(s) above 90% full", ", ".join(f"{v['svm']}:{v['name']} ({v['used_pct']}%)" for v in vols["full"][:8]), "volume show -percent-used >90", {"volumes": vols["full"][:30]})
+    for a in cap["aggregates"]:
+        if a["used_pct"] is not None and a["used_pct"] >= 90:
+            add("aggregate-90", "high", "An aggregate is above 90% full", f"{a['name']}: {a['used_pct']}%", "storage aggregate show -fields percent-used", a)
+    arp = vols["anti_ransomware"]
+    if vols["data_volumes"] and not arp.get("enabled") and not arp.get("dry_run"):
+        add("arp-none", "medium", "Anti-ransomware protection is not enabled on any data volume", f"{vols['data_volumes']} data volumes", "security anti-ransomware volume show", arp)
+    elif arp.get("disabled"):
+        add("arp-partial", "info", f"Anti-ransomware protection is off on {arp['disabled']} data volume(s)", "", "security anti-ransomware volume show", arp)
+    for s in svms:
+        c_ = s.get("cifs")
+        if c_ and c_.get("enabled"):
+            if c_.get("smb_signing") is False:
+                add("cifs-signing-off", "medium", "SMB signing is not required", s["name"], f"vserver cifs security show -vserver {s['name']} -fields is-signing-required", s)
+            if c_.get("smb1"):
+                add("cifs-smb1", "high", "SMB1 is enabled", s["name"], f"vserver cifs options show -vserver {s['name']} -fields smb1-enabled", s)
+            if str(c_.get("restrict_anonymous")) == "no_restriction":
+                add("cifs-anonymous", "medium", "Anonymous access to shares is not restricted", s["name"], f"vserver cifs security show -vserver {s['name']} -fields restrict-anonymous", s)
+        n_ = s.get("nfs")
+        if n_ and n_.get("enabled") and n_.get("udp"):
+            add("nfs-udp", "info", "NFS over UDP is enabled", s["name"], f"vserver nfs show -vserver {s['name']} -fields udp", s)
+        if s.get("audit_enabled") is False and s.get("protocols"):
+            add("audit-off", "info", "Auditing is not enabled on an SVM", s["name"], f"vserver audit show -vserver {s['name']}", {"svm": s["name"]})
+    if prot["unhealthy"]:
+        add("snapmirror-unhealthy", "high", f"{len(prot['unhealthy'])} SnapMirror relationship(s) not healthy", "; ".join(f"{r['destination']}: {', '.join(r['reason'] or ['unhealthy'])}" for r in prot["unhealthy"][:5]), "snapmirror show -healthy false", {"relationships": prot["unhealthy"][:30]})
+    if prot["lagging"]:
+        add("snapmirror-lag", "medium", f"{len(prot['lagging'])} SnapMirror relationship(s) more than 24 hours behind", "; ".join(f"{r['destination']} ({r['lag_hours']} h)" for r in prot["lagging"][:5]), "snapmirror show -fields lag-time", {"relationships": prot["lagging"][:30]})
+    for p in prot["peers"]:
+        if p["status"] and str(p["status"]).lower() not in ("available", "ok"):
+            add("cluster-peer", "high", "A cluster peer is not available", f"{p['name']}: {p['status']}", "cluster peer show", p)
+    for m in prot["mediators"]:
+        if m.get("reachable") is False:
+            add("mediator-unreachable", "high", "The ONTAP Mediator is not reachable", str(m.get("ip")), "metrocluster configuration-settings mediator show", m)
+    for c_ in sec["certificates"]:
+        if c_["days_left"] is not None and c_["days_left"] < 30:
+            add("certificate-expiry", "medium" if c_["days_left"] >= 0 else "high", "A certificate expires within 30 days" if c_["days_left"] >= 0 else "A certificate has expired", f"{c_['name']} ({c_['svm'] or 'cluster'}): {c_['days_left']} days", "security certificate show", c_)
+    if sec["mav_enabled"] is False:
+        add("mav-off", "info", "Multi-admin verification is not enabled", "", "security multi-admin-verify show", {})
+    if health["ntp_servers"] is not None and health["ntp_servers"] < 3 and health.get("ntp_known"):
+        add("ntp-count", "info", f"{health['ntp_servers']} NTP server(s) configured", "NetApp's reference calls for three", "cluster time-service ntp server show", {"count": health["ntp_servers"]})
+    if health["autosupport_enabled"] is False:
+        add("autosupport-off", "high", "AutoSupport is disabled", "", "system node autosupport show", {})
+    elif health["autosupport_transport"] and str(health["autosupport_transport"]).lower() != "https":
+        add("autosupport-transport", "info", "AutoSupport does not use HTTPS", str(health["autosupport_transport"]), "system node autosupport show -fields transport", {})
+    for name, rows in health["raid_options"].items():
+        if name in ("raid.scrub.enable", "raid.media_scrub.enable", "raid.media_scrub.spares.enable"):
+            off = [r["node"] for r in rows if str(r["value"]).lower() == "off"]
+            if off:
+                add("raid-" + name.replace("raid.", "").replace(".", "-"), "medium", f"{name} is off", ", ".join(str(n) for n in off), f"storage raid-options show -name {name}", {"nodes": off})
+    if health["disks_failed"]:
+        add("disks-failed", "high", f"{len(health['disks_failed'])} failed drive(s)", ", ".join(health["disks_failed"][:8]), "storage disk show -broken", {"disks": health["disks_failed"][:30]})
+    if health["lifs_down"]:
+        add("lifs-down", "medium", f"{len(health['lifs_down'])} LIF(s) down", ", ".join(f"{l['svm']}:{l['name']}" for l in health["lifs_down"][:8]), "network interface show -status-oper down", {"lifs": health["lifs_down"][:30]})
+    if health["lifs_not_home"]:
+        add("lifs-not-home", "info", f"{len(health['lifs_not_home'])} LIF(s) not on their home port", ", ".join(f"{l['svm']}:{l['name']}" for l in health["lifs_not_home"][:8]), "network interface show -is-home false", {"lifs": health["lifs_not_home"][:30]})
+    return f

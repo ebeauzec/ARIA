@@ -36,6 +36,8 @@ web_datas = [
     (os.path.join(SPECPATH, '..', 'index_src.html'), '.'),
     (os.path.join(SPECPATH, '..', 'pptxgen.bundle.js'), '.'),
     (os.path.join(SPECPATH, '..', 'decks.js'), '.'),
+    (os.path.join(SPECPATH, '..', 'direct.js'), '.'),
+    (os.path.join(SPECPATH, '..', 'direct_docs.js'), '.'),
     (os.path.join(SPECPATH, '..', 'version.json'), '.'),
     # Every Active IQ endpoint and query (edit by hand; a copy next to the exe overrides this one)
     (os.path.join(SPECPATH, '..', 'api_queries.json'), '.'),
@@ -59,7 +61,7 @@ webview_datas, webview_binaries, webview_hidden = collect_all('webview')
 
 all_datas    = web_datas    + webview_datas
 all_binaries = webview_binaries
-all_hidden   = webview_hidden + collect_submodules('webview') + ['server', 'aria_auth', 'reference_pack', 'perf_integration', 'hw_docs_harvester', 'asup_parser', 'playbooks', 'dqp_parser', 'firmware_harvester', 'reference_harvester', 'library_manager', 'ontap_release_notes', 'eoa_list', 'netapp_docs_versions', 'derived_reference']
+all_hidden   = webview_hidden + collect_submodules('webview') + ['server', 'aria_auth', 'reference_pack', 'perf_integration', 'hw_docs_harvester', 'asup_parser', 'playbooks', 'dqp_parser', 'firmware_harvester', 'reference_harvester', 'library_manager', 'ontap_release_notes', 'eoa_list', 'netapp_docs_versions', 'derived_reference', 'direct_api', 'direct_store', 'direct_collect', 'direct_pure', 'pure_client', 'direct_rest', 'direct_ontap', 'direct_storagegrid', 'direct_santricity']
 
 # Platform-specific hidden imports
 if IS_WIN:

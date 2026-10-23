@@ -200,6 +200,29 @@ def _clean_token(t):
     return "".join(t.split())
 
 
+def _direct_ctx():
+    """The direct-collection context, created on first use. Creating it touches nothing: the database and the files are made when a source is first saved."""
+    global _direct
+    if _direct is None:
+        _t = str(SCRIPT_DIR / 'tools')
+        if _t not in sys.path:
+            sys.path.insert(0, _t)
+        import direct_api as _da
+        _direct = _da.Context(DATA_ROOT)
+    return _direct
+
+
+def _direct_ensure_scheduler():
+    """Start the collection schedule when collection is switched on (and it is not running); it does nothing while no source exists."""
+    global _direct_scheduler
+    ctx = _direct_ctx()
+    if ctx.settings().get('enabled') and (_direct_scheduler is None or not _direct_scheduler.is_alive()):
+        import direct_api as _da
+        _direct_scheduler = _da.Scheduler(ctx, log=lambda m: print(m, flush=True))
+        _direct_scheduler.start()
+        print('  [DIRECT] collection schedule started', flush=True)
+
+
 def _load_config():
     """Read aiq_config.json, creating a blank template if it doesn't exist."""
     if not CONFIG_PATH.exists():
@@ -250,6 +273,8 @@ _enrichment_scheduler = None  # Set during server startup
 _library_updater = None       # tools/library_updater.py Scheduler: the weekly library routine, built in
 _upkeep = None                # tools/upkeep.py Scheduler: the weekly upkeep job (full sweep, procedure checks, link check), built in
 _harvest_scheduler = None  # Set during server startup -- see HarvestScheduler
+_direct = None             # tools/direct_api.py Context: direct collection from Pure Storage and NetApp systems; created on first use, nothing runs until a source is configured
+_direct_scheduler = None
 # Guards concurrent read-modify-write access to BULLETINS_PATH — scanners 1-4
 # (CISA KEV, PSIRT, NVD, EPSS) all upsert into the same security_bulletins.json
 # and now run concurrently via a thread pool, so each must hold this lock for
@@ -9927,7 +9952,7 @@ def handle_enrich_request(params, db):
 # The dashboard server listens on 127.0.0.1, but a web page open in the user's browser can still send requests to it. These checks keep
 # other sites (cross-origin requests, DNS rebinding) away from the API and from files such as aiq_config.json (refresh tokens) and the cache.
 _LOCAL_HOSTS = ('127.0.0.1', 'localhost', '[::1]')
-_STATIC_FILES = ('/index.html', '/index_src.html', '/app.js', '/styles.css', '/chart.js', '/pptxgen.bundle.js', '/decks.js', '/version.json', '/favicon.ico')
+_STATIC_FILES = ('/index.html', '/index_src.html', '/app.js', '/styles.css', '/chart.js', '/pptxgen.bundle.js', '/decks.js', '/direct.js', '/direct_docs.js', '/version.json', '/favicon.ico')
 
 _ALLOWED_HOSTS = {h.strip().lower() for h in (os.environ.get("ARIA_ALLOWED_HOSTS") or "").split(",") if h.strip()}
 
@@ -10300,6 +10325,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_tracker_list()
         elif self.path.startswith('/api/plan-progress'):
             self.handle_plan_progress_list()
+        elif self.path.startswith('/api/direct'):
+            self.handle_direct('GET')
         elif self.path.startswith('/api/perf/'):
             self.handle_perf('GET')
         elif self.path.startswith('/api/'):
@@ -10700,6 +10727,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_tracker_upsert()
         elif self.path == '/api/plan-progress':
             self.handle_plan_progress_create()
+        elif self.path.startswith('/api/direct'):
+            self.handle_direct('POST')
         elif self.path.startswith('/api/perf/'):
             self.handle_perf('POST')
         elif self.path.startswith('/api/') or self.path in ('/graphql', '/api/graphql'):
@@ -11403,6 +11432,33 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header('Content-Type', 'application/json')
         self.end_headers()
         self.wfile.write(res)
+
+    def handle_direct(self, method):
+        """Direct collection (Pure Storage arrays; NetApp ONTAP, E-Series and StorageGRID read through their own APIs). Administrators only: the role check
+        refuses viewers for every path it does not list. All logic is in tools/direct_api.py. Secrets go in and never come out."""
+        if (getattr(self, '_user', None) or {}).get('role') != 'admin':
+            self._send_json(403, {'error': 'Administrators only'}); return
+        parsed = urllib.parse.urlsplit(self.path)
+        body = {}
+        if method == 'POST':
+            n = int(self.headers.get('Content-Length') or 0)
+            if n > 4 * 1024 * 1024:
+                self._send_json(413, {'error': 'The request is larger than 4 MB'}); return
+            try:
+                body = json.loads(self.rfile.read(n) or b'{}') if n else {}
+            except ValueError:
+                self._send_json(400, {'error': 'The request is not JSON'}); return
+        try:
+            import direct_api as _da
+            code, out = _da.handle(_direct_ctx(), method, parsed.path, urllib.parse.parse_qs(parsed.query), body)
+            if parsed.path.rstrip('/') == '/api/direct/settings' and code == 200:
+                _direct_ensure_scheduler()
+        except Exception as e:
+            self._send_json(500, {'ok': False, 'error': 'internal error: ' + repr(e)[:200]}); return
+        if isinstance(out, tuple):
+            self._send_bytes(code, out[1].encode('utf-8'), out[0], [('Content-Disposition', 'attachment; filename="aria-direct-sources.csv"')])
+        else:
+            self._send_json(code, out)
 
     def handle_library(self, method):
         """NetApp Reference Library + reference-data freshness (no AI, no network: reads files only).
@@ -12727,6 +12783,12 @@ def main(block=True, port=None):
             print('  [LIBRARY] Reference updater scheduled (first sweep in 4 minutes, then every ' + str(int(_cfg_lu.get('libraryUpdateIntervalHours', 24))) + ' h)', flush=True)
     except Exception as _lu_err:
         print(f'  [STARTUP] Reference updater failed to start: {_lu_err}', flush=True)
+
+    # Direct collection: the schedule starts only if it was switched on in its own settings (default off); with no source configured it does nothing.
+    try:
+        _direct_ensure_scheduler()
+    except Exception as _d_err:
+        print(f'  [STARTUP] Direct collection schedule failed to start: {_d_err}', flush=True)
 
     # Upkeep: the weekly job that tools/dev/maintenance.py sweep and the link check did by hand (full sweep of the reference sources, approval and
     # verification of procedures, check of the verified links). Public pages only; no AI.

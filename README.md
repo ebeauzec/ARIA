@@ -1,6 +1,6 @@
 # ARIA — Active IQ Risk Intelligence Advisor
 
-[![Version](https://img.shields.io/badge/version-5.6.444-0066cc)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-5.6.445-0066cc)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Proprietary-red)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.8+-3776AB?logo=python&logoColor=white)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)]()
@@ -339,6 +339,10 @@ In a single sync, the tool harvests your complete fleet telemetry from the Activ
 **Goal:** Use the telemetry Active IQ exposes for ONTAP, E-Series and StorageGRID that older tooling ignored.
 
 **Workflow:** open **Action Planner → Platform Insights** for power and heat (projected vs actual), drive inventory with firmware currency and end-of-support, ONTAP upgrade history, hardware expansion limits, E-Series NVSRAM, ARP/AI and timezone file currency, ONTAP FC adapters (WWNN), Cloud Insights hosts and tenants, and Active IQ's own talking points. Each also appears in the relevant deliverables.
+
+### Direct Collection (Pure Storage and NetApp systems)
+
+Settings has a **Direct collection** pane for reading systems through their own management APIs, beside what Active IQ reports: Pure Storage FlashArray and FlashBlade, and NetApp ONTAP, E-Series and StorageGRID. It is off until a system is added, read-only, administrators only, and works where there is no Active IQ and no internet. Systems are added one by one or from a CSV (addresses, customers and sites only; secrets never travel in a file), with a read-only credential per customer or site, and each system's certificate can be verified, pinned or left unchecked. The table says per system when it was last read and, if not, why. It fills what Active IQ does not report (per-SVM security settings, encryption state, SnapMirror detail, volume-level space, E-Series and StorageGRID capacity and health, performance) and confirms findings on the system itself. See `docs/DIRECT_COLLECTION.md`.
 
 ### Word Reports for Any View
 

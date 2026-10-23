@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.444";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.445";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.445",
+    date: "2026-10-23",
+    title: "Direct collection",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "New Settings pane, Direct collection: read Pure Storage FlashArray and FlashBlade and NetApp ONTAP, E-Series and StorageGRID systems through their own APIs, read-only, off until a system is added.",
+          "Systems added one by one or from a CSV, credentials kept on the server, certificate verify, pin or skip, scheduled and on-demand collection for large numbers of systems.",
+          "Six reports from the collected data (summary, handover, risk and remediation, capacity, security, data protection), in each platform's own terms.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.444",
     date: "2026-10-22",

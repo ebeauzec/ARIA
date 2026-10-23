@@ -1,8 +1,8 @@
 {
-  "version": "5.6.444",
+  "version": "5.6.445",
   "major": 5,
   "minor": 6,
-  "patch": 444,
-  "date": "2026-10-22",
-  "notes": "6 procedures for findings without one"
+  "patch": 445,
+  "date": "2026-10-23",
+  "notes": "Direct collection of Pure Storage and NetApp systems"
 }

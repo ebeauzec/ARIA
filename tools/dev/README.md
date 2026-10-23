@@ -15,6 +15,8 @@ contain no customer names, tokens or machine paths: customers are command-line a
 | `wordlint.py` | The layout rules for a .docx: titles left as plain capitals, labels that are not a table, leaked markup, chapter numbers out of sequence or unnumbered, a skipped heading level, an empty chapter, headings that are sentences, double spaces, plural after 1, long keep-with-next runs. `python tools/dev/wordlint.py <folder>`. |
 | `patchlib.py` | `edit()` / `replace_once()` for patch scripts: keeps each file's line endings, fails if an anchor is not found exactly once. |
 | `coverage.py` | `summary`, `engine`, `example ID`, `record`: how much of the fleet has a procedure for its own system (needs Playwright and the harvested fleet). |
+| `baseline.py` | Capture every deliverable and planner section from the demo data (`capture <tag>`), then `compare <tag>` after a change: any document that differs is listed with the first changed lines. Used to prove a change leaves existing output as it was. |
+| `direct_sim.py` | Simulated Pure FlashArray and FlashBlade, ONTAP, StorageGRID and E-Series systems (with injectable faults) for testing direct collection without hardware. |
 | `docscan.py` | Generate the deliverables for one customer and scan them for product-name mentions, unrenamed model codes and template leaks (needs Playwright). |
 | `devlib.py` | Shared: start/stop the test server on port 8091 by PID, open the fleet in a browser. |
 
