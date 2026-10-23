@@ -281,6 +281,17 @@ _upkeep = None                # tools/upkeep.py Scheduler: the weekly upkeep job
 _harvest_scheduler = None  # Set during server startup -- see HarvestScheduler
 _direct = None             # tools/direct_api.py Context: direct collection from Pure Storage and NetApp systems; created on first use, nothing runs until a source is configured
 _direct_scheduler = None
+# Dark site mode (tools/dark_site.py): while it is on, no connection leaves the local network. Read from dark_site.json in the data folder; off unless switched on.
+try:
+    _dt = str(SCRIPT_DIR / 'tools')
+    if _dt not in sys.path:
+        sys.path.insert(0, _dt)
+    import dark_site as _dark_site
+    _dark_site.install(DATA_ROOT)
+    if _dark_site.enabled():
+        print('  [DARK SITE] mode is on: connections outside the local network are blocked', flush=True)
+except Exception as _e:
+    print('  [DARK SITE] not available: ' + repr(_e)[:120], flush=True)
 # Guards concurrent read-modify-write access to BULLETINS_PATH — scanners 1-4
 # (CISA KEV, PSIRT, NVD, EPSS) all upsert into the same security_bulletins.json
 # and now run concurrently via a thread pool, so each must hold this lock for
@@ -9958,7 +9969,7 @@ def handle_enrich_request(params, db):
 # The dashboard server listens on 127.0.0.1, but a web page open in the user's browser can still send requests to it. These checks keep
 # other sites (cross-origin requests, DNS rebinding) away from the API and from files such as aiq_config.json (refresh tokens) and the cache.
 _LOCAL_HOSTS = ('127.0.0.1', 'localhost', '[::1]')
-_STATIC_FILES = ('/index.html', '/index_src.html', '/app.js', '/styles.css', '/chart.js', '/pptxgen.bundle.js', '/decks.js', '/direct.js', '/direct_docs.js', '/direct_view.js', '/version.json', '/favicon.ico')
+_STATIC_FILES = ('/index.html', '/index_src.html', '/app.js', '/styles.css', '/chart.js', '/pptxgen.bundle.js', '/decks.js', '/direct.js', '/direct_docs.js', '/direct_adapter.js', '/direct_view.js', '/version.json', '/favicon.ico')
 
 _ALLOWED_HOSTS = {h.strip().lower() for h in (os.environ.get("ARIA_ALLOWED_HOSTS") or "").split(",") if h.strip()}
 

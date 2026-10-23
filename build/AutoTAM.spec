@@ -38,6 +38,8 @@ web_datas = [
     (os.path.join(SPECPATH, '..', 'decks.js'), '.'),
     (os.path.join(SPECPATH, '..', 'direct.js'), '.'),
     (os.path.join(SPECPATH, '..', 'direct_docs.js'), '.'),
+    (os.path.join(SPECPATH, '..', 'direct_adapter.js'), '.'),
+    (os.path.join(SPECPATH, '..', 'direct_view.js'), '.'),
     (os.path.join(SPECPATH, '..', 'version.json'), '.'),
     # Every Active IQ endpoint and query (edit by hand; a copy next to the exe overrides this one)
     (os.path.join(SPECPATH, '..', 'api_queries.json'), '.'),

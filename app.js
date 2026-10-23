@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.456";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.457";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.457",
+    date: "2026-10-23",
+    title: "Dark site mode",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Dark site mode switch in Settings, and reports and screens built from directly read systems when Active IQ is not available.",
+          "Content checks and layout clean-up.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.456",
     date: "2026-10-23",
@@ -14043,7 +14059,7 @@ function loadConfig(restoreSystemsFromCache = true) {
         // Re-run enrichment on load: fills any fields missing since last schema version
         // and normalises any raw API data that was stored without full enrichment.
         // demo systems are only ever shown in demo mode: a cache left over from demo mode never reaches live data
-        state.systems = parsed.filter(s => state.mockMode || !s._demo).map(s => enrichSystemTelemetry(s));
+        state.systems = parsed.filter(s => !s._direct && (state.mockMode || !s._demo)).map(s => enrichSystemTelemetry(s));
         try { applyStorageGridRisks(state.systems); } catch (_e) { console.warn('[SG] risk injection failed', _e); }
       } else if (state.mockMode) {
         state.systems = MOCK_SYSTEMS.map(s => enrichSystemTelemetry(s));
@@ -14121,7 +14137,7 @@ function saveSystems() {
   // ~5 MB localStorage quota, strip bulky nested arrays (risks, cases, etc.)
   // and retry.  Essential identity/status fields are always preserved so the
   // overview table renders correctly from cache on the next page load.
-  const full = JSON.stringify(state.systems);
+  const full = JSON.stringify(state.systems.filter(s => !s._direct));   // records built from direct reads are rebuilt each time, never cached with Active IQ's
   try {
     localStorage.setItem("aiq_systems_db", full);
   } catch (_quotaErr) {
@@ -14862,8 +14878,10 @@ function _sgGridNameOf(s) {
 function _unitOf(s) {
   let u = _unitMemo.get(s); if (u) return u;
   const fam = _platformFamily(s), base = (s.accountId || '') + '|' + (s.customerName || '') + '|';
-  if (fam === 'storagegrid') { const gn = _sgGridNameOf(s); u = gn ? { kind: 'grid', name: gn, key: base + 'grid:' + gn } : { kind: 'node', name: s.systemName || s.serialNumber, key: base + 'node:' + s.serialNumber }; }
+  if (fam === 'storagegrid' && s._direct) u = { kind: 'grid', name: s.clusterName || s.systemName, key: base + 'grid:' + (s.clusterName || s.systemName) };   // a grid read directly is its own grid
+  else if (fam === 'storagegrid') { const gn = _sgGridNameOf(s); u = gn ? { kind: 'grid', name: gn, key: base + 'grid:' + gn } : { kind: 'node', name: s.systemName || s.serialNumber, key: base + 'node:' + s.serialNumber }; }
   else if (fam === 'eseries') u = { kind: 'array', name: s.systemName || s.serialNumber, key: base + 'array:' + s.serialNumber };
+  else if (fam === 'pure') u = { kind: 'purearray', name: s.systemName || s.serialNumber, key: base + 'purearray:' + s.serialNumber };   // a Pure Storage array read directly
   else if (s.clusterName && s.clusterName !== s.serialNumber) u = { kind: 'cluster', name: s.clusterName, key: base + 'cluster:' + s.clusterName };
   else u = { kind: 'cluster', name: s.systemName || s.serialNumber, key: base + 'cluster:~' + s.serialNumber };
   _unitMemo.set(s, u); return u;
@@ -14873,11 +14891,11 @@ const _kindOfKey = k => String(k || '').split('|')[2] ? String(k).split('|')[2].
 // "212 clusters", "3 grids", "40 systems" when the kinds are mixed (or unknown)
 function _uN(kinds, n) {
   const set = new Set((kinds || []).filter(Boolean)); const k = set.size === 1 ? [...set][0] : 'system';
-  const word = k === 'node' ? 'StorageGRID node' : k;
+  const word = k === 'node' ? 'StorageGRID node' : k === 'purearray' ? 'array' : k;
   return `${n} ${word}${n !== 1 ? 's' : ''}`;
 }
-const _UNIT_BADGE = { grid: 'StorageGRID', array: 'E-Series', node: 'StorageGRID node' };
-const _UNIT_WORD = { cluster: 'Cluster', grid: 'Grid', array: 'Array', node: 'StorageGRID node' };
+const _UNIT_BADGE = { grid: 'StorageGRID', array: 'E-Series', node: 'StorageGRID node', purearray: 'Pure Storage' };
+const _UNIT_WORD = { cluster: 'Cluster', grid: 'Grid', array: 'Array', node: 'StorageGRID node', purearray: 'Array' };
 // Capacity, everywhere: the figures are held in TB; from 1,000 TB up they are shown in PB (TB divided by 1,000, so a number never changes meaning from one
 // screen to another), with thousands separators. d = decimals when shown in TB (PB always shows two). _fmtCapBoth gives both for a headline figure.
 function _fmtCap(tb, d) {
@@ -14994,7 +15012,7 @@ function updateOverviewKpis() {
   const expiringContracts = clusters.filter(c => c.contracts.daysRemaining != null && c.contracts.daysRemaining <= 90).length;
 
   document.getElementById("kpiTotalSystems").innerText = totalClusters;
-  const _sub = document.querySelector('#kpiCardAll .card-subtitle'); if (_sub) { const kc = {}; clusters.forEach(c => { kc[c.kind] = (kc[c.kind] || 0) + 1; }); const parts = [['cluster', 'cluster'], ['grid', 'grid'], ['array', 'array'], ['node', 'StorageGRID node']].filter(([k]) => kc[k]).map(([k, w]) => `${kc[k]} ${w}${kc[k] !== 1 ? 's' : ''}`); _sub.textContent = parts.length > 1 || totalNodes !== totalClusters ? `${parts.join(' · ')} · ${totalNodes} nodes` : 'Active monitored assets'; }
+  const _sub = document.querySelector('#kpiCardAll .card-subtitle'); if (_sub) { const kc = {}; clusters.forEach(c => { kc[c.kind] = (kc[c.kind] || 0) + 1; }); const parts = [['cluster', 'cluster'], ['grid', 'grid'], ['array', 'array'], ['purearray', 'Pure Storage array'], ['node', 'StorageGRID node']].filter(([k]) => kc[k]).map(([k, w]) => `${kc[k]} ${w}${kc[k] !== 1 ? 's' : ''}`); _sub.textContent = parts.length > 1 || totalNodes !== totalClusters ? `${parts.join(' · ')} · ${totalNodes} nodes` : 'Active monitored assets'; }
   document.getElementById("kpiCriticalRisks").innerText = criticalRisksCount;
   document.getElementById("kpiWarningRisks").innerText = warningRisksCount;
   document.getElementById("kpiContracts").innerText = expiringContracts;
@@ -22635,6 +22653,7 @@ function computeCapacityRAG(sys) {
 // are matched by _isPlatformStorageGRID first.
 function _platformFamily(s) {
   if (!s) return 'ontap';
+  if (s._direct && /^flash/i.test(String(s.directProduct || ''))) return 'pure';   // a Pure Storage array read directly (direct_adapter.js)
   if (s.controllerModel && /e-series/i.test(String(s.platformType || '')) && (s.santricityVersion || s.eseriesCapacity)) return 'eseries';   // appliance node Active IQ files as E-Series
   if (_isPlatformStorageGRID(s)) return 'storagegrid';
   const p = String(s.platform || '').trim();
@@ -23599,7 +23618,7 @@ function _advApplicability(sys, advId) {
   const fam = _platformFamily(sys);
   return { applies: products.some(p => _advProductApplies(sys, fam, p)), products };
 }
-const _famLabel = f => f === 'storagegrid' ? 'StorageGRID node' : f === 'eseries' ? 'E-Series array' : 'controller';
+const _famLabel = f => f === 'storagegrid' ? 'StorageGRID node' : f === 'eseries' ? 'E-Series array' : f === 'pure' ? 'Pure Storage array' : 'controller';
 const _famProduct = f => f === 'storagegrid' ? 'StorageGRID' : f === 'eseries' ? 'SANtricity OS' : 'ONTAP';
 function _advShortProducts(products) {
   const t = [...new Set(products.map(p => String(p).replace(/^NetApp\s+/i, '').replace(/ - .*$/, '').trim()))];
@@ -24232,7 +24251,7 @@ function _dfEffectiveSystemCount(systems) { return getClusters(systems).length; 
 // "977 systems: 556 clusters, 16 grids, 321 arrays and 84 StorageGRID nodes (1,808 nodes in all)"
 function _dfScopeCountText(systems) {
   const units = getClusters(systems), kc = {}; units.forEach(c => { kc[c.kind] = (kc[c.kind] || 0) + 1; });
-  const parts = [['cluster', 'cluster'], ['grid', 'grid'], ['array', 'array'], ['node', 'StorageGRID node']].filter(([k]) => kc[k]).map(([k, w]) => `${kc[k]} ${w}${kc[k] !== 1 ? 's' : ''}`);
+  const parts = [['cluster', 'cluster'], ['grid', 'grid'], ['array', 'array'], ['purearray', 'Pure Storage array'], ['node', 'StorageGRID node']].filter(([k]) => kc[k]).map(([k, w]) => `${kc[k]} ${w}${kc[k] !== 1 ? 's' : ''}`);
   const nodes = (systems || []).length;
   if (parts.length === 1 && nodes === units.length) return parts[0];
   return `${units.length} system${units.length !== 1 ? 's' : ''}` + (parts.length ? ` (${parts.join(', ')})` : '') + (nodes !== units.length ? `, ${nodes} nodes in all` : '');
@@ -25433,7 +25452,7 @@ function enrichSystemTelemetry(s) {
 
   // NetApp HCI storage nodes run Element OS (SolidFire), not ONTAP -- see
   // _platformFamily()'s own comment for the storage-node-vs-compute-node detection.
-  const isElement = _platformFamily(s) === 'element';
+  const isElement = _platformFamily(s) === 'element' || _platformFamily(s) === 'pure';
 
   // Unknown platform — treat as generic ONTAP (AFF-equivalent) so dashboard remains functional
   const isKnownPlatform = isAFF || isASA || isFAS || isCVO || isStorageGrid || isEseries || isASAr2 || isAFX;
@@ -25444,7 +25463,7 @@ function enrichSystemTelemetry(s) {
   // when _source was lost due to localStorage quota overflow or schema migration.
   // Demo-dataset systems (see applyDemoDataset) carry the same identity/contract
   // markers as live ones but are curated mock scenarios: keep them on the mock path.
-  const isLiveData = !s._demo && (s._source === 'graphql'
+  const isLiveData = !s._demo && (s._source === 'graphql' || s._source === 'direct'
     || !!(s.contractEndDate && s.contractEndDate !== 'N/A')
     || !!(s.customerId)
     || !!(s.latestAsupDate)
@@ -26708,6 +26727,8 @@ function enrichSystemTelemetry(s) {
   return {
     _source:           s._source || (isLiveData ? 'graphql' : undefined),
     _demo:             s._demo ? true : undefined,
+    _direct:           s._direct ? true : undefined,   // built from a direct read (direct_adapter.js)
+    directProduct:     s._direct ? s.directProduct : undefined, directKey: s._direct ? s.directKey : undefined, directVia: s._direct ? s.directVia : undefined, directRead: s._direct ? s.directRead : undefined,
     // Which configured Active IQ account this system's harvest came from (see
     // _do_full_harvest's per-item tagging). MUST be carried through here --
     // this function rebuilds an explicit new object rather than spreading
@@ -32765,6 +32786,7 @@ function compileSustainabilityReport(targetSystems, allRisks, expiringContracts,
     const sc = e.scored ? Math.round(e.score / e.scored) : null, tr = e.scored ? Math.round(e.trend / e.scored * 10) / 10 : 0;
     perSystemLines += `    ${(e.name + (e.nodes > 1 ? ` (${e.nodes} nodes)` : '')).padEnd(27)} ${sc != null ? sc.toString().padEnd(6) : 'N/A'.padEnd(6)} ${((tr > 0 ? '+' + tr : tr) + '%').padEnd(6)} ${e.drRatio.toString().padEnd(8)} ${(Math.round(e.saved * 10) / 10).toString().padEnd(8)}\n`;
   });
+  if (targetSystems.some(s => s._direct) && ![..._psu.values()].some(e => e.scored)) perSystemLines = '';   // systems read directly carry no Active IQ score: say so once instead of a row of N/A for each
 
   // When NO system in scope has a per-system score, this used to default to
   // a literal 0 -- "Overall Sustainability Score: 0/100" reads as a real,
@@ -50246,6 +50268,7 @@ function _dfNodeStrip(systems) {
       e.badge = 'StorageGRID node'; e.unverified = unlisted.has(s); // only unverifiable when its grid has a roster that omits it
     } else if (fam === 'eseries') { e.badge = 'E-Series'; if (e.group && !/^(E-Series|StorageGRID)/.test(e.group)) e.group = 'E-Series array: ' + e.group; }   // an array is not a cluster
     else if (fam === 'element') e.badge = 'Element OS';
+    else if (fam === 'pure') { e.badge = s.directProduct || 'Pure Storage'; e.pure = true; e.group = 'Pure Storage: ' + (s.customerName || 'arrays'); e.order = '\uffff\uffff' + e.group + '\u0001'; }
     out.push(e);
   });
   return out;
@@ -50343,6 +50366,7 @@ function renderNodeVisualLayout(selectedSystems, sys) {
     const _cn = [...new Set((selectedSystems || []).map(s => s.customerName || s.customer).filter(Boolean))];
     _pureArrays = (window.DirectFleet && DirectFleet.loaded ? DirectFleet.forCustomers(_cn) : []).filter(s => /^Flash(Array|Blade)$/.test((s.facts.identity || {}).product || ''));
   } catch (e) { _pureArrays = []; }
+  if (typeof DirectAdapter !== 'undefined' && DirectAdapter.active()) _pureArrays = [];   // already shown as records in the strip
   if (_shown.length > 1 || _hidden.length || _pureArrays.length) {
     tabsHtml = `<div class="node-tabs-row" style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin-bottom: ${_hidden.length ? 6 : 16}px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">`;
     // cluster members are always grouped together: one box per cluster (or StorageGRID grid), nodes sorted by name inside it
@@ -50350,11 +50374,14 @@ function renderNodeVisualLayout(selectedSystems, sys) {
     _shown.slice().sort((x, y) => (x.order < y.order ? -1 : x.order > y.order ? 1 : 0) || String(x.label).localeCompare(String(y.label), undefined, { numeric: true }))
       .forEach(e => { if (!_groups.has(e.group)) _groups.set(e.group, []); _groups.get(e.group).push(e); });
     [..._groups.entries()].forEach(([gName, gNodes]) => {
-    tabsHtml += `<div style="border:2px solid rgba(0,229,255,0.4);border-radius:var(--radius-sm);padding:6px 8px;background:rgba(0,229,255,0.04);"><div style="font-size:0.62rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:5px;">${gName} <span style="font-weight:500;">(${gNodes.length} node${gNodes.length !== 1 ? 's' : ''})</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;">`;
+    const _gp = gNodes.length && gNodes[0].pure;
+    tabsHtml += `<div style="border:2px solid ${_gp ? 'rgba(249,115,22,0.6)' : 'rgba(0,229,255,0.4)'};border-radius:var(--radius-sm);padding:6px 8px;background:${_gp ? 'rgba(249,115,22,0.06)' : 'rgba(0,229,255,0.04)'};"><div style="font-size:0.62rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:${_gp ? '#fb923c' : 'var(--text-muted)'};margin-bottom:5px;">${gName} <span style="font-weight:500;">(${gNodes.length} node${gNodes.length !== 1 ? 's' : ''})</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;">`;
     gNodes.forEach(e => {
       const s = e.s;
       const isActive = s.serialNumber === sys.serialNumber;
-      const btnStyle = isActive
+      const btnStyle = e.pure
+        ? (isActive ? "background: #f97316; color: #0b0f19; border-color: #f97316; font-weight: 600; box-shadow: 0 0 8px rgba(249,115,22,0.35);" : "background: rgba(249,115,22,0.15); color: #fdba74; border-color: rgba(249,115,22,0.6);")
+        : isActive
         ? "background: var(--accent-cyan); color: #0b0f19; border-color: var(--accent-cyan); font-weight: 600; box-shadow: 0 0 8px rgba(0, 229, 255, 0.35);"
         : "background: var(--wa-40); color: var(--text-secondary); border-color: var(--border-color);" + (e.unverified ? " border-style: dashed;" : "");
       tabsHtml += `
@@ -52494,7 +52521,7 @@ window.addEventListener('load', () => {
       const r = orig.apply(this, arguments);
       try {
         const old = document.getElementById('dvPure_' + kind); if (old) old.remove();
-        if (window.DirectFleet && DirectFleet.loaded && (!scopeVar || state[scopeVar] === 'ALL' || state[scopeVar] == null)) {
+        if (window.DirectFleet && DirectFleet.loaded && !(window.DirectAdapter && DirectAdapter.active()) && (!scopeVar || state[scopeVar] === 'ALL' || state[scopeVar] == null)) {
           const names = [...new Set(getFilteredSystems().map(s => s.customerName || s.customer).filter(Boolean))];
           DirectFleet.mountCard(tabId, kind, names);
         }

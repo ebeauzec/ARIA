@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.457 (2026-10-23)
+
+### Added
+- Dark site mode switch in Settings, and reports and screens built from directly read systems when Active IQ is not available.
+- Content checks and layout clean-up.
+
 ## 5.6.456 (2026-10-23)
 
 ### Fixed

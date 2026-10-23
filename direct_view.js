@@ -34,8 +34,10 @@
         const [f, s] = await Promise.all([fetchJson('/api/direct/fleet'), fetchJson('/api/direct/status')]);
         FLEET.systems = f && Array.isArray(f.systems) ? f.systems : [];
         FLEET.sources = s && Array.isArray(s.sources) ? s.sources : [];
+        FLEET.dark = !!(s && s.dark_site && s.dark_site.enabled);   // dark site mode: the direct reads stand in for Active IQ
       } catch (e) { FLEET.systems = []; FLEET.sources = []; }
       FLEET.loaded = true; FLEET.at = Date.now();
+      try { if (window.DirectAdapter && DirectAdapter.merge() && typeof refreshUIState === 'function') refreshUIState(); } catch (e) { /* direct-only mode is optional */ }   // no Active IQ system: the direct reads stand in for them
       const nav = document.getElementById('navDirect');   // the page exists only once something has been configured or read
       if (nav) { const any = FLEET.systems.length || FLEET.sources.length; nav.style.display = any ? '' : 'none'; if (!any && nav.classList.contains('active') && window.switchTab) switchTab('overview'); }
       return FLEET;
@@ -88,7 +90,7 @@
   }
   // Opens the Systems Direct page with one system's detail showing (used by the Technical Audit node strip).
   function openSystem(name, customer) { V.vendor = ''; V.customer = ''; V.open = name + '|' + customer; if (window.switchTab) switchTab('direct'); }
-  window.DirectFleet = { mountCard, openSystem, get systems() { return FLEET.systems; }, get sources() { return FLEET.sources; }, get loaded() { return FLEET.loaded; }, load, ensure, forCustomers };
+  window.DirectFleet = { mountCard, openSystem, get systems() { return FLEET.systems; }, get sources() { return FLEET.sources; }, get loaded() { return FLEET.loaded; }, get dark() { return !!FLEET.dark; }, load, ensure, forCustomers };
 
   // ── the page ──────────────────────────────────────────────────────────────────────────────────────────────
   const rel = v => { const m = String(v || '').match(/9\.\d+(?:\.\d+)?(?:P\d+)?/); return m ? m[0] : String(v || ''); };

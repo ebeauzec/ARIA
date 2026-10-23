@@ -83,6 +83,12 @@ In the program: the Systems Direct tab (hidden until a source or result exists) 
 per cluster (both agree, releases differ, Active IQ only, direct only). The appendices in the Word reports are added only when a customer has direct data.
 Demo mode carries a simulated estate (`reference/demo/direct_demo.json`, built by `tools/dev/build_demo_direct.py`).
 
+## Dark site mode and direct-only mode
+
+**Dark site mode** (Settings > Direct collection, top card; `tools/dark_site.py`, setting kept in `dark_site.json` in the data folder). While on, no connection leaves the local network: the guard sits on the socket, so the Active IQ harvest, token refresh, the reference updater, Pure1 and the vulnerability feed are all refused, whatever asked. Loopback, private and link-local addresses stay open; a system on a public address must be listed in the card. DNS look-ups are not blocked (only connections are).
+
+**Direct-only mode** (`direct_adapter.js`). When Active IQ has no system of its own (never connected, or dark site mode), each system read directly becomes the same kind of record Active IQ systems are (one per ONTAP node, one per E-Series array, StorageGRID grid or Pure Storage array), so the Overview, every tab, the documents and the decks run on direct data. The records are marked `_direct` and `_source: 'direct'` (the Active IQ code then makes up no placeholder values), carry the findings as risks, are never saved with the Active IQ cache and are rebuilt whenever the direct reads change. With any Active IQ system present (and dark site mode off) nothing is added, so the existing behaviour is unchanged. Not available from a direct read, and left empty ("N/A") rather than estimated: support contract of a NetApp system, peer comparison and Active IQ's own risk catalogue and scores. The advisories and end-of-life checks come from the shipped libraries. Not yet done: a mixed estate (Active IQ for some customers and direct reads for others).
+
 ## Scale
 
 Dozens to hundreds of systems: collection is parallel but bounded (`systems at once`, `per site`), every system has its own time budget, a dead or slow system never holds

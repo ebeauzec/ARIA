@@ -158,9 +158,19 @@ def handle(ctx, method, route, query, body):
     route = route.rstrip("/")
     body = body if isinstance(body, dict) else {}
     try:
+        if route == "/api/direct/dark-site":      # no connection leaves the local network (tools/dark_site.py)
+            import dark_site as ds
+            if method == "POST":
+                ds.configure(body.get("enabled") if "enabled" in body else None, body.get("allow") if isinstance(body.get("allow"), list) else None)
+            return 200, dict(ds.settings(), ok=True)
         if method == "GET" and route == "/api/direct/status":
             rows = [_status_row(r) for r in st.status()]
-            return 200, {"ok": True, "settings": ctx.settings(), "running": dict(ctx.run), "sources": rows, "credentials": st.credential_names(), "runs": st.last_runs(5),
+            try:
+                import dark_site as ds
+                dark = ds.settings()
+            except Exception:
+                dark = {"enabled": False, "allow": []}
+            return 200, {"ok": True, "dark_site": dark, "settings": ctx.settings(), "running": dict(ctx.run), "sources": rows, "credentials": st.credential_names(), "runs": st.last_runs(5),
                          "counts": {"sources": len(rows), "reached": sum(1 for r in rows if r.get("ok")), "failed": sum(1 for r in rows if r.get("ok") == 0), "never": sum(1 for r in rows if r.get("ok") is None)}}
         if method == "GET" and route == "/api/direct/sources":
             return 200, {"ok": True, "sources": [_src_public(s) for s in st.sources()]}

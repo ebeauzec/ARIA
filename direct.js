@@ -74,6 +74,7 @@
       btn('Import CSV…', () => document.getElementById('directCsv').click(), 'secondary'), btn('Export CSV', exportCsv, 'secondary')
     ]));
     const inp = el('input', { type: 'file', id: 'directCsv', accept: '.csv,text/csv', style: 'display:none', onchange: ev => importCsv(ev.target) }); r.appendChild(inp);
+    r.appendChild(darkBox(s.dark_site));
     r.appendChild(settingsBox(s.settings));
     if (state.edit) r.appendChild(sourceForm(state.edit));
     r.appendChild(sourcesTable(rows));
@@ -142,6 +143,24 @@
   }
   function stat(label, n, color) { return el('div', { class: 'card', style: 'padding:10px 20px;text-align:center;min-width:110px;' }, [el('div', { style: 'font-size:1.3rem;font-weight:700;' + (color ? 'color:' + color : ''), text: String(n == null ? 0 : n) }), el('div', { style: 'font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;font-weight:700;', text: label })]); }
 
+  // Dark site mode: no connection leaves the local network. Active IQ, Pure1 and every web feed stop; systems read directly (on the local network) carry the reports.
+  function darkBox(d) {
+    d = d || { enabled: false, allow: [] };
+    const icon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--status-warning)" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    const allow = el('textarea', { id: 'dcDarkAllow', rows: '2', placeholder: 'Addresses or names outside the local network that may still be reached, one per line (normally none)', style: 'width:100%;max-width:520px;font-size:0.78rem;' });
+    allow.value = (d.allow || []).join('\n');
+    return card(icon, 'Dark site mode', 'For sites with no internet. While on, AutoTAM makes no connection outside the local network: no Active IQ, no Pure1, no reference updates. Reports and screens are built from the systems read directly.', [
+      el('div', { style: 'display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;' }, [
+        el('label', { style: 'font-size:0.82rem;display:flex;gap:8px;align-items:center;font-weight:600;' }, [el('input', { type: 'checkbox', id: 'dcDark', checked: !!d.enabled }), 'Dark site mode']),
+        allow, btn('Save', saveDark)]),
+      d.enabled ? el('div', { style: 'margin-top:10px;font-size:0.76rem;color:var(--status-warning);', text: 'On: connections to addresses outside the local network are refused. Systems on public addresses must be listed above.' }) : '']);
+  }
+  async function saveDark() {
+    const on = document.getElementById('dcDark').checked, allow = document.getElementById('dcDarkAllow').value.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean);
+    await call('POST', '/dark-site', { enabled: on, allow });
+    if (window.DirectFleet) DirectFleet.load(true);
+    load();
+  }
   function settingsBox(st) {
     const mk = (id, label, val, w) => el('label', { style: lab }, [label, el('input', { id, type: 'number', min: '1', value: val, style: 'width:' + (w || 70) + 'px;' })]);
     return card(ICON.clock, 'Schedule and limits', 'How often the systems are read automatically, and how many at a time', [
