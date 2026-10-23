@@ -54,12 +54,29 @@ def collect(source, credential, connect_timeout=8, read_timeout=45, deadline=240
         if err and "metric-query" not in errs:
             errs["metric-query"] = err
     raw["metrics"] = metrics
+    extra_raw, extra_missing = {}, []
+    if endpoints is None:
+        try:
+            import direct_extra as dx
+            extra_raw, extra_missing = dx.collect_grid(c)
+        except Exception:
+            extra_raw = {}
     c.close()
     if len(errs) >= len(ENDPOINTS) and not any(raw.get(k) for k in ("health", "alerts")):
         out["error"] = next(iter(errs.values()))
         out["duration_ms"] = int((time.time() - started) * 1000)
         return out
     payload = normalise(raw, source)
+    if extra_raw:
+        try:
+            import direct_extra as dx
+            ex, more = dx.normalise_grid(extra_raw)
+            if ex:
+                payload["extra"] = ex
+            payload["findings"] = payload["findings"] + more
+            payload["extra_missing"] = extra_missing
+        except Exception:
+            pass
     payload["endpoint_errors"] = {k: {"kind": v["kind"], "detail": v["detail"]} for k, v in errs.items()}
     out.update(ok=True, partial=bool(errs), payload=payload, duration_ms=int((time.time() - started) * 1000))
     return out

@@ -1254,6 +1254,10 @@ input:checked + .slider:before {
   margin-top: 1px;
 }
 
+/* Direct collection pane: fields sized for a form row, not full width */
+#directRoot .form-input { width: auto; padding: 8px 12px; font-size: 0.82rem; border-radius: var(--radius-sm); }
+#directRoot textarea.form-input { width: 100%; }
+
 /* Token toggle link */
 .settings-toggle-link {
   font-size: 0.67rem;

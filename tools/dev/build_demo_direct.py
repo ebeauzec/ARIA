@@ -37,6 +37,87 @@ NOW_MS = int(datetime.now(timezone.utc).timestamp() * 1000)
 DAY = 86400000
 EXAMPLE = "example.com"
 
+
+# ── the further facts (tools/direct_extra.py) ───────────────────────────────────────────────────────────────────────────
+def pure_extra_raw(p, seed, payload):
+    """What an array of this profile would answer on the optional endpoints. Older releases answer less, so their reports have fewer sections."""
+    name, kind, cust, site, model, rel, cap, used_pct, growth, via, f = p
+    r = random.Random(seed * 7)
+    old = bool(f.get("old_api") or f.get("old_release"))
+    fa = kind == "fa"
+    raw = {}
+    if not old:
+        raw["support"] = [{"phone_home_enabled": not f.get("no_phone_home", r.random() < .12), "remote_assist_active": r.random() < .1, "proxy": ""}]
+        syslog = r.random() < .65
+        raw["syslog"] = [{"name": "syslog0", "uri": "tcp://logs.%s:514" % EXAMPLE}] if syslog else []
+        raw["smtp"] = [{"name": "smtp", "relay_host": "mail." + EXAMPLE}] if r.random() < .6 else []
+        raw["alert_watchers"] = [{"name": "storage-ops-team", "enabled": True, "minimum_notification_severity": "warning"}] if r.random() < .75 else []
+        raw["snmp"] = [{"name": "nms", "host": "nms." + EXAMPLE, "version": "v3"}] if r.random() < .4 else []
+        raw["policies"] = [{"name": "snap-hourly", "enabled": True, "rules": [{"every": 3600000, "keep_for": 86400000 * 2}]}, {"name": "snap-daily", "enabled": r.random() < .9, "rules": [{"every": 86400000, "keep_for": 86400000 * 14}]}] if r.random() < .8 else []
+        raw["admin_settings"] = [{"min_password_length": r.choice([8, 8, 12, 14]), "lockout_duration": r.choice([0, 900000, 1800000])}]
+        if fa:
+            raw["kmip"] = [{"name": "kmip0"}] if r.random() < .35 else []
+        if not f.get("no_repl"):
+            lag = r.choice([2500, 8000, 45000, 600000]) if r.random() > .15 else 7200000
+            if fa and f.get("pods"):
+                raw["replica_links"] = [{"local_pod": {"name": "pod-prod"}, "remote_pod": {"name": "pod-prod"}, "remotes": [{"name": name.replace("-01", "-02")}], "status": "replicating", "lag": {"msec": lag}}]
+            elif not fa:
+                raw["replica_links"] = [{"local_file_system": {"name": "fs-data"}, "remote": {"name": name.replace("-01", "-dr")}, "status": "replicating" if r.random() > .2 else "unhealthy", "lag": {"msec": lag}}]
+    # the array's own space history: growth by day with a little noise, ending at today's figure
+    capb, usedb = cap * 1024 ** 4, cap * 1024 ** 4 * used_pct / 100
+    hist = []
+    for d in range(90, -1, -1):
+        u = max(0.02 * usedb, usedb - growth * 1024 ** 4 * d / 30.0) * (1 + r.uniform(-.003, .003))
+        hist.append({"time": ts(d), "capacity": capb, "space": {"total_physical": int(u)}})
+    raw["space_history"] = hist
+    return raw
+
+
+def add_pure_extra(payload, p, seed):
+    import direct_extra as dx
+    fa = p[1] == "fa"
+    raw = pure_extra_raw(p, seed, payload)
+    ex, more = dx.normalise_pure(raw, fa, payload["capacity"])
+    if ex:
+        payload["extra"] = ex
+    payload["findings"] = payload["findings"] + more
+
+
+def ontap_extra_raw(cl, nodes, rng):
+    ver = nodes[0]["ver"] or "9.15.1"
+    prev = re.sub(r"9\.(\d+)", lambda m: "9." + str(max(5, int(m.group(1)) - 2)), ver)
+    raw = {"sw_history": [{"from_version": prev, "to_version": ver, "state": "successful", "start_time": "2026-0%d-1%dT01:00:00Z" % (rng.randint(1, 8), rng.randint(0, 9)), "end_time": "2026-04-02T04:10:00Z"}]}
+    pols = []
+    for i in range(rng.randint(2, 5)):
+        wide = rng.random() < .22
+        pols.append({"name": "pol%d" % i, "svm": {"name": "svm%d" % (i % 3)}, "rules": [{"index": 1, "clients": [{"match": "0.0.0.0/0" if wide else "192.0.2.%d/32" % (10 + i)}], "ro_rule": ["sys"], "rw_rule": ["any" if wide else "sys"], "superuser": ["none"]}]})
+    raw["export_policies"] = pols
+    raw["shelves"] = [{"name": "1.%d" % i, "model": rng.choice(["NS224", "DS224C", "DS460C"]), "state": "ok", "serial_number": "SH%03d%d" % (rng.randint(100, 999), i),
+                       "modules": [{"id": m, "state": "failed" if rng.random() < .04 else "ok", "firmware_version": rng.choice(["0270", "0280", "0240"])} for m in "AB"]} for i in range(rng.randint(1, 4))]
+    raw["switches"] = [{"name": "cs%d" % (i + 1), "model": rng.choice(["NX3232C", "BES-53248", "SN2100"]), "software_version": rng.choice(["Cisco NX-OS 9.3(5)", "EFOS 3.4.4.6", "Cumulus 5.4"]), "serial_number": "FOC%06d" % rng.randint(1, 999999), "discovered": True} for i in range(2)]
+    raw["ssh"] = {"ciphers": ["aes256-ctr", "aes192-ctr"] + (["aes128-cbc"] if rng.random() < .3 else []), "mac_algorithms": ["hmac-sha2-256"]}
+    raw["asup_messages"] = [{"index": 5, "destination": "https", "state": "transmission_failed" if rng.random() < .12 else "sent_successful", "generated_on": "2026-10-21T00:00:00Z"}, {"index": 4, "destination": "https", "state": "sent_successful", "generated_on": "2026-10-20T00:00:00Z"}]
+    return raw
+
+
+def add_ontap_extra(payload, cl, nodes, rng):
+    import direct_extra as dx
+    if rng.random() < .15:       # a read-only role that cannot see these endpoints, or an older release
+        return
+    ex, more = dx.normalise_ontap(ontap_extra_raw(cl, nodes, rng))
+    if ex:
+        payload["extra"] = ex
+    payload["findings"] = payload["findings"] + more
+
+
+def grid_extra(payload, rng):
+    import direct_extra as dx
+    ex, _m = dx.normalise_grid({"ilm_policies": [{"name": "Baseline 2 copies", "state": "active"}, {"name": "Proposed EC", "state": "proposed"}], "ilm_rules": [{"name": "r%d" % i} for i in range(rng.randint(2, 6))],
+                                "identity_source": {"type": rng.choice(["ldap", "ad", "ldap"]), "hostname": "dc.%s" % EXAMPLE}})
+    if ex:
+        payload["extra"] = ex
+
+
 # ── the Pure estate ─────────────────────────────────────────────────────────────────────────────────────────────────
 # name, kind (fa|fb), customer, site, model, release, capacity TB, used %, growth TB / month, via, faults
 PURE = [
@@ -160,6 +241,7 @@ def build_pure(libdir):
             payload.setdefault("endpoint_errors", {})
             if f.get("old_api") or f.get("old_release"):
                 payload["endpoint_errors"] = {"hardware": {"kind": "not-supported", "detail": "not in this Purity release"}}
+            add_pure_extra(payload, p, 10 + i)
             pl.enrich(payload, libdir)
             sid = next_id()
             direct_ids[name] = sid
@@ -186,7 +268,19 @@ def build_pure(libdir):
             for n_, sv, m_ in (([("capacity", "warning", f"Capacity is at {used_pct}%")] if f.get("capacity_warning") else []) + ([("hw", "critical", "Hardware component failed")] if f.get("bad_hw") or f.get("bad_blade") else []) +
                                ([("ha", "warning", "A pod mediator is not reachable")] if f.get("mediator_down") else []) + ([("misc", "info", "Phone-home connection renewed")] if f.get("alerts") and not (f.get("capacity_warning") or f.get("bad_hw") or f.get("bad_blade")) else [])):
                 alerts.append({"id": len(alerts) + 1, "severity": sv, "state": "open", "summary": m_, "component_name": "array", "created": ts(2), "context": {"id": aid, "name": name}})
-        payload = p1.normalise(arrays, alerts, hist, ["array_total_capacity", "array_total_used"])
+        import direct_extra as dx
+        contracts, longh = [], []
+        for p in mine:
+            r_ = random.Random(__import__("zlib").crc32(p[0].encode()))
+            days_left = r_.choice([-20, 35, 80, 200, 420, 700])
+            contracts.append({"resource": {"id": "id-" + p[0], "name": p[0]}, "start_date": ts(1095 - days_left), "end_date": ts(-days_left), "description": r_.choice(["Evergreen Gold", "Evergreen Silver", "Evergreen Forever"])})
+            for nm, val in (("array_total_capacity", p[6]), ("array_total_used", None)):
+                data = []
+                for d in range(90, -1, -1):
+                    u = p[6] * 1024 ** 4 * p[7] / 100 - p[8] * 1024 ** 4 * d / 30.0
+                    data.append([ts(d), p[6] * 1024 ** 4 if val else max(0.02 * p[6] * 1024 ** 4, u)])
+                longh.append({"name": nm, "resources": [{"id": "id-" + p[0], "name": p[0]}], "data": data})
+        payload = p1.normalise(arrays, alerts, hist, ["array_total_capacity", "array_total_used"], extra={"contracts": contracts, "long": longh, "now_ms": NOW_MS})
         pl.enrich(payload, libdir)
         sid = next_id()
         row = {"id": sid, "label": cred, "vendor": "pure1", "host": "api.pure1.purestorage.com", "port": 443, "customer": cust, "site": "Pure1 cloud", "credential": cred, "tls": "verify", "enabled": 1, "tags": "demo",
@@ -220,6 +314,8 @@ def ontap_raw(cl, nodes, seed, rng):
     sd = sim._ontap_data(seed)
     n = len(nodes)
     ver = nodes[0]["ver"] or "9.15.1"
+    if rng.random() < .2:     # the cluster was upgraded after Active IQ last reported its release
+        ver = re.sub(r"P(\d+)$", lambda m: "P" + str(int(m.group(1)) + 3), ver) if re.search(r"P\d+$", ver) else ver + "P2"
     full = "NetApp Release " + ver
     tpl = sd["/api/cluster/nodes"][0]
     node_rows = []
@@ -315,9 +411,11 @@ def build_netapp(fleet_rows, nid, libdir):
         if kind == "ontap":
             sd = ontap_raw(cl, nodes, 40 + idx, rng)
             payload = do.normalise(to_raw_ontap(sd))
+            add_ontap_extra(payload, cl, nodes, rng)
             row["api_version"] = payload["identity"].get("os_version") or ""
         elif kind == "storagegrid":
             payload = dg.normalise(sg_raw(cl, nodes, 40 + idx, rng), source={"label": cl, "host": host})
+            grid_extra(payload, rng)
             row["api_version"] = "v4"
         else:
             payload = ds.normalise(es_raw(cl, nodes, 40 + idx, rng))

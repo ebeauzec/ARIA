@@ -717,6 +717,93 @@ class DemoDataTests(unittest.TestCase):
         self.assertNotIn("BEGIN", blob)
 
 
+class ExtraFactsTests(unittest.TestCase):
+    """The optional facts (tools/direct_extra.py): present when the system answers, absent and silent when it does not, never a partial collection."""
+    def go(self, kind, seed=3, **fail):
+        import direct_pure as dp_, direct_ontap as do_, direct_storagegrid as dg_, direct_santricity as ds_
+        s = Sim(kind, seed=seed, fail=fail).start()
+        try:
+            src = {"host": "127.0.0.1", "port": s.port, "tls": "verify", "label": "g"}
+            mod, cred = {"fa": (dp_, {"api_token": s.token}), "fb": (dp_, {"api_token": s.token}), "ontap": (do_, {"username": s.user, "password": s.password}),
+                         "grid": (dg_, {"username": s.user, "password": s.password}), "eseries": (ds_, {"username": s.user, "password": s.password})}[kind]
+            r = mod.collect(src, cred, scheme="http", sleep=lambda x: None)
+            self.assertTrue(r["ok"], r["error"])
+            return r
+        finally:
+            s.stop()
+
+    def ids(self, r):
+        return {f["id"] for f in r["payload"]["findings"]}
+
+    def test_flasharray_extras(self):
+        r = self.go("fa")
+        p = r["payload"]
+        self.assertFalse(r["partial"])
+        ex = p["extra"]
+        self.assertEqual(ex["support"]["phone_home"], False)
+        self.assertEqual(ex["replica_links"][0]["lag_seconds"], 4.2)
+        self.assertEqual(ex["policies"][0]["retention"]["keep_for_s"], 604800)
+        self.assertGreaterEqual(len(ex["space_history"]), 25)
+        self.assertLess(ex["space_history"][0]["used_tb"], ex["space_history"][-1]["used_tb"])    # the array grew
+        self.assertTrue({"phone-home-off", "remote-assist-open", "syslog-none", "alert-recipients-none"} <= self.ids(r))
+
+    def test_flashblade_extras(self):
+        r = self.go("fb")
+        self.assertEqual(r["payload"]["extra"]["notify"]["syslog_servers"], ["tcp://192.0.2.9:514"])
+        self.assertIn("replica-link-state", self.ids(r))
+        self.assertNotIn("alert-recipients-none", self.ids(r))
+
+    def test_ontap_extras(self):
+        r = self.go("ontap")
+        ex = r["payload"]["extra"]
+        self.assertFalse(r["partial"])
+        self.assertEqual(ex["upgrade_history"][0]["to"], "9.15.1P7")
+        self.assertEqual(ex["export_policies"]["open_to_all"], [{"policy": "default", "svm": "svm0", "rule": 1}])
+        self.assertEqual(ex["shelves"][0]["modules_not_ok"], 1)
+        self.assertEqual(ex["switches"][0]["name"], "cs1")
+        self.assertEqual(ex["ssh"]["weak"], ["aes128-cbc"])
+        self.assertTrue({"nfs-export-open", "shelf-state", "ssh-weak-algorithms", "asup-not-delivered"} <= self.ids(r))
+        cmd = next(f for f in r["payload"]["findings"] if f["id"] == "nfs-export-open")["command"]
+        self.assertIn("export-policy rule show", cmd)
+
+    def test_grid_and_eseries_extras(self):
+        self.assertEqual(self.go("grid")["payload"]["extra"]["ilm"]["rules"], 2)
+        ex = self.go("eseries")["payload"]["extra"]
+        self.assertEqual(ex["controllers"][0]["nvsram"], "N2824-890834-D01")
+        self.assertEqual({(d["firmware"], d["count"]) for d in ex["drive_firmware"]}, {("NA01", 18), ("NA02", 6)})
+
+    def test_a_missing_extra_is_silent(self):
+        """An older release without these endpoints: still a complete read, just without the extra sections."""
+        miss = ["support", "syslog-servers", "smtp-servers", "alert-watchers", "snmp-managers", "policies", "pod-replica-links", "admins/settings", "kmip"]
+        r = self.go("fa", missing=miss)
+        self.assertFalse(r["partial"])
+        self.assertEqual(r["payload"]["endpoint_errors"], {})
+        self.assertNotIn("support", r["payload"].get("extra", {}))
+        self.assertNotIn("phone-home-off", self.ids(r))
+        o = self.go("ontap", missing=["/api/cluster/software/history", "/api/storage/shelves", "/api/security/ssh"])
+        self.assertFalse(o["partial"])
+        self.assertNotIn("shelves", o["payload"]["extra"])
+
+    def test_pure1_support_contract_and_history(self):
+        try:
+            from cryptography.hazmat.primitives.asymmetric import rsa
+            from cryptography.hazmat.primitives import serialization
+        except ImportError:
+            self.skipTest("cryptography not installed")
+        import direct_pure1 as p1
+        pem = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()).decode()
+        s = Sim("pure1", seed=4).start()
+        try:
+            r = p1.collect({"host": "127.0.0.1", "port": s.port, "tls": "verify"}, {"app_id": s.app_id, "private_key": pem}, scheme="http", sleep=lambda x: None, now_ms=1700000003600)
+            fa = r["payload"]["systems"][0]
+            self.assertEqual(fa["extra"]["support_contract"]["days_left"], 39)
+            self.assertTrue(any(f["id"] == "pure1-support-ending" for f in fa["findings"]))
+            self.assertGreaterEqual(len(fa["extra"]["space_history"]), 3)
+            self.assertNotIn("extra", r["payload"]["systems"][1])    # the blade has no contract or history in the simulator
+        finally:
+            s.stop()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.451 (2026-10-23)
+
+### Added
+- Further facts from direct collection appear in the reports and screens that suit them, only where a system gave them.
+- New Pure & Direct tab, shown once direct data exists.
+- Content checks and layout clean-up.
+
 ## 5.6.450 (2026-10-23)
 
 ### Added

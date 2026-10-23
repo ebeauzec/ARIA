@@ -85,6 +85,13 @@ def collect(source, credential, connect_timeout=8, read_timeout=30, deadline=180
         raw[ep] = data
         if err:
             errs[ep] = err
+    extra_raw, extra_missing = {}, []
+    if endpoints is None and "arrays" not in errs:    # the optional extras (support, notification set-up, replica links, space history); never an error
+        try:
+            import direct_extra as dx
+            extra_raw, extra_missing = dx.collect_pure(c, c.kind == "flasharray")
+        except Exception:
+            extra_raw = {}
     c.logout()
     c.close()
     if "arrays" in errs and not raw.get("arrays"):
@@ -92,6 +99,16 @@ def collect(source, credential, connect_timeout=8, read_timeout=30, deadline=180
         out["duration_ms"] = int((time.time() - started) * 1000)
         return out
     payload = normalise(raw, c.kind, c.version)
+    if extra_raw:
+        try:
+            import direct_extra as dx
+            ex, more = dx.normalise_pure(extra_raw, c.kind == "flasharray", payload["capacity"])
+            if ex:
+                payload["extra"] = ex
+            payload["findings"] = payload["findings"] + more
+            payload["extra_missing"] = extra_missing
+        except Exception:
+            pass
     payload["endpoint_errors"] = {k: {"kind": v["kind"], "detail": v["detail"]} for k, v in errs.items()}
     out.update(ok=True, partial=bool(errs), payload=payload, duration_ms=int((time.time() - started) * 1000))
     return out

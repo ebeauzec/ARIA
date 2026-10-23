@@ -56,7 +56,7 @@ def generate():
         with sync_playwright() as p:
             b = p.chromium.launch()
             ctx = b.new_context(viewport={'width': 1400, 'height': 1000})
-            ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s');localStorage.setItem('aiq_mock_mode','true')}catch(e){}" % devlib.version())
+            ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s');localStorage.setItem('aiq_mock_mode','true');localStorage.setItem('autotam_direct_demo','off')}catch(e){}" % devlib.version())
             pg = ctx.new_page()
             pg.goto(devlib.URL)
             pg.wait_for_function('window.state && state.systems && state.systems.length > 5', timeout=120000)

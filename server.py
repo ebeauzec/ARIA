@@ -9958,7 +9958,7 @@ def handle_enrich_request(params, db):
 # The dashboard server listens on 127.0.0.1, but a web page open in the user's browser can still send requests to it. These checks keep
 # other sites (cross-origin requests, DNS rebinding) away from the API and from files such as aiq_config.json (refresh tokens) and the cache.
 _LOCAL_HOSTS = ('127.0.0.1', 'localhost', '[::1]')
-_STATIC_FILES = ('/index.html', '/index_src.html', '/app.js', '/styles.css', '/chart.js', '/pptxgen.bundle.js', '/decks.js', '/direct.js', '/direct_docs.js', '/version.json', '/favicon.ico')
+_STATIC_FILES = ('/index.html', '/index_src.html', '/app.js', '/styles.css', '/chart.js', '/pptxgen.bundle.js', '/decks.js', '/direct.js', '/direct_docs.js', '/direct_view.js', '/version.json', '/favicon.ico')
 
 _ALLOWED_HOSTS = {h.strip().lower() for h in (os.environ.get("ARIA_ALLOWED_HOSTS") or "").split(",") if h.strip()}
 

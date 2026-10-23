@@ -82,7 +82,12 @@ def normalise(raw, now=None):
     inv = {"volumes": len(vols), "hosts": len(_listed(raw, "hosts")),
            "volumes_largest": [{"name": v.get("label") or v.get("name"), "tb": round(num(v.get("capacity")) / TB, 2)} for v in sorted(vols, key=lambda v: -num(v.get("capacity")))[:10]]}
     findings = derive_findings(cap, health)
-    return {"identity": ident, "capacity": cap, "health": health, "inventory": inv, "findings": findings,
+    try:
+        import direct_extra as dx
+        extra, _more = dx.normalise_eseries(raw)
+    except Exception:
+        extra = {}
+    return {"identity": ident, "capacity": cap, "health": health, "inventory": inv, "findings": findings, **({"extra": extra} if extra else {}),
             "summary": {"used_tb": cap["used_tb"], "capacity_tb": cap["total_tb"], "used_pct": cap["used_pct"], "failures": len(fails), "drives_not_optimal": len(bad_dr)},
             "collected": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
 

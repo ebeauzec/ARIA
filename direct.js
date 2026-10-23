@@ -22,6 +22,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function el(tag, attrs, kids) {
     const e = document.createElement(tag);
+    if (tag === 'select' || tag === 'textarea' || (tag === 'input' && !['checkbox', 'file', 'radio'].includes(attrs && attrs.type))) e.className = 'form-input';   // the same field style as the rest of Settings
     Object.entries(attrs || {}).forEach(([k, v]) => { if (k === 'text') e.textContent = v; else if (k === 'html') e.innerHTML = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v); });
     (kids || []).forEach(c => e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
     return e;
@@ -35,7 +36,14 @@
   }
   const root = () => document.getElementById('directRoot');
   const when = iso => { if (!iso) return 'never'; const d = new Date(iso); const m = Math.round((Date.now() - d.getTime()) / 60000); return m < 1 ? 'just now' : m < 90 ? m + ' min ago' : m < 2880 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
-  const btn = (text, fn, cls, title) => el('button', { class: 'action-btn' + (cls ? ' ' + cls : ''), style: 'font-size:0.72rem;padding:4px 10px;', onclick: fn, title: title || false, type: 'button' }, [text]);
+  const btn = (text, fn, cls, title, small) => el('button', { class: 'action-btn' + (cls ? ' ' + cls : ''), style: small ? 'font-size:0.72rem;padding:4px 10px;' : 'font-size:0.8rem;padding:7px 14px;', onclick: fn, title: title || false, type: 'button' }, [text]);
+  const ICON = {clock: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>', key: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--status-warning)" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>', doc: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>', book: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>'};
+  // A section in the same card style as the other Settings pages.
+  function card(icon, title, desc, kids) {
+    return el('div', { class: 'card settings-card', style: 'margin-top:16px;' }, [el('div', { class: 'settings-card-header' }, [el('div', { class: 'settings-card-icon', html: icon }),
+      el('div', {}, [el('div', { class: 'settings-card-title', text: title }), desc ? el('div', { class: 'settings-card-desc', text: desc }) : ''])])].concat(kids || []));
+  }
+  const lab = 'font-size:0.75rem;color:var(--text-secondary);font-weight:600;display:flex;flex-direction:column;gap:4px;';
 
   async function load() {
     try {
@@ -77,9 +85,9 @@
   }
   // The Pure reference library: CVEs from the public NVD feed, and release / lifecycle tables imported from a file (Pure's own release pages need a login).
   function libraryBox() {
-    const box = el('details', { style: 'margin-top:12px;font-size:0.78rem;' }, [el('summary', { text: 'Pure reference library', style: 'cursor:pointer;color:var(--accent-cyan);' })]);
-    const info = el('div', { style: 'margin:8px 0;color:var(--text-secondary);', text: 'Loading…' });
-    const row = el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;' });
+    const box = card(ICON.book, 'Pure reference library', 'Vulnerabilities and release information for Purity, used to assess each array', []);
+    const info = el('div', { style: 'margin:0 0 12px;color:var(--text-secondary);font-size:0.82rem;', text: 'Loading…' });
+    const row = el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;' });
     const file = el('input', { type: 'file', accept: '.csv,.json,text/csv,application/json', style: 'display:none', onchange: async ev => {
       const f = ev.target.files && ev.target.files[0]; if (!f) return; const text = await f.text(); ev.target.value = '';
       const r = await call('POST', '/library/import', { text, source: f.name });
@@ -102,9 +110,9 @@
   // Reports written from what was read (direct_docs.js): same Word pipeline as every other AutoTAM document, in each platform's own terms.
   function reportsBox(c) {
     const kinds = (window.DirectDocs && window.DirectDocs.kinds) || [];
-    const box = el('details', { style: 'margin-top:12px;font-size:0.78rem;' }, [el('summary', { text: 'Reports from direct collection', style: 'cursor:pointer;color:var(--accent-cyan);' })]);
-    const row = el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;' });
-    const cust = el('select', { id: 'directRepCust', style: 'font-size:0.72rem;' }, [el('option', { value: '', text: 'All customers' })]);
+    const box = card(ICON.doc, 'Reports from direct collection', 'Word documents written from what was read, for one customer or all, in each vendor' + String.fromCharCode(39) + 's own terms.', []);
+    const row = el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;' });
+    const cust = el('select', { id: 'directRepCust', style: 'min-width:200px;font-weight:600;' }, [el('option', { value: '', text: 'All customers' })]);
     ((state.status && state.status.sources) || []).filter(inView).map(x => x.customer).filter((v, i, a) => v && a.indexOf(v) === i).sort().forEach(v => cust.appendChild(el('option', { value: v, text: v })));
     row.appendChild(cust);
     kinds.forEach(k => row.appendChild(btn(k.title, () => report(k), 'secondary', 'Download as a document'), ));
@@ -128,15 +136,15 @@
   function vendorTabs(all) {
     const n = f => all.filter(x => !f || FAMILY[x.vendor] === f).length;
     return el('div', { style: 'display:flex;gap:6px;margin-bottom:12px;align-items:center;' }, [''].concat(['pure', 'netapp']).map(f => el('button', {
-      type: 'button', class: 'action-btn' + (state.vendor === f ? '' : ' secondary'), style: 'font-size:0.74rem;padding:4px 14px;', title: f ? 'Show only ' + FAMILY_NAME[f] + ' systems, and build reports for them alone' : 'Show every system; reports have a part for each vendor',
+      type: 'button', class: 'action-btn' + (state.vendor === f ? '' : ' secondary'), style: 'font-size:0.8rem;padding:7px 16px;', title: f ? 'Show only ' + FAMILY_NAME[f] + ' systems, and build reports for them alone' : 'Show every system; reports have a part for each vendor',
       onclick: () => { state.vendor = f; state.open = null; try { localStorage.setItem('aria_direct_vendor', f); } catch (e) { /* storage unavailable */ } render(); } }, [FAMILY_NAME[f] + ' (' + n(f) + ')'])));
   }
-  function stat(label, n, color) { return el('div', { style: 'background:var(--wa-30);border-radius:8px;padding:6px 14px;text-align:center;min-width:80px;' }, [el('div', { style: 'font-size:1.2rem;font-weight:700;' + (color ? 'color:' + color : ''), text: String(n == null ? 0 : n) }), el('div', { style: 'font-size:0.66rem;color:var(--text-muted);', text: label })]); }
+  function stat(label, n, color) { return el('div', { class: 'card', style: 'padding:10px 20px;text-align:center;min-width:110px;' }, [el('div', { style: 'font-size:1.3rem;font-weight:700;' + (color ? 'color:' + color : ''), text: String(n == null ? 0 : n) }), el('div', { style: 'font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;font-weight:700;', text: label })]); }
 
   function settingsBox(st) {
-    const mk = (id, label, val, w) => el('label', { style: 'font-size:0.72rem;color:var(--text-secondary);display:flex;flex-direction:column;gap:2px;' }, [label, el('input', { id, type: 'number', min: '1', value: val, style: 'width:' + (w || 70) + 'px;' })]);
-    return el('details', { style: 'margin-bottom:12px;font-size:0.78rem;' }, [el('summary', { text: 'Schedule and limits', style: 'cursor:pointer;color:var(--accent-cyan);' }),
-      el('div', { style: 'display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:8px;' }, [
+    const mk = (id, label, val, w) => el('label', { style: lab }, [label, el('input', { id, type: 'number', min: '1', value: val, style: 'width:' + (w || 70) + 'px;' })]);
+    return card(ICON.clock, 'Schedule and limits', 'How often the systems are read automatically, and how many at a time', [
+      el('div', { style: 'display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;' }, [
         el('label', { style: 'font-size:0.78rem;display:flex;gap:6px;align-items:center;' }, [el('input', { type: 'checkbox', id: 'dcEnabled', checked: st.enabled }), 'Collect automatically']),
         mk('dcInterval', 'Every (hours)', st.interval_hours), mk('dcWorkers', 'Systems at once', st.workers), mk('dcPerSite', 'Per site at once', st.per_site), mk('dcMinAge', 'Skip if read within (min)', st.min_age_minutes, 90),
         btn('Save', saveSettings)])]);
@@ -149,11 +157,11 @@
 
   function sourceForm(e) {
     const f = {}, nc = {}; const names = ((state.status && state.status.credentials) || []).map(c => c.name);
-    const field = (key, label, node, hint, extra) => el('label', { style: 'font-size:0.72rem;color:var(--text-secondary);display:flex;flex-direction:column;gap:2px;min-width:150px;flex:1;' + (extra || '') }, [label, node, hint ? el('span', { style: 'color:var(--text-muted);font-size:0.65rem;', text: hint }) : '']);
+    const field = (key, label, node, hint, extra) => el('label', { style: lab + 'min-width:150px;flex:1;' + (extra || '') }, [label, node, hint ? el('span', { style: 'color:var(--text-muted);font-size:0.65rem;', text: hint }) : '']);
     const text = (key, ph) => (f[key] = el('input', { type: 'text', value: e[key] == null ? '' : e[key], placeholder: ph || '' }));
     const sel = (key, opts) => (f[key] = el('select', {}, opts.map(([v, t]) => el('option', { value: v, text: t, selected: String(e[key]) === String(v) }))));
-    const form = el('div', { style: 'border:1px solid var(--border-color);border-radius:8px;padding:12px;margin-bottom:12px;' }, [
-      el('div', { style: 'font-weight:700;margin-bottom:8px;', text: e.id ? 'Edit system' : 'Add a system' }),
+    const form = el('div', { class: 'settings-meta-panel', style: 'margin-bottom:16px;' }, [
+      el('div', { class: 'section-title', style: 'margin-bottom:14px;font-size:0.95rem;', text: e.id ? 'Edit system' : 'Add a system' }),
       el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;' }, [
         field('vendor', 'Type', sel('vendor', Object.entries(VENDORS)), '', 'min-width:300px;flex:2;'), field('host', 'Address (name or IP)', text('host', 'fa01.example.com')), field('port', 'Port', text('port', 'default')),
         field('label', 'Label', text('label', 'optional')), field('customer', 'Customer', text('customer')), field('site', 'Site', text('site')),
@@ -218,7 +226,7 @@
         el('td', { style: 'padding:6px 8px;', text: VENDORS[s.vendor] ? VENDORS[s.vendor].split(' (')[0] : s.vendor }),
         el('td', { style: 'padding:6px 8px;', text: [s.customer, s.site].filter(Boolean).join(' / ') || '–' }),
         el('td', { style: 'padding:6px 8px;color:var(--text-secondary);', text: when(s.collected_at) }), el('td', { style: 'padding:6px 8px;' }, [res]),
-        el('td', { style: 'padding:6px 8px;white-space:nowrap;text-align:right;' }, [btn('Test', () => testOne(s.id), 'secondary'), ' ', btn('Edit', () => { state.edit = Object.assign({}, s); render(); }, 'secondary'), ' ', btn('Delete', () => del(s), 'secondary')])]);
+        el('td', { style: 'padding:6px 8px;white-space:nowrap;text-align:right;' }, [btn('Test', () => testOne(s.id), 'secondary', null, true), ' ', btn('Edit', () => { state.edit = Object.assign({}, s); render(); }, 'secondary', null, true), ' ', btn('Delete', () => del(s), 'secondary', null, true)])]);
       tb.appendChild(tr);
       if (state.open === s.id) tb.appendChild(el('tr', {}, [el('td', { colspan: '6', id: 'directDetail', style: 'padding:8px 8px 14px;background:var(--wa-10);' }, ['Loading…'])]));
     });
@@ -244,10 +252,10 @@
   }
 
   function credentialsBox(creds) {
-    const wrap = el('details', { style: 'margin-top:14px;font-size:0.78rem;' }, [el('summary', { text: 'Credentials (' + creds.length + ')', style: 'cursor:pointer;color:var(--accent-cyan);' })]);
+    const wrap = card(ICON.key, 'Credentials (' + creds.length + ')', 'Saved on the AutoTAM server. Never shown again and never sent to the browser.', []);
     const list = el('div', { style: 'margin:8px 0;' });
     creds.forEach(c => list.appendChild(el('div', { style: 'display:flex;gap:10px;align-items:center;padding:3px 0;' }, [el('b', { text: c.name }), el('span', { style: 'color:var(--text-muted);', text: (c.kind === 'token' ? 'API token' : c.kind === 'pure1' ? 'Pure1 application key' : 'user name and password') + ' · used by ' + c.used_by + ' system(s) · saved ' + when(c.updated) }),
-      btn('Delete', async () => { if (confirm('Delete the credential "' + c.name + '"? Systems that use it will not be readable until another is set.')) { await call('POST', '/credentials/delete', { name: c.name }); load(); } }, 'secondary')])));
+      btn('Delete', async () => { if (confirm('Delete the credential "' + c.name + '"? Systems that use it will not be readable until another is set.')) { await call('POST', '/credentials/delete', { name: c.name }); load(); } }, 'secondary', null, true)])));
     wrap.appendChild(list);
     const f = {};
     const kind = el('select', {}, [el('option', { value: 'token', text: 'API token (Pure Storage)' }), el('option', { value: 'login', text: 'User name and password (NetApp)' })]);

@@ -133,12 +133,19 @@ def collect(source, credential, connect_timeout=8, read_timeout=30, deadline=240
         hist, e = c.try_items(API + "/metrics/history", {"names": ",".join(cap_names), "resource_ids": ids, "start_time": end - 3 * 3600 * 1000, "end_time": end, "resolution": 3600000})
         if e:
             errs["metrics/history"] = e
+    contracts, long_hist = [], []
+    if arrays:      # optional: support contracts and a daily capacity history (a growth trend on the first read); a missing one is not an error
+        contracts, _e = c.try_items(API + "/arrays/support-contracts")
+        names_ = ",".join(cap_names)
+        if names_:
+            end_ = int(now_ms or time.time() * 1000)
+            long_hist, _e = c.try_items(API + "/metrics/history", {"names": names_, "resource_ids": ",".join(str(a.get("id")) for a in arrays if a.get("id")), "start_time": end_ - 90 * 86400000, "end_time": end_, "resolution": 86400000})
     c.close()
     if "arrays" in errs:
         out["error"] = errs["arrays"]
         out["duration_ms"] = int((time.time() - started) * 1000)
         return out
-    payload = normalise(arrays, alerts, hist if isinstance(hist, list) else [], have)
+    payload = normalise(arrays, alerts, hist if isinstance(hist, list) else [], have, extra={"contracts": contracts if isinstance(contracts, list) else [], "long": long_hist if isinstance(long_hist, list) else [], "now_ms": now_ms})
     payload["endpoint_errors"] = {k: {"kind": v["kind"], "detail": v["detail"]} for k, v in errs.items()}
     out.update(ok=True, partial=bool(errs), payload=payload, duration_ms=int((time.time() - started) * 1000))
     return out
@@ -160,7 +167,7 @@ def _product(model):
     return "FlashBlade" if m.startswith("FB") else "FlashArray"
 
 
-def normalise(arrays, alerts, history, metric_names=()):
+def normalise(arrays, alerts, history, metric_names=(), extra=None):
     """One facts dict per array (the same shape as an on-prem Pure array) plus a source summary."""
     by = {}
     for m in history or []:
@@ -176,6 +183,13 @@ def normalise(arrays, alerts, history, metric_names=()):
         ctx = a.get("context") or {}
         open_by.setdefault(str(ctx.get("id") or ctx.get("name") or ""), []).append(a)
     systems = []
+    px = {}
+    if extra:
+        try:
+            import direct_extra as dx
+            px = dx.pure1_extra(arrays, extra.get("contracts"), extra.get("long"), extra.get("now_ms"))
+        except Exception:
+            px = {}
     for a in arrays or []:
         if not isinstance(a, dict):
             continue
@@ -201,9 +215,11 @@ def normalise(arrays, alerts, history, metric_names=()):
             findings.append({"id": "capacity-90", "severity": "critical", "title": "Array capacity is above 90%", "detail": f"{cap['used_pct']}% of {cap['capacity_tb']} TB is used.", "evidence": {"used_pct": cap["used_pct"]}})
         elif cap.get("used_pct") is not None and cap["used_pct"] >= 80:
             findings.append({"id": "capacity-80", "severity": "warning", "title": "Array capacity is above 80%", "detail": f"{cap['used_pct']}% of {cap['capacity_tb']} TB is used.", "evidence": {"used_pct": cap["used_pct"]}})
+        ex_, ef_ = px.get(aid, ({}, []))
+        findings.extend(ef_)
         systems.append({"identity": {"product": _product(a.get("model")), "name": a.get("name") or aid, "id": aid, "model": a.get("model"), "os_version": a.get("version"), "os": a.get("os"), "fqdn": a.get("fqdn"), "via": "Pure1"},
                         "capacity": cap, "alerts": {"open": len(al), "by_severity": sev, "items": [{"severity": x.get("severity"), "summary": x.get("summary"), "component": x.get("component_name"), "created": x.get("created")} for x in al[:50]]},
-                        "findings": findings, "summary": {"used_tb": cap.get("used_tb"), "capacity_tb": cap.get("capacity_tb"), "used_pct": cap.get("used_pct"), "alerts_open": len(al)}})
+                        "findings": findings, **({"extra": ex_} if ex_ else {}), "summary": {"used_tb": cap.get("used_tb"), "capacity_tb": cap.get("capacity_tb"), "used_pct": cap.get("used_pct"), "alerts_open": len(al)}})
     return {"systems": systems, "identity": {"product": "Pure1", "name": "Pure1", "arrays": len(systems)},
             "summary": {"arrays": len(systems), "alerts_open": sum(len(v) for v in open_by.values())},
             "collected": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}

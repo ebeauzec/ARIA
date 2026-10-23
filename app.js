@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.450";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.451";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.451",
+    date: "2026-10-23",
+    title: "Direct collection detail",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Further facts from direct collection appear in the reports and screens that suit them, only where a system gave them.",
+          "New Pure & Direct tab, shown once direct data exists.",
+          "Content checks and layout clean-up.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.450",
     date: "2026-10-23",
@@ -13640,6 +13657,7 @@ async function _demoDirectShim(path, method, query, realFetch, json) {
     if (!_demoDirect || !_demoDirect.sources) { _demoDirect = null; return json({ ok: false, error: 'No demo data for direct collection' }, 404); }
   }
   const D = _demoDirect, now = Date.now();
+  try { if (localStorage.getItem('autotam_direct_demo') === 'off') { D.sources = []; D.fleet = []; D.credentials = []; } } catch (e) { /* storage unavailable */ }
   const iso = m => new Date(now - m * 60000).toISOString();
   const day = n => new Date(now - n * 86400000).toISOString().slice(0, 10);
   if (method !== 'GET') return json({ ok: false, error: 'This is demo data: switch demo mode off to add or read real systems.' }, 200);
@@ -35769,6 +35787,15 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
   _deliverables.customerReport = _dfAppendPointers(_dfAppendProgress(_dfAppendCfg(_dfAppendUnowned(_deliverables.customerReport, targetSystems, 'brief'), targetSystems, 'brief'), targetSystems, 30), targetSystems);
   _deliverables.customerReport = _dfRenumberMd(_dfInsertControlMd(_deliverables.customerReport, 'health', scopeTitle, targetSystems));
   _deliverables.valueReport = _dfSlideTail(_dfInsertControlMd(_deliverables.valueReport, 'value', scopeTitle, targetSystems));
+  // Systems read directly (Pure Storage, Pure1, NetApp through their own APIs) for the same customers: a chapter at the end of the matching documents, in each vendor's own terms.
+  try {
+    const _dcust = [...new Set((targetSystems || []).map(s => s.customerName).filter(Boolean))];
+    const _dsys = (window.DirectFleet && window.DirectDocs && _dcust.length) ? DirectFleet.forCustomers(_dcust) : [];
+    if (_dsys.length) {
+      const _dadd = (key, kinds) => { if (typeof _deliverables[key] === 'string' && _deliverables[key]) _deliverables[key] += '\n\n' + kinds.map(k => DirectDocs.part(k, _dsys, { scope: scopeTitle })).filter(Boolean).join('\n\n'); };
+      _dadd('handoverBrief', ['handover']); _dadd('riskRemediationBrief', ['risk']); _dadd('securityBrief', ['security']); _dadd('mspReport', ['capacity', 'protection']); _dadd('managementSummary', ['summary']);
+    }
+  } catch (e) { console.warn('[AutoTAM] direct collection chapter skipped:', e); }
   Object.keys(_deliverables).forEach(k => { if (typeof _deliverables[k] === 'string') _deliverables[k] = _dfUnbrand(_deliverables[k]); });
   return _deliverables;
 }
@@ -48833,6 +48860,8 @@ function switchTab(tabId) {
     // on "—" the first time a user visits Overview in a session.
     renderCustomerPortfolio();
     loadTrackerItems().then(() => { if (state.currentTab === 'overview') renderCustomerPortfolio(); });
+  } else if (tabId === "direct") {
+    if (window.renderDirectPage) renderDirectPage();
   } else if (tabId === "tam") {
     renderTAMTab();
     renderHardeningScorecard();

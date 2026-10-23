@@ -81,12 +81,29 @@ def collect(source, credential, connect_timeout=8, read_timeout=45, deadline=300
         raw[key] = data
         if err:
             errs[key] = err
+    extra_raw, extra_missing = {}, []
+    if endpoints is None and "cluster" not in errs:   # optional extras: upgrade history, shelves, switches, export policies, SSH, AutoSupport delivery
+        try:
+            import direct_extra as dx
+            extra_raw, extra_missing = dx.collect_ontap(c)
+        except Exception:
+            extra_raw = {}
     c.close()
     if "cluster" in errs:
         out["error"] = errs["cluster"]
         out["duration_ms"] = int((time.time() - started) * 1000)
         return out
     payload = normalise(raw)
+    if extra_raw:
+        try:
+            import direct_extra as dx
+            ex, more = dx.normalise_ontap(extra_raw)
+            if ex:
+                payload["extra"] = ex
+            payload["findings"] = payload["findings"] + more
+            payload["extra_missing"] = extra_missing
+        except Exception:
+            pass
     payload["endpoint_errors"] = {k: {"kind": v["kind"], "detail": v["detail"]} for k, v in errs.items()}
     out.update(ok=True, partial=bool(errs), payload=payload, duration_ms=int((time.time() - started) * 1000))
     return out

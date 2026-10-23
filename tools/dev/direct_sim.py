@@ -54,6 +54,11 @@ def _fa_data(seed):
         "admins": [{"name": "pureuser", "role": {"name": "array_admin"}, "api_token": {"created_at": 1600000000000, "expires_at": None}, "is_local": True}],
         "directory-services": [{"name": "management", "enabled": False, "uris": []}],
         "dns": [{"name": "management", "domain": "example.com", "nameservers": ["192.0.2.2"]}],
+        "support": [{"phone_home_enabled": False, "remote_assist_active": True, "proxy": ""}],
+        "syslog-servers": [], "smtp-servers": [], "alert-watchers": [], "snmp-managers": [],
+        "policies": [{"name": "daily", "enabled": True, "rules": [{"every": 86400000, "keep_for": 604800000}]}],
+        "pod-replica-links": [{"local_pod": {"name": "pod1"}, "remote_pod": {"name": "pod1"}, "remotes": [{"name": "fa-dr-01"}], "status": "replicating", "lag": {"msec": 4200}}],
+        "admins/settings": [{"min_password_length": 8, "lockout_duration": 900000}], "kmip": [],
     }
 
 
@@ -76,6 +81,11 @@ def _fb_data(seed):
         "array-connections": [], "certificates": [{"name": "management", "status": "self-signed", "valid_to": 1850000000000}],
         "admins": [{"name": "pureuser", "role": {"name": "array_admin"}, "api_token": {"created_at": 1600000000000, "expires_at": None}}],
         "directory-services": [{"name": "management", "enabled": True, "uris": ["ldaps://dc.example.com"]}], "dns": [{"name": "management", "domain": "example.com", "nameservers": ["192.0.2.2"]}],
+        "support": [{"phone_home_enabled": True, "remote_assist_active": False}],
+        "syslog-servers": [{"name": "syslog0", "uri": "tcp://192.0.2.9:514"}], "smtp-servers": [{"name": "smtp", "relay_host": "mail.example.com"}], "alert-watchers": [{"name": "ops@example.com", "enabled": True, "minimum_notification_severity": "warning"}],
+        "snmp-managers": [{"name": "nms", "host": "192.0.2.20", "version": "v3"}], "policies": [],
+        "file-system-replica-links": [{"local_file_system": {"name": "fs-00"}, "remote": {"name": "fb-dr"}, "status": "unhealthy", "lag": {"msec": 9000}}],
+        "admins/settings": [{"min_password_length": 14}],
     }
 
 
@@ -119,6 +129,13 @@ def _ontap_data(seed):
         "/api/network/ip/interfaces": [{"name": "lif1", "svm": {"name": "svm0"}, "state": "up", "enabled": True, "location": {"is_home": False}}, {"name": "lif2", "svm": {"name": "svm1"}, "state": "down", "enabled": True, "location": {"is_home": True}}],
         "/api/network/ethernet/ports": [{"name": "e0c", "node": {"name": nodes[0]["name"]}, "state": "down", "enabled": True, "type": "physical"}],
         "/api/cluster/metrics": [{"iops": {"total": 12000}, "throughput": {"total": 400000000}, "latency": {"total": 650}, "timestamp": "2026-10-22T10:00:00Z"}],
+        "/api/cluster/software/history": [{"from_version": "9.13.1P4", "to_version": "9.15.1P7", "state": "successful", "start_time": "2026-03-02T01:00:00Z", "end_time": "2026-03-02T04:10:00Z"}],
+        "/api/protocols/nfs/export-policies": [{"name": "default", "svm": {"name": "svm0"}, "rules": [{"index": 1, "clients": [{"match": "0.0.0.0/0"}], "ro_rule": ["sys"], "rw_rule": ["any"], "superuser": ["none"]}]},
+                                               {"name": "tight", "svm": {"name": "svm1"}, "rules": [{"index": 1, "clients": [{"match": "192.0.2.0/24"}], "rw_rule": ["sys"], "superuser": ["none"]}]}],
+        "/api/storage/shelves": [{"name": "1.0", "model": "NS224", "state": "ok", "serial_number": "SH001", "modules": [{"id": "A", "state": "ok", "firmware_version": "0270"}, {"id": "B", "state": "failed", "firmware_version": "0270"}]}],
+        "/api/network/ethernet/switches": [{"name": "cs1", "model": "NX3232C", "software_version": "Cisco NX-OS 9.3(5)", "serial_number": "FOC123", "discovered": True}],
+        "/api/security/ssh": {"ciphers": ["aes256-ctr", "aes128-cbc"], "mac_algorithms": ["hmac-sha2-256"]},
+        "/api/support/autosupport/messages": [{"index": 3, "destination": "smtp", "state": "transmission_failed", "generated_on": "2026-10-21T00:00:00Z"}, {"index": 2, "destination": "smtp", "state": "sent_successful", "generated_on": "2026-10-20T00:00:00Z"}],
         "/api/private/cli/storage/raid-options": [{"name": "raid.scrub.enable", "value": "off" if seed % 2 else "on", "node": nodes[0]["name"]}, {"name": "raid.media_scrub.enable", "value": "on", "node": nodes[0]["name"]}],
     }
 
@@ -132,6 +149,8 @@ def _grid_data(seed):
         "/api/v4/grid/server-certificate": {"expiryDate": "2000-01-01"}, "/api/v4/grid/accounts": [{"id": "t1", "name": "tenant1", "capabilities": ["s3"]}],
         "/api/v4/grid/metric-query": {"resultType": "vector", "result": [{"metric": {"instance": "DC1-S1"}, "value": [1700000000, "70.5"]}]},
         "/api/v4/grid/storage-watermarks": {"softReadOnly": 90}, "/api/v4/grid/audit": {"enabled": True},
+        "/api/v4/grid/ilm-policies": [{"name": "Baseline", "state": "active"}], "/api/v4/grid/ilm-rules": [{"name": "2 copies"}, {"name": "EC 2+1"}],
+        "/api/v4/grid/identity-source": {"type": "ldap", "hostname": "dc.example.com"},
         "/api/v4/grid/config/product-version": {"productVersion": "11.8.0.1"},
     }
 
@@ -140,10 +159,10 @@ def _eseries_data(seed):
     r = random.Random(seed + 3000)
     pools = [{"label": f"Pool_{i}", "raidLevel": "raidDiskPool", "totalRaidedSpace": str(100 * TB), "freeSpace": str(int(100 * TB * (0.08 if i == seed % 2 else 0.4))),
               "usedSpace": str(int(100 * TB * (0.92 if i == seed % 2 else 0.6))), "state": "complete"} for i in range(2)]
-    drives = [{"driveRef": f"d{i}", "status": "optimal" if i != 5 else "failed", "driveMediaType": "ssd", "physicalLocation": {"slot": i, "trayRef": "t1"}} for i in range(24)]
+    drives = [{"driveRef": f"d{i}", "status": "optimal" if i != 5 else "failed", "driveMediaType": "ssd", "productID": "X371", "firmwareVersion": "NA01" if i % 4 else "NA02", "physicalLocation": {"slot": i, "trayRef": "t1"}} for i in range(24)]
     return {
         "/devmgr/v2/storage-systems/1": {"id": "1", "name": f"eseries-sim-{seed:02d}", "status": "optimal", "model": "2824", "fwVersion": "08.90.00.00", "chassisSerialNumber": f"SX{seed:06d}"},
-        "/devmgr/v2/storage-systems/1/controllers": [{"controllerRef": "c1", "label": "A", "status": "optimal", "modelName": "2824", "appVersion": "08.90.00.00"},
+        "/devmgr/v2/storage-systems/1/controllers": [{"controllerRef": "c1", "label": "A", "status": "optimal", "modelName": "2824", "appVersion": "08.90.00.00", "bootVersion": "08.90.00.10", "nvsramVersion": "N2824-890834-D01"},
                                                       {"controllerRef": "c2", "label": "B", "status": "optimal" if seed % 2 else "offline", "modelName": "2824"}],
         "/devmgr/v2/storage-systems/1/drives": drives, "/devmgr/v2/storage-systems/1/storage-pools": pools,
         "/devmgr/v2/storage-systems/1/volumes": [{"label": f"vol{i}", "capacity": str(r.randint(1, 20) * TB // 10)} for i in range(12)],
@@ -158,12 +177,14 @@ def _pure1_data(seed):
               {"id": f"id-fb-{seed}", "name": f"fb-cloud-{seed}", "model": "FB-S500", "os": "Purity//FB", "version": "4.4.2", "fqdn": ""}]
     t = 1700000000000
     tb = 1024 ** 4
-    hist = [{"name": "array_total_capacity", "resources": [{"id": arrays[0]["id"], "name": arrays[0]["name"]}], "data": [[t, 100 * tb], [t + 3600000, 100 * tb]]},
-            {"name": "array_total_used", "resources": [{"id": arrays[0]["id"], "name": arrays[0]["name"]}], "data": [[t, 90 * tb], [t + 3600000, 92 * tb]]},
+    day = 86400000
+    hist = [{"name": "array_total_capacity", "resources": [{"id": arrays[0]["id"], "name": arrays[0]["name"]}], "data": [[t - 2 * day, 100 * tb], [t - day, 100 * tb], [t, 100 * tb], [t + 3600000, 100 * tb]]},
+            {"name": "array_total_used", "resources": [{"id": arrays[0]["id"], "name": arrays[0]["name"]}], "data": [[t - 2 * day, 88 * tb], [t - day, 89 * tb], [t, 90 * tb], [t + 3600000, 92 * tb]]},
             {"name": "array_total_capacity", "resources": [{"id": arrays[1]["id"], "name": arrays[1]["name"]}], "data": [[t, 500 * tb]]}]
     alerts = [{"id": 1, "severity": "critical", "state": "open", "summary": "Fan failed", "component_name": "CH0.FAN1", "created": t, "context": {"id": arrays[0]["id"], "name": arrays[0]["name"]}},
               {"id": 2, "severity": "warning", "state": "open", "summary": "Capacity above 80%", "component_name": "array", "created": t, "context": {"id": arrays[1]["id"], "name": arrays[1]["name"]}}]
-    return {"arrays": arrays, "alerts": alerts, "metrics": [{"name": "array_total_capacity"}, {"name": "array_total_used"}], "metrics/history": hist}
+    contracts = [{"resource": {"id": arrays[0]["id"], "name": arrays[0]["name"]}, "start_date": t - 700 * day, "end_date": t + 40 * day, "description": "Evergreen Gold"}]
+    return {"arrays": arrays, "alerts": alerts, "metrics": [{"name": "array_total_capacity"}, {"name": "array_total_used"}], "metrics/history": hist, "arrays/support-contracts": contracts}
 
 
 class Sim:
@@ -261,6 +282,9 @@ class Sim:
                 if ep not in sim.data:
                     return self._send(404, {"errors": [{"message": "no such endpoint"}]})
                 items = sim.data[ep]
+                if ep == "arrays/space" and q.get("resolution"):    # a daily history: the same array, growing
+                    base, now_ = items[0], int(time.time() * 1000)
+                    items = [dict(base, time=now_ - (29 - d) * 86400000, space=dict(base["space"], total_physical=int(base["space"]["total_physical"] * (1 - 0.004 * (29 - d))))) for d in range(30)]
                 lim = int(q.get("limit", [len(items) or 1])[0])
                 per = int(sim.fail.get("pages") or lim)
                 per = max(1, min(per, lim))

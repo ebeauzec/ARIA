@@ -66,6 +66,23 @@ Not covered: OAuth for on-prem Pure Storage, StorageGRID single sign-on, the SAN
 - **Use.** At every collection of a Pure array (or a Pure1 account) the Purity release is checked against both: a CVE that covers the release, a line past or within six months of its end of life, and a newer release in the same line become findings (ids `pure-advisory-<CVE>`, `pure-release-eol`, `pure-release-eol-soon`, `pure-release-behind`) in the system's details and in the reports. A CVE finding is a pointer to check against Pure's own bulletin, not a verdict.
 - Not yet built (needs Pure's gated material): best-practice tables, procedures (playbooks) and firmware baselines for Pure. Playbooks must come from Pure's public documentation only, like the NetApp ones, so they wait for a source that can be read without a sign-in.
 
+## The further facts, and where they appear
+
+Besides the core read (inventory, capacity, health, alerts, software), each collector reads a set of optional endpoints (`tools/direct_extra.py`). A refused or missing endpoint
+is recorded in `extra_missing` and never makes the read partial. Nothing below appears for a system that did not give it, and with no direct data every document and screen is as it was.
+
+| Product | Read | Appears in |
+|---|---|---|
+| Pure FlashArray / FlashBlade | Phone home and Remote Assist; syslog, mail relay, alert recipients, SNMP managers; admin password and lockout settings; key management; snapshot and replication policies; replica links with lag; the array's own space history (90 days) | Handover Brief (support and notification set-up), Security Brief (remote support, administrator settings), Risk and Remediation Brief (findings), protection chapters (replica links and lag, policies), capacity runway (from the first reading) |
+| Pure1 | Support contract plan and end date; 90-day daily capacity history per array | Handover Brief (support contract), findings for lapsed or expiring contracts, runway and trend |
+| ONTAP | Software upgrade history; export policies (rules open to every client); shelves and modules; cluster and storage switches; SSH algorithms; AutoSupport delivery state | Handover Brief (upgrade history, shelves, switches, AutoSupport delivery), Security Brief (open NFS exports, SSH), findings |
+| E-Series (SANtricity) | Controller firmware, boot and NVSRAM; drive firmware by product | Handover Brief (controller and drive firmware) |
+| StorageGRID | ILM policies and rules; administrator identity source | Handover Brief (ILM), Security Brief (identity source) |
+
+In the program: the Pure & Direct tab (hidden until a source or result exists) shows the estate with a capacity trend and, per system, blocks for these facts, and a comparison with Active IQ
+per cluster (both agree, releases differ, Active IQ only, direct only). The appendices in the Word reports are added only when a customer has direct data.
+Demo mode carries a simulated estate (`reference/demo/direct_demo.json`, built by `tools/dev/build_demo_direct.py`).
+
 ## Scale
 
 Dozens to hundreds of systems: collection is parallel but bounded (`systems at once`, `per site`), every system has its own time budget, a dead or slow system never holds

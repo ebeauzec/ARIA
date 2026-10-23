@@ -58,7 +58,9 @@
 
   // runway in days to 90% from the daily history of a system (needs at least a week of readings)
   function runway(s) {
-    const h = (s.history || []).filter(d => d.used_tb != null && d.capacity_tb);
+    const own = (s.history || []).filter(d => d.used_tb != null && d.capacity_tb);
+    const alt = ((s.facts.extra || {}).space_history || []).filter(d => d.used_tb != null && d.capacity_tb);
+    const h = own.length >= 7 ? own : alt;    // AutoTAM's own daily readings, else the array's own space history (Pure Storage)
     if (h.length < 7) return null;
     const a = h[0], b = h[h.length - 1], days = (new Date(b.day) - new Date(a.day)) / 86400000;
     if (days < 6) return null;
@@ -69,6 +71,56 @@
   }
 
   // ── the report bodies: one vendor family each, headings at level 2 ───────────────────────────────
+  // ── the further facts (tools/direct_extra.py): each block exists only when the system gave it ─────────────
+  const ex = s => (s.facts && s.facts.extra) || {};
+  const yn = v => v == null ? null : v ? 'yes' : 'no';
+  const dur = sec => sec == null ? null : sec >= 86400 && sec % 86400 === 0 ? (sec / 86400) + ' d' : sec >= 3600 && sec % 3600 === 0 ? (sec / 3600) + ' h' : sec >= 60 ? Math.round(sec / 60) + ' min' : sec + ' s';
+  const list = a => (a && a.length) ? a.join(', ') : 'none';
+  function extraHandover(s) {
+    const e = ex(s); let o = '';
+    const rows = [];
+    if (e.support) rows.push(['Phone home', yn(e.support.phone_home)], ['Remote Assist', e.support.remote_assist == null ? null : e.support.remote_assist ? 'open' : 'closed']);
+    if (e.notify) rows.push(['Syslog servers', list(e.notify.syslog_servers)], ['Mail relays', list(e.notify.smtp_relays)], ['Alert recipients', list((e.notify.alert_watchers || []).map(w => w.name))], ['SNMP managers', list((e.notify.snmp_managers || []).map(m => m.host || m.name))]);
+    if (e.key_management) rows.push(['Key management servers', e.key_management.servers]);
+    if (e.autosupport_messages) rows.push(['AutoSupport delivery', e.autosupport_messages.recent + ' recent, ' + e.autosupport_messages.not_delivered + ' not delivered (last: ' + (e.autosupport_messages.last_state || '–') + ')']);
+    if (e.identity_source) rows.push(['Identity source', [e.identity_source.type, e.identity_source.host].filter(Boolean).join(' ')]);
+    if (e.ilm) rows.push(['ILM', plural((e.ilm.policies || []).length, 'policy', 'policies') + ', ' + plural(e.ilm.rules, 'rule') + (e.ilm.policies && e.ilm.policies[0] ? ' (' + e.ilm.policies.map(p => p.name + (p.state ? ': ' + p.state : '')).join('; ') + ')' : '')]);
+    const sc = e.support_contract;
+    if (sc) rows.push(['Support contract', (sc.description ? sc.description + ', ' : '') + 'ends ' + (sc.ends || '–') + (sc.days_left != null ? ' (' + sc.days_left + ' days)' : '')]);
+    const r2 = rows.filter(r => r[1] != null && r[1] !== '');
+    if (r2.length) o += '**Support and notification set-up**\n\n' + tbl(['Setting', 'Value'], r2);
+    if (e.upgrade_history) o += '**Software upgrade history**\n\n' + tbl(['From', 'To', 'State', 'Started', 'Finished'], e.upgrade_history.map(h => [h.from, h.to, h.state, h.start, h.end]));
+    if (e.shelves) o += '**Shelves**\n\n' + tbl(['Shelf', 'Model', 'State', 'Modules', 'Modules not OK', 'Firmware'], e.shelves.map(h => [h.name, h.model, h.state, h.modules, h.modules_not_ok, (h.firmware || []).join(', ')]));
+    if (e.switches) o += '**Cluster and storage switches**\n\n' + tbl(['Switch', 'Model', 'Software', 'Serial'], e.switches.map(h => [h.name, h.model, h.version, h.serial]));
+    if (e.controllers) o += '**Controller firmware**\n\n' + tbl(['Controller', 'Model', 'Firmware', 'Boot', 'NVSRAM', 'Status'], e.controllers.map(h => [h.label, h.model, h.firmware, h.boot, h.nvsram, h.status]));
+    if (e.drive_firmware) o += '**Drive firmware**\n\n' + tbl(['Drive product', 'Firmware', 'Drives'], e.drive_firmware.map(h => [h.product, h.firmware, h.count]));
+    return o;
+  }
+  // growth worked out from the array's own space history when AutoTAM has not kept a week of daily readings yet
+  const ownHistory = systems => systems.some(s => ex(s).space_history && ex(s).space_history.length >= 7);
+  function extraSecurity(systems, T) {
+    let o = '';
+    const sup = systems.filter(s => ex(s).support || ex(s).notify);
+    if (sup.length) o += '## Remote support and notification\n\n' + tbl([T.sys, 'Phone home', 'Remote Assist', 'Syslog servers', 'Alert recipients', 'SNMP managers'], sup.map(s => { const e = ex(s), n = e.notify || {}; return [name(s), e.support ? yn(e.support.phone_home) : null, e.support ? (e.support.remote_assist ? 'open' : 'closed') : null, n.syslog_servers ? n.syslog_servers.length : null, n.alert_watchers ? n.alert_watchers.length : null, n.snmp_managers ? n.snmp_managers.length : null]; }));
+    const adm = systems.filter(s => ex(s).admin_settings || ex(s).key_management);
+    if (adm.length) o += '## Administrator settings and key management\n\n' + tbl([T.sys, 'Minimum password length', 'Lockout (s)', 'Key management servers'], adm.map(s => { const e = ex(s); return [name(s), (e.admin_settings || {}).min_password_length, (e.admin_settings || {}).lockout_duration_s, (e.key_management || {}).servers]; }));
+    const open = [].concat(...systems.map(s => ((ex(s).export_policies || {}).open_to_all || []).map(r => [name(s), r.svm, r.policy, r.rule])));
+    if (open.length) o += '## NFS export rules open to every client\n\nThese rules allow read-write or root access from any address.\n\n' + tbl(['Cluster', 'SVM', 'Export policy', 'Rule'], open);
+    const ssh = systems.filter(s => ex(s).ssh);
+    if (ssh.length) o += '## SSH algorithms\n\n' + tbl(['Cluster', 'Ciphers', 'MACs', 'Older algorithms allowed'], ssh.map(s => [name(s), ex(s).ssh.ciphers.length, ex(s).ssh.mac_algorithms.length, list(ex(s).ssh.weak)]));
+    const ids = systems.filter(s => ex(s).identity_source);
+    if (ids.length) o += '## Administrator identity source\n\n' + tbl(['Grid', 'Type', 'Host'], ids.map(s => [name(s), ex(s).identity_source.type, ex(s).identity_source.host]));
+    return o;
+  }
+  function extraProtection(systems, T) {
+    let o = '';
+    const links = [].concat(...systems.map(s => (ex(s).replica_links || []).map(l => [name(s), l.local, l.remote_array || l.remote, l.status, l.lag_seconds != null ? dur(Math.round(l.lag_seconds)) : null])));
+    if (links.length) o += '## Replica links and lag\n\n' + tbl([T.sys, 'Local', 'Remote', 'Status', 'Lag'], links);
+    const pol = [].concat(...systems.map(s => (ex(s).policies || []).map(p => [name(s), p.name, yn(p.enabled), p.rules, p.retention ? dur(p.retention.every_s) : null, p.retention ? dur(p.retention.keep_for_s) : null])));
+    if (pol.length) o += '## Snapshot and replication policies\n\n' + tbl([T.sys, 'Policy', 'Enabled', 'Rules', 'Every', 'Keep for'], pol);
+    return o;
+  }
+
   function summary(systems, T) {
     const f = counts(systems), t = sums(systems);
     const byProd = {}; systems.forEach(s => { byProd[product(s)] = (byProd[product(s)] || 0) + 1; });
@@ -101,6 +153,7 @@
       o += tbl(['Item', 'Value'], rows.filter(r => r[1] != null && r[1] !== ''));
       if (f.volumes && f.volumes.largest) o += '**Largest volumes**\n\n' + tbl(['Volume', 'SVM', 'Used (GB)', 'Size (GB)'], f.volumes.largest.map(v => [v.name, v.svm, nf(v.used_gb), nf(v.size_gb)]));
       if (f.inventory && f.inventory.volumes_largest) o += '**Largest volumes**\n\n' + tbl(['Volume', 'Physical (TB)', 'Provisioned (TB)', 'Reduction'], f.inventory.volumes_largest.map(v => [v.name, nf(v.physical_tb, 2), nf(v.provisioned_tb, 2), v.reduction]));
+      o += extraHandover(s);
     });
     return o;
   }
@@ -124,7 +177,7 @@
       const c = cap(s), cp = s.facts.capacity || {}, r = runway(s);
       return [name(s), product(s), nf(c.total), nf(c.used), c.pct != null ? nf(c.pct) + '%' : '–', cp.data_reduction ? nf(cp.data_reduction, 1) + ':1' : '–', r ? nf(r.perDay, 3) : 'needs a week of readings', r ? (r.days == null ? 'not growing' : r.days) : '–'];
     }));
-    o += 'Growth and days to 90% are worked out from the daily readings AutoTAM keeps for each system, so they appear after a week of collection.\n\n';
+    o += 'Growth and days to 90% are worked out from the daily readings AutoTAM keeps for each system, so they appear after a week of collection.' + (ownHistory(systems) ? ' Where an array reports its own space history (Pure Storage), growth is worked out from that history and appears from the first reading.' : '') + '\n\n';
     const perf = systems.filter(s => s.facts.performance);
     if (perf.length) o += '## Performance at the last reading\n\n' + tbl([T.sys, 'Read IOPS', 'Write IOPS', 'Read latency (ms)', 'Write latency (ms)', 'IOPS', 'Latency (ms)'], perf.map(s => { const p = s.facts.performance; return [name(s), p.read_iops, p.write_iops, p.read_latency_ms, p.write_latency_ms, p.iops_total, p.latency_ms]; }));
     const hot = systems.filter(s => (cap(s).pct || 0) >= 80);
@@ -140,6 +193,7 @@
     o += '## Certificates\n\n' + tbl([T.sys, 'Certificate', 'Days left'], [].concat(...systems.map(s => (((s.facts.security || {}).certificates) || []).map(c => [name(s), c.name + (c.svm ? ' (' + c.svm + ')' : ''), c.days_left]))).filter(r => r[2] != null).sort((a, b) => a[2] - b[2]).slice(0, 60));
     const svms = [].concat(...systems.map(s => (s.facts.svms || []).filter(v => v.cifs).map(v => [name(s), v.name, v.cifs.smb_signing, v.cifs.smb_encryption, v.cifs.smb1 ? 'enabled' : 'off', v.audit_enabled])));
     if (svms.length) o += '## CIFS settings by SVM\n\n' + tbl(['Cluster', 'SVM', 'Signing required', 'Encryption', 'SMB1', 'Audit'], svms);
+    o += extraSecurity(systems, T);
     return o;
   }
 
@@ -154,6 +208,7 @@
     if (pgs.length) o += '## Protection groups\n\n' + tbl(['Array', 'Protection group', 'Targets', 'Volumes'], pgs);
     const unprot = [].concat(...systems.map(s => (((s.facts.volumes || {}).no_snapshot_policy) || []).map(v => [name(s), v.svm, v.name])));
     if (unprot.length) o += '## Volumes with no snapshot policy\n\n' + tbl(['Cluster', 'SVM', 'Volume'], unprot.slice(0, 200));
+    o += extraProtection(systems, T);
     return o;
   }
 
@@ -190,6 +245,12 @@
       if (direct !== have) out[out.indexOf(have)] = direct;
       seen.set(key, direct);
       direct.alsoVia = cloud.source.via || 'Pure1';
+      // what only Pure1 knows (the support contract and its findings) is added to the direct read, once
+      const ce = (cloud.facts && cloud.facts.extra) || {}, de = (direct.facts && direct.facts.extra) || {};
+      if (ce.support_contract && !de.support_contract) {
+        direct.facts = Object.assign({}, direct.facts, { extra: Object.assign({}, de, { support_contract: ce.support_contract }),
+          findings: (direct.facts.findings || []).concat((cloud.facts.findings || []).filter(f => /^pure1-support-/.test(f.id || ''))) });
+      }
     });
     return out;
   }
@@ -212,6 +273,27 @@
     return o;
   }
 
-  root.DirectDocs = { kinds: Object.entries(KINDS).map(([key, v]) => ({ key, title: v[0] })), build, runway, family, TERMS };
+  // One row of facts per system, for the on-screen estate view and anything else that needs the same numbers the reports use.
+  function metrics(s) {
+    const id = s.facts.identity || {}, c = cap(s), f = counts([s]), al = s.facts.alerts || {};
+    return { name: name(s), product: product(s), family: family(s), model: id.model || (id.models || []).join(', '), release: String(id.os_version || '').replace(/^NetApp Release\s*/i, ''), os: osName(s), customer: s.source.customer || '', site: s.source.site || '',
+      total: c.total, used: c.used, pct: c.pct, runway: runway(s), high: f.high, medium: f.medium, info: f.info, alerts: al.open != null ? al.open : al.active != null ? al.active : 0,
+      via: s.source.via ? 'Pure1' : (s.alsoVia ? 'Direct and Pure1' : 'Direct'), partial: !!s.partial, collected_at: s.collected_at, findings: findings(s), extra: ex(s),
+      series: (() => { const own = (s.history || []).filter(d => d.used_tb != null && d.capacity_tb); const alt = (ex(s).space_history || []).filter(d => d.used_tb != null && d.capacity_tb); return own.length >= 7 ? own : alt; })() };
+  }
+
+  // The report as a chapter of another document: the title line goes, every heading moves one level down, and one heading of its own opens it.
+  function part(kind, systems, opts) {
+    const k = KINDS[kind]; if (!k) return '';
+    const md = build(kind, systems, Object.assign({}, opts || {}));
+    if (!systems.length) return '';
+    const two = /^## Part A/m.test(md);
+    // At most three heading levels reach the Word document: the chapter, one part per vendor, and bold labels below that.
+    let body = md.replace(/^# .*\n+/, '').replace(/^\*\*Scope:\*\*.*\n+/m, '').replace(/^## How this document is organised\n+[^\n]*\n+/m, '').replace(/^## Estate at a glance[\s\S]*?(?=^## )/m, '');
+    body = body.replace(/^(#{2,5}) (.*)$/gm, (m, h, t) => two ? (/^Part [AB]:/.test(t) ? '### ' + t : '**' + t + '**') : (h.length === 2 ? '### ' + t : '**' + t + '**'));
+    return '## Direct collection: ' + k[0] + '\n\n' + body;
+  }
+
+  root.DirectDocs = { kinds: Object.entries(KINDS).map(([key, v]) => ({ key, title: v[0] })), build, part, metrics, dedupe, runway, family, TERMS };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.DirectDocs;
 })(typeof window !== 'undefined' ? window : globalThis);
