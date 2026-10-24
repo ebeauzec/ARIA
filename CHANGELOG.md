@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.468 (2026-10-24)
+
+### Added
+- The risk trend chart names the customer, watchlist or group it counts.
+
 ## 5.6.467 (2026-10-24)
 
 ### Fixed

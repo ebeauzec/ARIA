@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.467";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.468";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.468",
+    date: "2026-10-24",
+    title: "Risk trend scope",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The risk trend chart names the customer, watchlist or group it counts.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.467",
     date: "2026-10-24",
@@ -15264,6 +15279,17 @@ async function renderRiskTrendChart() {
 
   if (riskTrendChartInstance && trend.length < 2) { riskTrendChartInstance.destroy(); riskTrendChartInstance = null; }
   const _wrap = canvas.parentElement;
+  // Say which systems the chart counts, so a customer, watchlist or group view cannot be mistaken for the whole fleet.
+  try {
+    const _t = card.querySelector('.card-title');
+    if (_t) {
+      let _scope = 'all systems';
+      if (state.activeFilterType === 'CUSTOMER' && state.activeFilterValue) _scope = state.activeFilterValue;
+      else if (state.activeFilterType === 'WATCHLIST') _scope = ((state.watchlists || []).find(w => w.id === state.activeFilterValue) || {}).name || 'watchlist';
+      else if (state.activeFilterType === 'GROUP') _scope = ((state.groups || []).find(g => g.id === state.activeFilterValue) || {}).name || 'group';
+      _t.textContent = 'Risk Trend — Critical & High Findings Over Time · ' + _scope;
+    }
+  } catch (e) { /* label only */ }
   let _why = document.getElementById('riskTrendWhy');
   if (trend.length < 2) {
     // No history at all: nothing to say. History that cannot be compared: say why, instead of the chart quietly disappearing.
