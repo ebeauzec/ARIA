@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.465 (2026-10-24)
+
+### Added
+- One more remediation procedure.
+
 ## 5.6.464 (2026-10-23)
 
 ### Fixed

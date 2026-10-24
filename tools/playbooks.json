@@ -7200,6 +7200,45 @@
    },
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-22"
+  },
+  {
+   "id": "ontap.cluster-switch-version-mismatch",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Cluster Interconnect Switch Firmware Version Mismatch|cluster interconnect switches that are running different versions",
+   "cause": "The two cluster interconnect switches of {cluster} run different NX-OS or firmware versions. The finding says: {detail}",
+   "impact": "Cluster switches are meant to run the same supported software. A mismatch means one switch has not been upgraded or has been replaced, and the pair may not behave the same way during a failure or an upgrade.",
+   "steps": [
+    "1. See the switches and their versions: system switch ethernet show ; system switch ethernet show -fields version",
+    "2. Find the version both switches should run in NetApp's switch compatibility table for the ONTAP release of {cluster} ({version}), and read the release notes of that NX-OS version.",
+    "3. Check that the cluster is healthy before touching a switch (no errors in the logs): network port show -ipspace Cluster ; network interface show -vserver Cluster -is-home false ; cluster ping-cluster -node <node>",
+    "4. NetApp recommends completing any ONTAP upgrade first, then upgrading the switches. Take a backup of the configuration of the switch that will be upgraded.",
+    "5. Upgrade the switch that runs the older version, one switch at a time, with NetApp's procedure for the model: connect it to the management network, check it can reach the server with the image: ping <IP address> vrf management ; review the impact of the new image on the switch: show install all impact nxos bootflash:<image_name>.bin ; then install it as the linked page describes. For a Cisco upgrade path check Cisco's upgrade and ISSU matrix for the current and target release.",
+    "6. Reinstall the reference configuration file (RCF) that matches the new NX-OS version, as the linked pages describe.",
+    "7. Before the second switch: network device-discovery show ; network port show -ipspace Cluster ; network interface show -vserver Cluster -is-home false ; cluster ping-cluster -node <node>",
+    "8. Confirm both switches now report the same version: system switch ethernet show"
+   ],
+   "options": [
+    "If one switch was replaced, install the same NX-OS and RCF as the other one rather than a newer version, unless NetApp's compatibility table asks for the newer one on both.",
+    "For other switch models (NVIDIA, Broadcom-based) use NetApp's page for that model in the switch documentation."
+   ],
+   "ticket": {
+    "risk": "Medium (one cluster path is down during each upgrade)",
+    "window": "Maintenance window",
+    "rollback": "Reinstall the former NX-OS image and configuration file on the switch"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-cisco-9336c-fx2/install-nxos-software-9336c-cluster.html",
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-cisco-9336c-fx2/upgrade-rcf-software-9336c-cluster.html",
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-cisco-9336c-fx2/configure-software-overview-9336c-cluster.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-ping-cluster.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-device-discovery-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-24"
   }
  ]
 }
