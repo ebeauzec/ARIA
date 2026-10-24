@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.469 (2026-10-24)
+
+### Fixed
+- The risk trend chart follows the selected customer: a slow answer for the previous customer is no longer drawn over the current one, and the history loads from memory so the chart updates at once.
+
 ## 5.6.468 (2026-10-24)
 
 ### Added

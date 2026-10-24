@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.468";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.469";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.469",
+    date: "2026-10-24",
+    title: "Risk trend follows selection",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The risk trend chart follows the selected customer: a slow answer for the previous customer is no longer drawn over the current one, and the history loads from memory so the chart updates at once.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.468",
     date: "2026-10-24",
@@ -15245,10 +15260,12 @@ function updateOverviewKpis() {
 // (or the whole fleet if none). Hidden until there are at least 2 distinct
 // dates of real history -- a single flat point isn't a trend and would be
 // misleading to show as a line chart.
+let _riskTrendSeq = 0;
 async function renderRiskTrendChart() {
   const card = document.getElementById('overviewTrendCard');
   const canvas = document.getElementById('riskTrendChart');
   if (!card || !canvas || typeof Chart === 'undefined') return;
+  const _seq = ++_riskTrendSeq;   // an answer for a customer that is no longer selected must not be drawn over the current one
 
   const customerParam = state.activeFilterType === 'CUSTOMER' && state.activeFilterValue
     ? `&customer=${encodeURIComponent(state.activeFilterValue)}` : '';
@@ -15273,6 +15290,7 @@ async function renderRiskTrendChart() {
   }
   // Only days that can be compared are drawn: every day counts the same systems, and a day on which too few of them were captured, or on which the harvest stored
   // no risks, is left out (it used to be drawn as a fall to zero). The note under the chart says how many days are not shown and why.
+  if (_seq !== _riskTrendSeq) return;
   const _allDays = trend.length;
   trend = trend.filter(t => t.valid !== false);
   const _hiddenDays = _allDays - trend.length;

@@ -24,6 +24,7 @@ import server
 def _db(rows):
     # The real schema: a snapshot row has no cluster name; the cluster of a serial number comes from reporting_systems.
     db = sqlite3.connect(":memory:")
+    server._trend_cache_clear()   # the history of earlier tests must not be reused
     db.execute("CREATE TABLE system_snapshots (serial_number TEXT NOT NULL, snapshot_date TEXT NOT NULL, customer_name TEXT DEFAULT '', system_name TEXT DEFAULT '', snapshot_json TEXT NOT NULL, captured_at TEXT NOT NULL, PRIMARY KEY (serial_number, snapshot_date))")
     db.execute("CREATE TABLE reporting_systems (serial_number TEXT NOT NULL, cluster_name TEXT DEFAULT '')")
     seen = set()

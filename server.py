@@ -1744,6 +1744,51 @@ def _maybe_send_webhook_alert(db, result, account_label):
         print(f"  [WEBHOOK] Alert failed (non-fatal): {e}", flush=True)
 
 
+# What the trend needs from each snapshot, kept in memory per day. Reading and parsing every snapshot of 90 days (tens of thousands of rows) took seconds on every
+# request; a past day does not change, so it is read once, and the newest day is read again only when its rows changed.
+_TREND_KEEP = ("riskCounts", "openCriticalCases", "isARPEnabled", "contractEndDate", "contractActive", "efficiencyRatio")
+_trend_cache = {"days": {}, "stamp": {}}
+
+
+def _trend_cache_clear():
+    with _trend_lock:
+        _trend_cache.update({"db": None, "days": {}, "stamp": {}})
+_trend_lock = threading.Lock()
+
+
+def _trend_days(db, days):
+    """{date: {serial: (customer, compact snapshot)}} for the last `days` days."""
+    try:
+        db.execute("CREATE INDEX IF NOT EXISTS idx_snapshots_date ON system_snapshots(snapshot_date)")
+    except Exception:
+        pass
+    dates = [r[0] for r in db.execute("SELECT DISTINCT snapshot_date FROM system_snapshots WHERE snapshot_date >= date('now', ?) ORDER BY snapshot_date", (f"-{days} days",)).fetchall()]
+    with _trend_lock:
+        try:
+            where = str(db.execute("PRAGMA database_list").fetchone()[2] or "")
+        except Exception:
+            where = ""
+        if _trend_cache.get("db") != where:   # another database file (or none on disk): nothing kept applies
+            _trend_cache.update({"db": where, "days": {}, "stamp": {}})
+        cache, stamps = _trend_cache["days"], _trend_cache["stamp"]
+        for d in list(cache):
+            if d not in dates and d < (dates[0] if dates else d):
+                cache.pop(d, None); stamps.pop(d, None)
+        for d in dates:
+            st = db.execute("SELECT COUNT(*), MAX(captured_at) FROM system_snapshots WHERE snapshot_date = ?", (d,)).fetchone()
+            if d in cache and stamps.get(d) == tuple(st):
+                continue
+            day = {}
+            for serial, cust, snap_json in db.execute("SELECT serial_number, customer_name, snapshot_json FROM system_snapshots WHERE snapshot_date = ?", (d,)):
+                try:
+                    rec = json.loads(snap_json)
+                except Exception:
+                    continue
+                day[str(serial)] = (cust, {k: rec.get(k) for k in _TREND_KEEP})
+            cache[d], stamps[d] = day, tuple(st)
+        return {d: cache[d] for d in dates if d in cache}
+
+
 def _get_fleet_trend(db, days=90, customer_name=None, serials=None):
     """One row per snapshot date for the systems in scope: risks by severity, open severity 1 and 2 cases, ransomware protection on and off, lapsed
     contracts, the average efficiency ratio and how many records were counted.
@@ -1755,25 +1800,21 @@ def _get_fleet_trend(db, days=90, customer_name=None, serials=None):
     the share of those systems captured that day. Callers draw and compare only the valid days.
     """
     # A snapshot row has no cluster name: it is taken from the current systems table (the cluster of the serial number), used to count one unit per cluster.
-    sel = ("SELECT s.snapshot_date, s.serial_number, s.snapshot_json, c.cluster_name, s.customer_name FROM system_snapshots s "
-           "LEFT JOIN (SELECT serial_number, MAX(cluster_name) AS cluster_name FROM reporting_systems GROUP BY serial_number) c ON c.serial_number = s.serial_number "
-           "WHERE s.snapshot_date >= date('now', ?)")
-    if serials is not None:
-        wanted = set(str(x) for x in serials)
-        rows = [r for r in db.execute(sel + " ORDER BY s.snapshot_date ASC", (f"-{days} days",)).fetchall() if str(r[1]) in wanted]
-    elif customer_name:
-        rows = db.execute(sel + " AND s.customer_name = ? ORDER BY s.snapshot_date ASC", (f"-{days} days", customer_name)).fetchall()
-    else:
-        rows = db.execute(sel + " ORDER BY s.snapshot_date ASC", (f"-{days} days",)).fetchall()
-
+    wanted = set(str(x) for x in serials) if serials is not None else None
+    try:
+        clusters = dict(db.execute("SELECT serial_number, MAX(cluster_name) FROM reporting_systems GROUP BY serial_number").fetchall())
+    except Exception:
+        clusters = {}
     by_date = {}
-    for date_str, serial, snap_json, cluster, cust in rows:
-        try:
-            rec = json.loads(snap_json)
-        except Exception:
-            continue
-        rec["_unit"] = f"{cust or ''}|{cluster or serial}"   # one cluster, grid or array: ransomware protection and the contract belong to it, not to each node
-        by_date.setdefault(date_str, {})[str(serial)] = rec
+    for date_str, day in _trend_days(db, days).items():
+        for serial, (cust, rec0) in day.items():
+            if wanted is not None and serial not in wanted:
+                continue
+            if customer_name and cust != customer_name:
+                continue
+            rec = dict(rec0)
+            rec["_unit"] = f"{cust or ''}|{clusters.get(serial) or serial}"   # one cluster, grid or array: ransomware protection and the contract belong to it, not to each node
+            by_date.setdefault(date_str, {})[serial] = rec
     if not by_date:
         return []
     dates = sorted(by_date)
