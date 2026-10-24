@@ -1,8 +1,8 @@
 {
-  "version": "5.6.465",
+  "version": "5.6.466",
   "major": 5,
   "minor": 6,
-  "patch": 465,
+  "patch": 466,
   "date": "2026-10-24",
-  "notes": "Procedure added"
+  "notes": "Risk trend explains when it cannot be drawn"
 }

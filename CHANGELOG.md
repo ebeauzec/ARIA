@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.466 (2026-10-24)
+
+### Fixed
+- The risk trend chart on the overview now says why it cannot be drawn (not enough comparable days) instead of disappearing.
+
 ## 5.6.465 (2026-10-24)
 
 ### Added

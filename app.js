@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.465";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.466";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.466",
+    date: "2026-10-24",
+    title: "Risk trend note",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The risk trend chart on the overview now says why it cannot be drawn (not enough comparable days) instead of disappearing.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.465",
     date: "2026-10-24",
@@ -15232,11 +15247,21 @@ async function renderRiskTrendChart() {
   trend = trend.filter(t => t.valid !== false);
   const _hiddenDays = _allDays - trend.length;
 
+  if (riskTrendChartInstance && trend.length < 2) { riskTrendChartInstance.destroy(); riskTrendChartInstance = null; }
+  const _wrap = canvas.parentElement;
+  let _why = document.getElementById('riskTrendWhy');
   if (trend.length < 2) {
-    card.style.display = 'none';
-    if (riskTrendChartInstance) { riskTrendChartInstance.destroy(); riskTrendChartInstance = null; }
+    // No history at all: nothing to say. History that cannot be compared: say why, instead of the chart quietly disappearing.
+    if (!_allDays) { card.style.display = 'none'; if (_why) _why.remove(); return; }
+    card.style.display = '';
+    canvas.style.display = 'none';
+    const _n = document.getElementById('riskTrendNote'); if (_n) _n.textContent = '';
+    if (!_why) { _why = document.createElement('div'); _why.id = 'riskTrendWhy'; _why.style.cssText = 'font-size:0.82rem;color:var(--text-muted);padding:24px 8px;text-align:center;'; _wrap.appendChild(_why); }
+    _why.textContent = `The chart needs two days that can be compared. ${_allDays} day${_allDays !== 1 ? 's were' : ' was'} captured, ${trend.length} comparable: a day counts only when at least 70% of today's systems were captured on it and the harvest stored their risks.`;
     return;
   }
+  if (_why) _why.remove();
+  canvas.style.display = '';
   card.style.display = '';
 
   if (riskTrendChartInstance) riskTrendChartInstance.destroy();
