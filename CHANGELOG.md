@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.467 (2026-10-24)
+
+### Fixed
+- The risk trend chart on the overview works again: the history query asked for a column that snapshots do not have.
+
 ## 5.6.466 (2026-10-24)
 
 ### Fixed

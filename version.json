@@ -1,8 +1,8 @@
 {
-  "version": "5.6.466",
+  "version": "5.6.467",
   "major": 5,
   "minor": 6,
-  "patch": 466,
+  "patch": 467,
   "date": "2026-10-24",
-  "notes": "Risk trend explains when it cannot be drawn"
+  "notes": "Risk trend chart restored"
 }

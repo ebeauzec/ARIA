@@ -22,11 +22,17 @@ import server
 
 
 def _db(rows):
+    # The real schema: a snapshot row has no cluster name; the cluster of a serial number comes from reporting_systems.
     db = sqlite3.connect(":memory:")
-    db.execute("CREATE TABLE system_snapshots (serial_number TEXT, snapshot_date TEXT, customer_name TEXT, system_name TEXT, cluster_name TEXT, snapshot_json TEXT, captured_at TEXT, PRIMARY KEY (serial_number, snapshot_date))")
+    db.execute("CREATE TABLE system_snapshots (serial_number TEXT NOT NULL, snapshot_date TEXT NOT NULL, customer_name TEXT DEFAULT '', system_name TEXT DEFAULT '', snapshot_json TEXT NOT NULL, captured_at TEXT NOT NULL, PRIMARY KEY (serial_number, snapshot_date))")
+    db.execute("CREATE TABLE reporting_systems (serial_number TEXT NOT NULL, cluster_name TEXT DEFAULT '')")
+    seen = set()
     for serial, day, cust, snap in rows:
         cluster = snap.pop("_cluster", serial) if isinstance(snap, dict) else serial   # a test names the cluster its node belongs to; by default a node is its own cluster
-        db.execute("INSERT INTO system_snapshots VALUES (?, ?, ?, ?, ?, ?, ?)", (serial, day, cust, serial, cluster, json.dumps(snap), day))
+        if serial not in seen:
+            seen.add(serial)
+            db.execute("INSERT INTO reporting_systems VALUES (?, ?)", (serial, cluster))
+        db.execute("INSERT INTO system_snapshots VALUES (?, ?, ?, ?, ?, ?)", (serial, day, cust, serial, json.dumps(snap), day))
     return db
 
 

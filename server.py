@@ -1754,14 +1754,17 @@ def _get_fleet_trend(db, days=90, customer_name=None, serials=None):
     fewer than 70% of those systems were captured, or when far more of them than today have no risks recorded (a harvest that stored none). `coverage` is
     the share of those systems captured that day. Callers draw and compare only the valid days.
     """
-    sel = "SELECT snapshot_date, serial_number, snapshot_json, cluster_name, customer_name FROM system_snapshots WHERE snapshot_date >= date('now', ?)"
+    # A snapshot row has no cluster name: it is taken from the current systems table (the cluster of the serial number), used to count one unit per cluster.
+    sel = ("SELECT s.snapshot_date, s.serial_number, s.snapshot_json, c.cluster_name, s.customer_name FROM system_snapshots s "
+           "LEFT JOIN (SELECT serial_number, MAX(cluster_name) AS cluster_name FROM reporting_systems GROUP BY serial_number) c ON c.serial_number = s.serial_number "
+           "WHERE s.snapshot_date >= date('now', ?)")
     if serials is not None:
         wanted = set(str(x) for x in serials)
-        rows = [r for r in db.execute(sel + " ORDER BY snapshot_date ASC", (f"-{days} days",)).fetchall() if str(r[1]) in wanted]
+        rows = [r for r in db.execute(sel + " ORDER BY s.snapshot_date ASC", (f"-{days} days",)).fetchall() if str(r[1]) in wanted]
     elif customer_name:
-        rows = db.execute(sel + " AND customer_name = ? ORDER BY snapshot_date ASC", (f"-{days} days", customer_name)).fetchall()
+        rows = db.execute(sel + " AND s.customer_name = ? ORDER BY s.snapshot_date ASC", (f"-{days} days", customer_name)).fetchall()
     else:
-        rows = db.execute(sel + " ORDER BY snapshot_date ASC", (f"-{days} days",)).fetchall()
+        rows = db.execute(sel + " ORDER BY s.snapshot_date ASC", (f"-{days} days",)).fetchall()
 
     by_date = {}
     for date_str, serial, snap_json, cluster, cust in rows:
