@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.471 (2026-10-25)
+
+### Added
+- Word reports: headings in the Risk & Remediation Brief are tidied (capitals, configuration findings as entries, one chapter for the direct collection part), and finding text no longer breaks across lines.
+
 ## 5.6.470 (2026-10-25)
 
 ### Fixed

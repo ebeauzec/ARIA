@@ -47,7 +47,9 @@
     const c = s.facts.capacity || {};
     return { total: c.capacity_tb != null ? c.capacity_tb : c.size_tb != null ? c.size_tb : c.total_tb, used: c.used_tb, pct: c.used_pct };
   };
-  const findings = s => (s.facts.findings || []).map(f => Object.assign({ system: name(s), customer: s.source.customer, product: product(s) }, f));
+  // A finding's text is one line: a vendor text with a line break in it would split a paragraph in the documents (and the rest would be read as a heading).
+  const oneLine = v => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : v;
+  const findings = s => (s.facts.findings || []).map(f => Object.assign({ system: name(s), customer: s.source.customer, product: product(s) }, f, { title: oneLine(f.title), detail: oneLine(f.detail) }));
   const allFindings = systems => [].concat(...systems.map(findings)).sort((a, b) => (SEV_RANK[a.severity] ?? 3) - (SEV_RANK[b.severity] ?? 3) || String(a.title).localeCompare(String(b.title)));
   const counts = systems => {
     const o = { high: 0, medium: 0, info: 0 };

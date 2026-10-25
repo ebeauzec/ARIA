@@ -314,7 +314,7 @@ def findings_for(data_dir, product, version, today=None):
     for x in a["advisories"]:
         sc = (x.get("cvss") or {})
         out.append({"id": "pure-advisory-" + x["id"], "severity": _sev(x.get("cvss")), "title": x["id"] + " affects this Purity release",
-                    "detail": (x["summary"] or "")[:240] + ((" CVSS " + str(sc.get("score"))) if sc.get("score") is not None else ""), "evidence": {"cve": x["id"], "url": x["url"]}})
+                    "detail": " ".join((x["summary"] or "").split())[:240] + ((" CVSS " + str(sc.get("score"))) if sc.get("score") is not None else ""), "evidence": {"cve": x["id"], "url": x["url"]}})
     r = a["release"]
     if r:
         if r["days_to_end_of_life"] is not None and r["days_to_end_of_life"] < 0:

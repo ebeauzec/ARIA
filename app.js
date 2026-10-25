@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.470";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.471";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.471",
+    date: "2026-10-25",
+    title: "heading clean-up",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Word reports: headings in the Risk & Remediation Brief are tidied (capitals, configuration findings as entries, one chapter for the direct collection part), and finding text no longer breaks across lines.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.470",
     date: "2026-10-25",
@@ -28774,8 +28789,8 @@ ${top.map(g => `  - [${g.sev === 'best_practice' ? 'BEST PRACTICE' : g.sev.toUpp
 FINDING: ${intro}
 `;
   shown.forEach((g, k) => {
-    o += `\n► ${k + 1}. [${lab(g.sev)}] ${g.cat}: ${g.desc}
-   FINDING: ${g.systems.size} system${g.systems.size !== 1 ? 's' : ''}: ${names(g)}${g.res && g.res.length ? `\n   ACTION: ${_rrJoinActions(g.res, 'text')}` : ''}${g.fix && g.fix !== g.desc ? `\n   GUIDANCE: ${String(g.fix).replace(/\s+/g, ' ').trim()}` : ''}`;
+    o += `\n${k + 1}. [${lab(g.sev)}] ${g.cat}: ${g.desc}
+   Systems: ${names(g)}${g.res && g.res.length ? `\n   Action: ${_rrJoinActions(g.res, 'text')}` : ''}${g.fix && g.fix !== g.desc ? `\n   Guidance: ${String(g.fix).replace(/\s+/g, ' ').trim()}` : ''}`;
   });
   return o + (more ? `\n\n${more}` : '') + '\n';
 }
@@ -42846,7 +42861,7 @@ function _mdToPlain(t) { return t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/(^|[\
 // bars, both white-text-on-NAVY) too dark. Still dark enough for readable white
 // text on the fills; just not near-black.
 const _DX = { NAVY: '2A4D82', ACC: '3D6BB3', GREY: '5B6577', RULE: 'C9D3E3', BAND: 'F4F7FB', KV: 'EAF0F8', W: 9638 };   // W: A4 portrait, 2 cm margins -> usable width in twips
-const _DX_ACRONYMS = new Set(['ontap', 'cve', 'cves', 'arp', 'qbr', 'msp', 'tam', 'csp', 'esg', 'cli', 'dr', 'ha', 'svm', 'svms', 'lif', 'lifs', 'cisa', 'kev', 'nas', 'san', 'sla', 'os', 'fw', 'sp', 'bmc', 'raid', 'nist', 'sans', 'itil', 'cab', 'cvss', 'ems', 'dqp', 'hw', 'aff', 'fas', 'iq', 'raci', 'sam', 'asup', 'eosa', 'fru', 'csm', 'ntap', 'api', 'nfs', 'smb', 'cifs', 'iscsi', 'fc', 'ip', 'dns', 'ntp', 'ssh', 'tls', 'ssl', 'ai', 'it', 'coi', 'rbac', 'mfa', 'sso', 'imt', 'eoa', 'eos', 'ilm', 'nic', 'crc', 'cpu', 'vm']);
+const _DX_ACRONYMS = new Set(['ontap', 'cve', 'cves', 'arp', 'qbr', 'msp', 'tam', 'csp', 'esg', 'cli', 'dr', 'ha', 'svm', 'svms', 'lif', 'lifs', 'cisa', 'kev', 'nas', 'san', 'sla', 'os', 'fw', 'sp', 'bmc', 'raid', 'nist', 'sans', 'itil', 'cab', 'cvss', 'ems', 'dqp', 'hw', 'aff', 'fas', 'iq', 'raci', 'sam', 'asup', 'eosa', 'fru', 'csm', 'ntap', 'api', 'nfs', 'smb', 'cifs', 'iscsi', 'fc', 'ip', 'dns', 'ntp', 'ssh', 'tls', 'ssl', 'ai', 'it', 'coi', 'rbac', 'mfa', 'sso', 'imt', 'eoa', 'eos', 'ilm', 'nic', 'crc', 'cpu', 'vm', 'fips', 'ldap', 'snmp', 'saml', 'http', 'https', 'smtp', 'ipmi', 'nvme', 'sata', 'sas', 'ntfs', 'vlan', 'lacp', 'bgp', 'ospf', 'ipsec', 'kmip', 'nvram', 'dimm', 'pcie', 'sfp', 'wafl', 'ocsp', 'hsm', 'tcp', 'udp', 'icmp', 'rest', 'jbod']);
 const _DX_SPECIAL = { autosupport: 'AutoSupport', storagegrid: 'StorageGRID', netapp: 'NetApp', 'e-series': 'E-Series', snapmirror: 'SnapMirror', metrocluster: 'MetroCluster', snapshot: 'Snapshot', santricity: 'SANtricity', flexgroup: 'FlexGroup', storageperf: 'StoragePerf' };
 const _DX_SMALL = new Set(['and', 'of', 'the', 'to', 'in', 'for', 'on', 'a', 'an', 'or', 'vs', 'with', 'by', 'at', 'as', 'is', 'be', 'if', 'from', 'into', 'via', 'per', '&']);
 function _dxAllCaps(s) { const l = String(s).replace(/[^A-Za-z]/g, ''); return l.length >= 3 && l === l.toUpperCase(); }
@@ -42871,7 +42886,7 @@ function _dxHeadText(t) {
   { const m = t.match(/^((?:SYSTEM|CHANGE TICKET)\s*#?\d+\s*[:—-]\s*)(.+)$/);   // a system heading keeps the name of the system as it is written
     if (m) return _dxTitleCase(m[1].trim()) + ' ' + m[2]; }
   if (_dxAllCaps(t) || /^(\d+[a-z]?\.\s+)?[A-Z][A-Z0-9 &/\-(),#]+$/.test(t)) return _dxTitleCase(t);
-  return t.split(' ').map((w, i) => (_dxAllCaps(w) && w.length >= 5 && !w.startsWith('[') && !/\d/.test(w)) ? _dxTitleCase(w)
+  return t.split(' ').map((w, i) => (_dxAllCaps(w) && w.length >= 4 && !/\d/.test(w.replace(/^\[/, ''))) ? _dxTitleCase(w)
     : (i > 0 && /^[A-Z]{2}$/.test(w) && _DX_SMALL.has(w.toLowerCase())) ? w.toLowerCase() : w).join(' ');   // a shouted small word (BY, OF, TO ...) inside a heading
 }
 function _dxClean(s) {
@@ -42948,8 +42963,8 @@ function _dxSegRule(line) {   // "───── ───── ────�
 function _dxIsCli(l) { return /^\s{2,}(cluster|system|storage|network|event|vserver|security|snapmirror|volume|metrocluster|qos|statistics|version|lun|igroup|esxcli|aggr|node|set |run |debug)\b/.test(l) || /^\s{2,}[$#] /.test(l); }
 
 // ---- cards: an action / finding / CVE entry followed by its labelled detail lines becomes one card ----
-const _DX_CARD_LABELS = /^(Systems|Affected Systems|Effort|Root Cause|Impact|Fix|Next step|Business Risk|Finding|Remediation Options|Resolves|CLI Steps|Reference|Ref|Host\/3rd-Party|Severity|Affected|Advisory|Fixed In|Upgrade To|Firmware|Workaround|Resolution|Already Fixed|Remediation|Benefit|Note)\b/;
-const _DX_CARD_RANK = { Resolution: 0, 'Fixed In': 0.2, 'Upgrade To': 1, Firmware: 2, Workaround: 2.5, 'Already Fixed': 3, Effort: 4, Resolves: 5, 'Root Cause': 6, Impact: 7, 'Business Risk': 7, Finding: 7, 'Next step': 8, Fix: 8, 'CLI Steps': 9, 'Remediation Options': 9, Remediation: 9, 'Host/3rd-Party': 10, Exposure: 11, Systems: 12, 'Affected Systems': 12, Advisory: 13, Reference: 14 };
+const _DX_CARD_LABELS = /^(Systems|Affected Systems|Effort|Root Cause|Impact|Fix|Next step|Business Risk|Finding|Remediation Options|Resolves|CLI Steps|Reference|Ref|Host\/3rd-Party|Severity|Affected|Advisory|Fixed In|Upgrade To|Firmware|Workaround|Resolution|Already Fixed|Remediation|Benefit|Note|Action|Guidance)\b/;
+const _DX_CARD_RANK = { Action: 0.1, Guidance: 7.5, Resolution: 0, 'Fixed In': 0.2, 'Upgrade To': 1, Firmware: 2, Workaround: 2.5, 'Already Fixed': 3, Effort: 4, Resolves: 5, 'Root Cause': 6, Impact: 7, 'Business Risk': 7, Finding: 7, 'Next step': 8, Fix: 8, 'CLI Steps': 9, 'Remediation Options': 9, Remediation: 9, 'Host/3rd-Party': 10, Exposure: 11, Systems: 12, 'Affected Systems': 12, Advisory: 13, Reference: 14 };
 function _dxSplitTop(s) { const items = []; let depth = 0, cur = ''; for (const ch of s) { if (ch === '(') depth++; if (ch === ')') depth--; if (ch === ',' && depth === 0) { items.push(cur.trim()); cur = ''; } else cur += ch; } if (cur.trim()) items.push(cur.trim()); return items.filter(Boolean); }
 // returns { block, next } or null. m = the matched start line: {n, sev, cls, title, label}
 // long titles: the trailing parenthetical (counts / system lists) moves into a Scope row so the title bar stays one or two lines
@@ -43242,6 +43257,7 @@ function _dxParse(text, isMd, ctx) {
       const pb = blocks[blocks.length - 1], more = L.slice(i + 1, i + 14).some(x => (x.match(/^\s*/) || [''])[0].length === ind && _dxCardStart(x.trim()));
       if (cs.label === '' && ((pb && pb.t === 'fix' && !pb.label) || more) && cs.sev) { const sp = _dxSplitTitle(_dxClean(cs.title)); push({ t: 'fix', n: cs.n, sev: cs.sev, cls: cs.cls || '', title: sp.title, label: '', rows: sp.rows, ind }); continue; }
     } }   // an action / finding / CVE entry with its detail lines -> one card
+    if ((m = t.match(/^##\s+(Direct collection.*)$/))) { setSection(1, _dxClean(m[1])); continue; }   // the direct-collection part is a chapter of its own, its Parts (###) sit under it
     if ((m = t.match(/^#{2,3}\s+(.+)$/))) { setSub(_dxClean(m[1])); continue; }
     if ((m = t.match(/^\[([A-Z][A-Z \-\/]{3,}(?: \([^)]*\))?)\]$/))) { setSub(_dxTitleCase(m[1])); continue; }   // "[POST-CHANGE VERIFICATION]"
     if (/^DECISIONS NEEDED/i.test(t) || /^DOCUMENT CONTROL$/.test(t)) { setSection(1, _dxClean(t.replace(/:$/, ''))); continue; }
