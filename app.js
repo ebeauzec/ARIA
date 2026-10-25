@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.469";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.470";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.470",
+    date: "2026-10-25",
+    title: "Procedure headings",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Word reports: each procedure title is a heading and Steps is a label, in the procedures chapter.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.469",
     date: "2026-10-24",
@@ -25275,7 +25290,9 @@ function _dfAppendProcedures(doc, systems, kind, owner) {   // owner: this docum
   const _upg = {};   // product -> the first upgrade procedure written, to refer back to
   shown.forEach(g => {
     const names = [...g.units.keys()], first = names[0], pl = _PB_UPGRADE.test(g.key) ? _pbUpgradeText(g.plan, g.key.split(' ')[0]) : g.plan;
-    o += md ? `\n### ${g.key}\n\n` : `\n  ${g.key}\n`;
+    // In the plain-text form a title with a rule under it is what Word shows as a heading (_dxParse): it must be short, start with a capital and not end in punctuation.
+    const _ttl = (() => { let t = String(g.key).replace(/\s+/g, ' ').trim().replace(/[.!?;,:]+$/, ''); if (t.length > 96) t = t.slice(0, 93).replace(/\s+\S*$/, ''); return t.charAt(0).toUpperCase() + t.slice(1); })();
+    o += md ? `\n### ${g.key}\n\n` : `\n${_ttl}\n${'-'.repeat(Math.max(12, Math.min(W, _ttl.length)))}\n`;
     o += `${md ? '**' : ''}Applies to${md ? '**' : ''}: ${names.length} system${names.length !== 1 ? 's' : ''}${names.length > 1 ? ' (listed below)' : ` (${first})`}. Commands below are written for ${first}.\n`;
     const _steps = pl.fullSteps || pl.steps || [], _isUp = _PB_UPGRADE.test(g.key), _prod = g.key.split(' ')[0], _ver = _isUp ? (g.key.match(/ to (.+)$/) || [])[1] : null;
     const _norm = x => String(x).split(first).join('<SYSTEM>').split(_ver || '<none>').join('<VER>').replace(/<SYSTEM>-[A-Za-z0-9]+/g, '<SYSTEM>-N').replace(/\d+\.\d+(?:\.\d+)?(?:P\d+)?/g, '<VER>');
@@ -25286,7 +25303,7 @@ function _dfAppendProcedures(doc, systems, kind, owner) {   // owner: this docum
       const own = _steps.find(x => /^2[.]/.test(String(x)));
       o += `${md ? '**' : ''}Steps${md ? '**' : ''}: the same ${_steps.length} steps as ${_prev.key} (above), with ${_ver} in place of ${_prev.ver}, and ${first} in place of ${_prev.first} (and its node names) in the commands.${own ? (md ? '\n\n' : '\n') + `${md ? '' : '  '}${own}` : ''}\n`;
     } else {
-    o += `${md ? '**' : ''}Why it matters${md ? '**' : ''}: ${pl.impact}\n\n${md ? '**' : ''}Steps${md ? '**' : ''}\n` + _steps.map(x => `${md ? '' : '  '}${x}`).join(md ? '\n\n' : '\n') + '\n';
+    o += `${md ? '**' : ''}Why it matters${md ? '**' : ''}: ${pl.impact}\n\n${md ? '**Steps**' : 'Steps:'}\n` + _steps.map(x => `${md ? '' : '  '}${x}`).join(md ? '\n\n' : '\n') + '\n';
     }
     if (names.length > 1) {
       const cap = owner ? 60 : 12, rows = [...g.units.values()].slice(0, cap);

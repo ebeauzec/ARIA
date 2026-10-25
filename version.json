@@ -1,8 +1,8 @@
 {
-  "version": "5.6.469",
+  "version": "5.6.470",
   "major": 5,
   "minor": 6,
-  "patch": 469,
-  "date": "2026-10-24",
-  "notes": "Risk trend follows the selection and loads faster"
+  "patch": 470,
+  "date": "2026-10-25",
+  "notes": "Word procedure headings"
 }

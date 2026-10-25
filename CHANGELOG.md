@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.470 (2026-10-25)
+
+### Fixed
+- Word reports: each procedure title is a heading and Steps is a label, in the procedures chapter.
+
 ## 5.6.469 (2026-10-24)
 
 ### Fixed
