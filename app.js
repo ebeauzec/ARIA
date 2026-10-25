@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.472";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.473";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.473",
+    date: "2026-10-25",
+    title: "report tidy",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Word reports: the fastest-growing clusters line lists the ten largest instead of every cluster.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.472",
     date: "2026-10-25",
@@ -17519,7 +17534,14 @@ function _cveSectionText(done, kind) {
   L.push(`Each CVE below affects several systems and its cause, impact and steps are the same on every one of them, so they are written once here. The ${kind === 'ticket' ? 'ticket of each system' : 'action under each system'} gives the resolution for that system and points to the CVE.`, '');
   [...done.values()].sort((a, b) => _cveId(a.r).localeCompare(_cveId(b.r))).forEach(e => {
     const p = e.plan, r = e.r;
-    L.push(rule, `[${String(r.severity || '').toUpperCase()}] [${e.itil}] ${new RegExp(_cveId(r).replace(/[-]/g, '[-]'), 'i').test(r.description || '') ? '' : _cveId(r) + ': '}${r.description}`, rule);
+    { // The heading is the severity, tier, CVE id and a short title; the full description follows when it was shortened.
+      const _has = new RegExp(_cveId(r).replace(/[-]/g, '[-]'), 'i').test(r.description || ''), _tag = `[${String(r.severity || '').toUpperCase()}] [${e.itil}] `;
+      let _d = String(r.description || '').replace(/\s+/g, ' ').trim(), _t = _d.replace(/\s*\((?:CVSS|Score)[^)]*\)\s*$/i, '').replace(/\s*\(ONTAP embedded\)\s*$/i, '');
+      const _room = Math.max(30, 84 - _tag.length - (_has ? 0 : _cveId(r).length + 2));
+      if (_t.length > _room) _t = _t.slice(0, _room - 1).replace(/\s+\S*$/, '');
+      L.push(rule, `${_tag}${_has ? '' : _cveId(r) + ': '}${_t}`, rule);
+      if (_t !== _d) L.push(`  Issue:        ${_d}`);
+    }
     L.push(`  Systems (${e.systems.size}): ${nameList(e.systems)}`);
     L.push(`  Effort:       ${e.effort}`);
     if (p.cause) L.push(`  Root Cause:   ${_dfCleanCause(p.cause)}`);
@@ -34637,7 +34659,7 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
     o += `## 12. Capacity Trend\n\nAcross ${_dfPlural(_ct.clusters, 'ONTAP cluster')}, used capacity (over up to ${_ct.months} months of history) went from ${_fmtCap(_ct.first, 0)} to ${_fmtCap(_ct.last, 0)}: ${_ct.delta >= 0 ? '+' : ''}${_fmtCap(_ct.delta, 0)} (${_ct.pct >= 0 ? '+' : ''}${_ct.pct.toFixed(0)}%), about ${_fmtCap(_ct.perMonth, 1)} per month.\n\n`;
     if (_ct.drained.length) o += `${_dfPlural(_ct.drained.length, 'cluster')} lost more than half of their used capacity over this period (${_ct.drained.join(', ')}), which is consistent with data being migrated off them ahead of decommissioning. The estate total falls for that reason, not because usage is shrinking; confirm the plan before renewing support on those clusters.\n\n`;
     if (_ct.peaks.length) o += `Growth was not steady: ${_ct.peaks.map(x => `${x.name} peaked at ${_fmtCap(x.peak, 0)} in ${x.month} before ending at ${_fmtCap(x.last, 0)}`).join('; ')}. A spike like this usually means a temporary copy or migration; confirm before planning capacity from the trend.\n\n`;
-    if (_ct.top.length && _ct.top[0].d > 0) o += `Fastest-growing clusters: ${_ct.top.filter(x => x.d > 0).map(x => `${x.name} (+${_fmtCap(x.d, 0)} over ${x.m} months)`).join('; ')}.\n\n`;
+    if (_ct.top.length && _ct.top[0].d > 0) { const _gr = _ct.top.filter(x => x.d > 0); o += `Fastest-growing clusters${_gr.length > 10 ? ' (10 of ' + _gr.length + ')' : ''}: ${_gr.slice(0, 10).map(x => `${x.name} (+${_fmtCap(x.d, 0)} over ${x.m} months)`).join('; ')}.\n\n`; }   // a fleet of hundreds would make one paragraph of several pages
   }
   return o;
 }

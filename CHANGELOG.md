@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.473 (2026-10-25)
+
+### Added
+- Word reports: the fastest-growing clusters line lists the ten largest instead of every cluster.
+
 ## 5.6.472 (2026-10-25)
 
 ### Added
