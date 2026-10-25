@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.475";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.476";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.476",
+    date: "2026-10-25",
+    title: "deck layout tidy",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Decks: the owner column wraps instead of touching the date column, capacity decisions name one system and count the rest, chart titles carry their unit, and milestone names read as one sentence.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.475",
     date: "2026-10-25",

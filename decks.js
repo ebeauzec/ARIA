@@ -21,7 +21,7 @@ function _dkTxt(s) {   // the same wording rules as the documents: nothing that 
 }
 const _dkSentence = (s, n) => { s = _dkTxt(s); const m = s.match(/^(.{20,}?[.;])\s/); return _dkClip(m && m[1].length <= n ? m[1].replace(/[.;]$/, '') : s.replace(/\.$/, ''), n); };
 // A long text is cut at the last clause break when one falls in the second half (no ellipsis), else at a word; it never ends on a word that needs one after it ("such as", "in", "the").
-const _dkMs = n => /^Reach the target/i.test(n) ? 'Reach the target' : n;   // the target's value is in the plan's own table; a milestone title is only its name
+const _dkMs = n => /^Reach the target/i.test(n) ? 'Reach the target' : String(n).replace(/^(Reduce|Increase|Raise|Lower|Improve) ([A-Z])([a-z])/, (m, v, c, r) => v + ' ' + c.toLowerCase() + r);   // the target's value is in the plan's own table; a milestone title is only its name
 const _dkClip = (s, n) => {
   s = _dkTxt(s); if (s.length <= n) return s;
   const head = s.slice(0, n - 1), cl = Math.max(head.lastIndexOf('; '), head.lastIndexOf(', '), head.lastIndexOf(': '), head.lastIndexOf(' — '));
@@ -321,7 +321,7 @@ function deckBuild_ops(systems, scopeTitle) {
   const d = [];
   if (pri) d.push({ what: `Schedule ONTAP upgrades for ${waves.wave1.slice(0, 3).map(c => c.name).join(', ')}${pri > 3 ? ' and ' + (pri - 3) + ' more' : ''}`, who: 'Customer storage team', when: 'Within 30 days' });
   if (ups.length > pri) d.push({ what: `Plan the ${pri ? 'remaining ' : ''}${_dkN(ups.length - pri, 'cluster upgrade')} into the next change windows`, who: 'Customer storage team', when: 'Within 60 days' });
-  if (capSoon.length) d.push({ what: `Decide how to add capacity for ${capSoon.slice(0, 2).map(r => r.name).join(' and ')}${capSoon.length > 2 ? ' and ' + (capSoon.length - 2) + ' more' : ''}`, who: 'Customer and NetApp', when: capSoon[0].days <= 60 ? 'Within 14 days' : 'Within 30 days' });
+  if (capSoon.length) d.push({ what: `Decide how to add capacity for ${capSoon.slice(0, 1).map(r => r.name).join('')}${capSoon.length > 1 ? ' and ' + (capSoon.length - 1) + ' more' : ''}`, who: 'Customer and NetApp', when: capSoon[0].days <= 60 ? 'Within 14 days' : 'Within 30 days' });
   if (refresh.length) d.push({ what: `Raise the purchase for ${refresh[0].model} before ${refresh[0].orderBy === 'now' ? 'its end-of-support date' : _dkDay(refresh[0].orderBy)}`, who: 'Customer and NetApp account team', when: refresh[0].days <= 365 ? 'Within 30 days' : 'Within 90 days' });
   if (nc.list.length) d.push({ what: `Work the ${_dkN(nc.list.length, 'configuration issue')}, starting with the most widespread`, who: 'Customer storage team', when: 'Within 60 days' });
   if (d.length) _dkSlideBase(spec, { type: 'decisions', title: 'Actions for the next 30 to 90 days', lead: 'What the operations team needs to schedule.', items: d.slice(0, 5), callout: 'Agree an owner and a change window for each line before the call ends.',
@@ -457,7 +457,7 @@ function deckBuild_capacity(systems, scopeTitle) {
   const byUse = rows.filter(r => r.used != null).sort((a, b) => b.used - a.used);
   if (byUse.length) {
     const top = byUse.slice(0, 8), hi = byUse.filter(r => r.used >= 70).length;
-    _dkSlideBase(spec, { type: 'chart', title: 'Capacity used by system', kind: 'bar', horizontal: true, labels: top.map(r => _dkClip(r.name, 28)).reverse(),
+    _dkSlideBase(spec, { type: 'chart', title: 'Capacity used by system, % of capacity', kind: 'bar', horizontal: true, labels: top.map(r => _dkClip(r.name, 28)).reverse(),
       series: [{ name: 'Percent used', values: top.map(r => Math.round(r.used)).reverse(), colors: top.map(r => r.used >= 85 ? DK.c.bad : r.used >= 70 ? DK.c.warn : DK.c.teal).reverse() }],
       points: [`${hi} of ${byUse.length} ${byUse.length === 1 ? 'system is' : 'systems are'} at 70% used or more.`,
         'Red is 85% or more, amber 70% or more.',
@@ -477,7 +477,7 @@ function deckBuild_capacity(systems, scopeTitle) {
   const withRatio = rows.filter(r => r.ratio != null).sort((a, b) => b.ratio - a.ratio);
   if (withRatio.length >= 2) {
     const top = withRatio.length > 8 ? withRatio.slice(0, 4).concat(withRatio.slice(-4)) : withRatio, low = withRatio.filter(r => r.ratio < 2).length;
-    _dkSlideBase(spec, { type: 'chart', title: 'Data reduction by system', kind: 'bar', horizontal: true, labelFmt: '0.0', labels: top.map(r => _dkClip(r.name, 28)).reverse(),
+    _dkSlideBase(spec, { type: 'chart', title: 'Data reduction by system, ratio to 1', kind: 'bar', horizontal: true, labelFmt: '0.0', labels: top.map(r => _dkClip(r.name, 28)).reverse(),
       series: [{ name: 'Data reduction ratio', values: top.map(r => Math.round(r.ratio * 10) / 10).reverse(), colors: top.map(r => r.ratio >= 3 ? DK.c.teal : r.ratio >= 2 ? DK.c.info : DK.c.warn).reverse() }],
       points: [fleetRatio ? `Across the systems, ${_fmtCap(cap.totalLogTB, 1)} of data is stored in ${_fmtCap(cap.totalPhysTB, 1)}: ${fleetRatio.toFixed(1)}:1.` : 'Ratio of logical data to the physical space it uses.',
         low ? `${_dkN(low, 'system')} ${low === 1 ? 'is' : 'are'} below 2:1, worth a look at the efficiency settings.` : 'No system is below 2:1.',
@@ -494,7 +494,7 @@ function deckBuild_capacity(systems, scopeTitle) {
   }
 
   const d = [];
-  if (soon.length) d.push({ what: `Decide how to add capacity for ${soon.slice(0, 2).map(r => r.name).join(' and ')}${soon.length > 2 ? ' and ' + (soon.length - 2) + ' more' : ''}`, who: 'Customer and NetApp', when: soon[0].days <= 60 ? 'Within 14 days' : 'Within 30 days', tone: soon[0].days <= 60 ? 'bad' : undefined });
+  if (soon.length) d.push({ what: `Decide how to add capacity for ${soon.slice(0, 1).map(r => r.name).join('')}${soon.length > 1 ? ' and ' + (soon.length - 1) + ' more' : ''}`, who: 'Customer and NetApp', when: soon[0].days <= 60 ? 'Within 14 days' : 'Within 30 days', tone: soon[0].days <= 60 ? 'bad' : undefined });
   if (aggs.length) d.push({ what: `Rebalance or extend the ${_dkN(aggs.length, 'aggregate')} forecast to fill within 12 months`, who: 'Customer storage team', when: aggs[0].m90 === 0 ? 'Within 30 days' : 'Within 90 days' });
   const lowN = rows.filter(r => r.ratio != null && r.ratio < 2).length;
   if (lowN) d.push({ what: `Review the efficiency settings on ${_dkN(lowN, 'system')} below 2:1 data reduction`, who: 'Customer storage team', when: 'Within 60 days' });
@@ -569,7 +569,7 @@ function _dkMgmtModel(systems, scopeTitle) {
   // decisions for leadership, with what each secures
   if (lapsed.length) m.decisions.push({ what: `Renew support, or confirm retirement, for ${pn(lapsed.length, 'system')}`, why: 'Restores fixes and vendor help', who: 'Customer', when: 'Next call' });
   if (kevN || cleared) m.decisions.push({ what: `Approve a change window for the recommended upgrades${cleared ? ', which clear ' + cleared + ' critical and high findings' : ''}`, why: 'Closes the most serious exposure', who: 'Customer operations', when: kevN ? 'Within 14 days' : 'Within 30 days' });
-  if (soon.length) m.decisions.push({ what: `Decide how to add capacity for ${soon.slice(0, 2).map(r => r.name).join(' and ')}${soon.length > 2 ? ' and ' + (soon.length - 2) + ' more' : ''}`, why: 'Avoids running out of space', who: 'Customer and NetApp', when: soon[0].days <= 60 ? 'Within 14 days' : 'Within 30 days' });
+  if (soon.length) m.decisions.push({ what: `Decide how to add capacity for ${soon.slice(0, 1).map(r => r.name).join('')}${soon.length > 1 ? ' and ' + (soon.length - 1) + ' more' : ''}`, why: 'Avoids running out of space', who: 'Customer and NetApp', when: soon[0].days <= 60 ? 'Within 14 days' : 'Within 30 days' });
   if (refresh.length) m.decisions.push({ what: `Plan the refresh of ${refresh[0].model} ahead of end of support`, why: 'Keeps the platform supported', who: 'Customer and NetApp', when: refresh[0].days <= 365 ? 'Within 30 days' : 'Within 90 days' });
   if (arp.disabled) m.decisions.push({ what: `Turn on ransomware protection on ${pn(arp.disabled, 'ONTAP cluster')}`, why: 'Earlier warning of an attack', who: 'Customer storage team', when: 'Within 30 days' });
   m.decisions = m.decisions.slice(0, 5);
@@ -936,7 +936,7 @@ function _dkDraw(pptx, spec, s, n) {
       slide.addShape('ellipse', { x: DK.M + 0.22, y: y + (h - 0.5) / 2, w: 0.5, h: 0.5, fill: { color: dot }, line: { color: dot, width: 0 } });
       slide.addText(String(i + 1), { x: DK.M + 0.22, y: y + (h - 0.5) / 2, w: 0.5, h: 0.5, fontFace: DK.font, fontSize: 16, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', margin: 0 });
       slide.addText(_dkTxt(it.what), { x: DK.M + 1.0, y, w: 6.55, h, fontFace: DK.font, fontSize: 15, color: c.ink, valign: 'middle', margin: 0, fit: 'shrink' });
-      slide.addText(_dkTxt(it.who), { x: DK.M + 7.7, y, w: 2.8, h, fontFace: DK.font, fontSize: 13, color: c.text, valign: 'middle', margin: 0, fit: 'shrink' });
+      slide.addText(_dkTxt(it.who), { x: DK.M + 7.7, y, w: 2.5, h, fontFace: DK.font, fontSize: 13, color: c.text, valign: 'middle', margin: 0, fit: 'shrink' });
       slide.addText(_dkTxt(it.when), { x: DK.W - DK.M - 1.9, y, w: 1.75, h, fontFace: DK.font, fontSize: 13, bold: true, color: c.navy, valign: 'middle', margin: 0 });
     });
     const after = top + s.items.length * rh;

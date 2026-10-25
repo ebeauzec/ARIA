@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.476 (2026-10-25)
+
+### Added
+- Decks: the owner column wraps instead of touching the date column, capacity decisions name one system and count the rest, chart titles carry their unit, and milestone names read as one sentence.
+
 ## 5.6.475 (2026-10-25)
 
 ### Added
