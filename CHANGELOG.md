@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.474 (2026-10-25)
+
+### Added
+- Word reports: the security fix headings in the runbooks and change tickets are short; the full description follows.
+
 ## 5.6.473 (2026-10-25)
 
 ### Added

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.473",
+  "version": "5.6.474",
   "major": 5,
   "minor": 6,
-  "patch": 473,
+  "patch": 474,
   "date": "2026-10-25",
-  "notes": "Report wording tidy."
+  "notes": "Heading tidy in the Word reports."
 }
