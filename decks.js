@@ -20,7 +20,16 @@ function _dkTxt(s) {   // the same wording rules as the documents: nothing that 
   return s;
 }
 const _dkSentence = (s, n) => { s = _dkTxt(s); const m = s.match(/^(.{20,}?[.;])\s/); return _dkClip(m && m[1].length <= n ? m[1].replace(/[.;]$/, '') : s.replace(/\.$/, ''), n); };
-const _dkClip = (s, n) => { s = _dkTxt(s); return s.length <= n ? s : s.slice(0, n - 1).replace(/[\s,;:(-]+\S*$/, '') + '…'; };
+// A long text is cut at the last clause break when one falls in the second half (no ellipsis), else at a word; it never ends on a word that needs one after it ("such as", "in", "the").
+const _dkMs = n => /^Reach the target/i.test(n) ? 'Reach the target' : n;   // the target's value is in the plan's own table; a milestone title is only its name
+const _dkClip = (s, n) => {
+  s = _dkTxt(s); if (s.length <= n) return s;
+  const head = s.slice(0, n - 1), cl = Math.max(head.lastIndexOf('; '), head.lastIndexOf(', '), head.lastIndexOf(': '), head.lastIndexOf(' — '));
+  if (cl >= n * 0.5) return head.slice(0, cl).replace(/[\s,;:(-]+$/, '');
+  let t = head.replace(/[\s,;:(-]+\S*$/, '');
+  t = t.replace(/(?:\s+(?:a|an|the|of|to|in|on|for|and|or|with|by|as|at|from|such|than|is|are|be|that|which|if|not))+$/i, '');
+  return t + '…';
+};
 const _dkN = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
 const _dkDay = d => { const t = Date.parse(d); return isNaN(t) ? '' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
 const _dkMonth = () => new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -213,7 +222,7 @@ function deckBuild_progress(systems, scopeTitle) {
       base: r.base, now: r.now, tgt: r.dir === 'down' ? (r.tgt === 0 ? 'none' : r.tgt + ' or fewer') : r.tgt + ' or higher', end: _dkDay(r.end), frac: Math.max(0, Math.min(1, r.frac || 0)), elapsed: (r.elapsed != null && r.elapsed >= 0.01) ? r.elapsed : null,
       systems: [['Remediated', r.cnt('resolved'), 'good'], ['Still affected', r.cnt('open'), 'warn'], ['Newly affected', r.cnt('new'), 'bad']],
       trend: pick.length >= 2 ? { labels: pick.map(p => String(p.d).slice(5)), values: pick.map(p => Number(p.value)) } : null,
-      ms: r.ms.slice(0, 5).map(m => ({ name: _dkClip(m.name, 58), due: _dkDay(m.due), status: m.late ? 'late' : (m.status === 'COMPLETE' ? 'done' : (m.status === 'IN_PROGRESS' ? 'doing' : 'todo')) })),
+      ms: r.ms.slice(0, 5).map(m => ({ name: _dkClip(_dkMs(m.name), 58), due: _dkDay(m.due), status: m.late ? 'late' : (m.status === 'COMPLETE' ? 'done' : (m.status === 'IN_PROGRESS' ? 'doing' : 'todo')) })),
       notes: `${r.stage}. ${lateM ? lateM + ' milestone(s) late. ' : ''}Ask what is blocking the next milestone.` });
   });
   // what changed
@@ -231,11 +240,11 @@ function deckBuild_progress(systems, scopeTitle) {
     { label: 'Newly affected', value: String(fresh.length), sub: fresh.length ? _dkClip([...new Set(fresh)].slice(0, 3).join(', '), 46) : 'none', tone: fresh.length ? 'warn' : 'good' }],
     notes: 'Systems that were fixed and have come back need a root cause, not another fix.', callout: back.length ? 'A system that was fixed and is affected again needs a root cause, not another fix.' : '' });
   // overdue
-  const late = []; rows.forEach(r => { r.ms.filter(m => m.late).forEach(m => late.push({ what: _dkClip(m.name, 70), who: _dkClip(r.name, 40), when: 'Was due ' + _dkDay(m.due), tone: 'bad' })); r.acts.filter(a => a.late).forEach(a => late.push({ what: _dkClip(a.name, 70), who: _dkClip(a.owner || 'Unassigned', 40), when: 'Was due ' + _dkDay(a.due), tone: 'warn' })); });
+  const late = []; rows.forEach(r => { r.ms.filter(m => m.late).forEach(m => late.push({ what: _dkClip(_dkMs(m.name), 70), who: _dkClip(r.name, 40), when: 'Was due ' + _dkDay(m.due), tone: 'bad' })); r.acts.filter(a => a.late).forEach(a => late.push({ what: _dkClip(a.name, 70), who: _dkClip(a.owner || 'Unassigned', 40), when: 'Was due ' + _dkDay(a.due), tone: 'warn' })); });
   if (late.length) _dkSlideBase(spec, { type: 'decisions', title: 'Overdue, and what is needed to unblock it', lead: _dkN(late.length, 'item') + ' past ' + (late.length === 1 ? 'its' : 'their') + ' date.', items: late.slice(0, 5), more: Math.max(0, late.length - 5), headWho: 'Owner / plan', headWhen: 'Date', callout: 'For each item: is it blocked, no longer needed, or just late? Re-date or close it before the call ends.',
     notes: 'For each item: is it blocked, no longer needed or just late? Re-date or close it before leaving the call.' });
   // next 30 days
-  const nxt = []; rows.forEach(r => { r.ms.filter(m => m.status !== 'COMPLETE' && m.due && m.due >= today && m.due <= ahead).forEach(m => nxt.push({ what: _dkClip(m.name, 70), who: _dkClip(r.name, 40), when: _dkDay(m.due) })); r.acts.filter(a => a.status !== 'COMPLETE' && a.due && a.due >= today && a.due <= ahead).forEach(a => nxt.push({ what: _dkClip(a.name, 70), who: _dkClip(a.owner || 'Unassigned', 40), when: _dkDay(a.due) })); });
+  const nxt = []; rows.forEach(r => { r.ms.filter(m => m.status !== 'COMPLETE' && m.due && m.due >= today && m.due <= ahead).forEach(m => nxt.push({ what: _dkClip(_dkMs(m.name), 70), who: _dkClip(r.name, 40), when: _dkDay(m.due) })); r.acts.filter(a => a.status !== 'COMPLETE' && a.due && a.due >= today && a.due <= ahead).forEach(a => nxt.push({ what: _dkClip(a.name, 70), who: _dkClip(a.owner || 'Unassigned', 40), when: _dkDay(a.due) })); });
   if (nxt.length) _dkSlideBase(spec, { type: 'decisions', title: 'Coming up in the next 30 days', lead: 'Milestones and actions due before the next call.', items: nxt.slice(0, 5), more: Math.max(0, nxt.length - 5), headWho: 'Owner / plan', headWhen: 'Due', callout: 'Confirm an owner and a change window for each before the next call.', notes: 'Confirm owners and change windows for each.' });
   return spec;
 }
@@ -401,7 +410,7 @@ function deckBuild_security(systems, scopeTitle) {
   if (kevN) d.push({ what: `Upgrade the ${_dkN(kev.systems, 'system')} exposed to known exploited vulnerabilities`, who: 'Customer storage team', when: 'Within 14 days', tone: 'bad' });
   if (arp.disabled) d.push({ what: `Turn on ransomware protection on ${_dkN(arp.disabled, 'ONTAP cluster')} where it is off`, who: 'Customer storage team', when: 'Within 30 days' });
   if (cleared) d.push({ what: `Agree the change window for the upgrades that clear ${cleared} critical and high advisories`, who: 'Customer operations', when: 'Within 30 days' });
-  if (gaps.length) d.push({ what: `Close the hardening gaps, starting with ${_dkClip(gaps.sort((a, b) => b.gap.length - a.gap.length)[0].control, 60)}`, who: 'Customer security and storage', when: 'Within 60 days' });
+  if (gaps.length) d.push({ what: (c => c.length <= 60 ? `Close the hardening gaps, starting with ${c.charAt(0).toLowerCase() + c.slice(1)}` : 'Close the hardening gaps, largest first')(_dkTxt(gaps.sort((a, b) => b.gap.length - a.gap.length)[0].control)), who: 'Customer security and storage', when: 'Within 60 days' });
   if (lapsedN) d.push({ what: `Renew support on ${_dkN(lapsedN, 'system')} with a lapsed contract: fixes and advisories need an entitlement`, who: 'Customer and NetApp', when: 'Next call' });
   if (d.length) _dkSlideBase(spec, { type: 'decisions', title: 'What we need from you', lead: 'Decisions and actions for the coming month.', items: d.slice(0, 5), callout: 'Agree an owner and a date for each line before the call ends.',
     notes: 'Record the outcome; it opens the next call.' });
@@ -593,7 +602,7 @@ function deckBuild_summary(systems, scopeTitle) {
     items: m.attention.map(a => ({ what: _dkClip(a.what, 100), who: a.risk, when: a.urgency, tone: a.urgency === 'Now' ? 'bad' : (a.urgency === 'Soon' ? 'warn' : undefined) })),
     notes: 'Start at the top. The team reviews carry the technical detail, the systems and the steps.' });
   if (m.decisions.length) _dkSlideBase(spec, { type: 'decisions', title: 'What we need from you', lead: 'Decisions that unblock the work, and what each secures.', headWho: 'Owner', headWhen: 'By when',
-    items: m.decisions.map(d => ({ what: _dkClip(d.what + ': ' + d.why.toLowerCase(), 112), who: d.who, when: d.when })), callout: 'Agree an owner and a date for each line before the call ends.',
+    items: m.decisions.map(d => { const _w = d.what + ': ' + d.why.toLowerCase(); return { what: _w.length <= 112 ? _w : _dkClip(d.what, 112), who: d.who, when: d.when }; }),   // a reason that does not fit is left out, never cut off mid-phrase callout: 'Agree an owner and a date for each line before the call ends.',
     notes: 'Do not leave without an owner and a date for each decision.' });
   const cols = [['Next 30 days', m.roadmap.d30], ['31 to 60 days', m.roadmap.d60], ['61 to 90 days', m.roadmap.d90]].map(([h, items]) => ({ head: h, items: items.slice(0, 4).map(x => _dkClip(x, 74)) }));
   if (cols.some(c => c.items.length)) _dkSlideBase(spec, { type: 'timeline', title: 'The next 90 days', lead: 'What happens, in order.', cols,

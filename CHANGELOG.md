@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.475 (2026-10-25)
+
+### Added
+- Decks: decision lines are no longer cut off mid-phrase, and the plan milestone for the target shows its name only.
+
 ## 5.6.474 (2026-10-25)
 
 ### Added
