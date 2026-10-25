@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.471";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.472";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.472",
+    date: "2026-10-25",
+    title: "heading clean-up",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Word reports: issue headings in the Technical Risks report are short titles, site names keep their capitals, and a single gap is no longer written as \"1 Gaps\".",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.471",
     date: "2026-10-25",
@@ -35641,7 +35656,7 @@ ${_nonOntapVerifyLines(sys).map(l => '    ' + l).join('\n')}
     if (_platformFamily(sys) === 'ontap' && sys.isARPEnabled === false) featureGaps.push('  ARP:        security anti-ransomware volume enable -volume <vol> -vserver <svm>');
     if (false) featureGaps.push('  FabricPool: storage aggregate object-store attach -aggregate <aggr> -object-store-name <store>');
     if (featureGaps.length > 0) {
-      implementationPlans += `  [FEATURE ENABLEMENT RECOMMENDATIONS (${featureGaps.length} gaps)]\n`;
+      implementationPlans += `  [FEATURE ENABLEMENT RECOMMENDATIONS (${featureGaps.length} gap${featureGaps.length !== 1 ? 's' : ''})]\n`;
       featureGaps.forEach(g => { implementationPlans += `  ${g}\n`; });
       implementationPlans += '\n';
     }
@@ -41613,9 +41628,13 @@ function compileRisksWordMd(systems, scopeTitle) {
   o += `## 3. Remediation plans by issue\n\nEach distinct issue is described once, with every system it affects. The affected systems and the issue are findings; the remediation steps and options are general NetApp guidance.\n\n`;
   list.forEach((g, i) => {
     const r = g.r, p = r.remediationPlan, names = [...g.sys].sort((x, y) => String(x).localeCompare(String(y), undefined, { numeric: true }));
-    o += `### ${i + 1}. ${String(r.description).length > 110 ? String(r.description).slice(0, 107) + '...' : r.description}\n\n`;
+    // The heading is the first sentence, short and without a closing full stop; the whole text follows as the issue.
+    const _full = String(r.description).replace(/\s+/g, ' ').trim();
+    let _ttl = (_full.match(/^.+?[.!?](?=\s+[A-Z0-9"]|$)/) || [_full])[0].replace(/[.!?;,:]+$/, '');
+    if (_ttl.length > 90) _ttl = _ttl.slice(0, 87).replace(/\s+\S*$/, '');
+    o += `### ${i + 1}. ${_ttl}\n\n`;
     o += `**Severity:** ${cap(sev(r))}  |  **Category:** ${r.category}  |  **Safety classification:** ${String(getRiskSafetyTier(r) || '').toUpperCase()}\n\n`;
-    if (String(r.description).length > 110) o += `**Issue:** ${r.description}\n\n`;
+    if (_ttl !== _full) o += `**Issue:** ${_full}\n\n`;
     o += `**Affected systems (${names.length}):** ${names.join(', ')}\n\n`;
     o += _rrActionBlock(_rrGroupRows([...(g.pairs || [])]));
     o += `**Finding (detected on the systems above)**\n\n**Root cause:** ${p && p.cause ? _wdClean(_dfCleanCause(p.cause)) : 'Undetermined'}\n\n**Operations impact:** ${p && p.impact ? _wdClean(p.impact) : 'Undetermined'}\n\n**General guidance (not specific to these systems; verify before applying)**\n\n`;
@@ -42886,7 +42905,7 @@ function _dxHeadText(t) {
   { const m = t.match(/^((?:SYSTEM|CHANGE TICKET)\s*#?\d+\s*[:—-]\s*)(.+)$/);   // a system heading keeps the name of the system as it is written
     if (m) return _dxTitleCase(m[1].trim()) + ' ' + m[2]; }
   if (_dxAllCaps(t) || /^(\d+[a-z]?\.\s+)?[A-Z][A-Z0-9 &/\-(),#]+$/.test(t)) return _dxTitleCase(t);
-  return t.split(' ').map((w, i) => (_dxAllCaps(w) && w.length >= 4 && !/\d/.test(w.replace(/^\[/, ''))) ? _dxTitleCase(w)
+  return t.split(' ').map((w, i) => (_dxAllCaps(w) && w.length >= (/-/.test(w) ? 5 : 4) && !/\d/.test(w.replace(/^\[/, ''))) ? _dxTitleCase(w)
     : (i > 0 && /^[A-Z]{2}$/.test(w) && _DX_SMALL.has(w.toLowerCase())) ? w.toLowerCase() : w).join(' ');   // a shouted small word (BY, OF, TO ...) inside a heading
 }
 function _dxClean(s) {

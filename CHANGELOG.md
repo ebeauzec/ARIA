@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.472 (2026-10-25)
+
+### Added
+- Word reports: issue headings in the Technical Risks report are short titles, site names keep their capitals, and a single gap is no longer written as "1 Gaps".
+
 ## 5.6.471 (2026-10-25)
 
 ### Added
