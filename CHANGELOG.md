@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.481 (2026-10-26)
+
+### Fixed
+- Upgrade targets in procedures and finding texts stay on the release line the system runs
+- Active IQ suggestion on a new release line is no longer named as the fix
+
 ## 5.6.480 (2026-10-26)
 
 ### Added

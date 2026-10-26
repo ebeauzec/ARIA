@@ -1,8 +1,8 @@
 {
-  "version": "5.6.480",
+  "version": "5.6.481",
   "major": 5,
   "minor": 6,
-  "patch": 480,
+  "patch": 481,
   "date": "2026-10-26",
-  "notes": "Direct systems added beside Active IQ records; new procedures; library copy refreshed"
+  "notes": "Upgrade targets stay on the system's release line"
 }

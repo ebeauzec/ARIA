@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.480";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.481";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.481",
+    date: "2026-10-26",
+    title: "Release line targets",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Upgrade targets in procedures and finding texts stay on the release line the system runs",
+          "Active IQ suggestion on a new release line is no longer named as the fix",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.480",
     date: "2026-10-26",
@@ -24371,6 +24387,31 @@ function _raiseTargetsToFixes(systems) {
   if (raised) _advResVersion++;   // findings that quote the plan's target are worked out again
   return raised;
 }
+// Active IQ words a finding's recommendation for its own idea of the fix ("Upgrade to ONTAP 9.19.1P3"), which can be a new release line for the system.
+// Every document quotes that text, so where the plan holds a target on the line the system runs, the release named in the recommendation is that target
+// (the original wording stays in r.aiqRecommendation). A recommendation that already names a release on the system's line is left as it is.
+function _alignRecommendationLines(systems) {
+  const rx = /\b(?:upgrade|update|move|migrate)\b[^.\n]{0,40}?\b(?:ONTAP\s+)?(9\.\d+\.\d+(?:P\d+)?)/ig;
+  (systems || []).forEach(s => {
+    if (!s || _platformFamily(s) !== 'ontap') return;
+    const cur = _dfVerParse(s.ontapVersion || s.osVersion), u = s.upgrades, tv = u && u.targetVersion && u.targetVersion !== 'Up to Date' ? _dfVerParse(u.targetVersion) : null;
+    const tvOk = !!(cur && tv && _dfSameBranch(tv, cur) && _dfVerCmp(tv, cur) > 0);
+    if (!cur) return;
+    (s.risks || []).forEach(r => {
+      const orig = r.aiqRecommendation !== undefined ? r.aiqRecommendation : r.recommendation, txt = String(orig || '');
+      if (!txt) return;
+      const named = (txt.match(/\b9\.\d+\.\d+(?:P\d+)?\b/g) || []).map(_dfVerParse).filter(Boolean);
+      if (!named.length || named.some(v => _dfSameBranch(v, cur))) { if (r.aiqRecommendation !== undefined) { r.recommendation = r.aiqRecommendation; delete r.aiqRecommendation; } return; }
+      // the release this finding's own advisory fixes on the system's line, else the plan's target on that line
+      const bm = _rrBase(s, r), fx = bm && bm.kind === 'upgrade' && bm.fixed && bm.minVersion ? _dfVerParse(bm.minVersion) : null;
+      const to = fx && _dfSameBranch(fx, cur) && _dfVerCmp(fx, cur) > 0 ? fx : (tvOk ? tv : null);
+      if (!to) return;
+      rx.lastIndex = 0;
+      const out = txt.replace(rx, (m, v) => m.replace(v, to.text));
+      if (out !== txt) { if (r.aiqRecommendation === undefined) r.aiqRecommendation = txt; r.recommendation = out; }
+    });
+  });
+}
 function _applyAdvisoryApplicability(systems) {
   let moved = 0;
   try { _applyUpgradeLineTargets(systems); } catch (_e) { console.warn('[UPGRADE] line targets failed', _e); }
@@ -24415,6 +24456,7 @@ function _applyAdvisoryApplicability(systems) {
     }
   });
   try { if (_raiseTargetsToFixes(systems)) moved++; } catch (_e) { console.warn('[UPGRADE] raising targets failed', _e); }
+  try { _alignRecommendationLines(systems); } catch (_e) { console.warn('[UPGRADE] recommendation lines failed', _e); }
   return moved;
 }
 // ask the server for the advisories this fleet's findings refer to (it fetches the missing ones in the background), then apply them
@@ -27487,10 +27529,22 @@ function _dataPlaybook(risk, sys) {
     vars.scope = vars.svm || vars.cluster;
     vars.metrocluster = (sys.isMetroCluster || /metrocluster/i.test(String(sys.platformType || '') + ' ' + td)) ? 'yes' : '';
     // the release the finding asks for: "Upgrade to ONTAP 9.16.1P16 ...", "Upgrade to SANtricity 11.90R6 ..."; otherwise the release Active IQ recommends for the system
-    vars.target = ((rec.match(/(?:upgrade to|ontap)\s+(?:ONTAP\s+|SANtricity\s+|StorageGRID\s+)?(\d[0-9A-Za-z.]*)/i) || [])[1] || '').replace(/[.,;]+$/, '') || vars.recommended;
+    vars.target = ((rec.match(/(?:upgrade to|ontap)\s+(?:ONTAP\s+|SANtricity\s+|StorageGRID\s+)?(\d[0-9A-Za-z.]*)/i) || [])[1] || '').replace(/[.,;]+$/, '') || '';
+    const _fromRec = !!vars.target;
+    if (!vars.target) vars.target = vars.recommended;
     // a later release on the same line, and what the move from the installed release means (ONTAP 9.x.y lines)
     vars.target2Note = ((rec.match(/\bor\s+(\d+\.\d+\.\d+(?:P\d+)?)\+?/i) || [])[1] && vars.target) ? ` (or ${(rec.match(/\bor\s+(\d+\.\d+\.\d+(?:P\d+)?)\+?/i) || [])[1]} or later on its line)` : '';
-    const curLine = (String(c.ver).match(/^(\d+\.\d+\.\d+)/) || [])[1] || '', tLine = (String(vars.target).match(/^(\d+\.\d+\.\d+)/) || [])[1] || '', sameLine = curLine && tLine && curLine === tLine;
+    // a target on another release line than the system runs: the plan's own target on the installed line (_applyUpgradeLineTargets, _sysFixTarget) replaces it
+    if (fam === 'ontap' && vars.target && typeof _dfVerParse === 'function' && typeof _dfSameBranch === 'function' && typeof _sysFixTarget === 'function') {
+      const cv = _dfVerParse(String(c.ver || sys.ontapVersion || sys.osVersion || '')), tv0 = _dfVerParse(vars.target);
+      if (cv && tv0 && !_dfSameBranch(tv0, cv)) {
+        const up = sys.upgrades && sys.upgrades.targetVersion, uv = up && up !== 'Up to Date' ? _dfVerParse(up) : null, ft = _sysFixTarget(sys), fv = ft && _dfVerParse(ft.vtext);
+        const own = [uv, fv].filter(v => v && _dfSameBranch(v, cv) && _dfVerCmp(v, cv) > 0).sort((a, b) => _dfVerCmp(b, a))[0];
+        if (own) vars.target = own.text;
+        else if (!_fromRec) vars.target = '';   // Active IQ's own suggestion is another release line: it is not the release that fixes this finding, so none is named
+      }
+    }
+    const curLine = (String(c.ver).match(/^(\d+\.\d+\.\d+)/) || [])[1] || '', tLine =(String(vars.target).match(/^(\d+\.\d+\.\d+)/) || [])[1] || '', sameLine = curLine && tLine && curLine === tLine;
     vars.sameLineNote = sameLine ? ' (a patch on the release line it runs)' : '';
     vars.lineNote = sameLine ? ' This is a patch on the same release line, which is the smallest change.' : (curLine && tLine ? ` That is a different release line from ${curLine}: if a patch of ${curLine} that contains the fix exists (the advisory's fixed-versions table lists them), prefer it and stay on your line; otherwise follow the upgrade path Upgrade Advisor gives (some moves need intermediate releases).` : '');
     Object.entries(e.vars || {}).forEach(([k, r2]) => { try { const m = td.match(new RegExp(r2, 'i')); if (m && m[1]) vars[k] = String(m[1]).trim().replace(/[,;\s]+$/, '').replace(/(?<!\.)\.$/, ''); } catch (x) { /* a bad pattern leaves the placeholder */ } });
