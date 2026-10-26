@@ -7239,6 +7239,70 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-24"
+  },
+  {
+   "id": "ontap.partial-giveback",
+   "status": "approved",
+   "family": "ontap",
+   "match": "partial giveback|giveback_partial",
+   "cause": "A giveback on {cluster} stopped after the root aggregate was returned, so the node is in partial giveback and the remaining aggregates are still on its partner.",
+   "impact": "Until the giveback finishes, the partner keeps serving the aggregates that were not returned, so the HA pair has no failover protection for them and the load stays unbalanced.",
+   "steps": [
+    "1. Check the state: storage failover show",
+    "2. See the progress and which subsystem vetoed the giveback, if any: storage failover show-giveback",
+    "3. Read the veto reasons in the event log: event log show -node * -event gb*",
+    "4. Fix the cause of any veto. NetApp lists the soft vetoes that must not be overridden (open SMB sessions, locks being mirrored, failed or sanitizing disks) with a workaround for each; hard vetoes cannot be forced.",
+    "5. Complete the process by repeating the giveback: storage failover giveback -ofnode {node|<node>}",
+    "6. Confirm both nodes show the state of a healthy pair and the finding clears: storage failover show"
+   ],
+   "options": [
+    "Repeat the normal giveback after the cause is fixed (recommended).",
+    "Override a soft veto only when NetApp's table says it is safe to do so; read the page linked below first."
+   ],
+   "thirdParty": "SMB applications with open files on the partner's volumes may be disconnected if a veto is overridden.",
+   "ticket": {
+    "risk": "Medium",
+    "window": "Quiet period; clients may see a short pause as aggregates move",
+    "rollback": "A giveback cannot be undone; a new takeover is done with storage failover takeover -ofnode {node|<node>}."
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/high-availability/ha_manual_giveback.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-26"
+  },
+  {
+   "id": "ontap.asa-r2-capacity-balance",
+   "status": "approved",
+   "family": "ontap",
+   "match": "space not being rebalanced|not balanced between data flexaggrs|nearing capacity",
+   "cause": "On {cluster} one storage availability zone is nearly full while others have free space, and ONTAP has not moved storage units to even it out.",
+   "impact": "A zone that reaches full capacity stops accepting writes for the storage units placed on it.",
+   "steps": [
+    "1. Check the ONTAP release: version. Dynamic space balancing needs 9.17.1 or later and starts 14 days after the upgrade; 9.16.1 uses copy-based workload rebalancing, which does nothing when the destination zone lacks space.",
+    "2. In System Manager open the storage dashboard and see the cluster-wide capacity use. ONTAP raises an EMS warning at 80% and an alert at 90%. See the linked monitoring page.",
+    "3. If free space is short overall, add capacity or delete unneeded storage units and snapshots before moving anything.",
+    "4. On a cluster of four or more nodes running 9.16.1 or later, move a storage unit from the full zone to one with free space: in System Manager select Storage, select the storage unit, select Move, choose the destination zone and select Move. The move is non-disruptive.",
+    "5. On a 2-node cluster there is one zone, so the balancing is across the nodes; open a case with NetApp Support if the nodes stay unbalanced.",
+    "6. Confirm the zones are even and the finding clears: check the capacity dashboard again."
+   ],
+   "options": [
+    "Move storage units between zones (4+ nodes, recommended).",
+    "Upgrade to ONTAP 9.17.1 or later so dynamic space balancing runs by itself; you cannot revert from 9.17.1 after it is enabled."
+   ],
+   "thirdParty": "Hosts see no change, because the move is online.",
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "Move the storage unit back to its original zone in System Manager."
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/asa-r2/administer/space-balancing.html",
+    "https://docs.netapp.com/us-en/asa-r2/manage-data/move-storage-units.html",
+    "https://docs.netapp.com/us-en/asa-r2/monitor/monitor-storage.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-26"
   }
  ]
 }

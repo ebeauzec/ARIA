@@ -1,4 +1,4 @@
-"""direct_adapter.js: direct-only mode. Records are added only when Active IQ has no system (or dark site mode is on) and are removed again when Active IQ has some."""
+"""direct_adapter.js: Active IQ's records are always kept; a directly read system is added only when Active IQ does not list it (same serial number, or same cluster of the same customer). Dark site mode replaces Active IQ's list."""
 import json
 import os
 import shutil
@@ -22,7 +22,9 @@ out.empty = [A.merge(), state.systems.length];
 out.recs = state.systems.map(s => ({ n: s.systemName, c: s.clusterName, v: s.ontapVersion, pt: s.platformType, d: s._direct, src: s._source, r: (s.risks || []).length, cust: s.customerName, sn: s.serialNumber }));
 out.again = A.merge();
 state.systems = state.systems.concat([{ serialNumber: 'AIQ-2' }]);
-out.aiqArrives = [A.merge(), state.systems.length, state.systems.every(s => !s._direct)];
+out.aiqArrives = [A.merge(), state.systems.length, state.systems.filter(s => s._direct).length];
+state.systems = [{ serialNumber: 'S1', customerName: 'Acme', clusterName: 'cl1' }]; A.lastSig = '';
+out.overlap = [A.merge(), state.systems.filter(s => s._direct).map(s => s.systemName).sort()];
 Object.defineProperty(window.DirectFleet, 'dark', { get: () => true });
 state.systems = [{ serialNumber: 'AIQ-3' }]; A.lastSig = '';
 out.dark = [A.merge(), state.systems.length, state.systems.every(s => s._direct)];
@@ -49,7 +51,7 @@ class AdapterTests(unittest.TestCase):
         es = {"identity": {"product": "E-Series", "name": "es1", "serial": "E1", "model": "EF600", "os_version": "08.90.00.00"}, "capacity": {"total_tb": 50, "used_tb": 20}}
         fa = {"identity": {"product": "FlashArray", "name": "fa1", "id": "fa-1", "model": "FA-X", "os_version": "6.7.2"}, "capacity": {"capacity_tb": 100, "used_tb": 40}}
         out = self.run_js([entry(ontap), entry(es), entry(fa)])
-        self.assertEqual(out["withAiq"], [False, 1])             # Active IQ has a system: nothing is added
+        self.assertEqual(out["withAiq"], [True, 5])              # Active IQ's system stays and the four direct ones are added
         self.assertEqual(out["empty"], [True, 4])                # two ONTAP nodes, one array, one array
         by = {r["n"]: r for r in out["recs"]}
         self.assertEqual(by["cl1-01"]["c"], "cl1")
@@ -59,7 +61,8 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(by["fa1"]["pt"], "FLASHARRAY")
         self.assertTrue(all(r["d"] and r["src"] == "direct" and r["cust"] == "Acme" for r in out["recs"]))
         self.assertFalse(out["again"])                           # unchanged reads: no rebuild
-        self.assertEqual(out["aiqArrives"], [True, 1, True])     # Active IQ arrived: only its systems remain
+        self.assertEqual(out["aiqArrives"], [False, 5, 4])        # Active IQ's list gained a system: the direct ones stay
+        self.assertEqual(out["overlap"], [True, ["es1", "fa1"]]) # Active IQ lists cluster cl1 (by serial and by name): its direct nodes are dropped
         self.assertEqual(out["dark"], [True, 4, True])           # dark site mode: Active IQ's systems are replaced by the direct ones
 
 

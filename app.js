@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.479";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.480";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.480",
+    date: "2026-10-26",
+    title: "Direct merge and procedures",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Direct systems are added beside Active IQ records only when Active IQ does not list them",
+          "Two new procedures and a library copy refresh",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.479",
     date: "2026-10-26",
@@ -46488,6 +46504,7 @@ function updateStatusIndicators() {
 }
 
 function refreshUIState() {
+  try { if (window.DirectAdapter) DirectAdapter.merge(); } catch (e) { /* direct systems are optional */ }   // Active IQ's list was replaced: add the directly read systems it does not list again
   // 1. Redraw sidebar groups and filter menus
   renderSidebarGroups();
   

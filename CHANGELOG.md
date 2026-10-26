@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.480 (2026-10-26)
+
+### Added
+- Direct systems are added beside Active IQ records only when Active IQ does not list them
+- Two new procedures and a library copy refresh
+
 ## 5.6.479 (2026-10-26)
 
 ### Added

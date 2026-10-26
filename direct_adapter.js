@@ -1,7 +1,7 @@
 /* AutoTAM direct-only mode: when Active IQ gives no systems (no connection, no account), the systems that were read directly are turned into the same kind of
  * record, so the overview, every tab, the documents and the decks run on direct data alone.
  *
- * Additive and off by default: nothing is added while Active IQ has any system (the demo, a connected account), so everything that exists behaves as before.
+ * Additive: Active IQ's records are never replaced; a direct record is added only for a system Active IQ does not list (nothing at all is dropped or added while no direct system is read).
  * The records are marked _direct and _source 'direct' (the Active IQ code treats those as real data and does not invent placeholder values), are never saved with the
  * Active IQ cache, and are rebuilt from the direct reads (window.DirectFleet) whenever those change. Figures a direct read cannot give (support contract of a NetApp
  * system, peer comparison, Active IQ's own risk catalogue) stay empty ("N/A"); nothing is estimated in their place.
@@ -80,18 +80,18 @@
     return out;
   }
 
-  // Adds the direct records when Active IQ has no system of its own. Returns true when the list changed.
-  DA.merge = function (force) {
+  // Adds the systems that were read directly and that Active IQ does not list. Active IQ's own record of a system is always kept: a direct record is dropped when
+  // its serial number, or its cluster (same customer, same cluster name), is already in Active IQ's list. Returns true when the list changed.
+  DA.merge = function () {
     if (typeof state === 'undefined' || !Array.isArray(state.systems) || typeof enrichSystemTelemetry !== 'function') return false;
     const dark = !!(window.DirectFleet && DirectFleet.dark);       // dark site mode: whatever Active IQ left in the cache is not shown
     const real = dark ? [] : state.systems.filter(s => !s._direct);
-    if (real.length && !force) {
-      if (state.systems.some(s => s._direct)) { state.systems = real; DA.lastSig = ''; return true; }   // Active IQ arrived: the direct records step aside
-      return false;
-    }
-    const recs = build();
+    const low = v => String(v || '').trim().toLowerCase();
+    const serials = new Set(real.map(s => low(s.serialNumber))), clusters = new Set(real.map(s => low(s.customerName) + '|' + low(s.clusterName || s.systemName)));
+    const recs = build().filter(r => !serials.has(low(r.serialNumber)) && !clusters.has(low(r.customerName) + '|' + low(r.clusterName || r.systemName)));
     const sig = recs.map(r => r.serialNumber + '@' + r.directRead).join('|');
-    if (sig === DA.lastSig && state.systems.length === recs.length && state.systems.every(s => s._direct)) return false;
+    const cur = state.systems.filter(s => s._direct);
+    if (sig === DA.lastSig && cur.length === recs.length && state.systems.length === real.length + recs.length) return false;
     DA.lastSig = sig;
     state.systems = real.concat(recs.map(r => enrichSystemTelemetry(r)));
     try { if (state.systems.length && !state.systems.includes(state.selectedSystem)) state.selectedSystem = state.systems[0]; } catch (e) { /* none */ }
