@@ -1,8 +1,8 @@
 {
-  "version": "5.6.483",
+  "version": "5.6.484",
   "major": 5,
   "minor": 6,
-  "patch": 483,
+  "patch": 484,
   "date": "2026-10-26",
-  "notes": "Deck release-line checks; download dialog wording; table fixes"
+  "notes": "Acronyms in headings stay in capitals"
 }

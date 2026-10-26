@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.484 (2026-10-26)
+
+### Fixed
+- Heading capitalisation keeps more acronyms in capitals
+
 ## 5.6.483 (2026-10-26)
 
 ### Fixed
