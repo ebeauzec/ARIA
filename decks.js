@@ -807,8 +807,8 @@ function _dkDraw(pptx, spec, s, n) {
     s.points.forEach((p, i) => {
       const y = 1.3 + i * 1.8;
       _dkCard(slide, px, y, pw, 1.64);
-      slide.addShape('ellipse', { x: px + 0.25, y: y + 0.25, w: 0.42, h: 0.42, fill: { color: c.teal }, line: { color: c.teal, width: 0 } });
-      slide.addText(String(i + 1), { x: px + 0.25, y: y + 0.25, w: 0.42, h: 0.42, fontFace: DK.font, fontSize: 14, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', margin: 0 });
+      slide.addShape('ellipse', { x: px + 0.25, y: y + 0.61, w: 0.42, h: 0.42, fill: { color: c.teal }, line: { color: c.teal, width: 0 } });
+      slide.addText(String(i + 1), { x: px + 0.25, y: y + 0.61, w: 0.42, h: 0.42, fontFace: DK.font, fontSize: 14, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', margin: 0 });
       slide.addText(_dkTxt(p), { x: px + 0.85, y: y + 0.12, w: pw - 1.05, h: 1.4, fontFace: DK.font, fontSize: 14, color: c.text, valign: 'middle', margin: 0 });
     });
   } else if (s.type === 'twocol') {

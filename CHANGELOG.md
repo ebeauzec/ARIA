@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.477 (2026-10-26)
+
+### Added
+- Decks: the numbered badges on chart slides line up with their text.
+
 ## 5.6.476 (2026-10-25)
 
 ### Added
