@@ -1,8 +1,8 @@
 {
-  "version": "5.6.481",
+  "version": "5.6.482",
   "major": 5,
   "minor": 6,
-  "patch": 481,
+  "patch": 482,
   "date": "2026-10-26",
-  "notes": "Upgrade targets stay on the system's release line"
+  "notes": "Out-of-support release lines flagged; document layout fixes"
 }

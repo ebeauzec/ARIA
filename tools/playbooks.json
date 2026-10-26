@@ -7303,6 +7303,38 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-26"
+  },
+  {
+   "id": "ontap.release-line-out-of-support",
+   "status": "approved",
+   "family": "ontap",
+   "match": "release lines are out of support",
+   "cause": "{cluster} runs {version}, a release line treated as out of support (ONTAP 9.12.1 and older). New advisories and bugs have no fix on this line.",
+   "impact": "New vulnerabilities stay open on this system, and NetApp Support can only advise an upgrade. Findings that name a fix on this line cannot be cleared here.",
+   "steps": [
+    "1. Check the current release and the cluster state: cluster image show ; cluster show",
+    "2. Find the upgrade path from {version} to the target in Upgrade Advisor in Active IQ and in the ONTAP upgrade documentation: some moves need an intermediate release.",
+    "3. Confirm the platform and the connected products (hypervisors, backup software, host multipathing) support the target line in the Interoperability Matrix Tool.",
+    "4. Run the pre-upgrade checks for each release in the path: cluster image validate -version {target|<target>}",
+    "5. Upgrade one cluster at a time with the automated nondisruptive upgrade: cluster image update -version {target|<target>}",
+    "6. Follow the upgrade with: cluster image show-update-progress"
+   ],
+   "options": [
+    "Upgrade to the newest P-release of the supported line the path allows (recommended).",
+    "Replace the hardware if the platform cannot run a supported line (see the platform end-of-availability finding)."
+   ],
+   "thirdParty": "Check hypervisor, backup and host software compatibility with the target line in the Interoperability Matrix Tool before the upgrade.",
+   "ticket": {
+    "risk": "High",
+    "window": "Planned maintenance window, one cluster at a time",
+    "rollback": "An ONTAP upgrade is not reversed in place; revert only with NetApp Support, from the documented procedure for the release."
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/upgrade/index.html",
+    "https://docs.netapp.com/us-en/ontap/upgrade/concept_upgrade_paths.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-26"
   }
  ]
 }

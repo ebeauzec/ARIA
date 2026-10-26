@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.481";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.482";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.482",
+    date: "2026-10-26",
+    title: "Unsupported release lines",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Systems on ONTAP 9.12.1 and older are flagged as out of support in the documents, with a procedure",
+          "Configuration review chapter reads as a table under a heading",
+          "Platform list in the plan summary is capped",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.481",
     date: "2026-10-26",
@@ -25537,9 +25554,9 @@ function _dfAppendCfg(doc, systems, kind) {
   if (own.length && kind !== 'full') o += `\n${md ? '**' : ''}Evidence for the AutoTAM comparisons${md ? '**' : ''}\n` + own.slice(0, 10).map(r => `${md ? '- ' : '  '}${r.name} (${r.customer || '-'}): ${r.evidence}`).join('\n') + (own.length > 10 ? `\n${md ? '- ' : '  '}and ${own.length - 10} more` : '') + '\n';
   if (kind === 'full') {
     const list = v.rows.filter(r => r.id !== 'unowned').sort((a, b) => a.sevRank - b.sevRank || a.name.localeCompare(b.name)).slice(0, 80);
-    o += `\n${md ? '**' : ''}Every cluster${md ? '**' : ''}\n`;
+    o += md ? `\n**Every cluster**\n` : `\nFindings by cluster\n${'-'.repeat(20)}\n`;
     o += md ? '| System | Customer | Check | Severity | Evidence |\n|---|---|---|---|---|\n' + list.map(r => `| ${cell(r.name)} | ${cell(r.customer)} | ${cell(_CFG_CHECKS.find(c => c.id === r.id).label)} | ${cell(r.severity)} | ${cell(r.evidence)} |`).join('\n') + '\n'
-      : list.map(r => `  ${r.name} (${r.customer || '-'}): ${_CFG_CHECKS.find(c => c.id === r.id).label} [${r.severity}]: ${r.evidence}`).join('\n') + '\n';
+      : list.map(r => `- System: ${cell(r.name)} | Customer: ${cell(r.customer)} | Check: ${cell(_CFG_CHECKS.find(c => c.id === r.id).label)} | Severity: ${cell(r.severity)} | Evidence: ${cell(r.evidence)}`).join('\n') + '\n';
     if (v.rows.filter(r => r.id !== 'unowned').length > 80) o += `... and ${v.rows.filter(r => r.id !== 'unowned').length - 80} more; the complete list is in the Configuration Review (Action Planner tab and deliverable P).\n`;
   }
   return doc.replace(/\s*$/, '\n') + o;
@@ -26744,6 +26761,32 @@ function enrichSystemTelemetry(s) {
             "Option C: Extend support contract while planning refresh (delays EOS but does not address EOA)."
           ],
           thirdParty: "Verify VMware/hypervisor HCL compatibility with new platform before migration. Check NetApp IMT for protocol/OS support on target hardware."
+        }
+      });
+    }
+  }
+
+  // D2. ONTAP release line out of support (risk 507): 9.12.1 and older. NetApp ships no further fixes on these lines, so a finding "fixed" there needs a new line.
+  if (!isStorageGrid && !isEseries && osVer && !risks.some(r => r.id === 507)) {
+    const _ov = String(osVer).match(/^(?:ONTAP NetApp Release )?9\.(\d+)/i);
+    if (_ov && Number(_ov[1]) <= 12) {
+      const _line = '9.' + _ov[1] + (Number(_ov[1]) >= 9 ? '.1' : '');
+      risks.push({
+        id: 507, severity: 'high', category: 'Lifecycle',
+        description: `ONTAP ${_line} and older release lines are out of support: ${osVer} should not be expected to receive further security or bug fixes.`,
+        recommendation: 'Plan an upgrade to a supported ONTAP release line (9.13.1 or later; the newest P-release of a supported line is the target).',
+        kbLink: 'https://docs.netapp.com/us-en/ontap/upgrade/index.html',
+        remediationPlan: {
+          cause: `${name || 'This system'} runs ${osVer}. AutoTAM treats ONTAP 9.12.1 and older as out of support (the end-of-support dates for the release are in the system details; confirm them in Active IQ). Advisories and bugs found after the end of support have no fix on this line.`,
+          impact: 'New vulnerabilities stay open on this system, and NetApp Support can only advise an upgrade. Findings that name a fix on this line cannot be cleared here.',
+          steps: [
+            '1. Check the upgrade path for the current and target release in Upgrade Advisor (Active IQ) and the ONTAP upgrade documentation: some moves need an intermediate release.',
+            '2. Confirm the hardware platform and all connected products (hypervisors, SnapCenter, backup software, host MPIO) support the target line in the Interoperability Matrix Tool.',
+            '3. Plan the upgrade as a project: automated nondisruptive upgrade (ANDU) one cluster at a time, after the pre-upgrade checks in the upgrade documentation (cluster image validate).',
+            '4. Until the upgrade is done, treat the open security findings on this system as not fixable on its line and review the workarounds in each advisory.'
+          ],
+          options: ['Option A: Upgrade to the newest P-release of the supported line the path allows (recommended).', 'Option B: Replace the hardware if the platform cannot run a supported line (see the platform end-of-availability finding).'],
+          thirdParty: 'Check the Interoperability Matrix Tool for hypervisor, backup and host software compatibility with the target line.'
         }
       });
     }
@@ -31203,7 +31246,8 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
   }).join("\n\n");
 
   // ── Platform summary ──
-  const platformLines = _dfPlatformMix(targetSystems).map(({ label, count }) => `  - ${label}: ${count} ${/^StorageGRID/.test(label) ? 'node' : 'system'}${count > 1 ? 's' : ''}`).join('\n');
+  const platformLines = _dfPlatformMix(targetSystems).slice(0, 12).map(({ label, count }) => `  - ${label}: ${count} ${/^StorageGRID/.test(label) ? 'node' : 'system'}${count > 1 ? 's' : ''}`).join('\n') + (_dfPlatformMix(targetSystems).length > 12 ? `
+  - and ${_dfPlatformMix(targetSystems).length - 12} more platforms` : '');
   const _effCount = _dfEffectiveSystemCount(targetSystems);
 
 

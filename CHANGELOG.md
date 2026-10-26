@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.482 (2026-10-26)
+
+### Added
+- Systems on ONTAP 9.12.1 and older are flagged as out of support in the documents, with a procedure
+- Configuration review chapter reads as a table under a heading
+- Platform list in the plan summary is capped
+
 ## 5.6.481 (2026-10-26)
 
 ### Fixed
