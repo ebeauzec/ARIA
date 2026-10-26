@@ -1,8 +1,8 @@
 {
-  "version": "5.6.484",
+  "version": "5.6.485",
   "major": 5,
   "minor": 6,
-  "patch": 484,
+  "patch": 485,
   "date": "2026-10-26",
-  "notes": "Acronyms in headings stay in capitals"
+  "notes": "Document headings keep acronyms and system names as written"
 }

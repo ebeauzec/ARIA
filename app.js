@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.484";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.485";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.485",
+    date: "2026-10-26",
+    title: "Heading acronyms and names",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "System names in document headings keep their own capitalisation",
+          "Recommendation check headings read in full (Minimum Version, 6 Months, Platform) with their acronyms in capitals",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.484",
     date: "2026-10-26",
@@ -41723,7 +41739,7 @@ Prepared ${today} from the recommendations Active IQ publishes for this customer
 `;
   if (!recs.length) return o + `No recommendations are available. Run a data refresh to load them.
 `;
-  const nice = t => String(t || '').replace(/_/g, ' ').toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase()).replace(/\b(Sp|Bmc|Bios|Dqp|Eos|Ha|Arp|Hw|Plat)\b/g, x => x.toUpperCase());
+  const nice = t => String(t || '').replace(/_/g, ' ').toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase()).replace(/\bPlat\b/g, 'Platform').replace(/\bMin\b/g, 'Minimum').replace(/\b(\d+)m\b/g, '$1 Months').replace(/(\S) (And|Of|On|To|For|Or)\b/g, (m, a, b) => a + ' ' + b.toLowerCase()).replace(/\b(Sp|Bmc|Bios|Dqp|Eos|Ha|Arp|Hw|Https|Http|Asup|Hdd|Ssd|Nvme|Iops|Fc|Nfs|Smb|Cifs|Dns|Ntp)\b/g, x => x.toUpperCase());
   const plain = html => String(html || '')
     .replace(/<a\s+[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (m, url, lbl) => { const t = lbl.replace(/<[^>]+>/g, '').trim(); return (!t || t === url) ? url : `${t} (${url})`; })
     .replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
@@ -43144,7 +43160,7 @@ function _mdToPlain(t) { return t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/(^|[\
 // bars, both white-text-on-NAVY) too dark. Still dark enough for readable white
 // text on the fills; just not near-black.
 const _DX = { NAVY: '2A4D82', ACC: '3D6BB3', GREY: '5B6577', RULE: 'C9D3E3', BAND: 'F4F7FB', KV: 'EAF0F8', W: 9638 };   // W: A4 portrait, 2 cm margins -> usable width in twips
-const _DX_ACRONYMS = new Set(['ontap', 'cve', 'cves', 'arp', 'qbr', 'msp', 'tam', 'csp', 'esg', 'cli', 'dr', 'ha', 'svm', 'svms', 'lif', 'lifs', 'cisa', 'kev', 'nas', 'san', 'sla', 'os', 'fw', 'sp', 'bmc', 'raid', 'nist', 'sans', 'itil', 'cab', 'cvss', 'ems', 'dqp', 'hw', 'aff', 'fas', 'iq', 'raci', 'sam', 'asup', 'eosa', 'fru', 'csm', 'ntap', 'api', 'nfs', 'smb', 'cifs', 'iscsi', 'fc', 'ip', 'dns', 'ntp', 'ssh', 'tls', 'ssl', 'ai', 'it', 'coi', 'rbac', 'mfa', 'sso', 'imt', 'eoa', 'eos', 'ilm', 'nic', 'crc', 'cpu', 'vm', 'fips', 'ldap', 'snmp', 'saml', 'http', 'https', 'smtp', 'ipmi', 'nvme', 'sata', 'sas', 'ntfs', 'vlan', 'lacp', 'bgp', 'ospf', 'ipsec', 'kmip', 'nvram', 'dimm', 'pcie', 'sfp', 'wafl', 'ocsp', 'hsm', 'tcp', 'udp', 'icmp', 'rest', 'jbod', 'roi', 'tco', 'kpi', 'kpis', 'iops', 'ssd', 'hdd', 'qos', 'ecc', 'usb', 'pdf', 'url', 'asa', 'afx', 'ui', 'cmdb', 'sdn', 'wan', 'lan', 'vpn']);
+const _DX_ACRONYMS = new Set(['ontap', 'cve', 'cves', 'arp', 'qbr', 'msp', 'tam', 'csp', 'esg', 'cli', 'dr', 'ha', 'svm', 'svms', 'lif', 'lifs', 'cisa', 'kev', 'nas', 'san', 'sla', 'os', 'fw', 'sp', 'bmc', 'raid', 'nist', 'sans', 'itil', 'cab', 'cvss', 'ems', 'dqp', 'hw', 'aff', 'fas', 'iq', 'raci', 'sam', 'asup', 'eosa', 'fru', 'csm', 'ntap', 'api', 'nfs', 'smb', 'cifs', 'iscsi', 'fc', 'ip', 'dns', 'ntp', 'ssh', 'tls', 'ssl', 'ai', 'it', 'coi', 'rbac', 'mfa', 'sso', 'imt', 'eoa', 'eos', 'ilm', 'nic', 'crc', 'cpu', 'vm', 'fips', 'ldap', 'snmp', 'saml', 'http', 'https', 'smtp', 'ipmi', 'nvme', 'sata', 'sas', 'ntfs', 'vlan', 'lacp', 'bgp', 'ospf', 'ipsec', 'kmip', 'nvram', 'dimm', 'pcie', 'sfp', 'wafl', 'ocsp', 'hsm', 'tcp', 'udp', 'icmp', 'rest', 'jbod', 'bios', 'roi', 'tco', 'kpi', 'kpis', 'iops', 'ssd', 'hdd', 'qos', 'ecc', 'usb', 'pdf', 'url', 'asa', 'afx', 'ui', 'cmdb', 'sdn', 'wan', 'lan', 'vpn']);
 const _DX_SPECIAL = { autosupport: 'AutoSupport', storagegrid: 'StorageGRID', netapp: 'NetApp', 'e-series': 'E-Series', snapmirror: 'SnapMirror', metrocluster: 'MetroCluster', snapshot: 'Snapshot', santricity: 'SANtricity', flexgroup: 'FlexGroup', storageperf: 'StoragePerf' };
 const _DX_SMALL = new Set(['and', 'of', 'the', 'to', 'in', 'for', 'on', 'a', 'an', 'or', 'vs', 'with', 'by', 'at', 'as', 'is', 'be', 'if', 'from', 'into', 'via', 'per', '&']);
 function _dxAllCaps(s) { const l = String(s).replace(/[^A-Za-z]/g, ''); return l.length >= 3 && l === l.toUpperCase(); }
@@ -43166,7 +43182,7 @@ function _dxTitleCase(s) {
 function _dxHeadText(t) {
   t = t.replace(/\s+/g, ' ').trim();
   if (/^[A-Z0-9][A-Z0-9_.-]*\d[A-Z0-9_.-]*(?: \([^)]*\))?$/.test(t) && /[A-Z]/.test(t) && /-/.test(t)) return t;
-  { const m = t.match(/^((?:SYSTEM|CHANGE TICKET)\s*#?\d+\s*[:—-]\s*)(.+)$/);   // a system heading keeps the name of the system as it is written
+  { const m = t.match(/^((?:SYSTEM|CHANGE TICKET)\s*#?\d*\s*[:—-]\s*)(.+)$/);   // a system heading keeps the name of the system as it is written
     if (m) return _dxTitleCase(m[1].trim()) + ' ' + m[2]; }
   if (_dxAllCaps(t) || /^(\d+[a-z]?\.\s+)?[A-Z][A-Z0-9 &/\-(),#]+$/.test(t)) return _dxTitleCase(t);
   return t.split(' ').map((w, i) => (_dxAllCaps(w) && w.length >= (/-/.test(w) ? 5 : 4) && !/\d/.test(w.replace(/^\[/, ''))) ? _dxTitleCase(w)

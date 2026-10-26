@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.485 (2026-10-26)
+
+### Fixed
+- System names in document headings keep their own capitalisation
+- Recommendation check headings read in full (Minimum Version, 6 Months, Platform) with their acronyms in capitals
+
 ## 5.6.484 (2026-10-26)
 
 ### Fixed
