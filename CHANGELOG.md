@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.479 (2026-10-26)
+
+### Added
+- Decks: the footer names where the data came from (direct collection, Active IQ, or both).
+
 ## 5.6.478 (2026-10-26)
 
 ### Added

@@ -33,7 +33,8 @@ const _dkClip = (s, n) => {
 const _dkN = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
 const _dkDay = d => { const t = Date.parse(d); return isNaN(t) ? '' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
 const _dkMonth = () => new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-const _dkSource = () => 'Source: NetApp Active IQ data as of ' + _dkDay(new Date().toISOString());
+let _dkOrigin = 'aiq';   // 'aiq', 'direct' or 'both': where the systems of the deck being built were read from
+const _dkSource = () => 'Source: ' + (_dkOrigin === 'direct' ? 'direct collection from the systems' : _dkOrigin === 'both' ? 'NetApp Active IQ and direct collection' : 'NetApp Active IQ data') + ' as of ' + _dkDay(new Date().toISOString());
 
 // ── builders: shared facts ───────────────────────────────────────────────────────────────────────────────
 // open critical/high/medium findings, once per cluster, grid or array
@@ -977,7 +978,11 @@ function _deckScope() {   // the scope the Deliverables page is on, as downloadD
   else if (state.activeFilterType === 'WATCHLIST') { const w = state.watchlists.find(x => x.id === state.activeFilterValue); if (w) { systems = state.systems.filter(s => w.systemSerials.includes(s.serialNumber)); title = 'Watchlist_' + w.name; } }
   return { systems, title };
 }
-function deckSpec(kind, systems, scopeTitle) { return DECK_KINDS[kind].build(systems, scopeTitle); }
+function deckSpec(kind, systems, scopeTitle) {
+  const n = (systems || []).filter(x => x && x._direct).length;
+  _dkOrigin = n && n === (systems || []).length ? 'direct' : (n ? 'both' : 'aiq');
+  return DECK_KINDS[kind].build(systems, scopeTitle);
+}
 async function downloadDeck(kind) {
   const k = DECK_KINDS[kind]; if (!k) return;
   const sc = _deckScope();

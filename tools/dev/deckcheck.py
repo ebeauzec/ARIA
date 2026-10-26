@@ -43,6 +43,9 @@ try:
         pg.goto(devlib.URL)
         pg.wait_for_function('window.state && state.systems && state.systems.length > 5', timeout=120000); pg.wait_for_timeout(15000)
         pg.evaluate("(()=>{const m=document.getElementById('whatsNewModal'); if(m) m.remove();})()")
+        if os.environ.get('WORDCHECK_MIXED'):   # Active IQ systems plus the directly read ones of the same customer (the product never merges them on its own)
+            pg.wait_for_function('window.DirectFleet && DirectFleet.loaded && DirectFleet.systems.length', timeout=60000)
+            print('merged', pg.evaluate("(() => { const n = state.systems.length; DirectAdapter.merge(true); return [n, state.systems.length]; })()"))
         if os.environ.get('WORDCHECK_DIRECT'):   # direct-only mode, as in wordcheck.py
             pg.wait_for_function('window.DirectFleet && DirectFleet.loaded && DirectFleet.systems.length', timeout=60000)
             pg.evaluate("(()=>{Object.defineProperty(DirectFleet,'dark',{get:()=>true});DirectAdapter.lastSig='';DirectAdapter.merge();})()")
