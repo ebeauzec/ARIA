@@ -34,6 +34,7 @@ const _dkN = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
 const _dkDay = d => { const t = Date.parse(d); return isNaN(t) ? '' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
 const _dkMonth = () => new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 let _dkOrigin = 'aiq';   // 'aiq', 'direct' or 'both': where the systems of the deck being built were read from
+const _dkNoReport = () => _dkOrigin === 'direct' ? 'The direct collection does not report' : _dkOrigin === 'both' ? 'Neither Active IQ nor the direct collection reports' : 'Active IQ does not report';
 const _dkSource = () => 'Source: ' + (_dkOrigin === 'direct' ? 'direct collection from the systems' : _dkOrigin === 'both' ? 'NetApp Active IQ and direct collection' : 'NetApp Active IQ data') + ' as of ' + _dkDay(new Date().toISOString());
 
 // ── builders: shared facts ───────────────────────────────────────────────────────────────────────────────
@@ -301,7 +302,7 @@ function deckBuild_ops(systems, scopeTitle) {
     _dkSlideBase(spec, { type: 'chart', title: 'Capacity runway, days left', kind: 'bar', horizontal: true, labels: top.map(r => _dkClip(r.name, 28)).reverse(),
       series: [{ name: 'Days of capacity left', values: top.map(r => r.days).reverse(), colors: top.map(r => r.days <= 60 ? DK.c.bad : r.days <= 180 ? DK.c.warn : DK.c.teal).reverse() }],
       points: [`${_dkN(capSoon.length, 'system')} ${capSoon.length === 1 ? 'has' : 'have'} less than 180 days of capacity left${runway[0] ? ', the nearest in ' + runway[0].days + ' days' : ''}.`,
-        'Runway is projected by Active IQ from the recent growth of each system.',
+        'Runway is projected from the recent growth of each system.',
         'Options are to expand, tier cold data, reclaim space or move workloads; each needs lead time, so decide early.'],
       notes: 'Red is under 60 days, amber under 180. Ask whether growth has changed since the projection (new projects, migrations).' });
   }
@@ -355,7 +356,7 @@ function deckBuild_security(systems, scopeTitle) {
   const tiles = [
     { label: 'Security advisories', value: String(cost.cves), sub: cost.cves ? `affecting ${_dkN(cost.cveAffectedSystems, 'system')}` : 'none apply', tone: cnt.n.critical ? 'bad' : (cost.cves ? 'warn' : 'good') },
     { label: 'Known exploited', value: String(kevN), sub: kevN ? `on ${_dkN(kev.systems, 'system')}; CISA catalogue` : 'none confirmed on these systems', tone: kevN ? 'bad' : 'good' },
-    { label: 'Hardening gaps', value: String(gaps.length), sub: hard.rows.length ? `of ${hard.rows.length} controls Active IQ can check` : 'no ONTAP systems', tone: gaps.length ? (gaps.length >= 4 ? 'bad' : 'warn') : 'good' }
+    { label: 'Hardening gaps', value: String(gaps.length), sub: hard.rows.length ? `of ${hard.rows.length} controls that can be checked` : 'no ONTAP systems', tone: gaps.length ? (gaps.length >= 4 ? 'bad' : 'warn') : 'good' }
   ];
   if (arpPct != null) tiles.push({ label: 'Ransomware protection on', value: arpPct + '%', sub: `${arp.enabled} of ${arp.ontap} ONTAP clusters${arp.unknown ? '; ' + arp.unknown + ' not reported' : ''}`, tone: arpPct === 100 ? 'good' : (arpPct >= 50 ? 'warn' : 'bad') });
   if (cleared) tiles.push({ label: 'Cleared by upgrades', value: String(cleared), sub: 'critical and high advisories', tone: 'info' });
@@ -408,7 +409,7 @@ function deckBuild_security(systems, scopeTitle) {
   }
 
   let unobs = []; try { unobs = (typeof HARDENING_UNOBSERVED !== 'undefined') ? HARDENING_UNOBSERVED : []; } catch (e) {}
-  if (unobs.length) _dkSlideBase(spec, { type: 'decisions', title: 'Controls to confirm on the arrays', lead: 'Active IQ does not report these, so they cannot be scored from here.',
+  if (unobs.length) _dkSlideBase(spec, { type: 'decisions', title: 'Controls to confirm on the arrays', lead: `${_dkNoReport()} these, so they cannot be scored from here.`,
     items: unobs.slice(0, 5).map(u => ({ what: _dkClip(u.control, 115), who: 'Customer security team', when: 'Next call' })), callout: 'Bring the evidence to the next call; the Security Posture Brief has the commands.',
     notes: 'These are best-practice controls (NetApp TR-4569 and the ONTAP documentation). Ask for evidence rather than assurance.' });
 
@@ -477,7 +478,7 @@ function deckBuild_capacity(systems, scopeTitle) {
       head: ['System', 'Used', 'Growth per month', 'Runway'], widths: [3.4, 1.4, 2.4, 2.4],
       rows: withDays.slice(0, 6).map(r => ({ cells: [_dkClip(r.name, 28), r.used != null ? Math.round(r.used) + '%' : 'not reported', r.growth != null ? '+' + r.growth.toFixed(1) + ' TB' : 'not measured', _dfRunwayText(r.days)], chip: r.days <= 60 ? { text: 'Act now', tone: 'bad' } : r.days <= 180 ? { text: 'Plan', tone: 'warn' } : { text: 'Comfortable', tone: 'good' } })),
       more: Math.max(0, withDays.length - 6),
-      notes: 'Runway is projected by Active IQ from recent growth. Anything under 60 days needs an expansion or migration decision now.' });
+      notes: 'Runway is projected from recent growth. Anything under 60 days needs an expansion or migration decision now.' });
   }
 
   const withRatio = rows.filter(r => r.ratio != null).sort((a, b) => b.ratio - a.ratio);

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.485",
+  "version": "5.6.486",
   "major": 5,
   "minor": 6,
-  "patch": 485,
+  "patch": 486,
   "date": "2026-10-26",
-  "notes": "Document headings keep acronyms and system names as written"
+  "notes": "Deck wording follows the data source"
 }

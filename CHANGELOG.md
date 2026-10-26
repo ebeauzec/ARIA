@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.486 (2026-10-26)
+
+### Fixed
+- Deck wording follows the data origin: direct-only decks no longer name another source
+
 ## 5.6.485 (2026-10-26)
 
 ### Fixed
