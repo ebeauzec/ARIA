@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.478 (2026-10-26)
+
+### Added
+- Decks: a long target value fits under its label, a contract with two entitlements of the same end date is listed once, the capacity runway chart names its unit, and decision text keeps clear of the owner column.
+
 ## 5.6.477 (2026-10-26)
 
 ### Added

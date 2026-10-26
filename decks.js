@@ -75,7 +75,8 @@ function deckBuild_exec(systems, scopeTitle) {
   const out = (() => { try { return _dfOutlook(systems); } catch (e) { return null; } })();
   const cf = _dfContractFacts(systems), bySerial = new Map(systems.map(x => [x.serialNumber, x]));
   const units = recs => { const reps = _dfUnitReps(recs.map(r => bySerial.get(r.serialNumber)).filter(Boolean)); return reps.map(x => { const r = recs.find(q => q.serialNumber === x.serialNumber) || {}; return Object.assign({}, r, { systemName: x.clusterName || x.systemName || r.systemName }); }); };
-  const lapsed = units(cf.expired), exp90 = units(cf.expiring90);
+  const _once = l => l.filter((r, k) => l.findIndex(q => (q.systemName || q.serialNumber) === (r.systemName || r.serialNumber) && q.endDate === r.endDate) === k);   // two entitlements of one system with the same end date are one line
+  const lapsed = _once(units(cf.expired)), exp90 = _once(units(cf.expiring90));
   const eos = systems.filter(s => s.lifecycle && s.lifecycle.isNearEos);
   const eosUnits = new Map(); eos.forEach(s => { const k = _clusterKeyOf(s); if (!eosUnits.has(k)) eosUnits.set(k, s); });
   const rows = (() => { try { return _prPlanRows(systems); } catch (e) { return []; } })();
@@ -292,7 +293,7 @@ function deckBuild_ops(systems, scopeTitle) {
 
   if (runway.length) {
     const top = runway.slice(0, 8);
-    _dkSlideBase(spec, { type: 'chart', title: 'Capacity runway', kind: 'bar', horizontal: true, labels: top.map(r => _dkClip(r.name, 28)).reverse(),
+    _dkSlideBase(spec, { type: 'chart', title: 'Capacity runway, days left', kind: 'bar', horizontal: true, labels: top.map(r => _dkClip(r.name, 28)).reverse(),
       series: [{ name: 'Days of capacity left', values: top.map(r => r.days).reverse(), colors: top.map(r => r.days <= 60 ? DK.c.bad : r.days <= 180 ? DK.c.warn : DK.c.teal).reverse() }],
       points: [`${_dkN(capSoon.length, 'system')} ${capSoon.length === 1 ? 'has' : 'have'} less than 180 days of capacity left${runway[0] ? ', the nearest in ' + runway[0].days + ' days' : ''}.`,
         'Runway is projected by Active IQ from the recent growth of each system.',
@@ -552,6 +553,7 @@ function _dkMgmtModel(systems, scopeTitle) {
   // contracts to settle: lapsed first, then the ones ending within 90 days
   const dateOf = x => { const r = cf.expired.concat(cf.expiring90).find(q => q.serialNumber === x.serialNumber) || {}; return r.endDate ? _dkDay(r.endDate) : 'date not reported'; };
   m.renewals = lapsed.slice(0, 5).map(x => ({ name: _unitOf(x).name, state: 'Lapsed', date: dateOf(x) })).concat(exp90.slice(0, Math.max(0, 5 - Math.min(5, lapsed.length))).map(x => ({ name: _unitOf(x).name, state: 'Ends soon', date: dateOf(x) })));
+  m.renewals = m.renewals.filter((r, k, a) => a.findIndex(q => q.name === r.name && q.date === r.date && q.state === r.state) === k);
   m.renewalsMore = Math.max(0, lapsed.length + exp90.length - m.renewals.length);
 
   // what needs attention, in business terms (most serious first)
@@ -890,7 +892,7 @@ function _dkDraw(pptx, spec, s, n) {
     slide.addText(_dkTxt(s.measure).toUpperCase(), { x: DK.M + 0.3, y: 2.3, w: lw - 0.6, h: 0.5, fontFace: DK.font, fontSize: 11, bold: true, color: c.mute, margin: 0, valign: 'top', charSpacing: 1 });
     [['Baseline', s.base], ['Now', s.now], ['Target', s.tgt]].forEach(([l, v], k) => {
       const x = DK.M + 0.3 + k * 1.65;
-      slide.addText(String(v), { x, y: 3.0, w: 1.55, h: 0.9, fontFace: DK.font, fontSize: k === 1 ? 44 : 32, bold: true, color: k === 1 ? _dkCol(tone) : c.ink, margin: 0, valign: 'middle', fit: 'shrink' });
+      slide.addText(String(v), { x, y: 3.0, w: 1.55, h: 0.9, fontFace: DK.font, fontSize: k === 1 ? 44 : (String(v).length > 6 ? 20 : 32), bold: true, color: k === 1 ? _dkCol(tone) : c.ink, margin: 0, valign: 'middle', fit: 'shrink' });
       slide.addText(l, { x, y: 3.9, w: 1.55, h: 0.3, fontFace: DK.font, fontSize: 12, color: c.mute, margin: 0 });
     });
     slide.addShape('roundRect', { x: DK.M + 0.3, y: 4.85, w: lw - 0.6, h: 0.22, rectRadius: 0.11, fill: { color: c.line }, line: { color: c.line, width: 0 } });
@@ -935,7 +937,7 @@ function _dkDraw(pptx, spec, s, n) {
       _dkCard(slide, DK.M, y, Wd, h);
       slide.addShape('ellipse', { x: DK.M + 0.22, y: y + (h - 0.5) / 2, w: 0.5, h: 0.5, fill: { color: dot }, line: { color: dot, width: 0 } });
       slide.addText(String(i + 1), { x: DK.M + 0.22, y: y + (h - 0.5) / 2, w: 0.5, h: 0.5, fontFace: DK.font, fontSize: 16, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', margin: 0 });
-      slide.addText(_dkTxt(it.what), { x: DK.M + 1.0, y, w: 6.55, h, fontFace: DK.font, fontSize: 15, color: c.ink, valign: 'middle', margin: 0, fit: 'shrink' });
+      slide.addText(_dkTxt(it.what), { x: DK.M + 1.0, y, w: 6.4, h, fontFace: DK.font, fontSize: 15, color: c.ink, valign: 'middle', margin: 0, fit: 'shrink' });
       slide.addText(_dkTxt(it.who), { x: DK.M + 7.7, y, w: 2.5, h, fontFace: DK.font, fontSize: 13, color: c.text, valign: 'middle', margin: 0, fit: 'shrink' });
       slide.addText(_dkTxt(it.when), { x: DK.W - DK.M - 1.9, y, w: 1.75, h, fontFace: DK.font, fontSize: 13, bold: true, color: c.navy, valign: 'middle', margin: 0 });
     });

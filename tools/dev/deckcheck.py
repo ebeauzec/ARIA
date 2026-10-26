@@ -1,5 +1,5 @@
 """Build the monthly decks for one customer through the browser code, lint the specs, save the .pptx files and (on Windows with PowerPoint) export every slide to a PNG.
-    python tools/dev/deckcheck.py "<part of a customer name>" <out dir> [png]
+    python tools/dev/deckcheck.py "<part of a customer name>" <out dir> [png]   (WORDCHECK_DIRECT=1: direct-only mode)
 Real customer names must not appear in this repository, so the customer is an argument.
 """
 import base64, os, sys, subprocess
@@ -43,9 +43,12 @@ try:
         pg.goto(devlib.URL)
         pg.wait_for_function('window.state && state.systems && state.systems.length > 5', timeout=120000); pg.wait_for_timeout(15000)
         pg.evaluate("(()=>{const m=document.getElementById('whatsNewModal'); if(m) m.remove();})()")
+        if os.environ.get('WORDCHECK_DIRECT'):   # direct-only mode, as in wordcheck.py
+            pg.wait_for_function('window.DirectFleet && DirectFleet.loaded && DirectFleet.systems.length', timeout=60000)
+            pg.evaluate("(()=>{Object.defineProperty(DirectFleet,'dark',{get:()=>true});DirectAdapter.lastSig='';DirectAdapter.merge();})()")
         r = pg.evaluate(docscan.SETUP, cust); print(r)
         pg.evaluate("n => { window.__custName = n; }", r['name'])
-        print(pg.evaluate(SEED))
+        if not os.environ.get('WORDCHECK_DIRECT'): print(pg.evaluate(SEED))
         bad = 0
         for kind in ('summary', 'exec', 'ops', 'security', 'capacity', 'progress'):
             res = pg.evaluate(BUILD, [kind])

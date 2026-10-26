@@ -16,7 +16,7 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'data', 'dev')
-PORT = 8091
+PORT = int(os.environ.get('ARIA_DEV_PORT', 8091))
 URL = f'http://127.0.0.1:{PORT}/'
 PIDFILE = os.path.join(OUT, 'server.pid')
 

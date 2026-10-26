@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.477";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.478";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.478",
+    date: "2026-10-26",
+    title: "deck tidy",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Decks: a long target value fits under its label, a contract with two entitlements of the same end date is listed once, the capacity runway chart names its unit, and decision text keeps clear of the owner column.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.477",
     date: "2026-10-26",
