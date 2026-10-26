@@ -89,6 +89,8 @@ function deckBuild_exec(systems, scopeTitle) {
   else parts.push('No critical or high findings are open');
   if (cleared) parts.push(`${cleared} of them ${cleared === 1 ? 'is' : 'are'} cleared by the recommended upgrades`);
   if (lapsed.length) parts.push(`${_dkN(lapsed.length, 'support contract')} ${lapsed.length === 1 ? 'has' : 'have'} lapsed`);
+  const oldN = (() => { try { const w = _dfUpgradeWaves(systems); return w.wave1.concat(w.wave2).filter(c => c.oldLine).length; } catch (e) { return 0; } })();   // clusters on ONTAP 9.12.1 or older
+  if (oldN) parts.push(`${_dkN(oldN, 'cluster')} ${oldN === 1 ? 'runs' : 'run'} an ONTAP release line that is out of support`);
   const verdict = parts.join('; ') + '.';
 
   // 1 headline
@@ -265,9 +267,11 @@ function deckBuild_ops(systems, scopeTitle) {
   const fwHits = fw ? fw.reduce((n, o) => n + o.hits.length, 0) : 0;
   const refreshN = refresh.reduce((n, r) => n + r.n, 0);
   const pri = waves.wave1.length;
+  const oldN = waves.wave1.concat(waves.wave2).filter(c => c.oldLine).length;   // clusters on ONTAP 9.12.1 or older
 
   const parts = [];
   parts.push(ups.length ? `${_dkN(ups.length, 'cluster')} should move to the recommended ONTAP release${pri ? ', ' + pri + ' as a priority' : ''}` : 'Every ONTAP cluster is on the recommended release');
+  if (oldN) parts.push(`${_dkN(oldN, 'cluster')} ${oldN === 1 ? 'runs' : 'run'} an ONTAP release line that is out of support`);
   if (capSoon.length) parts.push(`${_dkN(capSoon.length, 'system')} ${capSoon.length === 1 ? 'runs' : 'run'} out of capacity within 180 days`);
   if (refresh.length) parts.push(`${_dkN(refreshN, 'system')} ${refreshN === 1 ? 'reaches' : 'reach'} end of support within 36 months`);
   const tiles = [
@@ -524,6 +528,7 @@ function _dkMgmtModel(systems, scopeTitle) {
   const eosU = new Map(); systems.filter(s => s.lifecycle && s.lifecycle.isNearEos).forEach(s => { const k = _clusterKeyOf(s); if (!eosU.has(k)) eosU.set(k, s); });
   let waves = { wave1: [], wave2: [] }; try { waves = _dfUpgradeWaves(systems); } catch (e) {}
   const ups = waves.wave1.length + waves.wave2.length, pri = waves.wave1.length;
+  const oldN = waves.wave1.concat(waves.wave2).filter(c => c.oldLine).length;
   let refresh = []; try { refresh = _dfRefreshPlan(systems); } catch (e) {}
   const soon = _dfUnitReps(systems).filter(x => x.projections && x.projections.daysToLimit != null && x.projections.daysToLimit <= 180).map(x => ({ name: _unitOf(x).name, days: Math.max(0, Math.round(x.projections.daysToLimit)) })).sort((a, b) => a.days - b.days);
   let plans = []; try { plans = _prPlanRows(systems); } catch (e) {}
@@ -537,7 +542,7 @@ function _dkMgmtModel(systems, scopeTitle) {
   m.domains.push({ name: 'Support and contracts', tone: lapsed.length ? 'bad' : (exp90.length ? 'warn' : 'good'), status: lapsed.length ? 'Act' : (exp90.length ? 'Watch' : 'Good'),
     line: lapsed.length ? `${pn(lapsed.length, 'system')} without a support contract${exp90.length ? '; ' + exp90.length + ' more end within 90 days' : ''}` : (exp90.length ? `${pn(exp90.length, 'contract')} end within 90 days` : 'All support contracts are current') });
   m.domains.push({ name: 'Software and hardware lifecycle', tone: (pri || (refresh[0] && refresh[0].days <= 365)) ? 'bad' : (ups || refresh.length ? 'warn' : 'good'), status: (pri || (refresh[0] && refresh[0].days <= 365)) ? 'Act' : (ups || refresh.length ? 'Watch' : 'Good'),
-    line: (ups || eosU.size || refresh.length) ? [ups ? `${pn(ups, 'cluster')} to upgrade${pri ? ', ' + pri + ' as a priority' : ''}` : '', eosU.size ? `${pn(eosU.size, 'system')} near end of support` : (refresh.length ? `${pn(refresh.reduce((n, r) => n + r.n, 0), 'system')} reach end of support within 36 months` : '')].filter(Boolean).join('; ') : 'Software and hardware are on supported releases' });
+    line: (ups || eosU.size || refresh.length) ? [ups ? `${pn(ups, 'cluster')} to upgrade${pri ? ', ' + pri + ' as a priority' : ''}` : '', oldN ? `${pn(oldN, 'cluster')} on an ONTAP line out of support` : '', eosU.size ? `${pn(eosU.size, 'system')} near end of support` : (refresh.length ? `${pn(refresh.reduce((n, r) => n + r.n, 0), 'system')} reach end of support within 36 months` : '')].filter(Boolean).join('; ') : 'Software and hardware are on supported releases' });
   m.domains.push({ name: 'Capacity', tone: soon[0] && soon[0].days <= 60 ? 'bad' : (soon.length ? 'warn' : 'good'), status: soon[0] && soon[0].days <= 60 ? 'Act' : (soon.length ? 'Watch' : 'Good'),
     line: soon.length ? `${pn(soon.length, 'system')} with under 180 days left; nearest ${soon[0].days} days` : 'No system is within 180 days of its limit' });
   if (arpPct != null) m.domains.push({ name: 'Data protection', tone: arpPct < 50 ? 'bad' : (arpPct < 100 ? 'warn' : 'good'), status: arpPct < 50 ? 'Act' : (arpPct < 100 ? 'Watch' : 'Good'),
@@ -642,7 +647,7 @@ function compileManagementSummary(systems, scopeTitle) {
     L.push(rule, '4. SUPPORT CONTRACTS TO SETTLE', rule);
     L.push('  System | Position | Contract end');
     m.renewals.forEach(r => L.push(`  ${cell(r.name)} | ${r.state} | ${r.date}`));
-    if (m.renewalsMore) L.push(`  and ${m.renewalsMore} more | | `);
+    if (m.renewalsMore) L.push(`  and ${m.renewalsMore} more | Listed in the Sales Refresh and Renewal Proposal | -`);
     L.push('');
   }
   if (m.value.length) {

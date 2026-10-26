@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.483 (2026-10-26)
+
+### Fixed
+- Decks flag clusters on an out-of-support ONTAP line and keep upgrade targets on the cluster line
+- Download dialog wording names Word, Excel and PowerPoint
+- Installed base and renewal lists are tables
+
 ## 5.6.482 (2026-10-26)
 
 ### Added

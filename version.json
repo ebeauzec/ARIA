@@ -1,8 +1,8 @@
 {
-  "version": "5.6.482",
+  "version": "5.6.483",
   "major": 5,
   "minor": 6,
-  "patch": 482,
+  "patch": 483,
   "date": "2026-10-26",
-  "notes": "Out-of-support release lines flagged; document layout fixes"
+  "notes": "Deck release-line checks; download dialog wording; table fixes"
 }

@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.482";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.483";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.483",
+    date: "2026-10-26",
+    title: "Deck release lines and wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Decks flag clusters on an out-of-support ONTAP line and keep upgrade targets on the cluster line",
+          "Download dialog wording names Word, Excel and PowerPoint",
+          "Installed base and renewal lists are tables",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.482",
     date: "2026-10-26",
@@ -30614,8 +30631,9 @@ function _cspFrontText(c) {
   L.push('2. CUSTOMER AND ENVIRONMENT PROFILE');
   L.push('--------------------------------------------------------------------------------');
   L.push('INSTALLED BASE');
-  L.push('  Platform | Systems');
-  _dfPlatformMix(sys).forEach(({ label, count }) => L.push(`  ${_cspCell(label)} | ${count}${/^StorageGRID/.test(label) ? ' node' : ' system'}${count > 1 ? 's' : ''}`));
+  L.push('  Platform | Systems | Share of base');
+  { const _mix = _dfPlatformMix(sys), _tot = _mix.reduce((n, x) => n + x.count, 0) || 1;
+    _mix.forEach(({ label, count }) => L.push(`  ${_cspCell(label)} | ${count}${/^StorageGRID/.test(label) ? ' node' : ' system'}${count > 1 ? 's' : ''} | ${Math.round(count / _tot * 100)}%`)); }
   L.push('');
   L.push('STAKEHOLDERS');
   L.push('  Role | Name | Part in this plan');
@@ -34018,7 +34036,11 @@ function _dfUpgradeWaves(systems) {
     c.nodes.push(s); c.vers.add(s.ontapVersion || s.osVersion || '');
     // only a target that is actually newer than what is running (Active IQ sometimes lists an older patch for a retired train)
     const _cur = s.ontapVersion || s.osVersion || '';
-    c.target = c.target || [s.upgrades && s.upgrades.targetVersion !== 'Up to Date' ? s.upgrades.targetVersion : '', s.recommendedOSVersion, s.swRecMin].find(v => v && _cur && versionLt(_cur, v)) || '';
+    // a target on the release line the cluster runs; Active IQ's figure for another line only when the line itself is out of support (9.12.1 and older)
+    const _cv = _dfVerParse(_cur), _old = !!(_cv && _cv.major === 9 && _cv.n[1] <= 12);
+    if (_old) c.oldLine = true;
+    const _cands = [s.upgrades && s.upgrades.targetVersion !== 'Up to Date' ? s.upgrades.targetVersion : '', s.recommendedOSVersion, s.swRecMin].filter(v => v && _cur && versionLt(_cur, v));
+    c.target = c.target || _cands.find(v => { const t = _dfVerParse(v); return t && _cv && _dfSameBranch(t, _cv); }) || (_old ? _cands[0] : '') || '';
     if (s.isMetroCluster) c.mc = true;
     if (_dfIom6Blocks(s, c.target)) c.iom6 = true;
     (s.risks || []).forEach(r => { const sv = String(r.severity).toLowerCase(); if (sv === 'critical') c.crit++; else if (sv === 'high') c.high++; });
@@ -34029,11 +34051,12 @@ function _dfUpgradeWaves(systems) {
   const cl = Object.values(byCluster).map(c => {
     const reasons = [];
     if (c.rc) reasons.push('pre-release ONTAP build');
+    if (c.oldLine) reasons.push('ONTAP release line out of support');
     if (c.pastLimited) reasons.push('past end of limited support');
     else if (c.pastFull) reasons.push('past end of full support');
     if (c.crit) reasons.push(`${c.crit} critical finding${c.crit !== 1 ? 's' : ''}`);
     if (c.iom6) { c.blockedTarget = c.target; c.target = 'latest 9.15.1 patch (IOM6 shelves: 9.16.1 and later are not supported until they are replaced with IOM12)'; reasons.push('IOM6 shelf modules block 9.16.1+'); }
-    c.reasons = reasons; c.urgent = c.rc || c.pastLimited || c.crit > 0;
+    c.reasons = reasons; c.urgent = c.rc || c.pastLimited || c.oldLine || c.crit > 0;
     return c;
   });
   const cmp = (a, b) => (b.crit - a.crit) || String([...a.vers][0]).localeCompare(String([...b.vers][0]), undefined, { numeric: true });
@@ -42752,7 +42775,7 @@ function _allDeliverableJobs() {
   return jobs;
 }
 function downloadAllDeliverables() {
-  if (!window.__dlFmtOverride) return _askFormat(() => downloadAllDeliverables(), 'Applies to all documents in this download; the As-Built sheet is always an Excel workbook', 6000);
+  if (!window.__dlFmtOverride) return _askFormat(() => downloadAllDeliverables(), 'Applies to the documents in this download. The As-Built file is always an Excel workbook (.xlsx) and the decks are always PowerPoint (.pptx)', 6000);
   const jobs = _allDeliverableJobs();
   let delay = 0;
   const _fmtAll = window.__dlFmtOverride;
@@ -42763,7 +42786,7 @@ function downloadAllDeliverables() {
 }
 // Download just one Deliverables Suite tab's worth (Risk/Sales/TAM).
 function downloadDeliverableCategory(cat) {
-  if (!window.__dlFmtOverride) return _askFormat(() => downloadDeliverableCategory(cat), 'Applies to every deliverable in this tab', 6000);
+  if (!window.__dlFmtOverride) return _askFormat(() => downloadDeliverableCategory(cat), cat === 'TAM' ? 'Applies to the documents in this tab. The decks are always PowerPoint (.pptx)' : 'Applies to every document in this tab', 6000);
   const types = _DELIVERABLE_CATEGORIES[cat] || [];
   let delay = 0;
   const _fmtAll = window.__dlFmtOverride;
