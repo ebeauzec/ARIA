@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.488 (2026-10-28)
+
+### Fixed
+- Header chip: the known-exploited count is shown only once the fleet is loaded
+
 ## 5.6.487 (2026-10-28)
 
 ### Fixed

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.487";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.488";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.488",
+    date: "2026-10-28",
+    title: "Header chip",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Header chip: the known-exploited count is shown only once the fleet is loaded",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.487",
     date: "2026-10-28",
@@ -16265,7 +16280,7 @@ const enrichmentEngine = {
     const kbCount  = (state.enrichmentKB && state.enrichmentKB.articles) ? state.enrichmentKB.articles.length : 0;
     const advCount = (typeof NETAPP_SECURITY_BULLETIN_DB !== 'undefined') ? new Set(NETAPP_SECURITY_BULLETIN_DB.map(x => String((x && x.id) || '').toLowerCase()).filter(Boolean)).size : 0;   // distinct advisory ids
     let kevEx = null; try { if (typeof _kevExposure === 'function' && typeof _kevCves !== 'undefined' && _kevCves && _kevCves.size && (state.systems || []).length) kevEx = _kevExposure(state.systems); } catch (e) { kevEx = null; }
-    const kevCount = kevEx ? kevEx.rows.length : ((state.enrichmentKB && state.enrichmentKB.kevCount) ? state.enrichmentKB.kevCount : 0);
+    const kevCount = kevEx ? kevEx.rows.length : 0;   // the saved catalogue-wide count is not shown: it is not this fleet's exposure
 
     // Build segments — only show non-zero counts
     const sep = '<span style="opacity:0.35;margin:0 4px">·</span>';

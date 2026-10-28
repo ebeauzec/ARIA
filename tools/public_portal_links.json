@@ -6,7 +6,7 @@
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap/ndmp/prepare-ndmp-config-task.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "http://mysupport.netapp.com/documentation/productlibrary/index.html?productID=62286",
@@ -15,7 +15,7 @@
     "https://docs.netapp.com/us-en/ontap-systems/a700/install-detailed-guide.html",
     "https://docs.netapp.com/us-en/ontap-systems/a800/install-detailed-guide.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "http://mysupport.netapp.com/matrix/",
@@ -23,91 +23,91 @@
     "https://docs.netapp.com/us-en/ontap-systems-switches/",
     "https://docs.netapp.com/us-en/workflow-automation/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com",
    "citedBy": [
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/documentation/docweb/index.html?productID=63368&language=en-US",
    "citedBy": [
     "https://docs.netapp.com/us-en/element-software/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/documentation/docweb/index.html?productID=63593&language=en-US",
    "citedBy": [
     "https://docs.netapp.com/us-en/element-software/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/documentation/docweb/index.html?productID=63945&language=en-US",
    "citedBy": [
     "https://docs.netapp.com/us-en/element-software/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/documentation/docweb/index.html?productID=63946&language=en-US",
    "citedBy": [
     "https://docs.netapp.com/us-en/element-software/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/documentation/productlibrary/index.html?archive=true&language=en&productID=61343",
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap-sanhost/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/documentation/productlibrary/index.html?productID=61023",
    "citedBy": [
     "https://docs.netapp.com/us-en/storagegrid-appliances/storagegrid-documentation.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/documentation/productlibrary/index.html?productID=62293",
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap-select/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/documentation/productlibrary/index.html?productID=62791",
    "citedBy": [
     "https://docs.netapp.com/us-en/active-iq-unified-manager/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/documentation/productlibrary/index.html?productID=63064",
    "citedBy": [
     "https://docs.netapp.com/us-en/netapp-solutions-dataops/xcp/xcp-bp-deployment-steps.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/documentation/productlibrary/index.html?productID=63792",
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap-tools-vmware-vsphere/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/eservice/assistant",
    "citedBy": [
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/eservice/public/now.do",
@@ -116,7 +116,7 @@
     "https://docs.netapp.com/us-en/ontap-systems/fas8300/install-detailed-guide.html",
     "https://docs.netapp.com/us-en/ontap-systems/fas9000/install-detailed-guide.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/eservice/registerSNoAction.do?moduleName=RegisterMyProduct",
@@ -125,21 +125,21 @@
     "https://docs.netapp.com/us-en/ontap-systems/a700/install-detailed-guide.html",
     "https://docs.netapp.com/us-en/ontap-systems/a800/install-detailed-guide.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/info/eoa/df_eoa_category_page.html?category=Platforms",
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap-systems/eoa-hardware.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/matrix/#welcome",
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap-systems/index.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/",
@@ -148,7 +148,7 @@
     "https://docs.netapp.com/us-en/asa-r2/get-started/learn-about.html",
     "https://docs.netapp.com/us-en/bluexp-automation/cm/overview.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/bugs-online/product",
@@ -156,154 +156,154 @@
     "https://docs.netapp.com/us-en/ontap-sanhost/hu-luhu-release-notes.html",
     "https://docs.netapp.com/us-en/ontap-sanhost/hu-wuhu-release-notes.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/bugs-online/product/HOSTUTILITIES/1508554",
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap-sanhost/hu-luhu-release-notes.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/bugs-online/product/HOSTUTILITIES/BURT/1069147",
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap-sanhost/hu-aix-release-notes.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/bugs-online/product/HOSTUTILITIES/BURT/1385189",
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap-sanhost/hu-solaris-release-notes.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/downloads",
    "citedBy": [
     "https://docs.netapp.com/us-en/bluexp-setup-admin/whats-new.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/info/cisco-ethernet-switch",
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap-systems/eoa-hardware.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/info/cli-comparison",
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap/concepts/manual-pages.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/info/neighborhood",
    "citedBy": [
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/info/netapp-cluster-switch",
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap-systems/eoa-hardware.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/info/policies-and-offerings",
    "citedBy": [
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/info/version-support",
    "citedBy": [
     "https://docs.netapp.com/us-en/trident/trident-get-started/requirements.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/info/version-support#ontap_svst",
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap/release-notes/release-support-reference.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/products/all/details/5d9f1107e01d9c0001ee50f6/guideme-tab",
    "citedBy": [
     "https://docs.netapp.com/us-en/storagegrid/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/products/all/details/atto-fibrebridge/downloads-tab",
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap-metrocluster/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/products/all/details/element-software/guideme-tab",
    "citedBy": [
     "https://docs.netapp.com/us-en/element-software/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/products/all/details/elementsra/downloads-tab",
    "citedBy": [
     "https://docs.netapp.com/us-en/element-software/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/products/all/details/metrocluster-rcf/docsandkb-tab",
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap-metrocluster/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/products/all/details/netapp-console/downloads-tab/download/61906/4.4.0/downloads",
    "citedBy": [
     "https://docs.netapp.com/us-en/data-services-backup-recovery/whats-new.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/products/all/details/netapp-xcp/downloads-tab",
    "citedBy": [
     "https://docs.netapp.com/us-en/netapp-solutions-dataops/xcp/xcp-bp-deployment-steps.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/products/all/details/netapphci-solidfire-elementsoftware/tools-tab",
    "citedBy": [
     "https://docs.netapp.com/us-en/element-software/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/products/all/details/ontap9/downloads-tab",
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap/upgrade/download-software-image.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/products/all/details/otv/downloads-tab",
    "citedBy": [
     "https://docs.netapp.com/us-en/ontap-tools-vmware-vsphere/qsg.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/products/all/details/otv10/downloads-tab",
@@ -311,21 +311,21 @@
     "https://docs.netapp.com/us-en/netapp-solutions-virtualization/vmware/vmw-nfs-vlsr.html",
     "https://docs.netapp.com/us-en/ontap-tools-vmware-vsphere-10/protect/configure-on-srm-appliance.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/products/all/details/solidfire-vro/downloads-tab",
    "citedBy": [
     "https://docs.netapp.com/us-en/element-software/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/products/all/details/solidfire-vss-provider/downloads-tab",
    "citedBy": [
     "https://docs.netapp.com/us-en/element-software/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/tools/tool-eula/activeiq-configadvisor",
@@ -334,28 +334,28 @@
     "https://docs.netapp.com/us-en/ontap-metrocluster/install-fc/concept_configure_the_mcc_software_in_ontap.html",
     "https://docs.netapp.com/us-en/ontap-metrocluster/transition/concept_requirements_for_fc_to_ip_transition_2n_mcc_transition.html"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/tools/tool-eula/aiqum-mib",
    "citedBy": [
     "https://docs.netapp.com/us-en/active-iq-unified-manager/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/tools/tool-eula/elem-cli",
    "citedBy": [
     "https://docs.netapp.com/us-en/element-software/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   },
   {
    "url": "https://mysupport.netapp.com/site/tools/tool-eula/elem-powershell-tools",
    "citedBy": [
     "https://docs.netapp.com/us-en/element-software/"
    ],
-   "verified": "2026-10-26"
+   "verified": "2026-10-28"
   }
  ]
 }

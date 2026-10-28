@@ -1,8 +1,8 @@
 {
-  "version": "5.6.487",
+  "version": "5.6.488",
   "major": 5,
   "minor": 6,
-  "patch": 487,
+  "patch": 488,
   "date": "2026-10-28",
-  "notes": "Knowledge base scan covers every account"
+  "notes": "Header chip shows fleet exposure only"
 }
