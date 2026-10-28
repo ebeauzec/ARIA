@@ -7522,7 +7522,7 @@ class EnrichmentScheduler:
         fleet_articles_added = 0
         try:
             db = _init_db()
-            cached_result, _ = _load_cached(db)
+            cached_result, _ = _get_merged_harvest(db)
             db.close()
         except Exception:
             cached_result = None

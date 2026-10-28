@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.487 (2026-10-28)
+
+### Fixed
+- Knowledge base: fleet-aware articles are now collected for multi-account installs
+
 ## 5.6.486 (2026-10-26)
 
 ### Fixed

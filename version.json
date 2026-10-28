@@ -1,8 +1,8 @@
 {
-  "version": "5.6.486",
+  "version": "5.6.487",
   "major": 5,
   "minor": 6,
-  "patch": 486,
-  "date": "2026-10-26",
-  "notes": "Deck wording follows the data source"
+  "patch": 487,
+  "date": "2026-10-28",
+  "notes": "Knowledge base scan covers every account"
 }
