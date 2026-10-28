@@ -348,6 +348,18 @@ def ontap_raw(cl, nodes, seed, rng):
         x["ha"]["takeover"]["possible"] = not (rng.random() < .07)
         node_rows.append(x)
     sd["/api/cluster/nodes"] = node_rows
+    old_names = sorted({d["node"]["name"] for d in sd["/api/storage/disks"]})
+    new_of = {o: node_rows[i % len(node_rows)]["name"] for i, o in enumerate(old_names)}
+    for d in sd["/api/storage/disks"]:
+        d["node"] = {"name": new_of.get(d["node"]["name"], node_rows[0]["name"])}
+        if rng.random() < .04:
+            d["firmware_version"] = "NA04"
+    for pt in sd["/api/network/ethernet/ports"] + sd["/api/network/fc/ports"]:
+        pt["node"] = {"name": node_rows[0]["name"]}
+    if rng.random() < .4:     # a node with all its drives in aggregates and no spare
+        for d in sd["/api/storage/disks"]:
+            if d["container_type"] == "spare":
+                d["container_type"] = "aggregate"
     sd["/api/cluster"].update(name=cl, version={"full": full, "generation": 9, "major": int(re.search(r"9\.(\d+)", ver).group(1)) if re.search(r"9\.(\d+)", ver) else 15, "minor": 1})
     use = nodes[0].get("used") or 0
     use_t = nodes[0].get("usable") or rng.choice([60, 120, 240])
@@ -375,6 +387,14 @@ def ontap_raw(cl, nodes, seed, rng):
     if rng.random() < .3:
         sd["/api/support/ems/events"] = []
     return sd
+
+
+def add_ontap_analysis(payload, sd, raw):
+    import direct_ontap_analysis as oa
+    an, found = oa.analyse(raw, {"fc_ports": sd["/api/network/fc/ports"], "qos_policies": sd["/api/storage/qos/policies"]}, now=datetime.now(timezone.utc))
+    if an:
+        payload["analysis"] = an
+    payload["findings"] = payload["findings"] + found
 
 
 def to_raw_ontap(sd):
@@ -432,6 +452,7 @@ def build_netapp(fleet_rows, nid, libdir):
             sd = ontap_raw(cl, nodes, 40 + idx, rng)
             payload = do.normalise(to_raw_ontap(sd))
             add_ontap_extra(payload, cl, nodes, rng)
+            add_ontap_analysis(payload, sd, to_raw_ontap(sd))
             row["api_version"] = payload["identity"].get("os_version") or ""
         elif kind == "storagegrid":
             payload = dg.normalise(sg_raw(cl, nodes, 40 + idx, rng), source={"label": cl, "host": host})

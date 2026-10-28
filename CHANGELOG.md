@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.490 (2026-10-28)
+
+### Added
+- ONTAP clusters: deeper analysis of what the cluster reports (licences, spare drives, drive firmware, inodes, snapshots, efficiency, ports, Fibre Channel, QoS, events), with findings
+- FlashBlade: file-system snapshots, quotas, object access keys and bucket versioning, with findings
+- New sections in the handover, capacity, security, protection and risk reports and in the Systems Direct tab
+- Two new shipped procedures (switch monitoring, load-sharing mirror schedules)
+
 ## 5.6.489 (2026-10-28)
 
 ### Added

@@ -22,7 +22,10 @@ PURE_FA = PURE_COMMON + [("replica_links", "pod-replica-links", {}), ("kmip", "k
                          ("policy_members", "policies/members", {}), ("subscriptions", "subscriptions", {}), ("subscription_assets", "subscription-assets", {}),
                          ("maintenance", "maintenance-windows", {}), ("offloads", "offloads", {}), ("vol_perf", "volumes/performance", {}), ("tls_policies", "policies/tls", {}),
                          ("password_policy", "policies/password", {}), ("api_clients", "api-clients", {})]
-PURE_FB = PURE_COMMON + [("replica_links", "file-system-replica-links", {})]
+PURE_FB = PURE_COMMON + [("replica_links", "file-system-replica-links", {}),
+                         # read for the deeper analysis (tools/direct_pure_analysis.py)
+                         ("fs_snapshots", "file-system-snapshots", {"sort": "created-", "limit": "500", "_one_page": True}), ("quotas_users", "quotas/users", {}),
+                         ("quotas_groups", "quotas/groups", {}), ("access_keys", "object-store-access-keys", {})]
 
 # ONTAP REST: (key, path, params, kind) with kind "records" (a list) or "object"
 ONTAP = [("sw_history", "/api/cluster/software/history", {"fields": "start_time,end_time,from_version,to_version,state"}, "records"),
@@ -30,7 +33,9 @@ ONTAP = [("sw_history", "/api/cluster/software/history", {"fields": "start_time,
          ("shelves", "/api/storage/shelves", {"fields": "name,model,state,serial_number,modules"}, "records"),
          ("switches", "/api/network/ethernet/switches", {"fields": "name,model,software_version,serial_number,discovered,monitoring"}, "records"),
          ("ssh", "/api/security/ssh", {}, "object"),
-         ("asup_messages", "/api/support/autosupport/messages", {"max_records": "20", "order_by": "generated_on desc"}, "records")]
+         ("asup_messages", "/api/support/autosupport/messages", {"max_records": "20", "order_by": "generated_on desc"}, "records"),
+         ("fc_ports", "/api/network/fc/ports", {"fields": "name,node.name,state,enabled,wwpn,speed,description"}, "records"),
+         ("qos_policies", "/api/storage/qos/policies", {"fields": "name,svm.name,fixed,adaptive,object_count"}, "records")]
 
 GRID = [("ilm_policies", "grid/ilm-policies", {}), ("ilm_rules", "grid/ilm-rules", {}), ("identity_source", "grid/identity-source", {})]
 
@@ -204,7 +209,7 @@ def collect_ontap(client, max_pages=10):
             data, err = client.try_records(path, params, max_pages=max_pages)
         else:
             data, err = client.try_jget(path, params, default={})
-        raw[key] = data
+        raw[key] = None if err else data   # a read that failed is "not read", not an empty list
         if err:
             missing.append(key)
     return raw, missing

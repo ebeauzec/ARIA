@@ -1081,3 +1081,78 @@ class PureAnalysisTests(unittest.TestCase):
                 self.assertIn(h, r.stdout, kind)
             self.assertNotIn("undefined", r.stdout, kind)
             self.assertNotIn("NaN", r.stdout, kind)
+
+
+class OntapAnalysisTests(unittest.TestCase):
+    """tools/direct_ontap_analysis.py: licences, spares, inodes, snapshots, ports, Fibre Channel, giveback (simulated clusters and synthetic answers)."""
+
+    def collect(self, seed, **fail):
+        s = Sim("ontap", seed=seed, fail=fail or None).start()
+        try:
+            r = do.collect({"host": "127.0.0.1", "port": s.port, "tls": "verify"}, {"username": s.user, "password": s.password}, scheme="http", sleep=lambda x: None)
+        finally:
+            s.stop()
+        self.assertTrue(r["ok"], r["error"])
+        return r["payload"]
+
+    def ids(self, p):
+        return [f["id"] for f in p["findings"]]
+
+    def test_findings_and_blocks_from_a_simulated_cluster(self):
+        p = self.collect(5)
+        a = p["analysis"]
+        self.assertEqual(a["family"], "ontap")
+        for k in ("license-expiring", "spares-none", "inodes-80", "snapshots-over-reserve", "efficiency-off", "mtu-mismatch", "fc-port-down", "giveback-failed"):
+            self.assertIn(k, self.ids(p), k)
+        self.assertEqual(a["volume_analysis"]["inodes_80"][0]["volume"], "svm0:vol_009")
+        self.assertEqual(a["volume_analysis"]["no_efficiency_count"], 2)
+        self.assertEqual(a["qos_policies"][0]["name"], "gold")
+        self.assertEqual(a["drive_firmware_mixed"], ["X371"])
+        self.assertEqual(a["fc_ports"][1]["state"], "offline")
+
+    def test_a_failed_optional_read_is_not_taken_as_nothing(self):
+        p = self.collect(5, missing=["/api/network/fc/ports", "/api/storage/qos/policies", "/api/storage/disks"])
+        self.assertNotIn("fc_ports", p["analysis"])
+        self.assertNotIn("qos_policies", p["analysis"])
+        self.assertNotIn("spares", p["analysis"])
+        self.assertNotIn("fc-port-down", self.ids(p))
+        self.assertNotIn("spares-none", self.ids(p))
+
+    def test_expiry_and_partitioned_drives(self):
+        import direct_ontap_analysis as oa
+        from datetime import datetime, timezone
+        now = datetime(2026, 10, 28, tzinfo=timezone.utc)
+        an, f = oa.analyse({"licenses": [{"name": "old", "state": "compliant", "licenses": [{"expiry_time": "2026-10-01T00:00:00Z"}]}, {"name": "never", "state": "compliant", "licenses": [{"expiry_time": "2099-01-01T00:00:00Z"}]}],
+                            "disks": [{"container_type": "aggregate", "type": "ssd", "node": {"name": "n1"}}, {"container_type": "shared", "type": "ssd", "node": {"name": "n1"}}]}, {}, now=now)
+        self.assertEqual([x["id"] for x in f], ["license-expired"])
+        self.assertEqual(an["licences"][0]["name"], "old")
+        self.assertEqual(oa.analyse({}, {})[0], {})
+
+
+class FlashBladeDepthTests(unittest.TestCase):
+    """FlashBlade snapshots, quotas and object access keys (tools/direct_pure_analysis.py, _fb_depth)."""
+
+    def collect(self, **fail):
+        s = Sim("fb", seed=3, fail=fail or None).start()
+        try:
+            r = dp.collect({"host": "127.0.0.1", "port": s.port, "tls": "verify"}, {"api_token": s.token}, scheme="http", sleep=lambda x: None)
+        finally:
+            s.stop()
+        self.assertTrue(r["ok"])
+        return r["payload"]
+
+    def test_snapshots_quotas_and_keys(self):
+        p = self.collect()
+        a = p["analysis"]
+        ids = [f["id"] for f in p["findings"]]
+        self.assertEqual(a["fs_snapshots"]["without_snapshots"], ["fs-00", "fs-05"])
+        self.assertEqual(a["quotas"]["near_limit"][0]["name"], "alice")
+        self.assertEqual(len(a["access_keys"]["older_than_year"]), 2)
+        for k in ("fs-no-snapshot", "quota-near-limit", "access-key-old"):
+            self.assertIn(k, ids)
+
+    def test_unread_snapshots_are_not_called_missing(self):
+        p = self.collect(missing=["file-system-snapshots", "object-store-access-keys"])
+        self.assertNotIn("fs_snapshots", p["analysis"])
+        self.assertNotIn("access_keys", p["analysis"])
+        self.assertNotIn("fs-no-snapshot", [f["id"] for f in p["findings"]])

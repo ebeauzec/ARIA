@@ -28,7 +28,7 @@ ENDPOINTS = [
     ("mediators", "/api/cluster/mediators", {"fields": "ip_address,port,peer_cluster,reachable"}),
     ("aggregates", "/api/storage/aggregates", {"fields": "name,state,node,home_node,space,data_encryption,block_storage.primary.disk_type"}),
     ("volumes", "/api/storage/volumes", {"fields": "name,state,type,style,svm,space,nas.path,encryption.enabled,anti_ransomware.state,snaplock.type,tiering.policy,snapshot_policy.name,"
-                                                    "snapmirror.is_protected,efficiency.compression,efficiency.dedupe,qos.policy.name"}),
+                                                    "snapmirror.is_protected,efficiency.compression,efficiency.dedupe,qos.policy.name,files"}),
     ("disks", "/api/storage/disks", {"fields": "name,state,container_type,model,firmware_version,type,node.name"}),
     ("svms", "/api/svm/svms", {"fields": "name,state,subtype,language,nfs.enabled,cifs.enabled,iscsi.enabled,fcp.enabled,nvme.enabled,s3.enabled"}),
     ("cifs", "/api/protocols/cifs/services", {"fields": "svm.name,name,enabled,security,options"}),
@@ -104,6 +104,14 @@ def collect(source, credential, connect_timeout=8, read_timeout=45, deadline=300
             payload["extra_missing"] = extra_missing
         except Exception:
             pass
+    try:
+        import direct_ontap_analysis as oa
+        an, an_findings = oa.analyse({k: (None if k in errs else v) for k, v in raw.items()}, extra_raw)
+        if an:
+            payload["analysis"] = an
+        payload["findings"] = payload["findings"] + an_findings
+    except Exception:
+        pass
     payload["endpoint_errors"] = {k: {"kind": v["kind"], "detail": v["detail"]} for k, v in errs.items()}
     out.update(ok=True, partial=bool(errs), payload=payload, duration_ms=int((time.time() - started) * 1000))
     return out

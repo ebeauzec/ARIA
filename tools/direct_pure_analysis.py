@@ -20,6 +20,7 @@ The checks (what each one rests on is in its finding text):
 import time
 
 TB = float(1024 ** 4)
+GB = float(1024 ** 3)
 DAY_MS = 86400000.0
 
 # host connectivity states Pure documents for a host (HostPortConnectivity.details): these are fine, the others are a path problem
@@ -71,7 +72,7 @@ def analyse(raw, fa, payload, extra_raw=None, now_ms=None):
     if fa:
         _fa(raw, arr, sp0, payload, extra_raw, now_ms, out, add)
     else:
-        _fb(raw, arr, sp0, payload, out, add)
+        _fb(raw, arr, sp0, payload, extra_raw, now_ms, out, add)
     _network(raw, out, add)
     _performance(raw, extra_raw, out)
     sub = _subscription(extra_raw)
@@ -250,7 +251,7 @@ def _fa(raw, arr, sp0, payload, extra_raw, now_ms, out, add):
 
 
 # ── FlashBlade ──────────────────────────────────────────────────────────────────────────────────────
-def _fb(raw, arr, sp0, payload, out, add):
+def _fb(raw, arr, sp0, payload, extra_raw, now_ms, out, add):
     fs = [x for x in _l(raw.get("file-systems")) if isinstance(x, dict) and not x.get("destroyed")]
     open_nfs = []
     for x in fs:
@@ -272,8 +273,52 @@ def _fb(raw, arr, sp0, payload, out, add):
     if blades:
         out["hardware"] = {"blades": len(blades), "blade_raw_tb": round(sum(num(b.get("raw_capacity")) for b in blades if isinstance(b, dict)) / TB, 2) or None}
         out["hardware"] = {k: v for k, v in out["hardware"].items() if v is not None}
+    _fb_depth(raw, extra_raw, fs, now_ms, out, add)
     if open_nfs:
         add("nfs-open-to-all", "warning", "%d file system(s) let every client write over NFS" % len(open_nfs), ", ".join(x["name"] for x in open_nfs[:8]), {"file_systems": open_nfs[:30]})
+
+
+def _fb_depth(raw, extra_raw, fs, now_ms, out, add):
+    """File-system snapshots and their age, user and group quotas near their limit, object access key age, buckets without versioning."""
+    snaps = extra_raw.get("fs_snapshots")
+    if snaps is not None and fs:
+        live = [s for s in _l(snaps) if isinstance(s, dict) and not s.get("destroyed")]
+        newest = {}
+        for s in live:
+            src = g(s, "source.name") or str(s.get("name") or "").split(".")[0]
+            t = num(s.get("created"))
+            if src and t > newest.get(src, 0):
+                newest[src] = t
+        rows = [{"name": x.get("name"), "snapshots": len([1 for s in live if (g(s, "source.name") or str(s.get("name") or "").split(".")[0]) == x.get("name")]),
+                 "newest_age_s": round((now_ms - newest[x.get("name")]) / 1000) if x.get("name") in newest else None} for x in fs]
+        out["fs_snapshots"] = {"total": len(live), "file_systems": rows[:150]}
+        complete = len(_l(snaps)) < 500
+        none = [r["name"] for r in rows if r["newest_age_s"] is None]
+        if complete and none:
+            out["fs_snapshots"]["without_snapshots"] = none[:50]
+            add("fs-no-snapshot", "info", "%d file system(s) have no snapshot" % len(none), ", ".join(none[:8]), {"file_systems": none[:30]})
+    quotas = []
+    for kind, key in (("user", "quotas_users"), ("group", "quotas_groups")):
+        for q in _l(extra_raw.get(key)):
+            if isinstance(q, dict) and num(q.get("quota")) > 0:
+                use = num(q.get("usage")) / num(q.get("quota"))
+                who = g(q, "user.name") or g(q, "group.name") or q.get("name")
+                quotas.append({"kind": kind, "file_system": g(q, "file_system.name"), "name": who, "used_pct": round(100 * use, 1), "quota_gb": round(num(q.get("quota")) / GB, 1)})
+    if extra_raw.get("quotas_users") is not None or extra_raw.get("quotas_groups") is not None:
+        near = sorted([q for q in quotas if q["used_pct"] >= 90], key=lambda q: -q["used_pct"])
+        out["quotas"] = {"total": len(quotas), "near_limit": near[:40]}
+        if near:
+            add("quota-near-limit", "info", "%d quota(s) are 90%% used or more" % len(near), ", ".join("%s on %s (%s%%)" % (q["name"], q["file_system"], q["used_pct"]) for q in near[:5]), {"quotas": near[:20]})
+    keys = extra_raw.get("access_keys")
+    if keys is not None:
+        ks = [k for k in _l(keys) if isinstance(k, dict)]
+        old = [{"name": k.get("name"), "user": g(k, "user.name"), "age_days": int((now_ms - num(k.get("created"))) / 86400000)} for k in ks if k.get("created") and k.get("enabled") is not False and (now_ms - num(k.get("created"))) > 365 * 86400000]
+        out["access_keys"] = {"total": len(ks), "disabled": len([k for k in ks if k.get("enabled") is False]), "older_than_year": sorted(old, key=lambda k: -k["age_days"])[:30]}
+        if old:
+            add("access-key-old", "info", "%d object access key(s) are older than a year" % len(old), ", ".join("%s (%s d)" % (k["user"] or k["name"], k["age_days"]) for k in old[:5]), {"keys": old[:20]})
+    bk = [b for b in _l(raw.get("buckets")) if isinstance(b, dict) and not b.get("destroyed")]
+    if bk:
+        out["buckets"] = {"total": len(bk), "versioning_off": len([b for b in bk if str(b.get("versioning") or "").lower() in ("none", "")]) or 0}
 
 
 # ── both ────────────────────────────────────────────────────────────────────────────────────────────

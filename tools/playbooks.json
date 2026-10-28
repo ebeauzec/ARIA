@@ -7335,6 +7335,74 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-26"
+  },
+  {
+   "id": "ontap.switch-monitoring-cisco",
+   "status": "approved",
+   "family": "ontap",
+   "match": "monitoring is not enabled for the Cisco switches|Cluster switch monitoring is a recommended service that is disabled",
+   "matchOn": "description",
+   "cause": "Cluster switch health monitoring is off or not set up for a Cisco cluster or storage switch of {cluster}. The finding says: {detail}",
+   "impact": "Without the Ethernet switch health monitor ONTAP does not watch the switch and does not raise an alert when it degrades or when its logs show a fault.",
+   "steps": [
+    "1. See the switches ONTAP knows, whether each is discovered, and why one is not monitored: system switch ethernet show -status",
+    "2. If monitoring was switched off for maintenance, switch it on again: system switch ethernet modify -device <switch-name> -is-monitoring-enabled-admin true",
+    "3. If the reason is a wrong SNMP setting, correct it: system switch ethernet modify -device <switch-name> -snmp-version SNMPv2c -community-or-username <community> (the switch must be configured with the same community or, for SNMPv3, the same user).",
+    "4. Add a switch that is missing: system switch ethernet create -device <switch-name> -address <switch-ip> -snmp-version SNMPv2c -community-or-username <community> -type cluster-network",
+    "5. Check the monitor now has data for the switch: system switch ethernet show -device <switch-name> -status, and system health alert show.",
+    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Use SNMPv3 for the monitor where the switch supports it (recommended).",
+    "Option B: Use SNMPv2c with a restricted read-only community."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "system switch ethernet modify -device <switch-name> -is-monitoring-enabled-admin false"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-create.html",
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-cshm/config-overview.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-28"
+  },
+  {
+   "id": "ontap.ls-mirror-schedule-overlap",
+   "status": "approved",
+   "family": "ontap",
+   "match": "using LS mirrors|LS mirror updates can fail",
+   "matchOn": "description",
+   "cause": "{cluster} uses load-sharing (LS) mirrors, and the running ONTAP release has a bug that makes LS mirror updates fail when the schedules of the mirrors overlap. The finding says: {detail}",
+   "impact": "A failed LS mirror update leaves the mirrors behind their source volume, so clients that read from a mirror see older data until an update succeeds.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the release that fixes the bug.",
+    "2. List the load-sharing mirrors with their schedules and state: snapmirror show -type LS -fields source-path,destination-path,schedule,status",
+    "3. See the schedules in use: job schedule show",
+    "4. Give each set of LS mirrors a schedule that does not start while another LS update is still running, by moving one of them: snapmirror modify -destination-path <destination-svm>:<destination-volume> -schedule <schedule>",
+    "5. If an update failed, run it again for the set: snapmirror update-ls-set -source-vserver <source-svm> -source-volume <source-volume>",
+    "6. Plan the ONTAP upgrade to the release the finding names; Upgrade Advisor creates the plan. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Upgrade to the release the finding names (recommended); change the schedules until then.",
+    "Option B: Replace the LS mirrors by a different design if clients do not need them."
+   ],
+   "ticket": {
+    "risk": "Low for the schedule change; Medium for the upgrade",
+    "window": "Any for the schedule; planned window for the upgrade",
+    "rollback": "snapmirror modify -destination-path <destination-svm>:<destination-volume> -schedule <former-schedule>"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-update-ls-set.html",
+    "https://docs.netapp.com/us-en/ontap-cli/job-schedule-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-28"
   }
  ]
 }

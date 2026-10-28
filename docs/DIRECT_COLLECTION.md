@@ -95,9 +95,26 @@ Beyond the core read, each FlashArray is analysed from its own answers (field na
 | Network | interface state, speed and MTU; a mix of MTU sizes on one service | `interface-disabled`, `mtu-mismatch` |
 | Performance | per-volume busiest and slowest at the last reading; cache hit, queue depth, SAN and queue latency of the array | none (shown as tables) |
 | Other | Evergreen subscription, maintenance windows, offload targets | `maintenance-window-open`, `offload-not-connected` |
-| FlashBlade | NFS rules that let every client write | `nfs-open-to-all` |
+| FlashBlade | NFS rules that let every client write; file-system snapshots (file systems with none, newest snapshot age); user and group quotas at 90% or more; object access keys older than a year; buckets without versioning | `nfs-open-to-all`, `fs-no-snapshot`, `quota-near-limit`, `access-key-old` |
 
 They appear in the Capacity report (space, busiest and slowest volumes, performance detail), the Data Protection report (SafeMode, groups in detail, volumes in no group, protection findings), the Security Brief (array settings, management access, subscription), the Handover Brief and the Risk brief (host connectivity, network), and as blocks per array in the Systems Direct tab. No Pure procedures (playbooks) exist: Pure's procedures are not public, and AutoTAM writes procedures from public documentation only.
+
+### NetApp ONTAP analysis (`tools/direct_ontap_analysis.py`)
+
+Same pattern as Pure: `payload["analysis"]` (marked `family: "ontap"`) from the answers the collector already holds plus two optional reads (`/api/network/fc/ports`, `/api/storage/qos/policies`, in `direct_extra.ONTAP`); a failed read is "not read" and nothing is claimed from it. Field names follow NetApp's published REST API and have not been checked on real hardware.
+
+| Check | What it rests on | Finding |
+|---|---|---|
+| Licences | expiry date of each installed licence, `noncompliant` state | `license-expired`, `license-expiring` (60 days), `license-noncompliant` |
+| Spare drives | drives per node and type by container (aggregate, spare, shared, broken, unassigned); partitioned (shared) drives are not judged | `spares-none` |
+| Drive firmware | drives grouped by model and firmware, models with more than one version | none (table) |
+| Volumes | inode use (`files`), snapshot data against the snapshot reserve, volumes with neither compression nor dedupe, tiering policy, SnapLock type, QoS policy | `inodes-80`, `snapshots-over-reserve`, `efficiency-off` |
+| Ports | a mix of MTU sizes in one broadcast domain | `mtu-mismatch` |
+| Fibre Channel | ports enabled and not online | `fc-port-down` |
+| HA | a giveback in state failed | `giveback-failed` |
+| QoS and events | policies with limits and object counts; recent error events grouped by message | none (tables) |
+
+They appear in the Handover Brief (licences, spares, drive firmware, Fibre Channel, QoS, events), the Capacity report (volume analysis, inodes, snapshots), the Security Brief (licences), the Risk brief and the Data Protection report (findings), and as blocks per cluster in the Systems Direct tab.
 
 In the program: the Systems Direct tab (hidden until a source or result exists) shows the estate with a capacity trend and, per system, blocks for these facts, and a comparison with Active IQ
 per cluster (both agree, releases differ, Active IQ only, direct only). The appendices in the Word reports are added only when a customer has direct data.

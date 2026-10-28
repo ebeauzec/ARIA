@@ -1,8 +1,8 @@
 {
-  "version": "5.6.489",
+  "version": "5.6.490",
   "major": 5,
   "minor": 6,
-  "patch": 489,
+  "patch": 490,
   "date": "2026-10-28",
-  "notes": "Deeper Pure array analysis in the reports"
+  "notes": "ONTAP and FlashBlade analysis"
 }

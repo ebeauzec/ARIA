@@ -11,6 +11,7 @@ real estate has, so the collector's handling of each can be tested:
     bad_json    endpoints that answer text that is not JSON         pages    items per page (tests the continuation token)
 The shapes follow Pure's published REST 2.x documentation as far as it could be read; fields not confirmed there are marked in the collector.
 """
+import datetime as _dt
 import json
 import random
 import sys
@@ -101,6 +102,10 @@ def _fb_data(seed):
         "snmp-managers": [{"name": "nms", "host": "192.0.2.20", "version": "v3"}], "policies": [],
         "file-system-replica-links": [{"local_file_system": {"name": "fs-00"}, "remote": {"name": "fb-dr"}, "status": "unhealthy", "lag": {"msec": 9000}}],
         "admins/settings": [{"min_password_length": 14}],
+        "file-system-snapshots": [{"name": f"fs-{i:02d}.daily-{j}", "source": {"name": f"fs-{i:02d}"}, "created": 1700000000000 - j * 86400000 - i * 3600000, "destroyed": False} for i in range(1, 12) for j in range(3) if i != 5],
+        "quotas/users": [{"file_system": {"name": "fs-01"}, "user": {"name": "alice"}, "quota": 100 * 10 ** 9, "usage": 95 * 10 ** 9}, {"file_system": {"name": "fs-02"}, "user": {"name": "bob"}, "quota": 100 * 10 ** 9, "usage": 10 * 10 ** 9}],
+        "quotas/groups": [],
+        "object-store-access-keys": [{"name": "PSFBSAZ1", "created": 1600000000000, "enabled": True, "user": {"name": "acct1/svc"}}, {"name": "PSFBSAZ2", "created": 1699000000000, "enabled": True, "user": {"name": "acct1/app"}}],
     }
 
 
@@ -108,7 +113,7 @@ def _ontap_data(seed):
     r = random.Random(seed + 2000)
     n = 2 + 2 * (seed % 2)
     nodes = [{"name": f"ontap-sim-{seed:02d}-{i + 1:02d}", "uuid": f"n{seed}{i}", "model": "AFF-A400", "serial_number": f"72{seed:04d}00{i:03d}", "version": {"full": "NetApp Release 9.15.1P7"}, "state": "up",
-              "uptime": r.randint(10, 400) * 86400, "ha": {"enabled": True, "takeover": {"possible": not (seed == 5 and i == 0)}, "giveback": {"state": "nothing_to_giveback"}, "partners": [{"name": f"ontap-sim-{seed:02d}-{(i ^ 1) + 1:02d}"}]},
+              "uptime": r.randint(10, 400) * 86400, "ha": {"enabled": True, "takeover": {"possible": not (seed == 5 and i == 0)}, "giveback": {"state": "failed" if (seed == 5 and i == 1) else "nothing_to_giveback"}, "partners": [{"name": f"ontap-sim-{seed:02d}-{(i ^ 1) + 1:02d}"}]},
               "membership": "available", "location": "dc1"} for i in range(n)]
     aggs = [{"name": f"aggr{i}", "state": "online", "node": {"name": nodes[i % n]["name"]}, "space": {"block_storage": {"size": 100 * TB, "used": int(100 * TB * (0.55 + 0.4 * (i == seed % 3))), "full_threshold_percent": 98},
             "efficiency": {"ratio": round(r.uniform(2, 6), 1)}}, "data_encryption": {"software_encryption_enabled": False}} for i in range(3)]
@@ -118,7 +123,11 @@ def _ontap_data(seed):
         used = int(size * (0.95 if i == 7 else r.uniform(0.1, 0.8)))
         vols.append({"name": f"vol_{i:03d}", "uuid": f"v{i}", "state": "offline" if i == 11 else "online", "type": "rw", "style": "flexvol", "svm": {"name": f"svm{i % 3}"}, "space": {"size": size, "used": used},
                      "nas": {"path": f"/vol_{i:03d}"}, "encryption": {"enabled": i % 2 == 0}, "anti_ransomware": {"state": "enabled" if i % 3 == 0 else "disabled"}, "snapshot_policy": {"name": "none" if i == 4 else "default"},
-                     "tiering": {"policy": "none"}})
+                     "tiering": {"policy": "auto" if i % 5 == 0 else "none"},
+                     "files": {"used": int(0.86 * 2000000) if i == 9 else 5000, "maximum": 2000000}, "snaplock": {"type": "enterprise" if i == 14 else "non_snaplock"},
+                     "efficiency": {"compression": "none" if i in (3, 8) else "background", "dedupe": "none" if i in (3, 8) else "background"},
+                     "qos": {"policy": {"name": "gold"}} if i % 4 == 0 else {}})
+        vols[-1]["space"]["snapshot"] = {"used": int(size * 0.2) if i == 6 else int(size * 0.01), "reserve_percent": 5}
     vols.append({"name": "vol0", "uuid": "root", "state": "online", "type": "rw", "style": "flexvol", "svm": {"name": nodes[0]["name"]}, "space": {"size": 100 * 10 ** 9, "used": 8 * 10 ** 9}})
     svms = [{"name": f"svm{i}", "state": "running", "subtype": "default", "nfs": {"enabled": i != 2}, "cifs": {"enabled": i != 1}, "iscsi": {"enabled": False}} for i in range(3)]
     cifs = [{"svm": {"name": "svm0"}, "name": "CIFS0", "enabled": True, "security": {"smb_signing": False, "smb_encryption": False, "restrict_anonymous": "no_restriction", "lm_compatibility_level": "ntlm_ntlmv2_krb"}, "options": {"smb1_enabled": True}},
@@ -130,9 +139,12 @@ def _ontap_data(seed):
     return {
         "/api/cluster": {"name": f"ontap-sim-{seed:02d}", "uuid": f"c-{seed}", "version": {"full": "NetApp Release 9.15.1P7", "generation": 9, "major": 15, "minor": 1}, "location": "Johannesburg", "timezone": {"name": "Africa/Johannesburg"}},
         "/api/cluster/nodes": nodes, "/api/cluster/peers": [{"name": "dr-cluster", "status": {"state": "available"}, "encryption": {"state": "tls_psk"}}],
-        "/api/cluster/licensing/licenses": [{"name": "nfs", "state": "compliant"}], "/api/cluster/ntp/servers": [{"server": "ntp1.example.com"}, {"server": "ntp2.example.com"}],
+        "/api/cluster/licensing/licenses": [{"name": "nfs", "state": "compliant", "licenses": [{"expiry_time": "2099-01-01T00:00:00Z"}]},
+                                            {"name": "snapmirror", "state": "compliant", "licenses": [{"expiry_time": (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(days=20 if seed % 2 else 400)).strftime("%Y-%m-%dT00:00:00Z")}]},
+                                            {"name": "flexclone", "state": "noncompliant" if seed % 3 == 0 else "compliant"}], "/api/cluster/ntp/servers": [{"server": "ntp1.example.com"}, {"server": "ntp2.example.com"}],
         "/api/cluster/metrocluster": {}, "/api/cluster/mediators": [], "/api/storage/aggregates": aggs, "/api/storage/volumes": vols,
-        "/api/storage/disks": [{"name": f"1.0.{i}", "state": "present" if i != 3 else "broken", "container_type": "aggregate", "model": "X371", "type": "ssd", "node": {"name": nodes[0]["name"]}} for i in range(12)],
+        "/api/storage/disks": [{"name": f"{nd}.0.{i}", "state": "present" if i != 3 else "broken", "container_type": "aggregate" if i < 10 else ("spare" if nd == 0 else "aggregate"), "model": "X371", "firmware_version": "NA05" if (i % 7 == 0 and nd == 0) else "NA06",
+                                  "type": "ssd", "node": {"name": nodes[nd]["name"]}} for nd in range(n) for i in range(12)],
         "/api/svm/svms": svms, "/api/protocols/cifs/services": cifs, "/api/protocols/nfs/services": nfs,
         "/api/protocols/audit": [{"svm": {"name": "svm0"}, "enabled": False}, {"svm": {"name": "svm1"}, "enabled": True}],
         "/api/protocols/san/igroups": [{"name": "esx", "svm": {"name": "svm2"}, "os_type": "vmware", "protocol": "mixed", "initiators": [{"name": "iqn.1998-01.com.vmware:esx1"}]}],
@@ -142,7 +154,12 @@ def _ontap_data(seed):
         "/api/snapmirror/relationships": sm, "/api/support/autosupport": {"enabled": True, "transport": "smtp"},
         "/api/support/ems/events": [{"node": {"name": nodes[0]["name"]}, "message": {"severity": "alert", "name": "disk.failed"}, "log_message": "Disk 1.0.3 failed", "time": "2026-10-20T01:00:00Z"}],
         "/api/network/ip/interfaces": [{"name": "lif1", "svm": {"name": "svm0"}, "state": "up", "enabled": True, "location": {"is_home": False}}, {"name": "lif2", "svm": {"name": "svm1"}, "state": "down", "enabled": True, "location": {"is_home": True}}],
-        "/api/network/ethernet/ports": [{"name": "e0c", "node": {"name": nodes[0]["name"]}, "state": "down", "enabled": True, "type": "physical"}],
+        "/api/network/ethernet/ports": [{"name": "e0c", "node": {"name": nodes[0]["name"]}, "state": "down", "enabled": True, "type": "physical", "mtu": 1500, "broadcast_domain": {"name": "Default"}},
+                                        {"name": "e0d", "node": {"name": nodes[0]["name"]}, "state": "up", "enabled": True, "type": "physical", "mtu": 9000 if seed % 2 else 1500, "broadcast_domain": {"name": "Default"}}],
+        "/api/network/fc/ports": [{"name": "1a", "node": {"name": nodes[0]["name"]}, "state": "online", "enabled": True, "wwpn": "50:0a:09:81:00:00:00:%02x" % seed, "speed": {"configured": "auto"}},
+                                  {"name": "1b", "node": {"name": nodes[0]["name"]}, "state": "offline" if seed % 2 else "online", "enabled": True, "wwpn": "50:0a:09:82:00:00:00:%02x" % seed, "speed": {"configured": "auto"}}],
+        "/api/storage/qos/policies": [{"name": "gold", "svm": {"name": "svm0"}, "fixed": {"max_throughput_iops": 10000, "min_throughput_iops": 1000}, "object_count": 10},
+                                      {"name": "adaptive-std", "svm": {"name": "svm1"}, "adaptive": {"peak_iops": 512, "expected_iops": 128}, "object_count": 3}],
         "/api/cluster/metrics": [{"iops": {"total": 12000}, "throughput": {"total": 400000000}, "latency": {"total": 650}, "timestamp": "2026-10-22T10:00:00Z"}],
         "/api/cluster/software/history": [{"from_version": "9.13.1P4", "to_version": "9.15.1P7", "state": "successful", "start_time": "2026-03-02T01:00:00Z", "end_time": "2026-03-02T04:10:00Z"}],
         "/api/protocols/nfs/export-policies": [{"name": "default", "svm": {"name": "svm0"}, "rules": [{"index": 1, "clients": [{"match": "0.0.0.0/0"}], "ro_rule": ["sys"], "rw_rule": ["any"], "superuser": ["none"]}]},

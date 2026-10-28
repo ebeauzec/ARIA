@@ -163,7 +163,17 @@
     if (a.settings) kv('Array settings', [['Time servers', a.settings.ntp_servers ? (a.settings.ntp_servers.length ? a.settings.ntp_servers.join(', ') : 'none') : null], ['Encryption at rest', a.settings.encryption_at_rest == null ? null : a.settings.encryption_at_rest ? 'on' : 'off'],
       ['Eradication delay', a.settings.eradication_delay_days != null ? a.settings.eradication_delay_days + ' d' : null], ['Parity', a.settings.parity != null ? nf(100 * a.settings.parity, 1) + '%' : null]]);
     if (a.hot_volumes && a.hot_volumes.busiest.length) kv('Busiest volumes', a.hot_volumes.busiest.slice(0, 4).map(v => [v.name, nf(v.iops, 0) + ' IOPS, ' + v.read_ms + ' ms read']));
+    if (a.fs_snapshots) kv('File-system snapshots', [['Snapshots read', a.fs_snapshots.total], ['File systems with none', (a.fs_snapshots.without_snapshots || []).length ? a.fs_snapshots.without_snapshots.slice(0, 3).join(', ') + ((a.fs_snapshots.without_snapshots || []).length > 3 ? ' and more' : '') : 'none']]);
+    if (a.quotas) kv('Quotas', [['Quotas', a.quotas.total], ['At 90% or more', a.quotas.near_limit.length ? a.quotas.near_limit.slice(0, 3).map(q => q.name + ' (' + q.used_pct + '%)').join(', ') : 'none']]);
+    if (a.access_keys) kv('Object access keys', [['Keys', a.access_keys.total], ['Older than a year', a.access_keys.older_than_year.length]]);
     if (a.subscription) kv('Subscription', [['Service', (a.subscription.services || []).join(', ')], ['Assets', a.subscription.assets]]);
+    if (a.licences) { const soon = a.licences.filter(l => l.days_left != null && l.days_left <= 60); kv('Licences', [['Read', a.licences.length], ['Expired or ending within 60 days', soon.length ? soon.slice(0, 3).map(l => l.name + ' (' + l.days_left + ' d)').join(', ') : 'none']]); }
+    if (a.spares) { const none = a.spares.filter(r => r.aggregate > 0 && !r.spare && !r.shared); kv('Spare drives', [['Node and type groups', a.spares.length], ['With no spare', none.length ? none.slice(0, 3).map(r => r.node + ' ' + r.type).join(', ') : 'none']]); }
+    if (a.volume_analysis) { const v = a.volume_analysis; kv('Volume analysis', [['Data volumes', v.data_volumes], ['Inodes at 80% or more', (v.inodes_80 || []).length], ['Snapshots above reserve', (v.snapshots_over_reserve || []).length], ['No compression or dedupe', v.no_efficiency_count || 0], ['With a QoS policy', v.with_qos_policy || 0]]); }
+    if (a.fc_ports) kv('Fibre Channel ports', [['Ports', a.fc_ports.length], ['Not online', a.fc_ports.filter(p => p.enabled !== false && String(p.state).toLowerCase() !== 'online').length]]);
+    if (a.qos_policies) kv('QoS policies', a.qos_policies.slice(0, 4).map(p => [p.name, (p.kind || '') + ', ' + (p.objects != null ? p.objects : 0) + ' objects']));
+    if (a.family === 'ontap' && a.drive_firmware) kv('Drive firmware (by model)', a.drive_firmware.slice(0, 4).map(d => [d.model + ' ' + d.firmware, d.drives + ' drives']));
+    if (a.ems_by_message) kv('Recent error events', a.ems_by_message.slice(0, 4).map(e => [e.name, e.count + 'x']));
     if (e.identity_source) kv('Identity source', [['Type', e.identity_source.type], ['Host', e.identity_source.host]]);
     return out.length ? el('div', { style: 'display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid var(--wa-50);' }, out) : null;
   }
