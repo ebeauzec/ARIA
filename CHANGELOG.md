@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.489 (2026-10-28)
+
+### Added
+- Pure arrays: deeper analysis of what the array reports (host paths, SafeMode, snapshot freshness, space held, settings, network, busiest volumes), with findings
+- New sections in the capacity, data protection, security, handover and risk reports and in the Systems Direct tab for Pure Storage arrays
+- A read that failed is now recorded as not read, so nothing is claimed from it
+
 ## 5.6.488 (2026-10-28)
 
 ### Fixed

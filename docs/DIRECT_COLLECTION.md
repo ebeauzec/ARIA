@@ -79,6 +79,26 @@ is recorded in `extra_missing` and never makes the read partial. Nothing below a
 | E-Series (SANtricity) | Controller firmware, boot and NVSRAM; drive firmware by product | Handover Brief (controller and drive firmware) |
 | StorageGRID | ILM policies and rules; administrator identity source | Handover Brief (ILM), Security Brief (identity source) |
 
+### Pure Storage analysis (`tools/direct_pure_analysis.py`)
+
+Beyond the core read, each FlashArray is analysed from its own answers (field names follow Pure's public REST 2.x model definitions, the published py-pure-client SDK; none of it has been checked on real hardware yet, so the first real run shows what to correct). The result is `payload["analysis"]`; a block exists only when the array gave the facts, and the optional reads (`protection-group-snapshots`, `protection-groups/volumes`, `policies/members`, `volumes/performance`, `subscriptions`, `policies/tls`, `policies/password`, `api-clients`, `maintenance-windows`, `offloads`) are recorded in `extra_missing`, never as an error. A read that failed is "not read", never "empty": nothing is claimed from it.
+
+| Check | What it rests on | Finding |
+|---|---|---|
+| Host paths | each host's `port_connectivity` (Redundant, Uneven, Single Controller, Unused Port, None), which the array works out itself; an idle host and a protocol endpoint are not flagged | `host-path-not-redundant` (critical when the array calls the host critical) |
+| Redundancy rebuild | array `parity` below 1.0 | `parity-below-full` |
+| SafeMode | a protection group with `retention_lock` ratcheted, or the array's manual-eradication state | `safemode-not-enabled` |
+| Snapshot freshness | the newest snapshot of a group against its own enabled schedule (older than twice the interval) | `snapshot-overdue`, `snapshot-never` (only when the snapshot list is complete) |
+| Volumes in no group or snapshot policy | group and policy members; not worked out when a group protects hosts or host groups | `volumes-unprotected` |
+| Space held | volumes connected to no host, destroyed volumes waiting for eradication, larger volumes that reduce least, installed against entitled capacity | `volumes-not-connected`, `destroyed-volumes-space` |
+| Settings | time servers, time zone, idle timeout, encryption at rest, eradication delay, minimum TLS version, password policy, API clients | `ntp-none`, `encryption-at-rest-off`, `tls-minimum-old` |
+| Network | interface state, speed and MTU; a mix of MTU sizes on one service | `interface-disabled`, `mtu-mismatch` |
+| Performance | per-volume busiest and slowest at the last reading; cache hit, queue depth, SAN and queue latency of the array | none (shown as tables) |
+| Other | Evergreen subscription, maintenance windows, offload targets | `maintenance-window-open`, `offload-not-connected` |
+| FlashBlade | NFS rules that let every client write | `nfs-open-to-all` |
+
+They appear in the Capacity report (space, busiest and slowest volumes, performance detail), the Data Protection report (SafeMode, groups in detail, volumes in no group, protection findings), the Security Brief (array settings, management access, subscription), the Handover Brief and the Risk brief (host connectivity, network), and as blocks per array in the Systems Direct tab. No Pure procedures (playbooks) exist: Pure's procedures are not public, and AutoTAM writes procedures from public documentation only.
+
 In the program: the Systems Direct tab (hidden until a source or result exists) shows the estate with a capacity trend and, per system, blocks for these facts, and a comparison with Active IQ
 per cluster (both agree, releases differ, Active IQ only, direct only). The appendices in the Word reports are added only when a customer has direct data.
 Demo mode carries a simulated estate (`reference/demo/direct_demo.json`, built by `tools/dev/build_demo_direct.py`).

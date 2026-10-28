@@ -83,6 +83,25 @@ def add_pure_extra(payload, p, seed):
     payload["findings"] = payload["findings"] + more
 
 
+def add_pure_analysis(payload, raw, p, seed):
+    """The deeper Pure analysis (tools/direct_pure_analysis.py) from the same simulated answers: host paths, SafeMode, snapshot freshness, space held, settings."""
+    import direct_pure_analysis as da
+    name, kind, cust, site, model, rel, cap, used_pct, growth, via, f = p
+    if f.get("old_api") or f.get("old_release"):
+        return
+    fa = kind == "fa"
+    extra = pure_extra_raw(p, seed, payload)
+    if fa:
+        for k, ep in (("pg_snapshots", "protection-group-snapshots"), ("pg_members", "protection-groups/volumes"), ("policy_members", "policies/members"), ("subscriptions", "subscriptions"),
+                      ("subscription_assets", "subscription-assets"), ("maintenance", "maintenance-windows"), ("vol_perf", "volumes/performance"), ("tls_policies", "policies/tls"),
+                      ("password_policy", "policies/password"), ("api_clients", "api-clients")):
+            extra[k] = raw.get(ep, [])
+    analysis, more = da.analyse(raw, fa, payload, extra, now_ms=NOW_MS)
+    if analysis:
+        payload["analysis"] = analysis
+    payload["findings"] = payload["findings"] + more
+
+
 def ontap_extra_raw(cl, nodes, rng):
     ver = nodes[0]["ver"] or "9.15.1"
     prev = re.sub(r"9\.(\d+)", lambda m: "9." + str(max(5, int(m.group(1)) - 2)), ver)
@@ -242,6 +261,7 @@ def build_pure(libdir):
             if f.get("old_api") or f.get("old_release"):
                 payload["endpoint_errors"] = {"hardware": {"kind": "not-supported", "detail": "not in this Purity release"}}
             add_pure_extra(payload, p, 10 + i)
+            add_pure_analysis(payload, raw, p, 10 + i)
             pl.enrich(payload, libdir)
             sid = next_id()
             direct_ids[name] = sid

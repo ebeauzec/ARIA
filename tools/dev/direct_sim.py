@@ -28,10 +28,15 @@ def _fa_data(seed):
     used = int(cap * r.uniform(0.35, 0.82))
     reduction = round(r.uniform(2.2, 6.4), 1)
     vols = [{"name": f"vol-{i:03d}", "id": f"v{i}", "provisioned": r.choice([1, 2, 5, 10]) * TB, "space": {"data_reduction": round(r.uniform(1.5, 9), 1), "total_physical": r.randint(1, 900) * 10 ** 9,
-             "snapshots": r.randint(0, 50) * 10 ** 9}, "pod": {"name": "pod1"} if i % 4 == 0 else None, "destroyed": False} for i in range(24)]
+             "snapshots": r.randint(0, 50) * 10 ** 9}, "pod": {"name": "pod1"} if i % 4 == 0 else None, "destroyed": False, "subtype": "regular", "connection_count": 0 if i in (21, 22) else 1,
+             "time_remaining": None} for i in range(24)]
+    vols += [{"name": "vol-old-001", "id": "vd1", "provisioned": 2 * TB, "space": {"data_reduction": 3.0, "total_physical": 400 * 10 ** 9, "snapshots": 0}, "destroyed": True, "subtype": "regular",
+              "connection_count": 0, "time_remaining": 3 * 86400000}]
     return {
         "arrays": [{"id": f"3b2e91c4-0000-4000-8000-{seed:012d}", "name": f"fa-sim-{seed:02d}", "os": "Purity//FA", "version": r.choice(["6.3.15", "6.5.8", "6.6.3", "6.7.1"]),
-                    "capacity": cap, "parity": 1.0, "model": r.choice(["FA-X50R3", "FA-X70R3", "FA-XL130", "FA-C60"]), "eradication_config": {"eradication_delay": 86400000}}],
+                    "capacity": cap, "parity": 0.97 if seed % 5 == 0 else 1.0, "model": r.choice(["FA-X50R3", "FA-X70R3", "FA-XL130", "FA-C60"]), "eradication_config": {"eradication_delay": 86400000, "manual_eradication": "enabled"},
+                    "ntp_servers": [] if seed % 3 == 0 else ["192.0.2.3"], "time_zone": "Europe/London", "idle_timeout": 0 if seed % 3 == 0 else 1800000, "console_lock_enabled": False,
+                    "encryption": {"data_at_rest": {"enabled": True, "algorithm": "AES-256-XTS"}}}],
         "arrays/space": [{"capacity": cap, "parity": 1.0, "space": {"data_reduction": reduction, "total_reduction": round(reduction * 1.8, 1), "shared": int(used * .1), "snapshots": int(used * .08), "system": int(used * .02),
                           "unique": int(used * .8), "total_physical": used, "total_provisioned": used * 4, "virtual": used * 3}}],
         "arrays/performance": [{"reads_per_sec": r.randint(500, 40000), "writes_per_sec": r.randint(200, 20000), "read_bytes_per_sec": r.randint(10, 900) * 10 ** 6, "write_bytes_per_sec": r.randint(5, 500) * 10 ** 6,
@@ -42,13 +47,23 @@ def _fa_data(seed):
         "alerts": [{"id": 100 + i, "name": n, "severity": s, "state": "open", "summary": m, "component_name": c, "created": 1700000000000 + i, "code": 10 + i}
                    for i, (n, s, m, c) in enumerate([("array-capacity", "warning", "Array capacity above 80%", "array"), ("fan-fail", "critical", "Fan CH0.FAN1 failed", "CH0.FAN1")][: (seed % 3)])],
         "volumes": vols, "volumes/space": [{"name": v["name"], "space": v["space"]} for v in vols],
-        "hosts": [{"name": f"esx-{i:02d}", "personality": "esxi", "iqns": [f"iqn.1998-01.com.vmware:esx-{i:02d}"], "wwns": [], "host_group": {"name": "cluster-a"}} for i in range(6)],
+        "hosts": [{"name": f"esx-{i:02d}", "personality": "esxi", "iqns": [f"iqn.1998-01.com.vmware:esx-{i:02d}"], "wwns": [], "host_group": {"name": "cluster-a"}, "connection_count": 4,
+                   "port_connectivity": {"details": "Single Controller" if (i == 2 and seed % 2) else "Redundant", "status": "unhealthy" if (i == 2 and seed % 2) else "healthy"}} for i in range(6)],
         "host-groups": [{"name": "cluster-a", "host_count": 6}],
         "connections": [{"host": {"name": f"esx-{i % 6:02d}"}, "volume": {"name": f"vol-{i:03d}"}, "lun": i + 1} for i in range(24)],
         "pods": [{"name": "pod1", "arrays": [{"name": f"fa-sim-{seed:02d}", "status": "online"}, {"name": f"fa-sim-{seed + 1:02d}", "status": "online"}], "mediator": "purestorage", "mediator_status": "online", "promotion_status": "promoted"}],
-        "protection-groups": [{"name": "pg-daily", "snapshots": {"count": 12}, "source": {"name": f"fa-sim-{seed:02d}"}, "target_count": 1, "host_count": 0, "volume_count": 24}],
+        "protection-groups": [{"name": "pg-daily", "snapshots": {"count": 12}, "source": {"name": f"fa-sim-{seed:02d}"}, "target_count": 1, "host_count": 0, "volume_count": 20, "is_local": True, "destroyed": False,
+                              "retention_lock": "ratcheted" if seed % 4 == 0 else "unlocked", "snapshot_schedule": {"enabled": True, "frequency": 3600000}, "replication_schedule": {"enabled": True, "frequency": 14400000},
+                              "source_retention": {"all_for_sec": 86400, "days": 7}}],
+        "protection-group-snapshots": [{"name": "pg-daily.%d" % k, "created": int(time.time() * 1000) - (k * 3600000 if seed % 2 else (5 + k) * 3600000), "source": {"name": "pg-daily"}, "destroyed": False} for k in range(1, 4)],
+        "protection-groups/volumes": [{"group": {"name": "pg-daily"}, "member": {"name": f"vol-{i:03d}"}} for i in range(20)], "policies/members": [],
+        "subscriptions": [{"id": "s1", "service": {"name": "Evergreen//One"}}], "subscription-assets": [{"name": "asset-1"}], "maintenance-windows": [],
+        "volumes/performance": [{"name": f"vol-{i:03d}", "reads_per_sec": 900 - 30 * i, "writes_per_sec": 300, "usec_per_read_op": 200 + 25 * i, "usec_per_write_op": 400, "read_bytes_per_sec": 5e6, "write_bytes_per_sec": 2e6} for i in range(24)],
+        "policies/tls": [{"name": "default", "enabled": True, "min_tls_version": "TLSv1.1" if seed % 2 else "TLSv1.2"}], "policies/password": [{"name": "default", "enabled": True, "min_password_length": 8}],
+        "api-clients": [{"name": "svc", "enabled": True, "max_role": {"name": "readonly"}}],
         "array-connections": [{"id": "c1", "management_address": "192.0.2.5", "status": "connected", "type": "async-replication", "remote": {"name": "fa-dr-01"}}],
-        "network-interfaces": [{"name": "ct0.eth4", "enabled": True, "eth": {"address": "192.0.2.11", "speed": 25000000000, "mtu": 9000}, "services": ["iscsi"]}],
+        "network-interfaces": [{"name": "ct0.eth4", "enabled": True, "eth": {"address": "192.0.2.11", "speed": 25000000000, "mtu": 9000}, "services": ["iscsi"]},
+                               {"name": "ct1.eth4", "enabled": True, "eth": {"address": "192.0.2.12", "speed": 25000000000, "mtu": 1500 if seed % 2 else 9000}, "services": ["iscsi"]}],
         "ports": [{"name": "CT0.FC0", "wwn": "52:4A:93:70:00:00:00:01", "iqn": None, "nqn": None}],
         "certificates": [{"name": "management", "status": "self-signed", "valid_to": 1900000000000, "common_name": f"fa-sim-{seed:02d}"}],
         "admins": [{"name": "pureuser", "role": {"name": "array_admin"}, "api_token": {"created_at": 1600000000000, "expires_at": None}, "is_local": True}],

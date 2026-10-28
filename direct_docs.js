@@ -123,6 +123,78 @@
     return o;
   }
 
+  // ── Pure Storage analysis (tools/direct_pure_analysis.py): each block exists only when the array gave the facts ───────────────────
+  const an = s => (s.facts && s.facts.analysis) || {};
+  const hrs = sec => sec == null ? null : sec < 3600 ? Math.round(sec / 60) + ' min' : sec < 172800 ? nf(sec / 3600, 1) + ' h' : nf(sec / 86400, 1) + ' d';
+  const pureOnly = systems => systems.filter(s => Object.keys(an(s)).length);
+  function pureSpace(systems) {
+    const ps = pureOnly(systems); let o = '';
+    const rows = ps.map(s => {
+      const c = s.facts.capacity || {}, v = an(s).volumes || {}, ent = an(s).capacity_entitlement;
+      return [name(s), c.data_reduction ? nf(c.data_reduction, 1) + ':1' : '–', c.total_reduction ? nf(c.total_reduction, 1) + ':1' : '–', c.snapshots_tb != null && c.used_tb ? nf(100 * c.snapshots_tb / c.used_tb, 0) + '%' : '–',
+        v.not_connected != null ? v.not_connected + ' (' + nf(v.not_connected_physical_tb, 2) + ' TB)' : '–', v.destroyed ? v.destroyed + ' (' + nf(v.destroyed_physical_tb, 2) + ' TB)' : '0', ent && ent.locked_tb > 0 ? nf(ent.locked_tb, 1) + ' TB' : '–'];
+    });
+    if (rows.length) o += '## Space analysis\n\n' + tbl(['Array', 'Data reduction', 'Total reduction', 'Snapshots, share of used', 'Volumes connected to no host', 'Destroyed volumes holding space', 'Installed capacity not yet entitled'], rows) +
+      'Volumes connected to no host still hold physical space. Destroyed volumes hold theirs until the array eradicates them. Total reduction includes thin provisioning.\n\n';
+    const low = [].concat(...ps.map(s => ((an(s).volumes || {}).least_reduced || []).map(v => [name(s), v.name, nf(v.physical_tb, 2), nf(v.reduction, 1) + ':1']))).slice(0, 25);
+    if (low.length) o += '## Larger volumes that reduce least\n\n' + tbl(['Array', 'Volume', 'Physical (TB)', 'Data reduction'], low) + 'Data that is already compressed or encrypted reduces little. This shows where the reduction ratio is lowest among the larger volumes.\n\n';
+    const hv = [].concat(...ps.map(s => { const h = an(s).hot_volumes; return h ? h.busiest.slice(0, 5).map(v => [name(s), v.name, v.iops, v.mbps, v.read_ms, v.write_ms]) : []; })).slice(0, 40);
+    if (hv.length) o += '## Busiest volumes at the last reading\n\n' + tbl(['Array', 'Volume', 'IOPS', 'MB/s', 'Read latency (ms)', 'Write latency (ms)'], hv);
+    const slow = [].concat(...ps.map(s => { const h = an(s).hot_volumes; return h ? h.slowest.slice(0, 3).map(v => [name(s), v.name, v.read_ms, v.write_ms, v.iops]) : []; })).slice(0, 30);
+    if (slow.length) o += '## Highest-latency volumes at the last reading\n\n' + tbl(['Array', 'Volume', 'Read latency (ms)', 'Write latency (ms)', 'IOPS'], slow);
+    const pd = ps.filter(s => an(s).performance_detail);
+    if (pd.length) o += '## Array performance detail\n\n' + tbl(['Array', 'Read cache hit', 'Queue depth', 'SAN read (us)', 'SAN write (us)', 'Queue read (us)', 'Queue write (us)', 'Average read (KB)', 'Average write (KB)'],
+      pd.map(s => { const d = an(s).performance_detail; return [name(s), d.read_cache_hit_pct != null ? d.read_cache_hit_pct + '%' : '–', d.queue_depth, d.san_read_us, d.san_write_us, d.queue_read_us, d.queue_write_us, d.avg_read_kb, d.avg_write_kb]; }));
+    return o;
+  }
+  function pureProtection(systems) {
+    const ps = pureOnly(systems).filter(s => an(s).protection); let o = '';
+    if (!ps.length) return o;
+    o += '## SafeMode and snapshot protection\n\n' + tbl(['Array', 'Protection groups', 'Groups with retention lock (SafeMode)', 'Manual eradication', 'Volumes in no group or snapshot policy'],
+      ps.map(s => { const p = an(s).protection; return [name(s), p.groups_total, p.retention_locked, p.manual_eradication || '–', p.volumes_unprotected != null ? p.volumes_unprotected : (p.unprotected_note ? 'not worked out' : '–')]; })) +
+      'A group whose retention lock is set to ratcheted (SafeMode) cannot have its snapshots eradicated early, even by an administrator. It is the array\'s main defence against ransomware and a stolen administrator login.\n\n';
+    const grp = [].concat(...ps.map(s => (an(s).protection.groups || []).map(g => [name(s), g.name, g.volumes != null ? g.volumes : (g.hosts ? g.hosts + ' hosts' : '–'), g.snapshots_enabled === false ? 'off' : g.snapshot_every_s ? hrs(g.snapshot_every_s) : '–',
+      g.keep_days != null ? g.keep_days + ' d' : g.keep_all_s ? hrs(g.keep_all_s) : '–', g.targets || '0', g.retention_lock || '–', g.last_snapshot_age_s != null ? hrs(g.last_snapshot_age_s) + ' ago' : '–']))).slice(0, 150);
+    if (grp.length) o += '## Protection groups in detail\n\n' + tbl(['Array', 'Group', 'Volumes', 'Snapshot every', 'Keep', 'Replication targets', 'Retention lock', 'Newest snapshot'], grp);
+    const miss = [].concat(...ps.map(s => (an(s).protection.unprotected_examples || []).slice(0, 8).map(v => [name(s), v.name, nf(v.physical_tb, 2)]))).slice(0, 40);
+    if (miss.length) o += '## Largest volumes in no protection group or snapshot policy\n\n' + tbl(['Array', 'Volume', 'Physical (TB)'], miss);
+    return o;
+  }
+  function pureHosts(systems) {
+    const ps = pureOnly(systems).filter(s => an(s).host_connectivity); let o = '';
+    if (!ps.length) return o;
+    o += '## Host connectivity\n\n' + tbl(['Array', 'Hosts', 'Redundant', 'Not redundant', 'States the array reports'], ps.map(s => {
+      const h = an(s).host_connectivity;
+      return [name(s), h.total, (h.by_state.Redundant || 0) + (h.by_state['Redundant-Failover'] || 0), h.problems.length, Object.entries(h.by_state).map(([k, v]) => k + ': ' + v).join('; ')];
+    })) + 'The array classifies each host by how it reaches the two controllers. A host seen by one controller only, or unevenly, loses access when that controller restarts during an upgrade.\n\n';
+    const bad = [].concat(...ps.map(s => an(s).host_connectivity.problems.map(h => [name(s), h.name, h.state, h.health || '–', h.personality || '–', h.host_group || '–', h.volumes != null ? h.volumes : '–']))).slice(0, 100);
+    if (bad.length) o += '## Hosts without redundant paths\n\n' + tbl(['Array', 'Host', 'Connectivity', 'Health', 'Type', 'Host group', 'Volumes'], bad);
+    return o;
+  }
+  function pureSettings(systems) {
+    const ps = pureOnly(systems).filter(s => an(s).settings); let o = '';
+    if (!ps.length) return o;
+    o += '## Array settings\n\n' + tbl(['Array', 'Time servers', 'Time zone', 'Idle timeout', 'Encryption at rest', 'Eradication delay', 'Manual eradication', 'Parity'], ps.map(s => {
+      const a = an(s).settings;
+      return [name(s), a.ntp_servers ? (a.ntp_servers.length ? a.ntp_servers.join(', ') : 'none') : '–', a.time_zone || '–', a.idle_timeout_min == null ? '–' : a.idle_timeout_min === 0 ? 'none' : a.idle_timeout_min + ' min',
+        a.encryption_at_rest == null ? '–' : a.encryption_at_rest ? 'on' + (a.encryption_algorithm ? ' (' + a.encryption_algorithm + ')' : '') : 'off', a.eradication_delay_days != null ? a.eradication_delay_days + ' d' : '–', a.manual_eradication || '–',
+        a.parity != null ? nf(100 * a.parity, 1) + '%' : '–'];
+    }));
+    const acc = ps.filter(s => an(s).tls || an(s).password_policy || an(s).api_clients);
+    if (acc.length) o += '## Management access\n\n' + tbl(['Array', 'Minimum TLS version', 'Minimum password length', 'Lockout after', 'API clients (enabled)', 'API client roles'], acc.map(s => {
+      const a = an(s);
+      return [name(s), a.tls ? [...new Set(a.tls.filter(t => t.enabled !== false).map(t => t.min_tls_version).filter(Boolean))].join(', ') || '–' : '–', a.password_policy ? a.password_policy.min_password_length || '–' : '–',
+        a.password_policy && a.password_policy.max_login_attempts ? a.password_policy.max_login_attempts + ' attempts' : '–', a.api_clients ? a.api_clients.count + ' (' + a.api_clients.enabled + ')' : '–', a.api_clients ? (a.api_clients.max_role || []).join(', ') || '–' : '–'];
+    }));
+    const sub = ps.filter(s => an(s).subscription);
+    if (sub.length) o += '## Subscription\n\n' + tbl(['Array', 'Service', 'Subscriptions', 'Assets'], sub.map(s => { const u = an(s).subscription; return [name(s), (u.services || []).join(', ') || '–', u.subscriptions, u.assets]; }));
+    return o;
+  }
+  function pureNetwork(systems) {
+    const ps = pureOnly(systems).filter(s => an(s).network); if (!ps.length) return '';
+    return '## Network interfaces\n\n' + tbl(['Array', 'Interface', 'Services', 'Enabled', 'Speed (Gb/s)', 'MTU', 'Address'], [].concat(...ps.map(s => an(s).network.interfaces.slice(0, 24).map(n => [name(s), n.name, n.services || '–', yn(n.enabled) || '–', n.speed_gbps || '–', n.mtu || '–', n.address || '–']))).slice(0, 120));
+  }
+
   function summary(systems, T) {
     const f = counts(systems), t = sums(systems);
     const byProd = {}; systems.forEach(s => { byProd[product(s)] = (byProd[product(s)] || 0) + 1; });
@@ -157,6 +229,7 @@
       if (f.inventory && f.inventory.volumes_largest) o += '**Largest volumes**\n\n' + tbl(['Volume', 'Physical (TB)', 'Provisioned (TB)', 'Reduction'], f.inventory.volumes_largest.map(v => [v.name, nf(v.physical_tb, 2), nf(v.provisioned_tb, 2), v.reduction]));
       o += extraHandover(s);
     });
+    o += pureHosts(systems) + pureSettings(systems) + pureNetwork(systems);
     return o;
   }
 
@@ -171,6 +244,7 @@
       o += '**' + (i + 1) + '. [' + (SEV_LABEL[g.sev] || g.sev).toUpperCase() + '] ' + g.title + '**\n\nAffected: ' + plural(g.items.length, UNIT[g.items[0].product] || 'system') + ': ' + g.items.map(x => x.system + (x.detail ? ' (' + x.detail + ')' : '')).slice(0, 12).join('; ') + (g.items.length > 12 ? '; and ' + (g.items.length - 12) + ' more' : '') + '\n\n' + (cmds.length ? 'Check: `' + cmds[0] + '`\n\n' : '');
     });
     o += '## By ' + T.unit + '\n\n' + tbl([T.sys, 'Customer', 'High', 'Medium', 'Information'], systems.map(s => { const k = counts([s]); return [name(s), s.source.customer, k.high, k.medium, k.info]; }));
+    o += pureHosts(systems);
     return o;
   }
 
@@ -184,11 +258,12 @@
     if (perf.length) o += '## Performance at the last reading\n\n' + tbl([T.sys, 'Read IOPS', 'Write IOPS', 'Read latency (ms)', 'Write latency (ms)', 'IOPS', 'Latency (ms)'], perf.map(s => { const p = s.facts.performance; return [name(s), p.read_iops, p.write_iops, p.read_latency_ms, p.write_latency_ms, p.iops_total, p.latency_ms]; }));
     const hot = systems.filter(s => (cap(s).pct || 0) >= 80);
     o += '## At or above 80% used\n\n' + (hot.length ? hot.map(s => '- ' + name(s) + ': ' + nf(cap(s).pct) + '% of ' + nf(cap(s).total) + ' TB').join('\n') + '\n\n' : 'None.\n\n');
+    o += pureSpace(systems);
     return o;
   }
 
   function security(systems, T) {
-    const ids = /certificate|admin|directory|audit|smb|nfs|anonymous|mav|ntp|dns|snmp|autosupport|token|license/i;
+    const ids = /certificate|admin|directory|audit|smb|nfs|anonymous|mav|ntp|dns|snmp|autosupport|token|license|tls|safemode|encrypt|phone-home|remote-assist/i;
     const fs = allFindings(systems).filter(x => ids.test(x.id || '') || ids.test(x.title));
     let o = 'Configuration read from the systems themselves: certificates, administrators, directory services, protocol security settings, audit and time. It covers what the APIs report; it is not a penetration test.\n\n';
     o += '## Findings\n\n' + (fs.length ? tbl(['Severity', T.sys, 'Customer', 'Finding', 'Detail'], fs.map(x => [SEV_LABEL[x.severity] || x.severity, x.system, x.customer, x.title, x.detail])) : 'No security-configuration finding was reported by the ' + T.systems + ' read.\n\n');
@@ -196,6 +271,7 @@
     const svms = [].concat(...systems.map(s => (s.facts.svms || []).filter(v => v.cifs).map(v => [name(s), v.name, v.cifs.smb_signing, v.cifs.smb_encryption, v.cifs.smb1 ? 'enabled' : 'off', v.audit_enabled])));
     if (svms.length) o += '## CIFS settings by SVM\n\n' + tbl(['Cluster', 'SVM', 'Signing required', 'Encryption', 'SMB1', 'Audit'], svms);
     o += extraSecurity(systems, T);
+    o += pureSettings(systems);
     return o;
   }
 
@@ -211,6 +287,9 @@
     const unprot = [].concat(...systems.map(s => (((s.facts.volumes || {}).no_snapshot_policy) || []).map(v => [name(s), v.svm, v.name])));
     if (unprot.length) o += '## Volumes with no snapshot policy\n\n' + tbl(['Cluster', 'SVM', 'Volume'], unprot.slice(0, 200));
     o += extraProtection(systems, T);
+    o += pureProtection(systems);
+    const pf = allFindings(systems).filter(x => /snapshot|safemode|replica|replication|pod-|volumes-unprotected|offload|destroyed-volumes/i.test(x.id || ''));
+    if (pf.length) o += '## Protection findings\n\n' + tbl(['Severity', T.sys, 'Customer', 'Finding', 'Detail'], pf.map(x => [SEV_LABEL[x.severity] || x.severity, x.system, x.customer, x.title, x.detail]));
     return o;
   }
 
@@ -280,7 +359,7 @@
     const id = s.facts.identity || {}, c = cap(s), f = counts([s]), al = s.facts.alerts || {};
     return { name: name(s), product: product(s), family: family(s), model: id.model || (id.models || []).join(', '), release: String(id.os_version || '').replace(/^NetApp Release\s*/i, ''), os: osName(s), customer: s.source.customer || '', site: s.source.site || '',
       total: c.total, used: c.used, pct: c.pct, runway: runway(s), high: f.high, medium: f.medium, info: f.info, alerts: al.open != null ? al.open : al.active != null ? al.active : 0,
-      via: s.source.via ? 'Pure1' : (s.alsoVia ? 'Direct and Pure1' : 'Direct'), partial: !!s.partial, collected_at: s.collected_at, findings: findings(s), extra: ex(s),
+      via: s.source.via ? 'Pure1' : (s.alsoVia ? 'Direct and Pure1' : 'Direct'), partial: !!s.partial, collected_at: s.collected_at, findings: findings(s), extra: ex(s), analysis: an(s),
       series: (() => { const own = (s.history || []).filter(d => d.used_tb != null && d.capacity_tb); const alt = (ex(s).space_history || []).filter(d => d.used_tb != null && d.capacity_tb); return own.length >= 7 ? own : alt; })() };
   }
 

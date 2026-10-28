@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.488";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.489";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.489",
+    date: "2026-10-28",
+    title: "Pure analysis",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Pure arrays: deeper analysis of what the array reports (host paths, SafeMode, snapshot freshness, space held, settings, network, busiest volumes), with findings",
+          "New sections in the capacity, data protection, security, handover and risk reports and in the Systems Direct tab for Pure Storage arrays",
+          "A read that failed is now recorded as not read, so nothing is claimed from it",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.488",
     date: "2026-10-28",

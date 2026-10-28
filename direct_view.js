@@ -154,6 +154,16 @@
     if (e.controllers) kv('Controllers', e.controllers.map(c => [c.label, (c.firmware || '') + (c.nvsram ? ' / ' + c.nvsram : '')]));
     if (e.drive_firmware) kv('Drive firmware', e.drive_firmware.map(d => [d.product + ' ' + d.firmware, d.count + ' drives']));
     if (e.ilm) kv('ILM', [['Policies', (e.ilm.policies || []).map(p => p.name).join(', ')], ['Rules', e.ilm.rules]]);
+    const a = m.analysis || {};
+    if (a.host_connectivity) kv('Host paths', [['Hosts', a.host_connectivity.total], ['Not redundant', a.host_connectivity.problems.length ? a.host_connectivity.problems.slice(0, 4).map(h => h.name + ' (' + h.state + ')').join(', ') + (a.host_connectivity.problems.length > 4 ? ' and ' + (a.host_connectivity.problems.length - 4) + ' more' : '') : 'none']]);
+    if (a.protection) kv('SafeMode and snapshots', [['SafeMode', a.protection.safemode == null ? null : a.protection.safemode ? 'on' : 'off'], ['Protection groups', a.protection.groups_total], ['Retention-locked groups', a.protection.retention_locked],
+      ['Volumes in no group or policy', a.protection.volumes_unprotected], ['Newest snapshot', (a.protection.groups || []).filter(g => g.last_snapshot_age_s != null).map(g => g.name + ' ' + Math.round(g.last_snapshot_age_s / 3600 * 10) / 10 + ' h').slice(0, 3).join(', ')]]);
+    if (a.volumes) kv('Space held', [['Volumes connected to no host', a.volumes.not_connected != null ? a.volumes.not_connected + ' (' + nf(a.volumes.not_connected_physical_tb, 2) + ' TB)' : null], ['Destroyed volumes', a.volumes.destroyed ? a.volumes.destroyed + ' (' + nf(a.volumes.destroyed_physical_tb, 2) + ' TB)' : null],
+      ['Lowest reduction', (a.volumes.least_reduced || []).slice(0, 2).map(v => v.name + ' ' + nf(v.reduction, 1) + ':1').join(', ')]]);
+    if (a.settings) kv('Array settings', [['Time servers', a.settings.ntp_servers ? (a.settings.ntp_servers.length ? a.settings.ntp_servers.join(', ') : 'none') : null], ['Encryption at rest', a.settings.encryption_at_rest == null ? null : a.settings.encryption_at_rest ? 'on' : 'off'],
+      ['Eradication delay', a.settings.eradication_delay_days != null ? a.settings.eradication_delay_days + ' d' : null], ['Parity', a.settings.parity != null ? nf(100 * a.settings.parity, 1) + '%' : null]]);
+    if (a.hot_volumes && a.hot_volumes.busiest.length) kv('Busiest volumes', a.hot_volumes.busiest.slice(0, 4).map(v => [v.name, nf(v.iops, 0) + ' IOPS, ' + v.read_ms + ' ms read']));
+    if (a.subscription) kv('Subscription', [['Service', (a.subscription.services || []).join(', ')], ['Assets', a.subscription.assets]]);
     if (e.identity_source) kv('Identity source', [['Type', e.identity_source.type], ['Host', e.identity_source.host]]);
     return out.length ? el('div', { style: 'display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid var(--wa-50);' }, out) : null;
   }

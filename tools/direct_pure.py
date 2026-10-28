@@ -109,6 +109,14 @@ def collect(source, credential, connect_timeout=8, read_timeout=30, deadline=180
             payload["extra_missing"] = extra_missing
         except Exception:
             pass
+    try:    # the deeper analysis (host paths, SafeMode, snapshot freshness, space held by unused volumes, settings, network, hot volumes)
+        import direct_pure_analysis as da
+        analysis, more = da.analyse(raw, c.kind == "flasharray", payload, extra_raw)
+        if analysis:
+            payload["analysis"] = analysis
+        payload["findings"] = payload["findings"] + more
+    except Exception:
+        pass
     payload["endpoint_errors"] = {k: {"kind": v["kind"], "detail": v["detail"]} for k, v in errs.items()}
     out.update(ok=True, partial=bool(errs), payload=payload, duration_ms=int((time.time() - started) * 1000))
     return out

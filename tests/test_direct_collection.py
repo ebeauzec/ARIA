@@ -81,7 +81,7 @@ class PureClientTests(unittest.TestCase):
         s = Sim("fa", fail={"pages": 5}).start()
         try:
             c = client(s).connect()
-            self.assertEqual(len(c.get("volumes")), 24)
+            self.assertEqual(len(c.get("volumes")), 25)    # 24 live and one destroyed volume
             self.assertGreaterEqual(sum(1 for m, p in s.log if p.endswith("/volumes")), 5)
         finally:
             s.stop()
@@ -120,7 +120,7 @@ class PureClientTests(unittest.TestCase):
         s = Sim("fa", fail={"expire": 5, "pages": 3}).start()
         try:
             c = client(s).connect()
-            self.assertEqual(len(c.get("volumes")), 24)
+            self.assertEqual(len(c.get("volumes")), 25)    # 24 live and one destroyed volume
         finally:
             s.stop()
 
@@ -980,3 +980,104 @@ class DirectDocsTests(unittest.TestCase):
             self.assertIn("(Pure Storage)", pure.splitlines()[0])
             self.assertNotIn("cl1", pure)
 
+
+
+class PureAnalysisTests(unittest.TestCase):
+    """tools/direct_pure_analysis.py: host paths, SafeMode, snapshot freshness, space held, settings, network, FlashBlade NFS (simulated arrays and synthetic answers)."""
+
+    def collect(self, seed, **fail):
+        s = Sim("fa", seed=seed, fail=fail or None).start()
+        try:
+            r = dp.collect({"host": "127.0.0.1", "port": s.port, "tls": "verify"}, {"api_token": s.token}, scheme="http", sleep=lambda x: None)
+        finally:
+            s.stop()
+        self.assertTrue(r["ok"])
+        return r["payload"]
+
+    def ids(self, p):
+        return [f["id"] for f in p["findings"]]
+
+    def test_host_paths_space_and_settings_from_a_simulated_array(self):
+        p = self.collect(3)
+        a = p["analysis"]
+        self.assertEqual(a["host_connectivity"]["total"], 6)
+        self.assertEqual([h["name"] for h in a["host_connectivity"]["problems"]], ["esx-02"])
+        self.assertIn("host-path-not-redundant", self.ids(p))
+        self.assertEqual(a["volumes"]["not_connected"], 2)
+        self.assertEqual(a["volumes"]["destroyed"], 1)
+        self.assertIn("volumes-not-connected", self.ids(p))
+        self.assertIn("destroyed-volumes-space", self.ids(p))
+        self.assertIn("ntp-none", self.ids(p))                   # seed 3: no time server
+        self.assertIn("safemode-not-enabled", self.ids(p))       # seed 3: no retention-locked group
+        self.assertFalse(a["protection"]["safemode"])
+        self.assertEqual(a["protection"]["volumes_unprotected"], 4)
+        self.assertEqual(a["subscription"]["services"], ["Evergreen//One"])
+        self.assertEqual(a["hot_volumes"]["busiest"][0]["name"], "vol-000")
+        self.assertIn("tls-minimum-old", self.ids(p))
+        self.assertIn("mtu-mismatch", self.ids(p))
+
+    def test_parity_stale_snapshot_and_safemode(self):
+        self.assertIn("parity-below-full", self.ids(self.collect(5)))
+        p6 = self.collect(6)
+        self.assertIn("snapshot-overdue", self.ids(p6))          # even seed: newest snapshot 6 h old, schedule hourly
+        self.assertNotIn("parity-below-full", self.ids(p6))
+        p8 = self.collect(8)
+        self.assertNotIn("safemode-not-enabled", self.ids(p8))   # seed 8: the group is ratcheted
+        self.assertTrue(p8["analysis"]["protection"]["safemode"])
+
+    def test_missing_optional_endpoints_leave_the_blocks_out_without_an_error(self):
+        p = self.collect(3, missing=["protection-groups/volumes", "policies/members", "protection-group-snapshots", "volumes/performance", "subscriptions", "subscription-assets"])
+        self.assertNotIn("volumes_unprotected", p["analysis"]["protection"])
+        self.assertNotIn("volumes-unprotected", self.ids(p))
+        self.assertNotIn("hot_volumes", p["analysis"])
+        self.assertNotIn("subscription", p["analysis"])
+        self.assertIn("host_connectivity", p["analysis"])
+
+    def test_synthetic_edge_cases(self):
+        import direct_pure_analysis as da
+        raw = {"arrays": [{"name": "a", "parity": 1.0}], "arrays/space": [{}],
+               "hosts": [{"name": "idle", "connection_count": 0, "port_connectivity": {"details": "None", "status": "healthy"}},
+                         {"name": "ok", "connection_count": 2, "port_connectivity": {"details": "Redundant", "status": "healthy"}},
+                         {"name": "bad", "connection_count": 2, "port_connectivity": {"details": "Uneven", "status": "critical"}}],
+               "volumes": [{"name": "pe", "subtype": "protocol_endpoint", "connection_count": 0, "space": {}}]}
+        an, f = da.analyse(raw, True, {}, {})
+        self.assertEqual([h["name"] for h in an["host_connectivity"]["problems"]], ["bad"])       # an idle host and a protocol endpoint are not problems
+        self.assertEqual([x["severity"] for x in f if x["id"] == "host-path-not-redundant"], ["critical"])
+        self.assertNotIn("volumes-not-connected", [x["id"] for x in f])
+        # protection groups that name hosts: the unprotected-volume count is not claimed
+        raw2 = {"arrays": [{"name": "a"}], "arrays/space": [{}], "volumes": [{"name": "v1", "connection_count": 1, "space": {}}],
+                "protection-groups": [{"name": "pg", "host_count": 3, "volume_count": 0, "snapshot_schedule": {"enabled": False}}]}
+        an2, f2 = da.analyse(raw2, True, {}, {"pg_members": [], "policy_members": []})
+        self.assertIsNone(an2["protection"]["volumes_unprotected"])
+        self.assertNotIn("volumes-unprotected", [x["id"] for x in f2])
+        # nothing at all: no exception, nothing invented
+        an3, f3 = da.analyse({}, True, {}, {})
+        self.assertEqual(f3, [])
+
+    def test_flashblade_nfs_rule_open_to_every_client(self):
+        import direct_pure_analysis as da
+        raw = {"arrays": [{"name": "fb"}], "arrays/space": [{}], "file-systems": [
+            {"name": "open", "nfs": {"v3_enabled": True, "rules": "*(rw,no_root_squash)"}}, {"name": "closed", "nfs": {"v3_enabled": True, "rules": "192.0.2.0/24(rw) *(ro)"}},
+            {"name": "off", "nfs": {"v3_enabled": False, "v4_1_enabled": False, "rules": "*(rw)"}}]}
+        an, f = da.analyse(raw, False, {}, {})
+        self.assertEqual([x["name"] for x in an["filesystems"]["nfs_open_to_all"]], ["open"])
+        self.assertIn("nfs-open-to-all", [x["id"] for x in f])
+
+    def test_reports_carry_the_new_sections(self):
+        import shutil, subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        p = self.collect(3)
+        sysm = [{"source": {"id": 1, "label": "fa", "customer": "Acme", "vendor": "pure"}, "collected_at": "2026-01-01T00:00:00Z", "facts": p, "history": []}]
+        js = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "direct_docs.js")
+        code = "const D=require(process.argv[1]);console.log(D.build(process.argv[3],JSON.parse(process.argv[2]),{}))"
+        want = {"capacity": ["## Space analysis", "## Busiest volumes at the last reading"], "protection": ["## SafeMode and snapshot protection", "## Protection groups in detail"],
+                "security": ["## Array settings", "## Management access"], "handover": ["## Host connectivity", "## Hosts without redundant paths", "## Network interfaces"], "risk": ["## Host connectivity"]}
+        for kind, heads in want.items():
+            r = subprocess.run([node, "-e", code, js, json.dumps(sysm), kind], capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            for h in heads:
+                self.assertIn(h, r.stdout, kind)
+            self.assertNotIn("undefined", r.stdout, kind)
+            self.assertNotIn("NaN", r.stdout, kind)

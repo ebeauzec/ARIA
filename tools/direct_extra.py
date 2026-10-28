@@ -16,7 +16,12 @@ DAY_MS = 86400000
 # (key, endpoint, params): Pure REST 2.x, the same paths on FlashArray and FlashBlade unless noted
 PURE_COMMON = [("support", "support", {}), ("syslog", "syslog-servers", {}), ("smtp", "smtp-servers", {}), ("alert_watchers", "alert-watchers", {}), ("snmp", "snmp-managers", {}),
                ("policies", "policies", {}), ("admin_settings", "admins/settings", {})]
-PURE_FA = PURE_COMMON + [("replica_links", "pod-replica-links", {}), ("kmip", "kmip", {})]
+PURE_FA = PURE_COMMON + [("replica_links", "pod-replica-links", {}), ("kmip", "kmip", {}),
+                         # read for the deeper analysis (tools/direct_pure_analysis.py); "_one_page" reads only the first page (the newest items)
+                         ("pg_snapshots", "protection-group-snapshots", {"sort": "created-", "limit": "500", "_one_page": True}), ("pg_members", "protection-groups/volumes", {}),
+                         ("policy_members", "policies/members", {}), ("subscriptions", "subscriptions", {}), ("subscription_assets", "subscription-assets", {}),
+                         ("maintenance", "maintenance-windows", {}), ("offloads", "offloads", {}), ("vol_perf", "volumes/performance", {}), ("tls_policies", "policies/tls", {}),
+                         ("password_policy", "policies/password", {}), ("api_clients", "api-clients", {})]
 PURE_FB = PURE_COMMON + [("replica_links", "file-system-replica-links", {})]
 
 # ONTAP REST: (key, path, params, kind) with kind "records" (a list) or "object"
@@ -58,8 +63,10 @@ def collect_pure(client, fa, now_ms=None, days=90):
     now_ms = int(now_ms or time.time() * 1000)
     raw, missing = {}, []
     for key, ep, params in (PURE_FA if fa else PURE_FB):
-        data, err = client.try_get(ep, params, default=[])
-        raw[key] = data
+        params = dict(params)
+        one_page = params.pop("_one_page", False)
+        data, err = client.try_get(ep, params, paginate=not one_page, default=[])
+        raw[key] = None if err else data    # None = not read; an empty list = read, and there was nothing
         if err:
             missing.append(key)
     data, err = client.try_get("arrays/space", {"start_time": now_ms - days * DAY_MS, "end_time": now_ms, "resolution": DAY_MS}, default=[])
