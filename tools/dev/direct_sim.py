@@ -43,7 +43,10 @@ def _fa_data(seed):
         "arrays/performance": [{"reads_per_sec": r.randint(500, 40000), "writes_per_sec": r.randint(200, 20000), "read_bytes_per_sec": r.randint(10, 900) * 10 ** 6, "write_bytes_per_sec": r.randint(5, 500) * 10 ** 6,
                                 "usec_per_read_op": r.randint(150, 900), "usec_per_write_op": r.randint(200, 1200), "time": 1700000000000}],
         "controllers": [{"name": "CT0", "mode": "primary", "model": "FA-X70R3", "status": "ready", "version": "6.6.3"}, {"name": "CT1", "mode": "secondary", "model": "FA-X70R3", "status": "ready", "version": "6.6.3"}],
-        "hardware": [{"name": f"CH0.{t}", "type": t.rstrip("0123456789").lower(), "status": "ok" if (seed + i) % 17 else "critical", "serial": f"PS{seed}{i:03d}"} for i, t in enumerate(["FAN0", "FAN1", "PWR0", "PWR1", "BAY0", "BAY1"])],
+        "hardware": [{"name": f"CH0.{t}", "type": t.rstrip("0123456789").lower(), "status": "ok" if (seed + i) % 17 else "critical", "serial": f"PS{seed}{i:03d}"} for i, t in enumerate(["FAN0", "FAN1", "PWR0", "PWR1", "BAY0", "BAY1"])]
+        + [{"name": f"CT{c}.{nm}", "type": ty, "status": "ok" if (nm, c) != ("ETH5", 1) else "unused", "speed": sp, "identity": f"52:4a:93:7{seed % 10}:00:0{c}:0{j}"}
+           for c in (0, 1) for j, (nm, ty, sp) in enumerate([("ETH0", "eth_port", 1000000000), ("ETH1", "eth_port", 1000000000), ("ETH4", "eth_port", 25000000000), ("ETH5", "eth_port", 25000000000),
+                                                              ("FC0", "fc_port", 32000000000), ("FC1", "fc_port", 32000000000)])],
         "drives": [{"name": f"CH0.BAY{i}", "status": "healthy" if i != 7 else "unhealthy", "capacity": 4 * TB, "type": "SSD"} for i in range(10)],
         "alerts": [{"id": 100 + i, "name": n, "severity": s, "state": "open", "summary": m, "component_name": c, "created": 1700000000000 + i, "code": 10 + i}
                    for i, (n, s, m, c) in enumerate([("array-capacity", "warning", "Array capacity above 80%", "array"), ("fan-fail", "critical", "Fan CH0.FAN1 failed", "CH0.FAN1")][: (seed % 3)])],

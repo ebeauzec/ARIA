@@ -63,7 +63,7 @@
     }
     // Pure Storage FlashArray and FlashBlade
     return [Object.assign({}, common, { serialNumber: id.id || m.name, systemName: m.name, clusterName: m.name, platformType: product.toUpperCase(), model: id.model || '', platform: id.model || product,
-      ontapVersion: id.os_version || '', osVersion: id.os_version || '' })];
+      ontapVersion: id.os_version || '', osVersion: id.os_version || '', directPorts: (f.analysis && f.analysis.hw_ports) || undefined })];
   }
 
   function build() {

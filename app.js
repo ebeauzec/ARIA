@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.490";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.491";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.491",
+    date: "2026-10-28",
+    title: "Pure rear panel",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Pure arrays: the rear panel of a controller now shows the connectors the array reports itself (ports, speed, link state), grouped by controller, instead of waiting for Active IQ",
+          "Pure arrays: the port table is filled from the same direct read",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.490",
     date: "2026-10-28",
@@ -27328,7 +27344,7 @@ function enrichSystemTelemetry(s) {
     _source:           s._source || (isLiveData ? 'graphql' : undefined),
     _demo:             s._demo ? true : undefined,
     _direct:           s._direct ? true : undefined,   // built from a direct read (direct_adapter.js)
-    directProduct:     s._direct ? s.directProduct : undefined, directKey: s._direct ? s.directKey : undefined, directVia: s._direct ? s.directVia : undefined, directRead: s._direct ? s.directRead : undefined,
+    directProduct:     s._direct ? s.directProduct : undefined, directKey: s._direct ? s.directKey : undefined, directVia: s._direct ? s.directVia : undefined, directRead: s._direct ? s.directRead : undefined, directPorts: s._direct ? s.directPorts : undefined,
     // Which configured Active IQ account this system's harvest came from (see
     // _do_full_harvest's per-item tagging). MUST be carried through here --
     // this function rebuilds an explicit new object rather than spreading
@@ -50232,6 +50248,16 @@ function _bpAddLifPorts(sys, ports) {
   return ports;
 }
 function getSystemPortMappings(sys) {
+  // A Pure Storage array read directly reports its own connectors (hardware ports joined to its network interfaces)
+  if (sys && sys._direct && Array.isArray(sys.directPorts)) {
+    return sys.directPorts.map(p => ({
+      name: p.name, type: p.kind === 'fc' ? 'fc' : (/management/.test(p.services || '') || /\.ETH[01]$/i.test(p.name) ? 'mgmt' : 'data'),
+      status: /^(ok|healthy)$/i.test(p.status || '') ? 'online' : (/^(unused|not_installed|critical)$/i.test(p.status || '') ? 'offline' : 'unknown'),
+      partnerType: null, partnerName: null, partnerPort: null, cablingStatus: null,
+      details: { speed: p.speed_gbps ? p.speed_gbps + ' Gbps' : null, mtu: p.mtu || null, mac: p.id || null, broadcastDomain: null, ipspace: null, interfaceGroup: null },
+      pureGroup: p.group || '', address: p.address || null, services: p.services || null, hwStatus: p.status || null
+    }));
+  }
   const rawPorts = (sys.networkPorts && sys.networkPorts.networkPorts) || [];
   return rawPorts.filter(p => p && p.port).map(p => {
     const speed = _fmtPortSpeed(p.speedOperationalMbps);
@@ -50806,6 +50832,20 @@ function _buildControllerBackplate(sys, ports, _plat, isEseries, isCloud, isStor
       else if (/sg6060/.test(_plat2)) inner2 += _sgTopo({ h: false, order: 'compute controller (1U) on top, the two storage controllers below', A: [{ name: 'SG6000-CN compute controller (1U)', sub: 'IC1-IC4 = 16Gb FC interconnect ports', ports: ['IC1', 'IC2', 'IC3', 'IC4'] }], B: [{ name: e28 + ' storage controller A', sub: e28sub, ports: ic }, { name: e28 + ' storage controller B', sub: e28sub, ports: ic }], links: [[0, 0, 0, 0], [0, 1, 0, 1], [0, 2, 1, 0], [0, 3, 1, 1]], media: '4 x 16Gb/s FC optical cables: two to each storage controller', note: 'Two connections from the SG6000-CN to each E2800 controller (NetApp SG6000 cabling guide). Which CN port goes to which controller follows the order shown here; confirm on the appliance labels.' });
     }
     return _frame('STORAGEGRID NODE — REAR', sub2, inner2, '<div style="margin-top:6px;font-size:0.55rem;color:#94a3b8;line-height:1.5;">Network roles shown are the appliance defaults (Fixed port bond mode): network ports 2 and 4 = Grid Network (bonded), ports 1 and 3 = Client Network (optional, bonded). In Aggregate bond mode all four ports form one LACP bond carrying Grid and Client traffic. The Admin Network uses the Admin port, optionally bonded with the second RJ-45 port. Active IQ does not report the configured bond mode or port state for StorageGRID, so roles come from the NetApp documentation, not from this node.</div>', _sgLegend);
+  }
+  if (sys._direct && /^flash(array|blade)$/i.test(String(sys.platformType || ''))) {
+    const pp = ports.filter(p => p.pureGroup !== undefined);
+    const fam = /blade/i.test(sys.platformType) ? 'FLASHBLADE' : 'FLASHARRAY';
+    const legendP = `<div style="margin-top:6px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;font-size:0.48rem;color:#6b7280;"><span><span style="color:#10b981;">&#9679;</span> Management</span><span><span style="color:#f59e0b;">&#9679;</span> Ethernet data / replication</span><span><span style="color:#eab308;">&#9679;</span> Fibre Channel</span><span><span style="color:#22c55e;">&#9679;</span> link ok</span><span><span style="color:#ef4444;">&#9679;</span> unused / not connected</span></div>`;
+    if (!pp.length) return _frame(fam + ' — REAR PANEL', 'no connector list read', '<div style="font-size:0.72rem;color:#94a3b8;line-height:1.5;padding:2px 0;">This array did not report its connectors (hardware ports) on the last direct read, so none are drawn. Pure Storage does not publish a connector drawing of this model openly, so none is shown from memory either.</div>', '', legendP);
+    const groups = {}; pp.forEach(p => (groups[p.pureGroup || 'Array'] = groups[p.pureGroup || 'Array'] || []).push(p));
+    const inner2 = Object.keys(groups).sort().map(gk => {
+      const gl = groups[gk], cols = Math.min(8, Math.max(2, Math.ceil(Math.sqrt(gl.length * 2)))), rows = Math.ceil(gl.length / cols), cw = 46;
+      const L = { W: cols * cw + 14, H: rows * 40 + 10, mode: 'one', items: gl.map((p, i) => ['p', p.name, p.type === 'mgmt' || (_gbps(p) != null && _gbps(p) <= 1) ? 'rj45' : 'sfp', 8 + (i % cols) * cw + 8, 14 + Math.floor(i / cols) * 40, 't']) };
+      return _one(L, gk.toUpperCase());
+    }).join('');
+    return _frame(fam + ' — REAR PANEL', 'connectors as the array reports them, grouped by controller; positions on the chassis are not drawn',
+      inner2, '<div style="margin-top:6px;font-size:0.55rem;color:#94a3b8;line-height:1.5;">Ports, speeds and link state come from the array itself (its hardware list and network interfaces), read directly. Pure Storage does not publish a connector drawing of each model openly, so the order here follows the port names, not the physical position on the controller.</div>', legendP);
   }
   if (isEseries) {
     let inner2 = '', sub2 = '';

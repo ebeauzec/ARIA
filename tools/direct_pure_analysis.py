@@ -74,6 +74,7 @@ def analyse(raw, fa, payload, extra_raw=None, now_ms=None):
     else:
         _fb(raw, arr, sp0, payload, extra_raw, now_ms, out, add)
     _network(raw, out, add)
+    _hw_ports(raw, out)
     _performance(raw, extra_raw, out)
     sub = _subscription(extra_raw)
     if sub:
@@ -319,6 +320,27 @@ def _fb_depth(raw, extra_raw, fs, now_ms, out, add):
     bk = [b for b in _l(raw.get("buckets")) if isinstance(b, dict) and not b.get("destroyed")]
     if bk:
         out["buckets"] = {"total": len(bk), "versioning_off": len([b for b in bk if str(b.get("versioning") or "").lower() in ("none", "")]) or 0}
+
+
+def _hw_ports(raw, out):
+    """Connectors the array reports as hardware (type eth_port, fc_port, sas_port ...), joined by name to its network interfaces. Used to draw the rear panel."""
+    hw = [h for h in _l(raw.get("hardware")) if isinstance(h, dict) and str(h.get("type") or "").lower().endswith("_port")]
+    if not hw:
+        return
+    ifs = {}
+    for n in _l(raw.get("network-interfaces")):
+        if isinstance(n, dict) and n.get("name"):
+            eth = n.get("eth") if isinstance(n.get("eth"), dict) else {}
+            ifs[str(n["name"]).lower()] = {"address": eth.get("address") or n.get("address"), "services": ", ".join(n.get("services") or []) or None, "mtu": eth.get("mtu"), "enabled": n.get("enabled")}
+    rows = []
+    for h in hw:
+        nm = str(h.get("name") or "")
+        kind = str(h.get("type")).lower().replace("_port", "")
+        sp = num(h.get("speed"))
+        r = {"name": nm, "kind": kind, "status": h.get("status"), "speed_gbps": round(sp / 1e9, 1) if sp else None, "id": h.get("identity") or h.get("serial") or None, "group": nm.rsplit(".", 1)[0] if "." in nm else ""}
+        r.update({k: v for k, v in ifs.get(nm.lower(), {}).items() if v is not None})
+        rows.append({k: v for k, v in r.items() if v is not None})
+    out["hw_ports"] = sorted(rows, key=lambda r: (r.get("group", ""), r["name"]))[:160]
 
 
 # ── both ────────────────────────────────────────────────────────────────────────────────────────────

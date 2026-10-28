@@ -96,6 +96,9 @@ def add_pure_analysis(payload, raw, p, seed):
                       ("subscription_assets", "subscription-assets"), ("maintenance", "maintenance-windows"), ("vol_perf", "volumes/performance"), ("tls_policies", "policies/tls"),
                       ("password_policy", "policies/password"), ("api_clients", "api-clients")):
             extra[k] = raw.get(ep, [])
+    else:
+        for k, ep in (("fs_snapshots", "file-system-snapshots"), ("quotas_users", "quotas/users"), ("quotas_groups", "quotas/groups"), ("access_keys", "object-store-access-keys")):
+            extra[k] = raw.get(ep, [])
     analysis, more = da.analyse(raw, fa, payload, extra, now_ms=NOW_MS)
     if analysis:
         payload["analysis"] = analysis
@@ -203,8 +206,9 @@ def fa_raw(p, seed):
         raw["alerts"] = []
     if fa:
         raw["drives"] = [{"name": f"CH0.BAY{i}", "status": "unhealthy" if (f.get("bad_drive") and i == 3) else "healthy", "capacity": 4 * TB, "type": "SSD"} for i in range(r.choice([10, 20, 24]))]
+        _ports = [h for h in raw.get("hardware", []) if str(h.get("type", "")).endswith("_port")]
         raw["hardware"] = [{"name": n, "type": t, "status": "critical" if (f.get("bad_hw") and n == "CH0.PWR1") else "ok", "serial": f"PS{seed}{i:03d}"} for i, (n, t) in enumerate(
-            [("CH0.FAN0", "fan"), ("CH0.FAN1", "fan"), ("CH0.PWR0", "power_supply"), ("CH0.PWR1", "power_supply"), ("CT0.ETH4", "eth"), ("CT1.ETH4", "eth")])]
+            [("CH0.FAN0", "fan"), ("CH0.FAN1", "fan"), ("CH0.PWR0", "power_supply"), ("CH0.PWR1", "power_supply")])] + _ports
         raw["controllers"] = [{"name": "CT0", "mode": "primary", "model": model, "status": "ready", "version": rel}, {"name": "CT1", "mode": "secondary", "model": model, "status": "ready", "version": rel}]
         raw["hosts"] = raw["hosts"][: r.choice([4, 6])] + [{"name": f"db-{i:02d}", "personality": "oracle-vm-server", "iqns": [], "wwns": [f"21:00:00:24:ff:{seed:02x}:00:{i:02x}"], "host_group": None} for i in range(r.randint(2, 9))]
         raw["pods"] = raw["pods"] if f.get("pods") else []

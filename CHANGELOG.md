@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.491 (2026-10-28)
+
+### Added
+- Pure arrays: the rear panel of a controller now shows the connectors the array reports itself (ports, speed, link state), grouped by controller, instead of waiting for Active IQ
+- Pure arrays: the port table is filled from the same direct read
+
 ## 5.6.490 (2026-10-28)
 
 ### Added

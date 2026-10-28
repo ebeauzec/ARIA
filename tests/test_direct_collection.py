@@ -1156,3 +1156,17 @@ class FlashBladeDepthTests(unittest.TestCase):
         self.assertNotIn("fs_snapshots", p["analysis"])
         self.assertNotIn("access_keys", p["analysis"])
         self.assertNotIn("fs-no-snapshot", [f["id"] for f in p["findings"]])
+
+
+class PureConnectorTests(unittest.TestCase):
+    def test_hardware_ports_are_joined_to_interfaces(self):
+        s = Sim("fa", seed=3).start()
+        try:
+            r = dp.collect({"host": "127.0.0.1", "port": s.port, "tls": "verify"}, {"api_token": s.token}, scheme="http", sleep=lambda x: None)
+        finally:
+            s.stop()
+        ports = r["payload"]["analysis"]["hw_ports"]
+        self.assertEqual(len(ports), 12)
+        eth4 = [p for p in ports if p["name"] == "CT0.ETH4"][0]
+        self.assertEqual((eth4["kind"], eth4["speed_gbps"], eth4["address"], eth4["group"]), ("eth", 25.0, "192.0.2.11", "CT0"))
+        self.assertEqual([p["status"] for p in ports if p["name"] == "CT1.ETH5"], ["unused"])
