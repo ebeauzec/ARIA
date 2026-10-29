@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.498 (2026-10-29)
+
+### Fixed
+- A very large fleet no longer stops a refresh: the browser copy of the systems falls back to a smaller copy when it is too large to store in one piece.
+
 ## 5.6.497 (2026-10-29)
 
 ### Fixed

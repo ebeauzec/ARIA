@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.497";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.498";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.498",
+    date: "2026-10-29",
+    title: "Large fleet refresh",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "A very large fleet no longer stops a refresh: the browser copy of the systems falls back to a smaller copy when it is too large to store in one piece.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.497",
     date: "2026-10-29",
@@ -14763,11 +14778,13 @@ function saveSystems() {
   // ~5 MB localStorage quota, strip bulky nested arrays (risks, cases, etc.)
   // and retry.  Essential identity/status fields are always preserved so the
   // overview table renders correctly from cache on the next page load.
-  const full = JSON.stringify(state.systems.filter(s => !s._direct));   // records built from direct reads are rebuilt each time, never cached with Active IQ's
+  let full = null;
+  try { full = JSON.stringify(state.systems.filter(s => !s._direct)); } catch (_lenErr) { /* a very large fleet can exceed the longest string the browser allows: go straight to the slim copy */ }   // records built from direct reads are rebuilt each time, never cached with Active IQ's
   try {
+    if (full === null) throw new Error('too large for one string');
     localStorage.setItem("aiq_systems_db", full);
   } catch (_quotaErr) {
-    console.warn("[saveSystems] Full save exceeded quota (" + (full.length / 1024 / 1024).toFixed(1) + " MB). Stripping bulky fields...");
+    console.warn("[saveSystems] Full save not possible (" + (full ? (full.length / 1024 / 1024).toFixed(1) + " MB" : "string too long") + "). Stripping bulky fields...");
     const STRIP_KEYS = new Set([
       'risks', 'supportCases', 'fieldActions', 'securityBulletins',
       'hypervisors', 'switches', 'projections', 'logistics',
@@ -14775,7 +14792,7 @@ function saveSystems() {
       'vservers'
     ]);
     try {
-      const slim = JSON.stringify(state.systems, (key, value) => {
+      const slim = JSON.stringify(state.systems.filter(s => !s._direct), (key, value) => {
         if (STRIP_KEYS.has(key) && Array.isArray(value)) return [];
         return value;
       });
