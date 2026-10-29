@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.491";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.492";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.492",
+    date: "2026-10-29",
+    title: "Token options",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Active IQ accounts can use a personal access token (written pat:<token>) instead of a refresh token: no token exchange call, expiry check in the connection test",
+          "Notes on the move of the Active IQ API from REST to GraphQL",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.491",
     date: "2026-10-28",
@@ -14744,6 +14760,7 @@ async function getValidAccessToken() {
   if (access && expiry > (Date.now() / 1000) + 300) {
     return access;
   }
+  if (/^pat:/.test(refresh)) throw new Error("A personal access token (pat:...) is used by the server only. Writes to Active IQ go through the server for accounts saved there; this browser has no way to use a personal access token.");
 
   const response = await fetch(`${getEffectiveApiBaseUrl()}${(ARIA_API.rest.access_token ? ARIA_API.rest.access_token.path : '').replace(/^\/v\d+/, '')}`, {
     method: "POST",

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.491",
+  "version": "5.6.492",
   "major": 5,
   "minor": 6,
-  "patch": 491,
-  "date": "2026-10-28",
-  "notes": "Pure connector panel"
+  "patch": 492,
+  "date": "2026-10-29",
+  "notes": "Active IQ token options"
 }

@@ -159,8 +159,25 @@ def __getattr__(name):
     raise AttributeError(name)
 
 
+# A personal access token (Digital Advisor > API Services > Generate Token > Personal Access Tokens, up to 90 days, no refresh step) is stored in the same field as a
+# refresh token, written "pat:<token>". It needs no REST token exchange: _rest answers the exchange itself, and _gql sends the token as the documented
+# `Authorization: <token>` header (no "Bearer ").
+PAT_PREFIX = "pat:"
+
+
+def _is_pat(t):
+    return str(t or "").startswith(PAT_PREFIX) and len(str(t)) > len(PAT_PREFIX) + 10
+
+
+def _pat_raw(t):
+    return str(t)[len(PAT_PREFIX):] if _is_pat(t) else t
+
+
 def _rest(name, token=None, **params):
     """Call a REST endpoint defined under "rest" in api_queries.json. Returns (status, raw bytes)."""
+    if name == "access_token" and _is_pat(params.get("refresh_token")):
+        return 200, json.dumps({"access_token": params["refresh_token"]}).encode("utf-8")   # nothing to exchange: the token is the access token
+    token = _pat_raw(token)
     d = _api_cfg()["rest"][name]
     headers = {"Accept": "application/json"}
     body = None
@@ -203,7 +220,7 @@ def _clean_token(t):
     t = str(t or "").strip().strip("\"'`").strip()
     if t.lower().startswith("bearer "):
         t = t[7:].strip()
-    return "".join(t.split())
+    return "".join(t.split())   # a personal access token keeps its "pat:" prefix (see PAT_PREFIX)
 
 
 def _direct_ctx():
@@ -1265,7 +1282,19 @@ def _doctor_run(test_tokens=False):
             except Exception as e:
                 add("token", "fail", f"Token exchange, account '{a_.get('label')}'", str(e)[:160], "")
                 continue
-            if status == 200:
+            if status == 200 and _is_pat(a_.get("refreshToken")):
+                try:
+                    _st, _rs = _gql(a_.get("refreshToken"), _Q("pat_tokens"))
+                    _tk = [t for t in (((_rs or {}).get("data") or {}).get("myPatTokens") or []) if isinstance(t, dict) and t.get("state") == "ACTIVE"]
+                    if _st == 200 and _tk:
+                        _dl = min((datetime.fromisoformat(str(t["expiresAt"]).replace("Z", "+00:00")) - datetime.now(timezone.utc)).days for t in _tk if t.get("expiresAt"))
+                        add("token", "ok" if _dl > 14 else "warn", f"Personal access token, account '{a_.get('label')}'", f"Active IQ accepted the token; the earliest active token expires in {_dl} days.",
+                            "" if _dl > 14 else "Create a new personal access token in Active IQ (API Services > Generate Token) and paste it in Settings > Connection as pat:<token> before it expires.")
+                    else:
+                        add("token", "ok" if _st == 200 else "fail", f"Personal access token, account '{a_.get('label')}'", "Active IQ answered, but did not list the token's expiry." if _st == 200 else f"Active IQ answered HTTP {_st}.", "")
+                except Exception as e:
+                    add("token", "warn", f"Personal access token, account '{a_.get('label')}'", f"The expiry could not be read: {str(e)[:120]}", "")
+            elif status == 200:
                 add("token", "ok", f"Token exchange, account '{a_.get('label')}'", "Active IQ accepted the refresh token.")
             elif status in (401, 403):
                 add("token", "fail", f"Token exchange, account '{a_.get('label')}'", f"Active IQ answered HTTP {status}.",
@@ -2489,7 +2518,7 @@ def _gql(token, query, variables=None):
     if variables:
         body["variables"] = variables
     status, raw = _http("POST", _gql_url(), {
-        "Authorization": f"Bearer {token}",
+        "Authorization": _pat_raw(token) if _is_pat(token) else f"Bearer {token}",
         "Content-Type": "application/json",
         "Accept": "application/json",
     }, body)

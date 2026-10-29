@@ -11,6 +11,20 @@ Written 2026-10-29. Basis: NetApp's public Digital Advisor documentation (links 
 - Tokens: access token 1 hour, refresh token 7 days (each refresh returns a new refresh token that must be saved), full sign-in again after 90 days. NetApp now also offers a **personal access token**: one token, chosen lifetime up to 90 days, up to ten active, no refresh step.
 - No shutdown date for REST as a whole was found. The documented rule is per endpoint.
 
+## 1a. Check against NetApp's public GraphQL schema (Apollo GraphOS Studio, published 2026-10-15)
+
+The schema reference at `studio.apollographql.com/public/ActiveIQ-Graph-Prd-API/variant/current/schema/reference` is public (no login) and is what `tools/validate_api_queries.py` reads.
+
+- **Watchlists: no GraphQL way to list them.** No query, type or field lists watchlists. `watchlistId` exists only as an argument of 22 queries (systems, summary, risks, cases, customers, sites and others). The REST call `v2/watchlist/list` therefore **cannot be replaced yet**. A GraphQL answer exists only once NetApp adds one; watch the schema (the validator reports a new field the next time `watchlists` stops failing).
+- **Token exchange: no GraphQL mutation for it either.** The schema does have **personal access tokens**: the mutations `createPatToken(input: {description, expiryDays})` (returns `rawToken` once), `revokeMyPatToken`, `revokePatTokens`, and the queries `myPatTokens` and `patTokens` (id, state ACTIVE/EXPIRED/REVOKED, expiresAt, lastUsedAt). Per NetApp's page a personal access token is sent as `Authorization: <token>` (no "Bearer ") and needs no refresh.
+
+## 1b. What was changed (5.6.492)
+
+- **Personal access token mode.** An account whose token field holds `pat:<token>` skips the REST exchange completely: `_rest("access_token")` answers locally, `_gql` sends the token without "Bearer", and every server code path that exchanges a token (the six calls of `_rest("access_token")` in `server.py`) works unchanged. A refresh token behaves exactly as before.
+- **Expiry warning.** The connection check with "Also test the tokens" asks `myPatTokens` and reports the days left (warning under 14).
+- **Nothing was created, stored or entered.** The owner generates the token in Digital Advisor (Quick Links > API Services > Generate Token > Personal Access Tokens, 1 to 90 days) and pastes `pat:` plus the token in Settings > Connection. Until then nothing changes.
+- **Not covered:** the browser's own writes with a token saved in the browser (a personal access token is used by the server only; the browser says so), and watchlist discovery, which still uses REST (above). With a personal access token the watchlist call may be refused; the harvest then uses the configured watchlist ids or the whole account, as it does today when the call fails.
+
 ## 2. What AutoTAM calls today
 
 All endpoints live in `api_queries.json` (nothing about the API is hard-coded elsewhere), so a change of endpoint is a data edit.
@@ -42,18 +56,18 @@ Nothing stops today. Per NetApp's rule, an endpoint stops working no earlier tha
 
 | Today (REST) | Replacement | Status |
 |---|---|---|
-| Watchlist list | The `watchlists` GraphQL query already in `api_queries.json` (and `summary_watchlist`) | Available now. Needs a side-by-side check that it returns the same ids and names as `results.watchlist[]`, then REST can be dropped. |
+| Watchlist list | **None in the GraphQL schema** (section 1a). The `watchlists` entry in `api_queries.json` fails the schema check and is ignored. | Not possible yet. Keep REST; set the watchlist ids by hand in Settings if the REST call is retired. |
 | `v2/graphql` on the REST host | `endpoints.graphql` (`gql.aiq.netapp.com`) | Available now; one line in `api_queries.json`. |
 | REST diagnostics probes | GraphQL probes (the `probe_*` queries exist) or retire the tool | Design choice (section 6). |
-| Token exchange | **No GraphQL equivalent is documented.** NetApp's own GraphQL token page still shows the REST call for the refresh. Alternatives: a personal access token (no refresh needed), or keep the REST call until NetApp names a replacement. | Open: depends on NetApp's deprecation list. |
+| Token exchange | No GraphQL equivalent. Personal access token (`pat:<token>`) instead, implemented in 5.6.492 (section 1b). | Ready; the owner chooses to use it. |
 
 ## 5. How to keep everything working
 
 **Step 0, now (no code risk).** Someone with a NetApp login reads API services > Browse > Deprecated APIs and checks whether `tokens/accessToken` or `watchlist/list` appears. This is the one fact that decides how urgent the rest is.
 
-**Step 1, watchlists to GraphQL first.** Make discovery GraphQL-first with the REST call as fallback, compare the two results on a real account, then remove the REST call (`rest.watchlist_list`, `server.py` discovery code). Removes the second dependency.
+**Step 1, watchlists.** Cannot move to GraphQL today (section 1a). Make the harvest independent of the call instead: configured watchlist ids, or the whole account for accounts with unfiltered access, already work when it fails.
 
-**Step 2, one token provider.** Put the token exchange behind a single function with two modes: `refresh` (today, REST) and `pat` (personal access token, sent as the Bearer token directly). A new credential type in Settings stores a PAT with its expiry date. The existing rotation handling for refresh tokens stays. Add expiry warnings: refresh token 7 days, sign-in 90 days, PAT expiry. This removes the last hard dependency on REST for customers who choose a PAT, and costs a manual renewal every 90 days at most.
+**Step 2, personal access token mode.** Done in 5.6.492 as a prefix convention (`pat:<token>` in the token field) with an expiry check. Still to do if wanted: a Settings field and a banner for the expiry, and optionally letting AutoTAM mint the next token itself with `createPatToken` before the old one ends (a write that creates a credential, so it needs the owner's explicit decision).
 
 **Step 3, retarget the tools.** Point the query console at the main GraphQL endpoint. Either port the REST diagnostics to GraphQL probes or remove them. Limit the server's `/api/*` forwarding to GraphQL.
 

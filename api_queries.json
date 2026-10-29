@@ -115,7 +115,7 @@
       "schema_check": "validated against the public schema reference"
     },
     "watchlists": {
-      "description": "Watchlist list through GraphQL. This field is not in the current GraphQL schema, so the call normally fails and is ignored; the REST call rest.watchlist_list is the one that works. Kept in case the field is added.",
+      "description": "Watchlist list through GraphQL. The public schema (checked 2026-10-29) has no field that lists watchlists: watchlistId exists only as an argument of other queries. The call therefore fails and is ignored; the REST call rest.watchlist_list is the one that works. Kept in case the field is added.",
       "type": "query",
       "query": "{ watchlists { id name } }",
       "schema_check": "field not in the public schema reference"
@@ -353,6 +353,10 @@
       "type": "query",
       "query": "{ StorageGridCapacityExceededForecast(thresholdCapacityPercentage: 80, capacityForecastIntervalMonth: [3, 6, 12]<<scope>>) {\n  monthsInFuture count sites { name }\n} }",
       "schema_check": "validated against the public schema reference"
+    },
+    "pat_tokens": {
+      "description": "Personal access tokens of the signed-in user with their state and expiry (used by the connection check when an account uses a personal access token written pat:<token>).",
+      "query": "{ myPatTokens { id state expiresAt lastUsedAt } }"
     }
   },
   "rest_diagnostics": [

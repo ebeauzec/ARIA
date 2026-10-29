@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.492 (2026-10-29)
+
+### Added
+- Active IQ accounts can use a personal access token (written pat:<token>) instead of a refresh token: no token exchange call, expiry check in the connection test
+- Notes on the move of the Active IQ API from REST to GraphQL
+
 ## 5.6.491 (2026-10-28)
 
 ### Added
