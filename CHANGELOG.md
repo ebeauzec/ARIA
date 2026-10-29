@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.499 (2026-10-29)
+
+### Added
+- Two new procedures: an HA interconnect link that is down, and software licenses that are about to expire; both written from public NetApp documentation and checked against it.
+- The procedure check no longer reads "link on" as prose, and the coverage card says how many procedures have no command or menu path to check.
+
 ## 5.6.498 (2026-10-29)
 
 ### Fixed

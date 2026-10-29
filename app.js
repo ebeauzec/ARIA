@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.498";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.499";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.499",
+    date: "2026-10-29",
+    title: "New procedures",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Two new procedures: an HA interconnect link that is down, and software licenses that are about to expire; both written from public NetApp documentation and checked against it.",
+          "The procedure check no longer reads \"link on\" as prose, and the coverage card says how many procedures have no command or menu path to check.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.498",
     date: "2026-10-29",
@@ -27899,7 +27915,7 @@ async function loadPlaybookCoverage() {
     const trend = hist.length > 1 && hist[0].total ? ` (${(100 * hist[0].covered / hist[0].total).toFixed(0)}% at the first record)` : '';
     box.innerHTML = `<div style="color:var(--text-secondary);">${d.pct == null ? 'No report yet: it is written after the first load of the fleet.' : `<b>${d.pct}%</b> of the findings in the fleet (${(d.covered || 0).toLocaleString()} of ${(d.total || 0).toLocaleString()}) have a procedure written for their own system${_esc(trend)}; ${d.gapTypes || 0} kinds of finding have none. Recorded ${_esc(ago(d.updated))}.`}
       <br>Playbooks as data: ${pb.approved || 0} in use (${pb.shipped || 0} shipped, ${pb.local || 0} local)${pb.pending ? `, <b>${pb.pending} draft${pb.pending === 1 ? '' : 's'} that ${pb.pending === 1 ? 'has' : 'have'} not passed the checks</b>` : ''}${pb.invalid ? `, <span style="color:var(--status-critical);">${pb.invalid} invalid</span>` : ''}. The rest are written in the program.
-      ${(d.verification && d.verification.entries) ? `<br>Checked against NetApp's documentation (${_esc(ago(d.verification.at))}): ${d.verification.totals.verified} commands and menu paths verified in ${d.verification.entriesOk} of ${d.verification.entries} playbooks${(d.verification.totals['param-missing'] + d.verification.totals['not-found']) ? `, <b style="color:var(--status-critical);">${d.verification.totals['param-missing'] + d.verification.totals['not-found']} need a person</b>: ${d.verification.review.slice(0, 4).map(r => _esc(r.id) + ' (' + _esc(r.item) + ')').join('; ')}` : ', none wrong'}.` : ''}
+      ${(d.verification && d.verification.entries) ? `<br>Checked against NetApp's documentation (${_esc(ago(d.verification.at))}): ${d.verification.totals.verified} commands and menu paths verified in ${d.verification.entriesOk} of ${d.verification.entries} playbooks${d.verification.entriesNoCommands ? ` (${d.verification.entriesNoCommands} more have no command or menu path to check)` : ''}${(d.verification.totals['param-missing'] + d.verification.totals['not-found']) ? `, <b style="color:var(--status-critical);">${d.verification.totals['param-missing'] + d.verification.totals['not-found']} need a person</b>: ${d.verification.review.slice(0, 4).map(r => _esc(r.id) + ' (' + _esc(r.item) + ')').join('; ')}` : ', none wrong'}.` : ''}
       ${(d.sourceWatch && d.sourceWatch.pages) ? `<br>The NetApp pages the procedures were written from: ${d.sourceWatch.pages} watched by the reference updater, ${d.sourceWatch.read} read so far${d.sourceWatch.changedOpen ? `, <b>${d.sourceWatch.changedOpen} changed since (see the review queue above)</b>` : ', none changed'}.` : ''}</div>`
       + ((d.problems || []).length ? `<div style="margin-top:6px;color:var(--status-critical);">${d.problems.slice(0, 4).map(x => _esc(x.id) + ': ' + _esc(x.problems[0])).join('<br>')}</div>` : '')
       + (gaps.length ? `<details style="margin-top:8px;"><summary style="cursor:pointer;color:var(--text-muted);">Findings with no procedure (largest first)</summary><table style="width:100%;border-collapse:collapse;margin-top:6px;">`

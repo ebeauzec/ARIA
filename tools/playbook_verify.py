@@ -68,7 +68,7 @@ def commands_in(text):
                 continue
         # words after the command that are prose, not subcommands ("security certificate show-truststore for the trusted CAs")
         for i, w in enumerate(words):
-            if w in _STOP and i > 0:
+            if w in _STOP and i > 0 and not (w == 'on' and words[i - 1] == 'link'):   # "system ha interconnect link on" is a command, not prose
                 words = words[:i]
                 params = []
                 break
@@ -305,7 +305,7 @@ def summary(data_dir):
         for i in e.get('commands', []) + e.get('paths', []):
             if i['status'] in ('param-missing', 'not-found'):
                 review.append({'id': e['id'], 'item': i.get('command') or i.get('path'), 'status': i['status'], 'missing': i.get('missing') or []})
-    return {'at': rec.get('at') or '', 'entries': len(rec['entries']), 'entriesOk': sum(1 for e in rec['entries'].values() if e.get('ok')), 'totals': tot, 'review': review[:40]}
+    return {'at': rec.get('at') or '', 'entries': len(rec['entries']), 'entriesOk': sum(1 for e in rec['entries'].values() if e.get('ok')), 'entriesNoCommands': sum(1 for e in rec['entries'].values() if not e.get('ok') and not sum((e.get('counts') or {}).values())), 'totals': tot, 'review': review[:40]}
 
 
 def command_pages(data_dir):
@@ -337,7 +337,7 @@ def main(argv=None):
         return 0
     run(a.root, refresh=a.refresh, offline=a.offline, only=a.id)
     s = summary(os.path.join(a.root, 'data'))
-    print(f"{s['entries']} playbook(s) checked, {s['entriesOk']} fully verified; items: " + ', '.join(f'{k} {v}' for k, v in s['totals'].items()))
+    print(f"{s['entries']} playbook(s) checked, {s['entriesOk']} fully verified, {s['entriesNoCommands']} with no command or menu path to check; items: " + ', '.join(f'{k} {v}' for k, v in s['totals'].items()))
     for r in s['review']:
         print(f"  {r['status']:13s} {r['id']}: {r['item']}" + (f"  (not on the page: {', '.join('-' + m if not m.startswith('-') else m for m in r['missing'])})" if r['missing'] else ''))
     return 1 if any(r['status'] == 'param-missing' for r in s['review']) else 0

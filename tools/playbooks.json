@@ -7403,6 +7403,83 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-28"
+  },
+  {
+   "id": "ontap.ha-interconnect-link-down",
+   "status": "approved",
+   "family": "ontap",
+   "match": "ha interconnect link is down|ha interconnect links? (?:is|are) down",
+   "cause": "One or both HA interconnect links between the two controllers of {cluster} are down. The interconnect mirrors NVRAM, carries the heartbeat and failover state, and is what allows takeover.",
+   "impact": "With one link down on a platform that has two, HA link redundancy is lost but HA services keep running on the other link. With the interconnect fully down or the RDMA connection down, takeover is disabled and the NVRAM log is no longer synchronised, so a controller failure becomes an outage.",
+   "steps": [
+    "1. Check that both controllers of the HA pair are up and see the state of the links: set -privilege advanced; system ha interconnect status show",
+    "2. Check whether takeover is possible and the reason if not: storage failover show",
+    "3. Externally connected links: check that the interconnect cables are connected properly and that the small form-factor pluggable (SFP) modules, if the platform has them, are seated properly on both controllers. Replace a cable or module that is damaged.",
+    "4. Internally connected (backplane) links: turn the links off and on again one at a time, never both together. Off: system ha interconnect link off -node {node} -link <link-number> ; wait, then On: system ha interconnect link on -node {node} -link <link-number> ; then check the status again as in step 1. On nodes with a single link or links over the backplane the link number is 1.",
+    "5. If the links are disabled, turn them on: system ha interconnect link on -node {node} -link <link-number>",
+    "6. If the links stay down or flap after steps 3 to 5, open a support case with NetApp technical support. Collect the event log and the output of system ha interconnect status show and storage failover show before you do.",
+    "7. Confirm that the link status and the IC RDMA connection are up on both nodes: system ha interconnect status show ; and that takeover is possible for both nodes: storage failover show"
+   ],
+   "options": [
+    "Option A: Do steps 3 to 5 in a maintenance window and keep the partner node in view; a link that is turned off while the other one is down removes the interconnect completely (recommended).",
+    "Option B: If a controller or interconnect part must be replaced, plan it with NetApp support and confirm takeover is possible before and after."
+   ],
+   "thirdParty": "None outside NetApp. Cables and SFP modules, where the platform uses them, must be NetApp-supported parts.",
+   "security": false,
+   "ticket": {
+    "risk": "Medium",
+    "window": "Maintenance window; turning links off and on with one link already down can disable takeover while it runs",
+    "rollback": "system ha interconnect link on -node {node} -link <link-number> (turns a link that was turned off back on)"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-ems/ic-hainterconnectdown-events.html",
+    "https://docs.netapp.com/us-en/ontap-ems/ic-hainterconnectlinkdown-events.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-ha-interconnect-status-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-ha-interconnect-link-off.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-ha-interconnect-link-on.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/How_to_collect_logs_for_HA_IC_interconnect_Link_Down_or_RDMA_down_issues",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/HA_links_down_on_the_nodes_with_internal_interconnect"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-29"
+  },
+  {
+   "id": "ontap.licenses-expiring",
+   "status": "approved",
+   "family": "ontap",
+   "match": "expiring software licenses|license\\(s\\) are set to expire",
+   "cause": "One or more ONTAP software licenses on {cluster} expire soon.",
+   "impact": "After a license expires, its features do not start after a reboot, their configuration cannot be changed, and some functions are reduced.",
+   "steps": [
+    "1. List the licenses with their type, owner and expiration date: system license show",
+    "2. List the state of every license (valid, not-compliant, not-installed and so on): system license show-status",
+    "3. Get the renewed NetApp license file (NLF) for the cluster serial numbers shown in step 1 from NetApp through your account team or reseller. Systems that still use 28-character license keys can also get ONTAP One or ONTAP Base as an NLF.",
+    "4. Install it. System Manager is the preferred way: Cluster > Settings > Licenses > Add, then browse to the NLF (ONTAP 9.8 and later). With the CLI: system license add -use-license-file true, or system license add -license-code <28-character-key>",
+    "5. Remove licenses that have already expired or are not used, after a dry run: system license clean-up -expired true -simulate true, then system license clean-up -expired true",
+    "6. Confirm that every license in use is valid: system license show-status ; and that none expires soon: system license show"
+   ],
+   "options": [
+    "Option A: Renew before the date shown; the features keep working and nothing changes for users (recommended).",
+    "Option B: If a licensed feature is no longer needed, leave it to expire and remove it with system license clean-up after you confirm that nothing uses it."
+   ],
+   "thirdParty": "None outside NetApp.",
+   "security": false,
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "A license that was removed by mistake is installed again with the same license file or key: system license add -use-license-file true"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/system-admin/manage-licenses-concept.html",
+    "https://docs.netapp.com/us-en/ontap/system-admin/install-license-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-license-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-license-show-status.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-license-add.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-license-clean-up.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-10-29"
   }
  ]
 }

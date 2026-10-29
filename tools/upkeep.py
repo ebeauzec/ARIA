@@ -131,7 +131,7 @@ def run(base_dir, cfg=None, fetch=None, log=print, steps=None, busy=None, force_
         pv.run(base_dir, fetch=fetch)
         t = pv.summary(os.path.join(base_dir, 'data'))
         tt = t['totals']
-        return f"{t['entriesOk']} of {t['entries']} procedures fully verified; commands and menu paths: {tt['verified']} verified, {tt['param-missing']} wrong parameter, {tt['not-found']} not found, {tt['unchecked']} unchecked"
+        return f"{t['entriesOk']} of {t['entries']} procedures fully verified ({t['entriesNoCommands']} more have no command or menu path to check); commands and menu paths: {tt['verified']} verified, {tt['param-missing']} wrong parameter, {tt['not-found']} not found, {tt['unchecked']} unchecked"
 
     def links():
         last = (st['links'] or {}).get('lastRun')

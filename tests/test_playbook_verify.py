@@ -45,6 +45,10 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(got['vserver export-policy rule modify'], {'vserver', 'ruleindex'})
         self.assertFalse(any(k.startswith(('volume group', 'cluster peer relationship')) for k in got), got)
 
+    def test_link_on_is_a_command_not_prose(self):
+        got = pv.all_commands({'steps': ['4. Off: system ha interconnect link off -node n1 -link 1 ; then On: system ha interconnect link on -node n1 -link 1']})
+        self.assertEqual(got, {'system ha interconnect link off': {'node', 'link'}, 'system ha interconnect link on': {'node', 'link'}})
+
     def test_set_is_a_command_only_with_privilege(self):
         got = pv.all_commands({'steps': ['1. Do: set -privilege advanced ; storage shelf firmware update -shelf <shelf>', '2. and set volume snapshot autodelete modify -vserver x']})
         self.assertIn('set', got)
