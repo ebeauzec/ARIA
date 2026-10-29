@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.496 (2026-10-29)
+
+### Added
+- Hot-fix releases (for example 9.15.1P20HF1) are now read as releases: fixes and upgrade targets stay on the release line the system runs instead of jumping to a newer line
+
 ## 5.6.495 (2026-10-29)
 
 ### Added

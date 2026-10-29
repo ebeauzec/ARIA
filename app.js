@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.495";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.496";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.496",
+    date: "2026-10-29",
+    title: "Hot-fix releases",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Hot-fix releases (for example 9.15.1P20HF1) are now read as releases: fixes and upgrade targets stay on the release line the system runs instead of jumping to a newer line",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.495",
     date: "2026-10-29",
@@ -23674,12 +23689,12 @@ function _dfVerParse(v) {
   let s = String(v || '').trim();
   const fw = s.match(/_(\d+\.\d+)\.zip$/i); if (fw) s = fw[1];                       // firmware bundle URL -> "10.11"
   else if (/^https?:\/\//i.test(s)) { const seg = s.replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop(); s = seg; }   // download URL -> last segment
-  const m = s.replace(/^(netapp release|ontap|storagegrid|santricity os)\s*/i, '').match(/^v?(\d+(?:\.\d+){1,3})(?:([PR])(\d+))?$/i);
+  const m = s.replace(/^(netapp release|ontap|storagegrid|santricity os)\s*/i, '').match(/^v?(\d+(?:\.\d+){1,3})(?:([PR])(\d+))?(?:HF(\d+))?$/i);   // 9.15.1P20HF1: a hot fix on a P-release is the same release plus one more step
   if (!m) return null;
   const n = m[1].split('.').map(Number); while (n.length < 4) n.push(0);
-  return { n, p: m[3] ? +m[3] : 0, text: m[1] + (m[3] ? m[2].toUpperCase() + m[3] : ''), major: n[0] };
+  return { n, p: m[3] ? +m[3] : 0, hf: m[4] ? +m[4] : 0, text: m[1] + (m[3] ? m[2].toUpperCase() + m[3] : '') + (m[4] ? 'HF' + m[4] : ''), major: n[0] };
 }
-function _dfVerCmp(a, b) { for (let i = 0; i < 4; i++) if (a.n[i] !== b.n[i]) return a.n[i] - b.n[i]; return a.p - b.p; }
+function _dfVerCmp(a, b) { for (let i = 0; i < 4; i++) if (a.n[i] !== b.n[i]) return a.n[i] - b.n[i]; return (a.p - b.p) || ((a.hf || 0) - (b.hf || 0)); }
 // numeric order for release strings (as text, 9.16.1P11 sorts before 9.16.1P2); strings that are not versions fall back to text order
 function _cmpVersionText(a, b) { const x = _dfVerParse(a), y = _dfVerParse(b); return x && y ? _dfVerCmp(x, y) : String(a).localeCompare(String(b)); }
 function _dfSameBranch(a, b) { const k = a.major === 9 ? 3 : 2; for (let i = 0; i < k; i++) if (a.n[i] !== b.n[i]) return false; return true; }
@@ -24616,7 +24631,7 @@ function _raiseTargetsToFixes(systems) {
 // Every document quotes that text, so where the plan holds a target on the line the system runs, the release named in the recommendation is that target
 // (the original wording stays in r.aiqRecommendation). A recommendation that already names a release on the system's line is left as it is.
 function _alignRecommendationLines(systems) {
-  const rx = /\b(?:upgrade|update|move|migrate)\b[^.\n]{0,40}?\b(?:ONTAP\s+)?(9\.\d+\.\d+(?:P\d+)?)/ig;
+  const rx = /\b(?:upgrade|update|move|migrate)\b[^.\n]{0,40}?\b(?:ONTAP\s+)?(9\.\d+\.\d+(?:P\d+)?(?:HF\d+)?)/ig;
   (systems || []).forEach(s => {
     if (!s || _platformFamily(s) !== 'ontap') return;
     const cur = _dfVerParse(s.ontapVersion || s.osVersion), u = s.upgrades, tv = u && u.targetVersion && u.targetVersion !== 'Up to Date' ? _dfVerParse(u.targetVersion) : null;
@@ -24625,7 +24640,7 @@ function _alignRecommendationLines(systems) {
     (s.risks || []).forEach(r => {
       const orig = r.aiqRecommendation !== undefined ? r.aiqRecommendation : r.recommendation, txt = String(orig || '');
       if (!txt) return;
-      const named = (txt.match(/\b9\.\d+\.\d+(?:P\d+)?\b/g) || []).map(_dfVerParse).filter(Boolean);
+      const named = (txt.match(/\b9\.\d+\.\d+(?:P\d+)?(?:HF\d+)?\b/g) || []).map(_dfVerParse).filter(Boolean);
       if (!named.length || named.some(v => _dfSameBranch(v, cur))) { if (r.aiqRecommendation !== undefined) { r.recommendation = r.aiqRecommendation; delete r.aiqRecommendation; } return; }
       // the release this finding's own advisory fixes on the system's line, else the plan's target on that line
       const bm = _rrBase(s, r), fx = bm && bm.kind === 'upgrade' && bm.fixed && bm.minVersion ? _dfVerParse(bm.minVersion) : null;
