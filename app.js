@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.500";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.501";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.501",
+    date: "2026-10-29",
+    title: "Footnote under tables",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The explanation of the dagger mark now stands directly under each table that uses it instead of once at the end of the document.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.500",
     date: "2026-10-29",
@@ -17986,7 +18001,15 @@ function _dfFactorPhrase(text, phrase, mark, note, min) {
   if (typeof text !== 'string' || !phrase) return text;
   const parts = text.split(phrase);
   if (parts.length - 1 < (min || 4)) return text;
-  return parts.join(mark).replace(/\s*$/, '') + `\n\nNote: ${note}\n`;
+  // the note stands directly under the block (table or list) that carries the mark, so the reader finds it next to the figure it explains
+  // (a block ends at a blank line or where the next "Priority n:" group starts)
+  let out = '', noted = false;
+  text.split(/(\n[ \t]*\n|\n(?=[ \t]*Priority \d+:))/).forEach(blk => {
+    if (blk === '\n' || /^\n[ \t]*\n$/.test(blk)) { out += noted && blk === '\n' ? '\n\n' : blk; noted = false; return; }
+    noted = blk.indexOf(phrase) >= 0;
+    out += noted ? blk.split(phrase).join(mark).replace(/\s*$/, '') + `\n\nNote: ${note}` : blk;
+  });
+  return out.replace(/\s*$/, '') + '\n';
 }
 function getStoragegridHopInfo(from, to) {
   let steps = [

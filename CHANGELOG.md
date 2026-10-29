@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.501 (2026-10-29)
+
+### Fixed
+- The explanation of the dagger mark now stands directly under each table that uses it instead of once at the end of the document.
+
 ## 5.6.500 (2026-10-29)
 
 ### Added
