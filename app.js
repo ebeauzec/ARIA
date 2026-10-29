@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.493";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.494";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.494",
+    date: "2026-10-29",
+    title: "Removed accounts",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Removing an account in Settings now also drops its stored data and warnings, so a removed account no longer appears in the harvest warnings or the fleet",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.493",
     date: "2026-10-29",

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.494 (2026-10-29)
+
+### Added
+- Removing an account in Settings now also drops its stored data and warnings, so a removed account no longer appears in the harvest warnings or the fleet
+
 ## 5.6.493 (2026-10-29)
 
 ### Added

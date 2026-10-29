@@ -1512,6 +1512,19 @@ def _sp_mutate(body):
     return {"ok": True, "status": st, "response": resp if isinstance(resp, dict) else {}}
 
 
+def _purge_account_cache(db, account_ids):
+    """Drop the cached harvest, its meta row and the harvest warnings of accounts that were removed in Settings, so their systems and warnings stop showing."""
+    n = 0
+    for aid in account_ids:
+        for tbl in ("harvest_cache_accounts", "harvest_cache_meta", "harvest_warnings"):
+            try:
+                n += db.execute(f"DELETE FROM {tbl} WHERE account_id = ?", (aid,)).rowcount
+            except sqlite3.Error:
+                pass
+    db.commit()
+    return n
+
+
 def _recent_harvest_warnings(db, days=14):
     try:
         cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
@@ -12310,6 +12323,14 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                         "patExpires": _clean_expiry(acct["patExpires"]) if "patExpires" in acct else _clean_expiry(prior.get("patExpires")),
                     })
                 cfg["accounts"] = new_accounts
+                _gone = [i for i in existing_by_id if i not in {a["id"] for a in new_accounts}]
+                if _gone:
+                    _pdb = _init_db()
+                    try:
+                        _purge_account_cache(_pdb, _gone)
+                    finally:
+                        _pdb.close()
+                    print(f"  [CONFIG] Removed account(s) {len(_gone)}: cached data and warnings dropped", flush=True)
                 print(f"  [CONFIG] Accounts updated: {len(new_accounts)} account(s) ({sum(1 for a in new_accounts if a['enabled'])} enabled)", flush=True)
             # Update enrichment scheduler if running
             global _enrichment_scheduler

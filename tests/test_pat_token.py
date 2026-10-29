@@ -50,6 +50,17 @@ class PatTokenTests(unittest.TestCase):
         self.assertLess(S._pat_days_left("2026-11-01", now), 0)
         self.assertIsNone(S._pat_days_left("", now))
 
+    def test_removed_account_cache_is_dropped(self):
+        import sqlite3
+        db = sqlite3.connect(":memory:")
+        tables = ("harvest_cache_accounts", "harvest_cache_meta", "harvest_warnings")
+        for t in tables:
+            db.execute(f"CREATE TABLE {t} (account_id TEXT, x TEXT)")
+            db.execute(f"INSERT INTO {t} VALUES ('gone','1'), ('kept','1')")
+        self.assertEqual(S._purge_account_cache(db, ["gone"]), 3)
+        for t in tables:
+            self.assertEqual(db.execute(f"SELECT account_id FROM {t}").fetchall(), [("kept",)])
+
 
 if __name__ == "__main__":
     unittest.main()
