@@ -312,7 +312,7 @@
     o += '## Findings by issue\n\n';
     Object.values(groups).sort((a, b) => (SEV_RANK[a.sev] ?? 3) - (SEV_RANK[b.sev] ?? 3) || b.items.length - a.items.length).forEach((g, i) => {
       const cmds = [...new Set(g.items.map(x => x.command).filter(Boolean))];
-      o += '**' + (i + 1) + '. [' + (SEV_LABEL[g.sev] || g.sev).toUpperCase() + '] ' + g.title + '**\n\nAffected: ' + plural(g.items.length, UNIT[g.items[0].product] || 'system') + ': ' + g.items.map(x => x.system + (x.detail ? ' (' + x.detail + ')' : '')).slice(0, 12).join('; ') + (g.items.length > 12 ? '; and ' + (g.items.length - 12) + ' more' : '') + '\n\n' + (cmds.length ? 'Check: `' + cmds[0] + '`\n\n' : '');
+      o += '**' + (i + 1) + '. [' + (SEV_LABEL[g.sev] || g.sev).toUpperCase() + '] ' + g.title + '**\n\nAffected: ' + plural(g.items.length, UNIT[g.items[0].product] || 'system') + ': ' + (() => { const sh = g.items.slice(0, 12), same = sh.every(x => x.detail === sh[0].detail); return same && sh[0].detail ? sh.map(x => x.system).join('; ') + ' (' + sh[0].detail + ')' : sh.map(x => x.system + (x.detail ? ' (' + String(x.detail).slice(0, 90) + (String(x.detail).length > 90 ? '...' : '') + ')' : '')).join('; '); })() + (g.items.length > 12 ? '; and ' + (g.items.length - 12) + ' more' : '') + '\n\n' + (cmds.length ? 'Check: `' + cmds[0] + '`\n\n' : '');
     });
     o += '## By ' + T.unit + '\n\n' + tbl([T.sys, 'Customer', 'High', 'Medium', 'Information'], systems.map(s => { const k = counts([s]); return [name(s), s.source.customer, k.high, k.medium, k.info]; }));
     o += pureHosts(systems) + ontapStorage(systems) + ontapSan(systems);

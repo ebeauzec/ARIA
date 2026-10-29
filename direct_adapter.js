@@ -25,7 +25,7 @@
     return (m.findings || []).map((f, i) => ({
       id: 'direct-' + (f.id || i), severity: SEV[String(f.severity || 'info').toLowerCase()] || 'low', category: category(f),
       description: String(f.title || f.id || 'Finding').replace(/\s+/g, ' ') + (f.detail ? ': ' + String(f.detail).replace(/\s+/g, ' ') : ''),
-      recommendation: f.command ? 'Check on the system with: ' + f.command : 'Review on the system; the finding comes from what the system reports.',
+      recommendation: f.command ? 'Check on the system with: ' + f.command : 'Review on the system.',
       riskDetail: f.detail || '', firstSeen: (entry.collected_at || '').slice(0, 10), lastSeen: (entry.collected_at || '').slice(0, 10)
     }));
   }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.497 (2026-10-29)
+
+### Fixed
+- Wording and heading clean-up across the Word documents: consistent spelling, Title Case headings, tidier lists, counts and dates.
+- Repeated and cut-off text in generated documents is repaired; long lists in the direct-system report are shorter.
+- New text check for generated documents (tools/dev/textlint.py).
+
 ## 5.6.496 (2026-10-29)
 
 ### Added

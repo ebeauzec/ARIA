@@ -34,7 +34,7 @@ def port_open():
         return False
 
 
-def start_server(wait=40):
+def start_server(wait=150):
     """Start server.py on 8091 (auth off). Returns the PID, or the PID of the one already started by these helpers."""
     os.makedirs(OUT, exist_ok=True)
     if port_open():

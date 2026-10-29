@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.496";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.497";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.497",
+    date: "2026-10-29",
+    title: "Document wording clean-up",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Wording and heading clean-up across the Word documents: consistent spelling, Title Case headings, tidier lists, counts and dates.",
+          "Repeated and cut-off text in generated documents is repaired; long lists in the direct-system report are shorter.",
+          "New text check for generated documents (tools/dev/textlint.py).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.496",
     date: "2026-10-29",
@@ -17900,7 +17917,7 @@ function _cveSectionText(done, kind) {
       const _has = new RegExp(_cveId(r).replace(/[-]/g, '[-]'), 'i').test(r.description || ''), _tag = `[${String(r.severity || '').toUpperCase()}] [${e.itil}] `;
       let _d = String(r.description || '').replace(/\s+/g, ' ').trim(), _t = _d.replace(/\s*\((?:CVSS|Score)[^)]*\)\s*$/i, '').replace(/\s*\(ONTAP embedded\)\s*$/i, '');
       const _room = Math.max(30, 84 - _tag.length - (_has ? 0 : _cveId(r).length + 2));
-      if (_t.length > _room) _t = _t.slice(0, _room - 1).replace(/\s+\S*$/, '');
+      if (_t.length > _room) { const _cut = _t.slice(0, _room), _k = Math.max(_cut.lastIndexOf(': '), _cut.lastIndexOf('; '), _cut.lastIndexOf(', ')); _t = _k >= 24 ? _cut.slice(0, _k) : _cut.slice(0, _room - 1).replace(/\s+\S*$/, '') + '\u2026'; }
       L.push(rule, `${_tag}${_has ? '' : _cveId(r) + ': '}${_t}`, rule);
       if (_t !== _d) L.push(`  Issue:        ${_d}`);
     }
@@ -31961,7 +31978,7 @@ function compileQBRPack(targetSystems, allRisks, allUpgrades, expiringContracts,
         const numTxt = isReal ? `${failCount}` : `~${failCount} (est.)`;
         let clean = (r.recommendation || '').replace(/\d+\s+of\s+your\s+systems/gi, `${numTxt} of your ${total} selected systems`);
         if (total > 0) {
-          clean = clean.replace(/(\d+)%\s+of\b/gi, () => `${numTxt} of ${total}`);
+          clean = clean.replace(/(\d+)%\s+of\s+the\s+installed\s+base\b/gi, () => `${numTxt} of ${total} systems`).replace(/(\d+)%\s+of\b/gi, () => `${numTxt} of ${total}`);   // "76% of the installed base running ..." -> "8 of 15 systems running ..."
         }
         const acctTag = qbrMultiAcct && r.accountId ? ` [${qbrAcctLabels[r.accountId] || r.accountId}]` : '';
         return `    • [Score ${scoreLabel}]${acctTag} ${_truncate(clean)}`;
@@ -35074,7 +35091,7 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
     o += `### Interop Compatibility Warnings\n\nDetected ecosystem integrations in this fleet (VMware vCenter and/or SAN/cluster switches) were cross-referenced against the NetApp Interoperability Matrix (IMT) independently of the cluster-level upgrade prerequisites above. The ${_dfPlural(_interopFindings.length, 'finding')} below ${_interopFindings.length === 1 ? 'is' : 'are'} not covered by the Upgrade Sequence table and should be checked before finalizing any target version.\n\n`;
     o += `| Integration | Finding | Recommendation |\n|---|---|---|\n`;
     _interopFindings.forEach(f => {
-      const rec = f.imtUrl ? `${f.recommendation} ([IMT](${f.imtUrl}))` : f.recommendation;
+      const rec = f.imtUrl ? `${f.recommendation} (${f.imtUrl})` : f.recommendation;
       o += `| ${f.integration} | ${f.message.replace(/\|/g, '/')} | ${rec.replace(/\|/g, '/')} |\n`;
     });
     o += '\n';
@@ -42277,7 +42294,7 @@ function compileExecutiveSummaryMd(systems, scopeTitle) {
   o += `## 4. Risk and security\n\n` + _wdTable(['Critical', 'High', 'Medium', 'Low', 'Best practice'], [[sev.critical || 0, sev.high || 0, sev.medium || 0, sev.low || 0, sev.best_practice || 0]]);
   o += `Counted once per cluster, grid or array. ${cves.length ? `Security advisories apply to this estate: ${cves.filter(c => c.sev === 'critical').length} critical, ${cves.filter(c => c.sev === 'high').length} high, ${cves.filter(c => c.sev !== 'critical' && c.sev !== 'high').length} other (${cves.length} in all).` : 'No security advisory applies to the systems in scope.'}${kev ? ` ${kev.rows.length ? `${kev.rows.length} CVE${kev.rows.length !== 1 ? 's' : ''} on CISA's known-exploited list ${kev.rows.length !== 1 ? 'apply' : 'applies'} (${kev.rows.slice(0, 5).map(r => r.id).join(', ')}).` : "None of CISA's known-exploited CVEs applies on the evidence Active IQ and NetApp's advisories give."}` : ''}\n\n`;
   o += _dfOutlookMd(systems, '**Before and after the recommended upgrades.**').replace(/^\n\*\*Before and after the recommended upgrades\.\*\*\n\n/, '\n**Before and after the recommended upgrades.** ');
-  if (rank.length) o += `**Where the risk is concentrated** (worst first${rank.length > 8 ? `; the first 8 of ${rank.length}, every one is in the Prioritized Technical Risks section` : ''}):\n\n` + _wdTable(['System', 'Customer', 'Critical', 'High', 'Critical/high CVEs', 'Open cases', 'Health'], rank.slice(0, 8).map(r => [r.systemName + (r.nodeCount > 1 ? ` (${r.nodeCount} nodes)` : ''), r.customerName, r.critRisks, r.highRisks, `${r.critCves}/${r.highCves}`, r.openCases, r.aiqHealthScore == null ? 'n/r' : r.aiqHealthScore]));
+  if (rank.length) o += `**Where the risk is concentrated** (worst first${rank.length > 8 ? `; the first 8 of ${rank.length}, every one is in the Prioritized Technical Risks section` : ''}):\n\n` + _wdTable(['System', 'Customer', 'Critical', 'High', 'Critical/high CVEs', 'Open cases', 'Health'], rank.slice(0, 8).map(r => [r.systemName + (r.nodeCount > 1 ? ` (${r.nodeCount} nodes)` : ''), r.customerName, r.critRisks, r.highRisks, `${r.critCves}/${r.highCves}`, r.openCases, r.aiqHealthScore == null ? 'Not reported' : r.aiqHealthScore]));
   // 5. support and lifecycle
   o += `## 5. Support, contracts and lifecycle\n\n`;
   o += _wdTable(['Open support cases', 'Contracts active', 'Expiring within 90 days', 'Lapsed', 'Not reporting AutoSupport'], [[inp.openCases.length, ct.active.length, ct.expiring90.length, ct.expired.length, asupBad.length]]);
@@ -43447,9 +43464,15 @@ function _dxSplitTop(s) { const items = []; let depth = 0, cur = ''; for (const 
 function _dxHeadline(t) {
   t = String(t || '');
   if (t.length <= 85) return { head: t, rest: '' };
-  const m = t.slice(0, 130).match(/^(.{28,85}?)(?:\s+[\u2014\u2013-]\s+|:\s+|;\s+|\.\s+|,\s+)/);
-  if (m) return { head: m[1].replace(/[\s,;:.]+$/, ''), rest: t };
-  return { head: t.slice(0, 82).replace(/\s+\S*$/, '') + '\u2026', rest: t };
+  let depth = 0;   // the first clause break that is not inside a bracket (a title is never cut inside "(9.13.1 or later; ...)")
+  for (let i = 0; i < Math.min(t.length, 130); i++) {
+    const ch = t[i];
+    if (ch === '(') depth++; else if (ch === ')') depth = Math.max(0, depth - 1);
+    else if (depth === 0 && i >= 28 && i <= 85 && /^(?:\s+[\u2014\u2013-]\s+|:\s+|;\s+|\.\s+|,\s+)/.test(t.slice(i))) return { head: t.slice(0, i).replace(/[\s,;:.]+$/, ''), rest: t };
+  }
+  let head = t.slice(0, 82).replace(/\s+\S*$/, '');
+  if (head.split('(').length > head.split(')').length) head = head.replace(/\s*\([^()]*$/, '');
+  return { head: head + '\u2026', rest: t };
 }
 function _dxSplitTitle(title) {
   const t = String(title).replace(/^FIX:\s*/i, '').trim();
@@ -43923,6 +43946,31 @@ function _dxReorderSections(blocks, heads) {
 // Chapter numbers of a document that numbers its chapters: one sequence over every chapter (a banner section such as the configuration review, or a
 // block added later as "3a", counts like the others), and no number on the headings below them. Decisions needed, Document control and a "Part" banner
 // stay unnumbered. A document with no numbered chapters (runbooks, tickets, templates) is left as it is.
+// Headings are Title Case in every document (the executive summary alone used sentence case): small words stay lower case, a word with capitals, digits,
+// hyphens or dots (ONTAP, 9.16.1, a system name) is never touched, and what stands in brackets is left as written except a "(better / unchanged / worse)" list.
+const _DX_TC_SMALL = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'nor', 'of', 'on', 'or', 'per', 'the', 'to', 'via', 'vs', 'with', 'from', 'into', 'than']);
+function _dxHeadCase(t) {
+  t = String(t == null ? '' : t);
+  if (!t || /^\s*\d+\.\s+\[|^\s*\[/.test(t)) return t;
+  const m = t.match(/^(\s*\d+\.\s+)?([\s\S]*)$/), lead = m[1] || '', body = m[2];
+  const parts = body.split(/(\([^)]*\))/);
+  const firstReal = parts.findIndex(p => p && p[0] !== '(');
+  let lastReal = -1; parts.forEach((p, i) => { if (p && p[0] !== '(') lastReal = i; });
+  const out = parts.map((seg, si) => {
+    if (!seg) return seg;
+    if (seg[0] === '(') return /^\([a-z]+(?: \/ [a-z]+)+\)$/.test(seg) ? seg.replace(/[a-z]+/g, w => w[0].toUpperCase() + w.slice(1)) : seg;
+    const bits = seg.split(/(\s+)/), wordIdx = bits.map((b, i) => (/\S/.test(b) ? i : -1)).filter(i => i >= 0);
+    return bits.map((b, i) => {
+      const m2 = b.match(/^([a-z]+)([,:;]?)$/); if (!m2) return b;
+      const k = wordIdx.indexOf(i), first = (si === firstReal && k === 0), last = (si === lastReal && k === wordIdx.length - 1);
+      const prev = k > 0 ? bits[wordIdx[k - 1]] : '', afterBreak = /[:\u2014\u2013-]$/.test(prev) || prev === '\u2014' || prev === '-';
+      if (!first && !last && !afterBreak && _DX_TC_SMALL.has(m2[1])) return b;
+      return m2[1][0].toUpperCase() + m2[1].slice(1) + m2[2];
+    }).join('');
+  }).join('');
+  return lead + out;
+}
+function _dxHeadCaseHeadings(B) { B.forEach(b => { if (b.t === 'h' && !b.item && typeof b.text === 'string') b.text = _dxHeadCase(b.text); }); }
 function _dxNumberChapters(B) {
   const h1 = B.filter(b => b.t === 'h' && b.lvl === 1 && !b.item);
   if (h1.filter(b => /^\s*\d+[a-z]?\.\s/i.test(String(b.text))).length < 3) return;
@@ -44402,6 +44450,7 @@ function _dxRender(doc) {
     if (i >= 0) { let j = i + 1; while (j < B.length && B[j].t === 'table') j++; const part = B.slice(i + 1, j);
       if (part.length) { x += _dxP('SubLabel', _dxRun('Document control')); part.forEach(t => { x += _docxTable(t.rows, t); }); B.splice(i, j - i); } } }
   _dxSplitLongHeadings(B);
+  _dxHeadCaseHeadings(B);
   _dxNumberChapters(B);
   // Table of contents arranged by subject: topic groups in a fixed order, each listing its sections in document order as links to bookmarks on the
   // headings, with a page-number field (Word fills it in when it updates fields). It is a list, not a Word TOC field, because updating a TOC field
@@ -44883,12 +44932,55 @@ const _DF_DETOOL = [
   [/the Success Plans tab/g, 'Active IQ Success Plans'],
 ];
 function _dfDetool(t) { _DF_DETOOL.forEach(([re, to]) => { t = t.replace(re, to); }); return t; }
+// Final wording pass over every generated document (_dfUnbrand): one spelling (American English, as NetApp's own pages and commands use), product names
+// written the way NetApp writes them, a sentence that starts with a rewritten name starts with a capital, and a title that was cut inside a bracket
+// loses the open bracket. Mechanical and safe on any line; commands, addresses and system names are not touched by these rules.
+const _DF_US_WORDS = [[/\b(licen)c(e[sd]?)\b/gi, '$1s$2'], [/\b(cent)re(s?)\b/gi, '$1er$2'], [/\b(behaviour|colour|favour|honour|labour)(s?)\b/gi, m => m.replace(/(o)u(r)/i, '$1$2')],
+  [/\b(catalog)ue(s?)\b/gi, '$1$2'], [/\b(analy)s(e|ed|ing)\b/gi, (m, a, b) => a + (m[a.length] === 'S' ? 'Z' : 'z') + b], [/\bwhilst\b/gi, m => m[0] === 'W' ? 'While' : 'while'],
+  [/\bamongst\b/gi, m => m[0] === 'A' ? 'Among' : 'among'],
+  [/\b(optim|priorit|organ|summar|standard|minim|maxim|util|recogn|author|custom|normal|synchron|central|visual|categor|special|character|emphas|capital|final|real|general|mobil|virtual|initial|memor|apolog|local|digit|sanit)(is)(e|es|ed|ing|ation|ations|er|ers)\b/gi, (m, a, b, c) => a + (b === 'IS' ? 'IZ' : b[0] === 'I' ? 'Iz' : 'iz') + c]];
+const _DF_NAME_FIX = [[/\bOntap\b/g, 'ONTAP'], [/\bNetapp\b/g, 'NetApp'], [/\bbest Practices?\b/g, m => 'best ' + m.slice(5).toLowerCase()], [/\bLicense FIle\b/g, 'License File'],
+  [/\bStorageGrid\b/g, 'StorageGRID'], [/\bSnapmirror\b(?! show)/g, 'SnapMirror'], [/\bMetrocluster\b/g, 'MetroCluster'], [/\bSantricity\b/g, 'SANtricity']];
+function _dfFixCutBrackets(line) {
+  if (line.indexOf('(') < 0 || (line.match(/\(/g) || []).length <= (line.match(/\)/g) || []).length) return line;
+  return line.replace(/\s*\((?![^()]*\))[^()|]*?\u2026?(?=(?:\s{2,}[A-Z][A-Z\/ -]*)?\s*(?:\||$))/, '');
+}
+// a label that explains itself is written out the first time in a document and as the bare label after that
+const _DF_LABEL_ONCE = [/^(\*\*)?(General guidance) \(not specific to these systems; verify before applying\)(\*\*)?$/, /^(\*\*)?(Finding) \(detected on the systems above\)(\*\*)?$/];
+function _dfLabelsOnce(t) {
+  const seen = new Set();
+  return t.split('\n').map(l => { const s = l.trim(); for (let i = 0; i < _DF_LABEL_ONCE.length; i++) { const m = _DF_LABEL_ONCE[i].exec(s); if (m) { if (seen.has(i)) return l.replace(/ \([^)]*\)/, ''); seen.add(i); } } return l; }).join('\n');
+}
+function _dfPolish(text) {
+  let t = _dfLabelsOnce(String(text));
+  t = t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1 ($2)');   // a Markdown link that reached a Word table cell is written out
+  _DF_US_WORDS.forEach(([re, to]) => { t = t.replace(re, to); });
+  _DF_NAME_FIX.forEach(([re, to]) => { t = t.replace(re, to); });
+  t = t.replace(/(^|[.!?:]\s+|\n[ \t]*(?:[-*]\s+)?|\|\s*)this analysis\b/g, (m, p) => p + 'This analysis');
+  t = t.replace(/(\S)\.\s\.(?=\s|$)/g, '$1.');
+  t = t.replace(/\b(CVE-\d{4}-\d{4,})\s+[\u2014-]\s+\1\b/g, '$1');   // "CVE-2026-1 \u2014 CVE-2026-1 Title": the id once
+  t = t.replace(/\b(\d[\d,]*)\s+((?:[A-Za-z][A-Za-z-]*\s+){0,2}[A-Za-z][A-Za-z\/-]*?)\((?:e)?s\)(?:\s+(are|were|have|expire|need|exceed|do)\b)?/g, (m, n, w, v) => {   // "1 alert(s)" -> "1 alert", "3 alert(s)" -> "3 alerts"
+    const one = n === '1', es = /\(es\)/.test(m);
+    const sing = { are: 'is', were: 'was', have: 'has', expire: 'expires', need: 'needs', exceed: 'exceeds', do: 'does' };
+    return n + ' ' + w + (one ? '' : es ? 'es' : 's') + (v ? ' ' + (one ? sing[v] : v) : '');
+  });
+  t = t.replace(/\b([a-z]{3,})\(s\)/g, '$1s');   // "the finding(s)" -> "the findings"
+  t = t.replace(/\b(and \d+ more)\s+\d+ more\b/g, '$1');   // two layers each added a "more" tail: keep the first
+  t = t.replace(/\bRpo\b/g, 'RPO');
+  t = t.replace(/^(\s*(?:\|\s*)?Service: )(.*)$/gm, (m, a, b) => a + b.replace(/,(?=[A-Za-z0-9])/g, ', '));   // contract service names arrive as "Advisor,HW Support"
+  t = t.replace(/(^|, )([^,;|\n]{3,60}? \([^)\n]{1,30}\)), \2(?=,|\.|;|$)/gm, '$1$2');   // "X (45d runway), X (45d runway)" -> one
+  t = t.split('\n').map(l => (/\S {2,}\S/.test(l) || /^\s{4}/.test(l)) ? l : l.replace(/(?<![\w\/=#-])(20\d\d)-(\d\d)-(\d\d)(?![\w-])/g, (m, y, mo, d) => {   // ISO dates in prose and table cells: day, month, year
+    const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    if (+mo < 1 || +mo > 12 || +d < 1 || +d > 31) return m;
+    return +d + ' ' + (l.trimStart()[0] === '|' ? names[+mo - 1].slice(0, 3) : names[+mo - 1]) + ' ' + y;
+  })).join('\n');
+  return t.split('\n').map(_dfFixCutBrackets).join('\n');
+}
 function _dfUnbrand(text) {
   if (typeof text !== 'string') return text;
   let t = _dfDetool(_dfMarketingNames(_dfDedupeNotes(_dfTidyLists(_dfCompliance(text))))).replace(/\bARIA\b/g, 'AutoTAM');   // text saved before the rename still says ARIA
-  if (!/AutoTAM|AIQ Advisor|\b(?:this|the) tool\b/.test(t)) return t;
-  _DF_UNBRAND.forEach(([re, to]) => { t = t.replace(re, to); });
-  return t;
+  if (/AutoTAM|AIQ Advisor|\b(?:this|the) tool\b/.test(t)) _DF_UNBRAND.forEach(([re, to]) => { t = t.replace(re, to); });
+  return _dfPolish(t);
 }
 // one basis line under the title of every document
 function _dfAddBasis(text) {
