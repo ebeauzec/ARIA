@@ -1,8 +1,8 @@
 {
-  "version": "5.6.499",
+  "version": "5.6.500",
   "major": 5,
   "minor": 6,
-  "patch": 499,
+  "patch": 500,
   "date": "2026-10-29",
-  "notes": "Two new procedures"
+  "notes": "Procedure drafter in the weekly upkeep"
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.500 (2026-10-29)
+
+### Added
+- The weekly upkeep now drafts a procedure by itself when a finding links an ONTAP event page with a corrective action; the draft is approved only if every command in it is in NetApp's command reference.
+
 ## 5.6.499 (2026-10-29)
 
 ### Added

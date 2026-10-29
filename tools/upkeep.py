@@ -96,7 +96,7 @@ def _queue_removed(base_dir, removed, used):
 
 
 def run(base_dir, cfg=None, fetch=None, log=print, steps=None, busy=None, force_links=False, now=None):
-    """One run. `steps` can replace any step (tests): {'sweep', 'promote', 'verify', 'links'} -> callable returning a sentence."""
+    """One run. `steps` can replace any step (tests): {'sweep', 'draft', 'promote', 'verify', 'links'} -> callable returning a sentence."""
     now = now or _now()
     p = os.path.join(base_dir, 'data', STATUS_NAME)
     old = _load(p)
@@ -120,6 +120,11 @@ def run(base_dir, cfg=None, fetch=None, log=print, steps=None, busy=None, force_
         import library_updater as lu
         rep = lu.run_update(base_dir, cfg or {}, fetch=fetch or lu.http_get, budget=1000, log=lambda *_a, **_k: None, library_manager=lm)
         return f"{rep['checked']} page(s) read of {rep['sources']}, {rep['changedPages']} changed, {rep['openItems']} open item(s), {len(rep.get('unreachable') or [])} unreachable"
+
+    def draft():
+        import playbook_drafter as pd
+        r = pd.run(base_dir, fetch=fetch, log=lambda *_a, **_k: None)
+        return ('drafted: ' + ', '.join(r['drafted']) if r['drafted'] else 'nothing to draft') + (f"; {len(r['left'])} need a person" if r['left'] else '')
 
     def promote():
         import playbook_verify as pv
@@ -152,6 +157,7 @@ def run(base_dir, cfg=None, fetch=None, log=print, steps=None, busy=None, force_
         return f'{len(removed)} address(es) no longer published' + (f' (still used in {", ".join(used)})' if removed and used else '')
 
     step('full sweep of the reference sources', 'sweep', sweep)
+    step('draft procedures from the NetApp pages the findings link', 'draft', draft)
     step('approve the drafts that pass the checks', 'promote', promote)
     step('verify procedures against NetApp\'s documentation', 'verify', verify)
     step('verified links still published (weekly)', 'links', links)

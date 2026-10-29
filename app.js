@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.499";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.500";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.500",
+    date: "2026-10-29",
+    title: "Procedure drafter",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The weekly upkeep now drafts a procedure by itself when a finding links an ONTAP event page with a corrective action; the draft is approved only if every command in it is in NetApp's command reference.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.499",
     date: "2026-10-29",
