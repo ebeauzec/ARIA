@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.494";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.495";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.495",
+    date: "2026-10-29",
+    title: "Refresh full scan",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Refresh pressed while a harvest is already running now queues one more full scan right after it, so watchlists and systems added meanwhile are caught",
+          "An account limited to chosen watchlists now reports watchlists that exist in Active IQ but are not in its list",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.494",
     date: "2026-10-29",

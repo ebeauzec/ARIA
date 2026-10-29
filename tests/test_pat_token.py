@@ -61,6 +61,18 @@ class PatTokenTests(unittest.TestCase):
         for t in tables:
             self.assertEqual(db.execute(f"SELECT account_id FROM {t}").fetchall(), [("kept",)])
 
+    def test_refresh_during_a_harvest_is_queued(self):
+        import sqlite3
+        db = sqlite3.connect(":memory:")
+        db.execute("CREATE TABLE harvest_cache (id INTEGER PRIMARY KEY, harvested_at TEXT, duration_ms INT, system_count INT, cluster_count INT, risk_count INT, case_count INT)")
+        try:
+            S._resync_pending = False
+            self.assertFalse(S._get_sync_meta(db)["isSyncing"])
+            S._request_resync()
+            self.assertTrue(S._get_sync_meta(db)["isSyncing"])
+        finally:
+            S._resync_pending = False
+
 
 if __name__ == "__main__":
     unittest.main()

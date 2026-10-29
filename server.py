@@ -213,6 +213,12 @@ def _rest(name, token=None, **params):
 # Global sync state
 _sync_lock = threading.Lock()
 _is_syncing = False
+_resync_pending = False   # a Refresh arrived while a harvest was running: run one more full harvest straight after it, so watchlists and systems added meanwhile are caught
+
+
+def _request_resync():
+    global _resync_pending
+    _resync_pending = True
 _last_sync_error = None
 _harvest_progress = {}   # what the running harvest is doing (account, phase), reported by /api/sync-status so a long first harvest is not a silent wait
 _current_token = None  # Last-used access token for debug probes
@@ -996,7 +1002,7 @@ def _get_sync_meta(db):
             "clusterCount": 0,
             "riskCount": 0,
             "caseCount": 0,
-            "isSyncing": _is_syncing,
+            "isSyncing": _is_syncing or _resync_pending,
             "lastError": _last_sync_error,
         }
     return {
@@ -1006,7 +1012,7 @@ def _get_sync_meta(db):
         "clusterCount": row[3],
         "riskCount": row[4],
         "caseCount": row[5],
-        "isSyncing": _is_syncing,
+        "isSyncing": _is_syncing or _resync_pending,
         "lastError": _last_sync_error,
     }
 
@@ -3008,6 +3014,10 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         # If blocked by privilege OR returned 0 systems (outside corp network the API
         # returns success+empty instead of a privilege error), retry with auto-discovered watchlists.
         # Also retry if configured watchlist_ids produced 0 (they may be stale/invalid).
+        if watchlist_ids and _early_watchlists:   # an account limited to chosen watchlists keeps its scope, but a watchlist added in Active IQ is reported
+                _unlisted = [w for w in _early_watchlists if w not in set(watchlist_ids)]
+                if _unlisted:
+                    _harvest_notes.append(f"{len(_unlisted)} watchlist(s) exist in Active IQ that this account's configured watchlist list does not include; their systems are not harvested (clear the watchlist field in Settings to include everything)")
         if (blocked or len(all_systems) == 0) and _early_watchlists:
             already_tried = set(watchlist_ids or [])
             new_wls = [w for w in _early_watchlists if w not in already_tried]
@@ -5842,6 +5852,14 @@ def _background_sync():
         accounts = _get_accounts()
         print(f"  [BACKGROUND] Starting background re-sync{scope_msg} across {len(accounts)} account(s)...", flush=True)
         _sync_all_accounts(extra_watchlist_ids=wl_ids)
+        global _resync_pending
+        _again = 0
+        while _resync_pending and _again < 2:   # a Refresh was pressed during this run: scan again so nothing added meanwhile is missed
+            _resync_pending = False
+            _again += 1
+            print("  [BACKGROUND] A refresh was requested during the run: scanning Active IQ again...", flush=True)
+            _sync_all_accounts(extra_watchlist_ids=wl_ids)
+        _resync_pending = False
         print("  [BACKGROUND] Background re-sync complete.", flush=True)
         # Trigger enrichment scan after harvest — both groups. The fast group
         # (CVE/KEV/PSIRT/EPSS + OS version catalog) already ran on every
@@ -10678,7 +10696,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     t.start()
                     print("  [HARVEST] Background harvest thread started", flush=True)
                 else:
-                    print("  [HARVEST] Sync already in progress -- skipping new thread", flush=True)
+                    _request_resync()
+                    print("  [HARVEST] Sync already in progress -- a full scan will run again straight after it", flush=True)
                 # Return 202 immediately; client polls /api/sync-status for progress
                 self.send_response(202)
                 self.send_header("Content-Type", "application/json")

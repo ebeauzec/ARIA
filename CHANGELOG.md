@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.495 (2026-10-29)
+
+### Added
+- Refresh pressed while a harvest is already running now queues one more full scan right after it, so watchlists and systems added meanwhile are caught
+- An account limited to chosen watchlists now reports watchlists that exist in Active IQ but are not in its list
+
 ## 5.6.494 (2026-10-29)
 
 ### Added
