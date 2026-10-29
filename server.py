@@ -173,6 +173,25 @@ def _pat_raw(t):
     return str(t)[len(PAT_PREFIX):] if _is_pat(t) else t
 
 
+def _clean_expiry(v):
+    """The expiry date the owner typed for a personal access token (YYYY-MM-DD), or "" when it is blank or not a date."""
+    v = str(v or "").strip()[:10]
+    try:
+        datetime.strptime(v, "%Y-%m-%d")
+        return v
+    except ValueError:
+        return ""
+
+
+def _pat_days_left(expires, now=None):
+    """Whole days until the typed expiry date (negative once past), or None when there is no date."""
+    v = _clean_expiry(expires)
+    if not v:
+        return None
+    end = datetime.strptime(v, "%Y-%m-%d").replace(tzinfo=timezone.utc) + timedelta(days=1)
+    return (end - (now or datetime.now(timezone.utc))).days
+
+
 def _rest(name, token=None, **params):
     """Call a REST endpoint defined under "rest" in api_queries.json. Returns (status, raw bytes)."""
     if name == "access_token" and _is_pat(params.get("refresh_token")):
@@ -1291,7 +1310,11 @@ def _doctor_run(test_tokens=False):
                         add("token", "ok" if _dl > 14 else "warn", f"Personal access token, account '{a_.get('label')}'", f"Active IQ accepted the token; the earliest active token expires in {_dl} days.",
                             "" if _dl > 14 else "Create a new personal access token in Active IQ (API Services > Generate Token) and paste it in Settings > Connection as pat:<token> before it expires.")
                     else:
-                        add("token", "ok" if _st == 200 else "fail", f"Personal access token, account '{a_.get('label')}'", "Active IQ answered, but did not list the token's expiry." if _st == 200 else f"Active IQ answered HTTP {_st}.", "")
+                        _dl = _pat_days_left(a_.get("patExpires"))
+                        if _st == 200 and _dl is not None:
+                            add("token", "ok" if _dl > 14 else "warn", f"Personal access token, account '{a_.get('label')}'", f"Active IQ did not list the token's expiry; the date saved in Settings is in {_dl} days.", "" if _dl > 14 else "Create a new personal access token in Active IQ and paste it in Settings > Connection as pat:<token> before it expires.")
+                        else:
+                            add("token", "ok" if _st == 200 else "fail", f"Personal access token, account '{a_.get('label')}'", "Active IQ answered, but did not list the token's expiry." if _st == 200 else f"Active IQ answered HTTP {_st}.", "")
                 except Exception as e:
                     add("token", "warn", f"Personal access token, account '{a_.get('label')}'", f"The expiry could not be read: {str(e)[:120]}", "")
             elif status == 200:
@@ -12152,6 +12175,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 "watchlistIds": cfg.get("watchlistIds") or cfg.get("watchlistId") or cfg.get("watchlist_id") or "",
                 "watchlistName": cfg.get("watchlistName", ""),
                 "hasToken": bool(cfg.get("refreshToken") or cfg.get("refresh_token")),
+                "isPat": _is_pat(cfg.get("refreshToken")),
+                "patExpires": _clean_expiry(cfg.get("patExpires")),
                 "enrichEnabled": cfg.get("enrichEnabled", True),
                 "enrichIntervalHours": cfg.get("enrichIntervalHours", 12),
                 "autoHarvestEnabled": cfg.get("autoHarvestEnabled", True),
@@ -12181,6 +12206,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                         "watchlistId": a.get("watchlistId", ""),
                         "enabled": a.get("enabled", True),
                         "hasToken": bool(a.get("refreshToken") or a.get("refresh_token")),
+                        "isPat": _is_pat(a.get("refreshToken")),
+                        "patExpires": _clean_expiry(a.get("patExpires")),
                     }
                     for a in (cfg.get("accounts") or [])
                 ],
@@ -12220,6 +12247,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             if "refreshToken" in body and body["refreshToken"].strip():
                 cfg["refreshToken"] = body["refreshToken"].strip()
                 print(f"  [CONFIG] Refresh token updated ({len(cfg['refreshToken'])} chars)", flush=True)
+            if "patExpires" in body:
+                cfg["patExpires"] = _clean_expiry(body["patExpires"])
             if "tamName" in body:
                 cfg["tamName"] = body["tamName"] or ""
             if "tamEmail" in body:
@@ -12278,6 +12307,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                         "refreshToken": token,
                         "watchlistId": (acct.get("watchlistId") or "").strip(),
                         "enabled": acct.get("enabled", True),
+                        "patExpires": _clean_expiry(acct["patExpires"]) if "patExpires" in acct else _clean_expiry(prior.get("patExpires")),
                     })
                 cfg["accounts"] = new_accounts
                 print(f"  [CONFIG] Accounts updated: {len(new_accounts)} account(s) ({sum(1 for a in new_accounts if a['enabled'])} enabled)", flush=True)

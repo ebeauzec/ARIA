@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.492";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.493";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.493",
+    date: "2026-10-29",
+    title: "Token expiry",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Settings: expiry date field for a token, with a warning two weeks before it ends",
+          "Connection check uses the saved date when the token list is not available",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.492",
     date: "2026-10-29",
@@ -45856,6 +45872,31 @@ function showDiagnosticsModal(results) {
 // itself; a blank token field on save means "keep the existing one".
 state._accountsUI = state._accountsUI || [];
 
+// Personal access token expiry (pat:<token>): the owner types the date Active IQ showed; the server keeps it and the chip counts the days.
+function _patExpiryNote(iso) {
+  if (!iso) return { text: '', color: 'var(--text-muted)' };
+  const days = Math.floor((new Date(iso + 'T23:59:59Z').getTime() - Date.now()) / 86400000);
+  if (days < 0) return { text: 'Expired ' + (-days) + ' day(s) ago. Create a new token in Active IQ (API Services > Generate Token) and paste it as pat:<token>.', color: '#f87171' };
+  if (days <= 14) return { text: 'Expires in ' + days + ' day(s). Create a new token in Active IQ and paste it as pat:<token>.', color: '#f59e0b' };
+  return { text: 'Expires in ' + days + ' days.', color: '#34d399' };
+}
+function _patExpiryShow(cfg) {
+  const g = document.getElementById('settingsPatExpiresGroup'), inp = document.getElementById('settingsPatExpires'), note = document.getElementById('settingsPatExpiresNote');
+  if (!g || !inp || !note) return;
+  inp.value = cfg.patExpires || '';
+  if (cfg.isPat || cfg.patExpires) {
+    const n = _patExpiryNote(cfg.patExpires);
+    if (n.text) { note.textContent = n.text; note.style.color = n.color; }
+  }
+}
+async function savePatExpires(v) {
+  try {
+    await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ patExpires: v || '' }) });
+    const note = document.getElementById('settingsPatExpiresNote'), n = _patExpiryNote(v);
+    if (note && n.text) { note.textContent = n.text; note.style.color = n.color; }
+  } catch (e) { console.warn('[PAT] expiry not saved', e); }
+}
+
 async function loadAccountsUI() {
   if (!state.isRunningViaProxy) {
     const c = document.getElementById("accountsListContainer");
@@ -45898,6 +45939,11 @@ function renderAccountsRows() {
       <div style="flex:1; min-width:200px;">
         <div class="form-helper" style="margin:0 0 3px;">Refresh Token ${acct.hasToken ? '<span style="color:var(--hx-34d399);">(saved — leave blank to keep)</span>' : '<span style="color:var(--hx-f59e0b);">(required)</span>'}</div>
         <input type="password" class="form-input" style="font-size:0.78rem; padding:6px 8px; font-family:var(--font-mono);" placeholder="${acct.hasToken ? '•••••••• (unchanged)' : 'Paste refresh token...'}" oninput="state._accountsUI[${i}]._tokenInput = this.value">
+      </div>
+      <div style="min-width:150px;">
+        <div class="form-helper" style="margin:0 0 3px;">Token expires (personal access token)</div>
+        <input type="date" class="form-input" style="font-size:0.78rem; padding:6px 8px;" value="${acct.patExpires || ''}" onchange="state._accountsUI[${i}].patExpires = this.value">
+        ${(() => { const n = (acct.isPat || acct.patExpires) ? _patExpiryNote(acct.patExpires) : { text: '' }; return n.text ? `<div class="form-helper" style="margin:3px 0 0; color:${n.color};">${n.text}</div>` : ''; })()}
       </div>
       <div style="flex:1; min-width:180px;">
         <div class="form-helper" style="margin:0 0 3px;">Watchlist ID(s) (optional)</div>
@@ -45962,6 +46008,7 @@ async function saveAccountsUI() {
       refreshToken: a._tokenInput || "",
       watchlistId: (a._watchlistIds || []).map(w => (w || '').trim()).filter(Boolean).join(','),
       enabled: a.enabled !== false,
+      patExpires: a.patExpires || '',
     }));
   try {
     if (statusEl) { statusEl.textContent = "Saving…"; statusEl.style.color = "var(--text-secondary)"; }
@@ -53169,6 +53216,7 @@ function _secretMark(f, state, msg) {
   }
 }
 function _secretsShow(cfg) {
+  _patExpiryShow(cfg);
   _SECRET_FIELDS.forEach(f => {
     const input = document.getElementById(f.id); if (!input) return;
     if (cfg[f.has]) _secretMark(f, 'saved', f.key === 'refreshToken' && !input.value ? 'A refresh token is saved on the server. Leave this empty to keep it.' : undefined);

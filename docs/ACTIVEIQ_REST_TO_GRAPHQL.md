@@ -67,7 +67,7 @@ Nothing stops today. Per NetApp's rule, an endpoint stops working no earlier tha
 
 **Step 1, watchlists.** Cannot move to GraphQL today (section 1a). Make the harvest independent of the call instead: configured watchlist ids, or the whole account for accounts with unfiltered access, already work when it fails.
 
-**Step 2, personal access token mode.** Done in 5.6.492 as a prefix convention (`pat:<token>` in the token field) with an expiry check. Still to do if wanted: a Settings field and a banner for the expiry, and optionally letting AutoTAM mint the next token itself with `createPatToken` before the old one ends (a write that creates a credential, so it needs the owner's explicit decision).
+**Step 2, personal access token mode.** Done in 5.6.492 as a prefix convention (`pat:<token>` in the token field) with an expiry check. Settings has an expiry date field (5.6.493: one for the main token under Connection, one per extra account; stored as `patExpires`, a note turns amber at 14 days and red when past, and the connection check falls back to the date when Active IQ does not list the token). Still to do if wanted: optionally letting AutoTAM mint the next token itself with `createPatToken` before the old one ends (a write that creates a credential, so it needs the owner's explicit decision).
 
 **Step 3, retarget the tools.** Point the query console at the main GraphQL endpoint. Either port the REST diagnostics to GraphQL probes or remove them. Limit the server's `/api/*` forwarding to GraphQL.
 

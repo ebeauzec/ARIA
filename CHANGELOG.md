@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.493 (2026-10-29)
+
+### Added
+- Settings: expiry date field for a token, with a warning two weeks before it ends
+- Connection check uses the saved date when the token list is not available
+
 ## 5.6.492 (2026-10-29)
 
 ### Added

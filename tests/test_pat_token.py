@@ -40,6 +40,16 @@ class PatTokenTests(unittest.TestCase):
     def test_expiry_query_exists(self):
         self.assertIn("myPatTokens", S._Q("pat_tokens"))
 
+    def test_expiry_date_is_cleaned_and_counted(self):
+        from datetime import datetime, timezone
+        self.assertEqual(S._clean_expiry(" 2026-12-31 "), "2026-12-31")
+        self.assertEqual(S._clean_expiry("31/12/2026"), "")
+        self.assertEqual(S._clean_expiry(None), "")
+        now = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+        self.assertEqual(S._pat_days_left("2026-12-31", now), 30)
+        self.assertLess(S._pat_days_left("2026-11-01", now), 0)
+        self.assertIsNone(S._pat_days_left("", now))
+
 
 if __name__ == "__main__":
     unittest.main()
