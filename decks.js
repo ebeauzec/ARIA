@@ -51,6 +51,31 @@ function _dkCustomer(scopeTitle) {
   const c = _dfScopeName(scopeTitle);
   return /^all (systems|customers)$/i.test(c) ? 'All customers in scope' : c.replace(/^(customer|group|watchlist):?\s+/i, '');
 }
+// A trend slide from the on-site performance snapshot: one line per array (the worst four), latency or capacity used, drawn from _pfSeries. Nothing is added when no snapshot matches.
+function _dkPerfSlide(spec, systems, what) {
+  try {
+    if (typeof getScopePerf !== 'function' || typeof _pfSeries !== 'function') return;
+    const sc = getScopePerf(systems), lat = what === 'latency', cols = [DK.c.teal, DK.c.info, DK.c.warn, DK.c.bad];
+    const rows = [];
+    sc.entries.forEach(e => { const a = e.array, mid = lat ? (a.latency && a.latency.metric_id) : ((a.capacity || [])[0] && a.capacity[0].metric_id); const ser = mid ? _pfSeries(a, mid) : null; if (ser) rows.push({ a, ser }); });
+    if (!rows.length) return;
+    const top = rows.slice(0, 4), base = top[0].ser, unit = base.unit || (lat ? 'ms' : '%');
+    const mx = r => Math.max(...r.ser.values.filter(v => v != null));
+    const worst = top.slice().sort((x, y) => mx(y) - mx(x))[0], peak = mx(worst);
+    const cap0 = r => (r.a.capacity || [])[0];
+    const near = rows.filter(r => cap0(r) && isFinite(cap0(r).days_to_critical)).sort((x, y) => cap0(x).days_to_critical - cap0(y).days_to_critical)[0];
+    const upstream = rows.some(r => r.a.upstream_suspected);
+    _dkSlideBase(spec, { type: 'chart', kind: 'line', title: lat ? `Latency measured on site, ${unit}` : `Capacity used, measured on site, ${unit}`, labels: base.labels,
+      series: top.map((r, i) => ({ name: _dkClip(r.a.name, 24), color: cols[i % cols.length], values: r.ser.values.map(v => v == null ? 0 : v) })),
+      points: lat ? [`Highest average in the period: ${Math.round(peak * 10) / 10} ${unit}, on ${_dkClip(worst.a.name, 28)}.`,
+          upstream ? 'On some arrays the array looks healthy while the host-facing path does not: check the network and hosts before changing the array.' : 'Latency is measured by the array itself, so it shows what the array delivers, not the path in front of it.',
+          'Each point is the average of one part of the period.']
+        : [`Highest use in the period: ${Math.round(peak * 10) / 10}${unit}, on ${_dkClip(worst.a.name, 28)}.`,
+          near ? `${_dkClip(near.a.name, 28)} reaches ${cap0(near).critical}${cap0(near).unit || ''} in about ${Math.max(0, Math.round(cap0(near).days_to_critical))} days at the measured growth.` : 'No array has a measured date for reaching its capacity limit.',
+          "Measured on the customer's site; Active IQ's figure is used for systems without on-site data."],
+      notes: 'Source: on-site performance data (StoragePerf), averaged over equal parts of the period. Ask what changed where the line moves.' });
+  } catch (e) { /* the performance slide is optional */ }
+}
 function _dkSlideBase(spec, s) { spec.slides.push(Object.assign({ notes: '', source: _dkSource() }, s)); return s; }
 
 // "What changed in the last 30 days" from the daily snapshots, shared by every deck
@@ -325,6 +350,7 @@ function deckBuild_ops(systems, scopeTitle) {
       notes: 'These are in the Technical Risks report with the systems and the procedure for each. Pick the ones to schedule this month.' });
   }
 
+  _dkPerfSlide(spec, systems, 'latency');
   const d = [];
   if (pri) d.push({ what: `Schedule ONTAP upgrades for ${waves.wave1.slice(0, 3).map(c => c.name).join(', ')}${pri > 3 ? ' and ' + (pri - 3) + ' more' : ''}`, who: 'Customer storage team', when: 'Within 30 days' });
   if (ups.length > pri) d.push({ what: `Plan the ${pri ? 'remaining ' : ''}${_dkN(ups.length - pri, 'cluster upgrade')} into the next change windows`, who: 'Customer storage team', when: 'Within 60 days' });
@@ -500,6 +526,7 @@ function deckBuild_capacity(systems, scopeTitle) {
       notes: 'Aggregates fill before the system does. Moving volumes or adding disks needs lead time.' });
   }
 
+  _dkPerfSlide(spec, systems, 'capacity');
   const d = [];
   if (soon.length) d.push({ what: `Decide how to add capacity for ${soon.slice(0, 1).map(r => r.name).join('')}${soon.length > 1 ? ' and ' + (soon.length - 1) + ' more' : ''}`, who: 'Customer and NetApp', when: soon[0].days <= 60 ? 'Within 14 days' : 'Within 30 days', tone: soon[0].days <= 60 ? 'bad' : undefined });
   if (aggs.length) d.push({ what: `Rebalance or extend the ${_dkN(aggs.length, 'aggregate')} forecast to fill within 12 months`, who: 'Customer storage team', when: aggs[0].m90 === 0 ? 'Within 30 days' : 'Within 90 days' });
@@ -810,6 +837,10 @@ function _dkDraw(pptx, spec, s, n) {
     _dkCard(slide, DK.M, 1.3, cw, 5.3);
     const data = s.series.map(x => ({ name: x.name, labels: s.labels, values: x.values }));
     const hz = !!s.horizontal;
+    if (s.kind === 'line') {
+      slide.addChart((pptx.charts || pptx.ChartType).LINE, data, { x: DK.M + 0.2, y: 1.45, w: cw - 0.4, h: 5.0, chartColors: s.series.map(x => x.color), lineSize: 3, lineDataSymbolSize: 7, showLegend: s.series.length > 1, legendPos: 'b', legendFontFace: DK.font, legendFontSize: 12, legendColor: c.text,
+        catAxisLabelFontFace: DK.font, catAxisLabelFontSize: 12, catAxisLabelColor: c.text, valAxisLabelFontSize: 11, valAxisLabelColor: c.mute, valGridLine: { color: c.line, size: 0.5 }, catGridLine: { style: 'none' }, showValue: false });
+    } else
     slide.addChart((pptx.charts || pptx.ChartType).BAR, data, { x: DK.M + 0.2, y: 1.45, w: cw - 0.4, h: 5.0, barDir: hz ? 'bar' : 'col', barGrouping: 'clustered', chartColors: (s.series.length === 1 && s.series[0].colors) ? s.series[0].colors : s.series.map(x => x.color), showLegend: !hz, legendPos: 'b', legendFontFace: DK.font, legendFontSize: 12, legendColor: c.text,
       catAxisLabelFontFace: DK.font, catAxisLabelFontSize: 13, catAxisLabelColor: c.text, valAxisLabelFontSize: 11, valAxisLabelColor: c.mute, valGridLine: { color: c.line, size: 0.5 }, catGridLine: { style: 'none' }, showValue: true, dataLabelFormatCode: s.labelFmt || '#,##0', dataLabelFontSize: 12, dataLabelFontBold: true, dataLabelColor: c.ink, dataLabelPosition: 'outEnd', barGapWidthPct: 60, valAxisMinVal: 0 });
     const px = DK.M + cw + 0.3, pw = DK.W - DK.M - px;

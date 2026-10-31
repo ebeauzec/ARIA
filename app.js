@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.508";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.509";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.509",
+    date: "2026-10-31",
+    title: "Performance trend charts",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Latency and capacity trend lines measured on site now appear in the Word documents and in the Operations and Capacity decks when performance data is present.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.508",
     date: "2026-10-31",
@@ -13595,6 +13610,20 @@ function _pfWorstMetric(a) {
   return (a.metrics || []).filter(m => m.samples > 0).sort((x, y) => (rank[x.severity] ?? 2) - (rank[y.severity] ?? 2) || (y.critical_pct + y.watch_pct) - (x.critical_pct + x.watch_pct))[0] || null;
 }
 
+// One metric of a StoragePerf array as n equal time buckets (average per bucket), labelled by date or time of day: the series the trend charts in the documents and decks draw.
+function _pfSeries(a, metricId, n) {
+  const m = ((a && a.metrics) || []).find(x => x.id === metricId), sp = (m && m.sparkline) || [];
+  if (sp.length < 4) return null;
+  n = n || 8;
+  const t0 = sp[0][0], span = sp[sp.length - 1][0] - t0; if (!(span > 0)) return null;
+  const sums = new Array(n).fill(0), cnt = new Array(n).fill(0);
+  sp.forEach(pt => { const v = pt[1]; if (v == null || isNaN(v)) return; const i = Math.min(n - 1, Math.floor((pt[0] - t0) / span * n)); sums[i] += v; cnt[i]++; });
+  const values = sums.map((x, i) => cnt[i] ? Math.round(x / cnt[i] * 100) / 100 : null);
+  if (values.filter(v => v != null).length < 3) return null;
+  const fmt = t => span >= 2 * 86400 ? new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : new Date(t * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return { labels: values.map((v, i) => fmt(t0 + span * (i + 0.5) / n)), values, unit: m.unit || '', label: m.label || metricId, metricId };
+}
+
 // ── Measured performance feeds the numbers the rest of AutoTAM prints (one place, so every document agrees) ──
 // A system whose array is matched in a fresh StoragePerf snapshot gets its capacity runway from the measured growth rate instead of Active IQ's last AutoSupport. Active IQ's figure is
 // kept on the projection (_aiq) and put back when the snapshot is gone or stale; the source is printed with the number (growthSource 'plumb').
@@ -13741,6 +13770,11 @@ PERFORMANCE & CAPACITY RUNWAY (STORAGEPERF, MEASURED ON SITE) [PERFORMANCE]
     sc.entries.forEach(e => {
       const a = e.array, lat = a.latency, cap = (a.capacity || []).sort((x, y) => x.days_to_critical - y.days_to_critical)[0];
       out += `  ${pad(a.name, 26)}${pad(String(a.health).toUpperCase(), 10)}${pad(lat ? _pfNum(lat.avg) + '/' + _pfNum(lat.p95) + ' ' + lat.unit : 'n/a', 22)}${pad(lat ? (Math.abs(lat.trend_pct) < 5 ? 'flat' : (lat.trend_pct > 0 ? '+' : '') + Math.round(lat.trend_pct) + '%') : '-', 9)}${cap ? cap.label + ' reaches critical in ' + _pfDays(cap.days_to_critical) : 'none projected'}\n`;
+    });
+    sc.entries.slice(0, 2).forEach(e => {   // the worst two arrays: a latency trend and a capacity trend, drawn as charts in the Word documents
+      const a = e.array, lat = a.latency && a.latency.metric_id ? _pfSeries(a, a.latency.metric_id) : null, cp = (a.capacity || [])[0] && a.capacity[0].metric_id ? _pfSeries(a, a.capacity[0].metric_id) : null;
+      if (lat) out += `\n  Latency over the period, ${a.name}\n` + _dfTable(['Period', `Latency, ${a.name} (${lat.unit})`], lat.labels.map((l, i) => [l, lat.values[i] == null ? '' : lat.values[i]])) + '\n';
+      if (cp) out += `\n  Capacity over the period, ${a.name}\n` + _dfTable(['Period', `Capacity used, ${a.name} (${cp.unit})`], cp.labels.map((l, i) => [l, cp.values[i] == null ? '' : cp.values[i]])) + '\n';
     });
     const up = sc.entries.filter(e => e.array.upstream_suspected);
     if (up.length) out += `\n  PATH, NOT ARRAY: on ${up.map(e => e.array.name).join(', ')} the array's own metrics look healthy while the host-facing path does not -- investigate SAN/network before array changes.\n`;
@@ -44033,7 +44067,7 @@ function _dxParse(text, isMd, ctx) {
         if (rows.length >= 3) { i = j - 1; push({ t: 'table', rows, header: true }); continue; }
       }
     }
-    if (segNext && segNext.length >= 3) {   // column table whose columns are marked by the underline segments (single-space gaps in the header are fine)
+    if (segNext && (segNext.length >= 3 || (segNext.length === 2 && /^Period\s{2,}(Latency|Capacity used)/.test(t)))) {   // column table whose columns are marked by the underline segments (single-space gaps in the header are fine)
       const cut = line => segNext.map((r, ci) => (ci === segNext.length - 1 ? line.slice(r[0]) : line.slice(r[0], segNext[ci + 1][0])).trim());
       // A genuine data row (built by _dfTable's padEnd()+join(' ')) always has
       // a space character exactly at each internal column boundary; prose
@@ -44538,6 +44572,11 @@ function _dxChartFor(rows) {
     const head = rows[0].map(c => _dxCellText(c)), body = rows.slice(1), lc = head.map(x => x.toLowerCase());
     const sevOf = t => _DX_SEV_COLOR[String(t).toLowerCase().trim()];
     const col = k => lc.findIndex(x => x === k || x.startsWith(k + ' ') || x.startsWith(k + '('));
+    // measured on site: Period | Latency, <array> (ms) or Period | Capacity used, <array> (%) -> a line over the period
+    if (lc[0] === 'period' && head.length === 2 && /^(latency|capacity used)/.test(lc[1]) && body.length >= 3) {
+      const vals = body.map(r => _dxNum(r[1])), labs = body.map(r => _dxCellText(r[0]));
+      if (vals.filter(v => v != null).length >= 3) return { img: _dxLineChart(head[1].replace(/\s*\*$/, ''), labs, vals, ''), title: head[1] };
+    }
     // a scorecard: Measure | Now | 30 days ago | 60 days ago | 90 days ago -> one small trend line per measure
     if (lc[0] === 'measure' && lc[1] === 'now' && head.length >= 4) {
       const order = head.map((hh, k) => k).filter(k => k > 0).reverse();   // oldest first, now last

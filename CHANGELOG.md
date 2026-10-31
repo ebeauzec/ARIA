@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.509 (2026-10-31)
+
+### Added
+- Latency and capacity trend lines measured on site now appear in the Word documents and in the Operations and Capacity decks when performance data is present.
+
 ## 5.6.508 (2026-10-31)
 
 ### Added

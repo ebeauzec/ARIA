@@ -31,6 +31,11 @@ JS = """async () => {
   const sc0 = computeAccountHealthScore([s]); state.perf.snapshots = keep;
   chk(typeof sc1 === 'number' && typeof sc0 === 'number', 'health scores compute');
   const hf = _perfHealthFactor(s); chk(hf !== null, 'matched fresh system has a health factor');
+  const arr = (getScopePerf(state.systems).entries[0] || {}).array, ser = arr && arr.latency ? _pfSeries(arr, arr.latency.metric_id) : null;
+  chk(ser && ser.values.length === 8 && ser.labels.length === 8, 'latency trend series has 8 points');
+  const tx = ['B4. x', '', '  Latency over the period, a', _dfTable(['Period', 'Latency, a (ms)'], [['16:35', 1.5], ['16:38', 1.6], ['16:41', 1.7]]), ''].join(String.fromCharCode(10));
+  const tb = _dxParse(tx).blocks.find(x => x.t === 'table');
+  chk(tb && tb.rows.length === 4 && !!_dxChartFor(tb.rows), 'two-column trend table parses and gets a chart');
   return { out, info: { matched: matched.length, runway: want, aiq, scoreWith: sc1, scoreWithout: sc0, factor: hf } };
 }"""
 devlib.start_server()
