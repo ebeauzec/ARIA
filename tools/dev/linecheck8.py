@@ -18,6 +18,8 @@ JS = """async () => {
     (s.risks || []).forEach(r => {
       const p = r.remediationPlan || {};
       if (p.groupKey) hit('group key', p.groupKey);
+      if (p.impact) hit('plan impact', p.impact);
+      (p.options || []).forEach(t => hit('plan option', t));
       (p.fullSteps || p.steps || []).forEach(t => { if (/target release|cluster image|upgrade (?:to|ontap)/i.test(t) && !/different release line|new release line|optional|suggests/i.test(t)) hit('procedure step', t); });
       if (/upgrade to|at least|update to/i.test(r.recommendation || '')) hit('recommendation', r.recommendation);
       try { const x = riskResolution(s, r); if (x && x.minVersion) hit('resolution', x.minVersion); } catch (e) {}
