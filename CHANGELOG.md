@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.508 (2026-10-31)
+
+### Added
+- Capacity runway comes from the measured growth rate when a fresh on-site performance snapshot matches the system; the source is printed with the number.
+- The account health score counts performance headroom for customers that have on-site performance data.
+
 ## 5.6.507 (2026-10-31)
 
 ### Fixed

@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.507";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.508";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.508",
+    date: "2026-10-31",
+    title: "Measured runway",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Capacity runway comes from the measured growth rate when a fresh on-site performance snapshot matches the system; the source is printed with the number.",
+          "The account health score counts performance headroom for customers that have on-site performance data.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.507",
     date: "2026-10-31",
@@ -13516,6 +13532,7 @@ async function loadPerfData() {
     state.perf.snapshots = []; state.perf.sources = [];
   }
   state.perf.loaded = true;
+  try { _applyPerfRunway(state.systems); } catch (e) { console.warn('[PERF] runway failed:', e); }
 }
 
 const _pfNorm = v => String(v == null ? '' : v).trim().toLowerCase();
@@ -13576,6 +13593,42 @@ function _pfSpark(points, color, w = 120, h = 28) {
 function _pfWorstMetric(a) {
   const rank = { critical: 0, watch: 1, good: 2 };
   return (a.metrics || []).filter(m => m.samples > 0).sort((x, y) => (rank[x.severity] ?? 2) - (rank[y.severity] ?? 2) || (y.critical_pct + y.watch_pct) - (x.critical_pct + x.watch_pct))[0] || null;
+}
+
+// ── Measured performance feeds the numbers the rest of AutoTAM prints (one place, so every document agrees) ──
+// A system whose array is matched in a fresh StoragePerf snapshot gets its capacity runway from the measured growth rate instead of Active IQ's last AutoSupport. Active IQ's figure is
+// kept on the projection (_aiq) and put back when the snapshot is gone or stale; the source is printed with the number (growthSource 'plumb').
+function _perfFor(sys) {
+  if (!sys || !state.perf || !(state.perf.snapshots || []).length) return null;
+  const m = getSystemPerf(sys);
+  return m && !_pfStale(m.snapshot) ? m : null;
+}
+function _perfRunway(sys) {
+  const m = _perfFor(sys); if (!m) return null;
+  const caps = (m.array.capacity || []).filter(c => c && isFinite(c.days_to_critical) && /capac/i.test(String(c.metric_id || '') + ' ' + String(c.label || '')));
+  if (!caps.length) return null;
+  const c = caps.slice().sort((a, b) => a.days_to_critical - b.days_to_critical)[0];
+  return { days: Math.max(0, Math.round(c.days_to_critical)), label: c.label, critical: c.critical, unit: c.unit, array: m.array.name, asOf: String(m.snapshot.generatedAt || (m.snapshot.payload || {}).generated_at || '').slice(0, 10) };
+}
+function _applyPerfRunway(systems) {
+  (systems || (state && state.systems) || []).forEach(s => {
+    const p = s && s.projections; if (!p || typeof p !== 'object') return;
+    const r = _perfRunway(s);
+    if (r) {
+      if (!p._aiq) p._aiq = { daysToLimit: p.daysToLimit, growthSource: p.growthSource, limitDate: p.limitDate };
+      p.daysToLimit = r.days; p.growthSource = 'plumb';
+      p.limitDate = r.days > 3650 ? 'N/A' : new Date(Date.now() + r.days * 86400000).toISOString().split('T')[0];
+      p.perfRunway = r;
+    } else if (p._aiq) {
+      p.daysToLimit = p._aiq.daysToLimit; p.growthSource = p._aiq.growthSource; p.limitDate = p._aiq.limitDate;
+      delete p._aiq; delete p.perfRunway;
+    }
+  });
+}
+// How a system's measured performance counts in the health score: healthy 1, watch 0.6, critical 0; null when there is no fresh snapshot for it.
+function _perfHealthFactor(sys) {
+  const m = _perfFor(sys); if (!m) return null;
+  return ({ good: 1, watch: 0.6, critical: 0 })[m.array.health] ?? null;
 }
 
 // ── Action Planner section ──────────────────────────────────────────────────
@@ -13678,6 +13731,9 @@ PERFORMANCE & CAPACITY RUNWAY (STORAGEPERF, MEASURED ON SITE) [PERFORMANCE]
   });
   const counts = { critical: 0, watch: 0, good: 0 };
   sc.entries.forEach(e => { if (counts[e.array.health] != null) counts[e.array.health]++; });
+  { const n = sc.entries.reduce((a, e) => a + e.systems.filter(x => _perfRunway(x)).length, 0);
+    if (n) out += `  Capacity runway elsewhere in this document uses the measured figure for the ${n} system${n !== 1 ? 's' : ''} below (source "Measured"); Active IQ's own figure applies to the others.
+`; }
   out += `  Arrays matched to Active IQ systems: ${sc.entries.length}  (${counts.critical} critical, ${counts.watch} watch, ${counts.good} healthy)\n`;
   if (sc.unmatched.length) out += `  Monitored but not matched to an Active IQ system: ${sc.unmatched.map(u => u.array.name).join(', ')}\n`;
   if (sc.entries.length) {
@@ -22883,7 +22939,7 @@ function renderNodeBreakdownTable(systems) {
   const tbody = document.getElementById('csmNodeBreakdownBody');
   if (!tbody) return;
 
-  const srcMap = { 'actual-monthly': 'Actual', 'qoq': 'QoQ', 'yoy': 'YoY', 'estimated': 'Est.' };
+  const srcMap = { 'actual-monthly': 'Actual', 'qoq': 'QoQ', 'yoy': 'YoY', 'estimated': 'Est.', 'plumb': 'Measured' };
 
   // Helper: best available "used TB" for a system
   // Priority: clusterPhysicalUsedTB → efficiency.physicalUsedTB → last historicalCapacityMonth (what chart uses)
@@ -22941,7 +22997,7 @@ function renderNodeBreakdownTable(systems) {
     // No projection at all (no measured capacity history) is "not available", never "more than 10 years"; 0 days means the system is already at the 90% threshold
     const noProj = proj.daysToLimit == null || proj.growthSource === 'unavailable';
     const days   = noProj ? null : proj.daysToLimit;
-    const runway = noProj ? 'Not available' : days === 0 ? (util >= 90 ? 'Over 90% limit' : 'At 90% limit') : days >= 9999 ? '> 10 Yrs' : days >= 365 ? `${(days/365).toFixed(1)} Yrs` : `${days} days`;
+    const runway = noProj ? 'Not available' : days === 0 ? (proj.growthSource === 'plumb' ? 'At critical threshold' : util >= 90 ? 'Over 90% limit' : 'At 90% limit') : days >= 9999 ? '> 10 Yrs' : days >= 365 ? `${(days/365).toFixed(1)} Yrs` : `${days} days`;
     const src    = noProj ? '—' : (srcMap[proj.growthSource || 'estimated'] || 'Est.');
     const model  = s.model || s.platform || '-';
 
@@ -23313,9 +23369,12 @@ function computeAccountHealthScore(targetSystems) {
   // ARP (12) and Efficiency (10) are ONTAP-only: with no ONTAP systems in scope
   // they don't apply, so score over the remaining weight instead of scoring 0.
   const ontapWeight = nOntap > 0 ? 22 : 0;
-  const applicableWeight = 78 + ontapWeight;
+  // Performance headroom (6): only for systems with a fresh StoragePerf snapshot, and only when at least one system in scope has one, so a customer without it is not scored on it.
+  const _pf = targetSystems.map(_perfHealthFactor).filter(v => v != null);
+  const perfWeight = _pf.length ? 6 : 0, perfPct = _pf.length ? _pf.reduce((a, b) => a + b, 0) / _pf.length : 0;
+  const applicableWeight = 78 + ontapWeight + perfWeight;
   const raw = asupPct * 15 + fwPct * 12 + hwFwPct * 8 + contractPct * 13 +
-    riskScore * 20 + avgCaseHealth * 10 +
+    riskScore * 20 + avgCaseHealth * 10 + perfPct * perfWeight +
     (nOntap > 0 ? arpPct * 12 + avgEff * 10 : 0);
   const score = Math.round(raw * 100 / applicableWeight);
   return Math.min(100, Math.max(0, score));
@@ -47200,6 +47259,7 @@ function updateStatusIndicators() {
 }
 
 function refreshUIState() {
+  try { _applyPerfRunway(state.systems); } catch (e) { /* the measured runway is optional */ }
   try { if (window.DirectAdapter) DirectAdapter.merge(); } catch (e) { /* direct systems are optional */ }   // Active IQ's list was replaced: add the directly read systems it does not list again
   // 1. Redraw sidebar groups and filter menus
   renderSidebarGroups();
@@ -50348,7 +50408,7 @@ window.onload = async function() {
       console.error("[AIQ v2.0] loadProductionData error:", e);
     }
     checkAutoSync();
-    loadPerfData();  // StoragePerf snapshots -- non-blocking
+    loadPerfData().then(() => { try { if ((state.perf.snapshots || []).length) refreshUIState(); } catch (e) { /* views redraw on the next action */ } });  // StoragePerf snapshots -- non-blocking
   }
   
   updateSearchSuggestions();

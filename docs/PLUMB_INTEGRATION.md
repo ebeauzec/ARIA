@@ -38,6 +38,8 @@ Design note. The integration already exists and runs (see "What is built"); this
 3. Capacity and Operations decks: latency and capacity trend charts from `sparkline`; Word documents: the existing section gets the same chart as an image.
 4. Check that every document that prints a runway prints the same number (the rule behind the recent upgrade-target consistency work).
 
+*Status:* items 1, 2 and 4 are built (5.6.508): `_perfRunway` / `_applyPerfRunway` put the measured runway on each matched system's projection (Active IQ's figure kept in `_aiq`, source printed as "Measured"), `_perfHealthFactor` adds the headroom component to the health score, and `tools/dev/perfcheck.py` checks fresh, stale, missing and unmatched cases. Item 3 (trend charts in decks and Word documents) is still open.
+
 **Phase 2: schema v2, additive only (agree with Plumb).** New optional fields, so v1 readers keep working:
 * `workload`: peak and average IOPS, throughput, read/write mix, per array and per node.
 * `top_consumers`: top volumes or SVMs by IOPS, throughput and latency (names are customer data: AutoTAM shows them in the customer's own documents only, never in logs or the repository).
