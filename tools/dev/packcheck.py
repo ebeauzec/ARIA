@@ -34,6 +34,17 @@ JS = """() => {
     info.push([id, t.length, heads, tables]);
     if (files.length < 3) files.push([id.replace(/[^A-Za-z0-9]+/g, '_'), t]);
   }));
+  const ont = state.systems.find(x => _platformFamily(x) === 'ontap');
+  const ids = Object.keys(_SUPPORT_SYMPTOMS);
+  chk(ids.length >= 25, 'only ' + ids.length + ' symptoms');
+  ids.forEach(k => {
+    const t = compileSupportDataPack(ont, { symptom: k, note: 'test detail' }), y = _SUPPORT_SYMPTOMS[k];
+    chk(t.includes('CHECKS FOR THIS SYMPTOM'), k + ' has no checks section');
+    y.steps.forEach(st => chk(t.includes(st[1]), k + ' lacks ' + st[1]));
+    chk(t.includes(y.problem + ': test detail'), k + ' problem line');
+    ['undefined', 'NaN', '[object'].forEach(w => chk(!t.includes(w), k + ' contains ' + w));
+  });
+  info.push(['symptoms checked', ids.length, 0, 0]);
   return { out, info, files };
 }"""
 devlib.start_server()

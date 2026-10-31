@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.514 (2026-10-31)
+
+### Added
+- Support Case Pack now has its own entry in the sidebar, opening a dialog with a system filter, 26 common symptoms in groups, a details box and the format choice.
+- Each symptom adds the matching ONTAP checks, with every command line checked against NetApp public pages.
+
 ## 5.6.513 (2026-10-31)
 
 ### Added

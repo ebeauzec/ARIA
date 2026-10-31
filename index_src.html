@@ -39,11 +39,11 @@
   <!-- Load Inter Font from Google Fonts -->
   
   <!-- CSS Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=5.6.513-1">
+  <link rel="stylesheet" href="styles.css?v=5.6.514-1">
   
   <!-- Load Chart.js locally -->
-  <script src="chart.js?v=5.6.513-1"></script>
-  <script src="pptxgen.bundle.js?v=5.6.513-1"></script>
+  <script src="chart.js?v=5.6.514-1"></script>
+  <script src="pptxgen.bundle.js?v=5.6.514-1"></script>
 <script>
   /* theme: 'dark' (default), 'light' or 'system'; applied before the page paints */
   (function () { var m = 'dark'; try { m = localStorage.getItem('aria_theme') || 'dark'; } catch (e) {}
@@ -74,6 +74,10 @@
         <div class="nav-item" data-tab="sam" onclick="switchTab('sam')" data-tooltip="Support case tracking, capacity forecasting/growth projections, and performance (IOPS/latency) trends.">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
           Support & Ops
+        </div>
+        <div class="nav-item" id="navSupportPack" onclick="openSupportPack()" data-tooltip="Everything NetApp support asks for when a case is opened, for one system: pick the system and the symptom, download as Word or text.">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+          Support Case Pack
         </div>
         <div class="nav-item" data-tab="csm" onclick="switchTab('csm')" data-tooltip="Adoption scorecard, efficiency savings, SnapMirror protection status, and historical trend vs. last week/month/quarter.">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
@@ -1737,14 +1741,14 @@
   <input type="file" id="importFileInput" style="display: none;" accept=".json" onchange="handleJSONImport(event)">
 
   <!-- Javascript File -->
-  <script src="aria-api.js?v=5.6.513-1"></script>
-  <script src="data/reference_library.js?v=5.6.513-1"></script>
-  <script src="app.js?v=5.6.513-1" onerror="alert('❌ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
-  <script src="decks.js?v=5.6.513-1"></script>
-  <script src="direct_docs.js?v=5.6.513-1"></script>
-  <script src="direct.js?v=5.6.513-1"></script>
-  <script src="direct_adapter.js?v=5.6.513-1"></script>
-  <script src="direct_view.js?v=5.6.513-1"></script>
+  <script src="aria-api.js?v=5.6.514-1"></script>
+  <script src="data/reference_library.js?v=5.6.514-1"></script>
+  <script src="app.js?v=5.6.514-1" onerror="alert('❌ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
+  <script src="decks.js?v=5.6.514-1"></script>
+  <script src="direct_docs.js?v=5.6.514-1"></script>
+  <script src="direct.js?v=5.6.514-1"></script>
+  <script src="direct_adapter.js?v=5.6.514-1"></script>
+  <script src="direct_view.js?v=5.6.514-1"></script>
   <script>
     // Verify app.js parsed OK — if APP_VERSION is undefined, the file had a parse error
     if (typeof APP_VERSION === 'undefined') {

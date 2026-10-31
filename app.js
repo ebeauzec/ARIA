@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.513";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.514";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.514",
+    date: "2026-10-31",
+    title: "Support Case Pack in the sidebar",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Support Case Pack now has its own entry in the sidebar, opening a dialog with a system filter, 26 common symptoms in groups, a details box and the format choice.",
+          "Each symptom adds the matching ONTAP checks, with every command line checked against NetApp public pages.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.513",
     date: "2026-10-31",
@@ -26045,25 +26061,612 @@ function renderCfgReviewCard() {
 // ── Support Case Data Pack: one system, everything NetApp support normally asks for when a case is opened ──────────────────────────────────────────
 // Built from what AutoTAM already holds (Active IQ, direct collection, StoragePerf where a direct connection exists). A value that is not reported says so,
 // so nobody has to guess whether it was left out. The "what to attach" steps come from NetApp's public documentation; anything else points to the linked page.
-// What the pack adds for a named symptom. The ONTAP command lines were read from NetApp's public command reference (lun show, event log show, qos statistics volume latency show, statistics lun show).
+// What the pack adds for a named symptom: the commands to run, read from NetApp's public ONTAP command reference. Generated and checked page by page by
+// tools/dev/symptoms_spec.py (a command whose page is missing, or lacks a flag, is dropped). Each step is [what it shows, command line, public page].
 const _SUPPORT_SYMPTOMS = {
-  'lun-offline': { label: 'A LUN went offline', problem: 'A LUN went offline', checks: [
-    '    1. List the LUNs that are offline:',
-    '         lun show -state offline',
-    '    2. At advanced privilege, see whether the volume or aggregate holding the LUN is the cause (container state):',
-    '         lun show -container-state {aggregate-offline|volume-offline|error}',
-    '    3. Read the events around the time it happened:',
-    '         event log show -time >1h',
-    '    4. Note which hosts the LUN is mapped to and when they lost the path, and send an AutoSupport from the node that owns the LUN (see the next section).',
-    '    Public pages: https://docs.netapp.com/us-en/ontap-cli/lun-show.html and https://docs.netapp.com/us-en/ontap-cli/event-log-show.html'] },
-  'latency': { label: 'A LUN with very high latency, application outage', problem: 'A LUN with very high latency, application outage', checks: [
-    '    1. Latency by volume (total and per component of the I/O path):',
-    '         qos statistics volume latency show',
-    '    2. Operations and throughput per LUN:',
-    '         statistics lun show',
-    '    3. Compare with the measured latency in the performance section of this pack: if the array looks healthy while the hosts see high latency, check the network and the hosts before changing the array.',
-    '    4. Send a performance AutoSupport as well as a full one (see the next section).',
-    '    Public pages: https://docs.netapp.com/us-en/ontap-cli/qos-statistics-volume-latency-show.html and https://docs.netapp.com/us-en/ontap-cli/statistics-lun-show.html'] }
+ "node-down": {
+  "group": "Availability",
+  "label": "Node down, rebooted or panicked",
+  "problem": "A node went down or rebooted unexpectedly",
+  "steps": [
+   [
+    "Node and cluster health",
+    "cluster show",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-show.html"
+   ],
+   [
+    "Node state and uptime",
+    "system node show",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-show.html"
+   ],
+   [
+    "Takeover and giveback state",
+    "storage failover show",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html"
+   ],
+   [
+    "Core dumps saved by the node",
+    "system node coredump show",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-coredump-show.html"
+   ],
+   [
+    "Events around the time",
+    "event log show -time >1h",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ]
+  ],
+  "notes": [
+   "Note the exact time of the reboot and whether it was a panic, a takeover or a power event."
+  ]
+ },
+ "takeover": {
+  "group": "Availability",
+  "label": "Takeover or giveback failed or stuck",
+  "problem": "A storage failover takeover or giveback failed or is stuck",
+  "steps": [
+   [
+    "Failover state and why takeover is or is not possible",
+    "storage failover show",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html"
+   ],
+   [
+    "Giveback progress",
+    "storage failover show-giveback",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show-giveback.html"
+   ],
+   [
+    "Events around the time",
+    "event log show -time >1h",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "cluster-quorum": {
+  "group": "Availability",
+  "label": "Cluster out of quorum or a node not in the cluster",
+  "problem": "The cluster lost quorum or a node is not in the cluster",
+  "steps": [
+   [
+    "Which nodes are healthy and eligible",
+    "cluster show",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-show.html"
+   ],
+   [
+    "Replicated database rings",
+    "cluster ring show",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-ring-show.html"
+   ],
+   [
+    "Cluster network ports",
+    "network port show",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "metrocluster": {
+  "group": "Availability",
+  "label": "MetroCluster switchover or check failure",
+  "problem": "A MetroCluster switchover or a MetroCluster check failed",
+  "steps": [
+   [
+    "Configuration state",
+    "metrocluster show",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-show.html"
+   ],
+   [
+    "Run the configuration checks",
+    "metrocluster check run",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-run.html"
+   ],
+   [
+    "Result of the checks",
+    "metrocluster check show",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-show.html"
+   ],
+   [
+    "Node state",
+    "metrocluster node show",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-node-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "disk-failed": {
+  "group": "Storage",
+  "label": "Failed or broken disk",
+  "problem": "A disk failed or is reported broken",
+  "steps": [
+   [
+    "Broken disks",
+    "storage disk show -broken",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html"
+   ],
+   [
+    "Spares available for reconstruction",
+    "storage aggregate show-spare-disks",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-spare-disks.html"
+   ],
+   [
+    "RAID reconstruction state",
+    "storage aggregate show-status",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-status.html"
+   ],
+   [
+    "Events around the time",
+    "event log show -time >1h",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "aggr-offline": {
+  "group": "Storage",
+  "label": "Aggregate offline or RAID degraded",
+  "problem": "An aggregate is offline or its RAID group is degraded",
+  "steps": [
+   [
+    "Aggregates that are not online",
+    "storage aggregate show -state !online",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html"
+   ],
+   [
+    "RAID groups and disks in each aggregate",
+    "storage aggregate show-status",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-status.html"
+   ],
+   [
+    "Spares",
+    "storage aggregate show-spare-disks",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-spare-disks.html"
+   ]
+  ],
+  "notes": []
+ },
+ "space-full": {
+  "group": "Storage",
+  "label": "Aggregate or volume full, out of space",
+  "problem": "An aggregate or volume is full or out of space",
+  "steps": [
+   [
+    "Aggregate space",
+    "storage aggregate show-space",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-space.html"
+   ],
+   [
+    "Space used inside each volume",
+    "volume show-space",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show-space.html"
+   ],
+   [
+    "Snapshots using space",
+    "volume snapshot show",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "volume-offline": {
+  "group": "Storage",
+  "label": "Volume offline or not mounted",
+  "problem": "A volume is offline or not mounted",
+  "steps": [
+   [
+    "Volumes that are offline",
+    "volume show -state offline",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
+   ],
+   [
+    "Aggregates holding them",
+    "storage aggregate show -state !online",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "shelf-path": {
+  "group": "Storage",
+  "label": "Shelf, cable or path error",
+  "problem": "A shelf, cable or storage path error",
+  "steps": [
+   [
+    "Shelves and their state",
+    "storage shelf show",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html"
+   ],
+   [
+    "Health alerts",
+    "system health alert show",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html"
+   ],
+   [
+    "Events around the time",
+    "event log show -time >1h",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "efficiency": {
+  "group": "Storage",
+  "label": "Deduplication or compression not working",
+  "problem": "Storage efficiency is not working as expected",
+  "steps": [
+   [
+    "Efficiency state and last operation per volume",
+    "volume efficiency show",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-show.html"
+   ],
+   [
+    "Space saved",
+    "volume show-space",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show-space.html"
+   ]
+  ],
+  "notes": []
+ },
+ "fabricpool": {
+  "group": "Storage",
+  "label": "FabricPool tiering not working",
+  "problem": "FabricPool tiering is not working",
+  "steps": [
+   [
+    "Object store configuration and state",
+    "storage aggregate object-store show",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-object-store-show.html"
+   ],
+   [
+    "Events around the time",
+    "event log show -time >1h",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "lun-offline": {
+  "group": "Data access",
+  "label": "A LUN went offline",
+  "problem": "A LUN went offline",
+  "steps": [
+   [
+    "LUNs that are offline",
+    "lun show -state offline",
+    "https://docs.netapp.com/us-en/ontap-cli/lun-show.html"
+   ],
+   [
+    "Whether the volume or aggregate holding the LUN is the cause (advanced privilege)",
+    "lun show -container-state {aggregate-offline|volume-offline|error}",
+    "https://docs.netapp.com/us-en/ontap-cli/lun-show.html"
+   ],
+   [
+    "Events around the time",
+    "event log show -time >1h",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ]
+  ],
+  "notes": [
+   "Note which hosts the LUN is mapped to and when they lost the path."
+  ]
+ },
+ "host-lun-missing": {
+  "group": "Data access",
+  "label": "Host cannot see a LUN (iSCSI or FC)",
+  "problem": "A host cannot see a LUN over iSCSI or FC",
+  "steps": [
+   [
+    "LUN to initiator group mapping",
+    "lun mapping show",
+    "https://docs.netapp.com/us-en/ontap-cli/lun-mapping-show.html"
+   ],
+   [
+    "Initiator groups and their members",
+    "lun igroup show",
+    "https://docs.netapp.com/us-en/ontap-cli/lun-igroup-show.html"
+   ],
+   [
+    "iSCSI service state",
+    "vserver iscsi show",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-iscsi-show.html"
+   ],
+   [
+    "FC service state",
+    "vserver fcp show",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fcp-show.html"
+   ],
+   [
+    "Network interfaces that are down",
+    "network interface show -status-oper down",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "nfs-access": {
+  "group": "Data access",
+  "label": "NFS clients cannot mount or get permission denied",
+  "problem": "NFS clients cannot mount or are denied access",
+  "steps": [
+   [
+    "NFS service and versions",
+    "vserver nfs show",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-nfs-show.html"
+   ],
+   [
+    "Export policy rules",
+    "vserver export-policy rule show",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-export-policy-rule-show.html"
+   ],
+   [
+    "Test a client against the policy",
+    "vserver export-policy check-access",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-export-policy-check-access.html"
+   ],
+   [
+    "Network interfaces that are down",
+    "network interface show -status-oper down",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "cifs-access": {
+  "group": "Data access",
+  "label": "SMB share unavailable or access denied",
+  "problem": "An SMB share is unavailable or access is denied",
+  "steps": [
+   [
+    "SMB server and domain state",
+    "vserver cifs show",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-show.html"
+   ],
+   [
+    "Shares",
+    "vserver cifs share show",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-share-show.html"
+   ],
+   [
+    "Open sessions",
+    "vserver cifs session show",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-session-show.html"
+   ],
+   [
+    "Network interfaces that are down",
+    "network interface show -status-oper down",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "lif-down": {
+  "group": "Network",
+  "label": "LIF down or not reachable",
+  "problem": "A logical interface is down or not reachable",
+  "steps": [
+   [
+    "Interfaces that are down",
+    "network interface show -status-oper down",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
+   ],
+   [
+    "Interfaces that are not on their home port",
+    "network interface show -is-home false",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
+   ],
+   [
+    "Port state",
+    "network port show",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "time-sync": {
+  "group": "Network",
+  "label": "Time or NTP problem",
+  "problem": "Cluster time is wrong or not synchronised",
+  "steps": [
+   [
+    "Cluster date and time",
+    "cluster date show",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-date-show.html"
+   ],
+   [
+    "NTP servers",
+    "cluster time-service ntp server show",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-time-service-ntp-server-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "latency": {
+  "group": "Performance",
+  "label": "A LUN or volume with very high latency, application outage",
+  "problem": "A LUN with very high latency, application outage",
+  "steps": [
+   [
+    "Latency by volume and by part of the I/O path",
+    "qos statistics volume latency show",
+    "https://docs.netapp.com/us-en/ontap-cli/qos-statistics-volume-latency-show.html"
+   ],
+   [
+    "Operations and throughput per LUN",
+    "statistics lun show",
+    "https://docs.netapp.com/us-en/ontap-cli/statistics-lun-show.html"
+   ],
+   [
+    "CPU used by each workload",
+    "qos statistics workload resource cpu show",
+    "https://docs.netapp.com/us-en/ontap-cli/qos-statistics-workload-resource-cpu-show.html"
+   ]
+  ],
+  "notes": [
+   "Compare with the measured latency in the performance section of this pack: if the array looks healthy while the hosts see high latency, check the network and the hosts before changing the array."
+  ]
+ },
+ "snapmirror": {
+  "group": "Data protection",
+  "label": "SnapMirror failing or lagging",
+  "problem": "A SnapMirror relationship is failing or lagging",
+  "steps": [
+   [
+    "Relationship state, lag and last error",
+    "snapmirror show -instance",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-show.html"
+   ],
+   [
+    "Snapshots on the volume",
+    "volume snapshot show",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-show.html"
+   ],
+   [
+    "Events around the time",
+    "event log show -time >1h",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "restore": {
+  "group": "Data protection",
+  "label": "Data recovery or restore from a snapshot",
+  "problem": "Data must be recovered from a snapshot",
+  "steps": [
+   [
+    "Available snapshots",
+    "volume snapshot show",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-show.html"
+   ],
+   [
+    "Space the snapshots use",
+    "volume show-space",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show-space.html"
+   ]
+  ],
+  "notes": [
+   "Do not delete snapshots until support has confirmed which one is needed."
+  ]
+ },
+ "arp": {
+  "group": "Data protection",
+  "label": "Anti-ransomware alert",
+  "problem": "An anti-ransomware alert was raised",
+  "steps": [
+   [
+    "Anti-ransomware state per volume",
+    "security anti-ransomware volume show",
+    "https://docs.netapp.com/us-en/ontap-cli/security-anti-ransomware-volume-show.html"
+   ],
+   [
+    "Events around the time",
+    "event log show -time >1h",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ]
+  ],
+  "notes": [
+   "Keep the snapshots taken by the anti-ransomware feature until support has looked at them."
+  ]
+ },
+ "hw-alert": {
+  "group": "Hardware and health",
+  "label": "Hardware alert (fan, power supply, NVRAM, sensor)",
+  "problem": "A hardware alert was raised",
+  "steps": [
+   [
+    "Active health alerts",
+    "system health alert show",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html"
+   ],
+   [
+    "Health of each subsystem",
+    "system health subsystem show",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-subsystem-show.html"
+   ],
+   [
+    "Environment sensors",
+    "system node environment sensors show",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-environment-sensors-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "upgrade-failed": {
+  "group": "Software and licensing",
+  "label": "Upgrade failed or stuck",
+  "problem": "A software upgrade failed or is stuck",
+  "steps": [
+   [
+    "Update progress",
+    "cluster image show-update-progress",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-show-update-progress.html"
+   ],
+   [
+    "Installed and available images",
+    "cluster image show",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-show.html"
+   ],
+   [
+    "Events around the time",
+    "event log show -time >1h",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "license": {
+  "group": "Software and licensing",
+  "label": "License expired or a feature is unavailable",
+  "problem": "A license expired or a feature is unavailable",
+  "steps": [
+   [
+    "License state",
+    "system license show-status",
+    "https://docs.netapp.com/us-en/ontap-cli/system-license-show-status.html"
+   ],
+   [
+    "Installed licenses",
+    "system license show",
+    "https://docs.netapp.com/us-en/ontap-cli/system-license-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "certificate": {
+  "group": "Software and licensing",
+  "label": "Certificate expired",
+  "problem": "A certificate expired",
+  "steps": [
+   [
+    "Certificates and their expiry",
+    "security certificate show",
+    "https://docs.netapp.com/us-en/ontap-cli/security-certificate-show.html"
+   ]
+  ],
+  "notes": []
+ },
+ "asup": {
+  "group": "Software and licensing",
+  "label": "AutoSupport not being sent or received",
+  "problem": "AutoSupport messages are not being sent or received",
+  "steps": [
+   [
+    "AutoSupport configuration",
+    "system node autosupport show",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-autosupport-show.html"
+   ],
+   [
+    "Delivery history",
+    "system node autosupport history show",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-autosupport-history-show.html"
+   ],
+   [
+    "Connection check",
+    "system node autosupport check show",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-autosupport-check-show.html"
+   ]
+  ],
+  "notes": []
+ }
 };
 function compileSupportDataPack(sys, opts) {
   opts = opts || {};
@@ -26174,7 +26777,13 @@ function compileSupportDataPack(sys, opts) {
   } catch (e) { /* the performance block is optional */ }
 
   // symptom-specific checks (ONTAP command lines read from NetApp's public command reference)
-  if (SYM && fam === 'ontap' && SYM.checks) sec(11, 'CHECKS FOR THIS SYMPTOM', SYM.checks.map(c => c));
+  if (SYM && fam === 'ontap' && SYM.steps) {
+    const ck = [];
+    SYM.steps.forEach((st, i) => { ck.push(`    ${i + 1}. ${st[0]}:`, `         ${st[1]}`); });
+    (SYM.notes || []).forEach(n => ck.push(`    Note: ${n}`));
+    ck.push('    Public pages: ' + [...new Set(SYM.steps.map(st => st[2]))].join(' '));
+    sec(11, 'CHECKS FOR THIS SYMPTOM', ck);
+  }
   // 11. what to collect and attach: public NetApp documentation only
   const col = fam === 'storagegrid' ? [
     '    1. Grid Manager: Support > Tools > Log collection. Select the affected nodes and the time range around the incident, choose the log types, and start the collection.',
@@ -26202,9 +26811,55 @@ function downloadSupportDataPack(serial, opts) {
   window.__dlScope = sys.customerName || '';
   triggerFileDownload(_dlFilename('Support Case Data Pack', _dfName(sys), 'txt'), compileSupportDataPack(sys, opts));
 }
-function downloadSupportDataPackFromPicker() {
-  const el = document.getElementById('supportPackSystem'), sy = document.getElementById('supportPackSymptom'), nt = document.getElementById('supportPackNote');
-  downloadSupportDataPack(el ? el.value : '', { symptom: sy ? sy.value : '', note: nt ? nt.value.trim() : '' });
+// The dialog behind the sidebar entry: pick a system (filter by name, customer or serial number), a symptom and optional details, then the format.
+function openSupportPack() {
+  const prev = document.getElementById('supportPackModal'); if (prev) prev.remove();
+  let pool = []; try { pool = getFilteredSystems(); } catch (e) { /* fall back to every system */ }
+  if (!pool.length) pool = state.systems || [];
+  const sysLabel = s => `${_dfName(s)}${s.customerName ? ' (' + s.customerName + ')' : ''}${s.serialNumber ? ' ' + s.serialNumber : ''}`;
+  const groups = {}; Object.keys(_SUPPORT_SYMPTOMS).forEach(k => { const g = _SUPPORT_SYMPTOMS[k].group; (groups[g] = groups[g] || []).push(k); });
+  const wrap = document.createElement('div'); wrap.id = 'supportPackModal';
+  wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:100000;display:flex;align-items:center;justify-content:center;';
+  const inp = 'class="form-input" style="width:100%;font-size:0.82rem;"';
+  const fmtBtn = (f, t) => `<button class="action-btn" data-fmt="${f}" style="font-size:0.8rem;padding:7px 14px;">${t}</button>`;
+  wrap.innerHTML = `<div style="background:var(--bg-card,#0f172a);border:1px solid var(--border-color);border-radius:12px;padding:22px 24px;width:560px;max-width:94vw;max-height:92vh;overflow:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><div style="font-size:1.05rem;font-weight:700;">Support Case Data Pack</div><button data-close style="background:none;border:none;color:var(--text-secondary);font-size:1.3rem;cursor:pointer;">&times;</button></div>
+    <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:14px;line-height:1.5;">One system, with what NetApp support normally asks for when a case is opened: identity and entitlement, release and firmware, shelves, capacity, network, AutoSupport, cases, findings, measured performance where connected, and what to attach.</div>
+    <label class="form-label">System <span style="color:var(--text-muted);">(${pool.length} in the current filter)</span></label>
+    <input id="spkFilter" ${inp} placeholder="Type to narrow the list: name, customer or serial number" style="margin-bottom:6px;">
+    <select id="spkSystem" size="6" ${inp}></select>
+    <label class="form-label" style="margin-top:12px;display:block;">Symptom</label>
+    <select id="spkSymptom" ${inp}><option value="">General (no symptom)</option>${Object.keys(groups).map(g => `<optgroup label="${_esc(g)}">${groups[g].map(k => `<option value="${k}">${_esc(_SUPPORT_SYMPTOMS[k].label)}</option>`).join('')}</optgroup>`).join('')}</select>
+    <div id="spkHint" style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;"></div>
+    <label class="form-label" style="margin-top:12px;display:block;">Details <span style="color:var(--text-muted);">(optional: LUN, volume, host, time)</span></label>
+    <input id="spkNote" ${inp} placeholder="e.g. LUN lun_db_01 on svm_prod, hosts lost the path at 02:14">
+    <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;align-items:center;"><span style="font-size:0.8rem;color:var(--text-secondary);margin-right:4px;">Download as</span>${fmtBtn('docx', 'Word (.docx)')}${fmtBtn('txt', 'Text (.txt)')}${fmtBtn('md', 'Markdown (.md)')}</div></div>`;
+  const $ = id => wrap.querySelector('#' + id);
+  const fill = () => {
+    const q = $('spkFilter').value.trim().toLowerCase(), cur = $('spkSystem').value;
+    const rows = pool.filter(s => !q || sysLabel(s).toLowerCase().includes(q) || String(s.clusterName || '').toLowerCase().includes(q)).slice(0, 300);
+    $('spkSystem').innerHTML = rows.map(s => `<option value="${_esc(s.serialNumber)}">${_esc(sysLabel(s))}</option>`).join('');
+    const keep = rows.find(s => String(s.serialNumber) === cur); $('spkSystem').value = keep ? cur : (rows[0] ? rows[0].serialNumber : '');
+    hint();
+  };
+  const hint = () => {
+    const s = pool.find(x => String(x.serialNumber) === $('spkSystem').value), sym = $('spkSymptom').value;
+    $('spkHint').textContent = !sym ? '' : (s && _platformFamily(s) !== 'ontap') ? 'The commands for a symptom are written for ONTAP. For this system the symptom and details go into the case header, and the collection steps for its platform are listed.' : '';
+  };
+  const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  wrap.addEventListener('click', e => {
+    if (e.target === wrap || e.target.closest('[data-close]')) return close();
+    const b = e.target.closest('button[data-fmt]'); if (!b) return;
+    const serial = $('spkSystem').value; if (!serial) { alert('Choose a system first.'); return; }
+    const opts = { symptom: $('spkSymptom').value, note: $('spkNote').value.trim() };
+    setDownloadFormat(b.dataset.fmt); window.__dlFmtOverride = b.dataset.fmt;
+    try { downloadSupportDataPack(serial, opts); } finally { window.__dlFmtOverride = null; }
+    close();
+  });
+  $('spkFilter').addEventListener('input', fill); $('spkSymptom').addEventListener('change', hint); $('spkSystem').addEventListener('change', hint);
+  document.body.appendChild(wrap); fill(); $('spkFilter').focus();
 }
 
 function compileConfigReviewMd(systems, scopeTitle) {
@@ -41996,18 +42651,6 @@ function generateActionPlan() {
         </div>
         <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">Misconfigurations and wrong placements: cards in unsupported slots, shelf cabling, failover, cluster network and intercluster LIFs, unowned drives, HA partners with different cards, AutoSupport transport. What to do about each and the command that shows it.</p>
         <textarea style="width: 100%; height: 160px; background: var(--bk-250); border: 1px solid var(--border-color); color: var(--text-primary); font-family: monospace; font-size: 0.8rem; padding: 10px; border-radius: var(--radius-sm); resize: vertical;" readonly>${docs.configurationReview}</textarea>
-      </div>
-      <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px;">
-          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">Q. Support Case Data Pack</h4>
-          <div style="display: flex; gap: 8px; align-items: center;">
-            <select id="supportPackSystem" class="form-input" style="font-size: 0.75rem; max-width: 280px;">${targetSystems.map(s => `<option value="${_esc(s.serialNumber)}">${_esc(_dfName(s))}${s.customerName ? ' (' + _esc(s.customerName) + ')' : ''}</option>`).join('')}</select>
-            <select id="supportPackSymptom" class="form-input" style="font-size: 0.75rem; max-width: 230px;"><option value="">General (no symptom)</option>${Object.keys(_SUPPORT_SYMPTOMS).map(k => `<option value="${k}">${_esc(_SUPPORT_SYMPTOMS[k].label)}</option>`).join('')}</select>
-            <input id="supportPackNote" class="form-input" style="font-size: 0.75rem; max-width: 220px;" placeholder="Details (optional): LUN, host, time">
-            <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadSupportDataPackFromPicker()">Download Pack</button>
-          </div>
-        </div>
-        <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">One system, everything NetApp support normally asks for when a case is opened: identity and entitlement, release and firmware, shelves, capacity, network, AutoSupport status, open cases, known findings, measured performance where connected, and what to collect and attach. Pick a system and, if you know it, the symptom, then choose Word or text.</p>
       </div>
     </div>
 

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.513",
+  "version": "5.6.514",
   "major": 5,
   "minor": 6,
-  "patch": 513,
+  "patch": 514,
   "date": "2026-10-31",
-  "notes": "Support pack symptom checks"
+  "notes": "Support pack sidebar entry and symptom list"
 }
