@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.515";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.516";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.516",
+    date: "2026-10-31",
+    title: "Support pack firmware list",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Support Case Pack lists firmware only for the drive models and shelf modules installed in the system, with installed against recommended.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.515",
     date: "2026-10-31",
@@ -26727,9 +26742,18 @@ function compileSupportDataPack(sys, opts) {
   const fwl = [row(swName + ' running', v(swVer)), row('Recommended minimum', v(sys.swRecMin || sys.recommendedOSVersion)), row('Plan target', sys.upgrades && sys.upgrades.targetVersion ? sys.upgrades.targetVersion : 'none set'),
     row('Full support ends', dt(sys.swEndOfFullSupport)), row('Limited support ends', dt(sys.swEndOfLimitedSupport))];
   [['System firmware', sys.systemFirmware], ['Motherboard / BMC firmware', sys.motherboardFirmware], ['Disk qualification package', sys.diskQualificationPackage]].forEach(([k, f]) => { if (f && (f.currentVersion || f.recommendedVersion)) fwl.push(row(k, `${v(f.currentVersion)}${f.recommendedVersion && f.recommendedVersion !== f.currentVersion ? ' (recommended ' + f.recommendedVersion + ')' : ''}`)); });
-  if (sys.recommendedShelfFirmwares && Object.keys(sys.recommendedShelfFirmwares).length) fwl.push(row('Shelf firmware (recommended)', Object.keys(sys.recommendedShelfFirmwares).join(', ')));
-  if (sys.recommendedDriveFirmwares && Object.keys(sys.recommendedDriveFirmwares).length) fwl.push(row('Drive firmware (recommended)', Object.keys(sys.recommendedDriveFirmwares).join(', ')));
   if (sys.autoUpdateSettings) fwl.push(row('Automatic firmware updates', Object.keys(sys.autoUpdateSettings).map(k => `${k}: ${sys.autoUpdateSettings[k] ? 'on' : 'off'}`).join(', ')));
+  // Only what is installed in THIS system: the recommended-firmware lists cover every model NetApp ships, so printing them whole buries the few lines that matter.
+  { const inst = {}, modsHere = new Set();
+    (sys.shelves || []).forEach(sh => { const m = nmOf(sh.moduleHardwareModel); if (m) modsHere.add(m); ((sh.drives && sh.drives.drives) || []).forEach(d => { const mdl = nmOf(d.hardwareModel); if (!mdl) return; const e = inst[mdl] || (inst[mdl] = { n: 0, revs: new Set() }); e.n++; if (d.firmwareRevision) e.revs.add(d.firmwareRevision); }); });
+    (sys.shelvesSummary || []).forEach(x => { const m = x.shelfModuleName || nmOf(x.moduleHardwareModel); if (m) modsHere.add(m); });
+    const recS = sys.recommendedShelfFirmwares || {}, recD = sys.recommendedDriveFirmwares || {};
+    const mods = [...modsHere].filter(m => recS[m] != null);
+    if (mods.length) fwl.push(row('Shelf firmware (recommended)', mods.map(m => `${m} ${typeof recS[m] === 'object' ? nmOf(recS[m]) : recS[m]}`).join(', ')));
+    const dr = Object.keys(inst).map(m => { const e = inst[m], rec = recD[m] == null ? '' : (typeof recD[m] === 'object' ? (recD[m].recommendedVersion || recD[m].version || '') : recD[m]), have = [...e.revs].join(', ');
+      return [m, e.n, have || 'not reported', rec || 'none listed', rec && have && !e.revs.has(rec) ? 'update available' : (rec && have ? 'current' : '-')]; });
+    if (dr.length) fwl.push(' ', _dfTable(['Drive model', 'Drives', 'Installed firmware', 'Recommended', 'Status'], dr).split('\n').map(l => '    ' + l).join('\n'));
+  }
   sec(3, 'SOFTWARE AND FIRMWARE', fwl);
 
   // 4. hardware

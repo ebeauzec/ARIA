@@ -28,6 +28,7 @@ JS = """() => {
     if (f === 'ontap') chk(t.includes('system node autosupport invoke'), id + ' lacks the ONTAP collect step');
     if (f === 'storagegrid') chk(t.includes('Log collection') && !t.includes('system node autosupport'), id + ' collect step is not StorageGRID');
     if (f === 'eseries') chk(t.includes('SANtricity') && !t.includes('system node autosupport'), id + ' collect step is not E-Series');
+    chk(!/Drive firmware \(recommended\)/.test(t) && !/and \d+ more/.test(t.split('4. HARDWARE')[0]), id + ' lists catalogue-wide firmware');
     const doc = _dxParse(_dfUnbrand(t));
     const heads = doc.blocks.filter(b => b.t === 'h').length, tables = doc.blocks.filter(b => b.t === 'table').length;
     chk(heads >= 6, id + ' parsed into only ' + heads + ' headings');

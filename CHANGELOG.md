@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.516 (2026-10-31)
+
+### Fixed
+- Support Case Pack lists firmware only for the drive models and shelf modules installed in the system, with installed against recommended.
+
 ## 5.6.515 (2026-10-31)
 
 ### Added

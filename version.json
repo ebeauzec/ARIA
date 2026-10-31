@@ -1,8 +1,8 @@
 {
-  "version": "5.6.515",
+  "version": "5.6.516",
   "major": 5,
   "minor": 6,
-  "patch": 515,
+  "patch": 516,
   "date": "2026-10-31",
-  "notes": "Support pack moved to the Action Planner"
+  "notes": "Support pack firmware list limited to installed parts"
 }
