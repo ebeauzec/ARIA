@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.518 (2026-10-31)
+
+### Fixed
+- The demo StoragePerf data file is now part of the repository, so every workstation and fresh copy has the same demo performance data.
+
 ## 5.6.517 (2026-10-31)
 
 ### Added

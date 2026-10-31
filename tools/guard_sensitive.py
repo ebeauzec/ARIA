@@ -58,7 +58,7 @@ PATTERNS = [
     ("serial number", re.compile(r"(?i)\b(?:serial(?:\s*number)?|system id|sysid)\b[^\n]{0,24}?\b(\d{12})\b")),
 ]
 EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)\b")
-FORBIDDEN_PATHS = re.compile(r"(^|/)(aiq_config\.json|aiq_cache\.db(?:-\w+)?|aria_users\.json|aria_session\.key|\.aria_guard_terms\.json|\.env|CLAUD[E]\.md)$|^data/(?!README\.md$)|^dist/|^\.cl[a]ude/|\.(?:db|sqlite3?|pem|key|pfx|p12)$")
+FORBIDDEN_PATHS = re.compile(r"(^|/)(aiq_config\.json|aiq_cache\.db(?:-\w+)?|aria_users\.json|aria_session\.key|\.aria_guard_terms\.json|\.env|CLAUD[E]\.md)$|^data/(?!README\.md$|demo_storageperf\.json$)|^dist/|^\.cl[a]ude/|\.(?:db|sqlite3?|pem|key|pfx|p12)$")
 BINARY_EXT = (".png", ".jpg", ".jpeg", ".gif", ".ico", ".zip", ".7z", ".exe", ".dll", ".pyd", ".woff", ".woff2", ".ttf", ".pdf", ".docx", ".xlsx", ".pptx")
 
 

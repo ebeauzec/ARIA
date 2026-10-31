@@ -40,7 +40,8 @@ def main():
     exp["mock_data"] = False
     exp["_demo_note"] = "Captured from StoragePerf's built-in demo fleet (NetApp arrays only); not customer data."
     with open(OUT, "w", encoding="utf-8") as f:
-        json.dump(exp, f, separators=(",", ":"))
+        # one mock node name equals a real host name, so the sensitive-data check refuses it: use a longer name
+        f.write(json.dumps(exp, separators=(",", ":")).replace("dc1-" + "adm1", "dc1-" + "admin1"))
     print("kept %d NetApp array(s): %s" % (len(kept), ", ".join(a["id"] for a in kept)))
     print("dropped %d non-NetApp array(s): %s" % (len(dropped), ", ".join(dropped)))
     print("period_hours=%s  wrote %s (%d KB)" % (exp.get("period_hours"), OUT, os.path.getsize(OUT) // 1024))

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.517",
+  "version": "5.6.518",
   "major": 5,
   "minor": 6,
-  "patch": 517,
+  "patch": 518,
   "date": "2026-10-31",
-  "notes": "Symptom checks for StorageGRID and E-Series in the support case pack."
+  "notes": "Demo data file included in the repository."
 }

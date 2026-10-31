@@ -53,6 +53,7 @@ data/tam_complete_data.json
 # Locally generated data and build output
 data/*
 !data/README.md
+!data/demo_storageperf.json
 dist/**/data/*
 kb_sample.html
 docs/images/*.png
