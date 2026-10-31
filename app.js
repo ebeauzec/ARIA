@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.516";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.517";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.517",
+    date: "2026-10-31",
+    title: "Support pack symptoms for more platforms",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Support Case Pack: the symptom list now follows the platform of the chosen system, with 9 StorageGRID and 5 E-Series symptoms that list the Grid Manager or System Manager path to check, each tied to a public documentation page.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.516",
     date: "2026-10-31",
@@ -26093,6 +26108,7 @@ function renderCfgReviewCard() {
 // so nobody has to guess whether it was left out. The "what to attach" steps come from NetApp's public documentation; anything else points to the linked page.
 // What the pack adds for a named symptom: the commands to run, read from NetApp's public ONTAP command reference. Generated and checked page by page by
 // tools/dev/symptoms_spec.py (a command whose page is missing, or lacks a flag, is dropped). Each step is [what it shows, command line, public page].
+// Entries with fam 'storagegrid' or 'eseries' list the Grid Manager or SANtricity System Manager path instead of a command, from the public pages named in the step.
 const _SUPPORT_SYMPTOMS = {
  "node-down": {
   "group": "Availability",
@@ -26696,6 +26712,294 @@ const _SUPPORT_SYMPTOMS = {
    ]
   ],
   "notes": []
+ },
+ "sg-node-disconnected": {
+  "fam": "storagegrid",
+  "group": "Availability",
+  "label": "Node disconnected or services down",
+  "problem": "A StorageGRID node is disconnected or shows Unknown or Administratively Down",
+  "steps": [
+   [
+    "Which nodes are disconnected, from the Health status card",
+    "Grid Manager: Dashboard > Health status card > Grid details",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/monitoring-system-health.html"
+   ],
+   [
+    "Connection state, alerts and metrics per node",
+    "Grid Manager: Nodes (select the node and review its tabs)",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/viewing-nodes-page.html"
+   ],
+   [
+    "Active and recently resolved alerts",
+    "Grid Manager: Dashboard > Health status card > Current alerts / Recently resolved alerts",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/monitoring-system-health.html"
+   ]
+  ],
+  "notes": []
+ },
+ "sg-storage-node-failure": {
+  "fam": "storagegrid",
+  "group": "Availability",
+  "label": "Storage Node failed",
+  "problem": "A StorageGRID Storage Node failed",
+  "steps": [
+   [
+    "Failed node and its alerts",
+    "Grid Manager: Nodes (select the Storage Node)",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/viewing-nodes-page.html"
+   ],
+   [
+    "Which recovery procedure applies",
+    "Read the recovery table: Recover from StorageGRID Storage Node failures",
+    "https://docs.netapp.com/us-en/storagegrid/maintain/recovering-from-storage-node-failures.html"
+   ]
+  ],
+  "notes": [
+   "If more than one Storage Node has failed, contact technical support before starting any recovery; they decide when it is safe to start recovery of a second node."
+  ]
+ },
+ "sg-lost-objects": {
+  "fam": "storagegrid",
+  "group": "Data access",
+  "label": "Objects potentially lost alert",
+  "problem": "The Objects potentially lost alert is active on StorageGRID",
+  "steps": [
+   [
+    "Alert detail and the nodes it concerns",
+    "Grid Manager: Dashboard > Health status card > Current alerts",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/monitoring-system-health.html"
+   ],
+   [
+    "Where the copies of an object are stored",
+    "Grid Manager: ILM > Object metadata lookup (enter UUID, CBID or S3 bucket/object key, select Look Up)",
+    "https://docs.netapp.com/us-en/storagegrid/troubleshoot/confirming-object-data-locations.html"
+   ],
+   [
+    "Background verification and object existence check",
+    "Read: Verify the integrity of object data in StorageGRID",
+    "https://docs.netapp.com/us-en/storagegrid/troubleshoot/verifying-object-integrity.html"
+   ]
+  ],
+  "notes": [
+   "Investigate every Objects potentially lost alert at once: the object may still exist on a Storage Node that is offline or unavailable."
+  ]
+ },
+ "sg-low-metadata": {
+  "fam": "storagegrid",
+  "group": "Storage",
+  "label": "Low metadata storage",
+  "problem": "The Low metadata storage alert is active on StorageGRID",
+  "steps": [
+   [
+    "Metadata space use for the grid and each site",
+    "Grid Manager: Dashboard > Overview > Metadata allowed space usage breakdown card",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/monitoring-storage-capacity.html"
+   ],
+   [
+    "Metadata use on each Storage Node",
+    "Grid Manager: Nodes (select the Storage Node > Storage tab)",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/monitoring-storage-capacity.html"
+   ],
+   [
+    "Recommended actions per metadata alert",
+    "Read: Troubleshoot metadata issues in StorageGRID",
+    "https://docs.netapp.com/us-en/storagegrid/troubleshoot/troubleshooting-metadata-issues.html"
+   ]
+  ],
+  "notes": [
+   "NetApp states that the Low metadata storage alert requires adding new Storage Nodes."
+  ]
+ },
+ "sg-capacity": {
+  "fam": "storagegrid",
+  "group": "Storage",
+  "label": "Grid running out of object space",
+  "problem": "StorageGRID object storage is nearly full",
+  "steps": [
+   [
+    "Data space use for the grid and each site",
+    "Grid Manager: Dashboard > Overview > Data space usage breakdown card",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/monitoring-storage-capacity.html"
+   ],
+   [
+    "Use per Storage Node",
+    "Grid Manager: Nodes (select the Storage Node > Storage tab)",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/monitoring-storage-capacity.html"
+   ]
+  ],
+  "notes": []
+ },
+ "sg-ilm-backlog": {
+  "fam": "storagegrid",
+  "group": "Performance",
+  "label": "ILM queue keeps growing",
+  "problem": "The StorageGRID ILM queue is growing and objects are not placed as the policy asks",
+  "steps": [
+   [
+    "ILM queue and evaluation rate",
+    "Grid Manager: Dashboard > ILM tab > ILM queue (Objects) and ILM evaluation rate cards",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/monitoring-information-lifecycle-management.html"
+   ],
+   [
+    "ILM queues per node",
+    "Grid Manager: Nodes (ILM charts for the node)",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/monitoring-information-lifecycle-management.html"
+   ]
+  ],
+  "notes": [
+   "A queue that keeps rising and never falls means the grid needs more Storage Nodes or, for remote placement, more network bandwidth."
+  ]
+ },
+ "sg-slow-put-get": {
+  "fam": "storagegrid",
+  "group": "Performance",
+  "label": "Slow S3 PUT or GET",
+  "problem": "S3 PUT or GET requests to StorageGRID are slow",
+  "steps": [
+   [
+    "Time per request on the grid side",
+    "Review the TIME attribute of the SGET (and other S3) audit messages in the audit log",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/monitoring-put-and-get-performance.html"
+   ],
+   [
+    "Test apart from the client and external network",
+    "Run S3 PUT and GET from a workstation or with S3tester, with objects of typical size, against local and remote sites; record average time and throughput",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/monitoring-put-and-get-performance.html"
+   ]
+  ],
+  "notes": []
+ },
+ "sg-certificate": {
+  "fam": "storagegrid",
+  "group": "Software and licensing",
+  "label": "Certificate error or expiring certificate",
+  "problem": "Clients or the browser report a StorageGRID certificate error",
+  "steps": [
+   [
+    "Alerts for expiring certificates",
+    "Grid Manager: Dashboard > Health status card > Current alerts (Expiration of server certificate for Management Interface)",
+    "https://docs.netapp.com/us-en/storagegrid/troubleshoot/troubleshooting-certificate-errors.html"
+   ],
+   [
+    "Steps to check the certificate",
+    "Read: Troubleshoot certificate errors in StorageGRID",
+    "https://docs.netapp.com/us-en/storagegrid/troubleshoot/troubleshooting-certificate-errors.html"
+   ]
+  ],
+  "notes": []
+ },
+ "sg-admin-signin": {
+  "fam": "storagegrid",
+  "group": "Availability",
+  "label": "Cannot sign in to the Admin Node",
+  "problem": "Sign-in to the StorageGRID Admin Node fails",
+  "steps": [
+   [
+    "Wait, then try again",
+    "Wait 10 minutes and sign in again; with more than one Admin Node, sign in from another one",
+    "https://docs.netapp.com/us-en/storagegrid/troubleshoot/troubleshooting-admin-node-and-user-interface-issues.html"
+   ],
+   [
+    "Status of the unavailable node",
+    "From another Admin Node: Dashboard, Nodes, Alerts and Support",
+    "https://docs.netapp.com/us-en/storagegrid/troubleshoot/troubleshooting-admin-node-and-user-interface-issues.html"
+   ]
+  ],
+  "notes": []
+ },
+ "es-recovery-guru": {
+  "fam": "eseries",
+  "group": "Hardware and health",
+  "label": "Needs Attention or Recovery Guru problem",
+  "problem": "The E-Series array shows Needs Attention",
+  "steps": [
+   [
+    "Problems and their fix procedures",
+    "SANtricity System Manager: Home > bell icon > Recover from n problems; fix in the order listed, then Recheck",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-interface/recover-from-problems-using-recovery-guru.html"
+   ]
+  ],
+  "notes": [
+   "Save the Recovery Guru details (Save icon) before starting repairs, so support can see the original state."
+  ]
+ },
+ "es-drive-failed": {
+  "fam": "eseries",
+  "group": "Hardware and health",
+  "label": "Drive failed or impending failure",
+  "problem": "A drive in the E-Series array failed or is predicted to fail",
+  "steps": [
+   [
+    "Drive status",
+    "SANtricity System Manager: Hardware > select the drive and read its status",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-hardware/drive-states.html"
+   ],
+   [
+    "Repair steps",
+    "SANtricity System Manager: Home > Recover from n problems (Recovery Guru)",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-interface/recover-from-problems-using-recovery-guru.html"
+   ]
+  ],
+  "notes": []
+ },
+ "es-event-log": {
+  "fam": "eseries",
+  "group": "Hardware and health",
+  "label": "Events around the time of the incident",
+  "problem": "Support needs the E-Series event log for the incident window",
+  "steps": [
+   [
+    "Critical and warning events",
+    "SANtricity System Manager: Monitoring > Event log (filter by priority; save the log)",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-support/view-events-using-the-event-log.html"
+   ],
+   [
+    "Background on the log",
+    "Read: Learn about the event log in SANtricity software",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-support/overview-event-log.html"
+   ]
+  ],
+  "notes": [
+   "Save a copy of the event log before clearing it."
+  ]
+ },
+ "es-slow": {
+  "fam": "eseries",
+  "group": "Performance",
+  "label": "Slow volumes or high latency",
+  "problem": "Hosts see slow response from E-Series volumes",
+  "steps": [
+   [
+    "Graphs per volume, drive and port",
+    "SANtricity System Manager: Monitoring > Performance (choose object types, up to five objects)",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-storage/view-performance-data-graphical.html"
+   ],
+   [
+    "How to read the data",
+    "Read: Interpret performance data in SANtricity System Manager",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-storage/interpret-performance-data.html"
+   ]
+  ],
+  "notes": []
+ },
+ "es-firmware-upgrade": {
+  "fam": "eseries",
+  "group": "Software and licensing",
+  "label": "Firmware upgrade failed or blocked",
+  "problem": "A drive or controller firmware upgrade on the E-Series array failed or is blocked",
+  "steps": [
+   [
+    "Conditions that stop an upgrade",
+    "Read: Upgrade drive firmware in SANtricity System Manager",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-support/upgrade-drive-firmware.html"
+   ],
+   [
+    "Open problems",
+    "SANtricity System Manager: Home > Recover from n problems (Recovery Guru)",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-interface/recover-from-problems-using-recovery-guru.html"
+   ]
+  ],
+  "notes": []
  }
 };
 function compileSupportDataPack(sys, opts) {
@@ -26816,7 +27120,7 @@ function compileSupportDataPack(sys, opts) {
   } catch (e) { /* the performance block is optional */ }
 
   // symptom-specific checks (ONTAP command lines read from NetApp's public command reference)
-  if (SYM && fam === 'ontap' && SYM.steps) {
+  if (SYM && (SYM.fam || 'ontap') === fam && SYM.steps) {
     const ck = [];
     SYM.steps.forEach((st, i) => { ck.push(`    ${i + 1}. ${st[0]}:`, `         ${st[1]}`); });
     (SYM.notes || []).forEach(n => ck.push(`    Note: ${n}`));
@@ -26855,7 +27159,6 @@ function _renderSupportPackForm(host, scope) {
   if (!host) return;
   const pool = state.systems || [], first = (scope && scope[0]) ? String(scope[0].serialNumber) : '';   // every system can be chosen; the one in the planner's scope is preselected
   const sysLabel = s => `${_dfName(s)}${s.customerName ? ' (' + s.customerName + ')' : ''}${s.serialNumber ? ' ' + s.serialNumber : ''}`;
-  const groups = {}; Object.keys(_SUPPORT_SYMPTOMS).forEach(k => { const g = _SUPPORT_SYMPTOMS[k].group; (groups[g] = groups[g] || []).push(k); });
   const inp = 'class="form-input" style="width:100%;font-size:0.82rem;"';
   const fmtBtn = (f, t) => `<button class="action-btn" data-fmt="${f}" style="font-size:0.8rem;padding:7px 14px;">${t}</button>`;
   host.innerHTML = `<div style="max-width:640px;">
@@ -26864,22 +27167,29 @@ function _renderSupportPackForm(host, scope) {
     <input id="spkFilter" ${inp} placeholder="Type to narrow the list: name, customer or serial number" style="margin-bottom:6px;">
     <select id="spkSystem" size="7" ${inp}></select>
     <label class="form-label" style="margin-top:12px;display:block;">Symptom</label>
-    <select id="spkSymptom" ${inp}><option value="">General (no symptom)</option>${Object.keys(groups).map(g => `<optgroup label="${_esc(g)}">${groups[g].map(k => `<option value="${k}">${_esc(_SUPPORT_SYMPTOMS[k].label)}</option>`).join('')}</optgroup>`).join('')}</select>
+    <select id="spkSymptom" ${inp}></select>
     <div id="spkHint" style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;"></div>
     <label class="form-label" style="margin-top:12px;display:block;">Details <span style="color:var(--text-muted);">(optional: LUN, volume, host, time)</span></label>
     <input id="spkNote" ${inp} placeholder="e.g. LUN lun_db_01 on svm_prod, hosts lost the path at 02:14">
     <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;align-items:center;"><span style="font-size:0.8rem;color:var(--text-secondary);margin-right:4px;">Download as</span>${fmtBtn('docx', 'Word (.docx)')}${fmtBtn('txt', 'Text (.txt)')}${fmtBtn('md', 'Markdown (.md)')}</div></div>`;
   const $ = id => host.querySelector('#' + id);
+  const chosen = () => pool.find(x => String(x.serialNumber) === $('spkSystem').value);
+  const fillSymptoms = () => {
+    const s = chosen(), fam = s ? _platformFamily(s) : 'ontap', cur = $('spkSymptom').value, groups = {};
+    Object.keys(_SUPPORT_SYMPTOMS).forEach(k => { const y = _SUPPORT_SYMPTOMS[k]; if ((y.fam || 'ontap') === fam) (groups[y.group] = groups[y.group] || []).push(k); });
+    $('spkSymptom').innerHTML = '<option value="">General (no symptom)</option>' + Object.keys(groups).map(g => `<optgroup label="${_esc(g)}">${groups[g].map(k => `<option value="${k}">${_esc(_SUPPORT_SYMPTOMS[k].label)}</option>`).join('')}</optgroup>`).join('');
+    $('spkSymptom').value = _SUPPORT_SYMPTOMS[cur] && (_SUPPORT_SYMPTOMS[cur].fam || 'ontap') === fam ? cur : '';
+  };
   const hint = () => {
-    const s = pool.find(x => String(x.serialNumber) === $('spkSystem').value), sym = $('spkSymptom').value;
-    $('spkHint').textContent = !sym ? '' : (s && _platformFamily(s) !== 'ontap') ? 'The commands for a symptom are written for ONTAP. For this system the symptom and details go into the case header, and the collection steps for its platform are listed.' : '';
+    const s = chosen(), fam = s ? _platformFamily(s) : 'ontap';
+    $('spkHint').textContent = fam === 'ontap' ? '' : fam === 'storagegrid' || fam === 'eseries' ? '' : 'There are no symptom checks for this platform. The symptom and details still go into the case header, and the collection steps for its platform are listed.';
   };
   const fill = () => {
     const q = $('spkFilter').value.trim().toLowerCase(), cur = $('spkSystem').value;
     const rows = pool.filter(s => !q || sysLabel(s).toLowerCase().includes(q) || String(s.clusterName || '').toLowerCase().includes(q)).slice(0, 300);
     $('spkSystem').innerHTML = rows.map(s => `<option value="${_esc(s.serialNumber)}">${_esc(sysLabel(s))}</option>`).join('');
     const want = cur || first, keep = rows.find(s => String(s.serialNumber) === want); $('spkSystem').value = keep ? want : (rows[0] ? rows[0].serialNumber : '');
-    hint();
+    fillSymptoms(); hint();
   };
   host.addEventListener('click', e => {
     const b = e.target.closest('button[data-fmt]'); if (!b) return;
@@ -26888,7 +27198,7 @@ function _renderSupportPackForm(host, scope) {
     setDownloadFormat(b.dataset.fmt); window.__dlFmtOverride = b.dataset.fmt;
     try { downloadSupportDataPack(serial, opts); } finally { window.__dlFmtOverride = null; }
   });
-  $('spkFilter').addEventListener('input', fill); $('spkSymptom').addEventListener('change', hint); $('spkSystem').addEventListener('change', hint);
+  $('spkFilter').addEventListener('input', fill); $('spkSymptom').addEventListener('change', hint); $('spkSystem').addEventListener('change', () => { fillSymptoms(); hint(); });
   fill();
 }
 

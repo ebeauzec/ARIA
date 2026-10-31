@@ -1,8 +1,8 @@
 {
-  "version": "5.6.516",
+  "version": "5.6.517",
   "major": 5,
   "minor": 6,
-  "patch": 516,
+  "patch": 517,
   "date": "2026-10-31",
-  "notes": "Support pack firmware list limited to installed parts"
+  "notes": "Symptom checks for StorageGRID and E-Series in the support case pack."
 }

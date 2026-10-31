@@ -35,11 +35,19 @@ JS = """() => {
     info.push([id, t.length, heads, tables]);
     if (files.length < 3) files.push([id.replace(/[^A-Za-z0-9]+/g, '_'), t]);
   }));
-  const ont = state.systems.find(x => _platformFamily(x) === 'ontap');
-  const ids = Object.keys(_SUPPORT_SYMPTOMS);
-  chk(ids.length >= 25, 'only ' + ids.length + ' symptoms');
+  const allIds = Object.keys(_SUPPORT_SYMPTOMS);
+  chk(allIds.length >= 35, 'only ' + allIds.length + ' symptoms');
+  ['ontap', 'storagegrid', 'eseries'].forEach(f => {
+    const n = allIds.filter(k => (_SUPPORT_SYMPTOMS[k].fam || 'ontap') === f).length;
+    chk(n >= (f === 'ontap' ? 25 : 5), f + ' has only ' + n + ' symptoms');
+    const other = state.systems.find(x => _platformFamily(x) !== f);
+    if (other) allIds.filter(k => (_SUPPORT_SYMPTOMS[k].fam || 'ontap') === f).slice(0, 1).forEach(k => chk(!compileSupportDataPack(other, { symptom: k }).includes('CHECKS FOR THIS SYMPTOM'), k + ' checks leak onto another platform'));
+  });
+  const ids = allIds;
   ids.forEach(k => {
-    const t = compileSupportDataPack(ont, { symptom: k, note: 'test detail' }), y = _SUPPORT_SYMPTOMS[k];
+    const y = _SUPPORT_SYMPTOMS[k], ont = state.systems.find(x => _platformFamily(x) === (y.fam || 'ontap'));
+    if (!ont) { chk(false, k + ': no demo system of its platform'); return; }
+    const t = compileSupportDataPack(ont, { symptom: k, note: 'test detail' });
     chk(t.includes('CHECKS FOR THIS SYMPTOM'), k + ' has no checks section');
     y.steps.forEach(st => chk(t.includes(st[1]), k + ' lacks ' + st[1]));
     chk(t.includes(y.problem + ': test detail'), k + ' problem line');

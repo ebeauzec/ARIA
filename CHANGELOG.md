@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.517 (2026-10-31)
+
+### Added
+- Support Case Pack: the symptom list now follows the platform of the chosen system, with 9 StorageGRID and 5 E-Series symptoms that list the Grid Manager or System Manager path to check, each tied to a public documentation page.
+
 ## 5.6.516 (2026-10-31)
 
 ### Fixed
