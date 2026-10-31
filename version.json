@@ -1,8 +1,8 @@
 {
-  "version": "5.6.506",
+  "version": "5.6.507",
   "major": 5,
   "minor": 6,
-  "patch": 506,
+  "patch": 507,
   "date": "2026-10-31",
-  "notes": "Consistent upgrade targets"
+  "notes": "Consistent impact line"
 }

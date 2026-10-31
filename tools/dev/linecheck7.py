@@ -17,7 +17,7 @@ JS = """async (name) => {
       const txt = JSON.stringify(pb || {}) + ' ' + (r.recommendation || '');
       if (/9\.\d+\.\d+P?\d*/.test(txt) && /upgrade/i.test(txt)) o.items.push({ id: r.id, adv: r.advisoryId, desc: String(r.description || '').slice(0, 70), rec: String(r.recommendation || '').slice(0, 140), title: pb && pb.title, tgt: (txt.match(/9\.\d+\.\d+(?:P\d+)?(?:HF\d+)?/g) || []).filter((v, i, a) => a.indexOf(v) === i).join(',') });
     });
-    o.nrisks = (s.risks || []).length; o.model = s.platform || s.model; o.src = s._direct ? 'direct' : 'active-iq'; o.advs = (s.risks || []).map(r => r.advisoryId).filter(Boolean).slice(0, 8);
+    o.imp = (s.risks || []).filter(r => /CVE-2024-53580/.test(r.description || '')).map(r => ({ rec: r.recommendation, impact: r.remediationPlan && r.remediationPlan.impact, gk: r.remediationPlan && r.remediationPlan.groupKey })); o.nrisks = (s.risks || []).length; o.model = s.platform || s.model; o.src = s._direct ? 'direct' : 'active-iq'; o.advs = (s.risks || []).map(r => r.advisoryId).filter(Boolean).slice(0, 8);
     out.push(o);
   });
   return out;

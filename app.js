@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.506";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.507";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.507",
+    date: "2026-10-31",
+    title: "Impact line target",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The impact line of an upgrade finding names the same release as its steps and heading.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.506",
     date: "2026-10-31",
@@ -28024,7 +28039,7 @@ function _dataPlaybook(risk, sys) {
         if (!own && !_fromRec) vars.target = '';   // Active IQ's own suggestion is another release line: it is not the release that fixes this finding, so none is named
       } else if (cv && tv0 && own && _dfVerCmp(tv0, own) < 0) vars.target = own.text;   // one upgrade clears every finding of the cluster: no finding names a release below the plan's
     }
-    if (vars.target && /(?:upgrade|update) to/i.test(rec)) vars.recommendation = rec.replace(/((?:upgrade|update) to (?:ONTAP |SANtricity |StorageGRID )?)(\d[0-9A-Za-z.]*)/i, (m0, pre, v0) => /^\d+\.\d+/.test(v0) ? pre + vars.target : m0);   // the impact line repeats the finding's recommendation: it names the same release as the steps
+    if (vars.target && /\b(?:upgrade|update) to\b/i.test(rec)) vars.recommendation = rec.replace(/((?:upgrade|update) to (?:ONTAP |SANtricity |StorageGRID )?)(\d[0-9A-Za-z.]*)/i, (m0, pre, v0) => /^\d+\.\d+/.test(v0) ? pre + vars.target : m0);   // the impact line repeats the finding's recommendation: it names the same release as the steps
     const curLine = (String(c.ver).match(/^(\d+\.\d+\.\d+)/) || [])[1] || '', tLine =(String(vars.target).match(/^(\d+\.\d+\.\d+)/) || [])[1] || '', sameLine = curLine && tLine && curLine === tLine;
     vars.sameLineNote = sameLine ? ' (a patch on the release line it runs)' : '';
     vars.lineNote = sameLine ? ' This is a patch on the same release line, which is the smallest change.' : (curLine && tLine && typeof _dfVerParse === 'function' && (() => { const cv2 = _dfVerParse(String(c.ver || '')), eos2 = Date.parse(sys.swEndOfLimitedSupport || ''); return (cv2 && cv2.major === 9 && cv2.n[1] <= 12) || (!isNaN(eos2) && eos2 < Date.now()); })() ? ` ${curLine} is out of NetApp support and gets no more patches, so the fix is on a newer release line: follow the upgrade path Upgrade Advisor gives (some moves need intermediate releases).` : curLine && tLine && _noOwn ? ` That is a different release line from ${curLine}: NetApp lists no patch of ${curLine} that contains the fix, so it needs the line change; follow the upgrade path Upgrade Advisor gives (some moves need intermediate releases), or use the workaround the advisory gives until then.` : curLine && tLine ? ` That is a different release line from ${curLine}: if a patch of ${curLine} that contains the fix exists (the advisory's fixed-versions table lists them), prefer it and stay on your line; otherwise follow the upgrade path Upgrade Advisor gives (some moves need intermediate releases).` : '');

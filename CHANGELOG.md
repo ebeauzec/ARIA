@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.507 (2026-10-31)
+
+### Fixed
+- The impact line of an upgrade finding names the same release as its steps and heading.
+
 ## 5.6.506 (2026-10-31)
 
 ### Fixed
