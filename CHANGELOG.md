@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.513 (2026-10-31)
+
+### Added
+- Support Case Data Pack: choose a symptom (a LUN offline, or very high latency) and add details; the pack adds the matching checks and a latency trend with events from the measured data.
+
 ## 5.6.512 (2026-10-31)
 
 ### Added

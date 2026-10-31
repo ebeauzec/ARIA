@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.512";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.513";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.513",
+    date: "2026-10-31",
+    title: "Support pack symptoms",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Support Case Data Pack: choose a symptom (a LUN offline, or very high latency) and add details; the pack adds the matching checks and a latency trend with events from the measured data.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.512",
     date: "2026-10-31",
@@ -26030,7 +26045,29 @@ function renderCfgReviewCard() {
 // ── Support Case Data Pack: one system, everything NetApp support normally asks for when a case is opened ──────────────────────────────────────────
 // Built from what AutoTAM already holds (Active IQ, direct collection, StoragePerf where a direct connection exists). A value that is not reported says so,
 // so nobody has to guess whether it was left out. The "what to attach" steps come from NetApp's public documentation; anything else points to the linked page.
-function compileSupportDataPack(sys) {
+// What the pack adds for a named symptom. The ONTAP command lines were read from NetApp's public command reference (lun show, event log show, qos statistics volume latency show, statistics lun show).
+const _SUPPORT_SYMPTOMS = {
+  'lun-offline': { label: 'A LUN went offline', problem: 'A LUN went offline', checks: [
+    '    1. List the LUNs that are offline:',
+    '         lun show -state offline',
+    '    2. At advanced privilege, see whether the volume or aggregate holding the LUN is the cause (container state):',
+    '         lun show -container-state {aggregate-offline|volume-offline|error}',
+    '    3. Read the events around the time it happened:',
+    '         event log show -time >1h',
+    '    4. Note which hosts the LUN is mapped to and when they lost the path, and send an AutoSupport from the node that owns the LUN (see the next section).',
+    '    Public pages: https://docs.netapp.com/us-en/ontap-cli/lun-show.html and https://docs.netapp.com/us-en/ontap-cli/event-log-show.html'] },
+  'latency': { label: 'A LUN with very high latency, application outage', problem: 'A LUN with very high latency, application outage', checks: [
+    '    1. Latency by volume (total and per component of the I/O path):',
+    '         qos statistics volume latency show',
+    '    2. Operations and throughput per LUN:',
+    '         statistics lun show',
+    '    3. Compare with the measured latency in the performance section of this pack: if the array looks healthy while the hosts see high latency, check the network and the hosts before changing the array.',
+    '    4. Send a performance AutoSupport as well as a full one (see the next section).',
+    '    Public pages: https://docs.netapp.com/us-en/ontap-cli/qos-statistics-volume-latency-show.html and https://docs.netapp.com/us-en/ontap-cli/statistics-lun-show.html'] }
+};
+function compileSupportDataPack(sys, opts) {
+  opts = opts || {};
+  const SYM = _SUPPORT_SYMPTOMS[opts.symptom] || null, problemText = [SYM && SYM.problem, opts.note].filter(Boolean).join(': ');
   const fam = _platformFamily(sys), nm = _dfName(sys);
   const v = x => (x == null || x === '' || x === 'null') ? 'not reported' : String(x);
   const dt = x => _dfDate(x);
@@ -26055,7 +26092,7 @@ function compileSupportDataPack(sys) {
     row('Model', v(sys.platform || sys.model)), row(swName + ' release', v(swVer)),
     row('Support entitlement', sys.contractActive === false ? 'not active' : `${v(sys.serviceLevel)}, ends ${dt(sys.contractEndDate)}`),
     row('Last AutoSupport', sys.latestAsupDate ? dt(sys.latestAsupDate) + (_dfDays(sys.latestAsupDate) != null && _dfDays(sys.latestAsupDate) < -7 ? ` (${-_dfDays(sys.latestAsupDate)} days ago)` : '') : 'none received'),
-    row('Problem description', '____________________________________________'), row('Started / what changed', '____________________________________________'), row('Business impact', '____________________________________________')]);
+    row('Problem description', problemText || '____________________________________________'), row('Started / what changed', '____________________________________________'), row('Business impact', '____________________________________________')]);
 
   // 2. identity and entitlement
   sec(2, 'SYSTEM IDENTITY AND ENTITLEMENT', [
@@ -26127,11 +26164,17 @@ function compileSupportDataPack(sys) {
       const a = pm.array, lat = a.latency || {}, pl = [row('Health (StoragePerf)', v(a.health)), row('Snapshot', `${pm.snapshot.siteLabel || ''} ${_pfAgeText(pm.snapshot)}, ${Math.round(pm.snapshot.periodHours || 0)} h window`.trim())];
       if (lat.avg != null) pl.push(row('Latency', `average ${_pfNum(lat.avg)} ${lat.unit || 'ms'}, p95 ${_pfNum(lat.p95)}, maximum ${_pfNum(lat.max)}`));
       (a.capacity || []).slice(0, 3).forEach(c => pl.push(row('Capacity ' + (c.label || c.metric_id), `${_pfNum(c.current)}${c.unit || ''}, limit ${c.critical}${c.unit || ''}${c.days_to_critical != null ? ', about ' + Math.round(c.days_to_critical) + ' days left' : ''}`)));
-      (a.findings || []).slice(0, 4).forEach(f => pl.push(row('Finding', String(f.title || f.summary || f.id || '').slice(0, 90))));
+      (a.findings || []).slice(0, 4).forEach(f => { pl.push(row('Finding', String(f.title || f.summary || f.id || '').slice(0, 90))); (f.investigate || []).slice(0, 3).forEach(st => pl.push('      - ' + String(st).slice(0, 150))); });
+      const ser = lat.metric_id ? _pfSeries(a, lat.metric_id) : null;
+      if (ser) pl.push(' ', '    Latency over the period, ' + a.name, _dfTable(['Period', `Latency, ${a.name} (${ser.unit})`], ser.labels.map((l, i) => [l, ser.values[i] == null ? '' : ser.values[i]])).split('\n').map(l => '    ' + l).join('\n'));
+      const evs = ((pm.snapshot.payload || {}).events || []).filter(e => e.array_id === a.id).slice(0, 6);
+      if (evs.length) pl.push(' ', _dfTable(['Time', 'Severity', 'Event', 'Message'], evs.map(e => [String(e.time || '').replace('T', ' ').slice(0, 16), v(e.severity), v(e.name), String(e.message || '').slice(0, 70)])).split('\n').map(l => '    ' + l).join('\n'));
       sec(10, 'MEASURED PERFORMANCE (StoragePerf)', pl);
     }
   } catch (e) { /* the performance block is optional */ }
 
+  // symptom-specific checks (ONTAP command lines read from NetApp's public command reference)
+  if (SYM && fam === 'ontap' && SYM.checks) sec(11, 'CHECKS FOR THIS SYMPTOM', SYM.checks.map(c => c));
   // 11. what to collect and attach: public NetApp documentation only
   const col = fam === 'storagegrid' ? [
     '    1. Grid Manager: Support > Tools > Log collection. Select the affected nodes and the time range around the incident, choose the log types, and start the collection.',
@@ -26152,16 +26195,16 @@ function compileSupportDataPack(sys) {
   const title = `${'='.repeat(80)}\n  SUPPORT CASE DATA PACK\n${'='.repeat(80)}\n  ${nm}${sys.customerName ? ' — ' + sys.customerName : ''}\n  Prepared ${new Date().toISOString().split('T')[0]} from ${sys._direct ? 'direct collection' : 'NetApp Active IQ'} data${sys.directRead ? ' read ' + dt(sys.directRead) : ''}\n`;
   return title + '\n' + out.join('\n') + '\n  Values marked "not reported" were not available to AutoTAM for this system. Check them on the system before sending if the case depends on them.\n';
 }
-function downloadSupportDataPack(serial) {
-  if (!window.__dlFmtOverride) return _askFormat(() => downloadSupportDataPack(serial));
+function downloadSupportDataPack(serial, opts) {
+  if (!window.__dlFmtOverride) return _askFormat(() => downloadSupportDataPack(serial, opts));
   const sys = (state.systems || []).find(s => String(s.serialNumber) === String(serial)) || (state.systems || []).find(s => _dfName(s) === serial);
   if (!sys) { alert('Choose a system first.'); return; }
   window.__dlScope = sys.customerName || '';
-  triggerFileDownload(_dlFilename('Support Case Data Pack', _dfName(sys), 'txt'), compileSupportDataPack(sys));
+  triggerFileDownload(_dlFilename('Support Case Data Pack', _dfName(sys), 'txt'), compileSupportDataPack(sys, opts));
 }
 function downloadSupportDataPackFromPicker() {
-  const el = document.getElementById('supportPackSystem');
-  downloadSupportDataPack(el ? el.value : '');
+  const el = document.getElementById('supportPackSystem'), sy = document.getElementById('supportPackSymptom'), nt = document.getElementById('supportPackNote');
+  downloadSupportDataPack(el ? el.value : '', { symptom: sy ? sy.value : '', note: nt ? nt.value.trim() : '' });
 }
 
 function compileConfigReviewMd(systems, scopeTitle) {
@@ -41959,10 +42002,12 @@ function generateActionPlan() {
           <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">Q. Support Case Data Pack</h4>
           <div style="display: flex; gap: 8px; align-items: center;">
             <select id="supportPackSystem" class="form-input" style="font-size: 0.75rem; max-width: 280px;">${targetSystems.map(s => `<option value="${_esc(s.serialNumber)}">${_esc(_dfName(s))}${s.customerName ? ' (' + _esc(s.customerName) + ')' : ''}</option>`).join('')}</select>
+            <select id="supportPackSymptom" class="form-input" style="font-size: 0.75rem; max-width: 230px;"><option value="">General (no symptom)</option>${Object.keys(_SUPPORT_SYMPTOMS).map(k => `<option value="${k}">${_esc(_SUPPORT_SYMPTOMS[k].label)}</option>`).join('')}</select>
+            <input id="supportPackNote" class="form-input" style="font-size: 0.75rem; max-width: 220px;" placeholder="Details (optional): LUN, host, time">
             <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadSupportDataPackFromPicker()">Download Pack</button>
           </div>
         </div>
-        <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">One system, everything NetApp support normally asks for when a case is opened: identity and entitlement, release and firmware, shelves, capacity, network, AutoSupport status, open cases, known findings, measured performance where connected, and what to collect and attach. Pick a system, then choose Word or text.</p>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">One system, everything NetApp support normally asks for when a case is opened: identity and entitlement, release and firmware, shelves, capacity, network, AutoSupport status, open cases, known findings, measured performance where connected, and what to collect and attach. Pick a system and, if you know it, the symptom, then choose Word or text.</p>
       </div>
     </div>
 
