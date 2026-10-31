@@ -1,8 +1,8 @@
 {
-  "version": "5.6.510",
+  "version": "5.6.511",
   "major": 5,
   "minor": 6,
-  "patch": 510,
+  "patch": 511,
   "date": "2026-10-31",
-  "notes": "Performance data gating and check"
+  "notes": "Read-only coverage list in Settings"
 }

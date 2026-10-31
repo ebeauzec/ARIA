@@ -36,6 +36,11 @@ JS = """async () => {
   sn.via = via; state.perf.sources = []; chk(!getSystemPerf(s), 'no source set up: not used');
   state.perf.sources = srcs.map(x => Object.assign({}, x, { enabled: false })); chk(!getSystemPerf(s), 'source switched off: not used');
   state.perf.sources = srcs; chk(!!getSystemPerf(s), 'direct connection: used');
+  const cv = _pfCoverage(), c0 = cv[0];
+  chk(cv.length === 1 && c0.rows.length > 0 && c0.rows.some(r => r.array), 'coverage lists the customer with its collected systems');
+  chk(/collected/.test(_pfCoverageHtml()), 'coverage list renders');
+  const keepSrc = state.perf.sources; state.perf.sources = [];
+  chk(_pfCoverage().length === 0, 'coverage is empty without a direct source'); state.perf.sources = keepSrc;
   const arr = (getScopePerf(state.systems).entries[0] || {}).array, ser = arr && arr.latency ? _pfSeries(arr, arr.latency.metric_id) : null;
   chk(ser && ser.values.length === 8 && ser.labels.length === 8, 'latency trend series has 8 points');
   const tx = ['B4. x', '', '  Latency over the period, a', _dfTable(['Period', 'Latency, a (ms)'], [['16:35', 1.5], ['16:38', 1.6], ['16:41', 1.7]]), ''].join(String.fromCharCode(10));

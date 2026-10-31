@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.510";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.511";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.511",
+    date: "2026-10-31",
+    title: "StoragePerf coverage list",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Settings > StoragePerf shows a read-only coverage list: which of a customer's systems StoragePerf collects and which are not added yet.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.510",
     date: "2026-10-31",
@@ -13815,6 +13830,34 @@ function _pfCustomerOptions(selected) {
   return `<option value="">Choose customer&hellip;</option>` + names.map(n => `<option value="${_esc(n)}"${n === selected ? ' selected' : ''}>${_esc(n)}</option>`).join('');
 }
 
+// Which of a customer's systems StoragePerf is collecting, for every customer that has a direct source: read-only, built from Active IQ's system list and the latest pulled snapshot.
+function _pfCoverage() {
+  const out = [];
+  [...new Set((state.perf.sources || []).filter(x => x.enabled !== false).map(x => x.customerName))].forEach(cust => {
+    const systems = (state.systems || []).filter(s => _pfNorm(s.customerName) === _pfNorm(cust));
+    const snap = _pfSnapshotFor(cust);
+    const rows = systems.map(s => { const m = snap ? getSystemPerf(s) : null; return { sys: s, array: m ? m.array : null, by: m ? m.matchedBy : '' }; });
+    const used = new Set(rows.filter(r => r.array).map(r => r.array.id));
+    const extra = snap && snap.payload ? (snap.payload.arrays || []).filter(a => !used.has(a.id)) : [];
+    out.push({ customer: cust, snap, rows, extra });
+  });
+  return out;
+}
+function _pfCoverageHtml() {
+  const cov = _pfCoverage();
+  if (!cov.length) return '<div style="font-size:0.78rem;color:var(--text-muted);">Add a direct source above to see which systems StoragePerf collects.</div>';
+  const th = 'padding:4px 8px;font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;text-align:left;', td = 'padding:5px 8px;font-size:0.78rem;';
+  return cov.map(c => {
+    const got = c.rows.filter(r => r.array).length, head = c.snap ? `${got} of ${c.rows.length} system(s) collected` : 'No data received yet: use Pull now';
+    const body = c.rows.map(r => `<tr><td style="${td}">${_esc(r.sys.systemName || r.sys.clusterName || '')}<div style="font-size:0.68rem;color:var(--text-muted);">${_esc(r.sys.platformModel || r.sys.model || r.sys.platform || '')}</div></td>
+      <td style="${td}">${r.array ? `${_pfBadge(r.array.health)} <span style="color:var(--text-muted);">matched by ${_esc(r.by)}</span>` : '<span style="color:var(--hx-f59e0b);font-weight:700;">Not collected</span>'}</td></tr>`).join('');
+    const extra = c.extra.length ? `<div style="font-size:0.74rem;color:var(--text-secondary);margin-top:6px;">In StoragePerf but not matched to a system here: ${c.extra.map(a => _esc(a.name || a.id)).join(', ')}. Check that the cluster name or serial number is the same in both.</div>` : '';
+    const hint = c.snap && got < c.rows.length ? '<div style="font-size:0.74rem;color:var(--text-secondary);margin-top:6px;">A system marked Not collected is not added in StoragePerf yet: add it there (Config), then pull again. Its figures stay out of the reports until then.</div>' : '';
+    return `<div style="margin-bottom:12px;"><div style="font-weight:600;font-size:0.82rem;">${_esc(c.customer)} <span style="font-weight:400;color:var(--text-muted);">&mdash; ${head}</span></div>
+      ${c.rows.length ? `<table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${th}">System</th><th style="${th}">StoragePerf</th></tr></thead><tbody>${body}</tbody></table>` : '<div style="font-size:0.78rem;color:var(--text-muted);">No systems for this customer.</div>'}${extra}${hint}</div>`;
+  }).join('');
+}
+
 async function renderPerfSettings() {
   const host = document.getElementById('settingsPerfHost');
   if (!host) return;
@@ -13860,6 +13903,9 @@ async function renderPerfSettings() {
       </div>
       <div style="font-size:0.72rem;color:var(--text-muted);margin-top:6px;">In StoragePerf: Config &rarr; AutoTAM integration &rarr; Download AutoTAM export (or use the scheduled files in its data/aria-exports/ folder). Each import is kept as history for that customer.</div>
       <div id="perfImpStatus" style="font-size:0.78rem;margin-top:6px;min-height:1.2em;"></div>
+
+      <div style="font-weight:700;font-size:0.85rem;margin:18px 0 6px;">C. Coverage <span style="font-weight:400;color:var(--text-muted);">&mdash; which systems StoragePerf collects (read-only)</span></div>
+      ${_pfCoverageHtml()}
 
       <div style="font-weight:700;font-size:0.85rem;margin:18px 0 6px;">Latest snapshot per customer</div>
       ${snaps ? `<table style="width:100%;border-collapse:collapse;"><tbody>${snaps}</tbody></table>` : '<div style="font-size:0.78rem;color:var(--text-muted);">Nothing received yet.</div>'}

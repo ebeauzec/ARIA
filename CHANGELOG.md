@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.511 (2026-10-31)
+
+### Added
+- Settings > StoragePerf shows a read-only coverage list: which of a customer's systems StoragePerf collects and which are not added yet.
+
 ## 5.6.510 (2026-10-31)
 
 ### Added
