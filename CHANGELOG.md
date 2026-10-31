@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.505 (2026-10-31)
+
+### Fixed
+- Findings of every kind now use the same card layout and heading style in documents.
+
 ## 5.6.504 (2026-10-31)
 
 ### Fixed

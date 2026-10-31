@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.504";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.505";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.505",
+    date: "2026-10-31",
+    title: "Heading consistency",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Findings of every kind now use the same card layout and heading style in documents.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.504",
     date: "2026-10-31",
@@ -29419,7 +29434,7 @@ ${top.map(g => `  - [${g.sev === 'best_practice' ? 'BEST PRACTICE' : g.sev.toUpp
   const more = rest > 0 ? `${rest} more issue${rest !== 1 ? 's' : ''} (lower severity or fewer systems) are not listed here; the complete list is in the Technical Risks report.` : '';
   if (md) {
     let o = `## ${pfx}Configuration & best-practice findings\n\n**Finding:** ${intro.split(' Each issue')[0]}.\n\n`;
-    shown.forEach((g, k) => { o += `### ${k + 1}. [${lab(g.sev)}] ${g.cat}: ${g.desc}\n\n**Finding:** ${g.systems.size} system${g.systems.size !== 1 ? 's' : ''}: ${names(g)}\n\n${g.res && g.res.length ? `**Recommended action:** ${_rrJoinActions(g.res, 'md')}\n\n` : ''}${g.fix && g.fix !== g.desc ? `**General guidance (Active IQ):** ${String(g.fix).replace(/\s+/g, ' ').trim()}\n\n` : ''}`; });
+    shown.forEach((g, k) => { o += `### ${k + 1}. [${lab(g.sev)}] ${g.cat}: ${String(g.desc).startsWith(g.cat + ': ') ? String(g.desc).slice(g.cat.length + 2) : g.desc}\n\n**Finding:** ${g.systems.size} system${g.systems.size !== 1 ? 's' : ''}: ${names(g)}\n\n${g.res && g.res.length ? `**Recommended action:** ${_rrJoinActions(g.res, 'md')}\n\n` : ''}${g.fix && g.fix !== g.desc ? `**General guidance (Active IQ):** ${String(g.fix).replace(/\s+/g, ' ').trim()}\n\n` : ''}`; });
     return o + (more ? more + '\n\n' : '');
   }
   let o = `${pfx}CONFIGURATION & BEST-PRACTICE FINDINGS (NON-CVE) [FINDINGS + GUIDANCE]
@@ -29427,7 +29442,7 @@ ${top.map(g => `  - [${g.sev === 'best_practice' ? 'BEST PRACTICE' : g.sev.toUpp
 FINDING: ${intro}
 `;
   shown.forEach((g, k) => {
-    o += `\n${k + 1}. [${lab(g.sev)}] ${g.cat}: ${g.desc}
+    o += `\n${k + 1}. [${lab(g.sev)}] ${g.cat}: ${String(g.desc).startsWith(g.cat + ': ') ? String(g.desc).slice(g.cat.length + 2) : g.desc}
    Systems: ${names(g)}${g.res && g.res.length ? `\n   Action: ${_rrJoinActions(g.res, 'text')}` : ''}${g.fix && g.fix !== g.desc ? `\n   Guidance: ${String(g.fix).replace(/\s+/g, ' ').trim()}` : ''}`;
   });
   return o + (more ? `\n\n${more}` : '') + '\n';
@@ -43684,9 +43699,9 @@ function _dxCollectCard(L, i, m) {
 }
 function _dxCardStart(t) {
   let m;
-  if ((m = t.match(/^(\d+)\.\s+\[(CRITICAL|HIGH|MEDIUM|LOW)\]\s+(?:\[([A-Z][A-Z\- ]*)\]\s+)?(.+)$/))) return { n: m[1], sev: m[2], cls: m[3], title: m[4], label: '' };
-  if ((m = t.match(/^\[(\d+)\]\s+\[(CRITICAL|HIGH|MEDIUM|LOW)\]\s+(?:\[([A-Z][A-Z\- ]*)\]\s+)?(.+)$/))) return { n: m[1], sev: m[2], cls: m[3], title: m[4], label: '' };
-  if ((m = t.match(/^ACTION (\d+):\s+\[(CRITICAL|HIGH|MEDIUM|LOW)\]\s+(?:\[([A-Z][A-Z\- ]*)\]\s+)?(.+)$/))) return { n: m[1], sev: m[2], cls: m[3], title: m[4], label: 'Action ' + m[1] };
+  if ((m = t.match(/^(\d+)\.\s+\[(CRITICAL|HIGH|MEDIUM|LOW|BEST PRACTICE)\]\s+(?:\[([A-Z][A-Z\- ]*)\]\s+)?(.+)$/))) return { n: m[1], sev: m[2], cls: m[3], title: m[4], label: '' };
+  if ((m = t.match(/^\[(\d+)\]\s+\[(CRITICAL|HIGH|MEDIUM|LOW|BEST PRACTICE)\]\s+(?:\[([A-Z][A-Z\- ]*)\]\s+)?(.+)$/))) return { n: m[1], sev: m[2], cls: m[3], title: m[4], label: '' };
+  if ((m = t.match(/^ACTION (\d+):\s+\[(CRITICAL|HIGH|MEDIUM|LOW|BEST PRACTICE)\]\s+(?:\[([A-Z][A-Z\- ]*)\]\s+)?(.+)$/))) return { n: m[1], sev: m[2], cls: m[3], title: m[4], label: 'Action ' + m[1] };
   if ((m = t.match(/^Priority (\d+): (.+)$/))) return { n: m[1], sev: '', cls: '', title: m[2], label: 'Priority ' + m[1] };
   return null;
 }

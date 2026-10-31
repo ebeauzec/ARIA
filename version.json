@@ -1,8 +1,8 @@
 {
-  "version": "5.6.504",
+  "version": "5.6.505",
   "major": 5,
   "minor": 6,
-  "patch": 504,
+  "patch": 505,
   "date": "2026-10-31",
-  "notes": "Common upgrade release per line; heading capitals"
+  "notes": "Consistent finding headings"
 }
