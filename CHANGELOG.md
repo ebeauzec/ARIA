@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.504 (2026-10-31)
+
+### Fixed
+- Upgrade recommendations on one release line now name the common release that fixes every issue on all systems of that line, in the heading and the body.
+- Acronyms such as EOL/EOS keep their capitals in headings.
+
 ## 5.6.503 (2026-10-31)
 
 ### Fixed

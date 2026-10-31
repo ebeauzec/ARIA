@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.503";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.504";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.504",
+    date: "2026-10-31",
+    title: "Common release",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Upgrade recommendations on one release line now name the common release that fixes every issue on all systems of that line, in the heading and the body.",
+          "Acronyms such as EOL/EOS keep their capitals in headings.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.503",
     date: "2026-10-31",
@@ -29304,7 +29320,38 @@ function _filterAndDeduplicateRisks(risks, targetSystems) {
     return flat;
   };
 
+  _dfMarkCommonRelease(groups);
   return groups;
+}
+
+// Several upgrade fixes on one release line (9.12.1P17, 9.12.1P20) are not four different jobs: the highest one is the release that fixes every issue on every
+// system of that line. Each of those groups says so, in the heading (g.fix) and in a sentence for the body (g.commonNote).
+function _dfMarkCommonRelease(groups) {
+  const rx = /^Upgrade (ONTAP|SANtricity|StorageGRID) to at least (\S+)$/;
+  const lines = new Map();
+  groups.forEach(g => {
+    const m = rx.exec(g.fix || ''); const v = m && _dfVerParse(m[2]); if (!v) return;
+    g._up = { product: m[1], v };
+    const key = m[1] + ' ' + v.n.slice(0, v.major === 9 ? 3 : 2).join('.');
+    if (!lines.has(key)) lines.set(key, []);
+    lines.get(key).push(g);
+  });
+  lines.forEach((gs, key) => {
+    if (gs.length < 2) return;
+    const top = gs.reduce((a, b) => _dfVerCmp(b._up.v, a._up.v) > 0 ? b : a);
+    const line = key.replace(/^\S+ /, '');
+    gs.forEach(g => {
+      const prod = g._up.product, own = g._up.v.text, ct = top._up.v.text;
+      if (g === top) {
+        g.fix += ` — common release for all ${prod} ${line} systems`;
+        g.commonNote = `${ct} is the common release across all systems on the ${line} line: upgrading to it fixes every issue listed for those systems.`;
+      } else {
+        g.fix += ` — or ${ct}, the common release for the ${line} line`;
+        g.commonNote = `${own} fixes the issues listed here. ${ct} is the common release across all systems on the ${line} line and fixes all of their issues, so one upgrade to ${ct} covers every ${line} system.`;
+      }
+    });
+  });
+  groups.forEach(g => { delete g._up; });
 }
 
 // One line per distinct finding with the number of systems it affects (a fix covering 12
@@ -31591,6 +31638,7 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
     }
     const _uf = _dfCollapseFindings(g.findings);
     let text = `${i+1}. [${g.severity.toUpperCase()}] FIX: ${g.fix}  (resolves ${_uf.length} distinct finding${_uf.length !== 1 ? 's' : ''}, ${g.count} occurrence${g.count !== 1 ? 's' : ''} across ${sysLabel})`;
+    if (g.commonNote) text += `\n     Note: ${g.commonNote}`;
     _uf.forEach(f => { text += `\n     • [${(f.severity || '').toUpperCase()}] ${f.description}${f.systems.size > 1 ? ` (${f.systems.size} systems)` : ''}`; });
     text += stepsBlock;
     text += refLine;
@@ -35544,7 +35592,7 @@ ${imtFindings.map(f => '  ' + (f.severity === 'critical' ? '‼' : f.severity ==
       problemStatements += `${idx + 1}. [${g.severity.toUpperCase()}] [${itilTier}] ${g.fix}
    Systems: ${sysLabel}
    Effort:  ${effort}
-`;
+${g.commonNote ? `   Note: ${g.commonNote}\n` : ''}`;
       if (g.count === 1) {
         problemStatements += `   Finding: ${g.findings[0].description}
 `;
@@ -35949,6 +35997,7 @@ OPERATIONAL HEALTH BASELINE:
     const plan = (_dfCollapseFindings(g.findings).length <= 1 ? g.remediationPlan : null) || {};
     solutionProposals += `${idx + 1}. [${g.severity.toUpperCase()}] ${g.fix}\n`;
     solutionProposals += `   Affected Systems: ${sysNames.join(', ')}\n`;
+    if (g.commonNote) solutionProposals += `   Note: ${g.commonNote}\n`;
     if (plan.cause) solutionProposals += `   Root Cause:  ${_dfCleanCause(plan.cause)}\n`;
     if (plan.impact) solutionProposals += `   Business Risk: ${plan.impact}\n`;
     if (g.count > 1) {
@@ -43488,7 +43537,7 @@ function _dxHeadText(t) {
   { const m = t.match(/^((?:SYSTEM|CHANGE TICKET)\s*#?\d*\s*[:—-]\s*)(.+)$/);   // a system heading keeps the name of the system as it is written
     if (m) return _dxTitleCase(m[1].trim()) + ' ' + m[2]; }
   if (_dxAllCaps(t) || /^(\d+[a-z]?\.\s+)?[A-Z][A-Z0-9 &/\-(),#]+$/.test(t)) return _dxTitleCase(t);
-  return t.split(' ').map((w, i) => (_dxAllCaps(w) && w.length >= (/-/.test(w) ? 5 : 4) && !/\d/.test(w.replace(/^\[/, ''))) ? _dxTitleCase(w)
+  return t.split(' ').map((w, i) => (_dxAllCaps(w) && w.length >= (/-/.test(w) ? 5 : 4) && !/\d/.test(w.replace(/^\[/, '')) && !/^[A-Z]{2,5}(?:\/[A-Z]{2,5})+$/.test(w)) ? _dxTitleCase(w)   // EOL/EOS, HA/DR and the like are acronyms, not shouting
     : (i > 0 && /^[A-Z]{2}$/.test(w) && _DX_SMALL.has(w.toLowerCase())) ? w.toLowerCase() : w).join(' ');   // a shouted small word (BY, OF, TO ...) inside a heading
 }
 function _dxClean(s) {
