@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.511";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.512";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.512",
+    date: "2026-10-31",
+    title: "Support Case Data Pack",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "New deliverable on the Action Planner Deliverables page: Support Case Data Pack, one system, as Word or text, with the details NetApp support normally asks for when a case is opened.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.511",
     date: "2026-10-31",
@@ -26012,6 +26027,143 @@ function renderCfgReviewCard() {
   _ovFoldCard(card, `${v.rows.length} finding${v.rows.length !== 1 ? 's' : ''} on ${v.clusters} cluster${v.clusters !== 1 ? 's' : ''}, ${v.checks.length} kind${v.checks.length !== 1 ? 's' : ''}`);
 }
 // The Configuration Review document (Action Planner tab and the deliverable P): every finding, what to do, the commands, the clusters.
+// ── Support Case Data Pack: one system, everything NetApp support normally asks for when a case is opened ──────────────────────────────────────────
+// Built from what AutoTAM already holds (Active IQ, direct collection, StoragePerf where a direct connection exists). A value that is not reported says so,
+// so nobody has to guess whether it was left out. The "what to attach" steps come from NetApp's public documentation; anything else points to the linked page.
+function compileSupportDataPack(sys) {
+  const fam = _platformFamily(sys), nm = _dfName(sys);
+  const v = x => (x == null || x === '' || x === 'null') ? 'not reported' : String(x);
+  const dt = x => _dfDate(x);
+  const nmOf = x => (x && typeof x === 'object') ? (x.name || x.currentVersion || '') : x;
+  const row = (k, val) => `    ${(k + ':').padEnd(32)}${val}`;
+  const head = (n, t) => `  ${n}. ${t}\n  ${'─'.repeat(60)}`;
+  const swName = fam === 'storagegrid' ? 'StorageGRID' : fam === 'eseries' ? 'SANtricity OS' : 'ONTAP';
+  const swVer = fam === 'storagegrid' ? (sys.sgVersion || sys.osVersion) : fam === 'eseries' ? (sys.santricityVersion || sys.osVersion) : (sys.ontapVersion || sys.osVersion);
+  const out = [];
+  let secNo = 0;
+  const sec = (n, t, lines) => { const body = lines.filter(l => l != null && l !== '').join('\n'); if (body) out.push(head(++secNo, t) + '\n' + body + '\n'); };
+
+  const cases = (sys.supportCases || []).slice(); try { filterActiveCases(cases); } catch (e) { /* case flags are optional */ }
+  const openCases = cases.filter(c => c._isActive);
+  const risks = (sys.risks || []).slice().sort((a, b) => ['critical', 'high', 'medium', 'low'].indexOf(String(a.severity || '').toLowerCase()) - ['critical', 'high', 'medium', 'low'].indexOf(String(b.severity || '').toLowerCase()));
+  const aiq = sys.autosupport || {};
+
+  // 1. what to paste into the case
+  sec(1, 'CASE HEADER (paste into the case)', [
+    row('Customer', v(sys.customerName)), row('Site', v([sys.siteName, sys.siteCity, sys.siteCountry].filter(Boolean).join(', '))),
+    row('System / cluster', nm + (sys.clusterName && sys.clusterName !== nm ? ' / ' + sys.clusterName : '')), row('Serial number', v(sys.serialNumber)), row('System ID', v(sys.systemId)),
+    row('Model', v(sys.platform || sys.model)), row(swName + ' release', v(swVer)),
+    row('Support entitlement', sys.contractActive === false ? 'not active' : `${v(sys.serviceLevel)}, ends ${dt(sys.contractEndDate)}`),
+    row('Last AutoSupport', sys.latestAsupDate ? dt(sys.latestAsupDate) + (_dfDays(sys.latestAsupDate) != null && _dfDays(sys.latestAsupDate) < -7 ? ` (${-_dfDays(sys.latestAsupDate)} days ago)` : '') : 'none received'),
+    row('Problem description', '____________________________________________'), row('Started / what changed', '____________________________________________'), row('Business impact', '____________________________________________')]);
+
+  // 2. identity and entitlement
+  sec(2, 'SYSTEM IDENTITY AND ENTITLEMENT', [
+    row('Product type', v(sys.productType || sys.systemType)), row('Operating mode', v(sys.operatingMode)), row('HA configured', sys.haConfigured == null ? 'not reported' : (sys.haConfigured ? 'yes' : 'no')),
+    row('MetroCluster', sys.isMetroCluster ? 'yes' + (sys.mcDrClusterName ? ', DR cluster ' + sys.mcDrClusterName : '') : 'no'), row('Storage configuration', v(sys.storageConfiguration)),
+    row('Status in Active IQ', v(sys.status)), row('Shipped', dt(sys.originalShipDate)), row('Last reboot', dt(sys.lastRebootTime)),
+    row('Warranty', sys.warrantyEndDate ? `ends ${dt(sys.warrantyEndDate)}` : 'not reported'), row('Hardware contract', `${v(sys.contractHWId)}, ends ${dt(sys.contractHWEndDate || sys.contractEndDate)}`),
+    row('Software contract', `${v(sys.contractSWId)}, ends ${dt(sys.contractSWEndDate || sys.contractEndDate)}`), row('Hardware end of availability', dt(sys.hwEndOfAvailability)), row('Hardware end of support', dt(sys.hwEndOfSupport)),
+    sys.serviceProcessorIP ? row('Service processor address', sys.serviceProcessorIP) : '',
+    row('Customer contact', [sys.contacts && sys.contacts.name, sys.contacts && sys.contacts.phone, sys.contacts && sys.contacts.email].filter(Boolean).join(', ') || 'not reported'),
+    sys.logistics && sys.logistics.deliveryAddress ? row('Delivery address', sys.logistics.deliveryAddress) : '', sys.logistics && sys.logistics.accessRestrictions ? row('Site access', sys.logistics.accessRestrictions) : '']);
+
+  // 3. software and firmware
+  const fwl = [row(swName + ' running', v(swVer)), row('Recommended minimum', v(sys.swRecMin || sys.recommendedOSVersion)), row('Plan target', sys.upgrades && sys.upgrades.targetVersion ? sys.upgrades.targetVersion : 'none set'),
+    row('Full support ends', dt(sys.swEndOfFullSupport)), row('Limited support ends', dt(sys.swEndOfLimitedSupport))];
+  [['System firmware', sys.systemFirmware], ['Motherboard / BMC firmware', sys.motherboardFirmware], ['Disk qualification package', sys.diskQualificationPackage]].forEach(([k, f]) => { if (f && (f.currentVersion || f.recommendedVersion)) fwl.push(row(k, `${v(f.currentVersion)}${f.recommendedVersion && f.recommendedVersion !== f.currentVersion ? ' (recommended ' + f.recommendedVersion + ')' : ''}`)); });
+  if (sys.recommendedShelfFirmwares && Object.keys(sys.recommendedShelfFirmwares).length) fwl.push(row('Shelf firmware (recommended)', Object.keys(sys.recommendedShelfFirmwares).join(', ')));
+  if (sys.recommendedDriveFirmwares && Object.keys(sys.recommendedDriveFirmwares).length) fwl.push(row('Drive firmware (recommended)', Object.keys(sys.recommendedDriveFirmwares).join(', ')));
+  if (sys.autoUpdateSettings) fwl.push(row('Automatic firmware updates', Object.keys(sys.autoUpdateSettings).map(k => `${k}: ${sys.autoUpdateSettings[k] ? 'on' : 'off'}`).join(', ')));
+  sec(3, 'SOFTWARE AND FIRMWARE', fwl);
+
+  // 4. hardware
+  const hw = [];
+  if ((sys.shelves || []).length) hw.push('', _dfTable(['Shelf', 'Model', 'Serial number', 'Drives'], sys.shelves.map(s => [v(s.shelfId), v(nmOf(s.hardwareModel) || nmOf(s.moduleHardwareModel)), v(s.serialNumber), (s.drives && (s.drives.totalCount != null ? s.drives.totalCount : (s.drives.drives || s.drives).length)) || 'not reported'])).split('\n').map(l => '    ' + l).join('\n'));
+  if ((sys.shelvesSummary || []).length) hw.push('', ...sys.shelvesSummary.map(s => row(v(s.shelfModuleName || nmOf(s.moduleHardwareModel)), `${s.shelfModuleCount || s.count || ''} module(s), firmware ${v(nmOf(s.firmware))}${s.firmware && s.firmware.recommendedVersion && s.firmware.recommendedVersion !== s.firmware.currentVersion ? ' (recommended ' + s.firmware.recommendedVersion + ')' : ''}`)));
+  if (sys.directPorts && sys.directPorts.length) hw.push('', row('Ports read directly', sys.directPorts.length + ' (see the Configuration Review)'));
+  sec(4, 'HARDWARE', hw.length ? hw : ['    No shelf or drive inventory reported.']);
+
+  // 5. capacity and configuration
+  const cap = [row('Usable capacity', sys.clusterUsableCapacityTB != null ? sys.clusterUsableCapacityTB + ' TB' : 'not reported'), row('Used (physical)', sys.clusterPhysicalUsedTB != null ? sys.clusterPhysicalUsedTB + ' TB' : 'not reported'),
+    row('Utilisation', sys.clusterCapacityUtilPct != null ? sys.clusterCapacityUtilPct + '%' : 'not reported'), row('Efficiency ratio', v(sys.efficiencyRatio || sys.dataReductionRatio))];
+  if (sys.projections && sys.projections.daysToLimit != null && isFinite(sys.projections.daysToLimit)) cap.push(row('Days to capacity limit', sys.projections.daysToLimit + (sys.projections.growthSource === 'plumb' ? ' (measured on site)' : '')));
+  if (fam === 'ontap') { [['Volumes', sys.volumeCount], ['LUNs', sys.lunCount], ['Qtrees', sys.qtreeCount], ['Local tiers (aggregates)', sys.localTierCount], ['Data SVMs', sys.dataSvmCount], ['SnapMirror relationships', sys.snapMirrorCount]].forEach(([k, x]) => { if (x != null) cap.push(row(k, x)); }); cap.push(row('Anti-ransomware', sys.isARPEnabled == null ? 'not reported' : (sys.isARPEnabled ? 'enabled' : 'not enabled'))); }
+  sec(5, 'CAPACITY AND CONFIGURATION', cap);
+
+  // 6. network and connected systems
+  const net = [];
+  const np = (sys.networkPorts && sys.networkPorts.networkPorts) || [];
+  if (np.length) net.push(row('Network ports', np.length), '', _dfTable(['Port', 'Role', 'Type', 'Speed (Mbps)', 'Link', 'Broadcast domain'], np.slice(0, 16).map(p => [v(p.port || p.name), v(p.role), v(p.type), v(p.speedOperationalMbps || p.speed), v(p.link || p.status), v(p.broadcastDomain)])).split('\n').map(l => '    ' + l).join('\n'), np.length > 16 ? `    ... and ${np.length - 16} more ports.` : '');
+  if ((sys.vservers || []).length) net.push(...(np.length ? [' '] : []), row('SVMs', sys.vservers.map(s => s.name).slice(0, 8).join(', ') + (sys.vservers.length > 8 ? ` and ${sys.vservers.length - 8} more` : '')));
+  if ((sys.switches || []).length) net.push(row('Switches', sys.switches.map(s => s.name || s.hostname || s.model).filter(Boolean).slice(0, 6).join(', ')));
+  if ((sys.hypervisors || []).length) net.push(row('Hosts', sys.hypervisors.map(h => `${v(h.type)} ${v(h.version)}${h.multipathing ? ', multipathing ' + h.multipathing : ''}${h.health ? ', ' + h.health : ''}`).join('; ')));
+  if ((sys.vcenters || []).length) net.push(row('vCenter', sys.vcenters.map(c => `${v(c.name)} ${v(c.version)}`).join('; ')));
+  sec(6, 'NETWORK AND CONNECTED SYSTEMS', net.length ? net : ['    No network, switch or host detail reported.']);
+
+  // 7. AutoSupport
+  const asup = [row('AutoSupport', v(sys.asupStatus || aiq.status)), row('Transport', v(sys.asupTransport)), row('On demand', sys.asupOnDemand == null ? 'not reported' : (sys.asupOnDemand ? 'yes' : 'no')),
+    row('Latest message', sys.latestAsupDate ? `${dt(sys.latestAsupDate)}, ${v(sys.latestAsupType)}${sys.latestAsupSubject ? ', ' + sys.latestAsupSubject : ''}` : 'none received')];
+  if (aiq.failureReason) asup.push(row('Failure reason', aiq.failureReason));
+  if ((sys.asupHistory || []).length) asup.push('', _dfTable(['Received', 'Type', 'Subject'], sys.asupHistory.slice(0, 5).map(a => [dt(a.receivedDate || a.generatedDate), v(a.type), String(a.subject || '').slice(0, 60)])).split('\n').map(l => '    ' + l).join('\n'));
+  sec(7, 'AUTOSUPPORT', asup);
+
+  // 8. cases
+  const cs = [row('Open cases', openCases.length), row('Closed cases', cases.length - openCases.length)];
+  if (openCases.length) cs.push('', _dfTable(['Case', 'Severity', 'Status', 'Title', 'Bug IDs'], openCases.slice(0, 10).map(c => [v(c.id), v(c.severity), v(c.status), String(c.title || '').slice(0, 60), (c.bugIds || []).join(' ') || '-'])).split('\n').map(l => '    ' + l).join('\n'));
+  sec(8, 'SUPPORT CASES ON THIS SYSTEM', cs);
+
+  // 9. risks
+  const rk = [row('Findings on this system', `${risks.length}` + (risks.length ? ` (${['critical', 'high', 'medium', 'low'].map(s => [s, risks.filter(r => String(r.severity || '').toLowerCase() === s).length]).filter(x => x[1]).map(x => x[1] + ' ' + x[0]).join(', ')})` : ''))];
+  if (risks.length) rk.push('', _dfTable(['Severity', 'Finding', 'Advisory'], risks.slice(0, 12).map(r => [v(r.severity), String(r.description || r.title || '').replace(/\s+/g, ' ').slice(0, 90), ((r.advisoryId && String(r.advisoryId)) || (r.cveDetails && r.cveDetails[0] && String(r.cveDetails[0].id || r.cveDetails[0].cve || r.cveDetails[0])) || '-')])).split('\n').map(l => '    ' + l).join('\n'));
+  if (risks.length > 12) rk.push(`    ... and ${risks.length - 12} more; the Risk and Remediation Brief lists them all.`);
+  if ((sys.fieldActions || []).length) rk.push('', row('Field actions', sys.fieldActions.map(f => f.title || f.id).slice(0, 4).join('; ')));
+  sec(9, 'KNOWN FINDINGS THAT MAY RELATE', rk);
+
+  // 10. measured performance (only where a direct StoragePerf connection exists)
+  try {
+    const pm = typeof getSystemPerf === 'function' ? getSystemPerf(sys) : null;
+    if (pm) {
+      const a = pm.array, lat = a.latency || {}, pl = [row('Health (StoragePerf)', v(a.health)), row('Snapshot', `${pm.snapshot.siteLabel || ''} ${_pfAgeText(pm.snapshot)}, ${Math.round(pm.snapshot.periodHours || 0)} h window`.trim())];
+      if (lat.avg != null) pl.push(row('Latency', `average ${_pfNum(lat.avg)} ${lat.unit || 'ms'}, p95 ${_pfNum(lat.p95)}, maximum ${_pfNum(lat.max)}`));
+      (a.capacity || []).slice(0, 3).forEach(c => pl.push(row('Capacity ' + (c.label || c.metric_id), `${_pfNum(c.current)}${c.unit || ''}, limit ${c.critical}${c.unit || ''}${c.days_to_critical != null ? ', about ' + Math.round(c.days_to_critical) + ' days left' : ''}`)));
+      (a.findings || []).slice(0, 4).forEach(f => pl.push(row('Finding', String(f.title || f.summary || f.id || '').slice(0, 90))));
+      sec(10, 'MEASURED PERFORMANCE (StoragePerf)', pl);
+    }
+  } catch (e) { /* the performance block is optional */ }
+
+  // 11. what to collect and attach: public NetApp documentation only
+  const col = fam === 'storagegrid' ? [
+    '    1. Grid Manager: Support > Tools > Log collection. Select the affected nodes and the time range around the incident, choose the log types, and start the collection.',
+    '    2. Download the .tar.gz file or send it to technical support, and attach it to the case. If the Admin Node used for the collection goes offline, the result is lost: restart the collection after it is back.',
+    '    Public page: https://docs.netapp.com/us-en/storagegrid/monitor/collecting-log-files-and-system-data.html'] : fam === 'eseries' ? [
+    '    1. SANtricity System Manager: collect the support data file for the array only when technical support asks for it. Only one collection can run at a time.',
+    '    2. Attach the file to the case. The steps are on the linked page.',
+    '    Public page: https://docs.netapp.com/us-en/e-series-santricity/sm-support/collect-support-data-manually.html'] : [
+    '    1. Send a full AutoSupport from each affected node, with the case number in the subject:',
+    '         system node autosupport invoke -node <nodename> -type all -message "<case number>"',
+    '    2. Confirm it was sent:',
+    '         system node autosupport history show',
+    '    3. If the problem is about speed, also send a performance AutoSupport (-type performance), which works only when performance AutoSupport messages are enabled.',
+    '    Public pages: https://docs.netapp.com/us-en/ontap-cli/system-node-autosupport-invoke.html and https://docs.netapp.com/us-en/ontap-cli/system-node-autosupport-history-show.html'];
+  col.push('    Also have ready: the exact time the problem started, what changed before it, and the error text or event name.');
+  sec(11, 'WHAT TO COLLECT AND ATTACH', col);
+
+  const title = `${'='.repeat(80)}\n  SUPPORT CASE DATA PACK\n${'='.repeat(80)}\n  ${nm}${sys.customerName ? ' — ' + sys.customerName : ''}\n  Prepared ${new Date().toISOString().split('T')[0]} from ${sys._direct ? 'direct collection' : 'NetApp Active IQ'} data${sys.directRead ? ' read ' + dt(sys.directRead) : ''}\n`;
+  return title + '\n' + out.join('\n') + '\n  Values marked "not reported" were not available to AutoTAM for this system. Check them on the system before sending if the case depends on them.\n';
+}
+function downloadSupportDataPack(serial) {
+  if (!window.__dlFmtOverride) return _askFormat(() => downloadSupportDataPack(serial));
+  const sys = (state.systems || []).find(s => String(s.serialNumber) === String(serial)) || (state.systems || []).find(s => _dfName(s) === serial);
+  if (!sys) { alert('Choose a system first.'); return; }
+  window.__dlScope = sys.customerName || '';
+  triggerFileDownload(_dlFilename('Support Case Data Pack', _dfName(sys), 'txt'), compileSupportDataPack(sys));
+}
+function downloadSupportDataPackFromPicker() {
+  const el = document.getElementById('supportPackSystem');
+  downloadSupportDataPack(el ? el.value : '');
+}
+
 function compileConfigReviewMd(systems, scopeTitle) {
   const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], v = _cfgReview(systems), unowned = _unownedDrives(systems);
   let o = `# ${cust} -- Configuration Review\n\nPrepared ${today} from the configuration and inventory Active IQ holds for ${_dfScopeCountText(systems)}. It collects what is misconfigured or placed wrongly, says what to do about each, and gives the command that shows it on the array.\n\n`;
@@ -41801,6 +41953,16 @@ function generateActionPlan() {
         </div>
         <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">Misconfigurations and wrong placements: cards in unsupported slots, shelf cabling, failover, cluster network and intercluster LIFs, unowned drives, HA partners with different cards, AutoSupport transport. What to do about each and the command that shows it.</p>
         <textarea style="width: 100%; height: 160px; background: var(--bk-250); border: 1px solid var(--border-color); color: var(--text-primary); font-family: monospace; font-size: 0.8rem; padding: 10px; border-radius: var(--radius-sm); resize: vertical;" readonly>${docs.configurationReview}</textarea>
+      </div>
+      <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px;">
+          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">Q. Support Case Data Pack</h4>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <select id="supportPackSystem" class="form-input" style="font-size: 0.75rem; max-width: 280px;">${targetSystems.map(s => `<option value="${_esc(s.serialNumber)}">${_esc(_dfName(s))}${s.customerName ? ' (' + _esc(s.customerName) + ')' : ''}</option>`).join('')}</select>
+            <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadSupportDataPackFromPicker()">Download Pack</button>
+          </div>
+        </div>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">One system, everything NetApp support normally asks for when a case is opened: identity and entitlement, release and firmware, shelves, capacity, network, AutoSupport status, open cases, known findings, measured performance where connected, and what to collect and attach. Pick a system, then choose Word or text.</p>
       </div>
     </div>
 

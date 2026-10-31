@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.512 (2026-10-31)
+
+### Added
+- New deliverable on the Action Planner Deliverables page: Support Case Data Pack, one system, as Word or text, with the details NetApp support normally asks for when a case is opened.
+
 ## 5.6.511 (2026-10-31)
 
 ### Added
