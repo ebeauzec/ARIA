@@ -9,6 +9,11 @@ JS = """async () => {
   await loadPerfData();
   const matched = state.systems.filter(s => getSystemPerf(s));
   chk(matched.length > 0, 'the demo has matched systems');
+  // A long capture can show flat capacity, so the demo may have no runway entry: add one in memory to test the logic
+  if (!matched.some(s => s.projections && _perfRunway(s))) {
+    const t = matched.find(s => s.projections);
+    if (t) { const a = getSystemPerf(t).array; a.capacity = (a.capacity || []).concat([{ metric_id: 'aggr_capacity', label: 'Aggregate Capacity Used', unit: '%', current: 88, critical: 90, days_to_critical: 40 }]); _applyPerfRunway(state.systems); }
+  }
   const withProj = matched.filter(s => s.projections && _perfRunway(s));
   chk(withProj.length > 0, 'a matched system has a measured runway');
   const s = withProj.find(x => x.projections._aiq && x.projections._aiq.daysToLimit !== _perfRunway(x).days) || withProj[0];
