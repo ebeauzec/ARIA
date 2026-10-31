@@ -1,8 +1,8 @@
 {
-  "version": "5.6.502",
+  "version": "5.6.503",
   "major": 5,
   "minor": 6,
-  "patch": 502,
+  "patch": 503,
   "date": "2026-10-31",
-  "notes": "Upgrade target fix"
+  "notes": "Upgrade target checks"
 }

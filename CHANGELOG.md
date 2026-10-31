@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.503 (2026-10-31)
+
+### Fixed
+- Wider check that a firmware version or another product's release is never read as the upgrade target.
+
 ## 5.6.502 (2026-10-31)
 
 ### Fixed
