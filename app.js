@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.501";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.502";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.502",
+    date: "2026-10-31",
+    title: "Upgrade target check",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "A firmware fix (BIOS or BMC image) is no longer taken as the ONTAP upgrade target, which had produced releases such as 18.10 and 11.70.3.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.501",
     date: "2026-10-29",
@@ -17843,7 +17858,7 @@ function getApplicableSecurityBulletins(ontapVersion, platformType) {
     if (ranges.length === 0) applicable = true; // no version range = all versions
 
     if (applicable) {
-      const fixedArr = (advisory.fixedVersions && (advisory.fixedVersions.ontap || advisory.fixedVersions.storagegrid || advisory.fixedVersions.snapcenter || advisory.fixedVersions.trident)) || [];
+      const fixedArr = (advisory.fixedVersions && (isStorageGrid ? advisory.fixedVersions.storagegrid : isSnapCenter ? advisory.fixedVersions.snapcenter : isTrident ? advisory.fixedVersions.trident : advisory.fixedVersions.ontap)) || [];   // the fix of the product this system runs, never another product's release
       results.push({
         id:         advisory.cve ? advisory.cve[0] : advisory.id,
         ntapId:     advisory.id,
@@ -23787,6 +23802,14 @@ function _dfVerCmp(a, b) { for (let i = 0; i < 4; i++) if (a.n[i] !== b.n[i]) re
 function _cmpVersionText(a, b) { const x = _dfVerParse(a), y = _dfVerParse(b); return x && y ? _dfVerCmp(x, y) : String(a).localeCompare(String(b)); }
 function _dfSameBranch(a, b) { const k = a.major === 9 ? 3 : 2; for (let i = 0; i < k; i++) if (a.n[i] !== b.n[i]) return false; return true; }
 // fixed releases the advisory data lists for one CVE, grouped by product family
+// The release format of a system family's own software. A version that does not look like one (a BIOS, BMC or drive firmware image, another product's release) is never an upgrade target:
+// firmware and software are different things and are fixed by different procedures.
+function _dfSwRelease(fam, v) {
+  const t = String(v == null ? '' : v).trim();
+  if (fam === 'eseries') return /^(?:SANtricity(?: OS)?\s+)?1[12]\.\d+/i.test(t);
+  if (fam === 'storagegrid') return /^(?:StorageGRID\s+)?1[0-3]\.\d+/i.test(t);
+  return /^(?:ONTAP\s+)?9\.\d+(?:\.\d+)?(?:P\d+)?/i.test(t);   // 9.8P8, 9.16.1P12HF1
+}
 function _dfFixedReleases(cveId, advisoryUrl) {
   const id = String(cveId || '').toUpperCase(), ntap = ((String(advisoryUrl || '').match(/ntap-\d{8}-\d{4}/i) || [''])[0]).toUpperCase();
   const out = { ontap: [], storagegrid: [], eseries: [], bmc: [], notes: [] };
@@ -23796,7 +23819,7 @@ function _dfFixedReleases(cveId, advisoryUrl) {
       const fam = /baseboard management controller/i.test(key) ? 'bmc' : /^ontap( 9)?$/i.test(key.trim()) ? 'ontap' : /^storagegrid/i.test(key) ? 'storagegrid' : /santricity|e-series/i.test(key) ? 'eseries' : null;
       if (!fam) return;
       const models = fam === 'bmc' ? (key.split(' - ')[1] || '').split('/').map(x => x.trim()).filter(Boolean) : [];
-      (arr || []).forEach(v => { const pv = _dfVerParse(v); if (pv) out[fam].push({ v: pv, models }); else if (fam !== 'bmc' && v && !/^https?:/i.test(v) && !out.notes.includes(v)) out.notes.push(String(v)); });
+      (arr || []).forEach(v => { const pv = _dfVerParse(v); if (pv && fam !== 'bmc' && !_dfSwRelease(fam, v)) return; if (pv) out[fam].push({ v: pv, models }); else if (fam !== 'bmc' && v && !/^https?:/i.test(v) && !out.notes.includes(v)) out.notes.push(String(v)); });
     });
   });
   return out;
@@ -24456,8 +24479,10 @@ function _riskResolution(sys, r) {
     return res;
   }
   const fixVersions = [];
-  if (rec) (rec.fixes || []).forEach(f => { if (_advProductApplies(sys, fam, f.product) && !f.wontfix) (f.versions || []).forEach(v => fixVersions.push(v)); });
-  if (!fixVersions.length) (Array.isArray(r.fixedVersions) ? r.fixedVersions : []).forEach(f => { const v = f && (f.displayName || f.version || f); if (v) fixVersions.push(v); });
+  // only releases of the system's own software count as the upgrade target: a BIOS or BMC fix (a firmware image such as "..._SERVICE_IMAGE_18.10.zip") is applied separately and must not become "ONTAP 18.10"
+  const _swClass = fam === 'eseries' ? 'santricity' : fam === 'storagegrid' ? 'storagegrid' : 'ontap';
+  if (rec) (rec.fixes || []).forEach(f => { if (_advProductApplies(sys, fam, f.product) && !f.wontfix && _advClass(f.product) === _swClass) (f.versions || []).forEach(v => { if (_dfSwRelease(fam, v)) fixVersions.push(v); }); });
+  if (!fixVersions.length) (Array.isArray(r.fixedVersions) ? r.fixedVersions : []).forEach(f => { const v = f && (f.displayName || f.version || f); if (v && _dfSwRelease(fam, v)) fixVersions.push(v); });
   let dbMitigation = '';
   if (!fixVersions.length && !rec) {
     const cve = _rrCveOf(r);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.502 (2026-10-31)
+
+### Fixed
+- A firmware fix (BIOS or BMC image) is no longer taken as the ONTAP upgrade target, which had produced releases such as 18.10 and 11.70.3.
+
 ## 5.6.501 (2026-10-29)
 
 ### Fixed
