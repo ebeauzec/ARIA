@@ -44,6 +44,9 @@ JS = """() => {
     chk(t.includes(y.problem + ': test detail'), k + ' problem line');
     ['undefined', 'NaN', '[object'].forEach(w => chk(!t.includes(w), k + ' contains ' + w));
   });
+  const batch = [_allDeliverableJobs.toString(), downloadAllDeliverables.toString(), downloadDeliverableCategory.toString(), JSON.stringify(_DELIVERABLE_CATEGORIES)].join(' ');
+  chk(!/SupportDataPack|SUPPORT_PACK|supportPack/i.test(batch), 'the Support Case Pack is part of a Download All path');
+  chk(!/downloadPlanSection\(\s*31|31/.test(_allDeliverableJobs.toString()), 'section 31 is in the Download All jobs');
   info.push(['symptoms checked', ids.length, 0, 0]);
   return { out, info, files };
 }"""

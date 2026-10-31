@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.515 (2026-10-31)
+
+### Added
+- The Support Case Pack moved from the sidebar to the Action Planner, under Operations & Health, and lists every system. It is not part of any Download All.
+
 ## 5.6.514 (2026-10-31)
 
 ### Added

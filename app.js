@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.514";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.515";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.515",
+    date: "2026-10-31",
+    title: "Support Case Pack in the Action Planner",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The Support Case Pack moved from the sidebar to the Action Planner, under Operations & Health, and lists every system. It is not part of any Download All.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.514",
     date: "2026-10-31",
@@ -26811,55 +26826,46 @@ function downloadSupportDataPack(serial, opts) {
   window.__dlScope = sys.customerName || '';
   triggerFileDownload(_dlFilename('Support Case Data Pack', _dfName(sys), 'txt'), compileSupportDataPack(sys, opts));
 }
-// The dialog behind the sidebar entry: pick a system (filter by name, customer or serial number), a symptom and optional details, then the format.
-function openSupportPack() {
-  const prev = document.getElementById('supportPackModal'); if (prev) prev.remove();
-  let pool = []; try { pool = getFilteredSystems(); } catch (e) { /* fall back to every system */ }
-  if (!pool.length) pool = state.systems || [];
+// The Support Case Pack form (Action Planner > Operations & Health): pick a system (filter by name, customer or serial number), a symptom and optional details, then the format.
+function _renderSupportPackForm(host, scope) {
+  if (!host) return;
+  const pool = state.systems || [], first = (scope && scope[0]) ? String(scope[0].serialNumber) : '';   // every system can be chosen; the one in the planner's scope is preselected
   const sysLabel = s => `${_dfName(s)}${s.customerName ? ' (' + s.customerName + ')' : ''}${s.serialNumber ? ' ' + s.serialNumber : ''}`;
   const groups = {}; Object.keys(_SUPPORT_SYMPTOMS).forEach(k => { const g = _SUPPORT_SYMPTOMS[k].group; (groups[g] = groups[g] || []).push(k); });
-  const wrap = document.createElement('div'); wrap.id = 'supportPackModal';
-  wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:100000;display:flex;align-items:center;justify-content:center;';
   const inp = 'class="form-input" style="width:100%;font-size:0.82rem;"';
   const fmtBtn = (f, t) => `<button class="action-btn" data-fmt="${f}" style="font-size:0.8rem;padding:7px 14px;">${t}</button>`;
-  wrap.innerHTML = `<div style="background:var(--bg-card,#0f172a);border:1px solid var(--border-color);border-radius:12px;padding:22px 24px;width:560px;max-width:94vw;max-height:92vh;overflow:auto;">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><div style="font-size:1.05rem;font-weight:700;">Support Case Data Pack</div><button data-close style="background:none;border:none;color:var(--text-secondary);font-size:1.3rem;cursor:pointer;">&times;</button></div>
-    <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:14px;line-height:1.5;">One system, with what NetApp support normally asks for when a case is opened: identity and entitlement, release and firmware, shelves, capacity, network, AutoSupport, cases, findings, measured performance where connected, and what to attach.</div>
-    <label class="form-label">System <span style="color:var(--text-muted);">(${pool.length} in the current filter)</span></label>
+  host.innerHTML = `<div style="max-width:640px;">
+    <div style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:14px;line-height:1.6;">One system, with what NetApp support normally asks for when a case is opened: identity and entitlement, release and firmware, shelves, capacity, network, AutoSupport, cases, findings, measured performance where connected, and what to attach.</div>
+    <label class="form-label">System <span style="color:var(--text-muted);">(${pool.length} systems; filter by name, customer or serial number)</span></label>
     <input id="spkFilter" ${inp} placeholder="Type to narrow the list: name, customer or serial number" style="margin-bottom:6px;">
-    <select id="spkSystem" size="6" ${inp}></select>
+    <select id="spkSystem" size="7" ${inp}></select>
     <label class="form-label" style="margin-top:12px;display:block;">Symptom</label>
     <select id="spkSymptom" ${inp}><option value="">General (no symptom)</option>${Object.keys(groups).map(g => `<optgroup label="${_esc(g)}">${groups[g].map(k => `<option value="${k}">${_esc(_SUPPORT_SYMPTOMS[k].label)}</option>`).join('')}</optgroup>`).join('')}</select>
     <div id="spkHint" style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;"></div>
     <label class="form-label" style="margin-top:12px;display:block;">Details <span style="color:var(--text-muted);">(optional: LUN, volume, host, time)</span></label>
     <input id="spkNote" ${inp} placeholder="e.g. LUN lun_db_01 on svm_prod, hosts lost the path at 02:14">
     <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;align-items:center;"><span style="font-size:0.8rem;color:var(--text-secondary);margin-right:4px;">Download as</span>${fmtBtn('docx', 'Word (.docx)')}${fmtBtn('txt', 'Text (.txt)')}${fmtBtn('md', 'Markdown (.md)')}</div></div>`;
-  const $ = id => wrap.querySelector('#' + id);
-  const fill = () => {
-    const q = $('spkFilter').value.trim().toLowerCase(), cur = $('spkSystem').value;
-    const rows = pool.filter(s => !q || sysLabel(s).toLowerCase().includes(q) || String(s.clusterName || '').toLowerCase().includes(q)).slice(0, 300);
-    $('spkSystem').innerHTML = rows.map(s => `<option value="${_esc(s.serialNumber)}">${_esc(sysLabel(s))}</option>`).join('');
-    const keep = rows.find(s => String(s.serialNumber) === cur); $('spkSystem').value = keep ? cur : (rows[0] ? rows[0].serialNumber : '');
-    hint();
-  };
+  const $ = id => host.querySelector('#' + id);
   const hint = () => {
     const s = pool.find(x => String(x.serialNumber) === $('spkSystem').value), sym = $('spkSymptom').value;
     $('spkHint').textContent = !sym ? '' : (s && _platformFamily(s) !== 'ontap') ? 'The commands for a symptom are written for ONTAP. For this system the symptom and details go into the case header, and the collection steps for its platform are listed.' : '';
   };
-  const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
-  const onKey = e => { if (e.key === 'Escape') close(); };
-  document.addEventListener('keydown', onKey);
-  wrap.addEventListener('click', e => {
-    if (e.target === wrap || e.target.closest('[data-close]')) return close();
+  const fill = () => {
+    const q = $('spkFilter').value.trim().toLowerCase(), cur = $('spkSystem').value;
+    const rows = pool.filter(s => !q || sysLabel(s).toLowerCase().includes(q) || String(s.clusterName || '').toLowerCase().includes(q)).slice(0, 300);
+    $('spkSystem').innerHTML = rows.map(s => `<option value="${_esc(s.serialNumber)}">${_esc(sysLabel(s))}</option>`).join('');
+    const want = cur || first, keep = rows.find(s => String(s.serialNumber) === want); $('spkSystem').value = keep ? want : (rows[0] ? rows[0].serialNumber : '');
+    hint();
+  };
+  host.addEventListener('click', e => {
     const b = e.target.closest('button[data-fmt]'); if (!b) return;
     const serial = $('spkSystem').value; if (!serial) { alert('Choose a system first.'); return; }
     const opts = { symptom: $('spkSymptom').value, note: $('spkNote').value.trim() };
     setDownloadFormat(b.dataset.fmt); window.__dlFmtOverride = b.dataset.fmt;
     try { downloadSupportDataPack(serial, opts); } finally { window.__dlFmtOverride = null; }
-    close();
   });
   $('spkFilter').addEventListener('input', fill); $('spkSymptom').addEventListener('change', hint); $('spkSystem').addEventListener('change', hint);
-  document.body.appendChild(wrap); fill(); $('spkFilter').focus();
+  fill();
 }
 
 function compileConfigReviewMd(systems, scopeTitle) {
@@ -42973,6 +42979,19 @@ function generateActionPlan() {
     ${(() => { try { return _renderPlanTrackingSection(targetSystems); } catch (e) { console.warn('[CSP] plan tracking failed', e); return '<p style="font-size:0.85rem;color:var(--text-muted);">The plan tracking view could not be built.</p>'; } })()}`;
   planBody.appendChild(sec30);
 
+  const sec31 = document.createElement('div');
+  sec31.className = 'plan-section';
+  sec31.setAttribute('data-section-index', '31');
+  sec31.style.display = 'none';
+  sec31.style.marginTop = '32px';
+  sec31.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent-cyan); padding-bottom: 8px; margin-bottom: 16px;">
+      <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">Support Case Pack</h2>
+    </div>
+    <div id="supportPackHost"></div>`;
+  planBody.appendChild(sec31);
+  try { _renderSupportPackForm(sec31.querySelector('#supportPackHost'), targetSystems); } catch (e) { console.warn('[support pack] form failed', e); }
+
   const sec19 = document.createElement('div');
   sec19.className = 'plan-section';
   sec19.setAttribute('data-section-index', '19');
@@ -43059,6 +43078,7 @@ function generateActionPlan() {
           <button class="plan-tab-btn" data-tab-index="15" onclick="switchPlanTab(15)" title="Operational hygiene checks -- AutoSupport recency, Anti-Ransomware Protection status, firmware currency, and reboot history. Uptime %/downtime-event trend data lives in the Operational Health &amp; Uptime panel of the As-Built Document instead.">Operational Health</button>
           <button class="plan-tab-btn" data-tab-index="16" onclick="switchPlanTab(16)" title="Data protection audit — SnapMirror relationship inventory and RPO/RTO lag-time risk, HA pair configuration, and SnapMirror/MetroCluster/SyncMirror coverage. MetroCluster Mediator/AUSO health detail is in Section 1's Executive Summary, not here.">🔄 DR &amp; Replication Health</button>
           <button class="plan-tab-btn" data-tab-index="17" onclick="switchPlanTab(17)" title="ONTAP feature adoption analysis — tracks which advanced features (ARP, SnapMirror, HA, encryption, etc.) are enabled or missing per system.">✅ Feature Adoption</button>
+          <button class="plan-tab-btn" data-tab-index="31" onclick="switchPlanTab(31)" title="Everything NetApp support asks for when a case is opened, for one system: pick the system and the symptom, download as Word or text.">Support Case Pack</button>
           <button class="plan-tab-btn" data-tab-index="30" onclick="switchPlanTab(30)" title="Adopted Success Plans: what is late or due, which systems moved, which plans need attention and what to fix next.">Plan Tracking</button>
           <button class="plan-tab-btn" data-tab-index="18" onclick="switchPlanTab(18)" title="Firmware currency report — system, disk, shelf, and motherboard firmware versions compared against NetApp recommended baselines.">🔧 Firmware Currency</button>
           <button class="plan-tab-btn" data-tab-index="25" onclick="switchPlanTab(25)" title="LUN (SAN) and NAS volume inventory — counts, capacity, thin-provisioning and efficiency, with best-practice findings. Does not cover igroup-to-LUN mapping or multipathing (not available from Active IQ's API).">💾 SAN &amp; NAS Storage</button>
@@ -43117,7 +43137,7 @@ function generateActionPlan() {
 // Markdown conventions _buildDocx understands, so tables, headings, lists and findings arrive as real Word structure.
 // Deliverable-suite tabs and the As-Built document have their own downloads and are skipped; StorageGRID uses the fuller
 // dedicated report (compileStorageGridReport).
-const _PLAN_WORD_SKIP = new Set(['9', '19', '23', '24']);
+const _PLAN_WORD_SKIP = new Set(['9', '19', '23', '24', '31']);
 function _ensurePlanWordButton(sec) {
   if (!sec || sec.querySelector('.plan-word-btn')) return;
   const idx = sec.getAttribute('data-section-index');
@@ -43665,6 +43685,7 @@ function compileSwitchesMd(systems, scopeTitle) {
   return o;
 }
 function downloadPlanSectionWord(index) {
+  if (String(index) === '31') return;   // see downloadPlanSection
   const body = document.getElementById('generatedPlanBody');
   const sec = body && body.querySelector(`.plan-section[data-section-index="${index}"]`);
   if (!sec) { alert('Generate an action plan first.'); return; }
@@ -43742,6 +43763,7 @@ function switchPlanTab(index) {
 
 // Download report of a specific Action Plan section as plain text
 function downloadPlanSection(index) {
+  if (String(index) === '31') return;   // the Support Case Pack is a one-system tool with its own buttons: never part of a section loop or Download All
   if (!window.__dlFmtOverride) return _askFormat(() => downloadPlanSection(index));
   if (String(index) === '30' && window.__dlFmtOverride !== 'docx') { const _sc = _planScopeSystems(); triggerFileDownload(_dlFilename('Success Plan Progress Report', _sc.title.replace(/_/g, ' '), 'txt'), compileSuccessPlanProgressReport(_sc.systems, _sc.title)); return; }
   if (window.__dlFmtOverride === 'docx' && ['1', '2', '3', '4', '5', '6', '7', '8', '12', '29', '30'].includes(String(index)) && document.querySelector(`#generatedPlanBody .plan-section[data-section-index="${index}"]`)) return downloadPlanSectionWord(index);
@@ -44241,7 +44263,7 @@ const _DECK_DOWNLOADS = ['summary', 'exec', 'ops', 'security', 'capacity', 'prog
 // Everything the Deliverables page offers: the 14 suite documents, the Action Planner sections that are documents in their own right (1-8 and 12),
 // the StorageGRID assessment (only when the scope has StorageGRID systems) and the As-Built sheet, which comes as an Excel workbook.
 function _allDeliverableJobs() {
-  const jobs = [];
+  const jobs = [];   // the Support Case Pack (one system at a time, Action Planner > Operations & Health) is deliberately not in this list
   [..._DELIVERABLE_CATEGORIES.RISK, ..._DELIVERABLE_CATEGORIES.SALES, ..._DELIVERABLE_CATEGORIES.TAM].forEach(t => jobs.push({ fmt: true, run: () => downloadDeliverable(t) }));
   if (typeof downloadDeck === 'function') _DECK_DOWNLOADS.forEach(k => jobs.push({ fmt: false, run: () => downloadDeck(k) }));
   if (document.getElementById('planTargetSelect')) {

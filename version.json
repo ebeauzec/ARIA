@@ -1,8 +1,8 @@
 {
-  "version": "5.6.514",
+  "version": "5.6.515",
   "major": 5,
   "minor": 6,
-  "patch": 514,
+  "patch": 515,
   "date": "2026-10-31",
-  "notes": "Support pack sidebar entry and symptom list"
+  "notes": "Support pack moved to the Action Planner"
 }
