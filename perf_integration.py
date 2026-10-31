@@ -276,9 +276,10 @@ def test_source(base_url, token="", verify_tls=True):
     return {"ok": True, "info": info}
 
 
-def pull_source(db, source):
+def pull_source(db, source, allow_mock=False):
     """Fetch one source's export and store it. Returns the new snapshot id; raises ValueError with a
-    user-presentable message on failure (and records it on the source row either way)."""
+    user-presentable message on failure (and records it on the source row either way).
+    allow_mock is for the development end-to-end check against StoragePerf's built-in demo fleet only; no route sets it."""
     url = "%s/api/aria/export?hours=%d" % (source["baseUrl"], int(source.get("periodHours") or 168))
     err = ""
     try:
@@ -293,7 +294,7 @@ def pull_source(db, source):
             payload = json.loads(raw.decode("utf-8"))
         except ValueError:
             raise ValueError("StoragePerf answered, but not with JSON.")
-        return store_snapshot(db, payload, source["customerName"], "pull", source_id=source["id"])
+        return store_snapshot(db, payload, source["customerName"], "pull", source_id=source["id"], allow_mock=allow_mock)
     except ValueError as exc:
         err = str(exc)
         raise

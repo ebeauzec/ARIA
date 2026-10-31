@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.510 (2026-10-31)
+
+### Added
+- Measured performance is used only where a direct connection to the customer is set up; file imports and switched-off connections are left out of figures, reports and decks.
+- Development check of the performance pull against a mock fleet.
+
 ## 5.6.509 (2026-10-31)
 
 ### Added

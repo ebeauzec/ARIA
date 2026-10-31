@@ -31,6 +31,11 @@ JS = """async () => {
   const sc0 = computeAccountHealthScore([s]); state.perf.snapshots = keep;
   chk(typeof sc1 === 'number' && typeof sc0 === 'number', 'health scores compute');
   const hf = _perfHealthFactor(s); chk(hf !== null, 'matched fresh system has a health factor');
+  const sn = state.perf.snapshots[0], srcs = state.perf.sources, via = sn.via;
+  sn.via = 'import'; chk(!getSystemPerf(s) && !getScopePerf(state.systems).entries.length, 'an imported file is not used');
+  sn.via = via; state.perf.sources = []; chk(!getSystemPerf(s), 'no source set up: not used');
+  state.perf.sources = srcs.map(x => Object.assign({}, x, { enabled: false })); chk(!getSystemPerf(s), 'source switched off: not used');
+  state.perf.sources = srcs; chk(!!getSystemPerf(s), 'direct connection: used');
   const arr = (getScopePerf(state.systems).entries[0] || {}).array, ser = arr && arr.latency ? _pfSeries(arr, arr.latency.metric_id) : null;
   chk(ser && ser.values.length === 8 && ser.labels.length === 8, 'latency trend series has 8 points');
   const tx = ['B4. x', '', '  Latency over the period, a', _dfTable(['Period', 'Latency, a (ms)'], [['16:35', 1.5], ['16:38', 1.6], ['16:41', 1.7]]), ''].join(String.fromCharCode(10));

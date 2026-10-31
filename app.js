@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.509";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.510";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.510",
+    date: "2026-10-31",
+    title: "Performance data needs a direct connection",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Measured performance is used only where a direct connection to the customer is set up; file imports and switched-off connections are left out of figures, reports and decks.",
+          "Development check of the performance pull against a mock fleet.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.509",
     date: "2026-10-31",
@@ -13551,8 +13567,13 @@ async function loadPerfData() {
 }
 
 const _pfNorm = v => String(v == null ? '' : v).trim().toLowerCase();
+// Measured performance is used only where a direct connection to the customer's StoragePerf is set up (an enabled source) and the snapshot came from it:
+// a snapshot imported from a file, or one whose source was removed or switched off, is not used in any figure, report or deliverable.
+function _pfDirect(snap) {
+  return !!snap && snap.via === 'pull' && (state.perf.sources || []).some(x => x.id === snap.sourceId && x.enabled !== false);
+}
 function _pfSnapshotFor(customerName) {
-  return (state.perf.snapshots || []).find(s => _pfNorm(s.customerName) === _pfNorm(customerName)) || null;
+  return (state.perf.snapshots || []).find(s => _pfNorm(s.customerName) === _pfNorm(customerName) && _pfDirect(s)) || null;
 }
 
 // The array a system belongs to. Serial number is exact; cluster name and display name
@@ -13572,7 +13593,7 @@ function getSystemPerf(sys) {
 
 function getScopePerf(systems) {
   const customers = new Set((systems || []).map(s => _pfNorm(s.customerName)));
-  const snaps = (state.perf.snapshots || []).filter(s => customers.has(_pfNorm(s.customerName)));
+  const snaps = (state.perf.snapshots || []).filter(s => customers.has(_pfNorm(s.customerName)) && _pfDirect(s));
   const matched = new Map();
   (systems || []).forEach(s => {
     const m = getSystemPerf(s);

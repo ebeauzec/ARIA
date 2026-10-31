@@ -1,8 +1,8 @@
 {
-  "version": "5.6.509",
+  "version": "5.6.510",
   "major": 5,
   "minor": 6,
-  "patch": 509,
+  "patch": 510,
   "date": "2026-10-31",
-  "notes": "Trend charts in documents and decks"
+  "notes": "Performance data gating and check"
 }
