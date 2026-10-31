@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.505";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.506";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.506",
+    date: "2026-10-31",
+    title: "Consistent targets",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Every finding and document of a cluster now names the same upgrade release; the release is no longer taken from an earlier, other-line recommendation.",
+          "A fix that NetApp lists only on another release line says so instead of asking for an upgrade of the installed line.",
+          "Systems that send no AutoSupport are brought to the release that clears ONTAP-wide high and critical advisories.",
+          "Release candidates are read as releases of their line.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.505",
     date: "2026-10-31",
@@ -23838,10 +23856,10 @@ function _dfVerParse(v) {
   let s = String(v || '').trim();
   const fw = s.match(/_(\d+\.\d+)\.zip$/i); if (fw) s = fw[1];                       // firmware bundle URL -> "10.11"
   else if (/^https?:\/\//i.test(s)) { const seg = s.replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop(); s = seg; }   // download URL -> last segment
-  const m = s.replace(/^(netapp release|ontap|storagegrid|santricity os)\s*/i, '').match(/^v?(\d+(?:\.\d+){1,3})(?:([PR])(\d+))?(?:HF(\d+))?$/i);   // 9.15.1P20HF1: a hot fix on a P-release is the same release plus one more step
+  const m = s.replace(/^(netapp release|ontap|storagegrid|santricity os)\s*/i, '').match(/^v?(\d+(?:\.\d+){1,3})(?:([PR])(\d+))?(?:HF(\d+))?(?:RC(\d+))?$/i);   // 9.15.1P20HF1: a hot fix on a P-release is the same release plus one more step
   if (!m) return null;
   const n = m[1].split('.').map(Number); while (n.length < 4) n.push(0);
-  return { n, p: m[3] ? +m[3] : 0, hf: m[4] ? +m[4] : 0, text: m[1] + (m[3] ? m[2].toUpperCase() + m[3] : '') + (m[4] ? 'HF' + m[4] : ''), major: n[0] };
+  return { n, p: m[5] ? -1 : m[3] ? +m[3] : 0, hf: m[4] ? +m[4] : 0, rc: m[5] ? +m[5] : 0, text: m[1] + (m[3] ? m[2].toUpperCase() + m[3] : '') + (m[4] ? 'HF' + m[4] : '') + (m[5] ? 'RC' + m[5] : ''), major: n[0] };   // a release candidate (9.17.1RC1) sorts below the GA release of its line
 }
 function _dfVerCmp(a, b) { for (let i = 0; i < 4; i++) if (a.n[i] !== b.n[i]) return a.n[i] - b.n[i]; return (a.p - b.p) || ((a.hf || 0) - (b.hf || 0)); }
 // numeric order for release strings (as text, 9.16.1P11 sorts before 9.16.1P2); strings that are not versions fall back to text order
@@ -24471,6 +24489,23 @@ function _rrBase(sys, r) {
 // ONE target release per system: the highest of the minimum fixed releases of all its findings, each taken on the branch the system runs
 // (so 9.15.1P16, 9.15.1P19 and 9.15.1P20 for three findings are one upgrade, to 9.15.1P20). Every document states this same figure; Active IQ's own
 // recommended release (sys.upgrades.targetVersion) is a different, labelled figure. opts.sev limits it to those severities, opts.security to advisories/CVEs.
+// ONTAP advisories rate high or critical for ONTAP 9 as a whole (not one platform or feature product) fix a release on each line they cover. A system that has not sent AutoSupport
+// for years has no findings in Active IQ, yet runs a release those advisories still affect: its floor on its own line is the highest such fix there.
+const _advFloorMemo = new Map();
+function _advLineFloor(cur) {
+  if (!cur || cur.major !== 9 || typeof ADVISORY_RES === 'undefined') return null;
+  const k = _advResVersion + '|' + cur.n.slice(0, 3).join('.'); if (_advFloorMemo.has(k)) return _advFloorMemo.get(k);
+  let best = null;
+  Object.values(ADVISORY_RES || {}).forEach(rec => {
+    if (!/^(high|critical)$/i.test(String(rec.severity || ''))) return;
+    (rec.fixes || []).forEach(f => {
+      if (f.wontfix || _advClass(f.product) !== 'ontap' || !/^ONTAP 9$/i.test(String(f.product || '').trim())) return;
+      (f.versions || []).forEach(t => { const v = _dfVerParse(t); if (v && _dfSameBranch(v, cur) && (!best || _dfVerCmp(v, best.v) > 0)) best = { v, adv: String(rec.id || '') }; });
+    });
+  });
+  if (_advFloorMemo.size > 200) _advFloorMemo.clear();
+  _advFloorMemo.set(k, best); return best;
+}
 function _sysFixTarget(sys, opts) {
   if (!sys) return null; opts = opts || {};
   const key = (opts.sev ? opts.sev.join(',') : '') + (opts.security ? 's' : '') + '|' + _advResVersion + '|' + (sys.risks || []).length;
@@ -24483,6 +24518,10 @@ function _sysFixTarget(sys, opts) {
     const v = _dfVerParse(b.minVersion); if (!v) return;
     if (!best || _dfVerCmp(v, best.v) > 0) { best = { v, product: b.product }; drivers = [r]; } else if (_dfVerCmp(v, best.v) === 0) drivers.push(r);
   });
+  if (_platformFamily(sys) === 'ontap' && !(opts.sev && !opts.sev.some(x => /^(high|critical)$/.test(x)))) {
+    const cur = _dfVerParse(sys.ontapVersion || sys.osVersion), fl = cur && _advLineFloor(cur);
+    if (fl && _dfVerCmp(fl.v, cur) > 0 && (!best || _dfVerCmp(fl.v, best.v) > 0)) { best = { v: fl.v, product: 'ONTAP' }; drivers = []; }
+  }
   const out = best ? { product: best.product, vtext: best.v.text, version: best.product + ' ' + best.v.text, count: drivers.length, drivers } : null;
   memo[key] = out; _rrTargetMemo.set(sys, memo); return out;
 }
@@ -24553,7 +24592,10 @@ function _riskResolution(sys, r) {
       res.kind = 'upgrade'; res.fixed = true; res.minVersion = '';
       parts.push(`Upgrade ${prod} to the first fixed release of the line the system runs: ${[...perLine.values()].join(', ')}`);
     } else if (f.pick && f.already) { res.kind = 'review'; res.cleared = true; res.minVersion = `${prod} ${f.pick.text}`; parts.push(f.newer ? `The advisory lists fixes only up to ${prod} ${f.pick.text}; the installed ${cur.text} is newer, so this should no longer apply. Confirm in Active IQ, then acknowledge or close the finding` : `Installed ${prod} ${cur.text} is at or beyond the fixed release ${f.pick.text}; Active IQ still reports it, so confirm the release in Active IQ and acknowledge the finding (or raise a case if it keeps returning)`); }
-    else if (f.pick) { res.kind = 'upgrade'; res.fixed = true; res.minVersion = `${prod} ${f.pick.text}`; parts.push(`Upgrade ${prod} to at least ${f.pick.text}${cur ? ` (now ${cur.text})` : ''}`); }
+    else if (f.pick) { res.kind = 'upgrade'; res.fixed = true; res.minVersion = `${prod} ${f.pick.text}`;
+      const _pv = _dfVerParse(f.pick.text), _otherLine = !!(cur && _pv && cur.n && !_dfSameBranch(_pv, cur));   // the only fixed release NetApp lists is on another release line than the one installed
+      if (_otherLine) res.otherLine = true;
+      parts.push(_otherLine ? `NetApp lists the fix only in ${prod} ${f.pick.text}, a different release line from the installed ${cur.text}; no patch of the installed line is listed. Move to ${f.pick.text} or later when the line change is planned` : `Upgrade ${prod} to at least ${f.pick.text}${cur ? ` (now ${cur.text})` : ''}`); }
   } else if (/FIRMWARE_UPGRADE/.test(r.fixAction || '')) {
     res.kind = 'firmware'; parts.push(`Update ${(RESOLUTION_RULES.firmwareLabels || {})[r.fixActionSub] || (RESOLUTION_RULES.firmwareLabels || {}).NONE || 'firmware'} to the current release`);
   } else if (r.fixAction === 'OS_UPGRADE' || (bug && !isSecurity)) {
@@ -24856,7 +24898,17 @@ function _applyAdvisoryApplicability(systems) {
   });
   try { if (_raiseTargetsToFixes(systems)) moved++; } catch (_e) { console.warn('[UPGRADE] raising targets failed', _e); }
   try { _alignRecommendationLines(systems); } catch (_e) { console.warn('[UPGRADE] recommendation lines failed', _e); }
+  try { _refreshUpgradePlans(systems); } catch (_e) { console.warn('[UPGRADE] procedure targets failed', _e); }
   return moved;
+}
+// A procedure is written when the finding is read in, before the plan's targets exist, so an upgrade procedure could name the release Active IQ recommends on another release
+// line. Once the targets are known the upgrade procedures are written again, so every document names the same release for a cluster.
+function _refreshUpgradePlans(systems) {
+  (systems || []).forEach(sys => (sys.risks || []).forEach(r => {
+    const gk = r.hasPlaybook && r.remediationPlan && r.remediationPlan.groupKey;
+    if (!gk || !/^(ONTAP|SANtricity|StorageGRID) upgrade to /.test(gk)) return;
+    _applyRemedPlaybook(r, Object.assign({}, sys, { ontapVersion: sys.ontapVersion || sys.santricityVersion || sys.sgVersion || '', clusterName: sys.clusterName || sys.systemName }));
+  }));
 }
 // ask the server for the advisories this fleet's findings refer to (it fetches the missing ones in the background), then apply them
 let _advResRetries = 0;
@@ -27913,7 +27965,8 @@ function _applyRemedPlaybook(risk, sysLike) {
   try {
     const pb = _remedPlaybook(risk, sysLike);
     if (!pb) return false;
-    const links = ((risk.remediationPlan && risk.remediationPlan.steps) || []).filter(x => /https?:\/\//.test(String(x)) && !pb.steps.some(y => String(y).includes(String(x).replace(/^\d+\.\s*/, '').split(' — ').pop())));
+    if (!Object.prototype.hasOwnProperty.call(risk, '_baseSteps')) Object.defineProperty(risk, '_baseSteps', { value: (risk.remediationPlan && risk.remediationPlan.steps) || [], writable: true, configurable: true, enumerable: false });   // the plan before a procedure: kept so the procedure can be applied again once the upgrade targets are known
+    const links = (risk._baseSteps || []).filter(x => /https?:\/\//.test(String(x)) && !pb.steps.some(y => String(y).includes(String(x).replace(/^\d+\.\s*/, '').split(' — ').pop())));
     risk.remediationPlan = { ...(risk.remediationPlan || {}), cause: pb.cause, impact: pb.impact, options: pb.options, thirdParty: pb.thirdParty || (risk.remediationPlan && risk.remediationPlan.thirdParty) || '', groupKey: pb.groupKey || '', advisoryRef: pb.advisoryRef || '', ticket: pb.ticket || null, security: !!pb.security, playbookId: pb.playbookId || '',
       steps: (pb.compact || pb.steps).concat(links.length ? ['Active IQ guidance for this finding:'].concat(links) : []).concat(_signInFixSteps(risk, (pb.compact || pb.steps).length + 1)), fullSteps: pb.compact ? pb.steps.concat(_signInFixSteps(risk, pb.steps.length + 1)) : null };
     risk.hasPlaybook = true;
@@ -27950,7 +28003,7 @@ function _dataPlaybook(risk, sys) {
     if (!vars.ref && vars.advisory) vars.ref = `https://security.netapp.com/advisory/${vars.advisory.toLowerCase()}/`;
     vars.what = vars.bug ? `bug ${vars.bug}` : (vars.cve || vars.advisory || (/end of engineering/i.test(td) ? 'the end of engineering support of this release' : 'the advisory'));
     vars.fixes = vars.bug ? 'a bug' : 'security advisories';
-    vars.recommendation = rec;
+    vars.recommendation = rec;   // (its release is made the procedure's target below)
     vars.scope = vars.svm || vars.cluster;
     vars.metrocluster = (sys.isMetroCluster || /metrocluster/i.test(String(sys.platformType || '') + ' ' + td)) ? 'yes' : '';
     // the release the finding asks for: "Upgrade to ONTAP 9.16.1P16 ...", "Upgrade to SANtricity 11.90R6 ..."; otherwise the release Active IQ recommends for the system
@@ -27960,18 +28013,21 @@ function _dataPlaybook(risk, sys) {
     // a later release on the same line, and what the move from the installed release means (ONTAP 9.x.y lines)
     vars.target2Note = ((rec.match(/\bor\s+(\d+\.\d+\.\d+(?:P\d+)?)\+?/i) || [])[1] && vars.target) ? ` (or ${(rec.match(/\bor\s+(\d+\.\d+\.\d+(?:P\d+)?)\+?/i) || [])[1]} or later on its line)` : '';
     // a target on another release line than the system runs: the plan's own target on the installed line (_applyUpgradeLineTargets, _sysFixTarget) replaces it
+    let _noOwn = false;
     if (fam === 'ontap' && vars.target && typeof _dfVerParse === 'function' && typeof _dfSameBranch === 'function' && typeof _sysFixTarget === 'function') {
       const cv = _dfVerParse(String(c.ver || sys.ontapVersion || sys.osVersion || '')), tv0 = _dfVerParse(vars.target);
+      const up = sys.upgrades && sys.upgrades.targetVersion, uv = up && up !== 'Up to Date' ? _dfVerParse(up) : null, ft = cv ? _sysFixTarget(sys) : null, fv = ft && _dfVerParse(ft.vtext);
+      const own = cv ? [uv, fv].filter(v => v && _dfSameBranch(v, cv) && _dfVerCmp(v, cv) > 0).sort((a, b) => _dfVerCmp(b, a))[0] : null;
       if (cv && tv0 && !_dfSameBranch(tv0, cv)) {
-        const up = sys.upgrades && sys.upgrades.targetVersion, uv = up && up !== 'Up to Date' ? _dfVerParse(up) : null, ft = _sysFixTarget(sys), fv = ft && _dfVerParse(ft.vtext);
-        const own = [uv, fv].filter(v => v && _dfSameBranch(v, cv) && _dfVerCmp(v, cv) > 0).sort((a, b) => _dfVerCmp(b, a))[0];
         if (own) vars.target = own.text;
-        else if (!_fromRec) vars.target = '';   // Active IQ's own suggestion is another release line: it is not the release that fixes this finding, so none is named
-      }
+        else if (_fromRec) _noOwn = true;
+        if (!own && !_fromRec) vars.target = '';   // Active IQ's own suggestion is another release line: it is not the release that fixes this finding, so none is named
+      } else if (cv && tv0 && own && _dfVerCmp(tv0, own) < 0) vars.target = own.text;   // one upgrade clears every finding of the cluster: no finding names a release below the plan's
     }
+    if (vars.target && /(?:upgrade|update) to/i.test(rec)) vars.recommendation = rec.replace(/((?:upgrade|update) to (?:ONTAP |SANtricity |StorageGRID )?)(\d[0-9A-Za-z.]*)/i, (m0, pre, v0) => /^\d+\.\d+/.test(v0) ? pre + vars.target : m0);   // the impact line repeats the finding's recommendation: it names the same release as the steps
     const curLine = (String(c.ver).match(/^(\d+\.\d+\.\d+)/) || [])[1] || '', tLine =(String(vars.target).match(/^(\d+\.\d+\.\d+)/) || [])[1] || '', sameLine = curLine && tLine && curLine === tLine;
     vars.sameLineNote = sameLine ? ' (a patch on the release line it runs)' : '';
-    vars.lineNote = sameLine ? ' This is a patch on the same release line, which is the smallest change.' : (curLine && tLine ? ` That is a different release line from ${curLine}: if a patch of ${curLine} that contains the fix exists (the advisory's fixed-versions table lists them), prefer it and stay on your line; otherwise follow the upgrade path Upgrade Advisor gives (some moves need intermediate releases).` : '');
+    vars.lineNote = sameLine ? ' This is a patch on the same release line, which is the smallest change.' : (curLine && tLine && typeof _dfVerParse === 'function' && (() => { const cv2 = _dfVerParse(String(c.ver || '')), eos2 = Date.parse(sys.swEndOfLimitedSupport || ''); return (cv2 && cv2.major === 9 && cv2.n[1] <= 12) || (!isNaN(eos2) && eos2 < Date.now()); })() ? ` ${curLine} is out of NetApp support and gets no more patches, so the fix is on a newer release line: follow the upgrade path Upgrade Advisor gives (some moves need intermediate releases).` : curLine && tLine && _noOwn ? ` That is a different release line from ${curLine}: NetApp lists no patch of ${curLine} that contains the fix, so it needs the line change; follow the upgrade path Upgrade Advisor gives (some moves need intermediate releases), or use the workaround the advisory gives until then.` : curLine && tLine ? ` That is a different release line from ${curLine}: if a patch of ${curLine} that contains the fix exists (the advisory's fixed-versions table lists them), prefer it and stay on your line; otherwise follow the upgrade path Upgrade Advisor gives (some moves need intermediate releases).` : '');
     Object.entries(e.vars || {}).forEach(([k, r2]) => { try { const m = td.match(new RegExp(r2, 'i')); if (m && m[1]) vars[k] = String(m[1]).trim().replace(/[,;\s]+$/, '').replace(/(?<!\.)\.$/, ''); } catch (x) { /* a bad pattern leaves the placeholder */ } });
     let body = e;
     if (e.minVersion && fam === 'ontap' && e.belowMin) { const mv = String(e.minVersion).split('.').map(Number); if (!_rvAtLeast(sys, mv[0], mv[1], mv[2] || 0)) body = Object.assign({}, e, e.belowMin); }
@@ -29252,7 +29308,7 @@ function _filterAndDeduplicateRisks(risks, targetSystems) {
     { const _rx = riskResolution(sys, r);
       if (_rx && _rx.cleared) { fixLabel = 'Check in Active IQ the findings the installed release already fixes: acknowledge them, or raise a support case if Active IQ keeps reporting them'; fixKey = 'verify:cleared'; }
       else if (_rx && _rx.summary && ['upgrade', 'firmware', 'workaround', 'config', 'hardware'].includes(_rx.kind)) {
-        const _t = _rx.kind === 'upgrade' && _rx.fixed ? _sysFixTarget(sys) : null;
+        const _t = _rx.kind === 'upgrade' && _rx.fixed && !_rx.otherLine ? _sysFixTarget(sys) : null;
         fixLabel = _t ? `Upgrade ${_t.product} to at least ${_t.vtext}` : _rx.summary.replace(/ \(now [^)]*\)/g, '').replace(/\. All findings on this system clear at .*$/, ''); fixKey = 'res:' + fixLabel; } }
     if (fixGroups.has(fixKey)) {
       const group = fixGroups.get(fixKey);

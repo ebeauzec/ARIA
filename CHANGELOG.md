@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.506 (2026-10-31)
+
+### Fixed
+- Every finding and document of a cluster now names the same upgrade release; the release is no longer taken from an earlier, other-line recommendation.
+- A fix that NetApp lists only on another release line says so instead of asking for an upgrade of the installed line.
+- Systems that send no AutoSupport are brought to the release that clears ONTAP-wide high and critical advisories.
+- Release candidates are read as releases of their line.
+
 ## 5.6.505 (2026-10-31)
 
 ### Fixed
