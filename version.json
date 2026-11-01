@@ -1,8 +1,8 @@
 {
-  "version": "5.6.521",
+  "version": "5.6.522",
   "major": 5,
   "minor": 6,
-  "patch": 521,
+  "patch": 522,
   "date": "2026-11-01",
-  "notes": "One new upgrade-path rule."
+  "notes": "Wording clean-up."
 }

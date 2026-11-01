@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.522 (2026-11-01)
+
+### Fixed
+- Wording of the lapsed-contract action now says what the capacity history shows and what it can mean.
+
 ## 5.6.521 (2026-11-01)
 
 ### Added
