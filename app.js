@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.525";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.526";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.526",
+    date: "2026-11-01",
+    title: "More readings of the history",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "More readings of the history: an upgrade that was rolled back, several upgrades in a short time, a release that has not moved for years, the same finding appearing on many clusters in one week, and (with a direct StoragePerf connection) latency that rises without matching load or peaks at the same time each day. Each is worded as possibilities with what the data shows and what to confirm, and appears wherever the readings section already does.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.525",
     date: "2026-11-01",
@@ -36211,7 +36226,8 @@ function computePortfolioExecutiveDashboard() {
 // ── Readings of the history: patterns across the data AutoTAM already holds, worded as possibilities, never as facts ───────────────────────────────
 // Each rule looks for a pattern in history and current data and returns { id, title, names, shows, maybe, confirm, strength }: what the data shows (with the
 // numbers it rests on), more than one thing it may mean, and what to confirm with the customer. A rule never states a cause. Rules: AutoSupport gone quiet,
-// a step in a cluster's used capacity, and the decommissioning pattern (two or more signals agreeing on one system). Check: tools/dev/infercheck.py.
+// a step in a cluster's used capacity, the decommissioning pattern (two or more signals agreeing on one system), upgrade history (a rollback, a burst, a release frozen
+// for years), a finding raised on many clusters at once, and measured latency (rising without load, a peak at the same time each day). Check: tools/dev/infercheck.py.
 function _dfInferences(systems, opts) {
   systems = systems || []; opts = opts || {};
   const now = opts.now || Date.now(), DAY = 86400000, out = [];
@@ -36298,6 +36314,91 @@ function _dfInferences(systems, opts) {
       confirm: 'Ask what started or moved in that month. A step like this also changes the runway estimate, so check the forecast before relying on it.'
     });
   }
+
+  // 4-6. Upgrade history: a release rolled back, upgrades in a burst, a release line that has not moved for years
+  const hist = [], seenH = {};
+  systems.forEach(s => {
+    const k = s.clusterName || s.systemName;
+    if (seenH[k] || !Array.isArray(s.upgradeHistory) || !s.upgradeHistory.length) return; seenH[k] = 1;
+    hist.push({ name: k, h: s.upgradeHistory.filter(x => x && x.date && !isNaN(Date.parse(x.date))).slice().sort((a, b) => String(a.date).localeCompare(String(b.date))) });
+  });
+  const ago = d => Math.floor((now - Date.parse(d)) / DAY);
+  const rev = [];
+  hist.forEach(({ name, h }) => h.forEach((x, i) => {
+    const f = _dfVerParse(x.from), t = _dfVerParse(x.to); if (!f || !t || ago(x.date) > 730) return;
+    const down = _dfVerCmp(t, f) < 0, back = i > 0 && h[i - 1].from === x.to && h[i - 1].to === x.from && (Date.parse(x.date) - Date.parse(h[i - 1].date)) <= 90 * DAY;
+    if (down || back) rev.push({ name, x, date: String(x.date).slice(0, 10) });
+  }));
+  if (rev.length) out.push({
+    id: 'upgrade-revert', title: 'A release was rolled back', short: 'Failed, tested or blocked', strength: 'moderate', names: rev.map(r => r.name),
+    shows: rev.slice(0, 4).map(r => `${r.name} went from ${r.x.from} to ${r.x.to} on ${r.date}, which is a move back to an earlier release.`).concat(rev.length > 4 ? [`${rev.length - 4} more.`] : []),
+    maybe: ['An upgrade failed or caused a problem and was reversed.', 'A test or staged upgrade was undone on purpose.', 'An application or host was not yet supported on the newer release.'],
+    confirm: 'Ask why it was reversed. The next upgrade attempt meets the same cause unless it was fixed, so settle that before the target release is scheduled.'
+  });
+  const revNames = new Set(rev.map(r => r.name));
+  const burst = hist.map(({ name, h }) => ({ name, n: [...new Set(h.filter(x => ago(x.date) <= 180 && !revNames.has(name)).map(x => String(x.date).slice(0, 10)))].length })).filter(x => x.n >= 3);
+  if (burst.length) out.push({
+    id: 'upgrade-burst', title: 'Several upgrades in a short time', short: 'Planned path or chasing a fix', strength: 'weak', names: burst.map(b => b.name),
+    shows: burst.slice(0, 4).map(b => `${b.name} was upgraded ${b.n} times in the last 180 days.`).concat(burst.length > 4 ? [`${burst.length - 4} more.`] : []),
+    maybe: ['A planned multi-step path to a distant release, which is normal when crossing several release lines.', 'Repeated patching in search of a fix for one problem.', 'Work spread over several maintenance windows.'],
+    confirm: 'Ask whether this was the plan. If not, find out which problem the patches were chasing and whether it is solved.'
+  });
+  const frozen = hist.filter(({ name, h }) => h.length && !revNames.has(name) && ago(h[h.length - 1].date) > 1095 && !systems.some(s => (s.clusterName || s.systemName) === name && inDeco.has(s)))
+    .map(({ name, h }) => ({ name, years: Math.floor(ago(h[h.length - 1].date) / 365), rel: h[h.length - 1].to }));
+  if (frozen.length) out.push({
+    id: 'line-frozen', title: 'Release has not moved for years', short: 'Frozen, neglected or retiring', strength: 'weak', names: frozen.map(f => f.name),
+    shows: frozen.slice(0, 4).map(f => `${f.name} has run ${f.rel} since its last upgrade more than ${f.years} years ago.`).concat(frozen.length > 4 ? [`${frozen.length - 4} more.`] : []),
+    maybe: ['A deliberate freeze, for example for an application certification or a change-freeze policy.', 'The system is not being looked after.', 'It is due for retirement and not worth upgrading.'],
+    confirm: 'Ask which applies. A long-frozen release collects security advisories and may be out of support, so the answer decides whether to plan an upgrade, a refresh or a retirement.'
+  });
+
+  // 7. The same finding raised on many clusters within a week
+  const clusters = new Set(), wave = new Map();
+  systems.forEach(s => {
+    const ck = typeof _clusterKeyOf === 'function' ? _clusterKeyOf(s) : (s.clusterName || s.systemName); clusters.add(ck);
+    (s.risks || []).forEach(r => { const t = Date.parse(r.firstSeen || ''); if (isNaN(t) || t < now - 7 * DAY || t > now + DAY) return; let g = wave.get(r.id); if (!g) { g = { title: String(r.description || 'A finding').replace(/\s+/g, ' ').slice(0, 90), set: new Set() }; wave.set(r.id, g); } g.set.add(ck); });
+  });
+  const waves = [...wave.values()].filter(g => g.set.size >= Math.max(5, Math.ceil(clusters.size * 0.15))).sort((a, b) => b.set.size - a.set.size);
+  if (waves.length) out.push({
+    id: 'finding-wave', title: 'The same finding appeared on many clusters at once', short: 'New rule or shared change', strength: 'weak', names: waves.map(w => w.title),
+    shows: waves.slice(0, 3).map(w => `"${w.title}" was first raised on ${w.set.size} of ${clusters.size} clusters within the last 7 days.`).concat(waves.length > 3 ? [`${waves.length - 3} more findings show the same shape.`] : []),
+    maybe: ['A new advisory or Active IQ rule was published, so existing systems were flagged together although the systems did not change.', 'A shared change at the customer, such as a common upgrade or configuration push, introduced the condition.', 'A change in what Active IQ reports for these systems.'],
+    confirm: 'Check the date the advisory or rule appeared before treating it as a failure across the fleet.'
+  });
+
+  // 8-9. Measured performance (a direct StoragePerf connection only): latency that rises without matching load, and a peak at the same time each day
+  let perf = opts.perf;
+  if (!perf) { try { perf = typeof getScopePerf === 'function' ? getScopePerf(systems).entries : []; } catch (e) { perf = []; } }
+  const sp = (a, id) => { const m = ((a && a.metrics) || []).find(x => x.id === id); return ((m && m.sparkline) || []).filter(p => p && p[1] != null && !isNaN(p[1])).slice().sort((x, y) => x[0] - y[0]); };
+  const avg = a => a.reduce((x, y) => x + y[1], 0) / a.length;
+  const ends = pts => pts.length >= 9 ? { first: avg(pts.slice(0, pts.length / 3 | 0)), last: avg(pts.slice(-(pts.length / 3 | 0))) } : null;
+  const lat = [], peaks = [];
+  (perf || []).forEach(en => {
+    const a = en.array, nmA = a.name || a.id, L = sp(a, 'volume_avg_latency'), le = ends(L);
+    if (!le) return;
+    const loads = ['node_cpu_busy', 'aggr_disk_busy'].map(id => ({ id, e: ends(sp(a, id)) })).filter(x => x.e);
+    if (loads.length && le.last >= le.first * 1.3 && le.last - le.first >= 2 && loads.every(x => x.e.last - x.e.first < 5)) lat.push({ nmA, le, loads });
+    const span = L[L.length - 1][0] - L[0][0];
+    if (span >= 47 * 3600 && L.length >= 24) {
+      const m = avg(L), sd = Math.sqrt(avg(L.map(p => [p[0], (p[1] - m) ** 2]))), byDay = {};
+      L.forEach(p => { const dk = new Date(p[0] * 1000).toISOString().slice(0, 10); if (!byDay[dk] || p[1] > byDay[dk][1]) byDay[dk] = p; });
+      const days = Object.values(byDay).filter(p => sd > 0 && p[1] >= m + 1.5 * sd), hrs = days.map(p => new Date(p[0] * 1000).getUTCHours());
+      const near = h => hrs.filter(x => Math.min(Math.abs(x - h), 24 - Math.abs(x - h)) <= 1).length, best = hrs.length ? hrs.reduce((b, h) => near(h) > near(b) ? h : b, hrs[0]) : null;
+      if (best != null && near(best) >= 2) peaks.push({ nmA, hour: best, n: near(best), of: Object.keys(byDay).length, peak: Math.max(...days.map(p => p[1])), typ: m });
+    }
+  });
+  if (lat.length) out.push({
+    id: 'latency-unexplained', title: 'Latency is rising without a matching load', short: 'Shared resource or fault', strength: 'weak', names: lat.map(x => x.nmA),
+    shows: lat.slice(0, 4).map(x => `${x.nmA}: volume latency rose from ${Math.round(x.le.first * 10) / 10} ms to ${Math.round(x.le.last * 10) / 10} ms across the measured period, while ${x.loads.map(l => `${l.id === 'node_cpu_busy' ? 'node CPU busy' : 'disk busy'} went from ${Math.round(l.e.first)}% to ${Math.round(l.e.last)}%`).join(' and ')}.`).concat(lat.length > 4 ? [`${lat.length - 4} more arrays show the same shape.`] : []),
+    maybe: ['A shared resource outside the storage is contended, such as the network, a switch, or the hosts.', 'A component is degrading, such as a drive, an adapter or a link.', 'The workload changed in kind rather than amount, for example larger or more random I/O.'],
+    confirm: 'Compare with the array\'s events and the hosts\' own view of response time. If the rise holds, collect performance data for support before it grows.'
+  });
+  if (peaks.length) out.push({
+    id: 'latency-peak', title: 'Latency peaks at the same time each day', short: 'Scheduled job or user peak', strength: 'moderate', names: peaks.map(x => x.nmA),
+    shows: peaks.slice(0, 4).map(x => `${x.nmA}: latency peaks around ${String(x.hour).padStart(2, '0')}:00 UTC on ${x.n} of ${x.of} days (up to ${Math.round(x.peak * 10) / 10} ms against a typical ${Math.round(x.typ * 10) / 10} ms).`).concat(peaks.length > 4 ? [`${peaks.length - 4} more arrays show a daily peak.`] : []),
+    maybe: ['A scheduled job such as a backup, a virus scan or a batch run.', 'A daily peak in user activity.', 'A replication or snapshot schedule.'],
+    confirm: 'Compare the time with the customer\'s job schedules. If it is a job, it can be moved; if it is users, plan changes and upgrades outside that window.'
+  });
   return out;
 }
 function monthsBetween(a, b) { const f = x => { const m = String(x).match(/^(\d{4})-(\d{2})/); return m ? +m[1] * 12 + +m[2] : 0; }; return f(a) - f(b); }

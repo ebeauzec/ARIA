@@ -46,8 +46,38 @@ JS = """() => {
   const gone = flat(120, -1, 10).map((x, i) => Object.assign({}, x, { usedTB: i < 4 ? 120 : 30 }));
   r = _dfInferences([mk({ systemName: 'z2', clusterName: 'z2', contractActive: false, contractEndDate: '2026-01-01', latestAsupDate: day(120), clusterMonthlyCapacity: gone })], { now: NOW });
   chk(r.find(x => x.id === 'decommission-pattern') && r.find(x => x.id === 'decommission-pattern').strength === 'strong', 'three signals should be strong: ' + JSON.stringify(r.map(x => x.id + x.strength)));
+  // upgrade history: a rollback, a burst, a frozen release; an ordinary history is no reading
+  const U = (from, to, n) => ({ from, to, date: day(n) });
+  const okH = [mk({ systemName: 'h1', clusterName: 'h1', upgradeHistory: [U('9.12.1P4', '9.14.1P8', 400), U('9.14.1P8', '9.16.1P6', 60)] })];
+  chk(_dfInferences(okH, { now: NOW }).length === 0, 'an ordinary upgrade history produced readings: ' + ids(_dfInferences(okH, { now: NOW })));
+  r = _dfInferences([mk({ systemName: 'v1', clusterName: 'v1', upgradeHistory: [U('9.14.1P8', '9.16.1P6', 100), U('9.16.1P6', '9.14.1P8', 80)] })], { now: NOW });
+  chk(r.find(x => x.id === 'upgrade-revert') && r.find(x => x.id === 'upgrade-revert').names.includes('v1'), 'rollback not found: ' + ids(r));
+  r = _dfInferences([mk({ systemName: 'b1', clusterName: 'b1', upgradeHistory: [U('9.14.1P4', '9.14.1P8', 150), U('9.14.1P8', '9.14.1P10', 90), U('9.14.1P10', '9.14.1P12', 20)] })], { now: NOW });
+  chk(r.find(x => x.id === 'upgrade-burst') && /3 times/.test(r.find(x => x.id === 'upgrade-burst').shows.join(' ')), 'burst not found: ' + ids(r));
+  r = _dfInferences([mk({ systemName: 'f1', clusterName: 'f1', upgradeHistory: [U('9.7P3', '9.8P10', 1700)] })], { now: NOW });
+  chk(r.find(x => x.id === 'line-frozen') && /4 years/.test(r.find(x => x.id === 'line-frozen').shows.join(' ')), 'frozen release not found: ' + JSON.stringify(r.map(x => x.shows)));
+  // the same finding on many clusters in a week
+  const wv = Array.from({ length: 6 }, (_, i) => mk({ systemName: 'w' + i, clusterName: 'w' + i, risks: [{ id: 'X1', description: 'Shared advisory', firstSeen: day(2) }, { id: 'old', description: 'Old', firstSeen: day(200) }] }));
+  r = _dfInferences(wv, { now: NOW });
+  chk(r.find(x => x.id === 'finding-wave') && /6 of 6 clusters/.test(r.find(x => x.id === 'finding-wave').shows.join(' ')), 'finding wave not found: ' + ids(r));
+  chk(!ids(_dfInferences(wv.slice(0, 3), { now: NOW })).includes('finding-wave'), 'three clusters should not be a wave');
+  // measured latency: rising without load, a daily peak, and a calm array
+  const T0 = NOW / 1000 - 72 * 3600, series = (f, n) => Array.from({ length: n }, (_, i) => [T0 + i * 3600, f(i)]);
+  const arr = (nm, lat, cpu) => ({ array: { name: nm, metrics: [{ id: 'volume_avg_latency', sparkline: lat }, { id: 'node_cpu_busy', sparkline: cpu }, { id: 'aggr_disk_busy', sparkline: cpu }] } });
+  const calm = series(i => 20 + (i % 3) * 0.2, 72);
+  r = _dfInferences([mk({})], { now: NOW, perf: [arr('P1', series(i => 2 + i * 0.1, 72), calm)] });
+  chk(r.find(x => x.id === 'latency-unexplained') && r.find(x => x.id === 'latency-unexplained').names.includes('P1'), 'unexplained latency not found: ' + ids(r));
+  r = _dfInferences([mk({})], { now: NOW, perf: [arr('P2', series(i => 2 + i * 0.1, 72), series(i => 20 + i * 0.5, 72))] });
+  chk(!ids(r).includes('latency-unexplained'), 'latency that follows load should not be a reading');
+  r = _dfInferences([mk({})], { now: NOW, perf: [arr('P3', series(i => (i % 24 === 14 ? 12 : 2), 72), calm)] });
+  const pk = r.find(x => x.id === 'latency-peak');
+  chk(pk && /around \\d\\d:00 UTC on 3 of 4 days|on 3 of 3 days|on [23] of \\d days/.test(pk.shows.join(' ')), 'daily peak not found: ' + (pk && pk.shows));
+  r = _dfInferences([mk({})], { now: NOW, perf: [arr('P4', series(i => 2 + (i % 5) * 0.1, 72), calm)] });
+  chk(!ids(r).some(x => /^latency/.test(x)), 'a calm array produced readings: ' + ids(r));
+  r = _dfInferences([mk({})], { now: NOW, perf: [arr('P5', series(i => (i === 14 ? 12 : 2), 24), calm.slice(0, 24))] });
+  chk(!ids(r).includes('latency-peak'), 'a 24-hour window cannot show a recurring peak');
   // wording: never undefined/NaN, never a flat cause
-  const all = r.concat(_dfInferences(q, { now: NOW }), _dfInferences([mk({ systemName: 'u1', clusterName: 'u1', clusterMonthlyCapacity: up })], { now: NOW }));
+  const all = _dfInferences(wv, { now: NOW }).concat(_dfInferences([mk({ systemName: 'v1', clusterName: 'v1', upgradeHistory: [U('9.14.1P8', '9.16.1P6', 100), U('9.16.1P6', '9.14.1P8', 80), U('9.7P3', '9.8P10', 1700)] })], { now: NOW }), _dfInferences([mk({})], { now: NOW, perf: [arr('P1', series(i => 2 + i * 0.1, 72), calm), arr('P3', series(i => (i % 24 === 14 ? 12 : 2), 72), calm)] }), r.slice(0, 0)).concat(_dfInferences(q, { now: NOW }), _dfInferences([mk({ systemName: 'u1', clusterName: 'u1', clusterMonthlyCapacity: up })], { now: NOW }));
   all.forEach(x => { const t = [x.title, ...x.shows, ...x.maybe, x.confirm].join(' '); ['undefined', 'NaN', '[object', 'null'].forEach(w => chk(!t.includes(w), x.id + ' contains ' + w)); chk(x.maybe.length >= 2, x.id + ' gives a single reason'); });
   // documents
   const md = _dfInferenceMd(q, 0);

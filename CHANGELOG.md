@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.526 (2026-11-01)
+
+### Added
+- More readings of the history: an upgrade that was rolled back, several upgrades in a short time, a release that has not moved for years, the same finding appearing on many clusters in one week, and (with a direct StoragePerf connection) latency that rises without matching load or peaks at the same time each day. Each is worded as possibilities with what the data shows and what to confirm, and appears wherever the readings section already does.
+
 ## 5.6.525 (2026-11-01)
 
 ### Added
