@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.526";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.527";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.527",
+    date: "2026-11-01",
+    title: "Upgrade target wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Upgrade headings and procedures: a card heading, its \"Upgrade to ...\" option and the resolution line now name the same release when the plan's target on the system's own line is higher than the minimum fix. New check tools/dev/relcheck.py.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.526",
     date: "2026-11-01",
@@ -24940,6 +24955,14 @@ function _sysFixTarget(sys, opts) {
   const out = best ? { product: best.product, vtext: best.v.text, version: best.product + ' ' + best.v.text, count: drivers.length, drivers } : null;
   memo[key] = out; _rrTargetMemo.set(sys, memo); return out;
 }
+// The release a card heading names: the fix target, or the plan's own target on the same release line when that is higher (Active IQ's 9.17.1P11HF1
+// above the advisory's 9.17.1P10), so the heading and the procedure's "Upgrade to ..." option name the same release.
+function _sysHeadTarget(sys) {
+  const ft = _sysFixTarget(sys); if (!ft) return ft;
+  const cur = _dfVerParse(sys.ontapVersion || sys.osVersion), up = sys.upgrades && sys.upgrades.targetVersion, uv = up && up !== 'Up to Date' ? _dfVerParse(up) : null, fv = _dfVerParse(ft.vtext);
+  if (_platformFamily(sys) === 'ontap' && cur && uv && fv && _dfSameBranch(uv, cur) && _dfSameBranch(uv, fv) && _dfVerCmp(uv, fv) > 0) return Object.assign({}, ft, { vtext: uv.text, version: ft.product + ' ' + uv.text });
+  return ft;
+}
 let _rrSysIdx = null, _rrSysIdxFor = null;
 function _rrSystemOf(r) {
   const own = _rrOwner.get(r); if (own) return own;
@@ -24957,13 +24980,14 @@ function riskResolution(sys, r) {
   const hit = _rrMemo.get(r); if (hit && hit._v === _advResVersion && hit._n === (sys.risks || []).length) return hit;
   let out = _rrBase(sys, r);
   if (out.kind === 'upgrade' && !out.fixed) {   // an upgrade is asked for but NetApp publishes no fixed release for this finding
-    const t = _sysFixTarget(sys), aiq = out.minVersion ? out.minVersion.replace(/^\S+(?: OS)?\s/, '') : '';
+    const t = _sysHeadTarget(sys), aiq = out.minVersion ? out.minVersion.replace(/^\S+(?: OS)?\s/, '') : '';
     out = t ? { ...out, summary: `Upgrade ${t.product} to at least ${t.vtext}, the release that clears every finding on this system with a published fix; no fixed release is published for this finding${aiq ? `, and Active IQ's recommended release is ${aiq}` : ''}${out.summary.includes('(disruptive') ? ' (disruptive: needs an outage window)' : ''}`, systemTarget: t.version }
             : { ...out, summary: out.summary.replace(/, Active IQ's recommended release; no fixed release is published for this finding/, ` (Active IQ's recommended release); no fixed release is published for this finding`) };
   }
   if (out.kind === 'upgrade' && out.fixed && out.minVersion) {
-    const t = _sysFixTarget(sys), mine = _dfVerParse(out.minVersion);
-    if (t && mine && _dfVerCmp(_dfVerParse(t.version), mine) > 0) out = { ...out, summary: out.summary.replace(/(\s\(disruptive: needs an outage window\))?$/, '') + `. All findings on this system clear at ${t.vtext}` + (out.summary.includes('(disruptive') ? ' (disruptive: needs an outage window)' : ''), systemTarget: t.version };
+    const t = _sysHeadTarget(sys), mine = _dfVerParse(out.minVersion);
+    if (t && mine && _dfVerCmp(_dfVerParse(t.version), mine) > 0 && _dfSameBranch(_dfVerParse(t.vtext), mine) && /^Upgrade \S+ to at least \S+/.test(out.summary)) out = { ...out, summary: out.summary.replace(/^(Upgrade \S+ to at least )\S+/, '$1' + t.vtext), systemTarget: t.version };   // the same line: one release is named, the one the whole system moves to
+    else if (t && mine && _dfVerCmp(_dfVerParse(t.version), mine) > 0) out = { ...out, summary: out.summary.replace(/(\s\(disruptive: needs an outage window\))?$/, '') + `. All findings on this system clear at ${t.vtext}` + (out.summary.includes('(disruptive') ? ' (disruptive: needs an outage window)' : ''), systemTarget: t.version };
   }
   out = { ...out, _v: _advResVersion, _n: (sys.risks || []).length }; _rrMemo.set(r, out); return out;
 }
@@ -30822,7 +30846,7 @@ function _filterAndDeduplicateRisks(risks, targetSystems) {
     { const _rx = riskResolution(sys, r);
       if (_rx && _rx.cleared) { fixLabel = 'Check in Active IQ the findings the installed release already fixes: acknowledge them, or raise a support case if Active IQ keeps reporting them'; fixKey = 'verify:cleared'; }
       else if (_rx && _rx.summary && ['upgrade', 'firmware', 'workaround', 'config', 'hardware'].includes(_rx.kind)) {
-        const _t = _rx.kind === 'upgrade' && _rx.fixed && !_rx.otherLine ? _sysFixTarget(sys) : null;
+        const _t = _rx.kind === 'upgrade' && _rx.fixed && !_rx.otherLine ? _sysHeadTarget(sys) : null;
         fixLabel = _t ? `Upgrade ${_t.product} to at least ${_t.vtext}` : _rx.summary.replace(/ \(now [^)]*\)/g, '').replace(/\. All findings on this system clear at .*$/, ''); fixKey = 'res:' + fixLabel; } }
     if (fixGroups.has(fixKey)) {
       const group = fixGroups.get(fixKey);

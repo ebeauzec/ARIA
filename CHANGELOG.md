@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.527 (2026-11-01)
+
+### Fixed
+- Upgrade headings and procedures: a card heading, its "Upgrade to ..." option and the resolution line now name the same release when the plan's target on the system's own line is higher than the minimum fix. New check tools/dev/relcheck.py.
+
 ## 5.6.526 (2026-11-01)
 
 ### Added
