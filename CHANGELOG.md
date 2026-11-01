@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.524 (2026-11-01)
+
+### Fixed
+- Capacity-history conclusions in the lapsed-contract action and the capacity trend now name more than one possible reason.
+
 ## 5.6.523 (2026-11-01)
 
 ### Fixed

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.523";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.524";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.524",
+    date: "2026-11-01",
+    title: "Capacity wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Capacity-history conclusions in the lapsed-contract action and the capacity trend now name more than one possible reason.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.523",
     date: "2026-11-01",
@@ -36322,7 +36337,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
   const kev = cves.filter(c => /actively exploited|kev/i.test(c.title || ''));
   const _dr = (_dfCapacityTrend(sys) || { drained: [] }).drained, _drSet = new Set(_dr), _clOf = {}; sys.forEach(x => { _clOf[x.systemName] = x.clusterName; });
   const _lapsedDrained = contracts.expired.filter(e => _drSet.has(_clOf[e.systemName])).length;
-  if (contracts.expired.length) plan.push({ sev: 1, action: `Reinstate support on ${_dfPlural(contracts.expired.length, 'system')} whose contract has lapsed (${names(contracts.expired, 4)})${_lapsedDrained ? `; ${_lapsedDrained} of them are on clusters whose data is being migrated off, so confirm whether they are being decommissioned rather than renewing` : ''}.`, why: 'Without an active contract there is no hardware replacement, no software support and no access to fixes or NetApp Support cases.', type: 'Commercial (no change to systems)', when: '0-7 days', owner: 'NetApp account team with the customer' });
+  if (contracts.expired.length) plan.push({ sev: 1, action: `Reinstate support on ${_dfPlural(contracts.expired.length, 'system')} whose contract has lapsed (${names(contracts.expired, 4)})${_lapsedDrained ? `; ${_lapsedDrained} of them are on clusters whose used capacity fell by more than half over the capacity history, which may mean the data is being migrated off ahead of decommissioning or that it was archived, tiered or deleted while the systems stay in service, so confirm which before renewing` : ''}.`, why: 'Without an active contract there is no hardware replacement, no software support and no access to fixes or NetApp Support cases.', type: 'Commercial (no change to systems)', when: '0-7 days', owner: 'NetApp account team with the customer' });
   if (kev.length) plan.push({ sev: 1, action: `Address the actively exploited vulnerability ${kev[0].id} (${_dfPlural(kev[0].systems.size, 'system')}).`, why: 'Actively exploited vulnerabilities are used in real attacks; this is the most urgent security item.', type: 'Depends on the fix (see the advisory)', when: '0-7 days', owner: 'Customer storage/security team with NetApp Support' });
   const w1 = waves.wave1;
   if (w1.length) plan.push({ sev: 1, action: `Upgrade ONTAP on ${_dfPlural(w1.length, 'cluster')} first (${names(w1.map(c => ({ systemName: c.name })), 4)}): ${_dfWave1Reasons(w1)}.`, why: 'These clusters carry the highest-severity findings or run software that is no longer fully supported, so they gain the most from an upgrade.', type: 'Non-disruptive rolling upgrade, one cluster at a time', when: '8-30 days', owner: 'Customer storage team; NetApp TAM to plan' });
@@ -36799,7 +36814,7 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
   const _ct = _dfCapacityTrend(targetSystems);
   if (_ct) {
     o += `## 12. Capacity Trend\n\nAcross ${_dfPlural(_ct.clusters, 'ONTAP cluster')}, used capacity (over up to ${_ct.months} months of history) went from ${_fmtCap(_ct.first, 0)} to ${_fmtCap(_ct.last, 0)}: ${_ct.delta >= 0 ? '+' : ''}${_fmtCap(_ct.delta, 0)} (${_ct.pct >= 0 ? '+' : ''}${_ct.pct.toFixed(0)}%), about ${_fmtCap(_ct.perMonth, 1)} per month.\n\n`;
-    if (_ct.drained.length) o += `${_dfPlural(_ct.drained.length, 'cluster')} lost more than half of their used capacity over this period (${_ct.drained.join(', ')}), which is consistent with data being migrated off them ahead of decommissioning. The estate total falls for that reason, not because usage is shrinking; confirm the plan before renewing support on those clusters.\n\n`;
+    if (_ct.drained.length) o += `${_dfPlural(_ct.drained.length, 'cluster')} lost more than half of their used capacity over this period (${_ct.drained.join(', ')}), which may mean data is being migrated off them ahead of decommissioning, or that it was archived, tiered or deleted while the clusters stay in service. The estate total falls for that reason; confirm which applies before renewing support on those clusters.\n\n`;
     if (_ct.peaks.length) o += `Growth was not steady: ${_ct.peaks.map(x => `${x.name} peaked at ${_fmtCap(x.peak, 0)} in ${x.month} before ending at ${_fmtCap(x.last, 0)}`).join('; ')}. A spike like this usually means a temporary copy or migration; confirm before planning capacity from the trend.\n\n`;
     if (_ct.top.length && _ct.top[0].d > 0) { const _gr = _ct.top.filter(x => x.d > 0); o += `Fastest-growing clusters${_gr.length > 10 ? ' (10 of ' + _gr.length + ')' : ''}: ${_gr.slice(0, 10).map(x => `${x.name} (+${_fmtCap(x.d, 0)} over ${x.m} months)`).join('; ')}.\n\n`; }   // a fleet of hundreds would make one paragraph of several pages
   }
