@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.521 (2026-11-01)
+
+### Added
+- Upgrade-path known issues can now name a range of target releases, with a new warning for upgrades to the releases where the HA interconnect RDMA connection can go down.
+
 ## 5.6.520 (2026-11-01)
 
 ### Added

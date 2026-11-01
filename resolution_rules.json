@@ -1,5 +1,5 @@
 {
-  "_readme": "Rules AutoTAM uses to decide what each finding needs, with no code change. The advisory data itself (affected products, fixed releases, workarounds) is fetched automatically from NetApp for every advisory a finding refers to; this file only says how to read it. Edit and reload the page (no restart). A copy in data/resolution_rules.json overrides this file. Patterns are JavaScript regular expressions, matched case-insensitively; the first class whose pattern matches a product name wins. firmwareKnownIssues: known issues of a firmware version, by model family (or \"*\" for every platform) and version (exact list or minimum); shown beside the firmware drift list. upgradePathKnownIssues: known issues of one upgrade path (from a release, to a release line), shown with that path in the upgrade roadmap.",
+  "_readme": "Rules AutoTAM uses to decide what each finding needs, with no code change. The advisory data itself (affected products, fixed releases, workarounds) is fetched automatically from NetApp for every advisory a finding refers to; this file only says how to read it. Edit and reload the page (no restart). A copy in data/resolution_rules.json overrides this file. Patterns are JavaScript regular expressions, matched case-insensitively; the first class whose pattern matches a product name wins. firmwareKnownIssues: known issues of a firmware version, by model family (or \"*\" for every platform) and version (exact list or minimum); shown beside the firmware drift list. upgradePathKnownIssues: known issues of one upgrade path (from a release, to a release line, or to a range of target releases with toRanges), shown with that path in the upgrade roadmap.",
   "productClasses": [
     {
       "class": "aiqum",
@@ -191,6 +191,20 @@
       "note": "If giveback keeps failing, stop, stay in takeover and open a support case.",
       "url": "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CONTAP-799924",
       "source": "NetApp KB CONTAP-799924 (2026-09-22), recorded in the NetApp Reference Library on 2026-10-08"
+    },
+    {
+      "id": "CONTAP-697831",
+      "toRanges": [
+        ["9.15.1P16", "9.15.1P19"],
+        ["9.16.1P9", "9.16.1P13"],
+        ["9.17.1P2", "9.17.1P8"],
+        ["9.18.1RC1", "9.18.1P3"],
+        ["9.19.1RC1", "9.19.1RC1"]
+      ],
+      "summary": "An upgrade to (or a revert from) one of these releases can leave the node stuck at 'Waiting for reservations to clear', with the HA interconnect RDMA connection down (system ha interconnect status show)",
+      "note": "The KB article names no fixed release here; read it before upgrading, and have the HA interconnect status checked on both nodes during the update.",
+      "url": "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CONTAP-697831",
+      "source": "NetApp KB CONTAP-697831 (public article), recorded 2026-11-01"
     }
   ]
 }

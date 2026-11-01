@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.520";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.521";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.521",
+    date: "2026-11-01",
+    title: "Upgrade path known issue",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Upgrade-path known issues can now name a range of target releases, with a new warning for upgrades to the releases where the HA interconnect RDMA connection can go down.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.520",
     date: "2026-11-01",
@@ -24384,7 +24399,14 @@ function _upgradePathIssues(fromText, toText) {
   const rules = (typeof RESOLUTION_RULES !== 'undefined' && RESOLUTION_RULES.upgradePathKnownIssues) || [];
   const from = _dfVerParse(fromText), to = _dfVerParse(toText);
   if (!rules.length || !from || !to) return [];
-  return rules.filter(r => { const f = _dfVerParse(r.fromVersion), l = _dfVerParse(r.toLine); return f && l && _dfVerCmp(f, from) === 0 && _dfSameBranch(l, to); });
+  return rules.filter(r => {
+    // toRanges: [[first, last], ...] of target releases that carry the issue, from any installed release (a rule may also give fromVersion)
+    if (r.toRanges) {
+      const f = r.fromVersion ? _dfVerParse(r.fromVersion) : null;
+      return (!r.fromVersion || (f && _dfVerCmp(f, from) === 0)) && r.toRanges.some(rg => { const lo = _dfVerParse(rg[0]), hi = _dfVerParse(rg[1] || rg[0]); return lo && hi && _dfVerCmp(to, lo) >= 0 && _dfVerCmp(to, hi) <= 0; });
+    }
+    const f = _dfVerParse(r.fromVersion), l = _dfVerParse(r.toLine); return f && l && _dfVerCmp(f, from) === 0 && _dfSameBranch(l, to);
+  });
 }
 function _dfMinSafeSummary(systems) {
   const byLine = new Map();

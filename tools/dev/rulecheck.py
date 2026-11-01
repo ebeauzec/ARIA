@@ -19,6 +19,11 @@ JS = """() => {
   chk(!ids(mk('AFF A900', 'BMC', '13.11')).includes('CFBMC-7504'), 'CFBMC-7504 on 13.11');
   chk(!ids(mk('AFF A900', 'SP', '13.11P1')).includes('CFBMC-7504'), 'CFBMC-7504 on an SP');
   chk(!ids(mk('AFF A900', 'BMC', '13.11P1')).includes('CFBMC-6022') && ids(mk('AFF A400', 'BMC', '13.11P1')).includes('CFBMC-6022'), 'a rule with named models changed behaviour');
+  const pid = (a, b) => _upgradePathIssues(a, b).map(r => r.id);
+  const hit = (a, b) => pid(a, b).includes('CONTAP-697831');
+  ['9.15.1P16', '9.15.1P19', '9.16.1P9', '9.16.1P13', '9.17.1P2', '9.17.1P8', '9.18.1RC1', '9.18.1', '9.18.1P3', '9.19.1RC1'].forEach(t => chk(hit('9.14.1P5', t), 'CONTAP-697831 missing for a target of ' + t));
+  ['9.15.1P15', '9.15.1P20', '9.16.1P8', '9.16.1P14', '9.17.1P1', '9.17.1P9', '9.18.1P4', '9.19.1', '9.19.1P1', '9.14.1P5'].forEach(t => chk(!hit('9.13.1P5', t), 'CONTAP-697831 on a target of ' + t));
+  chk(pid('9.16.1P1', '9.19.1').includes('CONTAP-799924') && !hit('9.16.1P1', '9.19.1'), 'the from/to-line rule changed behaviour');
   return out;
 }"""
 devlib.start_server()
