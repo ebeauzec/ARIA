@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.519";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.520";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.520",
+    date: "2026-11-01",
+    title: "BMC update known issue",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Firmware known-issue rules can now apply to every platform, and a new BMC rule warns that an update from 13.11P1 to 13.12 or later can fail.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.519",
     date: "2026-11-01",
@@ -24295,7 +24310,7 @@ function _fwKnownIssues(sys) {
   const norm = x => String(x).toUpperCase().replace(/[-\s]/g, '');
   const model = norm((sys && (sys.model || sys.platform)) || ''), type = String(fw.type || '').toUpperCase(), cur = _dfVerParse(fw.currentVersion);
   if (!cur) return [];
-  return rules.filter(r => (!r.component || String(r.component).toUpperCase() === type) && (r.families || []).some(f => model.includes(norm(f)))
+  return rules.filter(r => (!r.component || String(r.component).toUpperCase() === type) && (r.families || []).some(f => f === '*' || model.includes(norm(f)))
     && ((r.versions || []).some(v => { const x = _dfVerParse(v); return x && _dfVerCmp(x, cur) === 0; }) || (r.minVersion && (() => { const x = _dfVerParse(r.minVersion); return x && _dfVerCmp(cur, x) >= 0; })())));
 }
 // Known issues of the firmware of a network or I/O card (resolution_rules.json > firmwareKnownIssues with component "CARD"). A rule names the card by its part

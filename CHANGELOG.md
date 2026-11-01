@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.520 (2026-11-01)
+
+### Added
+- Firmware known-issue rules can now apply to every platform, and a new BMC rule warns that an update from 13.11P1 to 13.12 or later can fail.
+
 ## 5.6.519 (2026-11-01)
 
 ### Added
