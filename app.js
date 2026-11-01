@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.524";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.525";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.525",
+    date: "2026-11-01",
+    title: "Readings of the history",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "New section What the History Suggests: patterns found in the history and current data (AutoSupport gone quiet, a step in a cluster's used capacity, and systems that look retired or forgotten), each worded as possibilities with what the data shows and what to confirm. It appears in the MSP Service Delivery Report, Account Handover Brief, Risk and Remediation Brief, Success Plan, Technical Solution Proposal, and the Management Summary document and deck.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.524",
     date: "2026-11-01",
@@ -24207,6 +24222,13 @@ function _dfOutlookMd(systems, heading, opts) {
     + _wdTable(['Severity', 'Now', 'After the recommended upgrades'], ['critical', 'high', 'medium', 'low'].map(k => [k.charAt(0).toUpperCase() + k.slice(1), o.now[k], o.after[k]]));
 }
 // What changed and the better / unchanged / worse view, added to a document that does not have them. A section the document already has is not repeated.
+// The readings of the history (_dfInferences) as a closing section of a working document; once per document
+function _dfAppendReadings(doc, systems) {
+  if (typeof doc !== 'string' || /What the History Suggests/i.test(doc)) return doc;
+  let add = '';
+  try { add = _dfInferenceMd(systems, 0); } catch (e) { console.warn('[readings]', e); }
+  return add ? doc.replace(/\s*$/, '\n\n') + add : doc;
+}
 function _dfAppendProgress(doc, systems, days) {
   if (typeof doc !== 'string') return doc;
   let add = '';
@@ -36186,6 +36208,109 @@ function computePortfolioExecutiveDashboard() {
   };
 }
 
+// ── Readings of the history: patterns across the data AutoTAM already holds, worded as possibilities, never as facts ───────────────────────────────
+// Each rule looks for a pattern in history and current data and returns { id, title, names, shows, maybe, confirm, strength }: what the data shows (with the
+// numbers it rests on), more than one thing it may mean, and what to confirm with the customer. A rule never states a cause. Rules: AutoSupport gone quiet,
+// a step in a cluster's used capacity, and the decommissioning pattern (two or more signals agreeing on one system). Check: tools/dev/infercheck.py.
+function _dfInferences(systems, opts) {
+  systems = systems || []; opts = opts || {};
+  const now = opts.now || Date.now(), DAY = 86400000, out = [];
+  const nm = s => s.systemName || s.clusterName || s.serialNumber || 'system';
+  const listNames = (a, n) => { const u = [...new Set(a)]; return u.slice(0, n || 6).join(', ') + (u.length > (n || 6) ? ` and ${u.length - (n || 6)} more` : ''); };
+  const med = a => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : 0; };
+  const tb = x => (x >= 100 ? Math.round(x) : Math.round(x * 10) / 10) + ' TB';
+  // AutoSupport age per system (days since the newest message of any kind)
+  const asupAge = s => { const t = Date.parse(s.latestAsupDate || ''); return isNaN(t) ? null : Math.floor((now - t) / DAY); };
+  const STALE = 30;
+  // contract state, the same definition every document uses
+  const lapsed = new Set(_dfContractFacts(systems).expired.map(e => e.systemName));
+  // clusters that lost more than half of their used capacity (the capacity trend's own test)
+  const ct = _dfCapacityTrend(systems), drained = new Set(ct ? ct.drained : []);
+  const sig = new Map();   // system -> signals that agree
+  systems.forEach(s => {
+    const r = [], age = asupAge(s);
+    if (lapsed.has(s.systemName)) r.push('support contract lapsed');
+    if (age != null && age > STALE) r.push(`no AutoSupport for ${age} days`);
+    if (drained.has(s.clusterName || s.systemName)) r.push('used capacity of its cluster fell by more than half');
+    if (r.length) sig.set(s, r);
+  });
+
+  // 1. The decommissioning pattern: two or more signals on one system
+  const deco = [...sig.entries()].filter(([, r]) => r.length >= 2);
+  if (deco.length) {
+    const strong = deco.filter(([, r]) => r.length >= 3);
+    out.push({
+      id: 'decommission-pattern', title: 'Systems that look retired or abandoned', short: 'Retired, off or forgotten', strength: strong.length ? 'strong' : 'moderate', names: deco.map(([s]) => nm(s)),
+      shows: [`${_dfPlural(deco.length, 'system')} show two or more of these together: a lapsed support contract, no AutoSupport for more than ${STALE} days, and a cluster whose used capacity fell by more than half.`,
+        ...(strong.length ? [`${_dfPlural(strong.length, 'system')} show all three (${listNames(strong.map(([s]) => nm(s)), 4)}).`] : []),
+        `Examples: ${deco.slice(0, 3).map(([s, r]) => `${nm(s)} (${r.join('; ')})`).join('. ')}.`],
+      maybe: ['The systems are retired or being retired, and the data has moved.', 'They were powered off or moved in a data-centre change and not yet brought back.', 'They are still in use but forgotten: the renewal was missed and call-home stopped, while the data is still there.'],
+      confirm: 'Ask the customer which of these applies. If they are retired, renewing support is not needed; if they are in use, they are running without support and without monitoring.'
+    });
+  }
+  const inDeco = new Set(deco.map(([s]) => s));
+
+  // 2. AutoSupport gone quiet (systems not already in the pattern above)
+  const quiet = systems.filter(s => !inDeco.has(s) && asupAge(s) != null && asupAge(s) > STALE);
+  if (quiet.length) {
+    const ages = quiet.map(asupAge), byCust = {};
+    quiet.forEach(s => { (byCust[s.customerName || 'Unknown'] = byCust[s.customerName || 'Unknown'] || []).push(s); });
+    const shared = Object.entries(byCust).filter(([, a]) => { if (a.length < 3) return false; const t = a.map(s => Date.parse(s.latestAsupDate)); return (Math.max(...t) - Math.min(...t)) <= 7 * DAY; });
+    out.push({
+      id: 'asup-quiet', title: 'AutoSupport has gone quiet', short: 'Offline, blocked or disabled', strength: 'moderate', names: quiet.map(nm),
+      shows: [`${_dfPlural(quiet.length, 'system')} sent nothing for more than ${STALE} days (the longest ${Math.max(...ages)} days, the median ${Math.round(med(ages))}): ${listNames(quiet.map(nm), 6)}.`,
+        ...shared.map(([c, a]) => `${_dfPlural(a.length, 'system')} at ${c} stopped within a week of each other, which points to one shared cause.`)],
+      maybe: ['The system is powered off or retired.', shared.length ? 'A change on the customer\'s network, such as a firewall or proxy rule, blocks the messages for all of them at once.' : 'A firewall or proxy change on the customer\'s network blocks the messages.', 'AutoSupport was switched off, or its destination changed, on the system.'],
+      confirm: 'Check whether each system is in service, then its AutoSupport settings and connectivity. Findings for these systems rest on older data until messages resume.'
+    });
+  }
+
+  // 3. A step in a cluster's used capacity
+  const seen = {}, nowM = new Date(now).toISOString().slice(0, 7), steps = [];
+  systems.forEach(s => {
+    const k = s.clusterName || s.systemName, h = s.clusterMonthlyCapacity;
+    if (!Array.isArray(h) || seen[k]) return; seen[k] = 1;
+    const a = h.filter(x => x && x.usedTB > 0 && String(x.month) <= nowM).sort((x, y) => String(x.month).localeCompare(String(y.month)));
+    if (a.length < 6) return;
+    const d = a.slice(1).map((x, i) => ({ month: x.month, from: a[i].usedTB, to: x.usedTB, d: x.usedTB - a[i].usedTB }));
+    steps.push({ name: k, customer: s.customerName || '', d });
+  });
+  const stepOf = (st, sign) => {
+    const last = st.d.slice(-6);
+    for (let i = last.length - 1; i >= 0; i--) {
+      const x = last[i], rest = st.d.filter(y => y !== x).map(y => Math.abs(y.d)), base = Math.max(med(rest), 0.5);
+      if (sign > 0 ? (x.d >= Math.max(3 * base, 0.15 * x.from, 5)) : (x.d <= -Math.max(3 * base, 0.15 * x.from, 5))) return { ...x, base };
+    }
+    return null;
+  };
+  const jumps = steps.map(st => ({ st, j: stepOf(st, 1) })).filter(x => x.j);
+  if (jumps.length) {
+    const items = jumps.map(({ st, j }) => {
+      const sib = steps.filter(o => o !== st && o.customer === st.customer).map(o => ({ o, f: stepOf(o, -1) })).filter(x => x.f && Math.abs(monthsBetween(x.f.month, j.month)) <= 1);
+      return { st, j, sib };
+    });
+    const withSib = items.filter(x => x.sib.length);
+    out.push({
+      id: 'capacity-step', title: 'A step in used capacity', short: 'Migration, workload or policy', strength: withSib.length ? 'moderate' : 'weak', names: items.map(x => x.st.name),
+      shows: items.slice(0, 5).map(({ st, j, sib }) => `${st.name}: used capacity rose from ${tb(j.from)} to ${tb(j.to)} in ${j.month} (+${tb(j.d)}), against a usual monthly change of about ${tb(j.base)}.${sib.length ? ` At the same customer, ${sib.map(x => `${x.o.name} fell by ${tb(-x.f.d)} in ${x.f.month}`).join(' and ')}.` : ''}`)
+        .concat(items.length > 5 ? [`${items.length - 5} more clusters show a similar step.`] : []),
+      maybe: [withSib.length ? 'Data was moved between the two clusters at that customer.' : 'Data was migrated in from another system, or a new workload started.', 'A retention or snapshot policy changed, so more data is kept.', 'The way capacity is reported changed (for example how efficiency or tiered data is counted).'],
+      confirm: 'Ask what started or moved in that month. A step like this also changes the runway estimate, so check the forecast before relying on it.'
+    });
+  }
+  return out;
+}
+function monthsBetween(a, b) { const f = x => { const m = String(x).match(/^(\d{4})-(\d{2})/); return m ? +m[1] * 12 + +m[2] : 0; }; return f(a) - f(b); }
+// The readings as a document section (Markdown, like the capacity trend it follows)
+function _dfInferenceMd(systems, num) {
+  const list = _dfInferences(systems);
+  if (!list.length) return '';
+  let o = `## ${num ? num + '. ' : ''}What the History Suggests\n\nPatterns in the history and current data, worded as possibilities rather than facts. Each reading lists what the data shows, what it may mean, and what to confirm before acting on it.\n\n`;
+  list.forEach(r => {
+    o += `### ${r.title}\n\n**What the data shows**\n\n${r.shows.map(x => `- ${x}`).join('\n')}\n\n**It may mean**\n\n${r.maybe.map(x => `- ${x}`).join('\n')}\n\n**Confirm:** ${r.confirm}\n\n`;
+  });
+  return o;
+}
 // Capacity growth from Active IQ's monthly cluster history (one series per cluster).
 function _dfCapacityTrend(systems) {
   const seen = {}, series = [];
@@ -36818,6 +36943,7 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
     if (_ct.peaks.length) o += `Growth was not steady: ${_ct.peaks.map(x => `${x.name} peaked at ${_fmtCap(x.peak, 0)} in ${x.month} before ending at ${_fmtCap(x.last, 0)}`).join('; ')}. A spike like this usually means a temporary copy or migration; confirm before planning capacity from the trend.\n\n`;
     if (_ct.top.length && _ct.top[0].d > 0) { const _gr = _ct.top.filter(x => x.d > 0); o += `Fastest-growing clusters${_gr.length > 10 ? ' (10 of ' + _gr.length + ')' : ''}: ${_gr.slice(0, 10).map(x => `${x.name} (+${_fmtCap(x.d, 0)} over ${x.m} months)`).join('; ')}.\n\n`; }   // a fleet of hundreds would make one paragraph of several pages
   }
+  { const _hs = _dfInferenceMd(targetSystems, _ct ? 13 : 12); if (_hs) o += _hs; }
   return o;
 }
 
@@ -38132,6 +38258,12 @@ ${_eosOverlap.map(g => `  ${g.model}: also approaching EOS for ${g.customers.len
   changeTickets = _dfAppendProcedureTickets(changeTickets, targetSystems);
   handoverBrief = _dfAppendProcedures(handoverBrief, targetSystems, 'full');
   securityBrief = _dfAppendProcedures(securityBrief, targetSystems, 'sec');
+  // readings of the history (a gone-quiet AutoSupport, a step in capacity, the retired-or-abandoned pattern), worded as possibilities: the working reports that plan on the state of the estate
+  mspReport = _dfAppendReadings(mspReport, targetSystems);
+  handoverBrief = _dfAppendReadings(handoverBrief, targetSystems);
+  riskRemediationBrief = _dfAppendReadings(riskRemediationBrief, targetSystems);
+  customerSuccessPlan = _dfAppendReadings(customerSuccessPlan, targetSystems);
+  solutionProposals = _dfAppendReadings(solutionProposals, targetSystems);
   // what changed, and the 30 / 60 / 90 day better-unchanged-worse view, in the documents that report on a period
   problemStatements = _dfAppendProgress(problemStatements, targetSystems, 30);
   customerSuccessPlan = _dfAppendProgress(customerSuccessPlan, targetSystems, 30);

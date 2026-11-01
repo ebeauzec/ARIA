@@ -562,6 +562,7 @@ function _dkMgmtModel(systems, scopeTitle) {
   let plans = []; try { plans = _prPlanRows(systems); } catch (e) {}
   let cap = null, up = null; try { cap = computeFleetCapacitySummary(systems); up = computeFleetUptimeSummary(systems); } catch (e) {}
   const pn = _dkN;
+  try { m.readings = _dfInferences(systems); } catch (e) { m.readings = []; }
   m.n = { crit, high, cves: cost.cves, kev: kevN, gaps, lapsed: lapsed.length, exp90: exp90.length, ups, pri, eos: eosU.size, soon: soon.length, cleared };
 
   // the six areas
@@ -637,6 +638,9 @@ function deckBuild_summary(systems, scopeTitle) {
   if (m.attention.length) _dkSlideBase(spec, { type: 'decisions', title: 'What needs attention', lead: 'The issues that matter to the business, and what each puts at risk.', headWho: 'What it puts at risk', headWhen: 'Urgency',
     items: m.attention.map(a => ({ what: _dkClip(a.what, 100), who: a.risk, when: a.urgency, tone: a.urgency === 'Now' ? 'bad' : (a.urgency === 'Soon' ? 'warn' : undefined) })),
     notes: 'Start at the top. The team reviews carry the technical detail, the systems and the steps.' });
+  if (m.readings && m.readings.length) _dkSlideBase(spec, { type: 'decisions', title: 'What the history suggests', lead: 'Patterns in the data, each with more than one possible reason.', headWho: 'It may mean', headWhen: 'Confirm with',
+    items: m.readings.slice(0, 4).map(r => ({ what: _dkClip(r.title + ': ' + r.shows[0].replace(/\s*\(.*$/, ''), 100), who: r.short, when: 'The customer' })),
+    notes: 'These are readings of the history, not conclusions. Raise each as a question with the customer before acting on it.' });
   if (m.decisions.length) _dkSlideBase(spec, { type: 'decisions', title: 'What we need from you', lead: 'Decisions that unblock the work, and what each secures.', headWho: 'Owner', headWhen: 'By when',
     items: m.decisions.map(d => { const _w = d.what + ': ' + d.why.toLowerCase(); return { what: _w.length <= 112 ? _w : _dkClip(d.what, 112), who: d.who, when: d.when }; }),   // a reason that does not fit is left out, never cut off mid-phrase callout: 'Agree an owner and a date for each line before the call ends.',
     notes: 'Do not leave without an owner and a date for each decision.' });
@@ -678,21 +682,29 @@ function compileManagementSummary(systems, scopeTitle) {
     if (m.renewalsMore) L.push(`  and ${m.renewalsMore} more | Listed in the Sales Refresh and Renewal Proposal | -`);
     L.push('');
   }
+  const rn = m.readings && m.readings.length ? 1 : 0;
+  if (rn) {
+    L.push(rule, `${sn(3) + 1}. WHAT THE HISTORY SUGGESTS`, rule);
+    L.push('Patterns in the history, worded as possibilities. Each needs a word with the customer before anyone acts on it.', '');
+    L.push('  Reading | What it may mean | Confirm');
+    m.readings.forEach(r => L.push(`  ${cell(r.title)} | ${cell(r.maybe.slice(0, 2).join(' Or: ').replace(/\.$/, ''))} | ${cell(r.confirm.split('. ')[0].replace(/\.$/, ''))}`));
+    L.push('');
+  }
   if (m.value.length) {
-    L.push(rule, `${sn(3) + 1}. WHAT THE ENVIRONMENT DELIVERS`, rule);
+    L.push(rule, `${sn(3) + 1 + rn}. WHAT THE ENVIRONMENT DELIVERS`, rule);
     m.value.forEach(v => L.push(`- ${v.label}: ${v.value} (${v.sub}).`));
     L.push('');
   }
-  L.push(rule, `${sn(3) + (m.value.length ? 2 : 1)}. DECISIONS REQUESTED`, rule);
+  L.push(rule, `${sn(3) + rn + (m.value.length ? 2 : 1)}. DECISIONS REQUESTED`, rule);
   if (m.decisions.length) { L.push('  Decision | What it secures | Owner | By when'); m.decisions.forEach(d => L.push(`  ${cell(d.what)} | ${cell(d.why)} | ${cell(d.who)} | ${d.when}`)); }
   else L.push('No decision is needed this month.');
   L.push('');
-  L.push(rule, `${sn(3) + (m.value.length ? 3 : 2)}. THE NEXT 90 DAYS`, rule);
+  L.push(rule, `${sn(3) + rn + (m.value.length ? 3 : 2)}. THE NEXT 90 DAYS`, rule);
   L.push('  Period | Action | Area');
   const areaOf = t => /vulnerab|hardening/i.test(t) ? 'Security' : /support contract/i.test(t) ? 'Support' : /capacity/i.test(t) ? 'Capacity' : /ransomware/i.test(t) ? 'Data protection' : /upgrade|replacement|order/i.test(t) ? 'Lifecycle' : /plan|review|measures/i.test(t) ? 'Plan delivery' : 'General';
   [['Next 30 days', m.roadmap.d30], ['31 to 60 days', m.roadmap.d60], ['61 to 90 days', m.roadmap.d90]].forEach(([h, a]) => a.forEach(x => L.push(`  ${h} | ${cell(x)} | ${areaOf(x)}`)));
   L.push('');
-  L.push(rule, `${sn(3) + (m.value.length ? 4 : 3)}. WHERE THE DETAIL IS`, rule);
+  L.push(rule, `${sn(3) + rn + (m.value.length ? 4 : 3)}. WHERE THE DETAIL IS`, rule);
   L.push('This summary is the only document leadership needs; it covers what the separate value, executive risk, quarterly review and customer health reports used to carry for management. The working detail (systems, versions, steps and owners) is in the Operations, Security and Capacity reviews and the technical reports that the storage and security teams use.');
   L.push('');
   return L.join('\n');

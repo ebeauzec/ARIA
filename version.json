@@ -1,8 +1,8 @@
 {
-  "version": "5.6.524",
+  "version": "5.6.525",
   "major": 5,
   "minor": 6,
-  "patch": 524,
+  "patch": 525,
   "date": "2026-11-01",
-  "notes": "Wording clean-up."
+  "notes": "New What the History Suggests section."
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.525 (2026-11-01)
+
+### Added
+- New section What the History Suggests: patterns found in the history and current data (AutoSupport gone quiet, a step in a cluster's used capacity, and systems that look retired or forgotten), each worded as possibilities with what the data shows and what to confirm. It appears in the MSP Service Delivery Report, Account Handover Brief, Risk and Remediation Brief, Success Plan, Technical Solution Proposal, and the Management Summary document and deck.
+
 ## 5.6.524 (2026-11-01)
 
 ### Fixed
