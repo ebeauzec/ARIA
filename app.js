@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.529";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.530";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.530",
+    date: "2026-11-01",
+    title: "Root cause wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Corrective actions that cover several systems: the root cause line now names every listed system with the release it runs, instead of only the first.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.529",
     date: "2026-11-01",
@@ -27707,6 +27722,17 @@ function _dfCleanCause(c) {
   const m = String(c || '').match(/^.+? has been determined to have a version or configuration exposed to a vulnerability\.\s*Advisory ID:\s*([A-Z0-9-]+)\.?$/i);
   return m ? `NetApp advisory ${m[1]} applies to a component of the software running on this system. Active IQ has matched the installed version as affected.` : c;
 }
+// A root cause written for one system ("... affects the ONTAP release installed on <cluster> (9.17.1P9); the fix is in a newer release.") names every system the
+// corrective action lists when the group has more than one: the same sentence with each cluster and the release it runs.
+function _dfGroupCause(plan, g) {
+  const c = _dfCleanCause(plan && plan.cause); if (!c) return c;
+  const names = [...new Set(((g && g.systems) || []).filter(Boolean))];
+  const m = names.length > 1 && /^(.+? affects the \S+ release) installed on (.+?) \((.+?)\)(; the fix is in a newer release\.)$/.exec(String(c));
+  if (!m) return c;
+  const sysList = (typeof state !== 'undefined' && state.systems) || [];
+  const each = names.map(n => { const sy = sysList.find(x => x.systemName === n || x.clusterName === n); const v = sy && (sy.ontapVersion || sy.osVersion || sy.santricityVersion || sy.storagegridVersion); return v ? `${n} (${v})` : n; });
+  return `${m[1]} installed on ${each.join(', ')}${m[4]}`;
+}
 function _dfArpSentence(a) {
   return `enabled on ${a.enabled} of ${a.ontap} ONTAP systems (${a.disabled} confirmed disabled${a.unknown > 0 ? ', ' + a.unknown + ' not reported by Active IQ' : ''})`;
 }
@@ -33689,7 +33715,7 @@ function compileQBRPack(targetSystems, allRisks, allUpgrades, expiringContracts,
     let entry = `  ${i + 1}. [${(g.severity || '').toUpperCase()}] ${_truncate(g.fix)}`;
     if (g.count > 1) entry += ` (${g.count} findings across ${sysLabel})`;
     else entry += ` — ${sysLabel}`;
-    if (plan.cause) entry += `\n       Root Cause: ${_dfCleanCause(plan.cause)}`;
+    if (plan.cause) entry += `\n       Root Cause: ${_dfGroupCause(plan, g)}`;
     if (plan.impact) entry += `\n       Impact: ${plan.impact}`;
     return entry;
   }).join('\n\n');
@@ -34220,7 +34246,7 @@ function compileMSPServiceReport(targetSystems, allRisks, expiringContracts, all
     }).join(', ');
     const plan = (_dfCollapseFindings(g.findings).length <= 1 ? g.remediationPlan : null) || {};
     let line = `  ${i + 1}. [${(g.severity || '').toUpperCase()}] ${_truncate(g.fix)}  (${g.count} finding${g.count > 1 ? 's' : ''} — ${sysLabel})`;
-    if (plan.cause) line += `\n       Root Cause: ${_dfCleanCause(plan.cause)}`;
+    if (plan.cause) line += `\n       Root Cause: ${_dfGroupCause(plan, g)}`;
     if (plan.impact) line += `\n       Impact: ${plan.impact}`;
     return line;
   }).join('\n\n') || '  No outstanding corrective actions.';
@@ -37828,7 +37854,7 @@ OPERATIONAL HEALTH BASELINE:
     solutionProposals += `${idx + 1}. [${g.severity.toUpperCase()}] ${g.fix}\n`;
     solutionProposals += `   Affected Systems: ${sysNames.join(', ')}\n`;
     if (g.commonNote) solutionProposals += `   Note: ${g.commonNote}\n`;
-    if (plan.cause) solutionProposals += `   Root Cause:  ${_dfCleanCause(plan.cause)}\n`;
+    if (plan.cause) solutionProposals += `   Root Cause:  ${_dfGroupCause(plan, g)}\n`;
     if (plan.impact) solutionProposals += `   Business Risk: ${plan.impact}\n`;
     if (g.count > 1) {
       const _uf = _dfCollapseFindings(g.findings);

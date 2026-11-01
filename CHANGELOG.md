@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.530 (2026-11-01)
+
+### Fixed
+- Corrective actions that cover several systems: the root cause line now names every listed system with the release it runs, instead of only the first.
+
 ## 5.6.529 (2026-11-01)
 
 ### Fixed

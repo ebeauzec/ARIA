@@ -1,8 +1,8 @@
 {
-  "version": "5.6.529",
+  "version": "5.6.530",
   "major": 5,
   "minor": 6,
-  "patch": 529,
+  "patch": 530,
   "date": "2026-11-01",
-  "notes": "Business risk wording"
+  "notes": "Root cause wording"
 }
