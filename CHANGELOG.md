@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.529 (2026-11-01)
+
+### Fixed
+- Business Risk of an advisory upgrade card now states the exposure and its severity instead of repeating the upgrade recommendation.
+
 ## 5.6.528 (2026-11-01)
 
 ### Fixed

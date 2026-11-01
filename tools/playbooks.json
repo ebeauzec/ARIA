@@ -1204,7 +1204,7 @@
     "1. Upgrade {cluster} to {target|the release that contains the fix}{sameLineNote}: cluster image validate -version {target|<target>} ; cluster image update -version {target|<target>}. One upgrade fixes every finding in the group \"ONTAP upgrade to {target|the fixed release}\"; the full procedure is in the Implementation Plans."
    ],
    "cause": "{what} affects the ONTAP release installed on {cluster} ({version|release not reported}); the fix is in a newer release.",
-   "impact": "{recommendation|See the advisory for the impact.}",
+   "impact": "Until the fixed release is installed, {cluster} stays exposed to {what}{?severity} (severity {severity}){/?}. The exposure ends only when every node runs the fixed release.",
    "steps": [
     "1. Read the fix details: {ref|the advisory linked below}. Note the affected and fixed releases and any mitigation NetApp lists for {what}.",
     "2. {?target}Target release: {target}{target2Note}. {cluster} runs {version|an unknown release}.{lineNote}{:}Target release: the first release that fixes {what}; the advisory or bug page below lists it. Prefer a patch on the release line {cluster} runs ({version|unknown}).{/?}",
@@ -1275,7 +1275,7 @@
     "1. Upgrade {cluster} to {target|the release that contains the fix}{sameLineNote}: cluster image validate -version {target|<target>} ; cluster image update -version {target|<target>}. One upgrade fixes every finding in the group \"ONTAP upgrade to {target|the fixed release}\"; the full procedure is in the Implementation Plans."
    ],
    "cause": "{what} affects the ONTAP release installed on {cluster} ({version|release not reported}); the corrective action in the finding is an upgrade.",
-   "impact": "{recommendation|See the advisory for the impact.}",
+   "impact": "Until the fixed release is installed, {cluster} stays exposed to {what}{?severity} (severity {severity}){/?}. The exposure ends only when every node runs the fixed release.",
    "steps": [
     "1. Read the corrective action in the finding: it names the release (and, where it applies, the BMC or service-processor firmware) that fixes {what}. The finding says: {detail}",
     "2. {?target}Target release: {target}{target2Note}. {cluster} runs {version|an unknown release}.{lineNote}{:}Target release: the first release that fixes {what}; the advisory or bug page below lists it. Prefer a patch on the release line {cluster} runs ({version|unknown}).{/?}",

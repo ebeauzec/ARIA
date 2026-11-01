@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.528";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.529";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.529",
+    date: "2026-11-01",
+    title: "Business risk wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Business Risk of an advisory upgrade card now states the exposure and its severity instead of repeating the upgrade recommendation.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.528",
     date: "2026-11-01",
@@ -29551,6 +29566,7 @@ function _dataPlaybook(risk, sys) {
     const c = _rvCtx(risk, sys), rec = String(risk.recommendation || ''), tdr = td + ' ' + rec;
     const vars = { cluster: c.cluster, node: c.node, version: c.ver, model: c.model, svm: c.svm === '<svm>' ? '' : c.svm, policy: c.policy === '<policy>' ? '' : c.policy, ref: risk.advisoryUrl || '',
       recommended: String(sys.recommendedOSVersion || ''), detail: String(risk.riskDetail || risk.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220), advisory: (td.match(/NTAP-\d{8}-\d{4}/i) || [''])[0], cve: (td.match(/CVE-\d{4}-\d+/i) || [''])[0] };
+    vars.severity = String(risk.severity || '').toLowerCase().replace(/^./, c => c.toUpperCase());
     vars.bug = (td.match(/\bCONTAP-\d+/i) || [''])[0];
     vars.finding = vars.cve || vars.advisory || vars.bug;
     if (!vars.ref && vars.advisory) vars.ref = `https://security.netapp.com/advisory/${vars.advisory.toLowerCase()}/`;

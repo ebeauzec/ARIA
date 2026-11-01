@@ -29,7 +29,7 @@ import guard_compliance  # noqa: E402
 OFFICIAL_HOSTS = {'docs.netapp.com', 'kb.netapp.com', 'security.netapp.com', 'www.netapp.com', 'imt.netapp.com', 'hwu.netapp.com', 'library.netapp.com'}
 _ONTAP_CLI = re.compile(r'\b(?:cluster image|vserver [a-z-]+|storage (?:aggregate|failover|disk|shelf)|network (?:interface|port|route)|volume (?:efficiency|snapshot|modify|show)|system node|snapmirror (?:show|create))\b')
 KNOWN_VARS = {'cluster', 'node', 'svm', 'policy', 'version', 'model', 'target', 'ref', 'recommended', 'advisory', 'cve', 'detail', 'finding', 'bug', 'what', 'fixes', 'recommendation', 'scope',
-              'metrocluster', 'target2Note', 'sameLineNote', 'lineNote'}
+              'metrocluster', 'target2Note', 'sameLineNote', 'lineNote', 'severity'}
 _PLACEHOLDER = re.compile(r'\{\??([a-zA-Z_][a-zA-Z0-9_]*)(?:\|[^}]*)?\}')
 
 
