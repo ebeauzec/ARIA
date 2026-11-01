@@ -1,8 +1,8 @@
 {
-  "version": "5.6.518",
+  "version": "5.6.519",
   "major": 5,
   "minor": 6,
-  "patch": 518,
-  "date": "2026-10-31",
-  "notes": "Demo data file included in the repository."
+  "patch": 519,
+  "date": "2026-11-01",
+  "notes": "Four new procedures."
 }

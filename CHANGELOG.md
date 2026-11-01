@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.519 (2026-11-01)
+
+### Added
+- Four new remediation procedures: spare disks on Cloud Volumes ONTAP, cluster HA not configured, excessive virus scanner time-outs, and SnapMirror Synchronous parallel-split latency, each written from public NetApp pages and checked against the command reference.
+
 ## 5.6.518 (2026-10-31)
 
 ### Fixed

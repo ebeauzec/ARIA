@@ -7480,6 +7480,146 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-29"
+  },
+  {
+   "id": "ontap.cvo-spare-disks",
+   "status": "approved",
+   "family": "ontap",
+   "match": "spare disks on cvo|Cloud Volumes ONTAP.*spare",
+   "cause": "{cluster} has spare disks that were created outside the normal NetApp Console flow, for example when an aggregate was deleted from System Manager or the CVO command line instead of from the Console, or when the Console did not add a newly purchased disk correctly.",
+   "impact": "The spare disks stay attached to the Cloud Volumes ONTAP system and in the cloud provider's infrastructure until they are removed. NetApp's procedure is to put them into an aggregate and then delete that aggregate from the Console, which removes the disks completely.",
+   "steps": [
+    "1. List the spare disks and note how many there are: storage disk show -container-type spare",
+    "2. Check that an aggregate can be created from all of them (a simulation changes nothing). Use this form on a single-node CVO on any hypervisor or on an Azure HA pair: storage aggregate create -aggregate <aggr name> -diskcount <number of spares> -simulate true",
+    "3. On an AWS or Google Cloud HA pair (not Azure HA) use the mirrored form instead: storage aggregate create -aggregate <aggr name> -mirror true -diskcount <number of spares> -simulate true",
+    "4. When the simulation succeeds, repeat the same command without -simulate to create the aggregate from the spare disks.",
+    "5. Delete that new, empty aggregate from the NetApp Console (the Aggregates tab, the menu of the aggregate, then delete). Deleting an aggregate from the Console removes its disks from CVO and from the cloud provider's infrastructure. Do not delete an aggregate that holds data.",
+    "6. Confirm no spare disks are left and the finding clears: storage disk show -container-type spare",
+    "7. If spare disks remain, open a case with NetApp Technical Support and give them the knowledge base article linked below."
+   ],
+   "options": [
+    "Create and delete an aggregate from the spares, as above (NetApp's procedure, recommended).",
+    "Leave the spares in place only if they are needed as spares; the finding stays until they are removed."
+   ],
+   "thirdParty": "The disks are also objects at the cloud provider; removing them through the Console frees them there as well.",
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; the new aggregate is empty and carries no data",
+    "rollback": "None needed once the empty aggregate is deleted; new capacity is added again from the NetApp Console."
+   },
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Cloud_Services/Cloud_Volumes_ONTAP_(CVO)/How_to_delete_spare_disks_from_Cloud_Volume_ONTAP",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-create.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-01"
+  },
+  {
+   "id": "ontap.cluster-ha-not-configured",
+   "status": "approved",
+   "family": "ontap",
+   "match": "cluster HA is not configured|Cluster High Availability configuration is incorrect",
+   "cause": "Cluster high availability is not configured on {cluster}. Cluster HA applies only to two-node clusters and is separate from storage failover between the two nodes.",
+   "impact": "In a two-node cluster the cluster services depend on this setting, so with it off the cluster does not keep quorum correctly if one node is lost. It is also turned off on purpose during some procedures, such as hardware replacement, and must be turned on again afterwards.",
+   "steps": [
+    "1. Check the cluster HA state: cluster ha show",
+    "2. Count the nodes: cluster show. Cluster HA applies only to a two-node cluster. NetApp says not to run the modify command in a cluster of three or more nodes; if {cluster} has three or more nodes, stop here and read the finding detail and the page linked below.",
+    "3. On a two-node cluster where it shows false, enable it: cluster ha modify -configured true",
+    "4. Check that storage failover is enabled on the pair, which is a separate setting: storage failover show",
+    "5. If storage failover is off for a node, enable it: storage failover modify -node {node|<node>} -enabled true",
+    "6. Confirm the finding clears: cluster ha show"
+   ],
+   "options": [
+    "Enable cluster HA on the two-node cluster (recommended).",
+    "If a maintenance procedure turned it off on purpose, finish that procedure first and then enable it."
+   ],
+   "thirdParty": "None.",
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; no outage",
+    "rollback": "cluster ha modify -configured false (only as part of a maintenance procedure that requires it)"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-ha-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-ha-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-modify.html",
+    "https://docs.netapp.com/us-en/ontap/high-availability/ha_commands_for_enabling_and_disabling_storage_failover.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-01"
+  },
+  {
+   "id": "ontap.vscan-excessive-timeouts",
+   "status": "approved",
+   "family": "ontap",
+   "match": "vscanExcessiveTOs|Excessive Virus scanner timeouts|excessive timed-out scanning",
+   "vars": {
+    "scanner": "Vscan server\\s+([0-9a-fA-F:.]+)"
+   },
+   "cause": "ONTAP on {cluster} logged too many timed-out scanning events within 30 minutes because the virus scanning (Vscan) server {scanner|<scanner>} answered too slowly.",
+   "impact": "Files are not being scanned in a timely manner, so client I/O to the SVM can be slow or delayed.",
+   "steps": [
+    "1. Read the events to see the Vscan server and the SVM: event log show -message-name Nblade.vscanExcessiveTOs",
+    "2. Check which Vscan servers are connected for the SVM: vserver vscan connection-status show -vserver {svm|<svm>}",
+    "3. Check the scanner pool the SVM uses: vserver vscan scanner-pool show -vserver {svm|<svm>}",
+    "4. Investigate the Vscan server {scanner|<scanner>} for timed-out scanning events to find the root cause of the delays. This is NetApp's corrective action; the cause sits on the scanner (its load, its antivirus engine or its network path), so use the antivirus vendor's tools there.",
+    "5. After the cause is fixed, confirm no new timeout events are logged: event log show -message-name Nblade.vscanExcessiveTOs"
+   ],
+   "options": [
+    "Investigate and fix the Vscan server's response time (recommended)."
+   ],
+   "thirdParty": "The antivirus product on the Vscan server and its host are outside NetApp; its vendor's tools show why scans are slow.",
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; the checks only read state",
+    "rollback": "No ONTAP change is made by the checks."
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-ems/nblade-vscanexcessivetos-events.html",
+    "https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-KBs/Active_IQ_Wellness_Risk%3A_Excessive_scan_timeout_events_EMS%3A_Nblade.vscanExcessiveTOs",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-vscan-connection-status-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-vscan-scanner-pool-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-01"
+  },
+  {
+   "id": "ontap.snapmirror-sync-parallel-split-latency",
+   "status": "approved",
+   "family": "ontap",
+   "match": "repl\\.switch\\.to\\.seq\\.split|Parallel Split mode",
+   "cause": "A volume on {cluster} in a SnapMirror Synchronous relationship uses parallel splitting of data operations, and the average operation latency went above the threshold, so ONTAP logged the repl.switch.to.seq.split event.",
+   "impact": "Client operations on the volume see higher latency. ONTAP suggests splitting the operations sequentially instead.",
+   "steps": [
+    "1. Read the event and note the relationship UUID: event log show -message-name repl.switch.to.seq.split",
+    "2. Find the relationship and its policy: snapmirror show -fields policy,relationship-id",
+    "3. Switch to sequential splitting. This option needs advanced privilege: set -privilege advanced",
+    "4. Set the option on the SnapMirror policy of that relationship: snapmirror policy modify -vserver {svm|<svm>} -policy {policy|<policy>} -are-data-ops-sequentially-split true",
+    "5. Return to normal privilege: set -privilege admin",
+    "6. The change takes effect at the next resync of the relationship; it does not affect a resync or initialize that is already running. Plan the resync for a quiet period.",
+    "7. Confirm the event is no longer logged and latency has dropped: event log show -message-name repl.switch.to.seq.split"
+   ],
+   "options": [
+    "Switch to sequential splitting, as NetApp's corrective action says (recommended for NAS workloads that are metadata heavy).",
+    "Be aware that NetApp notes sequential splitting makes I/O slower for large-file workloads such as LUNs, databases and virtualization; check the workload before changing the policy."
+   ],
+   "thirdParty": "None.",
+   "ticket": {
+    "risk": "Medium",
+    "window": "Quiet period; the change applies at the next resync",
+    "rollback": "snapmirror policy modify -vserver {svm|<svm>} -policy {policy|<policy>} -are-data-ops-sequentially-split false (advanced privilege)"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-ems/repl-switch-events.html",
+    "https://kb.netapp.com/on-prem/ontap/DP/SnapMirror/SnapMirror-KBs/Active_IQ_Wellness_Risk%3A_EMS_repl.switch.to.seq.split%3A_Operation_Latency_has_exceeded_the_threshold",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-policy-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-01"
   }
  ]
 }

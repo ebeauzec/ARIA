@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.518";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.519";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.519",
+    date: "2026-11-01",
+    title: "New procedures",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Four new remediation procedures: spare disks on Cloud Volumes ONTAP, cluster HA not configured, excessive virus scanner time-outs, and SnapMirror Synchronous parallel-split latency, each written from public NetApp pages and checked against the command reference.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.518",
     date: "2026-10-31",

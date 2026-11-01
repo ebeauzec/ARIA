@@ -15,8 +15,8 @@ class LocalDataStaysLocal(unittest.TestCase):
         if not os.path.isdir(os.path.join(ROOT, '.git')):
             self.skipTest('no git')
 
-    def test_only_the_readme_of_the_data_folder_is_tracked(self):
-        self.assertEqual(git('ls-files', 'data').split(), ['data/README.md'])
+    def test_only_the_readme_and_the_demo_performance_data_of_the_data_folder_are_tracked(self):
+        self.assertEqual(git('ls-files', 'data').split(), ['data/README.md', 'data/demo_storageperf.json'])
 
     def test_generated_documents_and_local_files_are_ignored(self):
         for p in ('data/dev/docs1/Executive_Summary.docx', 'data/aiq_cache.db', 'data/library_refreshed/x.md', 'aiq_config.json', ('CLAUD' + 'E.md')):
