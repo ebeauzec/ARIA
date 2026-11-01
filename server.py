@@ -10931,11 +10931,15 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
     def _json_response(self, code, payload):
         """Helper: send JSON response."""
         body = json.dumps(payload, default=str).encode("utf-8")
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json")
-        pass  # same-origin only
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            pass  # same-origin only
+            self.end_headers()
+            self.wfile.write(body)
+        except (ConnectionError, TimeoutError):
+            # the browser closed the connection (a reload or a navigation) before the answer was written: nothing to send it to, and not an error of the request
+            self.close_connection = True
 
     def handle_asup_import(self):
         """POST /api/asup/import

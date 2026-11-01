@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.528 (2026-11-01)
+
+### Fixed
+- Server: a browser that closes a connection before an answer is written (a reload) no longer prints a traceback in the server window.
+
 ## 5.6.527 (2026-11-01)
 
 ### Fixed
