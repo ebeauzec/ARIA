@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.522";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.523";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.523",
+    date: "2026-11-01",
+    title: "Wording restored",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Lapsed-contract action wording returned to its earlier form.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.522",
     date: "2026-11-01",
@@ -36307,7 +36322,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
   const kev = cves.filter(c => /actively exploited|kev/i.test(c.title || ''));
   const _dr = (_dfCapacityTrend(sys) || { drained: [] }).drained, _drSet = new Set(_dr), _clOf = {}; sys.forEach(x => { _clOf[x.systemName] = x.clusterName; });
   const _lapsedDrained = contracts.expired.filter(e => _drSet.has(_clOf[e.systemName])).length;
-  if (contracts.expired.length) plan.push({ sev: 1, action: `Reinstate support on ${_dfPlural(contracts.expired.length, 'system')} whose contract has lapsed (${names(contracts.expired, 4)})${_lapsedDrained ? `; ${_lapsedDrained} of them are on clusters whose used capacity fell by more than half over the capacity history, which can mean the data is being migrated off, so confirm whether they are being decommissioned rather than renewing` : ''}.`, why: 'Without an active contract there is no hardware replacement, no software support and no access to fixes or NetApp Support cases.', type: 'Commercial (no change to systems)', when: '0-7 days', owner: 'NetApp account team with the customer' });
+  if (contracts.expired.length) plan.push({ sev: 1, action: `Reinstate support on ${_dfPlural(contracts.expired.length, 'system')} whose contract has lapsed (${names(contracts.expired, 4)})${_lapsedDrained ? `; ${_lapsedDrained} of them are on clusters whose data is being migrated off, so confirm whether they are being decommissioned rather than renewing` : ''}.`, why: 'Without an active contract there is no hardware replacement, no software support and no access to fixes or NetApp Support cases.', type: 'Commercial (no change to systems)', when: '0-7 days', owner: 'NetApp account team with the customer' });
   if (kev.length) plan.push({ sev: 1, action: `Address the actively exploited vulnerability ${kev[0].id} (${_dfPlural(kev[0].systems.size, 'system')}).`, why: 'Actively exploited vulnerabilities are used in real attacks; this is the most urgent security item.', type: 'Depends on the fix (see the advisory)', when: '0-7 days', owner: 'Customer storage/security team with NetApp Support' });
   const w1 = waves.wave1;
   if (w1.length) plan.push({ sev: 1, action: `Upgrade ONTAP on ${_dfPlural(w1.length, 'cluster')} first (${names(w1.map(c => ({ systemName: c.name })), 4)}): ${_dfWave1Reasons(w1)}.`, why: 'These clusters carry the highest-severity findings or run software that is no longer fully supported, so they gain the most from an upgrade.', type: 'Non-disruptive rolling upgrade, one cluster at a time', when: '8-30 days', owner: 'Customer storage team; NetApp TAM to plan' });

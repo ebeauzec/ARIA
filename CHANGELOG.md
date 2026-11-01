@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.523 (2026-11-01)
+
+### Fixed
+- Lapsed-contract action wording returned to its earlier form.
+
 ## 5.6.522 (2026-11-01)
 
 ### Fixed
