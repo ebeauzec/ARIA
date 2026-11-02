@@ -7726,6 +7726,43 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-02"
+  },
+  {
+   "id": "ontap.metrocluster-dr-mirroring-down",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Metrocluster DR Mirroring is down|DR Mirroring is down",
+   "cause": "DR mirroring (the NVRAM mirror to the DR partner) of a MetroCluster node of {cluster} is down. The finding says: {detail}",
+   "impact": "While DR mirroring is down the DR partner does not receive the node's write log, so a site failure in that window can lose the writes not yet mirrored and a switchover may not complete cleanly.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the DR partners that have the problem.",
+    "2. See the state of the MetroCluster nodes: metrocluster node show -fields dr-mirroring-state,configuration-state,dr-operation-state",
+    "3. See the NVRAM mirror to the DR partner and the interconnect adapters under it: metrocluster interconnect mirror show -partner-type DR ; metrocluster interconnect adapter show",
+    "4. Check the link between the sites (the interconnect adapters, the ISLs or the switches) and the health of the DR partner: storage failover show ; metrocluster show",
+    "5. Run the configuration check and read each failed component: metrocluster check run ; metrocluster check show ; metrocluster check node show",
+    "6. When the link is restored, check that the mirror comes back to normal: metrocluster interconnect mirror show -partner-type DR ; metrocluster node show -fields dr-mirroring-state. If it does not, see the linked MetroCluster pages or open a support case before any planned switchover."
+   ],
+   "options": [
+    "Option A: Restore the interconnect or the DR partner first, then confirm with metrocluster check run (recommended).",
+    "Option B: If the link cannot be restored soon, postpone planned switchovers and maintenance on the partner site and record the exposure until the mirror is back."
+   ],
+   "ticket": {
+    "risk": "Medium (the MetroCluster loses its protection while the mirror is down)",
+    "window": "As soon as possible; no outage for the checks",
+    "rollback": "Not applicable; the commands only display state."
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-node-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-interconnect-mirror-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-interconnect-adapter-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-run.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-node-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-02"
   }
  ]
 }

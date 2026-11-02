@@ -1,8 +1,8 @@
 {
-  "version": "5.6.531",
+  "version": "5.6.532",
   "major": 5,
   "minor": 6,
-  "patch": 531,
+  "patch": 532,
   "date": "2026-11-02",
-  "notes": "Reference refresh"
+  "notes": "Reference updater queue"
 }

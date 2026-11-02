@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.531";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.532";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.532",
+    date: "2026-11-02",
+    title: "Reference updater queue",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Reference updater: a change made to the review list while a sweep runs (an item closed, a procedure gap that cleared) is no longer overwritten when the sweep saves. New procedure for MetroCluster DR mirroring down.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.531",
     date: "2026-11-02",

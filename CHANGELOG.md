@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.532 (2026-11-02)
+
+### Fixed
+- Reference updater: a change made to the review list while a sweep runs (an item closed, a procedure gap that cleared) is no longer overwritten when the sweep saves. New procedure for MetroCluster DR mirroring down.
+
 ## 5.6.531 (2026-11-02)
 
 ### Added

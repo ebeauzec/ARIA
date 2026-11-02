@@ -571,6 +571,7 @@ def run_update(base_dir, cfg=None, fetch=http_get, budget=30, log=print, sleep=t
     batch = keyp + rest[:max(0, budget)]
     hold = aria_holdings(base_dir)
     queue = load_queue(data_dir)
+    queue_at_start = json.loads(json.dumps(queue))   # a sweep takes minutes; what others change meanwhile (an acknowledged item, a procedure gap that closed) must survive the save
     pbmap = playbook_sources(base_dir)
     events, checked, failed, changed_n, baselined = [], 0, [], 0, 0
     for n, src in enumerate(batch):
@@ -661,6 +662,9 @@ def run_update(base_dir, cfg=None, fetch=http_get, budget=30, log=print, sleep=t
         except Exception:
             pass
     save_json(os.path.join(data_dir, STATE_NAME), state)
+    for qid, cur in load_queue(data_dir).items():
+        if cur != queue_at_start.get(qid):
+            queue[qid] = cur
     save_queue(data_dir, queue)
     relevant = any(e['kind'] in ('new-version', 'new-id') for e in events) or any(
         (p.get('changedAt') and _iso_ts(p['changedAt']) >= started.timestamp() - 1) and re.search(r'release-support|eoa|ontap-systems|security\.netapp|ontap-whatsnew', u) for u, p in pages.items())

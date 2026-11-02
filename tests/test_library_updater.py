@@ -122,6 +122,24 @@ class RunTests(unittest.TestCase):
         self.sweep('<p>Known issues: CFBMC-8277, CFBMC-9999.</p>' + FILLER)   # the same id again does not reopen it
         self.assertEqual(lu.status(self.base)['openItems'], 0)
 
+    def test_a_change_made_while_a_sweep_runs_survives_the_sweep(self):
+        self.sweep('<p>Known issues: CFBMC-8277.</p>' + FILLER)
+        self.sweep('<p>Known issues: CFBMC-8277, CFBMC-9999.</p>' + FILLER)
+        qid = lu.status(self.base)['queue'][0]['id']
+        data = os.path.join(self.base, 'data')
+        pages = {k[2]: page('<p>Unrelated key page.</p>' + FILLER) for k in lu.KEY_PAGES}
+        pages[self.url] = page('<p>Known issues: CFBMC-8277, CFBMC-9999.</p>' + FILLER)
+        inner = Fetcher(pages)
+        done = []
+
+        def fetch(u):   # someone acknowledges the item while the sweep is reading pages
+            if not done:
+                done.append(lu.ack(data, [qid]))
+            return inner(u)
+        lu.run_update(self.base, {}, fetch=fetch, budget=0, log=self.quiet, sleep=lambda s: None)
+        self.assertEqual(done, [1])
+        self.assertEqual(lu.status(self.base)['openItems'], 0)
+
     def test_a_changed_playbook_source_page_queues_a_review_of_that_playbook(self):
         os.makedirs(os.path.join(self.base, 'tools'))
         src = 'https://docs.netapp.com/us-en/ontap/example/procedure.html'
