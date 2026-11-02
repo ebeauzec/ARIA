@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.530";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.531";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.531",
+    date: "2026-11-02",
+    title: "Reference refresh",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference refresh: three new procedures (E-Series volume reconfiguration, DS460C shelf firmware, CIFS machine account password), wider matching for BMC firmware findings, the library copy and the seed pack refreshed, and a test that the seed pack carries every procedure.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.530",
     date: "2026-11-01",

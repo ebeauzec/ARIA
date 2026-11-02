@@ -1233,7 +1233,7 @@
   },
   {
    "id": "ontap.sp-firmware-update",
-   "match": "BMC or SP FW version susceptible|Service Processor firmware .* susceptible|BMC .* firmware .* susceptible|SP/BMC firmware version .* exposed to Bug|updated thermal policy|BMC version .* updated thermal|aged NVMEM battery|nvmem\\.battery\\.capLowWarn",
+   "match": "BMC or SP FW version susceptible|Service Processor firmware .* susceptible|BMC .* firmware .* susceptible|SP/BMC firmware version .* exposed to Bug|updated thermal policy|BMC version .* updated thermal|aged NVMEM battery|nvmem\\.battery\\.capLowWarn|BMC Firmware less than Version|Updating to BMC FW .* resolves",
    "cause": "The service processor or BMC of a node of {cluster} runs a firmware release that the finding says has a known problem. The finding says: {detail}",
    "impact": "High load on the management network can lead to an unplanned shutdown or fans running at full speed.",
    "steps": [
@@ -6922,7 +6922,7 @@
    "id": "ontap.bmc-manual-switch-config",
    "status": "approved",
    "family": "ontap",
-   "match": "Manual BMC commands have not been run",
+   "match": "Manual BMC commands have not been run|Downrev SP/BMC firmware is exposed to a potential Bug",
    "cause": "The manual BMC commands that update the internal switch configuration have not been run on {node}. The finding says: {detail}",
    "impact": "NetApp lists this as a high-severity finding for the platform: after a software change the internal switch configuration needs commands to be run by hand, and without them the node keeps the old switch configuration.",
    "steps": [
@@ -7620,6 +7620,112 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-01"
+  },
+  {
+   "id": "eseries.volume-reconfiguration-data-inconsistency",
+   "status": "approved",
+   "family": "eseries",
+   "match": "Volume reconfiguration may cause a possible data inconsistency",
+   "cause": "The SANtricity OS on {node} is {version}; the finding says this release can lose or corrupt data when certain volume operations run while others are in progress. The finding says: {detail}",
+   "impact": "Volume initialization or reconfiguration that overlaps another long-running operation can cause data loss or an inconsistency, so the risk stays until the controller software is upgraded.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the SANtricity OS release that fixes the problem. The release asked for is SANtricity OS {target|the release the finding names}; the array runs {version}.",
+    "2. Until the upgrade, start no volume reconfiguration while another long-running operation runs. The Operations in Progress page of System Manager lists them: add capacity to a pool or volume group, change a RAID level for a volume, increase capacity for a volume, change segment size for a volume, initialize a volume, drive copy, data reconstruction, copyback and drive erase. Wait for each to finish before starting the next.",
+    "3. Initialize a volume only when the Recovery Guru advises it and under the guidance of technical support: the volume must be Optimal with no modification operations in progress, all I/O stopped and the file systems on it unmounted, and the operation cannot be cancelled once it starts.",
+    "4. Upgrade the controller software: in System Manager select Support > Upgrade center, and under SANtricity OS software upgrade click Begin SANtricity OS software upgrade. Before it, open Home, click the Bell icon and then Recover from n problems: the Recovery Guru should list nothing.",
+    "5. Confirm the new SANtricity OS version in the software inventory of the Upgrade center, and that the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Upgrade SANtricity OS in a planned window and, until then, run one volume operation at a time (recommended).",
+    "Option B: If the upgrade cannot happen soon, run one volume operation at a time, check the Operations in Progress page before each, and record a time-limited exception."
+   ],
+   "thirdParty": "Check host compatibility in the NetApp Interoperability Matrix Tool before the upgrade.",
+   "ticket": {
+    "risk": "Medium (the controllers fail over during activation)",
+    "window": "Planned window",
+    "rollback": "Do not downgrade SANtricity OS on your own: a downgrade is only done as technical support instructs. Validate the files first and keep the previous version's files."
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-interface/operations-in-progress.html",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-storage/initialize-volumes.html",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-support/upgrade-controller-software-and-firmware.html",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-interface/recover-from-problems-using-recovery-guru.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-02"
+  },
+  {
+   "id": "ontap.ds460c-shelf-firmware-disks-missing",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Multiple disks missing after DSNC FW upgrade|DS460C shelf with IOM12",
+   "cause": "A DS460C shelf of {cluster} has IOM12 or IOM12B modules, and the finding says that updating their firmware to a version below the one it names can make disks go missing. The finding says: {detail}",
+   "impact": "Disks missing from a shelf can take aggregates offline and disrupt the system.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the DS460C shelf module firmware versions that are safe and the one to avoid.",
+    "2. See which modules the shelves have and their firmware: storage shelf show -module",
+    "3. Check the aggregates and disks first, so a later change is clear: storage aggregate show -state !online ; storage disk show -broken",
+    "4. If a shelf must be updated, use the shelf firmware package the finding names, not an older one. Load it on every node: storage firmware download -node * -package-url http://<web-server>/<shelf-firmware>.zip",
+    "5. Update one shelf at a time, in a quiet period (advanced privilege): set -privilege advanced ; storage shelf firmware update -shelf <shelf> ; set -privilege admin",
+    "6. After each shelf, check that every disk is back and every aggregate is online before the next: storage shelf show -module ; storage aggregate show -state !online. If disks are missing, stop and open a support case before touching the next shelf.",
+    "7. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Update to the firmware the finding names, one shelf at a time in a quiet period (recommended).",
+    "Option B: If the shelf is not being updated, leave the firmware as it is and record that no update to the named version is made."
+   ],
+   "ticket": {
+    "risk": "Medium (a shelf firmware update briefly pauses I/O on the shelf)",
+    "window": "Planned quiet window; one shelf at a time",
+    "rollback": "Not applicable; shelf firmware is updated forward only. Stop at the first shelf that loses disks and open a support case."
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-firmware-update.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-firmware-download.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-02"
+  },
+  {
+   "id": "ontap.cifs-machine-password-out-of-sync",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Microsoft April patches may break CIFS password change|CIFS password change fails silently",
+   "cause": "The CIFS server of an SVM of {cluster} runs ONTAP {version}, which the finding says can fail to change the machine account password after Microsoft's April patches, leaving the password in Active Directory and on the SVM out of sync. The finding says: {detail}",
+   "impact": "When the machine account password is out of sync, Kerberos pre-authentication fails (secd.kerberos.preauth:error, KRB5KDC_ERR_PREAUTH_FAILED), and CIFS clients lose access to shares.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the ONTAP release that fixes it. The release asked for is {target|the release the finding names}; {cluster} runs {version}.",
+    "2. See whether the scheduled password change runs: vserver cifs domain password schedule show -vserver {svm|<svm>}. Look at the last successful change or reset time.",
+    "3. Look for the symptom: event log show -message-name secd.kerberos.preauth*. The event reports Kerberos pre-authentication failure due to an out-of-sync machine account password.",
+    "4. NetApp's article lists these commands as failing on an affected release: vserver cifs domain password change, vserver cifs domain password schedule, and vserver cifs security modify -is-aes-encryption-enabled. Do not rely on them until the fix release is installed.",
+    "5. If the password is out of sync, bring it back in sync: vserver cifs domain password reset -vserver {svm|<svm>}. It asks for credentials of a user who may reset the password in the organizational unit the machine account is in; the command is not supported for workgroup CIFS servers.",
+    "6. Install the fix release on the nodes: cluster image validate -version {target|<target>} ; cluster image update -version {target|<target>}. Follow the ONTAP upgrade procedure for the rest.",
+    "7. Confirm: vserver cifs domain password schedule show -vserver {svm|<svm>} shows a recent change time, CIFS clients reach their shares, and the finding clears in Active IQ after the next AutoSupport (within about a day)."
+   ],
+   "options": [
+    "Option A: Upgrade to the release that fixes it in a planned window, and reset the machine account password first if it is out of sync (recommended).",
+    "Option B: If an upgrade cannot happen soon, check the event log and the schedule after each Active Directory patch cycle, reset the password when pre-authentication errors appear, and record a time-limited exception."
+   ],
+   "thirdParty": "The Active Directory administrator needs to supply a user who may reset the machine account password in its organizational unit.",
+   "ticket": {
+    "risk": "Medium (a rolling upgrade; the reset briefly interrupts new CIFS authentications)",
+    "window": "Planned maintenance window",
+    "rollback": "Going back to the previous release is possible only in the cases NetApp documents (with Support); validate and estimate the upgrade first."
+   },
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/ONTAP_OS/CIFS_password_change_fails_silently_leading_to_secd%3A_secd.kerberos.preauth%3Aerror",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-domain-password-schedule-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-domain-password-reset.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-domain-password-change.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-update.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-validate.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-02"
   }
  ]
 }

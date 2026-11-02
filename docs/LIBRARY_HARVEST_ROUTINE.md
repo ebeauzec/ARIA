@@ -98,7 +98,7 @@ The NetApp Reference Library ships with AutoTAM in `reference/netapp-library/`. 
 ## 4. Check, release, record
 
 1. `node --check app.js`, `python -m pyflakes server.py tools/*.py`, `python tests/run_tests.py`; if any code changed, a smoke run generating the deliverables.
-2. If anything in the repository changed: bump the version, run the guard (`--tree HEAD`, `--history`), commit and push exactly as the private handoff notes says. If nothing changed, do not release.
+2. Before the release rebuild the seed pack, so a fresh download already carries every procedure, rule, reference table and the library copy: `python tools/reference_pack.py export reference/seed/seed_pack.zip` (needs the guards; `tests/test_seed_pack_current.py` fails when the pack is behind `tools/playbooks.json`, `resolution_rules.json` or the library copy). If anything in the repository changed: bump the version, run the guard (`--tree HEAD`, `--history`), commit and push exactly as the private handoff notes says. If nothing changed, do not release.
 3. `python tools/library_manager.py --mark-harvested --note "<one line>"`.
 4. Write `data/library_harvest_report.md` (local, not committed): date, entries read, what was added and where, what was rejected and why, what needs a person.
 5. If anything in the report needs a person (a compatibility range, a new kind of check, a failed guard), say so first in the final message.

@@ -8,6 +8,7 @@ defaults to the next patch number. It edits, keeping each file's line endings:
 
 It does NOT run the tests, the guard, commit or push. The rest of the routine, in order:
   node --check app.js ; python tests/run_tests.py ; python tools/guard_sensitive.py --tree HEAD   (the commit and push hooks run the guard again)
+  python tools/reference_pack.py export reference/seed/seed_pack.zip   (when procedures, rules, reference data or the library copy changed; tests/test_seed_pack_current.py checks it)
   git add -A ; git commit -m "AutoTAM <version>: <summary>"       (no assistant credit trailer, ever; never --no-verify)
   git push origin main   (about 15 minutes with the pre-push guard: run it in the background with stdin from /dev/null, then check git status -sb)
 """

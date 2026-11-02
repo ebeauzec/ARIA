@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.531 (2026-11-02)
+
+### Added
+- Reference refresh: three new procedures (E-Series volume reconfiguration, DS460C shelf firmware, CIFS machine account password), wider matching for BMC firmware findings, the library copy and the seed pack refreshed, and a test that the seed pack carries every procedure.
+
 ## 5.6.530 (2026-11-01)
 
 ### Fixed
