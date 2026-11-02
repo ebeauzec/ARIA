@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.535 (2026-11-02)
+
+### Fixed
+- End of Support table: the nodes of a StorageGRID grid, appliance controllers included, are one row per grid with the models counted (for example SG6060 x16), instead of one undated row per appliance.
+
 ## 5.6.534 (2026-11-02)
 
 ### Added

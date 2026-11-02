@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.534";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.535";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.535",
+    date: "2026-11-02",
+    title: "End of support grid rows",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "End of Support table: the nodes of a StorageGRID grid, appliance controllers included, are one row per grid with the models counted (for example SG6060 x16), instead of one undated row per appliance.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.534",
     date: "2026-11-02",
@@ -38949,20 +38964,23 @@ function _renderContractsLifecycleSection(systems) {
 function _eoslRows(systems) {
   const valid = d => { const t = d && d !== 'N/A' ? Date.parse(d) : NaN; return isNaN(t) ? null : t; };
   const units = new Map();
+  // the grid each StorageGRID node (appliance controllers included) belongs to, by serial or host name
+  const gridOf = new Map();
+  (state.systems || []).forEach(gs => { const t = gs.storagegridTopology; if (!t) return; (t.sites || []).forEach(st => (st.nodes || []).forEach(n => { if (n.serialNumber) gridOf.set('s:' + n.serialNumber, gs); if (n.hostName) gridOf.set('h:' + String(n.hostName).toLowerCase(), gs); })); gridOf.set('s:' + gs.serialNumber, gs); });
   (systems || []).forEach(s => {
     const lc = s.lifecycle || {};
     const eos = [s.eosEarliest, lc.eosDate, s.hwEndOfSupport, s.eosDate].map(valid).filter(t => t != null);
     const eoa = [lc.eoaDate, s.hwEndOfAvailability].map(valid).filter(t => t != null);
-    const fam = _platformFamilyShown(s), sgNode = fam === 'storagegrid' && _platformFamily(s) === 'eseries' ? _sgNodeRecord(s) : null;
-    const u = _unitOf(s), key = sgNode ? 'grid|' + (s.customerName || '') + '|' + (u.key) : u.key;
-    const e = units.get(key) || { customer: s.customerName || '', name: u.name, models: new Set(), nodes: 0, eos: null, eosLatest: null, eoa: null };
-    e.nodes++; e.models.add(_dfModelLabel(s) || s.model || s.platform || '');
+    const gs = _platformFamilyShown(s) === 'storagegrid' ? (gridOf.get('s:' + s.serialNumber) || gridOf.get('h:' + String(s.systemName || s.hostName || '').toLowerCase())) : null;
+    const u = gs ? { key: 'grid|' + gs.serialNumber, name: (gs.storagegridTopology && gs.storagegridTopology.gridName) || gs.systemName } : _unitOf(s), key = u.key;
+    const e = units.get(key) || { customer: s.customerName || '', name: u.name, models: new Map(), nodes: 0, eos: null, eosLatest: null, eoa: null };
+    e.nodes++; { const ml = (_dfModelLabel(s) || s.model || s.platform || '').replace(/ \(E-Series array of a StorageGRID appliance\)$/, ''); if (ml) e.models.set(ml, (e.models.get(ml) || 0) + 1); }
     if (eos.length) { const m = Math.min(...eos), x = Math.max(...eos); e.eos = e.eos == null ? m : Math.min(e.eos, m); e.eosLatest = e.eosLatest == null ? x : Math.max(e.eosLatest, x); }
     if (eoa.length) { const m = Math.min(...eoa); e.eoa = e.eoa == null ? m : Math.min(e.eoa, m); }
     units.set(key, e);
   });
   const now = Date.now();
-  return [...units.values()].map(e => ({ ...e, models: [...e.models].filter(Boolean).join(', '), days: e.eos == null ? null : Math.round((e.eos - now) / 86400000) }))
+  return [...units.values()].map(e => ({ ...e, models: [...e.models].map(([m, n]) => e.models.size > 1 || n > 1 ? (n > 1 ? `${m} ×${n}` : m) : m).join(', '), days: e.eos == null ? null : Math.round((e.eos - now) / 86400000) }))
     .sort((a, b) => a.customer.localeCompare(b.customer) || (a.eos == null) - (b.eos == null) || (a.eos || 0) - (b.eos || 0) || a.name.localeCompare(b.name));
 }
 function _renderEoslTable(systems, st) {
