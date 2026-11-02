@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.534 (2026-11-02)
+
+### Added
+- Contracts & Lifecycle in the Action Planner now has an End of Support (EOSL) by Customer table: one row per cluster, grid or array with model, node count, end of availability, end of support and days left, with counts for past, within 12 months, 12 to 24 months and no date reported.
+
 ## 5.6.533 (2026-11-02)
 
 ### Fixed

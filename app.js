@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.533";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.534";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.534",
+    date: "2026-11-02",
+    title: "End of support table",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Contracts & Lifecycle in the Action Planner now has an End of Support (EOSL) by Customer table: one row per cluster, grid or array with model, node count, end of availability, end of support and days left, with counts for past, within 12 months, 12 to 24 months and no date reported.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.533",
     date: "2026-11-02",
@@ -38926,7 +38941,44 @@ function _renderContractsLifecycleSection(systems) {
     html += `</tbody></table></div>`;
   }
 
+  html += _renderEoslTable(systems, { tblStyle, thStyle, tdStyle });
   return html;
+}
+
+// End of support (EOSL) by customer: one row per cluster, grid or array (a StorageGRID appliance controller is part of its grid), earliest known date first.
+function _eoslRows(systems) {
+  const valid = d => { const t = d && d !== 'N/A' ? Date.parse(d) : NaN; return isNaN(t) ? null : t; };
+  const units = new Map();
+  (systems || []).forEach(s => {
+    const lc = s.lifecycle || {};
+    const eos = [s.eosEarliest, lc.eosDate, s.hwEndOfSupport, s.eosDate].map(valid).filter(t => t != null);
+    const eoa = [lc.eoaDate, s.hwEndOfAvailability].map(valid).filter(t => t != null);
+    const fam = _platformFamilyShown(s), sgNode = fam === 'storagegrid' && _platformFamily(s) === 'eseries' ? _sgNodeRecord(s) : null;
+    const u = _unitOf(s), key = sgNode ? 'grid|' + (s.customerName || '') + '|' + (u.key) : u.key;
+    const e = units.get(key) || { customer: s.customerName || '', name: u.name, models: new Set(), nodes: 0, eos: null, eosLatest: null, eoa: null };
+    e.nodes++; e.models.add(_dfModelLabel(s) || s.model || s.platform || '');
+    if (eos.length) { const m = Math.min(...eos), x = Math.max(...eos); e.eos = e.eos == null ? m : Math.min(e.eos, m); e.eosLatest = e.eosLatest == null ? x : Math.max(e.eosLatest, x); }
+    if (eoa.length) { const m = Math.min(...eoa); e.eoa = e.eoa == null ? m : Math.min(e.eoa, m); }
+    units.set(key, e);
+  });
+  const now = Date.now();
+  return [...units.values()].map(e => ({ ...e, models: [...e.models].filter(Boolean).join(', '), days: e.eos == null ? null : Math.round((e.eos - now) / 86400000) }))
+    .sort((a, b) => a.customer.localeCompare(b.customer) || (a.eos == null) - (b.eos == null) || (a.eos || 0) - (b.eos || 0) || a.name.localeCompare(b.name));
+}
+function _renderEoslTable(systems, st) {
+  const rows = _eoslRows(systems); if (!rows.length) return '';
+  const iso = t => t == null ? '' : new Date(t).toISOString().slice(0, 10);
+  const past = rows.filter(r => r.days != null && r.days < 0).length, y1 = rows.filter(r => r.days != null && r.days >= 0 && r.days < 365).length, y2 = rows.filter(r => r.days != null && r.days >= 365 && r.days < 730).length, none = rows.filter(r => r.days == null).length;
+  const tile = (n, label, col) => `<div style="border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:10px;text-align:center;"><div style="font-size:1.4rem;font-weight:700;color:${col};">${n}</div><div style="font-size:0.72rem;color:var(--text-secondary);">${label}</div></div>`;
+  let h = `<h4 style="color:var(--accent-cyan);margin:24px 0 8px;font-size:0.95rem;">End of Support (EOSL) by Customer (${rows.length} cluster${rows.length !== 1 ? 's, grids or arrays' : ', grid or array'})</h4>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px;">${tile(past, 'Past end of support', 'var(--hx-ef4444)')}${tile(y1, 'Within 12 months', 'var(--hx-f59e0b)')}${tile(y2, '12 to 24 months', 'var(--hx-3b82f6)')}${tile(none, 'No date reported', 'var(--text-muted)')}</div>
+    <div style="border:1px solid var(--border-color);border-radius:var(--radius-sm);overflow-x:auto;background:var(--navy-300);">
+      <table style="${st.tblStyle}"><thead><tr>${_sth(st.thStyle, 'Customer')}${_sth(st.thStyle, 'System')}${_sth(st.thStyle, 'Model')}${_sth(st.thStyle, 'Nodes')}${_sth(st.thStyle, 'End of Availability')}${_sth(st.thStyle, 'End of Support')}${_sth(st.thStyle, 'Days')}</tr></thead><tbody>`;
+  rows.forEach(r => {
+    const col = r.days == null ? 'var(--text-muted)' : r.days < 0 ? '#ef4444' : r.days < 365 ? '#f59e0b' : '#10b981';
+    h += `<tr><td style="${st.tdStyle}">${r.customer}</td><td style="${st.tdStyle}">${r.name}</td><td style="${st.tdStyle}">${r.models}</td><td style="${st.tdStyle}">${r.nodes}</td><td style="${st.tdStyle}">${iso(r.eoa) || '&mdash;'}</td><td style="${st.tdStyle}">${iso(r.eos) || '&mdash;'}${r.eosLatest != null && r.eosLatest !== r.eos ? ' (latest ' + iso(r.eosLatest) + ')' : ''}</td><td style="${st.tdStyle};font-weight:600;color:${col};">${r.days == null ? '' : r.days < 0 ? 'past ' + (-r.days) + 'd' : r.days + 'd'}</td></tr>`;
+  });
+  return h + `</tbody></table></div>`;
 }
 
 function _renderSustainabilitySection(systems) {
