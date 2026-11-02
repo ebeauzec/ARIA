@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.532";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.533";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.533",
+    date: "2026-11-02",
+    title: "Grid controllers counted once",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "A StorageGRID appliance's storage controller, which Active IQ files as an E-Series system, is now counted and listed under StorageGRID only. The fleet summary no longer counts it as an E-Series array and again as a grid node, and the platform tables (power, drives) show it under StorageGRID. Its SANtricity findings and upgrade plan are unchanged. Standalone E-Series arrays are not affected.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.532",
     date: "2026-11-02",
@@ -25739,7 +25754,7 @@ function _dfPlatformInsights(systems) {
   const FAM = { ontap: 'ONTAP', eseries: 'E-Series', storagegrid: 'StorageGRID', element: 'Element' };
   (systems || []).forEach(s => {
     const x = s.platformExtras; if (!x) return; withExtras++;
-    const fam = FAM[_platformFamily(s)] || 'Other', name = _dfNodeTag(s), cust = s.customerName || '', _uk = _unitOf(s).key, _un = _unitOf(s).name;
+    const fam = FAM[_platformFamilyShown(s)] || 'Other', name = _dfNodeTag(s), cust = s.customerName || '', _uk = _unitOf(s).key, _un = _unitOf(s).name;
     const add = (severity, title, detail) => findings.push({ uk: _uk, un: _un, severity, system: name, customer: cust, family: fam, title, detail });
     const capTB = Number(s.clusterRawCapacityTB || (s.efficiency && s.efficiency.rawCapacityTB) || 0);
     // Power & heat: prefer measured average, then projected, then NetApp's published typical figure
@@ -36929,7 +36944,7 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
   const nameOf = s => s.systemName || s.clusterName || s.serialNumber;
   const verOf = s => s.ontapVersion || s.santricityVersion || s.sgVersion || s.softwareVersionFull || 'not reported';
   const famLabel = { ontap: 'ONTAP', eseries: 'E-Series', storagegrid: 'StorageGRID', element: 'Element OS (HCI)' };
-  const fams = {}; targetSystems.forEach(s => { const f = _platformFamily(s); fams[f] = (fams[f] || 0) + 1; });
+  const fams = {}; targetSystems.forEach(s => { const f = _platformFamilyShown(s); fams[f] = (fams[f] || 0) + 1; });
   { const _sgN = _dfStorageGridView(targetSystems); if (_sgN.grids.length || _sgN.unresolved.length) fams.storagegrid = _sgN.nodeTotal; }
   const famText = Object.keys(fams).map(f => `${fams[f]} ${famLabel[f] || f}`).join(', ');
   const models = [...new Set(targetSystems.map(s => s.model || s.platform).filter(Boolean))];
@@ -52309,6 +52324,13 @@ function _sgNodeRecord(sys) {
     }
   }
   return null;
+}
+
+// Family for counting and listing: a StorageGRID appliance's controller is filed by Active IQ as an E-Series system, but it is a
+// node of the grid and is shown (and counted) there only. The analysis (SANtricity, E-Series findings) still uses _platformFamily.
+function _platformFamilyShown(sys) {
+  const f = _platformFamily(sys);
+  return f === 'eseries' && _sgNodeRecord(sys) ? 'storagegrid' : f;
 }
 
 function _isPlatformStorageGRID(sys) {

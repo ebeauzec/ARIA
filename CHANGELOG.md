@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.533 (2026-11-02)
+
+### Fixed
+- A StorageGRID appliance's storage controller, which Active IQ files as an E-Series system, is now counted and listed under StorageGRID only. The fleet summary no longer counts it as an E-Series array and again as a grid node, and the platform tables (power, drives) show it under StorageGRID. Its SANtricity findings and upgrade plan are unchanged. Standalone E-Series arrays are not affected.
+
 ## 5.6.532 (2026-11-02)
 
 ### Fixed
