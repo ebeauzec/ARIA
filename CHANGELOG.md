@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.537 (2026-11-04)
+
+### Fixed
+- Upgrade targets: a system whose plan moves to another release line now gets the release that clears every finding on that line (a target that fixed one finding but not the others no longer appears), and a Low or Medium finding whose only fix is on another line no longer forces the move. The upgrade waves in the decks use the same target as the plan. New check: tools/dev/targetcheck.py (fleet) and tools/dev/relcheck2.py (documents).
+
 ## 5.6.536 (2026-11-04)
 
 ### Added

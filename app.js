@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.536";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.537";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.537",
+    date: "2026-11-04",
+    title: "Upgrade target checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Upgrade targets: a system whose plan moves to another release line now gets the release that clears every finding on that line (a target that fixed one finding but not the others no longer appears), and a Low or Medium finding whose only fix is on another line no longer forces the move. The upgrade waves in the decks use the same target as the plan. New check: tools/dev/targetcheck.py (fleet) and tools/dev/relcheck2.py (documents).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.536",
     date: "2026-11-04",
@@ -25071,6 +25086,23 @@ function _advLineFloor(cur) {
   if (_advFloorMemo.size > 200) _advFloorMemo.clear();
   _advFloorMemo.set(k, best); return best;
 }
+// The release that clears every finding of the system that has a published fix on the release line of `ref`: the highest of each finding's lowest fix on that line
+// (null when no finding lists a fix there). Needed when the plan leaves the installed line: a release such as 9.16.1P9 that fixes one finding does not fix the
+// others, whose fixes on 9.16.1 are 9.16.1P14 or 9.16.1P16HF1.
+function _sysFixOnBranch(sys, ref, opts) {
+  if (!sys || !ref) return null; opts = opts || {};
+  const fam = _platformFamily(sys); let best = null;
+  (sys.risks || []).forEach(r => {
+    if (opts.sev && !opts.sev.includes(String(r.severity || '').toLowerCase())) return;
+    const b = _rrBase(sys, r); if (b.kind !== 'upgrade' || !b.fixed) return;
+    if (opts.security && !(b.advisoryId || _spIsCve(r) || (r.cveDetails || []).length)) return;
+    const advId = _advIdOf(r) || _advIdFromCve(_rrCveOf(r)), rec = advId ? ADVISORY_RES[advId] : null; if (!rec) return;
+    let low = null;
+    (rec.fixes || []).forEach(f => { if (_advProductApplies(sys, fam, f.product) && !f.wontfix && _advClass(f.product) === 'ontap') (f.versions || []).forEach(t => { const v = _dfSwRelease(fam, t) && _dfVerParse(t); if (v && _dfSameBranch(v, ref) && (!low || _dfVerCmp(v, low) < 0)) low = v; }); });
+    if (low && (!best || _dfVerCmp(low, best) > 0)) best = low;
+  });
+  return best;
+}
 function _sysFixTarget(sys, opts) {
   if (!sys) return null; opts = opts || {};
   const key = (opts.sev ? opts.sev.join(',') : '') + (opts.security ? 's' : '') + '|' + _advResVersion + '|' + (sys.risks || []).length;
@@ -25080,9 +25112,15 @@ function _sysFixTarget(sys, opts) {
     if (opts.sev && !opts.sev.includes(String(r.severity || '').toLowerCase())) return;
     const b = _rrBase(sys, r); if (b.kind !== 'upgrade' || !b.fixed || !b.minVersion) return;
     if (opts.security && !(b.advisoryId || _spIsCve(r) || (r.cveDetails || []).length)) return;
+    // a finding of low or medium severity whose only fix is on another release line does not move the plan to that line; the line change is planned separately (the finding says so)
+    if (b.otherLine && !/^(high|critical)$/i.test(String(r.severity || ''))) return;
     const v = _dfVerParse(b.minVersion); if (!v) return;
     if (!best || _dfVerCmp(v, best.v) > 0) { best = { v, product: b.product }; drivers = [r]; } else if (_dfVerCmp(v, best.v) === 0) drivers.push(r);
   });
+  if (best && _platformFamily(sys) === 'ontap') {   // the plan has to leave the installed line: every finding must be fixed on the new line, not only the one that forced the move
+    const cur = _dfVerParse(sys.ontapVersion || sys.osVersion), fb = cur && !_dfSameBranch(best.v, cur) ? _sysFixOnBranch(sys, best.v, opts) : null;
+    if (fb && _dfVerCmp(fb, best.v) > 0) best = { v: fb, product: best.product };
+  }
   if (_platformFamily(sys) === 'ontap' && !(opts.sev && !opts.sev.some(x => /^(high|critical)$/.test(x)))) {
     const cur = _dfVerParse(sys.ontapVersion || sys.osVersion), fl = cur && _advLineFloor(cur);
     if (fl && _dfVerCmp(fl.v, cur) > 0 && (!best || _dfVerCmp(fl.v, best.v) > 0)) { best = { v: fl.v, product: 'ONTAP' }; drivers = []; }
@@ -25392,6 +25430,9 @@ function _raiseTargetsToFixes(systems) {
   (systems || []).forEach(s => {
     const u = s && s.upgrades; if (!u || _platformFamily(s) !== 'ontap') return;
     const cur = _dfVerParse(s.ontapVersion || s.osVersion); if (!cur) return;
+    { const hv = u.targetVersion && u.targetVersion !== 'Up to Date' ? _dfVerParse(u.targetVersion) : null;   // a plan on another line (a line out of support is left for Active IQ's target) still has to clear the findings on that line
+      const fb = hv && !_dfSameBranch(hv, cur) ? _sysFixOnBranch(s, hv) : null;
+      if (fb && _dfVerCmp(fb, hv) > 0) { u.preFixTarget = u.targetVersion; u.targetVersion = fb.text; u.raisedToFix = true; raised++; u.benefits = `${fb.text} is the lowest release of that line that clears every finding on this system with a published fix.` + (u.aiqTarget && u.aiqTarget !== 'Up to Date' ? ` Active IQ recommended ${u.aiqTarget}, which is older than that.` : ''); return; } }
     const t = _sysFixTarget(s), tv = t && _dfVerParse(t.vtext); if (!tv || _dfVerCmp(tv, cur) <= 0) return;
     const have = u.targetVersion && u.targetVersion !== 'Up to Date' ? _dfVerParse(u.targetVersion) : null;
     if (have && _dfVerCmp(have, tv) >= 0) return;
@@ -36178,7 +36219,11 @@ function _dfUpgradeWaves(systems) {
     const _cv = _dfVerParse(_cur), _old = !!(_cv && _cv.major === 9 && _cv.n[1] <= 12);
     if (_old) c.oldLine = true;
     const _cands = [s.upgrades && s.upgrades.targetVersion !== 'Up to Date' ? s.upgrades.targetVersion : '', s.recommendedOSVersion, s.swRecMin].filter(v => v && _cur && versionLt(_cur, v));
-    c.target = c.target || _cands.find(v => { const t = _dfVerParse(v); return t && _cv && _dfSameBranch(t, _cv); }) || (_old ? _cands[0] : '') || '';
+    // a plan target that was raised to clear a finding whose fix is only on another line (a High CVE with no patch of the installed line) is the target, whatever its line;
+    // across the nodes of one cluster the highest wins, so one cluster is one upgrade
+    const _planFix = s.upgrades && s.upgrades.raisedToFix && _cands[0] && _cands[0] === s.upgrades.targetVersion ? _cands[0] : '';
+    const _pick = _planFix || _cands.find(v => { const t = _dfVerParse(v); return t && _cv && _dfSameBranch(t, _cv); }) || (_old ? _cands[0] : '') || '';
+    if (_pick && (!c.target || versionLt(c.target, _pick))) c.target = _pick;
     if (s.isMetroCluster) c.mc = true;
     if (_dfIom6Blocks(s, c.target)) c.iom6 = true;
     (s.risks || []).forEach(r => { const sv = String(r.severity).toLowerCase(); if (sv === 'critical') c.crit++; else if (sv === 'high') c.high++; });
