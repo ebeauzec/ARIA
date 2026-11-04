@@ -692,8 +692,7 @@ def status(base_dir):
     out['openItems'] = len(q)
     out['pagesKnown'] = len(state.get('pages') or {})
     out['lastRun'] = state.get('lastRun') or ''
-    if not rep:
-        out['tables'] = tables_status(base_dir, state.get('pages') or {})
+    out['tables'] = tables_status(base_dir, state.get('pages') or {})   # always fresh: a table file edited after the last sweep must leave 'review' at once
     return out
 
 

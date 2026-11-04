@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.536 (2026-11-04)
+
+### Added
+- Reference refresh: Trident 26.10.1 recorded, Cloud Volumes ONTAP 9.19.1 and hotfix notes, a new BMC known-issue rule, three new procedures (Cloud Volumes ONTAP limited support, FC adapter receive errors, SyncMirror Snapshot rotation). The curated-table status in Settings now clears as soon as the table file is updated.
+
 ## 5.6.535 (2026-11-02)
 
 ### Fixed

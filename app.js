@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.535";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.536";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.536",
+    date: "2026-11-04",
+    title: "Reference refresh",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference refresh: Trident 26.10.1 recorded, Cloud Volumes ONTAP 9.19.1 and hotfix notes, a new BMC known-issue rule, three new procedures (Cloud Volumes ONTAP limited support, FC adapter receive errors, SyncMirror Snapshot rotation). The curated-table status in Settings now clears as soon as the table file is updated.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.535",
     date: "2026-11-02",

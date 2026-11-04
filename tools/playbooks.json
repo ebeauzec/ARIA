@@ -7763,6 +7763,111 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-02"
+  },
+  {
+   "id": "ontap.cvo-version-limited-support",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Cloud Volume(s)? ONTAP \\(CVO\\) version.{0,80}limited support|entered into limited support period",
+   "cause": "The ONTAP release that Cloud Volumes ONTAP {cluster} runs has moved from full support into the limited support period. The finding says: {detail}",
+   "impact": "In the limited support period NetApp gives only part of the support it gives for a release in full support, and the release later reaches the end of support. Staying on it narrows the support the system has, and fixes are delivered on newer releases.",
+   "steps": [
+    "1. Read the finding in Active IQ: it gives the release in limited support and the dates of the support period.",
+    "2. Check the current release and the health of the system: version ; cluster show ; storage failover show",
+    "3. Find the supported upgrade path for the cloud the system runs in (AWS, Azure or Google Cloud) in the table 'Supported upgrade paths' on NetApp's page Upgrade Cloud Volumes ONTAP. A system on a lower release may need more than one upgrade to reach {target|the latest patch release of the same release line}.",
+    "4. Prepare as that page says: plan for downtime (a single-node system is offline for up to 25 minutes; an HA pair is usually nondisruptive), confirm that automatic giveback is enabled (storage failover show -fields auto-giveback), quiesce SnapMirror transfers from the destination system, check that all aggregates are online (storage aggregate show -fields state) and that all LIFs are on their home ports (network interface show -is-home false).",
+    "5. Register the system with NetApp Support if it is not registered (pay-as-you-go systems are registered by hand, bring-your-own-license systems by default); an unregistered system gets the upgrade notification but cannot upgrade.",
+    "6. Upgrade only from the NetApp Console, by the upgrade notification on the system or by an image at an HTTPS location; the page warns that upgrading with System Manager or the ONTAP CLI might affect system stability. A downgrade or revert of Cloud Volumes ONTAP is not supported.",
+    "7. After the upgrade confirm the release and the state: version ; cluster show ; storage failover show ; network interface show -is-home false. Resume the SnapMirror transfers that were quiesced."
+   ],
+   "options": [
+    "Option A: Upgrade to {target|the latest patch release of the same release line} by the supported path (recommended).",
+    "Option B: If the upgrade cannot be done now, record the date the limited support period ends and plan the upgrade before it; the hotfix releases that NetApp lists for Cloud Volumes ONTAP are offered in the Console only when the Console agent is 4.12.0 or later."
+   ],
+   "ticket": {
+    "risk": "Medium (an upgrade: single-node systems are offline during it, HA pairs are usually nondisruptive)",
+    "window": "A planned maintenance window before the limited support period ends",
+    "rollback": "A downgrade of Cloud Volumes ONTAP is not supported; take the backups and snapshots the plan requires before the upgrade."
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storage-management-cloud-volumes-ontap/task-updating-ontap-cloud.html",
+    "https://docs.netapp.com/us-en/storage-management-cloud-volumes-ontap/whats-new.html",
+    "https://docs.netapp.com/us-en/ontap-cli/version.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-04"
+  },
+  {
+   "id": "ontap.fcp-adapter-recv-error-aen",
+   "status": "approved",
+   "family": "ontap",
+   "match": "fcp\\.io\\.status.{0,60}AEN|AEN 0x[0-9a-fA-F]+ \\(RECV_ERROR\\)|RECV_ERROR",
+   "cause": "An FC target adapter of a node of {cluster} logs AEN 0x8048 (RECV_ERROR) in fcp.io.status events. NetApp's article ties this to a poor FC link on one adapter: weak received optical power, a loose or faulty cable or SFP, or a problem in the SAN fabric. The finding says: {detail}",
+   "impact": "Hosts on FC volumes served through that adapter can see repeated disconnects, slow response and frozen or crashing virtual machines, on one node only, while the storage system shows no internal latency.",
+   "steps": [
+    "1. Read the finding in Active IQ: it names the node and the adapter (for example 0c or 0f) that logs the AEN messages.",
+    "2. Confirm the messages and the logins on that adapter: event log show -node <node> -message-name fcp.io.status ; event log show -node <node> -message-name scsitarget.fct.portLogin",
+    "3. Compare the received optical power of the adapters of the node. An affected adapter often has less than the others: network fcp adapter show -node <node> -adapter * -fields sfp-rx-power",
+    "4. Check the SAN fabric on the switch ports of that adapter and of the hosts for bad start of frame, bad end of frame, CRC errors, disparity errors, length errors and received link reset (LR) primitive sequences, and fix what shows up.",
+    "5. Test and reseat the cable and the SFP of the adapter and check that no cable is loose; check that the received optical power is within the expected range for the SFP.",
+    "6. Check that the AEN 0x8048 messages are no longer in the event log: event log show -node <node> -message-name fcp.io.status. If they continue, open a support case with the adapter, the sfp-rx-power values and the fabric counters."
+   ],
+   "options": [
+    "Option A: Repair the link (cable, SFP, switch port) and confirm that the messages stop (recommended).",
+    "Option B: As a workaround while the link is repaired, move the affected volumes to another node; NetApp's article states that moving the volumes to another node solves the problem for the hosts."
+   ],
+   "ticket": {
+    "risk": "Low to medium (cable and SFP work on an FC port briefly interrupts the paths on that port; multipathing on the hosts should keep I/O going)",
+    "window": "Planned, with the host multipath state checked first",
+    "rollback": "Put the previous cable or SFP back if the new one does not bring the link up."
+   },
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/ONTAP_OS/VMs_on_FC_datastore_with_continuous_disconnections_and_slow_response_on_single_node%2C_with_AEX_0x8048_(RECV_ERROR)_messages_in_event_logs",
+    "https://docs.netapp.com/us-en/ontap-cli/network-fcp-adapter-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-04"
+  },
+  {
+   "id": "ontap.syncmirror-snapshots-not-rotating",
+   "status": "approved",
+   "family": "ontap",
+   "match": "SyncMirror Snapshots? not rotating|SYNCMIRROR SNAPSHOTS NOT ROTATING",
+   "cause": "The SyncMirror aggregate Snapshot copies of an aggregate of {cluster} are not rotating as they should. NetApp's EMS pages tie SyncMirror aggregate Snapshot copies to fast resynchronization after a plex was offline, and say they can be deleted or fail to be created when a plex is offline, the snapshot reserve is used up or the root volume has no space. The finding says: {detail}",
+   "impact": "If connectivity to a plex is lost before the SyncMirror aggregate Snapshot copy can be created, the resynchronization that follows must copy all the data of the aggregate instead of only the changes, which takes much longer and leaves the mirror unprotected for that time.",
+   "steps": [
+    "1. Read the finding in Active IQ: it names the aggregate whose SyncMirror Snapshot copies do not rotate.",
+    "2. See the plexes of the aggregate and their state: storage aggregate plex show ; storage aggregate show-status -aggregate <aggr>",
+    "3. Find the SyncMirror events: event log show -message-name raid.mirror.snapEst.degraded ; event log show -message-name raid.mirror.snapDel.degraded ; event log show -message-name raid.mirror.resync.snapcrtfail ; event log show -message-name raid.mirror.lowSnapReserve",
+    "4. If a plex is offline or failed, bring it online as soon as possible: storage aggregate plex online -aggregate <aggr> -plex <plex>. For raid.mirror.snapEst.degraded NetApp's corrective action is to disable automatic aggregate Snapshot copies, delete all aggregate Snapshot copies except those whose names start with mirror_resync, bring the plex online, and watch the space the SyncMirror Snapshot copies use; the nodeshell commands are in the linked page (snap sched -A <aggr> 0, snap list -A <aggr>, df -A <aggr>, run with system node run -node <node>).",
+    "5. If the event is raid.mirror.resync.snapcrtfail, NetApp's corrective action is to increase the size of the root volume or delete old Snapshot copies; if it is raid.mirror.lowSnapReserve, raise the aggregate snapshot reserve of the mirrored aggregate to at least the 5 percent default.",
+    "6. Check the MetroCluster configuration if the aggregate is part of one: metrocluster check run ; metrocluster check show. If the Snapshot copies still do not rotate, open a support case with the aggregate, the plex states and the events from step 3."
+   ],
+   "options": [
+    "Option A: Bring the failed plex online and clear the space cause named by the event, then confirm the Snapshot copies rotate again (recommended).",
+    "Option B: If the plex cannot be brought online soon, keep the Snapshot copies that start with mirror_resync as NetApp's corrective action says and plan the resynchronization for a quiet period."
+   ],
+   "ticket": {
+    "risk": "Medium (the mirror has no fast resynchronization while the Snapshot copies are missing)",
+    "window": "As soon as possible; the checks need no outage",
+    "rollback": "Not applicable for the commands that only display state; record the aggregate Snapshot schedule before it is changed."
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-ems/raid-mirror-events.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-plex-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-status.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-plex-online.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-run.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-04"
   }
  ]
 }
