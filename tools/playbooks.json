@@ -3610,7 +3610,7 @@
    "steps": [
     "1. See the switches: system switch ethernet show",
     "2. Read the corrective action in the finding for the switch software release that fixes it, and confirm that release and its reference configuration file are supported for your ONTAP release in NetApp's compatibility matrix for cluster and management switches.",
-    "3. Upgrade one switch at a time with NetApp's procedure for the model (the linked pages: prepare, install or upgrade the switch software, then the reference configuration file). Keep the LIFs on the other switch meanwhile: network interface modify -vserver Cluster -lif * -auto-revert false",
+    "3. Upgrade one switch at a time with NetApp's procedure for the model (the linked pages: prepare, install or upgrade the switch software, then the reference configuration file). The page now has three paths, by the current and the target NX-OS release: to 10.4(6)M or earlier (copy the NX-OS and the EPLD images, install the NX-OS image, then install the EPLD image and reboot the switch), from 10.4(6)M or earlier to 10.5(3)(F) or later (a combined NX-OS and EPLD image), and from 10.5(3)F to a later release. Follow the path that matches the switch, and check the NX-OS and EPLD versions after the reboot. Keep the LIFs on the other switch meanwhile: network interface modify -vserver Cluster -lif * -auto-revert false",
     "4. After each switch, check the cluster network before the next: network port show -ipspace Cluster ; network interface show -vserver Cluster -is-home false ; cluster ping-cluster -node <node>",
     "5. When both are done: network interface modify -vserver Cluster -lif * -auto-revert true ; system switch ethernet show"
    ],
@@ -7213,7 +7213,7 @@
     "2. Find the version both switches should run in NetApp's switch compatibility table for the ONTAP release of {cluster} ({version}), and read the release notes of that NX-OS version.",
     "3. Check that the cluster is healthy before touching a switch (no errors in the logs): network port show -ipspace Cluster ; network interface show -vserver Cluster -is-home false ; cluster ping-cluster -node <node>",
     "4. NetApp recommends completing any ONTAP upgrade first, then upgrading the switches. Take a backup of the configuration of the switch that will be upgraded.",
-    "5. Upgrade the switch that runs the older version, one switch at a time, with NetApp's procedure for the model: connect it to the management network, check it can reach the server with the image: ping <IP address> vrf management ; review the impact of the new image on the switch: show install all impact nxos bootflash:<image_name>.bin ; then install it as the linked page describes. For a Cisco upgrade path check Cisco's upgrade and ISSU matrix for the current and target release.",
+    "5. Upgrade the switch that runs the older version, one switch at a time, with NetApp's procedure for the model: connect it to the management network, check it can reach the server with the image: ping <IP address> vrf management ; review the impact of the new image on the switch: show install all impact nxos bootflash:<image_name>.bin ; then install it as the linked page describes. For a Cisco upgrade path check Cisco's upgrade and ISSU matrix for the current and target release. The page now has three paths, by the current and the target NX-OS release: to 10.4(6)M or earlier (copy the NX-OS and the EPLD images, install the NX-OS image, then install the EPLD image and reboot the switch), from 10.4(6)M or earlier to 10.5(3)(F) or later (a combined NX-OS and EPLD image), and from 10.5(3)F to a later release. Follow the path that matches the switch, and check the NX-OS and EPLD versions after the reboot.",
     "6. Reinstall the reference configuration file (RCF) that matches the new NX-OS version, as the linked pages describe.",
     "7. Before the second switch: network device-discovery show ; network port show -ipspace Cluster ; network interface show -vserver Cluster -is-home false ; cluster ping-cluster -node <node>",
     "8. Confirm both switches now report the same version: system switch ethernet show"
@@ -7868,6 +7868,40 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-04"
+  },
+  {
+   "id": "ontap.mixed-path-system",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Mixed Path System|System Storage Configuration.{0,40}Mixed Path|single paths?:|hard drives attached with single paths",
+   "cause": "{cluster} reports a mixed-path storage configuration: some disks are reached over more than one SAS path while others (listed in the finding) have one. NetApp's cabling rules require an HA pair or single controller to be cabled multipath HA or quad-path HA. The usual causes are a missing or loose SAS cable, a shelf or stack cabled single-path, or a platform with internal storage (for example the FAS2600 series, whose internal storage is single-path). The finding says: {detail}",
+   "impact": "A disk reached over a single path has no second route to the controller: one failed cable, port or shelf module takes the disk offline and can force a takeover. Where the single path is by design (internal storage), ONTAP still raises the warning from time to time.",
+   "steps": [
+    "1. Read the finding in Active IQ: it names the shelf adapters (for example 0a and 2b) and the disks that are on single paths.",
+    "2. List the disks with one path and the ports they use: storage disk show -path-count 1 ; storage disk show -fields path-count,primary-port,secondary-port",
+    "3. Check the shelves and the SAS cabling of the stacks involved: storage shelf show. Check for a SAS port that is down or a cable that is loose or damaged, and reseat or replace it. Run Config Advisor: NetApp advises it after an installation to find SAS cabling errors and duplicate shelf IDs, and its output gives the corrective action.",
+    "4. Compare the cabling with NetApp's SAS cabling rules for the shelf type (the linked page): an HA pair must be multipath HA or quad-path HA, with the exceptions the page lists (platforms with internal storage, a FAS2820 as tri-path HA, a single-path connection to a SAS tape device).",
+    "5. If the single paths are by design (a platform with internal storage, or a SAS tape port), no cabling change is needed: NetApp's page says ONTAP can issue occasional warnings that mixed paths are detected on such systems, and gives the cabling that avoids them for the FAS2600 series. Record the reason and acknowledge the finding.",
+    "6. After the fix confirm every disk has the expected number of paths and that the HA pair is healthy: storage disk show -path-count 1 ; storage failover show"
+   ],
+   "options": [
+    "Option A: Restore the missing path (cable, port or shelf module) so that every disk has more than one path (recommended).",
+    "Option B: Where the single path is by design, keep the cabling and record why."
+   ],
+   "ticket": {
+    "risk": "Low to medium (re-cabling a SAS path on a live HA pair needs one path at a time and a healthy partner)",
+    "window": "Planned, one path at a time",
+    "rollback": "Put the previous cable back."
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/install-cabling-rules.html",
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/install-new-system.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-05"
   }
  ]
 }

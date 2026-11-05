@@ -1,8 +1,8 @@
 {
-  "version": "5.6.538",
+  "version": "5.6.539",
   "major": 5,
   "minor": 6,
-  "patch": 538,
+  "patch": 539,
   "date": "2026-11-05",
-  "notes": "Demo systems use the release-line planning"
+  "notes": "Demo targets, reference refresh"
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.539 (2026-11-05)
+
+### Fixed
+- Demo data: the curated example systems now go through the same release-line planning as live systems, so their upgrade targets include hot-fix releases where the findings need them. Reference refresh: two switch-software procedures updated for the current page, a new procedure for mixed-path storage configurations, and three switch-support notices recorded.
+
 ## 5.6.538 (2026-11-05)
 
 ### Fixed
