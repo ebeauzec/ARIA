@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.537";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.538";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.538",
+    date: "2026-11-05",
+    title: "Demo upgrade targets",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Demo (mock) data: the example systems now go through the same release-line planning as live systems, so a 9.15.1 example system is planned to the newest release of its own line instead of a fixed older figure on another line.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.537",
     date: "2026-11-04",
@@ -28127,9 +28142,10 @@ function enrichSystemTelemetry(s) {
       if (match) {
         const minor = parseInt(match[1]);
         if (minor < 16) {
-          upgrades = { targetVersion: "9.16.1P9", urgency: "Recommended", benefits: "Resolves critical Locked Snapshot bypass CVE-2026-22050 vulnerabilities." };
+          // Demo data stands in for Active IQ (source 'active-iq'), so the same line-aware planning runs on it as on a live system
+          upgrades = { targetVersion: "9.16.1P9", urgency: "Recommended", benefits: "Resolves the Locked Snapshot bypass CVE-2026-22050 and later security fixes.", source: 'active-iq' };
         } else if (minor < 19) {
-          upgrades = { targetVersion: "9.19.1P1", urgency: "Recommended", benefits: "Performance enhancements for next-gen block and NVMe-oF data paths." };
+          upgrades = { targetVersion: "9.19.1P4", urgency: "Recommended", benefits: "Performance enhancements for next-gen block and NVMe-oF data paths.", source: 'active-iq' };
         } else {
           upgrades = { targetVersion: "Up to Date", urgency: "None", benefits: "" };
         }

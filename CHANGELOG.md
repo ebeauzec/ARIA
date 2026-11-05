@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.538 (2026-11-05)
+
+### Fixed
+- Demo (mock) data: the example systems now go through the same release-line planning as live systems, so a 9.15.1 example system is planned to the newest release of its own line instead of a fixed older figure on another line.
+
 ## 5.6.537 (2026-11-04)
 
 ### Fixed
