@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.545 (2026-11-06)
+
+### Fixed
+- Upgrade list: a patch update on the same release line (9.16.1P13 to 9.16.1P16HF1) shows its update steps instead of "Upgrade Path Undetermined".
+- Upgrade list: the nodes of one cluster that run the same release and share a target are one card, with the node names listed.
+- Nodes of one cluster whose name differs only in letter case are grouped as one cluster (port topology strip, cluster selections).
+
 ## 5.6.544 (2026-11-06)
 
 ### Fixed

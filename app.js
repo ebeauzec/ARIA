@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.544";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.545";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.545",
+    date: "2026-11-06",
+    title: "Upgrade cards and cluster grouping",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Upgrade list: a patch update on the same release line (9.16.1P13 to 9.16.1P16HF1) shows its update steps instead of \"Upgrade Path Undetermined\".",
+          "Upgrade list: the nodes of one cluster that run the same release and share a target are one card, with the node names listed.",
+          "Nodes of one cluster whose name differs only in letter case are grouped as one cluster (port topology strip, cluster selections).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.544",
     date: "2026-11-06",
@@ -16322,7 +16339,7 @@ function _unitOf(s) {
   else if (fam === 'storagegrid') { const gn = _sgGridNameOf(s); u = gn ? { kind: 'grid', name: gn, key: base + 'grid:' + gn } : { kind: 'node', name: s.systemName || s.serialNumber, key: base + 'node:' + s.serialNumber }; }
   else if (fam === 'eseries') u = { kind: 'array', name: s.systemName || s.serialNumber, key: base + 'array:' + s.serialNumber };
   else if (fam === 'pure') u = { kind: 'purearray', name: s.systemName || s.serialNumber, key: base + 'purearray:' + s.serialNumber };   // a Pure Storage array read directly
-  else if (s.clusterName && s.clusterName !== s.serialNumber) u = { kind: 'cluster', name: s.clusterName, key: base + 'cluster:' + s.clusterName };
+  else if (s.clusterName && s.clusterName !== s.serialNumber) u = { kind: 'cluster', name: s.clusterName, key: base + 'cluster:' + String(s.clusterName).toLowerCase() };   // letter case of a cluster name differs between nodes (direct read vs Active IQ)
   else u = { kind: 'cluster', name: s.systemName || s.serialNumber, key: base + 'cluster:~' + s.serialNumber };
   _unitMemo.set(s, u); return u;
 }
@@ -19281,7 +19298,19 @@ function _renderUpgradeDetail(idx) {
   var isDirect  = hops.length <= 1;  // 0 or 1 hop objects = no intermediate stops
   var hopHtml   = '';
 
-  if (hops.length === 0) {
+  var _baseOf = function(v) { return String(v || '').replace(/^(ontap|santricity os|storagegrid|nx-os|fabric os|fos)\s+/i, '').trim().split(/P/)[0].trim(); };
+  var _sameLine = item.currentVersion && item.targetVersion && _baseOf(item.currentVersion) === _baseOf(item.targetVersion) && String(item.currentVersion).trim() !== String(item.targetVersion).trim();
+  if (hops.length === 0 && _sameLine) {
+    // same release line: a patch (P or hot-fix) update, no intermediate release needed
+    var _tv = String(item.targetVersion).replace(/^ontap\s+/i, '').trim();
+    hopHtml =
+      '<div style="margin-top:10px;padding:12px;background:rgba(45,212,191,0.04);border-left:3px solid var(--status-normal);border-radius:var(--radius-sm);">'
+      + '<div style="font-weight:700;font-size:0.8rem;color:var(--status-normal);margin-bottom:8px;">Patch Update on the Same Release Line: ' + String(item.currentVersion).replace(/^ontap\s+/i, '') + ' &rarr; ' + _tv + '</div>'
+      + '<div style="font-size:0.74rem;color:var(--text-secondary);line-height:1.45;">No intermediate release is needed. Run the non-disruptive update: '
+      + '<code>cluster image validate -version ' + _tv + '</code>, then <code>cluster image update -version ' + _tv + '</code>. '
+      + '<a href="https://docs.netapp.com/us-en/ontap/upgrade/index.html" target="_blank" style="color:var(--accent-cyan);font-weight:600;">View Upgrade Guide</a></div>'
+      + '</div>';
+  } else if (hops.length === 0) {
     // No path resolved — show a fallback guidance card
     hopHtml =
       '<div style="margin-top:10px;padding:12px;background:var(--wa-15);border-left:3px solid var(--status-warning);border-radius:var(--radius-sm);">'
@@ -20345,6 +20374,18 @@ function renderTAMTab() {
     const na = a.systemName || '', nb = b.systemName || '';
     return na < nb ? -1 : na > nb ? 1 : 0;
   });
+  // The upgrade is a cluster operation: nodes of one cluster that run the same release and share the same target are one card (named by the cluster, nodes listed)
+  {
+    const merged = [];
+    upgradeItems.forEach(it => {
+      const ck = String(it.clusterName || '').toLowerCase();
+      const prev = ck && it.clusterName !== it.systemName ? merged.find(m => String(m.clusterName || '').toLowerCase() === ck && m.currentVersion === it.currentVersion && m.targetVersion === it.targetVersion && m.platform === it.platform) : null;
+      if (prev) { prev._nodes.push(it.systemName); }
+      else merged.push(Object.assign({}, it, { _nodes: [it.systemName] }));
+    });
+    merged.forEach(m => { if (m._nodes.length > 1) { m.nodeNames = m._nodes.slice(); m.systemName = m.clusterName; m.nodeNote = m._nodes.length + ' nodes: ' + m._nodes.join(', '); } });
+    upgradeItems.length = 0; merged.forEach(m => upgradeItems.push(m));
+  }
 
   if (upgradeItems.length === 0) {
     upgradeBox.innerHTML = `
@@ -20447,6 +20488,7 @@ function renderTAMTab() {
                 '<span style="color:var(--text-muted);">Latest: </span>' +
                 '<span style="color:var(--status-normal);font-weight:600;">' + latestVer + '</span>' +
               '</div>' +
+              (item.nodeNote ? '<div style="font-size:0.7rem;color:var(--text-muted);margin-top:3px;">' + item.nodeNote + '</div>' : '') +
               hopPillsHtml +
             '</div>' +
           '</div>' +
@@ -53476,7 +53518,7 @@ function _dfNodeStrip(systems) {
   const bySys = new Map();           // system object -> { g, n }
   view.grids.forEach(g => g.nodes.forEach(n => { if (n.sys) bySys.set(n.sys, { g, n }); }));
   const unlisted = new Set(); view.grids.forEach(g => (g.unlisted || []).forEach(x => unlisted.add(x)));
-  const seen = new Map(), out = [], dupSerials = new Set();
+  const seen = new Map(), out = [], dupSerials = new Set(), _canonCl = new Map();
   const seenSerial = new Set();
   list.forEach(s => {
     if (!s || seenSerial.has(s.serialNumber)) return; seenSerial.add(s.serialNumber);
@@ -53485,7 +53527,9 @@ function _dfNodeStrip(systems) {
     const pg = s.platformExtras && s.platformExtras.parentGrid;
     let e = { s, label: s.systemName || s.serialNumber, badge: '', unverified: false };
     // group = the cluster (or StorageGRID grid) this node belongs to; order keeps a MetroCluster pair side by side
-    const _cl = s.clusterName || '';
+    // nodes of one cluster can report its name in different letter case (direct read vs Active IQ): one group per name, whatever the case
+    const _cl0 = s.clusterName || '', _clK = _cl0.toLowerCase();
+    const _cl = _clK && _canonCl.has(_clK) ? _canonCl.get(_clK) : (_clK && _canonCl.set(_clK, _cl0), _cl0);
     e.group = _cl || 'No cluster name reported';
     const _noCl = !_cl || _cl === s.serialNumber;   // standalone arrays report their serial number as the cluster name
     if (_noCl) e.group = fam === 'eseries' ? 'E-Series arrays (standalone)' : fam === 'ontap' ? 'ONTAP (no cluster name reported)' : fam === 'storagegrid' ? 'StorageGRID nodes (grid not identified)' : 'No cluster name reported';
