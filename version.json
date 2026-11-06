@@ -1,8 +1,8 @@
 {
-  "version": "5.6.540",
+  "version": "5.6.541",
   "major": 5,
   "minor": 6,
-  "patch": 540,
+  "patch": 541,
   "date": "2026-11-06",
-  "notes": "Old-line and hot-fix planning"
+  "notes": "Currency scan, CVO targets"
 }

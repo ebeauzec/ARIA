@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.540";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.541";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.541",
+    date: "2026-11-06",
+    title: "Reference currency scan, Cloud Volumes ONTAP targets",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Upgrade targets: Cloud Volumes ONTAP on an out-of-support line is planned as a line change to 9.14.1 or later, since no hot fix is offered for those lines in the Console. ONTAP 9.13.1 is now treated as out of support (end of limited support 2026-06-30); the cut-off is one constant kept in step with the published dates.",
+          "Reference data currency: a scan runs with every reference sweep and corrects what the evidence settles (the latest ONTAP release, latest patch per line, StorageGRID, SnapCenter and Trident versions, release-line support dates), and the fleet upgrade-plan check runs after it. New: tools/currency_scan.py.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.540",
     date: "2026-11-06",
@@ -25136,6 +25152,11 @@ function _advLineFloor(cur) {
 // The release that clears every finding of the system that has a published fix on the release line of `ref`: the highest of each finding's lowest fix on that line
 // (null when no finding lists a fix there). Needed when the plan leaves the installed line: a release such as 9.16.1P9 that fixes one finding does not fix the
 // others, whose fixes on 9.16.1 are 9.16.1P14 or 9.16.1P16HF1.
+// The newest ONTAP 9 minor release line that is out of support (9.13.1: end of limited support 2026-06-30). tools/currency_scan.py keeps this number in step with the
+// published support dates (firmware_baselines.json eolBranches, from endoflife.date) on every sweep: do not edit it by hand.
+const ONTAP_OOS_MAX_MINOR = 13;
+// Cloud Volumes ONTAP: upgraded from the NetApp Console, and NetApp's hot-fix list for it starts at 9.14.1 (a 9.12.1 hot fix is not offered there).
+function _isCvoSystem(s) { return /cloud volumes|\bcvo\b|CDvM|CDvS/i.test(String((s && (s.platform || s.model)) || '') + ' ' + String((s && s.hardwareModel) || '')); }
 function _sysFixOnBranch(sys, ref, opts) {
   if (!sys || !ref) return null; opts = opts || {};
   const fam = _platformFamily(sys); let best = null;
@@ -25170,15 +25191,18 @@ function _sysFixTarget(sys, opts) {
   }
   // A release line that is out of support (9.11.1 and older; 9.12.1 still has published fixes up to 9.12.1P20HF1) gets no further fixes: a target on it (9.5P18 for a system on 9.5P1) is no plan.
   // The target is the lowest supported line that has a fix for the system's findings.
-  if (best && _platformFamily(sys) === 'ontap' && best.v.major === 9 && best.v.n[1] <= 11) {
-    for (let minor = 13; minor <= 19; minor++) {
+  // Cloud Volumes ONTAP is held to 9.11.1 too, and 9.12.1 as well: NetApp's Cloud Volumes ONTAP hot-fix list starts at 9.14.1, so a 9.12.1 hot fix is not offered for it in the Console.
+  const _isCvoSys = _isCvoSystem(sys);
+  if (best && _platformFamily(sys) === 'ontap' && best.v.major === 9 && best.v.n[1] <= (_isCvoSys ? ONTAP_OOS_MAX_MINOR : 11)) {
+    for (let minor = _isCvoSys ? 14 : 13; minor <= 19; minor++) {
       const ref = { n: [9, minor, 1, 0], p: 0, hf: 0, rc: 0, major: 9, text: '9.' + minor + '.1' };
-      const fb = _sysFixOnBranch(sys, ref, opts);
-      if (fb) { best = { v: fb, product: best.product }; break; }
+      const fb = _sysFixOnBranch(sys, ref, opts), fl = _isCvoSys ? _advLineFloor(ref) : null;
+      const pick = fb && fl ? (_dfVerCmp(fl.v, fb) > 0 ? fl.v : fb) : (fb || (fl && fl.v));   // for Cloud Volumes ONTAP the line's advisory floor counts, hot fixes start at 9.14.1
+      if (pick) { best = { v: pick, product: best.product }; break; }
     }
   }
   if (_platformFamily(sys) === 'ontap' && !(opts.sev && !opts.sev.some(x => /^(high|critical)$/.test(x)))) {
-    const cur = _dfVerParse(sys.ontapVersion || sys.osVersion), fl = cur && _advLineFloor(cur);
+    const cur = _dfVerParse(sys.ontapVersion || sys.osVersion), fl = cur && !(_isCvoSys && cur.major === 9 && cur.n[1] <= ONTAP_OOS_MAX_MINOR) && _advLineFloor(cur);
     if (fl && _dfVerCmp(fl.v, cur) > 0 && (!best || _dfVerCmp(fl.v, best.v) > 0)) { best = { v: fl.v, product: 'ONTAP' }; drivers = []; }
   }
   const out = best ? { product: best.product, vtext: best.v.text, version: best.product + ' ' + best.v.text, count: drivers.length, drivers } : null;
@@ -25476,6 +25500,11 @@ function _applyUpgradeLineTargets(systems) {
       u.targetVersion = to.text; u.raisedToMinimum = true; if (!u.urgency || u.urgency === 'None') u.urgency = 'Recommended';
       u.benefits = t ? `${to.text} is the newest ${m.line} release AutoTAM knows of and not below ${m.minSafe}, the minimum safe release for the line. Active IQ recommended ${u.aiqTarget}.`
                      : `${m.current} is below ${m.minSafe}, the minimum safe release for ${m.line} (the first release with no known high or critical NetApp advisory open), although Active IQ reports no newer release. Target: ${to.text}, the newest ${m.line} release AutoTAM knows of.`;
+    }
+    // Cloud Volumes ONTAP on 9.12.1 or older: no hot fix is offered for those lines in the Console, so the plan is a line change to 9.14.1, the first line NetApp lists hot fixes for
+    if (_isCvoSystem(s) && cur.major === 9 && cur.n[1] <= ONTAP_OOS_MAX_MINOR) {
+      const ref = _dfVerParse('9.14.1'), fb = _sysFixOnBranch(s, ref), fl = _advLineFloor(ref), to = fb && fl ? (_dfVerCmp(fl.v, fb) > 0 ? fl.v : fb) : (fb || (fl && fl.v));
+      if (to) { u.targetVersion = to.text; u.urgency = 'Recommended'; u.crossLine = true; delete u.raisedToMinimum; u.benefits = `Cloud Volumes ONTAP on ${cur.n.slice(0, 3).join('.')} is out of support and NetApp lists no hot fix for it in the Console. ${to.text} is the newest 9.14.1 release AutoTAM knows of with the fixes for this system; follow the supported upgrade path on NetApp's Cloud Volumes ONTAP upgrade page.`; }
     }
   });
 }
@@ -28983,18 +29012,18 @@ function enrichSystemTelemetry(s) {
     }
   }
 
-  // D2. ONTAP release line out of support (risk 507): 9.12.1 and older. NetApp ships no further fixes on these lines, so a finding "fixed" there needs a new line.
+  // D2. ONTAP release line out of support (risk 507): 9.13.1 and older (ONTAP_OOS_MAX_MINOR). NetApp ships no further fixes on these lines, so a finding "fixed" there needs a new line.
   if (!isStorageGrid && !isEseries && osVer && !risks.some(r => r.id === 507)) {
     const _ov = String(osVer).match(/^(?:ONTAP NetApp Release )?9\.(\d+)/i);
-    if (_ov && Number(_ov[1]) <= 12) {
+    if (_ov && Number(_ov[1]) <= ONTAP_OOS_MAX_MINOR) {
       const _line = '9.' + _ov[1] + (Number(_ov[1]) >= 9 ? '.1' : '');
       risks.push({
         id: 507, severity: 'high', category: 'Lifecycle',
         description: `ONTAP ${_line} and older release lines are out of support: ${osVer} should not be expected to receive further security or bug fixes.`,
-        recommendation: 'Plan an upgrade to a supported ONTAP release line (9.13.1 or later; the newest P-release of a supported line is the target).',
+        recommendation: 'Plan an upgrade to a supported ONTAP release line (9.' + (ONTAP_OOS_MAX_MINOR + 1) + '.1 or later; the newest P-release of a supported line is the target).',
         kbLink: 'https://docs.netapp.com/us-en/ontap/upgrade/index.html',
         remediationPlan: {
-          cause: `${name || 'This system'} runs ${osVer}. AutoTAM treats ONTAP 9.12.1 and older as out of support (the end-of-support dates for the release are in the system details; confirm them in Active IQ). Advisories and bugs found after the end of support have no fix on this line.`,
+          cause: `${name || 'This system'} runs ${osVer}. AutoTAM treats ONTAP 9.${ONTAP_OOS_MAX_MINOR}.1 and older as out of support (the end-of-support dates for the release are in the system details; confirm them in Active IQ). Advisories and bugs found after the end of support have no fix on this line.`,
           impact: 'New vulnerabilities stay open on this system, and NetApp Support can only advise an upgrade. Findings that name a fix on this line cannot be cleared here.',
           steps: [
             '1. Check the upgrade path for the current and target release in Upgrade Advisor (Active IQ) and the ONTAP upgrade documentation: some moves need an intermediate release.',
@@ -36273,8 +36302,8 @@ function _dfUpgradeWaves(systems) {
     c.nodes.push(s); c.vers.add(s.ontapVersion || s.osVersion || '');
     // only a target that is actually newer than what is running (Active IQ sometimes lists an older patch for a retired train)
     const _cur = s.ontapVersion || s.osVersion || '';
-    // a target on the release line the cluster runs; Active IQ's figure for another line only when the line itself is out of support (9.12.1 and older)
-    const _cv = _dfVerParse(_cur), _old = !!(_cv && _cv.major === 9 && _cv.n[1] <= 12);
+    // a target on the release line the cluster runs; Active IQ's figure for another line only when the line itself is out of support (ONTAP_OOS_MAX_MINOR and older)
+    const _cv = _dfVerParse(_cur), _old = !!(_cv && _cv.major === 9 && _cv.n[1] <= ONTAP_OOS_MAX_MINOR);
     if (_old) c.oldLine = true;
     const _cands = [s.upgrades && s.upgrades.targetVersion !== 'Up to Date' ? s.upgrades.targetVersion : '', s.recommendedOSVersion, s.swRecMin].filter(v => v && _cur && versionLt(_cur, v));
     // a plan target that was raised to clear a finding whose fix is only on another line (a High CVE with no patch of the installed line) is the target, whatever its line;

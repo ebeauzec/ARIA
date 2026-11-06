@@ -1,4 +1,4 @@
-"""Fleet check of the upgrade plan: for every ONTAP system with a plan target, each finding that has a published fix must be cleared by the target
+"""Fleet check of the upgrade plan (run automatically by the session-start sweep, tools/dev/maintenance.py; the result is data/plan_check.json): for every ONTAP system with a plan target, each finding that has a published fix must be cleared by the target
 (a fix on the target's line the target is at or above; with no fix listed on that line, only low and medium findings may stay open, they wait for the planned line change).
 A target that fixes one finding but not the others on its line (9.16.1P9 against fixes in 9.16.1P14 and 9.16.1P16HF1) is the defect this guards against.
 Runs on the local cache through a test server (port 8091); prints counts and release numbers only.
@@ -14,7 +14,7 @@ import devlib
 from playwright.sync_api import sync_playwright
 
 JS = """() => {
-  const res = { systems: 0, withPlan: 0, bad: 0, badSev: {}, kinds: {}, samples: [], headMismatch: 0, oldLinePlan: 0, headSamples: [], crossLine: 0, crossLineBad: 0 };
+  const res = { systems: 0, withPlan: 0, bad: 0, badSev: {}, kinds: {}, samples: [], headMismatch: 0, oldLinePlan: 0, cvoOldLine: 0, headSamples: [], crossLine: 0, crossLineBad: 0 };
   state.systems.forEach(s => {
     if (_platformFamily(s) !== 'ontap') return;
     const fam = 'ontap', cur = _dfVerParse(s.ontapVersion || s.osVersion); if (!cur) return;
@@ -23,6 +23,7 @@ JS = """() => {
     const T = planTxt ? _dfVerParse(planTxt) : null; if (!T) return; res.withPlan++;
     if (!_dfSameBranch(T, cur)) res.crossLine++;
     if (cur.major === 9 && cur.n[1] <= 11 && T.major === 9 && T.n[1] <= 11) { res.oldLinePlan++; if (res.samples.length < 12) res.samples.push(['out-of-support line planned on itself', s.ontapVersion, planTxt]); }
+    if (_isCvoSystem(s) && cur.major === 9 && cur.n[1] <= ONTAP_OOS_MAX_MINOR && T.major === 9 && T.n[1] <= ONTAP_OOS_MAX_MINOR) { res.cvoOldLine++; if (res.samples.length < 12) res.samples.push(['Cloud Volumes ONTAP on an out-of-support line planned on itself', s.ontapVersion, planTxt]); }
     let bad = 0, firstBad = null;
     (s.risks || []).forEach(r => {
       if (r.ack) return;
@@ -57,7 +58,17 @@ try:
         b.close()
 finally:
     devlib.stop_server()
-print(json.dumps({k: res[k] for k in ('systems', 'withPlan', 'bad', 'badSev', 'kinds', 'crossLine', 'headMismatch', 'oldLinePlan')}))
+keys = ('systems', 'withPlan', 'bad', 'badSev', 'kinds', 'crossLine', 'headMismatch', 'oldLinePlan', 'cvoOldLine')
+summary = {k: res[k] for k in keys}
+print(json.dumps(summary))
 for x in res['samples']:
     print(x)
-sys.exit(1 if res['bad'] or res['headMismatch'] or res['oldLinePlan'] else 0)
+failed = bool(res['bad'] or res['headMismatch'] or res['oldLinePlan'] or res['cvoOldLine'])
+# the result is kept for the session-start report and the release check (tools/dev/maintenance.py); data/ is git-ignored
+try:
+    import datetime
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'plan_check.json')
+    json.dump({'at': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'version': devlib.version(), 'failed': failed, 'summary': summary, 'samples': [[str(y) for y in x] for x in res['samples'][:8]]}, open(out, 'w', encoding='utf-8'), indent=1)
+except Exception as e:
+    print('could not save the result:', e)
+sys.exit(1 if failed else 0)

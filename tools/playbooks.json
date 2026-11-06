@@ -7309,7 +7309,7 @@
    "status": "approved",
    "family": "ontap",
    "match": "release lines are out of support",
-   "cause": "{cluster} runs {version}, a release line treated as out of support (ONTAP 9.12.1 and older). New advisories and bugs have no fix on this line.",
+   "cause": "{cluster} runs {version}, a release line treated as out of support (the finding names the line). New advisories and bugs have no fix on this line.",
    "impact": "New vulnerabilities stay open on this system, and NetApp Support can only advise an upgrade. Findings that name a fix on this line cannot be cleared here.",
    "steps": [
     "1. Check the current release and the cluster state: cluster image show ; cluster show",

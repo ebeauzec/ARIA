@@ -159,6 +159,19 @@ def background(root=ROOT):
         r = subprocess.run([sys.executable, os.path.join(HERE, 'coverage.py'), 'record'], cwd=root, capture_output=True, text=True, timeout=900)
         return (r.stdout or r.stderr or '').strip()[-300:]
 
+    def currency():
+        r = subprocess.run([sys.executable, os.path.join(root, 'tools', 'currency_scan.py'), '--fix'], cwd=root, capture_output=True, text=True, timeout=300)
+        return (r.stdout or r.stderr or '').strip().splitlines()[0][:240] if (r.stdout or r.stderr) else 'no output'
+
+    def plan_check():
+        import importlib.util
+        if not importlib.util.find_spec('playwright'):
+            return 'skipped: Playwright is not installed'
+        if not os.path.exists(os.path.join(root, 'aiq_cache.db')):
+            return 'skipped: no harvested fleet (aiq_cache.db) on this machine'
+        r = subprocess.run([sys.executable, os.path.join(HERE, 'targetcheck.py')], cwd=root, capture_output=True, text=True, timeout=1200)
+        return ('PROBLEMS: ' if r.returncode else 'clean: ') + (r.stdout or r.stderr or '').strip().splitlines()[0][:240]
+
     def verify():
         import playbook_verify as pv
         pv.run(root)
@@ -174,7 +187,9 @@ def background(root=ROOT):
     step('reference updater sweep (all sources)', sweep)
     step('approve the drafts that pass the checks', promote)
     step('verify playbook commands against the NetApp command reference', verify)
+    step('currency scan of the reference data (versions, release lines, platforms), corrected from the evidence', currency)
     step('procedure coverage record (headless)', record)
+    step('upgrade plan check on the whole fleet (after the reference data is refreshed)', plan_check)
     step('verified links still published by NetApp (weekly)', lambda: portal_check(root))
     st['finishedAt'] = datetime.now(timezone.utc).isoformat()
     save()
@@ -229,6 +244,20 @@ def report(root=ROOT, started_note=None):
             out.append(f"  INVALID playbook {x['id']}: {x['problems'][0]}")
     except Exception as e:
         out.append(f'Procedures: could not read ({e}).')
+    cur = _jload(os.path.join(p['data'], 'currency_scan.json'))
+    if cur:
+        out.append(f"Reference data currency ({_age(cur.get('at'))}): {len(cur.get('found') or [])} out of date, {len(cur.get('fixed') or [])} corrected automatically, {len(cur.get('remaining') or [])} still open.")
+        for t in (cur.get('fixed') or [])[:6]:
+            out.append('  corrected: ' + t)
+        for t in (cur.get('remaining') or [])[:6]:
+            out.append('  OPEN: ' + t)
+    plan = _jload(os.path.join(p['data'], 'plan_check.json'))
+    if plan:
+        sm = plan.get('summary') or {}
+        out.append(f"Upgrade plan check (every system's plan target against the reference data, {_age(plan.get('at'))}, v{plan.get('version')}): "
+                   + ('FAILED ' if plan.get('failed') else 'clean ') + f"({sm.get('withPlan')} plans, {sm.get('bad')} short of a fix, {sm.get('oldLinePlan')} old line planned on itself, {sm.get('cvoOldLine')} Cloud Volumes ONTAP on an old line, {sm.get('headMismatch')} heading mismatches).")
+        for x in (plan.get('samples') or [])[:4]:
+            out.append('  ' + ' | '.join(x))
     pc = _jload(p['portal'])
     if pc.get('removed'):
         out.append('VERIFIED LINKS NetApp no longer publishes (removed from tools/public_portal_links.json): ' + ', '.join(pc['removed'][:4])
@@ -247,13 +276,13 @@ def report(root=ROOT, started_note=None):
             out.append(f'Library entries not yet absorbed: {n} (python tools/library_manager.py --unharvested).')
     except Exception:
         pass
-    work = bool(by) or (not gaps.get('pct') is None and bool(gaps.get('gaps'))) or bool(pc.get('removed'))
+    work = bool(by) or bool(plan.get('failed')) or bool((cur or {}).get('remaining')) or bool(any('release needed' in x for x in (cur or {}).get('fixed') or [])) or (not gaps.get('pct') is None and bool(gaps.get('gaps'))) or bool(pc.get('removed'))
     out.append('')
     if work:
         out.append("INSTRUCTION (the handoff notes, 'Session start'): before other work, unless the user's first message is urgent, work this queue: (1) library items and new releases/advisories: "
                    "docs/LIBRARY_HARVEST_ROUTINE.md section 2; (2) each `playbook-source-changed` item: read the page (tools/library_updater.http_get + html_to_text; WebFetch gets 403 from docs.netapp.com) "
                    "and correct the playbook; (3) the largest `playbook-gap` items, up to five this session: write the playbook as a draft from the NetApp pages only (docs/PLAYBOOKS.md), never from memory, then run `python tools/playbook_verify.py --promote` (new procedures are approved automatically when they pass the checks); "
-                   "(4) tests, guard, release and push per the handoff notes; then say in one short paragraph what was done. If the user wants something else first, do that and come back to this.")
+                   "(00) when the reference data currency lines above say OPEN or 'release needed': python tools/currency_scan.py, correct what it names (a release line or product version, a platform list) from NetApp's public pages and release; (0) when the upgrade plan check above says FAILED: python tools/dev/targetcheck.py, find why those systems get that target (reference data or the planning code in app.js: _sysFixTarget, _applyUpgradeLineTargets, _raiseTargetsToFixes) and fix it; (4) tests, guard, release and push per the handoff notes; then say in one short paragraph what was done. If the user wants something else first, do that and come back to this.")
     else:
         out.append('Nothing in the queue needs doing now.')
     return '\n'.join(out)
@@ -278,7 +307,14 @@ def main(argv=None):
         q = (_jload(_paths(a.root)['queue']).get('items') or {})
         n = len([i for i in q.values() if i.get('status') == 'open'])
         print(f'{n} open review item(s)')
-        return 1 if n else 0
+        cs = _jload(os.path.join(_paths(a.root)['data'], 'currency_scan.json'))
+        if cs.get('remaining'):
+            print('the reference data currency scan has open items: python tools/currency_scan.py')
+            n += len(cs['remaining'])
+        pl = _jload(os.path.join(_paths(a.root)['data'], 'plan_check.json'))
+        if pl.get('failed'):
+            print('the last upgrade plan check failed: python tools/dev/targetcheck.py, fix the planning code or the reference data')
+        return 1 if (n or pl.get('failed')) else 0
     return 0
 
 

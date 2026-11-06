@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.541 (2026-11-06)
+
+### Fixed
+- Upgrade targets: Cloud Volumes ONTAP on an out-of-support line is planned as a line change to 9.14.1 or later, since no hot fix is offered for those lines in the Console. ONTAP 9.13.1 is now treated as out of support (end of limited support 2026-06-30); the cut-off is one constant kept in step with the published dates.
+- Reference data currency: a scan runs with every reference sweep and corrects what the evidence settles (the latest ONTAP release, latest patch per line, StorageGRID, SnapCenter and Trident versions, release-line support dates), and the fleet upgrade-plan check runs after it. New: tools/currency_scan.py.
+
 ## 5.6.540 (2026-11-06)
 
 ### Fixed
