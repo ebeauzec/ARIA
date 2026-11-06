@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.543";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.544";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.544",
+    date: "2026-11-06",
+    title: "Button contrast",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Button colours: Save Configuration and other buttons made for the dark theme are readable in the light theme, the main blue buttons in the dark theme have enough contrast, and the orange node tabs for Pure arrays are readable on light. New check: tools/dev/btncontrast.py measures every visible button in both themes.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.543",
     date: "2026-11-06",

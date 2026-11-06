@@ -11,7 +11,7 @@
   /* Sky blue — high contrast on dark backgrounds (~7:1 vs #0a0e17) */
   --accent-cyan: #38bdf8;
   --accent-cyan-hover: #7dd3fc;
-  --accent-gradient: linear-gradient(135deg, #0ea5e9 0%, #38bdf8 100%);
+  --accent-gradient: linear-gradient(135deg, #0369a1 0%, #0284c7 100%);
 
   --status-critical: #f87171;
   --status-warning: #fbbf24;
@@ -1630,6 +1630,11 @@ input[type="file"]::file-selector-button:hover { background: var(--wa-120); }
 :root[data-theme="light"] .action-btn { box-shadow: 0 1px 2px rgba(3, 105, 161, 0.25); }
 :root[data-theme="light"] .action-btn.secondary { box-shadow: none; background: #ffffff; }
 :root[data-theme="light"] .action-btn.secondary:hover { background: #f1f5f9; }
+/* Buttons made for the dark theme have a see-through tint and white text: on the light theme that is white on a pale tint. */
+:root[data-theme="light"] .action-btn[style*="#fdba74"] { color: #9a3412 !important; }
+:root[data-theme="light"] .settings-save-btn { background: linear-gradient(135deg, #047857, #059669); border: 1px solid #065f46; color: #ffffff; box-shadow: 0 1px 2px rgba(4, 120, 87, 0.35); }
+:root[data-theme="light"] .action-btn[style*="rgba("]:not([style*=" color:"]):not([style^="color:"]) { color: var(--text-primary); }
+:root[data-theme="light"] .action-btn:focus-visible, :root[data-theme="dark"] .action-btn:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 2px; }
 :root[data-theme="light"] .data-table-container { background: #ffffff; }
 :root[data-theme="light"] .badge.critical { background-color: rgba(220, 38, 38, 0.10); border-color: rgba(220, 38, 38, 0.30); }
 :root[data-theme="light"] .badge.warning { background-color: rgba(180, 83, 9, 0.10); border-color: rgba(180, 83, 9, 0.30); }

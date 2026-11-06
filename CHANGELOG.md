@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.544 (2026-11-06)
+
+### Fixed
+- Button colours: Save Configuration and other buttons made for the dark theme are readable in the light theme, the main blue buttons in the dark theme have enough contrast, and the orange node tabs for Pure arrays are readable on light. New check: tools/dev/btncontrast.py measures every visible button in both themes.
+
 ## 5.6.543 (2026-11-06)
 
 ### Fixed
