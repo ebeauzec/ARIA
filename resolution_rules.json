@@ -190,6 +190,16 @@
       "note": "The KB article names no fixed release; read it before acting. The events are monitor.chassisPowerSupply.degraded with an Unreadable sensor, and the sensor list shows na for the PSU 12V and AC input values.",
       "url": "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CFBMC-9152",
       "source": "NetApp KB CFBMC-9152 (public article), recorded 2026-11-04"
+    },
+    {
+      "id": "CFBMC-8277",
+      "component": "BMC",
+      "families": ["A400", "C400", "FAS8300", "FAS8700"],
+      "versions": ["13.12", "13.13"],
+      "summary": "With BMC 13.12 or 13.13 the node can lose the BMC heartbeat (sp.heartbeat.stopped, callhome.sp.hbt.stopped) and ONTAP then shuts the system down or starts emergency recovery to protect hardware and data",
+      "note": "The public text names no fixed release; read the article before acting. Events: sp.heartbeat.stopped, callhome.sp.hbt.missed, sp.ipmi.lost.shutdown, monitor.shutdown.emergency; the last boot error reads HW watchdog timeout.",
+      "url": "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CFBMC-8277",
+      "source": "NetApp KB CFBMC-8277 (public article), recorded 2026-11-06"
     }
   ],
   "upgradePathKnownIssues": [

@@ -4408,11 +4408,11 @@
    "steps": [
     "1. See which volume and directory the EMS message names: event log show -message-name wafl.dir.size.max* ",
     "2. The better fix is a directory with fewer files: have the application spread files over more directories. The limit applies to the size of the directory's name file, so it depends on the length of the names as well as the number of files.",
-    "3. If it cannot be avoided, raise the limit for the volume (advanced privilege), in steps of about 2% of the current value, and involve NetApp Support first, because the CLI reference warns that a larger value can affect performance: set -privilege advanced ; volume modify -vserver <svm> -volume <volume> -maxdir-size <size>MB",
+    "3. If it cannot be avoided, raise the limit for the volume (advanced privilege), in steps of about 2% of the current value, and involve NetApp Support first, because the CLI reference warns that a larger value can affect performance. NetApp's page recommends against going beyond 1 GB on releases before ONTAP 9.20.1; from 9.20.1 the limit can be raised safely up to 4 GB (about 25 million entries) after the volume's directory index transfer is enabled first: volume modify -vserver <svm> -volume <volume> -is-dir-index-transfer-enabled true. Then raise the limit: set -privilege advanced ; volume modify -vserver <svm> -volume <volume> -maxdir-size <size>MB",
     "4. A raised value cannot be lowered again without recreating the directory. Confirm the new value: volume show -vserver <svm> -volume <volume> -fields maxdir-size"
    ],
    "options": [
-    "The default is 320 MB from ONTAP 9.14.1."
+    "The default is 320 MB from ONTAP 9.14.1 and before ONTAP 9.20.1 (the exact value depends on the platform memory)."
    ],
    "ticket": {
     "risk": "Medium (a larger limit can affect performance and cannot be reduced)",
@@ -5416,7 +5416,7 @@
    "impact": "The defect can make FC LIFs unreachable, usually after a failover or an upgrade of the storage system.",
    "steps": [
     "1. Find the release the switches run and the release that fixes the defect (the finding's corrective action), and check that release is qualified for your configuration in NetApp's Interoperability Matrix and Hardware Universe.",
-    "2. For a MetroCluster FC configuration use NetApp's procedure for upgrading or downgrading Brocade FC switch firmware (the linked page): it is done one fabric at a time, takes about an hour per fabric and is nondisruptive; wait 15 minutes before the second fabric. Note that from Fabric OS 9.0.1 SNMPv3 is needed for health monitoring and from 10.x the ONTAP SNMP monitoring is lost.",
+    "2. For a MetroCluster FC configuration use NetApp's procedure for upgrading or downgrading Brocade FC switch firmware (the linked page): it is done one fabric at a time, takes about an hour per fabric and is nondisruptive; wait 15 minutes before the second fabric. Note that from Fabric OS 9.0.1 SNMPv3 is needed for health monitoring and from 10.x Brocade supports only SHA-512 for SNMP authentication, which ONTAP supports from 9.20.1: on an earlier ONTAP release the SNMP monitoring visibility from ONTAP is lost after the switch moves to Fabric OS 10.x.",
     "3. For other fabrics follow the switch vendor's upgrade procedure and NetApp's knowledge base article for Brocade firmware; the MetroCluster procedure is not for other fabrics.",
     "4. Check the paths before and after: storage path show ; network fcp adapter show",
     "5. Confirm the FC LIFs are reachable and the hosts see all paths."
@@ -7773,12 +7773,12 @@
    "impact": "In the limited support period NetApp gives only part of the support it gives for a release in full support, and the release later reaches the end of support. Staying on it narrows the support the system has, and fixes are delivered on newer releases.",
    "steps": [
     "1. Read the finding in Active IQ: it gives the release in limited support and the dates of the support period.",
-    "2. Check the current release and the health of the system: version ; cluster show ; storage failover show",
+    "2. Check the current release and the health of the system: cluster image show ; cluster show ; storage failover show",
     "3. Find the supported upgrade path for the cloud the system runs in (AWS, Azure or Google Cloud) in the table 'Supported upgrade paths' on NetApp's page Upgrade Cloud Volumes ONTAP. A system on a lower release may need more than one upgrade to reach {target|the latest patch release of the same release line}.",
     "4. Prepare as that page says: plan for downtime (a single-node system is offline for up to 25 minutes; an HA pair is usually nondisruptive), confirm that automatic giveback is enabled (storage failover show -fields auto-giveback), quiesce SnapMirror transfers from the destination system, check that all aggregates are online (storage aggregate show -fields state) and that all LIFs are on their home ports (network interface show -is-home false).",
     "5. Register the system with NetApp Support if it is not registered (pay-as-you-go systems are registered by hand, bring-your-own-license systems by default); an unregistered system gets the upgrade notification but cannot upgrade.",
     "6. Upgrade only from the NetApp Console, by the upgrade notification on the system or by an image at an HTTPS location; the page warns that upgrading with System Manager or the ONTAP CLI might affect system stability. A downgrade or revert of Cloud Volumes ONTAP is not supported.",
-    "7. After the upgrade confirm the release and the state: version ; cluster show ; storage failover show ; network interface show -is-home false. Resume the SnapMirror transfers that were quiesced."
+    "7. After the upgrade confirm the release and the state: cluster image show ; cluster show ; storage failover show ; network interface show -is-home false. Resume the SnapMirror transfers that were quiesced."
    ],
    "options": [
     "Option A: Upgrade to {target|the latest patch release of the same release line} by the supported path (recommended).",
@@ -7792,7 +7792,7 @@
    "sources": [
     "https://docs.netapp.com/us-en/storage-management-cloud-volumes-ontap/task-updating-ontap-cloud.html",
     "https://docs.netapp.com/us-en/storage-management-cloud-volumes-ontap/whats-new.html",
-    "https://docs.netapp.com/us-en/ontap-cli/version.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/cluster-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html",

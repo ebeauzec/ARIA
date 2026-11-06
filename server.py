@@ -336,9 +336,9 @@ except Exception as _e:
     print('  [DARK SITE] not available: ' + repr(_e)[:120], flush=True)
 try:
     import reference_pack as _rp_seed
-    _seeded = _rp_seed.seed_missing(str(SCRIPT_DIR))   # reference data a new installation does not have yet comes from the pack shipped with the program
-    if _seeded:
-        print('  [REFERENCE] %d reference datasets filled in from the pack shipped with the program' % _seeded, flush=True)
+    _seeded, _upd = _rp_seed.seed_refresh(str(SCRIPT_DIR))   # reference data a new installation does not have yet, or older than the pack shipped with this version, comes from that pack
+    if _seeded or _upd:
+        print('  [REFERENCE] %d reference datasets filled in and %d refreshed from the pack shipped with the program' % (_seeded, _upd), flush=True)
 except Exception as _e:
     print('  [REFERENCE] seed not applied: ' + repr(_e)[:120], flush=True)
 def _dark_on():

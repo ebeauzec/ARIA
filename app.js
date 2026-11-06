@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.541";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.542";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.542",
+    date: "2026-11-06",
+    title: "Reference data baked in",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Reference data: ONTAP 9.20.1 is recorded as the latest release (release notes read from the new documentation site, derived tables rebuilt), the switch-support and BMC notices from the hardware issues index are recorded with one new BMC rule, and two procedures are updated for 9.20.1. The reference pack that ships with the program is rebuilt, and a program update now refreshes reference data that is older than the pack (data the machine harvested later is kept).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.541",
     date: "2026-11-06",

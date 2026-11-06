@@ -12,6 +12,8 @@ import time
 from datetime import datetime, timezone
 
 BASE = 'https://docs.netapp.com/us-en/ontap/release-notes/whats-new-{slug}.html'
+# from ONTAP 9.20.1 NetApp publishes the What's new pages on their own documentation site; the older releases stay under /ontap/release-notes/
+BASES = ['https://docs.netapp.com/us-en/ontap-whatsnew/whats-new-{slug}.html', BASE]
 # sections that matter most to a TAM, in the order they are summarised
 _SECTION_PRIORITY = ['Security', 'Data protection', 'SAN', 'NAS', 'Upgrade', 'Networking', 'S3 object storage', 'Storage resource management enhancements', 'System Manager']
 _MIN_RELEASE = (9, 9)
@@ -88,8 +90,15 @@ def harvest(data_dir, releases, fetch, force=False, max_age_hours=72):
     for rel in rels:
         if rel in known and rel not in newest and not force:
             continue
-        url = BASE.format(slug=rel.replace('.', ''))
-        text, err = fetch(url)
+        text, err, url = None, None, BASE.format(slug=rel.replace('.', ''))
+        for tpl in BASES:
+            u = tpl.format(slug=rel.replace('.', ''))
+            t, e = fetch(u)
+            # the site answers an unknown release with the page of the newest one: the heading has to name this release
+            if t and not e and re.search(r"What.s new in ONTAP " + re.escape(rel) + r"\b", _text(t[:60000])):
+                text, err, url = t, None, u
+                break
+            err = e or 'no page for this release'
         if err or not text:
             if rel not in known:
                 failed.append(rel)

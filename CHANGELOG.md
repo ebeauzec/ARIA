@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.542 (2026-11-06)
+
+### Fixed
+- Reference data: ONTAP 9.20.1 is recorded as the latest release (release notes read from the new documentation site, derived tables rebuilt), the switch-support and BMC notices from the hardware issues index are recorded with one new BMC rule, and two procedures are updated for 9.20.1. The reference pack that ships with the program is rebuilt, and a program update now refreshes reference data that is older than the pack (data the machine harvested later is kept).
+
 ## 5.6.541 (2026-11-06)
 
 ### Fixed

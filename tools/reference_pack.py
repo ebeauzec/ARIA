@@ -300,6 +300,64 @@ def seed_missing(base_dir):
     return n
 
 
+def seed_refresh(base_dir):
+    """Start of the program after an update from GitHub: the pack that ships with this version is newer than the reference data on this machine.
+    A dataset that is missing is written; a dataset that exists is replaced only when the file on disk is OLDER than the moment the pack was built
+    (so data this machine harvested after that is never overwritten); each replaced file is copied to data/reference_backup/<time>/ first.
+    Runs once per pack (data/seed_applied.json). Returns (written, replaced)."""
+    src = os.path.join(base_dir, SEED)
+    if not os.path.exists(src):
+        return 0, 0
+    try:
+        with open(src, 'rb') as fh:
+            man, files = _read(fh.read())
+    except (PackError, OSError):
+        return 0, 0
+    created = str(man.get('created') or '')
+    mark = os.path.join(base_dir, 'data', 'seed_applied.json')
+    try:
+        with open(mark, 'r', encoding='utf-8') as fh:
+            if (json.load(fh) or {}).get('created') == created:
+                return seed_missing(base_dir), 0
+    except (OSError, ValueError):
+        pass
+    try:
+        built = datetime.fromisoformat(created).timestamp()
+    except ValueError:
+        return seed_missing(base_dir), 0
+    stamp = time.strftime('%Y%m%d-%H%M%S')
+    written = replaced = 0
+    for rel, data in files.items():
+        if not rel.startswith('data/'):
+            continue
+        p = _dest(base_dir, rel)
+        if os.path.exists(p):
+            try:
+                if os.path.getmtime(p) >= built:
+                    continue
+                with open(p, 'rb') as fh:
+                    if _sha(fh.read()) == _sha(data):
+                        continue
+                b = os.path.join(base_dir, 'data', BACKUPS, stamp, *rel.split('/'))
+                os.makedirs(os.path.dirname(b), exist_ok=True)
+                shutil.copy2(p, b)
+            except OSError:
+                continue
+            replaced += 1
+        else:
+            written += 1
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p + '.importing', 'wb') as fh:
+            fh.write(data)
+        os.replace(p + '.importing', p)
+    try:
+        with open(mark, 'w', encoding='utf-8') as fh:
+            json.dump({'created': created, 'ariaVersion': man.get('ariaVersion', ''), 'at': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'written': written, 'replaced': replaced}, fh)
+    except OSError:
+        pass
+    return written, replaced
+
+
 def main(argv):
     base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if len(argv) >= 1 and argv[0] == 'export':

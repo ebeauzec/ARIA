@@ -108,11 +108,33 @@ def scan(fix=False, today=None, offline=False):
             eol = None
     eol_released = [e['cycle'] for e in (eol or []) if isinstance(e, dict) and e.get('cycle') and str(e.get('releaseDate') or '9999') <= str(today)]
     evidence = docs_ontap + eol_released
-    truth = vmax(evidence)
     cur = ont.get('latestGA')
+    # NetApp publishes a "What's new in ONTAP <release>" page when a release ships, before the catalog scraper or endoflife.date list it: a release counts when that page opens
+    released = set()
+    if not offline:
+        top_known = vmax(evidence + ([cur] if cur else []))
+        cand = set([cur] if cur else [])
+        if top_known and vparse(top_known):
+            mj, mn = vparse(top_known)[0][0], vparse(top_known)[0][1]
+            cand |= {f'{mj}.{mn + k}.1' for k in (1, 2)}
+        for v in sorted(c for c in cand if c and vparse(c) and vgt(c, vmax(evidence) or '0.0')):
+            for url in ('https://docs.netapp.com/us-en/ontap-whatsnew/whats-new-' + v.replace('.', '') + '.html', 'https://docs.netapp.com/us-en/ontap/release-notes/whats-new-' + v.replace('.', '') + '.html'):
+                try:
+                    import library_updater as _lu
+                    r = _lu.http_get(url)
+                    if r and r[0]:
+                        t = _lu.html_to_text(r[0])
+                        t = (t[1] if isinstance(t, tuple) else t) or ''
+                        # the docs site answers an unknown release with the page of the newest one (HTTP 200): the heading has to name this release
+                        if re.search(r"What.s new in ONTAP " + re.escape(v) + r"", t[:2500]):
+                            released.add(v)
+                            break
+                except Exception:
+                    pass
+    truth = vmax(evidence + sorted(released))
     if truth:
-        if cur and vgt(cur, truth):
-            issue('ontap-latest-ahead', f"ONTAP latest GA is {cur} in firmware_baselines.json, but no source lists a release above {truth}")
+        if cur and vgt(cur, truth) and not offline:
+            issue('ontap-latest-ahead', f"ONTAP latest GA is {cur} in firmware_baselines.json, but neither the docs catalog, endoflife.date nor a published What's new page lists a release above {truth}")
             if fix:
                 ont['previousGA'] = next((v for v in sorted(set(evidence), key=lambda x: vparse(x), reverse=True) if vgt(truth, v)), ont.get('previousGA'))
                 ont['latestGA'] = truth
@@ -125,13 +147,35 @@ def scan(fix=False, today=None, offline=False):
                 changed_base = True
                 fixed.append(f'ONTAP latest GA {cur} -> {truth}')
         elif cur and vgt(truth, cur):
-            issue('ontap-latest-behind', f"ONTAP latest GA is {cur} in firmware_baselines.json, the docs list {truth}")
+            issue('ontap-latest-behind', f"ONTAP latest GA is {cur} in firmware_baselines.json, NetApp's published release is {truth}")
             if fix:
+                ont['previousGA'] = cur
                 ont['latestGA'] = truth
+                url_new = 'https://docs.netapp.com/us-en/ontap-whatsnew/' if truth in released else 'https://docs.netapp.com/us-en/ontap/release-notes/whats-new-' + truth.replace('.', '') + '.html'
+                ont['releaseNotesUrl'] = url_new
+                ont.pop('gaDate', None)
                 changed_base = True
                 fixed.append(f'ONTAP latest GA {cur} -> {truth}')
         elif not cur:
             issue('ontap-latest-missing', 'ONTAP latest GA is not set')
+    if truth and fix:
+        vc = jload('version_catalog.json')
+        if isinstance(vc, dict) and isinstance(vc.get('ontap'), list) and truth not in vc['ontap'] and re.match(r'^9\.\d+\.\d+$', truth):
+            vc['ontap'] = sorted(set(vc['ontap'] + [truth]), key=lambda x: vparse(x), reverse=True)
+            with open(os.path.join(DATA, 'version_catalog.json'), 'w', encoding='utf-8') as fh:
+                json.dump(vc, fh, indent=2)
+            cat = vc
+            fixed.append(f'version catalog + {truth}')
+            try:   # a release that is new to the catalog gets its release notes and the tables derived from them straight away
+                import library_updater as _lu2, ontap_release_notes as _orn, derived_reference as _dr
+                def _fetch(u):
+                    r = _lu2.http_get(u)
+                    return (r[0], None) if r and r[0] else (None, (r[1] if r else 'error'))
+                res = _orn.harvest(DATA, vc['ontap'], _fetch, force=True)
+                _dr.build(DATA)
+                fixed.append(f"release notes read for {', '.join(res.get('added') or []) or 'no new release'}; derived tables rebuilt")
+            except Exception as e:
+                issue('release-notes', f'release notes for {truth} could not be read: {type(e).__name__}')
 
     # 2. latest P-release per line: never behind what is installed or named as a fix
     seen = list(fleet.get('installed') or [])
@@ -186,7 +230,7 @@ def scan(fix=False, today=None, offline=False):
 
     # 4. the ONTAP list in the reference library
     lo = lib.get('ontap') or []
-    miss = [v for v in sorted(set(cat.get('ontap') or []), key=lambda x: vparse(x)) if re.match(r'^9\.\d+\.\d+$', v) and vparse(v) and vparse(v)[0][1] >= 9 and v not in lo and lo and vgt(v, lo[-1])]
+    miss = [v for v in sorted(set((cat.get('ontap') or []) + ([truth] if truth else [])), key=lambda x: vparse(x)) if re.match(r'^9\.\d+\.\d+$', v) and vparse(v) and vparse(v)[0][1] >= 9 and v not in lo and lo and vgt(v, lo[-1])]
     if miss:
         issue('library-list-behind', f'the ONTAP list in reference_library.js ends at {lo[-1]}, the docs list {", ".join(miss)}')
         if fix and lib_txt:

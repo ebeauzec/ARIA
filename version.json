@@ -1,8 +1,8 @@
 {
-  "version": "5.6.541",
+  "version": "5.6.542",
   "major": 5,
   "minor": 6,
-  "patch": 541,
+  "patch": 542,
   "date": "2026-11-06",
-  "notes": "Currency scan, CVO targets"
+  "notes": "Reference data refresh, pack refresh on update"
 }
