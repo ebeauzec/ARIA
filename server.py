@@ -9111,6 +9111,9 @@ def _reference_overlay_js():
     live['imt'] = {k: v for k, v in imt.items() if not k.startswith('_') and isinstance(v, dict)}
     fw = load('firmware_baselines.json') or {}
     live['fwSwitches'] = {k: v for k, v in (fw.get('switches') or {}).items() if not str(k).startswith('_') and isinstance(v, dict)}
+    _fwl = str(((fw.get('ontap') or {}).get('latestGA')) or '')   # a release the docs scraper has not listed yet but the currency scan verified (tools/currency_scan.py)
+    if re.match(r'^9\.\d+\.\d+$', _fwl) and _fwl not in (live['versions'].get('ontap') or []):
+        live['versions']['ontap'] = list(live['versions'].get('ontap') or []) + [_fwl]
     notes = load('ontap_release_notes.json') or {}
     live['highlights'] = {k: v.get('summary') for k, v in (notes.get('releases') or {}).items() if isinstance(v, dict) and v.get('summary')}
     live['derived'] = load('derived_reference.json') or {}

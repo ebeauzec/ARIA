@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.542";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.543";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.543",
+    date: "2026-11-06",
+    title: "Reference data baked in, release list",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Reference data: the release list the program shows also includes the newest release the currency scan verified from NetApp's own pages, even before the documentation scraper lists it, and the shipped reference pack is rebuilt with it.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.542",
     date: "2026-11-06",

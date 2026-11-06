@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.543 (2026-11-06)
+
+### Fixed
+- Reference data: the release list the program shows also includes the newest release the currency scan verified from NetApp's own pages, even before the documentation scraper lists it, and the shipped reference pack is rebuilt with it.
+
 ## 5.6.542 (2026-11-06)
 
 ### Fixed
