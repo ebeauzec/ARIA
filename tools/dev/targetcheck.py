@@ -14,7 +14,7 @@ import devlib
 from playwright.sync_api import sync_playwright
 
 JS = """() => {
-  const res = { systems: 0, withPlan: 0, bad: 0, badSev: {}, kinds: {}, samples: [], headMismatch: 0, headSamples: [], crossLine: 0, crossLineBad: 0 };
+  const res = { systems: 0, withPlan: 0, bad: 0, badSev: {}, kinds: {}, samples: [], headMismatch: 0, oldLinePlan: 0, headSamples: [], crossLine: 0, crossLineBad: 0 };
   state.systems.forEach(s => {
     if (_platformFamily(s) !== 'ontap') return;
     const fam = 'ontap', cur = _dfVerParse(s.ontapVersion || s.osVersion); if (!cur) return;
@@ -22,6 +22,7 @@ JS = """() => {
     const u = s.upgrades || {}; const planTxt = u.targetVersion && u.targetVersion !== 'Up to Date' ? u.targetVersion : '';
     const T = planTxt ? _dfVerParse(planTxt) : null; if (!T) return; res.withPlan++;
     if (!_dfSameBranch(T, cur)) res.crossLine++;
+    if (cur.major === 9 && cur.n[1] <= 11 && T.major === 9 && T.n[1] <= 11) { res.oldLinePlan++; if (res.samples.length < 12) res.samples.push(['out-of-support line planned on itself', s.ontapVersion, planTxt]); }
     let bad = 0, firstBad = null;
     (s.risks || []).forEach(r => {
       if (r.ack) return;
@@ -56,7 +57,7 @@ try:
         b.close()
 finally:
     devlib.stop_server()
-print(json.dumps({k: res[k] for k in ('systems', 'withPlan', 'bad', 'badSev', 'kinds', 'crossLine', 'headMismatch')}))
+print(json.dumps({k: res[k] for k in ('systems', 'withPlan', 'bad', 'badSev', 'kinds', 'crossLine', 'headMismatch', 'oldLinePlan')}))
 for x in res['samples']:
     print(x)
-sys.exit(1 if res['bad'] or res['headMismatch'] else 0)
+sys.exit(1 if res['bad'] or res['headMismatch'] or res['oldLinePlan'] else 0)

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.539";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.540";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.540",
+    date: "2026-11-06",
+    title: "Upgrade targets on old lines",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Upgrade targets: a system on a release line that is long out of support (9.11.1 and older) is planned onto the lowest supported line that fixes its findings instead of a newer release of its own line; a system already on a hot-fix release is no longer offered the next plain P-release as an optional same-line update. The fleet check also reports an old line planned on itself.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.539",
     date: "2026-11-05",
@@ -25153,6 +25168,15 @@ function _sysFixTarget(sys, opts) {
     const cur = _dfVerParse(sys.ontapVersion || sys.osVersion), fb = cur && !_dfSameBranch(best.v, cur) ? _sysFixOnBranch(sys, best.v, opts) : null;
     if (fb && _dfVerCmp(fb, best.v) > 0) best = { v: fb, product: best.product };
   }
+  // A release line that is out of support (9.11.1 and older; 9.12.1 still has published fixes up to 9.12.1P20HF1) gets no further fixes: a target on it (9.5P18 for a system on 9.5P1) is no plan.
+  // The target is the lowest supported line that has a fix for the system's findings.
+  if (best && _platformFamily(sys) === 'ontap' && best.v.major === 9 && best.v.n[1] <= 11) {
+    for (let minor = 13; minor <= 19; minor++) {
+      const ref = { n: [9, minor, 1, 0], p: 0, hf: 0, rc: 0, major: 9, text: '9.' + minor + '.1' };
+      const fb = _sysFixOnBranch(sys, ref, opts);
+      if (fb) { best = { v: fb, product: best.product }; break; }
+    }
+  }
   if (_platformFamily(sys) === 'ontap' && !(opts.sev && !opts.sev.some(x => /^(high|critical)$/.test(x)))) {
     const cur = _dfVerParse(sys.ontapVersion || sys.osVersion), fl = cur && _advLineFloor(cur);
     if (fl && _dfVerCmp(fl.v, cur) > 0 && (!best || _dfVerCmp(fl.v, best.v) > 0)) { best = { v: fl.v, product: 'ONTAP' }; drivers = []; }
@@ -25440,7 +25464,8 @@ function _applyUpgradeLineTargets(systems) {
       if (!isNaN(eos) && eos < Date.now()) return;
       u.crossLine = true;
       const b = best.get(key(cur));
-      if (b && _dfVerCmp(b.v, cur) > 0) { u.targetVersion = b.v.text; u.benefits = `Newest ${key(cur)} release AutoTAM knows of (same line). Active IQ suggests ${u.aiqTarget}, a new release line: optional.`; }
+      // a system on a hot-fix release (9.17.1P11HF1) is not offered the next plain P-release: the advisories name the hot fix, not a P-release that may not carry it
+      if (b && _dfVerCmp(b.v, cur) > 0 && !(cur.hf && !b.v.hf)) { u.targetVersion = b.v.text; u.benefits = `Newest ${key(cur)} release AutoTAM knows of (same line). Active IQ suggests ${u.aiqTarget}, a new release line: optional.`; }
       else { u.targetVersion = 'Up to Date'; u.urgency = 'None'; u.benefits = `No newer ${key(cur)} release is known; the system is on the newest release of its line that AutoTAM knows of. Active IQ suggests ${u.aiqTarget}, a new release line: optional, and a project of its own.`; }
     }
     // A target on the system's own line is never below that line's minimum safe release (the first release with no known high or critical advisory open).

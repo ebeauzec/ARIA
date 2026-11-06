@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.540 (2026-11-06)
+
+### Fixed
+- Upgrade targets: a system on a release line that is long out of support (9.11.1 and older) is planned onto the lowest supported line that fixes its findings instead of a newer release of its own line; a system already on a hot-fix release is no longer offered the next plain P-release as an optional same-line update. The fleet check also reports an old line planned on itself.
+
 ## 5.6.539 (2026-11-05)
 
 ### Fixed
