@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.549 (2026-11-07)
+
+### Fixed
+- Systems are now looked up by serial number first, and a system name shared by two systems answers nothing instead of the wrong system (risk-to-system lookup, action steps in the prioritized risks report, per-system fix lines). The Plan button no longer falls back to searching by finding id. New test tests/test_no_cross_system_lookup.py keeps the unsafe patterns out.
+
 ## 5.6.548 (2026-11-07)
 
 ### Fixed

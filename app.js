@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.548";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.549";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.549",
+    date: "2026-11-07",
+    title: "Safe system lookups",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Systems are now looked up by serial number first, and a system name shared by two systems answers nothing instead of the wrong system (risk-to-system lookup, action steps in the prioritized risks report, per-system fix lines). The Plan button no longer falls back to searching by finding id. New test tests/test_no_cross_system_lookup.py keeps the unsafe patterns out.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.548",
     date: "2026-11-07",
@@ -19877,16 +19892,7 @@ function openRemediationModal(riskId, regIdx) {
   let ownerSys = null;
   window._rkLast = regIdx;
   if (regIdx != null && _rkReg[regIdx]) { risk = _rkReg[regIdx].r; ownerSys = _rkReg[regIdx].s || null; }
-  else for (const s of state.systems) {
-    if (s.risks) {
-      risk = s.risks.find(r => String(r.id) === String(riskId));
-      if (risk) {
-        ownerSys = s;
-        break;
-      }
-    }
-  }
-  if (!risk) return;
+  if (!risk) return;   // a risk id is shared by many systems (and customers): without the row's own risk there is nothing safe to open
   // Ensure remediationPlan exists
   if (!risk.remediationPlan) {
     risk.remediationPlan = {
@@ -25382,12 +25388,18 @@ function _sysHeadTarget(sys) {
   return ft;
 }
 let _rrSysIdx = null, _rrSysIdxFor = null;
+// System lookups by NAME are unsafe: names repeat across customers and within one. A lookup by serial number is exact; a lookup by name answers only when the name is unique in the list.
+function _sysIndex(list) {
+  const serial = new Map(), name = new Map();
+  (list || []).forEach(s => { if (!s) return; if (s.serialNumber) serial.set(String(s.serialNumber), s); const n = s.systemName; if (n) name.set(String(n), name.has(String(n)) && name.get(String(n)) !== s ? null : s); });
+  return { of: x => (x && x.serialNumber && serial.get(String(x.serialNumber))) || (x && x.systemName && name.get(String(x.systemName))) || null, byName: n => name.get(String(n)) || null };
+}
 function _rrSystemOf(r) {
   const own = _rrOwner.get(r); if (own) return own;
   if (!r || !(r.serialNumber || r.systemName) || typeof state === 'undefined' || !Array.isArray(state.systems)) return null;
   if (_rrSysIdxFor !== state.systems || !_rrSysIdx) {   // rebuilt only when the list of systems is replaced
     _rrSysIdx = { serial: new Map(), name: new Map() };
-    state.systems.forEach(s => { if (s.serialNumber) _rrSysIdx.serial.set(String(s.serialNumber), s); if (s.systemName) _rrSysIdx.name.set(String(s.systemName), s); });
+    state.systems.forEach(s => { if (s.serialNumber) _rrSysIdx.serial.set(String(s.serialNumber), s); if (s.systemName) _rrSysIdx.name.set(String(s.systemName), _rrSysIdx.name.has(String(s.systemName)) && _rrSysIdx.name.get(String(s.systemName)) !== s ? null : s); });
     _rrSysIdxFor = state.systems;
   }
   return _rrSysIdx.serial.get(String(r.serialNumber)) || _rrSysIdx.name.get(String(r.systemName)) || null;
@@ -31236,8 +31248,9 @@ function _filterAndDeduplicateRisks(risks, targetSystems) {
   // Step 2: determine the corrective fix for each risk
   // Build a system lookup for recommended versions
   const sysLookup = {};
+  const _sxi = _sysIndex(targetSystems);   // by serial number first; a name shared by two systems answers nothing rather than the wrong system
   (targetSystems || []).forEach(s => {
-    if (s.systemName) sysLookup[s.systemName] = s;
+    if (s.systemName) sysLookup[s.systemName] = _sxi.byName(s.systemName);
   });
 
   // Step 3: group by fix action
@@ -31245,7 +31258,7 @@ function _filterAndDeduplicateRisks(risks, targetSystems) {
 
   for (const r of filtered) {
     // Determine the fix: use the system's recommended upgrade version if available
-    const sys = sysLookup[r.systemName] || {};
+    const sys = _sxi.of(r) || sysLookup[r.systemName] || {};
     const targetVer = sys.recommendedVersion || (sys.upgrades || {}).targetVersion || '';
     // An OS/firmware upgrade only fixes software-borne findings. Hardware lifecycle
     // (end of availability/support), capacity, contract and configuration findings were being
@@ -45046,8 +45059,8 @@ function downloadPlanSection(index) {
     });
     const _rkList = [..._rkGroups.values()].sort((x, y) => _rkBySev(x.r, y.r) || (y.systems.length - x.systems.length));
     const _rkStep = s => String(s).replace(/^\s*\d+[.)]\s*/, '');   // the steps already carry their own numbers
-    const _sysByNameR = {}; targetSystems.forEach(s => { _sysByNameR[s.systemName] = s; });
-    const _rkAction = r => _rrGroupLines(allRisks.filter(x => x.description === r.description && x.category === r.category).map(x => ({ sys: _sysByNameR[x.systemName], r: x })));
+    const _sxiR = _sysIndex(targetSystems);
+    const _rkAction = r => _rrGroupLines(allRisks.filter(x => x.description === r.description && x.category === r.category).map(x => ({ sys: _sxiR.of(x), r: x })));
     text = `NETAPP PRIORITIZED TECHNICAL RISKS REPORT
 Scope: ${scopeTitle}
 
@@ -45071,7 +45084,7 @@ ${allRisks.length === 0 ? "✓ No technical risk signatures identified across th
 ${_rkAction(r).length ? '- RECOMMENDED ACTION: ' + _rrJoinActions(_rkAction(r), 'text') + '\n' : ''}- Root Cause: ${plan ? plan.cause : "Undetermined"}
 - Operations Impact: ${plan ? plan.impact : "Undetermined"}
 - GENERAL GUIDANCE (not specific to a system) -- remediation steps:
-${_rrSteps(_sysByNameR[g.systems[0]] || null, r, plan).map((s, i) => `   ${i + 1}. ${_rkStep(s)}`).join("\n")}
+${_rrSteps(_sxiR.byName(g.systems[0]) || null, r, plan).map((s, i) => `   ${i + 1}. ${_rkStep(s)}`).join("\n")}
 - GENERAL GUIDANCE -- trade-offs:
 ${plan ? plan.options.map(o => `   * ${o}`).join("\n") : "   * Contact NetApp Support."}`; }).join("\n\n")}`;
   } else if (index === 3) {
