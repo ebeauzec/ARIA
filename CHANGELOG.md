@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.548 (2026-11-07)
+
+### Fixed
+- Remediation plan: the Plan button opened the plan of the first system that carries the same finding id, which could be another system or another customer. It now opens the plan of the finding and system it was clicked on.
+
 ## 5.6.547 (2026-11-07)
 
 ### Added

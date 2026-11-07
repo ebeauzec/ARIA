@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.547";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.548";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.548",
+    date: "2026-11-07",
+    title: "Plan opens the right system",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Remediation plan: the Plan button opened the plan of the first system that carries the same finding id, which could be another system or another customer. It now opens the plan of the finding and system it was clicked on.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.547",
     date: "2026-11-07",
@@ -19571,6 +19586,7 @@ function _lazyBuildRiskGroup(groupId, drilldownEl) {
     <table style="width:100%;border-collapse:collapse;background:var(--bk-150);">`;
 
   sortedRisks.forEach(r => {
+    const _ri = _rkReg.push({ r, s: (typeof _rrOwner !== 'undefined' && _rrOwner.get(r)) || _rrSystemOf(r) }) - 1;   // the Plan button opens THIS risk of THIS system (a risk id alone is not unique across systems)
     html += `
       <tr class="tam-risk-detail-row" style="border-top:1px solid var(--wa-40);">
         <td style="padding:10px 14px 10px 24px;width:110px;vertical-align:top;">${sevBadgeHtml(r.severity)}</td>
@@ -19593,7 +19609,7 @@ function _lazyBuildRiskGroup(groupId, drilldownEl) {
         <td style="padding:10px 14px;vertical-align:top;white-space:nowrap;">
           <div style="display:flex;flex-direction:column;gap:6px;">
             <button class="action-btn" style="font-size:0.72rem;padding:5px 10px;"
-              onclick="openRemediationModal(${r.id})"
+              onclick="openRemediationModal(${r.id}, ${_ri})"
               data-tooltip="View detailed step-by-step remediation plan for this risk.">Plan</button>
             <a class="external-link" style="font-size:0.72rem;"
               href="${buildKBSearchURL(r.description, r.category)}" target="_blank"
@@ -19814,7 +19830,7 @@ async function _ackSubmit(riskId, withdraw) {
     const okSerials = (j.results || []).filter(r => !r.error && r.serials).flatMap(r => r.serials);
     if (okSerials.length) { _ackApplyLocal(riskId, okSerials, !withdraw, { by: 'AutoTAM', date: new Date().toISOString(), justification: just, comments, expiry: expiry || null }); }
     msg.style.color = j.ok ? 'var(--status-normal)' : 'var(--status-critical)'; msg.innerHTML = lines.map(_esc).join('<br>');
-    if (okSerials.length) setTimeout(() => { closeRiskAckDialog(); try { switchTab(state.currentTab); if (document.getElementById('remediationModal') && document.getElementById('remediationModal').style.display === 'flex') openRemediationModal(riskId); } catch (e) { /* redrawn on the next navigation */ } }, 1800);
+    if (okSerials.length) setTimeout(() => { closeRiskAckDialog(); try { switchTab(state.currentTab); if (document.getElementById('remediationModal') && document.getElementById('remediationModal').style.display === 'flex') openRemediationModal(riskId, window._rkLast); } catch (e) { /* redrawn on the next navigation */ } }, 1800);
     else go.disabled = false;
   } catch (e) { msg.style.color = 'var(--status-critical)'; msg.textContent = 'Not sent: ' + e.message; go.disabled = false; }
 }
@@ -19854,11 +19870,14 @@ function _ackFillModalRow(risk, sys) {
   el.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:12px;border-top:1px dashed var(--border-color);"><span style="font-size:0.68rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;">Active IQ acknowledgement</span>${risk.ack ? _ackBadgeHtml(risk.ack) + `<button class="action-btn secondary" style="font-size:0.72rem;padding:4px 10px;" ${_d} onclick="withdrawRiskAckInAIQ(this)">Withdraw…</button>` : `<button class="action-btn secondary" style="font-size:0.72rem;padding:4px 10px;" ${_d} onclick="acknowledgeRiskInAIQ(this)">Acknowledge…</button>`}<a href="#" onclick="showAckLog();return false;" style="font-size:0.72rem;">log</a></div>`;
 }
 
-function openRemediationModal(riskId) {
+const _rkReg = [];   // risks listed in the Risks table: [{ r, s }], so a Plan button resolves to its own risk and system
+function openRemediationModal(riskId, regIdx) {
 
   let risk = null;
   let ownerSys = null;
-  for (const s of state.systems) {
+  window._rkLast = regIdx;
+  if (regIdx != null && _rkReg[regIdx]) { risk = _rkReg[regIdx].r; ownerSys = _rkReg[regIdx].s || null; }
+  else for (const s of state.systems) {
     if (s.risks) {
       risk = s.risks.find(r => String(r.id) === String(riskId));
       if (risk) {
