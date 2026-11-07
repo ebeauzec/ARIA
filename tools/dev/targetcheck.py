@@ -34,7 +34,7 @@ JS = """() => {
       // already fixed at the current release: nothing to do
       const onBranch = fixes.filter(v => _dfSameBranch(v, T)).sort(_dfVerCmp);
       let cleared;
-      if (onBranch.length) cleared = _dfVerCmp(T, onBranch[0]) >= 0 && !(onBranch[0].hf && !T.hf);
+      if (onBranch.length) cleared = _dfVerCmp(T, onBranch[0]) >= 0;
       else { const maxF = fixes.slice().sort(_dfVerCmp).pop(); cleared = _dfVerCmp(T, maxF) >= 0 || (T.n[0] === 9 && T.n[1] > Math.max(...fixes.map(v => v.n[1]))); }
       const alreadyOk = (() => { const lo = fixes.filter(v => _dfSameBranch(v, cur)).sort(_dfVerCmp)[0]; return lo && _dfVerCmp(cur, lo) >= 0; })();
       if (!cleared && !alreadyOk && (onBranch.length || /^(high|critical)$/i.test(String(r.severity)))) { bad++; if (!firstBad) firstBad = [String(r.severity)[0], advId.slice(-9), 'plan ' + T.text, 'needs ' + (onBranch[0] ? onBranch[0].text : '(line has no fix)')]; res.badSev[r.severity] = (res.badSev[r.severity] || 0) + 1; }

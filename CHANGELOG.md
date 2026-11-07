@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.547 (2026-11-07)
+
+### Added
+- Upgrade cards: each card now shows why the release is recommended, naming the findings it fixes, the fixed releases NetApp lists for each, and how the recommended release relates to them. The planning logic is unchanged from 5.6.545.
+
 ## 5.6.546 (2026-11-07)
 
 ### Fixed

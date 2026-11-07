@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.546";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.547";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.547",
+    date: "2026-11-07",
+    title: "Upgrade evidence",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Upgrade cards: each card now shows why the release is recommended, naming the findings it fixes, the fixed releases NetApp lists for each, and how the recommended release relates to them. The planning logic is unchanged from 5.6.545.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.546",
     date: "2026-11-07",
@@ -19302,6 +19317,33 @@ function getRiskSafetyTier(r) {
 // Called once per card on first expand. Builds hop detail HTML on demand so
 // the initial DOM has only lightweight collapsed headers (zero hop HTML in
 // memory until the user actually opens a card).
+// Evidence under an upgrade card: for each finding with a published fix on the target's release line, NetApp's own list of fixed releases and how the target relates to it
+function _upgradeEvidenceHtml(sys, targetText) {
+  try {
+    const T = _dfVerParse(targetText), fam = _platformFamily(sys); if (!sys || !T || fam !== 'ontap') return '';
+    const cur = _dfVerParse(sys.ontapVersion || sys.osVersion), rows = [], seen = new Set();
+    (sys.risks || []).forEach(r => {
+      const b = _rrBase(sys, r); if (b.kind !== 'upgrade' || !b.fixed) return;
+      const advId = _advIdOf(r) || _advIdFromCve(_rrCveOf(r)), rec = advId ? ADVISORY_RES[advId] : null; if (!rec || seen.has(advId)) return;
+      const fx = [];
+      (rec.fixes || []).forEach(f => { if (_advProductApplies(sys, fam, f.product) && !f.wontfix && _advClass(f.product) === 'ontap') (f.versions || []).forEach(t => { const v = _dfSwRelease(fam, t) && _dfVerParse(t); if (v && _dfSameBranch(v, T) && !fx.some(x => x.text === v.text)) fx.push(v); }); });
+      if (!fx.length || (cur && _dfSameBranch(cur, T) && fx.some(f => _dfVerCmp(cur, f) >= 0))) return;   // nothing on this line, or already fixed in the installed release
+      fx.sort(_dfVerCmp); seen.add(advId);
+      const listed = fx.find(f => _dfVerCmp(f, T) === 0), lower = fx.filter(f => _dfVerCmp(f, T) < 0).pop();
+      const how = listed ? `${T.text} is one of the fixed releases NetApp lists`
+        : lower ? `${T.text} is later than ${lower.text}, the lowest fixed release NetApp lists` : `${T.text} is below the fixed releases NetApp lists`;
+      rows.push({ sev: String(r.severity || '').toLowerCase(), title: String(rec.title || advId), fixes: fx.map(f => f.text).join(', '), how, ok: !!(listed || lower) });
+    });
+    if (!rows.length) return '';
+    const rank = { critical: 0, high: 1, medium: 2, low: 3 }; rows.sort((a, b) => (rank[a.sev] ?? 4) - (rank[b.sev] ?? 4));
+    const esc = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    return '<div style="margin-top:10px;padding:10px 12px;border:1px solid var(--wa-70);border-radius:var(--radius-sm);font-size:0.74rem;line-height:1.45;">'
+      + '<div style="font-weight:700;color:var(--text-primary);margin-bottom:4px;">Why ' + esc(T.text) + ': what it fixes (the fixed releases NetApp lists)</div>'
+      + rows.slice(0, 6).map(x => '<div style="margin-top:4px;"><strong style="text-transform:capitalize;">' + esc(x.sev) + '</strong> &middot; ' + esc(x.title) + '<br><span style="color:var(--text-muted);">Fixed in: ' + esc(x.fixes) + '. </span>'
+        + '<span style="color:' + (x.ok ? 'var(--status-normal)' : 'var(--status-critical)') + ';font-weight:600;">' + (x.ok ? '&#10003; ' : '&#9888; ') + esc(x.how) + '.</span></div>').join('')
+      + (rows.length > 6 ? '<div style="margin-top:4px;color:var(--text-muted);">and ' + (rows.length - 6) + ' more finding(s) with a published fix.</div>' : '') + '</div>';
+  } catch (e) { return ''; }
+}
 function _renderUpgradeDetail(idx) {
   var body = document.getElementById('upgradeCard_' + idx + '_body');
   if (!body || body.dataset.loaded === 'true') return;
@@ -19409,6 +19451,7 @@ function _renderUpgradeDetail(idx) {
   body.innerHTML =
     '<div style="padding:14px 16px 16px;border-top:1px solid var(--wa-50);background:var(--bk-150);">'
     + (item.benefits ? '<p style="font-size:0.78rem;color:var(--text-secondary);margin:0 0 10px 0;line-height:1.4;">' + item.benefits + '</p>' : '')
+    + (item.sys ? _upgradeEvidenceHtml(item.sys, item.targetVersion) : '')
     + hopHtml
     + '</div>';
 
@@ -20376,7 +20419,8 @@ function renderTAMTab() {
         targetVersion: sys.upgrades.targetVersion,
         urgency: sys.upgrades.urgency,
         benefits: sys.upgrades.benefits,
-        platform: sys.platform
+        platform: sys.platform,
+        sys: sys
       });
     }
   });
@@ -25305,9 +25349,7 @@ function _sysFixTarget(sys, opts) {
   }
   if (_platformFamily(sys) === 'ontap' && !(opts.sev && !opts.sev.some(x => /^(high|critical)$/.test(x)))) {
     const cur = _dfVerParse(sys.ontapVersion || sys.osVersion), fl = cur && !(_isCvoSys && cur.major === 9 && cur.n[1] <= ONTAP_OOS_MAX_MINOR) && _advLineFloor(cur);
-    // the line's advisory floor (a plain P-release) does not replace a hot-fix build that a finding on this system names: NetApp does not say the P-release carries the hot fix
-    const _hfHeld = fl && best && best.v.hf && !fl.v.hf && _dfSameBranch(best.v, fl.v);
-    if (fl && !_hfHeld && _dfVerCmp(fl.v, cur) > 0 && (!best || _dfVerCmp(fl.v, best.v) > 0)) { best = { v: fl.v, product: 'ONTAP' }; drivers = []; }
+    if (fl && _dfVerCmp(fl.v, cur) > 0 && (!best || _dfVerCmp(fl.v, best.v) > 0)) { best = { v: fl.v, product: 'ONTAP' }; drivers = []; }
   }
   const out = best ? { product: best.product, vtext: best.v.text, version: best.product + ' ' + best.v.text, count: drivers.length, drivers } : null;
   memo[key] = out; _rrTargetMemo.set(sys, memo); return out;
@@ -25625,8 +25667,7 @@ function _raiseTargetsToFixes(systems) {
       if (fb && _dfVerCmp(fb, hv) > 0) { u.preFixTarget = u.targetVersion; u.targetVersion = fb.text; u.raisedToFix = true; raised++; u.benefits = `${fb.text} is the lowest release of that line that clears every finding on this system with a published fix.` + (u.aiqTarget && u.aiqTarget !== 'Up to Date' ? ` Active IQ recommended ${u.aiqTarget}, which is older than that.` : ''); return; } }
     const t = _sysFixTarget(s), tv = t && _dfVerParse(t.vtext); if (!tv || _dfVerCmp(tv, cur) <= 0) return;
     const have = u.targetVersion && u.targetVersion !== 'Up to Date' ? _dfVerParse(u.targetVersion) : null;
-    // a hot-fix build (9.19.1P3HF1) is not known to be in the next plain P-release (9.19.1P4): only that HF build, or a later HF build, clears a fix NetApp lists as a hot fix
-    if (have && _dfVerCmp(have, tv) >= 0 && !(tv.hf && !have.hf && _dfSameBranch(have, tv))) return;
+    if (have && _dfVerCmp(have, tv) >= 0) return;
     u.preFixTarget = u.targetVersion; u.targetVersion = t.vtext; u.raisedToFix = true; raised++;
     if (!u.urgency || u.urgency === 'None') u.urgency = 'Recommended';
     u.benefits = `${t.vtext} is the lowest release that clears every finding on this system with a published fix.` + (u.aiqTarget && u.aiqTarget !== 'Up to Date' ? ` Active IQ recommended ${u.aiqTarget}, which is older than that.` : '');

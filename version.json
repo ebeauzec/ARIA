@@ -1,8 +1,8 @@
 {
-  "version": "5.6.546",
+  "version": "5.6.547",
   "major": 5,
   "minor": 6,
-  "patch": 546,
+  "patch": 547,
   "date": "2026-11-07",
-  "notes": "Upgrade target fix"
+  "notes": "Upgrade card evidence"
 }
