@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.546 (2026-11-07)
+
+### Fixed
+- Upgrade plan: a finding whose fix is a hot-fix build (9.19.1P3HF1) is cleared only by that build or a later hot-fix build, never by the next plain P-release (9.19.1P4); the line minimum no longer replaces the hot fix as the target.
+
 ## 5.6.545 (2026-11-06)
 
 ### Fixed

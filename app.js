@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.545";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.546";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.546",
+    date: "2026-11-07",
+    title: "Hot-fix targets",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Upgrade plan: a finding whose fix is a hot-fix build (9.19.1P3HF1) is cleared only by that build or a later hot-fix build, never by the next plain P-release (9.19.1P4); the line minimum no longer replaces the hot fix as the target.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.545",
     date: "2026-11-06",
@@ -25290,7 +25305,9 @@ function _sysFixTarget(sys, opts) {
   }
   if (_platformFamily(sys) === 'ontap' && !(opts.sev && !opts.sev.some(x => /^(high|critical)$/.test(x)))) {
     const cur = _dfVerParse(sys.ontapVersion || sys.osVersion), fl = cur && !(_isCvoSys && cur.major === 9 && cur.n[1] <= ONTAP_OOS_MAX_MINOR) && _advLineFloor(cur);
-    if (fl && _dfVerCmp(fl.v, cur) > 0 && (!best || _dfVerCmp(fl.v, best.v) > 0)) { best = { v: fl.v, product: 'ONTAP' }; drivers = []; }
+    // the line's advisory floor (a plain P-release) does not replace a hot-fix build that a finding on this system names: NetApp does not say the P-release carries the hot fix
+    const _hfHeld = fl && best && best.v.hf && !fl.v.hf && _dfSameBranch(best.v, fl.v);
+    if (fl && !_hfHeld && _dfVerCmp(fl.v, cur) > 0 && (!best || _dfVerCmp(fl.v, best.v) > 0)) { best = { v: fl.v, product: 'ONTAP' }; drivers = []; }
   }
   const out = best ? { product: best.product, vtext: best.v.text, version: best.product + ' ' + best.v.text, count: drivers.length, drivers } : null;
   memo[key] = out; _rrTargetMemo.set(sys, memo); return out;
@@ -25608,7 +25625,8 @@ function _raiseTargetsToFixes(systems) {
       if (fb && _dfVerCmp(fb, hv) > 0) { u.preFixTarget = u.targetVersion; u.targetVersion = fb.text; u.raisedToFix = true; raised++; u.benefits = `${fb.text} is the lowest release of that line that clears every finding on this system with a published fix.` + (u.aiqTarget && u.aiqTarget !== 'Up to Date' ? ` Active IQ recommended ${u.aiqTarget}, which is older than that.` : ''); return; } }
     const t = _sysFixTarget(s), tv = t && _dfVerParse(t.vtext); if (!tv || _dfVerCmp(tv, cur) <= 0) return;
     const have = u.targetVersion && u.targetVersion !== 'Up to Date' ? _dfVerParse(u.targetVersion) : null;
-    if (have && _dfVerCmp(have, tv) >= 0) return;
+    // a hot-fix build (9.19.1P3HF1) is not known to be in the next plain P-release (9.19.1P4): only that HF build, or a later HF build, clears a fix NetApp lists as a hot fix
+    if (have && _dfVerCmp(have, tv) >= 0 && !(tv.hf && !have.hf && _dfSameBranch(have, tv))) return;
     u.preFixTarget = u.targetVersion; u.targetVersion = t.vtext; u.raisedToFix = true; raised++;
     if (!u.urgency || u.urgency === 'None') u.urgency = 'Recommended';
     u.benefits = `${t.vtext} is the lowest release that clears every finding on this system with a published fix.` + (u.aiqTarget && u.aiqTarget !== 'Up to Date' ? ` Active IQ recommended ${u.aiqTarget}, which is older than that.` : '');
