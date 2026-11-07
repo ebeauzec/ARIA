@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.550 (2026-11-07)
+
+### Fixed
+- Plan window: opening a plan for a finding on a system whose name is shared with another system raised an error. The plan now finds its own system exactly (the system that holds that finding) and the acknowledgement row is skipped rather than failing.
+
 ## 5.6.549 (2026-11-07)
 
 ### Fixed

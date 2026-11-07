@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.549";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.550";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.550",
+    date: "2026-11-07",
+    title: "Plan window error",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Plan window: opening a plan for a finding on a system whose name is shared with another system raised an error. The plan now finds its own system exactly (the system that holds that finding) and the acknowledgement row is skipped rather than failing.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.549",
     date: "2026-11-07",
@@ -19601,7 +19616,7 @@ function _lazyBuildRiskGroup(groupId, drilldownEl) {
     <table style="width:100%;border-collapse:collapse;background:var(--bk-150);">`;
 
   sortedRisks.forEach(r => {
-    const _ri = _rkReg.push({ r, s: (typeof _rrOwner !== 'undefined' && _rrOwner.get(r)) || _rrSystemOf(r) }) - 1;   // the Plan button opens THIS risk of THIS system (a risk id alone is not unique across systems)
+    const _ri = _rkReg.push({ r, s: _rkOwnerOf(r) }) - 1;   // the Plan button opens THIS risk of THIS system (a risk id alone is not unique across systems)
     html += `
       <tr class="tam-risk-detail-row" style="border-top:1px solid var(--wa-40);">
         <td style="padding:10px 14px 10px 24px;width:110px;vertical-align:top;">${sevBadgeHtml(r.severity)}</td>
@@ -19880,11 +19895,13 @@ async function _ackUndo(i) {
 }
 // the Technical Audit slide-out: the risk's acknowledgement state and the buttons
 function _ackFillModalRow(risk, sys) {
-  const el = document.getElementById('modalAckRow'); if (!el) return;
+  const el = document.getElementById('modalAckRow'); if (!el || !risk || !sys) { if (el) el.innerHTML = ''; return; }
   const _d = `data-rid="${_ae(risk.id)}" data-sn="${_ae(sys.serialNumber)}" data-title="${_ae(risk.description || risk.category || 'Risk')}"`;
   el.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:12px;border-top:1px dashed var(--border-color);"><span style="font-size:0.68rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;">Active IQ acknowledgement</span>${risk.ack ? _ackBadgeHtml(risk.ack) + `<button class="action-btn secondary" style="font-size:0.72rem;padding:4px 10px;" ${_d} onclick="withdrawRiskAckInAIQ(this)">Withdraw…</button>` : `<button class="action-btn secondary" style="font-size:0.72rem;padding:4px 10px;" ${_d} onclick="acknowledgeRiskInAIQ(this)">Acknowledge…</button>`}<a href="#" onclick="showAckLog();return false;" style="font-size:0.72rem;">log</a></div>`;
 }
 
+// the system a risk object belongs to: the recorded owner, else the system whose own list holds this very object (exact), else a unique serial/name match
+function _rkOwnerOf(r) { return (typeof _rrOwner !== 'undefined' && _rrOwner.get(r)) || (state.systems || []).find(s => (s.risks || []).includes(r)) || _rrSystemOf(r) || null; }
 const _rkReg = [];   // risks listed in the Risks table: [{ r, s }], so a Plan button resolves to its own risk and system
 function openRemediationModal(riskId, regIdx) {
 
