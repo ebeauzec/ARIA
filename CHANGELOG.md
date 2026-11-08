@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.554 (2026-11-08)
+
+### Fixed
+- Corrective actions in the documents: one upgrade action per target release (a finding with no published fix of its own joins the system upgrade instead of repeating it), a line-change action is one entry rather than one per installed release, stock advice (Apply the corrective action per NetApp advisory guidelines) now names the finding it belongs to, and a finding with no fixed release names the newest release AutoTAM knows instead of a release that contains the fix.
+- The bulletin index page is no longer shown as a reference.
+- A cluster on an out-of-support release line states that reason in the priority list.
+- Systems are found by serial number first in the document builders; a name two systems share answers nothing instead of the wrong system.
+
 ## 5.6.553 (2026-11-08)
 
 ### Fixed

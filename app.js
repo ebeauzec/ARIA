@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.553";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.554";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.554",
+    date: "2026-11-08",
+    title: "Actions repeat less, say more",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Corrective actions in the documents: one upgrade action per target release (a finding with no published fix of its own joins the system upgrade instead of repeating it), a line-change action is one entry rather than one per installed release, stock advice (Apply the corrective action per NetApp advisory guidelines) now names the finding it belongs to, and a finding with no fixed release names the newest release AutoTAM knows instead of a release that contains the fix.",
+          "The bulletin index page is no longer shown as a reference.",
+          "A cluster on an out-of-support release line states that reason in the priority list.",
+          "Systems are found by serial number first in the document builders; a name two systems share answers nothing instead of the wrong system.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.553",
     date: "2026-11-08",
@@ -24626,7 +24644,9 @@ function _dfWave1Reasons(cl) {
   const cnt = f => cl.filter(f).length, parts = [];
   const rc = cnt(c => c.rc), ltd = cnt(c => c.pastLimited), full = cnt(c => c.pastFull && !c.pastLimited), iom = cnt(c => c.iom6);
   const crit = cl.reduce((t, c) => t + (c.crit || 0), 0), critOn = cnt(c => c.crit > 0);
+  const oldL = cnt(c => c.oldLine);   // an out-of-support release line is urgent too, and has to be named or the reason list is empty
   if (rc) parts.push('pre-release ONTAP build' + at(rc));
+  if (oldL) parts.push('ONTAP release line out of support' + at(oldL));
   if (ltd) parts.push('past end of limited support' + at(ltd));
   if (full) parts.push('past end of full support' + at(full));
   if (crit) parts.push(n === 1 ? `${crit} critical finding${crit !== 1 ? 's' : ''}` : `${crit} critical finding${crit !== 1 ? 's' : ''} in total (${critOn === n ? `all ${n} clusters` : `${critOn} of ${n} clusters`})`);
@@ -25452,6 +25472,15 @@ function _sysHeadTarget(sys) {
 }
 let _rrSysIdx = null, _rrSysIdxFor = null;
 // System lookups by NAME are unsafe: names repeat across customers and within one. A lookup by serial number is exact; a lookup by name answers only when the name is unique in the list.
+// A system found by its name: names repeat across customers (and within one). A serial number, when the caller has one, decides; otherwise a name that more than one
+// unrelated system carries answers nothing rather than the wrong system.
+function _sysByName(list, name, serial) {
+  list = list || [];
+  if (serial) { const x = list.find(s => String(s.serialNumber) === String(serial)); if (x) return x; }
+  const m = list.filter(s => s.systemName === name);
+  if (m.length <= 1) return m[0];
+  return m.every(x => x.customerName === m[0].customerName && x.clusterName === m[0].clusterName) ? m[0] : undefined;
+}
 function _sysIndex(list) {
   const serial = new Map(), name = new Map();
   (list || []).forEach(s => { if (!s) return; if (s.serialNumber) serial.set(String(s.serialNumber), s); const n = s.systemName; if (n) name.set(String(n), name.has(String(n)) && name.get(String(n)) !== s ? null : s); });
@@ -25533,7 +25562,12 @@ function _riskResolution(sys, r) {
   } else if (r.fixAction === 'OS_UPGRADE' || (bug && !isSecurity)) {
     res.kind = 'upgrade';
     if (target) { res.minVersion = `${prod} ${target}`; parts.push(`Upgrade ${prod} to ${target}${cur ? ` (now ${cur.text})` : ''}, ${sys.upgrades && sys.upgrades.crossLine ? 'the newest release AutoTAM knows on the line this system runs (a P-release, not a new release line)' : "Active IQ's recommended release"}${bug ? `; check that it contains the fix for bug ${bug[2]}` : '; no fixed release is published for this finding'}`); }
-    else parts.push(`Upgrade ${prod} to a release that contains the fix${bug ? ' for bug ' + bug[2] : ''}`);
+    else {
+      // no target in the plan and no fixed release published: name the newest release AutoTAM knows for the platform instead of an empty "a release that contains the fix"
+      const _lat = String(getLatestSupportedVersion(sys.platform || sys.model || '') || '').replace(/^(ONTAP|SANtricity OS|StorageGRID)\s+/i, '').trim();
+      if (_lat && !bug) { res.minVersion = `${prod} ${_lat}`; parts.push(`Upgrade ${prod} to ${_lat}${cur ? ` (now ${cur.text})` : ''}, the newest release AutoTAM knows of; no fixed release is published for this finding`); }
+      else parts.push(`Upgrade ${prod} to a release that contains the fix${bug ? ' for bug ' + bug[2] : ''}`);
+    }
   }
   if (res.workaround && !parts.length && /^(upgrade|update|apply|install)\b/i.test(res.workaround)) { res.kind = 'upgrade'; parts.push(res.workaround.replace(/\.$/, '')); res.workaround = ''; }
   if (res.workaround) {
@@ -30006,6 +30040,7 @@ function _rvCtx(risk, sys) {
 }
 // A fix that NetApp publishes only for customers with a NetApp Support account is not copied or quoted: the plan points to NetApp's own page, taken at run time from the
 // link Active IQ gives with the finding (so no address of it is kept in AutoTAM's files), and tells the reader to log in with a NetApp Support account to read it.
+const _GENERIC_BULLETIN_ROOT_RX = /\/(Support|Customer)_Bulletins\/?$/i;   // the bulletin index page, not an article: no use as a reference
 const _GATED_FIX_RX = new RegExp('my' + 'support' + String.fromCharCode(92) + '.netapp' + String.fromCharCode(92) + '.com|Support_' + 'Bulletins|Customer_' + 'Bulletins|Internal_' + 'Bulletins', 'i');
 const _SIGNIN_FIX_LEAD = 'Official NetApp fix (log in with your NetApp Support account to read it): ';
 function _signInFixSteps(risk, nextNo) {
@@ -31362,8 +31397,13 @@ function _filterAndDeduplicateRisks(risks, targetSystems) {
     { const _rx = riskResolution(sys, r);
       if (_rx && _rx.cleared) { fixLabel = 'Check in Active IQ the findings the installed release already fixes: acknowledge them, or raise a support case if Active IQ keeps reporting them'; fixKey = 'verify:cleared'; }
       else if (_rx && _rx.summary && ['upgrade', 'firmware', 'workaround', 'config', 'hardware'].includes(_rx.kind)) {
-        const _t = _rx.kind === 'upgrade' && _rx.fixed && !_rx.otherLine ? _sysHeadTarget(sys) : null;
-        fixLabel = _t ? `Upgrade ${_t.product} to at least ${_t.vtext}` : _rx.summary.replace(/ \(now [^)]*\)/g, '').replace(/\. All findings on this system clear at .*$/, ''); fixKey = 'res:' + fixLabel; } }
+        const _t = _rx.kind === 'upgrade' && (_rx.fixed || _rx.systemTarget) && !_rx.otherLine ? _sysHeadTarget(sys) : null;   // a finding with no published fix of its own is solved by the same system upgrade: one action, not two
+        fixLabel = _t ? `Upgrade ${_t.product} to at least ${_t.vtext}` : _rx.summary.replace(/ \(now [^)]*\)/g, '').replace(/ from the installed [^;,]+(?=;)/, ' from the installed release').replace(/\. All findings on this system clear at .*$/, ''); fixKey = 'res:' + fixLabel; } }
+    // a stock sentence that says nothing about the issue ("Apply the corrective action per NetApp advisory guidelines") is not an action: it names the finding it belongs to, and findings with different wording stay separate
+    if (/^(apply (the )?corrective action|review on the system|read the associated|potential data loss)/i.test(String(fixLabel).trim()) && r.description) {
+      const _dd = String(r.description).replace(/\s+/g, ' ').trim().replace(/[.:;]+$/, '');
+      fixLabel = `${_dd.length > 150 ? _dd.slice(0, 147) + '...' : _dd}: ${String(fixLabel).trim()}`; fixKey += '|' + _dd.slice(0, 160);
+    }
     if (fixGroups.has(fixKey)) {
       const group = fixGroups.get(fixKey);
       group.findings.push({
@@ -31382,11 +31422,11 @@ function _filterAndDeduplicateRisks(risks, targetSystems) {
         group.severity = r.severity;
       }
       // Keep best advisory URL
-      if (!group.fixUrl && r.advisoryUrl) group.fixUrl = r.advisoryUrl;
+      if (r.advisoryUrl && !_GENERIC_BULLETIN_ROOT_RX.test(String(r.advisoryUrl)) && (!group.fixUrl || (_GATED_FIX_RX.test(String(group.fixUrl)) && !_GATED_FIX_RX.test(String(r.advisoryUrl))))) group.fixUrl = r.advisoryUrl;   // a public page beats a sign-in page
     } else {
       const group = {
         fix: fixLabel,
-        fixUrl: r.advisoryUrl || '',
+        fixUrl: _GENERIC_BULLETIN_ROOT_RX.test(String(r.advisoryUrl || '')) ? '' : (r.advisoryUrl || ''),
         severity: r.severity,
         systems: [r.systemName || ''],
         findings: [{
@@ -33735,7 +33775,7 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
     _csBySystem.get(c.systemName).push(c);
   });
   const casesText = [..._csBySystem.entries()].map(([systemName, cases]) => {
-    const sys = targetSystems.find(s => s.systemName === systemName) || {};
+    const sys = _sysByName(targetSystems, systemName) || {};
     const model = sys.platform || sys.model || '';
     return `- SYSTEM: ${systemName}${model ? ` (${model})` : ''}\n` + cases.map(c =>
       `  * Case ID: ${c.id} | Sev: ${c.severity} | Status: ${c.status || 'Open'} | Owner: ${c.nextActionBy || "Under Review"}\n    -> Title: ${c.title}`
@@ -33743,14 +33783,14 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
   }).join("\n\n");
 
   const contractsText = expiringContracts.map(e => {
-    const sys = targetSystems.find(s => s.systemName === e.systemName) || {};
+    const sys = _sysByName(targetSystems, e.systemName, e.serialNumber) || {};
     const model = sys.platform || sys.model || '';
     return `- System: ${e.systemName}${model ? ` (${model})` : ''} | S/N: ${e.serialNumber || 'N/A'} ${e.supportLevel && e.supportLevel !== 'N/A' ? '| Level: ' + e.supportLevel + ' ' : ''}| Expires: ${e.endDate ? new Date(e.endDate).toLocaleDateString('en-GB', {day:'numeric',month:'short',year:'numeric'}) : 'N/A'}${e.daysRemaining != null ? ` (${e.daysRemaining} days)` : ''}`;
   }).join("\n");
 
   const risksText = fixGroups.map((g, i) => {
     const sysNames = [...new Set(g.systems.filter(Boolean))].map(name => {
-      const sys = targetSystems.find(s => s.systemName === name) || {};
+      const sys = _sysByName(targetSystems, name) || {};
       return sys.platform ? `${name} (${sys.platform})` : name;
     });
     // This plan is meant to be committed/executed against, not skimmed -- a
@@ -33771,7 +33811,7 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
     })();
     if (g.count === 1) {
       const firstFinding = g.findings[0];
-      const sys = targetSystems.find(s => s.systemName === firstFinding.systemName) || {};
+      const sys = _sysByName(targetSystems, firstFinding.systemName, firstFinding.serialNumber) || {};
       const nameWithModel = sys.platform ? `${firstFinding.systemName} (${sys.platform})` : firstFinding.systemName;
       return `${i+1}. [${g.severity.toUpperCase()}] ${nameWithModel}: ${firstFinding.description}\n   -> Fix: ${g.fix}${stepsBlock}${refLine}`;
     }
@@ -34181,7 +34221,7 @@ function compileQBRPack(targetSystems, allRisks, allUpgrades, expiringContracts,
   const sortedRisks = _filterAndDeduplicateRisks(allRisks, targetSystems);
   const topActions = sortedRisks.map((g, i) => {
     const sysLabel = [...new Set(g.systems.filter(Boolean))].map(name => {
-      const sys = targetSystems.find(s => s.systemName === name);
+      const sys = _sysByName(targetSystems, name);
       return sys && sys.platform ? `${name} (${sys.platform})` : name;
     }).join(', ');
     const plan = (_dfCollapseFindings(g.findings).length <= 1 ? g.remediationPlan : null) || {};
@@ -34224,7 +34264,7 @@ function compileQBRPack(targetSystems, allRisks, allUpgrades, expiringContracts,
   const lapsedN = (expiringContracts._expired || []).length;
   const nearEos = targetSystems.filter(s => s.lifecycle && s.lifecycle.isNearEos).length;
   const contractLines = expiringContracts.map(e => {
-    const sys = targetSystems.find(s => s.systemName === e.systemName);
+    const sys = _sysByName(targetSystems, e.systemName, e.serialNumber);
     const modelStr = sys && sys.platform && sys.platform !== sys.systemName && !sys.systemName?.includes(sys.platform) ? ` (${sys.platform})` : '';
     // Renewal-risk trending: a system up for renewal whose risk posture has
     // been worsening is a weaker renewal conversation than one that's stable
@@ -34680,7 +34720,7 @@ function compileMSPServiceReport(targetSystems, allRisks, expiringContracts, all
   const casesLines = _openCasesOnly.length > 0
     ? _openCasesOnly.map(c =>
         (() => {
-          const sys = targetSystems.find(s => s.systemName === c.systemName);
+          const sys = _sysByName(targetSystems, c.systemName, c.serialNumber);
           const modelStr = sys && sys.platform && sys.platform !== sys.systemName && !sys.systemName?.includes(sys.platform) ? ` (${sys.platform})` : '';
           return `    • Case ${c.id} [${c.severity}] ${c.systemName}${modelStr}\n      Title: ${c.title}\n      Next Action: ${(c.nextActionBy || 'Under Review').replace(/\s+/g, ' ').trim()}`;
         })()
@@ -34714,7 +34754,7 @@ function compileMSPServiceReport(targetSystems, allRisks, expiringContracts, all
   const sortedRisks = _filterAndDeduplicateRisks(allRisks, targetSystems);
   const backlogLines = sortedRisks.map((g, i) => {
     const sysLabel = [...new Set(g.systems.filter(Boolean))].map(name => {
-      const sys = targetSystems.find(s => s.systemName === name);
+      const sys = _sysByName(targetSystems, name);
       return sys && sys.platform ? `${name} (${sys.platform})` : name;
     }).join(', ');
     const plan = (_dfCollapseFindings(g.findings).length <= 1 ? g.remediationPlan : null) || {};
@@ -35212,7 +35252,7 @@ function compileAccountHandoverBrief(targetSystems, allRisks, allUpgrades, expir
   const sortedRisks = _filterAndDeduplicateRisks(allRisks, targetSystems);
   const topIssues = sortedRisks.map((g, i) => {
     const sysLabel = g.systems.filter(Boolean).map(name => {
-      const sys = targetSystems.find(s => s.systemName === name);
+      const sys = _sysByName(targetSystems, name);
       return sys && sys.platform ? `${name} (${sys.platform})` : name;
     }).join(', ');
     return `  ${i + 1}. [${(g.severity || '').toUpperCase()}] ${_truncate(g.fix)}  (${g.count} finding${g.count > 1 ? 's' : ''} — ${sysLabel})`;
@@ -35230,7 +35270,7 @@ function compileAccountHandoverBrief(targetSystems, allRisks, allUpgrades, expir
     const cEnd = (s.contractEndDate || s.contractExpiry || '—').split('T')[0];
     const svc  = _serviceTierName(s.serviceLevel || s.serviceTier) || '—';
     const wEnd = (s.warrantyEndDate || '—').split('T')[0];
-      const sys = targetSystems.find(xs => xs.systemName === s.systemName);
+      const sys = _sysByName(targetSystems, s.systemName, s.serialNumber);
       const modelStr = sys && sys.platform && sys.platform !== sys.systemName && !sys.systemName?.includes(sys.platform) ? ` (${sys.platform})` : '';
       return `   ${s.systemName}${modelStr} (${s.serialNumber || 'N/A'}) - Contract End: ${cEnd} | Service: ${svc} | Warranty End: ${wEnd}`;  }).join('\n');
 
@@ -35239,7 +35279,7 @@ function compileAccountHandoverBrief(targetSystems, allRisks, allUpgrades, expir
   // the next, instead of three separate flat lists that each have to be
   // cross-referenced by system name) ──
   const _modelStr = (systemName) => {
-    const sys = targetSystems.find(s => s.systemName === systemName);
+    const sys = _sysByName(targetSystems, systemName);
     return sys && sys.platform && sys.platform !== sys.systemName && !sys.systemName?.includes(sys.platform) ? ` (${sys.platform})` : '';
   };
   const fieldActions = [];
@@ -37916,7 +37956,7 @@ ${imtFindings.map(f => '  ' + (f.severity === 'critical' ? '‼' : f.severity ==
 `;
     sortedRisks.forEach((g, idx) => {
       const sysNames = [...new Set(g.systems.filter(Boolean))].map(name => {
-        const sys = targetSystems.find(s => s.systemName === name);
+        const sys = _sysByName(targetSystems, name);
         return sys && sys.platform ? `${name} (${sys.platform})` : name;
       });
       const sysLabel = sysNames.join(', ');
@@ -37977,7 +38017,7 @@ These contracts have already expired: the systems have no active support entitle
 --------------------------------------------------------------------------------
 `;
     expiringContracts.forEach((e, i) => {
-      const sys = targetSystems.find(s => s.systemName === e.systemName);
+      const sys = _sysByName(targetSystems, e.systemName, e.serialNumber);
       const modelStr = sys && sys.platform && sys.platform !== sys.systemName && !sys.systemName?.includes(sys.platform) ? ` (${sys.platform})` : '';
       problemStatements += `${i + 1}. ${e.systemName}${modelStr} (${e.serialNumber || 'N/A'}) | ${e.supportLevel && e.supportLevel !== 'N/A' ? e.supportLevel + ' | ' : ''}Expires: ${(e.endDate || '').split('T')[0]}${e.daysRemaining != null ? ` (${e.daysRemaining}d)` : ''}\n`;    });
     problemStatements += '\n';
@@ -38034,7 +38074,7 @@ ${asupIssues.length > 0 ? 'AUTOSUPPORT ISSUES:\n' + asupIssues.map(a => `  • $
 ${(() => { const open = allSupportCases.filter(c => c._isActive); return open.length > 0 ? 'OPEN CASES:\n' + open.map(c => `  • Case ${c.id} [${c.severity}]${c.systemName ? ' ' + c.systemName + ':' : ''} ${String(c.title || '').replace(/\s+/g, ' ').replace(/\s*S\/N \[[^\]]*\]/g, '')}`).join('\n') : 'No open support cases.'; })()}
 
 ${exp90.length > 0 ? 'SUPPORT CONTRACTS EXPIRING WITHIN 90 DAYS:\n' + exp90.map(e => {
-    const sys = targetSystems.find(s => s.systemName === e.systemName);
+    const sys = _sysByName(targetSystems, e.systemName, e.serialNumber);
     const modelStr = sys && sys.platform && sys.platform !== sys.systemName && !sys.systemName?.includes(sys.platform) ? ` (${sys.platform})` : '';
     return `    ${e.systemName}${modelStr} - ${e.supportLevel && e.supportLevel !== 'N/A' ? e.supportLevel + ' - ' : ''}Expires: ${(e.endDate || '').split('T')[0]}${e.daysRemaining != null ? ` (${e.daysRemaining}d)` : ''}`;
   }).join('\n') : ''}
@@ -38372,7 +38412,7 @@ OPERATIONAL HEALTH BASELINE:
 --------------------------------------------------------------------------------
 `;
     allUpgrades.forEach(u => {
-      const sys = targetSystems.find(s => s.serialNumber === u.serialNumber) || targetSystems.find(s => s.systemName === u.systemName);
+      const sys = targetSystems.find(s => s.serialNumber === u.serialNumber) || _sysByName(targetSystems, u.systemName, u.serialNumber);
       const modelStr = sys && sys.platform && sys.platform !== sys.systemName && !sys.systemName?.includes(sys.platform) ? ` (${sys.platform})` : '';
       solutionProposals += `  ${u.systemName}${modelStr}: ${u.currentVersion || 'current'} -> ${u.targetVersion} (${u.urgency || 'Recommended'})\n`;
       solutionProposals += `    Benefit: ${u.benefits || 'Security patches, performance improvements, and new features.'}\n`;
@@ -38677,7 +38717,7 @@ OPPORTUNITY INTELLIGENCE:
 --------------------------------------------------------------------------------
 `;
     expiringContracts.forEach((e, i) => {
-      const sys = targetSystems.find(s => s.systemName === e.systemName);
+      const sys = _sysByName(targetSystems, e.systemName, e.serialNumber);
       const modelStr = sys && sys.platform && sys.platform !== sys.systemName && !sys.systemName?.includes(sys.platform) ? ` (${sys.platform})` : '';
       salesProposals += `  ${i+1}. ${e.systemName}${modelStr} (${e.serialNumber || 'N/A'})\n     ${e.supportLevel && e.supportLevel !== 'N/A' ? 'Service Level: ' + e.supportLevel + '  |  ' : ''}Expires: ${(e.endDate || '').split('T')[0]}${e.daysRemaining != null ? ` (${e.daysRemaining}d)` : ''}
 `;
@@ -45231,7 +45271,7 @@ ${_dfControlText('osroadmap', scopeTitle, targetSystems)}
 1. SUMMARY
 --------------------------------------------------------------------------------
 ${(() => { if (!allUpgrades.length) return 'Every system is on its target release.'; const cell = _cspCell;
-  const rows = allUpgrades.slice(0, 60).map(u => { const o = targetSystems.find(x => x.serialNumber === u.serialNumber) || targetSystems.find(x => x.systemName === u.systemName), cur = u.currentVersion || (o ? (o.santricityVersion || o.ontapVersion) : 'unknown'); let h = 1; try { h = (calculateUpgradePath(u.platform, cur, u.targetVersion) || []).length || 1; } catch (_e) { h = 1; }
+  const rows = allUpgrades.slice(0, 60).map(u => { const o = targetSystems.find(x => x.serialNumber === u.serialNumber) || _sysByName(targetSystems, u.systemName, u.serialNumber), cur = u.currentVersion || (o ? (o.santricityVersion || o.ontapVersion) : 'unknown'); let h = 1; try { h = (calculateUpgradePath(u.platform, cur, u.targetVersion) || []).length || 1; } catch (_e) { h = 1; }
     return `  ${cell(u.systemName)} | ${cell(u.platform)} | ${cell(cur)} | ${cell(u.targetVersion)} | ${cell(u.urgency || '')} | ${h}`; });
   return '  System | Platform | Current | Target | Urgency | Hops\n' + rows.join('\n') + (allUpgrades.length > 60 ? `\n  and ${allUpgrades.length - 60} more` : '') + '\n\n  Section 2 gives the steps, pre-upgrade checks and considerations for each hop.'; })()}
 
@@ -45240,7 +45280,7 @@ ${(() => { if (!allUpgrades.length) return 'Every system is on its target releas
 --------------------------------------------------------------------------------
 ${allUpgrades.length === 0 ? "✓ All systems are running target version baselines." :
   ((c) => c.length ? 'Caveats and documentation that apply to every upgrade below:\n' + c.join('\n') + '\n\n' : '')(_hopCommonLines(targetSystems, '  ')) + allUpgrades.map(u => {
-    const origSys = targetSystems.find(s => s.serialNumber === u.serialNumber) || targetSystems.find(s => s.systemName === u.systemName);
+    const origSys = targetSystems.find(s => s.serialNumber === u.serialNumber) || _sysByName(targetSystems, u.systemName, u.serialNumber);
     const currentVer = u.currentVersion || (origSys ? (origSys.santricityVersion ? origSys.santricityVersion : origSys.ontapVersion) : "unknown");
     const hops = calculateUpgradePath(u.platform, currentVer, u.targetVersion);
     
@@ -45266,7 +45306,7 @@ ${_hopOwn(hop).map(c => `     - ${c.replace(/<[^>]*>/g, "")}`).join("\n")}${_hop
     return `System: ${u.systemName} [Urgency: ${u.urgency}]
 - Current OS: ${currentVer}
 - Recommended OS Target Version: ${u.targetVersion}
-${(() => { const _s = targetSystems.find(x => x.serialNumber === u.serialNumber) || targetSystems.find(x => x.systemName === u.systemName), _t = _s && _sysFixTarget(_s); if (!_t) return ''; const _a = _dfVerParse(u.targetVersion), _b = _dfVerParse(_t.vtext); return `- Minimum release that clears every finding with a published fix: ${_t.version}${_a && _b ? (_dfVerCmp(_a, _b) >= 0 ? ' (met by the recommended target above)' : ' (HIGHER than the recommended target above: use this release or later)') : ''}\n`; })()}- Platform Model: ${u.platform}
+${(() => { const _s = targetSystems.find(x => x.serialNumber === u.serialNumber) || _sysByName(targetSystems, u.systemName, u.serialNumber), _t = _s && _sysFixTarget(_s); if (!_t) return ''; const _a = _dfVerParse(u.targetVersion), _b = _dfVerParse(_t.vtext); return `- Minimum release that clears every finding with a published fix: ${_t.version}${_a && _b ? (_dfVerCmp(_a, _b) >= 0 ? ' (met by the recommended target above)' : ' (HIGHER than the recommended target above: use this release or later)') : ''}\n`; })()}- Platform Model: ${u.platform}
 - Latest Supported OS Version: ${getLatestSupportedVersion(u.platform)}
 - Expected Upgrade Benefits: ${u.benefits}
 ${hopsText}`;
