@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.561";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.562";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.562",
+    date: "2026-11-08",
+    title: "reference review",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference review: new hardware-issue KB articles read and recorded",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.561",
     date: "2026-11-08",
@@ -37354,7 +37369,7 @@ const _DF_DOC_PURPOSE = {
   remediation: ['Customer storage and security teams', 'Each finding with its corrective action, grouped for change windows.'],
   security: ['Security and risk officers', 'Security posture: exposure, fixes, hardening and the order to apply them.'],
   sales: ['The account manager and customer procurement', 'Renewal, refresh and expansion opportunities that follow from the data.'],
-  sustainability: ['Sustainability and finance leads', 'Efficiency, power and carbon figures, and the optimisations that improve them.'],
+  sustainability: ['Sustainability and finance leads', 'Efficiency, power and carbon figures, and the optimizations that improve them.'],
   runbook: ['Change owners and operators', 'The commands and checks for each corrective action, system by system.'],
   health: ['Customer leadership and storage leads', 'Health, lifecycle and the recommended plan for the estate.'],
   value: ['Executives, as slides', 'The value delivered and the decisions ahead, one heading per slide.'],
@@ -47739,7 +47754,7 @@ const _DF_US_WORDS = [[/\b(licen)c(e[sd]?)\b/gi, '$1s$2'], [/\b(cent)re(s?)\b/gi
   [/\b(catalog)ue(s?)\b/gi, '$1$2'], [/\b(analy)s(e|ed|ing)\b/gi, (m, a, b) => a + (m[a.length] === 'S' ? 'Z' : 'z') + b], [/\bwhilst\b/gi, m => m[0] === 'W' ? 'While' : 'while'],
   [/\bamongst\b/gi, m => m[0] === 'A' ? 'Among' : 'among'],
   [/\b(optim|priorit|organ|summar|standard|minim|maxim|util|recogn|author|custom|normal|synchron|central|visual|categor|special|character|emphas|capital|final|real|general|mobil|virtual|initial|memor|apolog|local|digit|sanit)(is)(e|es|ed|ing|ation|ations|er|ers)\b/gi, (m, a, b, c) => a + (b === 'IS' ? 'IZ' : b[0] === 'I' ? 'Iz' : 'iz') + c]];
-const _DF_NAME_FIX = [[/\bOntap\b/g, 'ONTAP'], [/\bNetapp\b/g, 'NetApp'], [/\bbest Practices?\b/g, m => 'best ' + m.slice(5).toLowerCase()], [/\bLicense FIle\b/g, 'License File'],
+const _DF_NAME_FIX = [[/\b(the|a|an|of|to|and) \1\b/g, '$1'], [/\bOntap\b/g, 'ONTAP'], [/\bNetapp\b/g, 'NetApp'], [/\bbest Practices?\b/g, m => 'best ' + m.slice(5).toLowerCase()], [/\bLicense FIle\b/g, 'License File'],
   [/\bStorageGrid\b/g, 'StorageGRID'], [/\bSnapmirror\b(?! show)/g, 'SnapMirror'], [/\bMetrocluster\b/g, 'MetroCluster'], [/\bSantricity\b/g, 'SANtricity'], [/\bDQP [Pp]ackage [Dd]ownrev\b/g, 'Disk qualification package is out of date'], [/\bCONTAP-\d+\s+-\s+/g, ''], [/\blong CP\b/g, 'long consistency point']];
 function _dfFixCutBrackets(line) {
   if (line.indexOf('(') < 0 || (line.match(/\(/g) || []).length <= (line.match(/\)/g) || []).length) return line;

@@ -307,9 +307,9 @@ function deckBuild_ops(systems, scopeTitle) {
 
   const parts = [];
   parts.push(ups.length ? `${_dkN(ups.length, 'cluster')} should move to the recommended ONTAP release${pri ? ', ' + pri + ' as a priority' : ''}` : 'Every ONTAP cluster is on the recommended release');
-  if (oldN) parts.push(`${_dkN(oldN, 'cluster')} ${oldN === 1 ? 'runs' : 'run'} an ONTAP release line that is out of support`);
-  if (capSoon.length) parts.push(`${_dkN(capSoon.length, 'system')} ${capSoon.length === 1 ? 'runs' : 'run'} out of capacity within 180 days`);
-  if (refresh.length) parts.push(`${_dkN(refreshN, 'system')} ${refreshN === 1 ? 'reaches' : 'reach'} end of support within 36 months`);
+  if (oldN) parts.push(`${_dkN(oldN, 'cluster')} ${oldN === 1 ? 'is' : 'are'} on an unsupported ONTAP line`);
+  if (capSoon.length) parts.push(`${_dkN(capSoon.length, 'system')} ${capSoon.length === 1 ? 'fills' : 'fill'} within 180 days`);
+  if (refresh.length) parts.push(`${_dkN(refreshN, 'system')} ${refreshN === 1 ? 'reaches' : 'reach'} end of support in 36 months`);
   const tiles = [
     { label: 'ONTAP upgrades due', value: String(ups.length), sub: ups.length ? (pri ? `${pri} as a priority` : 'planned, none urgent') : 'all on the recommended release', tone: pri ? 'bad' : (ups.length ? 'warn' : 'good') },
     { label: 'Capacity within 180 days', value: String(capSoon.length), sub: capSoon.length ? `nearest: ${capSoon[0].name}, ${capSoon[0].days} days` : (runway.length ? 'next runway is beyond 180 days' : 'no system near its limit'), tone: capSoon.length ? (capSoon[0].days <= 60 ? 'bad' : 'warn') : 'good' },

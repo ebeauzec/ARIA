@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.562 (2026-11-08)
+
+### Added
+- Reference review: new hardware-issue KB articles read and recorded
+
 ## 5.6.561 (2026-11-08)
 
 ### Fixed
