@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.552";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.553";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.553",
+    date: "2026-11-08",
+    title: "Proper names",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Feature adoption lists use the proper names (Consistency Groups, File System Analytics, Deduplication, Quality of Service and so on) instead of Active IQ abbreviations.",
+          "The service tier and the latest AutoSupport message type show in words instead of Active IQ codes (for example Active IQ Advisor, ONTAP regular).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.552",
     date: "2026-11-08",
@@ -27745,7 +27761,7 @@ function compileSupportDataPack(sys, opts) {
 
   // 7. AutoSupport
   const asup = [row('AutoSupport', v(sys.asupStatus || aiq.status)), row('Transport', v(sys.asupTransport)), row('On demand', sys.asupOnDemand == null ? 'not reported' : (sys.asupOnDemand ? 'yes' : 'no')),
-    row('Latest message', sys.latestAsupDate ? `${dt(sys.latestAsupDate)}, ${v(sys.latestAsupType)}${sys.latestAsupSubject ? ', ' + sys.latestAsupSubject : ''}` : 'none received')];
+    row('Latest message', sys.latestAsupDate ? `${dt(sys.latestAsupDate)}, ${v(_asupTypeName(sys.latestAsupType))}${sys.latestAsupSubject ? ', ' + sys.latestAsupSubject : ''}` : 'none received')];
   if (aiq.failureReason) asup.push(row('Failure reason', aiq.failureReason));
   if ((sys.asupHistory || []).length) asup.push('', _dfTable(['Received', 'Type', 'Subject'], sys.asupHistory.slice(0, 5).map(a => [dt(a.receivedDate || a.generatedDate), v(a.type), String(a.subject || '').slice(0, 60)])).split('\n').map(l => '    ' + l).join('\n'));
   sec(7, 'AUTOSUPPORT', asup);
@@ -31650,11 +31666,22 @@ function _dfEnergyForecastText(systems) {
 }
 // Active IQ's feature-usage lists also carry transport and management-interface counters (tcp, restapi): they are not features a customer adopts, so they stay out of the adoption lists
 const _FEATURE_USAGE_NOISE = /^(tcp|udp|ip|http|https|ssh|ssl|tls|snmp|dns|ntp|ldap|restapi|rest|rest[ _-]?api|zapi|ontapi|api)$/i;
+// Active IQ's raw codes for the service tier and the AutoSupport message type, in words
+const _SERVICE_TIER_NAMES = { aiqbasic: 'Active IQ Basic', aiqadvisor: 'Active IQ Advisor', aiqexpert: 'Active IQ Expert', aiqpartnerselect: 'Active IQ Partner Select', aiqupgrade: 'Active IQ Upgrade', aiqnewwarr: 'Active IQ New Warranty',
+  defaultadvisor: 'Default Advisor', default: 'Default', standard: 'Standard', premium: 'Premium', warranty: 'Warranty' };
+const _serviceTierName = t => { const k = String(t || '').trim().toLowerCase(); return _SERVICE_TIER_NAMES[k] || String(t || ''); };
+const _ASUP_TYPE_NAMES = { 'dot-regular': 'ONTAP regular', 'dot-mgmtlog': 'ONTAP management log', 'dot-perf': 'ONTAP performance', 'dot-perf-archive': 'ONTAP performance archive', 'e-series': 'E-Series', storagegrid: 'StorageGRID', configadvisor: 'Config Advisor', sp: 'Service Processor' };
+const _asupTypeName = t => { const k = String(t || '').trim().toLowerCase(); return _ASUP_TYPE_NAMES[k] || String(t || ''); };
+// Active IQ's labels in its own abbreviations; the documents and the tab use the product's proper names
+const _FEATURE_USAGE_NAMES = { cg: 'Consistency Groups', fsa: 'File System Analytics', dedupe: 'Deduplication', inlinededupe: 'Inline Deduplication', compression: 'Compression', compaction: 'Data Compaction',
+  fabricpool: 'FabricPool', qos: 'Quality of Service (QoS)', fips: 'FIPS 140-2 Cryptography', lun_balancing: 'LUN Balancing', pnfs: 'Parallel NFS (pNFS)', fpolicy: 'FPolicy (File Policy)', flashcache: 'Flash Cache',
+  nve: 'NetApp Volume Encryption (NVE)', snapmirror: 'SnapMirror', snapmirror_async: 'SnapMirror Asynchronous', multiadmin: 'Multi-Admin Verification' };
+const _featureUsageName = n => { const k = String(n || '').trim().toLowerCase(); return _FEATURE_USAGE_NAMES[k] || String(n || '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()); };
 const _featureUsageList = l => (l || []).filter(f => f && f.name && !_FEATURE_USAGE_NOISE.test(String(f.name).trim()));
 function _dfFeatureUsageText(systems) {
   const cn = new Set((systems || []).map(s => s.customerName).filter(Boolean)), QI = q => ['Q1', 'Q2', 'Q3', 'Q4'].indexOf(q);
   const rows = (state.customers || []).filter(c => cn.has(c.name) && Array.isArray(c.quarterlyOntapFeatureUsageStats) && c.quarterlyOntapFeatureUsageStats.length)
-    .map(c => { const q = c.quarterlyOntapFeatureUsageStats.slice().sort((x, y) => (y.year * 4 + QI(y.quarter)) - (x.year * 4 + QI(x.quarter)))[0], top = l => _featureUsageList(l).slice(0, 4).map(f => f.name + ' (' + f.systemCount + ')').join(', ') || '—'; return [c.name, q.quarter + ' ' + q.year, q.totalSystemsCount, top(q.mostUsedFeatures), top(q.leastUsedFeatures)]; });
+    .map(c => { const q = c.quarterlyOntapFeatureUsageStats.slice().sort((x, y) => (y.year * 4 + QI(y.quarter)) - (x.year * 4 + QI(x.quarter)))[0], top = l => _featureUsageList(l).slice(0, 4).map(f => _featureUsageName(f.name) + ' (' + f.systemCount + ')').join(', ') || '—'; return [c.name, q.quarter + ' ' + q.year, q.totalSystemsCount, top(q.mostUsedFeatures), top(q.leastUsedFeatures)]; });
   if (!rows.length) return '';
   return `Active IQ's most and least used ONTAP features in the latest quarter it reports; the number in brackets is how many of the customer's systems use the feature. Features that are barely used are the adoption conversation.\n\n` + _dfTable(['Customer', 'Quarter', 'Systems', 'Most used', 'Least used'], rows);
 }
@@ -34663,7 +34690,7 @@ function compileMSPServiceReport(targetSystems, allRisks, expiringContracts, all
   // ── Contract tiers ──
   const tierMap = {};
   targetSystems.forEach(s => {
-    const tier = s.serviceLevel || s.serviceTier || 'Unknown';
+    const tier = _serviceTierName(s.serviceLevel || s.serviceTier) || 'Unknown';
     tierMap[tier] = (tierMap[tier] || 0) + 1;
   });
   const tierLines = Object.keys(tierMap).map(t => `    ${t}: ${tierMap[t]} system${tierMap[t] > 1 ? 's' : ''}`).join('\n') || '    No tier data available.';
@@ -34957,7 +34984,7 @@ function compileRiskRemediationBrief(targetSystems, allRisks, expiringContracts,
 
   const tierMap = {};
   targetSystems.forEach(s => {
-    const tier = s.serviceLevel || s.serviceTier || 'Unknown';
+    const tier = _serviceTierName(s.serviceLevel || s.serviceTier) || 'Unknown';
     tierMap[tier] = (tierMap[tier] || 0) + 1;
   });
   const tierLines = Object.keys(tierMap).map(t => `    ${t}: ${tierMap[t]} system${tierMap[t] > 1 ? 's' : ''}`).join('\n') || '    No tier data available.';
@@ -35201,7 +35228,7 @@ function compileAccountHandoverBrief(targetSystems, allRisks, allUpgrades, expir
 
   const contractDetailLines = targetSystems.map(s => {
     const cEnd = (s.contractEndDate || s.contractExpiry || '—').split('T')[0];
-    const svc  = s.serviceLevel || s.serviceTier || '—';
+    const svc  = _serviceTierName(s.serviceLevel || s.serviceTier) || '—';
     const wEnd = (s.warrantyEndDate || '—').split('T')[0];
       const sys = targetSystems.find(xs => xs.systemName === s.systemName);
       const modelStr = sys && sys.platform && sys.platform !== sys.systemName && !sys.systemName?.includes(sys.platform) ? ` (${sys.platform})` : '';
@@ -40408,7 +40435,7 @@ function _renderServiceHistorySection(systems) {
     const fu = (state.customers || []).filter(c => cn.has(c.name) && Array.isArray(c.quarterlyOntapFeatureUsageStats) && c.quarterlyOntapFeatureUsageStats.length)
       .map(c => ({ name: c.name, q: c.quarterlyOntapFeatureUsageStats.slice().sort((x, y) => (y.year * 4 + QI(y.quarter)) - (x.year * 4 + QI(x.quarter)))[0] }));
     if (fu.length) {
-      const top = l => _featureUsageList(l).slice(0, 4).map(f => esc(f.name) + ' (' + f.systemCount + ')').join(', ') || '—';
+      const top = l => _featureUsageList(l).slice(0, 4).map(f => esc(_featureUsageName(f.name)) + ' (' + f.systemCount + ')').join(', ') || '—';
       html += h4('ONTAP feature usage');
       html += note("Active IQ's most and least used ONTAP features in the latest quarter it reports; the number in brackets is how many of the customer's systems use the feature.");
       html += _shTable(['Customer', 'Quarter', 'Systems', 'Most used', 'Least used'], fu.map(f => [esc(f.name), f.q.quarter + ' ' + f.q.year, f.q.totalSystemsCount, top(f.q.mostUsedFeatures), top(f.q.leastUsedFeatures)]));

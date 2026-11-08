@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.553 (2026-11-08)
+
+### Fixed
+- Feature adoption lists use the proper names (Consistency Groups, File System Analytics, Deduplication, Quality of Service and so on) instead of Active IQ abbreviations.
+- The service tier and the latest AutoSupport message type show in words instead of Active IQ codes (for example Active IQ Advisor, ONTAP regular).
+
 ## 5.6.552 (2026-11-08)
 
 ### Fixed
