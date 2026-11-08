@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.551";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.552";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.552",
+    date: "2026-11-08",
+    title: "Feature lists",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Feature adoption lists (documents and the Customer Success tab): transport and interface counters that Active IQ includes in its most-used and least-used feature lists (tcp, restapi and similar) are left out, so the lists show only features a customer can adopt.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.551",
     date: "2026-11-08",
@@ -31633,10 +31648,13 @@ function _dfEnergyForecastText(systems) {
     _dfTable(['', 'Power (kW)', 'Heat (BTU/h)', 'Carbon (kg, as reported)'], [['Now (reported power)', (now / 1000).toFixed(1), '—', '—'], ['Forecast', (sumW / 1000).toFixed(1), Math.round(sumH).toLocaleString(), Math.round(sumC).toLocaleString()]]) +
     `\n  Highest forecast power\n` + _dfTable(['System', 'Power (W)', 'Heat (BTU/h)', 'Carbon (kg)'], fs.forecastRows.slice(0, 5).map(r => [r.system, r.powerW.toLocaleString(), r.heatBTU.toLocaleString(), r.carbonKg.toLocaleString()]));
 }
+// Active IQ's feature-usage lists also carry transport and management-interface counters (tcp, restapi): they are not features a customer adopts, so they stay out of the adoption lists
+const _FEATURE_USAGE_NOISE = /^(tcp|udp|ip|http|https|ssh|ssl|tls|snmp|dns|ntp|ldap|restapi|rest|rest[ _-]?api|zapi|ontapi|api)$/i;
+const _featureUsageList = l => (l || []).filter(f => f && f.name && !_FEATURE_USAGE_NOISE.test(String(f.name).trim()));
 function _dfFeatureUsageText(systems) {
   const cn = new Set((systems || []).map(s => s.customerName).filter(Boolean)), QI = q => ['Q1', 'Q2', 'Q3', 'Q4'].indexOf(q);
   const rows = (state.customers || []).filter(c => cn.has(c.name) && Array.isArray(c.quarterlyOntapFeatureUsageStats) && c.quarterlyOntapFeatureUsageStats.length)
-    .map(c => { const q = c.quarterlyOntapFeatureUsageStats.slice().sort((x, y) => (y.year * 4 + QI(y.quarter)) - (x.year * 4 + QI(x.quarter)))[0], top = l => (l || []).slice(0, 4).map(f => f.name + ' (' + f.systemCount + ')').join(', ') || '—'; return [c.name, q.quarter + ' ' + q.year, q.totalSystemsCount, top(q.mostUsedFeatures), top(q.leastUsedFeatures)]; });
+    .map(c => { const q = c.quarterlyOntapFeatureUsageStats.slice().sort((x, y) => (y.year * 4 + QI(y.quarter)) - (x.year * 4 + QI(x.quarter)))[0], top = l => _featureUsageList(l).slice(0, 4).map(f => f.name + ' (' + f.systemCount + ')').join(', ') || '—'; return [c.name, q.quarter + ' ' + q.year, q.totalSystemsCount, top(q.mostUsedFeatures), top(q.leastUsedFeatures)]; });
   if (!rows.length) return '';
   return `Active IQ's most and least used ONTAP features in the latest quarter it reports; the number in brackets is how many of the customer's systems use the feature. Features that are barely used are the adoption conversation.\n\n` + _dfTable(['Customer', 'Quarter', 'Systems', 'Most used', 'Least used'], rows);
 }
@@ -40390,7 +40408,7 @@ function _renderServiceHistorySection(systems) {
     const fu = (state.customers || []).filter(c => cn.has(c.name) && Array.isArray(c.quarterlyOntapFeatureUsageStats) && c.quarterlyOntapFeatureUsageStats.length)
       .map(c => ({ name: c.name, q: c.quarterlyOntapFeatureUsageStats.slice().sort((x, y) => (y.year * 4 + QI(y.quarter)) - (x.year * 4 + QI(x.quarter)))[0] }));
     if (fu.length) {
-      const top = l => (l || []).slice(0, 4).map(f => esc(f.name) + ' (' + f.systemCount + ')').join(', ') || '—';
+      const top = l => _featureUsageList(l).slice(0, 4).map(f => esc(f.name) + ' (' + f.systemCount + ')').join(', ') || '—';
       html += h4('ONTAP feature usage');
       html += note("Active IQ's most and least used ONTAP features in the latest quarter it reports; the number in brackets is how many of the customer's systems use the feature.");
       html += _shTable(['Customer', 'Quarter', 'Systems', 'Most used', 'Least used'], fu.map(f => [esc(f.name), f.q.quarter + ' ' + f.q.year, f.q.totalSystemsCount, top(f.q.mostUsedFeatures), top(f.q.leastUsedFeatures)]));

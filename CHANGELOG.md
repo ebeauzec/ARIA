@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.552 (2026-11-08)
+
+### Fixed
+- Feature adoption lists (documents and the Customer Success tab): transport and interface counters that Active IQ includes in its most-used and least-used feature lists (tcp, restapi and similar) are left out, so the lists show only features a customer can adopt.
+
 ## 5.6.551 (2026-11-08)
 
 ### Fixed
