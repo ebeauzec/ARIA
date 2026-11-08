@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.561 (2026-11-08)
+
+### Fixed
+- A harvest now saves the systems, clusters, risks and cases to the cache as soon as they are assembled, before the per-system passes, when the account has no cache yet; the dashboard no longer waits for the whole pull
+- A failed Active IQ sync (token rejected, no connection) no longer blocks the page: cached data is loaded and the header turns red (token) or orange (network) with the age of the cached data, so reports keep working while it is resolved
+
 ## 5.6.560 (2026-11-08)
 
 ### Fixed

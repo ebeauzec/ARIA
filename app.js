@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.560";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.561";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.561",
+    date: "2026-11-08",
+    title: "checkpoint save",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "A harvest now saves the systems, clusters, risks and cases to the cache as soon as they are assembled, before the per-system passes, when the account has no cache yet; the dashboard no longer waits for the whole pull",
+          "A failed Active IQ sync (token rejected, no connection) no longer blocks the page: cached data is loaded and the header turns red (token) or orange (network) with the age of the cached data, so reports keep working while it is resolved",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.560",
     date: "2026-11-08",
@@ -49735,6 +49751,7 @@ function updateStatusIndicators() {
       if (textLabel) textLabel.innerText = "No Credentials Configured";
     }
   });
+  try { _applyAiqConn(); } catch (e) { /* none */ }
 }
 
 function refreshUIState() {
@@ -49867,6 +49884,7 @@ async function loadProductionData(forceRefresh = false) {
 
     // ── Fetch harvest data, handling both 200 (cached) and 202 (background sync) ──
     // Extracted as an async IIFE so it always resolves to the final result object.
+    let _aiqSyncError = '';
     const result = await (async () => {
       const response = await fetch(`/api/harvest?t=${Date.now()}${forceParam}`, {
         cache: "no-store",
@@ -49910,8 +49928,8 @@ async function loadProductionData(forceRefresh = false) {
               if (textLabel) textLabel.innerText = `Syncing with Active IQ${dots} ${Math.floor(elapsed / 60)}m ${String(elapsed % 60).padStart(2, '0')}s${accTxt}${phTxt}`;
               if (!ss.isSyncing) {
                 clearInterval(timer);
-                if (ss.lastError) reject(new Error(`Sync error: ${ss.lastError}`));
-                else resolve(ss);
+                if (ss.lastError) _aiqSyncError = String(ss.lastError);   // not fatal: the cached data is still loaded below and the header shows the problem
+                resolve(ss);
               } else if ((ss.systemCount || 0) > 0 && !(state.systems && state.systems.length)) {   // only when the page has nothing to show yet; a forced refresh still waits for the end
                 // The harvest runs server-side, independent of this tab. An account is cached as soon as it finishes, so show what is there now
                 // and keep watching for the rest.
@@ -50188,6 +50206,8 @@ async function loadProductionData(forceRefresh = false) {
       ? `Synced: ${state.systems.length} systems, ${result.totalClusters || 0} clusters (the remaining accounts are still being pulled; this page refreshes itself when they are in)`
       : `Synced: ${state.systems.length} systems, ${result.totalClusters || 0} clusters${statusSuffix}`;
     if (indicator)  indicator.className = "indicator connected";
+    if (_aiqSyncError) state.aiqConn = { level: /401|token/i.test(_aiqSyncError) ? 'fail' : 'warn', msg: 'Active IQ sync failed (' + _aiqSyncError.slice(0, 120) + ').' };
+    _applyAiqConn();
     console.log(`[AIQ] Sync complete: ${state.systems.length} systems [${cacheStatus}]`);
     if (cacheInfo.hit && !forceRefresh) {
       console.log(`[AIQ] Serving from cache (last sync: ${cacheInfo.lastSync}). Background re-sync in progress.`);
@@ -50204,12 +50224,43 @@ async function loadProductionData(forceRefresh = false) {
     console.error("[AIQ] Harvest error:", err);
     if (textLabel) textLabel.innerText = "Sync Failed";
     if (indicator)  indicator.className = "indicator disconnected";
-    alert("Sync failed: " + err.message + "\n\nOpen Settings and run the connection check: it tests the token, the proxy, TLS and the clock, and says what to change.");
+    // with cached systems on the page the reports keep working: the header says what is wrong instead of a blocking dialog
+    if (!(state.systems && state.systems.length)) alert("Sync failed: " + err.message + "\n\nOpen Settings and run the connection check: it tests the token, the proxy, TLS and the clock, and says what to change.");
+    else state.aiqConn = { level: 'warn', msg: 'Active IQ sync failed (' + String(err.message || err).slice(0, 120) + ').' };
   }
 
   updateStatusIndicators();
   refreshUIState();
+  _refreshAiqConn();
 }
+
+// Active IQ connection notice. A failed harvest (token rejected, no connection) is shown in the header in red (the token) or orange (the network),
+// with the age of the cached data the reports are built from; nothing else is blocked.
+async function _refreshAiqConn() {
+  try {
+    const r = await fetch('/api/sync-status?t=' + Date.now(), { cache: 'no-store' });
+    const ss = r.ok ? await r.json() : null;
+    const fails = (ss && ss.connectivity) || [];
+    if (fails.length) {
+      const auth = fails.some(f => f.auth);
+      const ago = ss.lastSync ? ' Cached data from ' + new Date(ss.lastSync).toLocaleString() + '.' : '';
+      const why = String(fails[0].message || '').replace(/^.*Harvest failed:\s*/, '').slice(0, 110);
+      state.aiqConn = { level: auth ? 'fail' : 'warn', fromServer: true,
+        msg: (auth ? 'Active IQ rejected the token: renew it in Settings > Connection.' : 'Active IQ not reachable (' + why + ').') + ago };
+    } else if (state.aiqConn && state.aiqConn.fromServer) state.aiqConn = null;
+  } catch (e) { /* the server may be busy */ }
+  _applyAiqConn();
+}
+function _applyAiqConn() {
+  const c = state.aiqConn, lbl = document.getElementById('connectionStatusText');
+  if (!lbl) return;
+  if (!c || !(state.systems && state.systems.length)) { lbl.classList.remove('conn-fail', 'conn-warn'); return; }
+  document.querySelectorAll('.indicator').forEach(i => { i.className = 'indicator ' + (c.level === 'fail' ? 'disconnected' : 'warning'); });
+  lbl.classList.remove('conn-fail', 'conn-warn'); lbl.classList.add(c.level === 'fail' ? 'conn-fail' : 'conn-warn');
+  lbl.innerText = c.msg + ' ' + state.systems.length + ' systems loaded.';
+  lbl.title = c.msg;
+}
+setInterval(() => { try { _refreshAiqConn(); } catch (e) { /* none */ } }, 60000);
 
 // ─── Debounce utility ─────────────────────────────────────────────────────────
 // Returns a function that delays invoking fn until after `wait` ms have elapsed

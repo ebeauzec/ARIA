@@ -2113,3 +2113,8 @@ input[type="file"]::file-selector-button:hover { background: var(--wa-120); }
 .dark-unavailable { opacity: 0.38; filter: grayscale(1); pointer-events: none; position: relative; user-select: none; }
 .dark-unavailable[data-dark-why]::after { content: attr(data-dark-why); position: absolute; top: 6px; right: 8px; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.03em; padding: 1px 8px; border-radius: 9px; background: rgba(0,0,0,0.55); color: #cbd5e1; pointer-events: none; }
 .nav-item.dark-unavailable[data-dark-why]::after, .settings-tab.dark-unavailable[data-dark-why]::after { display: none; }
+
+/* Active IQ connection notice: the reports keep working from the cache, the header says what is wrong */
+.indicator.warning { background-color: var(--status-warning); box-shadow: 0 0 8px var(--status-warning); }
+#connectionStatusText.conn-fail { color: var(--status-critical); font-weight: 600; }
+#connectionStatusText.conn-warn { color: var(--status-warning); font-weight: 600; }

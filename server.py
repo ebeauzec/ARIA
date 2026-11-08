@@ -5266,6 +5266,41 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         if _fw_derived:
             print(f"  [HARVEST] Firmware derived from osVersions catalog for {_fw_derived}/{len(systems_out)} systems", flush=True)
 
+        # Checkpoint: an account with no cached harvest yet (first run, or the cache was lost) would otherwise show a blank dashboard until the whole
+        # harvest ends, and the per-aggregate pass below makes one call per system. The systems, clusters, risks and cases are complete here, so they are
+        # saved now; the final save at the end of the harvest replaces this row. An account that already has a cache keeps it until then.
+        try:
+            _cp_id = (account.get("id") if account else None) or "default"
+            _cp_label = ((account.get("label") or account.get("id")) if account else None) or "Default Account"
+            _cp_db = _init_db()
+            try:
+                _cp_prev, _ = _load_cached_account(_cp_db, _cp_id) if account else _load_cached(_cp_db)
+                if systems_out and not (_cp_prev and (_cp_prev.get("systems") or [])):
+                    _cp = {
+                        "status": "success", "provisional": True, "phaseSeconds": list(_phases),
+                        "systems": systems_out, "clusters": all_clusters, "risks": all_risks, "cases": all_cases,
+                        "riskInstances": len(all_risk_instances), "customers": customers, "watchlists": [],
+                        "totalSystems": len(systems_out), "totalClusters": len(all_clusters), "totalRisks": len(all_risks),
+                        "totalCases": len(all_cases), "totalRiskInstances": len(all_risk_instances), "summary": summary,
+                        "tamRecommendations": tam_recommendations, "tamSites": tam_sites, "tamSustainability": tam_sustainability,
+                        "tamOfficialHealthScore": tam_official_health_score, "tamCaseSummary": tam_case_summary,
+                        "tamRisksCount": tam_risks_count, "tamWorkloadSummary": tam_workload_summary, "tamSgForecast": tam_sg_forecast,
+                        "tamCustomerHealthScores": [], "tamCustomerRecommendations": [],
+                        "tamSuccessPlans": tam_success_plans, "tamOsVersions": tam_os_versions, "tamRenewals": tam_renewals,
+                        "otherProductSystems": other_product_systems, "acknowledgedRisksNowExploited": acknowledged_risks_now_exploited,
+                        "firmwareBaselines": _ext_baselines, "accountId": _cp_id, "accountLabel": _cp_label,
+                    }
+                    for _f in ("systems", "clusters", "risks", "cases", "tamSites", "tamRenewals", "otherProductSystems"):
+                        for _it in (_cp.get(_f) or []):
+                            if isinstance(_it, dict):
+                                _it.setdefault("accountId", _cp_id); _it.setdefault("accountLabel", _cp_label)
+                    _save_harvest_account(_cp_db, _cp_id, _cp_label, _cp, int((time.time() - start_time) * 1000))
+                    print(f"  [HARVEST] Checkpoint saved: {len(systems_out)} systems are visible while the remaining passes run", flush=True)
+            finally:
+                _cp_db.close()
+        except Exception as _cp_err:
+            print(f"  [HARVEST] Checkpoint not saved: {_cp_err}", flush=True)
+
         # ── Per-aggregate efficiency/FabricPool detail ─────────────────────
         # Confirmed live via GraphQL introspection (2026-09-17) that the
         # `aggregates(systemSerialNumber: ...)` query returns real, populated
@@ -10702,6 +10737,13 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         try:
             meta = _get_sync_meta(db)
             meta["progress"] = dict(_harvest_progress) if _is_syncing else {}
+            try:   # accounts whose last harvest failed (token rejected, no connection): the page shows a red/orange notice and keeps working from the cache
+                _cfg_ids = {a["id"] for a in _get_accounts()}
+                meta["connectivity"] = [{"accountId": r[0], "at": r[1], "message": r[2], "auth": ("401" in r[2] or "refresh token" in r[2].lower())}
+                                        for r in db.execute("SELECT account_id, created_at, message FROM harvest_warnings WHERE message LIKE ?", (f"%{_FAIL_PREFIX}%",)).fetchall()
+                                        if r[0] in _cfg_ids or r[0] == "default"]
+            except Exception:
+                meta["connectivity"] = []
             try:
                 all_cached = _load_all_accounts_meta(db)
                 configured_ids = {a["id"] for a in _get_accounts()} | {"default"}

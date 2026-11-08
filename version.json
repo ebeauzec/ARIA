@@ -1,8 +1,8 @@
 {
-  "version": "5.6.560",
+  "version": "5.6.561",
   "major": 5,
   "minor": 6,
-  "patch": 560,
+  "patch": 561,
   "date": "2026-11-08",
-  "notes": "cache kept when an account is re-saved"
+  "notes": "Early cache save"
 }
