@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.551 (2026-11-08)
+
+### Fixed
+- Harvest: the capacity split and the energy forecast are separate passes. Active IQ fails a whole watchlist when one system has no energy forecast, which also dropped the capacity split; now the capacity split is kept, and the forecast pass is skipped after three empty watchlists in a row instead of repeating the same error for every watchlist.
+
 ## 5.6.550 (2026-11-07)
 
 ### Fixed

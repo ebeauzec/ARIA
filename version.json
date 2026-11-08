@@ -1,8 +1,8 @@
 {
-  "version": "5.6.550",
+  "version": "5.6.551",
   "major": 5,
   "minor": 6,
-  "patch": 550,
-  "date": "2026-11-07",
-  "notes": "Plan window fix"
+  "patch": 551,
+  "date": "2026-11-08",
+  "notes": "Harvest pass split"
 }

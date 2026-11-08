@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.550";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.551";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.551",
+    date: "2026-11-08",
+    title: "Harvest energy pass",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Harvest: the capacity split and the energy forecast are separate passes. Active IQ fails a whole watchlist when one system has no energy forecast, which also dropped the capacity split; now the capacity split is kept, and the forecast pass is skipped after three empty watchlists in a row instead of repeating the same error for every watchlist.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.550",
     date: "2026-11-07",

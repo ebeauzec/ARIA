@@ -3049,7 +3049,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     print(f"  [HARVEST] Unfiltered {_QUERY_NAMES[attempt]} query succeeded: {len(all_systems)} systems", flush=True)
                     break
 
-        def _fetch_rows_all_scopes(fields, product_types=None):
+        def _fetch_rows_all_scopes(fields, product_types=None, give_up_after=None):
             """Rows for `fields` across every scope that works for this account. Configured watchlists first; if none are
             configured, try unfiltered, and on a privilege block (or zero rows) fall back to the auto-discovered watchlists --
             the same fallback the main systems query uses. Without this the extras merges silently returned nothing for
@@ -3064,8 +3064,14 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     seen.add(k)
                     rows.append(r)
             if watchlist_ids:
+                _empty = 0
                 for wl in list(watchlist_ids):
-                    _take(_fetch_systems_for_scope(fields, wl, product_types)[0])
+                    _got = _fetch_systems_for_scope(fields, wl, product_types)[0]
+                    _take(_got)
+                    _empty = 0 if _got else _empty + 1
+                    if give_up_after and not rows and _empty >= give_up_after:   # an optional pass that fails everywhere (Active IQ error on a field) is dropped, not repeated for every watchlist
+                        print(f"  [HARVEST] Optional field set returned nothing for {_empty} watchlists in a row -- skipped for this harvest", flush=True)
+                        break
                 return rows
             batch, blocked = _fetch_systems_for_scope(fields, None, product_types)
             _take(batch)
@@ -3203,13 +3209,26 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 _cap = _rr.get("capacity") or {}
                 if _cap.get("physical") or _cap.get("logical"):
                     _s["capacitySplit"] = {"physical": _cap.get("physical") or {}, "logical": _cap.get("logical") or {}}
-                _fc = ((_rr.get("energyConsumptionMetrics") or {}).get("forecastedEnergyConsumptions")) or []
+                _ce_n += 1
+            print(f"  [HARVEST] Capacity split merged for {_ce_n} systems", flush=True)
+        except Exception as _e:
+            print(f"  [HARVEST] WARNING: capacity split fetch failed: {_e}", flush=True)
+        # The energy forecast is its own pass: Active IQ fails a whole watchlist's list when one system has no forecast (EnergyConsumptionMetrics.forecastedEnergyConsumptions
+        # is non-nullable on its side), and that must not cost the capacity split above. It is optional and gives up after three empty watchlists in a row.
+        try:
+            _ef_n = 0
+            _ef_by_serial = {}
+            for _r in _fetch_rows_all_scopes(_frag("ENERGY_FORECAST_FIELDS"), give_up_after=3):
+                _ef_by_serial[_r.get("serialNumber")] = _r
+            for _s in all_systems:
+                _rr = _ef_by_serial.get(_s.get("serialNumber"))
+                _fc = ((_rr or {}).get("energyConsumptionMetrics") or {}).get("forecastedEnergyConsumptions") or []
                 if _fc:
                     _s["energyForecast"] = sorted([f for f in _fc if isinstance(f, dict)], key=lambda f: f.get("forecastDate") or "")
-                _ce_n += 1
-            print(f"  [HARVEST] Capacity split / energy forecast merged for {_ce_n} systems", flush=True)
+                    _ef_n += 1
+            print(f"  [HARVEST] Energy forecast merged for {_ef_n} systems", flush=True)
         except Exception as _e:
-            print(f"  [HARVEST] WARNING: capacity split / energy forecast fetch failed: {_e}", flush=True)
+            print(f"  [HARVEST] WARNING: energy forecast fetch failed: {_e}", flush=True)
 
         # ── Monthly history per system (uptime, ARP coverage, risks found/resolved, carbon, auto-resolved cases) ──
         try:
