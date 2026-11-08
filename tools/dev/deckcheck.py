@@ -37,11 +37,11 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch()
         ctx = b.new_context(viewport={'width': 1400, 'height': 1000})
-        ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s');localStorage.setItem('aiq_mock_mode','true')}catch(e){}" % devlib.version())
+        ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s')%s}catch(e){}" % (devlib.version(), '' if os.environ.get('WORDCHECK_REAL') else ";localStorage.setItem('aiq_mock_mode','true')"))
         pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto(devlib.URL)
-        pg.wait_for_function('window.state && state.systems && state.systems.length > 5', timeout=120000); pg.wait_for_timeout(15000)
+        pg.wait_for_function('window.state && state.systems && state.systems.length > 5', timeout=420000); pg.wait_for_timeout(15000)
         pg.evaluate("(()=>{const m=document.getElementById('whatsNewModal'); if(m) m.remove();})()")
         if os.environ.get('WORDCHECK_MIXED'):   # Active IQ systems plus the directly read ones of the same customer (the product never merges them on its own)
             pg.wait_for_function('window.DirectFleet && DirectFleet.loaded && DirectFleet.systems.length', timeout=60000)
@@ -51,6 +51,7 @@ try:
             pg.evaluate("(()=>{Object.defineProperty(DirectFleet,'dark',{get:()=>true});DirectAdapter.lastSig='';DirectAdapter.merge();})()")
         r = pg.evaluate(docscan.SETUP, cust); print(r)
         pg.evaluate("n => { window.__custName = n; }", r['name'])
+        if os.environ.get('WORDCHECK_REAL'): pg.evaluate("n => { state.activeFilterType = 'CUSTOMER'; state.activeFilterValue = n; }", r['name'])
         if not os.environ.get('WORDCHECK_DIRECT'): print(pg.evaluate(SEED))
         bad = 0
         for kind in ('summary', 'exec', 'ops', 'security', 'capacity', 'progress'):

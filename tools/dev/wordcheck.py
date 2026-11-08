@@ -32,13 +32,14 @@ try:
         pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto(devlib.URL)
-        pg.wait_for_function('window.state && state.systems && state.systems.length > 5', timeout=120000); pg.wait_for_timeout(15000)
+        pg.wait_for_function('window.state && state.systems && state.systems.length > 5', timeout=420000); pg.wait_for_timeout(15000)
         pg.evaluate("(()=>{const m=document.getElementById('whatsNewModal'); if(m) m.remove();})()")
         if os.environ.get('WORDCHECK_DIRECT'):   # direct-only mode: Active IQ's systems are replaced by the directly read ones (dark site mode)
             pg.wait_for_function('window.DirectFleet && DirectFleet.loaded && DirectFleet.systems.length', timeout=60000)
             pg.evaluate("(()=>{Object.defineProperty(DirectFleet,'dark',{get:()=>true});DirectAdapter.lastSig='';DirectAdapter.merge();})()")
         r = pg.evaluate(docscan.SETUP, cust); print(r)
         pg.evaluate("n => { window.__custName = n; }", r['name'])
+        if os.environ.get('WORDCHECK_REAL'): pg.evaluate("n => { state.activeFilterType = 'CUSTOMER'; state.activeFilterValue = n; }", r['name'])   # the deliverables follow the account filter, not the planner scope
         if not os.environ.get('WORDCHECK_DIRECT'):
             print(pg.evaluate(SEED))
         pg.evaluate("() => { try { generateActionPlan(); } catch (e) { window.__genErr = String(e); } }")

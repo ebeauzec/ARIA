@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.558 (2026-11-08)
+
+### Fixed
+- Documents: a placeholder such as <svm> or <ip-address> in a command step is kept in the Word reports instead of being dropped
+- Support case titles are tidied (spacing, arrows) and the help hint in procedure notes reads in full
+- Wording: bug numbers and shorthand such as CP and DQP are written out; a heading no longer says Real Active IQ Data
+- Decks: findings that differ only by a qualifier are one row; findings slides use the same wording
+
 ## 5.6.557 (2026-11-08)
 
 ### Added

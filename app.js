@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.557";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.558";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.558",
+    date: "2026-11-08",
+    title: "document wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Documents: a placeholder such as <svm> or <ip-address> in a command step is kept in the Word reports instead of being dropped",
+          "Support case titles are tidied (spacing, arrows) and the help hint in procedure notes reads in full",
+          "Wording: bug numbers and shorthand such as CP and DQP are written out; a heading no longer says Real Active IQ Data",
+          "Decks: findings that differ only by a qualifier are one row; findings slides use the same wording",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.557",
     date: "2026-11-08",
@@ -29677,7 +29695,8 @@ function enrichSystemTelemetry(s) {
     // Helper: API often returns ' ' (space) for empty fields — treat as empty
     const t = v => (v || "").trim();
     // symptom is the primary descriptive field; description is often just "Core for the Case-XXXX"
-    const caseTitle = t(c.symptom) || t(c.title) || t(c.caseTitle) || t(c.description) || t(c.subject) || "Support case";
+    const _tidyCase = x => String(x || "").replace(/\u{1F87A}|→/gu, "to").replace(/\(\s+/g, "(").replace(/\s+([,;)])/g, "$1").replace(/\s{2,}/g, " ").trim();
+    const caseTitle = _tidyCase(t(c.symptom) || t(c.title) || t(c.caseTitle) || t(c.description) || t(c.subject)) || "Support case";
     const caseDesc = t(c.description) || t(c.symptom) || "";
     const reporter = t((c.reporterContact || {}).name);
     const sysHost = t((c.system || {}).hostName);
@@ -30179,7 +30198,7 @@ function _dataPlaybook(risk, sys) {
     const steps = (body.steps || []).map(x => _dpFill(x, vars));
     if (!e.noVerify) steps.push(`${steps.length + 1}. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day).`);
     const vr = e._verified, vdate = vr && vr.at ? String(vr.at).slice(0, 10) : '', vok = !!(vr && vr.ok && vr.counts && !vr.counts.unchecked);
-    const note = e.note || (vok ? (fam === 'ontap' ? `Every command in these steps was checked against NetApp's ONTAP command reference on ${vdate} (the command and each option exist); the options available depend on the release, so confirm them with the command's help (<command> ?) for ${c.ver || 'this release'}, and run changes under change control.`
+    const note = e.note || (vok ? (fam === 'ontap' ? `Every command in these steps was checked against NetApp's ONTAP command reference on ${vdate} (the command and each option exist); the options available depend on the release, so confirm them with the command's built-in help (type the command followed by a question mark) for ${c.ver || 'this release'}, and run changes under change control.`
       : `Every menu path in these steps was checked against the NetApp pages listed below on ${vdate}; menus differ between versions, so confirm them for ${c.ver || 'the version in use'}, and run changes under change control.`) : fam === 'ontap' ? `Syntax is from the ONTAP 9 command reference; confirm option names for ${c.ver || 'this release'} with the command's help (<command> ?) before running, and run changes under change control.`
       : `Menu paths and commands follow NetApp's documentation for ${fam === 'eseries' ? 'SANtricity' : 'StorageGRID'}${c.ver ? ' ' + c.ver : ''}; confirm them against the documentation for the version in use, and run changes under change control.`);
     steps.push(note);
@@ -33819,8 +33838,8 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
     }
     hops.forEach((h, idx) => {
       hopDetails += `\n     * Hop ${idx + 1}: ${h.from} -> ${h.to}`;
-      if (h.steps && h.steps.length > 0) hopDetails += `\n       Steps:` + h.steps.map(s => `\n         - ${s.replace(/<[^>]*>/g, "")}`).join("");
-      if (_hopOwn(h).length > 0) hopDetails += `\n       Caveats:` + _hopOwn(h).map(c => `\n         - ${c.replace(/<[^>]*>/g, "")}`).join("");
+      if (h.steps && h.steps.length > 0) hopDetails += `\n       Steps:` + h.steps.map(s => `\n         - ${s.replace(/<\/?(?:a|b|i|u|em|strong|span|code|pre|div|p|br|li|ul|ol|table|thead|tbody|tr|td|th|h[1-6]|sup|sub|small|font|img)(?:\s[^>]*)?\/?>/gi, "")}`).join("");
+      if (_hopOwn(h).length > 0) hopDetails += `\n       Caveats:` + _hopOwn(h).map(c => `\n         - ${c.replace(/<\/?(?:a|b|i|u|em|strong|span|code|pre|div|p|br|li|ul|ol|table|thead|tbody|tr|td|th|h[1-6]|sup|sub|small|font|img)(?:\s[^>]*)?\/?>/gi, "")}`).join("");
       if (_hopDocShown(h)) hopDetails += `\n       Ref: ${h.docLink}`;
     });
     return `- Upgrade ${u.systemName} (${u.platform || u.model || ''}) from ${u.currentVersion || "current"} to ${u.targetVersion} (${u.urgency})\n     -> Benefit: ${u.benefits || 'Security patches, performance improvements, and new features.'}${hopDetails}`;
@@ -35053,7 +35072,7 @@ function compileRiskRemediationBrief(targetSystems, allRisks, expiringContracts,
   const _aggRatios = _aggReporting.map(s => s.aggregateDetail.avgEfficiencyRatioWithoutSnapshot).filter(v => v != null);
   const _aggAvgRatio = _aggRatios.length > 0 ? (_aggRatios.reduce((a,b)=>a+b,0) / _aggRatios.length).toFixed(2) : null;
   const aggEfficiencySection = _aggReporting.length > 0 ? `
-  STORAGE EFFICIENCY OPPORTUNITIES (Per-Aggregate, Real Active IQ Data)
+  STORAGE EFFICIENCY OPPORTUNITIES (Per Aggregate)
   ─────────────────────────────────────────────────────────────────────────────
     Systems with Aggregate Detail:   ${_aggReporting.length}/${total}
     Systems w/ Dedup/Compression Disabled on ≥1 Aggregate: ${_aggSisDisabledSys.length}
@@ -35492,7 +35511,7 @@ ${recentActivityText}
 --------------------------------------------------------------------------------
 7a. ACTIVE IQ HEALTH SCORE (per system)
 --------------------------------------------------------------------------------
-${(() => { const hs = _dfSystemHealthScores(targetSystems); if (!hs) return '  No system in scope currently reports a real Active IQ Health Score.'; return `  ${hs.coverage}/${hs.total} systems report a real, NetApp-calculated Active IQ Health Score. Fleet average: ${hs.avg}/100.
+${(() => { const hs = _dfSystemHealthScores(targetSystems); if (!hs) return '  No system in scope currently reports a Active IQ Health Score.'; return `  ${hs.coverage}/${hs.total} systems report a real, NetApp-calculated Active IQ Health Score. Fleet average: ${hs.avg}/100.
   Lowest-scoring systems:
 ${_dfSystemHealthScoreWorstTable(hs)}`; })()}
 
@@ -38044,7 +38063,7 @@ ${_dfGroupSameItems(nc.rows, it => `[${it.severity.toUpperCase()}/${it.category}
 `; })()}
 
 ${(() => { const hs = _dfSystemHealthScores(targetSystems); if (!hs) return ''; return `ACTIVE IQ PER-SYSTEM HEALTH SCORES
-  ${hs.coverage}/${hs.total} systems in scope report a real Active IQ Health Score (the same NetApp-calculated 0-100 score shown at the account level elsewhere in this document, here broken out per system so the lowest-scoring systems are visible by name). Fleet average: ${hs.avg}/100.
+  ${hs.coverage}/${hs.total} systems in scope report an Active IQ Health Score (the same NetApp-calculated 0-100 score shown at the account level elsewhere in this document, here broken out per system so the lowest-scoring systems are visible by name). Fleet average: ${hs.avg}/100.
 ${_dfSystemHealthScoreWorstTable(hs)}
 `; })()}
 
@@ -38392,10 +38411,10 @@ ${_platformFamily(sys) !== 'ontap' ? _nonOntapVerifyLines(sys).map(l => '  ' + l
         hops.forEach((h, hIdx) => {
           changeTickets += `    Hop ${hIdx + 1}: ${h.from} -> ${h.to}  |  ${h.docLink}\n`;
           if (h.steps && h.steps.length > 0) {
-            h.steps.forEach(s => { changeTickets += `      • ${s.replace(/<[^>]*>/g, '')}\n`; });
+            h.steps.forEach(s => { changeTickets += `      • ${s.replace(/<\/?(?:a|b|i|u|em|strong|span|code|pre|div|p|br|li|ul|ol|table|thead|tbody|tr|td|th|h[1-6]|sup|sub|small|font|img)(?:\s[^>]*)?\/?>/gi, '')}\n`; });
           }
           if (_hopOwn(h).length > 0) {
-            changeTickets += `      Caveats:\n` + _hopOwn(h).map(c => `        - ${c.replace(/<[^>]*>/g, '')}\n`).join('');
+            changeTickets += `      Caveats:\n` + _hopOwn(h).map(c => `        - ${c.replace(/<\/?(?:a|b|i|u|em|strong|span|code|pre|div|p|br|li|ul|ol|table|thead|tbody|tr|td|th|h[1-6]|sup|sub|small|font|img)(?:\s[^>]*)?\/?>/gi, '')}\n`).join('');
           }
         });
       } else if (hops.length === 1) {
@@ -38403,7 +38422,7 @@ ${_platformFamily(sys) !== 'ontap' ? _nonOntapVerifyLines(sys).map(l => '  ' + l
         changeTickets += `  Ref: ${h.docLink}\n`;
         if (h.steps && h.steps.length > 0) {
           changeTickets += `  Steps:\n`;
-          h.steps.forEach(s => { changeTickets += `    • ${s.replace(/<[^>]*>/g, '')}\n`; });
+          h.steps.forEach(s => { changeTickets += `    • ${s.replace(/<\/?(?:a|b|i|u|em|strong|span|code|pre|div|p|br|li|ul|ol|table|thead|tbody|tr|td|th|h[1-6]|sup|sub|small|font|img)(?:\s[^>]*)?\/?>/gi, '')}\n`; });
         }
       }
       changeTickets += '\n';
@@ -38722,7 +38741,7 @@ ${_platformFamily(sys) === 'eseries' ? 'SANtricity' : _platformFamily(sys) === '
         hops.forEach((h, hIdx) => {
           implementationPlans += `  Hop ${hIdx + 1}: ${h.from} -> ${h.to}\n`;
           if (h.steps && h.steps.length > 0) {
-            h.steps.forEach(s => { implementationPlans += `    ${s.replace(/<[^>]*>/g, '')}\n`; });
+            h.steps.forEach(s => { implementationPlans += `    ${s.replace(/<\/?(?:a|b|i|u|em|strong|span|code|pre|div|p|br|li|ul|ol|table|thead|tbody|tr|td|th|h[1-6]|sup|sub|small|font|img)(?:\s[^>]*)?\/?>/gi, '')}\n`; });
           }
           if (h.recommendations && h.recommendations.length > 0) {
             implementationPlans += `    Recommendations:\n` + h.recommendations.map(r => `      - ${r.replace(/<[^>]*>/g,'')}\n`).join('');
@@ -38735,7 +38754,7 @@ ${_platformFamily(sys) === 'eseries' ? 'SANtricity' : _platformFamily(sys) === '
       } else if (hops.length === 1) {
         const h = hops[0];
         if (h.steps && h.steps.length > 0) {
-          h.steps.forEach(s => { implementationPlans += `  ${s.replace(/<[^>]*>/g, '')}\n`; });
+          h.steps.forEach(s => { implementationPlans += `  ${s.replace(/<\/?(?:a|b|i|u|em|strong|span|code|pre|div|p|br|li|ul|ol|table|thead|tbody|tr|td|th|h[1-6]|sup|sub|small|font|img)(?:\s[^>]*)?\/?>/gi, '')}\n`; });
         }
         if (_hopOwn(h).length > 0) {
           implementationPlans += `  Caveats:\n` + _hopOwn(h).map(c => `    - ${c.replace(/<[^>]*>/g,'')}\n`).join('');
@@ -44594,7 +44613,7 @@ function _ensurePlanWordButton(sec) {
 // written ONCE with every affected system listed, and the per-system view is a compact table. Nothing is dropped or truncated.
 function _wdCell(c) { return String(c == null || c === '' ? '\u2014' : c).replace(/\|/g, '/').replace(/\s*[\r\n]+\s*/g, ' ').trim(); }
 function _wdClean(s) {
-  return String(s == null ? '' : s).replace(/<a\s[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/?a>/gi, (m, u, t) => (t.trim() || 'link') + ' (' + u.replace(/\s+/g, '') + ')').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  return String(s == null ? '' : s).replace(/<a\s[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/?a>/gi, (m, u, t) => (t.trim() || 'link') + ' (' + u.replace(/\s+/g, '') + ')').replace(/<\/?(?:a|b|i|u|em|strong|span|code|pre|div|p|br|li|ul|ol|table|thead|tbody|tr|td|th|h[1-6]|sup|sub|small|font|img)(?:\s[^>]*)?\/?>/gi, '').replace(/\s+/g, ' ').trim();   // only HTML tags go: a placeholder such as <svm> or <ip-address> in a command stays
 }
 function _wdTable(head, rows) { return rows.length ? `| ${head.join(' | ')} |\n|${head.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(_wdCell).join(' | ')} |`).join('\n') + '\n\n' : ''; }
 function _wdCust(scopeTitle) { return String(scopeTitle || '').replace(/_/g, ' ').replace(/^(Customer|Watchlist|Group|Custom Group|System):\s*/, '') || 'Portfolio'; }
@@ -45413,11 +45432,11 @@ ${allUpgrades.length === 0 ? "✓ All systems are running target version baselin
         hopsText += `\n   Hop ${idx + 1}: ${hop.from} -> ${hop.to}
    -------------------------------------------------
    * Steps:
-${hop.steps.map(s => `     - ${s.replace(/<[^>]*>/g, "")}`).join("\n")}
+${hop.steps.map(s => `     - ${s.replace(/<\/?(?:a|b|i|u|em|strong|span|code|pre|div|p|br|li|ul|ol|table|thead|tbody|tr|td|th|h[1-6]|sup|sub|small|font|img)(?:\s[^>]*)?\/?>/gi, "")}`).join("\n")}
    * Pre-upgrade Recommendations:
 ${hop.recommendations.map(r => `     - ${r.replace(/<[^>]*>/g, "")}`).join("\n")}
    * Important Considerations:
-${_hopOwn(hop).map(c => `     - ${c.replace(/<[^>]*>/g, "")}`).join("\n")}${_hopDocShown(hop) ? `
+${_hopOwn(hop).map(c => `     - ${c.replace(/<\/?(?:a|b|i|u|em|strong|span|code|pre|div|p|br|li|ul|ol|table|thead|tbody|tr|td|th|h[1-6]|sup|sub|small|font|img)(?:\s[^>]*)?\/?>/gi, "")}`).join("\n")}${_hopDocShown(hop) ? `
    * Documentation Link: ${hop.docLink}` : ''}
 `;
       });
@@ -47666,7 +47685,7 @@ const _DF_US_WORDS = [[/\b(licen)c(e[sd]?)\b/gi, '$1s$2'], [/\b(cent)re(s?)\b/gi
   [/\bamongst\b/gi, m => m[0] === 'A' ? 'Among' : 'among'],
   [/\b(optim|priorit|organ|summar|standard|minim|maxim|util|recogn|author|custom|normal|synchron|central|visual|categor|special|character|emphas|capital|final|real|general|mobil|virtual|initial|memor|apolog|local|digit|sanit)(is)(e|es|ed|ing|ation|ations|er|ers)\b/gi, (m, a, b, c) => a + (b === 'IS' ? 'IZ' : b[0] === 'I' ? 'Iz' : 'iz') + c]];
 const _DF_NAME_FIX = [[/\bOntap\b/g, 'ONTAP'], [/\bNetapp\b/g, 'NetApp'], [/\bbest Practices?\b/g, m => 'best ' + m.slice(5).toLowerCase()], [/\bLicense FIle\b/g, 'License File'],
-  [/\bStorageGrid\b/g, 'StorageGRID'], [/\bSnapmirror\b(?! show)/g, 'SnapMirror'], [/\bMetrocluster\b/g, 'MetroCluster'], [/\bSantricity\b/g, 'SANtricity']];
+  [/\bStorageGrid\b/g, 'StorageGRID'], [/\bSnapmirror\b(?! show)/g, 'SnapMirror'], [/\bMetrocluster\b/g, 'MetroCluster'], [/\bSantricity\b/g, 'SANtricity'], [/\bDQP [Pp]ackage [Dd]ownrev\b/g, 'Disk qualification package is out of date'], [/\bCONTAP-\d+\s+-\s+/g, ''], [/\blong CP\b/g, 'long consistency point']];
 function _dfFixCutBrackets(line) {
   if (line.indexOf('(') < 0 || (line.match(/\(/g) || []).length <= (line.match(/\)/g) || []).length) return line;
   return line.replace(/\s*\((?![^()]*\))[^()|]*?\u2026?(?=(?:\s{2,}[A-Z][A-Z\/ -]*)?\s*(?:\||$))/, '');

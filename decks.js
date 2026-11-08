@@ -19,6 +19,14 @@ function _dkTxt(s) {   // the same wording rules as the documents: nothing that 
   try { if (typeof _dfCompliance === 'function') s = _dfCompliance(s); if (typeof _dfDetool === 'function') s = _dfDetool(s); } catch (e) {}
   return s;
 }
+// A bug number is not a finding title, and engineers' shorthand is spelled out.
+const _dkTidyDesc = d => String(d || '').replace(/^\s*[A-Za-z]+-\d+\s*[-:\u2013]\s*/, '').replace(/\bDQP package downrev\b/gi, 'Disk qualification package is out of date').replace(/\bDQP\b/g, 'disk qualification package').replace(/\bdownrev\b/gi, 'out of date').replace(/\bCP\b/g, 'consistency point').replace(/\s+/g, ' ').trim();
+// Two findings where one only adds a qualifier to the other are one row: the longer is folded into the shorter (same severity).
+function _dkFold(list, text, sev, merge) {
+  const out = list.slice().sort((x, y) => text(x).length - text(y).length);
+  out.forEach(e => { const host = out.find(h => h !== e && !h._gone && sev(h) === sev(e) && text(h).length >= 40 && text(e).length > text(h).length && text(e).toLowerCase().startsWith(text(h).toLowerCase().replace(/[.\u2026]+$/, ''))); if (host) { merge(host, e); e._gone = true; } });
+  return list.filter(e => !e._gone);
+}
 const _dkSentence = (s, n) => { s = _dkTxt(s); const m = s.match(/^(.{20,}?[.;])\s/); return _dkClip(m && m[1].length <= n ? m[1].replace(/[.;]$/, '') : s.replace(/\.$/, ''), n); };
 // A long text is cut at the last clause break when one falls in the second half (no ellipsis), else at a word; it never ends on a word that needs one after it ("such as", "in", "the").
 const _dkMs = n => /^Reach the target/i.test(n) ? 'Reach the target' : String(n).replace(/^(Reduce|Increase|Raise|Lower|Improve) ([A-Z])([a-z])/, (m, v, c, r) => v + ' ' + c.toLowerCase() + r);   // the target's value is in the plan's own table; a milestone title is only its name
@@ -148,6 +156,8 @@ function deckBuild_exec(systems, scopeTitle) {
       let e = m.get(key); if (!e) { e = { sev, cve: isCve, desc: String(x.risk.description || ''), units: new Set(), n: 0 }; m.set(key, e); }
       e.units.add(c.name || c.key || ''); e.n++;
     }));
+    { const _ents = _dkFold([...m.values()].filter(e => !e.cve).map(e => { e.desc = _dkTidyDesc(e.desc); return e; }), e => e.desc, e => e.sev, (h, e) => { e.units.forEach(u => h.units.add(u)); h.n += e.n; });
+      for (const [k, e] of [...m.entries()]) if (!e.cve && !_ents.includes(e)) m.delete(k); }
     [...m.values()].sort((a, b) => sevRank[a.sev] - sevRank[b.sev] || b.units.size - a.units.size).slice(0, 6).forEach(e => items.push({
       sev: e.sev, tone: e.sev === 'critical' ? 'bad' : 'warn',
       text: e.cve ? `${_dkN(e.n, 'known security vulnerability', 'known security vulnerabilities')} in NetApp software` : _dkSentence(e.desc.replace(/^\s*[A-Za-z][A-Za-z0-9 _.-]{1,28}:\s+(?=[A-Z])/, ''), 110),
@@ -343,8 +353,8 @@ function deckBuild_ops(systems, scopeTitle) {
   if (nc.list.length) {
     const lab = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', best_practice: 'Best practice' }, tn = { critical: 'bad', high: 'warn', medium: 'info', low: 'mute', best_practice: 'mute' };
     const merged = new Map();
-    nc.list.forEach(g => { const t = _dkSentence(String(g.desc || '').replace(/^\s*[A-Za-z][A-Za-z0-9 _.-]{1,28}:\s+(?=[A-Z])/, ''), 110), k = g.sev + '|' + t; const e = merged.get(k) || { sev: g.sev, text: t, units: new Set() }; g.systems.forEach(x => e.units.add(x)); merged.set(k, e); });
-    const mlist = [...merged.values()].sort((a, b) => ({ critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 }[a.sev] ?? 5) - ({ critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 }[b.sev] ?? 5) || b.units.size - a.units.size);
+    nc.list.forEach(g => { const t = _dkSentence(_dkTidyDesc(g.desc).replace(/^\s*[A-Za-z][A-Za-z0-9 _.-]{1,28}:\s+(?=[A-Z])/, ''), 110), k = g.sev + '|' + t; const e = merged.get(k) || { sev: g.sev, text: t, units: new Set() }; g.systems.forEach(x => e.units.add(x)); merged.set(k, e); });
+    const mlist = _dkFold([...merged.values()], e => e.text, e => e.sev, (h, e) => e.units.forEach(u => h.units.add(u))).sort((a, b) => ({ critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 }[a.sev] ?? 5) - ({ critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 }[b.sev] ?? 5) || b.units.size - a.units.size);
     _dkSlideBase(spec, { type: 'findings', title: 'Configuration issues to work through', lead: 'Grouped, most serious and most widespread first. None of these is a published vulnerability.',
       items: mlist.slice(0, 6).map(g => ({ sev: g.sev, label: lab[g.sev] || 'Info', tone: tn[g.sev] || 'mute', text: g.text, systems: g.units.size })),
       notes: 'These are in the Technical Risks report with the systems and the procedure for each. Pick the ones to schedule this month.' });
