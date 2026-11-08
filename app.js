@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.556";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.557";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.557",
+    date: "2026-11-08",
+    title: "about this document",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "About this document: every download (Word, text, Markdown) and every presentation now opens with a paragraph on the first page that says what the document is for, who it is written for, what it contains and how to use it",
+          "The audience and purpose rows of the document control table are replaced by that paragraph",
+          "README wording updated",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.556",
     date: "2026-11-08",
@@ -37293,7 +37310,7 @@ function _dfControlText(kind, scopeTitle, systems, pad) {
   const cust = _dfScopeName(scopeTitle), tam = _dfTamName(systems), p = pad || '';
   return [`${p}DOCUMENT CONTROL`, `${p}  Customer:            ${/^all (systems|customers)$/i.test(cust) || /^total portfolio$/i.test(cust) ? 'All customers in scope' : cust}`,
     `${p}  Report date:         ${new Date().toISOString().slice(0, 10)}`, `${p}  Prepared by:         NetApp Technical Account Manager${tam ? ' (' + tam + ')' : ''}`,
-    `${p}  Audience:            ${d[0]}`, `${p}  Purpose:             ${d[1]}`, `${p}  Scope:               ${_dfScopeCountText(systems)}`,
+    `${p}  Scope:               ${_dfScopeCountText(systems)}`,
     `${p}  Data basis:          NetApp Active IQ (AutoSupport) data as of ${new Date().toISOString().slice(0, 10)}`, ''].join('\n');
 }
 // Documents whose sections were capital-letter titles with no number or rule get their sections as numbered chapters, so the Word contents lists them
@@ -37308,7 +37325,7 @@ function _dfChapterize(text) {
   let n = 0;
   for (let i = 0; i < L.length; i++) {
     const l = L[i];
-    if (i > eq[1] && i < end && !/^\s{3,}/.test(l) && title(l.trim(), isRule(L[i + 1] || '') && !/^\s*=/.test(L[i + 1])) && !/^(DOCUMENT CONTROL|DECISIONS NEEDED|NOTE)\b/.test(l.trim()) && !L[i - 1].trim() && i + 1 < L.length && L[i + 1].trim()) {
+    if (i > eq[1] && i < end && !/^\s{3,}/.test(l) && title(l.trim(), isRule(L[i + 1] || '') && !/^\s*=/.test(L[i + 1])) && !/^(DOCUMENT CONTROL|ABOUT THIS DOCUMENT|DECISIONS NEEDED|NOTE)\b/.test(l.trim()) && !L[i - 1].trim() && i + 1 < L.length && L[i + 1].trim()) {
       const under = isRule(L[i + 1]) && !/^\s*=/.test(L[i + 1]);
       out.push('-'.repeat(80), `${++n}. ${l.trim().replace(/:$/, '')}`, '-'.repeat(80));
       if (under) i++;   // the rule that underlined it is replaced by the pair above and below
@@ -37323,13 +37340,74 @@ function _dfControlMd(kind, scopeTitle, systems, over) {
   const d = over || _DF_DOC_PURPOSE[kind]; if (!d) return '';
   const cust = _dfScopeName(scopeTitle), tam = _dfTamName(systems), today = new Date().toISOString().slice(0, 10);
   return ['## Document control', '', '| Item | Detail |', '|---|---|', `| Customer | ${/^all (systems|customers)$/i.test(cust) || /^total portfolio$/i.test(cust) ? 'All customers in scope' : cust} |`, `| Report date | ${today} |`,
-    `| Prepared by | NetApp Technical Account Manager${tam ? ' (' + tam + ')' : ''} |`, `| Audience | ${d[0]} |`, `| Purpose | ${d[1]} |`, `| Scope | ${_dfScopeCountText(systems)} |`, `| Data basis | NetApp Active IQ (AutoSupport) data as of ${today} |`, ''].join('\n');
+    `| Prepared by | NetApp Technical Account Manager${tam ? ' (' + tam + ')' : ''} |`, `| Scope | ${_dfScopeCountText(systems)} |`, `| Data basis | NetApp Active IQ (AutoSupport) data as of ${today} |`, ''].join('\n');
 }
 function _dfInsertControlMd(text, kind, scopeTitle, systems) {
   if (typeof text !== 'string' || /\n## Document control/.test(text)) return text;
   const block = _dfControlMd(kind, scopeTitle, systems); if (!block) return text;
   const i = text.search(/\n## /);
   return i < 0 ? text + '\n\n' + block : text.slice(0, i + 1) + block + '\n' + text.slice(i + 1);
+}
+// The "About this document" paragraph on the first page of every download: what the document is for, who it is written for, what it contains and how to use it.
+// Keyed by the document's title (the start of the file name). Each entry: [audience, purpose ("to ..."), contents, use ("as ..." / "to ...")].
+const _DF_ABOUT = {
+  'Management Summary': ['the customer\'s leadership and management', 'to give leaders one view of the storage estate: where it stands, what changed and what needs a decision', 'the position in six areas, what changed since the last review, the decisions requested and the plan for the next 90 days', 'as the paper for the monthly management review. Take the decisions it lists, then follow them in the Technical Account Plan'],
+  'TAM Success and Posture Optimization Plan': ['the customer\'s sponsors and the NetApp account team', 'to agree a 90-day plan that lowers risk and improves the health of the storage estate', 'the decisions needed, the plan with its measures and targets, the systems it covers, the schedule and the review cadence', 'as the working agreement between the customer and the NetApp Technical Account Manager. Review progress every two weeks and renew the plan each quarter'],
+  'Success Plan Progress Report': ['the customer\'s sponsors and the NetApp account team', 'to show how far each agreed success plan has moved in the last 30 days', 'for each plan, its measure, the starting value, today\'s value, the target and what changed', 'at the regular review, to confirm progress and to decide what to adjust'],
+  'Risk and Remediation Brief': ['the customer\'s storage, security and change teams', 'to set out every risk found on the systems and the corrective action for each', 'the decisions needed, the risks in priority order, the release each system should move to and the order of work', 'to plan change windows. Work from the highest priority down and confirm each fix on the system'],
+  'Executive Risk Assessment': ['executive sponsors', 'to put the risks that need an executive decision in plain terms', 'each problem in business terms, its impact, the cost of leaving it and the decision requested', 'to decide which risks to fund or accept. The technical detail is in the Risk and Remediation Brief'],
+  'Security Posture Executive Brief': ['security and risk officers and executive sponsors', 'to report the security exposure of the storage estate and what to do about it', 'actively exploited vulnerabilities, the security advisories that apply, hardening gaps and the fixes in the order to apply them', 'to brief security leaders and to start the fixes. Keep it with the audit record'],
+  'Technical Solution and Architecture Proposal': ['customer architects and storage leads', 'to propose the technical changes that resolve the findings and to show how they fit together', 'the proposed changes, how they are phased, the compatibility checks behind them and the risk of each step', 'to review the design before change is approved. Complete the compatibility checks before the first change window'],
+  'Sales Refresh and Renewal Proposal': ['the customer\'s procurement team and the account manager', 'to set out the renewals, hardware refresh and expansion that follow from the data', 'support contracts that end or have ended, systems at or near end of life, the proposed refresh and the reason for each', 'to prepare the commercial discussion. It is a proposal, not a quotation; prices come from the account manager'],
+  'Upgrade Proposal': ['the customer\'s procurement team and the account manager', 'to set out the upgrades, renewals and hardware refresh that follow from the data', 'support contracts that end or have ended, systems at or near end of life, the proposed upgrade or refresh and the reason for each', 'to prepare the commercial and technical discussion. It is a proposal, not a quotation; prices come from the account manager'],
+  'CLI Runbooks and Upgrade Execution Plans': ['change owners and storage operators', 'to give the exact steps for each corrective action', 'for each system, the checks before the change, the commands, the verification and the way back', 'during a change window. Run the checks first and follow the steps in order'],
+  'ITIL Change Control and Dispatch Tickets': ['the change advisory board and operators', 'to supply one change record per system or cluster, ready to raise', 'for each change, the scope, risk, window, implementation steps, verification and back-out plan', 'by copying each ticket into the change system, getting it approved and carrying it out in the agreed window'],
+  'Customer Advisory Email': ['the customer\'s storage operations team', 'to give two messages that are ready to send', 'an advisory email on the current findings and a summary for the quarterly business review', 'by adjusting names and dates and checking the figures before sending'],
+  'TAM Quarterly Business Review Pack': ['the customer and the NetApp account team', 'to prepare the quarterly business review', 'the quarter\'s health, risks, lifecycle, capacity and support position, and the proposals for the next quarter', 'as the paper for the review meeting, and to agree the priorities for the next quarter'],
+  'MSP Service Delivery Report': ['service delivery managers', 'to report the service position', 'health, service levels, incidents, capacity, support contracts and renewals', 'at the service review, to show what was delivered and what needs attention'],
+  'Account Handover and Transition Brief': ['the incoming Technical Account Manager or account lead', 'to hand over the account without losing knowledge', 'the account profile, the team, the inventory, the risks, the contracts and the open work', 'when taking over the account. Work through the open items first'],
+  'Configuration Review': ['storage and network administrators', 'to show what is misconfigured or wrongly placed', 'the findings by cluster, in the order to fix them, with the setting to change', 'as a checklist for configuration clean-up. Confirm each item on the system before changing it'],
+  'Sustainability and ESG Report': ['sustainability and finance leads', 'to report power, space and carbon figures and the ways to improve them', 'the efficiency, power and carbon figures for the estate and the optimisations that reduce them', 'for sustainability reporting and to support consolidation or refresh. Check the figures against your own metering before quoting them outside the company'],
+  'Customer Health and Lifecycle Report': ['customer leadership and storage leads', 'to report the health and lifecycle of the estate and recommend a plan', 'health scores, risks, support and end-of-life dates, and the recommended plan', 'to see which systems age out and what to plan for them'],
+  'Customer Value Report': ['executives', 'to show the value delivered and the decisions ahead', 'the value delivered, one heading per slide, and the decisions ahead', 'as the text for an executive presentation'],
+  'Firmware Currency': ['storage administrators', 'to show where firmware is behind', 'the firmware of service processors, motherboards, shelves and drives against NetApp\'s current releases', 'to plan firmware updates, in the order listed'],
+  'OS Upgrade Roadmaps': ['change owners', 'to show the release each system should move to and the route to it', 'for each system, its release, the target release and the supported upgrade steps', 'to plan upgrades. Follow the route and check compatibility first'],
+  'Support Cases': ['customer storage leads and the account team', 'to show the open and recent support cases', 'each case with its age, priority and who owes the next step', 'at the review, to chase cases that have stalled'],
+  'Support Case Data Pack': ['the engineer who opens a NetApp support case', 'to give support what it asks for first', 'the identity of the system, its versions, health, recent events and the diagnostic commands to run', 'by attaching it to a new case or sending it when support asks for system information. Check any value marked "not reported" first'],
+  'Technical Risks': ['customer storage teams', 'to list every distinct risk reported for the systems', 'each risk once, with the systems it affects and its corrective action', 'as the working list for remediation'],
+  'Security Advisories': ['security officers and storage teams', 'to list every security advisory that applies', 'each advisory once, with its severity, the systems it affects, the fixed release and the action', 'to plan security fixes, starting with the most severe'],
+  'TAM Recommendations': ['customer storage leads', 'to set out NetApp\'s recommendations for the installed base', 'each recommendation with its score and the systems it applies to', 'to choose which recommendations to adopt in the next plan'],
+  'Executive Summary': ['executive sponsors', 'to give the overall position in a page or two', 'the position of the estate and the decisions needed', 'to brief sponsors before the review'],
+  'Network Switch and Fabric Validation': ['network administrators', 'to show the firmware and monitoring status of the cluster switches and what to do about it', 'each switch with its firmware, reference configuration and monitoring status, and the actions needed', 'to plan switch maintenance. Update one switch at a time'],
+  'Operational Guidelines and Next Steps': ['storage operations teams', 'to set out the actions in order and how to make changes safely', 'the actions in order, the change guidelines and the review cadence', 'as the standing guide for operating on the findings'],
+  'Site Logistics, Contacts and Customer Health': ['the account team and site logistics', 'to record the sites, contacts and account team, and what is missing', 'the sites, the contacts, the account team and the health of each site', 'to keep contact and site details complete before a change or visit'],
+  'Consolidated Action Plan': ['the account team and the customer', 'to bring every section of the Action Planner into one document', 'the sections of the planner as generated for this scope', 'as a single record to share or file'],
+  'StorageGRID Assessment Report': ['object storage administrators', 'to assess the StorageGRID systems in scope', 'the grids, their versions, health, capacity and findings', 'to plan maintenance and capacity for the grids'],
+  'Storage Estate Summary': ['storage leads and management', 'to summarise the systems read directly from the arrays and clusters', 'the systems, their capacity, protection and findings', 'as the overview of the estate, and to decide where to look first'],
+  'Capacity and Efficiency Report': ['storage leads and finance', 'to show how full the systems are and how efficiently they use space', 'capacity, growth, runway and data reduction for each system', 'to plan expansion before capacity runs out'],
+  'Security Posture Brief': ['security officers and storage teams', 'to report the security posture of the systems read directly', 'the findings on access, encryption, certificates and exposure, with the fix for each', 'to prioritise hardening work'],
+  'Data Protection Report': ['storage and backup leads', 'to show how the data is protected', 'snapshot, replication and backup status and the gaps found', 'to close protection gaps, starting with the most exposed systems']
+};
+function _dfAboutPara(title) {
+  const key = Object.keys(_DF_ABOUT).filter(k => title === k || title.indexOf(k) === 0).sort((a, b) => b.length - a.length)[0], d = key ? _DF_ABOUT[key] : null;
+  const nm = key || title || 'document';
+  if (!d) return `This document is the ${nm} view of the Action Planner as it stood on the report date. It is written for the account team. Its purpose is to keep a record of that view. It contains the tables and text shown on that view of the planner. Use it as a working record and as an attachment to the customer's plan.`;
+
+  return `This document is the ${nm}. It is written for ${d[0]}. Its purpose is ${d[1]}. It contains ${d[2]}. Use it ${d[3]}.`;
+}
+function _dfWithAbout(text, base) {
+  const t = String(text == null ? '' : text); if (!t.trim() || /About this document|ABOUT THIS DOCUMENT/.test(t)) return t;
+  const para = _dfAboutPara(String(base || '').split(' - ')[0].trim());
+  if (/^#\s/.test(t.trimStart())) {
+    const block = '## About this document\n\n' + para + '\n\n', i = t.search(/\n## /);
+    if (i >= 0) return t.slice(0, i + 1) + block + t.slice(i + 1);
+    const nl = t.indexOf('\n', t.length - t.trimStart().length); return nl < 0 ? t : t.slice(0, nl + 1) + '\n' + block + t.slice(nl + 1);
+  }
+  const block = 'ABOUT THIS DOCUMENT\n' + para + '\n\n', k = t.indexOf('\nDOCUMENT CONTROL\n');
+  if (k >= 0) return t.slice(0, k + 1) + block + t.slice(k + 1);
+  const L = t.split('\n'); let eq = 0;
+  for (let i = 0; i < L.length && i < 14; i++) if (/^={20,}$/.test(L[i].trim()) && ++eq === 2) { L.splice(i + 1, 0, '', block.trimEnd()); return L.join('\n'); }
+  return block + t;
 }
 function _dfRenumberMd(text) {
   if (typeof text !== 'string') return text;
@@ -46310,6 +46388,7 @@ function _dxParse(text, isMd, ctx) {
     const l = L[i], t = l.trim(); let m;
     if (skip.has(i)) continue;
     if (/^DOCUMENT CONTROL$/.test(t) && i + 1 < L.length && L[i + 1].trim()) { setSection(1, 'Document control'); continue; }
+    if (/^ABOUT THIS DOCUMENT$/.test(t) && i + 1 < L.length && L[i + 1].trim()) { setSection(1, 'About this document'); continue; }
     if (!t) { gap = true; continue; }
     if (_dxIsRule(l)) continue;
     {   // a run of "- Label: value | Label: value" lines is one table: the labels are the header and the values are the cells
@@ -46395,7 +46474,7 @@ function _dxParse(text, isMd, ctx) {
     if ((m = t.match(/^##\s+(Direct collection.*)$/))) { setSection(1, _dxClean(m[1])); continue; }   // the direct-collection part is a chapter of its own, its Parts (###) sit under it
     if ((m = t.match(/^#{2,3}\s+(.+)$/))) { setSub(_dxClean(m[1])); continue; }
     if ((m = t.match(/^\[([A-Z][A-Z \-\/]{3,}(?: \([^)]*\))?)\]$/))) { setSub(_dxTitleCase(m[1])); continue; }   // "[POST-CHANGE VERIFICATION]"
-    if (/^DECISIONS NEEDED/i.test(t) || /^DOCUMENT CONTROL$/.test(t)) { setSection(1, _dxClean(t.replace(/:$/, ''))); continue; }
+    if (/^DECISIONS NEEDED/i.test(t) || /^DOCUMENT CONTROL$/.test(t) || /^ABOUT THIS DOCUMENT$/.test(t)) { setSection(1, _dxClean(t.replace(/:$/, ''))); continue; }
     if ((m = t.match(/^---\s*(.+?)\s*---$/)) || (m = t.match(/^\u25ba\s*(.+)$/))) { setSub(_dxClean(m[1])); continue; }
     if (/^\[\d+\]\s+\[/.test(t) || /^Priority \d+: /.test(t)) { setItem(_dxClean(t)); continue; }
     if (/^\s{0,2}\*\s+[A-Z]/.test(l) && /:\s*$|\[[A-Z ]+\]/.test(t)) { setSub(_dxClean(noTag(t.replace(/^\*\s+/, '').replace(/:$/, '')))); continue; }
@@ -47092,6 +47171,10 @@ function _dxRender(doc) {
   { const i = B.findIndex(b => b.t === 'h' && /^document control$/i.test(String(_dxHeadText(b.text) || '').trim()));
     if (i >= 0) { let j = i + 1; while (j < B.length && B[j].t === 'table') j++; const part = B.slice(i + 1, j);
       if (part.length) { x += _dxP('SubLabel', _dxRun('Document control')); part.forEach(t => { x += _docxTable(t.rows, t); }); B.splice(i, j - i); } } }
+  // The About this document paragraph also belongs on the title page, under the document control table and above the contents.
+  { const i = B.findIndex(b => b.t === 'h' && /^about this document$/i.test(String(_dxHeadText(b.text) || '').trim()));
+    if (i >= 0) { let j = i + 1; while (j < B.length && B[j].t === 'p') j++; const part = B.slice(i + 1, j);
+      if (part.length) { x += _dxP('SubLabel', _dxRun('About this document')); part.forEach(b => { x += _dxP('Normal', _docxRuns(b.text)); }); B.splice(i, j - i); } } }
   _dxSplitLongHeadings(B);
   _dxHeadCaseHeadings(B);
   _dxNumberChapters(B);
@@ -47645,7 +47728,7 @@ function triggerFileDownload(filename, text, opts) {
   text = _dfUnbrand(_dfAddBasis(text));   // one-shot: set by downloadDeliverable(), never leaks into a later download from another scope
   const m = String(filename).match(/^(.*)\.(txt|md)$/i);
   if (!m || (opts && opts.single)) return _dlBlob(filename, new Blob([text], { type: 'text/plain;charset=utf-8' }));
-  text = _dfWithReadingGuide(text);
+  text = _dfWithAbout(_dfWithReadingGuide(text), m[1]);
   const base = m[1], isMd = /^#\s/.test(String(text).trimStart()), fmt = (opts && opts.format) || window.__dlFmtOverride || _getDownloadFormat();
   if (fmt === 'docx') { try { return _dlBlob(base + '.docx', _buildDocx(base, text, { customer: _scope })); } catch (e) { console.warn('[docx] build failed, falling back to text:', e); } }
   if (fmt === 'md') return _dlBlob(base + '.md', new Blob([isMd ? text : '```text\n' + text + '\n```\n'], { type: 'text/markdown;charset=utf-8' }));

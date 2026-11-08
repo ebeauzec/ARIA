@@ -761,6 +761,14 @@ function _dkChip(slide, text, tone, x, y, w) {
 }
 const _dkHealthTone = h => h === 'GREEN' ? 'good' : h === 'RED' ? 'bad' : h === 'YELLOW' ? 'warn' : 'info';
 
+const _DK_ABOUT = {
+  exec: "This presentation is written for the customer's executive sponsors. Its purpose is to show the position of the storage estate and the decisions needed this month. It contains the health score, the risks that need a decision, lifecycle and contract exposure, and the plan ahead. Use it to lead the monthly executive review and to record the decisions taken.",
+  ops: "This presentation is written for storage operations and change teams. Its purpose is to show what is ageing and what to upgrade, and in which order. It contains the lifecycle position, the upgrade waves with their target releases, and the support position. Use it to agree the upgrade and maintenance schedule at the monthly review.",
+  security: "This presentation is written for security and risk officers. Its purpose is to report the security exposure of the estate and the fixes in order. It contains actively exploited vulnerabilities, the advisories that apply, ransomware protection and hardening gaps. Use it to agree which security fixes to schedule first.",
+  summary: "This presentation is written for the customer's leadership and management. Its purpose is to give one view of the estate: where it stands, what changed and what needs attention. It contains the position in six areas, the decisions requested and the next 90 days. Use it as the opening of the monthly management review.",
+  capacity: "This presentation is written for storage leads and finance. Its purpose is to show how full the systems are and when they will need more capacity. It contains the capacity position, the growth trend, the systems projected to reach the threshold and the efficiency figures. Use it to plan expansion or data placement before capacity runs out.",
+  progress: "This presentation is written for the customer's sponsors and the NetApp account team. Its purpose is to show how far each agreed success plan has moved. It contains each plan's measure, its starting value, today's value and the target. Use it at the regular review to confirm progress and decide what to adjust."
+};
 function _dkTitleSlide(pptx, spec) {
   const c = DK.c, s = pptx.addSlide();
   s.background = { color: c.deep };
@@ -770,6 +778,11 @@ function _dkTitleSlide(pptx, spec) {
   s.addText(_dkTxt(spec.title), { x: DK.M, y: 2.6, w: 9, h: 1.3, fontFace: DK.font, fontSize: 48, bold: true, color: 'FFFFFF', margin: 0, valign: 'top', fit: 'shrink' });
   s.addText(_dkTxt(spec.customer), { x: DK.M, y: 3.95, w: 9, h: 0.6, fontFace: DK.font, fontSize: 26, color: c.teal, margin: 0 });
   s.addText(spec.date, { x: DK.M, y: 4.6, w: 9, h: 0.4, fontFace: DK.font, fontSize: 16, color: 'B8C6D4', margin: 0 });
+  const ab = _DK_ABOUT[spec.kind];
+  if (ab) {
+    s.addText('ABOUT THIS PRESENTATION', { x: DK.M, y: 5.25, w: 8.6, h: 0.3, fontFace: DK.font, fontSize: 11, bold: true, color: c.teal, margin: 0, charSpacing: 1 });
+    s.addText(ab, { x: DK.M, y: 5.55, w: 8.6, h: 1.1, fontFace: DK.font, fontSize: 13, color: 'D5DEE8', margin: 0, valign: 'top', fit: 'shrink' });
+  }
   s.addText('Prepared for the monthly review  ·  Confidential', { x: DK.M, y: 6.75, w: 9, h: 0.3, fontFace: DK.font, fontSize: 11, color: '7F93A8', margin: 0 });
   s.addNotes('Welcome and agenda. State the aim: agree the priorities and the decisions needed this month.');
 }

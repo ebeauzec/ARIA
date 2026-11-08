@@ -13,6 +13,8 @@ Written 2026-10-29. Basis: NetApp's public Digital Advisor documentation (links 
 
 ## 1a. Check against NetApp's public GraphQL schema (Apollo GraphOS Studio, published 2026-10-15)
 
+*Re-checked 2026-11-08: the published schema is still the 2026-10-15 publication, no field was added or removed, and every query validates except the known watchlist list (REST). Fields in the schema that AutoTAM does not read yet and that could be worth adding: `supportOfferings`, `systemAutoUpdates`, `GetProductMilestones`, `ONTAPSystemCapacity`, `Risk.upgradeCheckType`, port speed and plug type, drive power-on hours and slot, volume efficiency features and autosize mode, and the extra efficiency ratios.*
+
 The schema reference at `studio.apollographql.com/public/ActiveIQ-Graph-Prd-API/variant/current/schema/reference` is public (no login) and is what `tools/validate_api_queries.py` reads.
 
 - **Watchlists: no GraphQL way to list them.** No query, type or field lists watchlists. `watchlistId` exists only as an argument of 22 queries (systems, summary, risks, cases, customers, sites and others). The REST call `v2/watchlist/list` therefore **cannot be replaced yet**. A GraphQL answer exists only once NetApp adds one; watch the schema (the validator reports a new field the next time `watchlists` stops failing).

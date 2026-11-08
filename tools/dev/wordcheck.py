@@ -28,7 +28,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch()
         ctx = b.new_context(viewport={'width': 1400, 'height': 1000})
-        ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s');localStorage.setItem('aiq_mock_mode','true')}catch(e){}" % devlib.version())
+        ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s');%s}catch(e){}" % (devlib.version(), '' if os.environ.get('WORDCHECK_REAL') else "localStorage.setItem('aiq_mock_mode','true')"))
         pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto(devlib.URL)

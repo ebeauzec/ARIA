@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.557 (2026-11-08)
+
+### Added
+- About this document: every download (Word, text, Markdown) and every presentation now opens with a paragraph on the first page that says what the document is for, who it is written for, what it contains and how to use it
+- The audience and purpose rows of the document control table are replaced by that paragraph
+- README wording updated
+
 ## 5.6.556 (2026-11-08)
 
 ### Added
