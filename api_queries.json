@@ -84,7 +84,8 @@
     "REPLACEMENT_FIELDS": "serialNumber\n                  retentionSpecialist { name emailAddress }\n                  solutionEngineerSpecialist { name emailAddress }\n                  ... on ONTAPSystem {\n                    lifecycleEvents { typeCode eventDate }\n                  }",
     "MONTHLY_STATS_FIELDS": "serialNumber\n                  ... on ONTAPSystem {\n                    monthlyUptimeStats { month totalSeconds plannedDowntimeSeconds unplannedDowntimeSeconds }\n                    monthlyArpStats { month totalVolumesCount totalVolumesWithArpEnabled }\n                    monthlyResolvedRisksStats { month totalRisksFoundCount totalRisksResolvedCount criticalRisksFoundCount criticalRisksResolvedCount cveRisksFoundCount cveRisksResolvedCount }\n                    monthlyCarbonStats { month expectedCarbonKg actualEmittedCarbonKg }\n                    monthlyAutoResolvedCases { month totalCasesCount totalAutoResolvedCasesCount }\n                  }",
     "CAPACITY_ENERGY_FIELDS": "serialNumber\n                  ... on ONTAPSystem {\n                    capacity {\n                      physical { usedNASKiB usedSANKiB usedSnapshotsKiB }\n                      logical { usedNASKiB usedSANKiB usedSnapshotsKiB }\n                    }\n                  }",
-    "ENERGY_FORECAST_FIELDS": "serialNumber\n                  ... on ONTAPSystem {\n                    energyConsumptionMetrics { forecastedEnergyConsumptions { powerW carbonKg heatBTU forecastDate } }\n                  }\n                  ... on SantricitySystem {\n                    energyConsumptionMetrics { forecastedEnergyConsumptions { powerW carbonKg heatBTU forecastDate } }\n                  }\n                  ... on StorageGrid {\n                    energyConsumptionMetrics { forecastedEnergyConsumptions { powerW carbonKg heatBTU forecastDate } }\n                  }"
+    "ENERGY_FORECAST_FIELDS": "serialNumber\n                  ... on ONTAPSystem {\n                    energyConsumptionMetrics { forecastedEnergyConsumptions { powerW carbonKg heatBTU forecastDate } }\n                  }\n                  ... on SantricitySystem {\n                    energyConsumptionMetrics { forecastedEnergyConsumptions { powerW carbonKg heatBTU forecastDate } }\n                  }\n                  ... on StorageGrid {\n                    energyConsumptionMetrics { forecastedEnergyConsumptions { powerW carbonKg heatBTU forecastDate } }\n                  }",
+    "EFFICIENCY_EXTRA_FIELDS": "serialNumber\n                  ... on ONTAPSystem {\n                    capacity { efficiency { ratio { compactionRatio snapshotsFlexClonesRatio nasRatio sanRatio flexClonesRatio otherSavingsRatio withoutSnapshotRatio } } }\n                  }"
   },
   "fragment_descriptions": {
     "SYSTEMS_FIELDS_MINIMAL": "Smallest systems field list: identity, customer, site, contract, software version, end of support and AutoSupport. Last fallback when the larger lists are rejected.",
@@ -101,7 +102,8 @@
     "REPLACEMENT_FIELDS": "Fields that replace deprecated ones: retentionSpecialist and solutionEngineerSpecialist (replace csm) and lifecycle eventDate (replaces daysToEvent). Fetched as its own pass because adding them to SYSTEMS_FIELDS_TAM exceeds Active IQ's field-count limit. The deprecated csm and daysToEvent stay in the main field lists as the fallback.",
     "MONTHLY_STATS_FIELDS": "Monthly history for each ONTAP system: uptime and downtime seconds, volumes with ARP enabled, risks found and resolved (all, critical, CVE), carbon, and automatically resolved cases. Fetched as its own pass (the main systems field list is at the field-count limit). Months with no data come back empty or with zero totals.",
     "CAPACITY_ENERGY_FIELDS": "Used capacity split into NAS, SAN and snapshots (ONTAP). A separate small pass, because the fields do not fit in the main lists (field-count limit).",
-    "ENERGY_FORECAST_FIELDS": "Active IQ's forecast power, carbon and heat (all platforms). Its own pass: Active IQ fails the whole list for a watchlist when one system has no forecast (a non-nullable field), and that must not cost the capacity split."
+    "ENERGY_FORECAST_FIELDS": "Active IQ's forecast power, carbon and heat (all platforms). Its own pass: Active IQ fails the whole list for a watchlist when one system has no forecast (a non-nullable field), and that must not cost the capacity split.",
+    "EFFICIENCY_EXTRA_FIELDS": "ONTAP storage-efficiency ratio breakdown (compaction, snapshots and FlexClones, NAS, SAN, other). Its own optional pass, validated against the live API on 2026-11-08."
   },
   "graphql": {
     "summary_watchlist": {
@@ -359,6 +361,12 @@
     "pat_tokens": {
       "description": "Personal access tokens of the signed-in user with their state and expiry (used by the connection check when an account uses a personal access token written pat:<token>).",
       "query": "{ myPatTokens { id state expiresAt lastUsedAt } }"
+    },
+    "system_auto_updates_page": {
+      "description": "Active IQ's automatic-update status per system in a watchlist (service processor firmware, drive firmware, shelf firmware): NOTIFIED, PENDING or NOT_ELIGIBLE. The security-file and system-file lists are left out: Active IQ fails the whole answer when a system has a file type its schema does not know. An optional pass; the largest page the server allows is requested.",
+      "type": "query",
+      "query": "{\n  systemAutoUpdates(pageSize: -1, watchlistId: \"<<watchlist_id>>\") {\n    system { serialNumber }\n    systemFirmware { firmwareType version preAutoUpdate { status } }\n    driveFirmwares { driveModel firmwareVersion preAutoUpdate { status } }\n    shelfFirmwares { preAutoUpdate { status } }\n  }\n}",
+      "schema_check": "validated against the live API on 2026-11-08"
     }
   },
   "rest_diagnostics": [

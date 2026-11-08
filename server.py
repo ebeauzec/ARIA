@@ -3230,6 +3230,46 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         except Exception as _e:
             print(f"  [HARVEST] WARNING: energy forecast fetch failed: {_e}", flush=True)
 
+        # ── Storage-efficiency ratio breakdown (compaction, snapshots and clones, NAS, SAN, other) ──
+        # Its own optional pass: a failure leaves the figures out and costs nothing else (validated against the live API on 2026-11-08).
+        try:
+            _ee_n = 0
+            _ee_by_serial = {}
+            for _r in _fetch_rows_all_scopes(_frag("EFFICIENCY_EXTRA_FIELDS"), give_up_after=3):
+                _ee_by_serial[_r.get("serialNumber")] = _r
+            for _s in all_systems:
+                _ratio = ((((_ee_by_serial.get(_s.get("serialNumber")) or {}).get("capacity") or {}).get("efficiency") or {}).get("ratio")) or {}
+                if any(v is not None for v in _ratio.values()):
+                    _s["efficiencyExtra"] = _ratio
+                    _ee_n += 1
+            print(f"  [HARVEST] Efficiency ratio breakdown merged for {_ee_n} systems", flush=True)
+        except Exception as _e:
+            print(f"  [HARVEST] WARNING: efficiency ratio breakdown fetch failed: {_e}", flush=True)
+
+        # ── Automatic-update status per system (service processor, drive and shelf firmware) ──
+        # Optional: one query per watchlist; a failing watchlist is skipped and nothing else depends on it.
+        try:
+            _au_n = 0
+            _au_by_serial = {}
+            for _wl in (list(watchlist_ids) or list(_early_watchlists)):
+                try:
+                    _st, _resp = _gql(token, _Q("system_auto_updates_page", watchlist_id=_wl))
+                except Exception:
+                    continue
+                _rows = (((_resp or {}).get("data") or {}).get("systemAutoUpdates")) if isinstance(_resp, dict) else None
+                for _row in (_rows or []):
+                    _sn = ((_row or {}).get("system") or {}).get("serialNumber")
+                    if _sn:
+                        _au_by_serial[_sn] = {"systemFirmware": _row.get("systemFirmware"), "driveFirmwares": _row.get("driveFirmwares") or [], "shelfFirmwares": _row.get("shelfFirmwares") or []}
+            for _s in all_systems:
+                _au = _au_by_serial.get(_s.get("serialNumber"))
+                if _au:
+                    _s["autoUpdates"] = _au
+                    _au_n += 1
+            print(f"  [HARVEST] Automatic-update status merged for {_au_n} systems", flush=True)
+        except Exception as _e:
+            print(f"  [HARVEST] WARNING: automatic-update status fetch failed: {_e}", flush=True)
+
         # ── Monthly history per system (uptime, ARP coverage, risks found/resolved, carbon, auto-resolved cases) ──
         try:
             _mon_n = 0
@@ -5196,7 +5236,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 # ── Risks & cases ──
                 "risks": risks_by_serial.get(serial, []),
                 "capacitySplit": s.get("capacitySplit") or {},
-                "energyForecast": s.get("energyForecast") or [],
+                "energyForecast": s.get("energyForecast") or [], "efficiencyExtra": s.get("efficiencyExtra") or {}, "autoUpdates": s.get("autoUpdates") or {},
                 "cases": cases_by_serial.get(serial, []),
                 "_source": "graphql",
             })

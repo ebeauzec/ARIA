@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.558";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.559";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.559",
+    date: "2026-11-08",
+    title: "automatic updates and efficiency",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Active IQ automatic update status (service processor, drive and shelf firmware: customer notified, pending, not eligible) is read in its own optional harvest pass and shown in the Firmware Currency report",
+          "Storage efficiency ratio breakdown (compaction, snapshots and clones, NAS, SAN, other) is read in its own optional pass and shown with the platform insights",
+          "Both queries were checked against the live Active IQ API; a failure in either leaves the figures out and does not affect the rest of the harvest",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.558",
     date: "2026-11-08",
@@ -26266,8 +26283,9 @@ function _dfForecastSplit(systems) {
   // node power forecasts add up per unit; the used-capacity split is the cluster's own (repeated on its nodes), so identical rows count once and different ones are added
   { const m = new Map(); forecastRows.forEach(r => { const e = m.get(r.uk); if (!e) m.set(r.uk, { ...r }); else { e.powerW += r.powerW; e.carbonKg += r.carbonKg; e.heatBTU += r.heatBTU; } }); forecastRows.length = 0; m.forEach(r => forecastRows.push(r)); }
   { const m = new Map(); splitRows.forEach(r => { const e = m.get(r.uk); if (!e) m.set(r.uk, { ...r, _sigs: [[r.nas, r.san, r.snap].join('|')] }); else if (e._sigs.includes([r.nas, r.san, r.snap].join('|'))) { /* the same split on another node of the cluster */ } else { e.nas += r.nas; e.san += r.san; e.snap += r.snap; e._sigs.push([r.nas, r.san, r.snap].join('|')); } }); splitRows.length = 0; m.forEach(r => splitRows.push(r)); }
+  const effRows = []; { const seen = new Set(); (systems || []).forEach(s => { const x = s.efficiencyExtra, uk = _unitOf(s).key; if (!x || seen.has(uk)) return; seen.add(uk); const f = v => v == null ? '' : (+v).toFixed(2); effRows.push({ uk, system: _unitOf(s).name, customer: s.customerName || '', compaction: f(x.compactionRatio), snapClone: x.snapshotsFlexClonesRatio == null ? '' : (+x.snapshotsFlexClonesRatio).toFixed(1), nas: f(x.nasRatio), san: f(x.sanRatio), clones: f(x.flexClonesRatio), other: f(x.otherSavingsRatio) }); }); }
   forecastRows.sort((a, b) => b.powerW - a.powerW); splitRows.sort((a, b) => (b.nas + b.san + b.snap) - (a.nas + a.san + a.snap));
-  return { forecastRows, splitRows };
+  return { forecastRows, splitRows, effRows };
 }
 function _dfPlatformInsights(systems) {
   const energyRows = [], driveRows = [], histRows = [], hwRows = [], fileRows = [], findings = [], adapterRows = [], ciRows = [], talkRows = [];
@@ -26370,7 +26388,7 @@ function _dfPlatformInsights(systems) {
   const order = { high: 0, medium: 1, info: 2 }; findings.sort((a, b) => order[a.severity] - order[b.severity]);
   const byFam = {}; energyRows.forEach(r => { const f = byFam[r.family] = byFam[r.family] || { n: 0, w: 0, heat: 0 }; f.n++; f.w += r.powerW; f.heat += r.heatBTU; });
   const _fs = _dfForecastSplit(systems);
-  return { forecastRows: _fs.forecastRows, splitRows: _fs.splitRows, withExtras, total: (systems || []).length, energyRows, driveRows, histRows, hwRows, fileRows, adapterRows, ciRows, talkRows, findings, byFam,
+  return { forecastRows: _fs.forecastRows, splitRows: _fs.splitRows, effRows: _fs.effRows, withExtras, total: (systems || []).length, energyRows, driveRows, histRows, hwRows, fileRows, adapterRows, ciRows, talkRows, findings, byFam,
     energy: { totalW: sum(energyRows, 'powerW'), totalHeat: sum(energyRows, 'heatBTU'), kwhYear: sum(energyRows, 'kwhYear'), n: energyRows.length },
     drives: { total: sum(driveRows, 'count'), models: new Set(driveRows.map(r => r.model)).size, behind: driveRows.filter(r => r.behind).reduce((t, r) => t + r.count, 0) } };
 }
@@ -26388,6 +26406,9 @@ function _dfPlatformInsightsText(v, which, opts) {
   let o = `  ${_dfPlatformInsightsSummaryLine(v)}.\n`;
   if (which.includes('energy') && v.splitRows && v.splitRows.length) {
     o += `\n  Used Capacity by Use (NAS, SAN and snapshots, TB, as reported by Active IQ)\n` + _dfTable(['System', 'NAS', 'SAN', 'Snapshots'], v.splitRows.map(r => [r.system, r.nas.toFixed(2), r.san.toFixed(2), r.snap.toFixed(2)])) + '\n';
+  }
+  if (which.includes('energy') && v.effRows && v.effRows.length) {
+    o += `\n  Storage Efficiency Ratios (ratio to 1, as reported by Active IQ)\n` + _dfTable(['System', 'Compaction', 'Snapshots and clones', 'NAS', 'SAN', 'FlexClones', 'Other savings'], v.effRows.map(r => [r.system, r.compaction, r.snapClone, r.nas, r.san, r.clones, r.other])) + '\n';
   }
   if (which.includes('energy') && v.energyRows.length) {
     const rows = v.energyRows.slice().sort((a, b) => b.powerW - a.powerW);
@@ -26440,6 +26461,7 @@ function _platformInsightsHtml(v) {
   html += h('Power &amp; heat') + table(['System', 'Platform', 'Power (W)', 'Basis', 'Heat (BTU/h)', 'W per TB', 'kWh/yr'], v.energyRows.slice().sort((a, b) => b.powerW - a.powerW).map(r => [r.system, r.family, r.powerW, r.basis, r.heatBTU, r.wPerTB != null ? r.wPerTB : '—', r.kwhYear.toLocaleString()]));
   if (v.forecastRows && v.forecastRows.length) html += h('Forecast power and carbon (Active IQ)') + table(['System', 'Forecast power (W)', 'Forecast heat (BTU/h)', 'Forecast carbon (kg)', 'Forecast date'], v.forecastRows.map(r => [r.system, r.powerW, r.heatBTU, r.carbonKg, r.date]));
   if (v.splitRows && v.splitRows.length) html += h('Used capacity by use (TB, Active IQ)') + table(['System', 'NAS', 'SAN', 'Snapshots'], v.splitRows.map(r => [r.system, r.nas.toFixed(2), r.san.toFixed(2), r.snap.toFixed(2)]));
+  if (v.effRows && v.effRows.length) html += h('Storage efficiency ratios (ratio to 1, Active IQ)') + table(['System', 'Compaction', 'Snapshots and clones', 'NAS', 'SAN', 'FlexClones', 'Other savings'], v.effRows.map(r => [r.system, r.compaction, r.snapClone, r.nas, r.san, r.clones, r.other]));
   html += h('Drive inventory &amp; firmware') + table(['System', 'Platform', 'Model', 'Type', 'Count', 'Cap (GB)', 'Firmware', 'Recommended', 'End of support'], v.driveRows.slice().sort((a, b) => (b.behind - a.behind) || (b.count - a.count)).map(r => [r.system, r.family, r.model, r.type || '—', r.count, r.capGB || '—', r.fwCur || '—', r.fwRec || '—', r.eos || '—']));
   html += h('ONTAP upgrade history') + table(['System', 'Recorded', 'Last upgrade', 'From', 'To', 'Months ago'], v.histRows.slice().sort((a, b) => (b.monthsSince || 0) - (a.monthsSince || 0)).map(r => [r.system, r.count, r.lastDate || '—', r.lastFrom, r.lastTo, r.monthsSince != null ? r.monthsSince : '—']));
   html += h('Hardware expansion headroom') + table(['System', 'Platform', 'Raw (TB)', 'Max (TB)', 'Used of max %'], v.hwRows.slice().sort((a, b) => b.pct - a.pct).map(r => [r.system, r.family, r.capTB, r.maxTB, r.pct]));
@@ -29888,6 +29910,8 @@ function enrichSystemTelemetry(s) {
     latestRegularAsupDate: s.latestRegularAsupDate || '',   // Active IQ's own "latest" (a regular message); latestAsupDate is the newest of any type
     capacitySplit:     s.capacitySplit || null,   // used capacity split into NAS / SAN / snapshots (ONTAP), from Active IQ
     energyForecast:    Array.isArray(s.energyForecast) ? s.energyForecast : [],   // Active IQ's forecast power / carbon / heat
+    efficiencyExtra:   s.efficiencyExtra && Object.keys(s.efficiencyExtra).length ? s.efficiencyExtra : null,   // compaction / snapshots and clones / NAS / SAN ratios (ONTAP)
+    autoUpdates:       s.autoUpdates && Object.keys(s.autoUpdates).length ? s.autoUpdates : null,   // Active IQ automatic firmware update status (service processor, drives, shelves)
     // ── End of Support ──
     eosEarliest:       s.eosEarliest || '',
     eosShelf:          s.eosShelf || '',
@@ -54568,6 +54592,16 @@ function compileStorageGridReport(targetSystems, scopeTitle) {
   o += `## 4. About this report\n\nData comes from NetApp Active IQ: each grid's admin node reports the grid topology, tenants, buckets, ILM rules and capacity through AutoSupport. Node counts use the grid's own figures. VMware nodes expose no model, drive or version detail through Active IQ, and Active IQ does not publish an active-policy flag for ILM rules. Verify live state in Grid Manager before acting on any finding.\n`;
   return o;
 }
+// Active IQ's automatic firmware update status per cluster (service processor, drives, shelves): what is already notified, pending or not eligible.
+const _AUTO_UPD_LABEL = { NOTIFIED: 'Customer notified', PENDING: 'Update pending', NOT_ELIGIBLE: 'Not eligible', ELIGIBLE: 'Eligible', COMPLETED: 'Completed', SCHEDULED: 'Scheduled' };
+function _dfAutoUpdateRows(systems) {
+  const lab = x => _AUTO_UPD_LABEL[x] || String(x || '').toLowerCase().replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+  const summarize = list => { const c = {}; (list || []).forEach(x => { const k = lab(x && x.preAutoUpdate && x.preAutoUpdate.status); if (k) c[k] = (c[k] || 0) + 1; }); return Object.entries(c).map(([k, n]) => `${n} ${k.toLowerCase()}`).join(', '); };
+  const byU = new Map();
+  (systems || []).forEach(s => { const a = s.autoUpdates; if (!a) return; const u = _unitOf(s), e = byU.get(u.key) || { name: u.name, sp: [], drv: [], shelf: [] };
+    if (a.systemFirmware) e.sp.push(a.systemFirmware); (a.driveFirmwares || []).forEach(x => e.drv.push(x)); (a.shelfFirmwares || []).forEach(x => e.shelf.push(x)); byU.set(u.key, e); });
+  return [...byU.values()].map(e => ({ name: e.name, sp: e.sp.length ? [...new Set(e.sp.map(x => `${x.firmwareType || 'SP'} ${x.version || ''}`.trim()))].join(', ') + ': ' + summarize(e.sp) : 'No update listed', drives: summarize(e.drv) || 'No update listed', shelves: summarize(e.shelf) || 'No update listed' })).sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
+}
 function compileFirmwareWordMd(systems, scopeTitle) {
   const origSystems = systems;
   const rows = [], st = {};
@@ -54625,6 +54659,8 @@ function compileFirmwareWordMd(systems, scopeTitle) {
   if (noData.length) o += `**Reporting no firmware data (${new Set(noData.map(r => _uOf(r).key)).size}):** ${[...new Set(noData.map(r => _uOf(r).name))].slice(0, 60).join(', ')}${new Set(noData.map(r => _uOf(r).key)).size > 60 ? `, and ${new Set(noData.map(r => _uOf(r).key)).size - 60} more` : ''}. These are typically StorageGRID, E-Series and similar systems whose firmware Active IQ does not report through this channel.\n\n`;
   o += _dfNonOntapFirmwareMd(_dfNonOntapFirmware(origSystems));
   o += _dfCardFwMd(origSystems);
+  { const au = _dfAutoUpdateRows(origSystems);
+    if (au.length) o += `## Automatic Updates\n\nActive IQ can apply some firmware updates itself. This is its status for each cluster: customer notified, update pending, or not eligible. A system that is not eligible needs a manual update.\n\n` + md(['Cluster / grid / array', 'Service processor firmware', 'Drive firmware', 'Shelf firmware'], au.map(r => [r.name, r.sp, r.drives, r.shelves])); }
   o += `## About this report\n\nCurrent versions come from AutoSupport; recommended versions come from NetApp's firmware baselines${st.blDate ? ` (baselines updated ${String(st.blDate).slice(0, 10)})` : ''}. Active IQ reports shelf module firmware only as an outdated count, so a shelf module's installed version may show as not reported. "Not reported" means Active IQ returned no value, not that the component is current.\n`;
   return o;
 }

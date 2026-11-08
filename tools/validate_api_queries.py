@@ -28,7 +28,7 @@ vals = dict(after=A("after", "x"), scope=A("scope", "W"), product_types=A("produ
             watchlist_id="W", customer_id="C", nagp_id="N", serial="S", versions='["9.1"]', risk_ids='["R1"]', call=A("sustainability_call_scoped", "W"))
 # field lists that AutoTAM sends inside systems_page (the others belong to other queries)
 FIELD_LISTS = ["SYSTEMS_FIELDS_TAM", "SYSTEMS_FIELDS_EFFICIENCY", "SYSTEMS_FIELDS_MINIMAL", "ESERIES_CAP_FIELDS", "ONTAP_EXTRA2_FIELDS",
-               "LUN_VOLUME_FIELDS", "SHELVES_SUMMARY_FIELDS", "OTHER_PRODUCT_FIELDS", "REPLACEMENT_FIELDS", "MONTHLY_STATS_FIELDS", "CAPACITY_ENERGY_FIELDS", "ENERGY_FORECAST_FIELDS"]
+               "LUN_VOLUME_FIELDS", "SHELVES_SUMMARY_FIELDS", "OTHER_PRODUCT_FIELDS", "REPLACEMENT_FIELDS", "MONTHLY_STATS_FIELDS", "CAPACITY_ENERGY_FIELDS", "ENERGY_FORECAST_FIELDS", "EFFICIENCY_EXTRA_FIELDS"]
 bad = 0
 for name in S._api_cfg()["graphql"]:
     texts = {name: S._Q(name, **vals)}

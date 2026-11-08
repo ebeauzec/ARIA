@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.559 (2026-11-08)
+
+### Added
+- Active IQ automatic update status (service processor, drive and shelf firmware: customer notified, pending, not eligible) is read in its own optional harvest pass and shown in the Firmware Currency report
+- Storage efficiency ratio breakdown (compaction, snapshots and clones, NAS, SAN, other) is read in its own optional pass and shown with the platform insights
+- Both queries were checked against the live Active IQ API; a failure in either leaves the figures out and does not affect the rest of the harvest
+
 ## 5.6.558 (2026-11-08)
 
 ### Fixed
