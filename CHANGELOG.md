@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.556 (2026-11-08)
+
+### Added
+- Procedures: SFP power findings now cover transmit as well as receive power, with the ranges NetApp lists; the E-Series drive firmware procedure matches the HDD firmware finding; the SANtricity upgrade procedure matches the controller-unresponsive finding; new procedure for a Service Processor with no network address (260 procedures).
+
 ## 5.6.555 (2026-11-08)
 
 ### Fixed

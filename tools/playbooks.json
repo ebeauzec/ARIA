@@ -1341,7 +1341,7 @@
    "status": "approved",
    "family": "any",
    "security": true,
-   "match": "santricity os \\(controller firmware\\) has been determined to have a version or configuration exposed",
+   "match": "santricity os \\(controller firmware\\) has been determined to have a version or configuration exposed|susceptible to the issue described in su\\d+|e-series controller can become unresponsive",
    "groupKey": "SANtricity upgrade to {target} (fixes security advisories)",
    "advisoryRef": "{finding}",
    "compact": [
@@ -1411,7 +1411,7 @@
    "id": "eseries.drive-firmware",
    "status": "approved",
    "family": "eseries",
-   "match": "disk firmware is not on the latest revision|downrev drives|exposed to bug cfdisk|drives rapid media error|new eseries drive firmware risk",
+   "match": "disk firmware is not on the latest revision|downrev drives|exposed to bug cfdisk|drives rapid media error|new eseries drive firmware risk|hdds require firmware update|drives installed that are not running the latest firmware",
    "cause": "Drives in {node} run firmware older than the release NetApp lists for them. The finding says: {detail}",
    "impact": "Older drive firmware can carry known faults (media errors, failures, emissions limits) that a later firmware fixes; some are listed by NetApp as a risk of data loss or an outage.",
    "steps": [
@@ -4117,14 +4117,15 @@
   },
   {
    "id": "ontap.sfp-rx-power",
-   "match": "SFP receive power is not optimal",
-   "cause": "The optical module of a port on {cluster} receives less light than recommended. The finding says: {detail}",
+   "match": "SFP (receive|transmit) power is not optimal",
+   "cause": "The optical module of a port on {cluster} sends or receives light outside the range NetApp lists for it. The finding says: {detail}",
    "impact": "A weak signal causes errors and link flaps; hosts can lose paths to the storage on that port and, if it persists, suffer an outage.",
    "steps": [
     "1. Read the levels at the port. For an FC target adapter: network fcp adapter show -node <node> -adapter <adapter> -instance (receive power, transmit power and whether each is in range).",
     "2. Read the result: low receive power means the problem is before the storage port (the cable, the patch panel or the module at the switch end); low transmit power means the storage port's own module.",
-    "3. Clean both connectors, reseat the cable, move the cable to another switch port to see whether the fault follows it, then replace the cable and, last, the modules at both ends. On the switch, read the far-end power with the switch's own transceiver command.",
-    "4. Confirm the levels are in range and the port is stable: network fcp adapter show -node <node> -adapter <adapter> -instance ; event log show -severity error"
+    "Compare the readings with the approximate ranges NetApp lists. Shortwave 8/16/32 Gb: -4.6 dBm (340 uW) to 2 dBm (1,580 uW) for both receive and transmit. Shortwave 4/8/16 Gb: receive -5.2 dBm (300 uW) to 0 dBm (1,000 uW), transmit -5.2 dBm (300 uW) to -1 dBm (790 uW). Shortwave 2/4/8 Gb: receive -6 dBm (250 uW) to -2 dBm (630 uW), transmit -6 dBm (250 uW) to 0 dBm (1,000 uW). Readings of 0.0 uW on both mean no light at all (link not connected).",
+    "4. Clean both connectors, reseat the cable, move the cable to another switch port to see whether the fault follows it, then replace the cable and, last, the modules at both ends. On the switch, read the far-end power with the switch's own transceiver command.",
+    "5. Confirm the levels are in range and the port is stable: network fcp adapter show -node <node> -adapter <adapter> -instance ; event log show -severity error"
    ],
    "options": [
     "A reading of zero is a more serious fault (no signal): replace the cable or module at once."
@@ -4138,7 +4139,8 @@
     "https://kb.netapp.com/on-prem/ontap/da/SAN/SAN-KBs/P_FC_port_shows_low_receive_power_RX_value",
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/SFP_power_below_recommended_value_on_storage",
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/SFP_Resolution_guide",
-    "https://docs.netapp.com/us-en/ontap-cli/network-fcp-adapter-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-fcp-adapter-show.html",
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Systems/FAS_Systems/SFP_power_value_close_to_lower_limit_on_storage"
    ],
    "status": "approved",
    "family": "ontap",
@@ -7902,6 +7904,34 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-05"
+  },
+  {
+   "id": "ontap.service-processor-network",
+   "status": "approved",
+   "family": "ontap",
+   "match": "service processor not configured|service processor \\(sp\\) provides remote management",
+   "cause": "The Service Processor (SP) of {node} on {cluster} has no network address, so it cannot be reached when ONTAP is down. The finding says: {detail}",
+   "impact": "Without a reachable SP there is no remote console, no remote power control and no access to the SP log when the node does not boot or hangs; a fault then needs someone on site.",
+   "steps": [
+    "1. See what is set now: system service-processor show ; system service-processor network show. Note which nodes show no IP address or a status that is not online.",
+    "2. Preferred: enable automatic network configuration for the whole cluster from a subnet already defined in the cluster (check it with network subnet show; for IPv6 the cluster must already have IPv6 enabled, see network options ipv6 show): system service-processor network auto-configuration enable -address-family IPv4 -subnet-name <subnet>. Check it: system service-processor network auto-configuration show.",
+    "3. If automatic configuration is not used, set each node by hand (IPv4 can be static or DHCP, IPv6 is static only): system service-processor network modify -node {node} -address-family IPv4 -enable true -dhcp none -ip-address <address> -netmask <netmask> -gateway <gateway>. Use an address that is not inside a cluster subnet, or the address can be assigned twice (ONTAP warns about it).",
+    "4. Confirm the SP is reachable and the setting stuck: system service-processor network show ; system service-processor show. Then log in from your management network over SSH to the SP address.",
+    "5. Add the SP addresses to the monitoring and firewall rules and record them with the node's details."
+   ],
+   "options": [
+    "Option A: Automatic network configuration from a subnet (recommended: one setting for the whole cluster).",
+    "Option B: Manual configuration per node, when no subnet can be defined."
+   ],
+   "ticket": {
+    "risk": "Low (no effect on data access)",
+    "window": "Any; no outage",
+    "rollback": "system service-processor network modify -node {node} -address-family IPv4 -enable false"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/system-admin/enable-sp-bmc-automatic-network-config-task.html",
+    "https://docs.netapp.com/us-en/ontap/system-admin/configure-sp-bmc-network-manually-task.html"
+   ]
   }
  ]
 }
