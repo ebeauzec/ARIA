@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.554";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.555";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.555",
+    date: "2026-11-08",
+    title: "Same-name systems",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Advisories, support cases, field actions and hardware lists in the documents no longer merge two systems that share a name (across customers or within one): the name is shown with the serial number when it is not unique in the scope.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.554",
     date: "2026-11-08",
@@ -21591,12 +21606,12 @@ function renderSAMTab() {
           if (!recMap.has(key)) {
             recMap.set(key, []);
           }
-          recMap.get(key).push(s.systemName);
+          recMap.get(key).push(_sysLabeler(targetSAMSystems)(s));
         } else {
           if (!recMap.has(rec)) {
             recMap.set(rec, []);
           }
-          recMap.get(rec).push(s.systemName);
+          recMap.get(rec).push(_sysLabeler(targetSAMSystems)(s));
         }
       });
     });
@@ -25474,6 +25489,16 @@ let _rrSysIdx = null, _rrSysIdxFor = null;
 // System lookups by NAME are unsafe: names repeat across customers and within one. A lookup by serial number is exact; a lookup by name answers only when the name is unique in the list.
 // A system found by its name: names repeat across customers (and within one). A serial number, when the caller has one, decides; otherwise a name that more than one
 // unrelated system carries answers nothing rather than the wrong system.
+// The name a system goes by in a list of findings, advisories or cases: its own name, or "name (serial)" when another system in the same scope has the same name,
+// so two systems of one name never merge into one group.
+const _sysLabelerMemo = new WeakMap();
+function _sysLabeler(list) {
+  if (list && typeof list === 'object' && _sysLabelerMemo.has(list) && _sysLabelerMemo.get(list).n === list.length) return _sysLabelerMemo.get(list).f;
+  const m = new Map(); (list || []).forEach(s => { const n = s && s.systemName; if (!n) return; if (!m.has(n)) m.set(n, new Set()); m.get(n).add(String(s.serialNumber)); });
+  const f = s => { const n = s && s.systemName; return n && m.get(n) && m.get(n).size > 1 ? `${n} (${s.serialNumber})` : n; };
+  if (list && typeof list === 'object') _sysLabelerMemo.set(list, { n: list.length, f });
+  return f;
+}
 function _sysByName(list, name, serial) {
   list = list || [];
   if (serial) { const x = list.find(s => String(s.serialNumber) === String(serial)); if (x) return x; }
@@ -33713,7 +33738,7 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
       if (!secBulletinMap.has(key)) {
         secBulletinMap.set(key, { ...b, systems: new Set() });
       }
-      secBulletinMap.get(key).systems.add(sys.systemName);
+      secBulletinMap.get(key).systems.add(_sysLabeler(targetSystems)(sys));
     });
   });
   const secBulletins = Array.from(secBulletinMap.values()).sort((a, b) => {
@@ -34345,7 +34370,7 @@ function compileQBRPack(targetSystems, allRisks, allUpgrades, expiringContracts,
     const eosDate = s.lifecycle.eosDate ? s.lifecycle.eosDate.split('T')[0] : 'Unknown';
     const key = `${s.platform || 'Unknown'}|${s.osVersion || 'Unknown'}|${eoaDate}|${eosDate}`;
     if (!_refreshGroups.has(key)) _refreshGroups.set(key, { platform: s.platform || 'Unknown', osVersion: s.osVersion || 'Unknown', eoaDate, eosDate, systems: [] });
-    _refreshGroups.get(key).systems.push(s.systemName);
+    _refreshGroups.get(key).systems.push(_sysLabeler(targetSystems)(s));
   });
   const techRefreshLines = eoaEosSystems.length > 0 ? Array.from(_refreshGroups.values()).map(g => {
     return `  Current: ${g.platform} (${g.osVersion}) — EOA: ${g.eoaDate}, EOS: ${g.eosDate}
@@ -42852,18 +42877,19 @@ function generateActionPlan() {
   const allSupportCases = [];
 
   _dfUnitInputs(targetSystems, allRisks, allUpgrades, expiringContracts);
+  const _lbl = _sysLabeler(targetSystems);
   targetSystems.forEach(sys => {
     if (sys.fieldActions) {
-      sys.fieldActions.forEach(fa => activeFAs.push({ systemName: sys.systemName, ...fa }));
+      sys.fieldActions.forEach(fa => activeFAs.push({ systemName: _lbl(sys), serialNumber: sys.serialNumber, ...fa }));
     }
     if (sys.hypervisors) {
-      sys.hypervisors.forEach(h => allHypervisors.push({ systemName: sys.systemName, ...h }));
+      sys.hypervisors.forEach(h => allHypervisors.push({ systemName: _lbl(sys), serialNumber: sys.serialNumber, ...h }));
     }
     if (sys.securityBulletins) {
-      sys.securityBulletins.forEach(sb => allSecurityAdvisories.push({ systemName: sys.systemName, ...sb }));
+      sys.securityBulletins.forEach(sb => allSecurityAdvisories.push({ systemName: _lbl(sys), serialNumber: sys.serialNumber, ...sb }));
     }
     if (sys.supportCases) {
-      sys.supportCases.forEach(sc => allSupportCases.push({ systemName: sys.systemName, customerName: sys.customerName, serialNumber: sys.serialNumber, clusterName: sys.clusterName, ...sc }));
+      sys.supportCases.forEach(sc => allSupportCases.push({ systemName: _lbl(sys), customerName: sys.customerName, serialNumber: sys.serialNumber, clusterName: sys.clusterName, ...sc }));
     }
   });
 
@@ -45130,15 +45156,16 @@ function downloadPlanSection(index) {
   const switchAlerts = [];
   
   _dfUnitInputs(targetSystems, allRisks, allUpgrades, expiringContracts);
+  const _lbl = _sysLabeler(targetSystems);
   targetSystems.forEach(sys => {
     if (sys.fieldActions) {
-      sys.fieldActions.forEach(fa => activeFAs.push({ systemName: sys.systemName, ...fa }));
+      sys.fieldActions.forEach(fa => activeFAs.push({ systemName: _lbl(sys), serialNumber: sys.serialNumber, ...fa }));
     }
     if (sys.securityBulletins) {
-      sys.securityBulletins.forEach(sb => allSecurityAdvisories.push({ systemName: sys.systemName, ...sb }));
+      sys.securityBulletins.forEach(sb => allSecurityAdvisories.push({ systemName: _lbl(sys), serialNumber: sys.serialNumber, ...sb }));
     }
     if (sys.supportCases) {
-      sys.supportCases.forEach(sc => allSupportCases.push({ systemName: sys.systemName, customerName: sys.customerName, serialNumber: sys.serialNumber, clusterName: sys.clusterName, ...sc }));
+      sys.supportCases.forEach(sc => allSupportCases.push({ systemName: _lbl(sys), customerName: sys.customerName, serialNumber: sys.serialNumber, clusterName: sys.clusterName, ...sc }));
     }
     const sws = getSystemSwitches(sys);
     if (sws) {
@@ -45659,9 +45686,10 @@ function downloadDeliverable(type) {
   const allSupportCases = [];
 
   _dfUnitInputs(targetSystems, allRisks, allUpgrades, expiringContracts);
+  const _lbl = _sysLabeler(targetSystems);
   targetSystems.forEach(sys => {
     if (sys.supportCases) {
-      sys.supportCases.forEach(sc => allSupportCases.push({ systemName: sys.systemName, customerName: sys.customerName, serialNumber: sys.serialNumber, clusterName: sys.clusterName, ...sc }));
+      sys.supportCases.forEach(sc => allSupportCases.push({ systemName: _lbl(sys), customerName: sys.customerName, serialNumber: sys.serialNumber, clusterName: sys.clusterName, ...sc }));
     }
   });
 

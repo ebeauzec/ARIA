@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.555 (2026-11-08)
+
+### Fixed
+- Advisories, support cases, field actions and hardware lists in the documents no longer merge two systems that share a name (across customers or within one): the name is shown with the serial number when it is not unique in the scope.
+
 ## 5.6.554 (2026-11-08)
 
 ### Fixed

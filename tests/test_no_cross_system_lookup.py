@@ -31,6 +31,12 @@ class CrossSystemLookup(unittest.TestCase):
         self.assertNotRegex(SRC, r"_sysByNameR\[")
         self.assertNotRegex(SRC, r"sysLookup\[s\.systemName\] = s;")
 
+    def test_findings_are_grouped_by_a_name_that_two_systems_do_not_share(self):
+        self.assertIn("function _sysLabeler(", SRC)
+        # advisories, cases, field actions and hypervisors carry the labelled name, so two systems of one name never merge into one group
+        self.assertNotRegex(SRC, r"allSecurityAdvisories\.push\(\{ systemName: sys\.systemName")
+        self.assertNotRegex(SRC, r"allSupportCases\.push\(\{ systemName: sys\.systemName")
+
 
 if __name__ == "__main__":
     unittest.main()
