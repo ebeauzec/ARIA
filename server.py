@@ -1521,10 +1521,32 @@ def _sp_mutate(body):
 def _purge_account_cache(db, account_ids):
     """Drop the cached harvest, its meta row and the harvest warnings of accounts that were removed in Settings, so their systems and warnings stop showing."""
     n = 0
+    try:   # the cached harvest of a removed account is archived first (kept 60 days), so a mistaken removal never costs the whole cache
+        db.execute("CREATE TABLE IF NOT EXISTS harvest_cache_archive (account_id TEXT, account_label TEXT, result_json TEXT, harvested_at TEXT, archived_at TEXT)")
+        for aid in account_ids:
+            db.execute("DELETE FROM harvest_cache_archive WHERE account_id = ?", (aid,))
+            db.execute("INSERT INTO harvest_cache_archive SELECT account_id, account_label, result_json, harvested_at, ? FROM harvest_cache_accounts WHERE account_id = ?", (datetime.now(timezone.utc).isoformat(), aid))
+        db.execute("DELETE FROM harvest_cache_archive WHERE archived_at < ?", ((datetime.now(timezone.utc) - timedelta(days=60)).isoformat(),))
+    except sqlite3.Error:
+        pass
     for aid in account_ids:
         for tbl in ("harvest_cache_accounts", "harvest_cache_meta", "harvest_warnings"):
             try:
                 n += db.execute(f"DELETE FROM {tbl} WHERE account_id = ?", (aid,)).rowcount
+            except sqlite3.Error:
+                pass
+    db.commit()
+    return n
+
+
+def _migrate_account_cache(db, moves):
+    """Carry the cached harvest, its meta row and the warnings of an account over to its new id ({old id: new id}); used when Settings re-saves the same account under a new id
+    (the token was pasted into a fresh row), so the interface keeps showing the cached data instead of going blank until a full pull finishes."""
+    n = 0
+    for old, new in moves.items():
+        for tbl in ("harvest_cache_accounts", "harvest_cache_meta", "harvest_warnings"):
+            try:
+                n += db.execute(f"UPDATE {tbl} SET account_id = ? WHERE account_id = ?", (new, old)).rowcount
             except sqlite3.Error:
                 pass
     db.commit()
@@ -12410,12 +12432,28 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 cfg["accounts"] = new_accounts
                 _gone = [i for i in existing_by_id if i not in {a["id"] for a in new_accounts}]
                 if _gone:
+                    # an account saved again under a new id (same label, or the only account before and after) is the same account: its cache moves, it is not dropped
+                    _fresh = [a for a in new_accounts if a["id"] not in existing_by_id]
+                    _moves = {}
+                    for _old in list(_gone):
+                        _lab = str((existing_by_id.get(_old) or {}).get("label") or "").strip().lower()
+                        _cand = [a for a in _fresh if a["id"] not in _moves.values() and str(a.get("label") or "").strip().lower() == _lab]
+                        if not _cand and len(_gone) == 1 and len(_fresh) == 1:
+                            _cand = _fresh
+                        if _cand:
+                            _moves[_old] = _cand[0]["id"]
+                    _gone = [i for i in _gone if i not in _moves]
                     _pdb = _init_db()
                     try:
-                        _purge_account_cache(_pdb, _gone)
+                        if _moves:
+                            _migrate_account_cache(_pdb, _moves)
+                            print(f"  [CONFIG] Account re-saved under a new id ({len(_moves)}): cached data kept", flush=True)
+                        if _gone:
+                            _purge_account_cache(_pdb, _gone)
                     finally:
                         _pdb.close()
-                    print(f"  [CONFIG] Removed account(s) {len(_gone)}: cached data and warnings dropped", flush=True)
+                    if _gone:
+                        print(f"  [CONFIG] Removed account(s) {len(_gone)}: cached data and warnings dropped", flush=True)
                 print(f"  [CONFIG] Accounts updated: {len(new_accounts)} account(s) ({sum(1 for a in new_accounts if a['enabled'])} enabled)", flush=True)
             # Update enrichment scheduler if running
             global _enrichment_scheduler

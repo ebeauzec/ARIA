@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.559";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.560";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.560",
+    date: "2026-11-08",
+    title: "account cache kept",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Saving an account again under a new id (for example after pasting a renewed token into a fresh row) now keeps its cached data; before, the cache was dropped and the interface stayed blank until a full pull finished",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.559",
     date: "2026-11-08",

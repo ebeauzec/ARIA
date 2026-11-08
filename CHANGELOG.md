@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.560 (2026-11-08)
+
+### Fixed
+- Saving an account again under a new id (for example after pasting a renewed token into a fresh row) now keeps its cached data; before, the cache was dropped and the interface stayed blank until a full pull finished
+
 ## 5.6.559 (2026-11-08)
 
 ### Added
