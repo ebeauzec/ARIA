@@ -3454,31 +3454,6 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     # so downstream code can treat it like every other *KiB capacity field.
                     "usableKiB": round((_lun_bytes + _ns_bytes) / 1024),
                 }
-            # Real physical/logical/used capacity via the root ONTAPSystemCapacity query -- confirmed unused
-            # via a live schema-gap check on 2026-11-09. Its own description names "ASA R2 or AFX" explicitly
-            # as personas it aggregates capacity for, unlike the embedded systems{}.capacity{physical{...}}
-            # field above, which is confirmed to come back null for these systems. Without it, ASA r2 systems
-            # only ever got the LUN/namespace provisioned-size proxy below, which has no real "used" figure at
-            # all (used stayed exactly 0, i.e. every ASA r2 system always showed 100% free). One call per ASA
-            # r2 system -- cheap, since a real fleet has only a handful (confirmed ~8).
-            try:
-                _sid_by_serial = {_su.get("serialNumber"): _su.get("systemId") for _su in all_systems}
-                for _serial in list(_asar2_by_serial.keys()):
-                    _sid = _sid_by_serial.get(_serial)
-                    if not _sid:
-                        continue
-                    _, _a2c_resp = _gql(token, _Q("asar2_capacity_by_system", serial=_serial, system_id=_sid))
-                    _a2c = (((_a2c_resp or {}).get("data") or {}).get("ONTAPSystemCapacity") or {})
-                    _a2c_phys = _a2c.get("physical") or {}
-                    if _a2c_phys.get("rawMarketingKiB") or _a2c_phys.get("usablePerformanceTierKiB") or _a2c_phys.get("usedKiB"):
-                        _asar2_by_serial[_serial]["realCapacity"] = {
-                            "usedKiB": _a2c_phys.get("usedKiB") or 0,
-                            "rawKiB": _a2c_phys.get("rawMarketingKiB") or 0,
-                            "usableKiB": _a2c_phys.get("usablePerformanceTierKiB") or _a2c_phys.get("rawMarketingKiB") or 0,
-                            "logicalUsedKiB": (_a2c.get("logical") or {}).get("usedKiB") or 0,
-                        }
-            except Exception as _e:
-                print(f"  [HARVEST] WARNING: ASA r2 ONTAPSystemCapacity fetch failed (LUN/namespace-size fallback is used): {_e}", flush=True)
             _asar2_hits = 0
             for _s in all_systems:
                 _ac = _asar2_by_serial.get(_s.get("serialNumber"))
@@ -4283,6 +4258,52 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         
         total_sw = sum(len(v) for v in serial_to_cluster_switches.values())
         print(f"  [HARVEST] Switch instances mapped: {total_sw // max(len(serial_to_cluster_switches), 1)} unique across clusters", flush=True)
+
+        # ── ASA r2: real physical/logical/used capacity via the root ONTAPSystemCapacity query --
+        # confirmed unused via a live schema-gap check on 2026-11-09. Its own description names "ASA
+        # R2 or AFX" explicitly as personas it aggregates capacity for, unlike the embedded
+        # systems{}.capacity{physical{...}} field, which is confirmed to come back null for these
+        # systems. Without it, ASA r2 systems only ever got the LUN/namespace provisioned-size proxy
+        # above, which has no real "used" figure at all. Fetched ONCE PER CLUSTER (not per node,
+        # needs serial_to_cluster, which is why this runs here and not with the rest of the ASA r2
+        # merge above) and divided by the cluster's own ASA r2 node count, the same way the ONTAP
+        # cluster capacity above is divided by _n_nodes: app.js's cluster-row build (_dfRawFromNodes)
+        # sums every member node's figure back together, so a per-node call that happens to return
+        # the whole cluster's total (plausible: ASA platforms have no per-node-owned aggregates the
+        # way classic FAS/AFF do) would double-count a multi-node cluster's capacity -- divide here
+        # rather than guess whether the API already partitions it per node.
+        try:
+            _a2_clusters = {}
+            for _a2_serial in _asar2_by_serial:
+                _a2_cl = serial_to_cluster.get(_a2_serial)
+                if _a2_cl:
+                    _a2_clusters.setdefault(_a2_cl, []).append(_a2_serial)
+            _sid_by_serial = {_su.get("serialNumber"): _su.get("systemId") for _su in all_systems}
+            _a2_cap_n = 0
+            for _a2_members in _a2_clusters.values():
+                _a2_rep = _a2_members[0]
+                _a2_sid = _sid_by_serial.get(_a2_rep)
+                if not _a2_sid:
+                    continue
+                _, _a2c_resp = _gql(token, _Q("asar2_capacity_by_system", serial=_a2_rep, system_id=_a2_sid))
+                _a2c = (((_a2c_resp or {}).get("data") or {}).get("ONTAPSystemCapacity") or {})
+                _a2c_phys = _a2c.get("physical") or {}
+                if not (_a2c_phys.get("rawMarketingKiB") or _a2c_phys.get("usablePerformanceTierKiB") or _a2c_phys.get("usedKiB")):
+                    continue
+                _a2_n = max(len(_a2_members), 1)
+                _a2_per_node = {
+                    "usedKiB": (_a2c_phys.get("usedKiB") or 0) / _a2_n,
+                    "rawKiB": (_a2c_phys.get("rawMarketingKiB") or 0) / _a2_n,
+                    "usableKiB": (_a2c_phys.get("usablePerformanceTierKiB") or _a2c_phys.get("rawMarketingKiB") or 0) / _a2_n,
+                    "logicalUsedKiB": ((_a2c.get("logical") or {}).get("usedKiB") or 0) / _a2_n,
+                }
+                for _a2_m in _a2_members:
+                    _asar2_by_serial[_a2_m]["realCapacity"] = _a2_per_node   # same dict object all_systems rows already hold a reference to
+                    _a2_cap_n += 1
+            if _a2_cap_n:
+                print(f"  [HARVEST] ASA r2 real physical capacity (ONTAPSystemCapacity) merged for {_a2_cap_n} systems across {len(_a2_clusters)} cluster(s)", flush=True)
+        except Exception as _e:
+            print(f"  [HARVEST] WARNING: ASA r2 ONTAPSystemCapacity fetch failed (LUN/namespace-size fallback is used): {_e}", flush=True)
 
         # ── Load external ground-truth firmware baselines ──
         _baselines_path = os.path.join(os.path.dirname(__file__), "data", "firmware_baselines.json")

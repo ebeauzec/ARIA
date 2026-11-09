@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.569 (2026-11-09)
+
+### Fixed
+- Fixed a double-counting risk in the new ASA r2 real-capacity pass: it queried the root ONTAPSystemCapacity once per node, which on a multi-node cluster could overstate raw/used/usable when summed into the cluster row if the API returns the whole cluster's total for each node's own systemKey (plausible: ASA platforms have no per-node-owned aggregates the way classic FAS/AFF do). It now queries once per ASA r2 cluster and divides by that cluster's node count, the same way the existing ONTAP cluster capacity is divided before being summed back by node.
+
 ## 5.6.568 (2026-11-09)
 
 ### Fixed

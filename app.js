@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.568";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.569";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.569",
+    date: "2026-11-09",
+    title: "ASA r2 capacity: per-cluster, not per-node",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Fixed a double-counting risk in the new ASA r2 real-capacity pass: it queried the root ONTAPSystemCapacity once per node, which on a multi-node cluster could overstate raw/used/usable when summed into the cluster row if the API returns the whole cluster's total for each node's own systemKey (plausible: ASA platforms have no per-node-owned aggregates the way classic FAS/AFF do). It now queries once per ASA r2 cluster and divides by that cluster's node count, the same way the existing ONTAP cluster capacity is divided before being summed back by node.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.568",
     date: "2026-11-09",
