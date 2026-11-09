@@ -13509,5 +13509,87 @@ def main(block=True, port=None):
         server.server_close()
 
 
+# ── Console colours ──────────────────────────────────────────────────────────
+# The server window colours each line by what it is, and the same text is written without colour to data/server_console.log (replaced at each
+# start) so a session or a support person can read it. Colour is used only on a real console; NO_COLOR or ARIA_COLOR=0 switches it off.
+_C_RESET = "\x1b[0m"
+_C_RULES = (   # first match wins: (test on the line, colour)
+    (re.compile(r"Resuming an interrupted harvest"), "[32m"),                                                          # green: resuming, nothing is lost
+    (re.compile(r"Traceback|Error|ERROR|FATAL|failed:|serial resolve failed|\b5\d\d -"), "\x1b[1;31m"),                        # bold red: something broke
+    (re.compile(r"WARNING|warning|skipping|failed|Privilege block|\b4\d\d -|not saved|interrupted"), "\x1b[33m"),               # yellow: worth a look
+    (re.compile(r"^\s*\d+\.\d+\.\d+\.\d+ - - \["), "\x1b[90m"),                                                               # grey: web requests
+    (re.compile(r"\[AUDIT\]|\[HTTP\]|\[SYNC-STATUS\]"), "\x1b[90m"),
+    (re.compile(r"Resuming|Done in|Saved harvest|\[SNAPSHOT\]|\[REPORTING\]|\[CACHE\]|Authenticated OK|complete"), "\x1b[32m"),   # green: finished or saved
+    (re.compile(r"\[HARVEST\]|\[MULTI-ACCOUNT\]|\[BACKGROUND\]|\[AUTO-HARVEST\]"), "\x1b[36m"),                               # cyan: the Active IQ harvest
+    (re.compile(r"\[ENRICH\]|\[SCAN\]|\[LIBRARY\]|\[UPKEEP\]|\[FW-HARVEST\]|\[BULLETINS\]|\[REFERENCE\]|\[ASUP\]"), "\x1b[35m"),  # magenta: reference data
+    (re.compile(r"\[DIRECT\]|\[PERF\]"), "\x1b[34m"),                                                                         # blue: direct collection
+)
+
+
+class _ConsoleTee:
+    """Wraps stdout/stderr: complete lines are coloured on the console and copied without colour to the log file."""
+
+    def __init__(self, stream, logfile, lock, colour):
+        self._s, self._log, self._lock, self._colour, self._buf = stream, logfile, lock, colour, ""
+
+    def _line(self, line):
+        out = line
+        if self._colour:
+            for rx, col in _C_RULES:
+                if rx.search(line):
+                    out = col + line + _C_RESET
+                    break
+        try:
+            self._s.write(out + "\n")
+            if self._log:
+                self._log.write(line + "\n")
+        except Exception:
+            pass
+
+    def write(self, text):
+        with self._lock:
+            self._buf += str(text)
+            while "\n" in self._buf:
+                line, self._buf = self._buf.split("\n", 1)
+                self._line(line.rstrip("\r"))
+        return len(text)
+
+    def flush(self):
+        with self._lock:
+            try:
+                self._s.flush()
+                if self._log:
+                    self._log.flush()
+            except Exception:
+                pass
+
+    def __getattr__(self, name):
+        return getattr(self._s, name)
+
+
+def _install_console():
+    """Colour the server window and keep data/server_console.log. Only on a real console (or with ARIA_CONSOLE_LOG=1)."""
+    try:
+        tty = bool(sys.stdout and sys.stdout.isatty())
+        if not (tty or os.environ.get("ARIA_CONSOLE_LOG") == "1"):
+            return
+        colour = tty and not os.environ.get("NO_COLOR") and os.environ.get("ARIA_COLOR", "1") != "0"
+        if colour and os.name == "nt":
+            os.system("")   # switches the Windows console to understand colour codes
+        folder = DATA_ROOT / "data"
+        try:
+            log = open((folder if folder.is_dir() else DATA_ROOT) / "server_console.log", "w", encoding="utf-8", errors="replace")
+        except OSError:
+            log = None
+        lock = threading.Lock()
+        sys.stdout = _ConsoleTee(sys.__stdout__, log, lock, colour)
+        sys.stderr = _ConsoleTee(sys.__stderr__, log, lock, colour)
+        if colour:
+            print("  Console colours: red = error, yellow = warning, green = done or saved, cyan = Active IQ harvest, magenta = reference data, blue = direct collection, grey = web requests", flush=True)
+    except Exception:
+        pass
+
+
 if __name__ == '__main__':
+    _install_console()
     main()

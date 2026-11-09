@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.577";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.578";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.578",
+    date: "2026-11-09",
+    title: "Console colours",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Server window colours its lines by kind (errors red, warnings yellow, saved green, harvest cyan, reference data magenta, direct collection blue, web requests grey) and keeps a plain copy in data/server_console.log",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.577",
     date: "2026-11-09",

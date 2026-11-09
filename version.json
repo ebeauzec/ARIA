@@ -1,8 +1,8 @@
 {
-  "version": "5.6.577",
+  "version": "5.6.578",
   "major": 5,
   "minor": 6,
-  "patch": 577,
+  "patch": 578,
   "date": "2026-11-09",
-  "notes": "Watchlist system lists are retried and failures explained"
+  "notes": "Server window colour coding and a plain console log"
 }

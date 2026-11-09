@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.578 (2026-11-09)
+
+### Added
+- Server window colours its lines by kind (errors red, warnings yellow, saved green, harvest cyan, reference data magenta, direct collection blue, web requests grey) and keeps a plain copy in data/server_console.log
+
 ## 5.6.577 (2026-11-09)
 
 ### Fixed

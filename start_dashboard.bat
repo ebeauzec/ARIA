@@ -23,5 +23,6 @@ echo.
 
 :: Start server then open browser
 start "" http://localhost:8080
+:: The server colours its own window and keeps a plain copy in data\server_console.log (replaced at each start).
 python server.py
 pause
