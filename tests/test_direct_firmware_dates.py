@@ -9,7 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 SCRIPT = r"""
 global.window = global;
-global.state = { systems: [], selectedSystem: null, firmwareBaselines: { spBmc: { byModel: { A300: '5.8' } }, diskFirmware: { byModel: { X371_S6CME004A10: 'NA04' } } } };
+global.state = { systems: [], selectedSystem: null, firmwareBaselines: { ontap: { latestGA: '9.20.1', latestByBranch: { '9.12.1': '9.12.1P20' } }, spBmc: { byModel: { A300: '5.8' } }, diskFirmware: { byModel: { X371_S6CME004A10: 'NA04' } } } };
 global._getEoaDates = () => ({ A300: { eoaDate: '2021-06', eosDate: '2026-06', replacement: 'AFF A50' } });
 global.enrichSystemTelemetry = s => s;
 const DD = require(process.argv[1]); window.DirectDocs = DD;
@@ -18,7 +18,7 @@ window.DirectFleet = { loaded: true, dark: false, forCustomers: () => DD.dedupe(
 require(process.argv[3]);
 window.DirectAdapter.merge();
 console.log(JSON.stringify(state.systems.map(s => ({ n: s.systemName, eoa: s.hwEndOfAvailability, eos: s.hwEndOfSupport, sf: s.systemFirmware, sh: s.shelves && s.shelves.length, ss: s.shelvesSummary, rd: s.recommendedDriveFirmwares,
-  drv: s.shelves && s.shelves[0] && s.shelves[0].drives.drives.length }))));
+  mb: s.motherboardFirmware, drv: s.shelves && s.shelves[0] && s.shelves[0].drives.drives.length }))));
 """
 
 FACTS = {"identity": {"product": "ONTAP", "name": "cl1", "os_version": "9.12.1", "models": ["AFF-A300"]},
@@ -43,6 +43,7 @@ class FirmwareDates(unittest.TestCase):
         a = recs[0]
         self.assertEqual((a["eoa"], a["eos"]), ("2021-06-30", "2026-06-30"))
         self.assertEqual(a["sf"], {"type": "SP", "currentVersion": "5.7", "recommendedVersion": "5.8", "state": "online"})
+        self.assertEqual(a["mb"], {"type": "BIOS", "basis": "ONTAP image", "currentVersion": "9.12.1 (bundled with ONTAP)", "recommendedVersion": "9.12.1P20 (bundled with ONTAP)"})
         self.assertEqual(a["sh"], 1)
         self.assertEqual(a["drv"], 3)
         self.assertEqual(a["ss"][0]["shelfModuleName"], "IOM12")

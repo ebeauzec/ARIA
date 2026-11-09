@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.571";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.572";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.572",
+    date: "2026-11-09",
+    title: "Dark-site BIOS currency",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "BIOS firmware for directly read systems is taken to be the version bundled with the installed ONTAP release, so it is current when the release is the newest on its line and behind otherwise",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.571",
     date: "2026-11-09",

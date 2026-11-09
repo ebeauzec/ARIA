@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.572 (2026-11-09)
+
+### Added
+- BIOS firmware for directly read systems is taken to be the version bundled with the installed ONTAP release, so it is current when the release is the newest on its line and behind otherwise
+
 ## 5.6.571 (2026-11-09)
 
 ### Added

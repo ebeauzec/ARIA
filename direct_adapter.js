@@ -70,6 +70,16 @@
     const eom = ym => { const m = String(ym || '').match(/^(\d{4})-(\d{2})$/); return m ? new Date(Date.UTC(+m[1], +m[2], 0)).toISOString().slice(0, 10) : ''; };
     return { eoa: eom(t[k].eoaDate), eos: eom(t[k].eosDate), replacement: t[k].replacement || '', source: 'reference table' };
   }
+  // BIOS: no ONTAP API reports it. It is flashed from the system firmware bundled in the ONTAP image during an upgrade, so it is taken to match the installed release
+  // (an assumption, stated on the record): it is current when the release is the newest on its line, behind when a newer release of that line exists.
+  function biosOf(version) {
+    const cur = rel(version);
+    if (!cur) return undefined;
+    const ob = fwBase().ontap || {}, line = (cur.match(/^\d+\.\d+/) || [''])[0] + '.1';
+    const rec = (ob.latestByBranch || {})[line] || ob.latestGA || '';
+    const tag = ' (bundled with ONTAP)';
+    return { type: 'BIOS', basis: 'ONTAP image', currentVersion: cur + tag, recommendedVersion: rec ? rel(rec) + tag : '' };
+  }
   function shelvesOf(list, drives) {
     return (list || []).map(sh => ({ name: sh.name, hardwareModel: { name: sh.model || '' }, moduleHardwareModel: { name: String(sh.module_type || '').toUpperCase() },
       drives: { drives: [].concat.apply([], (drives || []).filter(d => d.shelf === sh.name).map(d => Array.from({ length: d.drives }, () => ({ hardwareModel: { name: d.model }, firmwareRevision: d.firmware })))) } }));
@@ -100,6 +110,7 @@
       latestAsupDate: asup.last_sent || undefined,
       serviceProcessorIP: n.sp_ip || undefined,
       systemFirmware: n.sp_firmware ? { type: n.sp_type || 'SP', currentVersion: n.sp_firmware, recommendedVersion: spRecommended(n.model) || '', state: n.sp_state || '' } : undefined,
+      motherboardFirmware: biosOf(n.version || (f.identity || {}).os_version),
       hwEndOfAvailability: lc ? lc.eoa || undefined : undefined, hwEndOfSupport: lc ? lc.eos || undefined : undefined, eosEarliest: lc ? lc.eos || undefined : undefined,
       hwDatesSource: lc ? lc.source : undefined, hwReplacement: lc ? lc.replacement || undefined : undefined,
       autoUpdateEnabled: ex.auto_update ? ex.auto_update.enabled : undefined,

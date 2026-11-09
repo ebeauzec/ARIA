@@ -156,6 +156,10 @@ The collection code is in separate modules that nothing else loads until a syste
 | Vulnerabilities (CVE) | Active IQ advisory match | The shipped advisory and CVE data (`seed_pack.zip`) matched to the release read from the system | Only as current as the last reference pack |
 | End of life, upgrade targets | Release and lifecycle records | The shipped release, lifecycle and firmware tables matched to the release read | Same |
 | Corrective steps, KB, playbooks | Fix link on each risk | Shipped playbooks, knowledge base and library, matched by finding and release | No Active IQ fix link |
+| Hardware end of availability and support | Hardware model record | The shipped end-of-availability table (`eoa_database.json`) matched on the model | Table dates, not per serial number; the finding says so |
+| Service processor firmware | System firmware record | Read from the node (version, state, images, last update) and compared with the shipped per-model table | Table is as current as the last reference pack |
+| Shelf and drive firmware | Shelf summary and drive records | Shelf module type and firmware, and drive model and firmware, read from the cluster; drives compared with the shipped baselines | No shelf module baseline (Active IQ's own figure is the only trusted one), so shelf firmware shows installed, not recommended |
+| BIOS (motherboard) firmware | Motherboard firmware record | Not readable from ONTAP. Taken to be the system firmware bundled in the installed ONTAP image, which is flashed during an ONTAP upgrade (owner's assumption, 2026-11-09): current when the release is the newest on its line, behind otherwise | A BIOS that was not flashed during the upgrade is not detected |
 | Support contract, renewals | Contract records | Not available | N/A |
 | Support cases, field actions, AutoSupport history | Case and AutoSupport records | Not available | N/A |
 | Health score, peer comparison, fleet risk history | Active IQ score and benchmarks | Not available | N/A |
