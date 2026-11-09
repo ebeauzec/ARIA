@@ -40,7 +40,13 @@ ONTAP = [("sw_history", "/api/cluster/software/history", {"fields": "start_time,
          ("ssh", "/api/security/ssh", {}, "object"),
          ("asup_messages", "/api/support/autosupport/messages", {"max_records": "20", "order_by": "generated_on desc"}, "records"),
          ("fc_ports", "/api/network/fc/ports", {"fields": "name,node.name,state,enabled,wwpn,speed,description"}, "records"),
-         ("qos_policies", "/api/storage/qos/policies", {"fields": "name,svm.name,fixed,adaptive,object_count"}, "records")]
+         ("qos_policies", "/api/storage/qos/policies", {"fields": "name,svm.name,fixed,adaptive,object_count"}, "records"),
+         # Only the cluster itself can say whether automatic updates are on and what it will install (Active IQ has the setting, not the live state).
+         ("auto_update", "/api/support/auto-update", {}, "object"),
+         ("snmp", "/api/support/snmp", {}, "object"),
+         ("snmp_communities", "/api/support/snmp/communities", {}, "records"),
+         ("security_config", "/api/security", {}, "object"),
+         ("login_banner", "/api/security/login/messages", {"fields": "banner,message,scope,svm.name"}, "records")]
 
 GRID = [("ilm_policies", "grid/ilm-policies", {}), ("ilm_rules", "grid/ilm-rules", {}), ("identity_source", "grid/identity-source", {})]
 
@@ -283,6 +289,36 @@ def normalise_ontap(raw):
         ex["ssh"] = {"ciphers": ciphers, "mac_algorithms": macs, "weak": weak}
         if weak:
             add("ssh-weak-algorithms", "info", "SSH allows older algorithms", ", ".join(weak[:6]), "security ssh show", {"weak": weak})
+    au = raw.get("auto_update") if isinstance(raw.get("auto_update"), dict) else {}
+    if au:
+        cfg = [c for c in _list(au.get("configuration")) if isinstance(c, dict)]
+        ex["auto_update"] = {"enabled": au.get("enabled"), "categories": [{"category": c.get("category"), "action": c.get("action")} for c in cfg][:12]}
+        if au.get("enabled") is False:
+            add("auto-update-off", "info", "Automatic updates are switched off on the cluster", "Firmware and security packages (disk qualification, ARP/AI, system and shelf firmware) are not fetched by the cluster itself, so they stay at the release installed at setup until someone installs them.",
+                "System Manager: Cluster > Settings > Software updates > Automatic update settings", {"enabled": False})
+    sn = raw.get("snmp") if isinstance(raw.get("snmp"), dict) else {}
+    comms = [c for c in _list(raw.get("snmp_communities")) if isinstance(c, dict)]
+    if sn or comms:
+        names = [str(c.get("name") or "") for c in comms]
+        default = [n for n in names if n.lower() in ("public", "private")]
+        ex["snmp"] = {"enabled": sn.get("enabled"), "traps_enabled": sn.get("traps_enabled"), "communities": len(names), "default_community": bool(default)}
+        if default:
+            add("snmp-default-community", "medium", "An SNMP community uses a well-known default name", "Community name(s) in use: %s. SNMPv1/v2c sends the community name in clear text, and the default names are the first thing a scanner tries." % ", ".join(default),
+                "system snmp community show ; security snmpusers (use SNMPv3 with authentication and privacy instead)", {"communities": default})
+    sc = raw.get("security_config") if isinstance(raw.get("security_config"), dict) else {}
+    if sc:
+        tls = [str(v) for v in _list(g(sc, "tls.protocol_versions"))]
+        fips = g(sc, "fips.enabled")
+        ex["security_config"] = {"fips": fips, "tls_versions": tls}
+        old = [v for v in tls if v.lower().replace(" ", "") in ("tlsv1", "tlsv1.1", "tls1", "tls1.1")]
+        if old:
+            add("tls-old-versions", "medium", "The cluster still accepts TLS 1.0 or 1.1", "Protocol versions allowed: %s." % ", ".join(tls), "security config show -interface SSL", {"tls": tls})
+    bn = [b for b in _list(raw.get("login_banner")) if isinstance(b, dict)]
+    if raw.get("login_banner") is not None and "login_banner" in raw:
+        has = any((b.get("banner") or b.get("message")) for b in bn)
+        ex["login_banner"] = {"set": has}
+        if not has:
+            add("login-banner-none", "info", "No login banner is configured", "A legal or authorised-use banner is a common audit requirement for management access.", "security login banner modify -message <text>", {})
     msgs = [m for m in _list(raw.get("asup_messages")) if isinstance(m, dict)]
     if msgs:
         failed = [m for m in msgs if str(m.get("state") or "").lower() not in ("sent_successful", "successful", "ignore", "re_queued", "transmitting", "queued", "")]

@@ -20,7 +20,7 @@ GB = float(1024 ** 3)
 # (key, path, params). A path missing on an older ONTAP, or refused by the role, is recorded in endpoint_errors.
 ENDPOINTS = [
     ("cluster", "/api/cluster", {"fields": "name,uuid,version,location,contact,management_interfaces,dns_domains,name_servers,timezone,san_optimized,disaggregated"}),
-    ("nodes", "/api/cluster/nodes", {"fields": "name,uuid,model,serial_number,version,state,uptime,ha,location,membership,system_id,controller"}),
+    ("nodes", "/api/cluster/nodes", {"fields": "name,uuid,model,serial_number,version,state,uptime,ha,location,membership,system_id,controller,service_processor,date"}),
     ("peers", "/api/cluster/peers", {"fields": "name,status,remote,encryption"}),
     ("licenses", "/api/cluster/licensing/licenses", {"fields": "name,state,scope,licenses"}),
     ("ntp", "/api/cluster/ntp/servers", {"fields": "server,version,authentication_enabled"}),
@@ -143,7 +143,10 @@ def normalise(raw, now=None):
              "nodes": len(nodes), "models": sorted({n.get("model") for n in nodes if n.get("model")}), "serials": [n.get("serial_number") for n in nodes if n.get("serial_number")],
              "kind": "ontap", "timezone": g(cl, "timezone.name")}
     node_rows = [{"name": n.get("name"), "model": n.get("model"), "serial": n.get("serial_number"), "state": n.get("state"), "version": g(n, "version.full"), "uptime_days": round(num(n.get("uptime")) / 86400, 1) if n.get("uptime") is not None else None,
-                  "ha_enabled": g(n, "ha.enabled"), "takeover_possible": g(n, "ha.takeover.possible"), "giveback_state": g(n, "ha.giveback.state"), "partners": [p.get("name") for p in (g(n, "ha.partners") or [])]} for n in nodes]
+                  "ha_enabled": g(n, "ha.enabled"), "takeover_possible": g(n, "ha.takeover.possible"), "giveback_state": g(n, "ha.giveback.state"), "partners": [p.get("name") for p in (g(n, "ha.partners") or [])],
+                  # Service processor / BMC: firmware and state are readable only from the cluster itself (Active IQ lists the firmware, not the live state)
+                  "sp_firmware": g(n, "service_processor.firmware_version"), "sp_state": g(n, "service_processor.state"), "sp_ip": g(n, "service_processor.ipv4_interface.address"),
+                  "sp_link": g(n, "service_processor.link_status"), "sp_auto_update": g(n, "service_processor.auto_config_update_enabled")} for n in nodes]
 
     aggs = raw.get("aggregates") or []
     agg_rows, size_t, used_t = [], 0.0, 0.0

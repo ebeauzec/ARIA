@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.569";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.570";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.570",
+    date: "2026-11-09",
+    title: "Dark-site parity",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Dark-site parity: systems read directly are now written to the same history and reporting tables as other systems, so trends and what-changed work without Active IQ",
+          "Direct records carry more of the standard fields (software version, last reboot, anti-ransomware, replication count, efficiency, AutoSupport state, capacity, service processor firmware)",
+          "New checks read from the system itself: automatic update state, SNMP community names, TLS versions, login banner, service processor state",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.569",
     date: "2026-11-09",
@@ -30037,6 +30054,7 @@ function enrichSystemTelemetry(s) {
     _source:           s._source || (isLiveData ? 'graphql' : undefined),
     _demo:             s._demo ? true : undefined,
     _direct:           s._direct ? true : undefined,   // built from a direct read (direct_adapter.js)
+    directDetails:     s._direct ? s.directDetails : undefined,   // settings read from the system's own API that Active IQ does not carry (service processor, SNMP, TLS, banner, ...)
     directProduct:     s._direct ? s.directProduct : undefined, directKey: s._direct ? s.directKey : undefined, directVia: s._direct ? s.directVia : undefined, directRead: s._direct ? s.directRead : undefined, directPorts: s._direct ? s.directPorts : undefined,
     // Which configured Active IQ account this system's harvest came from (see
     // _do_full_harvest's per-item tagging). MUST be carried through here --

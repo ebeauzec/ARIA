@@ -257,7 +257,20 @@ def _direct_ctx():
             sys.path.insert(0, _t)
         import direct_api as _da
         _direct = _da.Context(DATA_ROOT)
+        _direct.after_run = _direct_mirror
     return _direct
+
+
+def _direct_mirror():
+    """After a direct collection: write the systems that were read into system_snapshots (daily history, so trends and "what changed" work with no Active IQ) and the
+    reporting_* tables, the same way an Active IQ harvest does (tools/direct_bridge.py). Systems Active IQ also lists are left to it."""
+    import direct_bridge as _db
+    db = _init_db()
+    try:
+        n = _db.mirror(db, _direct_ctx().store, _capture_snapshots, _populate_reporting_tables)
+        print(f"  [DIRECT] mirrored {n} directly read systems into the history and reporting tables", flush=True)
+    finally:
+        db.close()
 
 
 def _direct_ensure_scheduler():

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.569",
+  "version": "5.6.570",
   "major": 5,
   "minor": 6,
-  "patch": 569,
+  "patch": 570,
   "date": "2026-11-09",
-  "notes": "Avoids double-counting ASA r2 capacity across multi-node clusters"
+  "notes": "Direct reads feed the history and reporting tables; more fields and checks from the system APIs"
 }

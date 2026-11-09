@@ -47,6 +47,38 @@
     (series || []).forEach(d => { if (d.used_tb != null && d.capacity_tb && d.day) by.set(String(d.day).slice(0, 7), { month: String(d.day).slice(0, 7), usedTB: d.used_tb, rawTB: d.capacity_tb }); });
     return [...by.values()].sort((a, b) => a.month < b.month ? -1 : 1).slice(-12);
   }
+  // Fields that Active IQ's record carries and that the system's own API can give: filled from the read, left out when the read did not have them.
+  const KB_TB = 1024 * 1024 * 1024;
+  const kb = tb => (typeof tb === 'number' ? Math.round(tb * KB_TB) : undefined);
+  function weightedRatio(aggs) {
+    let n = 0, d = 0;
+    (aggs || []).forEach(a => { if (a.efficiency_ratio > 0 && a.used_tb > 0) { n += a.efficiency_ratio * a.used_tb; d += a.used_tb; } });
+    return d ? Math.round(n / d * 100) / 100 : undefined;
+  }
+  function stripUndef(o) { Object.keys(o).forEach(k => { if (o[k] === undefined) delete o[k]; }); return o; }
+  function ontapExtras(f, collected, n, first, nodeCount) {
+    const h = f.health || {}, sm = f.summary || {}, prot = f.protection || {}, ex = f.extra || {}, cap = f.capacity || {};
+    const read = Date.parse(collected || '') || Date.now();
+    const asup = ex.autosupport_messages || {};
+    return stripUndef({
+      osVersion: n.version || (f.identity || {}).os_version || undefined,
+      lastRebootTime: n.uptime_days != null ? new Date(read - n.uptime_days * 86400000).toISOString() : undefined,
+      isARPEnabled: sm.arp_enabled != null ? !!sm.arp_enabled : undefined,
+      isHAConfigured: nodeCount > 1, nodeCount: nodeCount,
+      snapMirrorCount: (prot.relationships || []).length,
+      efficiencyRatio: weightedRatio(cap.aggregates),
+      asupStatus: h.autosupport_enabled == null ? undefined : (h.autosupport_enabled ? 'enabled' : 'disabled'), asupTransport: h.autosupport_transport || undefined,
+      latestAsupDate: asup.last_sent || undefined,
+      serviceProcessorIP: n.sp_ip || undefined,
+      systemFirmware: n.sp_firmware ? [{ name: 'Service Processor', currentVersion: n.sp_firmware, state: n.sp_state || '' }] : undefined,
+      autoUpdateEnabled: ex.auto_update ? ex.auto_update.enabled : undefined,
+      systemState: n.state ? String(n.state).toUpperCase() : undefined,
+      capacityUsedKB: first ? kb(cap.used_tb) : undefined, capacityAllocatedKB: first ? kb(cap.size_tb) : undefined,
+      capacityAvailableKB: first && cap.size_tb != null && cap.used_tb != null ? kb(cap.size_tb - cap.used_tb) : undefined,
+      directDetails: first ? { sp: n.sp_firmware ? { firmware: n.sp_firmware, state: n.sp_state } : null, autoUpdate: ex.auto_update || null, snmp: ex.snmp || null,
+        securityConfig: ex.security_config || null, loginBanner: ex.login_banner || null, shelves: ex.shelves || [], ssh: ex.ssh || null, exportPolicies: ex.export_policies || null } : undefined
+    });
+  }
   function statusOf(m) { return m.high ? 'critical' : m.medium ? 'warning' : 'normal'; }
 
   // One record per node for an ONTAP cluster, one per array or grid otherwise.
@@ -77,7 +109,7 @@
         isMetroCluster: !!mcc, mcDrClusterName: mcc ? (mcc.remote_cluster || '') : '',
         drPartner: (n.name && drPairsByNode[n.name]) ? { hostName: drPairsByNode[n.name] } : null,
         isSyncMirror: !!prot.sync_mirror, _syncMirrorReported: true
-      }));
+      }, ontapExtras(f, entry.collected_at, n, i === 0, nodes.length)));
     }
     if (product === 'E-Series') {
       return [Object.assign({}, common, { serialNumber: id.serial || m.name, systemName: m.name, clusterName: m.name, platformType: 'E-SERIES', model: id.model || '', platform: id.model || 'E-Series',
@@ -89,7 +121,8 @@
     }
     // Pure Storage FlashArray and FlashBlade
     return [Object.assign({}, common, { serialNumber: id.id || m.name, systemName: m.name, clusterName: m.name, platformType: product.toUpperCase(), model: id.model || '', platform: id.model || product,
-      ontapVersion: id.os_version || '', osVersion: id.os_version || '', directPorts: (f.analysis && f.analysis.hw_ports) || undefined })];
+      ontapVersion: id.os_version || '', osVersion: id.os_version || '', efficiencyRatio: (f.capacity || {}).data_reduction > 0 ? Math.round((f.capacity || {}).data_reduction * 100) / 100 : undefined,
+      capacityUsedKB: kb(used), capacityAllocatedKB: kb(cap), directDetails: { support: (f.extra || {}).support || null, notify: (f.extra || {}).notify || null, keyManagement: (f.extra || {}).key_management || null, adminSettings: (f.extra || {}).admin_settings || null }, directPorts: (f.analysis && f.analysis.hw_ports) || undefined })];
   }
 
   function build() {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.570 (2026-11-09)
+
+### Added
+- Dark-site parity: systems read directly are now written to the same history and reporting tables as other systems, so trends and what-changed work without Active IQ
+- Direct records carry more of the standard fields (software version, last reboot, anti-ransomware, replication count, efficiency, AutoSupport state, capacity, service processor firmware)
+- New checks read from the system itself: automatic update state, SNMP community names, TLS versions, login banner, service processor state
+
 ## 5.6.569 (2026-11-09)
 
 ### Fixed

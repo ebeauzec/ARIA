@@ -40,6 +40,7 @@ class Context:
         self.lock = threading.Lock()
         self.run = {"running": False, "done": 0, "total": 0, "started": None, "summary": None, "errors": []}
         self.library_running = False
+        self.after_run = None      # called (no arguments) after a collection run: the server mirrors the reads into the history and reporting tables
         self.adapter_opts = {}     # extra options for the adapters (the tests use plain HTTP and no waiting)
         if os.environ.get("ARIA_DIRECT_PLAIN_HTTP") == "1":   # test switch only: lets a development server read the simulated systems, which have no certificate
             self.adapter_opts["scheme"] = "http"
@@ -107,6 +108,11 @@ class Context:
                 summary = dcol.run(self.store, ids=ids, vendors=vendors, workers=st["workers"], per_site=st["per_site"], min_age_minutes=st["min_age_minutes"], force=force, learn_pins=learn_pins,
                                    progress=progress, **{**self.adapter_opts, **adapter_opts})
                 self.run["summary"] = summary
+                if self.after_run:
+                    try:
+                        self.after_run()
+                    except Exception as e:   # the mirror is best-effort and never fails the run
+                        self.run["errors"].append("mirror: " + repr(e)[:200])
             except Exception as e:   # a run must never leave the flag set
                 self.run["errors"].append(repr(e)[:300])
             finally:
