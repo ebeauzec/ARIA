@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.574";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.575";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.575",
+    date: "2026-11-09",
+    title: "Resumable harvest",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "A harvest that is interrupted (restart, crash) now resumes: every completed Active IQ call is kept in a local resume folder (system temp folder, ARIA_RESUME_DIR to change, ARIA_HARVEST_RESUME=0 to switch off) and replayed on the next start when it is less than six hours old; a harvest that finishes clears it, so the next Refresh reads fresh data",
+          "Harvest log shows resume progress, and the per-watchlist risk step reports progress every five watchlists; a failed direct-collection request now logs its reason",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.574",
     date: "2026-11-09",

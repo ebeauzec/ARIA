@@ -2612,7 +2612,116 @@ def _normalize_lifecycle_events(events):
     return out
 
 
+# ── Resumable harvest ────────────────────────────────────────────────────────
+# A full harvest is many thousands of Active IQ calls and takes about an hour; it keeps everything in memory and saves once at the end, so a
+# restart or a crash used to throw all of it away. Every completed read-only GraphQL call is therefore written to a small local file while the
+# harvest runs, and a harvest that finds the files of an interrupted run (same account, not older than _RESUME_MAX_AGE_S) replays those answers
+# instead of asking Active IQ again. A harvest that finishes clears them, so the next Refresh is always a fresh read. The files sit in the system
+# temp folder (override with ARIA_RESUME_DIR), not in the synchronised project folder. ARIA_HARVEST_RESUME=0 switches the feature off.
+_RESUME_MAX_AGE_S = 6 * 3600
+_resume = {"dir": None, "thread": None, "hits": 0, "misses": 0, "stored": 0}
+
+
+def _resume_root():
+    return Path(os.environ.get("ARIA_RESUME_DIR") or (Path(tempfile.gettempdir()) / "aria_harvest_resume"))
+
+
+def _resume_key(query):
+    import hashlib
+    return hashlib.sha1(query.encode("utf-8")).hexdigest()
+
+
+def _resume_begin(account_id):
+    """Start the resume cache for the harvest running on this thread. Returns the number of answers kept from an interrupted run (0 = fresh start)."""
+    _resume.update({"dir": None, "thread": None, "hits": 0, "misses": 0, "stored": 0})
+    if str(os.environ.get("ARIA_HARVEST_RESUME", "1")).strip().lower() in ("0", "false", "no", "off"):
+        return 0
+    try:
+        safe = re.sub(r"[^A-Za-z0-9_.-]", "_", str(account_id or "default"))[:80]
+        d = _resume_root() / safe
+        kept = 0
+        if d.is_dir():
+            files = list(d.glob("*.json.gz"))
+            newest = max((f.stat().st_mtime for f in files), default=0)
+            if files and time.time() - newest <= _RESUME_MAX_AGE_S:
+                kept = len(files)
+            else:
+                for f in d.glob("*"):
+                    try:
+                        f.unlink()
+                    except OSError:
+                        pass
+        d.mkdir(parents=True, exist_ok=True)
+        _resume.update({"dir": d, "thread": threading.get_ident()})
+        return kept
+    except Exception as e:
+        print(f"  [HARVEST] Resume cache unavailable (full harvest): {e}", flush=True)
+        _resume.update({"dir": None, "thread": None})
+        return 0
+
+
+def _resume_usable(query, variables):
+    return (_resume.get("dir") is not None and _resume.get("thread") == threading.get_ident() and not variables
+            and not str(query).lstrip().lower().startswith("mutation"))
+
+
+def _resume_lookup(query):
+    try:
+        p = _resume["dir"] / (_resume_key(query) + ".json.gz")
+        if p.is_file():
+            with gzip.open(p, "rt", encoding="utf-8") as fh:
+                rec = json.load(fh)
+            if rec.get("q") == query:
+                _resume["hits"] += 1
+                return rec.get("status") or 200, rec.get("resp")
+    except Exception:
+        pass
+    return None
+
+
+def _resume_store(query, status, resp):
+    """Keep an answer that carries data (a page with a null field on one system still counts; a privilege or proxy error does not)."""
+    try:
+        data = resp.get("data") if isinstance(resp, dict) else None
+        if status != 200 or not isinstance(data, dict) or not any(v is not None for v in data.values()):
+            return
+        p = _resume["dir"] / (_resume_key(query) + ".json.gz")
+        tmp = p.with_suffix(".tmp")
+        with gzip.open(tmp, "wt", encoding="utf-8", compresslevel=3) as fh:
+            json.dump({"q": query, "status": status, "resp": resp}, fh)
+        os.replace(tmp, p)
+        _resume["stored"] += 1
+    except Exception:
+        pass
+
+
+def _resume_finish(success):
+    """A finished harvest removes its answers (the next one reads fresh); an interrupted one leaves them for the next start."""
+    d = _resume.get("dir")
+    summary = (_resume["hits"], _resume["misses"])
+    if d is not None and success:
+        for f in d.glob("*"):
+            try:
+                f.unlink()
+            except OSError:
+                pass
+    _resume.update({"dir": None, "thread": None})
+    return summary
+
+
 def _gql(token, query, variables=None):
+    if _resume_usable(query, variables):
+        got = _resume_lookup(query)
+        if got is not None:
+            return got
+        status, resp = _gql_live(token, query, variables)
+        _resume["misses"] += 1
+        _resume_store(query, status, resp)
+        return status, resp
+    return _gql_live(token, query, variables)
+
+
+def _gql_live(token, query, variables=None):
     body = {"query": query}
     if variables:
         body["variables"] = variables
@@ -2729,6 +2838,9 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         _now = time.time(); _phases.append([_ph[1], round(_now - _ph[0], 1)]); _ph[0] = _now; _ph[1] = str(label)[:60]
         _harvest_progress.update({"phase": _ph[1], "phaseStartedAt": _now})
     try:
+        _kept = _resume_begin((account.get("id") if account else None) or "default")
+        if _kept:
+            print(f"  [HARVEST] Resuming an interrupted harvest: {_kept} completed Active IQ calls are replayed from the local resume cache instead of being asked again", flush=True)
         # 1. Read refresh token — from the account override if given, else the
         # legacy top-level aiq_config.json fields (unchanged single-account path).
         if account:
@@ -3779,12 +3891,14 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 # account without unfiltered_system_access: scope per discovered watchlist
                 _restricted_scope = True
                 _ri_seen = set()
-                for _wl_id in _early_watchlists:
+                for _n_wl, _wl_id in enumerate(_early_watchlists, 1):
                     for _ri in _fetch_risk_instances_for_scope(_wl_id):
                         _key = ((_ri.get("system") or {}).get("serialNumber"), (_ri.get("risk") or {}).get("riskId"))
                         if _key not in _ri_seen:
                             _ri_seen.add(_key)
                             all_risk_instances.append(_ri)
+                    if _n_wl % 5 == 0 or _n_wl == len(_early_watchlists):
+                        print(f"  [HARVEST] Risk instances: watchlist {_n_wl}/{len(_early_watchlists)} done ({len(all_risk_instances)} so far)", flush=True)
                 print(f"  [HARVEST] Risk instances via {len(_early_watchlists)} discovered watchlist(s): {len(all_risk_instances)}", flush=True)
         print(f"  [HARVEST] Total risk instances: {len(all_risk_instances)}", flush=True)
 
@@ -5865,12 +5979,18 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         except Exception as _te:
             print(f"  [ENRICH] Could not start enrichment thread: {_te}", flush=True)
 
+        _rh, _rm = _resume_finish(True)
+        if _rh:
+            print(f"  [HARVEST] Resume cache: {_rh} calls replayed, {_rm} fetched from Active IQ", flush=True)
         return result
 
     except Exception as e:
         _last_sync_error = str(e)
+        _rh, _rm = _resume_finish(False)
+        print(f"  [HARVEST] Harvest interrupted; {_resume['stored']} answers kept so the next run resumes from here", flush=True)
         raise
     finally:
+        _resume.update({"dir": None, "thread": None})
         with _sync_lock:
             _is_syncing = False
 
@@ -11879,6 +11999,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             if parsed.path.rstrip('/') == '/api/direct/settings' and code == 200:
                 _direct_ensure_scheduler()
         except Exception as e:
+            print(f"  [DIRECT] {parsed.path} failed: {e!r}", flush=True)   # the answer carries the text too, but only the log shows it later (a busy database during a harvest is the likely cause)
             self._send_json(500, {'ok': False, 'error': 'internal error: ' + repr(e)[:200]}); return
         if isinstance(out, tuple):
             self._send_bytes(code, out[1].encode('utf-8'), out[0], [('Content-Disposition', 'attachment; filename="aria-direct-sources.csv"')])

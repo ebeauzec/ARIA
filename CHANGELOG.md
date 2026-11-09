@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.575 (2026-11-09)
+
+### Added
+- A harvest that is interrupted (restart, crash) now resumes: every completed Active IQ call is kept in a local resume folder (system temp folder, ARIA_RESUME_DIR to change, ARIA_HARVEST_RESUME=0 to switch off) and replayed on the next start when it is less than six hours old; a harvest that finishes clears it, so the next Refresh reads fresh data
+- Harvest log shows resume progress, and the per-watchlist risk step reports progress every five watchlists; a failed direct-collection request now logs its reason
+
 ## 5.6.574 (2026-11-09)
 
 ### Added
