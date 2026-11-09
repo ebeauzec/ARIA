@@ -109,7 +109,7 @@ def load_dqp_drive_baselines(data_dir=None):
         baselines, _ = parse_dqp_xml(xml_content)
         return baselines
     else:
-        logger.warning(f"No DQP file ({ZIP_FILENAME} or {XML_FILENAME}) found in {data_dir}.")
+        logger.info(f"No optional DQP file ({ZIP_FILENAME} or {XML_FILENAME}) in {data_dir}: drive firmware baselines come from the maintained reference table and the fleet itself. Place the file there to override them.")
         return {}
 
 def main():

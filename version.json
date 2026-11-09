@@ -1,8 +1,8 @@
 {
-  "version": "5.6.575",
+  "version": "5.6.576",
   "major": 5,
   "minor": 6,
-  "patch": 575,
+  "patch": 576,
   "date": "2026-11-09",
-  "notes": "A harvest interrupted by a restart resumes from the answers already received"
+  "notes": "Wording clean-up"
 }

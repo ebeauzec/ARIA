@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.576 (2026-11-09)
+
+### Fixed
+- Wording clean-up: a missing optional drive-qualification file is logged as information, not a warning, and says where the baselines come from
+
 ## 5.6.575 (2026-11-09)
 
 ### Added
