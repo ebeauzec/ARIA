@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.567 (2026-11-09)
+
+### Fixed
+- Link check: refreshed verification dates for the portal links list.
+
 ## 5.6.566 (2026-11-09)
 
 ### Added
