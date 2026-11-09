@@ -168,7 +168,7 @@ def _ontap_data(seed):
         "/api/cluster/software/history": [{"from_version": "9.13.1P4", "to_version": "9.15.1P7", "state": "successful", "start_time": "2026-03-02T01:00:00Z", "end_time": "2026-03-02T04:10:00Z"}],
         "/api/protocols/nfs/export-policies": [{"name": "default", "svm": {"name": "svm0"}, "rules": [{"index": 1, "clients": [{"match": "0.0.0.0/0"}], "ro_rule": ["sys"], "rw_rule": ["any"], "superuser": ["none"]}]},
                                                {"name": "tight", "svm": {"name": "svm1"}, "rules": [{"index": 1, "clients": [{"match": "192.0.2.0/24"}], "rw_rule": ["sys"], "superuser": ["none"]}]}],
-        "/api/storage/shelves": [{"name": "1.0", "model": "NS224", "state": "ok", "serial_number": "SH001", "modules": [{"id": "A", "state": "ok", "firmware_version": "0270"}, {"id": "B", "state": "failed", "firmware_version": "0270"}]}],
+        "/api/storage/shelves": [{"name": "1.0", "model": "NS224", "state": "ok", "serial_number": "SH001", "module_type": "nsm100", "frus": [{"id": "A", "type": "module", "state": "ok", "firmware_version": "0270"}, {"id": "B", "type": "module", "state": "failed", "firmware_version": "0270"}]}],
         "/api/network/ethernet/switches": [{"name": "cs1", "model": "NX3232C", "version": "Cisco NX-OS 9.3(5)", "serial_number": "FOC123", "discovered": True, "role": "cluster", "network": "cluster",
                                             "rcf_version": "RCF NX3232C v1.8", "snmp": {"version": "snmpv3"}, "monitoring": {"enabled": True, "monitored": True}, "address": "192.0.2.50"}],
         "/api/security/ssh": {"ciphers": ["aes256-ctr", "aes128-cbc"], "mac_algorithms": ["hmac-sha2-256"]},

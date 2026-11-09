@@ -146,7 +146,12 @@ def normalise(raw, now=None):
                   "ha_enabled": g(n, "ha.enabled"), "takeover_possible": g(n, "ha.takeover.possible"), "giveback_state": g(n, "ha.giveback.state"), "partners": [p.get("name") for p in (g(n, "ha.partners") or [])],
                   # Service processor / BMC: firmware and state are readable only from the cluster itself (Active IQ lists the firmware, not the live state)
                   "sp_firmware": g(n, "service_processor.firmware_version"), "sp_state": g(n, "service_processor.state"), "sp_ip": g(n, "service_processor.ipv4_interface.address"),
-                  "sp_link": g(n, "service_processor.link_status"), "sp_auto_update": g(n, "service_processor.auto_config_update_enabled")} for n in nodes]
+                  "sp_link": g(n, "service_processor.link_status"), "sp_type": g(n, "service_processor.type"), "sp_auto_update": g(n, "service_processor.autoupdate_enabled"),
+                  "sp_primary": g(n, "service_processor.primary.version"), "sp_backup": g(n, "service_processor.backup.version"), "sp_backup_current": g(n, "service_processor.backup.is_current"),
+                  "sp_last_update": g(n, "service_processor.last_update_state"), "sp_configured": g(n, "service_processor.is_ip_configured"),
+                  # Controller firmware the cluster itself reports (there is no BIOS field in the REST API): CPU firmware release and Flash Cache module firmware
+                  "cpu_firmware": g(n, "controller.cpu.firmware_release"), "board": g(n, "controller.board"),
+                  "flash_cache": [{"model": fc.get("model"), "firmware": fc.get("firmware_version"), "state": fc.get("state")} for fc in (g(n, "controller.flash_cache") or []) if isinstance(fc, dict)]} for n in nodes]
 
     aggs = raw.get("aggregates") or []
     agg_rows, size_t, used_t = [], 0.0, 0.0
@@ -283,6 +288,22 @@ def derive_findings(ident, nodes, cap, vols, svms, prot, sec, health):
         add("takeover-not-possible", "high", "Takeover is not possible on a node", ", ".join(health["takeover_not_possible"]), "storage failover show", {"nodes": health["takeover_not_possible"]})
     if health["nodes_not_healthy"]:
         add("node-state", "high", "A node is not up", ", ".join(health["nodes_not_healthy"]), "cluster show", {"nodes": health["nodes_not_healthy"]})
+    # Service processor / BMC: state that only the cluster itself reports
+    sp_down = [n_["name"] for n_ in nodes if n_.get("sp_state") and str(n_["sp_state"]).lower() not in ("online", "ready", "running")]
+    if sp_down:
+        add("sp-not-online", "high", "A service processor is not online", ", ".join(str(x) for x in sp_down), "system service-processor show", {"nodes": sp_down})
+    sp_unc = [n_["name"] for n_ in nodes if n_.get("sp_configured") is False]
+    if sp_unc:
+        add("sp-not-configured", "medium", "A service processor has no IP address configured", ", ".join(str(x) for x in sp_unc), "system service-processor network show", {"nodes": sp_unc})
+    sp_upd = [n_["name"] for n_ in nodes if n_.get("sp_last_update") and str(n_["sp_last_update"]).lower() in ("failed", "failure")]
+    if sp_upd:
+        add("sp-update-failed", "medium", "The last service processor firmware update failed", ", ".join(str(x) for x in sp_upd), "system service-processor image update-progress show", {"nodes": sp_upd})
+    sp_bk = [n_["name"] for n_ in nodes if n_.get("sp_backup_current") is False]
+    if sp_bk:
+        add("sp-backup-image", "info", "The backup service processor image is not current", ", ".join(str(x) for x in sp_bk), "system service-processor image show", {"nodes": sp_bk})
+    sp_ver = {str(n_.get("sp_firmware")) for n_ in nodes if n_.get("sp_firmware")}
+    if len(sp_ver) > 1:
+        add("sp-versions-differ", "info", "Nodes of the cluster run different service processor firmware", ", ".join(sorted(sp_ver)), "system service-processor show", {"versions": sorted(sp_ver)})
     if vols["offline"]:
         add("volumes-offline", "medium", f"{len(vols['offline'])} volume(s) offline", ", ".join(f"{v['svm']}:{v['name']}" for v in vols["offline"][:8]), "volume show -state offline", {"volumes": vols["offline"][:30]})
     if vols["full"]:

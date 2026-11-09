@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.570";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.571";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.571",
+    date: "2026-11-09",
+    title: "Dark-site firmware and lifecycle",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Systems read directly now carry hardware end-of-availability and end-of-support dates from the maintained reference table, so the lifecycle views and the end-of-availability finding work with no Active IQ",
+          "Shelf module firmware, drive firmware and service processor firmware are read from the system and compared with the shipped baselines in the firmware currency views",
+          "Shelf reads corrected to the documented fields (module type and field replaceable units); new checks for mixed shelf firmware and service processor state, image and update outcome",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.570",
     date: "2026-11-09",
@@ -29593,13 +29610,13 @@ function enrichSystemTelemetry(s) {
         severity: (() => { const e = s.hwEndOfSupport ? Date.parse(s.hwEndOfSupport) : NaN; return !isNaN(e) && e - Date.now() > 730 * 86400000 ? "medium" : "high"; })(),
         category: "Lifecycle",
         description: _hasRealEoa
-          ? `Platform ${platformLabel} reached End-of-Availability (EOA) on ${eoaDateStr}${eosDateStr ? `, with End-of-Support (EOS) on ${eosDateStr}` : ''} (dates as reported by Active IQ).`
+          ? `Platform ${platformLabel} reached End-of-Availability (EOA) on ${eoaDateStr}${eosDateStr ? `, with End-of-Support (EOS) on ${eosDateStr}` : ''} (dates ${s._direct ? 'from the maintained reference table; confirm them for this serial number' : 'as reported by Active IQ'}).`
           : `Platform ${matchedEOA} has reached End-of-Availability (EOA). Support for this model is scheduled to end about five years after end of availability. The dates for this model come from a maintained reference list rather than from Active IQ, so confirm the exact dates for your serial number on the NetApp Support Site or Hardware Universe.`,
         recommendation: `Initiate tech-refresh evaluation. Current generation replacements: AFF A-Series (A20/A30/A50/A70/A90/A1K), AFF C-Series (C30/C60/C80), or ASA A-Series for SAN-only workloads.`,
         kbLink: "https://docs.netapp.com/us-en/ontap-systems/endofavail/",
         remediationPlan: {
           cause: _hasRealEoa
-            ? `Active IQ reports ${platformLabel} reached End-of-Availability on ${eoaDateStr}${eosDateStr ? ` and reaches End-of-Support on ${eosDateStr}` : ''}. No new orders can be placed for this hardware.`
+            ? `${s._direct ? 'The maintained reference table lists' : 'Active IQ reports'} ${platformLabel} reached End-of-Availability on ${eoaDateStr}${eosDateStr ? ` and reaches End-of-Support on ${eosDateStr}` : ''}. No new orders can be placed for this hardware.`
             : `The ${matchedEOA} platform is on NetApp's End-of-Availability list, so no new units can be ordered. Confirm the end-of-support date for your serial number with NetApp before planning.`,
           impact: "Post-EOS, no further security patches or bug fixes will ship. Any CVE affecting this platform may have no vendor-supplied remediation path other than hardware refresh.",
           steps: [

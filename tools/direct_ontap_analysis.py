@@ -107,6 +107,14 @@ def _drives(raw, out, add):
     if nospare:
         add("spares-none", "medium", "%d node and drive-type combination(s) have no spare drive" % len(nospare),
             "; ".join("%s (%s)" % (r["node"], r["type"] or "unknown type") for r in nospare[:6]), "storage aggregate show-spare-disks", {"nodes": nospare[:20]})
+    by_shelf = {}
+    for d in disks:
+        nm = str(d.get("name") or "")
+        if nm.count(".") >= 2 and d.get("firmware_version"):
+            kk = (nm.rsplit(".", 1)[0], str(d.get("model") or ""), str(d.get("firmware_version")))
+            by_shelf[kk] = by_shelf.get(kk, 0) + 1
+    if by_shelf:
+        out["drive_by_shelf"] = [{"shelf": k[0], "model": k[1], "firmware": k[2], "drives": n} for k, n in sorted(by_shelf.items())][:400]
     fw = {}
     for d in disks:
         k = (str(d.get("model") or ""), str(d.get("firmware_version") or ""))

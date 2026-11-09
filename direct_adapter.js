@@ -56,10 +56,39 @@
     return d ? Math.round(n / d * 100) / 100 : undefined;
   }
   function stripUndef(o) { Object.keys(o).forEach(k => { if (o[k] === undefined) delete o[k]; }); return o; }
+  // Reference data shipped with the tool (data/firmware_baselines.json, data/eoa_database.json): used where Active IQ would give the recommended release or the hardware dates.
+  const fwBase = () => (typeof state !== 'undefined' && state.firmwareBaselines) || {};
+  const keyed = (model, table) => {
+    const m = String(model || '').toUpperCase(), esc = x => x.replace(/[^A-Z0-9]/g, c => '\\' + c);
+    return Object.keys(table || {}).filter(k => !k.startsWith('_') && new RegExp('(^|[^A-Z0-9])' + esc(k.toUpperCase()) + '([^0-9]|$)').test(m)).sort((a, b) => b.length - a.length)[0];
+  };
+  function spRecommended(model) { const t = (fwBase().spBmc || {}).byModel || {}, k = keyed(model, t); return k ? t[k] : ''; }
+  function eolDates(model) {
+    let t = {};
+    try { t = (typeof _getEoaDates === 'function') ? _getEoaDates() : {}; } catch (e) { t = {}; }
+    const k = keyed(model, t); if (!k) return undefined;
+    const eom = ym => { const m = String(ym || '').match(/^(\d{4})-(\d{2})$/); return m ? new Date(Date.UTC(+m[1], +m[2], 0)).toISOString().slice(0, 10) : ''; };
+    return { eoa: eom(t[k].eoaDate), eos: eom(t[k].eosDate), replacement: t[k].replacement || '', source: 'reference table' };
+  }
+  function shelvesOf(list, drives) {
+    return (list || []).map(sh => ({ name: sh.name, hardwareModel: { name: sh.model || '' }, moduleHardwareModel: { name: String(sh.module_type || '').toUpperCase() },
+      drives: { drives: [].concat.apply([], (drives || []).filter(d => d.shelf === sh.name).map(d => Array.from({ length: d.drives }, () => ({ hardwareModel: { name: d.model }, firmwareRevision: d.firmware })))) } }));
+  }
+  function shelfSummary(list) {
+    const by = {};
+    (list || []).forEach(sh => { const k = String(sh.module_type || '').toUpperCase(); if (!k) return; const g = by[k] = by[k] || { shelfModuleName: k, shelfModuleCount: 0, fws: {} }; g.shelfModuleCount += sh.modules || 1; (sh.firmware || []).forEach(v => { g.fws[v] = (g.fws[v] || 0) + 1; }); });
+    return Object.values(by).map(g => { const v = Object.entries(g.fws).sort((a, b) => b[1] - a[1])[0]; return { shelfModuleName: g.shelfModuleName, shelfModuleCount: g.shelfModuleCount, firmware: { currentVersion: v ? v[0] : '', recommendedVersion: '' } }; });
+  }
+  function driveBaselines(rows) {
+    const t = (fwBase().diskFirmware || {}).byModel || {}, out = {};
+    (rows || []).forEach(r => { if (t[r.model]) out[r.model] = t[r.model]; });
+    return Object.keys(out).length ? out : undefined;
+  }
   function ontapExtras(f, collected, n, first, nodeCount) {
     const h = f.health || {}, sm = f.summary || {}, prot = f.protection || {}, ex = f.extra || {}, cap = f.capacity || {};
     const read = Date.parse(collected || '') || Date.now();
     const asup = ex.autosupport_messages || {};
+    const lc = eolDates(n.model);
     return stripUndef({
       osVersion: n.version || (f.identity || {}).os_version || undefined,
       lastRebootTime: n.uptime_days != null ? new Date(read - n.uptime_days * 86400000).toISOString() : undefined,
@@ -70,9 +99,14 @@
       asupStatus: h.autosupport_enabled == null ? undefined : (h.autosupport_enabled ? 'enabled' : 'disabled'), asupTransport: h.autosupport_transport || undefined,
       latestAsupDate: asup.last_sent || undefined,
       serviceProcessorIP: n.sp_ip || undefined,
-      systemFirmware: n.sp_firmware ? [{ name: 'Service Processor', currentVersion: n.sp_firmware, state: n.sp_state || '' }] : undefined,
+      systemFirmware: n.sp_firmware ? { type: n.sp_type || 'SP', currentVersion: n.sp_firmware, recommendedVersion: spRecommended(n.model) || '', state: n.sp_state || '' } : undefined,
+      hwEndOfAvailability: lc ? lc.eoa || undefined : undefined, hwEndOfSupport: lc ? lc.eos || undefined : undefined, eosEarliest: lc ? lc.eos || undefined : undefined,
+      hwDatesSource: lc ? lc.source : undefined, hwReplacement: lc ? lc.replacement || undefined : undefined,
       autoUpdateEnabled: ex.auto_update ? ex.auto_update.enabled : undefined,
       systemState: n.state ? String(n.state).toUpperCase() : undefined,
+      shelves: first ? shelvesOf(ex.shelves, (f.analysis || {}).drive_by_shelf) : undefined,
+      shelvesSummary: first ? shelfSummary(ex.shelves) : undefined,
+      recommendedDriveFirmwares: first ? driveBaselines((f.analysis || {}).drive_firmware) : undefined,
       capacityUsedKB: first ? kb(cap.used_tb) : undefined, capacityAllocatedKB: first ? kb(cap.size_tb) : undefined,
       capacityAvailableKB: first && cap.size_tb != null && cap.used_tb != null ? kb(cap.size_tb - cap.used_tb) : undefined,
       directDetails: first ? { sp: n.sp_firmware ? { firmware: n.sp_firmware, state: n.sp_state } : null, autoUpdate: ex.auto_update || null, snmp: ex.snmp || null,

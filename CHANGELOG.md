@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.571 (2026-11-09)
+
+### Added
+- Systems read directly now carry hardware end-of-availability and end-of-support dates from the maintained reference table, so the lifecycle views and the end-of-availability finding work with no Active IQ
+- Shelf module firmware, drive firmware and service processor firmware are read from the system and compared with the shipped baselines in the firmware currency views
+- Shelf reads corrected to the documented fields (module type and field replaceable units); new checks for mixed shelf firmware and service processor state, image and update outcome
+
 ## 5.6.570 (2026-11-09)
 
 ### Added

@@ -30,7 +30,7 @@ PURE_FB = PURE_COMMON + [("replica_links", "file-system-replica-links", {}),
 # ONTAP REST: (key, path, params, kind) with kind "records" (a list) or "object"
 ONTAP = [("sw_history", "/api/cluster/software/history", {"fields": "start_time,end_time,from_version,to_version,state"}, "records"),
          ("export_policies", "/api/protocols/nfs/export-policies", {"fields": "name,svm.name,rules"}, "records"),
-         ("shelves", "/api/storage/shelves", {"fields": "name,model,state,serial_number,modules"}, "records"),
+         ("shelves", "/api/storage/shelves", {"fields": "name,model,module_type,state,serial_number,connection_type,disk_count,internal,frus"}, "records"),
          # "version" (not "software_version", which this endpoint does not have -- confirmed on docs.netapp.com/us-en/ontap-restapi/
          # get-network-ethernet-switches.html) is the switch's software version; requesting the wrong name meant it was silently
          # never fetched. monitoring/role/network/rcf_version/snmp added for the same reason bridges below carry more than identity.
@@ -256,15 +256,24 @@ def normalise_ontap(raw):
     for s in _list(raw.get("shelves")):
         if not isinstance(s, dict):
             continue
-        mods = [m for m in _list(s.get("modules")) if isinstance(m, dict)]
-        bad = [m for m in mods if m.get("state") and str(m.get("state")).lower() not in ("ok", "normal", "operational")]
-        sh.append({"name": s.get("name"), "model": s.get("model"), "state": s.get("state"), "serial": s.get("serial_number"), "modules": len(mods), "modules_not_ok": len(bad),
-                   "firmware": sorted({str(m.get("firmware_version")) for m in mods if m.get("firmware_version")})})
+        frus = [m for m in _list(s.get("frus")) if isinstance(m, dict)]
+        mods = [m for m in frus if str(m.get("type") or "").lower() in ("module", "iom", "sas_module")] or [m for m in frus if m.get("firmware_version") and str(m.get("type") or "").lower() not in ("psu", "fan")]
+        bad = [m for m in frus if m.get("state") and str(m.get("state")).lower() not in ("ok", "normal", "operational", "online")]
+        sh.append({"name": s.get("name"), "model": s.get("model"), "module_type": s.get("module_type"), "state": s.get("state"), "serial": s.get("serial_number"), "disks": s.get("disk_count"),
+                   "modules": len(mods), "modules_not_ok": len(bad), "firmware": sorted({str(m.get("firmware_version")) for m in mods if m.get("firmware_version")})})
     if sh:
         ex["shelves"] = sh[:100]
         bad = [s for s in sh if s["modules_not_ok"] or (s["state"] and str(s["state"]).lower() not in ("ok", "normal", "operational", "online"))]
         if bad:
             add("shelf-state", "medium", "%d shelf(s) report a module or state that is not normal" % len(bad), ", ".join(str(s["name"]) for s in bad[:8]), "storage shelf show", {"shelves": bad[:20]})
+        by_type = {}
+        for s in sh:
+            for fw in s["firmware"]:
+                by_type.setdefault(str(s.get("module_type") or "unknown"), set()).add(fw)
+        mixed = {k: sorted(v) for k, v in by_type.items() if len(v) > 1}
+        if mixed:
+            add("shelf-firmware-mixed", "medium", "Shelf modules of the same type run different firmware", "; ".join("%s: %s" % (k, ", ".join(v)) for k, v in sorted(mixed.items())[:5]),
+                "storage shelf show -fields module-type,firmware-version", {"module_types": mixed})
     sw = [{"name": s.get("name"), "model": s.get("model"), "version": s.get("version"), "serial": s.get("serial_number"), "discovered": s.get("discovered"),
            "role": s.get("role"), "network": s.get("network"), "rcf_version": s.get("rcf_version"), "snmp_version": g(s, "snmp.version"), "ip": s.get("address"),
            "monitored": g(s, "monitoring.monitored"), "monitoring_reason": g(s, "monitoring.reason")} for s in _list(raw.get("switches")) if isinstance(s, dict)]
