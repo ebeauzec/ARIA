@@ -166,7 +166,9 @@
     "2. On {cluster}, create the approval group: security multi-admin-verify approval-group create -name mav-approvers -approvers <admin1>,<admin2> -email <approvers@example.com>",
     "3. Turn MAV on with the group and the number of approvals needed: security multi-admin-verify modify -approval-groups mav-approvers -required-approvers 1 -enabled true",
     "4. Protect the destructive operations, for example: security multi-admin-verify rule create -operation \"volume delete\" ; security multi-admin-verify rule create -operation \"volume snapshot delete\" ; security multi-admin-verify rule create -operation \"snapmirror delete\"",
-    "5. Check: security multi-admin-verify show ; security multi-admin-verify rule show ; then test with a non-critical volume so the approval flow is known before it is needed."
+    "5. Check: security multi-admin-verify show ; security multi-admin-verify rule show ; then test with a non-critical volume so the approval flow is known before it is needed.",
+    "6. From ONTAP 9.20.1 an approval group can also include identity provider (Entra ID, ADFS), Active Directory domain or LDAP (nsswitch) groups, so membership follows the directory and needs no MAV change. Register each group first (System Manager: Cluster > Settings > Users, groups, and roles > Groups > add the group, with the UUID only for Microsoft Entra groups, and map it to a role that may approve MAV requests), then select it under Approvers (groups). A change of a user's group membership takes effect at that user's next login.",
+    "7. If MAV is used with Autonomous Ransomware Protection, define an approval group that approves ARP pause, disable and clear-suspect requests. Approval and execution expiry default to one hour (1 second to 14 days): set them to what the approvers can meet. Once MAV is on, changing or disabling it needs approval; if no approver is available, NetApp Support must be contacted (see the linked page)."
    ],
    "minVersion": "9.11.1",
    "belowMin": {
@@ -188,7 +190,9 @@
     "rollback": "Disable with: security multi-admin-verify modify -enabled false (this itself needs approval once rules exist). Remove a rule with security multi-admin-verify rule delete."
    },
    "sources": [
-    "https://docs.netapp.com/us-en/ontap/"
+    "https://docs.netapp.com/us-en/ontap/",
+    "https://docs.netapp.com/us-en/ontap/multi-admin-verify/manage-groups-task.html",
+    "https://docs.netapp.com/us-en/ontap/multi-admin-verify/enable-disable-task.html"
    ]
   },
   {
@@ -402,7 +406,9 @@
     "1. ARP needs a license (included in ONTAP One): system license show -package *",
     "2. Start in learning mode on a volume: security anti-ransomware volume dry-run -vserver {svm} -volume <volume>  (9.10.1 to 9.12.1: volume modify -vserver {svm} -volume <volume> -anti-ransomware-state dry-run)",
     "3. After 30 days of normal workload (or as ONTAP advises), switch to active: security anti-ransomware volume enable -vserver {svm} -volume <volume>",
-    "4. Check: security anti-ransomware volume show -vserver {svm} ; and add an alert path: event notification destination show"
+    "4. Check: security anti-ransomware volume show -vserver {svm} ; and add an alert path: event notification destination show",
+    "5. From ONTAP 9.20.1 the ARP/AI snapshot response policy can be set per SVM or per volume: alert-with-proactive-and-periodic-snapshot (default: alerts, periodic snapshots and attack snapshots), alert-with-proactive-snapshot (attack snapshots only) or alert-only (alerts and event logs, no ARP/AI snapshots). In System Manager use the Protection level setting of the Anti-ransomware tile on the storage VM (Settings tab, Security), or of the volume (Security tab). The CLI commands (the snapshot-settings show and modify commands for the SVM and for the volume, with the policy parameter) are on the linked page; the ONTAP CLI reference does not list them yet. An SVM-level change does not reach volumes that already have ARP/AI enabled.",
+    "6. Caution: with alert-only, a confirmed attack leaves no ARP/AI snapshot to recover from, so use it only with other protection in place (scheduled ONTAP snapshots, SnapCenter backups or another backup). After an upgrade to 9.20.1 the default periodic snapshot maximum count falls from 6 to 2 and the retention from 12 to 7 hours unless those node-level options were changed earlier; existing ARP/AI snapshots expire on their own schedule after a policy change."
    ],
    "minVersion": "9.10.1",
    "belowMin": {
@@ -417,7 +423,8 @@
     "Option B: Enable active mode at once on volumes with stable, well-known workloads."
    ],
    "sources": [
-    "https://docs.netapp.com/us-en/ontap/"
+    "https://docs.netapp.com/us-en/ontap/",
+    "https://docs.netapp.com/us-en/ontap/anti-ransomware/modify-snapshot-options-arpai.html"
    ]
   },
   {
@@ -4441,9 +4448,9 @@
    "impact": "The detection model is not the newest, so recent ransomware patterns may be recognised less well.",
    "steps": [
     "1. Check the ONTAP release: ARP/AI updates arrive outside the ONTAP release schedule from ONTAP 9.16.1. The earlier ARP model (9.10.1 to 9.15.1) changes only with an ONTAP upgrade.",
-    "2. Turn on automatic installation of security updates in System Manager, as the linked page describes (the Security Files option under the software updates settings); clusters enrolled in automatic updates are notified when a new package is available.",
-    "3. Or install the package by hand in System Manager: the file name begins with ontap_security_file_arpai_ and ends in .tgz. Install only a package that is newer than the one on the cluster, so there is no downgrade.",
-    "4. Look at the history of updates that were dismissed or failed to install, in System Manager, if the package stays out of date."
+    "2. For automatic installation, AutoSupport and AutoSupport OnDemand must be enabled on {cluster} and the AutoSupport transport protocol must be HTTPS. Then, in System Manager: Cluster > Settings > Software updates > All other updates > More > Edit automatic update settings > Security Files; choose Automatically update, Show notifications or Automatically dismiss, accept the terms and select Save. A cluster already enrolled in automatic system and firmware updates starts on Show notifications.",
+    "3. Or install the package by hand. With Digital Advisor: in System Manager open the Dashboard, select the security-update message in the Health section, then Actions > Update (install now) or Schedule. Without it: download the security package from the NetApp Support Site, place it on an HTTP or FTP server or a local folder, then Cluster > Settings > Software updates > All other updates > Add security files (Download from server, or Upload from local client). The file name begins with ontap_security_file_arpai_ and ends in .tgz. Install only a package that is newer than the one on the cluster, so there is no downgrade.",
+    "4. Look at the history of updates that were dismissed or failed to install if the package stays out of date: Cluster > Settings > Software updates > All other updates > More > View all automatic updates."
    ],
    "options": [
     "Amazon FSx for NetApp ONTAP updates ARP/AI with its ONTAP version."

@@ -95,6 +95,14 @@ The review queue (`data/library_update_queue.json`) holds `playbook-gap` items: 
 
 The NetApp Reference Library ships with AutoTAM in `reference/netapp-library/`. When the external library (the folder this routine reads) has changed, run `python tools/dev/sync_library.py --check`; if it reports changes, run it without `--check`, then include "library copy refreshed" in the release. The script leaves out the maintenance log and failed-fetch lists, removes a personal first name and e-mail addresses, and the sensitive-data guard checks the result. Never edit `reference/` by hand.
 
+## 3c. Review the procedures against what the sweep found (every sweep)
+
+Every library sweep ends with a review of the procedures (`tools/playbooks.json`, `data/playbooks_local.json`): list the facts the sweep captured (a new ONTAP release and what it
+changes, a new or changed feature, a changed default, a new KB article, a warning on an integration or firmware release), find the procedures that cover the same subject, read the
+NetApp page each names under `sources`, and amend a step, add a step or a caution, or write a new procedure where a fact changes what a person should do. Same rules as always:
+public NetApp pages only, nothing from memory, nothing invented (a KB title with no affected or fixed release changes no procedure), a draft until `python tools/playbook_verify.py --promote`
+approves it, no ONTAP commands for E-Series or StorageGRID. Say in the report which procedures were checked and which were changed or left alone, and why.
+
 ## 4. Check, release, record
 
 1. `node --check app.js`, `python -m pyflakes server.py tools/*.py`, `python tests/run_tests.py`; if any code changed, a smoke run generating the deliverables.

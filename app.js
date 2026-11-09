@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.564";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.565";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.565",
+    date: "2026-11-09",
+    title: "procedure review",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Procedures reviewed against the latest reference sweep: ARP/AI update, multi-admin verification and anti-ransomware now cover the ONTAP 9.20.1 changes; reference tables updated (ONTAP 9.20.1 highlights, MetroCluster 9.20.1 features, SnapCenter 6.2.3)",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.564",
     date: "2026-11-09",

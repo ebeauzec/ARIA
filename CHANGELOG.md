@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.565 (2026-11-09)
+
+### Added
+- Procedures reviewed against the latest reference sweep: ARP/AI update, multi-admin verification and anti-ransomware now cover the ONTAP 9.20.1 changes; reference tables updated (ONTAP 9.20.1 highlights, MetroCluster 9.20.1 features, SnapCenter 6.2.3)
+
 ## 5.6.564 (2026-11-09)
 
 ### Added
