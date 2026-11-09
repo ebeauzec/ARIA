@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.577 (2026-11-09)
+
+### Fixed
+- Fixed: a watchlist whose system list Active IQ answered with an empty block no longer ends in a NoneType error; the page is retried and, if it still fails, the log shows Active IQ's own message
+
 ## 5.6.576 (2026-11-09)
 
 ### Fixed

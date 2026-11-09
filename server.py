@@ -5792,9 +5792,14 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     serials = []
                     wl_cursor = None
                     for wl_page in range(50):  # Max 5000 systems per watchlist
-                        _, wl_sys_resp = _gql(token, _Q("watchlist_system_serials_page", watchlist_id=wl_id, after=_A("after", wl_cursor)))
-                        wl_sys_data = (wl_sys_resp.get("data") or {}).get("systems", {}) if isinstance(wl_sys_resp, dict) else {}
-                        wl_systems = wl_sys_data.get("systems") or []
+                        # Active IQ answers `systems: null` (with an error) when it times out or throttles; that used to end in
+                        # "'NoneType' object has no attribute 'get'" for every watchlist after the first failure. _gql_page retries
+                        # transient answers, and a page that still has no systems block is reported with Active IQ's own message.
+                        _, wl_sys_resp, _wl_failed = _gql_page(token, _Q("watchlist_system_serials_page", watchlist_id=wl_id, after=_A("after", wl_cursor)))
+                        wl_sys_data = ((wl_sys_resp.get("data") or {}).get("systems") or {}) if isinstance(wl_sys_resp, dict) else {}
+                        if not wl_sys_data and isinstance(wl_sys_resp, dict) and wl_sys_resp.get("errors"):
+                            raise RuntimeError("Active IQ returned no systems block: " + str((wl_sys_resp["errors"][0] or {}).get("message", ""))[:160])
+                        wl_systems = [x for x in (wl_sys_data.get("systems") or []) if isinstance(x, dict)]
                         for ws in wl_systems:
                             sn = ws.get("serialNumber") or ""
                             if sn:

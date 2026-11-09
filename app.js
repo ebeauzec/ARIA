@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.576";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.577";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.577",
+    date: "2026-11-09",
+    title: "Watchlist serial resolve",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Fixed: a watchlist whose system list Active IQ answered with an empty block no longer ends in a NoneType error; the page is retried and, if it still fails, the log shows Active IQ's own message",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.576",
     date: "2026-11-09",

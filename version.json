@@ -1,8 +1,8 @@
 {
-  "version": "5.6.576",
+  "version": "5.6.577",
   "major": 5,
   "minor": 6,
-  "patch": 576,
+  "patch": 577,
   "date": "2026-11-09",
-  "notes": "Wording clean-up"
+  "notes": "Watchlist system lists are retried and failures explained"
 }
