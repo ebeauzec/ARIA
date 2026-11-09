@@ -289,7 +289,7 @@ def derive_findings(ident, nodes, cap, vols, svms, prot, sec, health):
     if health["nodes_not_healthy"]:
         add("node-state", "high", "A node is not up", ", ".join(health["nodes_not_healthy"]), "cluster show", {"nodes": health["nodes_not_healthy"]})
     # Service processor / BMC: state that only the cluster itself reports
-    sp_down = [n_["name"] for n_ in nodes if n_.get("sp_state") and str(n_["sp_state"]).lower() not in ("online", "ready", "running")]
+    sp_down = [n_["name"] for n_ in nodes if str(n_.get("sp_state") or "").lower() in ("offline", "sp-daemon-offline", "degraded")]   # status values per "system service-processor show"; rebooting and updating are transient
     if sp_down:
         add("sp-not-online", "high", "A service processor is not online", ", ".join(str(x) for x in sp_down), "system service-processor show", {"nodes": sp_down})
     sp_unc = [n_["name"] for n_ in nodes if n_.get("sp_configured") is False]
@@ -298,9 +298,6 @@ def derive_findings(ident, nodes, cap, vols, svms, prot, sec, health):
     sp_upd = [n_["name"] for n_ in nodes if n_.get("sp_last_update") and str(n_["sp_last_update"]).lower() in ("failed", "failure")]
     if sp_upd:
         add("sp-update-failed", "medium", "The last service processor firmware update failed", ", ".join(str(x) for x in sp_upd), "system service-processor image update-progress show", {"nodes": sp_upd})
-    sp_bk = [n_["name"] for n_ in nodes if n_.get("sp_backup_current") is False]
-    if sp_bk:
-        add("sp-backup-image", "info", "The backup service processor image is not current", ", ".join(str(x) for x in sp_bk), "system service-processor image show", {"nodes": sp_bk})
     sp_ver = {str(n_.get("sp_firmware")) for n_ in nodes if n_.get("sp_firmware")}
     if len(sp_ver) > 1:
         add("sp-versions-differ", "info", "Nodes of the cluster run different service processor firmware", ", ".join(sorted(sp_ver)), "system service-processor show", {"versions": sorted(sp_ver)})

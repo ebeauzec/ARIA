@@ -164,3 +164,13 @@ The collection code is in separate modules that nothing else loads until a syste
 | Support cases, field actions, AutoSupport history | Case and AutoSupport records | Not available | N/A |
 | Health score, peer comparison, fleet risk history | Active IQ score and benchmarks | Not available | N/A |
 | Success Plans | Success Plan service | Not available | Greyed out |
+
+## API reference audit (2026-11-09)
+
+`python tools/dev/apiaudit_ontap.py` reads NetApp's public ONTAP REST reference page for every endpoint the ONTAP collectors request (42) and checks each requested field. Result: all
+endpoints and fields exist except what was corrected in 5.6.573: SNMP communities are read from `/api/support/snmp/users` (a community is a user with the `community` method; there is no
+`communities` endpoint), the cluster security object has `tls.protocol_versions` but no FIPS field, and the SP image `is_current` flag only says which partition booted, so it is not a finding.
+Service processor status values come from `system service-processor show`; the REST reference does not list them. The `/api/private/cli/...` path is not in the public reference (it passes a CLI command through).
+E-Series: every path under `/devmgr/v2/storage-systems/{id}` was confirmed in the SANtricity Python client generated from the Web Services API, and the drive, volume, pool and controller fields against its models; the
+failure text field the collector read does not exist (failures carry type, object reference and extra data), and NVSRAM belongs to the array record. StorageGRID: every Grid Management API section the collector uses is in
+NetApp's public section list (the in-product Swagger is the only field-level reference, so field names there are not independently verified).

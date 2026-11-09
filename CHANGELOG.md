@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.573 (2026-11-09)
+
+### Fixed
+- API reference audit of the ONTAP, E-Series and StorageGRID collectors: SNMP communities and automatic-update configuration read from the documented endpoints, service processor checks use the documented status values, E-Series controller labels and NVSRAM corrected
+
 ## 5.6.572 (2026-11-09)
 
 ### Added

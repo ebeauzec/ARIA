@@ -52,5 +52,39 @@ class FirmwareDates(unittest.TestCase):
         self.assertIsNone(recs[1].get("sh"))         # shelves belong to the cluster: carried once
 
 
+
+class AuditedShapes(unittest.TestCase):
+    """Shapes checked against NetApp's public references (2026-11-09): SNMP communities are SNMP users with the community method; the service processor status values are
+    those of 'system service-processor show'; the cluster security object has tls.protocol_versions."""
+
+    def test_ontap_extra_findings(self):
+        import sys
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import direct_extra as dx
+        ex, f = dx.normalise_ontap({"snmp": {"enabled": True}, "snmp_users": [{"name": "public", "authentication_method": "community"}, {"name": "monitor", "authentication_method": "usm"}],
+                                    "security_config": {"tls": {"protocol_versions": ["TLSv1.2", "TLSv1"]}}, "login_banner": [{"scope": "cluster"}],
+                                    "auto_update": {"enabled": False}, "auto_update_cfg": [{"category": "disk_firmware", "action": "confirm"}],
+                                    "shelves": [{"name": "1.0", "module_type": "iom12", "frus": [{"type": "module", "state": "ok", "firmware_version": "0260"}]},
+                                                {"name": "1.1", "module_type": "iom12", "frus": [{"type": "module", "state": "ok", "firmware_version": "0270"}]}]})
+        ids = {x["id"] for x in f}
+        self.assertTrue({"snmp-default-community", "tls-old-versions", "login-banner-none", "auto-update-off", "shelf-firmware-mixed"} <= ids)
+        self.assertEqual(ex["snmp"]["communities"], 1)
+        self.assertEqual(ex["auto_update"]["categories"], [{"category": "disk_firmware", "action": "confirm"}])
+
+    def test_sp_findings_use_documented_status_values(self):
+        import sys
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import direct_ontap as do
+        nodes = [{"name": "a", "sp_state": "updating"}, {"name": "b", "sp_state": "rebooting"}, {"name": "c", "sp_state": "offline"}, {"name": "d", "sp_state": "online", "sp_backup_current": False}]
+        class D(dict):                       # any key the other checks look at is empty: only the service processor findings are under test
+            def __missing__(self, k):
+                return []
+        health = D(takeover_not_possible=[], nodes_not_healthy=[], ntp_known=True, ntp_servers=3, autosupport_enabled=True, raid_options={})
+        f = do.derive_findings(D(name="cl"), nodes, D(used_pct=10, aggregates=[]), D(offline=[], full=[], no_snapshot_policy=[], anti_ransomware={}), [], D(unhealthy=[], lagging=[], metrocluster=None), D(certificates=[]), health)
+        sp = [x for x in f if x["id"] == "sp-not-online"]
+        self.assertEqual(sp[0]["evidence"]["nodes"], ["c"])
+        self.assertFalse([x for x in f if x["id"] == "sp-backup-image"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.572";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.573";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.573",
+    date: "2026-11-09",
+    title: "Collector API audit",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "API reference audit of the ONTAP, E-Series and StorageGRID collectors: SNMP communities and automatic-update configuration read from the documented endpoints, service processor checks use the documented status values, E-Series controller labels and NVSRAM corrected",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.572",
     date: "2026-11-09",

@@ -44,7 +44,8 @@ ONTAP = [("sw_history", "/api/cluster/software/history", {"fields": "start_time,
          # Only the cluster itself can say whether automatic updates are on and what it will install (Active IQ has the setting, not the live state).
          ("auto_update", "/api/support/auto-update", {}, "object"),
          ("snmp", "/api/support/snmp", {}, "object"),
-         ("snmp_communities", "/api/support/snmp/communities", {}, "records"),
+         ("snmp_users", "/api/support/snmp/users", {"fields": "name,authentication_method,scope,owner.name"}, "records"),
+         ("auto_update_cfg", "/api/support/auto-update/configurations", {"fields": "category,action"}, "records"),
          ("security_config", "/api/security", {}, "object"),
          ("login_banner", "/api/security/login/messages", {"fields": "banner,message,scope,svm.name"}, "records")]
 
@@ -300,14 +301,14 @@ def normalise_ontap(raw):
             add("ssh-weak-algorithms", "info", "SSH allows older algorithms", ", ".join(weak[:6]), "security ssh show", {"weak": weak})
     au = raw.get("auto_update") if isinstance(raw.get("auto_update"), dict) else {}
     if au:
-        cfg = [c for c in _list(au.get("configuration")) if isinstance(c, dict)]
+        cfg = [c for c in _list(raw.get("auto_update_cfg")) if isinstance(c, dict)]
         ex["auto_update"] = {"enabled": au.get("enabled"), "categories": [{"category": c.get("category"), "action": c.get("action")} for c in cfg][:12]}
         if au.get("enabled") is False:
             add("auto-update-off", "info", "Automatic updates are switched off on the cluster", "Firmware and security packages (disk qualification, ARP/AI, system and shelf firmware) are not fetched by the cluster itself, so they stay at the release installed at setup until someone installs them.",
                 "System Manager: Cluster > Settings > Software updates > Automatic update settings", {"enabled": False})
     sn = raw.get("snmp") if isinstance(raw.get("snmp"), dict) else {}
-    comms = [c for c in _list(raw.get("snmp_communities")) if isinstance(c, dict)]
-    if sn or comms:
+    comms = [c for c in _list(raw.get("snmp_users")) if isinstance(c, dict) and str(c.get("authentication_method") or "").lower() == "community"]   # a community is an SNMP "user" with the community method
+    if sn or raw.get("snmp_users") is not None:
         names = [str(c.get("name") or "") for c in comms]
         default = [n for n in names if n.lower() in ("public", "private")]
         ex["snmp"] = {"enabled": sn.get("enabled"), "traps_enabled": sn.get("traps_enabled"), "communities": len(names), "default_community": bool(default)}
@@ -317,8 +318,7 @@ def normalise_ontap(raw):
     sc = raw.get("security_config") if isinstance(raw.get("security_config"), dict) else {}
     if sc:
         tls = [str(v) for v in _list(g(sc, "tls.protocol_versions"))]
-        fips = g(sc, "fips.enabled")
-        ex["security_config"] = {"fips": fips, "tls_versions": tls}
+        ex["security_config"] = {"tls_versions": tls, "cipher_suites": len(_list(g(sc, "tls.cipher_suites")))}
         old = [v for v in tls if v.lower().replace(" ", "") in ("tlsv1", "tlsv1.1", "tls1", "tls1.1")]
         if old:
             add("tls-old-versions", "medium", "The cluster still accepts TLS 1.0 or 1.1", "Protocol versions allowed: %s." % ", ".join(tls), "security config show -interface SSL", {"tls": tls})
@@ -364,9 +364,12 @@ def normalise_eseries(raw):
     """Firmware read from what the system already answered (controllers, drives): nothing extra is requested."""
     ex = {}
     ctl = []
+    sysd = raw.get("system") if isinstance(raw.get("system"), dict) else {}
     for c in _list(raw.get("controllers")):
         if isinstance(c, dict):
-            ctl.append({"label": c.get("label"), "model": c.get("modelName"), "firmware": c.get("appVersion") or c.get("firmwareVersion"), "boot": c.get("bootVersion"), "nvsram": c.get("nvsramVersion"), "status": c.get("status")})
+            # the controller record (SANtricity Controller type) has appVersion, bootVersion, modelName and status; NVSRAM is a property of the array (storage system nvsramVersion)
+            ctl.append({"label": g(c, "physicalLocation.label") or c.get("label") or c.get("controllerRef"), "model": c.get("modelName"), "firmware": c.get("appVersion") or c.get("firmwareVersion"),
+                        "boot": c.get("bootVersion"), "nvsram": c.get("nvsramVersion") or sysd.get("nvsramVersion"), "status": c.get("status")})
     if ctl:
         ex["controllers"] = ctl
     fw = {}
