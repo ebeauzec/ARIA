@@ -2854,6 +2854,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         SHELVES_SUMMARY_FIELDS = _frag("SHELVES_SUMMARY_FIELDS")
         REPLACEMENT_FIELDS = _frag("REPLACEMENT_FIELDS")
         MONTHLY_STATS_FIELDS = _frag("MONTHLY_STATS_FIELDS")
+        DR_PARTNER_FIELDS = _frag("DR_PARTNER_FIELDS")
 
         # ── Early watchlist auto-discovery ──────────────────────────────────────
         # Fetch watchlists from REST *before* the systems query so we can use them
@@ -3239,6 +3240,27 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         except Exception as _e:
             print(f"  [HARVEST] WARNING: replacement-fields fetch failed (the deprecated fields are used): {_e}", flush=True)
 
+        # ── Real DR partner (MetroCluster) and HA partner node -- confirmed unused fields (drPartner, partner) found by a live
+        # schema-gap check on 2026-11-09. Lets the DR-partner cluster be the real node Active IQ names instead of a name-based guess.
+        # A separate small pass: the field-count limit forces every optional extra onto its own query, same as the passes above.
+        try:
+            _drp_n = 0
+            _drp_by_serial = {}
+            for _r in _fetch_rows_all_scopes(DR_PARTNER_FIELDS):
+                _drp_by_serial[_r.get("serialNumber")] = _r
+            for _s in all_systems:
+                _rr = _drp_by_serial.get(_s.get("serialNumber"))
+                if not _rr:
+                    continue
+                if _rr.get("drPartner"):
+                    _s["drPartner"] = _rr["drPartner"]
+                if _rr.get("partner"):
+                    _s["haPartner"] = _rr["partner"]
+                _drp_n += 1
+            print(f"  [HARVEST] Real DR/HA partner fields merged for {_drp_n} systems", flush=True)
+        except Exception as _e:
+            print(f"  [HARVEST] WARNING: DR/HA partner fields fetch failed (name-based inference is used instead): {_e}", flush=True)
+
         # ── Capacity split (NAS / SAN / snapshots) and Active IQ's energy forecast ──
         # A separate small pass: the fields do not fit in the main lists (field-count limit).
         try:
@@ -3432,6 +3454,31 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     # so downstream code can treat it like every other *KiB capacity field.
                     "usableKiB": round((_lun_bytes + _ns_bytes) / 1024),
                 }
+            # Real physical/logical/used capacity via the root ONTAPSystemCapacity query -- confirmed unused
+            # via a live schema-gap check on 2026-11-09. Its own description names "ASA R2 or AFX" explicitly
+            # as personas it aggregates capacity for, unlike the embedded systems{}.capacity{physical{...}}
+            # field above, which is confirmed to come back null for these systems. Without it, ASA r2 systems
+            # only ever got the LUN/namespace provisioned-size proxy below, which has no real "used" figure at
+            # all (used stayed exactly 0, i.e. every ASA r2 system always showed 100% free). One call per ASA
+            # r2 system -- cheap, since a real fleet has only a handful (confirmed ~8).
+            try:
+                _sid_by_serial = {_su.get("serialNumber"): _su.get("systemId") for _su in all_systems}
+                for _serial in list(_asar2_by_serial.keys()):
+                    _sid = _sid_by_serial.get(_serial)
+                    if not _sid:
+                        continue
+                    _, _a2c_resp = _gql(token, _Q("asar2_capacity_by_system", serial=_serial, system_id=_sid))
+                    _a2c = (((_a2c_resp or {}).get("data") or {}).get("ONTAPSystemCapacity") or {})
+                    _a2c_phys = _a2c.get("physical") or {}
+                    if _a2c_phys.get("rawMarketingKiB") or _a2c_phys.get("usablePerformanceTierKiB") or _a2c_phys.get("usedKiB"):
+                        _asar2_by_serial[_serial]["realCapacity"] = {
+                            "usedKiB": _a2c_phys.get("usedKiB") or 0,
+                            "rawKiB": _a2c_phys.get("rawMarketingKiB") or 0,
+                            "usableKiB": _a2c_phys.get("usablePerformanceTierKiB") or _a2c_phys.get("rawMarketingKiB") or 0,
+                            "logicalUsedKiB": (_a2c.get("logical") or {}).get("usedKiB") or 0,
+                        }
+            except Exception as _e:
+                print(f"  [HARVEST] WARNING: ASA r2 ONTAPSystemCapacity fetch failed (LUN/namespace-size fallback is used): {_e}", flush=True)
             _asar2_hits = 0
             for _s in all_systems:
                 _ac = _asar2_by_serial.get(_s.get("serialNumber"))
@@ -4167,6 +4214,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         serial_to_cluster_sm = {}   # serial → snapMirror relationship count
         serial_to_cluster_ha = {}   # serial → HA configured flag
         serial_to_cluster_switches = {}  # serial → switches list from cluster
+        serial_to_cluster_bridges = {}   # serial → FC-to-SAS bridges list from cluster (MetroCluster FC / SAS shelves)
         serial_to_cluster_shelves = {}   # serial → shelves list from cluster
         serial_to_cluster_vservers = {}  # serial → vservers list from cluster
         for cl in all_clusters:
@@ -4213,6 +4261,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             cl_os = cl.get("osVersion", "")
             cl_rec = ((cl.get("osRecommendation") or {}).get("recommendedVersion")) or ""
             cl_switches = cl.get("switches") or []
+            cl_bridges = cl.get("bridges") or []
             cl_shelves = cl.get("shelves") or []
             cl_vservers = cl.get("vservers") or []
             # Compute SVM counts from vservers type field
@@ -4226,6 +4275,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     serial_to_cluster_sm[cs_serial] = sm_count
                     serial_to_cluster_ha[cs_serial] = is_ha
                     serial_to_cluster_switches[cs_serial] = cl_switches
+                    serial_to_cluster_bridges[cs_serial] = cl_bridges
                     serial_to_cluster_shelves[cs_serial] = cl_shelves
                     serial_to_cluster_vservers[cs_serial] = cl_vservers
                     serial_to_cluster_cap[cs_serial]["dataSvmCount"] = _data_svm_count
@@ -4778,6 +4828,10 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     "drives": drives_raw,
                 })
 
+            # FC-to-SAS bridges (ATTO FibreBridge) -- only ever reported at cluster level, same as shelves and
+            # switches above. MetroCluster FC configurations and SAS-attached shelf stacks depend on these.
+            bridges_out = serial_to_cluster_bridges.get(serial, [])
+
             # ── Pre-compute capacity from system-level ONTAPSystemPhysicalCapacity ──
             # System-level is preferred; cluster-level used as fallback for systems without cluster data.
             _sys_phys = cap_phys
@@ -4862,9 +4916,17 @@ def _do_full_harvest(watchlist_ids=None, account=None):
 
             # ── E-Series (SANtricity): capacity lives on SantricitySystem.capacity, not
             # in the ONTAP capacity block above (which is empty for these systems) ──
-            # totalKiB = raw capacity of all data drives; configured.allocatedKiB is
-            # space allocated to volume groups/disk pools (NOT data written -- E-Series
-            # has no data reduction to report); unconfiguredKiB = unassigned drives.
+            # totalKiB = raw capacity across ALL data drives, confirmed by the GraphQL schema's own field
+            # description ("Total capacity available across all data drives") and labelled "raw total" in the
+            # per-system E-Series panel; configured.allocatedKiB/freeKiB are pool-level ("Volume Group or Disk
+            # Pool") figures, i.e. already net of RAID/DDP redundancy; unconfiguredKiB is raw, unassigned-drive
+            # capacity not yet in any pool. "Usable" (clusterUsableCapacityTB, used fleet-wide for utilization%
+            # and runway) must be the pools' own usable capacity (allocatedKiB + freeKiB), not totalKiB -- using
+            # the raw drive total there silently divided RAID/DDP-reduced "used" by a pre-redundancy "usable",
+            # understating utilization and overstating runway by the pools' RAID/DDP overhead on every E-Series
+            # system (confirmed from the schema's field descriptions; not something a live harvest was needed to
+            # see). allocatedKiB is still "space allocated to volume groups/disk pools (NOT data written -- E-
+            # Series has no data reduction to report)", unchanged.
             _e_cap = s.get("eCapacity") or {}
             _e_cfg = _e_cap.get("configured") or {}
             _eseries_capacity = None
@@ -4873,17 +4935,19 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 _e_alloc = _e_cfg.get("allocatedKiB") or 0
                 _e_free  = _e_cfg.get("freeKiB") or 0
                 _e_unconf = _e_cap.get("unconfiguredKiB") or 0
+                _e_usable = _e_alloc + _e_free   # the configured pools' own (post-RAID/DDP) usable capacity
                 _eseries_capacity = {
                     "totalTB": round(_e_total / (1024**3), 3),
                     "allocatedTB": round(_e_alloc / (1024**3), 3),
                     "freeTB": round(_e_free / (1024**3), 3),
                     "unconfiguredTB": round(_e_unconf / (1024**3), 3),
+                    "usableTB": round(_e_usable / (1024**3), 3),
                     "updatedOn": _e_cap.get("updatedOn"),
                 }
                 if _raw_kib == 0 and _e_total > 0:
                     _raw_kib = _e_total
                     _used_kib = _e_alloc
-                    _usbl_kib = _e_total
+                    _usbl_kib = _e_usable if _e_usable > 0 else _e_total
 
             # ── StorageGRID: capacity is per GRID (StorageGrid.gridCapacity), carried by
             # the grid's own system object. usableKiB is the REMAINING usable space
@@ -4917,6 +4981,13 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                         _raw_kib = _g_total
                         _used_kib = _g_used_d + _g_used_m
                         _usbl_kib = _g_total
+
+            # ── ASA r2: real physical/logical/used capacity (ONTAPSystemCapacity, merged above by serial) ──
+            # when the harvest got it; otherwise the LUN/namespace provisioned-size proxy (asaLunUsableKiB
+            # below) is all app.js has to fall back on, which carries no real "used" figure at all.
+            _a2_real = (s.get("asaR2Capacity") or {}).get("realCapacity") or {}
+            _a2_raw_kib, _a2_used_kib, _a2_usable_kib = _a2_real.get("rawKiB") or 0, _a2_real.get("usedKiB") or 0, _a2_real.get("usableKiB") or 0
+            _a2_log_kib = _a2_real.get("logicalUsedKiB") or 0
 
             # ── Derive firmware from osVersions catalog if per-system GQL returned null ──
             _raw_sfw = s.get("systemFirmware") or {}
@@ -5075,18 +5146,6 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 "isDisaggregated": bool(s.get("asaR2Capacity")),
                 "isAsaR2": bool(s.get("asaR2Capacity")) or (hw.get("name") or "").upper().startswith("ASA A"),
                 "isAfx": "EF50" in (hw.get("name") or "").upper() or "EF80" in (hw.get("name") or "").upper() or "AFX" in (hw.get("name") or "").upper(),
-                # True SAZ (Storage Availability Zone) capacity isn't queried -- not
-                # confirmed to exist as a GQL field. What IS confirmed live: ASA r2
-                # systems' capacity{physical{...}} comes back null, but they report
-                # capacity per LUN/namespace via the "ASA r2 capacity merge" pass above.
-                # That's provisioned/usable size, not bytes actually written, so it only
-                # ever fills usable/raw capacity in app.js's enrichment, never physical-used.
-                "sazTotalRawKiB": 0,
-                "sazUsedKiB": 0,
-                "sazAvailableKiB": 0,
-                "sazProvisionedKiB": 0,
-                "sazEffectiveCapacityKiB": 0,
-                "sazDataReductionRatio": None,
                 "consistencyGroupCount": 0,
                 "storageUnitCount": ((s.get("asaR2Capacity") or {}).get("lunCount") or 0) + ((s.get("asaR2Capacity") or {}).get("namespaceCount") or 0),
                 # LUN/namespace-derived usable capacity for ASA r2 (see above) -- kept
@@ -5160,6 +5219,13 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 # clusters under the old name-inference heuristic).
                 "mcDrClusterName": ((s.get("drCluster") or {}).get("name") or ""),
                 "mcDrClusterId": ((s.get("drCluster") or {}).get("id") or ""),
+                # Real per-NODE MetroCluster DR partner and HA partner (ONTAPSystem.drPartner / .partner --
+                # confirmed unused via a live schema-gap check on 2026-11-09, fetched by the DR_PARTNER_FIELDS
+                # pass above). drCluster above already names the real partner CLUSTER; this is the specific
+                # partner NODE within it, which nothing previously reported at all (node pairing was never
+                # inferred, let alone confirmed).
+                "drPartner": s.get("drPartner") or None,
+                "haPartner": s.get("haPartner") or None,
                 # Real per-system Active IQ Health Score (ONTAPSystem.healthScore --
                 # confirmed live: same 0-100 scoring already used fleet-wide/per-
                 # customer via summary(nagpId).healthScore (see tam_official_health_score/
@@ -5179,10 +5245,15 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 "nextBestAction": s.get("nextBestAction", ""),
                 "serviceProcessorIP": s.get("serviceProcessorIPAddress", ""),
                 "autoUpdateEnabled": s.get("autoUpdateEnabled"),
-                # ASA r2: SAZ-level capacity (no aggregates; pull from storageAvailabilityZone)
-                "sazTotalRawKiB": 0,
-                "sazUsedKiB": 0,
-                "sazAvailableKiB": 0,
+                # ASA r2: real physical/logical/used capacity from the root ONTAPSystemCapacity query (see
+                # above) when the harvest got it for this system; 0 otherwise, which app.js's existing
+                # fallback chain already treats as "nothing real here, try the LUN/namespace proxy next".
+                "sazTotalRawKiB": _a2_raw_kib,
+                "sazUsedKiB": _a2_used_kib,
+                "sazAvailableKiB": max(0, _a2_usable_kib - _a2_used_kib),
+                "sazProvisionedKiB": 0,
+                "sazEffectiveCapacityKiB": _a2_usable_kib,
+                "sazDataReductionRatio": round(_a2_log_kib / _a2_used_kib, 2) if _a2_used_kib else None,
                 # ── AutoSupport ──
                 "latestAsupDate": asup.get("receivedDate") or asup.get("generatedDate") or "",
                 "latestAsupSubject": asup.get("subject", ""),
@@ -5275,6 +5346,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 "portInterface": s.get("portInterface") or {},
                 "networkPorts": s.get("networkPorts") or {},
                 "switches": switches,
+                "bridges": bridges_out,
                 "vservers": serial_to_cluster_vservers.get(serial, []),
                 "vcenters": s.get("vcenters") or [],
                 # ── Risks & cases ──

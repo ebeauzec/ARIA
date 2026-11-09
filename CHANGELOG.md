@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.6.568 (2026-11-09)
+
+### Fixed
+- Switches/MetroCluster/mirroring: Active IQ harvest now also reads Cluster.bridges (FC-to-SAS/ATTO FibreBridge inventory) and ONTAPSystem.drPartner/.partner (the real per-node MetroCluster DR partner and HA partner) -- both confirmed unused fields found by a live schema-gap check; a new bridge inventory section (Switch Validation tab and the three deliverables that already carry the switch inventory) and a DR/HA partner line in System Details.
+- Direct ONTAP collection (Systems Direct) now reads the real MetroCluster status (/api/cluster/metrocluster with local/remote cluster, mode, real automatic-switchover and partner-reachable fields), the live metrocluster check run result (/api/cluster/metrocluster/diagnostics), MetroCluster-over-IP DR groups, FC-to-SAS bridges (/api/storage/bridges) and the real SyncMirror signal from each aggregate's own mirror state -- all previously uncollected or (for switches/bridges/MetroCluster) collected but never carried onto a direct-only system's record, so a direct-only customer got no switch inventory, no MetroCluster card and no SyncMirror signal at all despite the array already answering those calls.
+- Fixed the ONTAP switch endpoint requesting a field name (software_version) that endpoint does not have, so a switch's running software version was silently never read in direct collection; also added role/network/RCF/SNMP/IP and a not-monitored finding.
+- SyncMirror: isSyncMirror is read throughout DR & Replication Health and the Success Plan's dr_readiness objective, but nothing ever set it for Active IQ-sourced systems because Active IQ has no field anywhere for classic SyncMirror -- it now carries a real, confirmed signal for directly-collected systems, and the DR & Replication Health tab says plainly that Active IQ-only systems show 0 there because it is 'not reported', not 'confirmed absent'.
+- Fixed E-Series usable capacity: it was set to the array's raw drive total (totalKiB), the same number the per-system panel already correctly labels 'raw capacity of all data drives', rather than the configured pools' own post-RAID/DDP usable capacity (allocatedKiB + freeKiB) -- understating utilization% and overstating runway for every E-Series system. The per-system panel now also shows the usable figure alongside raw.
+- Fixed ASA r2 capacity: added the real per-system physical/logical/used capacity (the root ONTAPSystemCapacity query, which explicitly aggregates for 'ASA R2 or AFX' personas and was confirmed unused) in place of a LUN/namespace provisioned-size proxy that had no real 'used' figure at all, so every ASA r2 system on that fallback always showed 0% utilized.
+
 ## 5.6.567 (2026-11-09)
 
 ### Fixed

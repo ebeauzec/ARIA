@@ -45,9 +45,29 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.567";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.568";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.568",
+    date: "2026-11-09",
+    title: "Switch, MetroCluster, mirroring and E-Series/ASA r2 capacity fixes",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Switches/MetroCluster/mirroring: Active IQ harvest now also reads Cluster.bridges (FC-to-SAS/ATTO FibreBridge inventory) and ONTAPSystem.drPartner/.partner (the real per-node MetroCluster DR partner and HA partner) -- both confirmed unused fields found by a live schema-gap check; a new bridge inventory section (Switch Validation tab and the three deliverables that already carry the switch inventory) and a DR/HA partner line in System Details.",
+          "Direct ONTAP collection (Systems Direct) now reads the real MetroCluster status (/api/cluster/metrocluster with local/remote cluster, mode, real automatic-switchover and partner-reachable fields), the live metrocluster check run result (/api/cluster/metrocluster/diagnostics), MetroCluster-over-IP DR groups, FC-to-SAS bridges (/api/storage/bridges) and the real SyncMirror signal from each aggregate's own mirror state -- all previously uncollected or (for switches/bridges/MetroCluster) collected but never carried onto a direct-only system's record, so a direct-only customer got no switch inventory, no MetroCluster card and no SyncMirror signal at all despite the array already answering those calls.",
+          "Fixed the ONTAP switch endpoint requesting a field name (software_version) that endpoint does not have, so a switch's running software version was silently never read in direct collection; also added role/network/RCF/SNMP/IP and a not-monitored finding.",
+          "SyncMirror: isSyncMirror is read throughout DR & Replication Health and the Success Plan's dr_readiness objective, but nothing ever set it for Active IQ-sourced systems because Active IQ has no field anywhere for classic SyncMirror -- it now carries a real, confirmed signal for directly-collected systems, and the DR & Replication Health tab says plainly that Active IQ-only systems show 0 there because it is 'not reported', not 'confirmed absent'.",
+          "Fixed E-Series usable capacity: it was set to the array's raw drive total (totalKiB), the same number the per-system panel already correctly labels 'raw capacity of all data drives', rather than the configured pools' own post-RAID/DDP usable capacity (allocatedKiB + freeKiB) -- understating utilization% and overstating runway for every E-Series system. The per-system panel now also shows the usable figure alongside raw.",
+          "Fixed ASA r2 capacity: added the real per-system physical/logical/used capacity (the root ONTAPSystemCapacity query, which explicitly aggregates for 'ASA R2 or AFX' personas and was confirmed unused) in place of a LUN/namespace provisioned-size proxy that had no real 'used' figure at all, so every ASA r2 system on that fallback always showed 0% utilized.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.567",
     date: "2026-11-09",
@@ -15240,7 +15260,8 @@ function _demoHydrateSystem(s, ctx) {
   const eff = _demoClone(E.efficiency) || {};
   if (fam === 'eseries') {
     const total = eff.rawCapacityTB || s.clusterRawCapacityTB || 0, alloc = eff.physicalUsedTB || s.clusterPhysicalUsedTB || 0;
-    out.eseriesCapacity = { totalTB: total, allocatedTB: alloc, freeTB: Math.max(0, +(total - alloc).toFixed(3)), unconfiguredTB: +(rng() * 6).toFixed(3), updatedOn: _demoIso(now - 2 * _demoDay) };
+    const free = Math.max(0, +(total - alloc).toFixed(3));
+    out.eseriesCapacity = { totalTB: total, allocatedTB: alloc, freeTB: free, unconfiguredTB: +(rng() * 6).toFixed(3), usableTB: +(alloc + free).toFixed(3), updatedOn: _demoIso(now - 2 * _demoDay) };
     eff.ratio = 'N/A'; eff.dataReductionRatio = 1; eff.spaceSavedTB = 0; eff._eseriesCapacity = true;
     eff.platformNote = 'E-Series — capacity from SANtricity AutoSupport. "Allocated" is space assigned to volume groups/disk pools, not data written, and E-Series has no data-reduction ratio.';
     fill('santricityVersion', ver);
@@ -21323,6 +21344,62 @@ function _dfSwitchInventoryText(systems, opts) {
   if (v.list.length > lim) o += `  ...and ${v.list.length - lim} more (the complete list is in the Network Switch and Fabric Validation document and the Switch Validation tab of the Action Planner)\n`;
   return o;
 }
+// sys.bridges (real, harvested from Active IQ's cluster-level bridges{} query -- see server.py's serial_to_cluster_bridges merge; the
+// GraphQL field (Cluster.bridges) was confirmed unused before 2026-11-09, so this inventory did not exist at all). FC-to-SAS bridges
+// (ATTO FibreBridge) connect SAS disk shelves into a Fibre Channel fabric and are what most MetroCluster FC configurations depend on
+// for shelf connectivity. Active IQ reports name, vendor/model, firmware, IP and SNMP version per bridge; no support-contract or RCF
+// concept applies to bridges the way it does to switches, and AutoTAM keeps no firmware baseline for ATTO bridges (no public NetApp
+// page states one per model), so firmware is reported as-is rather than judged against a target.
+function getSystemBridges(sys) {
+  if (sys.bridges && sys.bridges.length > 0) return sys.bridges;
+  return [];
+}
+function _dfBridgeInventory(systems) {
+  const map = new Map();
+  (systems || []).forEach(sys => (sys.bridges || []).forEach(b => {
+    const ser = String(b.serialNumber || '');
+    const key = (ser && !/^(unknown|not available)$/i.test(ser)) ? 'S:' + ser : 'N:' + String(b.name || '').toLowerCase().trim();
+    let e = map.get(key);
+    if (!e) { e = { key, name: b.name || '(unnamed)', vendor: '', model: '', fw: '', ip: '', serial: ser, snmp: '', clusters: new Set() }; map.set(key, e); }
+    if (b.vendor && !e.vendor) e.vendor = b.vendor;
+    if (b.model && !e.model) e.model = b.model;
+    if (b.firmwareVersion && !e.fw) e.fw = b.firmwareVersion;
+    if (b.ipAddress && !e.ip) e.ip = b.ipAddress;
+    if (b.snmpVersion && !e.snmp) e.snmp = b.snmpVersion;
+    e.clusters.add(sys.clusterName || sys.systemName);
+  }));
+  const list = [...map.values()].sort((x, y) => String(x.name).localeCompare(String(y.name), undefined, { numeric: true }));
+  const byModel = {}; list.forEach(e => { const k = [e.vendor, e.model].filter(Boolean).join(' ') || '(model not reported)'; const b = byModel[k] = byModel[k] || { n: 0, fw: new Set() }; b.n++; if (e.fw) b.fw.add(e.fw); });
+  const systemsWithBridges = (systems || []).filter(s => (s.bridges || []).length).length;
+  return { list, n: list.length, byModel, systemsWithBridges, snmpReported: list.filter(e => e.snmp).length, fwReported: list.filter(e => e.fw).length };
+}
+function _bridgeInventoryHtml(v) {
+  if (!v || !v.n) return '';
+  const esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const th = 'text-align:left;padding:6px 8px;font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;border-bottom:1px solid var(--border-color);', td = 'padding:5px 8px;font-size:0.76rem;border-bottom:1px solid var(--wa-40);vertical-align:top;';
+  const stat = (l, val, c, sub) => `<div style="background:var(--bk-200);padding:10px;border-radius:var(--radius-sm);text-align:center;border-left:3px solid ${c};"><div style="font-size:0.65rem;color:var(--text-muted);text-transform:uppercase;">${l}</div><div style="font-size:1.25rem;font-weight:700;">${val}</div>${sub ? `<div style="font-size:0.65rem;color:var(--text-muted);">${sub}</div>` : ''}</div>`;
+  let h = `<h3 style="font-size:1rem;margin:16px 0 10px;">FC-to-SAS bridge inventory (ATTO FibreBridge)</h3>`;
+  h += `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px;">` +
+    stat('Distinct bridges', v.n, 'var(--accent-cyan)', `${v.systemsWithBridges} system${v.systemsWithBridges !== 1 ? 's' : ''} connected`) +
+    stat('Firmware reported', v.fwReported, 'var(--status-normal)', `of ${v.n}; AutoTAM keeps no firmware baseline for bridges`) +
+    stat('SNMP reported', v.snmpReported, 'var(--status-normal)', `of ${v.n}`) + `</div>`;
+  h += `<div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:8px;">Bridge firmware is shown as reported; confirm it against NetApp's ATTO FibreBridge firmware documentation and the Interoperability Matrix for your ONTAP version before treating it as current.</div>`;
+  h += `<div style="overflow-x:auto;margin-bottom:10px;"><table style="width:100%;border-collapse:collapse;"><thead><tr>${['Bridge', 'Vendor / model', 'Firmware', 'SNMP', 'Clusters served'].map(x => `<th style="${th}">${x}</th>`).join('')}</tr></thead><tbody>` +
+    v.list.map(e => `<tr><td style="${td}font-weight:600;">${esc(e.name)}${e.ip ? `<div style="font-size:0.66rem;color:var(--text-muted);">${esc(e.ip)}${e.serial && !/^(unknown|not available)$/i.test(e.serial) ? ' &middot; S/N ' + esc(e.serial) : ''}</div>` : ''}</td><td style="${td}">${esc([e.vendor, e.model].filter(Boolean).join(' ') || '—')}</td><td style="${td}">${esc(e.fw || '—')}</td><td style="${td}">${esc(e.snmp || '—')}</td><td style="${td}">${esc([...e.clusters].join(', '))}</td></tr>`).join('') + `</tbody></table></div>`;
+  return h;
+}
+function _dfBridgeInventoryText(systems, opts) {
+  opts = opts || {};
+  const v = _dfBridgeInventory(systems);
+  if (!v.n) return '';
+  const lim = opts.limit || 40, one = t => String(t == null || t === '' ? '—' : t).replace(/\s+/g, ' ');
+  let o = `  ${v.n} distinct FC-to-SAS bridge${v.n !== 1 ? 's' : ''} (ATTO FibreBridge) serving ${v.systemsWithBridges} system${v.systemsWithBridges !== 1 ? 's' : ''}: ${v.fwReported} of ${v.n} report a firmware version. AutoTAM keeps no firmware baseline for bridges; confirm against NetApp's documentation.\n`;
+  const show = v.list.slice(0, lim);
+  o += `\n` + _dfTable(['Bridge', 'Vendor / model', 'Firmware', 'SNMP', 'Clusters'],
+    show.map(e => [e.name, [e.vendor, e.model].filter(Boolean).join(' ') || '—', one(e.fw), one(e.snmp), [...e.clusters].join(', ')]));
+  if (v.list.length > lim) o += `  ...and ${v.list.length - lim} more\n`;
+  return o;
+}
 // Active IQ also tracks records that are not storage controllers (product types NON_FILER / SWITCH / UNKNOWN / AIDE_DCN): on the live
 // fleet 37 SnapMirror-licence entries and 2 Brocade storage switches. They are kept out of the controller fleet (so ONTAP statistics are
 // unaffected) and listed here, scoped to the customers in view.
@@ -23294,7 +23371,7 @@ function renderCSMTab() {
         <div>
           <span style="font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase;">E-Series Block Capacity</span>
           <div style="font-size: 2.2rem; font-weight: 800; color: var(--hx-f59e0b);">${_fmt(_tot)}</div>
-          <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;">Raw capacity of all data drives &middot; reported ${_asOf}</div>
+          <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;">Raw capacity of all data drives &middot; ${_fmt(_ec.usableTB)} usable in volume groups/pools (allocated + free) &middot; reported ${_asOf}</div>
         </div>
         <div style="display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--wa-60);" title="Allocated / free (in volume groups & pools) / unconfigured drives, as a share of total">
           <div style="width:${_allocPct}%;background:#f59e0b;"></div>
@@ -27961,7 +28038,9 @@ function compileSupportDataPack(sys, opts) {
   // 2. identity and entitlement
   sec(2, 'SYSTEM IDENTITY AND ENTITLEMENT', [
     row('Product type', v(sys.productType || sys.systemType)), row('Operating mode', v(sys.operatingMode)), row('HA configured', sys.haConfigured == null ? 'not reported' : (sys.haConfigured ? 'yes' : 'no')),
-    row('MetroCluster', sys.isMetroCluster ? 'yes' + (sys.mcDrClusterName ? ', DR cluster ' + sys.mcDrClusterName : '') : 'no'), row('Storage configuration', v(sys.storageConfiguration)),
+    row('MetroCluster', sys.isMetroCluster ? 'yes' + (sys.mcDrClusterName ? ', DR cluster ' + sys.mcDrClusterName : '') + (sys.drPartner && sys.drPartner.hostName ? ', DR partner node ' + sys.drPartner.hostName : '') : 'no'),
+    row('HA partner', sys.haPartner && sys.haPartner.hostName ? sys.haPartner.hostName : (sys.isHAConfigured ? 'configured, not named by Active IQ' : 'not configured')),
+    row('Storage configuration', v(sys.storageConfiguration)),
     row('Status in Active IQ', v(sys.status)), row('Shipped', dt(sys.originalShipDate)), row('Last reboot', dt(sys.lastRebootTime)),
     row('Warranty', sys.warrantyEndDate ? `ends ${dt(sys.warrantyEndDate)}` : 'not reported'), row('Hardware contract', `${v(sys.contractHWId)}, ends ${dt(sys.contractHWEndDate || sys.contractEndDate)}`),
     row('Software contract', `${v(sys.contractSWId)}, ends ${dt(sys.contractSWEndDate || sys.contractEndDate)}`), row('Hardware end of availability', dt(sys.hwEndOfAvailability)), row('Hardware end of support', dt(sys.hwEndOfSupport)),
@@ -28839,8 +28918,12 @@ function enrichSystemTelemetry(s) {
       ratioVal = null;
     }
 
-    // ASA r2: capacity reported via SAZ (Storage Availability Zone), not aggregate/physical
-    // If standard physical capacity is missing, fall back to SAZ fields from server.py harvest
+    // ASA r2: capacity{physical{...}} on the systems list query comes back null for these
+    // systems (confirmed live), so server.py's harvest runs the root ONTAPSystemCapacity
+    // query per ASA r2 system instead (confirmed unused before 2026-11-09; its own
+    // description names "ASA R2 or AFX" explicitly) and carries the real result here as the
+    // saz* fields -- a genuine physical/logical/used figure, not just a provisioned-size
+    // proxy. Falls back to the LUN/namespace proxy below only when that pass found nothing.
     let physTBfinal = physTB;
     let rawTBfinal  = rawTB;
     let usableTBfinal = s.clusterUsableCapacityTB || 0;
@@ -28849,10 +28932,10 @@ function enrichSystemTelemetry(s) {
       rawTBfinal    = Math.round(((s.sazTotalRawKiB   || 0) / (1024 ** 3)) * 1000) / 1000;
       usableTBfinal = Math.round(((s.sazEffectiveCapacityKiB || s.sazTotalRawKiB || 0) / (1024 ** 3)) * 1000) / 1000;
     }
-    // ASA r2: capacity{physical{...}} comes back null from Active IQ for these systems
-    // (confirmed live) -- what IS available is per-LUN/namespace provisioned size,
-    // summed server-side into asaLunUsableKiB. That's usable/provisioned capacity, not
-    // bytes actually written, so it only ever fills raw/usable here, never physical used.
+    // ASA r2 fallback when the real capacity pass above found nothing for this system: per-
+    // LUN/namespace provisioned size, summed server-side into asaLunUsableKiB. That's
+    // usable/provisioned capacity, not bytes actually written, so it only ever fills
+    // raw/usable here, never physical used.
     const asaLunUsableTB = (s.asaLunUsableKiB || 0) / (1024 ** 3);
     let _asaLunFallbackUsed = false;
     if (isASAr2 && rawTBfinal === 0 && asaLunUsableTB > 0) {
@@ -34088,6 +34171,9 @@ ${(() => { const t = _dfSystemIssueRankingText(targetSystems); return t || '  No
 ${(() => { const t = _dfSwitchInventoryText(targetSystems, { limit: 30 }); if (!t) return ''; return `
 * CLUSTER SWITCHES (Inventory, Firmware Version Check, SNMP):
 ${t}`; })()}
+${(() => { const t = _dfBridgeInventoryText(targetSystems, { limit: 30 }); if (!t) return ''; return `
+* FC-TO-SAS BRIDGES (ATTO FibreBridge inventory, firmware, SNMP):
+${t}`; })()}
 ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) return ''; return `
 * STORAGEGRID GRID TOPOLOGY, TENANTS & ILM:
 ${_dfStorageGridText(v, { summaryIn: 'the Risk & Remediation Brief' })}`; })()}
@@ -35670,6 +35756,10 @@ ${(() => { const t = _dfSwitchInventoryText(targetSystems, { limit: 30 }); if (!
 --------------------------------------------------------------------------------
 ${t}--------------------------------------------------------------------------------
 `; })()}
+${(() => { const t = _dfBridgeInventoryText(targetSystems, { limit: 30 }); if (!t) return ''; return `7f. FC-TO-SAS BRIDGES (ATTO FibreBridge inventory, firmware, SNMP)
+--------------------------------------------------------------------------------
+${t}--------------------------------------------------------------------------------
+`; })()}
 ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) return ''; return `7c. STORAGEGRID GRIDS (Topology, Tenants, ILM)
 --------------------------------------------------------------------------------
 ${_dfStorageGridText(v, { summaryIn: 'the Risk & Remediation Brief' })}
@@ -35956,6 +36046,10 @@ ${compileSvmLifSummaryText(targetSystems)}
     MetroCluster:      ${dr.mcView.health}` : ''}
 ${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn || !sn.volumeSnapshotReserveOverflowCount) return ''; return `    Snapshot Reserve:  ${_dfPlural(sn.volumeSnapshotReserveOverflowCount, 'NAS volume')} with snapshot reserve over 100% used -- snapshots have overflowed into active/user data capacity, reducing the effective recovery point available on those volumes\n`; })()}
 ${(() => { const t = _dfSwitchInventoryText(targetSystems, { limit: 30 }); if (!t) return ''; return `  6c. CLUSTER SWITCHES (SNMP version, monitoring, firmware)
+  ────────────────────────────────────────────────────────
+${t}  ────────────────────────────────────────────────────────
+`; })()}
+${(() => { const t = _dfBridgeInventoryText(targetSystems, { limit: 30 }); if (!t) return ''; return `  6d. FC-TO-SAS BRIDGES (ATTO FibreBridge inventory)
   ────────────────────────────────────────────────────────
 ${t}  ────────────────────────────────────────────────────────
 `; })()}
@@ -40911,7 +41005,8 @@ function _renderDRReplicationSection(allSystems) {
   const systems = getClusters(allSystems.filter(s => _platformFamily(s) === 'ontap')).map(u => {
     const nodes = u.nodes, rep = nodes.slice().sort((a, b) => _smN(b) - _smN(a))[0], n = Math.max(0, ...nodes.map(_smN));
     return { ...rep, systemName: u.name + (u.nodeCount > 1 ? ` (${u.nodeCount} nodes)` : ''), snapmirrorCount: n, snapMirrorCount: n,
-      isMetroCluster: nodes.some(x => x.isMetroCluster), isSyncMirror: nodes.some(x => x.isSyncMirror), haConfigured: nodes.some(x => x.haConfigured || x.isHAConfigured) ? true : rep.haConfigured };
+      isMetroCluster: nodes.some(x => x.isMetroCluster), isSyncMirror: nodes.some(x => x.isSyncMirror), _syncMirrorReported: nodes.some(x => x._syncMirrorReported),
+      haConfigured: nodes.some(x => x.haConfigured || x.isHAConfigured) ? true : rep.haConfigured };
   });
   if (systems.length === 0) {
     return `<div style="font-size:0.85rem;color:var(--text-muted);line-height:1.5;">Not applicable &mdash; SnapMirror, MetroCluster, SyncMirror and HA pairs are ONTAP features and no ONTAP systems are in this scope. Replication for E-Series (Asynchronous/Synchronous Mirroring) is configured in their own consoles. StorageGRID ILM rules and grid topology are reported by Active IQ (see the StorageGRID tab); cross-grid replication and E-Series mirroring state are not.</div>`;
@@ -40948,6 +41043,7 @@ function _renderDRReplicationSection(allSystems) {
         <div style="font-size:0.8rem; color:var(--text-secondary);">No SnapMirror, MetroCluster, or SyncMirror</div>
       </div>
     </div>
+    ${(() => { const anyDirect = systems.some(s => s._syncMirrorReported); return anyDirect ? '' : `<div style="font-size:0.72rem;color:var(--text-muted);margin:-16px 0 20px;">SyncMirror above is confirmed only for directly-collected systems (Settings &gt; Systems Direct), from the aggregate's own mirror state. Active IQ has no field anywhere that reports classic SyncMirror, so an Active IQ-only system always shows as not SyncMirror-protected here, even if it genuinely is -- treat 0/${systems.length} as "not reported by Active IQ", not "confirmed absent".</div>`; })()}
   `;
 
   if (snapMirrorSys.length > 0) {
@@ -43982,6 +44078,7 @@ function generateActionPlan() {
   `;
 
   html += _switchInventoryHtml(_dfSwitchInventory(targetSystems));
+  html += _bridgeInventoryHtml(_dfBridgeInventory(targetSystems));
   html += _otherProductHtml(_dfOtherProductRecords(targetSystems));
   html += `<h3 style="font-size:1rem;margin:6px 0 10px;">Switches needing attention</h3>`;
   if (switchAlerts.length === 0) {

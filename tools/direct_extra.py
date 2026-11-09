@@ -31,7 +31,12 @@ PURE_FB = PURE_COMMON + [("replica_links", "file-system-replica-links", {}),
 ONTAP = [("sw_history", "/api/cluster/software/history", {"fields": "start_time,end_time,from_version,to_version,state"}, "records"),
          ("export_policies", "/api/protocols/nfs/export-policies", {"fields": "name,svm.name,rules"}, "records"),
          ("shelves", "/api/storage/shelves", {"fields": "name,model,state,serial_number,modules"}, "records"),
-         ("switches", "/api/network/ethernet/switches", {"fields": "name,model,software_version,serial_number,discovered,monitoring"}, "records"),
+         # "version" (not "software_version", which this endpoint does not have -- confirmed on docs.netapp.com/us-en/ontap-restapi/
+         # get-network-ethernet-switches.html) is the switch's software version; requesting the wrong name meant it was silently
+         # never fetched. monitoring/role/network/rcf_version/snmp added for the same reason bridges below carry more than identity.
+         ("switches", "/api/network/ethernet/switches", {"fields": "name,model,version,serial_number,discovered,monitoring.enabled,monitoring.monitored,monitoring.reason,role,network,rcf_version,snmp.version,address"}, "records"),
+         # FC-to-SAS bridges (ATTO FibreBridge): fields confirmed on docs.netapp.com/us-en/ontap-restapi/get-storage-bridges.html.
+         ("bridges", "/api/storage/bridges", {"fields": "name,model,vendor,serial_number,state,firmware_version,ip_address,monitoring_enabled"}, "records"),
          ("ssh", "/api/security/ssh", {}, "object"),
          ("asup_messages", "/api/support/autosupport/messages", {"max_records": "20", "order_by": "generated_on desc"}, "records"),
          ("fc_ports", "/api/network/fc/ports", {"fields": "name,node.name,state,enabled,wwpn,speed,description"}, "records"),
@@ -254,9 +259,22 @@ def normalise_ontap(raw):
         bad = [s for s in sh if s["modules_not_ok"] or (s["state"] and str(s["state"]).lower() not in ("ok", "normal", "operational", "online"))]
         if bad:
             add("shelf-state", "medium", "%d shelf(s) report a module or state that is not normal" % len(bad), ", ".join(str(s["name"]) for s in bad[:8]), "storage shelf show", {"shelves": bad[:20]})
-    sw = [{"name": s.get("name"), "model": s.get("model"), "version": s.get("software_version"), "serial": s.get("serial_number"), "discovered": s.get("discovered")} for s in _list(raw.get("switches")) if isinstance(s, dict)]
+    sw = [{"name": s.get("name"), "model": s.get("model"), "version": s.get("version"), "serial": s.get("serial_number"), "discovered": s.get("discovered"),
+           "role": s.get("role"), "network": s.get("network"), "rcf_version": s.get("rcf_version"), "snmp_version": g(s, "snmp.version"), "ip": s.get("address"),
+           "monitored": g(s, "monitoring.monitored"), "monitoring_reason": g(s, "monitoring.reason")} for s in _list(raw.get("switches")) if isinstance(s, dict)]
     if sw:
         ex["switches"] = sw[:100]
+        not_mon = [s for s in sw if s["monitored"] is False]
+        if not_mon:
+            add("switch-not-monitored", "info", "%d switch(es) are not health-monitored by ONTAP" % len(not_mon), "; ".join("%s: %s" % (s["name"], s["monitoring_reason"] or "no reason reported") for s in not_mon[:6]),
+                "system switch ethernet show -is-monitoring-enabled-operational false", {"switches": not_mon[:20]})
+    br = [{"name": b.get("name"), "model": b.get("model"), "vendor": b.get("vendor"), "serial": b.get("serial_number"), "state": b.get("state"),
+           "firmware": b.get("firmware_version"), "ip": b.get("ip_address"), "monitoring_enabled": b.get("monitoring_enabled")} for b in _list(raw.get("bridges")) if isinstance(b, dict)]
+    if br:
+        ex["bridges"] = br[:100]
+        bad = [b for b in br if b["state"] and str(b["state"]).lower() not in ("ok", "normal", "operational")]
+        if bad:
+            add("bridge-state", "high", "%d FC-to-SAS bridge(s) report a state that is not normal" % len(bad), "; ".join("%s: %s" % (b["name"], b["state"]) for b in bad[:6]), "storage bridge show", {"bridges": bad[:20]})
     ssh = raw.get("ssh") if isinstance(raw.get("ssh"), dict) else {}
     if ssh:
         ciphers = [str(c) for c in _list(ssh.get("ciphers"))]

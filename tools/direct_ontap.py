@@ -24,9 +24,19 @@ ENDPOINTS = [
     ("peers", "/api/cluster/peers", {"fields": "name,status,remote,encryption"}),
     ("licenses", "/api/cluster/licensing/licenses", {"fields": "name,state,scope,licenses"}),
     ("ntp", "/api/cluster/ntp/servers", {"fields": "server,version,authentication_enabled"}),
-    ("metrocluster", "/api/cluster/metrocluster", {}),
+    ("metrocluster", "/api/cluster/metrocluster", {"fields": "configuration_type,encryption_enabled,"
+                                                             "local.cluster.name,local.cluster.uuid,local.configuration_state,local.mode,local.automatic_uso_failure_domain,local.partner_cluster_reachable,local.periodic_check_enabled,"
+                                                             "remote.cluster.name,remote.cluster.uuid,remote.configuration_state,remote.mode,remote.automatic_uso_failure_domain,remote.periodic_check_enabled"}),
+    # The ONTAP REST field names and the component list (aggregate, cluster, config-replication, connection, interface, node, volume) are confirmed
+    # against docs.netapp.com/us-en/ontap-restapi/get-cluster-metrocluster-diagnostics.html (9.8+); only state/summary is read, not the heavier
+    # per-component .details arrays. Returns the result of the last completed "metrocluster check run", i.e. ONTAP's own live health check.
+    ("mcc_diagnostics", "/api/cluster/metrocluster/diagnostics", {"fields": "aggregate.state,aggregate.summary,cluster.state,cluster.summary,"
+                                                                            "config-replication.state,config-replication.summary,connection.state,connection.summary,"
+                                                                            "interface.state,interface.summary,node.state,node.summary,volume.state,volume.summary"}),
+    # MetroCluster-over-IP only (docs.netapp.com/us-en/ontap-restapi/get-cluster-metrocluster-dr-groups.html); empty/error on MetroCluster FC, fail-soft.
+    ("mcc_dr_groups", "/api/cluster/metrocluster/dr-groups", {"fields": "id,partner_cluster.name,partner_cluster.uuid,dr_pairs.node.name,dr_pairs.node.uuid,dr_pairs.partner.name,dr_pairs.partner.uuid"}),
     ("mediators", "/api/cluster/mediators", {"fields": "ip_address,port,peer_cluster,reachable"}),
-    ("aggregates", "/api/storage/aggregates", {"fields": "name,state,node,home_node,space,data_encryption,block_storage.primary.disk_type"}),
+    ("aggregates", "/api/storage/aggregates", {"fields": "name,state,node,home_node,space,data_encryption,block_storage.primary.disk_type,block_storage.mirror.enabled,block_storage.mirror.state"}),
     ("volumes", "/api/storage/volumes", {"fields": "name,state,type,style,svm,space,nas.path,encryption.enabled,anti_ransomware.state,snaplock.type,tiering.policy,snapshot_policy.name,"
                                                     "snapmirror.is_protected,efficiency.compression,efficiency.dedupe,qos.policy.name,files"}),
     ("disks", "/api/storage/disks", {"fields": "name,state,container_type,model,firmware_version,type,node.name"}),
@@ -74,7 +84,7 @@ def collect(source, credential, connect_timeout=8, read_timeout=45, deadline=300
     for key, path, params in (endpoints and [e for e in ENDPOINTS if e[0] in endpoints] or ENDPOINTS):
         if key == "cluster":
             data, err = c.try_jget(path, params)
-        elif key in ("metrocluster", "mav", "autosupport"):
+        elif key in ("metrocluster", "mcc_diagnostics", "mav", "autosupport"):
             data, err = c.try_jget(path, params, default={})
         else:
             data, err = c.try_records(path, params, max_pages=max_volume_pages if key == "volumes" else 20)
@@ -142,7 +152,10 @@ def normalise(raw, now=None):
         sz, us = num(bs.get("size")), num(bs.get("used"))
         size_t, used_t = size_t + sz, used_t + us
         agg_rows.append({"name": a.get("name"), "state": a.get("state"), "node": g(a, "node.name"), "size_tb": round(sz / TB, 2), "used_tb": round(us / TB, 2), "used_pct": round(100 * us / sz, 1) if sz else None,
-                         "full_threshold": bs.get("full_threshold_percent"), "efficiency_ratio": g(a, "space.efficiency.ratio"), "encrypted": g(a, "data_encryption.software_encryption_enabled")})
+                         "full_threshold": bs.get("full_threshold_percent"), "efficiency_ratio": g(a, "space.efficiency.ratio"), "encrypted": g(a, "data_encryption.software_encryption_enabled"),
+                         # block_storage.mirror.enabled/.state (confirmed on docs.netapp.com/us-en/ontap-restapi/get-storage-aggregates.html) is the real,
+                         # authoritative signal for a SyncMirror/MetroCluster-mirrored aggregate -- Active IQ has no equivalent field anywhere.
+                         "mirrored": g(a, "block_storage.mirror.enabled"), "mirror_state": g(a, "block_storage.mirror.state")})
     vols = [v for v in (raw.get("volumes") or []) if g(v, "type") != "dp" or True]
     data_vols = [v for v in vols if str(v.get("style", "")).startswith("flex") and not str(g(v, "name") or "").startswith("MDV_") and v.get("name") != "vol0" and str(v.get("type")) in ("rw", "dp", "ls", "None", "")]
     states = {}
@@ -161,7 +174,8 @@ def normalise(raw, now=None):
                "no_snapshot_policy": [{"name": v.get("name"), "svm": g(v, "svm.name")} for v in snap_none],
                "full": [{"name": v.get("name"), "svm": g(v, "svm.name"), "used_pct": round(100 * num(g(v, "space.used")) / num(g(v, "space.size")), 1)} for v in data_vols
                         if num(g(v, "space.size")) and num(g(v, "space.used")) / num(g(v, "space.size")) >= 0.9][:50]}
-    cap = {"aggregates": agg_rows, "size_tb": round(size_t / TB, 2), "used_tb": round(used_t / TB, 2), "used_pct": round(100 * used_t / size_t, 1) if size_t else None}
+    cap = {"aggregates": agg_rows, "size_tb": round(size_t / TB, 2), "used_tb": round(used_t / TB, 2), "used_pct": round(100 * used_t / size_t, 1) if size_t else None,
+           "sync_mirrored_aggregates": [a["name"] for a in agg_rows if a.get("mirrored")]}
 
     svm_rows = []
     cifs = {g(c, "svm.name"): c for c in (raw.get("cifs") or [])}
@@ -184,9 +198,38 @@ def normalise(raw, now=None):
         lag = dr.iso_duration_seconds(r.get("lag_time"))
         sm_rows.append({"source": g(r, "source.path"), "destination": g(r, "destination.path"), "policy": g(r, "policy.name"), "policy_type": g(r, "policy.type"), "state": r.get("state"), "healthy": r.get("healthy"),
                         "lag_hours": round(lag / 3600, 1) if lag is not None else None, "reason": [u.get("message") for u in (r.get("unhealthy_reason") or []) if isinstance(u, dict)][:2]})
+    # Real MetroCluster status, straight from the cluster's own /api/cluster/metrocluster -- local/remote cluster name, configuration
+    # state, operating mode, the real automatic-switchover (AUSO) setting and whether the partner cluster is reachable. Field names
+    # confirmed against docs.netapp.com/us-en/ontap-restapi/get-cluster-metrocluster.html; empty ({}) when MetroCluster isn't configured.
+    mcc_raw = raw.get("metrocluster") if isinstance(raw.get("metrocluster"), dict) else {}
+    loc, rem = (mcc_raw.get("local") or {}), (mcc_raw.get("remote") or {})
+    mcc = None
+    if mcc_raw and (loc or rem or mcc_raw.get("configuration_type")):
+        mcc = {"configuration_type": mcc_raw.get("configuration_type"), "encryption_enabled": mcc_raw.get("encryption_enabled"),
+               "local_cluster": g(loc, "cluster.name"), "local_state": loc.get("configuration_state"), "local_mode": loc.get("mode"),
+               "automatic_switchover": loc.get("automatic_uso_failure_domain"), "partner_reachable": loc.get("partner_cluster_reachable"),
+               "periodic_check_enabled": loc.get("periodic_check_enabled"),
+               "remote_cluster": g(rem, "cluster.name"), "remote_state": rem.get("configuration_state"), "remote_mode": rem.get("mode")}
+    # The result of ONTAP's own last "metrocluster check run" (/api/cluster/metrocluster/diagnostics): a real per-component health
+    # verdict (aggregate, cluster, config-replication, connection, interface, node, volume), not inferred from Active IQ risk text.
+    diag_raw = raw.get("mcc_diagnostics") if isinstance(raw.get("mcc_diagnostics"), dict) else {}
+    diagnostics = {}
+    for comp in ("aggregate", "cluster", "config-replication", "connection", "interface", "node", "volume"):
+        c_ = diag_raw.get(comp)
+        if isinstance(c_, dict) and c_.get("state") is not None:
+            diagnostics[comp] = {"state": c_.get("state"), "summary": g(c_, "summary.message"), "timestamp": c_.get("timestamp")}
+    # MetroCluster-over-IP DR groups (node <-> partner node pairing); empty on MetroCluster FC, which has no dr-groups endpoint.
+    dr_groups = [{"id": d.get("id"), "partner_cluster": g(d, "partner_cluster.name"),
+                  "pairs": [{"node": g(p, "node.name"), "partner": g(p, "partner.name")} for p in (d.get("dr_pairs") or [])]}
+                 for d in (raw.get("mcc_dr_groups") or []) if isinstance(d, dict)]
     prot = {"relationships": sm_rows, "unhealthy": [r for r in sm_rows if r["healthy"] is False], "lagging": [r for r in sm_rows if (r["lag_hours"] or 0) > 24],
             "peers": [{"name": p.get("name"), "status": g(p, "status.state"), "encryption": g(p, "encryption.state")} for p in (raw.get("peers") or [])],
-            "mediators": [{"ip": m.get("ip_address"), "reachable": m.get("reachable")} for m in (raw.get("mediators") or [])], "metrocluster": (raw.get("metrocluster") or {}).get("configuration_state") or (raw.get("metrocluster") or {}).get("local", {}).get("configuration_state") if isinstance(raw.get("metrocluster"), dict) else None}
+            "mediators": [{"ip": m.get("ip_address"), "reachable": m.get("reachable")} for m in (raw.get("mediators") or [])],
+            "metrocluster": mcc, "mcc_diagnostics": diagnostics, "dr_groups": dr_groups,
+            # Real SyncMirror signal (see block_storage.mirror.enabled on the aggregates above). Active IQ has no equivalent field at
+            # all for classic SyncMirror, so this is confirmed real only when direct collection ran -- callers must treat it as
+            # "not reported" rather than "false" wherever this payload did not come from a direct read.
+            "sync_mirror": bool(cap.get("sync_mirrored_aggregates"))}
 
     certs = [{"name": c_.get("name"), "type": c_.get("type"), "svm": g(c_, "svm.name"), "days_left": _days_to(c_.get("expiry_time"), now)} for c_ in (raw.get("certificates") or [])]
     mav = raw.get("mav") if isinstance(raw.get("mav"), dict) else {}
@@ -273,6 +316,16 @@ def derive_findings(ident, nodes, cap, vols, svms, prot, sec, health):
     for m in prot["mediators"]:
         if m.get("reachable") is False:
             add("mediator-unreachable", "high", "The ONTAP Mediator is not reachable", str(m.get("ip")), "metrocluster configuration-settings mediator show", m)
+    mcc = prot.get("metrocluster")
+    if mcc and mcc.get("partner_reachable") is False:
+        add("metrocluster-partner-unreachable", "high", "The MetroCluster partner cluster is not reachable", mcc.get("remote_cluster") or "", "metrocluster show", mcc)
+    for comp, d in (prot.get("mcc_diagnostics") or {}).items():
+        st = str(d.get("state") or "").lower()
+        if st and st not in ("ok", "not-run", "not_run"):
+            # Title matches the existing, NetApp-doc-verified ontap.metrocluster-check-not-ok playbook's `match`
+            # regex ("MetroCluster check has found an issue") so this real diagnostics finding reuses that
+            # procedure instead of falling back to the generic "Review on the system" text.
+            add("metrocluster-diag-" + comp, "high" if st == "not-ok" else "medium", f"MetroCluster check has found an issue in the '{comp}' component ({d.get('state')})", d.get("summary") or "", "metrocluster check run; metrocluster check show", d)
     for c_ in sec["certificates"]:
         if c_["days_left"] is not None and c_["days_left"] < 30:
             add("certificate-expiry", "medium" if c_["days_left"] >= 0 else "high", "A certificate expires within 30 days" if c_["days_left"] >= 0 else "A certificate has expired", f"{c_['name']} ({c_['svm'] or 'cluster'}): {c_['days_left']} days", "security certificate show", c_)

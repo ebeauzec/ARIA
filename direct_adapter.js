@@ -12,6 +12,19 @@
   const rel = v => (String(v || '').match(/\d+(?:\.\d+)+(?:P\d+)?/) || [''])[0];
   const SEV = { critical: 'critical', high: 'high', medium: 'medium', warning: 'medium', low: 'low', info: 'low' };
 
+  // Cluster switches and FC-to-SAS bridges read directly from the cluster's own REST API (tools/direct_extra.py) in the same shape
+  // app.js's switch/bridge inventory (_dfSwitchInventory, _dfBridgeInventory) already expects from Active IQ's cluster.switches /
+  // cluster.bridges -- mapped here rather than changing those readers, so one inventory UI serves both data sources.
+  function mapDirectSwitches(list) {
+    return (list || []).map(s => ({
+      deviceName: s.name || '', model: s.model || '', type: s.network || s.role || '', firmware: s.version || '', rcfVersion: s.rcf_version || '',
+      ipAddress: s.ip || '', isMonitored: !!s.monitored, isDiscovered: !!s.discovered, snmpVersion: s.snmp_version || '', serialNumber: s.serial || ''
+    }));
+  }
+  function mapDirectBridges(list) {
+    return (list || []).map(b => ({ name: b.name || '', vendor: b.vendor || '', model: b.model || '', serialNumber: b.serial || '', firmwareVersion: b.firmware || '', ipAddress: b.ip || '' }));
+  }
+
   function category(f) {
     const t = String((f.id || '') + ' ' + (f.title || '')).toLowerCase();
     if (/snmp|ssh|admin|token|nfs|export|tls|cert|kmip|encrypt|cve|advisory|remote|password|ldap|smb/.test(t)) return 'Security';
@@ -47,10 +60,23 @@
     };
     if (product === 'ONTAP') {
       const nodes = (f.nodes && f.nodes.length) ? f.nodes : [{ name: m.name, serial: (id.serials || [])[0], model: (id.models || [])[0], version: id.os_version }];
+      // Switches, bridges, MetroCluster and SyncMirror state are read directly from the cluster itself (tools/direct_ontap.py,
+      // tools/direct_extra.py) and are genuinely richer than anything Active IQ reports for these -- but were never carried onto
+      // the per-node record before 2026-11-09, so a direct-only customer got no switch inventory, no MetroCluster card and no
+      // SyncMirror signal at all despite the collector already having the data.
+      const prot = f.protection || {}, mcc = prot.metrocluster || null;
+      const switches = mapDirectSwitches((f.extra || {}).switches);
+      const bridges = mapDirectBridges((f.extra || {}).bridges);
+      const drPairsByNode = {};
+      (prot.dr_groups || []).forEach(grp => (grp.pairs || []).forEach(p => { if (p.node) drPairsByNode[p.node] = p.partner; }));
       return nodes.map((n, i) => Object.assign({}, common, {
         serialNumber: n.serial || (id.uuid || m.name) + '-' + i, systemName: n.name || m.name + '-' + (i + 1), clusterName: m.name, platformType: 'ONTAP',
         model: n.model || (id.models || [])[0] || '', platform: n.model || (id.models || [])[0] || 'ONTAP', ontapVersion: rel(n.version || id.os_version), haConfigured: nodes.length > 1,
-        volumeCount: (f.volumes || []).length || undefined, nodeSvmCount: undefined, dataSvmCount: (f.svms || []).length || undefined
+        volumeCount: (f.volumes || []).length || undefined, nodeSvmCount: undefined, dataSvmCount: (f.svms || []).length || undefined,
+        switches: switches, bridges: bridges,
+        isMetroCluster: !!mcc, mcDrClusterName: mcc ? (mcc.remote_cluster || '') : '',
+        drPartner: (n.name && drPairsByNode[n.name]) ? { hostName: drPairsByNode[n.name] } : null,
+        isSyncMirror: !!prot.sync_mirror, _syncMirrorReported: true
       }));
     }
     if (product === 'E-Series') {
