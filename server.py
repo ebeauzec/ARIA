@@ -1556,8 +1556,9 @@ def _migrate_account_cache(db, moves):
 def _recent_harvest_warnings(db, days=14):
     try:
         cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-        rows = db.execute("SELECT account_id, created_at, message FROM harvest_warnings WHERE created_at > ? ORDER BY created_at DESC LIMIT 20", (cutoff,)).fetchall()
-        return [{'account': r[0], 'at': r[1], 'message': r[2]} for r in rows]
+        rows = db.execute("SELECT account_id, created_at, message FROM harvest_warnings WHERE created_at > ? ORDER BY created_at DESC LIMIT 60", (cutoff,)).fetchall()
+        ids = {a["id"] for a in _get_accounts()} | {"default"}
+        return [{'account': r[0], 'at': r[1], 'message': r[2]} for r in rows if r[0] in ids][:20]
     except Exception:
         return []
 
@@ -5775,7 +5776,8 @@ def _sync_all_accounts(extra_watchlist_ids=None):
             _clear_account_failure(acct.get("id"))
         except Exception as e:
             print(f"  [MULTI-ACCOUNT] Account '{acct_label}' failed: {e}", flush=True)
-            _record_account_failure(acct.get("id"), acct_label, e)
+            if "Sync already in progress" not in str(e):   # an overlapping run says nothing about the connection
+                _record_account_failure(acct.get("id"), acct_label, e)
             import traceback as _tb; _tb.print_exc()
             failed[acct.get("id")] = str(e)
     print(f"  [MULTI-ACCOUNT] Done: {len(succeeded)} succeeded, {len(failed)} failed", flush=True)
@@ -10741,7 +10743,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 _cfg_ids = {a["id"] for a in _get_accounts()}
                 meta["connectivity"] = [{"accountId": r[0], "at": r[1], "message": r[2], "auth": ("401" in r[2] or "refresh token" in r[2].lower())}
                                         for r in db.execute("SELECT account_id, created_at, message FROM harvest_warnings WHERE message LIKE ?", (f"%{_FAIL_PREFIX}%",)).fetchall()
-                                        if r[0] in _cfg_ids or r[0] == "default"]
+                                        if (r[0] in _cfg_ids or r[0] == "default") and "Sync already in progress" not in r[2]]
             except Exception:
                 meta["connectivity"] = []
             try:
@@ -12456,6 +12458,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             # this id" rather than "clear the token" — only an explicit empty
             # string with the id ALSO absent from cfg would ever drop a token,
             # which can't happen via this merge path.
+            _token_renewed = False
             if "accounts" in body and isinstance(body["accounts"], list):
                 existing_by_id = {a.get("id"): a for a in (cfg.get("accounts") or []) if a.get("id")}
                 new_accounts = []
@@ -12463,6 +12466,9 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     acct_id = (acct.get("id") or "").strip() or f"account{i}_{int(time.time())}"
                     prior = existing_by_id.get(acct_id, {})
                     token = (acct.get("refreshToken") or "").strip() or prior.get("refreshToken", "")
+                    if prior and token and token != prior.get("refreshToken"):
+                        _clear_account_failure(acct_id)   # the token was renewed in place: the old failure notice no longer applies
+                        _token_renewed = True
                     new_accounts.append({
                         "id": acct_id,
                         "label": (acct.get("label") or "").strip() or acct_id,
@@ -12489,6 +12495,9 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     try:
                         if _moves:
                             _migrate_account_cache(_pdb, _moves)
+                            _token_renewed = True
+                            for _new in _moves.values():
+                                _clear_account_failure(_new)   # a new token: the old failure notice no longer applies
                             print(f"  [CONFIG] Account re-saved under a new id ({len(_moves)}): cached data kept", flush=True)
                         if _gone:
                             _purge_account_cache(_pdb, _gone)
@@ -12497,6 +12506,9 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     if _gone:
                         print(f"  [CONFIG] Removed account(s) {len(_gone)}: cached data and warnings dropped", flush=True)
                 print(f"  [CONFIG] Accounts updated: {len(new_accounts)} account(s) ({sum(1 for a in new_accounts if a['enabled'])} enabled)", flush=True)
+                if _token_renewed and not _dark_on() and not _is_syncing:   # a renewed token is tried at once instead of at the next scheduled harvest
+                    print("  [CONFIG] Token renewed: starting a sync now", flush=True)
+                    threading.Thread(target=_background_sync, daemon=True).start()
             # Update enrichment scheduler if running
             global _enrichment_scheduler
             if _enrichment_scheduler:

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.563 (2026-11-09)
+
+### Fixed
+- Renewing or re-creating an account token now clears its old connection notice and starts a sync at once; an overlapping sync is no longer reported as a connection failure, and warnings of accounts that no longer exist are not shown
+
 ## 5.6.562 (2026-11-08)
 
 ### Added

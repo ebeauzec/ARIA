@@ -1,8 +1,8 @@
 {
-  "version": "5.6.562",
+  "version": "5.6.563",
   "major": 5,
   "minor": 6,
-  "patch": 562,
-  "date": "2026-11-08",
-  "notes": "Reference review"
+  "patch": 563,
+  "date": "2026-11-09",
+  "notes": "Connection notice"
 }
