@@ -25,10 +25,12 @@ from datetime import datetime, timezone
 
 FORMAT = 1
 KIND = 'aria-reference-pack'
+ENRICH_SEED = 'enrich_cache_seed.json'   # the version and CVE enrichment from public sources (the enrich_cache table), written from the database when a pack is built
 DATA_FILES = [
     'security_bulletins.json', 'advisory_index.json', 'advisory_resolutions.json', 'cisa_kev.json', 'knowledge_base.json', 'version_catalog.json',
     'discovered_products.json', 'eoa_database.json', 'platform_hardware.json', 'ontap_release_notes.json', 'derived_reference.json',
     'firmware_baselines.json', 'imt_interop.json', 'kb_reviewed.json', 'playbook_verification.json',
+    'reference_library.js', 'library_update_state.json', ENRICH_SEED,
 ]
 ROOT_FILES = ['resolution_rules.json', 'tools/playbooks.json']
 TREES = ['reference/netapp-library']
@@ -128,8 +130,35 @@ def _guard(files):
         raise PackError('The guard found %d item(s) that must not leave this machine; nothing was written:\n' % len(found) + '\n'.join(lines))
 
 
+def _write_enrich_seed(base_dir):
+    """Write data/enrich_cache_seed.json from the enrich_cache table of this machine (public sources only: docs.netapp.com version pages, NVD), so a new installation, or a
+    site with no internet, starts with the enrichment already done. Nothing is written when there is no database or no rows."""
+    import sqlite3
+    for dbp in (os.path.join(base_dir, 'aiq_cache.db'), os.path.join(base_dir, 'data', 'aiq_cache.db')):
+        if not os.path.isfile(dbp):
+            continue
+        try:
+            db = sqlite3.connect('file:%s?mode=ro' % dbp.replace('\\', '/'), uri=True, timeout=30)
+            try:
+                rows = db.execute('SELECT cache_key, result_json, fetched_at, source FROM enrich_cache ORDER BY cache_key').fetchall()
+            finally:
+                db.close()
+        except sqlite3.Error:
+            continue
+        if rows:
+            out = os.path.join(base_dir, 'data', ENRICH_SEED)
+            with open(out, 'w', encoding='utf-8') as fh:
+                json.dump({'_comment': 'Enrichment from public sources (docs.netapp.com, NVD): loaded into the enrich_cache table on start; a row that exists is kept.',
+                           'rows': [{'key': r[0], 'json': r[1], 'fetchedAt': r[2], 'source': r[3]} for r in rows]}, fh, indent=1, ensure_ascii=False)
+        return
+
+
 def build(base_dir, check=True):
     """The pack as bytes. Raises PackError if the guard objects, or if there is nothing to pack."""
+    try:
+        _write_enrich_seed(base_dir)
+    except OSError:
+        pass
     files = []
     for rel, p in _collect(base_dir):
         with open(p, 'rb') as fh:

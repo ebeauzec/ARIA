@@ -69,7 +69,7 @@ class PackTests(unittest.TestCase):
     def test_nothing_from_active_iq_or_about_a_customer_is_listed(self):
         allowed = set(rp.allowed_paths())
         for bad in ("data/aiq_cache.db", "aiq_cache.db", "aiq_config.json", "data/firmware_real_data.json", "data/fleet_evidence.json", "data/playbooks_local.json",
-                    "data/library_update_queue.json", "data/reference_library.js", "aria_users.json", "aria_session.key"):
+                    "data/library_update_queue.json", "aria_users.json", "aria_session.key"):
             self.assertNotIn(bad, allowed, bad)
             self.assertFalse(rp._is_allowed(bad), bad)
 
@@ -142,3 +142,27 @@ class PackTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShippedReferenceData(unittest.TestCase):
+    """Everything AutoTAM keeps as reference data ships in the pack: the curated tables, the updater's baseline and the enrichment cache."""
+
+    def test_curated_tables_baseline_and_enrichment_are_in_the_pack(self):
+        allowed = set(rp.allowed_paths())
+        for rel in ("data/reference_library.js", "data/library_update_state.json", "data/enrich_cache_seed.json", "tools/playbooks.json", "resolution_rules.json"):
+            self.assertIn(rel, allowed, rel)
+
+    def test_enrichment_rows_are_written_from_the_database(self):
+        import json
+        import sqlite3
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "data"))
+            db = sqlite3.connect(os.path.join(d, "aiq_cache.db"))
+            db.execute("CREATE TABLE enrich_cache (cache_key TEXT PRIMARY KEY, result_json TEXT NOT NULL, fetched_at TEXT NOT NULL, source TEXT DEFAULT '')")
+            db.execute("INSERT INTO enrich_cache VALUES ('ontap-version:9.16.1P1', '{\"a\": 1}', '2026-11-01T00:00:00+00:00', 'docs.netapp.com')")
+            db.commit(); db.close()
+            rp._write_enrich_seed(d)
+            out = json.load(open(os.path.join(d, "data", "enrich_cache_seed.json"), encoding="utf-8"))
+            self.assertEqual(out["rows"][0]["key"], "ontap-version:9.16.1P1")
+            self.assertEqual(out["rows"][0]["source"], "docs.netapp.com")

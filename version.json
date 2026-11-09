@@ -1,8 +1,8 @@
 {
-  "version": "5.6.565",
+  "version": "5.6.566",
   "major": 5,
   "minor": 6,
-  "patch": 565,
+  "patch": 566,
   "date": "2026-11-09",
-  "notes": "Procedures follow the sweep"
+  "notes": "Reference pack completeness"
 }

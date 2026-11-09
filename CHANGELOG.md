@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.566 (2026-11-09)
+
+### Added
+- The reference pack that ships with the program now also carries the curated reference tables, the reference updater baseline and the enrichment cache (version and CVE enrichment), so a new or offline installation starts with all reference data; the enrichment is loaded on start without replacing anything fetched on that machine
+
 ## 5.6.565 (2026-11-09)
 
 ### Added

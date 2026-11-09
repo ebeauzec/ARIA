@@ -341,6 +341,27 @@ try:
         print('  [REFERENCE] %d reference datasets filled in and %d refreshed from the pack shipped with the program' % (_seeded, _upd), flush=True)
 except Exception as _e:
     print('  [REFERENCE] seed not applied: ' + repr(_e)[:120], flush=True)
+def _seed_enrich_cache():
+    """Load the enrichment shipped in the reference pack (data/enrich_cache_seed.json) into the enrich_cache table. A key that is already there is kept, so what this machine
+    fetched itself is never replaced; the scanners refresh a row on their own schedule. Returns the number of rows added."""
+    f = SCRIPT_DIR / 'data' / 'enrich_cache_seed.json'
+    if not f.exists():
+        return 0
+    try:
+        rows = (json.loads(f.read_text(encoding='utf-8')) or {}).get('rows') or []
+    except (OSError, ValueError):
+        return 0
+    db = _init_db()
+    try:
+        before = db.total_changes
+        db.executemany('INSERT OR IGNORE INTO enrich_cache (cache_key, result_json, fetched_at, source) VALUES (?, ?, ?, ?)',
+                       [(r.get('key'), r.get('json'), r.get('fetchedAt') or '', r.get('source') or '') for r in rows if isinstance(r, dict) and r.get('key') and r.get('json')])
+        db.commit()
+        return db.total_changes - before
+    finally:
+        db.close()
+
+
 def _dark_on():
     """True while dark site mode is on: nothing may reach Active IQ or any other address outside the local network."""
     try:
@@ -13219,6 +13240,12 @@ def main(block=True, port=None):
         except Exception as _ref_err:
             print(f'    {_ref_file:35s}: [ERROR: {_ref_err}]', flush=True)
 
+    try:
+        _n_seed = _seed_enrich_cache()
+        if _n_seed:
+            print(f"  [REFERENCE] {_n_seed} enrichment entries loaded from the pack shipped with the program", flush=True)
+    except Exception as _se:
+        print(f"  [REFERENCE] enrichment seed not loaded: {_se}", flush=True)
     print(f"Starting CORS Proxy Web Server on port {PORT}...")
     if cached:
         print(f"  [CACHE] Found cached data: {meta['system_count']} systems (last sync: {meta['harvested_at']})")

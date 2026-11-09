@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.565";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.566";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.566",
+    date: "2026-11-09",
+    title: "reference data ships whole",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The reference pack that ships with the program now also carries the curated reference tables, the reference updater baseline and the enrichment cache (version and CVE enrichment), so a new or offline installation starts with all reference data; the enrichment is loaded on start without replacing anything fetched on that machine",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.565",
     date: "2026-11-09",
