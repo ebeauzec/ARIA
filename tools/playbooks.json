@@ -7939,6 +7939,77 @@
     "https://docs.netapp.com/us-en/ontap/system-admin/enable-sp-bmc-automatic-network-config-task.html",
     "https://docs.netapp.com/us-en/ontap/system-admin/configure-sp-bmc-network-manually-task.html"
    ]
+  },
+  {
+   "id": "eseries.battery-not-optimal",
+   "status": "approved",
+   "family": "eseries",
+   "match": "battery in controller [ab] is reporting a status of not available|battery has a status of not available|battery in a non-optimal state|battery status is missing, not available or unknown",
+   "cause": "A controller battery on {model} reports a status of Not Available (missing or unknown) instead of Optimal. The public NetApp knowledge base article for this status names the Recovery Guru entries BATTERY_UNKNOWN_STAT (failure type code 91) and WB_CACHING_FORCIBLY_DISABLED (code 378) as what accompanies it.",
+   "impact": "The battery in each controller canister preserves cached data if AC power fails. With the battery not available the controller cannot rely on it, so the array is exposed on a power loss and write caching can be forced off, which lowers write performance until the battery is optimal again.",
+   "steps": [
+    "1. In SANtricity System Manager open the Recovery Guru (Home, then the Bell icon, then Recover from n problems). Read the entry for the battery and its Details area: it names the battery to act on. Make sure no other item has to be addressed first.",
+    "2. The replacement guides treat Battery Failed and Battery Replacement Required as the statuses that need a new battery. For a status of Not Available or Missing, read the public knowledge base article linked below and the corrective action in the finding before ordering a part; if the battery does not return to Optimal, replace it as in the steps below, or open a case with NetApp Support.",
+    "3. Prepare (two controllers): back up the configuration database (Support, then Support Center, then Diagnostics, then Collect Configuration Data, then Collect; or the CLI command save storageArray dbmDatabase sourceLocation=onboard contentType=all file=\"filename\";), then collect support data (Support, Support Center, Diagnostics, Collect Support Data, Collect). Place the affected controller offline (Hardware, select the controller, Place offline; or set controller [a] availability=offline for controller A, set controller [b] availability=offline for controller B) and wait until the status shows offline. The other controller must stay online and optimal. With one controller, stop host I/O and power down the controller shelf instead.",
+    "4. Remove the controller canister: label and disconnect all cables, confirm the Cache Active LED on the back is off, open the cam handle and slide the canister out with two hands. Remove the cover, confirm the green internal Cache Active LED between the battery and the DIMMs is off (it is on while the controller still uses battery power), push the blue battery release latch down and lift the battery out. Never ship a lithium battery by air unless it is installed in the controller shelf.",
+    "5. Install the new battery: insert the metal flange at the front completely into the slot at a slight downward angle, slide the top beneath the alignment pin on the left, and close the latch until it clicks. Check from the other side that the flange is fully in the slot: a wrongly seated battery can damage the controller board when power is applied. Replacement batteries ship at 30 percent charge or less, so write caching does not resume until the battery is fully charged and has completed its first learn cycle.",
+    "6. Refit the cover and the canister, lock the cam handle and reconnect the cables. When communication with the other controller returns, bring the controller online (Hardware, Show back of shelf if the drives are shown, select the controller, Place Online; or set controller [a] availability=online, set controller [b] availability=online). Confirm its status is Optimal and that no Attention LED is lit. If not, check the cables, the battery and the canister are seated; if it still does not clear, contact NetApp Support.",
+    "7. Collect support data again if needed, then recheck the Recovery Guru and confirm the battery entry and the write-caching entry have cleared. Return the failed part as the part supplier asks."
+   ],
+   "options": [
+    "Option A: Replace the battery now in a planned window (recommended while the status stays Not Available).",
+    "Option B: Open a case with NetApp Support first when the Recovery Guru does not name a failed or replacement-required battery, and keep the array's cache and power protection under watch until the answer."
+   ],
+   "thirdParty": "Write caching is reduced while the battery is not optimal: check the load on database or virtualisation hosts that depend on low write latency.",
+   "sources": [
+    "https://kb.netapp.com/on-prem/E-Series/SANtricity-OS-KBs/E-series_Battery_status_Missing_or_Not_Available",
+    "https://docs.netapp.com/us-en/e-series/maintenance-e2800/batteries-overview-requirements-concept.html",
+    "https://docs.netapp.com/us-en/e-series/maintenance-e2800/batteries-prepare-replace-task.html",
+    "https://docs.netapp.com/us-en/e-series/maintenance-e2800/batteries-remove-controller-canister-task.html",
+    "https://docs.netapp.com/us-en/e-series/maintenance-e2800/batteries-remove-failed-task.html",
+    "https://docs.netapp.com/us-en/e-series/maintenance-e2800/batteries-install-new-task.html",
+    "https://docs.netapp.com/us-en/e-series/maintenance-e2800/batteries-reinstall-controller-canister-task.html",
+    "https://docs.netapp.com/us-en/e-series/maintenance-e2800/batteries-complete-replacement-task.html"
+   ],
+   "ticket": {
+    "risk": "Medium",
+    "window": "Planned; a two-controller array stays online with one controller offline, a single-controller array needs host I/O stopped",
+    "rollback": "Place the controller online again; the old battery cannot be reused if it is failed."
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-09"
+  },
+  {
+   "id": "eseries.drive-firmware-assert-storm",
+   "status": "approved",
+   "family": "eseries",
+   "match": "stnnmnb drive failure with an assert storm",
+   "cause": "Drives of the STNNMNB family in {model} are affected by a known drive failure that raises repeated controller asserts (an assert storm). Drive firmware issues are cleared by updating the drive firmware, so this procedure is the update procedure from NetApp's documentation.",
+   "impact": "An assert storm can make controllers restart repeatedly and can fail further drives, which puts volume groups and pools at risk until the drives run corrected firmware.",
+   "steps": [
+    "1. Read the corrective action in the finding for the drive firmware release that applies to the drives in this array.",
+    "2. Check the array is ready: the storage array and all drives have Optimal status, no configuration change is running, and your data is backed up (disk-to-disk backup, volume copy to a volume group the upgrade does not touch, or a remote mirror). In the Recovery Guru nothing should be open that blocks an upgrade.",
+    "3. In SANtricity System Manager open Support, then Upgrade center. Download the new drive firmware files from the NetApp Support site to your management client and extract them. Drive firmware files end in .dlp.",
+    "4. Under Drive firmware upgrade click Begin drive firmware upgrade, Browse, and choose the files (up to four, one at a time). A file conflict error means two files fit the same drive: keep one. Click Next; only compatible drives are listed with their proposed firmware.",
+    "5. Choose the type: Upgrade all drives online (one drive at a time, no I/O stop) or Upgrade all drives offline (parallel), which needs all I/O to the volumes on those drives stopped and is typically faster. Drives with no redundancy (SSD cache, a RAID 0 volume group, or any degraded pool or volume group) must be done offline.",
+    "6. Select the drives, click Start and confirm. Do not stop the upgrade unless you must: stopping can cause data loss or unavailable drives. When it ends, click Save log to keep the list of what was upgraded, then recheck the Recovery Guru.",
+    "7. If any drive fails to take the firmware or controllers still assert, collect support data (Support, Support Center, Diagnostics, Collect Support Data) and open a case with NetApp Support."
+   ],
+   "options": [
+    "Option A: Online upgrade in a quiet period (no I/O stop; recommended where all drives have redundancy).",
+    "Option B: Offline parallel upgrade in a window with host I/O stopped (faster; required for drives without redundancy)."
+   ],
+   "sources": [
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-support/upgrade-drive-firmware.html",
+    "https://docs.netapp.com/us-en/e-series/upgrade-santricity/upgrade-drive-firmware-task.html"
+   ],
+   "ticket": {
+    "risk": "Medium",
+    "window": "Online: any quiet period; offline: window with host I/O stopped",
+    "rollback": "Reload the previous drive firmware file with the same procedure if NetApp Support advises it."
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-09"
   }
  ]
 }

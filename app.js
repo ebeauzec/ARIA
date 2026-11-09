@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.573";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.574";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.574",
+    date: "2026-11-09",
+    title: "E-Series procedures",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Two new E-Series procedures from NetApp's public documentation: controller battery not available or not optimal, and the drive failure with controller asserts (drive firmware update)",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.573",
     date: "2026-11-09",

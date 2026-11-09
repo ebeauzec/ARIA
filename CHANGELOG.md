@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.574 (2026-11-09)
+
+### Added
+- Two new E-Series procedures from NetApp's public documentation: controller battery not available or not optimal, and the drive failure with controller asserts (drive firmware update)
+
 ## 5.6.573 (2026-11-09)
 
 ### Fixed
