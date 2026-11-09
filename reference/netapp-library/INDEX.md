@@ -4,7 +4,7 @@ Curated index of NetApp technical reference material for PS/SA/SAM/TAM work. Sou
 
 **Read [OPERATING-PROTOCOL.md](OPERATING-PROTOCOL.md) first.** It governs how everything below is used to answer a technical question: version-correct verification, explicit disruption/data-loss risk classification on every recommended command, and rollback/pre-condition steps for anything state-changing. No answer sourced from this library should ever recommend a destructive or disruptive action without that risk being stated up front.
 
-Last compiled: 2026-11-02 (see CHANGELOG.md). Refreshed regularly — see `CHANGELOG.md` for update history.
+Last compiled: 2026-11-09 (see CHANGELOG.md). Refreshed regularly — see `CHANGELOG.md` for update history.
 
 ## Governance
 

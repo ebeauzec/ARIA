@@ -299,6 +299,9 @@ def scan(fix=False, today=None, offline=False):
                       ('firmware_baselines.json', '_lastUpdated'), ('eoa_database.json', '_lastUpdated')):
         d = jload(name) or {}
         t = str(d.get('_lastUpdated') if key == '_lastUpdated' else d.get(key) or '')[:10]
+        _chk = str(d.get('_lastChecked') or '')[:10]   # a scanner that read the source and found nothing new has confirmed the file is current
+        if _chk > t:
+            t = _chk
         try:
             age = (today - datetime.strptime(t, '%Y-%m-%d').date()).days
         except ValueError:

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.564 (2026-11-09)
+
+### Added
+- Reference library copy refreshed (platform and hardware firmware notes, security hardening); the currency check counts a reference file as current when its scanner has read the source and found nothing new
+
 ## 5.6.563 (2026-11-09)
 
 ### Fixed

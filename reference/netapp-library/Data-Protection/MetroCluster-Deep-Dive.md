@@ -39,6 +39,9 @@ Companion to the summary in [Data-Protection/README.md](README.md#metrocluster) 
 - Cables/transceivers connecting nodes to switches must be **NetApp-provided and switch-vendor supported** — this is a hard requirement, not a recommendation; using third-party optics not qualified for the switch can produce intermittent, hard-to-diagnose ISL errors.
 
 ## ISL (Inter-Switch Link) requirements — MetroCluster IP
+
+**Update 2026-11-09 (ONTAP 9.20.1, direct-fetch of [MetroCluster new features](https://docs.netapp.com/us-en/ontap-metrocluster/releasenotes/mcc-new-features.html), page 11/06/2026):** 9.20.1 lets MetroCluster IP enable **WAN ISL congestion control** so lower- or mixed-bandwidth ISLs can work with platforms that have 100 Gbps back-end ports; adds SNMPv3 SHA-512 on MetroCluster switches; MetroCluster support for SnapMirror S3, S3 bucket lifecycle and SVM capacity limits (MCC-IP). No distance limit or Mediator change listed. **Treat as a relaxation to validate, not an assumption:** the 9.19.1-and-earlier ISL minimums above still apply until 9.20.1 GA is confirmed and the detailed ISL requirements page is re-read; enabling congestion control changes ISL behaviour (confirm in lab/maintenance window, MetroCluster check healthy and mirror in sync first).
+
 Full detail: [ISL requirements overview](https://docs.netapp.com/us-en/ontap-metrocluster/install-ip/overview-isl-requirements.html) · [Requirements for ISLs](https://docs.netapp.com/us-en/ontap-metrocluster/install-ip/concept-requirements-isls.html) · [ISL considerations](https://docs.netapp.com/us-en/ontap-metrocluster/install-ip/concept_considerations_isls.html)
 
 - **Packet loss**: must be ≤ 0.01%.
