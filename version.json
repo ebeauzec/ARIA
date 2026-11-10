@@ -1,8 +1,8 @@
 {
-  "version": "5.6.579",
+  "version": "5.6.580",
   "major": 5,
   "minor": 6,
-  "patch": 579,
+  "patch": 580,
   "date": "2026-11-10",
-  "notes": "Shelf summary query clean-up and API re-check"
+  "notes": "Reference update and procedure review"
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.580 (2026-11-10)
+
+### Added
+- Reference update: library sweep and procedure review completed; reference pack refreshed with the newly read knowledge-base articles
+
 ## 5.6.579 (2026-11-10)
 
 ### Fixed
