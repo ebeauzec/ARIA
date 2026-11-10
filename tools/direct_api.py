@@ -150,7 +150,12 @@ class Scheduler(threading.Thread):
 
 
 def _src_public(s):
-    return {k: s[k] for k in ("id", "label", "vendor", "host", "port", "customer", "site", "credential", "tls", "pin", "ca_file", "enabled", "tags", "notes") if k in s}
+    out = {k: s[k] for k in ("id", "label", "vendor", "host", "port", "customer", "site", "credential", "tls", "pin", "ca_file", "enabled", "tags", "notes", "label_auto", "identity_key", "resolved_at") if k in s}
+    try:
+        out["resolved"] = json.loads(s.get("resolved") or "{}") if s.get("resolved") else {}
+    except (TypeError, ValueError):
+        out["resolved"] = {}
+    return out
 
 
 def _status_row(r):
@@ -170,7 +175,8 @@ def handle(ctx, method, route, query, body):
                 ds.configure(body.get("enabled") if "enabled" in body else None, body.get("allow") if isinstance(body.get("allow"), list) else None)
             return 200, dict(ds.settings(), ok=True)
         if method == "GET" and route == "/api/direct/status":
-            rows = [_status_row(r) for r in st.status()]
+            _, dup = st.primary_ids()
+            rows = [dict(_status_row(r), duplicate_of=dup.get(r["id"])) for r in st.status()]
             try:
                 import dark_site as ds
                 dark = ds.settings()
@@ -219,7 +225,10 @@ def handle(ctx, method, route, query, body):
             return (200, {"ok": True, "result": r}) if r else (404, {"ok": False, "error": "no result yet"})
         if method == "GET" and route == "/api/direct/fleet":
             out = []
+            _, dup = st.primary_ids()   # the same system added under two addresses is listed once
             for s in st.sources():
+                if s["id"] in dup:
+                    continue
                 r = st.result(s["id"])
                 if r and r["ok"] and r.get("payload"):
                     base = {"source": _src_public(s), "collected_at": r["collected_at"], "partial": bool(r["partial"]), "api_version": r["api_version"]}

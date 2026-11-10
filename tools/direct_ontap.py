@@ -74,6 +74,14 @@ def collect(source, credential, connect_timeout=8, read_timeout=45, deadline=300
             raise pc.PureError(pc.K_UNKNOWN_ARRAY, "no ONTAP cluster in the answer", path="/api/cluster")
     except pc.PureError as e:
         out["error"] = e.as_dict()
+        if e.kind in (pc.K_FORBIDDEN, pc.K_BAD, pc.K_NOT_FOUND, pc.K_UNKNOWN_ARRAY, pc.K_AUTH):   # an SVM management address answers for its own SVM only
+            try:
+                svms = c.jget("/api/svm/svms", {"fields": "name,subtype", "max_records": "5"})
+                recs = svms.get("records") if isinstance(svms, dict) else None
+                if recs and not any(r.get("subtype") == "admin" for r in recs if isinstance(r, dict)):
+                    out["error"] = {"kind": "svm-scope", "message": "this is an SVM management address (SVM " + str(recs[0].get("name")) + ")", "detail": "use the cluster management address or a node management address", "status": e.status, "path": "/api/cluster"}
+            except pc.PureError:
+                pass
         out["seen_fingerprint"] = c.seen_fingerprint or ""
         out["duration_ms"] = int((time.time() - started) * 1000)
         c.close()
@@ -141,7 +149,8 @@ def normalise(raw, now=None):
     nodes = raw.get("nodes") or []
     ident = {"vendor": "NetApp", "product": "ONTAP", "name": cl.get("name") or "", "uuid": cl.get("uuid") or "", "os_version": g(cl, "version.full") or "", "location": cl.get("location") or "",
              "nodes": len(nodes), "models": sorted({n.get("model") for n in nodes if n.get("model")}), "serials": [n.get("serial_number") for n in nodes if n.get("serial_number")],
-             "kind": "ontap", "timezone": g(cl, "timezone.name")}
+             "kind": "ontap", "timezone": g(cl, "timezone.name"),
+             "mgmt_addresses": [a for a in (g(m, "ip.address") for m in (cl.get("management_interfaces") or []) if isinstance(m, dict)) if a]}
     node_rows = [{"name": n.get("name"), "model": n.get("model"), "serial": n.get("serial_number"), "state": n.get("state"), "version": g(n, "version.full"), "uptime_days": round(num(n.get("uptime")) / 86400, 1) if n.get("uptime") is not None else None,
                   "ha_enabled": g(n, "ha.enabled"), "takeover_possible": g(n, "ha.takeover.possible"), "giveback_state": g(n, "ha.giveback.state"), "partners": [p.get("name") for p in (g(n, "ha.partners") or [])],
                   # Service processor / BMC: firmware and state are readable only from the cluster itself (Active IQ lists the firmware, not the live state)

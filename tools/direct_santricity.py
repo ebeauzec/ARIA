@@ -62,7 +62,15 @@ def normalise(raw, now=None):
     ctl, drives, pools, vols, fails = (_listed(raw, k) for k in ("controllers", "drives", "pools", "volumes", "failures"))
     ident = {"vendor": "NetApp", "product": "E-Series", "name": sysd.get("name") or sysd.get("label") or "", "model": sysd.get("model") or (ctl[0].get("modelName") if ctl else "") or "",
              "os_version": sysd.get("fwVersion") or sysd.get("firmwareVersion") or (ctl[0].get("appVersion") if ctl else "") or "", "serial": sysd.get("chassisSerialNumber") or "", "status": sysd.get("status"),
-             "kind": "santricity"}
+             "kind": "santricity", "wwn": sysd.get("wwn") or ""}
+    _addrs = []
+    try:
+        from direct_identify import _deep_find
+        for _c in ctl:   # the address of each controller (both controllers answer the same Web Services); the field name is read wherever it sits
+            _deep_find(_c, "ipv4Address", _addrs)
+    except Exception:
+        pass
+    ident["mgmt_addresses"] = [a for a in dict.fromkeys(_addrs) if a and a != "0.0.0.0"]
     pool_rows, tot, used = [], 0.0, 0.0
     for p in pools:
         t_, f_ = num(p.get("totalRaidedSpace")), num(p.get("freeSpace"))

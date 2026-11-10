@@ -22,10 +22,10 @@ import threading
 import time
 from datetime import datetime, timezone
 
-VENDORS = ("pure", "pure1", "ontap", "santricity", "storagegrid")
+VENDORS = ("auto", "pure", "pure1", "ontap", "santricity", "storagegrid")   # "auto": the type is found from the system itself (tools/direct_identify.py)
 TLS_MODES = ("verify", "pin", "insecure")
 CSV_COLUMNS = ["label", "vendor", "host", "port", "customer", "site", "credential", "tls", "pin", "ca_file", "enabled", "tags", "notes"]
-DEFAULT_PORT = {"pure": 443, "pure1": 443, "ontap": 443, "santricity": 8443, "storagegrid": 443}
+DEFAULT_PORT = {"auto": 0, "pure": 443, "pure1": 443, "ontap": 443, "santricity": 8443, "storagegrid": 443}   # 0: each type is tried on its own port
 _HOST_RX = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.\-]{0,251}[A-Za-z0-9])?$|^\[[0-9A-Fa-f:.]+\]$")
 
 SCHEMA = """
@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS direct_sources (
   tls TEXT NOT NULL DEFAULT 'verify', pin TEXT DEFAULT '', ca_file TEXT DEFAULT '',
   enabled INTEGER NOT NULL DEFAULT 1, tags TEXT DEFAULT '', notes TEXT DEFAULT '',
   added_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+  label_auto INTEGER NOT NULL DEFAULT 0, resolved TEXT DEFAULT '', resolved_at TEXT DEFAULT '', identity_key TEXT DEFAULT '',
   UNIQUE (vendor, host, port)
 );
 CREATE TABLE IF NOT EXISTS direct_results (
@@ -84,6 +85,10 @@ class Store:
         db.row_factory = sqlite3.Row
         if not self._ready:
             db.executescript(SCHEMA)
+            have = {r[1] for r in db.execute("PRAGMA table_info(direct_sources)")}
+            for col, ddl in (("label_auto", "INTEGER NOT NULL DEFAULT 0"), ("resolved", "TEXT DEFAULT ''"), ("resolved_at", "TEXT DEFAULT ''"), ("identity_key", "TEXT DEFAULT ''")):
+                if col not in have:   # a database made before the system's own name was read
+                    db.execute(f"ALTER TABLE direct_sources ADD COLUMN {col} {ddl}")
             db.commit()
             self._ready = True
         return db
@@ -100,12 +105,13 @@ class Store:
             bad.append("host is missing or not a host name or address")
         try:
             out["port"] = int(s.get("port") or DEFAULT_PORT.get(out["vendor"], 443))
-            if not 1 <= out["port"] <= 65535:
+            if not (1 <= out["port"] <= 65535 or (out["port"] == 0 and out["vendor"] == "auto")):
                 raise ValueError
         except (TypeError, ValueError):
             out["port"] = DEFAULT_PORT.get(out["vendor"], 443)
             bad.append("port must be 1-65535")
         out["label"] = str(s.get("label") or out["host"]).strip()[:120] or out["host"]
+        out["label_auto"] = 1 if out["label"] == out["host"] else 0   # no name typed: the system's own name is used once it is read
         out["customer"] = str(s.get("customer") or "").strip()[:120]
         out["site"] = str(s.get("site") or "").strip()[:120]
         out["credential"] = str(s.get("credential") or "").strip()[:80]
@@ -132,16 +138,56 @@ class Store:
         with self._lock:
             db = self._db()
             try:
-                row = db.execute("SELECT id FROM direct_sources WHERE vendor=? AND host=? AND port=?", (c["vendor"], c["host"], c["port"])).fetchone()
+                if c["vendor"] == "auto":   # the same address under a type that was already found is the same system
+                    row = db.execute("SELECT id, label, label_auto FROM direct_sources WHERE host=? AND (port=? OR ?=0) ORDER BY id LIMIT 1", (c["host"], c["port"], c["port"])).fetchone()
+                else:
+                    row = db.execute("SELECT id, label, label_auto FROM direct_sources WHERE vendor=? AND host=? AND port=?", (c["vendor"], c["host"], c["port"])).fetchone()
+                    if not row:   # an earlier automatic row of this address becomes this type
+                        row = db.execute("SELECT id, label, label_auto FROM direct_sources WHERE vendor='auto' AND host=? AND (port=? OR port=0)", (c["host"], c["port"])).fetchone()
+                        if row:
+                            db.execute("UPDATE direct_sources SET vendor=?, port=? WHERE id=?", (c["vendor"], c["port"], row["id"]))
                 if row:
-                    db.execute("UPDATE direct_sources SET label=?, customer=?, site=?, credential=?, tls=?, pin=?, ca_file=?, enabled=?, tags=?, notes=?, updated_at=? WHERE id=?",
-                               (c["label"], c["customer"], c["site"], c["credential"], c["tls"], c["pin"], c["ca_file"], c["enabled"], c["tags"], c["notes"], t, row["id"]))
+                    label, auto = (row["label"], row["label_auto"]) if c["label_auto"] else (c["label"], 0)
+                    db.execute("UPDATE direct_sources SET label=?, label_auto=?, customer=?, site=?, credential=?, tls=?, pin=?, ca_file=?, enabled=?, tags=?, notes=?, updated_at=? WHERE id=?",
+                               (label, auto, c["customer"], c["site"], c["credential"], c["tls"], c["pin"], c["ca_file"], c["enabled"], c["tags"], c["notes"], t, row["id"]))
                     db.commit()
                     return "updated", row["id"]
-                cur = db.execute("INSERT INTO direct_sources (label, vendor, host, port, customer, site, credential, tls, pin, ca_file, enabled, tags, notes, added_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                                 (c["label"], c["vendor"], c["host"], c["port"], c["customer"], c["site"], c["credential"], c["tls"], c["pin"], c["ca_file"], c["enabled"], c["tags"], c["notes"], t, t))
+                cur = db.execute("INSERT INTO direct_sources (label, vendor, host, port, customer, site, credential, tls, pin, ca_file, enabled, tags, notes, added_at, updated_at, label_auto) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                                 (c["label"], c["vendor"], c["host"], c["port"], c["customer"], c["site"], c["credential"], c["tls"], c["pin"], c["ca_file"], c["enabled"], c["tags"], c["notes"], t, t, c["label_auto"]))
                 db.commit()
                 return "added", cur.lastrowid
+            finally:
+                db.close()
+
+    def set_vendor(self, source_id, vendor, port=None):
+        """An automatic source found out what it is: record the type (and the port that answered)."""
+        with self._lock:
+            db = self._db()
+            try:
+                if port:
+                    db.execute("UPDATE direct_sources SET vendor=?, port=? WHERE id=?", (vendor, int(port), int(source_id)))
+                else:
+                    db.execute("UPDATE direct_sources SET vendor=? WHERE id=?", (vendor, int(source_id)))
+                db.commit()
+            except sqlite3.IntegrityError:   # another row already is this type, host and port: keep the automatic one as it is
+                pass
+            finally:
+                db.close()
+
+    def set_resolved(self, source_id, resolved):
+        """What the system itself says it is (name, serial, model, release, nodes, management addresses). A label the owner did not type is replaced by the system's name."""
+        if not isinstance(resolved, dict):
+            return
+        with self._lock:
+            db = self._db()
+            try:
+                row = db.execute("SELECT label, label_auto FROM direct_sources WHERE id=?", (int(source_id),)).fetchone()
+                if not row:
+                    return
+                label = resolved.get("name") if (row["label_auto"] and resolved.get("name")) else row["label"]
+                db.execute("UPDATE direct_sources SET resolved=?, resolved_at=?, identity_key=?, label=? WHERE id=?",
+                           (json.dumps(resolved, separators=(",", ":")), now(), str(resolved.get("key") or "")[:200], str(label)[:120], int(source_id)))
+                db.commit()
             finally:
                 db.close()
 
@@ -182,6 +228,24 @@ class Store:
             return [dict(r) for r in db.execute(q + " ORDER BY customer, site, label", a)]
         finally:
             db.close()
+
+    def primary_ids(self):
+        """The same system can be added twice under two addresses (the cluster address and a node address, the two controllers of an array, a name and an IP).
+        Returns (set of ids to use, {id: label of the one used instead}). Per identity key the source read most recently wins; ties go to the lowest id."""
+        best, dup = {}, {}
+        for r in self.status():
+            key = r.get("identity_key") or ""
+            if not key:
+                continue
+            rank = (1 if r.get("ok") == 1 else 0, str(r.get("collected_at") or ""), -int(r["id"]))
+            if key not in best or rank > best[key][0]:
+                best[key] = (rank, r)
+        keep = {v[1]["id"] for v in best.values()}
+        for r in self.status():
+            key = r.get("identity_key") or ""
+            if key and r["id"] not in keep:
+                dup[r["id"]] = best[key][1]["label"]
+        return keep, dup
 
     def source(self, source_id):
         db = self._db()

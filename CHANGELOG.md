@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.581 (2026-11-10)
+
+### Added
+- Direct collection: add a system with only its address; the type, system name and cluster name are found automatically, the same system under two addresses is counted once, and other known management addresses are tried when one does not answer
+- Direct collection: SVM management addresses are recognised and explained
+
 ## 5.6.580 (2026-11-10)
 
 ### Added

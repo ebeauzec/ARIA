@@ -120,6 +120,16 @@ In the program: the Systems Direct tab (hidden until a source or result exists) 
 per cluster (both agree, releases differ, Active IQ only, direct only). The appendices in the Word reports are added only when a customer has direct data.
 Demo mode carries a simulated estate (`reference/demo/direct_demo.json`, built by `tools/dev/build_demo_direct.py`).
 
+## Address only: the system names itself
+
+Add a system with the type "Detect automatically" and enter only its address (an IP or a host name), the port if it is not the usual one, and the sign-in. Nothing else is needed.
+
+* **Type.** `tools/direct_identify.py` probes the address with read-only requests: Pure (`/api/api_version`, no sign-in), ONTAP (`/api/cluster`), StorageGRID (the public API version list, else the sign-in) and E-Series (SANtricity Web Services on 8443, then 443). The first that answers fixes the type and port; a wrong password on an address that is recognisably ONTAP or E-Series is reported as a sign-in error, not as an unknown system.
+* **Names.** After every successful read the system's own name replaces a label the owner did not type: the ONTAP cluster name, the E-Series array name, the Pure array name, the StorageGRID grid name (from the topology call, else the license call; if neither answers, the typed label or address is used). A label the owner typed is never replaced. Customer and site stay as typed.
+* **Same system, other address.** Every system has an identity key (ONTAP cluster UUID, E-Series chassis serial or WWN, StorageGRID license serial or grid name, Pure array id). Two sources with the same key (cluster address and a node address, a name and an IP, either controller of an array) are one system: the Status page marks the second "Same system as ...", and the fleet, the history and every report count it once.
+* **Failover.** Management addresses a system reports (ONTAP cluster management interfaces, E-Series controller addresses) are remembered; when the typed address does not answer (DNS, refused, timeout, network) the others are tried and the system is marked `answered_by`.
+* **SVM addresses.** An address that belongs to one SVM answers for that SVM only; it is reported as "SVM address, use the cluster address" rather than as a failure of the account.
+
 ## Dark site mode and direct-only mode
 
 **Dark site mode** (Settings > Direct collection, top card; `tools/dark_site.py`, setting kept in `dark_site.json` in the data folder). While on, no connection leaves the local network: the guard sits on the socket, so the Active IQ harvest, token refresh, the reference updater, Pure1 and the vulnerability feed are all refused, whatever asked. Loopback, private and link-local addresses stay open; a system on a public address must be listed in the card. DNS look-ups are not blocked (only connections are).

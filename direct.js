@@ -7,11 +7,11 @@
 (function () {
   'use strict';
   const API = '/api/direct';
-  const VENDORS = { pure: 'Pure Storage (FlashArray / FlashBlade)', pure1: 'Pure1 (Pure Storage cloud, all arrays of the account)', ontap: 'NetApp ONTAP', santricity: 'NetApp E-Series (SANtricity)', storagegrid: 'NetApp StorageGRID' };
+  const VENDORS = { auto: 'Detect automatically (only the address is needed)', pure: 'Pure Storage (FlashArray / FlashBlade)', pure1: 'Pure1 (Pure Storage cloud, all arrays of the account)', ontap: 'NetApp ONTAP', santricity: 'NetApp E-Series (SANtricity)', storagegrid: 'NetApp StorageGRID' };
   const ERR_TEXT = {
     dns: 'The name does not resolve', refused: 'Connection refused', timeout: 'No answer in time', certificate: 'Certificate not trusted', tls: 'TLS failed', auth: 'Login refused',
     forbidden: 'Not allowed', 'api-too-old': 'API too old', 'not-supported': 'Not supported here', 'rate-limit': 'Slowed down', server: 'Array error', network: 'Network error',
-    'bad-response': 'Unexpected answer', 'pin-mismatch': 'Certificate changed', 'unknown-array': 'Not the expected system', unsupported: 'No collector', internal: 'Collector error'
+    'bad-response': 'Unexpected answer', 'pin-mismatch': 'Certificate changed', 'unknown-array': 'Not the expected system', 'svm-scope': 'SVM address, use the cluster address', unsupported: 'No collector', internal: 'Collector error'
   };
   let state = { status: null, edit: null, open: null, poll: null, busy: false, vendor: '' };
   const FAMILY = { pure: 'pure', pure1: 'pure', ontap: 'netapp', santricity: 'netapp', storagegrid: 'netapp' };
@@ -70,7 +70,7 @@
       stat('Systems', c.sources), stat('Reached', c.reached, c.reached ? 'var(--status-normal)' : ''), stat('Failed', c.failed, c.failed ? 'var(--status-critical)' : ''), stat('Not collected yet', c.never),
       el('div', { style: 'flex:1' }),
       btn(run.running ? 'Collecting… ' + (run.done || 0) + ' of ' + (run.total || '?') : 'Collect now', () => collect(), run.running ? 'secondary' : '', 'Read every enabled system' + (state.vendor ? ' of ' + FAMILY_NAME[state.vendor] : '') + ' now'),
-      btn('Add system', () => { state.edit = { vendor: 'pure', port: '', tls: 'verify', enabled: 1 }; render(); }),
+      btn('Add system', () => { state.edit = { vendor: 'auto', port: '', tls: 'verify', enabled: 1 }; render(); }),
       btn('Import CSV…', () => document.getElementById('directCsv').click(), 'secondary'), btn('Export CSV', exportCsv, 'secondary')
     ]));
     const inp = el('input', { type: 'file', id: 'directCsv', accept: '.csv,text/csv', style: 'display:none', onchange: ev => importCsv(ev.target) }); r.appendChild(inp);
@@ -199,8 +199,8 @@
     const form = el('div', { class: 'settings-meta-panel', style: 'margin-bottom:16px;' }, [
       el('div', { class: 'section-title', style: 'margin-bottom:14px;font-size:0.95rem;', text: e.id ? 'Edit system' : 'Add a system' }),
       el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;' }, [
-        field('vendor', 'Type', sel('vendor', Object.entries(VENDORS)), '', 'min-width:300px;flex:2;'), field('host', 'Address (name or IP)', text('host', 'fa01.example.com')), field('port', 'Port', text('port', 'default')),
-        field('label', 'Label', text('label', 'optional')), field('customer', 'Customer', text('customer')), field('site', 'Site', text('site')),
+        field('vendor', 'Type', sel('vendor', Object.entries(VENDORS)), '', 'min-width:300px;flex:2;'), field('host', 'Address (name or IP)', text('host', 'fa01.example.com')), field('port', 'Port', text('port', 'default (found by itself)')),
+        field('label', 'Label', text('label', 'optional: the name the system reports is used')), field('customer', 'Customer', text('customer')), field('site', 'Site', text('site')),
         field('credential', 'Credential', sel('credential', [['', '(none yet)']].concat(names.map(n => [n, n])))), field('tls', 'Certificate', sel('tls', [['verify', 'Verify (trusted CA)'], ['pin', 'Pin its fingerprint'], ['insecure', 'Do not check (not recommended)']])),
         field('pin', 'Fingerprint (SHA-256)', text('pin', 'leave empty to learn on the first test'), 'Used when the certificate is pinned.'), field('ca_file', 'CA file on the server', text('ca_file'), 'For a private certificate authority.')]),
       el('div', { style: 'margin-top:10px;padding-top:8px;border-top:1px solid var(--wa-50);' }, [
@@ -217,7 +217,7 @@
         btn('Save', async () => {
           const body = {}; Object.keys(f).forEach(k => { body[k] = f[k].type === 'checkbox' ? (f[k].checked ? 1 : 0) : f[k].value.trim(); });
           if (!body.host && body.vendor !== 'pure1') { alert('Enter the address of the system.'); return; }
-          const isPure1 = body.vendor === 'pure1', isPure = body.vendor === 'pure', tok = nc.tok.value, usr = nc.usr.value.trim(), pw = nc.pw.value;
+          const isPure1 = body.vendor === 'pure1', tok = nc.tok.value, usr = nc.usr.value.trim(), pw = nc.pw.value, isPure = body.vendor === 'pure' || (body.vendor === 'auto' && !!tok && !(usr || pw));
           if (isPure1 && (nc.app.value.trim() || nc.pem.value.trim())) {
             if (!(nc.app.value.trim() && nc.pem.value.trim())) { alert('Enter both the Pure1 application id and the private key.'); return; }
             const cname = body.credential || ((body.customer || 'pure1') + '-pure1').replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 60);
@@ -239,7 +239,7 @@
         }), btn('Cancel', () => { state.edit = null; render(); }, 'secondary')])]);
     const syncSignin = () => {
       const v = f.vendor.value, show = (n, on) => { n.style.display = on ? 'flex' : 'none'; };
-      show(nc.fTok, v === 'pure'); show(nc.fUsr, v === 'ontap' || v === 'santricity' || v === 'storagegrid'); show(nc.fPw, v === 'ontap' || v === 'santricity' || v === 'storagegrid');
+      show(nc.fTok, v === 'pure' || v === 'auto'); show(nc.fUsr, v === 'ontap' || v === 'santricity' || v === 'storagegrid' || v === 'auto'); show(nc.fPw, v === 'ontap' || v === 'santricity' || v === 'storagegrid' || v === 'auto');
       show(nc.fApp, v === 'pure1'); show(nc.fKid, v === 'pure1'); show(nc.fPem, v === 'pure1');
       f.host.parentNode.firstChild.textContent = v === 'pure1' ? 'Address (empty = Pure1 service)' : 'Address (name or IP)';
     };
@@ -255,11 +255,11 @@
     const tb = el('tbody'); t.appendChild(tb);
     rows.forEach(s => {
       const bad = s.ok === 0, never = s.ok == null;
-      const res = never ? el('span', { style: 'color:var(--text-muted);', text: 'Not read yet' }) : bad ? el('span', { style: 'color:var(--status-critical);font-weight:600;', text: ERR_TEXT[s.error_kind] || s.error_kind || 'Failed', title: s.error_detail || '' })
+      const res = s.duplicate_of ? el('span', { style: 'color:var(--text-muted);', text: 'Same system as ' + s.duplicate_of, title: 'Two addresses lead to the same system; it is counted once' }) : never ? el('span', { style: 'color:var(--text-muted);', text: 'Not read yet' }) : bad ? el('span', { style: 'color:var(--status-critical);font-weight:600;', text: ERR_TEXT[s.error_kind] || s.error_kind || 'Failed', title: s.error_detail || '' })
         : el('span', { style: 'color:' + (s.partial ? 'var(--status-warning)' : 'var(--status-normal)') + ';font-weight:600;', text: s.partial ? 'Read, some data missing' : 'Read', title: (s.api_version ? 'API ' + s.api_version : '') });
       const tr = el('tr', { style: 'border-bottom:1px solid var(--wa-50);' + (s.enabled ? '' : 'opacity:0.5;') }, [
         el('td', { style: 'padding:6px 8px;font-weight:600;cursor:pointer;', title: 'Show what was collected', onclick: () => toggleOpen(s.id) }, [s.label, el('div', { style: 'font-weight:400;color:var(--text-muted);font-size:0.68rem;', text: s.host + ':' + s.port + (s.tls === 'insecure' ? ' · certificate not checked' : s.tls === 'pin' ? ' · pinned' : '') })]),
-        el('td', { style: 'padding:6px 8px;', text: VENDORS[s.vendor] ? VENDORS[s.vendor].split(' (')[0] : s.vendor }),
+        el('td', { style: 'padding:6px 8px;', text: s.vendor === 'auto' ? 'Detecting…' : ((s.resolved && s.resolved.product) || (VENDORS[s.vendor] ? VENDORS[s.vendor].split(' (')[0] : s.vendor)) }),
         el('td', { style: 'padding:6px 8px;', text: [s.customer, s.site].filter(Boolean).join(' / ') || '–' }),
         el('td', { style: 'padding:6px 8px;color:var(--text-secondary);', text: when(s.collected_at) }), el('td', { style: 'padding:6px 8px;' }, [res]),
         el('td', { style: 'padding:6px 8px;white-space:nowrap;text-align:right;' }, [btn('Test', () => testOne(s.id), 'secondary', null, true), ' ', btn('Edit', () => { state.edit = Object.assign({}, s); render(); }, 'secondary', null, true), ' ', btn('Delete', () => del(s), 'secondary', null, true)])]);

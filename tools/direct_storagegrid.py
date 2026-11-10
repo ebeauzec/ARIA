@@ -17,6 +17,7 @@ ENDPOINTS = [
     ("health", "grid/node-health", {}), ("alerts", "grid/alerts", {}), ("license", "grid/license", {}), ("ntp", "grid/ntp-servers", {}), ("dns", "grid/dns-servers", {}),
     ("snmp", "grid/snmp", {}), ("certificate", "grid/server-certificate", {}), ("accounts", "grid/accounts", {}), ("watermarks", "grid/storage-watermarks", {}), ("audit", "grid/audit", {}),
     ("version", "grid/config/product-version", {}),
+    ("topology", "grid/health/topology", {"depth": "grid"}),   # deprecated since 11.6 but still the one place that carries the grid's own name; fail-soft
 ]
 # capacity and load from the grid's own Prometheus metrics: (key, query). Names are the documented StorageGRID metrics; a grid that lacks one simply has no figure.
 METRICS = [("used_bytes", "storagegrid_storage_utilization_data_bytes"), ("usable_bytes", "storagegrid_storage_utilization_usable_space_bytes"),
@@ -123,8 +124,11 @@ def normalise(raw, source=None, now=None):
     lic = raw.get("license") if isinstance(raw.get("license"), dict) else {}
     cert = raw.get("certificate") if isinstance(raw.get("certificate"), dict) else {}
     ver = raw.get("version")
-    ident = {"vendor": "NetApp", "product": "StorageGRID", "name": (source or {}).get("label") or (source or {}).get("host") or "", "os_version": (ver.get("productVersion") if isinstance(ver, dict) else str(ver or "")) or "",
-             "nodes": len(nodes), "kind": "storagegrid"}
+    topo = raw.get("topology") if isinstance(raw.get("topology"), dict) else {}
+    grid_name = str(topo.get("name") or "").strip() if str(topo.get("type") or "").lower() in ("grid", "") else ""
+    lic_serial = str(lic.get("licenseSerialNumber") or lic.get("serialNumber") or "").strip()
+    ident = {"vendor": "NetApp", "product": "StorageGRID", "name": grid_name or (source or {}).get("label") or (source or {}).get("host") or "", "os_version": (ver.get("productVersion") if isinstance(ver, dict) else str(ver or "")) or "",
+             "nodes": len(nodes), "kind": "storagegrid", "grid_name": grid_name, "license_serial": lic_serial, "mgmt_addresses": []}
     cfg = {"ntp_servers": len(raw.get("ntp") or []) if isinstance(raw.get("ntp"), list) else None, "dns_servers": len(raw.get("dns") or []) if isinstance(raw.get("dns"), list) else None,
            "snmp_enabled": g(raw.get("snmp") or {}, "enabled"), "audit_enabled": g(raw.get("audit") or {}, "enabled"), "license_days_left": _days_to(lic.get("expiryDate"), now),
            "certificate_days_left": _days_to(cert.get("expiryDate"), now), "tenants": len(raw.get("accounts") or []) if isinstance(raw.get("accounts"), list) else None,

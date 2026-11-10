@@ -37,9 +37,35 @@ def _age_minutes(iso):
         return None
 
 
+def _identify(store, source, scheme="https", sleep=time.sleep, **_):
+    """A source typed with an address only: find out what answers there, record the type, and return the source with it. (source, error or None)"""
+    import direct_identify
+    r = direct_identify.identify(source, store.credential_for(source), scheme=scheme, sleep=sleep)
+    if not r.get("ok"):
+        return source, r.get("error") or {"kind": "unknown-array", "message": "the type of system could not be found", "detail": "", "status": None, "path": ""}
+    store.set_vendor(source["id"], r["vendor"], r.get("port"))
+    fresh = store.source(source["id"]) or dict(source, vendor=r["vendor"], port=r.get("port") or source.get("port"))
+    return fresh, None
+
+
+def _alternates(source):
+    """Other management addresses this system reported earlier (not the one that just failed)."""
+    try:
+        import json
+        res = json.loads(source.get("resolved") or "{}")
+    except (TypeError, ValueError):
+        return []
+    return [a for a in (res.get("addresses") or []) if a and a != source.get("host")][:4]
+
+
 def collect_one(store, source, learn_pins=False, **adapter_opts):
     """Collect one source and save the result. Returns a short dict for the run summary."""
     started = time.time()
+    if source.get("vendor") == "auto":
+        source, ierr = _identify(store, source, **adapter_opts)
+        if ierr:
+            store.save_result(source["id"], False, None, error=ierr)
+            return {"id": source["id"], "label": source["label"], "ok": False, "error": ierr, "seconds": round(time.time() - started, 1)}
     fn = adapter(source["vendor"])
     if fn is None:
         err = {"kind": "unsupported", "message": "no collector for " + source["vendor"] + " in this build", "detail": "", "status": None, "path": ""}
@@ -50,6 +76,17 @@ def collect_one(store, source, learn_pins=False, **adapter_opts):
         res = fn(source, cred, **adapter_opts)
     except Exception as e:   # an adapter must not take the run down: report it as an internal error of that source
         res = {"ok": False, "error": {"kind": "internal", "message": "the collector failed for this system", "detail": repr(e)[:300], "status": None, "path": ""}, "payload": None}
+    if not res.get("ok") and (res.get("error") or {}).get("kind") in ("dns", "refused", "timeout", "network"):   # the address is down: try another one the system itself reported earlier
+        for alt in _alternates(source):
+            try:
+                r2 = fn(dict(source, host=alt), cred, **adapter_opts)
+            except Exception:
+                continue
+            if r2.get("ok"):
+                if isinstance(r2.get("payload"), dict) and isinstance(r2["payload"].get("identity"), dict):
+                    r2["payload"]["identity"]["answered_by"] = alt
+                res = r2
+                break
     if res.get("ok") and source["vendor"] in ("pure", "pure1") and isinstance(res.get("payload"), dict):   # what the Pure library knows about the Purity release (never fails the collection)
         try:
             import pure_library
@@ -58,6 +95,12 @@ def collect_one(store, source, learn_pins=False, **adapter_opts):
             pass
     if learn_pins and source.get("tls") == "pin" and not source.get("pin") and res.get("seen_fingerprint"):
         store.set_pin(source["id"], res["seen_fingerprint"])
+    if res.get("ok"):   # what the system calls itself replaces a label the owner did not type, and tells duplicates apart
+        try:
+            import direct_identify
+            store.set_resolved(source["id"], direct_identify.resolved_from_payload(source["vendor"], res.get("payload"), source))
+        except Exception:
+            pass
     store.save_result(source["id"], bool(res.get("ok")), res.get("payload"), error=res.get("error"), duration_ms=res.get("duration_ms") or int((time.time() - started) * 1000),
                       seen_fingerprint=res.get("seen_fingerprint", ""), api_version=res.get("api_version", ""), partial=bool(res.get("partial")))
     return {"id": source["id"], "label": source["label"], "ok": bool(res.get("ok")), "partial": bool(res.get("partial")), "error": res.get("error"), "seconds": round(time.time() - started, 1)}

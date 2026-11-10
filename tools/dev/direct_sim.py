@@ -181,7 +181,7 @@ def _grid_data(seed):
     return {
         "/api/v4/grid/node-health": [{"id": f"n{i}", "name": f"DC1-S{i}", "type": "storage", "severity": "normal" if i != 3 else "major", "state": "connected"} for i in range(1, 6)],
         "/api/v4/grid/alerts": [{"id": "a1", "name": "Low object data storage", "severity": "major", "status": "active", "triggeredAt": "2026-10-21T00:00:00Z", "nodes": ["DC1-S3"]}],
-        "/api/v4/grid/license": {"expiryDate": "2099-01-01", "storageCapacityTB": 500},
+        "/api/v4/grid/license": {"expiryDate": "2099-01-01", "storageCapacityTB": 500, "licenseSerialNumber": "LS-1001"},
         "/api/v4/grid/ntp-servers": ["pool.ntp.org"], "/api/v4/grid/dns-servers": ["192.0.2.2"], "/api/v4/grid/snmp": {"enabled": False},
         "/api/v4/grid/server-certificate": {"expiryDate": "2000-01-01"}, "/api/v4/grid/accounts": [{"id": "t1", "name": "tenant1", "capabilities": ["s3"]}],
         "/api/v4/grid/metric-query": {"resultType": "vector", "result": [{"metric": {"instance": "DC1-S1"}, "value": [1700000000, "70.5"]}]},
@@ -189,6 +189,7 @@ def _grid_data(seed):
         "/api/v4/grid/ilm-policies": [{"name": "Baseline", "state": "active"}], "/api/v4/grid/ilm-rules": [{"name": "2 copies"}, {"name": "EC 2+1"}],
         "/api/v4/grid/identity-source": {"type": "ldap", "hostname": "dc.example.com"},
         "/api/v4/grid/config/product-version": {"productVersion": "11.8.0.1"},
+        "/api/v4/grid/health/topology": {"id": "g1", "name": "Demo Grid", "type": "Grid"},
     }
 
 

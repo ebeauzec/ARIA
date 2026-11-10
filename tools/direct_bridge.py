@@ -112,7 +112,10 @@ def records_from_facts(entry):
 def fleet(store):
     """The same list GET /api/direct/fleet returns, read straight from the store."""
     out = []
+    dup = store.primary_ids()[1] if hasattr(store, "primary_ids") else {}   # the same system added under two addresses is mirrored once
     for s in store.sources():
+        if s["id"] in dup:
+            continue
         r = store.result(s["id"])
         if not (r and r.get("ok") and r.get("payload")):
             continue
