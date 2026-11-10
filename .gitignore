@@ -75,3 +75,7 @@ aria_session.key
 .aria_guard_allow.txt
 aria_settings.json
 
+
+# direct collection state (credentials and settings live beside the database, never in git)
+direct_credentials.json
+direct_settings.json

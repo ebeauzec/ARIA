@@ -9,12 +9,20 @@ server.py's multi-account logic:
 Discovers and runs every test_*.py module in this directory.
 """
 
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 if __name__ == "__main__":
     here = Path(__file__).parent
+    # Tests that import server.py use ARIA_DATA_DIR for every file the server writes (direct-collection credentials and settings, caches):
+    # point it at a throw-away folder so a test run never writes into the repository folder.
+    _scratch = None
+    if not os.environ.get("ARIA_DATA_DIR"):
+        _scratch = tempfile.TemporaryDirectory(prefix="autotam_tests_")
+        os.environ["ARIA_DATA_DIR"] = _scratch.name
     loader = unittest.TestLoader()
     suite = loader.discover(str(here), pattern="test_*.py")
     runner = unittest.TextTestRunner(verbosity=2)
