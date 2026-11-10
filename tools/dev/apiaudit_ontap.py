@@ -41,7 +41,7 @@ def page(path):
 def known(txt):
     filt = set(re.findall(r'Filter by ([A-Za-z0-9_.]+)', txt))
     keys = set(re.findall(r'"([A-Za-z0-9_]+)"\s*:', txt))
-    props = set(re.findall(r'\b([a-z][a-z0-9_]*) (?:string|integer|boolean|number|array\[[^\]]*\]|[a-z_]+) ', txt))
+    props = set(re.findall(r'\b([a-z][a-z0-9_-]*) (?:string|integer|boolean|number|array\[[^\]]*\]|[a-z_-]+) ', txt))
     return filt, keys | props
 
 

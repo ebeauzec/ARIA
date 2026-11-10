@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.579 (2026-11-10)
+
+### Fixed
+- Active IQ shelf summary query no longer requests a field that Active IQ cannot return for every module (it caused partial errors on many pages); the module name is taken from the hardware model
+- API reference audit accepts hyphenated property names; all public ONTAP REST endpoints and fields re-checked: clean
+
 ## 5.6.578 (2026-11-09)
 
 ### Added

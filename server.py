@@ -3754,6 +3754,11 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             for _s in all_systems:
                 _ss = _shsum_by_serial.get(_s.get("serialNumber"))
                 if _ss:
+                    # shelfModuleName is an enum (ShelfModuleType) in Active IQ that fails to serialise for some modules ("" or a module name it does not list), which put a
+                    # partial error on every page that held one; it is not requested any more and the name comes from moduleHardwareModel.name, the same text
+                    for _x in _ss:
+                        if isinstance(_x, dict) and not _x.get("shelfModuleName"):
+                            _x["shelfModuleName"] = (_x.get("moduleHardwareModel") or {}).get("name") or ""
                     _s["shelvesSummary"] = _ss
                     _shsum_hits += 1
             print(f"  [HARVEST] Shelf firmware summary merged for {_shsum_hits} systems", flush=True)

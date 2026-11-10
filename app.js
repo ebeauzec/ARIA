@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.578";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.579";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.579",
+    date: "2026-11-10",
+    title: "Query clean-up",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Active IQ shelf summary query no longer requests a field that Active IQ cannot return for every module (it caused partial errors on many pages); the module name is taken from the hardware model",
+          "API reference audit accepts hyphenated property names; all public ONTAP REST endpoints and fields re-checked: clean",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.578",
     date: "2026-11-09",

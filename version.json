@@ -1,8 +1,8 @@
 {
-  "version": "5.6.578",
+  "version": "5.6.579",
   "major": 5,
   "minor": 6,
-  "patch": 578,
-  "date": "2026-11-09",
-  "notes": "Server window colour coding and a plain console log"
+  "patch": 579,
+  "date": "2026-11-10",
+  "notes": "Shelf summary query clean-up and API re-check"
 }
