@@ -115,5 +115,30 @@ class AutoSource(unittest.TestCase):
         self.assertEqual(st.upsert_source({"vendor": "auto", "host": "h1"})[0], "added")
 
 
+class Details(unittest.TestCase):
+    def test_grid_key_falls_back_to_node_names(self):
+        pl = {"identity": {"product": "StorageGRID", "name": "x"}, "nodes": [{"name": "grid-node-a"}, {"name": "grid-node-b"}]}
+        a = di.resolved_from_payload("storagegrid", pl, {"host": "192.0.2.1"})
+        b = di.resolved_from_payload("storagegrid", pl, {"host": "192.0.2.9"})
+        self.assertTrue(a["key"].startswith("storagegrid:") and a["key"] == b["key"])
+
+    def test_certificate_expiry_is_read_from_the_pem(self):
+        import direct_storagegrid as dg
+        try:
+            from cryptography import x509
+            from cryptography.x509.oid import NameOID
+            from cryptography.hazmat.primitives import hashes, serialization
+            from cryptography.hazmat.primitives.asymmetric import rsa
+        except ImportError:
+            self.skipTest("cryptography not installed")
+        import datetime as d
+        k = rsa.generate_private_key(65537, 2048)
+        n = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "t")])
+        c = x509.CertificateBuilder().subject_name(n).issuer_name(n).public_key(k.public_key()).serial_number(1).not_valid_before(d.datetime(2024, 1, 1)).not_valid_after(d.datetime(2031, 5, 6)).sign(k, hashes.SHA256())
+        one_line = c.public_bytes(serialization.Encoding.PEM).decode().replace(chr(10), "")
+        self.assertTrue(dg._pem_expiry({"serverCertificateEncoded": one_line}).startswith("2031-05-06"))
+        self.assertIsNone(dg._pem_expiry({}))
+
+
 if __name__ == "__main__":
     unittest.main()

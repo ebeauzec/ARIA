@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.581";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.582";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.582",
+    date: "2026-11-10",
+    title: "API audit",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "API audit of the Pure, E-Series and StorageGRID collectors against the vendors published definitions",
+          "StorageGRID: certificate expiry is read from the certificate itself; E-Series: failure details no longer read a field that does not exist",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.581",
     date: "2026-11-10",

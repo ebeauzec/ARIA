@@ -86,7 +86,7 @@ def normalise(raw, now=None):
     bad_dr = [{"slot": g(d, "physicalLocation.slot", d.get("driveRef")), "status": d.get("status"), "tray": g(d, "physicalLocation.trayRef")} for d in drives if not_ok(d)]
     health = {"controllers": len(ctl), "controllers_not_optimal": bad_ctl, "drives": len(drives), "drives_not_optimal": bad_dr[:60],
               "drive_types": sorted({str(d.get("driveMediaType")) for d in drives if d.get("driveMediaType")}),
-              "failures": [{"type": f.get("failureType") or f.get("name"), "object": f.get("objectType"), "detail": str(f.get("failureText") or f.get("objectRef") or "")[:200]} for f in fails][:50]}
+              "failures": [{"type": f.get("failureType"), "object": f.get("objectType"), "detail": str(f.get("objectRef") or "")[:200]} for f in fails][:50]}
     inv = {"volumes": len(vols), "hosts": len(_listed(raw, "hosts")),
            "volumes_largest": [{"name": v.get("label") or v.get("name"), "tb": round(num(v.get("capacity")) / TB, 2)} for v in sorted(vols, key=lambda v: -num(v.get("capacity")))[:10]]}
     findings = derive_findings(cap, health)

@@ -149,9 +149,12 @@ def resolved_from_payload(vendor, payload, source=None):
         sid = ident.get("serial") or ident.get("wwn")
         key = sid and "eseries:" + str(sid).strip().upper()
     elif vendor == "storagegrid":
-        sid = ident.get("license_serial") or ident.get("grid_name")
-        key = sid and "storagegrid:" + str(sid).strip()
         out["node_names"] = [n.get("name") for n in (payload.get("nodes") or []) if isinstance(n, dict) and n.get("name")]
+        sid = ident.get("license_serial") or ident.get("grid_name")
+        if not sid and out["node_names"]:   # neither is readable: the set of node names is the same from every Admin Node of the grid
+            import hashlib
+            sid = hashlib.sha1("|".join(sorted(out["node_names"])).encode("utf-8")).hexdigest()[:16]
+        key = sid and "storagegrid:" + str(sid).strip()
     elif vendor == "pure":
         key = ident.get("id") and "pure:" + str(ident["id"]) or (out["name"] and "pure:" + out["name"])
     else:

@@ -13,9 +13,10 @@ from direct_pure import g, num
 
 TB = float(1024 ** 4)
 
+# "certificate": grid/management-certificate is the path NetApp's own Ansible collection uses; a release without it falls back to grid/server-certificate (collect)
 ENDPOINTS = [
     ("health", "grid/node-health", {}), ("alerts", "grid/alerts", {}), ("license", "grid/license", {}), ("ntp", "grid/ntp-servers", {}), ("dns", "grid/dns-servers", {}),
-    ("snmp", "grid/snmp", {}), ("certificate", "grid/server-certificate", {}), ("accounts", "grid/accounts", {}), ("watermarks", "grid/storage-watermarks", {}), ("audit", "grid/audit", {}),
+    ("snmp", "grid/snmp", {}), ("certificate", "grid/management-certificate", {}), ("accounts", "grid/accounts", {}), ("watermarks", "grid/storage-watermarks", {}), ("audit", "grid/audit", {}),
     ("version", "grid/config/product-version", {}),
     ("topology", "grid/health/topology", {"depth": "grid"}),   # deprecated since 11.6 but still the one place that carries the grid's own name; fail-soft
 ]
@@ -48,6 +49,11 @@ def collect(source, credential, connect_timeout=8, read_timeout=45, deadline=240
         raw[key] = data
         if err:
             errs[key] = err
+    if "certificate" in errs and errs["certificate"].get("kind") == pc.K_NOT_FOUND:   # a release that names the Grid Manager certificate differently
+        alt, aerr = c.try_data("grid/server-certificate")
+        if not aerr:
+            raw["certificate"] = alt
+            errs.pop("certificate")
     metrics = {}
     for key, q in METRICS:
         data, err = c.try_data("grid/metric-query", {"query": q})
@@ -95,6 +101,34 @@ def _metric_by_node(data):
     return res
 
 
+def _pem_expiry(cert):
+    """The expiry date of the Grid Manager certificate. The API returns the certificate (serverCertificateEncoded, PEM, sometimes on one line), not a date,
+    so it is read from the certificate itself with the standard library; None when it cannot be read."""
+    import re
+    import ssl
+    import tempfile
+    import os
+    pem = (cert or {}).get("serverCertificateEncoded") or (cert or {}).get("publicKey") or ""
+    m = re.search(r"-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----", str(pem), re.S)
+    if not m:
+        return None
+    b64 = re.sub(r"\s+", "", m.group(1))
+    text = "-----BEGIN CERTIFICATE-----" + chr(10) + chr(10).join(b64[i:i + 64] for i in range(0, len(b64), 64)) + chr(10) + "-----END CERTIFICATE-----" + chr(10)
+    fd, path = tempfile.mkstemp(suffix=".pem")
+    try:
+        with os.fdopen(fd, "w") as fh:
+            fh.write(text)
+        info = ssl._ssl._test_decode_cert(path)   # stdlib parser; no certificate verification is involved
+        return datetime.fromtimestamp(ssl.cert_time_to_seconds(info["notAfter"]), tz=timezone.utc).isoformat()
+    except Exception:
+        return None
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
 def _days_to(s, now):
     try:
         d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
@@ -131,7 +165,7 @@ def normalise(raw, source=None, now=None):
              "nodes": len(nodes), "kind": "storagegrid", "grid_name": grid_name, "license_serial": lic_serial, "mgmt_addresses": []}
     cfg = {"ntp_servers": len(raw.get("ntp") or []) if isinstance(raw.get("ntp"), list) else None, "dns_servers": len(raw.get("dns") or []) if isinstance(raw.get("dns"), list) else None,
            "snmp_enabled": g(raw.get("snmp") or {}, "enabled"), "audit_enabled": g(raw.get("audit") or {}, "enabled"), "license_days_left": _days_to(lic.get("expiryDate"), now),
-           "certificate_days_left": _days_to(cert.get("expiryDate"), now), "tenants": len(raw.get("accounts") or []) if isinstance(raw.get("accounts"), list) else None,
+           "certificate_days_left": _days_to(cert.get("expiryDate") or _pem_expiry(cert), now), "tenants": len(raw.get("accounts") or []) if isinstance(raw.get("accounts"), list) else None,
            "soft_read_only_watermark": g(raw.get("watermarks") or {}, "softReadOnly")}
     al = {"active": len(alerts), "by_severity": {}, "items": []}
     for a in sorted(alerts, key=lambda x: sev_rank.get(str(x.get("severity")).lower(), 9)):

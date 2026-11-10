@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.582 (2026-11-10)
+
+### Fixed
+- API audit of the Pure, E-Series and StorageGRID collectors against the vendors published definitions
+- StorageGRID: certificate expiry is read from the certificate itself; E-Series: failure details no longer read a field that does not exist
+
 ## 5.6.581 (2026-11-10)
 
 ### Added
