@@ -1349,7 +1349,7 @@
    "family": "any",
    "security": true,
    "match": "santricity os \\(controller firmware\\) has been determined to have a version or configuration exposed|susceptible to the issue described in su\\d+|e-series controller can become unresponsive",
-   "groupKey": "SANtricity upgrade to {target} (fixes security advisories)",
+   "groupKey": "SANtricity upgrade to {target|the fixed release} (fixes security advisories)",
    "advisoryRef": "{finding}",
    "compact": [
     "1. Upgrade {node} to SANtricity OS {target} in System Manager (Support > Upgrade center > Begin SANtricity OS software upgrade). One upgrade fixes every finding in the group \"SANtricity upgrade to {target}\"; the full procedure is in the Implementation Plans."

@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.584 (2026-11-11)
+
+### Fixed
+- Complete lists in documents, wording and matching clean-up
+- Content checks
+
 ## 5.6.583 (2026-11-11)
 
 ### Fixed

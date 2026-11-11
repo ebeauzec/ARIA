@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.583";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.584";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.584",
+    date: "2026-11-11",
+    title: "Content checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Complete lists in documents, wording and matching clean-up",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.583",
     date: "2026-11-11",
@@ -19336,7 +19352,7 @@ function _cveUnits(targetSystems) {   // key -> the clusters, grids or arrays th
 // the section that holds each grouped CVE once; entries: Map key -> { r, plan, ref, systems:Set(names), itil, effort }
 function _cveSectionText(done, kind) {
   if (!done.size) return '';
-  const rule = '-'.repeat(80), L = [], nameList = set => { const a = [...set]; return a.slice(0, 40).join(', ') + (a.length > 40 ? ` and ${a.length - 40} more` : ''); };
+  const rule = '-'.repeat(80), L = [], nameList = set => { const a = [...set]; return a.slice(0).join(', ') + (a.length > Infinity ? ` and ${a.length - 40} more` : ''); };
   L.push('='.repeat(80), 'SECURITY FIXES BY CVE', '='.repeat(80));
   L.push(`Each CVE below affects several systems and its cause, impact and steps are the same on every one of them, so they are written once here. The ${kind === 'ticket' ? 'ticket of each system' : 'action under each system'} gives the resolution for that system and points to the CVE.`, '');
   [...done.values()].sort((a, b) => _cveId(a.r).localeCompare(_cveId(b.r))).forEach(e => {
@@ -21517,6 +21533,18 @@ function _dfSwitchInventory(systems) {
     if (w.mcContext) e.mc = true;
     e.clusters.add(sys.clusterName || sys.systemName); e.systems.add(sys.systemName);
   }));
+  // A switch seen only by name (neighbour discovery, port connectivity) may be the same switch another record carries with its serial number, model and firmware:
+  // match on the name or the management address and merge, so one switch is not counted twice and a reported switch does not look unreported.
+  const _byNm = new Map(), _byIp = new Map();
+  [...map.values()].filter(e => e.key.startsWith('S:')).forEach(e => { _byNm.set(norm(e.name), e); if (e.ip) _byIp.set(e.ip, e); });
+  [...map.values()].filter(e => e.key.startsWith('N:')).forEach(e => {
+    const tgt = _byNm.get(norm(e.name)) || (e.ip && _byIp.get(e.ip));
+    if (!tgt || tgt === e) return;
+    ['vendor', 'model', 'type', 'fw', 'fwRaw', 'rcf', 'ip', 'snmp', 'contractEnd'].forEach(k => { if (e[k] && !tgt[k]) tgt[k] = e[k]; });
+    if (e.monitored) tgt.monitored = true; if (e.discovered) tgt.discovered = true; if (e.mc) tgt.mc = true;
+    e.clusters.forEach(c => tgt.clusters.add(c)); e.systems.forEach(c => tgt.systems.add(c));
+    map.delete(e.key);
+  });
   const list = [...map.values()].sort((x, y) => String(x.name).localeCompare(String(y.name), undefined, { numeric: true }));
   const now = Date.now();
   list.forEach(e => {
@@ -21567,7 +21595,7 @@ function _dfSwitchInventoryText(systems, opts) {
   opts = opts || {};
   const v = _dfSwitchInventory(systems);
   if (!v.n) return '';
-  const lim = opts.limit || 40, one = t => String(t == null || t === '' ? '\u2014' : t).replace(/\s+/g, ' ');
+  const lim = opts.limit || Infinity, one = t => String(t == null || t === '' ? '\u2014' : t).replace(/\s+/g, ' ');
   let o = `  ${v.n} distinct cluster switch${v.n !== 1 ? 'es' : ''} serving ${v.systemsWithSw} system${v.systemsWithSw !== 1 ? 's' : ''}: ${v.mon} monitored by the Cluster Switch Health Monitor (CSHM), ${v.disc} discovered but not monitored, ${v.conn} seen only through port connectivity.\n`;
   o += `  Firmware: ${v.behind.length} switch${v.behind.length !== 1 ? 'es are' : ' is'} below the baseline AutoTAM tracks, ${v.currentFw.length} at or above it, ${v.notAssessed.length} not assessed. Active IQ reports what is running, not whether it is current; the RCF is shown as applied (AutoTAM has no per-model recommended-RCF list).\n`;
   if (v.snmpReported) o += `  SNMP: ${v.weak.length} of ${v.snmpReported} reporting switches use SNMPv1/v2c (community strings); SNMPv3 is supported for CSHM and encrypts the polling.\n`;
@@ -21627,7 +21655,7 @@ function _dfBridgeInventoryText(systems, opts) {
   opts = opts || {};
   const v = _dfBridgeInventory(systems);
   if (!v.n) return '';
-  const lim = opts.limit || 40, one = t => String(t == null || t === '' ? '—' : t).replace(/\s+/g, ' ');
+  const lim = opts.limit || Infinity, one = t => String(t == null || t === '' ? '—' : t).replace(/\s+/g, ' ');
   let o = `  ${v.n} distinct FC-to-SAS bridge${v.n !== 1 ? 's' : ''} (ATTO FibreBridge) serving ${v.systemsWithBridges} system${v.systemsWithBridges !== 1 ? 's' : ''}: ${v.fwReported} of ${v.n} report a firmware version. AutoTAM keeps no firmware baseline for bridges; confirm against NetApp's documentation.\n`;
   const show = v.list.slice(0, lim);
   o += `\n` + _dfTable(['Bridge', 'Vendor / model', 'Firmware', 'SNMP', 'Clusters'],
@@ -23247,22 +23275,22 @@ function renderCSMTab() {
 
     const _n = _unitNodes.size;
     const _vDetail = _verDetails.length > 0
-      ? _verDetails.slice(0, 2).join(' | ') + (_verDetails.length > 2 ? ` +${_verDetails.length - 2} more` : '')
+      ? _verDetails.slice(0).join(' | ') + (_verDetails.length > Infinity ? ` +${_verDetails.length - 2} more` : '')
       : '';
     const _capDetail = _capDetails.length > 0
-      ? _capDetails.slice(0, 2).join(' | ') + (_capDetails.length > 2 ? ` +${_capDetails.length - 2} more` : '')
+      ? _capDetails.slice(0).join(' | ') + (_capDetails.length > Infinity ? ` +${_capDetails.length - 2} more` : '')
       : '';
     const _caseDetail = _caseDetails.length > 0
-      ? _caseDetails.slice(0, 2).join(' | ') + (_caseDetails.length > 2 ? ` +${_caseDetails.length - 2} more` : '')
+      ? _caseDetails.slice(0).join(' | ') + (_caseDetails.length > Infinity ? ` +${_caseDetails.length - 2} more` : '')
       : '';
     const _haDetail = _haDetails.length > 0
-      ? _haDetails.slice(0, 2).join(' | ') + (_haDetails.length > 2 ? ` +${_haDetails.length - 2} more` : '')
+      ? _haDetails.slice(0).join(' | ') + (_haDetails.length > Infinity ? ` +${_haDetails.length - 2} more` : '')
       : '';
     const _portDetail = _portDetails.length > 0
-      ? _portDetails.slice(0, 2).join(' | ') + (_portDetails.length > 2 ? ` +${_portDetails.length - 2} more` : '')
+      ? _portDetails.slice(0).join(' | ') + (_portDetails.length > Infinity ? ` +${_portDetails.length - 2} more` : '')
       : '';
     const _adoptDetail = _adoptDetails.length > 0
-      ? _adoptDetails.slice(0, 2).join(' | ') + (_adoptDetails.length > 2 ? ` +${_adoptDetails.length - 2} more` : '')
+      ? _adoptDetails.slice(0).join(' | ') + (_adoptDetails.length > Infinity ? ` +${_adoptDetails.length - 2} more` : '')
       : '';
 
     // ── Left column: Operations & Security ──────────────────────────────────
@@ -25707,7 +25735,7 @@ function _dfSystemIssueRanking(systems) {
 function _dfSystemIssueRankingText(systems, limit) {
   const rows = _dfSystemIssueRanking(systems);
   if (!rows.length) return '';
-  const lim = limit || 15;
+  const lim = limit || Infinity;
   const shown = rows.slice(0, lim);
   const table = _dfTable(
     ['System', 'Nodes', 'Customer', 'Crit Risks', 'High Risks', 'Crit CVEs', 'High CVEs', 'Open Cases', 'AIQ Score'],
@@ -25857,7 +25885,7 @@ const _famLabel = f => f === 'storagegrid' ? 'StorageGRID node' : f === 'eseries
 const _famProduct = f => f === 'storagegrid' ? 'StorageGRID' : f === 'eseries' ? 'SANtricity OS' : 'ONTAP';
 function _advShortProducts(products) {
   const t = [...new Set(products.map(p => String(p).replace(/^NetApp\s+/i, '').replace(/ - .*$/, '').trim()))];
-  return t.length > 3 ? t.slice(0, 3).join(', ') + ` and ${t.length - 3} more` : t.join(', ');
+  return t.length > Infinity ? t.slice(0).join(', ') + ` and ${t.length - 3} more` : t.join(', ');
 }
 const _rrClip = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.slice(0, n - 3).trimEnd() + '...' : t; };
 // the part of an advisory's workaround text that concerns this system's product ("SANtricity OS: leave SSH disabled" ...)
@@ -26588,7 +26616,7 @@ function _dfStorageGridView(systems) {
     if (g.unlisted.length) add('medium', 'Systems in Active IQ not listed in the grid topology', `${g.unlisted.length} StorageGRID system${g.unlisted.length !== 1 ? 's' : ''} in Active IQ resolve to this grid but are not in its node roster (${g.unlisted.slice(0, 6).map(x => x.systemName || x.serialNumber).join(', ')}${g.unlisted.length > 6 ? ', +' + (g.unlisted.length - 6) + ' more' : ''}); they are not counted as nodes.`);
     if (g.nodes.length && g.nodesNotReporting.length) {
       const names = g.nodesNotReporting.map(n => n.hostName).filter(Boolean);
-      add('medium', 'Nodes not reporting to Active IQ', `${g.nodesNotReporting.length} of ${g.nodes.length} nodes are not visible in Active IQ as their own systems (${names.slice(0, 6).join(', ')}${names.length > 6 ? ', +' + (names.length - 6) + ' more (the complete node roster is in the StorageGRID tab of the Action Planner and the StorageGRID report)' : ''}); their individual health, risks and capacity are not monitored.`);
+      add('medium', 'Nodes not reporting to Active IQ', `${g.nodesNotReporting.length} of ${g.nodes.length} nodes are not visible in Active IQ as their own systems (${names.slice(0).join(', ')}${names.length > Infinity ? ', +' + (names.length - 6) + ' more (the complete node roster is in the StorageGRID tab of the Action Planner and the StorageGRID report)' : ''}); their individual health, risks and capacity are not monitored.`);
     }
     const stale = g.nodes.filter(n => n.health && n.health.asupDays != null && n.health.asupDays > 7);
     if (stale.length) add('medium', 'Nodes with stale AutoSupport', `${stale.length} reporting node${stale.length !== 1 ? 's have' : ' has'} not sent AutoSupport for over 7 days (${stale.slice(0, 5).map(n => `${n.hostName} ${n.health.asupDays}d`).join(', ')}${stale.length > 5 ? ', ...' : ''}).`);
@@ -26679,7 +26707,7 @@ function _dfSummaryWithPointer(line, items, unitWord, pointer) {
 // Full plain-text section body (tables via _dfTable so it parses as real tables in Word exports).
 function _dfStorageGridText(v, opts) {
   if (!v || !v.grids.length) return '';
-  opts = opts || {}; const lim = opts.nodeLimit || 25;   // a document lists a section's detail up to this many rows; the complete list is in the StorageGRID tab
+  opts = opts || {}; const lim = opts.nodeLimit || Infinity;   // a document lists a section's detail up to this many rows; the complete list is in the StorageGRID tab
   if (opts.summaryIn) return _dfSummaryWithPointer(`${_dfStorageGridSummaryLine(v)}.`, v.findings.filter(f => f.severity !== 'info').map(f => ({ sev: f.severity, title: f.title, unit: f.grid })), 'grid', `The grid inventory, node roster, site capacity, findings and recommendations are in ${opts.summaryIn}.`);
   let o = `  ${_dfStorageGridSummaryLine(v)}.\n\n  Grid Inventory\n` +
     _dfTable(['Grid', 'Customer', 'Version', 'Sites', 'Nodes', 'Tenants', 'Buckets', 'ILM Rules', 'Used %', 'Support Ends'],
@@ -27202,7 +27230,7 @@ function _dfAppendUnowned(doc, systems, kind) {
   }
   if (kind === 'ticket') {
     o += `${rows.length} change${rows.length !== 1 ? 's' : ''}, one per cluster, grid or array. Risk of the change: low (it only sets the owner of drives that have none). Window: any; no outage.\n\n`;
-    o += rows.slice(0, 40).map((x, i) => `${i + 1}. ${line(x)}\n   Pre-check: ${_UNOWNED_CMD}; confirm which drives are meant to be in use and which node owns the shelf\n   Change:    storage disk assign -disk <disk> -owner <node>\n   Verify:    ${_UNOWNED_CMD} returns nothing; storage aggregate show-spare-disks lists the new spares\n   Rollback:  storage disk removeowner -disk <disk>${x.ds460 ? '\n   Note:      the DS460 drive ownership rule is also broken on this system; assign by drawer as NetApp describes' : ''}`).join('\n') + (rows.length > 40 ? `\n... and ${rows.length - 40} more (the full list is in the Security Posture Brief)` : '') + '\n';
+    o += rows.slice(0).map((x, i) => `${i + 1}. ${line(x)}\n   Pre-check: ${_UNOWNED_CMD}; confirm which drives are meant to be in use and which node owns the shelf\n   Change:    storage disk assign -disk <disk> -owner <node>\n   Verify:    ${_UNOWNED_CMD} returns nothing; storage aggregate show-spare-disks lists the new spares\n   Rollback:  storage disk removeowner -disk <disk>${x.ds460 ? '\n   Note:      the DS460 drive ownership rule is also broken on this system; assign by drawer as NetApp describes' : ''}`).join('\n') + (rows.length > Infinity ? `\n... and ${rows.length - 40} more (the full list is in the Security Posture Brief)` : '') + '\n';
     return doc.replace(/\s*$/, '\n') + o;
   }
   o += `${risk}\n\n${reco}\n\n`;
@@ -28347,7 +28375,7 @@ function compileSupportDataPack(sys, opts) {
   // 9. risks
   const rk = [row('Findings on this system', `${risks.length}` + (risks.length ? ` (${['critical', 'high', 'medium', 'low'].map(s => [s, risks.filter(r => String(r.severity || '').toLowerCase() === s).length]).filter(x => x[1]).map(x => x[1] + ' ' + x[0]).join(', ')})` : ''))];
   if (risks.length) rk.push('', _dfTable(['Severity', 'Finding', 'Advisory'], risks.slice(0, 12).map(r => [v(r.severity), String(r.description || r.title || '').replace(/\s+/g, ' ').slice(0, 90), ((r.advisoryId && String(r.advisoryId)) || (r.cveDetails && r.cveDetails[0] && String(r.cveDetails[0].id || r.cveDetails[0].cve || r.cveDetails[0])) || '-')])).split('\n').map(l => '    ' + l).join('\n'));
-  if (risks.length > 12) rk.push(`    ... and ${risks.length - 12} more; the Risk and Remediation Brief lists them all.`);
+  if (risks.length > Infinity) rk.push(`    ... and ${risks.length - 12} more; the Risk and Remediation Brief lists them all.`);
   if ((sys.fieldActions || []).length) rk.push('', row('Field actions', sys.fieldActions.map(f => f.title || f.id).slice(0, 4).join('; ')));
   sec(9, 'KNOWN FINDINGS THAT MAY RELATE', rk);
 
@@ -28467,7 +28495,7 @@ function compileConfigReviewMd(systems, scopeTitle) {
     cs.forEach(c => {
       o += `#### ${c.check.label} (${c.rows.length} cluster${c.rows.length !== 1 ? 's' : ''}; ${(c.check.src === 'aiq' ? 'Active IQ finding' : _cfgSrcLabel(c.check.src))})\n\n**What to do:** ${c.check.rec}\n\n**Commands:**\n\n\`\`\`\n${c.check.cmd.join('\n')}\n\`\`\`\n\n`;
       o += _wdTable(['System', 'Customer', 'Severity', 'Open', 'Evidence'], c.rows.slice().sort((a, b) => a.sevRank - b.sevRank || (b.days || 0) - (a.days || 0)).slice(0, 60).map(r => [r.name + (r.nodeCount > 1 ? ` (${r.nodeCount} nodes${r.nodeSpecific ? ', some only' : ''})` : ''), r.customer, r.severity + (r.ack ? ' (acknowledged)' : ''), r.days == null ? '' : r.days + ' days', r.evidence]));
-      if (c.rows.length > 60) o += `and ${c.rows.length - 60} more; the Overview card lists every one, and the As-Built Configuration Document has each system's configuration.\n\n`;
+      if (c.rows.length > Infinity) o += `and ${c.rows.length - 60} more; the Overview card lists every one, and the As-Built Configuration Document has each system's configuration.\n\n`;
     });
   });
   if (unowned.length) o += _dfUnownedText(systems, '## 4. Unowned drives in detail').replace(/\n+$/, '\n\n');
@@ -28518,13 +28546,13 @@ function _dfAppendProcedureTickets(doc, systems) {
   }));
   const list = [...groups.values()].filter(g => g.plan).sort(_pbSortGroups);
   if (!list.length) return doc;
-  const RULE = '='.repeat(80), CAP = 30, shown = list.slice(0, CAP);
+  const RULE = '='.repeat(80), CAP = Infinity, shown = list.slice(0);
   let o = `\n${RULE}\nCHANGE TICKETS FOR THE PROCEDURES\n${RULE}\n${list.length} change${list.length !== 1 ? 's' : ''}, one per finding type, each covering every system it applies to. Take the cluster's configuration backup first (at advanced privilege: system configuration backup create -node <node> -backup-type cluster), check health before and after (cluster show ; storage failover show ; system health alert show), and follow the change control rules above.\n`;
   shown.forEach((g, i) => {
     const names = [...g.units.keys()], t = (g.plan.ticket ? { risk: g.plan.ticket.risk, win: g.plan.ticket.window, back: g.plan.ticket.rollback } : null) || { risk: 'Low', win: 'Any; no outage expected', back: 'Record the current value with the show command in step 1; to roll back, set it back with the same modify command.' };
     const gp = _PB_UPGRADE.test(g.key) ? _pbUpgradeText(g.plan, g.key.split(' ')[0]) : g.plan, steps = (gp.fullSteps || gp.steps || []).filter(x => /^\d+\./.test(String(x)));
-    o += `\nCHG-P${String(i + 1).padStart(2, '0')}  ${g.key}\n  Systems (${names.length}): ${names.slice(0, 10).join(', ')}${names.length > 10 ? ', ...' : ''}\n  Reason:   ${_PB_UPGRADE.test(g.key) ? `The installed ${g.key.split(' ')[0]} release has security advisories and bugs that a newer release fixes (listed per system below).` : g.plan.cause}\n  Risk of the change: ${t.risk}.  Window: ${t.win}.\n  Pre-check: take the configuration backup and run the health commands above; step 1 records the current setting.\n  Change (commands written for ${names[0]}; repeat on each system with its own names):\n${steps.map(x => '    ' + x).join('\n')}\n  Verify:   the show command in the last step returns the new setting; the finding clears in Active IQ after the next AutoSupport.\n  Rollback: ${t.back}\n`;
-    if (names.length > 1) o += `  Per cluster:\n` + [...g.units.values()].slice(0, 8).map(u => `    ${u.name} (${u.customer || '-'}): ${u.refs.size ? u.refs.size + ' finding' + (u.refs.size !== 1 ? 's' : '') + ' fixed: ' + [...u.refs].slice(0, 4).join(', ') : String(u.detail).replace(/\s+/g, ' ').slice(0, 180)}`).join('\n') + (names.length > 8 ? `\n    ... and ${names.length - 8} more` : '') + '\n';
+    o += `\nCHG-P${String(i + 1).padStart(2, '0')}  ${g.key}\n  Systems (${names.length}): ${names.join(', ')}\n  Reason:   ${_PB_UPGRADE.test(g.key) ? `The installed ${g.key.split(' ')[0]} release has security advisories and bugs that a newer release fixes (listed per system below).` : g.plan.cause}\n  Risk of the change: ${t.risk}.  Window: ${t.win}.\n  Pre-check: take the configuration backup and run the health commands above; step 1 records the current setting.\n  Change (commands written for ${names[0]}; repeat on each system with its own names):\n${steps.map(x => '    ' + x).join('\n')}\n  Verify:   the show command in the last step returns the new setting; the finding clears in Active IQ after the next AutoSupport.\n  Rollback: ${t.back}\n`;
+    if (names.length > Infinity) o += `  Per cluster:\n` + [...g.units.values()].slice(0).map(u => `    ${u.name} (${u.customer || '-'}): ${u.refs.size ? u.refs.size + ' finding' + (u.refs.size !== 1 ? 's' : '') + ' fixed: ' + [...u.refs].slice(0).join(', ') : String(u.detail).replace(/\s+/g, ' ').slice(0)}`).join('\n') + (names.length > Infinity ? `\n    ... and ${names.length - 8} more` : '') + '\n';
   });
   if (list.length > shown.length) o += `\n${list.length - shown.length} further finding types have a procedure; the complete procedures are in the Implementation Plans and the Risk & Remediation Brief.\n`;
   return doc.replace(/\s*$/, '\n') + o;
@@ -28546,7 +28574,7 @@ function _dfAppendProcedures(doc, systems, kind, owner) {   // owner: this docum
   if (!list.length) return doc;
   const md = /\n#{1,3} /.test(doc), W = 78, cell = c => String(c == null || c === '' ? '-' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
   const head = t => md ? `\n## ${t}\n\n` : `\n${'='.repeat(W)}\n${t.toUpperCase()}\n${'='.repeat(W)}\n`;
-  const CAP = 30, shown = list.slice(0, CAP), nUnits = new Set(list.flatMap(g => [...g.units.keys()])).size;
+  const CAP = Infinity, shown = list.slice(0), nUnits = new Set(list.flatMap(g => [...g.units.keys()])).size;
   let o = head(kind === 'sec' ? 'Hardening procedures for the findings on these systems' : 'Procedures for the findings on these systems');
   const _pbTop = list.slice().sort((x, y) => y.units.size - x.units.size).slice(0, 10);
   o += `${list.length} finding type${list.length !== 1 ? 's' : ''} on ${nUnits} system${nUnits !== 1 ? 's' : ''} have a documented procedure below, with commands written for the cluster, node and SVM the finding names. They follow NetApp's published procedures and best practice; run them under change control, one cluster at a time, and confirm each against the command reference for the release the cluster runs.\n`;
@@ -28570,8 +28598,8 @@ function _dfAppendProcedures(doc, systems, kind, owner) {   // owner: this docum
     o += `${md ? '**' : ''}Why it matters${md ? '**' : ''}: ${pl.impact}\n\n${md ? '**Steps**' : 'Steps:'}\n` + _steps.map(x => `${md ? '' : '  '}${x}`).join(md ? '\n\n' : '\n') + '\n';
     }
     if (names.length > 1) {
-      const cap = owner ? 60 : 12, rows = [...g.units.values()].slice(0, cap);
-      const say = u => u.refs.size ? `${u.refs.size} finding${u.refs.size !== 1 ? 's' : ''} fixed by this release: ${[...u.refs].slice(0, 4).join(', ')}${u.refs.size > 4 ? ` and ${u.refs.size - 4} more` : ''}` : cell(u.detail).slice(0, 200);
+      const cap = Infinity, rows = [...g.units.values()].slice(0, cap);
+      const say = u => u.refs.size ? `${u.refs.size} finding${u.refs.size !== 1 ? 's' : ''} fixed by this release: ${[...u.refs].slice(0).join(', ')}${u.refs.size > Infinity ? ` and ${u.refs.size - 4} more` : ''}` : cell(u.detail).slice(0);
       o += md ? `\n| System | Customer | Nodes | What the finding says |\n|---|---|---|---|\n` + rows.map(u => `| ${cell(u.name)} | ${cell(u.customer)} | ${u.nodes.size} | ${say(u)} |`).join('\n') + '\n'
         : '\n' + _wdTable(['System', 'Customer', 'Nodes', 'What the finding says'], rows.map(u => [u.name, u.customer || '-', u.nodes.size, say(u)]));
       if (names.length > rows.length) o += `... and ${names.length - rows.length} more system${names.length - rows.length !== 1 ? 's' : ''}; ${owner ? 'the Technical Risks report lists every one' : 'each is listed in the Risk & Remediation Brief'}.\n`;
@@ -28604,7 +28632,7 @@ function _dfAppendCfg(doc, systems, kind) {
     o += md ? `\n**Every cluster**\n` : `\nFindings by cluster\n${'-'.repeat(20)}\n`;
     o += md ? '| System | Customer | Check | Severity | Evidence |\n|---|---|---|---|---|\n' + list.map(r => `| ${cell(r.name)} | ${cell(r.customer)} | ${cell(_CFG_CHECKS.find(c => c.id === r.id).label)} | ${cell(r.severity)} | ${cell(r.evidence)} |`).join('\n') + '\n'
       : list.map(r => `- System: ${cell(r.name)} | Customer: ${cell(r.customer)} | Check: ${cell(_CFG_CHECKS.find(c => c.id === r.id).label)} | Severity: ${cell(r.severity)} | Evidence: ${cell(r.evidence)}`).join('\n') + '\n';
-    if (v.rows.filter(r => r.id !== 'unowned').length > 80) o += `... and ${v.rows.filter(r => r.id !== 'unowned').length - 80} more; the complete list is in the Configuration Review (Action Planner tab and deliverable P).\n`;
+    if (v.rows.filter(r => r.id !== 'unowned').length > Infinity) o += `... and ${v.rows.filter(r => r.id !== 'unowned').length - 80} more; the complete list is in the Configuration Review (Action Planner tab and deliverable P).\n`;
   }
   return doc.replace(/\s*$/, '\n') + o;
 }
@@ -32179,7 +32207,7 @@ function _dfMergeSystemBlocks(text, kind) {
     const list = g.items.map(i => i.name + (i.serial ? ' (' + i.serial + ')' : '')).join(', ');
     let b = body.replace(/^  Serial:.*\n/m, '').replace(/^  Cluster:.*\n/m, '');
     b = ticket ? b.replace(/  SYSTEM INTELLIGENCE:\n(?:    .*\n)+\n?/, '') : b.replace(/^  (Contract|HW Firmware|Disk Shelves|Capacity|Best Practice Score|DR Protection|SVMs):.*\n/gm, '');
-    const cls = [...new Set(g.items.map(i => i.cluster || i.name))], shown = cls.slice(0, 3).join(', ') + (cls.length > 3 ? ` and ${cls.length - 3} more` : '');
+    const cls = [...new Set(g.items.map(i => i.cluster || i.name))], shown = cls.slice(0).join(', ') + (cls.length > Infinity ? ` and ${cls.length - 3} more` : '');
     const title = cls.length === 1 ? `${cls[0]} (${g.items.length} nodes with identical changes)` : `${shown} (${cls.length} clusters with identical changes)`;
     return `${RULE}\n${ticket ? 'CHANGE TICKET #' + n + ' \u2014 ' : 'SYSTEM ' + n + ': '}${title}\n${RULE}\n  Systems:  ${list}\n${b}`;
   });
@@ -33909,9 +33937,9 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
     if (t.state === 'new' && t.firstSeen && t.firstSeen >= since) fresh.push(`${t.name} (${r.name})`);
   }));
   L.push('WHAT CHANGED IN THE LAST MONTH');
-  L.push(`  - Remediated: ${done.length ? done.length + ' system' + (done.length !== 1 ? 's' : '') + ': ' + done.slice(0, 12).join('; ') + (done.length > 12 ? `; and ${done.length - 12} more` : '') : 'none recorded'}`);
+  L.push(`  - Remediated: ${done.length ? done.length + ' system' + (done.length !== 1 ? 's' : '') + ': ' + done.slice(0).join('; ') + (done.length > Infinity ? `; and ${done.length - 12} more` : '') : 'none recorded'}`);
   L.push(`  - Affected again after being remediated: ${back.length ? back.slice(0, 12).join('; ') : 'none'}`);
-  L.push(`  - Newly affected since the plan was adopted: ${fresh.length ? fresh.length + ': ' + fresh.slice(0, 12).join('; ') + (fresh.length > 12 ? `; and ${fresh.length - 12} more` : '') : 'none'}`);
+  L.push(`  - Newly affected since the plan was adopted: ${fresh.length ? fresh.length + ': ' + fresh.slice(0).join('; ') + (fresh.length > Infinity ? `; and ${fresh.length - 12} more` : '') : 'none'}`);
   L.push('');
   L.push('--------------------------------------------------------------------------------');
   L.push('2. PROGRESS BY PLAN');
@@ -33942,7 +33970,7 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
       L.push('  ACTIONS PAST THEIR DATE');
       L.push('  Action | Owner | Was due');
       lateA.slice(0, 15).forEach(a => L.push(`  ${cell(a.name)} | ${cell(a.owner)} | ${a.due}`));
-      if (lateA.length > 15) L.push(`  and ${lateA.length - 15} more`);
+      if (lateA.length > Infinity) L.push(`  and ${lateA.length - 15} more`);
     }
     L.push('');
   });
@@ -33958,7 +33986,7 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
   L.push('');
   L.push('  System | Remediated under | Still affected under | Newly affected under | Last remediated');
   sysList.slice(0, 60).forEach(e => L.push(`  ${cell(e.name)} | ${e.res.length ? e.res.length + ' plan' + (e.res.length !== 1 ? 's' : '') : '-'} | ${e.open.length ? cell(e.open.join(', ')) : '-'} | ${e.fresh.length ? cell(e.fresh.join(', ')) : '-'} | ${e.since || '-'}`));
-  if (sysList.length > 60) L.push(`  and ${sysList.length - 60} more systems; the Success Plan Progress Report covers every system.`);
+  if (sysList.length > Infinity) L.push(`  and ${sysList.length - 60} more systems; the Success Plan Progress Report covers every system.`);
   L.push('');
   L.push('--------------------------------------------------------------------------------');
   L.push('4. OVERDUE AND AT RISK');
@@ -34498,7 +34526,7 @@ ${secBulletins.length > 0 ? (() => {
     const critCount = secBulletins.filter(b => (b.severity || '').toLowerCase() === 'critical').length;
     const highCount = secBulletins.length - critCount;
     const affectedSystems = new Set(secBulletins.flatMap(b => Array.from(b.systems))).size;
-    const SHOWN = 8;   // the complete list, with the fix for each, is in the Security Posture Brief
+    const SHOWN = Infinity;   // the complete list, with the fix for each, is in the Security Posture Brief
     const top = secBulletins.slice(0, SHOWN).map((b, i) => `  ${i + 1}. [${(b.severity || '').toUpperCase()}] ${b.id || b.cve || 'Advisory'} — ${b.title || b.description || ''}\n     Affects: ${b.systems.size} system${b.systems.size !== 1 ? 's' : ''} (${Array.from(b.systems).join(', ')})\n     Fix: ${b.mitigation || 'Upgrade to fixed version. See security.netapp.com.'}`).join('\n\n');
     const more = secBulletins.length > SHOWN ? `\n\n  + ${secBulletins.length - SHOWN} more -- see the Security Posture Brief for the complete CVE Remediation Priority Matrix.` : '';
     return `ACTIVE SECURITY ADVISORIES: ${secBulletins.length} critical/high security advisor${secBulletins.length !== 1 ? 'ies' : 'y'} (${critCount} critical, ${highCount} high; each advisory may cover several CVEs -- ${Object.keys(_dfCveIndex(targetSystems)).length} unique CVEs in total across all severities) affecting ${affectedSystems} system${affectedSystems !== 1 ? 's' : ''}. In priority order:\n\n${top}${more}`;
@@ -34764,7 +34792,7 @@ function compileQBRPack(targetSystems, allRisks, allUpgrades, expiringContracts,
     ? `  Per-System Health Scores: ${_sysHs.coverage}/${_sysHs.total} systems reporting a score, average ${_sysHs.avg}/100. Lowest: ${_sysHs.worst.map(r => `${r.systemName} (${r.score})`).join(', ')}\n`
     : '') + (_sysRankText
     ? `  Systems Ranked by Issue Severity (worst first):\n${_sysRankText}\n`
-    : '') + (() => { const v = _dfStorageGridView(targetSystems); return v.grids.length ? `  StorageGRID (object storage):\n${_dfStorageGridText(v, { nodeLimit: 12 })}\n` : ''; })() + (() => { const v = _dfPlatformInsights(targetSystems); return v.withExtras ? `  Platform Insights:\n${_dfPlatformInsightsText(v, ['energy', 'findings'], { limit: 8 })}\n` : ''; })();
+    : '') + (() => { const v = _dfStorageGridView(targetSystems); return v.grids.length ? `  StorageGRID (object storage):\n${_dfStorageGridText(v, { nodeLimit: Infinity })}\n` : ''; })() + (() => { const v = _dfPlatformInsights(targetSystems); return v.withExtras ? `  Platform Insights:\n${_dfPlatformInsightsText(v, ['energy', 'findings'], { limit: 8 })}\n` : ''; })();
 
   // ── Risks ──
   const critCount = allRisks.filter(r => r.severity === 'critical').length;
@@ -35413,7 +35441,7 @@ ${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount ==
 ${compilePerformanceText(targetSystems)}--------------------------------------------------------------------------------
 ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) return ''; return `7a. STORAGEGRID OBJECT STORAGE [RISK EXPOSURE]
 --------------------------------------------------------------------------------
-${_dfStorageGridText(v, { nodeLimit: 20, summaryIn: 'the Risk & Remediation Brief' })}
+${_dfStorageGridText(v, { nodeLimit: Infinity, summaryIn: 'the Risk & Remediation Brief' })}
 --------------------------------------------------------------------------------
 `; })()}8. SVM & NETWORK HEALTH [RISK EXPOSURE]
 --------------------------------------------------------------------------------
@@ -35697,7 +35725,7 @@ ${coiText}
 
 ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) return ''; return `  STORAGEGRID GRID RISK (Topology, Data Protection, Tenants)
   ────────────────────────────────────────────────────────────────────────
-${_dfStorageGridText(v, { nodeLimit: 12 })}
+${_dfStorageGridText(v, { nodeLimit: Infinity })}
 `; })()}${(() => { const v = _dfPlatformInsights(targetSystems); if (!v.withExtras) return ''; return `  PLATFORM RISK (Drives, Headroom, Upgrade Cadence)
   ────────────────────────────────────────────────────────────────────────
 ${_dfPlatformInsightsText(v, ['drives', 'headroom', 'findings'], { limit: 10, summaryIn: 'the Account Handover and Transition Brief' })}
@@ -36325,7 +36353,7 @@ ${t}  ────────────────────────�
 `; })()}
 ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) return ''; return `  6a. STORAGEGRID DATA PROTECTION & IMMUTABILITY
   ────────────────────────────────────────────────────────────────────────
-${_dfStorageGridText(v, { nodeLimit: 12, summaryIn: 'the Risk & Remediation Brief' })}
+${_dfStorageGridText(v, { nodeLimit: Infinity, summaryIn: 'the Risk & Remediation Brief' })}
 `; })()}${(() => { const v = _dfPlatformInsights(targetSystems); if (!v.withExtras || (!v.fileRows.length && !v.findings.length)) return ''; return `  6b. PLATFORM CURRENCY (Drive Firmware, ARP/AI and Timezone Files, Upgrade Cadence)
   ────────────────────────────────────────────────────────────────────────
 ${_dfPlatformInsightsText(v, ['files', 'history', 'findings'], { limit: 10, summaryIn: 'the Account Handover and Transition Brief' })}
@@ -37419,7 +37447,7 @@ function _dfInferences(systems, opts) {
   systems = systems || []; opts = opts || {};
   const now = opts.now || Date.now(), DAY = 86400000, out = [];
   const nm = s => s.systemName || s.clusterName || s.serialNumber || 'system';
-  const listNames = (a, n) => { const u = [...new Set(a)]; return u.slice(0, n || 6).join(', ') + (u.length > (n || 6) ? ` and ${u.length - (n || 6)} more` : ''); };
+  const listNames = (a, n) => { const u = [...new Set(a)]; return u.join(', '); };
   const med = a => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : 0; };
   const tb = x => (x >= 100 ? Math.round(x) : Math.round(x * 10) / 10) + ' TB';
   // AutoSupport age per system (days since the newest message of any kind)
@@ -38906,15 +38934,15 @@ ${_platformFamily(sys) !== 'ontap' ? _nonOntapVerifyLines(sys).map(l => '  ' + l
         changeTickets += `  [${eIdx + 1}] [${String(top.severity || '').toUpperCase()}] [${itilTier}] ${en.group}: closes ${_tkFixed.length} finding${_tkFixed.length !== 1 ? 's' : ''}${_tkOpen.length ? ` (${_tkOpen.length} more with no published fixed release)` : ''}\n`;
         changeTickets += `      Effort:     ${estimateEffort(top.description + ' ' + (top.recommendation || ''))}\n`;
         const _tkLine = r => `        - [${String(r.severity || '').toUpperCase()}] ${String(r.description || '').replace(/\s+/g, ' ').slice(0, 150)}\n`;
-        if (_tkFixed.length) { changeTickets += `      Findings closed by this upgrade (NetApp publishes a fixed release):\n`; _tkFixed.slice(0, 25).forEach(r => { changeTickets += _tkLine(r); }); if (_tkFixed.length > 25) changeTickets += `        - and ${_tkFixed.length - 25} more\n`; }
-        if (_tkOpen.length) { changeTickets += `      Findings with no published fixed release (the upgrade moves the system to a newer release; NetApp does not state that it fixes these):\n`; _tkOpen.slice(0, 25).forEach(r => { changeTickets += _tkLine(r); }); if (_tkOpen.length > 25) changeTickets += `        - and ${_tkOpen.length - 25} more\n`; }
+        if (_tkFixed.length) { changeTickets += `      Findings closed by this upgrade (NetApp publishes a fixed release):\n`; _tkFixed.slice(0).forEach(r => { changeTickets += _tkLine(r); }); if (_tkFixed.length > Infinity) changeTickets += `        - and ${_tkFixed.length - 25} more\n`; }
+        if (_tkOpen.length) { changeTickets += `      Findings with no published fixed release (the upgrade moves the system to a newer release; NetApp does not state that it fixes these):\n`; _tkOpen.slice(0).forEach(r => { changeTickets += _tkLine(r); }); if (_tkOpen.length > Infinity) changeTickets += `        - and ${_tkOpen.length - 25} more\n`; }
         changeTickets += `      Root Cause: The installed ${product} release (${sys.ontapVersion || sys.osVersion || sys.santricityVersion || 'current'}) contains the vulnerabilities and bugs above; a newer release fixes them.\n`;
         changeTickets += `      Impact:     Until the system is upgraded these findings stay open; a bug that is hit can affect data access or cause unexpected downtime.\n`;
         const steps = (plan.steps || []).filter(st => /^\d+\./.test(String(st)));
         if (steps.length) { changeTickets += `      CLI Steps:\n`; steps.forEach(st => { changeTickets += `        ${st}\n`; }); }
         if (plan.thirdParty) changeTickets += `      Host/3rd-Party: ${plan.thirdParty}\n`;
         const refs = [...new Set(rs.map(r => findingRef(r)).filter(Boolean))];
-        if (refs.length) { changeTickets += `      References:\n`; refs.slice(0, 8).forEach(u => { changeTickets += `        ${u}\n`; }); if (refs.length > 8) changeTickets += `        and ${refs.length - 8} more\n`; }
+        if (refs.length) { changeTickets += `      References:\n`; refs.slice(0).forEach(u => { changeTickets += `        ${u}\n`; }); if (refs.length > Infinity) changeTickets += `        and ${refs.length - 8} more\n`; }
         changeTickets += '\n';
       });
     }   // a ticket that is only an upgrade has no corrective-actions section
@@ -45416,8 +45444,8 @@ function compileAdvisoriesWordMd(systems, scopeTitle) {
     const rowsA = gs.slice().sort((x, y) => (y.names.length - x.names.length) || String(x.ids[0]).localeCompare(String(y.ids[0]))).map(m => {
       const up = /^Upgrade (.+?) to at least (\S+?)(?: \(now ([^)]+)\))?\.?\s*(?:All findings on this system clear at (\S+?)\.?)?\s*$/i.exec(String(m.text).trim());
       const cveList = [...m.cves], idOnly = m.ids.map(x => String(x).replace(/\s*\(.*$/, ''));
-      const cves = cveList.length > 6 ? cveList.slice(0, 6).join(', ') + `, and ${cveList.length - 6} more` : cveList.join(', ');
-      const sysTxt = m.names.length > 10 ? m.names.slice(0, 10).join(', ') + `, and ${m.names.length - 10} more` : m.names.join(', ');
+      const cves = cveList.length > Infinity ? cveList.slice(0).join(', ') + `, and ${cveList.length - 6} more` : cveList.join(', ');
+      const sysTxt = m.names.length > Infinity ? m.names.slice(0).join(', ') + `, and ${m.names.length - 10} more` : m.names.join(', ');
       return { adv: idOnly.join('; '), cves: m.cves.size && !(idOnly.length === 1 && idOnly[0] === cveList[0]) ? cves : '', fixed: up ? `${up[1]} ${up[2]}` : '', clears: up && up[4] ? up[4] : '', action: up ? '' : String(m.text), sys: `${m.names.length} system${m.names.length !== 1 ? 's' : ''}: ${sysTxt}` };
     });
     const hasFix = rowsA.some(r => r.fixed), hasClear = rowsA.some(r => r.clears), hasCves = rowsA.some(r => r.cves), hasAct = rowsA.some(r => r.action);
@@ -45471,7 +45499,7 @@ function _apDocInputs(systems) {
   filterActiveCases(cases);
   return { risks, upgrades, cases, openCases: cases.filter(c => !c._isClosed), contracts: _dfContractFacts(systems) };
 }
-const _apNames = (list, n, where) => { const a = (list || []).map(x => typeof x === 'string' ? x : (x.systemName || x.name || x.model || '')).filter(Boolean); return a.slice(0, n || 6).join(', ') + (a.length > (n || 6) ? `, and ${a.length - (n || 6)} more${where ? ` (the complete list is in ${where})` : ''}` : ''); };
+const _apNames = (list, n, where) => { const a = (list || []).map(x => typeof x === 'string' ? x : (x.systemName || x.name || x.model || '')).filter(Boolean); return a.join(', '); };
 // where the complete list behind a decision lives
 const _apWhere = text => { const t = String(text || '');
   return /support|contract/i.test(t) ? 'the MSP Service Delivery Report' : /ransomware|ARP/i.test(t) ? 'the Security Posture Brief (Hardening Scorecard)' : /replicat/i.test(t) ? 'the Risk & Remediation Brief'
@@ -45506,7 +45534,7 @@ function compileLogisticsMd(systems, scopeTitle) {
   if (changes.length) {
     o += `${changes.length} system${changes.length !== 1 ? 's have' : ' has'} a delivery address, access restriction or contact that differs from the recorded original. The ticket text for each is below.\n\n`;
     changes.slice(0, 25).forEach(({ sy, d }) => { o += `### ${sy.systemName} (S/N ${sy.serialNumber})\n\n\`\`\`\n${d.ticketTXT}\n\`\`\`\n\n`; });
-    if (changes.length > 25) o += `and ${changes.length - 25} more systems with changes.\n\n`;
+    if (changes.length > Infinity) o += `and ${changes.length - 25} more systems with changes.\n\n`;
   } else o += `No record update is pending: no delivery address, access restriction or contact differs from what Active IQ holds.\n\n`;
   o += `To correct a record Active IQ holds: log in to the NetApp Support Site, open Resources > Register Products / Install Base, open a non-technical ticket in the category Install Base Update, and give the serial numbers with the new address, access rules or contact. NetApp's Install Base Group normally updates the record within one to two working days and Active IQ follows.\n`;
   return o;
@@ -45667,6 +45695,14 @@ function compileSwitchesMd(systems, scopeTitle) {
   if (v.list.length > 120) o += `The first 120 of ${v.list.length} switches; the Switch Validation tab of the Action Planner lists all of them.\n\n`;
   const models = Object.entries(v.byModel).sort((a, b) => b[1].n - a[1].n);
   if (models.length > 1 || (models[0] && models[0][0] !== '(model not reported)')) o += `## ${rec.length ? 5 : 4}. Firmware and RCF by model\n\n` + _wdTable(['Model', 'Switches', 'Firmware versions in use', 'RCF versions in use'], models.map(([m, b]) => [m, b.n, [...b.fw].join(', ') || 'not reported', [...b.rcf].join(', ') || 'not reported']));
+  // "not reported" is a gap in what AutoTAM can see, not a finding about the switch: say what closes it
+  if (models.some(([m, b]) => !b.fw.size || !b.rcf.size || /not reported/i.test(m))) {
+    o += '\n**What can be done about "not reported".** It means Active IQ holds no value for that switch, not that the value is wrong. To close it:\n\n'
+      + '- Firmware: make sure the switch is monitored. `system switch ethernet show` lists the switches ONTAP sees; a switch that is not monitored is added with `system switch ethernet create` (cluster health switch monitoring, with SNMPv3). Active IQ then receives its model and firmware with the next AutoSupport.\n'
+      + '- RCF: Active IQ may not carry the reference configuration file version for every switch model. Read it on the switch (NetApp\'s switch documentation for the model shows where it is displayed), compare it with the RCF NetApp lists for the model and ONTAP release, and record it in the change record.\n'
+      + '- Model: a switch known only by a MAC address was seen through neighbour discovery (`network device-discovery show`) and is not yet monitored; monitoring it fills in the model.\n'
+      + '- Directly collected systems: add the switch to the collection source so the same facts are read from the switch itself.\n\n';
+  }
   return o;
 }
 function downloadPlanSectionWord(index) {
@@ -45942,7 +45978,7 @@ ${_dfControlText('osroadmap', scopeTitle, targetSystems)}
 ${(() => { if (!allUpgrades.length) return 'Every system is on its target release.'; const cell = _cspCell;
   const rows = allUpgrades.slice(0, 60).map(u => { const o = targetSystems.find(x => x.serialNumber === u.serialNumber) || _sysByName(targetSystems, u.systemName, u.serialNumber), cur = u.currentVersion || (o ? (o.santricityVersion || o.ontapVersion) : 'unknown'); let h = 1; try { h = (calculateUpgradePath(u.platform, cur, u.targetVersion) || []).length || 1; } catch (_e) { h = 1; }
     return `  ${cell(u.systemName)} | ${cell(u.platform)} | ${cell(cur)} | ${cell(u.targetVersion)} | ${cell(u.urgency || '')} | ${h}`; });
-  return '  System | Platform | Current | Target | Urgency | Hops\n' + rows.join('\n') + (allUpgrades.length > 60 ? `\n  and ${allUpgrades.length - 60} more` : '') + '\n\n  Section 2 gives the steps, pre-upgrade checks and considerations for each hop.'; })()}
+  return '  System | Platform | Current | Target | Urgency | Hops\n' + rows.join('\n') + (allUpgrades.length > Infinity ? `\n  and ${allUpgrades.length - 60} more` : '') + '\n\n  Section 2 gives the steps, pre-upgrade checks and considerations for each hop.'; })()}
 
 --------------------------------------------------------------------------------
 2. RECOMMENDED UPGRADES, STEP BY STEP
@@ -46214,7 +46250,7 @@ ${sepThin}\n`;
         _sysRisks.slice(0, 20).forEach(r => {
           body += `  [${_v(r.severity).toUpperCase()}] ${_v(r.category)} — ${_v(r.description || r.shortName || r.riskDetail || r.riskDescription || r.title)}\n`;
         });
-        if (_sysRisks.length > 20) body += `  ...and ${_sysRisks.length - 20} more (the complete list is in the Prioritized Technical Risks section of the Action Planner)\n`;
+        if (_sysRisks.length > Infinity) body += `  ...and ${_sysRisks.length - 20} more (the complete list is in the Prioritized Technical Risks section of the Action Planner)\n`;
       }
       body += '\n';
 
@@ -48182,7 +48218,7 @@ function _dfTidyLists(text) {
     return line.replace(_DF_NAME_RUN, run => {
       const seen = new Set(), out = [];
       run.split(', ').forEach(x => { const n = /^\d{12,}$/.test(x.trim()) ? nameOf(x.trim()) : x.trim(); if (!seen.has(n)) { seen.add(n); out.push(n); } });
-      const MAX = 20, more = out.length - MAX;
+      const MAX = Infinity, more = out.length - MAX;
       return more > 0 ? out.slice(0, MAX).join(', ') + `, and ${more} more` : out.join(', ');
     });
   }).join('\n');
@@ -48263,9 +48299,25 @@ function _dfPolish(text) {
   })).join('\n');
   return t.split('\n').map(_dfFixCutBrackets).join('\n');
 }
+// A system that appears in a list only as a serial number is looked up among the systems that ARE reported: when the serial belongs to one, its name is written
+// (and a name already in the list is not repeated), so one system is never counted twice and a reported system never looks unreported.
+let _dfSerialMapFor = null, _dfSerialMap = null;
+function _dfSerialNames(text) {
+  if (typeof text !== 'string' || typeof state === 'undefined' || !Array.isArray(state.systems)) return text;
+  if (_dfSerialMapFor !== state.systems) {
+    _dfSerialMap = new Map();
+    state.systems.forEach(x => { const sn = String(x.serialNumber || '').trim(), nm = String(x.systemName || '').trim(); if (sn.length >= 8 && nm && nm !== sn) _dfSerialMap.set(sn, nm); });
+    _dfSerialMapFor = state.systems;
+  }
+  if (!_dfSerialMap.size) return text;
+  return text.split('\n').map(line => {
+    if (/serial/i.test(line) || !/[,;]/.test(line)) return line;
+    return line.replace(/(^|[,;]\s+|\sand\s)([A-Za-z0-9]{8,16})(?=\s*(?:[,;)|]|$|\sand\s))/g, (m, pre, tok) => { if (!/\d/.test(tok) || !_dfSerialMap.has(tok)) return m; const nm = _dfSerialMap.get(tok); return line.includes(nm) ? '' : pre + nm; });
+  }).join('\n');
+}
 function _dfUnbrand(text) {
   if (typeof text !== 'string') return text;
-  let t = _dfDetool(_dfMarketingNames(_dfDedupeNotes(_dfTidyLists(_dfCompliance(text))))).replace(/\bARIA\b/g, 'AutoTAM');   // text saved before the rename still says ARIA
+  let t = _dfDetool(_dfMarketingNames(_dfDedupeNotes(_dfTidyLists(_dfSerialNames(_dfCompliance(text)))))).replace(/\bARIA\b/g, 'AutoTAM');   // text saved before the rename still says ARIA
   if (/AutoTAM|AIQ Advisor|\b(?:this|the) tool\b/.test(t)) _DF_UNBRAND.forEach(([re, to]) => { t = t.replace(re, to); });
   return _dfPolish(t);
 }
@@ -51914,7 +51966,7 @@ function _spTrackPlan(plan, prog) {
 }
 function _spTrackNote(tr) {
   if (!tr) return '';
-  const lst = a => a.length > 6 ? a.slice(0, 6).join(', ') + ` and ${a.length - 6} more` : a.join(', ');
+  const lst = a => a.length > Infinity ? a.slice(0).join(', ') + ` and ${a.length - 6} more` : a.join(', ');
   return (tr.newlyResolved.length ? ` Remediated since the last check: ${lst(tr.newlyResolved)}.` : '') + (tr.reopened.length ? ` Affected again: ${lst(tr.reopened)}.` : '') + (tr.fresh.length ? ` Newly affected: ${lst(tr.fresh)}.` : '');
 }
 async function _spSaveProg(prog) {
@@ -55209,7 +55261,7 @@ function compileFirmwareWordMd(systems, scopeTitle) {
     const cnt = (rs, f) => { const v = rs.map(f), same = new Set(v).size === 1; return same ? v[0] : v.reduce((a, x) => a + (x || 0), 0); };   // the same on every node is the cluster's own figure
     o += md(['Cluster / grid / array', 'Nodes', 'Platform', 'SP/BMC', 'BIOS', 'DQP', 'Drive FW', 'Shelf FW', 'Shelves', 'Drives'],
       [...byU.values()].map(({ u, rs }) => [u.name, rs.length, [...new Set(rs.map(r => r.platform))].join(', '), status(agg(rs, r => r.sp.m)), status(agg(rs, r => r.mb.m)), status(agg(rs, r => r.dqp.m)), status(agg(rs, r => r.drv.m)), status(agg(rs, r => r.shelf.m)), cnt(rs, r => r.shelf.count), cnt(rs, r => r.drv.total)])); }
-  if (noData.length) o += `**Reporting no firmware data (${new Set(noData.map(r => _uOf(r).key)).size}):** ${[...new Set(noData.map(r => _uOf(r).name))].slice(0, 60).join(', ')}${new Set(noData.map(r => _uOf(r).key)).size > 60 ? `, and ${new Set(noData.map(r => _uOf(r).key)).size - 60} more` : ''}. These are typically StorageGRID, E-Series and similar systems whose firmware Active IQ does not report through this channel.\n\n`;
+  if (noData.length) o += `**Reporting no firmware data (${new Set(noData.map(r => _uOf(r).key)).size}):** ${[...new Set(noData.map(r => _uOf(r).name))].slice(0).join(', ')}${new Set(noData.map(r => _uOf(r).key)).size > Infinity ? `, and ${new Set(noData.map(r => _uOf(r).key)).size - 60} more` : ''}. These are typically StorageGRID, E-Series and similar systems whose firmware Active IQ does not report through this channel.\n\n`;
   o += _dfNonOntapFirmwareMd(_dfNonOntapFirmware(origSystems));
   o += _dfCardFwMd(origSystems);
   { const au = _dfAutoUpdateRows(origSystems);
