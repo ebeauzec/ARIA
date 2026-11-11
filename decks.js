@@ -95,7 +95,7 @@ function _dkChangesSlide(spec, systems) {
       const tone = v => v === 'Better' ? 'good' : v === 'Worse' ? 'bad' : 'mute';
       const t = sc.tally[0];
       _dkSlideBase(spec, { type: 'changes', title: 'What changed in the last 30 days',
-        lead: 'The measures that matter, now against the same day last month.', tally: t, from: sc.wins[0].from, partial: sc.wins[0].partial && pick.length <= 5,   // a long table leaves no room for the callout: the note goes in the footnote instead
+        lead: 'The measures that matter, now against ' + (sc.wins[0].partial ? 'the oldest daily snapshot on record' : 'the same day last month') + ' (' + sc.wins[0].from + ').', tally: t, from: sc.wins[0].from, partial: sc.wins[0].partial && pick.length <= 5,   // a long table leaves no room for the callout: the note goes in the footnote instead
         footnote: 'Risks are counted per node, so a risk on both nodes of a pair counts twice: read the direction. Ransomware protection and contracts are counted per cluster, grid or array.' + (sc.wins[0].partial && pick.length > 5 ? ' Less than 30 days of history is recorded, so this compares a shorter span.' : ''),
         rows: pick.map(r => ({ label: r.label, now: r.now, then: r.cells[0].then, verdict: r.cells[0].verdict, tone: tone(r.cells[0].verdict) })),
         notes: `Compared with the daily Active IQ snapshot of ${sc.wins[0].from}. Walk the "worse" rows first, then credit what improved.` });
@@ -320,14 +320,14 @@ function deckBuild_ops(systems, scopeTitle) {
   _dkSlideBase(spec, { type: 'headline', title: 'Operations: what is due', verdict: parts.join('; ') + '.', verdictTone: pri || (capSoon[0] && capSoon[0].days <= 60) ? 'bad' : (ups.length || capSoon.length || refresh.length ? 'warn' : 'good'), tiles,
     notes: 'Open with what is due this month: upgrades, capacity and hardware. Ask which change windows are available.' });
 
-  _dkChangesSlide(spec, systems);
+  // the "what changed" slide is in the Executive Review and the Management Summary only: repeating it in every deck made five identical slides
 
   if (ups.length) {
     const ver = c => String([...c.vers][0] || '');
     const tgt = c => /^latest 9\.15\.1/i.test(c.target) ? 'Latest 9.15.1 patch' : (c.target || 'Latest on its line');
     _dkSlideBase(spec, { type: 'grid', title: 'ONTAP upgrade plan', lead: 'Clusters first that carry the most serious findings or run software past support.',
-      head: ['Cluster', 'Running', 'Target', 'Why'], widths: [2.7, 1.5, 2.0, 4.0],
-      rows: ups.slice(0, 6).map(u => ({ cells: [_dkClip(u.c.name, 26), ver(u.c), _dkClip(tgt(u.c), 22), _dkClip(u.c.reasons.length ? u.c.reasons.join(', ') : 'Not on the recommended release', 56)], chip: { text: u.pri ? 'Priority' : 'Planned', tone: u.pri ? 'bad' : 'info' } })),
+      head: ['Cluster', 'Running', 'Target', 'Why and scope'], widths: [2.5, 1.3, 1.9, 4.5],
+      rows: ups.slice(0, 6).map((u, i) => ({ cells: [(i + 1) + '. ' + _dkClip(u.c.name, 24), ver(u.c), _dkClip(tgt(u.c), 22), _dkClip([].concat(u.c.reasons.length ? u.c.reasons : ['Behind the recommended release'], [_dkN(u.c.nodes.length, 'node') + (u.c.mc ? ', MetroCluster: upgrade one site at a time' : '')]).join('; '), 78)], chip: { text: u.pri ? 'Priority' : 'Planned', tone: u.pri ? 'bad' : 'info' } })),
       more: Math.max(0, ups.length - 6),
       notes: 'Upgrades stay on the release line the cluster runs wherever possible. Confirm the order, the change window and the pre-checks for each cluster. The upgrade tickets carry the steps.' });
   }
@@ -399,7 +399,7 @@ function deckBuild_security(systems, scopeTitle) {
   _dkSlideBase(spec, { type: 'headline', title: 'Security posture this month', verdict: parts.join('; ') + '.', verdictTone: (kevN || cnt.n.critical) ? 'bad' : (cost.cves || gaps.length ? 'warn' : 'good'), tiles: tiles.slice(0, 5),
     notes: 'Lead with exploited vulnerabilities, then the hardening gaps. Advisories are matched to the installed release of each system.' });
 
-  _dkChangesSlide(spec, systems);
+  // the "what changed" slide is in the Executive Review and the Management Summary only: repeating it in every deck made five identical slides
 
   if (kevN) {
     const now = Date.now();
@@ -439,7 +439,7 @@ function deckBuild_security(systems, scopeTitle) {
     const shown = order.slice(0, 6);
     _dkSlideBase(spec, { type: 'grid', title: 'Hardening scorecard', lead: `${gaps.length} of ${hard.rows.length} controls have a gap on at least one of the ${_dkN(hard.evaluated, 'ONTAP system')}.`,
       head: ['Area', 'Control'], widths: [2.5, 6.9],
-      rows: shown.map(r => ({ cells: [_dkClip(r.area, 24), _dkClip(r.control, 68)], chip: r.gap.length ? { text: `Gap on ${r.gap.length} of ${r.evaluated}`, tone: 'bad' } : (r.hasConfirm && r.enabled.length ? { text: 'No gap', tone: 'good' } : { text: 'None raised', tone: 'mute' }) })),
+      rows: shown.map(r => ({ cells: [_dkClip(r.area, 24), _dkClip(r.control, 78)], chip: r.gap.length ? { text: `Gap on ${r.gap.length} of ${r.evaluated}`, tone: 'bad' } : (r.hasConfirm && r.enabled.length ? { text: 'No gap', tone: 'good' } : { text: 'None raised', tone: 'mute' }) })),
       more: Math.max(0, order.length - 6),
       notes: 'Each control is tied to the Active IQ check that evidences the gap. The Security Posture Brief lists the systems for each.' });
   }
@@ -495,7 +495,7 @@ function deckBuild_capacity(systems, scopeTitle) {
   _dkSlideBase(spec, { type: 'headline', title: 'Capacity and efficiency this month', verdict: parts.join('; ') + '.', verdictTone: (soon[0] && soon[0].days <= 60) || cap.utilPct >= 85 ? 'bad' : (soon.length || cap.utilPct >= 70 ? 'warn' : 'good'), tiles: tiles.slice(0, 5),
     notes: 'Open with the runway: how long the capacity lasts at the current growth rate. Then efficiency: what the platform is saving.' });
 
-  _dkChangesSlide(spec, systems);
+  // the "what changed" slide is in the Executive Review and the Management Summary only: repeating it in every deck made five identical slides
 
   const byUse = rows.filter(r => r.used != null).sort((a, b) => b.used - a.used);
   if (byUse.length) {
@@ -1044,7 +1044,9 @@ async function deckBlob(spec) {
 const DECK_KINDS = { exec: { build: deckBuild_exec, label: 'Executive Review' }, ops: { build: deckBuild_ops, label: 'Operations and Lifecycle Review' }, security: { build: deckBuild_security, label: 'Security and Compliance Review' }, summary: { build: deckBuild_summary, label: 'Management Summary' }, capacity: { build: deckBuild_capacity, label: 'Capacity and Efficiency Review' }, progress: { build: deckBuild_progress, label: 'Success Plan Progress' } };
 function _deckScope() {   // the scope the Deliverables page is on, as downloadDeliverable() reads it
   let systems = [], title = 'All_Systems';
-  if (state.activeFilterType === 'ALL') { systems = getFilteredSystems(); if ((state.activeSearchQuery || '').trim()) title = 'Filtered_Portfolio'; }
+  const _pc = typeof _plannerCustomerScope === 'function' ? _plannerCustomerScope() : null;
+  if (_pc) { systems = state.systems.filter(s => s.customerName === _pc); title = 'Customer_' + _pc; }
+  else if (state.activeFilterType === 'ALL') { systems = getFilteredSystems(); if ((state.activeSearchQuery || '').trim()) title = 'Filtered_Portfolio'; }
   else if (state.activeFilterType === 'CUSTOMER') { systems = state.systems.filter(s => s.customerName === state.activeFilterValue); title = 'Customer_' + state.activeFilterValue; }
   else if (state.activeFilterType === 'GROUP') { const g = state.groups.find(x => x.id === state.activeFilterValue); if (g) { systems = state.systems.filter(s => g.systemSerials.includes(s.serialNumber)); title = 'Group_' + g.name; } }
   else if (state.activeFilterType === 'WATCHLIST') { const w = state.watchlists.find(x => x.id === state.activeFilterValue); if (w) { systems = state.systems.filter(s => w.systemSerials.includes(s.serialNumber)); title = 'Watchlist_' + w.name; } }

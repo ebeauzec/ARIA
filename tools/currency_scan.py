@@ -276,6 +276,8 @@ def scan(fix=False, today=None, offline=False):
         for grp in (derived.get('currentPlatforms') or {}).values():
             names += [str(x) for x in grp]
         nameset = {''.join(toks(n)) for n in names}
+        for k in ((eoa.get('dates') or {}) if isinstance(eoa.get('dates'), dict) else {}):   # end-of-availability entries are by family (FAS2600 covers FAS2620 and FAS2650)
+            nameset.add(''.join(toks(k)))
         db = os.path.join(ROOT, 'aiq_cache.db')
         if os.path.exists(db):
             con = sqlite3.connect(db)
@@ -286,7 +288,8 @@ def scan(fix=False, today=None, offline=False):
                     continue
                 key = ''.join(toks(raw))
                 tk = set(toks(raw)) - {'aff', 'asa', 'fas', 'netapp'}
-                ok = any(key == nm or key.endswith(nm) or nm.endswith(key) for nm in nameset if nm) or any(tk and tk <= sl for sl in slugs)                     or any(key in ''.join(sorted(sl)) for sl in slugs if False)
+                fam = key[:-2] + '00' if re.fullmatch(r'[a-z]+\d{4}', key) else key
+                ok = key in nameset or fam in nameset or any(key == nm or key.endswith(nm) or nm.endswith(key) for nm in nameset if nm) or any(tk and tk <= sl for sl in slugs)                     or any(key in ''.join(sorted(sl)) for sl in slugs if False)
                 if not ok:
                     unknown[raw] = unknown.get(raw, 0) + n
             for raw, n in sorted(unknown.items(), key=lambda x: -x[1])[:12]:

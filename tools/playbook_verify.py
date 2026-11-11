@@ -57,6 +57,7 @@ def commands_in(text):
     """[(command words, [-parameters])] found in one step. Prose such as 'volume group' is filtered out later by the page lookup (not-found, never a failure)."""
     out = []
     t = _STEPNUM.sub('', str(text))
+    t = re.sub(r'(-command\s+)"[^"]*"', r'X', t)   # what is inside a nodeshell -command "..." belongs to the nodeshell, not to this command
     # commands sit after a label ("Check:", "Enable:") or a separator; make the start of the text count as a separator too
     for m in _CMD.finditer(' ; ' + t):
         words = m.group(1).split()

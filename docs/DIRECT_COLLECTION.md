@@ -134,7 +134,7 @@ Add a system with the type "Detect automatically" and enter only its address (an
 
 **Dark site mode** (Settings > Direct collection, top card; `tools/dark_site.py`, setting kept in `dark_site.json` in the data folder). While on, no connection leaves the local network: the guard sits on the socket, so the Active IQ harvest, token refresh, the reference updater, Pure1 and the vulnerability feed are all refused, whatever asked. Loopback, private and link-local addresses stay open; a system on a public address must be listed in the card. DNS look-ups are not blocked (only connections are).
 
-**Direct-only mode** (`direct_adapter.js`). When Active IQ has no system of its own (never connected, or dark site mode), each system read directly becomes the same kind of record Active IQ systems are (one per ONTAP node, one per E-Series array, StorageGRID grid or Pure Storage array), so the Overview, every tab, the documents and the decks run on direct data. The records are marked `_direct` and `_source: 'direct'` (the Active IQ code then makes up no placeholder values), carry the findings as risks, are never saved with the Active IQ cache and are rebuilt whenever the direct reads change. With any Active IQ system present (and dark site mode off) nothing is added, so the existing behaviour is unchanged. Not available from a direct read, and left empty ("N/A") rather than estimated: support contract of a NetApp system, peer comparison and Active IQ's own risk catalogue and scores. The advisories and end-of-life checks come from the shipped libraries. Not yet done: a mixed estate (Active IQ for some customers and direct reads for others).
+**Direct-only mode** (`direct_adapter.js`). When Active IQ has no system of its own (never connected, or dark site mode), each system read directly becomes the same kind of record Active IQ systems are (one per ONTAP node, one per E-Series array, StorageGRID grid or Pure Storage array), so the Overview, every tab, the documents and the decks run on direct data. The records are marked `_direct` and `_source: 'direct'` (the Active IQ code then makes up no placeholder values), carry the findings as risks, are never saved with the Active IQ cache and are rebuilt whenever the direct reads change. With Active IQ systems present (dark site mode off), only direct systems that Active IQ does not list (by serial number, or customer and cluster name) are added beside them; Active IQ's own records are never replaced. Not available from a direct read, and left empty ("N/A") rather than estimated: support contract of a NetApp system, peer comparison and Active IQ's own risk catalogue and scores. The advisories and end-of-life checks come from the shipped libraries. Not yet done: a mixed estate (Active IQ for some customers and direct reads for others).
 
 ## Scale
 
@@ -143,7 +143,7 @@ up the others, a result is saved per system whatever happened, and a daily summa
 
 ## Safety
 
-Every call is a GET (the only POST is StorageGRID's sign-in). The web API is for administrators only; viewers are refused. No route returns a secret.
+Every data call is a GET; the only POSTs are the sign-ins (StorageGRID authorize, Pure login, Pure1 token exchange). The web API is for administrators only; viewers are refused. No route returns a secret.
 The collection code is in separate modules that nothing else loads until a system is added; with no system configured the rest of AutoTAM is exactly as it was.
 
 ## Files

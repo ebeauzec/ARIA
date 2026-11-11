@@ -61,7 +61,7 @@ MARK = "compliance-ok"
 EXEMPT_PATH = re.compile(r"(^|/)(tools/guard_compliance\.py|tests/test_guard_compliance\.py)(@[0-9a-f]{7})?$")
 # hosts a procedure may cite: pages anyone can open
 PUBLIC_HOSTS = ("docs.netapp.com", "kb.netapp.com", "security.netapp.com", "www.netapp.com", "netapp.com", "library.netapp.com", "hwu.netapp.com", "imt.netapp.com")
-GATED_URL = re.compile(r"(?:Support_" r"Bulletins|Customer_" r"Bulletins|mysupport\.netapp\.com|/login|/signin|/sign-in|/auth/)", re.I)
+GATED_URL = re.compile(r"(?:Support_" r"Bulletins|Customer_" r"Bulletins|mysupport\.netapp\.com|/login|/signin(?!g)|/sign-in|/auth/)", re.I)
 
 
 def scan_line(line):

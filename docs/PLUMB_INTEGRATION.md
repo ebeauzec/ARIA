@@ -1,6 +1,6 @@
 # Plumb (StoragePerf) integration: where it stands and what comes next
 
-Design note. The integration already exists and runs (see "What is built"); this note says how far it goes today, what the data could add to the reports, and in what order to build it. Nothing here is built yet beyond the first section.
+Design note. The integration already exists and runs (see "What is built"); this note says how far it goes today, what the data could add to the reports, and in what order to build it. Phase 1 items 1, 2 and 4 are built (see its status line); Phases 2 to 4 are not.
 
 ## Principle: two databases, one contract
 

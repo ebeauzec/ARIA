@@ -1,7 +1,7 @@
 # Library harvest routine
 
 A weekly routine that brings what the NetApp Reference Library (and a few direct searches) learned into AutoTAM. AutoTAM itself never uses AI: this routine
-is a maintenance job, run by the AI assistant on the development machine, whose only output is ordinary, reviewable changes to AutoTAM's data files, rules
+is a maintenance job, run by the maintainer on the development machine, whose only output is ordinary, reviewable changes to AutoTAM's data files, rules
 files and code. What ships contains no AI.
 
 Run it from the repository root. Follow the private handoff notes for the release workflow; its rules
@@ -21,9 +21,9 @@ Sync > Reference updater has "Sweep now"; `python tools/library_updater.py [--bu
 | 1. Read the library's new CHANGELOG entries | Ids and releases in each unseen entry are checked the same way; an entry that says "no material changes" and names nothing AutoTAM lacks is recorded as harvested by itself. |
 | Say what is out of date | Settings shows each curated reference table (`data/reference_library.js`) as kept up to date by a scanner, partly by a scanner, or by hand; for the by-hand ones it lists the official pages that changed since the file was compiled. A copy of every page read is kept in `data/library_refreshed/` and is searchable next to the library. |
 
-**Automatic upkeep (`tools/upkeep.py`, built in).** Once a week (the server looks every 6 hours and runs it when due, so a machine that was off catches up; `upkeepEnabled` and `upkeepIntervalHours` in `aiq_config.json`; "Run now" in Settings > Data & Sync > Automatic upkeep) AutoTAM does what `python tools/dev/maintenance.py sweep` and the link check did by hand: a full sweep of every reference source, approval of the procedure drafts that pass every automatic check, verification of every command and menu path of the procedures against NetApp's documentation, and the check of the verified links (`tools/public_portal_links.json`, `tools/published_links.py`). The result is in `data/upkeep_status.json`; a link that is no longer published becomes a review item that names where it is still used. What it does not do, because it needs a person or the AI assistant: write procedures, read library entries, release.
+**Automatic upkeep (`tools/upkeep.py`, built in).** Once a week (the server looks every 6 hours and runs it when due, so a machine that was off catches up; `upkeepEnabled` and `upkeepIntervalHours` in `aiq_config.json`; "Run now" in Settings > Data & Sync > Automatic upkeep) AutoTAM does what `python tools/dev/maintenance.py sweep` and the link check did by hand: a full sweep of every reference source, approval of the procedure drafts that pass every automatic check, verification of every command and menu path of the procedures against NetApp's documentation, and the check of the verified links (`tools/public_portal_links.json`, `tools/published_links.py`). The result is in `data/upkeep_status.json`; a link that is no longer published becomes a review item that names where it is still used. What it does not do, because it needs a person: write procedures, read library entries, release.
 
-What stays for a person (or for this routine, run by the AI assistant): the **review queue** (`data/library_update_queue.json`, shown in Settings, or
+What stays for a person (or for this routine, run by the maintainer): the **review queue** (`data/library_update_queue.json`, shown in Settings, or
 `python -c "import sys;sys.path.insert(0,'tools');import library_updater as u,json;print(json.dumps(u.status('.')['queue'],indent=1))"`). Items are a release AutoTAM
 does not hold, ids AutoTAM has no rule for (with a rules stub), a key page whose text changed, a source that stopped answering, or a library entry that names something AutoTAM lacks.
 Sections 2 and 4 below still apply to those items: the updater never writes a compatibility range, a prose best-practice fact or a new kind of check.

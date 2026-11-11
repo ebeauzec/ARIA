@@ -165,7 +165,9 @@
         ontapVersion: id.os_version || '', sgVersion: id.os_version || '' })];
     }
     // Pure Storage FlashArray and FlashBlade
+    const sc = (f.extra || {}).support_contract;   // Pure1 support contract of the array (end date and days left), when the read returned one
     return [Object.assign({}, common, { serialNumber: id.id || m.name, systemName: m.name, clusterName: m.name, platformType: product.toUpperCase(), model: id.model || '', platform: id.model || product,
+      contractEndDate: sc && sc.ends ? sc.ends : undefined, contractActive: sc && sc.days_left != null ? sc.days_left >= 0 : undefined,
       ontapVersion: id.os_version || '', osVersion: id.os_version || '', efficiencyRatio: (f.capacity || {}).data_reduction > 0 ? Math.round((f.capacity || {}).data_reduction * 100) / 100 : undefined,
       capacityUsedKB: kb(used), capacityAllocatedKB: kb(cap), directDetails: { support: (f.extra || {}).support || null, notify: (f.extra || {}).notify || null, keyManagement: (f.extra || {}).key_management || null, adminSettings: (f.extra || {}).admin_settings || null }, directPorts: (f.analysis && f.analysis.hw_ports) || undefined })];
   }

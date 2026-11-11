@@ -1,7 +1,7 @@
 # CONTEXT.md — Active IQ Reporting Tool (AutoTAM)
 
 > **Reconstructed**: 2026-07-28 from full codebase analysis + previous conversation artifacts.
-> **Current Version**: 5.6.340 (per `version.json`, dated 2026-10-16). Addenda run through v5.6.340; the last one is "Cluster-level reporting ... Success Plans" at the end of this file.
+> **Current Version**: see `version.json`; this file's addenda run to about 5.6.490, later releases are in `CHANGELOG.md`. Addenda run through v5.6.340; the last one is "Cluster-level reporting ... Success Plans" at the end of this file.
 > **Note**: Sections 1-4 were refreshed 2026-10-16 (file inventory, views, data sources). Sections 5-12 still describe the app as of v4.0.7
 > (2026-08-04) and predate the dated addenda below plus everything through v5.6.340 -- treat them
 > as a historical snapshot, not current state (items known to be out of date are struck through). For what's actually shipped since, read the addenda
@@ -16,7 +16,7 @@
 It is designed for **NetApp SEs, TAMs, SAMs, CSMs, and partners** who need to generate customer-facing reports (QBRs, security posture reviews, capacity plans, account handovers) without manual data gathering from the AIQ portal.
 
 ### Key Value Proposition
-Active IQ's web portal is single-system-focused. AutoTAM provides **fleet-wide cross-customer views**: aggregated risk registers, fleet firmware audits, hop-by-hop upgrade path calculators, per-system CVE cross-referencing, capacity runway projections, and downloadable deliverables (CSP, QBR Pack, MSP Report, Handover Brief, CLI Runbook).
+Active IQ's web portal is single-system-focused. AutoTAM provides **fleet-wide cross-customer views**: aggregated risk registers, fleet firmware audits, hop-by-hop upgrade path calculators, per-system CVE cross-referencing, capacity runway projections, and downloadable deliverables (Management Summary, Success Plan, MSP Report, Handover Brief, CLI Runbook, monthly call decks).
 
 For how AutoTAM actually compares to NetApp's own Digital Advisor product -- verified overlap, genuine structural
 edges, one previously-claimed edge that turned out to be false, and prioritized next work -- see the
@@ -83,7 +83,7 @@ edges, one previously-claimed edge that turned out to be false, and prioritized 
 
 9. **Platform-aware telemetry: StorageGRID, E-Series, ONTAP** (v5.6.203-5.6.205) — Harvested in `server.py` by small merge queries kept separate from the main system queries (Active IQ's field-count limit): `ESERIES_CAP_FIELDS` (StorageGRID topology/tenants/buckets/ILM, per-site capacity, power/heat, drive inventory + firmware, hardware limits, ONTAP upgrade history, E-Series NVSRAM, ARP/AI and timezone files) and `ONTAP_EXTRA2_FIELDS` (adapter/FC inventory, Cloud Insights hosts, talking points). Output fields `storagegridTopology` and `platformExtras`, carried through `enrichSystemTelemetry`. Analysis lives in `app.js`: `_dfStorageGridView` (grids + findings) and `_dfPlatformInsights` (power, drives, headroom, history, adapters). Surfaced in the Technical Audit StorageGRID card, Action Planner tabs 26 (StorageGRID) and 27 (Platform Insights), and the deliverables (TAM Success Plan, QBR, Exec Risk Assessment, Handover, MSP, Risk & Remediation, Security, Sustainability, Customer Report, Value, plus findings in the proposals and tracker import).
 11. **StorageGRID in the risk engine** (v5.6.206-5.6.211) — Extras queries (`ESERIES_CAP_FIELDS`, `ONTAP_EXTRA2_FIELDS`) run through `_fetch_rows_all_scopes()` so restricted accounts (watchlist-scoped, no `unfiltered_system_access`) are harvested too; the systems query passes `includeStorageGridNodes: true`. The client merges duplicate systems from several accounts (fills empty fields) and resolves every StorageGRID system, node or admin, to its grid. Node counts come from the grid (`nodeTotal`: installed count, topology roster, fleet members), broken out by role and form factor (`_dfSgForm`: VMware = virtual, STORAGE_GRID_APPLIANCE / SG-series = physical, BARE_METAL). `_dfStorageGridView` raises findings (single-site, ILM, versioning/object lock, nodes not reporting to Active IQ, stale AutoSupport, single admin/gateway node, hardware end of support, capacity, support term); `_SG_RECS` supplies a recommendation and steps for each, and `applyStorageGridRisks()` injects them into each grid's admin-node `risks` so they appear in Technical Risks, counts, deliverables and the tracker like any Active IQ risk. Per-node health (open risks, last AutoSupport) comes from the matched fleet system. ILM rules are shown "as reported by Active IQ": the API has no active-policy flag.
-   - Browser cache schema is `aiq_systems_schema_v16`; `APP_VERSION` (app.js ~line 30) must match `version.json` and the top `APP_CHANGELOG` entry.
+   - Browser cache schema is `aiq_systems_schema_v16`; `APP_VERSION` (app.js ~line 48) must match `version.json` and the top `APP_CHANGELOG` entry.
 10. **Success Plans with real progress** (v5.6.205) — the harvest query and create/update mutations were previously invalid (`objectives` without sub-fields, non-existent `tamNotes`; the real field is `notes`). Plans now carry objectives -> milestones -> actions, and `_cspProgress` computes milestone/action completion for the Success Plans tab and deliverables.
    - Confirmed Active IQ API limits (do not re-investigate): no E-Series/StorageGRID port or WWPN fields, no parts-logistics hub status (only RMA parts), no per-relationship SnapMirror detail, no Mediator/AUSO state, ILM time periods are days.
 
@@ -129,7 +129,7 @@ edges, one previously-claimed edge that turned out to be false, and prioritized 
 | `data/imt_interop.json` | Interoperability matrix database covering 20+ vendors (was ~11) |
 | `data/version_catalog.json` | Scraped version catalog data for OS/software updates |
 | `data/eoa_database.json` | End-of-Availability (EOA) & End-of-Support (EOS) hardware/software lifecycle database |
-| `aiq_cache.db` | SQLite cache database (~22MB, stores all harvested data) |
+| `aiq_cache.db` | SQLite cache database (stores all harvested data; size grows with fleet and history) |
 
 ### Build & Distribution
 
@@ -148,7 +148,7 @@ edges, one previously-claimed edge that turned out to be false, and prioritized 
 
 | File | Purpose |
 |------|---------|
-| `README.md` | Comprehensive user & developer manual (1,200 lines) |
+| `README.md` | Comprehensive user & developer manual (about 1,260 lines) |
 | `PLATFORM_COVERAGE.md` | What AutoTAM shows per platform family and what Active IQ does not provide |
 | `docs/DEPLOY.md` | Containers, Kubernetes, sign-in and roles |
 | `docs/DATA_SOURCES.md` | Where every piece of data comes from |
@@ -167,7 +167,7 @@ Also includes: `brace_report.txt` (JS syntax audit), `fix_guidelines.ps1` (one-o
 
 ---
 
-## 4. Dashboard Views (8 Primary Navigation Areas — `index_src.html`'s sidebar, `data-tab` values shown)
+## 4. Dashboard Views (8 Primary Navigation Areas, plus Systems Direct once a direct source exists — `index_src.html`'s sidebar, `data-tab` values shown)
 
 ### View 1: Overview (`overview`)
 - 4 KPI cards (Total Systems, Critical Risks, Active Warnings, Expiring Contracts)
@@ -198,7 +198,7 @@ Also includes: `brace_report.txt` (JS syntax audit), `fix_guidelines.ps1` (one-o
 - Storage Efficiency Savings metrics
 - SnapMirror data protection coverage (count-only; Active IQ does not expose destination/lag)
 - Capacity & Performance Forecasting with runway projections
-- Feature adoption scorecard (25-point categorized TAM/MSP checklist, 2-column: Operations & Security, Data Protection & Lifecycle) — FabricPool is not part of this score
+- Feature adoption scorecard (ARP, SnapMirror, HA, AutoSupport; NAS-volume checks where reported) — FabricPool is not part of this score
 - Historical trend vs. last week/month/quarter
 
 ### View 5: Action Planner (`plan`)
@@ -450,7 +450,7 @@ The previous agent conversation (ID: `73665ae2-...`) produced these planning/rev
 Key metric calculations are implemented in `app.js` at the following locations:
 
 - **`computeSupportCaseHealth(sys)`** — Line ~11992. Computes a 0–10 support case health score from real case data (severity penalties, volume penalties, aging penalties, escalation penalties, resolution velocity bonuses). Replaces the legacy fake CSAT sentimentScore.
-- **`computeAccountHealthScore(targetSystems)`** — Line ~12100. Computes the 0-100 Account Health Score using a weighted formula of 8 components (ASUP 15%, ARP 12%, OS FW 12%, HW FW 8%, Contracts 13%, Risks 20%, Data Reduction 10%, Case Health 10%).
+- **`computeAccountHealthScore(targetSystems)`** — app.js ~24629. Computes the 0-100 Account Health Score using a weighted formula of 8 components (ASUP 15%, ARP 12%, OS FW 12%, HW FW 8%, Contracts 13%, Risks 20%, Data Reduction 10%, Case Health 10%).
 - **`computeMTTR(allSupportCases)`** — Line 11060. Calculates the Mean Time to Resolve in days for all closed cases.
 - **`computeFeatureAdoptionScore(sys)`** — Line 11088. Evaluates a 25-point best-practice checklist to return an adoption score (0-25) and percentage. Checks are categorized into Operations & Security (15) and Data Protection & Lifecycle (10).
 - **`computeCostOfInaction(targetSystems)`** — Line 11118. Computes the weighted Cost of Inaction urgency score based on risks, CVEs, capacity runway, and lifecycle status.
@@ -510,7 +510,7 @@ Key metric calculations are implemented in `app.js` at the following locations:
 - Asked explicitly to check for other virtualized platform types beyond ONTAP Select. Enumerated all 7 distinct `platformType` values in a real fleet: ASTRA (1 system), Cloud Volumes ONTAP (12), E-SERIES (214), HCI (15), ONTAP (888, all 33 models confirmed real physical chassis names), ONTAP-SELECT (644, fixed in v5.6.143), STORAGEGRID (514). Two needed investigation: ASTRA (has a real `ontapVersion` reported despite the unusual model name, suggesting ONTAP-based) and HCI (real rack hardware model names like H410S-2/H410C, suspected NOT virtualized).
 - **ASTRA confirmed virtualized and fixed**: it's NetApp Astra Data Store, Kubernetes-native ONTAP -- no physical chassis, same "no rear panel exists" case as ONTAP Select, and it hit the identical blank "not built in" panel for the identical reason (`isCloud` didn't match `platformType === "ASTRA"`). `isCloud` now also matches `ASTRA`; the Virtual Appliance card gets Astra-specific copy ("Astra Data Store (Kubernetes-Native)" / "vNICs provisioned by the Kubernetes cluster network (CNI)") rather than reusing the VM-hypervisor or cloud-provider wording written for the other two cases. Verified live against the one real Astra system in the fleet (rendered correctly after the fix; an earlier live-verification attempt appeared to show an E-Series panel instead, which turned out to be a navigation artifact -- that customer scope has ~19 other nodes and the node-tabs UI defaulted to a different one, not a rendering bug in the Astra fix itself).
 - **HCI confirmed real hardware, correctly out of scope**: `platformType: "HCI"`, models H410S-2 (storage node)/H410C (compute node) are genuine physical rack-mounted chassis, not virtualized -- explicitly NOT given the Virtual Appliance treatment. It still has no rear-panel chassis layout built (so it also shows the blank "not built in" panel today), but that's a *different* bug class -- missing physical layout for real hardware, the same kind of gap FAS50/AFX2K had in earlier sessions -- not something this fix addresses. Flagged here as a known gap, not yet fixed.
-- Also worth noting for future work: `_platformFamily()` (`app.js` ~line 17691) only returns `'storagegrid'` / `'eseries'` / `'ontap'` -- both ASTRA and HCI fall into the `'ontap'` catch-all for any code path keyed off that function (upgrade-path logic, CLI generation, etc.), not just the rear-panel renderer. Not investigated or changed this pass.
+- Also worth noting for future work: `_platformFamily()` (`app.js` ~line 24841) only returns `'storagegrid'` / `'eseries'` / `'ontap'` -- both ASTRA and HCI fall into the `'ontap'` catch-all for any code path keyed off that function (upgrade-path logic, CLI generation, etc.), not just the rear-panel renderer. Not investigated or changed this pass.
 
 
 ## E-Series systems silently misclassified as ONTAP (v5.6.145)
@@ -1003,7 +1003,7 @@ Read `CHANGELOG.md` for each release; this is the map of what changed in how the
 
 **Playbooks as data (5.6.353).** `tools/playbooks.py` loads `tools/playbooks.json` + `data/playbooks_local.json` (approved entries only), `app.js` `_dataPlaybook` applies them before the procedures written in code (`_ensureDataPlaybooks` fetches `/api/library/playbooks` before the first harvest is enriched), `reportPlaybookGaps` posts what had no procedure to `/api/library/playbooks/gaps`, `loadPlaybookCoverage` draws the Settings card. Six code procedures were moved; the rest remain in `_remedPlaybook`. Shipped data lives in `tools/` because `data/*` is git-ignored.
 
-**Remediation playbooks (5.6.350).** `_remedPlaybook(risk, sys)` (app.js, before `generateDynamicRemediationPlan`) holds procedures with exact ONTAP commands for the findings that occur most often (about 35 finding types; E-Series and StorageGRID are not covered and return null). `_rvCtx` takes the cluster, node and release from the system and the SVM / export policy from the finding's `riskDetail`; anything it cannot know stays a `<placeholder>`; `_rvAtLeast` gates commands by release. `enrichSystemTelemetry` applies the playbook to each risk (`risk.hasPlaybook`, plan steps = procedure, then Active IQ's own guidance links), so the remediation modal, tracker and every consumer of `remediationPlan` see it. `_dfAppendProcedures` adds the *Procedures for the findings on these systems* section to the Risk & Remediation Brief, Implementation Plans, Handover Brief and (security findings only) the Security Brief; `_dfAppendProcedureTickets` adds a change ticket per procedure (`_PB_TICKET` holds the risk, window and rollback of each) to the Change Tickets. Coverage was measured on the live fleet with a harness that calls the engine for every distinct risk: generic fallback fell from 35% of risk instances to 4%. From 5.6.352 the playbook also covers advisories and bugs fixed by an ONTAP upgrade (`groupKey` 'ONTAP upgrade to <release>': `_pbBestUpgrade` puts a cluster in one group for the highest release any of its advisories names; the per-risk plan is the one-line `compact` form and the full procedure is `fullSteps`, used by `_dfAppendProcedures` and `_dfAppendProcedureTickets`), and `_applyRemedPlaybook` also runs on the findings the tool builds from reference data (end of availability, version-range advisories). Large-fleet coverage: 92% of findings carry a procedure. To add a procedure: add a branch in `_remedPlaybook` (write the commands from NetApp's documentation, keep unknowns as placeholders, gate by release), add its description to `tests/test_playbooks.py`, re-run the coverage harness. `tests/test_playbooks.py` needs node.
+**Remediation playbooks (5.6.350).** `_remedPlaybook(risk, sys)` (app.js, before `generateDynamicRemediationPlan`) holds procedures with exact ONTAP commands for the findings that occur most often (about 35 finding types; E-Series and StorageGRID are not covered and return null). `_rvCtx` takes the cluster, node and release from the system and the SVM / export policy from the finding's `riskDetail`; anything it cannot know stays a `<placeholder>`; `_rvAtLeast` gates commands by release. `enrichSystemTelemetry` applies the playbook to each risk (`risk.hasPlaybook`, plan steps = procedure, then Active IQ's own guidance links), so the remediation modal, tracker and every consumer of `remediationPlan` see it. `_dfAppendProcedures` adds the *Procedures for the findings on these systems* section to the Risk & Remediation Brief, Implementation Plans, Handover Brief and (security findings only) the Security Brief; `_dfAppendProcedureTickets` adds a change ticket per procedure (the playbook's `ticket` field holds the risk, window and rollback of each) to the Change Tickets. Coverage was measured on the live fleet with a harness that calls the engine for every distinct risk: generic fallback fell from 35% of risk instances to 4%. From 5.6.352 the playbook also covers advisories and bugs fixed by an ONTAP upgrade (`groupKey` 'ONTAP upgrade to <release>': `_pbBestUpgrade` puts a cluster in one group for the highest release any of its advisories names; the per-risk plan is the one-line `compact` form and the full procedure is `fullSteps`, used by `_dfAppendProcedures` and `_dfAppendProcedureTickets`), and `_applyRemedPlaybook` also runs on the findings the tool builds from reference data (end of availability, version-range advisories). Large-fleet coverage: 92% of findings carry a procedure. To add a procedure: add a branch in `_remedPlaybook` (write the commands from NetApp's documentation, keep unknowns as placeholders, gate by release), add its description to `tests/test_playbooks.py`, re-run the coverage harness. `tests/test_playbooks.py` needs node.
 
 **Action Planner tabs at cluster level (5.6.346).** `_apUnitCount(list)` counts the clusters, grids and arrays a list of node records covers; the Contracts, Account Intelligence, Contract Compliance, DR and Feature Adoption renderers group by `_unitOf` (a cluster's contract, events, account team, SnapMirror total and ARP/SnapMirror/HA settings are the cluster's and are counted once; AutoSupport, volumes and adapters stay per node because each node has its own). The Licensed Feature Adoption table counts units in sets so confirmed active cannot exceed licensed. The sustainability score on the Sustainability tab is labelled as Active IQ's whole-account figure.
 

@@ -20,7 +20,7 @@ the private handoff notes and the hook settings folder are private notes and are
 2. Let the synchronisation of the folder finish, and keep every file available offline, so that no file is only a placeholder.
 3. In the folder: `python tools/dev/bootstrap.py --fix`. It reports the tools, sets the git hooks path (`.githooks`: the sensitive-data guard and the commit rules run on every commit and push), and warns about a stale `.git/index.lock`, uncommitted work and unpushed commits.
 4. `python tests/run_tests.py` should pass.
-5. Open the AI assistant in the folder. the private handoff notes and the hook settings file load by themselves; the session-start hook starts the upkeep (below) and prints what is waiting.
+5. Open the project in the development tool. The private handoff notes and the hook settings file load by themselves; the session-start hook starts the upkeep (below) and prints what is waiting.
 
 Git needs `user.name` and `user.email` on the machine (the owner's identity only).
 

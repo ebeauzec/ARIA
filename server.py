@@ -6936,7 +6936,7 @@ class EnrichmentScheduler:
     # doesn't accidentally gate the fast scanners.
     _KB_STALENESS_FILE = KNOWLEDGE_PATH
 
-    def __init__(self, interval_hours=12, nvd_api_key=None, kb_interval_hours=168):
+    def __init__(self, interval_hours=6, nvd_api_key=None, kb_interval_hours=168):
         self._interval = max(1, interval_hours) * 3600
         # Scanner 6 (KB/doc crawl) is the long pole of the old 7-scanner cycle —
         # potentially 80-150+ sequential HTTP requests. Running it on the same
@@ -12600,7 +12600,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 "isPat": _is_pat(cfg.get("refreshToken")),
                 "patExpires": _clean_expiry(cfg.get("patExpires")),
                 "enrichEnabled": cfg.get("enrichEnabled", True),
-                "enrichIntervalHours": cfg.get("enrichIntervalHours", 12),
+                "enrichIntervalHours": cfg.get("enrichIntervalHours", 6),
                 "autoHarvestEnabled": cfg.get("autoHarvestEnabled", True),
                 "autoHarvestIntervalHours": cfg.get("autoHarvestIntervalHours", 4),
                 "kb_interval_hours": cfg.get("kb_interval_hours", 168),
@@ -12771,7 +12771,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             global _enrichment_scheduler
             if _enrichment_scheduler:
                 _enrichment_scheduler.update_config(
-                    interval_hours=cfg.get('enrichIntervalHours', 12),
+                    interval_hours=cfg.get('enrichIntervalHours', 6),
                     nvd_api_key=cfg.get('nvdApiKey') or None,
                     kb_interval_hours=cfg.get('kb_interval_hours', 168)
                 )

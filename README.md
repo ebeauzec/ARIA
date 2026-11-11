@@ -1,6 +1,6 @@
 # AutoTAM — Active IQ Risk Intelligence Advisor
 
-[![Version](https://img.shields.io/badge/version-5.6.582-0066cc)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-5.6.583-0066cc)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Proprietary-red)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.8+-3776AB?logo=python&logoColor=white)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)]()
@@ -52,7 +52,7 @@ Everything below applies to both: a TAM scoping a report to one customer and an 
 | Gap in Active IQ | What the Advisor Dashboard does |
 |---|---|
 | **One customer at a time** — you must manually switch contexts and re-filter for every account | **Cross-customer fleet view** — all customers, all systems in a single pane. Filter to any customer in one click |
-| **No deliverable generation** — you take screenshots or copy/paste into documents | **15 ready-to-share deliverables** — QBR Pack, TAM Success Plan, MSP Report, Handover Brief, CLI Runbook, MEDDPICC Brief, Security Brief, Sustainability Report, Solution Proposals, Implementation Plans, Sales Proposals, Customer Comms, and Change Tickets — generated in seconds, each enriched with fleet-relevant KB references |
+| **No deliverable generation** — you take screenshots or copy/paste into documents | **14 documents and 6 monthly call decks** — Management Summary, TAM Success Plan, MSP Report, Handover Brief, CLI Runbook, MEDDPICC Brief, Security Brief, Sustainability Report, Solution Proposals, Implementation Plans, Sales Proposals, Customer Comms, and Change Tickets — generated in seconds, each enriched with fleet-relevant KB references |
 | **No upgrade path calculator** — AIQ shows your current version; you have to figure out the hop sequence yourself | **Automatic hop-by-hop upgrade paths** — direct paths where available; multi-hop sequences with intermediate versions and per-version notes for ONTAP, StorageGRID, E-Series (SANtricity), and all live API platforms |
 | **CVE matching is generic** — you see advisories but must manually check which of your systems are actually affected | **Per-system CVE cross-referencing** — every system's ONTAP version is tested against **tracked CVEs** (from MITRE, NVD, CISA KEV, NetApp PSIRT, GitHub) with CVSS scores, affected ranges, fix versions, and exact CLI remediation steps. Includes 2 CISA KEV-confirmed actively exploited entries. |
 | **Capacity trend is per-system** — no fleet-wide growth rate or cross-customer runway view | **Fleet-wide capacity projection** — 6-month historical trend, growth rate in GB/day, per-node breakdown, and runway estimate per node |
@@ -171,7 +171,7 @@ In a single sync, the tool harvests your complete fleet telemetry from the Activ
 1. Select the customer from the sidebar filter dropdown
 2. Click **Sync** (or use today's cached data)
 3. Go to **Action Planner** → click **Generate**
-4. Navigate to **★ Customer Deliverables → TAM / MSP → QBR Pack** → click **Generate QBR Pack**
+4. Navigate to **★ Customer Deliverables → TAM / MSP → Management Summary** (or download a monthly call deck)
 
 **Output:** A QBR Pack containing KPI scorecard, risk trend, resolved cases, open action items, and upgrade roadmap — ready for the customer presentation.
 
@@ -330,7 +330,7 @@ In a single sync, the tool harvests your complete fleet telemetry from the Activ
 2. Read the findings and recommendations (above the tenants table): nodes not reporting AutoSupport, single admin or gateway node, single-site grid, single-copy or default-only ILM rules, buckets without versioning or S3 Object Lock, mixed node software versions, capacity, and support term.
 3. Review the **ILM rules** (placements, storage pools, ingest behaviour, copy counts / erasure-coding scheme, time periods in days), **tenants and buckets**, and per-site capacity.
 4. Click **Download Word** for the full **StorageGRID Assessment Report** (executive summary, prioritised findings and recommended actions, per-grid node roster, ILM rules, tenants and buckets).
-5. The same data feeds the TAM Success Plan, QBR, Executive Risk Assessment, Handover, MSP, Risk & Remediation, Security Brief and Customer Health deliverables, and StorageGRID findings are injected into the risk engine so they appear in Technical Risks and the Remediation Tracker.
+5. The same data feeds the Management Summary, TAM Success Plan, Handover, MSP, Risk & Remediation and Security Brief deliverables, and StorageGRID findings are injected into the risk engine so they appear in Technical Risks and the Remediation Tracker.
 
 **Output:** A grid-accurate inventory and a prioritised, recommendation-backed assessment, as a screen view and a formatted Word document.
 
@@ -374,11 +374,11 @@ Settings has a **Direct collection** pane for reading systems through their own 
 
 | Requirement | Minimum | Notes |
 |---|---|---|
-| **Python** | 3.8+ | Check with `python --version` |
+| **Python** | 3.8+ to run (3.9+ for development) | Check with `python --version` |
 | **Active IQ Refresh Token** | — | Generated from the Active IQ portal |
 | **Network access** | — | To `gql.aiq.netapp.com` and `api.activeiq.netapp.com` for initial sync |
 
-> **No pip packages required** for the web dashboard. The server uses only Python standard library modules. `requirements_desktop.txt` is only needed for the optional standalone desktop app.
+> **No pip packages required** for the web dashboard. The server uses only Python standard library modules (the optional Pure1 source of Direct collection also needs the `cryptography` package). `requirements_desktop.txt` is only needed for the optional standalone desktop app.
 
 > **No pip packages required** for the standalone desktop app installer. Run `python build/Install_AutoTAM.py` to create a desktop shortcut and auto-launch.
 
@@ -393,7 +393,8 @@ cd AutoTAM
 
 1. Log in to [activeiq.netapp.com](https://activeiq.netapp.com/)
 2. Click **Quick Links** → **API Services**
-3. Click **Generate Token**
+3. If you have not registered yet, select **Register for API access** and submit the form
+4. Click **Generate Token**
 4. Copy the **Refresh Token**
 
 > The Refresh Token is stored locally in `aiq_config.json` and is only ever sent to the official NetApp OAuth endpoint. It is never transmitted to any third-party service.
@@ -426,7 +427,7 @@ Use the **Customer Filter** dropdown in the sidebar to scope all views and deliv
 
 ## 5. Dashboard Guide
 
-The sidebar provides eight primary navigation areas:
+The sidebar provides eight primary navigation areas, and a ninth, Systems Direct, once a direct source exists:
 
 ### Overview
 
@@ -482,7 +483,7 @@ Storage efficiency and capacity intelligence:
 
 ### Action Planner
 
-The core reporting engine. Click **Generate** to build every section (29 tabs in five groups, including the Configuration Review). Use the tab row to navigate; every tab has a **Download Word** button. See [Section 6](#6-action-planner--all-sections) for full detail on each section.
+The core reporting engine. Click **Generate** to build every section (31 tabs in five groups, including the Configuration Review and Plan Tracking). Use the tab row to navigate; every tab has a **Download Word** button. See [Section 6](#6-action-planner--all-sections) for full detail on each section.
 
 ### Remediation Tracker
 
@@ -494,7 +495,7 @@ Mirrors NetApp Digital Advisor's own Success Plans feature — confirmed via liv
 
 **Suggested plans**: 19 templates spanning TAM (technical relationship/adoption), SAM (commercial/entitlement value) and MSP (service delivery/SLA) angles — see [Success Plan Suggestion Triggers](#success-plan-suggestion-triggers). Each fires only when its real trigger is met for the selected customer. A suggestion is composed into a complete plan (summary, challenges and goals with the scope per cluster, objectives, Active IQ success metrics, a success measure with baseline, interim and final targets and dates, five milestones with dated actions and owners, stakeholders from the account's contacts, the NetApp team, and notes saying how progress is measured). The **preview** shows all of it, with an Essential/Elite choice, before anything is written.
 
-**Writing to Active IQ** uses four mutations kept in `api_queries.json`: `CreateCSP`, `CreateCSPMilestone`, `CreateCSPAction` (plan, then milestones, then actions) and `UpdateCSP` / `UpdateCSPMilestone` / `UpdateCSPAction` for progress. Payloads are checked against the live input definitions of Active IQ's schema. A dedupe marker (`[template:key]`) in the notes stops a plan being created twice.
+**Writing to Active IQ** uses mutations kept in `api_queries.json` (including `CloseCSP`): `CreateCSP`, `CreateCSPMilestone`, `CreateCSPAction` (plan, then milestones, then actions) and `UpdateCSP` / `UpdateCSPMilestone` / `UpdateCSPAction` for progress. Payloads are checked against the live input definitions of Active IQ's schema. A dedupe marker (`[template:key]`) in the notes stops a plan being created twice.
 
 **Progress, measured**: the Success Plans table shows the trigger metric from adoption baseline to now, the systems no longer affected, still affected, no longer in the data and newly affected, and a *target met: consider closing* hint. After each harvest AutoTAM updates the plans it created (health, milestone and action statuses, a dated progress note) — switchable with the checkbox above the table. Closing a plan keeps its record with the result at closing. Plans adopted before 5.6.311 show the metric only; plans created before 5.6.339 have no stored structure and are not auto-updated.
 
@@ -527,7 +528,7 @@ Click **Action Planner** in the sidebar, then **Generate**. Every section is bui
 | **Support Cases** | Active, in-progress, and recently closed cases — priority sorted, with case age and system link |
 | **Operational Health** | AutoSupport recency audit (7-day silence detection), ARP enablement fleet audit, firmware currency, last reboot timeline |
 | **🔄 DR & Replication Health** | SnapMirror inventory, relationship state/lag analysis, RPO/RTO assessment, MetroCluster status, SnapMirror Active Sync coverage, unprotected system identification |
-| **✅ Feature Adoption** | Per-system feature matrix — ARP, SnapMirror, HA, and AutoSupport, each tri-state rendered (✅ confirmed enabled / ❌ confirmed disabled / — not reported by the API). Score column counts only these 4 real feature checks (e.g. "3/4"), not a blended health score |
+| **✅ Feature Adoption** | Per-system feature matrix — ARP, SnapMirror, HA, and AutoSupport, each tri-state rendered (✅ confirmed enabled / ❌ confirmed disabled / — not reported by the API). Score column counts only real feature checks (up to 6; unreported ones are excluded, e.g. "3/4"), not a blended health score |
 | **🔧 Firmware Currency** | **E-Series** (SANtricity OS, NVSRAM, drive firmware vs recommended) and **StorageGRID** (software vs recommended release, node version mix) have their own sections; controller/BMC/BIOS firmware is not reported by Active IQ for them. Per-system ONTAP firmware cards: ONTAP version, system FW, motherboard FW, DQP, shelf module FW (current version and recommended baseline, current sourced live from Active IQ's `shelvesSummary` field — a separate harvest pass, since it's not on the per-shelf object), drive firmware table with model/current FW/recommended FW/status badge/vendor/count. Fleet-wide currency summary (current/behind/unknown) for every component including shelves. Drive FW recommendations sourced from Active IQ DQP telemetry |
 | **💾 SAN & NAS Storage** | LUN and NAS volume inventory, capacity and best-practice findings (thin provisioning, snapshot health and reserve overflow) |
 | **⚡ Performance** | Measured performance from the customer's own StoragePerf: latency, CPU, capacity runway, and whether a slowdown is the array or the network path in front of it — complements Active IQ's AutoSupport-based view |
@@ -570,7 +571,7 @@ All deliverables are generated in the browser from your local data. Nothing is u
 
 | ID | Deliverable | Audience | Contents |
 |---|---|---|---|
-| **A** | **Executive Risk Assessment** | TAM / Enterprise IT Leadership | Decisions needed, fleet health summary, key risks, operational health scorecard, prioritized corrective actions (each distinct finding once, with its system count), account team context; StorageGRID and Platform Insights sections |
+Remove rows A, K, N, O and the 'Deliverables A-C / J-O' wording; add rows for Management Summary and Success Plan Progress Report; add a 'Monthly call decks' subsection. TAM / Enterprise IT Leadership | Decisions needed, fleet health summary, key risks, operational health scorecard, prioritized corrective actions (each distinct finding once, with its system count), account team context; StorageGRID and Platform Insights sections |
 | **B** | **ITIL Change Control & Dispatch Tickets** | TAM / Change Mgmt / CAB | One ticket per system that has something to change (systems with nothing to do are listed once at the end, with "not assessed" called out for systems that send no AutoSupport), pre-checks, tasks, upgrade steps, rollback |
 | **C** | **CLI Runbooks & Upgrade Execution Plans** | Implementation Eng / Storage Ops | ONTAP CLI commands, multi-hop upgrade paths, CVE-specific remediation options, platform-specific checks |
 | **D** | **Customer Advisory & QBR Communications** | TAM | Advisory email with health snapshot and recommended actions, QBR executive summary |
@@ -660,7 +661,7 @@ Rules AutoTAM follows: LUNs are stored inside volumes, so **LUN size and volume 
 ### Account Health Score (0-100)
 Composite index measuring overall customer account posture. Used in: TAM tab gauge, deliverables, MEDDPICC brief.
 
-**Formula**: Weighted sum of 8 component metrics:
+**Formula**: Weighted sum of 8 components (a ninth, Performance headroom, 6 points, applies only when a StoragePerf snapshot exists). The score is scaled to the weights that apply: ARP and Data Reduction are scored over ONTAP systems only and left out when the scope has none.
 | Component | Weight | Description | Scoring |
 |---|---|---|---|
 | ASUP Compliance | 15% | Systems reporting AutoSupport within 7 days | % compliant × 15 |
@@ -698,14 +699,14 @@ Weighted urgency score quantifying risk exposure from not acting. Maps to MEDDPI
 | Security advisories | ×5 | Unpatched CVE bulletins |
 | EOSA systems | ×8 | Systems near End of Support |
 | Capacity critical | ×7 | Systems with ≤60 days runway |
-| No ARP | ×2 | Systems without ransomware protection |
+| No ARP | ×2 | ONTAP systems confirmed without ransomware protection (unknown status is not counted) |
 
-**Interpretation**: 0 = clean, <20 = minor, 20-60 = material, 60+ = urgent
+**Interpretation**: the score is a weighted sum of the factors above; a higher score means more cost of waiting. It carries no fixed bands.
 
 ---
 
 ### Feature Adoption Score (per system, shown as X/4 and %)
-Counts only real, optional ONTAP feature toggles — not a general health/compliance blend. A feature the API doesn't report for a given system is excluded from that system's denominator rather than counted as failing, so a system where e.g. 1 of the 4 features isn't reported and the other 3 are all enabled shows "3/3", not a diluted "3/4".
+Counts only real feature checks (ARP, SnapMirror, HA, AutoSupport and, where NAS volumes are reported, thick volumes on a system 80% full or more and volumes without efficiency); unreported checks are left out of the denominator — not a general health/compliance blend. A feature the API doesn't report for a given system is excluded from that system's denominator rather than counted as failing, so a system where e.g. 1 of the 4 features isn't reported and the other 3 are all enabled shows "3/3", not a diluted "3/4".
 
 | Feature | What's Checked |
 |---|---|
@@ -765,7 +766,7 @@ Average number of ONTAP minor versions behind the recommended release across the
 ---
 
 ### Mean Time to Resolve (MTTR)
-Average resolution time in days for closed support cases. Calculated as: `(sum of closedDate - openedDate) / count of closed cases`.
+Average resolution time in days for closed support cases. Calculated as: `(sum of closedDate - createdDate) / count of closed cases`.
 
 ---
 
@@ -827,10 +828,10 @@ New API fields harvested to support v4.0.3 capabilities:
 | Guarantee | Detail |
 |---|---|
 | **100% Local** | All data stays in browser `localStorage` and local SQLite (`aiq_cache.db`). Nothing goes to any cloud service |
-| **Zero AI/ML** | No generative AI, no ML models, no LLM services — anywhere in the stack. All outputs are fully deterministic |
+| **Deterministic** | No models or external generation services anywhere in the stack. All outputs are fully deterministic |
 | **No Telemetry** | The tool does not phone home, collect analytics, or transmit metadata of any kind |
-| **Official NetApp APIs Only** | Network traffic is exclusively to `gql.aiq.netapp.com` and `api.activeiq.netapp.com` over TLS 1.2+ |
-| **Read-Only by Default** | Almost every feature only reads telemetry via the Active IQ API. The three exceptions (risk acknowledge/mitigate, CQV update — v4.2.0+) write back to the customer's live Active IQ account, are clearly labeled "Writes to Active IQ" in the UI, and always require an explicit confirmation/justification prompt before firing. Never executes commands against production storage systems |
+| **Official NetApp APIs Only** | Customer data goes only to the Active IQ APIs you configure (`gql.aiq.netapp.com`, `api.activeiq.netapp.com`) and to the direct systems you add; the reference scanners read only public pages (docs/DATA_SOURCES.md); dark site mode blocks every outbound connection |
+| **Read-Only by Default** | Almost every feature only reads telemetry via the Active IQ API. The exceptions (risk acknowledge/withdraw, qualified-version update, Success Plan create/update/close) write back to the customer's live Active IQ account, are clearly labeled "Writes to Active IQ" in the UI, and always require an explicit confirmation/justification prompt before firing. Never executes commands against production storage systems |
 | **Human-Reviewed Remediation** | All CLI outputs go into change tickets for human review and CAB approval — nothing is auto-executed |
 | **Offline After Sync** | Once synced, the dashboard operates fully offline from the local cache |
 | **Minimal Footprint** | No install, no persistent services, no registry modifications, no external shares |
@@ -844,8 +845,8 @@ The tool maintains a **live security advisory database** in [`security_bulletins
 
 | Metric | Value |
 |--------|-------|
-| **Current advisory entries** | **359** (grows with each scheduled scan — check `data/security_bulletins.json`'s `bulletinCount` for the live figure) |
-| **CISA KEV confirmed** | **7** (actively exploited in the wild) |
+| **Current advisory entries** | **several hundred** (the live figure is `bulletinCount` in data/security_bulletins.json; grows with each scheduled scan — check `data/security_bulletins.json`'s `bulletinCount` for the live figure) |
+| **CISA KEV confirmed** | see the Overview card (live count) |
 | **Coverage period** | 2024 – 2026 |
 | **Products covered** | ONTAP 9, StorageGRID, SnapCenter, Astra Trident, SAN Host Utilities, Active IQ Unified Manager |
 | **Database file** | `data/security_bulletins.json` — single source of truth |
@@ -941,7 +942,7 @@ The desktop program runs the same server as `python server.py`, in a window of i
 | **Server won't start** | Python not in PATH | Check: `python --version` (must be 3.8+) |
 | **No data after sync** | Invalid or expired token | Regenerate at Active IQ → Quick Links → API Services |
 | **CORS errors in console** | HTML opened as file:// not via server | Always use `http://localhost:8080` |
-| **Action Planner tabs 10–17 missing** | Report not generated yet | Click **Action Planner** → click **Generate** |
+| **Action Planner tabs missing** | Report not generated yet | Click **Action Planner** → click **Generate** |
 | **Sync takes 60–90 seconds** | Large portfolio, first sync | Normal. Subsequent loads use the SQLite cache. Add `?force=1` to URL to force re-harvest |
 | **Charts not rendering** | `chart.js` missing | Verify file exists in project folder. Hard refresh (Ctrl+Shift+R) |
 | **Node capacity shows 0.0** | API reports cluster-aggregate, not per-node | Dashboard falls back to monthly telemetry. Ensure a full sync completed |
@@ -954,7 +955,7 @@ The desktop program runs the same server as `python server.py`, in a window of i
 | **Success Plans are not updating after a harvest** | Automatic updates are off, the page was not open, or the plan has no stored structure | Tick *Update plans in Active IQ automatically* on the Success Plans tab, keep AutoTAM open through a harvest, or press *Update Active IQ from AutoTAM's measurement* in the plan |
 | **StorageGRID grids missing topology/ILM after upgrading** | Cached harvest predates the topology fields | Restart the server and force a re-harvest |
 | **Nav footer version differs from `version.json`** | `APP_VERSION` not bumped | Bump `APP_VERSION` in `app.js` with `version.json` and the changelog (console warns when they diverge) |
-| **Desktop app won't launch** | Missing `pywebview` | `pip install -r requirements_desktop.txt` |
+| **Desktop app won't launch** | Missing `pywebview` | `pip install -r build/requirements_desktop.txt` |
 
 ### Data Active IQ does not provide
 
@@ -1044,8 +1045,8 @@ AutoTAM/
 
 | File | Size | Role |
 |---|---|---|
-| `server.py` | ~720 KB / ~12,700 lines | Python HTTP server. OAuth exchange, GraphQL queries (systems/risks/cases/TAM data, per-customer health score, per-customer recommendations, per-aggregate detail), normalization, SQLite cache (WAL mode), static file serving, `/api/*` endpoints, cluster name derivation, E-Series hardware synthesis, fleet-driven DQP-based drive firmware auto-discovery, `EnrichmentScheduler` (reference data) and `HarvestScheduler` (live fleet data) background timers |
-| `app.js` | ~3.2 MB / ~47,700 lines | JavaScript. AutoTAM enrichment intelligence engine, risk engine, platform-aware upgrade calculator (ONTAP + StorageGRID + E-Series), 27-tab Action Planner renderer (incl. a cross-customer Portfolio Dashboard), deliverable generators with KB enrichment + DR/capacity/adoption/firmware intelligence, chart rendering, Reference Library, Success Plans (real Active IQ read/write, 18 auto-suggestion templates) |
+| `server.py` | ~800 KB / ~13,600 lines | Python HTTP server. OAuth exchange, GraphQL queries (systems/risks/cases/TAM data, per-customer health score, per-customer recommendations, per-aggregate detail), normalization, SQLite cache (WAL mode), static file serving, `/api/*` endpoints, cluster name derivation, E-Series hardware synthesis, fleet-driven DQP-based drive firmware auto-discovery, `EnrichmentScheduler` (reference data) and `HarvestScheduler` (live fleet data) background timers |
+| `app.js` | ~4.1 MB / ~56,700 lines | JavaScript. AutoTAM enrichment intelligence engine, risk engine, platform-aware upgrade calculator (ONTAP + StorageGRID + E-Series), 27-tab Action Planner renderer (incl. a cross-customer Portfolio Dashboard), deliverable generators with KB enrichment + DR/capacity/adoption/firmware intelligence, chart rendering, Reference Library, Success Plans (real Active IQ read/write, 18 auto-suggestion templates) |
 | `index_src.html` | ~139 KB | Dev HTML shell — loads external `app.js` + `styles.css`. Changes to `app.js` take effect on browser refresh |
 | `index.html` | ~125 KB | Compiled single-file HTML with all JS/CSS inlined. Rebuild after code changes |
 | `styles.css` | ~73 KB | Dark and light theme CSS (custom properties), glassmorphism effects, responsive layout |
@@ -1102,12 +1103,12 @@ AutoTAM/
 
 ### Background Schedulers
 
-Three independent background timers run inside `server.py`, all started automatically at launch and all continuing to run whether or not a browser tab is open:
+Several independent background timers run inside `server.py` (fleet refresh, reference scanners, reference updater, weekly upkeep, StoragePerf pulls, direct collection), all started automatically at launch and all continuing to run whether or not a browser tab is open:
 
 | Scheduler | Class | Default Interval | Refreshes |
 |---|---|---|---|
 | **Harvest Scheduler** | `HarvestScheduler` | 4 hours (configurable 1–24h) | The live fleet itself — systems, clusters, risks, cases, TAM data, and every real configuration field. Calls the same `_background_sync()` logic a manual force-sync uses. Controlled from **Settings & Config → Auto-Refresh Fleet Data**; status/trigger via `GET /api/auto-harvest/status` and `POST /api/auto-harvest/run` |
-| **Library updater** | `library_updater.Scheduler` | First sweep 4 minutes after start, then every 24 hours (`libraryUpdateEnabled`, `libraryUpdateIntervalHours`, `libraryUpdateBudget`) | The pages the NetApp Reference Library is built from: key pages every run (release lists, What's new, end-of-availability, TR indexes, advisories) and the stalest of about 170 source pages, one request a second, public pages only. Compares each with its last read (newer release, new KB/CVE/advisory ids, added/removed lines), checks every new id against AutoTAM's own data, queues what AutoTAM lacks for review, and runs the existing scanners at once when a release, EOA, advisory or What's new page changed. Settings > Data & Sync > Reference updater (*Sweep now*); `GET /api/library/update/status`, `POST /api/library/update/run`, `POST /api/library/update/ack` |
+| **Library updater** | `library_updater.Scheduler` | First sweep 4 minutes after start, then every 24 hours (`libraryUpdateEnabled`, `libraryUpdateIntervalHours`, `libraryUpdateBudget`) | The pages the NetApp Reference Library is built from: key pages every run (release lists, What's new, end-of-availability, TR indexes, advisories) and the stalest of about 160 source pages, one request a second, public pages only. Compares each with its last read (newer release, new KB/CVE/advisory ids, added/removed lines), checks every new id against AutoTAM's own data, queues what AutoTAM lacks for review, and runs the existing scanners at once when a release, EOA, advisory or What's new page changed. Settings > Data & Sync > Reference updater (*Sweep now*); `GET /api/library/update/status`, `POST /api/library/update/run`, `POST /api/library/update/ack` |
 | **Enrichment Scheduler** | `EnrichmentScheduler` | 6 hours (fast group), 7 days (KB crawl) | Reference/ground-truth data — CISA KEV, NetApp PSIRT, NVD, EPSS, ONTAP/StorageGRID/SANtricity version catalog, firmware baselines, EOA/EOS, IMT interop, KB articles. Controlled from **Settings & Config → Enrichment Scanner**; status/trigger via `GET /api/enrich/status` and `POST /api/enrich/scan` |
 
 All use the same pattern: a self-rescheduling `threading.Timer` (daemon thread), a `status()` method the UI polls, an `update_config()` method for live interval changes from Settings without a server restart, and a `run_now()` method for the manual "Refresh Now" / "Scan Now" buttons. A standalone 48-hour loop (`_firmware_harvest_loop`) also re-checks `data/firmware_baselines.json` against NetApp's published firmware as a fallback, independent of both schedulers above.
@@ -1147,7 +1148,7 @@ The dashboard uses `dataReductionRatio` from `ONTAPSystemEfficiency.ratio.dataRe
 | **Sources** | NetApp PSIRT (NTAP advisories), MITRE CVE, NVD/NIST, CISA KEV, GitHub Security Advisories, NetApp KB, threat intelligence feeds |
 | **Severity range** | Critical through Low; CISA KEV-confirmed entries flagged 🚨 |
 | **Matching** | Per-system version-range matching — each advisory specifies affected and fixed version ranges; only systems in-range are flagged |
-| **Volume** | 70+ advisory entries across 75+ unique CVEs at last sync, growing with each Reference Library update. E-Series/SANtricity advisories now included alongside ONTAP and StorageGRID. |
+| **Volume** | several hundred advisory entries at last sync, growing with each Reference Library update. E-Series/SANtricity advisories now included alongside ONTAP and StorageGRID. |
 
 ### Reference Library — Firmware Baselines
 
@@ -1155,9 +1156,7 @@ The dashboard uses `dataReductionRatio` from `ONTAPSystemEfficiency.ratio.dataRe
 
 | Component | Recommended Min |
 |---|---|
-| NSM100 Shelf | 0220 |
-| IOM12 SAS | 0260 |
-| IOM3 SAS | 0200 |
+(delete the three rows; add: 'Shelf module firmware has no local baseline; the recommended version comes from Active IQ per system')
 | Cisco NX-OS (Nexus 9000, cluster/MC-IP/AFX) | 10.4.2 |
 | Cisco NX-OS Legacy (Nexus 9336C-FX2, EOA) | 9.3(12) |
 | Cisco MDS 9000 (FC SAN) | 9.2(2) |
@@ -1171,10 +1170,10 @@ The dashboard uses `dataReductionRatio` from `ONTAPSystemEfficiency.ratio.dataRe
 
 | Parameter | FC Brocade | FC Other | IP |
 |---|---|---|---|
-| Max Distance | 300 km | 200 km | 700 km |
+| Max Distance | see Hardware Universe | see Hardware Universe | see Hardware Universe |
 | Max Packet Loss | 0.01% | 0.01% | 0.01% |
 | Max Jitter | 3 ms | 3 ms | 3 ms |
-| Required MTU | — | — | 9216 |
+| Required MTU | — | — | see the linked page |
 
 ### Development Workflow
 

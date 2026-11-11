@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.582";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.583";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.583",
+    date: "2026-11-11",
+    title: "Content checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Wording and command clean-up in procedures, documents and decks",
+          "Deliverables follow the selected customer",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.582",
     date: "2026-11-10",
@@ -4869,7 +4886,7 @@ const APP_CHANGELOG = [
         color: "#22c55e",
         items: [
           "Every failing row of the Operations & Security and Data Protection & Lifecycle checklists (Value & ROI tab) opens when clicked and lists every system that fails the check, with the value that fails it (installed and target release, percent free, days left on the contract, open case counts, and so on). Before, only two examples and a '+N more' count were shown.",
-          "Commit hooks: a commit-msg hook removes, and the pre-push hook refuses, any commit that lists an AI assistant as author or co-author.",
+          "Commit hooks: a commit-msg hook removes, and the pre-push hook refuses, any commit that lists a tool as author or co-author.",
         ],
       },
     ],
@@ -11271,10 +11288,10 @@ const MOCK_SYSTEMS = [
           impact: "Loss of NVMe path redundancy. A secondary failure on NVMe port 1a will cause a complete shelf outage, leading to Data Unavailable (DU) status for all aggregates on Shelf 2.",
           steps: [
             "1. SSH into the NY-AFF-CLUSTER-01 node controller CLI.",
-            "2. Run: 'storage path show' to view NVMe path map and confirm the offline controller port.",
+            "2. Run: 'storage disk show -port' to see the primary and secondary path of each disk and confirm which controller port lost its path.",
             "3. Locate Shelf 2 at the rack. Verify the status LED on the NVMe connector at port 1B (NSM B).",
             "4. Gently reseat the NVMe-oF cable. If the LED remains amber or off, replace the NVMe copper cable (Part: 112-00456) under active warranty.",
-            "5. Run: 'storage path show -fields disk-count,path-link-status' to confirm all NVMe drives report dual-path status."
+            "5. Run: 'storage disk show -fields path-count' to confirm every disk reports two paths again."
           ],
           options: [
             "Option A (Online): Reseat/replace NVMe-oF cable online (non-disruptive). ONTAP multipathing protects data availability via the active path.",
@@ -11295,8 +11312,8 @@ const MOCK_SYSTEMS = [
           impact: "Increased risk of soft NVMe path resets and packet retries under high transactional workloads.",
           steps: [
             "1. Download the NSM100 firmware bundle (version 0220) from the NetApp Support Site.",
-            "2. Upload the bundle to the ONTAP cluster. Run CLI command: 'storage firmware download -node * -package nsm100_0220.web'.",
-            "3. Monitor progress: 'storage firmware show -package nsm100'. The update installs background/non-disruptively, updating one module (A or B) at a time."
+            "2. Upload the bundle to the ONTAP cluster. Run CLI command: 'storage firmware download -node <node> -package-url <package-url>' (advanced privilege), then install it with 'storage shelf firmware update -module-type nsm100'.",
+            "3. Monitor progress: 'storage shelf show -fields module-fw-revision,module-fw-progress'. The update installs background/non-disruptively, updating one module (A or B) at a time."
           ],
           options: [
             "Option A: Automated update via NetApp Active IQ Unified Manager (AIQUM) or System Manager GUI.",
@@ -11317,8 +11334,8 @@ const MOCK_SYSTEMS = [
           impact: "Exposes ONTAP cluster to critical remote code execution exploits (e.g. EternalBlue/WannaCry).",
           steps: [
             "1. SSH into the NY-AFF-CLUSTER administrative CLI.",
-            "2. Enforce SMB2/SMB3 communication and disable SMBv1: 'vserver cifs options modify -vserver netapp-aff-01-svm-cifs -smb1-enabled false'.",
-            "3. Verify options state: 'vserver cifs options show -vserver netapp-aff-01-svm-cifs -fields smb1-enabled'."
+            "2. Enforce SMB2/SMB3 communication and disable SMBv1: 'vserver cifs options modify -vserver netapp-aff-01-svm-cifs -smb1-enabled false' (advanced privilege; the parameter is deprecated).",
+            "3. Verify options state: 'vserver cifs options show -vserver netapp-aff-01-svm-cifs -fields smb1-enabled' (advanced privilege)."
           ],
           options: [
             "Option A: Disable SMBv1 cluster-wide or per SVM immediately (non-disruptive for modern clients).",
@@ -11961,10 +11978,10 @@ const MOCK_SYSTEMS = [
           cause: "Automatic unplanned switchover (MAUSO) is configured but manually disabled on node FAS9000-A-01. This was likely disabled during a previous maintenance window and not re-enabled.",
           impact: "If the local site fails, the surviving site will NOT automatically take over. This defeats the purpose of MetroCluster as a zero-RPO DR solution and requires manual 'metrocluster switchover -forced-on-disaster true' command.",
           steps: [
-            "1. Check current MAUSO status: 'metrocluster show' — look for 'Automatic switchover: disabled'.",
-            "2. Enable MAUSO on the affected node: 'metrocluster modify -node FAS9000-A-01 -automatic-switchover-onfailure true'.",
-            "3. Verify both nodes show enabled: 'metrocluster show -fields automatic-switchover-onfailure'.",
-            "4. Test with 'metrocluster check run' and verify 'Result: ok' for all components.",
+            "1. Check current MAUSO status: 'metrocluster show' — look at the 'AUSO Failure Domain' value of each cluster (the node-level option is not supported on MetroCluster IP; see the linked page).",
+            "2. Enable MAUSO on the affected node: 'metrocluster modify -node-name FAS9000-A-01 -automatic-switchover-onfailure true' (advanced privilege; not supported on MetroCluster IP).",
+            "3. Verify both nodes show enabled: 'metrocluster node show -instance' (advanced privilege) and check the node-level automatic switchover field; see the linked page.",
+            "4. Test with 'metrocluster check run' and verify that every component shows 'ok'.",
             "5. Document the change in the customer's change management system."
           ],
           options: [
@@ -11988,7 +12005,7 @@ const MOCK_SYSTEMS = [
             "1. Verify current ONTAP version: 'system node image show'.",
             "2. Check if the fix version (9.13.1P5 or later) is available in the NetApp Support Site.",
             "3. Plan a rolling non-disruptive upgrade (NDU) to the patched version.",
-            "4. Follow the MetroCluster upgrade procedure: upgrade DR partner first, perform switchover, upgrade local nodes, switchback.",
+            "4. Follow the MetroCluster upgrade procedure in NetApp's documentation for your release; it sets the order of the sites and whether a switchover is part of it.",
             "5. Verify cluster health post-upgrade: 'metrocluster check run'."
           ],
           options: [
@@ -12162,8 +12179,8 @@ const MOCK_SYSTEMS = [
           impact: "If Site A fails, Site B will not automatically take over storage services. Manual switchover required.",
           steps: [
             "1. Check MAUSO status: 'metrocluster show'.",
-            "2. Enable: 'metrocluster modify -node FAS9000-B-01 -automatic-switchover-onfailure true'.",
-            "3. Verify: 'metrocluster show -fields automatic-switchover-onfailure'.",
+            "2. Enable: 'metrocluster modify -node-name FAS9000-B-01 -automatic-switchover-onfailure true' (advanced privilege; not supported on MetroCluster IP).",
+            "3. Verify: 'metrocluster node show -instance' (advanced privilege) and check the node-level automatic switchover field; see the linked page.",
             "4. Run health check: 'metrocluster check run'."
           ],
           options: [
@@ -12743,8 +12760,8 @@ const MOCK_SYSTEMS = [
           steps: [
             "1. Access the ONTAP command-line interface.",
             "2. Verify ASUP status: 'system node autosupport show -fields state'.",
-            "3. If policy permits, enable HTTPS transport: 'system node autosupport modify -node * -state enable'.",
-            "4. Alternatively, export the AutoSupport payload file locally: 'system node autosupport invoke -node * -type all -uri file:///mdisk/asup_export.zip'"
+            "3. If policy permits, enable AutoSupport with HTTPS transport: 'system node autosupport modify -node * -state enable -support enable -transport https'.",
+            "4. Alternatively, export the AutoSupport payload file locally: 'system node autosupport invoke -node * -type all -uri file:///<path>' (file, mailto and https destinations are supported; see the linked page)."
           ],
           options: [
             "Option A: Safely enable secure HTTPS telemetry transfer to NetApp.",
@@ -13791,13 +13808,13 @@ const MOCK_SYSTEMS = [
           cause: "Host mapping igroups do not have symmetric port access enabled on the target SVM, forcing indirect paths.",
           impact: "Under heavy workloads, indirect paths introduce extra controller hop latency, increasing application response times.",
           steps: [
-            "1. Verify LUN multipathing configuration in ONTAP CLI: 'lun multipath show'.",
-            "2. Enable active-optimized paths for all mapped igroups: 'igroup modify -vserver apex-svm -igroup esxi_cluster -symmetric-path true'.",
+            "1. Check how the LUNs are reported to the host: 'lun mapping show -vserver apex-svm -fields igroup,reporting-nodes' and the path state on each host with the host's own multipath tool (for ESXi, the path selection policy and the active/optimized paths).",
+            "2. If the reporting nodes do not include the LUN's HA partner, add them with 'lun mapping add-reporting-nodes' (see the linked page), then rescan the host. Follow NetApp's host configuration guide for the operating system.",
             "3. Scan storage adapter paths on VMware hosts and verify active-optimized path counts."
           ],
           options: [
-            "Option A: Enable symmetric-path attribute online (non-disruptive). Paths immediately transition to optimized.",
-            "Option B: Keep default non-symmetric path settings (Causes 5-15% higher IO latency)."
+            "Option A: Correct the LUN reporting nodes and rescan the host paths (follows NetApp's host configuration guidance).",
+            "Option B: Leave the paths as they are and accept the extra controller hop for I/O that arrives on an indirect path."
           ],
           thirdParty: "Improves VMware vSphere host datastore performance. Eliminates indirect ALUA path storage logs."
         }
@@ -16954,7 +16971,7 @@ function _clusterBuild(c) {
   c.release = c.releases.join(' / ');
   c.status = nodes.some(x => x.status === 'critical') ? 'critical' : nodes.some(x => x.status === 'warning') ? 'warning' : 'normal';
   const rk = new Map();
-  nodes.forEach(x => (x.risks || []).forEach(r => { const k = _riskKeyOf(r); let e = rk.get(k); if (!e) { e = { key: k, risk: r, serials: new Set() }; rk.set(k, e); } e.serials.add(x.serialNumber); }));
+  nodes.forEach(x => (x.risks || []).forEach(r => { if (_dfNotApplicable(x, r)) return; const k = _riskKeyOf(r); let e = rk.get(k); if (!e) { e = { key: k, risk: r, serials: new Set() }; rk.set(k, e); } e.serials.add(x.serialNumber); }));
   // only a hardware or node-firmware finding that Active IQ attached to some nodes is node-specific; the rest (configuration, efficiency, security ...) are cluster findings that Active IQ happened to attach to one node
   const nodeFix = r => /^HW_/.test(r.fixAction || '') || (r.fixAction === 'FIRMWARE_UPGRADE' && /^(SP|BIOS)$/.test(r.fixActionSub || '')) || /hardware/i.test(r.category || '');
   c.risks = [...rk.values()].map(e => ({ key: e.key, risk: e.risk, serials: [...e.serials], nodeCount: e.serials.size, allNodes: e.serials.size === n, nodeSpecific: n > 1 && e.serials.size < n && nodeFix(e.risk) })).sort((a, b) => (_SEV_ORDER[a.risk.severity] ?? 9) - (_SEV_ORDER[b.risk.severity] ?? 9));
@@ -19258,7 +19275,7 @@ function getOntapHopInfo(from, to) {
   ];
   let recommendations = [
     "Run <code>system health alert show</code> to verify no active hardware alerts are present.",
-    "Generate a configuration backup: <code>system configuration backup create -node * -backup-name pre_upgrade_" + from.replace(/\./g, "_") + "</code>.",
+    "Generate a configuration backup: <code>system configuration backup create -node &lt;node&gt; -backup-name pre_upgrade_" + from.replace(/\./g, "_") + " -backup-type cluster</code> (advanced privilege).",
     "Verify network path redundancy using <code>network port show</code>."
   ];
   let considerations = [
@@ -20504,7 +20521,7 @@ function openRemediationModal(riskId, regIdx) {
 
     // Shelf / IOM / NSM firmware
     if (desc.includes('iom') || desc.includes('nsm') || desc.includes('shelf')) {
-      links.push({ label: '📖 Shelf Firmware Upgrade Docs', url: 'https://docs.netapp.com/us-en/ontap/disks-aggregates/shelf-firmware-upgrade-manual-disk-task.html' });
+      links.push({ label: '📖 Shelf Firmware Upgrade Docs', url: 'https://docs.netapp.com/us-en/ontap-cli/storage-shelf-firmware-update.html' });
     }
 
     // Disk / DQP
@@ -21533,7 +21550,7 @@ function _switchInventoryHtml(v) {
     stat('Support contracts', v.expired.length + v.soon.length, (v.expired.length || v.soon.length) ? 'var(--status-warning)' : 'var(--status-normal)', `${v.expired.length} expired, ${v.soon.length} ending within 180 days`) + `</div>`;
   const notes = [];
   if (v.disc + v.conn) notes.push(`${v.disc + v.conn} switch${(v.disc + v.conn) !== 1 ? 'es are' : ' is'} not monitored by CSHM, so Active IQ holds no model, firmware, RCF or contract data for ${(v.disc + v.conn) !== 1 ? 'them' : 'it'}. Enable CSHM on the cluster (<code>system switch ethernet create</code> with SNMPv3) to get health alerts and firmware recommendations.`);
-  if (v.weak.length) notes.push(`${v.weak.length} switch${v.weak.length !== 1 ? 'es use' : ' uses'} SNMPv1/v2c (community-string authentication). NetApp recommends SNMPv3 for CSHM.`);
+  if (v.weak.length) notes.push(`${v.weak.length} switch${v.weak.length !== 1 ? 'es use' : ' uses'} SNMPv1/v2c (community-string authentication). SNMPv3 is supported for CSHM and encrypts the polling.`);
   if (v.noRcf.length) notes.push(`${v.noRcf.length} monitored switch${v.noRcf.length !== 1 ? 'es have' : ' has'} no Reference Configuration File version reported, so RCF compliance cannot be assessed.`);
   if (v.ontapNoSw) notes.push(`${v.ontapNoSw} ONTAP system${v.ontapNoSw !== 1 ? 's' : ''} in scope ha${v.ontapNoSw !== 1 ? 've' : 's'} no switch records at all (CSHM not configured, or switch data not reaching Active IQ).`);
   notes.push(`<strong>How to tell whether firmware or RCF needs an upgrade.</strong> Active IQ reports only what is <em>running</em> on a switch: its firmware version and the RCF (Reference Configuration File) applied to it. It does not say whether either is current. The <em>Version check</em> column compares the running firmware with the baseline AutoTAM keeps for that switch family; the RCF is shown as applied, and AutoTAM has no per-model recommended-RCF list, so it flags only RCF versions that differ between switches of the same model (see the table below). Confirm any upgrade against NetApp's switch upgrade documentation and the Interoperability Matrix for your ONTAP version.`);
@@ -21553,7 +21570,7 @@ function _dfSwitchInventoryText(systems, opts) {
   const lim = opts.limit || 40, one = t => String(t == null || t === '' ? '\u2014' : t).replace(/\s+/g, ' ');
   let o = `  ${v.n} distinct cluster switch${v.n !== 1 ? 'es' : ''} serving ${v.systemsWithSw} system${v.systemsWithSw !== 1 ? 's' : ''}: ${v.mon} monitored by the Cluster Switch Health Monitor (CSHM), ${v.disc} discovered but not monitored, ${v.conn} seen only through port connectivity.\n`;
   o += `  Firmware: ${v.behind.length} switch${v.behind.length !== 1 ? 'es are' : ' is'} below the baseline AutoTAM tracks, ${v.currentFw.length} at or above it, ${v.notAssessed.length} not assessed. Active IQ reports what is running, not whether it is current; the RCF is shown as applied (AutoTAM has no per-model recommended-RCF list).\n`;
-  if (v.snmpReported) o += `  SNMP: ${v.weak.length} of ${v.snmpReported} reporting switches use SNMPv1/v2c (community strings); NetApp recommends SNMPv3 for CSHM.\n`;
+  if (v.snmpReported) o += `  SNMP: ${v.weak.length} of ${v.snmpReported} reporting switches use SNMPv1/v2c (community strings); SNMPv3 is supported for CSHM and encrypts the polling.\n`;
   if (v.disc + v.conn) o += `  ${v.disc + v.conn} switch${(v.disc + v.conn) !== 1 ? 'es are' : ' is'} not monitored, so Active IQ holds no model, firmware, RCF or contract data for ${(v.disc + v.conn) !== 1 ? 'them' : 'it'}; enable CSHM on the cluster to get health alerts and firmware recommendations.\n`;
   if (v.ontapNoSw) o += `  ${v.ontapNoSw} ONTAP system${v.ontapNoSw !== 1 ? 's' : ''} in scope ha${v.ontapNoSw !== 1 ? 've' : 's'} no switch records at all.\n`;
   const show = v.list.slice().sort((x, y) => (y.monitored - x.monitored) || String(x.name).localeCompare(String(y.name), undefined, { numeric: true })).slice(0, lim);
@@ -21715,7 +21732,7 @@ function getSystemProtocolRecommendations(sys) {
     recs.push(`<strong>[NFS]</strong> Verify export policies enforce appropriate client access and no-root-squash is scoped correctly: <code>vserver export-policy rule show</code>.`);
   }
   if (prof.protocols.includes('CIFS')) {
-    recs.push(`<strong>[CIFS/SMB]</strong> Verify SMB signing/encryption is enabled and legacy SMBv1 is disabled: <code>vserver cifs options show -fields smb1-enabled,is-signing-required</code>.`);
+    recs.push(`<strong>[CIFS/SMB]</strong> Verify SMB signing/encryption is enabled and legacy SMBv1 is disabled: <code>vserver cifs options show -fields smb1-enabled</code> (advanced privilege) and <code>vserver cifs security show -fields is-signing-required</code>.`);
   }
   if (prof.protocols.includes('S3')) {
     recs.push(`<strong>[S3]</strong> Verify Object Lock (WORM) is enabled on ransomware-sensitive buckets: <code>vserver object-store-server bucket show</code>.`);
@@ -25042,6 +25059,13 @@ function _dfContractFacts(systems) {
   return out;
 }
 
+// "Expired 15 March 2026 (40 days ago)"; a contract Active IQ marks as not active whose end date is still ahead is not "expired ... days ago": it says so.
+function _dfEndedText(e, word) {
+  if (!e.endDate) return word.charAt(0).toUpperCase() === word.charAt(0) ? 'Expiry date not reported' : 'expiry date not reported';
+  const d = String(e.endDate).split('T')[0], n = e.daysRemaining;
+  if (n != null && n >= 0) return 'not active, although the end date on record is ' + d;
+  return word + ' ' + d + (n != null ? ' (' + Math.abs(n) + ' days ago)' : '');
+}
 // Lapsed contracts as a text block ('' when there are none). The renewal lists only
 // carry contracts that still have time left; lapsed ones are a different conversation.
 function _dfLapsedText(expiringContracts, indent) {
@@ -25049,7 +25073,7 @@ function _dfLapsedText(expiringContracts, indent) {
   if (!lapsed.length) return '';
   const pad = indent || '';
   return `\n${pad}LAPSED SUPPORT CONTRACTS (${lapsed.length}) -- already expired, no active support entitlement:\n` + lapsed.map(e =>
-    `${pad}  \u2022 ${e.systemName}${e.serialNumber && e.serialNumber !== e.systemName ? ' (' + e.serialNumber + ')' : ''} -- ${e.endDate ? 'expired ' + String(e.endDate).split('T')[0] + (e.daysRemaining != null ? ' (' + Math.abs(e.daysRemaining) + ' days ago)' : '') : 'expiry date not reported'}`).join('\n') + '\n';
+    `${pad}  \u2022 ${e.systemName}${e.serialNumber && e.serialNumber !== e.systemName ? ' (' + e.serialNumber + ')' : ''} -- ${_dfEndedText(e, 'expired')}`).join('\n') + '\n';
 }
 
 // ARP is tri-state: enabled, confirmed disabled, or never reported by Active IQ.
@@ -25158,7 +25182,7 @@ function _dfTrendScope(systems) {
 }
 // 30, 60 and 90 days: each measure now against the same measure that many days ago, and whether that is better, unchanged or worse.
 const _DF_SCORE_MEASURES = [
-  { k: 'critical', label: 'Critical risks', good: -1 }, { k: 'high', label: 'High risks', good: -1 }, { k: 'medium', label: 'Medium risks', good: -1 },
+  { k: 'critical', label: 'Critical risks (per node record)', good: -1 }, { k: 'high', label: 'High risks (per node record)', good: -1 }, { k: 'medium', label: 'Medium risks (per node record)', good: -1 },
   { k: 'openCriticalCases', label: 'Open severity 1 and 2 cases', good: -1 }, { k: 'arpEnabled', label: 'Systems with ransomware protection on', good: 1, of: ['arpEnabled', 'arpDisabled'] },   // one row: "off" is the rest of the same count, so a second row counted every change twice
   { k: 'contractsLapsed', label: 'Systems with a lapsed contract', good: -1 },
   { k: 'avgEfficiency', label: 'Average efficiency ratio', good: 1, dec: 2 }, { k: 'systemCount', label: 'System records in scope', good: 0 }
@@ -27201,7 +27225,7 @@ const _CFG_CHECKS = [
     cmd: ['system controller slot module show', 'system node run -node <node> -command sysconfig -a'] },
   { id: 'shelfcab', group: 'Hardware', label: 'Shelf cabling does not follow best practice', src: 'aiq', rx: /shelf cabling does not conform/i,
     rec: 'Recable the NS224 shelf as NetApp\'s cabling guide shows (each controller on both shelf modules), one path at a time, and check the result with Config Advisor.',
-    cmd: ['storage shelf show -fields connection-type,path-to', 'storage shelf port show', 'system health alert show'] },
+    cmd: ['storage shelf show -fields connection-type', 'storage shelf port show', 'system health alert show'] },
   { id: 'unowned', group: 'Disks', label: 'Unowned drives or partitions', src: 'aiq', rx: /unowned drives or partitions/i,
     rec: 'Assign every drive that should be in use to a node (or confirm it is meant to be a spare), and check that auto-assign works. The Unowned drives section lists the clusters.',
     cmd: [_UNOWNED_CMD, 'storage disk assign -disk <disk> -owner <node>', 'storage disk option show -fields autoassign'] },
@@ -28495,7 +28519,7 @@ function _dfAppendProcedureTickets(doc, systems) {
   const list = [...groups.values()].filter(g => g.plan).sort(_pbSortGroups);
   if (!list.length) return doc;
   const RULE = '='.repeat(80), CAP = 30, shown = list.slice(0, CAP);
-  let o = `\n${RULE}\nCHANGE TICKETS FOR THE PROCEDURES\n${RULE}\n${list.length} change${list.length !== 1 ? 's' : ''}, one per finding type, each covering every system it applies to. Take the cluster's configuration backup first (system configuration backup create -node <node> -backup-type cluster), check health before and after (cluster show ; storage failover show ; system health alert show), and follow the change control rules above.\n`;
+  let o = `\n${RULE}\nCHANGE TICKETS FOR THE PROCEDURES\n${RULE}\n${list.length} change${list.length !== 1 ? 's' : ''}, one per finding type, each covering every system it applies to. Take the cluster's configuration backup first (at advanced privilege: system configuration backup create -node <node> -backup-type cluster), check health before and after (cluster show ; storage failover show ; system health alert show), and follow the change control rules above.\n`;
   shown.forEach((g, i) => {
     const names = [...g.units.keys()], t = (g.plan.ticket ? { risk: g.plan.ticket.risk, win: g.plan.ticket.window, back: g.plan.ticket.rollback } : null) || { risk: 'Low', win: 'Any; no outage expected', back: 'Record the current value with the show command in step 1; to roll back, set it back with the same modify command.' };
     const gp = _PB_UPGRADE.test(g.key) ? _pbUpgradeText(g.plan, g.key.split(' ')[0]) : g.plan, steps = (gp.fullSteps || gp.steps || []).filter(x => /^\d+\./.test(String(x)));
@@ -29662,9 +29686,9 @@ function enrichSystemTelemetry(s) {
           cause: "SnapMirror Synchronous is active but the relationship policy type must be aligned with transactional RPO/RTO SLAs.",
           impact: "Unplanned network path drops under strict-sync-mirror policy halt all primary volume write operations until links recover.",
           steps: [
-            "1. Inspect active policy properties: 'snapmirror show -fields policy,type'.",
+            "1. Inspect active policy properties: 'snapmirror show -fields policy,policy-type'.",
             "2. Align policy: use 'strict-sync-mirror' only for business-critical database transactions.",
-            "3. If availability is prioritized, switch policy: 'snapmirror modify -destination-path <path> -policy Sync'"
+            "3. If availability is prioritized, switch policy: the policy of a synchronous relationship cannot be modified, so delete the relationship and create it again with the other policy (Sync or StrictSync); see the linked page."
           ],
           options: [
             "Option A: Enforce strict-sync-mirror policy to guarantee zero data loss.",
@@ -29920,7 +29944,7 @@ function enrichSystemTelemetry(s) {
           impact: "CIFS/SMB shares may become inaccessible if the AD domain controller enforces AES-only Kerberos and the ONTAP SVM still uses RC4/DES.",
           steps: [
             "1. Check current Kerberos encryption config: 'vserver cifs security show -fields kerberos-clock-skew,is-aes-encryption-enabled'.",
-            "2. Enable AES if not already: 'vserver cifs security modify -vserver <svm> -is-aes-encryption-enabled true'.",
+            "2. Enable AES if not already: 'vserver cifs security modify -vserver <svm> -advertised-enc-types aes-128,aes-256'.",
             "3. Verify AD attribute msds-SupportedEncryptionTypes is set (check with AD admin).",
             "4. Test authentication after changes: 'vserver cifs session show'."
           ],
@@ -30225,7 +30249,7 @@ function enrichSystemTelemetry(s) {
   // Without this, Support Contract Coverage in CSM/reports shows 0/N (undefined !== true).
   const _contractActive = s.contractActive != null
     ? s.contractActive
-    : (contracts ? contracts.daysRemaining > 0 && contracts.status !== 'expired' : false);
+    : (contracts ? contracts.daysRemaining > 0 && contracts.status !== 'expired' : (s._direct ? null : false));   // a directly read system with no contract record is "not known", not "lapsed"
 
   // ── Feature flags: tri-state (true = confirmed on, false = confirmed off, null = unknown) ──
   // findings built above from reference data (end of availability, version-range advisories) get their procedure too
@@ -30908,16 +30932,16 @@ function generateDynamicRemediationPlan(risk, sys) {
     impact = "Outdated shelf module firmware may contain known stability bugs affecting SAS/NVMe path throughput or causing unexpected shelf resets.";
     steps  = [
       `1. Download the latest ${shelfModule} shelf firmware package from NetApp's software and firmware download pages`,
-      "2. Upload firmware to the ONTAP cluster: 'system node image package get -node * -package <url>' or via System Manager.",
-      "3. Initiate background shelf firmware update (non-disruptive): 'storage firmware download'",
-      "4. Monitor update progress: 'storage shelf show -fields firmware-revision,module-type' — updates run in background, no I/O interruption.",
+      "2. Upload firmware to the ONTAP cluster: 'storage firmware download -node <node> -package-url <url>' (advanced privilege) or via System Manager.",
+      "3. Install the downloaded shelf firmware: 'storage shelf firmware update' (advanced privilege; limit it with -shelf <name> or -module-type <type>)",
+      "4. Monitor update progress: 'storage shelf show -fields module-type,module-fw-revision,module-latest-fw-revision' or 'storage shelf firmware show-update-status' (advanced privilege): read the command page for how the update behaves on your release.",
       "5. Verify all shelf modules show the updated firmware version after the background job completes.",
-      `6. For ${shelfModule} documentation: https://docs.netapp.com/us-en/ontap/disks-aggregates/shelf-firmware-upgrade-manual-disk-task.html`,
+      `6. For ${shelfModule} documentation: https://docs.netapp.com/us-en/ontap-cli/storage-shelf-firmware-update.html`,
       isAFX ? "NOTE: NSM140 modules are exclusive to AFX NX224 shelves and are NOT interchangeable with NSM100/NSM100B modules used in AFF/ASA platforms." : ""
     ].filter(Boolean);
     options = [
       "Option A: Trigger automatic background update now — non-disruptive and runs shelf-by-shelf in the background.",
-      "Option B: Manually force update on a per-shelf basis: 'storage shelf firmware update -shelf <ID>' for targeted updates."
+      "Option B: Manually force update on a per-shelf basis: 'storage shelf firmware update -shelf <shelf-name>' (advanced privilege) for targeted updates."
     ];
     thirdParty = "Shelf firmware updates are entirely transparent to host-side HBAs and hypervisors. No host-side action required.";
     return { cause, impact, steps, options, thirdParty };
@@ -30931,11 +30955,11 @@ function generateDynamicRemediationPlan(risk, sys) {
     cause  = "Disk Drive Qualification Package (DQP) or individual drive firmware is below the current validated release.";
     impact = "Unqualified or outdated disk firmware may contain known data integrity bugs. Unqualified drives may not be recognized after replacement, blocking array rebuild.";
     steps  = [
-      "1. Check current DQP version: 'storage disk show -fields diskpathnames' and 'disk qualifications package show'.",
+      "1. Check current disk firmware: 'storage disk show -fields firmware-revision'; for the DQP version see the NetApp KB article How to check the version of Disk Qualification Package (DQP) in ONTAP.",
       "2. Download the latest DQP package from NetApp's software and firmware download pages",
-      "3. Upload DQP to the cluster: 'storage disk qualification package install <url>'",
-      "4. Trigger disk firmware update across all nodes: 'storage disk firmware update'",
-      "5. Monitor per-disk firmware update progress: 'storage disk show -fields firmware-revision' — runs non-disruptively, disk-by-disk in background.",
+      "3. Upload DQP to the cluster: 'storage firmware download -node <node> -package-url <url>' (advanced privilege)",
+      "4. Update disk firmware: enable 'storage disk option modify -node * -bkg-firmware-update on' (recommended by the documentation) or run 'storage disk firmware update -node <node>' (advanced privilege; disks can be inaccessible for up to five minutes)",
+      "5. Monitor per-disk firmware update progress: 'storage disk show -fields firmware-revision' or 'storage disk firmware show-update-status' (advanced privilege); with -bkg-firmware-update on the update runs disk by disk in the background.",
       "6. Verify all drives show the target firmware revision post-update.",
       "7. Ref: https://kb.netapp.com/onprem/ontap/hardware/How_to_update_ONTAP_Disk_Firmware_in_Non-Disruptive_Mode"
     ];
@@ -30977,7 +31001,7 @@ function generateDynamicRemediationPlan(risk, sys) {
     cause  = "Network adapter (NIC/HBA) firmware is below the minimum qualified version.";
     impact = "Outdated NIC/HBA firmware may contain link stability bugs, poor error recovery, or lack support for required host-side features (e.g. NVMe-oF, RDMA).";
     steps  = [
-      "1. Identify adapter model and current firmware: 'network device-discovery show' and 'system node hardware show'.",
+      "1. Identify adapter model and current firmware from the Active IQ system view or the node's AutoSupport.",
       "2. Download the qualified firmware version for your adapter from NetApp Downloads: https://mysupport.netapp.com/site/downloads",
       "3. Verify adapter firmware version compatibility in the IMT: https://imt.netapp.com/matrix/",
       "4. For Qlogic/Marvell FC HBAs: use the vendor's qaucli or qlxdump utility for firmware updates.",
@@ -31114,7 +31138,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       cause  = "Cluster or management switch firmware is below the recommended validated baseline.";
       impact = "Outdated switch firmware may cause cluster ISL instability or missing required feature support.";
       steps  = [
-        "1. Identify switch model and current firmware: ONTAP 'network switch show' or direct switch console.",
+        "1. Identify switch model and current firmware: ONTAP 'system switch ethernet show' or direct switch console.",
         "2. Verify qualified firmware version in NetApp IMT: https://imt.netapp.com/matrix/",
         "3. Download qualified firmware from the vendor portal or NetApp Downloads: https://mysupport.netapp.com/site/downloads",
         "4. Follow vendor-specific upgrade procedure for your switch model.",
@@ -31139,13 +31163,9 @@ function generateDynamicRemediationPlan(risk, sys) {
       impact = "Version skew across MC sites may block switchover/switchback operations and introduce unsupported configuration states.";
       steps  = [
         "1. Confirm MetroCluster health BEFORE starting: 'metrocluster check run' and 'metrocluster check show' — ALL checks must pass.",
-        "2. Verify ISL health: 'metrocluster interconnect show' (FC-MCC) or 'metrocluster configuration-settings interface show' (IP-MCC).",
-        "3. Upgrade in the correct sequence:",
-        "   a) First, upgrade the DISASTER RECOVERY (DR) site nodes (node3/node4).",
-        "   b) Perform negotiated switchover: 'metrocluster switchover'",
-        "   c) Upgrade the PRIMARY site nodes (node1/node2).",
-        "   d) Perform switchback: 'metrocluster switchback'",
-        "4. For each node upgrade, use standard NDU: 'cluster image update -version <target>'",
+        "2. Verify ISL health: 'metrocluster interconnect mirror show' (FC-MCC) or 'metrocluster configuration-settings interface show' (IP-MCC).",
+        "3. Follow NetApp's ONTAP upgrade procedure for MetroCluster configurations for your release and configuration type (it sets the order of the sites and says whether a switchover is part of it); do not improvise the sequence.",
+        "4. Run the update with the automated non-disruptive method the procedure names: 'cluster image update -version <target>' (read the command page for the options of your release).",
         "5. Verify MetroCluster is fully operational post-upgrade: 'metrocluster check run' (all PASSED).",
         is916OrNewer ? "NOTE: ONTAP 9.16.1+ enables SVM data mobility in MetroCluster-IP — verify SVM configurations after upgrade." : "",
         "Ref: https://docs.netapp.com/us-en/ontap-metrocluster/upgrade/task_upgrade_controllers_in_a_four_node_fc_mcc_us_switchover_and_switchback_mcc_fc_4n_cu.html"
@@ -31161,7 +31181,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       const mcIsl = (REFERENCE_LIBRARY_MC_REQUIREMENTS && REFERENCE_LIBRARY_MC_REQUIREMENTS.isl) || {};
       steps  = [
         `1. ISL requirements: max packet loss ${mcIsl.maxPacketLoss != null ? mcIsl.maxPacketLoss : 0.01}%, max RTT jitter ${mcIsl.maxJitter != null ? mcIsl.maxJitter : 3}ms, MTU ${mcIsl.requiredMTU != null ? mcIsl.requiredMTU : 9216} bytes.`,
-        "2. Check ISL status: FC-MCC: 'metrocluster interconnect show' | IP-MCC: 'metrocluster configuration-settings interface show'",
+        "2. Check ISL status: FC-MCC: 'metrocluster interconnect mirror show' | IP-MCC: 'metrocluster configuration-settings interface show'",
         "3. Run ISL health diagnostics on FC switches (Brocade): 'islshow', 'portperfshow', 'diagshow'",
         "4. For Cisco MDS ISL: 'show interface fc <port> counters' — check for CRC errors, link resets.",
         "5. For IP-MCC: verify MTU 9216 on all backend switches: Cisco 'show interface <int> | grep MTU' | Brocade 'portcfgshow'",
@@ -31179,7 +31199,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       steps  = [
         "1. Run full MCC health check: 'metrocluster check run' followed by 'metrocluster check show'.",
         "2. Address each failed check item systematically — MCC check output includes specific remediation guidance.",
-        "3. Verify mirroring status: 'storage aggregate show -is-home true' (all aggregates should be mirrored).",
+        "3. Verify mirroring status: 'storage aggregate plex show' (each mirrored aggregate shows two online plexes).",
         "4. Verify MCC node status: 'metrocluster node show' — all nodes must show 'normal'.",
         "5. Ref: https://docs.netapp.com/us-en/ontap-metrocluster/maintain/index.html"
       ];
@@ -31200,7 +31220,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       cause  = "SnapMirror active sync (symmetric active/active) relationship is out of sync or Mediator connectivity is lost.";
       impact = "RPO=0 protection is suspended. A storage failure will result in data unavailability for hosts mapped to affected LUNs.";
       steps  = [
-        "1. Verify relationship status: 'snapmirror show -type StrictSync,Sync' — look for 'out-of-sync' or 'broken-off' relationships.",
+        "1. Verify relationship status: 'snapmirror show -policy-type strict-sync-mirror,sync-mirror' — look for 'OutOfSync' status or 'Broken-off' state.",
         "2. Check ONTAP Mediator status: 'snapmirror mediator show' — Mediator must be 'connected' and 'reachable'.",
         is916OrNewer ? "3. ONTAP 9.16.1+: Mediator 1.9 is required. Verify Mediator version: ssh admin@<mediator-ip> 'mediator-sm version'" : "3. Verify ONTAP Mediator version matches the ONTAP version requirements (see docs).",
         "4. Re-establish relationship if broken: 'snapmirror resync -destination-path <dest_svm:dest_vol>'",
@@ -31218,7 +31238,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       impact = "Backup copies are stale beyond the agreed RPO. In a disaster scenario, data loss would exceed the approved recovery objective.";
       steps  = [
         "1. Check relationship lag: 'snapmirror show -fields lag-time,state,healthy'",
-        "2. Identify unhealthy relationships: 'snapmirror show -health false'",
+        "2. Identify unhealthy relationships: 'snapmirror show -healthy false'",
         "3. Trigger manual update for lagging relationships: 'snapmirror update -destination-path <dest_svm:dest_vol>'",
         "4. Check for network connectivity issues between source and destination clusters: 'cluster peer health show'",
         "5. Verify SnapMirror schedule is active: 'job schedule show' and 'snapmirror policy show'",
@@ -31233,7 +31253,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       cause  = "SnapMirror relationship is in an unhealthy or broken state.";
       impact = "Data protection copies are not being updated. RPO objectives are not being met.";
       steps  = [
-        "1. Review relationship state: 'snapmirror show -health false'",
+        "1. Review relationship state: 'snapmirror show -healthy false'",
         "2. For broken-off relationships: 'snapmirror resync -destination-path <svm:vol>'",
         "3. For quiesced relationships: 'snapmirror resume -destination-path <svm:vol>'",
         "4. Monitor until sync is complete: 'snapmirror show -fields state,lag-time'",
@@ -31274,7 +31294,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       steps  = [
         "1. Measure the object store latency: 'storage aggregate object-store profiler start -object-store-name <name> -node <node>' then 'storage aggregate object-store profiler show'",
         "2. Check the network path to the object store (intercluster LIFs, MTU, firewall, proxy, bandwidth contention with SnapMirror) and the object store's own health or throttling.",
-        "3. Check which volumes read from the cloud tier: 'volume show -fields tiering-policy,cloud-retrieval-policy' and 'storage aggregate show-space -fields object-store-referenced-capacity'",
+        "3. Check which volumes read from the cloud tier: 'volume show -fields tiering-policy,cloud-retrieval-policy' (advanced privilege) and 'storage aggregate show-space -fields object-store-referenced-capacity'",
         "4. Where cold data is read often, set 'cloud-retrieval-policy' to promote so hot blocks return to the performance tier.",
         "5. Ref: https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/ONTAP_OS/How_to_troubleshoot_and_resolve_FabricPool_Performance_issues_or_%22measured_latency_from_cloud%22_alerts"
       ];
@@ -31295,10 +31315,10 @@ function generateDynamicRemediationPlan(risk, sys) {
       cause  = "FabricPool tiering policy is misconfigured or inactive, preventing cold data from being moved to object storage tier.";
       impact = "Hot tier (local NVME/SSD) fills with cold data, reducing available capacity for hot workloads and increasing cost per GB.";
       steps  = [
-        "1. Check FabricPool tiering status: 'volume show -fields tiering-policy,cloud-retrieval-policy'",
+        "1. Check FabricPool tiering status (advanced privilege): 'volume show -fields tiering-policy,cloud-retrieval-policy'",
         "2. Verify object store attachment: 'storage aggregate object-store show'",
         "3. Set appropriate tiering policy: 'volume modify -volume <vol> -tiering-policy auto' (recommended for most workloads)",
-        "4. Check minimum cooling days: 'volume show -fields tiering-minimum-cooling-days' — default 31 days.",
+        "4. Check minimum cooling days: 'volume show -fields tiering-minimum-cooling-days' (advanced privilege) — default 31 days for the auto policy, 2 days for snapshot-only.",
         "5. Verify cloud tier connectivity: 'storage aggregate object-store check -aggregate <aggr>'",
         "6. Ref: https://docs.netapp.com/us-en/ontap/fabricpool/index.html"
       ];
@@ -31312,7 +31332,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       impact = "Volume full conditions can cause application write I/O failures, database transaction rollbacks, and unexpected service disruptions.";
       steps  = [
         "1. Check volume and aggregate capacity: 'volume show -fields size,used,available,percent-used' and 'aggr show'",
-        "2. Enable volume auto-grow if not already active: 'volume modify -volume <vol> -autosize-mode grow -maximum-size <max>'",
+        "2. Enable volume auto-grow if not already active: 'volume modify -volume <vol> -autosize-mode grow -max-autosize <max>'",
         "3. Enable Snapshot autodelete if Snapshot copies are consuming excessive space: 'volume snapshot autodelete modify -volume <vol> -enabled true'",
         "4. Check for large or unused Snapshot copies: 'volume snapshot show -volume <vol> -fields size'",
         "5. For aggregate imbalance: move volumes to less-utilized aggregates: 'volume move start -volume <vol> -destination-aggregate <aggr>'",
@@ -31335,8 +31355,8 @@ function generateDynamicRemediationPlan(risk, sys) {
     impact = "Failed AutoSupport prevents Active IQ from detecting risks proactively and disqualifies the system from Digital Advisor-driven support.";
     steps  = [
       "1. Test AutoSupport connectivity: 'system node autosupport invoke -node * -type test'",
-      "2. Check AutoSupport send log: 'system node autosupport history show -node * -type test'",
-      "3. Ensure HTTPS transport is configured (HTTP is deprecated): 'system node autosupport modify -node * -transport https'",
+      "2. Check AutoSupport send log: 'system node autosupport history show -node *'",
+      "3. Ensure HTTPS transport is configured (HTTP transport is no longer supported): 'system node autosupport modify -node * -transport https'",
       "4. If behind a proxy, configure proxy: 'system node autosupport modify -node * -proxy-url http://proxy:port'",
       "5. Verify DNS resolution to support.netapp.com: 'dns-lookup support.netapp.com'",
       "6. Verify NTP is synchronized (AutoSupport timestamps must be accurate): 'cluster time-service ntp status'",
@@ -31387,7 +31407,7 @@ function generateDynamicRemediationPlan(risk, sys) {
         "1. Check which SVMs are at risk: 'vserver cifs security show -vserver * -fields advertised-enc-types'",
         "   → If 'aes-128,aes-256' is NOT listed, that SVM is affected.",
         "2. Disable SMBv1 (if enabled): 'vserver cifs options modify -vserver <svm> -smb1-enabled false'",
-        "3. Enable AES Kerberos: 'vserver cifs security modify -vserver <svm> -is-aes-encryption-enabled true -advertised-enc-types aes-128,aes-256'",
+        "3. Enable AES Kerberos: 'vserver cifs security modify -vserver <svm> -advertised-enc-types aes-128,aes-256'",
         "4. ⚠ CAUTION: AES change may require a machine account password reset. Verify first in a test SVM or schedule a brief CIFS disruption window.",
         "5. Validate in Active Directory: 'Get-ADComputer -Identity <CIFS_machine_account> -Properties msDS-SupportedEncryptionTypes' → must show AES bits (0x18 or higher).",
         "6. Check DC event logs for Event IDs 201-209 to identify remaining RC4-only machine accounts.",
@@ -31423,14 +31443,14 @@ function generateDynamicRemediationPlan(risk, sys) {
         "2. Enable MAV: 'security multi-admin-verify modify -enabled true'",
         "3. Add approval groups: 'security multi-admin-verify approval-group create -name <group> -approvers <user1,user2>'",
         "4. Define protected operations: 'security multi-admin-verify rule create -operation <operation>'",
-        "5. Recommended MAV-protected operations: volume delete, snapshot delete, security disable, SnapLock operations.",
+        "5. Recommended MAV-protected operations: volume delete, volume snapshot delete and the other commands in the protected-command list of the MAV documentation.",
         "6. Ref: https://docs.netapp.com/us-en/ontap/multi-admin-verify/index.html"
       ];
       options = [
         "Option A: Enable MAV with a minimum 2-admin approval group for destructive operations.",
         "Option B: Start with MAV in audit-only mode to understand operational impact before enforcement."
       ];
-      thirdParty = "MAV approval requests are sent via email — ensure SMTP is configured on the cluster: 'system node autosupport modify -to <admin_email>'";
+      thirdParty = "MAV approval requests are sent via email — ensure EMS email notification is configured on the cluster (see the linked page)";
     } else if (desc.includes("audit") || desc.includes("tamper")) {
       cause  = "ONTAP audit logging or tamper-proof audit is not configured per security hardening requirements.";
       impact = "Without tamper-proof audit logging, audit events can be deleted or modified by a privileged admin, preventing forensic investigation after a security incident.";
@@ -31453,7 +31473,7 @@ function generateDynamicRemediationPlan(risk, sys) {
         "1. Check SSH ciphers: 'security ssh show'",
         "2. Restrict to strong ciphers only: 'security ssh modify -ciphers aes128-ctr,aes192-ctr,aes256-ctr,aes128-gcm@openssh.com,aes256-gcm@openssh.com'",
         "3. Restrict MAC algorithms: 'security ssh modify -mac-algorithms hmac-sha2-256,hmac-sha2-512,umac-128-etm@openssh.com'",
-        "4. Disable TLS 1.0/1.1 for HTTPS management (ONTAP 9.8+): 'security ssl modify -min-version tlsv1.2'",
+        "4. Disable TLS 1.0/1.1: 'security config modify -supported-protocols TLSv1.3,TLSv1.2' (advanced privilege; this is the default).",
         "5. Ref: https://www.netapp.com/pdf.html?item=/media/10674-tr4569pdf.pdf (TR-4569 Security Hardening Guide)"
       ];
       options = [
@@ -31466,7 +31486,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       impact = "Without SnapLock protection, ransomware actors can delete backup copies and render ransomware recovery impossible.";
       steps  = [
         "1. Enable SnapLock Compliance/Enterprise on new aggregate: 'storage aggregate create -aggregate <name> -snaplock-type compliance'",
-        "2. Create SnapLock Compliance volume: 'volume create -volume <name> -aggregate <snaplock_aggr> -type DP'",
+        "2. Create SnapLock Compliance volume: 'volume create -volume <name> -aggregate <snaplock_aggr> -snaplock-type compliance'",
         "3. Configure default retention period: 'volume snaplock modify -volume <name> -default-retention-period 30days'",
         "4. Enable locked Snapshots on existing FlexVol (ONTAP 9.12.1+): 'volume snapshot policy modify -policy <policy> -is-schedule-enabled true'",
         is916OrNewer ? "5. NOTE: check the current NetApp security advisories for ONTAP and apply the patch release they name." : "",
@@ -31575,7 +31595,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       cause  = "Degraded connection, interface errors, or disconnected physical cable causing storage path loss.";
       impact = "Loss of path redundancy. A secondary failure on the remaining path causes data unavailability until the path is restored.";
       steps  = [
-        "1. Verify path states: 'storage path show' (ONTAP) or 'storage disk path show'",
+        "1. Verify path states: 'storage disk show -port' (primary and secondary path of every disk)",
         "2. Check for SAS/NVMe error counters: 'storage port show' and 'storage adapter show'",
         "3. Inspect shelf status LEDs and IOM/NSM module link activity LEDs.",
         "4. Reseat cable connections at both the shelf IOM/NSM module and the HBA port end.",
@@ -31595,8 +31615,8 @@ function generateDynamicRemediationPlan(risk, sys) {
         "1. Check cluster hardware alerts: 'system health alert show'",
         "2. View component health: 'system node show -fields health'",
         "3. For power supply (PSU): verify power cord seating, check for overheating in the rack.",
-        "4. For fan failure: 'system environment sensors show' — open a NetApp Support case",
-        "5. For NVMEM battery (on FAS/AFF classic platforms): 'system node environment sensors show -node *' — degraded NVMEM battery disables write caching.",
+        "4. For fan failure: 'system node environment sensors show' — open a NetApp Support case",
+        "5. For NVMEM battery (on FAS/AFF classic platforms): 'system node environment sensors show -node *' — check the battery sensor state.",
         "6. Coordinate FRU replacement with NetApp Support",
         "7. Ref: https://docs.netapp.com/us-en/ontap-systems/index.html"
       ];
@@ -31621,16 +31641,16 @@ function generateDynamicRemediationPlan(risk, sys) {
     impact = "Running an outdated ONTAP version exposes the cluster to resolved bugs, security vulnerabilities, and missing feature support. Some versions are approaching or past End-of-Support.";
 
     steps  = [
-      ...(_dfIom6Blocks(sys, targetVer) ? ["IOM6 SHELVES: this system has shelves with IOM6 modules. ONTAP 9.16.1 and later do not support IOM6 (DS2246/DS4246/DS4486). Do NOT target " + targetVer + " until the IOM6 modules are replaced with IOM12 (they can be mixed in one stack); otherwise upgrade only to the latest 9.15.1 patch. Confirm the shelf modules with 'storage shelf show -module' and in Upgrade Advisor.", ""] : []),
+      ...(_dfIom6Blocks(sys, targetVer) ? ["IOM6 SHELVES: this system has shelves with IOM6 modules. ONTAP 9.16.1 and later do not support IOM6 (DS2246/DS4246/DS4486). Do NOT target " + targetVer + " until the IOM6 modules are replaced with IOM12 ; otherwise upgrade only to the latest 9.15.1 patch. Confirm the shelf modules with 'storage shelf show -module' and in Upgrade Advisor.", ""] : []),
       // Pre-upgrade checklist
       "PRE-UPGRADE CHECKLIST:",
       "1. Verify cluster HA status: 'cluster show' — all nodes must be healthy. 'storage failover show' — takeover must be enabled.",
       "2. Verify no active hardware alerts: 'system health alert show'",
       "3. Verify aggregate status: 'storage aggregate show' — all aggregates must be online.",
       "4. Check disk health: 'storage disk show -broken' — must return no broken disks.",
-      "5. Verify shelf/disk firmware: 'storage firmware show' — update shelf/DQP firmware BEFORE ONTAP upgrade if lagging.",
+      "5. Verify shelf/disk firmware: 'storage disk show -fields firmware-revision' and 'storage shelf show -fields module-fw-revision,module-latest-fw-revision' — update shelf/DQP firmware BEFORE ONTAP upgrade if lagging.",
       "6. Check switch firmware compatibility in IMT: https://imt.netapp.com/matrix/",
-      "7. Generate config backup: 'system configuration backup create -node * -backup-name pre_upgrade_" + ontapVer.replace(/\./g, "_") + "'",
+      "7. Generate config backup: 'set -privilege advanced ; system configuration backup create -node <node> -backup-name pre_upgrade_" + ontapVer.replace(/\./g, "_") + " -backup-type cluster'",
       "8. For SnapMirror active sync/SMBC: upgrade ONTAP Mediator FIRST. https://docs.netapp.com/us-en/ontap/mediator/index.html",
       "",
       // Upgrade execution
@@ -31639,7 +31659,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       `9. Download ONTAP ${targetVer} image from NetApp Downloads: https://mysupport.netapp.com/site/products/all/details/ontap9/downloads-tab`,
       `10. Review Upgrade Advisor recommendations: https://activeiq.netapp.com (sign in with NSS credentials)`,
       `11. Validate upgrade: 'cluster image validate -version ${targetVer}' — fix any blocking items before proceeding.`,
-      `12. Run NDU: 'cluster image update -version ${targetVer} -noconfirm'`,
+      `12. Run NDU: 'cluster image update -version ${targetVer} '`,
       "13. Monitor upgrade progress: 'cluster image show-update-progress'",
       "14. Verify post-upgrade: 'version' and 'cluster show'",
       "",
@@ -32135,6 +32155,10 @@ function _dfMergeSystemBlocks(text, kind) {
   const fp = ch => {
     let t = ch.replace(headRe, '').replace(/^  Serial:.*\n/m, '').replace(/^  Cluster:.*\n/m, '');
     t = ticket ? t.replace(/  SYSTEM INTELLIGENCE:\n(?:    .*\n)+\n?/, '') : t.replace(/^  (Contract|HW Firmware|Disk Shelves|Capacity|Best Practice Score|DR Protection|SVMs):.*\n/gm, '');
+    // the nodes of one cluster differ only in their own names: compare the text with the node's name, serial and site masked
+    const _h = headRe.exec(ch), _ser = ((/^  Serial:\s+(\S+)/m.exec(ch)) || [])[1] || '', _site = ((/^  Site:\s+(.+?)\s*$/m.exec(ch)) || [])[1] || '';
+    [_h && _h[2], _ser].forEach(x => { if (x && String(x).length >= 4) t = t.split(x).join('{node}'); });
+    if (_site && _site.length >= 4 && _site !== 'Not recorded') t = t.split(_site).join('{site}');
     return t;
   };
   const groups = new Map();
@@ -32651,6 +32675,7 @@ function getFleetEnrichmentSections(targetSystems) {
   let ontapCount = 0, sgCount = 0, esCount = 0;
   let arpDisabled = 0, mcCount = 0, sanCount = 0, nasCount = 0;
   let totalSystems = targetSystems.length;
+  arpDisabled = _dfArpFacts(targetSystems).disabled;   // per cluster, the same figure the other documents print
 
   targetSystems.forEach(s => {
     const isSG = _isPlatformStorageGRID(s);
@@ -32675,7 +32700,6 @@ function getFleetEnrichmentSections(targetSystems) {
     if (plat) fleetPlatforms.add(plat.split(' ')[0]); // AFF, FAS, ASA
     const model = s.model || '';
     if (model) fleetModels.add(model);
-    if (s.isARPEnabled === false) arpDisabled++;
     if (s.isMetroCluster || (s.platformType || '').includes('MetroCluster')) mcCount++;
     if ((s.protocols || []).some(p => /iscsi|fc|fcp|nvme/i.test(p))) sanCount++;
     if ((s.protocols || []).some(p => /nfs|cifs|smb/i.test(p))) nasCount++;
@@ -32729,7 +32753,7 @@ function getFleetEnrichmentSections(targetSystems) {
       return {
         covers: 'FIPS 140-2 compliance, TLS configuration, admin authentication, audit logging',
         action: 'Review security hardening checklist against deployed fleet configuration',
-        cli: 'security config show; security login role show',
+        cli: 'set -privilege advanced; security config show; security login role show',
         effort: '2 hours for full audit'
       };
     }
@@ -32926,7 +32950,7 @@ function getFleetEnrichmentSections(targetSystems) {
       return {
         covers: 'ONTAP upgrade procedures, compatibility matrices, pre-upgrade checks',
         action: `Review upgrade path for fleet systems running ${versStr}`,
-        cli: 'system image show; cluster image validate',
+        cli: 'system node image show; cluster image validate',
         effort: '2-4 hours/cluster'
       };
     }
@@ -32934,7 +32958,7 @@ function getFleetEnrichmentSections(targetSystems) {
       return {
         covers: 'Performance monitoring, QoS policies, workload analysis, bottleneck identification',
         action: 'Review QoS policies and workload balance across fleet',
-        cli: 'qos workload show; statistics show -object processor',
+        cli: 'qos workload show; set -privilege advanced; statistics show -object processor',
         effort: '1 hour assessment'
       };
     }
@@ -32950,7 +32974,7 @@ function getFleetEnrichmentSections(targetSystems) {
       return {
         covers: 'SnapMirror replication, Snapshot policies, backup and recovery procedures',
         action: 'Audit replication lag and Snapshot retention policies',
-        cli: 'snapmirror show -fields lag-time; snapshot policy show',
+        cli: 'snapmirror show -fields lag-time; volume snapshot policy show',
         effort: '1 hour audit'
       };
     }
@@ -33658,7 +33682,7 @@ function _cspFrontText(c) {
   // a target is what has to change; a measure already there is held, not "100% or higher"
   const tgt = (now, goal, unit) => now >= goal ? `Hold at ${now}${unit}` : `${goal}${unit}`;
   const sc = [
-    ['AutoSupport reporting (last 7 days)', `${c.asupCompliant}/${c.systemCount} (${pct(c.asupCompliant, c.systemCount)}%)`, tgt(pct(c.asupCompliant, c.systemCount), 100, '%')],
+    ['AutoSupport reporting (last 7 days)', `${c.asupCompliant}/${c.asupN != null ? c.asupN : c.systemCount} (${pct(c.asupCompliant, c.asupN != null ? c.asupN : c.systemCount)}%)`, tgt(pct(c.asupCompliant, c.asupN != null ? c.asupN : c.systemCount), 100, '%')],
     ['Support contract coverage', `${c.contractActive}/${c.systemCount} (${pct(c.contractActive, c.systemCount)}%)`, tgt(pct(c.contractActive, c.systemCount), 100, '%')],
     ['Systems on the recommended ONTAP / OS release', c.fwKnown ? `${c.fwCurrent}/${c.fwKnown} (${pct(c.fwCurrent, c.fwKnown)}%)` : 'Not reported', c.fwKnown ? (pct(c.fwCurrent, c.fwKnown) >= 80 ? `Hold at ${pct(c.fwCurrent, c.fwKnown)}%` : '80% or higher') : 'Agree at kick-off'],
     ['Hardware firmware currency', (c.fw || {}).overallFwScore != null ? `${(c.fw || {}).overallFwScore}%` : 'Not reported', (c.fw || {}).overallFwScore != null ? ((c.fw || {}).overallFwScore >= 90 ? `Hold at ${(c.fw || {}).overallFwScore}%` : '90% or higher') : 'Agree at kick-off'],
@@ -34117,11 +34141,13 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
   const now = Date.now();
   const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
   const asupCompliant = targetSystems.filter(s => {
+    if (_platformFamily(s) === 'pure') return false;
     if (!s.latestAsupDate) return false;
     const d = new Date(s.latestAsupDate);
     return !isNaN(d) && (now - d.getTime()) <= sevenDaysMs;
   }).length;
-  const _ontapSys = targetSystems.filter(s => _platformFamily(s) === 'ontap');
+  const _asupN = targetSystems.filter(s => _platformFamily(s) !== 'pure').length;   // AutoSupport is NetApp's call-home: a Pure Storage array is not part of this count
+  const _ontapSys = _dfUnitReps(targetSystems.filter(s => _platformFamily(s) === 'ontap'));   // ARP, SnapMirror and HA are counted once per cluster, as everywhere else
   const _ontapN = _ontapSys.length;
   const arpKnownSys = _ontapSys.filter(s => s.isARPEnabled != null);
   const arpCount = arpKnownSys.filter(s => s.isARPEnabled === true).length;
@@ -34247,6 +34273,7 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
   // ── AutoSupport issues ──
   const asupIssues = [];
   targetSystems.forEach(s => {
+    if (_platformFamily(s) === 'pure') return;   // AutoSupport is NetApp's call-home; it does not apply to a Pure Storage array
     const asup = _realAutosupportStatus(s);
     const sysNameModel = `${s.systemName} (${s.platform || s.model || ''})`;
     if (asup.unknown) {
@@ -34354,7 +34381,7 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
 
 
   const _front = _cspFrontText({ scopeTitle, targetSystems, allRisks, expiringContracts, allSupportCases, fw, tam: activeTAMOwner, am: activeAMOwner, sales: activeSalesRep,
-    contact: `${activeContactName} (${activeContactEmail})`, asupCompliant, systemCount, contractActive, fwCurrent, fwKnown, ontapN: _ontapN, arpCount, critCount, highCount, medCount,
+    contact: `${activeContactName} (${activeContactEmail})`, asupCompliant, asupN: _asupN, systemCount, contractActive, fwCurrent, fwKnown, ontapN: _ontapN, arpCount, critCount, highCount, medCount,
     asupIssues: asupIssues.length, upgrades: allUpgrades.length, capAtRisk: capAtRisk.length, actionPlan: _dfActionPlan(targetSystems, allRisks, allSupportCases),
     alignment: getSuccessPlanAlignmentText(targetSystems) + _spPlanSystemsText(targetSystems) });
   return `${_front}
@@ -34485,7 +34512,7 @@ ${(() => {
     // not a real read), so those stay labeled as generic reference commands
     // rather than implied per-customer findings.
     if (!targetSystems.some(s => _platformFamily(s) === 'ontap')) return 'Security hardening reference: not applicable -- the ONTAP hardening commands (SMB/NFS/MAV/TLS/audit/ARP) do not apply to E-Series or StorageGRID; use the SANtricity / Grid Manager hardening guidance for this scope.';
-    const _arpKnown = targetSystems.filter(s => _platformFamily(s) === 'ontap' && s.isARPEnabled != null);
+    const _arpKnown = _dfUnitReps(targetSystems.filter(s => _platformFamily(s) === 'ontap')).filter(s => s.isARPEnabled != null);
     const _arpOff = _arpKnown.filter(s => s.isARPEnabled === false).length;
     const arpLine = _arpKnown.length > 0
       ? (_arpOff > 0
@@ -34497,7 +34524,7 @@ Not a per-customer finding: Active IQ does not expose per-SVM protocol, MAV, TLS
   - Disable SMBv1: 'vserver cifs options modify -vserver <svm> -smb1-enabled false'
   - Enforce NFS root squash: 'vserver export-policy rule modify -policyname default -ruleindex 1 -superuser none'
   - AES Kerberos (KB5073381): 'vserver cifs security modify -vserver <svm> -advertised-enc-types aes-128,aes-256'
-  - Enable MAV (ONTAP 9.11.1+): 'security multi-admin-verify enable'
+  - Enable MAV (ONTAP 9.11.1+): 'security multi-admin-verify modify -enabled true'
   - Disable TLS 1.0/1.1: 'security config modify -supported-protocols TLSv1.2,TLSv1.3'
   - Enable audit logging: 'vserver audit create -vserver <svm> -destination /audit_log -format json'
   Reference: security.netapp.com | TR-4569 (ONTAP Security Hardening)`;
@@ -34522,7 +34549,7 @@ Focus: Address critical security drifts, ASUP failures, single points of failure
 ${_ontapN === 0 ? '  (ONTAP-specific actions omitted -- no ONTAP systems in this scope; use SANtricity System Manager / Grid Manager.)\n\n' : `* ACTION 1.1: Security Protocol Hardening (CVE / Ransomware Mitigation)
   - Disable legacy SMBv1: 'vserver cifs options modify -vserver <svm> -smb1-enabled false'
   - Enforce NFS root squashing: 'vserver export-policy rule modify -policyname default -ruleindex 1 -superuser none'
-  - Apply AES Kerberos enforcement (pre-ONTAP 9.13.1, KB5073381): 'vserver cifs security modify -vserver <svm> -advertised-enc-types aes-128,aes-256'
+  - Apply AES Kerberos enforcement (SVMs created before ONTAP 9.13.1, KB5073381): 'vserver cifs security modify -vserver <svm> -advertised-enc-types aes-128,aes-256'
   - Verification: 'vserver cifs options show -fields smb1-enabled'
   - Reference: security.netapp.com | TR-4569
 
@@ -34533,7 +34560,7 @@ ${_ontapN === 0 ? '  - Confirm AutoSupport is enabled and the array/grid can rea
 `}  - Reference: docs.netapp.com/us-en/active-iq/
 
 ${_ontapN === 0 ? '' : `* ACTION 1.3: Restore Physical Path Redundancy
-  - SAS/NVMe path check: 'storage path show' and 'storage disk show -fields disk-class,container-name,state'
+  - SAS/NVMe path check: 'storage disk show -port' and 'storage disk show -fields class,container-name'
   - Shelf module IOM/NSM LED status inspection
   - Reference: docs.netapp.com/us-en/ontap-systems/
 
@@ -34548,7 +34575,7 @@ packages to NetApp validated baselines.
 * ACTION 2.1: ONTAP / SANtricity / StorageGRID OS Upgrades
   - Use Upgrade Advisor: https://activeiq.netapp.com/upgrade-advisor
   - Cross-reference NetApp IMT: https://imt.netapp.com/matrix/
-  - Pre-upgrade checklist: ${_ontapN === 0 ? 'confirm Optimal/Connected status in SANtricity System Manager / Grid Manager and review host/client compatibility before each upgrade' : 'cluster show | storage failover show | system health alert show | disk show -fields firmware-revision'}
+  - Pre-upgrade checklist: ${_ontapN === 0 ? 'confirm Optimal/Connected status in SANtricity System Manager / Grid Manager and review host/client compatibility before each upgrade' : 'cluster show; storage failover show; system health alert show; storage disk show -fields firmware-revision'}
   - Upgrade Targets:
 ${allUpgrades.length > 0 ? ((c) => c.length ? 'Caveats and documentation that apply to every upgrade below:\n' + c.join('\n') + '\n\n' : '')(_hopCommonLines(targetSystems, '  ')) + upgradesText : "  ✓ All systems are running recommended stable software baselines."}
 
@@ -34559,15 +34586,15 @@ ${allUpgrades.length > 0 ? ((c) => c.length ? 'Caveats and documentation that ap
 ${switchDrift.length > 0 ? '  SWITCH FIRMWARE DRIFT DETECTED:\n' + switchDrift.map(sw => `    ⚠ ${sw.systemName} — ${sw.model}: current=${sw.current}, target=${sw.recommended}`).join('\n') : '  ✓ All switch firmware at validated baseline.'}
 
 ${_ontapN === 0 ? '  (ONTAP-specific actions omitted -- no ONTAP systems in this scope; use SANtricity System Manager / Grid Manager.)\n\n' : `* ACTION 2.3: Shelf Module Firmware Updates
-  - Non-disruptive background update: 'storage firmware download' (runs automatically per-node)
+  - Non-disruptive background update: 'storage shelf firmware update' (advanced privilege; download the package first with 'storage firmware download -node <node> -package-url <url>')
   - Download from: NetApp's software and firmware download pages
-  - Verify post-update: 'storage shelf firmware show'
+  - Verify post-update: 'storage shelf firmware show-update-status' (advanced privilege)
 ${shelfDrift.length > 0 ? '  SHELF FIRMWARE DRIFT DETECTED:\n' + shelfDrift.map(sh => `    ⚠ ${sh.systemName} — ${sh.module}: current=${sh.current}, target=${sh.recommended}`).join('\n') : '  ✓ All shelf module firmware at recommended baseline.'}
 
 * ACTION 2.4: Disk Qualification Package (DQP) Update
   - Download the latest DQP from NetApp's software and firmware download pages
-  - Install: 'storage disk firmware update -disk *' (non-disruptive, per-disk background)
-  - Verify: 'storage disk qualification package show'
+  - Install: 'storage disk option modify -node * -bkg-firmware-update on' (automatic background update) or 'storage disk firmware update -node <node>' (manual, advanced privilege; disks can be inaccessible up to five minutes)
+  - Verify: 'storage disk firmware show-update-status' (advanced privilege)
 
 * ACTION 2.5: Service Processor / BMC Firmware
   - Update: 'system service-processor image update -node * -update-type latest'
@@ -34575,8 +34602,8 @@ ${shelfDrift.length > 0 ? '  SHELF FIRMWARE DRIFT DETECTED:\n' + shelfDrift.map(
 ${spDrift.length > 0 ? '  SP/BMC FIRMWARE DRIFT DETECTED:\n' + spDrift.map(sp => `    ⚠ ${sp.systemName}: current=${sp.current}, target=${sp.recommended}`).join('\n') + (() => { const by = new Map(); spDrift.forEach(sp => (sp.issues || []).forEach(i => { if (!by.has(i.id)) by.set(i.id, { i, n: 0 }); by.get(i.id).n++; })); return by.size ? '\n  KNOWN ISSUES OF THE INSTALLED FIRMWARE:\n' + [...by.values()].map(({ i, n }) => `    - ${i.id} (${_dfPlural(n, 'system')}): ${i.summary}. ${i.note} ${i.url}`).join('\n') : ''; })() : '  ✓ All SP/BMC firmware at recommended baseline.'}
 
 * ACTION 2.6: Motherboard Firmware
-  - Update: 'system node firmware download' then 'system node firmware update -node * -type motherboard'
-  - Verify: 'system node firmware show -type motherboard -fields firmware-version'
+  - Update: follow the motherboard (BIOS) firmware procedure for the platform (see the linked page)
+  - Verify: confirm the BIOS version as described on the linked page
 ${mbDrift.length > 0 ? '  MOTHERBOARD FIRMWARE DRIFT DETECTED:\n' + mbDrift.map(mb => `    ⚠ ${mb.systemName}: current=${mb.current}, target=${mb.recommended}`).join('\n') : '  ✓ All motherboard firmware at recommended baseline.'}
 
 `}PHASE 3: REPLICATION & DATA PROTECTION HYGIENE (DAYS 15 - 30) [REMEDIATION PLAN + STANDARDS & ADOPTION]
@@ -34584,7 +34611,7 @@ ${mbDrift.length > 0 ? '  MOTHERBOARD FIRMWARE DRIFT DETECTED:\n' + mbDrift.map(
 Focus: ${_ontapN === 0 ? 'replication and AutoSupport remediation (replication is managed outside Active IQ for this scope).' : 'SnapMirror, SnapVault, SnapMirror active sync, and AutoSupport remediation.'}
 
 ${_ontapN === 0 ? '* SnapMirror actions do not apply (ONTAP-only). Replication for E-Series (Asynchronous/Synchronous Mirroring) is configured in their own consoles. StorageGRID ILM rules and grid topology ARE reported by Active IQ (see the StorageGRID section); StorageGRID cross-grid replication and E-Series mirroring state are not -- review those manually.\n\n' : `* ACTION 3.1: SnapMirror Relationship Health
-  - Check all relationships: 'snapmirror show -fields state,lag-time,health'
+  - Check all relationships: 'snapmirror show -fields state,lag-time,healthy'
   - Update lagging relationships: 'snapmirror update -destination-path <dest>'
   - Resync broken relationships: 'snapmirror resync -destination-path <dest>'
   - Mediator status (active sync): 'snapmirror mediator show'
@@ -34614,12 +34641,12 @@ ${_ontapN === 0 ? '' : `* ACTION 4.2: Enable SVM Configuration Change Auditing
 ${arpGapSystems.length > 0 ? '  SYSTEMS WITH ARP CONFIRMED DISABLED (run the command above on each):\n' + arpGapSystems.map(n => `    ⚠ ${n}`).join('\n') : '  ✓ No ONTAP system in this scope has ARP confirmed disabled.'}
 
 * ACTION 4.4: Third-Party Backup Integration Compliance
-  - Avoid schedule collision with Veeam/Commvault/Rubrik: 'volume modify -vserver <svm_name> -volume <vol_name> -snapshot-policy none'
+  - Avoid schedule collision with Veeam/Commvault/Rubrik: move the third-party backup schedule away from the volume's Snapshot schedule ('volume show -fields snapshot-policy' shows the policy); do not set the snapshot policy to none, because that turns off Snapshot copies on the volume
   - SnapLock policy review: TR-4526 (WORM compliance)
   - Reference: docs.netapp.com/us-en/ontap/data-protection/
 
 * ACTION 4.5: Multi-Admin Verification (MAV)
-  - ONTAP 9.11.1+: 'security multi-admin-verify enable'
+  - ONTAP 9.11.1+: 'security multi-admin-verify modify -enabled true'
   - Add rules for destructive operations: 'security multi-admin-verify rule create -operation <op>'
   - Reference: docs.netapp.com/us-en/ontap/multi-admin-verify/
 
@@ -34651,8 +34678,8 @@ All operations under this plan must comply with standard ITIL Change Control pro
 1. PRE-CHANGE VERIFICATION: ${_ontapN === 0 ? 'Confirm array/grid health in SANtricity System Manager or Grid Manager (no open failures/alerts; controllers Optimal / nodes Connected).' : "Execute 'cluster show', 'system health alert show', and 'storage failover show' to verify cluster quorum, node health, and SFO state."}
 2. SAFETY CLASSIFICATION: Verify command safety tiers (Non-Disruptive, Disruptive but Data-Safe, Destructive/Irreversible) before execution. For destructive operations, ensure a valid snapshot/backup exists.
 3. MAINTENANCE WINDOWS: Schedule hardware spares replacement and disruptive operations during off-peak hours.
-4. CHANGE ROLLBACK PLAN: ${_ontapN === 0 ? 'Document the rollback approach for every upgrade and engage NetApp Support before any SANtricity/StorageGRID rollback (no self-service downgrade path should be assumed).' : "Document rollback CLI commands for all upgrades (e.g., revert to fallback boot partition: 'system node image modify -node * -image image1 -isdefault true')."}
-5. POST-CHANGE VERIFICATION: ${_ontapN === 0 ? 'Re-check array/grid health in SANtricity System Manager or Grid Manager after every change.' : "Run 'system health alert show | storage failover show | network interface show' after every change."}
+4. CHANGE ROLLBACK PLAN: ${_ontapN === 0 ? 'Document the rollback approach for every upgrade and engage NetApp Support before any SANtricity/StorageGRID rollback (no self-service downgrade path should be assumed).' : "Document rollback CLI commands for all upgrades (e.g., set the previous boot image as default (advanced privilege): 'system node image modify -node * -image image1 -isdefault true')."}
+5. POST-CHANGE VERIFICATION: ${_ontapN === 0 ? 'Re-check array/grid health in SANtricity System Manager or Grid Manager after every change.' : "Run 'system health alert show', 'storage failover show' and 'network interface show' after every change."}
 ================================================================================`;
 }
 
@@ -34688,14 +34715,16 @@ function compileQBRPack(targetSystems, allRisks, allUpgrades, expiringContracts,
   const now = Date.now();
   const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
   const asupCompliant = targetSystems.filter(s => {
+    if (_platformFamily(s) === 'pure') return false;
     if (!s.latestAsupDate) return false;
     const d = new Date(s.latestAsupDate);
     return !isNaN(d) && (now - d.getTime()) <= sevenDaysMs;
   }).length;
-  const asupPct = total > 0 ? ((asupCompliant / total) * 100).toFixed(0) : 0;
+  const _asupN = targetSystems.filter(s => _platformFamily(s) !== 'pure').length;   // AutoSupport is NetApp's call-home: a Pure Storage array is not part of this count
+  const asupPct = _asupN > 0 ? ((asupCompliant / _asupN) * 100).toFixed(0) : 0;
 
   // ── ARP Coverage ──
-  const _ontapSys = targetSystems.filter(s => _platformFamily(s) === 'ontap');
+  const _ontapSys = _dfUnitReps(targetSystems.filter(s => _platformFamily(s) === 'ontap'));   // ARP, SnapMirror and HA are counted once per cluster, as everywhere else
   const _ontapN = _ontapSys.length;
   const arpKnownSys = _ontapSys.filter(s => s.isARPEnabled != null);
   const arpCount = arpKnownSys.filter(s => s.isARPEnabled === true).length;
@@ -34883,7 +34912,7 @@ function compileQBRPack(targetSystems, allRisks, allUpgrades, expiringContracts,
 
   // ── Action Items ──
   const followUp = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-  const staleAsup = total - asupCompliant;
+  const staleAsup = _asupN - asupCompliant;
   const unprotectedArp = _ontapSys.filter(s => s.isARPEnabled === false).length;
   const correctiveCount = sortedRisks.length;
   const renewCount = exp90;
@@ -34993,7 +35022,7 @@ Prepared: ${_qbrPreparedBy}
 --------------------------------------------------------------------------------
 2. OPERATIONAL HEALTH SCORECARD [METRICS]
 --------------------------------------------------------------------------------
-  AutoSupport Compliance:   ${asupCompliant}/${total} systems (${asupPct}%) — received ASUP within 7 days
+  AutoSupport Compliance:   ${asupCompliant}/${_asupN} systems (${asupPct}%) — received ASUP within 7 days
   ARP Coverage:             ${_covTxt(arpCount, _ontapN)} — Anti-Ransomware Protection enabled${arpKnownSys.length < _ontapN ? ' (' + (_ontapN - arpKnownSys.length) + ' not reported by Active IQ)' : ''}
   OS Currency:              ${fwCurrent}/${fwKnown} systems (${fwPct}%) — running recommended OS version
   HW Firmware Currency:    ${(fw || {}).overallFwScore || 'N/A'}% (SP ${(fw || {}).spPct || 0}% / MB ${(fw || {}).mbPct || 0}% / DQP ${(fw || {}).dqpPct || 0}% / Shelf ${(fw || {}).shelfPct || 0}% / Drive ${(fw || {}).drivePct || 0}%)
@@ -35023,7 +35052,7 @@ ${(() => {
     // so those stay labeled as generic reference commands rather than
     // implied per-customer findings.
     if (!targetSystems.some(s => _platformFamily(s) === 'ontap')) return 'Security hardening reference: not applicable -- the ONTAP hardening commands (SMB/NFS/MAV/TLS/audit/ARP) do not apply to E-Series or StorageGRID; use the SANtricity / Grid Manager hardening guidance for this scope.';
-    const _arpKnown = targetSystems.filter(s => _platformFamily(s) === 'ontap' && s.isARPEnabled != null);
+    const _arpKnown = _dfUnitReps(targetSystems.filter(s => _platformFamily(s) === 'ontap')).filter(s => s.isARPEnabled != null);
     const _arpOff = _arpKnown.filter(s => s.isARPEnabled === false).length;
     const arpLine = _arpKnown.length > 0
       ? (_arpOff > 0
@@ -35035,7 +35064,7 @@ ${(() => {
   Not a per-customer finding: Active IQ does not expose per-SVM protocol, MAV, TLS or audit settings, so verify the current status on the cluster before applying.
   • Disable SMBv1:    vserver cifs options modify -vserver <svm> -smb1-enabled false
   • Enable ARP:       security anti-ransomware volume enable -volume <vol> -vserver <svm>
-  • Enable MAV:       security multi-admin-verify enable  (ONTAP 9.11.1+)
+  • Enable MAV:       security multi-admin-verify modify -enabled true  (ONTAP 9.11.1+)
   • Disable TLS 1.0:  security config modify -supported-protocols TLSv1.2,TLSv1.3
   • Enable Auditing:  vserver audit create -vserver <svm> -destination /audit_log -format json
   Reference: security.netapp.com | TR-4569 (ONTAP Security Hardening)`;
@@ -35204,14 +35233,16 @@ function compileMSPServiceReport(targetSystems, allRisks, expiringContracts, all
   const now = Date.now();
   const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
   const asupCompliant = targetSystems.filter(s => {
+    if (_platformFamily(s) === 'pure') return false;
     if (!s.latestAsupDate) return false;
     const d = new Date(s.latestAsupDate);
     return !isNaN(d) && (now - d.getTime()) <= sevenDaysMs;
   }).length;
-  const asupPct = total > 0 ? ((asupCompliant / total) * 100).toFixed(0) : 0;
+  const _asupN = targetSystems.filter(s => _platformFamily(s) !== 'pure').length;   // AutoSupport is NetApp's call-home: a Pure Storage array is not part of this count
+  const asupPct = _asupN > 0 ? ((asupCompliant / _asupN) * 100).toFixed(0) : 0;
 
   // ── ARP ──
-  const _ontapSys = targetSystems.filter(s => _platformFamily(s) === 'ontap');
+  const _ontapSys = _dfUnitReps(targetSystems.filter(s => _platformFamily(s) === 'ontap'));   // ARP, SnapMirror and HA are counted once per cluster, as everywhere else
   const _ontapN = _ontapSys.length;
   const arpKnownSys = _ontapSys.filter(s => s.isARPEnabled != null);
   const arpCount = arpKnownSys.filter(s => s.isARPEnabled === true).length;
@@ -35291,7 +35322,7 @@ function compileMSPServiceReport(targetSystems, allRisks, expiringContracts, all
   }).join('\n\n') || '  No outstanding corrective actions.';
 
   // ── Next Period ──
-  const staleAsup = total - asupCompliant;
+  const staleAsup = _asupN - asupCompliant;
   const unprotectedArp = _ontapSys.filter(s => s.isARPEnabled === false).length;
   const fwBehind = fwKnown - fwCurrent;
 
@@ -35308,7 +35339,7 @@ Account Health Score: ${formatHealthScoreText(targetSystems)}
 --------------------------------------------------------------------------------
   Systems Under Management:  ${total}
   Support Contract Coverage: ${activeContracts}/${total} (${contractPct}%) active per Active IQ's contract data
-  ASUP Telemetry Compliance: ${asupCompliant}/${total} (${asupPct}%) within 7-day SLA
+  ASUP Telemetry Compliance: ${asupCompliant}/${_asupN} (${asupPct}%) within 7-day SLA
   HW Firmware Currency:    ${(fw || {}).overallFwScore || 'N/A'}% (SP ${(fw || {}).spPct || 0}% / MB ${(fw || {}).mbPct || 0}% / DQP ${(fw || {}).dqpPct || 0}% / Shelf ${(fw || {}).shelfPct || 0}% / Drive ${(fw || {}).drivePct || 0}%)
 ${avgAge !== '—' ? `  Average System Age:        ${avgAge} years\n` : ''}
 --------------------------------------------------------------------------------
@@ -35329,6 +35360,7 @@ ${_dfTable(['Metric', 'Target', 'Actual', 'Status'], [
   ['Risk Posture (Crit<=' + slaThresholds.critRisks + ')', String(slaThresholds.critRisks), String(critCount), critCount <= slaThresholds.critRisks ? 'MET' : 'MISSED'],
   ['Case MTTR (<=' + mttrTarget + 'd)', mttrTarget + 'd', mttrDays != null ? mttrDays + 'd' : 'N/A', mttrDays != null ? (parseFloat(mttrDays) <= mttrTarget ? 'MET' : 'MISSED') : 'NO DATA']])}
 ${(() => {
+  return '';   // a document for one customer carries no comparison with other customers (owner's rule, 2026-11-11)
   const bm = _dfPortfolioBenchmark(targetSystems);
   if (!bm) return '';
   const cmp = (mine, theirs) => theirs == null || mine == null ? '' : (mine > theirs ? 'Above' : mine < theirs ? 'Below' : 'Even');
@@ -35487,8 +35519,9 @@ function compileRiskRemediationBrief(targetSystems, allRisks, expiringContracts,
   const now = Date.now();
   const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
   
-  const asupCompliant = targetSystems.filter(s => s.latestAsupDate && !isNaN(new Date(s.latestAsupDate)) && (now - new Date(s.latestAsupDate).getTime()) <= sevenDaysMs).length;
-  const _ontapSys = targetSystems.filter(s => _platformFamily(s) === 'ontap');
+  const asupCompliant = targetSystems.filter(s => _platformFamily(s) !== 'pure' && s.latestAsupDate && !isNaN(new Date(s.latestAsupDate)) && (now - new Date(s.latestAsupDate).getTime()) <= sevenDaysMs).length;
+  const _asupN = targetSystems.filter(s => _platformFamily(s) !== 'pure').length;   // AutoSupport is NetApp's call-home: a Pure Storage array is not part of this count
+  const _ontapSys = _dfUnitReps(targetSystems.filter(s => _platformFamily(s) === 'ontap'));   // ARP, SnapMirror and HA are counted once per cluster, as everywhere else
   const _ontapN = _ontapSys.length;
   const arpKnownSys = _ontapSys.filter(s => s.isARPEnabled != null);
   const arpCount = arpKnownSys.filter(s => s.isARPEnabled === true).length;
@@ -35496,7 +35529,7 @@ function compileRiskRemediationBrief(targetSystems, allRisks, expiringContracts,
   const fwKnown = targetSystems.filter(_osKnown).length;
   const activeContracts = targetSystems.filter(s => s.contractActive === true).length;
   
-  const asupPct = total > 0 ? Math.round((asupCompliant / total) * 100) : 0;
+  const asupPct = _asupN > 0 ? Math.round((asupCompliant / _asupN) * 100) : 0;
   const arpPct = _ontapN > 0 ? Math.round((arpCount / _ontapN) * 100) : 0;
   const fwPct = fwKnown > 0 ? Math.round((fwCurrent / fwKnown) * 100) : 0;
   const contractPct = total > 0 ? Math.round((activeContracts / total) * 100) : 0;
@@ -35760,13 +35793,15 @@ function compileAccountHandoverBrief(targetSystems, allRisks, allUpgrades, expir
   const now = Date.now();
   const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
   const asupCompliant = targetSystems.filter(s => {
+    if (_platformFamily(s) === 'pure') return false;
     if (!s.latestAsupDate) return false;
     const d = new Date(s.latestAsupDate);
     return !isNaN(d) && (now - d.getTime()) <= sevenDaysMs;
   }).length;
-  const asupPct = total > 0 ? ((asupCompliant / total) * 100).toFixed(0) : 0;
+  const _asupN = targetSystems.filter(s => _platformFamily(s) !== 'pure').length;   // AutoSupport is NetApp's call-home: a Pure Storage array is not part of this count
+  const asupPct = _asupN > 0 ? ((asupCompliant / _asupN) * 100).toFixed(0) : 0;
 
-  const _ontapSys = targetSystems.filter(s => _platformFamily(s) === 'ontap');
+  const _ontapSys = _dfUnitReps(targetSystems.filter(s => _platformFamily(s) === 'ontap'));   // ARP, SnapMirror and HA are counted once per cluster, as everywhere else
   const _ontapN = _ontapSys.length;
   const arpKnownSys = _ontapSys.filter(s => s.isARPEnabled != null);
   const arpCount = arpKnownSys.filter(s => s.isARPEnabled === true).length;
@@ -35853,7 +35888,7 @@ function compileAccountHandoverBrief(targetSystems, allRisks, allUpgrades, expir
   }
 
   // ASUP / ARP gaps
-  const staleAsup = total - asupCompliant;
+  const staleAsup = _asupN - asupCompliant;
   const unprotectedArp = _ontapSys.filter(s => s.isARPEnabled === false).length;
   if (staleAsup > 0) {
     talkingPoints.push(`${staleAsup} system${staleAsup > 1 ? 's' : ''} with stale or missing AutoSupport telemetry — proactive monitoring gap.`);
@@ -35952,6 +35987,22 @@ ${topIssues}
   Warranty Active:      ${warrantyActive}
 
 ${contractDetailLines}
+
+--------------------------------------------------------------------------------
+6a. OPEN COMMITMENTS AND FIRST 30 DAYS
+--------------------------------------------------------------------------------
+${(() => {
+  const L = [];
+  const oc = (allSupportCases || []).filter(c => { const st = String(c.status || '').toLowerCase(); return st && !/clos|resolv|cancel/.test(st); });
+  L.push(oc.length ? `  Open support cases: ${oc.length}. Take over each case owner and agree the next update with the customer.` : '  Open support cases: none reported.');
+  if (expiredCount > 0) L.push(`  Lapsed support contracts: ${expiredCount}. Confirm the renewal route with the sales representative.`);
+  if (exp90 > 0) L.push(`  Contracts ending within 90 days: ${exp90}. Start the renewal discussion in the first 30 days.`);
+  const up = (allUpgrades || []).length;
+  if (up) L.push(`  Planned or recommended upgrades: ${up}. Confirm the target releases and change windows with the customer.`);
+  if (critCount + highCount > 0) L.push(`  Critical and high risks: ${critCount + highCount}. Review the plan for each one and record who owns it.`);
+  L.push('  Introduce yourself to the customer contacts and confirm the account team named in section 2.');
+  return L.join('\n');
+})()}
 
 --------------------------------------------------------------------------------
 7. RECENT ACTIVITY (by system)
@@ -36069,7 +36120,6 @@ ${_kevAckLines}
   let oldestCveDate = null;
 
   targetSystems.forEach(s => {
-    if (s.isARPEnabled != null) { arpKnown++; if (s.isARPEnabled) arpEnabled++; }
     // firmwareStatus is not a real system field (never set anywhere in the
     // harvest) -- this always evaluated false, so OS Currency and the
     // firmware-update action below always claimed every single system needed
@@ -36131,7 +36181,8 @@ ${_kevAckLines}
   });
 
   const totalRisks = critical + high + medium + low;
-  const _ontapCountSec = targetSystems.filter(s => _platformFamily(s) === 'ontap').length;
+  const _ontapCountSec = _dfArpFacts(targetSystems).ontap;
+  arpEnabled = _dfArpFacts(targetSystems).enabled; arpKnown = arpEnabled + _dfArpFacts(targetSystems).disabled;
   const arpPct = _ontapCountSec > 0 ? Math.round((arpEnabled / _ontapCountSec) * 100) : 0;
   // Real exposure window computed from the oldest native CVE's lastUpdated date;
   // falls back to a labeled estimate only when no native CVE dates are available.
@@ -36420,9 +36471,9 @@ function compileSustainabilityReport(targetSystems, allRisks, expiringContracts,
     Space Saved:                   ${_fmtCap(spaceSaved, 1)} (equivalent shelves/racks not needed)
     Hardware Firmware Health:      ${(fw || {}).overallFwScore || 'N/A'}% — current firmware extends hardware operational lifespan
 
-    Power and carbon: Active IQ reports scores, not measured power or CO2. No
-    power or carbon figures are estimated here; for ESG reporting use your
-    metered power data and regional grid carbon intensity.
+    Power and carbon: where this report shows power, heat or carbon, the figures are
+    the forecasts Active IQ reports for these systems, not measured values; for ESG
+    reporting use your metered power data and regional grid carbon intensity.
 ${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn) return ''; const thinPct = sn.dataVolumeCount ? Math.round(sn.volumeThinProvisionedCount / sn.dataVolumeCount * 100) : 0; return `
     SAN/NAS space efficiency: ${_dfPlural(sn.volumeCount, 'volume')} with ${_fmtCap(sn.volumeProvisionedTB, 1)} configured size (not space used), ${sn.dataVolumeCount ? thinPct + '%' : 'N/A'} thin-provisioned. Thin provisioning and data-reduction (dedupe/compression) both lower the physical footprint per TB served.${sn.volumeNoEfficiencyCount > 0 ? ` ${_dfPlural(sn.volumeNoEfficiencyCount, 'volume')} show 0% data reduction savings -- confirming efficiency policies are enabled would extend the fleet's effective capacity without adding physical media.` : ''}`; })()}
 
@@ -37083,7 +37134,9 @@ function _dfTalkingTable(talkRows) {
     const ageCell = !ages.length ? (nAge != null ? `about ${nAge} yr` : '') : (_spread <= 0.15 ? `${Math.round(_av.reduce((x, y) => x + y, 0) / _av.length * 100) / 100} yr` : `about ${nAge} yr (${ages.join(' / ')})`);
     return [String(t.system).padEnd(16, ' '), ageCell, aggr, clu, sys, nba.join(' ')];   // padded so the Word table gives the system name room to stay on one line
   });
-  return { head, rows };
+  // a column that is empty for every system is left out (a table that is mostly blanks is harder to read than a shorter one)
+  const keep = head.map((h, i) => i === 0 || rows.some(r => String(r[i] == null ? '' : r[i]).trim() !== ''));
+  return { head: head.filter((h, i) => keep[i]), rows: rows.map(r => r.filter((c, i) => keep[i])) };
 }
 function _dfTable(headers, rows) {
   const cells = rows.map(r => r.map(v => String(v == null ? '' : v)));
@@ -37278,6 +37331,8 @@ function _dfPortfolioCveExposure(targetSystems) {
 // the kind of leak this project has been careful to avoid since the
 // credential/watchlist security review earlier in this engagement.
 function _dfPortfolioCveExposureText(targetSystems) {
+  return '';   // a document for one customer says nothing about systems outside that customer's scope (owner's rule, 2026-11-11)
+  /* eslint-disable no-unreachable */
   const rows = _dfPortfolioCveExposure(targetSystems);
   if (!rows.length) return '';
   const lines = rows.map(c =>
@@ -37407,7 +37462,8 @@ function _dfInferences(systems, opts) {
     out.push({
       id: 'asup-quiet', title: 'AutoSupport has gone quiet', short: 'Offline, blocked or disabled', strength: 'moderate', names: quiet.map(nm),
       shows: [`${_dfPlural(quiet.length, 'system')} sent nothing for more than ${STALE} days (the longest ${Math.max(...ages)} days, the median ${Math.round(med(ages))}): ${listNames(quiet.map(nm), 6)}.`,
-        ...shared.map(([c, a]) => `${_dfPlural(a.length, 'system')} at ${c} stopped within a week of each other, which points to one shared cause.`)],
+        ...shared.map(([c, a]) => `${_dfPlural(a.length, 'system')} at ${c} stopped within a week of each other, which points to one shared cause.`),
+        ...((() => { const never = systems.filter(s => !inDeco.has(s) && asupAge(s) == null && !quiet.includes(s)).length; return never ? [`${_dfPlural(never, 'further system')} ${never === 1 ? 'has' : 'have'} no AutoSupport date on record at all (never reported, or not reported to Active IQ); the Restore AutoSupport action counts both groups.`] : []; })())],
       maybe: ['The system is powered off or retired.', shared.length ? 'A change on the customer\'s network, such as a firewall or proxy rule, blocks the messages for all of them at once.' : 'A firewall or proxy change on the customer\'s network blocks the messages.', 'AutoSupport was switched off, or its destination changed, on the system.'],
       confirm: 'Check whether each system is in service, then its AutoSupport settings and connectivity. Findings for these systems rest on older data until messages resume.'
     });
@@ -37688,7 +37744,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
   const contracts = _dfContractFacts(sys), arp = _dfArpFacts(sys), dr = computeFleetDRSummary(sys), cves = Object.values(_dfCveIndex(sys));
   const crit = (allRisks || []).filter(r => String(r.severity).toLowerCase() === 'critical').length;
   const cveCrit = cves.filter(c => c.sev === 'critical'), waves = _dfUpgradeWaves(sys), refresh = _dfRefreshPlan(sys).filter(r => r.days <= 730);
-  const asupBad = sys.filter(s => { const a = s.autosupport || {}; return !(a.enabled === true && (a.lastReceivedDays == null || a.lastReceivedDays <= 7)); });
+  const asupBad = sys.filter(s => { if (_platformFamily(s) === 'pure') return false; const a = s.autosupport || {}; return !(a.enabled === true && (a.lastReceivedDays == null || a.lastReceivedDays <= 7)); });
   const near = sys.filter(s => s.projections && Number.isFinite(s.projections.daysToLimit) && s.projections.daysToLimit >= 0 && s.projections.daysToLimit <= 365).sort((a, b) => a.projections.daysToLimit - b.projections.daysToLimit);
   // names() wraps the list in invisible markers: the list is lifted out of the action sentence below and kept in `systems`, so a decision title stays short.
   const names = (a, k) => '\u2063' + a.map(x => typeof x === 'string' ? x : (x.systemName || _dfName(x))).join(', ') + '\u2063';
@@ -37726,7 +37782,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
     if (p.action.length > 110) { const i = p.action.indexOf('; '); if (i >= 25) { p.why = p.action.slice(i + 2).replace(/[.]$/, '') + '. ' + p.why; p.action = p.action.slice(0, i) + '.'; } }
   });
   // Short decision titles. The count or other detail that used to sit in the title becomes a Scope row; when system names are known they are listed too.
-  const _arpOff = sys.filter(s => _platformFamily(s) === 'ontap' && s.isARPEnabled === false).map(s => s.systemName).filter(Boolean);
+  const _arpOff = _dfUnitReps(sys.filter(s => _platformFamily(s) === 'ontap')).filter(s => s.isARPEnabled === false).map(s => _unitOf(s).name).filter(Boolean);
   const _critSys = [...new Set((allRisks || []).filter(r => String(r.severity).toLowerCase() === 'critical').map(r => r.systemName).filter(Boolean))];
   const _kevSys = kev.length ? [...kev[0].systems].map(x => typeof x === 'string' ? x : (x && x.systemName) || '').filter(Boolean) : [];
   const RULES = [
@@ -38293,6 +38349,7 @@ function compileExtendedDeliverables(targetSystems, allRisks, allUpgrades, expir
   // Parse AutoSupport issues
   const asupIssues = [];
   targetSystems.forEach(s => {
+    if (_platformFamily(s) === 'pure') return;   // AutoSupport is NetApp's call-home; it does not apply to a Pure Storage array
     const asup = _realAutosupportStatus(s);
     if (asup.unknown) {
       asupIssues.push({ name: s.systemName, serial: s.serialNumber, model: s.platform || '', issue: "AutoSupport Not Reported", detail: "Active IQ did not return AutoSupport telemetry for this system -- status unverified, not confirmed healthy." });
@@ -38343,15 +38400,16 @@ function compileExtendedDeliverables(targetSystems, allRisks, allUpgrades, expir
       siteDetails.push({ name: _sn, city: s.siteCity && s.siteCity.length <= 30 ? s.siteCity : '', country: s.siteCountry || '' });
     }
   });
-  const asupCompliant = targetSystems.filter(s => s.latestAsupDate && (now - new Date(s.latestAsupDate)) / 86400000 <= 7).length;
-  const _ontapNE = targetSystems.filter(s => _platformFamily(s) === 'ontap').length;
-  const arpEnabledCount = targetSystems.filter(s => _platformFamily(s) === 'ontap' && s.isARPEnabled === true).length;
+  const asupCompliant = targetSystems.filter(s => _platformFamily(s) !== 'pure' && s.latestAsupDate && (now - new Date(s.latestAsupDate)) / 86400000 <= 7).length;
+  const _asupN = targetSystems.filter(s => _platformFamily(s) !== 'pure').length;   // AutoSupport is NetApp's call-home: a Pure Storage array is not part of this count
+  const _ontapNE = _dfArpFacts(targetSystems).ontap;
+  const arpEnabledCount = _dfArpFacts(targetSystems).enabled;
   const _arpFactsNE = _dfArpFacts(targetSystems);
   const fwCurrentCount = targetSystems.filter(_osIsCurrent).length;
   const fwKnownCount = targetSystems.filter(_osKnown).length;
   const contractActiveCount = targetSystems.filter(s => s.contractActive === true).length;
   const sysCount = targetSystems.length;
-  const pctAsup = sysCount > 0 ? Math.round(asupCompliant / sysCount * 100) : 0;
+  const pctAsup = _asupN > 0 ? Math.round(asupCompliant / _asupN * 100) : 0;
   const pctArp = _ontapNE > 0 ? Math.round(arpEnabledCount / _ontapNE * 100) : 0;
   const pctFw = fwKnownCount > 0 ? Math.round(fwCurrentCount / fwKnownCount * 100) : 0;
   const pctContract = sysCount > 0 ? Math.round(contractActiveCount / sysCount * 100) : 0;
@@ -38464,7 +38522,7 @@ ${_dfTable(['Critical', 'High', 'Medium', 'Low'], [[critCount, highCount, medCou
 ${(() => { const cc = _dfCaseCounts(allSupportCases); return _dfTable(['Security', 'AutoSupport', 'Open Cases', 'Closed Cases', 'Upgrades', 'Contracts Expiring', 'Lapsed'], [[allRisks.filter(r => (r.category || '').toLowerCase() === 'security').length, asupIssues.length, cc.open, cc.closed, allUpgrades.length, expiringContracts.length, (expiringContracts._expired || []).length]]); })()}
 
 OPERATIONAL HEALTH
-  ASUP Compliance:    ${asupCompliant}/${sysCount} (${pctAsup}%)
+  ASUP Compliance:    ${asupCompliant}/${_asupN} (${pctAsup}%)
   ARP Coverage:       ${_covTxt(arpEnabledCount, _ontapNE)}
   OS Currency:        ${fwCurrentCount}/${fwKnownCount} (${pctFw}%)
   Support Contract Coverage: ${contractActiveCount}/${sysCount} (${pctContract}%) (active per Active IQ's contract data)
@@ -38603,7 +38661,7 @@ ${g.commonNote ? `   Note: ${g.commonNote}\n` : ''}`;
 These contracts have already expired: the systems have no active support entitlement.
 `;
     _lap.forEach((e, i) => {
-      problemStatements += `${i + 1}. ${e.systemName}${e.serialNumber && e.serialNumber !== e.systemName ? ' (' + e.serialNumber + ')' : ''} | ${e.endDate ? 'Expired ' + String(e.endDate).split('T')[0] + (e.daysRemaining != null ? ' (' + Math.abs(e.daysRemaining) + ' days ago)' : '') : 'Expiry date not reported'}\n`;
+      problemStatements += `${i + 1}. ${e.systemName}${e.serialNumber && e.serialNumber !== e.systemName ? ' (' + e.serialNumber + ')' : ''} | ${_dfEndedText(e, 'Expired')}\n`;
     });
     problemStatements += '\n';
   }
@@ -38649,7 +38707,7 @@ Dear Storage Operations Team,
 Our Active IQ posture audit identified ${totalDeduped} finding${totalDeduped !== 1 ? 's' : ''} across ${targetSystems.length} system${targetSystems.length !== 1 ? 's' : ''}, consolidated into ${sortedRisks.length} corrective action${sortedRisks.length !== 1 ? 's' : ''}.
 
 OPERATIONAL HEALTH SNAPSHOT:
-  ASUP Compliance:    ${pctAsup}% (${asupCompliant}/${sysCount} systems reporting within 7 days)
+  ASUP Compliance:    ${pctAsup}% (${asupCompliant}/${_asupN} systems reporting within 7 days)
   ARP Protection:     ${_ontapNE > 0 ? pctArp + '% (' + arpEnabledCount + '/' + _ontapNE + ' ONTAP systems with Anti-Ransomware enabled)' : 'N/A (ARP is an ONTAP feature; no ONTAP systems in scope)'}
   OS Currency:        ${pctFw}% (${fwCurrentCount}/${fwKnownCount} on recommended OS version)
   HW Firmware Score:  ${fw.ontapCount === 0 ? 'N/A (SP/BMC, BIOS, DQP and drive-firmware tracking is ONTAP-only)' : fw.overallFwScore + '% (SP: ' + fw.spPct + '%, MB: ' + fw.mbPct + '%, DQP: ' + fw.dqpPct + '%, Shelf: ' + fw.shelfPct + '%, Drives: ' + fw.drivePct + '%)'}
@@ -38699,7 +38757,7 @@ HEALTH METRICS:
   Feature Adoption:   ${fm.ontapCount > 0 ? fm.fleetAvgScore + '% fleet average' : 'N/A (ONTAP feature set)'}
   DR Coverage:        ${dr.ontapCount > 0 ? dr.drCoveragePct + '% (' + dr.smSystems + ' SM / ' + dr.mcSystems + ' MC)' : 'N/A (ONTAP-only)'}${dr.mcSystems > 0 ? ` ${(dr.mcMediatorIssues.length > 0 || dr.mcAusoDisabled.length > 0) ? '⚠' : '✓'} MC: Mediator ${dr.mcMediatorIssues.length > 0 ? 'DOWN' : 'OK'}/AUSO ${dr.mcAusoDisabled.length > 0 ? 'OFF' : 'ON'}` : ''}
   Capacity:           ${cap.utilPct}% fleet (${cap.greenCount}G/${cap.amberCount}A/${cap.redCount}R)
-  Warranty:           ${warranty.active}/${sysCount} active${warranty.expired > 0 ? ', ' + warranty.expired + ' EXPIRED' : ''}${warranty.expiring30 > 0 ? ', ' + warranty.expiring30 + ' <30d' : ''}
+  Support contracts:  ${contractActiveCount}/${sysCount} active${sysCount - contractActiveCount > 0 ? ', ' + (sysCount - contractActiveCount) + ' lapsed' : ''}${expiringContracts.length > 0 ? ', ' + expiringContracts.length + ' ending within 90 days' : ''}
 
 RISK POSTURE:
   Risks: ${allRisks.length} (${critCount}C / ${highCount}H / ${medCount}M / ${lowCount}L) -- the ${totalDeduped} critical/high consolidate into ${sortedRisks.length} corrective action${sortedRisks.length !== 1 ? 's' : ''}
@@ -38707,7 +38765,7 @@ ${(() => { const cc = _dfCaseCounts(allSupportCases); return _dfTable(['Security
 ${sustLatest.scorePercentage ? `\nSUSTAINABILITY (Active IQ score): ${sustLatest.scorePercentage}%` : ''}
 
 PRIORITY ACTIONS:
-${sortedRisks.map((g, i) => { const _affSys = g.findings ? [...new Set(g.findings.map(f => f.system || f.systemName || '').filter(Boolean))].join(', ') : ''; return `  ${i+1}. [${g.severity.toUpperCase()}] ${g.fix}${g.count > 1 ? ` (${g.count} finding${g.count !== 1 ? 's' : ''}${_affSys ? ', ' + _affSys : ''})` : ''}`; }).join('\n')}
+${sortedRisks.slice(0, 6).map((g, i) => `  ${i+1}. [${g.severity.toUpperCase()}] ${g.fix}${g.count > 1 ? ` (${g.count} finding${g.count !== 1 ? 's' : ''})` : ''}`).join('\n')}${sortedRisks.length > 6 ? `\n  ... and ${sortedRisks.length - 6} more corrective action${sortedRisks.length - 6 !== 1 ? 's' : ''}, listed in full in the advisory email (Template A).` : ''}
 ${asupIssues.length > 0 ? `  ${Math.min(sortedRisks.length, 6) + 1}. Restore AutoSupport on ${asupIssues.length} system(s)` : ''}
 ${expiringContracts.length > 0 ? `  ${Math.min(sortedRisks.length, 6) + (asupIssues.length > 0 ? 2 : 1)}. Renew ${expiringContracts.length} expiring support contract(s)` : ''}
 ${_arpFactsNE.disabled > 0 ? `  ${Math.min(sortedRisks.length, 6) + (asupIssues.length > 0 ? 1 : 0) + (expiringContracts.length > 0 ? 1 : 0) + 1}. Enable ARP on ${_arpFactsNE.disabled} ONTAP system(s) with ARP confirmed disabled` : ''}
@@ -38732,6 +38790,7 @@ rollback plan, and confirm cluster health before initiating any corrective actio
   targetSystems.forEach((sys, sidx) => {
     const sysRisks = (sys.risks || [])
       .filter(r => { const s = (r.severity||'').toLowerCase(); return s === 'critical' || s === 'high'; })
+      .filter(r => !_dfNotApplicable(sys, r))
       .filter(r => { const c = (r.category||'').toLowerCase(); return c !== 'best practice' && c !== 'best_practice' && c !== 'best practices'; })
       .sort((a, b) => (sevRank[a.severity] ?? 4) - (sevRank[b.severity] ?? 4));
     const l = sys.logistics || { deliveryAddress: 'N/A', accessRestrictions: 'N/A' };
@@ -38742,7 +38801,7 @@ rollback plan, and confirm cluster health before initiating any corrective actio
     // listed once at the end, with the ones Active IQ could not assess called out.
     if (sysRisks.length === 0 && !(sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date')) {
       const _a = sys.autosupport || {};
-      _ctNoChange.push({ name: sys.systemName || sys.serialNumber, model: sys.model || sys.platform || '', noTelemetry: !(_a.enabled === true && (_a.lastReceivedDays == null || _a.lastReceivedDays <= 7)) });
+      _ctNoChange.push({ name: sys.systemName || sys.serialNumber, model: sys.model || sys.platform || '', noTelemetry: _platformFamily(sys) !== 'pure' && !(_a.enabled === true && (_a.lastReceivedDays == null || _a.lastReceivedDays <= 7)) });
       return;
     }
     _ctNo++;
@@ -38798,8 +38857,8 @@ ${_platformFamily(sys) !== 'ontap' ? _nonOntapVerifyLines(sys).map(l => '  ' + l
   storage failover show
   storage aggregate show -state online
   network interface show -status-oper down
-  system configuration backup create -node *
-  event log show -severity EMERGENCY,ALERT -time-range -1h`}
+  set -privilege advanced ; system configuration backup create -node <node> -backup-name <name> -backup-type cluster
+  event log show -severity EMERGENCY,ALERT -time >1h`}
 
 `;
 
@@ -38896,13 +38955,15 @@ ${_nonOntapRollbackLines(sys).map(l => '  ' + l).join('\n')}
   system health alert show
   storage failover show
   network interface show
-  event log show -severity EMERGENCY,ALERT -time-range -1h
-  cluster ping-cluster -node *
+  event log show -severity EMERGENCY,ALERT -time >1h
+  set -privilege advanced ; cluster ping-cluster -node <node>
 
 --- ROLLBACK CRITERIA ---
-  If health alerts increase or failover state degrades, revert using:
-  system node image modify -node * -image image1 -isdefault true  (ONTAP version rollback)
-  Restore configuration from backup: system configuration restore
+  If health alerts increase or the failover state degrades, stop and undo the change that was made:
+  - Configuration change: set the values recorded in the pre-change step back.
+  - Software update: changing the default boot image is not a rollback. An ONTAP release is reverted only with NetApp's supported revert procedure
+    (see NetApp's ONTAP revert documentation); open a support case before the change window.
+  Restore configuration from a backup: follow NetApp's node and cluster recovery procedure ('system configuration recovery cluster recreate -from backup' and 'system configuration recovery cluster rejoin', advanced privilege; see the linked page)
 
 `;
   });
@@ -38949,7 +39010,7 @@ Finding breakdown:
 ${_dfTable(['Critical', 'High', 'Medium'], [[critCount, highCount, medCount]])}
 
 OPERATIONAL HEALTH BASELINE:
-  AutoSupport Compliance: ${pctAsup}% (${asupCompliant}/${sysCount} systems)
+  AutoSupport Compliance: ${pctAsup}% (${asupCompliant}/${_asupN} systems)
   ARP Coverage:           ${_covTxt(arpEnabledCount, _ontapNE)}
   OS Currency:            ${pctFw}% (${fwCurrentCount}/${fwKnownCount} systems)
   HW Firmware Score:      ${fw.ontapCount === 0 ? 'N/A (SP/BMC, BIOS, DQP and drive-firmware tracking is ONTAP-only)' : fw.overallFwScore + '% (SP ' + fw.spPct + '% / MB ' + fw.mbPct + '% / DQP ' + fw.dqpPct + '% / Shelf ' + fw.shelfPct + '% / Drive ' + fw.drivePct + '%)'}
@@ -39072,7 +39133,7 @@ GLOBAL PRE-FLIGHT CHECKS (run before any system):${_ontapNE === 0 ? `
   storage failover show
   storage aggregate show -state online
   network interface show -status-oper down
-  event log show -severity EMERGENCY,ALERT -time-range -1h`}
+  event log show -severity EMERGENCY,ALERT -time >1h`}
 
 `;
 
@@ -39086,8 +39147,8 @@ ${_common.length ? `\nCaveats and documentation for the upgrades in this documen
     system health alert show
     storage failover show
     network interface show
-    event log show -severity EMERGENCY,ALERT -time-range -1h
-    cluster ping-cluster -node *
+    event log show -severity EMERGENCY,ALERT -time >1h
+    set -privilege advanced ; cluster ping-cluster -node <node>
 ` : ''}
 `;
     }
@@ -39114,6 +39175,7 @@ ${imtFindings.map((f, i) => {
   targetSystems.forEach((sys, sysIdx) => {
     const sysRisks = (sys.risks || [])
       .filter(r => { const s = (r.severity||'').toLowerCase(); return s === 'critical' || s === 'high'; })
+      .filter(r => !_dfNotApplicable(sys, r))
       .filter(r => { const c = (r.category||'').toLowerCase(); return c !== 'best practice' && c !== 'best_practice' && c !== 'best practices'; })
       .sort((a, b) => (sevRank[a.severity] ?? 4) - (sevRank[b.severity] ?? 4));
 
@@ -39127,7 +39189,7 @@ ${imtFindings.map((f, i) => {
     if (sysRisks.length === 0 && !(sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date') &&
         !(_platformFamily(sys) === 'ontap' && sys.isARPEnabled === false)) {
       const _a = sys.autosupport || {};
-      _ipNoChange.push({ name: sys.systemName || sys.serialNumber, model: sys.model || sys.platform || '', noTelemetry: !(_a.enabled === true && (_a.lastReceivedDays == null || _a.lastReceivedDays <= 7)) });
+      _ipNoChange.push({ name: sys.systemName || sys.serialNumber, model: sys.model || sys.platform || '', noTelemetry: _platformFamily(sys) !== 'pure' && !(_a.enabled === true && (_a.lastReceivedDays == null || _a.lastReceivedDays <= 7)) });
       return;
     }
     _ipNo++;
@@ -39231,16 +39293,16 @@ ${_platformFamily(sys) === 'eseries' ? 'SANtricity' : _platformFamily(sys) === '
     lun show -fields space-allocation,enabled
     igroup show -fields ostype,protocol
     esxcli storage nmp device list  (from each VMware ESXi host)
-    storage path show -fields node,type,state
+    storage disk show -port
 `;
     }
     if ((sys.platform || '').toLowerCase().includes('metrocluster')) {
       implementationPlans += `
   [METROCLUSTER-SPECIFIC PRE-CHECKS]
     metrocluster check run && metrocluster check show
-    metrocluster interconnect show
+    metrocluster interconnect mirror show
     metrocluster node show -fields node-state,configuration-state
-    Note: Upgrade DR site first, then primary site. Perform switchover/switchback test post-upgrade.
+    Note: Follow NetApp's MetroCluster upgrade procedure for your release for the order of the sites.
 `;
     }
 
@@ -39288,7 +39350,7 @@ OPPORTUNITY INTELLIGENCE:
   Capacity:         ${cap.utilPct}% fleet utilisation (${cap.redCount} RED system${cap.redCount !== 1 ? 's' : ''}${cap.atRisk.length > 0 ? ', ' + cap.atRisk.length + ' with <60d runway' : ''})
   DR Gaps:          ${dr.ontapCount === 0 ? 'N/A (ONTAP-only)' : dr.unprotected.length + ' ONTAP system' + (dr.unprotected.length !== 1 ? 's' : '') + ' with no SnapMirror/MetroCluster configured (opportunity)' + (dr.smUnknown ? '; SnapMirror status not reported for ' + dr.smUnknown + ' more' : '')}
   Feature Gaps:     ${fm.ontapCount === 0 ? 'N/A (ONTAP feature set; no ONTAP systems in scope)' : fm.fleetAvgScore < 60 ? 'LOW (' + fm.fleetAvgScore + '%) \u2014 significant enablement opportunity' : fm.fleetAvgScore < 80 ? 'MODERATE (' + fm.fleetAvgScore + '%)' : 'GOOD (' + fm.fleetAvgScore + '%)'}
-  Warranty:         ${warranty.expired} expired, ${warranty.expiring30} <30d, ${warranty.expiring90} <90d
+  Support contracts: ${sysCount - contractActiveCount} lapsed, ${expiringContracts.length} ending within 90 days
   HW Firmware:      ${fw.ontapCount === 0 ? 'N/A (SP/BMC, BIOS, DQP and drive-firmware tracking is ONTAP-only)' : fw.overallFwScore < 80 ? 'AT RISK (' + fw.overallFwScore + '%) — upgrade engagement opportunity' : 'CURRENT (' + fw.overallFwScore + '%)'}
 
 `;
@@ -39478,7 +39540,7 @@ ${fm.perSystem.filter(s => s.pct < 60).map(s => { const gaps = []; if (!s.arp) g
   // Portfolio EOS overlap (other managed customers hitting the same model's end
   // of support in the same window): counts only, never names other customers --
   // this document can be sent to the customer named in `scopeTitle`.
-  { const _eosOverlap = _dfPortfolioEosOverlap(targetSystems);
+  { const _eosOverlap = [];   // no mention of other customers' systems in a customer's document (owner's rule, 2026-11-11)
     if (_eosOverlap.length) {
       salesProposals += `\nPORTFOLIO REFRESH OVERLAP [OWNERSHIP]
 --------------------------------------------------------------------------------
@@ -39664,6 +39726,8 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     [problemStatements, customerComms, changeTickets, solutionProposals, implementationPlans, salesProposals, customerSuccessPlan, qbrPack, mspReport, handoverBrief, riskRemediationBrief, securityBrief, sustainabilityReport].map(_fixText);
 
   changeTickets = _dfMergeSystemBlocks(changeTickets, 'ticket');
+  { const _n = (changeTickets.match(/^CHANGE TICKET #\d+ \u2014 /gm) || []).length;   // the merge above joins identical tickets: the summary counts what is left
+    if (_n) changeTickets = changeTickets.replace(/\b\d+ change tickets? follow\b/, `${_n} change ticket${_n !== 1 ? 's' : ''} follow`); }
   implementationPlans = _dfMergeSystemBlocks(implementationPlans, 'plan');
 
   // Configuration and best-practice (non-CVE) findings: on a live fleet the critical/high lists these documents are built from are almost all CVEs.
@@ -42063,8 +42127,8 @@ function _renderFirmwareCurrencySection(systems, opts) {
 
   let html = `<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:20px;">
     ${_kpiTile('SP/BMC Current', spCurrent, spBehind, spUnknown, '🔧', 'Service Processor / BMC firmware — manages remote console, power cycling, and out-of-band management. Updated automatically with ONTAP patches or manually via system service-processor image update.')}
-    ${_kpiTile('Motherboard Current', mbCurrent, mbBehind, mbUnknown, '🖥️', 'Motherboard BIOS firmware — controls hardware initialization, PCIe enumeration, and boot sequence. Updated via system firmware update command.')}
-    ${_kpiTile('DQP Current', dqpCurrent, dqpBehind, dqpUnknown, '💿', 'Disk Qualification Package — determines which drive models are supported. Outdated DQP may prevent new drives from being recognized. Updated via storage disk option modify or automatic updates.')}
+    ${_kpiTile('Motherboard Current', mbCurrent, mbBehind, mbUnknown, '🖥️', 'Motherboard BIOS firmware — controls hardware initialization, PCIe enumeration, and boot sequence. Updated per the BIOS update procedure for the platform (see the linked page).')}
+    ${_kpiTile('DQP Current', dqpCurrent, dqpBehind, dqpUnknown, '💿', 'Disk Qualification Package — determines which drive models are supported. Outdated DQP may prevent new drives from being recognized. Updated by downloading a new package with storage firmware download.')}
     ${_kpiTile('Shelf FW Current', shelfFwCurrent, shelfFwBehind, shelfFwUnknown, '📦', 'Shelf I/O module firmware (e.g. IOM12/IOM12B) — compares each shelf module\'s installed firmware (Active IQ\'s shelvesSummary field, reported per module type rather than per physical shelf) against the recommended version. "Unknown" means Active IQ didn\'t report a current version for that system this sync, or no baseline exists for that module.')}
     ${_kpiTile('Drive FW Current', driveFwCurrent, driveFwBehind, driveFwUnknown, '💾', 'Drive firmware currency — compares each drive\'s installed firmware revision against the recommended version bundled with the latest ONTAP release. Drives below recommended may lack bug fixes or performance improvements.')}
     <div style="background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.3);border-radius:var(--radius-sm);padding:14px;text-align:center;cursor:help;" title="Total shelves and drives across all systems from Active IQ inventory.">
@@ -43371,12 +43435,17 @@ function _renderAsBuiltSection(systems) {
 
 
 
+// A finding about an advisory that does not name this system's software (a NetApp advisory on a Pure Storage array, for example) is not an action: documents leave it out.
+function _dfNotApplicable(sys, r) {
+  try { const a = _advIdOf(r) || _advIdFromCve(_rrCveOf(r)); const ap = a && sys ? _advApplicability(sys, a) : null; return !!(ap && ap.applies === false); } catch (e) { return false; }
+}
 // The risk, upgrade and contract lists every deliverable is built from, one entry per cluster, grid or array.
 // A risk on every node is one entry named for the unit; a hardware or node-firmware risk on only some nodes names them.
 function _dfUnitInputs(targetSystems, allRisks, allUpgrades, expiringContracts) {
   getClusters(targetSystems).forEach(c => {
     const nameOf = new Map(c.nodes.map(x => [x.serialNumber, _dfNodeTag(x)]));
     c.risks.forEach(x => {
+      if (_dfNotApplicable(c.nodes[0], x.risk)) return;
       const nodeNames = x.serials.map(sr => nameOf.get(sr));
       allRisks.push({ ...x.risk, systemName: x.nodeSpecific ? `${c.name} (${nodeNames.join(', ')} only)` : c.name, unitName: c.name, unitKey: c.key, nodeNames, nodeSerials: x.serials, serialNumber: x.serials[0] });
     });
@@ -45454,7 +45523,7 @@ function compileExecutiveSummaryMd(systems, scopeTitle) {
   const hs = units.map(u => { const l = u.nodes.map(n => n.aiqHealthScore).filter(v => v != null && v !== '').map(Number); return l.length ? Math.min(...l) : null; }).filter(v => v != null);
   const openBySev = {}; inp.openCases.forEach(c => { const k = c.severity || 'unrated'; openBySev[k] = (openBySev[k] || 0) + 1; });
   const oldest = inp.openCases.map(c => Date.parse(c.createdDate || '')).filter(t => !isNaN(t)).sort((a, b) => a - b)[0];
-  const asupBad = systems.filter(s => { const a = s.autosupport || {}; return !(a.enabled === true && (a.lastReceivedDays == null || a.lastReceivedDays <= 7)); });
+  const asupBad = systems.filter(s => { if (_platformFamily(s) === 'pure') return false; const a = s.autosupport || {}; return !(a.enabled === true && (a.lastReceivedDays == null || a.lastReceivedDays <= 7)); });
   let o = `# ${cust} -- Executive Summary\n\nPrepared ${today} from the telemetry NetApp Active IQ holds for ${_dfScopeCountText(systems)}.\n\n`;
   // 1. position
   const crit = sev.critical || 0, high = sev.high || 0;
@@ -45555,7 +45624,7 @@ function compileNextStepsMd(systems, scopeTitle) {
   // 4. change control
   o += `## 4. Change control\n\n- Raise one change per cluster (the Change Control and Dispatch Tickets deliverable has one per system): pre-checks, change, verification and rollback written out.\n- Agree the window with the customer, and the rollback point: with ONTAP that is before the first takeover.\n- Generate the plan in the Upgrade Advisor in Active IQ for the exact current and target releases, and attach it.\n- Take a configuration backup (\`system configuration backup show\`) and send an AutoSupport that marks the maintenance window.\n- Disk, firmware and switch changes go in the off-peak window agreed with the customer; one change at a time on a pair.\n\n`;
   // 5. after
-  o += `## 5. After the change\n\n\`\`\`\nsystem health alert show\nstorage failover show\nnetwork interface show -is-home false\nevent log show -severity EMERGENCY,ALERT -time-range -1h\ncluster ping-cluster -node *\nsnapmirror show -fields state,lag-time,healthy\n\`\`\`\n\nThen: confirm the node reports the new release in Active IQ at the next AutoSupport, close the change, and re-run the harvest in AutoTAM so the finding clears from the plan.\n\n`;
+  o += `## 5. After the change\n\n\`\`\`\nsystem health alert show\nstorage failover show\nnetwork interface show -is-home false\nevent log show -severity EMERGENCY,ALERT -time >1h\ncluster ping-cluster -node *\nsnapmirror show -fields state,lag-time,healthy\n\`\`\`\n\nThen: confirm the node reports the new release in Active IQ at the next AutoSupport, close the change, and re-run the harvest in AutoTAM so the finding clears from the plan.\n\n`;
   // 6. cadence
   o += `## 6. Review cadence\n\n| When | What |\n|---|---|\n| Weekly | Open cases, new critical findings, AutoSupport reporting, any known exploited CVE |\n| Monthly | The decisions in section 1, contract and capacity runway, change in risk trend |\n| Quarterly | Upgrade order and release targets, hardware refresh, switch firmware and RCF, the Success Plans |\n`;
   return o;
@@ -45588,7 +45657,7 @@ function compileSwitchesMd(systems, scopeTitle) {
   const rec = [];
   if (v.disc + v.conn) rec.push(`**Switches not monitored (${v.disc + v.conn}).** Active IQ holds no model, firmware, RCF or contract data for them, so nothing about them can be validated. Enable CSHM on each cluster: \`system switch ethernet show\` lists what ONTAP sees; \`system switch ethernet create -device <switch> -address <ip> -snmp-version SNMPv3 -community-or-username <user> -model <model> -type cluster-network\` adds one. Allow a day for AutoSupport to carry it to Active IQ.`);
   if (v.behind.length) rec.push(`**Firmware below baseline (${v.behind.length}).** Take the firmware and RCF NetApp lists for the switch model and ONTAP release. Upgrade one switch at a time; before its partner, check \`network port show -ipspace Cluster\` and \`network interface show -role cluster\` and confirm the cluster and storage network are healthy.`);
-  if (v.weak.length) rec.push(`**SNMPv1/v2c (${v.weak.length} of ${v.snmpReported} reporting switches; the SNMP column of the inventory names them).** Community strings travel in clear text; NetApp recommends SNMPv3 for CSHM (\`system switch ethernet modify -device <switch> -snmp-version SNMPv3 -community-or-username <user>\`). A lower priority than the findings above: move to SNMPv3 when the switches are next touched.`);
+  if (v.weak.length) rec.push(`**SNMPv1/v2c (${v.weak.length} of ${v.snmpReported} reporting switches; the SNMP column of the inventory names them).** Community strings travel in clear text; SNMPv3 is supported for CSHM and encrypts the polling (\`system switch ethernet modify -device <switch> -snmp-version SNMPv3 -community-or-username <user>\`). A lower priority than the findings above: move to SNMPv3 when the switches are next touched.`);
   if (v.expired.length || v.soon.length) rec.push(`**Switch support (${v.expired.length} ended, ${v.soon.length} ending within 180 days).** Cluster switches bought from NetApp carry their own support term, separate from the controllers: renew it so a failed switch is replaced.`);
   if (v.noRcf.length) rec.push(`**RCF not reported (${v.noRcf.length}).** Check the reference configuration file on the switch against NetApp's RCF for its model and release.`);
   if (rec.length) o += `## 3. What to do\n\n` + rec.map(x => '- ' + x).join('\n') + '\n\n';
@@ -46216,17 +46285,28 @@ function downloadDeliverableCategory(cat) {
 }
 
 // Download deliverables helper by type and active environment scope
+// A document made for one customer names only that customer's systems. When the account filter is "all" but the Action Planner is pointed at one customer,
+// the planner's choice is the scope (otherwise the document would be a roll-up of every customer).
+function _plannerCustomerScope() {
+  if (state.activeFilterType !== 'ALL' || ((state.activeSearchQuery || '').trim())) return null;
+  const sel = typeof document !== 'undefined' && document.getElementById('planTargetSelect');
+  const v = sel && sel.value;
+  if (!v || v.indexOf('CUST:') !== 0) return null;
+  const name = v.slice(5);
+  return state.systems.some(s => s.customerName === name) ? name : null;
+}
 function downloadDeliverable(type) {
   if (!window.__dlFmtOverride && type !== 'CSV') return _askFormat(() => downloadDeliverable(type));
   let targetSystems = [];
   let scopeTitle = "";
   
-  if (state.activeFilterType === "ALL") {
+  const _plannerCust = _plannerCustomerScope();
+  if (state.activeFilterType === "ALL" && !_plannerCust) {
     targetSystems = getFilteredSystems();
     const query = (state.activeSearchQuery || "").trim();
     scopeTitle = query !== "" ? "Filtered_Portfolio" : "All_Systems";
-  } else if (state.activeFilterType === "CUSTOMER") {
-    const custName = state.activeFilterValue;
+  } else if (_plannerCust || state.activeFilterType === "CUSTOMER") {
+    const custName = _plannerCust || state.activeFilterValue;
     targetSystems = state.systems.filter(s => s.customerName === custName);
     scopeTitle = `Customer_${custName}`;
   } else if (state.activeFilterType === "GROUP") {
@@ -48083,6 +48163,7 @@ function _dfCompliance(text) {
 }
 function _dfComplianceFilter(text) {
   // unpublished links go (the words of a markdown link stay)
+  text = String(text).replace(/\[([^\]]*)\]\(\s*<?https?:\/\/kb\.netapp\.com\/(?:Support|Customer)_?Bulletins[^)\s>]*>?\s*\)/gi, '$1').replace(/[ 	]*[(\[<][ 	]*https?:\/\/kb\.netapp\.com\/(?:Support|Customer)_?Bulletins[^\s)>\]]*[ 	]*[)\]>]/gi, '').replace(/https?:\/\/kb\.netapp\.com\/(?:Support|Customer)_?Bulletins\S*/gi, '');
   return String(text).replace(/\[([^\]]*)\]\(\s*<?(https?:\/\/mysupport\.netapp\.com[^)\s>]*)>?\s*\)/gi, (m, t, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : t).replace(/[ \t]*[(\[<][ \t]*((?:https?:\/\/)?mysupport\.netapp\.com[^\s)>\]]*)[ \t]*[)\]>]/gi, (m, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : '').replace(/[ \t]*((?:https?:\/\/)?\bmysupport\.netapp\.com[^\s)>\]"'`,;\\]*)/gi, (m, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : '').replace(/(?:^|(?<=[.!?\]]\s+))[ \t]*[^.\n\]]*\b(?:support|customer) bulletins?\b[^.\n]*\.?/gim, '').replace(/\s*\(\s*(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\s*\)/g, '').replace(/\s*\b(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\b/g, '').replace(/\s+(?:due to|caused by|see|per)\s*(?=[\n.,;:)\]]|$)/gi, '').replace(/^[ \t]*[•*-][ \t]*(?:\[Score[^\]]*\])?[ \t]*\n/gm, ''); // compliance-ok: the filter that removes them
 }
 // Lists of systems written as one line ("Systems: a, b, c, ...") can run to hundreds of names, and some entries are raw serial numbers of nodes
@@ -55453,7 +55534,7 @@ const HARDENING_UNOBSERVED = [
   { control: 'Multi-admin verification for destructive operations', cmd: 'security multi-admin-verify show', ref: 'ONTAP multi-admin verification documentation' },
   { control: 'Administrator authentication: multifactor or key-based SSH, no unused or default accounts', cmd: 'security login show', ref: 'TR-4569' },
   { control: 'TLS and FIPS settings', cmd: 'security config show', ref: 'TR-4569' },
-  { control: 'Audit logging', cmd: 'security audit show', ref: 'TR-4569' },
+  { control: 'Audit logging', cmd: 'security audit show; security audit log show', ref: 'TR-4569' },
   { control: 'Login banner and session timeouts', cmd: 'security login banner show; system timeout show', ref: 'TR-4569' },
   { control: 'An isolated, immutable recovery copy of critical data (a vault SnapMirror relationship or SnapLock) and a tested restore', cmd: 'snapmirror show -fields policy-type; volume show -fields snaplock-type', ref: 'ONTAP data protection and SnapLock documentation' },
 ];

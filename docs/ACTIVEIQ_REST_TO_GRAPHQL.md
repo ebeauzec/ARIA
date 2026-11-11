@@ -8,7 +8,7 @@ Written 2026-10-29. Basis: NetApp's public Digital Advisor documentation (links 
 - Each REST API that is deprecated gets a notice in the API catalog, and **6 months** to move that endpoint to GraphQL. The list is in the catalog under API services > Browse > Deprecated APIs. It sits behind the NetApp sign-in, so it could not be read for this note.
 - Named so far in the public release notes: the capacity forecast V2 and end-of-support REST modules are scheduled for deprecation (entry of 6 August 2025); the Health Check module was moved from the public REST API to GraphQL (release of 29 June 2026).
 - GraphQL is at `https://gql.aiq.netapp.com/graphql`. Limits: 300 requests per 5 minutes per originating IP address (HTTP 429, `USER_API_RATE_LIMIT_EXCEEDED`), 60 seconds per request (HTTP 504, `REQUEST_TIMEOUT`).
-- Tokens: access token 1 hour, refresh token 7 days (each refresh returns a new refresh token that must be saved), full sign-in again after 90 days. NetApp now also offers a **personal access token**: one token, chosen lifetime up to 90 days, up to ten active, no refresh step.
+- Tokens: access token 1 hour, refresh token 7 days (each refresh returns a new refresh token that must be saved), new tokens are needed at least every 90 days (NetApp advises a reminder; systems without a valid support contract drop out of responses after 90 days). NetApp now also offers a **personal access token**: one token, chosen lifetime up to 90 days, up to ten active, no refresh step.
 - No shutdown date for REST as a whole was found. The documented rule is per endpoint.
 
 ## 1a. Check against NetApp's public GraphQL schema (Apollo GraphOS Studio, published 2026-10-15)
@@ -33,10 +33,10 @@ All endpoints live in `api_queries.json` (nothing about the API is hard-coded el
 
 | Use | Call | API | Affected by REST retirement |
 |---|---|---|---|
-| Whole harvest: systems, risks, cases, contracts, capacity, health score, firmware, success plans, watchlist summaries (42 named queries) | `POST gql.aiq.netapp.com/graphql` | GraphQL | No |
+| Whole harvest: systems, risks, cases, contracts, capacity, health score, firmware, success plans, watchlist summaries (45 named GraphQL entries: 34 queries and 10 mutations) | `POST gql.aiq.netapp.com/graphql` | GraphQL | No |
 | Writes: risk acknowledge/mitigate, Success Plan create/update/close, qualified version | GraphQL mutations (`/api/success-plan/mutate` and risk ack in `server.py`) | GraphQL | No |
 | Token exchange (refresh token to access token) | `POST api.activeiq.netapp.com/v1/tokens/accessToken` (`rest.access_token`) | **REST** | **Yes, if NetApp retires it. Critical: nothing works without it.** |
-| Watchlist discovery | `GET api.activeiq.netapp.com/v2/watchlist/list` (`rest.watchlist_list`; `server.py` around lines 2745 and 5256) | **REST** | **Yes** |
+| Watchlist discovery | `GET api.activeiq.netapp.com/v2/watchlist/list` (`rest.watchlist_list`; `server.py` (`_early_watchlists` and the 'Fetch watchlists' step of the harvest)) | **REST** | **Yes** |
 | In-app query console | `POST api.activeiq.netapp.com/v2/graphql` (`endpoints.graphql_v2`) | GraphQL served by the REST host | Possibly (host/path may change) |
 | "REST diagnostics" tool (24 probes: search, health, EoS, capacity2, firmware, keystone, upgrade) | `callActiveIQAPI` in `app.js`, forwarded by the `/api/*` proxy in `server.py` | **REST** | Yes, but it is a diagnostic only; the harvest does not use it |
 | Developer probe scripts in `tools/` (`aiq_discover.py`, `diag_*.py`, `probe_*.py`) | various REST paths | **REST** | Yes, but they are not part of the running product |
