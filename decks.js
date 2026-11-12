@@ -564,8 +564,8 @@ function deckBuild_cabling(systems, scopeTitle) {
     notes: 'Open with the single-path shelves and disconnected cables: one more failure there takes a shelf offline. Cabling data is what the systems report, so a system with none is not shown.' });
   if (flagged.length) {
     _dkSlideBase(spec, { type: 'grid', title: 'Systems with cabling issues', lead: 'The first issue on each system; the Cabling and Shelves document lists every one.',
-      head: ['System', 'First issue', 'Issues'], widths: [3.0, 5.2, 1.0],
-      rows: flagged.slice(0, 6).map(r => ({ cells: [_dkClip(r.name, 24), _dkClip((r.hi[0] || r.me[0]).text.replace(/^Shelf \S+: /, ''), 78), String(r.hi.length + r.me.length)], chip: r.hi.length ? { text: 'Check now', tone: 'bad' } : { text: 'Plan', tone: 'warn' } })),
+      head: ['System', 'First issue', 'Issues'], widths: [3.9, 4.4, 0.9],
+      rows: flagged.slice(0, 6).map(r => ({ cells: [r.name.length > 28 ? r.name.slice(0, 27) + '…' : r.name, _dkClip((r.hi[0] || r.me[0]).text, 60), String(r.hi.length + r.me.length)], chip: r.hi.length ? { text: 'Check now', tone: 'bad' } : { text: 'Plan', tone: 'warn' } })),
       more: Math.max(0, flagged.length - 6), notes: 'Each line is the most serious issue found on that system. Confirm on the system and with Config Advisor before recabling.' });
   }
   const mcc = rows.filter(r => r.an.mcc && r.an.mcc.links.length);
@@ -577,7 +577,7 @@ function deckBuild_cabling(systems, scopeTitle) {
   }
   const d = [];
   const sp = rows.filter(r => r.single.length);
-  if (sp.length) d.push({ what: `Restore the second path on ${sp.slice(0, 2).map(r => r.name).join(' and ')}${sp.length > 2 ? ' and ' + (sp.length - 2) + ' more' : ''}`, who: 'Customer and NetApp', when: 'Within 14 days', tone: 'bad' });
+  if (sp.length) d.push({ what: `Restore the second path on ${sp[0].name}${sp.length > 1 ? ' and ' + (sp.length - 1) + ' more' : ''}`, who: 'Customer and NetApp', when: 'Within 14 days', tone: 'bad' });
   const dis = rows.filter(r => r.hi.some(i => /disconnected|no cable|reports (DOWN|OFFLINE)/i.test(i.text)));
   if (dis.length) d.push({ what: `Check the cables and ports flagged on ${_dkN(dis.length, 'system')}`, who: 'Customer data centre team', when: 'Within 14 days' });
   if (failed) d.push({ what: `Replace the ${_dkN(failed, 'failed drive')}`, who: 'Customer and NetApp support', when: 'Within 7 days' });

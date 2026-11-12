@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.593 (2026-11-12)
+
+### Fixed
+- Cabling & Shelves deck: system names and first issues are no longer cut short on the issues slide, and the first action names one system.
+
 ## 5.6.592 (2026-11-12)
 
 ### Added
