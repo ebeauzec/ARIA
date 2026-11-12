@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.587";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.588";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.588",
+    date: "2026-11-12",
+    title: "Cabling and Connectivity",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Action Planner: new Cabling and Connectivity section, drawn per ONTAP node from controller ports, shelf module ports, drive paths, bays and failed drives that Active IQ reports, with single-path shelves and unconnected modules flagged.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.587",
     date: "2026-11-12",
@@ -28483,6 +28498,171 @@ function downloadSupportDataPack(serial, opts) {
   triggerFileDownload(_dlFilename('Support Case Data Pack', _dfName(sys), 'txt'), compileSupportDataPack(sys, opts));
 }
 // The Support Case Pack form (Action Planner > Operations & Health): pick a system (filter by name, customer or serial number), a symptom and optional details, then the format.
+// ───────────────────────────────────────────────────────────────────────────────────────────
+// Cabling (Action Planner section 32). Draws what Active IQ reports for ONE ONTAP node: its controller ports, the shelf module ports and the
+// controller path (adapter + shelf module) every drive uses (server.py _build_cabling). A stack is a set of shelves that share controller adapters.
+// A rail is the path through one shelf module (A or B): a shelf with no tap on a rail cannot be reached that way. Nothing is invented: the order of
+// the shelves inside a stack and the cable between two shelves are NOT reported, so the order shown is by shelf id and is labelled as such.
+// ───────────────────────────────────────────────────────────────────────────────────────────
+function _cabAnalyse(sys) {
+  const c = sys && sys.cabling;
+  if (!c || !(c.shelves && c.shelves.length) && !(c.ports && c.ports.length)) return null;
+  const portBy = {};
+  (c.ports || []).forEach(p => { if (!(p.n in portBy)) portBy[p.n] = p; });
+  const shelves = (c.shelves || []).filter(s => !s.internal).map(s => {
+    const reach = {};   // module -> { adapters:Set, drives:n }
+    let bothSame = 0;
+    (s.paths || []).forEach(p => {
+      if (p.p && p.pm) { const r = reach[p.pm] = reach[p.pm] || { adapters: new Set(), drives: 0 }; r.adapters.add(p.p); r.drives += p.n; }
+      if (p.s && p.sm) { const r = reach[p.sm] = reach[p.sm] || { adapters: new Set(), drives: 0 }; r.adapters.add(p.s); r.drives += p.n; }
+      if (p.pm && p.sm && p.pm === p.sm) bothSame += p.n;
+    });
+    const issues = [];
+    const mods = Object.keys(reach).sort();
+    if ((s.paths || []).length && mods.length === 1) issues.push({ sev: 'high', text: `Shelf ${s.id}: every drive path goes through module ${mods[0]} only, so the shelf has a single path. Check the cable to the other module.` });
+    if (bothSame) issues.push({ sev: 'high', text: `Shelf ${s.id}: ${bothSame} drive${bothSame === 1 ? '' : 's'} use module ${mods[0] || '?'} for both the primary and the secondary path, so one module failure cuts both paths.` });
+    if (s.noSecondary) issues.push({ sev: 'medium', text: `Shelf ${s.id}: ${s.noSecondary} of ${s.drives} drive${s.drives === 1 ? '' : 's'} report no secondary path.` });
+    Object.keys(s.mods || {}).sort().forEach(m => {
+      const e = s.mods[m];
+      if (e.ext > 0 && e.conn === 0) issues.push({ sev: 'high', text: `Shelf ${s.id}: module ${m} reports no connected external port (0 of ${e.ext}). Check its cables and connectors.` });
+    });
+    (s.bad || []).slice().sort((a, b) => a.slot - b.slot).forEach(d => issues.push({ sev: d.mode === 'BROKEN' ? 'high' : 'medium', text: `Shelf ${s.id}, bay ${d.slot}: drive is ${String(d.mode).toLowerCase()}${d.mode === 'BROKEN' ? ' (failed)' : ''}.` }));
+    if (!(s.paths || []).length) issues.push({ sev: 'info', text: `Shelf ${s.id}: no drive path data was reported, so its paths cannot be checked.` });
+    return Object.assign({}, s, { reach, issues, num: parseInt(s.id, 10) });
+  });
+  const stacks = [];
+  shelves.filter(s => (s.paths || []).length).forEach(s => {
+    const ad = new Set(); Object.values(s.reach).forEach(r => r.adapters.forEach(a => ad.add(a)));
+    const hit = stacks.filter(st => [...ad].some(a => st.adapters.has(a)));
+    let st = hit[0];
+    if (!st) { st = { adapters: new Set(), shelves: [] }; stacks.push(st); }
+    hit.slice(1).forEach(o => { o.adapters.forEach(a => st.adapters.add(a)); o.shelves.forEach(x => st.shelves.push(x)); stacks.splice(stacks.indexOf(o), 1); });
+    ad.forEach(a => st.adapters.add(a)); st.shelves.push(s);
+  });
+  stacks.forEach(st => { st.shelves.sort((a, b) => (isNaN(a.num) || isNaN(b.num)) ? String(a.id).localeCompare(String(b.id)) : a.num - b.num); });
+  stacks.sort((a, b) => [...a.adapters].sort()[0].localeCompare([...b.adapters].sort()[0]));
+  const issues = [];
+  shelves.forEach(s => s.issues.forEach(i => issues.push(i)));
+  stacks.forEach(st => st.adapters.forEach(a => {
+    const p = portBy[a];
+    if (p && p.st && String(p.st).toUpperCase() !== 'UP') issues.push({ sev: 'high', text: `Controller port ${a} carries a shelf path but reports ${p.st}.` });
+  }));
+  (c.ports || []).forEach(p => {
+    if (/^SAS$/i.test(p.proto || '') && p.st && String(p.st).toUpperCase() === 'DOWN' && ![...stacks.reduce((a, s) => { s.adapters.forEach(x => a.add(x)); return a; }, new Set())].includes(p.n))
+      issues.push({ sev: 'info', text: `SAS port ${p.n} is down and carries no shelf path.` });
+  });
+  const rank = { high: 0, medium: 1, info: 2 };
+  issues.sort((a, b) => rank[a.sev] - rank[b.sev]);
+  return { ports: c.ports || [], portBy, shelves, stacks, issues, noData: shelves.filter(s => !(s.paths || []).length) };
+}
+
+function _cabStackSvg(st, an, label) {
+  const T = (x, y, t, o) => { o = o || {}; return `<text x="${x}" y="${y}" text-anchor="${o.a || 'middle'}" dominant-baseline="central" style="font-size:${o.s || 12}px;font-weight:${o.w || 400};fill:${o.c || 'var(--text-secondary)'}">${_esc(t)}</text>`; };
+  const GOOD = '#1D9E75', BAD = '#E24B4A', WARN = '#BA7517', GREY = '#888780';
+  const modsAll = new Set(); st.shelves.forEach(s => Object.keys(s.reach).forEach(m => modsAll.add(m)));
+  const mods = [...modsAll].sort();
+  const railX = {}; const xs = mods.length <= 1 ? [340] : [120, 560];
+  mods.forEach((m, i) => { railX[m] = xs[Math.min(i, xs.length - 1)]; });
+  const W = 680, topY = 46, boxW = 250, boxH = 52, pitch = 64, x0 = (W - boxW) / 2;
+  const railTop = topY + 62, firstY = railTop + 14;
+  const H = firstY + st.shelves.length * pitch + 24;
+  let g = '';
+  g += T(40, 10, label, { a: 'start', s: 14, w: 500, c: 'var(--text-primary)' });
+  mods.forEach(m => {
+    const ads = new Set(); st.shelves.forEach(s => { const r = s.reach[m]; if (r) r.adapters.forEach(a => ads.add(a)); });
+    const list = [...ads].sort(), bw = 62, gap = 8, tot = list.length * bw + (list.length - 1) * gap, sx = railX[m] - tot / 2;
+    g += T(railX[m], topY - 8, 'Path through module ' + m, { s: 12 });
+    list.forEach((a, i) => {
+      const p = an.portBy[a], up = p && p.st && String(p.st).toUpperCase() === 'UP', down = p && p.st && !up;
+      const col = down ? BAD : (up ? GOOD : GREY);
+      g += `<rect x="${sx + i * (bw + gap)}" y="${topY}" width="${bw}" height="36" rx="6" fill="none" stroke="${col}" stroke-width="1.5"/>`;
+      g += T(sx + i * (bw + gap) + bw / 2, topY + 12, a, { s: 13, w: 500, c: 'var(--text-primary)' });
+      g += T(sx + i * (bw + gap) + bw / 2, topY + 26, p ? (p.st || 'no state') + (p.gbps ? ' ' + p.gbps + 'G' : '') : 'no port data', { s: 11 });
+    });
+    g += `<line x1="${railX[m]}" y1="${topY + 36}" x2="${railX[m]}" y2="${firstY + st.shelves.length * pitch - 10}" stroke="${GREY}" stroke-width="2" opacity="0.5"/>`;
+  });
+  st.shelves.forEach((s, i) => {
+    const y = firstY + i * pitch, cy = y + boxH / 2;
+    const bad = s.issues.some(x => x.sev === 'high');
+    g += `<rect x="${x0}" y="${y}" width="${boxW}" height="${boxH}" rx="6" fill="none" stroke="${bad ? BAD : GREY}" stroke-width="${bad ? 1.5 : 0.75}"/>`;
+    g += T(W / 2, y + 11, 'Shelf ' + s.id + (s.model ? '  ' + s.model : ''), { s: 13, w: 500, c: 'var(--text-primary)' });
+    const dev = s.dev && !/^[0-9a-z]+\.\d+$/i.test(s.dev) ? s.dev : '';
+    const nbad = (s.bad || []).filter(d => d.mode === 'BROKEN').length;
+    g += T(W / 2, y + 25, dev ? (dev.length > 38 ? dev.slice(0, 36) + '...' : dev) : (s.drives + ' drives' + (s.spares ? ', ' + s.spares + ' spare' + (s.spares === 1 ? '' : 's') : '') + (nbad ? ', ' + nbad + ' failed' : '') + (s.bays && s.bays.empty ? ', ' + s.bays.empty + ' empty bay' + (s.bays.empty === 1 ? '' : 's') : '')), { s: 11, c: nbad ? BAD : 'var(--text-secondary)' });
+    const nb = (s.bays && s.bays.total) || 0;
+    if (nb > 0 && nb <= 60) {
+      const sz = Math.max(3, Math.min(8, Math.floor((boxW - 16) / nb) - 2)), step = sz + 2, sx0 = W / 2 - (nb * step - 2) / 2, byBay = {};
+      (s.bad || []).forEach(d => { byBay[d.slot] = d.mode; });
+      const have = new Set(s.slots || []);
+      for (let k = 0; k < nb; k++) {
+        const m = byBay[k], col = m === 'BROKEN' ? BAD : (m ? WARN : GREY);
+        g += `<rect x="${sx0 + k * step}" y="${y + 34}" width="${sz}" height="${sz + 2}" rx="1" fill="${m ? col : (have.has(k) ? GREY : 'none')}" fill-opacity="${m ? 1 : 0.55}" stroke="${m ? col : GREY}" stroke-width="0.75"/>`;
+      }
+    }
+    mods.forEach(m => {
+      const r = s.reach[m], e = (s.mods || {})[m], left = railX[m] < W / 2, ex = left ? x0 : x0 + boxW, rx = railX[m];
+      if (r) {
+        const dead = e && e.ext > 0 && e.conn === 0;
+        g += `<line x1="${rx}" y1="${cy}" x2="${ex}" y2="${cy}" stroke="${dead ? WARN : GOOD}" stroke-width="2"/>`;
+        g += `<circle cx="${rx}" cy="${cy}" r="3" fill="${dead ? WARN : GOOD}"/>`;
+      } else {
+        g += `<line x1="${rx}" y1="${cy}" x2="${ex}" y2="${cy}" stroke="${BAD}" stroke-width="2" stroke-dasharray="4 4"/>`;
+        const mx = (rx + ex) / 2; g += `<line x1="${mx - 5}" y1="${cy - 5}" x2="${mx + 5}" y2="${cy + 5}" stroke="${BAD}" stroke-width="2"/><line x1="${mx + 5}" y1="${cy - 5}" x2="${mx - 5}" y2="${cy + 5}" stroke="${BAD}" stroke-width="2"/>`;
+      }
+      const lab = (e ? `${m}: ${e.conn}/${e.ext} cabled` : `module ${m}`);
+      g += `<text x="${left ? ex - 8 : ex + 8}" y="${cy - 13}" text-anchor="${left ? 'end' : 'start'}" dominant-baseline="central" style="font-size:11px;fill:var(--text-muted)">${_esc(lab)}</text>`;
+    });
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${_esc(label)}" style="max-width:${W}px;display:block;margin:0 auto;"><title>${_esc(label)}</title>${g}</svg>`;
+}
+
+function _cabRender(host, sys) {
+  if (!host) return;
+  if (!sys) { host.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">Choose a system.</p>'; return; }
+  const an = _cabAnalyse(sys);
+  if (!an) { host.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">Active IQ has not reported cabling data for this system yet. It appears after the next full harvest, for ONTAP systems that send AutoSupport.</p>'; return; }
+  const name = _dfName(sys);
+  const partner = sys.haPartner && sys.haPartner.hostName ? sys.haPartner.hostName : null;
+  const dr = sys.drPartner && (sys.drPartner.hostName || sys.drPartner.serialNumber) ? (sys.drPartner.hostName || sys.drPartner.serialNumber) : null;
+  const chip = (sev) => `<span style="display:inline-block;min-width:54px;text-align:center;font-size:0.68rem;font-weight:600;padding:1px 6px;border-radius:4px;margin-right:8px;color:#fff;background:${sev === 'high' ? 'var(--status-critical)' : sev === 'medium' ? 'var(--status-warning)' : 'var(--text-muted)'};">${sev === 'info' ? 'NOTE' : sev.toUpperCase()}</span>`;
+  const sevN = an.issues.filter(i => i.sev === 'high').length;
+  let h = `<div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.6;margin-bottom:12px;">Controller ${_esc(name)}${partner ? ', HA partner ' + _esc(partner) : ''}${dr ? ', MetroCluster partner ' + _esc(dr) : ''}. This is the view from this node only. Each stack is a group of shelves that share controller adapters; a green line is a path Active IQ reports through that shelf module, a red dashed line is a module the shelf cannot be reached through. <strong>Measured:</strong> controller ports, shelf module ports and the path of every drive. <strong>Not reported by Active IQ:</strong> which shelf is cabled to which, so shelves are listed by shelf id, and the inter-site links of a MetroCluster.</div>`;
+  h += `<div style="margin-bottom:14px;padding:10px 12px;border:1px solid var(--border-color,#444);border-radius:8px;font-size:0.85rem;">${an.issues.length ? `<strong>${sevN} cabling issue${sevN === 1 ? '' : 's'} to check</strong>` : '<strong>No cabling issue found in the data Active IQ reports.</strong>'}${an.issues.length ? '<div style="margin-top:8px;line-height:1.7;">' + an.issues.map(i => `<div>${chip(i.sev)}${_esc(i.text)}</div>`).join('') + '</div>' : ''}</div>`;
+  if (!an.stacks.length) h += '<p style="font-size:0.85rem;color:var(--text-muted);">No drive path data was reported, so no stack can be drawn.</p>';
+  an.stacks.forEach((st, i) => {
+    h += `<div style="margin:0 0 22px;">${_cabStackSvg(st, an, `Stack ${i + 1}: adapters ${[...st.adapters].sort().join(', ')}, ${st.shelves.length === 1 ? '1 shelf' : st.shelves.length + ' shelves'}`)}</div>`;
+  });
+  if (an.noData.length) h += `<p style="font-size:0.8rem;color:var(--text-muted);">No drive path data for ${an.noData.length === 1 ? '1 shelf' : an.noData.length + ' shelves'}: ${an.noData.map(s => _esc(s.id)).join(', ')}.</p>`;
+  if (an.ports.length) {
+    h += `<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:0.85rem;">Controller ports reported (${an.ports.length})</summary><div style="overflow-x:auto;"><table class="data-table" style="width:100%;font-size:0.78rem;margin-top:6px;"><thead><tr><th>Port</th><th>Slot</th><th>Protocol</th><th>Status</th><th>Speed</th><th>Plug</th><th>Cable</th></tr></thead><tbody>${an.ports.map(p => `<tr><td>${_esc(p.n)}</td><td>${_esc(p.slot == null ? '' : p.slot)}</td><td>${_esc(p.proto || '')}</td><td style="${p.st && String(p.st).toUpperCase() !== 'UP' ? 'color:var(--status-critical);font-weight:600;' : ''}">${_esc(p.st || 'not reported')}</td><td>${p.gbps ? _esc(p.gbps) + ' Gb/s' : ''}</td><td>${_esc(p.plug || '')}</td><td>${_esc(p.cable || '')}</td></tr>`).join('')}</tbody></table></div></details>`;
+  }
+  host.innerHTML = h;
+}
+
+function _renderCablingSection(host, scope) {
+  if (!host) return;
+  const pool = (state.systems || []).filter(s => s && s.cabling);
+  if (!pool.length) { host.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);line-height:1.6;">No cabling data yet. Active IQ reports controller ports, shelf module ports and the path of every drive for ONTAP systems that send AutoSupport; it is collected during the next full harvest (Settings > Refresh).</p>'; return; }
+  const inScope = new Set((scope || []).map(s => String(s.serialNumber)));
+  const ordered = pool.slice().sort((a, b) => ((inScope.has(String(b.serialNumber)) ? 1 : 0) - (inScope.has(String(a.serialNumber)) ? 1 : 0)) || String(_dfName(a)).localeCompare(String(_dfName(b))));
+  const lab = s => `${_dfName(s)}${s.customerName ? ' (' + s.customerName + ')' : ''} ${s.serialNumber || ''}`;
+  host.innerHTML = `<label class="form-label">System <span style="color:var(--text-muted);">(${pool.length} with cabling data; type to narrow the list)</span></label>
+    <input id="cabFilter" class="form-input" style="width:100%;max-width:640px;font-size:0.82rem;margin-bottom:6px;" placeholder="Name, customer or serial number">
+    <select id="cabSystem" size="6" class="form-input" style="width:100%;max-width:640px;font-size:0.82rem;margin-bottom:14px;"></select>
+    <div id="cabOut"></div>`;
+  const sel = host.querySelector('#cabSystem'), flt = host.querySelector('#cabFilter'), out = host.querySelector('#cabOut');
+  const fill = () => {
+    const q = flt.value.trim().toLowerCase(), cur = sel.value;
+    const rows = ordered.filter(s => !q || lab(s).toLowerCase().includes(q));
+    sel.innerHTML = rows.map(s => `<option value="${_esc(String(s.serialNumber))}">${_esc(lab(s))}</option>`).join('');
+    if (rows.some(s => String(s.serialNumber) === cur)) sel.value = cur; else if (rows.length) sel.value = String(rows[0].serialNumber);
+    draw();
+  };
+  const draw = () => _cabRender(out, pool.find(s => String(s.serialNumber) === sel.value));
+  flt.addEventListener('input', fill); sel.addEventListener('change', draw);
+  fill();
+}
+
 function _renderSupportPackForm(host, scope) {
   if (!host) return;
   const pool = state.systems || [], first = (scope && scope[0]) ? String(scope[0].serialNumber) : '';   // every system can be chosen; the one in the planner's scope is preselected
@@ -45059,6 +45239,19 @@ function generateActionPlan() {
   planBody.appendChild(sec31);
   try { _renderSupportPackForm(sec31.querySelector('#supportPackHost'), targetSystems); } catch (e) { console.warn('[support pack] form failed', e); }
 
+  const sec32 = document.createElement('div');
+  sec32.className = 'plan-section';
+  sec32.setAttribute('data-section-index', '32');
+  sec32.style.display = 'none';
+  sec32.style.marginTop = '32px';
+  sec32.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent-cyan); padding-bottom: 8px; margin-bottom: 16px;">
+      <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">Cabling and Connectivity</h2>
+    </div>
+    <div id="cablingHost"></div>`;
+  planBody.appendChild(sec32);
+  try { _renderCablingSection(sec32.querySelector('#cablingHost'), targetSystems); } catch (e) { console.warn('[cabling] section failed', e); sec32.querySelector('#cablingHost').innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">The cabling view could not be built.</p>'; }
+
   const sec19 = document.createElement('div');
   sec19.className = 'plan-section';
   sec19.setAttribute('data-section-index', '19');
@@ -45146,6 +45339,7 @@ function generateActionPlan() {
           <button class="plan-tab-btn" data-tab-index="16" onclick="switchPlanTab(16)" title="Data protection audit — SnapMirror relationship inventory and RPO/RTO lag-time risk, HA pair configuration, and SnapMirror/MetroCluster/SyncMirror coverage. MetroCluster Mediator/AUSO health detail is in Section 1's Executive Summary, not here.">🔄 DR &amp; Replication Health</button>
           <button class="plan-tab-btn" data-tab-index="17" onclick="switchPlanTab(17)" title="ONTAP feature adoption analysis — tracks which advanced features (ARP, SnapMirror, HA, encryption, etc.) are enabled or missing per system.">✅ Feature Adoption</button>
           <button class="plan-tab-btn" data-tab-index="31" onclick="switchPlanTab(31)" title="Everything NetApp support asks for when a case is opened, for one system: pick the system and the symptom, download as Word or text.">Support Case Pack</button>
+          <button class="plan-tab-btn" data-tab-index="32" onclick="switchPlanTab(32)" title="Cabling per ONTAP node as Active IQ reports it: controller ports, shelf module ports and the path every drive uses, drawn per stack, with single-path shelves, missing secondary paths and modules with no connected cable flagged.">Cabling</button>
           <button class="plan-tab-btn" data-tab-index="30" onclick="switchPlanTab(30)" title="Adopted Success Plans: what is late or due, which systems moved, which plans need attention and what to fix next.">Plan Tracking</button>
           <button class="plan-tab-btn" data-tab-index="18" onclick="switchPlanTab(18)" title="Firmware currency report — system, disk, shelf, and motherboard firmware versions compared against NetApp recommended baselines.">🔧 Firmware Currency</button>
           <button class="plan-tab-btn" data-tab-index="25" onclick="switchPlanTab(25)" title="LUN (SAN) and NAS volume inventory — counts, capacity, thin-provisioning and efficiency, with best-practice findings. Does not cover igroup-to-LUN mapping or multipathing (not available from Active IQ's API).">💾 SAN &amp; NAS Storage</button>
@@ -45204,7 +45398,7 @@ function generateActionPlan() {
 // Markdown conventions _buildDocx understands, so tables, headings, lists and findings arrive as real Word structure.
 // Deliverable-suite tabs and the As-Built document have their own downloads and are skipped; StorageGRID uses the fuller
 // dedicated report (compileStorageGridReport).
-const _PLAN_WORD_SKIP = new Set(['9', '19', '23', '24', '31']);
+const _PLAN_WORD_SKIP = new Set(['9', '19', '23', '24', '31', '32']);
 function _ensurePlanWordButton(sec) {
   if (!sec || sec.querySelector('.plan-word-btn')) return;
   const idx = sec.getAttribute('data-section-index');
@@ -45760,7 +45954,7 @@ function compileSwitchesMd(systems, scopeTitle) {
   return o;
 }
 function downloadPlanSectionWord(index) {
-  if (String(index) === '31') return;   // see downloadPlanSection
+  if (String(index) === '31' || String(index) === '32') return;   // see downloadPlanSection
   const body = document.getElementById('generatedPlanBody');
   const sec = body && body.querySelector(`.plan-section[data-section-index="${index}"]`);
   if (!sec) { alert('Generate an action plan first.'); return; }
@@ -45838,7 +46032,7 @@ function switchPlanTab(index) {
 
 // Download report of a specific Action Plan section as plain text
 function downloadPlanSection(index) {
-  if (String(index) === '31') return;   // the Support Case Pack is a one-system tool with its own buttons: never part of a section loop or Download All
+  if (String(index) === '31' || String(index) === '32') return;   // the Support Case Pack is a one-system tool with its own buttons: never part of a section loop or Download All
   if (!window.__dlFmtOverride) return _askFormat(() => downloadPlanSection(index));
   if (String(index) === '30' && window.__dlFmtOverride !== 'docx') { const _sc = _planScopeSystems(); triggerFileDownload(_dlFilename('Success Plan Progress Report', _sc.title.replace(/_/g, ' '), 'txt'), compileSuccessPlanProgressReport(_sc.systems, _sc.title)); return; }
   if (window.__dlFmtOverride === 'docx' && ['1', '2', '3', '4', '5', '6', '7', '8', '12', '29', '30'].includes(String(index)) && document.querySelector(`#generatedPlanBody .plan-section[data-section-index="${index}"]`)) return downloadPlanSectionWord(index);

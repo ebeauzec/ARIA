@@ -2533,6 +2533,69 @@ def _build_platform_extras(r):
     return out or None
 
 
+def _build_cabling(r):
+    """Compact cabling facts for one ONTAP system from the CABLING_FIELDS pass: controller ports, and per shelf the module ports that are connected
+    plus the distinct controller paths (adapter + shelf module) its drives use. Nothing is inferred beyond what Active IQ reports."""
+    if not isinstance(r, dict):
+        return None
+    out = {}
+    pi = r.get("portInterface") or {}
+    ports = []
+    for p in (pi.get("onboardPorts") or []):
+        if p and p.get("portAddress"):
+            ports.append({"n": p.get("portAddress"), "slot": p.get("slotNumber"), "st": p.get("portStatus"), "gbps": p.get("operationalSpeedGbps"),
+                          "plug": p.get("plugType"), "cable": p.get("cableType"), "proto": p.get("configuredProtocol")})
+    for c in (pi.get("adapterCards") or []):
+        for p in ((c or {}).get("ports") or []):
+            if p and p.get("portAddress"):
+                ports.append({"n": p.get("portAddress"), "slot": c.get("slotNumber"), "card": c.get("adapterName"), "st": p.get("portStatus"), "gbps": p.get("operationalSpeedGbps"),
+                              "plug": p.get("plugType"), "cable": p.get("cableType"), "proto": p.get("configuredProtocol")})
+    if ports:
+        out["ports"] = ports
+    shelves = []
+    for sh in (r.get("shelves") or []):
+        if not sh:
+            continue
+        mods = {}
+        for p in ((sh.get("ports") or {}).get("ports") or []):
+            if not p or p.get("isInternal"):
+                continue
+            m = str(p.get("moduleId") or "?")
+            e = mods.setdefault(m, {"ext": 0, "conn": 0, "cable": ""})
+            e["ext"] += 1
+            if (p.get("connector") or {}).get("state") == "CONNECTED" or (p.get("cable") or {}).get("isConnected"):
+                e["conn"] += 1
+                tech = (p.get("cable") or {}).get("technology")
+                if tech and not e["cable"]:
+                    e["cable"] = tech
+        paths, drives, nosec, bad, spares, slots = {}, 0, 0, [], 0, []
+        for dv in (((sh.get("drives") or {}).get("drives")) or []):
+            if not dv:
+                continue
+            drives += 1
+            if dv.get("slot") is not None:
+                slots.append(int(dv.get("slot")))
+            _mode = str(dv.get("mode") or "").upper()
+            if _mode in ("BROKEN", "MAINTENANCE", "ORPHAN", "PENDING", "UNKNOWN") and dv.get("slot") is not None:
+                bad.append({"slot": int(dv.get("slot")), "mode": _mode})
+            elif _mode == "SPARE":
+                spares += 1
+            pp = str(dv.get("primaryPath") or "").split(".")[0]
+            sp = str(dv.get("secondaryPath") or "").split(".")[0]
+            if not sp:
+                nosec += 1
+            k = (pp, str(dv.get("primaryPort") or ""), sp, str(dv.get("secondaryPort") or ""))
+            paths[k] = paths.get(k, 0) + 1
+        shelves.append({"id": str(sh.get("shelfId")), "dev": sh.get("devicePath"), "internal": bool(sh.get("isInternal")),
+                        "model": (sh.get("hardwareModel") or {}).get("name"), "iom": (sh.get("moduleHardwareModel") or {}).get("name"),
+                        "mods": mods, "drives": drives, "noSecondary": nosec, "bad": bad, "spares": spares, "slots": sorted(set(slots)),
+                        "bays": {"total": int((sh.get("bays") or {}).get("totalCount") or 0), "empty": int((sh.get("bays") or {}).get("emptyCount") or 0)},
+                        "paths": [{"p": k[0], "pm": k[1], "s": k[2], "sm": k[3], "n": n} for k, n in sorted(paths.items())]})
+    if shelves:
+        out["shelves"] = shelves
+    return out or None
+
+
 def _build_ontap_extras2(r):
     """Adapter/FC inventory, Cloud Insights hosts/tenants and Active IQ talking points for one ONTAP system."""
     if not isinstance(r, dict):
@@ -3385,6 +3448,24 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             print(f"  [HARVEST] Real DR/HA partner fields merged for {_drp_n} systems", flush=True)
         except Exception as _e:
             print(f"  [HARVEST] WARNING: DR/HA partner fields fetch failed (name-based inference is used instead): {_e}", flush=True)
+
+        # ── Cabling: controller ports, shelf module ports and the controller path of every drive (Action Planner > Cabling) ──
+        # A separate pass: it does not fit the main lists (field-count limit). A failure leaves the cabling section empty; nothing else depends on it.
+        try:
+            _cab_n = 0
+            _cab_by_serial = {}
+            for _r in _fetch_rows_all_scopes(_frag("CABLING_FIELDS"), give_up_after=2):
+                _cb = _build_cabling(_r)
+                if _cb:
+                    _cab_by_serial[_r.get("serialNumber")] = _cb
+            for _s in all_systems:
+                _cb = _cab_by_serial.get(_s.get("serialNumber"))
+                if _cb:
+                    _s["cabling"] = _cb
+                    _cab_n += 1
+            print(f"  [HARVEST] Cabling (controller ports, shelf module ports, drive paths) merged for {_cab_n} systems", flush=True)
+        except Exception as _e:
+            print(f"  [HARVEST] WARNING: cabling fields fetch failed (the Cabling section is empty): {_e}", flush=True)
 
         # ── Capacity split (NAS / SAN / snapshots) and Active IQ's energy forecast ──
         # A separate small pass: the fields do not fit in the main lists (field-count limit).

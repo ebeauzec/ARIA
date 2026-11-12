@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.588 (2026-11-12)
+
+### Added
+- Action Planner: new Cabling and Connectivity section, drawn per ONTAP node from controller ports, shelf module ports, drive paths, bays and failed drives that Active IQ reports, with single-path shelves and unconnected modules flagged.
+
 ## 5.6.587 (2026-11-12)
 
 ### Fixed
