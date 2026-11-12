@@ -1354,7 +1354,7 @@
    "compact": [
     "1. Upgrade {node} to SANtricity OS {target} in System Manager (Support > Upgrade center > Begin SANtricity OS software upgrade). One upgrade fixes every finding in the group \"SANtricity upgrade to {target}\"; the full procedure is in the Implementation Plans."
    ],
-   "cause": "The SANtricity OS (controller software) on {node} is {version}; NetApp's advisory for {finding} is fixed in a later release.",
+   "cause": "The SANtricity OS (controller software) on {node} is {version}; the finding asks for a newer release{?finding}, or for the fix of {finding}{/?}. Read the corrective action in the finding.",
    "impact": "Until the controller software is upgraded the advisories listed for this array stay open.",
    "steps": [
     "1. Read the advisory ({ref}) for the fixed release and any mitigation. The release asked for is SANtricity OS {target}; the array runs {version}.",

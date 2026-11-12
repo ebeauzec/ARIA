@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.584";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.585";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.585",
+    date: "2026-11-12",
+    title: "Content checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Wording and ordering clean-up in documents",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.584",
     date: "2026-11-11",
@@ -26063,7 +26079,9 @@ function riskResolution(sys, r) {
   let out = _rrBase(sys, r);
   if (out.kind === 'upgrade' && !out.fixed) {   // an upgrade is asked for but NetApp publishes no fixed release for this finding
     const t = _sysHeadTarget(sys), aiq = out.minVersion ? out.minVersion.replace(/^\S+(?: OS)?\s/, '') : '';
-    out = t ? { ...out, summary: `Upgrade ${t.product} to at least ${t.vtext}, the release that clears every finding on this system with a published fix; no fixed release is published for this finding${aiq ? `, and Active IQ's recommended release is ${aiq}` : ''}${out.summary.includes('(disruptive') ? ' (disruptive: needs an outage window)' : ''}`, systemTarget: t.version }
+    const _installed = String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || '').replace(/^(ONTAP|SANtricity OS|StorageGRID)\s+/i, '').trim();
+    if (t && _installed && _installed === String(t.vtext || '').trim()) out = { ...out, summary: `${t.product} is already on ${_installed}, the newest release known for it, and NetApp publishes no fixed release for this finding yet. There is nothing to upgrade to: read NetApp's advisory for a mitigation and check again when a newer release is published` };
+    else out = t ? { ...out, summary: `Upgrade ${t.product} to at least ${t.vtext}, the release that clears every finding on this system with a published fix; no fixed release is published for this finding${aiq ? `, and Active IQ's recommended release is ${aiq}` : ''}${out.summary.includes('(disruptive') ? ' (disruptive: needs an outage window)' : ''}`, systemTarget: t.version }
             : { ...out, summary: out.summary.replace(/, Active IQ's recommended release; no fixed release is published for this finding/, ` (Active IQ's recommended release); no fixed release is published for this finding`) };
   }
   if (out.kind === 'upgrade' && out.fixed && out.minVersion) {
@@ -26121,11 +26139,14 @@ function _riskResolution(sys, r) {
     res.kind = 'firmware'; parts.push(`Update ${(RESOLUTION_RULES.firmwareLabels || {})[r.fixActionSub] || (RESOLUTION_RULES.firmwareLabels || {}).NONE || 'firmware'} to the current release`);
   } else if (r.fixAction === 'OS_UPGRADE' || (bug && !isSecurity)) {
     res.kind = 'upgrade';
-    if (target) { res.minVersion = `${prod} ${target}`; parts.push(`Upgrade ${prod} to ${target}${cur ? ` (now ${cur.text})` : ''}, ${sys.upgrades && sys.upgrades.crossLine ? 'the newest release AutoTAM knows on the line this system runs (a P-release, not a new release line)' : "Active IQ's recommended release"}${bug ? `; check that it contains the fix for bug ${bug[2]}` : '; no fixed release is published for this finding'}`); }
+    const _strip = v => String(v || '').replace(/^(ONTAP|SANtricity OS|StorageGRID)\s+/i, '').trim();
+    if (target && cur && !bug && _strip(cur.text) === _strip(target)) { parts.push(`${prod} is already on ${_strip(target)}, the release asked for, and NetApp publishes no fixed release for this finding yet. There is nothing to upgrade to: read NetApp's advisory for a mitigation, restrict access as it says, and check again when a newer release is published`); }
+    else if (target) { res.minVersion = `${prod} ${target}`; parts.push(`Upgrade ${prod} to ${target}${cur ? ` (now ${cur.text})` : ''}, ${sys.upgrades && sys.upgrades.crossLine ? 'the newest release AutoTAM knows on the line this system runs (a P-release, not a new release line)' : "Active IQ's recommended release"}${bug ? `; check that it contains the fix for bug ${bug[2]}` : '; no fixed release is published for this finding'}`); }
     else {
       // no target in the plan and no fixed release published: name the newest release AutoTAM knows for the platform instead of an empty "a release that contains the fix"
       const _lat = String(getLatestSupportedVersion(sys.platform || sys.model || '') || '').replace(/^(ONTAP|SANtricity OS|StorageGRID)\s+/i, '').trim();
-      if (_lat && !bug) { res.minVersion = `${prod} ${_lat}`; parts.push(`Upgrade ${prod} to ${_lat}${cur ? ` (now ${cur.text})` : ''}, the newest release AutoTAM knows of; no fixed release is published for this finding`); }
+      if (_lat && !bug && cur && String(cur.text).replace(/^(ONTAP|SANtricity OS|StorageGRID)\s+/i, '').trim() === _lat) { parts.push(`${prod} is already on ${_lat}, the newest release AutoTAM knows of, and NetApp publishes no fixed release for this finding yet. There is nothing to upgrade to: read NetApp's advisory for a mitigation, restrict access as it says, and check again when a newer release is published`); }
+      else if (_lat && !bug) { res.minVersion = `${prod} ${_lat}`; parts.push(`Upgrade ${prod} to ${_lat}${cur ? ` (now ${cur.text})` : ''}, the newest release AutoTAM knows of; no fixed release is published for this finding`); }
       else parts.push(`Upgrade ${prod} to a release that contains the fix${bug ? ' for bug ' + bug[2] : ''}`);
     }
   }
@@ -30647,7 +30668,9 @@ async function _ensureDataPlaybooks() {
 }
 // {name} is replaced by its value, {name|text} by the value or, when there is none, by that text; a value that is missing and has no text shows as <name>.
 // {?name}text{/?} keeps the text only when the value exists, {?name}text{:}other{/?} keeps `other` when it does not (blocks do not nest).
-function _dpFill(text, vars, blank) { return String(text == null ? '' : text).replace(/\{\?([a-zA-Z_][a-zA-Z0-9_]*)\}([\s\S]*?)(?:\{:\}([\s\S]*?))?\{\/\?\}/g, (m, k, yes, no) => (vars[k] ? yes : (no || ''))).replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)(?:\|([^}]*))?\}/g, (m, k, dflt) => (vars[k] ? vars[k] : (dflt != null ? dflt : (blank || /Note$/.test(k) ? '' : `<${k}>`)))); }
+// a value the finding does not give reads as words in a sentence, never as a <placeholder>; only the names a user fills in a command (<svm>, <policy>, <node>) stay
+const _DP_PROSE = { finding: 'this finding', fixes: 'the findings in the group', detail: 'the finding text', target: 'the release the finding names', recommended: 'the release Active IQ recommends', version: 'the installed release', model: 'this platform', advisory: 'the advisory', cve: 'the vulnerability', bug: 'the bug' };
+function _dpFill(text, vars, blank) { return String(text == null ? '' : text).replace(/\{\?([a-zA-Z_][a-zA-Z0-9_]*)\}([\s\S]*?)(?:\{:\}([\s\S]*?))?\{\/\?\}/g, (m, k, yes, no) => (vars[k] ? yes : (no || ''))).replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)(?:\|([^}]*))?\}/g, (m, k, dflt) => (vars[k] ? vars[k] : (dflt != null ? dflt : (blank || /Note$/.test(k) ? '' : (_DP_PROSE[k] != null ? _DP_PROSE[k] : `<${k}>`))))); }
 function _dataPlaybook(risk, sys) {
   if (!_DATA_PLAYBOOKS.length || !risk || !sys) return null;
   const fam = _platformFamily(sys), t = String(risk.description || risk.title || ''), td = t + ' ' + String(risk.riskDetail || '');
@@ -45372,7 +45395,7 @@ function compileRisksWordMd(systems, scopeTitle) {
   const issues = new Map();
   all.forEach(({ sys, r, sysObj }) => { const k = sev(r) + '|' + r.category + '|' + r.description; let g = issues.get(k); if (!g) { g = { r, sys: new Set(), pairs: [] }; issues.set(k, g); } g.sys.add(sys); g.pairs.push({ sys: sysObj, r, name: sys }); });
   const list = [...issues.values()].sort((x, y) => ((rank[sev(x.r)] ?? 4) - (rank[sev(y.r)] ?? 4)) || (y.sys.size - x.sys.size) || String(x.r.description).localeCompare(String(y.r.description)));
-  o += `### Most widespread issues\n\n` + _wdTable(['Severity', 'Category', 'Issue', 'Systems'], list.slice().sort((x, y) => y.sys.size - x.sys.size).slice(0, 15).map(g => [cap(sev(g.r)), g.r.category, g.r.description, g.sys.size]));
+  o += `### Issues by severity\n\n` + _wdTable(['Severity', 'Category', 'Issue', 'Systems'], list.slice().sort((x, y) => ((rank[sev(x.r)] ?? 4) - (rank[sev(y.r)] ?? 4)) || (y.sys.size - x.sys.size) || String(x.r.description).localeCompare(String(y.r.description))).map(g => [cap(sev(g.r)), g.r.category, g.r.description, g.sys.size]));
   // per-system table
   o += `## 2. Risks by system\n\nSystems with the same findings are listed together, most severe first. The remediation plan for each issue is in section 3.\n\n`;
   const bySystem = new Map(); all.forEach(x => { if (!bySystem.has(x.sys)) bySystem.set(x.sys, []); bySystem.get(x.sys).push(x.r); });
@@ -47854,7 +47877,9 @@ function _dxStyles() {
   const h = (n, sz, col, bef, aft, bdr) => st('Heading' + n, 'heading ' + n, `<w:keepNext/><w:keepLines/>${bdr ? `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="3" w:color="${_DX.RULE}"/></w:pBdr>` : ''}<w:spacing w:before="${bef}" w:after="${aft}"/><w:outlineLvl w:val="${n - 1}"/>`, `${f('Calibri')}<w:b/><w:color w:val="${col}"/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>`, 'Normal', 'Normal');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${ns}><w:docDefaults><w:rPrDefault><w:rPr>${f('Calibri')}<w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>` +
     st('Normal', 'Normal', '', '<w:color w:val="1F2937"/>', null, null, true) +
-    h(1, 34, _DX.NAVY, 360, 140, true) + h(2, 27, _DX.ACC, 280, 100) +
+    h(1, 34, _DX.NAVY, 360, 140, true) +
+    // an issue or section title is a banner: white on the document blue, with space above it, so it reads apart from the text of the issue before
+    st('Heading2', 'heading 2', `<w:keepNext/><w:keepLines/><w:pBdr><w:left w:val="single" w:sz="48" w:space="6" w:color="${_DX.ACC}"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="${_DX.NAVY}"/><w:spacing w:before="480" w:after="160"/><w:ind w:left="160" w:right="60"/><w:outlineLvl w:val="1"/>`, `${f('Calibri')}<w:b/><w:color w:val="FFFFFF"/><w:sz w:val="28"/><w:szCs w:val="28"/>`, 'Normal', 'Normal') +
     st('Heading3', 'heading 3', `<w:keepNext/><w:keepLines/><w:pBdr><w:left w:val="single" w:sz="36" w:space="6" w:color="${_DX.ACC}"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="${_DX.KV}"/><w:spacing w:before="260" w:after="100"/><w:ind w:left="140"/><w:outlineLvl w:val="2"/>`, `${f('Calibri')}<w:b/><w:color w:val="${_DX.NAVY}"/><w:sz w:val="27"/><w:szCs w:val="27"/>`, 'Normal', 'Normal') +
     st('SubLabel', 'Sub Label', '<w:keepNext/><w:spacing w:before="120" w:after="50"/>', `<w:b/><w:color w:val="${_DX.NAVY}"/>`, 'Normal', 'Normal') +
     st('BackLink', 'Back Link', '<w:spacing w:before="0" w:after="60"/><w:jc w:val="right"/>', '<w:sz w:val="16"/><w:szCs w:val="16"/>', 'Normal') +
