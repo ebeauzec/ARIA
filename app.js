@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.585";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.586";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.586",
+    date: "2026-11-12",
+    title: "Content checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Wording clean-up in documents",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.585",
     date: "2026-11-12",
@@ -48225,7 +48241,7 @@ function _dfCompliance(text) {
 function _dfComplianceFilter(text) {
   // unpublished links go (the words of a markdown link stay)
   text = String(text).replace(/\[([^\]]*)\]\(\s*<?https?:\/\/kb\.netapp\.com\/(?:Support|Customer)_?Bulletins[^)\s>]*>?\s*\)/gi, '$1').replace(/[ 	]*[(\[<][ 	]*https?:\/\/kb\.netapp\.com\/(?:Support|Customer)_?Bulletins[^\s)>\]]*[ 	]*[)\]>]/gi, '').replace(/https?:\/\/kb\.netapp\.com\/(?:Support|Customer)_?Bulletins\S*/gi, '');
-  return String(text).replace(/\[([^\]]*)\]\(\s*<?(https?:\/\/mysupport\.netapp\.com[^)\s>]*)>?\s*\)/gi, (m, t, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : t).replace(/[ \t]*[(\[<][ \t]*((?:https?:\/\/)?mysupport\.netapp\.com[^\s)>\]]*)[ \t]*[)\]>]/gi, (m, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : '').replace(/[ \t]*((?:https?:\/\/)?\bmysupport\.netapp\.com[^\s)>\]"'`,;\\]*)/gi, (m, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : '').replace(/(?:^|(?<=[.!?\]]\s+))[ \t]*[^.\n\]]*\b(?:support|customer) bulletins?\b[^.\n]*\.?/gim, '').replace(/\s*\(\s*(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\s*\)/g, '').replace(/\s*\b(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\b/g, '').replace(/\s+(?:due to|caused by|see|per)\s*(?=[\n.,;:)\]]|$)/gi, '').replace(/^[ \t]*[•*-][ \t]*(?:\[Score[^\]]*\])?[ \t]*\n/gm, ''); // compliance-ok: the filter that removes them
+  return String(text).replace(/\[([^\]]*)\]\(\s*<?(https?:\/\/mysupport\.netapp\.com[^)\s>]*)>?\s*\)/gi, (m, t, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : t).replace(/[ \t]*[(\[<][ \t]*((?:https?:\/\/)?mysupport\.netapp\.com[^\s)>\]]*)[ \t]*[)\]>]/gi, (m, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : '').replace(/[ \t]*((?:https?:\/\/)?\bmysupport\.netapp\.com[^\s)>\]"'`,;\\]*)/gi, (m, u) => _PORTAL_OK.has(_portalNorm(u)) ? m : '').replace(/(?:^|(?<=[.!?\]]\s+))[ \t]*[^.\n\]]*\b(?:support|customer) bulletins?\b[^.\n]*\.?/gim, '').replace(/\b(due to|caused by|described in|see)\s+(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\b/gi, '$1 a known issue that NetApp describes (the corrective action in the finding gives the detail)') .replace(/\s*\(\s*(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\s*\)/g, '').replace(/\s*\b(?:KB ID:\s*)?(?:SU\d{2,4}|CPC-\d{3,6}|ECD-\d{3,6})\b/g, '').replace(/\s+(?:due to|caused by|see|per)\s*(?=[\n.,;:)\]]|$)/gi, '').replace(/^[ \t]*[•*-][ \t]*(?:\[Score[^\]]*\])?[ \t]*\n/gm, ''); // compliance-ok: the filter that removes them
 }
 // Lists of systems written as one line ("Systems: a, b, c, ...") can run to hundreds of names, and some entries are raw serial numbers of nodes
 // that have no name. Wherever a line has a run of 12 or more names (optionally with a model in brackets), serial numbers are replaced by the
