@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.589 (2026-11-12)
+
+### Added
+- Cabling: AutoSupport bundles now give the measured shelf chain behind each controller SAS channel, the cable between shelves, channel and phy error counters, and CDP or LLDP network neighbours.
+
 ## 5.6.588 (2026-11-12)
 
 ### Added

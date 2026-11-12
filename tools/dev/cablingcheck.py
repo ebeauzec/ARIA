@@ -35,6 +35,16 @@ BAD = {'ports': [port('0a'), port('0b'), port('0c', 'DOWN'), port('0d')],
                    shelf(5, [{'p': '0b', 'pm': 'B', 's': '0c', 'sm': 'B', 'n': 12}]),
                    shelf(6, [])]}
 
+def lv(i, shelf, slot, nxt=None):
+    return {'level': i, 'shelf': shelf, 'serial': 'SN' + shelf.replace('.', ''), 'product': 'DS224IOM12', 'slot': slot, 'wwn': 'w' + shelf, 'next': nxt}
+
+
+CAB = {'tech': 'passive-copper', 'len': '2m', 'conn': True, 'err': False}
+ASUP = {'source': 'asup', 'ports': [], 'chains': [
+    {'channel': '0a', 'state': 'UP', 'phy': [{'phy': 0, 'gbps': 12.0, 'invalid': 0, 'disparity': 0, 'lost': 0, 'reset': 0}], 'levels': [lv(1, '1.0', 'B', CAB), lv(2, '1.1', 'B', None), lv(3, '1.2', 'B')]},
+    {'channel': '0b', 'state': 'UP', 'phy': [{'phy': 4, 'gbps': 12.0, 'invalid': 14, 'disparity': 3, 'lost': 0, 'reset': 0}], 'levels': [lv(1, '1.2', 'A', CAB), lv(2, '1.1', 'A', dict(CAB, conn=False))]}],
+    'shelfPorts': [{'shelf': '1.0'}], 'neighbors': [{'node': 'node-a', 'port': 'e0a', 'proto': 'cdp', 'device': 'switch-1', 'remote': 'Ethernet1/5', 'ip': '10.0.0.1', 'platform': 'N9K-C9336C'}]}
+
 pid = devlib.start_server()
 fail = []
 try:
@@ -45,14 +55,14 @@ try:
         pg.wait_for_function('window.state && state.systems && state.systems.length > 5', timeout=420000); pg.wait_for_timeout(12000)
         pg.evaluate("(()=>{const m=document.getElementById('whatsNewModal'); if(m) m.remove();})()")
         print(pg.evaluate(docscan.SETUP, 'Harbourview'))
-        pg.evaluate("([g, bad]) => { const s = state.systems.filter(x => _platformFamily(x) === 'ontap'); s[0].cabling = g; s[1].cabling = bad; window.__cabSerials = [String(s[0].serialNumber), String(s[1].serialNumber)]; }", [GOOD, BAD])
+        pg.evaluate("([g, bad, asup]) => { const s = state.systems.filter(x => _platformFamily(x) === 'ontap'); s[0].cabling = g; s[1].cabling = bad; s[Math.min(2, s.length - 1)].cabling = asup; window.__cabSerials = [String(s[0].serialNumber), String(s[1].serialNumber), String(s[Math.min(2, s.length - 1)].serialNumber)]; }", [GOOD, BAD, ASUP])
         pg.evaluate("() => { window.alert = () => {}; const sel = document.getElementById('planTargetSelect'); if (sel) { const o = [...sel.options].find(x => x.value === 'ALL') || sel.options[0]; if (o) sel.value = o.value; } try { generateActionPlan(); } catch (e) { window.__genErr = String(e); } }")
         pg.wait_for_timeout(6000)
         print('generate error:', pg.evaluate('() => window.__genErr || null'))
         print('tab button:', pg.evaluate("() => !!document.querySelector('[data-tab-index=\"32\"]')"))
         pg.evaluate("() => { switchTab('plan'); const h = document.getElementById('planTabsHeader'); if (h) h.style.display = ''; switchPlanTab(32); }")
         pg.wait_for_timeout(500)
-        for i, nm in enumerate(('good', 'bad')):
+        for i, nm in enumerate(('good', 'bad', 'asup')):
             pg.evaluate("(i) => { const sel = document.querySelector('#cabSystem'); sel.value = window.__cabSerials[i]; sel.dispatchEvent(new Event('change')); }", i)
             pg.wait_for_timeout(400)
             txt = pg.evaluate("() => document.querySelector('.plan-section[data-section-index=\"32\"]').innerText")
@@ -61,6 +71,7 @@ try:
             el.screenshot(path=os.path.join(out, nm + '.png'))
             print('==', nm, '\n', txt[:900])
             if nm == 'good' and 'No cabling issue' not in txt: fail.append('healthy system flagged')
+            if nm == 'asup' and ('single path' not in txt or 'Network neighbours' not in txt): fail.append('asup view incomplete')
             if nm == 'bad' and 'cabling issue' not in txt: fail.append('faulty system not flagged')
         b.close()
 finally:

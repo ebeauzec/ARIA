@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.588";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.589";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.589",
+    date: "2026-11-12",
+    title: "Cabling from AutoSupport bundles",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Cabling: AutoSupport bundles now give the measured shelf chain behind each controller SAS channel, the cable between shelves, channel and phy error counters, and CDP or LLDP network neighbours.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.588",
     date: "2026-11-12",
@@ -28506,7 +28521,7 @@ function downloadSupportDataPack(serial, opts) {
 // ───────────────────────────────────────────────────────────────────────────────────────────
 function _cabAnalyse(sys) {
   const c = sys && sys.cabling;
-  if (!c || !(c.shelves && c.shelves.length) && !(c.ports && c.ports.length)) return null;
+  if (!c || !(c.shelves && c.shelves.length) && !(c.ports && c.ports.length) && !(c.chains && c.chains.length) && !(c.neighbors && c.neighbors.length)) return null;
   const portBy = {};
   (c.ports || []).forEach(p => { if (!(p.n in portBy)) portBy[p.n] = p; });
   const shelves = (c.shelves || []).filter(s => !s.internal).map(s => {
@@ -28551,9 +28566,30 @@ function _cabAnalyse(sys) {
     if (/^SAS$/i.test(p.proto || '') && p.st && String(p.st).toUpperCase() === 'DOWN' && ![...stacks.reduce((a, s) => { s.adapters.forEach(x => a.add(x)); return a; }, new Set())].includes(p.n))
       issues.push({ sev: 'info', text: `SAS port ${p.n} is down and carries no shelf path.` });
   });
+  // Measured chains (AutoSupport bundle): the order of the shelf modules behind each controller SAS channel and the cable between them
+  const chains = c.chains || [];
+  const lab = l => (l.shelf !== '' && l.shelf != null ? 'Shelf ' + l.shelf : 'serial ' + l.serial);
+  const seen = {};
+  chains.forEach(ch => ch.levels.forEach(l => { (seen[l.serial || l.wwn] = seen[l.serial || l.wwn] || { l, ch: [] }).ch.push(ch.channel); }));
+  if (chains.length > 1) Object.keys(seen).forEach(k => { const e = seen[k]; if (e.ch.length === 1) issues.push({ sev: 'high', text: `${lab(e.l)} is reached through channel ${e.ch[0]} only (module ${e.l.slot}), so it has a single path.` }); });
+  const haveCables = !!(c.shelfPorts && c.shelfPorts.length);
+  chains.forEach(ch => {
+    if (ch.state && ch.state !== 'UP') issues.push({ sev: 'high', text: `Controller SAS channel ${ch.channel} reports ${ch.state}.` });
+    ch.levels.forEach((l, i) => {
+      const nx = ch.levels[i + 1];
+      if (!nx) return;
+      if (haveCables && !l.next) issues.push({ sev: 'high', text: `Channel ${ch.channel}: no cable is recorded between ${lab(l)} and ${lab(nx)} (module ${l.slot}). Check the cable.` });
+      else if (l.next && !l.next.conn) issues.push({ sev: 'high', text: `Channel ${ch.channel}: the cable between ${lab(l)} and ${lab(nx)} reports disconnected.` });
+      else if (l.next && l.next.err) issues.push({ sev: 'high', text: `Channel ${ch.channel}: the port cabling ${lab(l)} to ${lab(nx)} reports an error.` });
+    });
+    (ch.phy || []).forEach(p => {
+      const parts = [['invalid', 'invalid dwords'], ['disparity', 'disparity errors'], ['lost', 'loss of sync'], ['reset', 'phy reset problems']].filter(x => p[x[0]] > 0).map(x => p[x[0]] + ' ' + x[1]);
+      if (parts.length) issues.push({ sev: 'medium', text: `Channel ${ch.channel}, phy ${p.phy}: ${parts.join(', ')} since boot. Reseat or replace the cable or connector if the counts keep rising.` });
+    });
+  });
   const rank = { high: 0, medium: 1, info: 2 };
   issues.sort((a, b) => rank[a.sev] - rank[b.sev]);
-  return { ports: c.ports || [], portBy, shelves, stacks, issues, noData: shelves.filter(s => !(s.paths || []).length) };
+  return { ports: c.ports || [], portBy, shelves, stacks, issues, noData: shelves.filter(s => !(s.paths || []).length), chains, neighbors: c.neighbors || [], sasPorts: c.sasPorts || [], haveCables, source: c.source || 'activeiq' };
 }
 
 function _cabStackSvg(st, an, label) {
@@ -28616,6 +28652,37 @@ function _cabStackSvg(st, an, label) {
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${_esc(label)}" style="max-width:${W}px;display:block;margin:0 auto;"><title>${_esc(label)}</title>${g}</svg>`;
 }
 
+function _cabChainsSvg(an) {
+  const T = (x, y, t, o) => { o = o || {}; return `<text x="${x}" y="${y}" text-anchor="${o.a || 'middle'}" dominant-baseline="central" style="font-size:${o.s || 12}px;font-weight:${o.w || 400};fill:${o.c || 'var(--text-secondary)'}">${_esc(t)}</text>`; };
+  const GOOD = '#1D9E75', BAD = '#E24B4A', GREY = '#888780';
+  const ch = an.chains, n = ch.length, W = 680, colW = Math.min(220, (W - 40) / n), x0 = (W - colW * n) / 2;
+  const maxLv = Math.max.apply(null, ch.map(c => c.levels.length)), boxW = Math.min(150, colW - 24), boxH = 40, pitch = 82, top = 70;
+  const H = top + maxLv * pitch + 10;
+  let g = T(40, 10, 'Measured order of the shelf modules behind each controller SAS channel', { a: 'start', s: 14, w: 500, c: 'var(--text-primary)' });
+  const uniq = {}; ch.forEach(c => c.levels.forEach(l => { uniq[l.serial || l.wwn] = (uniq[l.serial || l.wwn] || 0) + 1; }));
+  ch.forEach((c, i) => {
+    const cx = x0 + colW * i + colW / 2, up = !c.state || c.state === 'UP';
+    const ph = c.phy || [], bad = ph.some(p => p.invalid || p.disparity || p.lost || p.reset);
+    g += `<rect x="${cx - 34}" y="30" width="68" height="34" rx="6" fill="none" stroke="${up ? (bad ? '#BA7517' : GOOD) : BAD}" stroke-width="1.5"/>`;
+    g += T(cx, 42, 'Channel ' + c.channel, { s: 12, w: 500, c: 'var(--text-primary)' });
+    g += T(cx, 56, (c.state || 'no state') + (ph[0] ? ' ' + ph[0].gbps + 'G x' + ph.length : ''), { s: 11 });
+    c.levels.forEach((l, k) => {
+      const y = top + k * pitch, single = an.chains.length > 1 && uniq[l.serial || l.wwn] === 1;
+      const prevEnd = k === 0 ? 64 : top + (k - 1) * pitch + boxH;
+      const nx = k > 0 ? c.levels[k - 1].next : null;
+      const unknown = !an.haveCables, missing = k > 0 && an.haveCables && !nx, down = nx && (!nx.conn || nx.err);
+      const col = k === 0 ? GOOD : (missing || down ? BAD : (unknown ? GREY : GOOD));
+      g += `<line x1="${cx}" y1="${prevEnd}" x2="${cx}" y2="${y}" stroke="${col}" stroke-width="2"${missing || down ? ' stroke-dasharray="4 4"' : ''}/>`;
+      const lbl = k === 0 ? '' : (nx ? [nx.tech, nx.len].filter(Boolean).join(' ') : (missing ? 'no cable recorded' : ''));
+      if (lbl) g += T(cx + 6, (prevEnd + y) / 2, lbl, { a: 'start', s: 11, c: missing || down ? BAD : 'var(--text-muted)' });
+      g += `<rect x="${cx - boxW / 2}" y="${y}" width="${boxW}" height="${boxH}" rx="6" fill="none" stroke="${single ? BAD : GREY}" stroke-width="${single ? 1.5 : 0.75}"/>`;
+      g += T(cx, y + 13, (l.shelf !== '' && l.shelf != null ? 'Shelf ' + l.shelf : 'Shelf ' + (l.serial || '?').slice(-6)) + '  module ' + l.slot, { s: 12, w: 500, c: 'var(--text-primary)' });
+      g += T(cx, y + 28, (l.product || '').slice(0, 22), { s: 11 });
+    });
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Measured shelf chains per controller channel" style="max-width:${W}px;display:block;margin:0 auto;"><title>Measured shelf chains per controller channel</title>${g}</svg>`;
+}
+
 function _cabRender(host, sys) {
   if (!host) return;
   if (!sys) { host.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">Choose a system.</p>'; return; }
@@ -28626,9 +28693,16 @@ function _cabRender(host, sys) {
   const dr = sys.drPartner && (sys.drPartner.hostName || sys.drPartner.serialNumber) ? (sys.drPartner.hostName || sys.drPartner.serialNumber) : null;
   const chip = (sev) => `<span style="display:inline-block;min-width:54px;text-align:center;font-size:0.68rem;font-weight:600;padding:1px 6px;border-radius:4px;margin-right:8px;color:#fff;background:${sev === 'high' ? 'var(--status-critical)' : sev === 'medium' ? 'var(--status-warning)' : 'var(--text-muted)'};">${sev === 'info' ? 'NOTE' : sev.toUpperCase()}</span>`;
   const sevN = an.issues.filter(i => i.sev === 'high').length;
-  let h = `<div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.6;margin-bottom:12px;">Controller ${_esc(name)}${partner ? ', HA partner ' + _esc(partner) : ''}${dr ? ', MetroCluster partner ' + _esc(dr) : ''}. This is the view from this node only. Each stack is a group of shelves that share controller adapters; a green line is a path Active IQ reports through that shelf module, a red dashed line is a module the shelf cannot be reached through. <strong>Measured:</strong> controller ports, shelf module ports and the path of every drive. <strong>Not reported by Active IQ:</strong> which shelf is cabled to which, so shelves are listed by shelf id, and the inter-site links of a MetroCluster.</div>`;
+  let h = `<div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.6;margin-bottom:12px;">Controller ${_esc(name)}${partner ? ', HA partner ' + _esc(partner) : ''}${dr ? ', MetroCluster partner ' + _esc(dr) : ''}. This is the view from this node only. Each stack is a group of shelves that share controller adapters; a green line is a path Active IQ reports through that shelf module, a red dashed line is a module the shelf cannot be reached through. <strong>Measured:</strong> controller ports, shelf module ports and the path of every drive. ${an.chains.length ? '<strong>Not in the bundle:</strong> the inter-site links of a MetroCluster.' : '<strong>Not reported by Active IQ:</strong> which shelf is cabled to which, so shelves are listed by shelf id, and the inter-site links of a MetroCluster.'}</div>`;
   h += `<div style="margin-bottom:14px;padding:10px 12px;border:1px solid var(--border-color,#444);border-radius:8px;font-size:0.85rem;">${an.issues.length ? `<strong>${sevN} cabling issue${sevN === 1 ? '' : 's'} to check</strong>` : '<strong>No cabling issue found in the data Active IQ reports.</strong>'}${an.issues.length ? '<div style="margin-top:8px;line-height:1.7;">' + an.issues.map(i => `<div>${chip(i.sev)}${_esc(i.text)}</div>`).join('') + '</div>' : ''}</div>`;
-  if (!an.stacks.length) h += '<p style="font-size:0.85rem;color:var(--text-muted);">No drive path data was reported, so no stack can be drawn.</p>';
+  if (an.chains.length) {
+    h += `<div style="margin:0 0 22px;font-size:0.78rem;color:var(--text-muted);">Source: the AutoSupport bundle imported for this system. Level 1 is the shelf module cabled to the controller channel, each next one is daisy-chained behind it. ${an.haveCables ? 'The cable between two shelves is the one the bundle records for those ports.' : 'This bundle has no shelf port file, so the cables between shelves are not described.'}</div><div style="margin:0 0 22px;">${_cabChainsSvg(an)}</div>`;
+  }
+  if (an.neighbors.length) {
+    h += `<details open style="margin:0 0 18px;"><summary style="cursor:pointer;font-size:0.85rem;">Network neighbours reported by CDP or LLDP (${an.neighbors.length})</summary><div style="overflow-x:auto;"><table class="data-table" style="width:100%;font-size:0.78rem;margin-top:6px;"><thead><tr><th>Node</th><th>Port</th><th>Protocol</th><th>Neighbour</th><th>Its port</th><th>Address</th><th>Platform</th></tr></thead><tbody>${an.neighbors.map(x => `<tr><td>${_esc(x.node || '')}</td><td>${_esc(x.port)}</td><td>${_esc(String(x.proto || '').toUpperCase())}</td><td>${_esc(x.device)}</td><td>${_esc(x.remote || '')}</td><td>${_esc(x.ip || '')}</td><td>${_esc(x.platform || '')}</td></tr>`).join('')}</tbody></table></div></details>`;
+  }
+  if (!an.stacks.length && !an.chains.length) h += '<p style="font-size:0.85rem;color:var(--text-muted);">No drive path data was reported, so no stack can be drawn.</p>';
+  else if (!an.stacks.length) h += '';
   an.stacks.forEach((st, i) => {
     h += `<div style="margin:0 0 22px;">${_cabStackSvg(st, an, `Stack ${i + 1}: adapters ${[...st.adapters].sort().join(', ')}, ${st.shelves.length === 1 ? '1 shelf' : st.shelves.length + ' shelves'}`)}</div>`;
   });

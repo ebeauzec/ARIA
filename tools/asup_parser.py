@@ -628,6 +628,12 @@ def parse_bundle(filename, data_bytes, customer_name=""):
                                    licenses=locals().get("licenses"), aggr_info_capacity=locals().get("aggr_info_capacity"),
                                    shelves=locals().get("shelves"), sas_ports=locals().get("sas_ports"))
         system["_asupFilename"]=filename
+        if not sg_info:
+            try:
+                import asup_cabling
+                _cab = asup_cabling.parse(lambda stem: _find_file(index, [stem]))
+                if _cab: system["cabling"] = _cab
+            except Exception as e: warnings.append(f"CABLING: {e}")
         if not customer_name: system["customerName"]=system.get("clusterName") or Path(filename).stem
         coverage=_build_coverage(cluster,sysconfig,aggrs,df_info,snapmirrors,asup_info,ha_config,
                                   sg_info,eseries_info,version_str,manifest_info,warnings,
