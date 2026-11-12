@@ -27,8 +27,38 @@ def _list(x):
     return [i for i in x if isinstance(i, dict)] if isinstance(x, list) else []
 
 
-def build(shelves, ports):
+def build_mcc(links, groups):
+    """MetroCluster interconnects (GET /api/cluster/metrocluster/interconnects) and DR groups -> {node: {"links": [...], "pairs": [...]}}.
+    One link per interconnect adapter: its type, whom it reaches (ha, dr or aux partner), state, addresses and mirroring. Nothing about the inter-site
+    switches or ISLs is reported by this API, so none is drawn."""
+    out = {}
+    for l in _list(links):
+        n = _g(l, "node.name")
+        if not n:
+            continue
+        addr = [str(i.get("address")) for i in _list(l.get("interfaces")) if i.get("address")]
+        out.setdefault(n, {"links": [], "pairs": []})["links"].append({
+            "adapter": str(l.get("adapter") or ""), "type": str(l.get("type") or ""), "partner": str(l.get("partner_type") or ""), "state": str(l.get("state") or ""),
+            "addr": addr, "mirror": _g(l, "mirror.enabled"), "mirrorState": str(_g(l, "mirror.state") or ""), "multipath": str(l.get("multipath_policy") or ""), "vlan": l.get("vlan_id")})
+    for gr in _list(groups):
+        pc = _g(gr, "partner_cluster.name") or ""
+        for pr in _list(gr.get("dr_pairs")):
+            n, pn = _g(pr, "node.name"), _g(pr, "partner.name")
+            if n and pn:
+                out.setdefault(n, {"links": [], "pairs": []})["pairs"].append({"partner": pn, "cluster": pc, "group": gr.get("id")})
+    return out
+
+
+def build(shelves, ports, mcc_links=None, mcc_groups=None):
     """shelves: records of /api/storage/shelves with ports; ports: records of /api/storage/ports. Returns {node: cabling dict} or {}."""
+    mcc = build_mcc(mcc_links, mcc_groups)
+    out = _build(shelves, ports)
+    for n, m in mcc.items():
+        out.setdefault(n, {"source": "ontap"})["mcc"] = m
+    return out
+
+
+def _build(shelves, ports):
     shelves, ports = _list(shelves), _list(ports)
     idx, flat = {}, []                     # port WWN -> shelf port; every external shelf port
     for s in shelves:

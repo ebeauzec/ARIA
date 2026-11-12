@@ -40,6 +40,9 @@ ONTAP = [("sw_history", "/api/cluster/software/history", {"fields": "start_time,
          # Shelf cabling (tools/direct_cabling.py): what is at the other end of every shelf port, and the controller's own storage ports
          ("shelf_ports", "/api/storage/shelves", {"fields": "name,serial_number,model,ports.id,ports.module_id,ports.internal,ports.state,ports.wwn,ports.remote.wwn,ports.remote.phy,ports.cable.length,ports.cable.identifier"}, "records"),
          ("storage_ports", "/api/storage/ports", {"fields": "name,node.name,wwn,state,type,speed"}, "records"),
+         # MetroCluster interconnect adapters per node (fields confirmed on docs.netapp.com/us-en/ontap-restapi/get-cluster-metrocluster-interconnects.html) and DR pairs
+         ("mcc_links", "/api/cluster/metrocluster/interconnects", {"fields": "node.name,adapter,type,partner_type,state,interfaces.address,mirror.enabled,mirror.state,multipath_policy,vlan_id"}, "records"),
+         ("mcc_groups", "/api/cluster/metrocluster/dr-groups", {"fields": "id,partner_cluster.name,dr_pairs.node.name,dr_pairs.partner.name"}, "records"),
          ("ssh", "/api/security/ssh", {}, "object"),
          ("asup_messages", "/api/support/autosupport/messages", {"max_records": "20", "order_by": "generated_on desc"}, "records"),
          ("fc_ports", "/api/network/fc/ports", {"fields": "name,node.name,state,enabled,wwpn,speed,description"}, "records"),
@@ -280,7 +283,7 @@ def normalise_ontap(raw):
                 "storage shelf show -fields module-type,firmware-version", {"module_types": mixed})
     try:
         import direct_cabling as dcab
-        cab = dcab.build(raw.get("shelf_ports"), raw.get("storage_ports"))
+        cab = dcab.build(raw.get("shelf_ports"), raw.get("storage_ports"), raw.get("mcc_links"), raw.get("mcc_groups"))
         if cab:
             ex["cabling"] = {"byNode": cab}
     except Exception:

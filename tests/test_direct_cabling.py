@@ -42,6 +42,19 @@ class DirectCabling(unittest.TestCase):
         self.assertTrue(all(not p["internal"] for p in c["shelfPorts"]))
         self.assertEqual(sum(1 for p in c["shelfPorts"] if not p["conn"]), 1)
 
+    def test_metrocluster_links(self):
+        links = [{"node": {"name": "n1"}, "adapter": "cxgb3_0", "type": "iwarp_rdma", "partner_type": "dr", "state": "up", "interfaces": [{"address": "192.0.2.5"}], "mirror": {"enabled": True, "state": "enabled"}},
+                 {"node": {"name": "n1"}, "adapter": "cxgb3_1", "type": "iwarp_rdma", "partner_type": "ha", "state": "down", "interfaces": []}]
+        groups = [{"id": 1, "partner_cluster": {"name": "c2"}, "dr_pairs": [{"node": {"name": "n1"}, "partner": {"name": "n3"}}]}]
+        c = D.build(SHELVES, PORTS, links, groups)["n1"]
+        self.assertEqual(len(c["chains"]), 2)
+        m = c["mcc"]
+        self.assertEqual((m["links"][0]["partner"], m["links"][0]["addr"], m["links"][0]["mirror"]), ("dr", ["192.0.2.5"], True))
+        self.assertEqual(m["links"][1]["state"], "down")
+        self.assertEqual(m["pairs"], [{"partner": "n3", "cluster": "c2", "group": 1}])
+        only = D.build(None, None, links, groups)
+        self.assertEqual(list(only), ["n1"])
+
     def test_nothing_to_draw(self):
         self.assertEqual(D.build(None, None), {})
         self.assertEqual(D.build([{"name": "x", "ports": []}], PORTS), {})

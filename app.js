@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.590";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.591";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.591",
+    date: "2026-11-12",
+    title: "MetroCluster interconnects",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Cabling tab: MetroCluster interconnects for directly read clusters, one row per interconnect adapter (who it reaches, type, state, mirroring, addresses) with the DR partner node, and checks for a link that is down, mirroring off, or a single adapter to a partner.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.590",
     date: "2026-11-12",
@@ -28537,7 +28552,7 @@ function downloadSupportDataPack(serial, opts) {
 // ───────────────────────────────────────────────────────────────────────────────────────────
 function _cabAnalyse(sys) {
   const c = sys && sys.cabling;
-  if (!c || !(c.shelves && c.shelves.length) && !(c.ports && c.ports.length) && !(c.chains && c.chains.length) && !(c.neighbors && c.neighbors.length)) return null;
+  if (!c || !(c.shelves && c.shelves.length) && !(c.ports && c.ports.length) && !(c.chains && c.chains.length) && !(c.neighbors && c.neighbors.length) && !(c.mcc && (c.mcc.links || []).length)) return null;
   const portBy = {};
   (c.ports || []).forEach(p => { if (!(p.n in portBy)) portBy[p.n] = p; });
   const shelves = (c.shelves || []).filter(s => !s.internal).map(s => {
@@ -28603,9 +28618,19 @@ function _cabAnalyse(sys) {
       if (parts.length) issues.push({ sev: 'medium', text: `Channel ${ch.channel}, phy ${p.phy}: ${parts.join(', ')} since boot. Reseat or replace the cable or connector if the counts keep rising.` });
     });
   });
+  // MetroCluster interconnects (direct source): one row per interconnect adapter
+  const mcc = c.mcc || null, mlinks = mcc ? (mcc.links || []) : [];
+  const upOk = v => /^(up|online|normal|ok|connected|true)$/i.test(String(v || ''));
+  mlinks.forEach(l => {
+    const nm = `${l.partner ? l.partner.toUpperCase() + ' ' : ''}interconnect ${l.adapter || '?'}`;
+    if (l.state && !upOk(l.state)) issues.push({ sev: 'high', text: `MetroCluster ${nm} reports ${l.state}.` });
+    if (l.mirror === false) issues.push({ sev: 'high', text: `MetroCluster ${nm}: NVRAM mirroring is not enabled on this link.` });
+  });
+  const byPartner = {}; mlinks.forEach(l => { (byPartner[l.partner || '?'] = byPartner[l.partner || '?'] || []).push(l); });
+  Object.keys(byPartner).forEach(k => { if (byPartner[k].length === 1) issues.push({ sev: 'medium', text: `MetroCluster: only one interconnect adapter reaches the ${k.toUpperCase()} partner, so that path has no redundancy.` }); });
   const rank = { high: 0, medium: 1, info: 2 };
   issues.sort((a, b) => rank[a.sev] - rank[b.sev]);
-  return { ports: c.ports || [], portBy, shelves, stacks, issues, noData: shelves.filter(s => !(s.paths || []).length), chains, neighbors: c.neighbors || [], sasPorts: c.sasPorts || [], haveCables, source: c.source || 'activeiq' };
+  return { mcc, ports: c.ports || [], portBy, shelves, stacks, issues, noData: shelves.filter(s => !(s.paths || []).length), chains, neighbors: c.neighbors || [], sasPorts: c.sasPorts || [], haveCables, source: c.source || 'activeiq' };
 }
 
 function _cabStackSvg(st, an, label) {
@@ -28713,6 +28738,10 @@ function _cabRender(host, sys) {
   h += `<div style="margin-bottom:14px;padding:10px 12px;border:1px solid var(--border-color,#444);border-radius:8px;font-size:0.85rem;">${an.issues.length ? `<strong>${sevN} cabling issue${sevN === 1 ? '' : 's'} to check</strong>` : '<strong>No cabling issue found in the data Active IQ reports.</strong>'}${an.issues.length ? '<div style="margin-top:8px;line-height:1.7;">' + an.issues.map(i => `<div>${chip(i.sev)}${_esc(i.text)}</div>`).join('') + '</div>' : ''}</div>`;
   if (an.chains.length) {
     h += `<div style="margin:0 0 22px;font-size:0.78rem;color:var(--text-muted);">Source: ${an.source === 'ontap' ? 'the cluster REST API (shelf ports and what each cable connects to)' : 'the AutoSupport bundle imported for this system'}. Level 1 is the shelf module cabled to the controller channel, each next one is daisy-chained behind it. ${an.haveCables ? 'The cable between two shelves is the one recorded for those ports.' : 'No shelf port data was read, so the cables between shelves are not described.'}</div><div style="margin:0 0 22px;">${_cabChainsSvg(an)}</div>`;
+  }
+  if (an.mcc && (an.mcc.links.length || (an.mcc.pairs || []).length)) {
+    const m = an.mcc, pairs = (m.pairs || []).map(p => `${_esc(p.partner)}${p.cluster ? ' (' + _esc(p.cluster) + ')' : ''}`).join(', ');
+    h += `<details open style="margin:0 0 18px;"><summary style="cursor:pointer;font-size:0.85rem;">MetroCluster interconnects (${m.links.length})</summary>${pairs ? `<div style="font-size:0.78rem;color:var(--text-muted);margin:6px 0;">DR partner node: ${pairs}</div>` : ''}<div style="overflow-x:auto;"><table class="data-table" style="width:100%;font-size:0.78rem;margin-top:6px;"><thead><tr><th>Adapter</th><th>Reaches</th><th>Type</th><th>State</th><th>Mirroring</th><th>Addresses</th><th>VLAN</th></tr></thead><tbody>${m.links.map(l => `<tr><td>${_esc(l.adapter)}</td><td>${_esc(String(l.partner || '').toUpperCase())}</td><td>${_esc(l.type)}</td><td>${_esc(l.state)}</td><td>${l.mirror == null ? '' : (l.mirror ? 'enabled' : 'disabled')}${l.mirrorState ? ' (' + _esc(l.mirrorState) + ')' : ''}</td><td>${_esc((l.addr || []).join(', '))}</td><td>${_esc(l.vlan == null ? '' : l.vlan)}</td></tr>`).join('')}</tbody></table></div><div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">The cluster does not report the inter-site switches or ISLs, so those are not drawn.</div></details>`;
   }
   if (an.neighbors.length) {
     h += `<details open style="margin:0 0 18px;"><summary style="cursor:pointer;font-size:0.85rem;">Network neighbours reported by CDP or LLDP (${an.neighbors.length})</summary><div style="overflow-x:auto;"><table class="data-table" style="width:100%;font-size:0.78rem;margin-top:6px;"><thead><tr><th>Node</th><th>Port</th><th>Protocol</th><th>Neighbour</th><th>Its port</th><th>Address</th><th>Platform</th></tr></thead><tbody>${an.neighbors.map(x => `<tr><td>${_esc(x.node || '')}</td><td>${_esc(x.port)}</td><td>${_esc(String(x.proto || '').toUpperCase())}</td><td>${_esc(x.device)}</td><td>${_esc(x.remote || '')}</td><td>${_esc(x.ip || '')}</td><td>${_esc(x.platform || '')}</td></tr>`).join('')}</tbody></table></div></details>`;

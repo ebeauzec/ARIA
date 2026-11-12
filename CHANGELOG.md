@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.591 (2026-11-12)
+
+### Added
+- Cabling tab: MetroCluster interconnects for directly read clusters, one row per interconnect adapter (who it reaches, type, state, mirroring, addresses) with the DR partner node, and checks for a link that is down, mirroring off, or a single adapter to a partner.
+
 ## 5.6.590 (2026-11-12)
 
 ### Added
