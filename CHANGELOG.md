@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.592 (2026-11-12)
+
+### Added
+- Action Planner tab renamed Cabling & Shelves, with its own Word download.
+- New document Cabling & Shelves (deliverable Q) and a Cabling & Shelves Review deck: issues to check first, per-system shelf chains, drive paths, failed drives and MetroCluster interconnects. Both are included in Download All and in the per-tab downloads.
+
 ## 5.6.591 (2026-11-12)
 
 ### Added

@@ -548,6 +548,45 @@ function deckBuild_capacity(systems, scopeTitle) {
   return spec;
 }
 
+// ── Cabling review: what the cabling data of the systems shows (same model as the Cabling Word document, app.js _cabFleet) ──
+function deckBuild_cabling(systems, scopeTitle) {
+  const cust = _dkCustomer(scopeTitle), spec = { kind: 'cabling', title: 'Cabling & Shelves Review', customer: cust, date: _dkMonth(), slides: [] };
+  const rows = _cabFleet(systems);
+  if (!rows.length) return spec;
+  const flagged = rows.filter(r => r.hi.length || r.me.length), hiN = rows.reduce((a, r) => a + r.hi.length, 0), singleN = rows.filter(r => r.single.length).length;
+  const failed = rows.reduce((a, r) => a + r.an.shelves.reduce((b, s) => b + (s.bad || []).filter(d => d.mode === 'BROKEN').length, 0), 0);
+  const tiles = [{ label: 'Systems with cabling data', value: String(rows.length), sub: 'ports, shelves and drive paths', tone: 'info' },
+    { label: 'Systems to check', value: String(flagged.length), sub: flagged.length ? `${hiN} high-severity ${hiN === 1 ? 'issue' : 'issues'}` : 'no cabling issue found', tone: hiN ? 'bad' : (flagged.length ? 'warn' : 'good') },
+    { label: 'Single-path shelves', value: String(singleN), sub: singleN ? 'systems with a shelf on one path' : 'every shelf has two paths', tone: singleN ? 'bad' : 'good' }];
+  if (failed) tiles.push({ label: 'Failed drives', value: String(failed), sub: 'in the shelves reported', tone: 'warn' });
+  _dkSlideBase(spec, { type: 'headline', title: 'Cabling and shelves this month', verdict: flagged.length ? `${_dkN(flagged.length, 'system')} of ${rows.length} ${flagged.length === 1 ? 'has' : 'have'} a cabling issue to check${hiN ? ', ' + hiN + ' of high severity' : ''}.` : `No cabling issue was found on the ${_dkN(rows.length, 'system')} with cabling data.`,
+    verdictTone: hiN ? 'bad' : (flagged.length ? 'warn' : 'good'), tiles,
+    notes: 'Open with the single-path shelves and disconnected cables: one more failure there takes a shelf offline. Cabling data is what the systems report, so a system with none is not shown.' });
+  if (flagged.length) {
+    _dkSlideBase(spec, { type: 'grid', title: 'Systems with cabling issues', lead: 'The first issue on each system; the Cabling and Shelves document lists every one.',
+      head: ['System', 'First issue', 'Issues'], widths: [3.0, 5.2, 1.0],
+      rows: flagged.slice(0, 6).map(r => ({ cells: [_dkClip(r.name, 24), _dkClip((r.hi[0] || r.me[0]).text.replace(/^Shelf \S+: /, ''), 78), String(r.hi.length + r.me.length)], chip: r.hi.length ? { text: 'Check now', tone: 'bad' } : { text: 'Plan', tone: 'warn' } })),
+      more: Math.max(0, flagged.length - 6), notes: 'Each line is the most serious issue found on that system. Confirm on the system and with Config Advisor before recabling.' });
+  }
+  const mcc = rows.filter(r => r.an.mcc && r.an.mcc.links.length);
+  if (mcc.length) {
+    const bad = mcc.filter(r => r.an.issues.some(i => /MetroCluster/.test(i.text)));
+    _dkSlideBase(spec, { type: 'headline', title: 'MetroCluster interconnects', verdict: bad.length ? `${_dkN(bad.length, 'MetroCluster node')} ${bad.length === 1 ? 'has' : 'have'} an interconnect issue.` : 'Every interconnect reported is up with mirroring on.', verdictTone: bad.length ? 'bad' : 'good',
+      tiles: [{ label: 'Nodes with interconnect data', value: String(mcc.length), sub: 'read from the cluster', tone: 'info' }, { label: 'Nodes with an issue', value: String(bad.length), sub: bad.length ? 'link down, mirroring off or one adapter' : 'none', tone: bad.length ? 'bad' : 'good' }],
+      notes: 'Inter-site switches and ISLs are not reported by the cluster, so they are not covered.' });
+  }
+  const d = [];
+  const sp = rows.filter(r => r.single.length);
+  if (sp.length) d.push({ what: `Restore the second path on ${sp.slice(0, 2).map(r => r.name).join(' and ')}${sp.length > 2 ? ' and ' + (sp.length - 2) + ' more' : ''}`, who: 'Customer and NetApp', when: 'Within 14 days', tone: 'bad' });
+  const dis = rows.filter(r => r.hi.some(i => /disconnected|no cable|reports (DOWN|OFFLINE)/i.test(i.text)));
+  if (dis.length) d.push({ what: `Check the cables and ports flagged on ${_dkN(dis.length, 'system')}`, who: 'Customer data centre team', when: 'Within 14 days' });
+  if (failed) d.push({ what: `Replace the ${_dkN(failed, 'failed drive')}`, who: 'Customer and NetApp support', when: 'Within 7 days' });
+  d.push({ what: 'Run Config Advisor on the systems flagged above before any recabling', who: 'Customer storage team', when: 'Within 30 days' });
+  _dkSlideBase(spec, { type: 'decisions', title: 'Actions for the next 30 days', lead: 'What the data centre and storage teams need to schedule.', items: d.slice(0, 5), callout: 'Recable one path at a time and confirm the other path is healthy first.',
+    notes: 'Cabling work carries risk to running service; agree a window and an owner for each line.' });
+  return spec;
+}
+
 // ── Management summary: one model, a deck and a document ─────────────────────────────────────────────────
 // The leadership view of everything the working decks and reports cover, in six areas, the decisions needed and the next 90 days. The deck and the Word
 // document are written from this one model, so they cannot disagree with each other or with the working reports (same helpers, same counts).
@@ -777,7 +816,8 @@ const _DK_ABOUT = {
   security: "This presentation is written for security and risk officers. Its purpose is to report the security exposure of the estate and the fixes in order. It contains actively exploited vulnerabilities, the advisories that apply, ransomware protection and hardening gaps. Use it to agree which security fixes to schedule first.",
   summary: "This presentation is written for the customer's leadership and management. Its purpose is to give one view of the estate: where it stands, what changed and what needs attention. It contains the position in six areas, the decisions requested and the next 90 days. Use it as the opening of the monthly management review.",
   capacity: "This presentation is written for storage leads and finance. Its purpose is to show how full the systems are and when they will need more capacity. It contains the capacity position, the growth trend, the systems projected to reach the threshold and the efficiency figures. Use it to plan expansion or data placement before capacity runs out.",
-  progress: "This presentation is written for the customer's sponsors and the NetApp account team. Its purpose is to show how far each agreed success plan has moved. It contains each plan's measure, its starting value, today's value and the target. Use it at the regular review to confirm progress and decide what to adjust."
+  progress: "This presentation is written for the customer's sponsors and the NetApp account team. Its purpose is to show how far each agreed success plan has moved. It contains each plan's measure, its starting value, today's value and the target. Use it at the regular review to confirm progress and decide what to adjust.",
+  cabling: "This presentation is written for storage and data centre teams. Its purpose is to show where cabling, shelf paths or drives need attention. It contains the systems with cabling issues, MetroCluster interconnect status where reported, and the actions to schedule. Use it to agree which cabling checks to carry out first."
 };
 function _dkTitleSlide(pptx, spec) {
   const c = DK.c, s = pptx.addSlide();
@@ -1041,7 +1081,7 @@ async function deckBlob(spec) {
 }
 
 // ── entry points ─────────────────────────────────────────────────────────────────────────────────────────
-const DECK_KINDS = { exec: { build: deckBuild_exec, label: 'Executive Review' }, ops: { build: deckBuild_ops, label: 'Operations and Lifecycle Review' }, security: { build: deckBuild_security, label: 'Security and Compliance Review' }, summary: { build: deckBuild_summary, label: 'Management Summary' }, capacity: { build: deckBuild_capacity, label: 'Capacity and Efficiency Review' }, progress: { build: deckBuild_progress, label: 'Success Plan Progress' } };
+const DECK_KINDS = { exec: { build: deckBuild_exec, label: 'Executive Review' }, ops: { build: deckBuild_ops, label: 'Operations and Lifecycle Review' }, security: { build: deckBuild_security, label: 'Security and Compliance Review' }, summary: { build: deckBuild_summary, label: 'Management Summary' }, capacity: { build: deckBuild_capacity, label: 'Capacity and Efficiency Review' }, progress: { build: deckBuild_progress, label: 'Success Plan Progress' }, cabling: { build: deckBuild_cabling, label: 'Cabling and Shelves Review' } };
 function _deckScope() {   // the scope the Deliverables page is on, as downloadDeliverable() reads it
   let systems = [], title = 'All_Systems';
   const _pc = typeof _plannerCustomerScope === 'function' ? _plannerCustomerScope() : null;
@@ -1057,11 +1097,12 @@ function deckSpec(kind, systems, scopeTitle) {
   _dkOrigin = n && n === (systems || []).length ? 'direct' : (n ? 'both' : 'aiq');
   return DECK_KINDS[kind].build(systems, scopeTitle);
 }
-async function downloadDeck(kind) {
+async function downloadDeck(kind, quiet) {
   const k = DECK_KINDS[kind]; if (!k) return;
   const sc = _deckScope();
   if (!sc.systems.length) { alert('No active systems found in the current scope. Please adjust your Account Filters.'); return; }
   const spec = deckSpec(kind, sc.systems, sc.title), problems = deckLint(spec);
+  if (kind === 'cabling' && !spec.slides.length) { if (!quiet) alert('No cabling data has been collected for the systems in scope yet. It arrives with the next full harvest.'); return; }
   if (problems.length) console.warn('[deck lint]', problems);
   try { _dlBlob(_dlFilename(k.label, sc.title.replace(/_/g, ' '), 'pptx'), await deckBlob(spec)); }
   catch (e) { console.error('Deck generation failed:', e); alert('The deck could not be generated. Check the browser console.'); }
