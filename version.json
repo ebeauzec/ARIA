@@ -1,8 +1,8 @@
 {
-  "version": "5.6.589",
+  "version": "5.6.590",
   "major": 5,
   "minor": 6,
-  "patch": 589,
+  "patch": 590,
   "date": "2026-11-12",
-  "notes": "Cabling section reads AutoSupport bundles."
+  "notes": "Cabling for directly read clusters"
 }

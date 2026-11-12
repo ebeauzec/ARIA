@@ -37,6 +37,9 @@ ONTAP = [("sw_history", "/api/cluster/software/history", {"fields": "start_time,
          ("switches", "/api/network/ethernet/switches", {"fields": "name,model,version,serial_number,discovered,monitoring.enabled,monitoring.monitored,monitoring.reason,role,network,rcf_version,snmp.version,address"}, "records"),
          # FC-to-SAS bridges (ATTO FibreBridge): fields confirmed on docs.netapp.com/us-en/ontap-restapi/get-storage-bridges.html.
          ("bridges", "/api/storage/bridges", {"fields": "name,model,vendor,serial_number,state,firmware_version,ip_address,monitoring_enabled"}, "records"),
+         # Shelf cabling (tools/direct_cabling.py): what is at the other end of every shelf port, and the controller's own storage ports
+         ("shelf_ports", "/api/storage/shelves", {"fields": "name,serial_number,model,ports.id,ports.module_id,ports.internal,ports.state,ports.wwn,ports.remote.wwn,ports.remote.phy,ports.cable.length,ports.cable.identifier"}, "records"),
+         ("storage_ports", "/api/storage/ports", {"fields": "name,node.name,wwn,state,type,speed"}, "records"),
          ("ssh", "/api/security/ssh", {}, "object"),
          ("asup_messages", "/api/support/autosupport/messages", {"max_records": "20", "order_by": "generated_on desc"}, "records"),
          ("fc_ports", "/api/network/fc/ports", {"fields": "name,node.name,state,enabled,wwpn,speed,description"}, "records"),
@@ -275,6 +278,13 @@ def normalise_ontap(raw):
         if mixed:
             add("shelf-firmware-mixed", "medium", "Shelf modules of the same type run different firmware", "; ".join("%s: %s" % (k, ", ".join(v)) for k, v in sorted(mixed.items())[:5]),
                 "storage shelf show -fields module-type,firmware-version", {"module_types": mixed})
+    try:
+        import direct_cabling as dcab
+        cab = dcab.build(raw.get("shelf_ports"), raw.get("storage_ports"))
+        if cab:
+            ex["cabling"] = {"byNode": cab}
+    except Exception:
+        pass
     sw = [{"name": s.get("name"), "model": s.get("model"), "version": s.get("version"), "serial": s.get("serial_number"), "discovered": s.get("discovered"),
            "role": s.get("role"), "network": s.get("network"), "rcf_version": s.get("rcf_version"), "snmp_version": g(s, "snmp.version"), "ip": s.get("address"),
            "monitored": g(s, "monitoring.monitored"), "monitoring_reason": g(s, "monitoring.reason")} for s in _list(raw.get("switches")) if isinstance(s, dict)]

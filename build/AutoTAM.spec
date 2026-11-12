@@ -67,7 +67,7 @@ webview_datas, webview_binaries, webview_hidden = collect_all('webview')
 
 all_datas    = web_datas    + webview_datas
 all_binaries = webview_binaries
-all_hidden   = webview_hidden + collect_submodules('webview') + ['server', 'aria_auth', 'reference_pack', 'perf_integration', 'hw_docs_harvester', 'asup_parser', 'asup_cabling', 'playbooks', 'dqp_parser', 'firmware_harvester', 'reference_harvester', 'library_manager', 'ontap_release_notes', 'eoa_list', 'netapp_docs_versions', 'derived_reference', 'direct_api', 'direct_store', 'direct_collect', 'direct_pure', 'pure_client', 'direct_rest', 'direct_ontap', 'direct_storagegrid', 'direct_santricity', 'direct_pure1', 'pure_library', 'dark_site', 'direct_extra', 'direct_bridge', 'direct_pure_analysis', 'direct_ontap_analysis', 'library_updater', 'playbook_verify', 'guard_compliance', 'cryptography']
+all_hidden   = webview_hidden + collect_submodules('webview') + ['server', 'aria_auth', 'reference_pack', 'perf_integration', 'hw_docs_harvester', 'asup_parser', 'asup_cabling', 'playbooks', 'dqp_parser', 'firmware_harvester', 'reference_harvester', 'library_manager', 'ontap_release_notes', 'eoa_list', 'netapp_docs_versions', 'derived_reference', 'direct_api', 'direct_store', 'direct_collect', 'direct_pure', 'pure_client', 'direct_rest', 'direct_ontap', 'direct_storagegrid', 'direct_santricity', 'direct_pure1', 'pure_library', 'dark_site', 'direct_extra', 'direct_cabling', 'direct_bridge', 'direct_pure_analysis', 'direct_ontap_analysis', 'library_updater', 'playbook_verify', 'guard_compliance', 'cryptography']
 
 # Platform-specific hidden imports
 if IS_WIN:

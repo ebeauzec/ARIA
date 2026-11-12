@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.589";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.590";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.590",
+    date: "2026-11-12",
+    title: "Cabling from direct systems",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Cabling view for systems read directly from the cluster: the shelf chain behind each controller port, the cable between shelves and its state, read from the cluster's own REST API.",
+          "Systems without Active IQ data now get the same Cabling tab, including single-path shelves, disconnected cables and offline storage ports.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.589",
     date: "2026-11-12",
@@ -28696,7 +28712,7 @@ function _cabRender(host, sys) {
   let h = `<div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.6;margin-bottom:12px;">Controller ${_esc(name)}${partner ? ', HA partner ' + _esc(partner) : ''}${dr ? ', MetroCluster partner ' + _esc(dr) : ''}. This is the view from this node only. Each stack is a group of shelves that share controller adapters; a green line is a path Active IQ reports through that shelf module, a red dashed line is a module the shelf cannot be reached through. <strong>Measured:</strong> controller ports, shelf module ports and the path of every drive. ${an.chains.length ? '<strong>Not in the bundle:</strong> the inter-site links of a MetroCluster.' : '<strong>Not reported by Active IQ:</strong> which shelf is cabled to which, so shelves are listed by shelf id, and the inter-site links of a MetroCluster.'}</div>`;
   h += `<div style="margin-bottom:14px;padding:10px 12px;border:1px solid var(--border-color,#444);border-radius:8px;font-size:0.85rem;">${an.issues.length ? `<strong>${sevN} cabling issue${sevN === 1 ? '' : 's'} to check</strong>` : '<strong>No cabling issue found in the data Active IQ reports.</strong>'}${an.issues.length ? '<div style="margin-top:8px;line-height:1.7;">' + an.issues.map(i => `<div>${chip(i.sev)}${_esc(i.text)}</div>`).join('') + '</div>' : ''}</div>`;
   if (an.chains.length) {
-    h += `<div style="margin:0 0 22px;font-size:0.78rem;color:var(--text-muted);">Source: the AutoSupport bundle imported for this system. Level 1 is the shelf module cabled to the controller channel, each next one is daisy-chained behind it. ${an.haveCables ? 'The cable between two shelves is the one the bundle records for those ports.' : 'This bundle has no shelf port file, so the cables between shelves are not described.'}</div><div style="margin:0 0 22px;">${_cabChainsSvg(an)}</div>`;
+    h += `<div style="margin:0 0 22px;font-size:0.78rem;color:var(--text-muted);">Source: ${an.source === 'ontap' ? 'the cluster REST API (shelf ports and what each cable connects to)' : 'the AutoSupport bundle imported for this system'}. Level 1 is the shelf module cabled to the controller channel, each next one is daisy-chained behind it. ${an.haveCables ? 'The cable between two shelves is the one recorded for those ports.' : 'No shelf port data was read, so the cables between shelves are not described.'}</div><div style="margin:0 0 22px;">${_cabChainsSvg(an)}</div>`;
   }
   if (an.neighbors.length) {
     h += `<details open style="margin:0 0 18px;"><summary style="cursor:pointer;font-size:0.85rem;">Network neighbours reported by CDP or LLDP (${an.neighbors.length})</summary><div style="overflow-x:auto;"><table class="data-table" style="width:100%;font-size:0.78rem;margin-top:6px;"><thead><tr><th>Node</th><th>Port</th><th>Protocol</th><th>Neighbour</th><th>Its port</th><th>Address</th><th>Platform</th></tr></thead><tbody>${an.neighbors.map(x => `<tr><td>${_esc(x.node || '')}</td><td>${_esc(x.port)}</td><td>${_esc(String(x.proto || '').toUpperCase())}</td><td>${_esc(x.device)}</td><td>${_esc(x.remote || '')}</td><td>${_esc(x.ip || '')}</td><td>${_esc(x.platform || '')}</td></tr>`).join('')}</tbody></table></div></details>`;

@@ -117,6 +117,7 @@
       systemState: n.state ? String(n.state).toUpperCase() : undefined,
       shelves: first ? shelvesOf(ex.shelves, (f.analysis || {}).drive_by_shelf) : undefined,
       shelvesSummary: first ? shelfSummary(ex.shelves) : undefined,
+      cabling: ex.cabling && ex.cabling.byNode ? ex.cabling.byNode[n.name] : undefined,
       recommendedDriveFirmwares: first ? driveBaselines((f.analysis || {}).drive_firmware) : undefined,
       capacityUsedKB: first ? kb(cap.used_tb) : undefined, capacityAllocatedKB: first ? kb(cap.size_tb) : undefined,
       capacityAvailableKB: first && cap.size_tb != null && cap.used_tb != null ? kb(cap.size_tb - cap.used_tb) : undefined,

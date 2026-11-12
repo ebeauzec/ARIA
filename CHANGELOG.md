@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.590 (2026-11-12)
+
+### Added
+- Cabling view for systems read directly from the cluster: the shelf chain behind each controller port, the cable between shelves and its state, read from the cluster's own REST API.
+- Systems without Active IQ data now get the same Cabling tab, including single-path shelves, disconnected cables and offline storage ports.
+
 ## 5.6.589 (2026-11-12)
 
 ### Added
