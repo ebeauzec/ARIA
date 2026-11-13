@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.634";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.635";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.635",
+    date: "2026-11-14",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The systems audit CSV no longer gets a sentence added inside it.",
+          "The printed As-Built section marks directly read systems and values and states the data basis of the printed scope.",
+          "The Word cover, header and footer follow the scope of the document itself.",
+          "A real-browser check of the downloads and the print window was added to the test suite.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.634",
     date: "2026-11-13",
@@ -39331,6 +39349,33 @@ function _dfMarkText(text, systems) {
     return lines.join('\n').replace(/\s*$/, '') + '\n\n' + ['†', '‡'].filter(m => used.has(m)).map(m => _DF_DIRECT_NOTE[m]).join(' ') + '\n';
   } catch (e) { return text; }
 }
+// The systems a downloaded document covers: the planner's scope when its title is the scope the document was built for, otherwise the customer of that name; empty when neither is known,
+// so a cover, header or footer then makes no claim about direct reads.
+function _dlScopeSystems(scope) {
+  const norm = t => String(t || '').replace(/_/g, ' ').replace(/^(Customer|Group|Watchlist|System)[ :]+/i, '').trim().toLowerCase();
+  try { const p = _planScopeSystems(); if (p && p.systems && p.systems.length && norm(p.title) === norm(scope)) return p.systems; } catch (e) { /* no planner on the page */ }
+  return (typeof state !== 'undefined' && state.systems ? state.systems : []).filter(x => x && norm(x.customerName) === norm(scope));
+}
+// The printed As-Built section: a dagger after the name of each system Active IQ does not list, a double dagger after each value the direct read supplied where the page shows it under a known
+// label. Returns the marks placed.
+const _DF_PRINT_LABELS = { 'current version': ['osVersion'], 'last reboot': ['lastRebootTime'], 'service processor ip': ['serviceProcessorIP'], 'auto-update enabled': ['autoUpdateEnabled'],
+  'snapmirror count:': ['snapMirrorCount'], 'anti-ransomware protection (arp):': ['isARPEnabled'], 'last received': ['latestAsupDate'], 'transport': ['asupTransport'], 'hw eoa': ['hwEndOfAvailability'], 'hw eos': ['hwEndOfSupport'] };
+function _dfMarkPrint(root, systems) {
+  const used = new Set(), by = new Map();
+  (systems || []).filter(Boolean).forEach(x => { const f = x._directFilled; if (x._direct || (f && Object.keys(f).length)) { const k = String(x.systemName || '').trim().toLowerCase(); if (k) by.set(k, (by.get(k) || []).concat([x])); } });
+  if (!by.size) return used;
+  const add = (el, m) => { el.appendChild(document.createTextNode(' ' + m)); used.add(m); };
+  [...root.children].forEach(block => {
+    const nm = [...block.querySelectorAll('div')].find(d => !d.children.length && by.has(d.textContent.trim().toLowerCase()));
+    if (!nm) return;
+    const cands = by.get(nm.textContent.trim().toLowerCase()), x = cands.find(c => c.customerName && block.textContent.includes(c.customerName)) || cands[0];
+    if (x._direct) { add(nm, '†'); return; }
+    const f = x._directFilled || {}, has = lab => (_DF_PRINT_LABELS[lab] || []).some(k => f[k]);
+    block.querySelectorAll('th, td').forEach(c => { const n = c.nextElementSibling, t = n ? n.textContent.trim() : ''; if (n && n.tagName === 'TD' && has(c.textContent.trim().toLowerCase()) && !/^[—-]?$/.test(t) && !/[†‡]$/.test(t)) add(n, '‡'); });
+    block.querySelectorAll('strong').forEach(st => { const p = st.parentElement; if (p && has(st.textContent.trim().toLowerCase()) && !/[†‡]$/.test(p.textContent.trim())) add(p, '‡'); });
+  });
+  return used;
+}
 function _dfInsertControlMd(text, kind, scopeTitle, systems) {
   if (typeof text !== 'string' || /\n## Document control/.test(text)) return text;
   const block = _dfControlMd(kind, scopeTitle, systems); if (!block) return text;
@@ -49224,7 +49269,7 @@ function _dxRender(doc) {
   doc.meta.forEach(m => { x += _dxP('Meta', _dxRun(m)); });
   // The cover of every document says what was read directly (the same basis line and legend as the deck cover) when the scope holds such systems.
   { try {
-    const sy = ((typeof state !== 'undefined' && state.systems) || []).filter(Boolean);
+    const sy = (doc._scopeSystems || []).filter(Boolean);
     if (sy.some(q => q._direct || (q._directFilled && Object.keys(q._directFilled).length))) {
       const lg = (doc._directUsed || []).map(m => _DF_DIRECT_NOTE[m]).join(' ');
       x += _dxP('Meta', _dxRun('Data basis: ' + _dfBasisText(sy, new Date().toISOString().slice(0, 10)) + '.' + (lg ? ' ' + lg : '')));
@@ -49349,6 +49394,7 @@ function _buildDocx(title, text, opts) {
   const scope = String(opts.customer || '').replace(/_/g, ' ').replace(/^(Customer|Group|Watchlist|System)[ :]+/i, '').trim();
   const doc = _dxParse(text, isMd, { customer: scope });
   _dfMarkDoc(doc, (typeof state !== 'undefined' && state.systems) || []);
+  doc._scopeSystems = _dlScopeSystems(scope);
   if (!doc.title) doc.title = _dxTitleCase(String(title || 'Report').replace(/_/g, ' ').replace(new RegExp('\\s*' + scope.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'i'), '').replace(/\s*Customer\s*$/i, '').trim() || 'Report');
   if (_dxAllCaps(doc.title)) doc.title = _dxTitleCase(doc.title);
   if (!doc.customer) doc.customer = scope;
@@ -49362,7 +49408,7 @@ function _buildDocx(title, text, opts) {
   const fld = ins => `<w:fldSimple w:instr=" ${ins} "><w:r><w:rPr><w:sz w:val="16"/><w:color w:val="${_DX.GREY}"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>`;
   const hf = (tag, bdr, inner) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:${tag} ${ns}><w:p><w:pPr><w:pStyle w:val="HeaderFooter"/>${bdr}${tabs}</w:pPr>${inner}</w:p></w:${tag}>`;
   const topB = `<w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="${_DX.RULE}"/></w:pBdr>`, botB = `<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="4" w:color="${_DX.RULE}"/></w:pBdr>`;
-  const _dirNote = (() => { try { const sy = ((typeof state !== 'undefined' && state.systems) || []).filter(Boolean); return sy.some(q => q._direct || (q._directFilled && Object.keys(q._directFilled).length)) ? '   \u00b7   Includes values read directly from the systems' : ''; } catch (e) { return ''; } })();   // every page says so when the scope holds directly read values
+  const _dirNote = (() => { try { const sy = (doc._scopeSystems || []).filter(Boolean); return sy.some(q => q._direct || (q._directFilled && Object.keys(q._directFilled).length)) ? '   \u00b7   Includes values read directly from the systems' : ''; } catch (e) { return ''; } })();   // every page says so when the scope holds directly read values
   const foot = rr('Confidential \u2014 prepared for ' + (doc.customer || 'the customer') + _dirNote) + '<w:r><w:tab/></w:r>' + rr('Page ') + fld('PAGE') + rr(' of ') + fld('NUMPAGES');
   const numbering = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering ${ns}><w:abstractNum w:abstractNumId="90"><w:multiLevelType w:val="hybridMultilevel"/>${[0, 1, 2].map(n => `<w:lvl w:ilvl="${n}"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="${['\u2022', '\u2013', '\u2013'][n]}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${400 + n * 300}" w:hanging="240"/></w:pPr><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:hint="default"/><w:color w:val="${_DX.ACC}"/></w:rPr></w:lvl>`).join('')}</w:abstractNum><w:num w:numId="90"><w:abstractNumId w:val="90"/></w:num></w:numbering>`;
   const CT = 'application/vnd.openxmlformats-officedocument.wordprocessingml.', RT = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
@@ -49811,7 +49857,7 @@ function _dfAddBasis(text) {
 }
 function triggerFileDownload(filename, text, opts) {
   const _scope = window.__dlScope || ''; window.__dlScope = '';
-  text = _dfUnbrand(_dfAddBasis(text));   // one-shot: set by downloadDeliverable(), never leaks into a later download from another scope
+  text = _dfUnbrand((opts && opts.single) ? text : _dfAddBasis(text));   // a single-file download (a CSV) is only the data: no sentence is added into it. One-shot: set by downloadDeliverable(), never leaks into a later download from another scope
   const m = String(filename).match(/^(.*)\.(txt|md)$/i);
   if (!m || (opts && opts.single)) return _dlBlob(filename, new Blob([text], { type: 'text/plain;charset=utf-8' }));
   text = _dfWithAbout(_dfWithReadingGuide(text), m[1]);
@@ -50069,19 +50115,12 @@ function printAsBuiltSection() {
     ta.parentNode.replaceChild(replacement, ta);
   });
 
-  // marks as in the other outputs: the tables of the printed section, one footnote
+  // marks as in the other outputs: the system names and values the direct read supplied, one footnote and the data basis of the printed scope
   try {
-    const maps = _dfDirectMaps(state.systems || []), used = new Set();
-    if (maps.flag.size || maps.fills.size) {
-      tempDiv.querySelectorAll('table').forEach(tb => {
-        const trs = [...tb.querySelectorAll('tr')], grid = trs.map(tr => [...tr.children].map(c => c.textContent.trim()));
-        const before = grid.map(r => r.slice());
-        _dfMarkRows(grid, maps).forEach(m => used.add(m));
-        grid.forEach((r, i) => r.forEach((c, j) => { if (c !== before[i][j] && trs[i].children[j]) trs[i].children[j].textContent = c; }));
-      });
-      if (used.size) { const n = document.createElement('p'); n.style.cssText = 'font-size:0.78rem;color:#6b7280;'; n.textContent = ['†', '‡'].filter(m => used.has(m)).map(m => _DF_DIRECT_NOTE[m]).join(' '); tempDiv.appendChild(n); }
-      if (_dfSourceMixed(state.systems || [])) { const b = document.createElement('p'); b.style.cssText = 'font-size:0.82rem;color:#374151;'; b.textContent = 'Data basis: ' + _dfBasisText(state.systems || [], new Date().toISOString().slice(0, 10)) + '.'; tempDiv.insertBefore(b, tempDiv.firstChild); }
-    }
+    const scopeSys = (typeof _planScopeSystems === 'function' ? _planScopeSystems().systems : []) || [], used = _dfMarkPrint(tempDiv, scopeSys);
+    const legend = ['†', '‡'].filter(m => used.has(m)).map(m => _DF_DIRECT_NOTE[m]).join(' ');
+    if (used.size) { const n = document.createElement('p'); n.style.cssText = 'font-size:0.78rem;color:#6b7280;'; n.textContent = legend; tempDiv.appendChild(n); }
+    if (_dfSourceMixed(scopeSys)) { const b = document.createElement('p'); b.style.cssText = 'font-size:0.82rem;color:#374151;'; b.textContent = 'Data basis: ' + _dfBasisText(scopeSys, new Date().toISOString().slice(0, 10)) + '.' + (legend ? ' ' + legend : ''); tempDiv.insertBefore(b, tempDiv.firstChild); }
   } catch (e) { /* a mark never stops a print */ }
   const printHtml = tempDiv.innerHTML;
   const printWindow = window.open("", "_blank");

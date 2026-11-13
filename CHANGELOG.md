@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.635 (2026-11-14)
+
+### Added
+- The systems audit CSV no longer gets a sentence added inside it.
+- The printed As-Built section marks directly read systems and values and states the data basis of the printed scope.
+- The Word cover, header and footer follow the scope of the document itself.
+- A real-browser check of the downloads and the print window was added to the test suite.
+
 ## 5.6.634 (2026-11-13)
 
 ### Added
