@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.595";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.596";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.596",
+    date: "2026-11-13",
+    title: "Cabling data stored",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Fixed: cabling data collected from Active IQ was left out of the stored harvest result, so the Cabling & Shelves tab stayed empty after a full harvest.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.595",
     date: "2026-11-13",

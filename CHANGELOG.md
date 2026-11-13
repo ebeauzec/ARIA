@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.596 (2026-11-13)
+
+### Fixed
+- Fixed: cabling data collected from Active IQ was left out of the stored harvest result, so the Cabling & Shelves tab stayed empty after a full harvest.
+
 ## 5.6.595 (2026-11-13)
 
 ### Added

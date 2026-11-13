@@ -5585,6 +5585,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 "vcenters": s.get("vcenters") or [],
                 # ── Risks & cases ──
                 "risks": risks_by_serial.get(serial, []),
+                "cabling": s.get("cabling") or None,
                 "capacitySplit": s.get("capacitySplit") or {},
                 "energyForecast": s.get("energyForecast") or [], "efficiencyExtra": s.get("efficiencyExtra") or {}, "autoUpdates": s.get("autoUpdates") or {},
                 "cases": cases_by_serial.get(serial, []),

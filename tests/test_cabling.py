@@ -57,6 +57,11 @@ class CablingBuild(unittest.TestCase):
         body = body[:body.index("\n}\n")]
         self.assertIn("cabling:", body)
 
+    def test_survives_the_server_record_builder(self):
+        # the harvest builds each final system record from a fixed list of keys (server.py); a key missing there is dropped from the cache
+        src = open(os.path.join(ROOT, "server.py"), encoding="utf-8").read()
+        self.assertIn('"cabling": s.get("cabling")', src)
+
     def test_empty_row(self):
         self.assertIsNone(S._build_cabling({"serialNumber": "X"}))
         self.assertIsNone(S._build_cabling(None))
