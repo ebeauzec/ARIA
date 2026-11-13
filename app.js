@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.598";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.599";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.599",
+    date: "2026-11-13",
+    title: "Cabling diagram layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Cabling diagram: long adapter names no longer overlap or run outside their boxes; adapters of a module stand in a column, long names and titles are shortened, and the drive bays of every shelf stay inside the shelf box.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.598",
     date: "2026-11-13",
@@ -28747,31 +28762,34 @@ function _cabStackSvg(st, an, label) {
   const railX = {}; const xs = mods.length <= 1 ? [340] : [120, 560];
   mods.forEach((m, i) => { railX[m] = xs[Math.min(i, xs.length - 1)]; });
   const W = 680, topY = 46, boxW = 250, boxH = 52, pitch = 64, x0 = (W - boxW) / 2;
-  const railTop = topY + 62, firstY = railTop + 14;
+  const clip = (t, n) => { t = String(t == null ? '' : t); return t.length > n ? t.slice(0, n - 1) + '\u2026' : t; };
+  const adapterList = {}; mods.forEach(m => { const ads = new Set(); st.shelves.forEach(s => { const r = s.reach[m]; if (r) r.adapters.forEach(a => ads.add(a)); }); adapterList[m] = [...ads].sort(); });
+  const maxAd = Math.max(1, ...mods.map(m => adapterList[m].length));
+  const railTop = topY + maxAd * 42 + 20, firstY = railTop + 14;
   const H = firstY + st.shelves.length * pitch + 24;
   let g = '';
-  g += T(40, 10, label, { a: 'start', s: 14, w: 500, c: 'var(--text-primary)' });
+  g += T(40, 10, clip(label, 84), { a: 'start', s: 14, w: 500, c: 'var(--text-primary)' });
   mods.forEach(m => {
     const ads = new Set(); st.shelves.forEach(s => { const r = s.reach[m]; if (r) r.adapters.forEach(a => ads.add(a)); });
-    const list = [...ads].sort(), bw = 62, gap = 8, tot = list.length * bw + (list.length - 1) * gap, sx = railX[m] - tot / 2;
+    const list = adapterList[m];
     g += T(railX[m], topY - 8, 'Path through module ' + m, { s: 12 });
-    list.forEach((a, i) => {
+    list.forEach((a, i) => {   // the adapters of one module stand in a column, each box as wide as its name needs
       const p = an.portBy[a], up = p && p.st && String(p.st).toUpperCase() === 'UP', down = p && p.st && !up;
-      const col = down ? BAD : (up ? GOOD : GREY);
-      g += `<rect x="${sx + i * (bw + gap)}" y="${topY}" width="${bw}" height="36" rx="6" fill="none" stroke="${col}" stroke-width="1.5"/>`;
-      g += T(sx + i * (bw + gap) + bw / 2, topY + 12, a, { s: 13, w: 500, c: 'var(--text-primary)' });
-      g += T(sx + i * (bw + gap) + bw / 2, topY + 26, p ? (p.st || 'no state') + (p.gbps ? ' ' + p.gbps + 'G' : '') : 'no port data', { s: 11 });
+      const col = down ? BAD : (up ? GOOD : GREY), nm = clip(a, 26), bw = Math.max(70, Math.min(210, nm.length * 7.2 + 22)), y = topY + i * 42;
+      g += `<rect x="${railX[m] - bw / 2}" y="${y}" width="${bw}" height="36" rx="6" fill="none" stroke="${col}" stroke-width="1.5"/>`;
+      g += T(railX[m], y + 12, nm, { s: 12, w: 500, c: 'var(--text-primary)' });
+      g += T(railX[m], y + 26, p ? (p.st || 'no state') + (p.gbps ? ' ' + p.gbps + 'G' : '') : 'no port data', { s: 11 });
     });
-    g += `<line x1="${railX[m]}" y1="${topY + 36}" x2="${railX[m]}" y2="${firstY + st.shelves.length * pitch - 10}" stroke="${GREY}" stroke-width="2" opacity="0.5"/>`;
+    g += `<line x1="${railX[m]}" y1="${topY + list.length * 42 - 6}" x2="${railX[m]}" y2="${firstY + st.shelves.length * pitch - 10}" stroke="${GREY}" stroke-width="2" opacity="0.5"/>`;
   });
   st.shelves.forEach((s, i) => {
     const y = firstY + i * pitch, cy = y + boxH / 2;
     const bad = s.issues.some(x => x.sev === 'high');
     g += `<rect x="${x0}" y="${y}" width="${boxW}" height="${boxH}" rx="6" fill="none" stroke="${bad ? BAD : GREY}" stroke-width="${bad ? 1.5 : 0.75}"/>`;
-    g += T(W / 2, y + 11, 'Shelf ' + s.id + (s.model ? '  ' + s.model : ''), { s: 13, w: 500, c: 'var(--text-primary)' });
+    g += T(W / 2, y + 11, clip('Shelf ' + s.id + (s.model ? '  ' + s.model : ''), 30), { s: 13, w: 500, c: 'var(--text-primary)' });
     const dev = s.dev && !/^[0-9a-z]+\.\d+$/i.test(s.dev) ? s.dev : '';
     const nbad = (s.bad || []).filter(d => d.mode === 'BROKEN').length;
-    g += T(W / 2, y + 25, dev ? (dev.length > 38 ? dev.slice(0, 36) + '...' : dev) : (s.drives + ' drives' + (s.spares ? ', ' + s.spares + ' spare' + (s.spares === 1 ? '' : 's') : '') + (nbad ? ', ' + nbad + ' failed' : '') + (s.bays && s.bays.empty ? ', ' + s.bays.empty + ' empty bay' + (s.bays.empty === 1 ? '' : 's') : '')), { s: 11, c: nbad ? BAD : 'var(--text-secondary)' });
+    g += T(W / 2, y + 25, dev ? clip(dev, 34) : (s.drives + ' drives' + (s.spares ? ', ' + s.spares + ' spare' + (s.spares === 1 ? '' : 's') : '') + (nbad ? ', ' + nbad + ' failed' : '') + (s.bays && s.bays.empty ? ', ' + s.bays.empty + ' empty bay' + (s.bays.empty === 1 ? '' : 's') : '')), { s: 11, c: nbad ? BAD : 'var(--text-secondary)' });
     const nb = (s.bays && s.bays.total) || 0;
     if (nb > 0 && nb <= 60) {
       const step = Math.min(10, (boxW - 16) / nb), sz = Math.max(1.5, step - 1.5), sx0 = W / 2 - (nb * step - (step - sz)) / 2, byBay = {};   // the strip always fits inside the shelf box, 60-bay shelves included

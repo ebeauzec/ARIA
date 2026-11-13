@@ -1,8 +1,8 @@
 {
-  "version": "5.6.598",
+  "version": "5.6.599",
   "major": 5,
   "minor": 6,
-  "patch": 598,
+  "patch": 599,
   "date": "2026-11-13",
-  "notes": "Diagram fix"
+  "notes": "Diagram layout fix"
 }

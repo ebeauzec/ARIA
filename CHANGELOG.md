@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.599 (2026-11-13)
+
+### Fixed
+- Cabling diagram: long adapter names no longer overlap or run outside their boxes; adapters of a module stand in a column, long names and titles are shortened, and the drive bays of every shelf stay inside the shelf box.
+
 ## 5.6.598 (2026-11-13)
 
 ### Fixed
