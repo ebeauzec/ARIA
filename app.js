@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.627";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.628";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.628",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The running header of the Word documents now also says when the scope includes direct reads.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.627",
     date: "2026-11-13",
@@ -49258,7 +49273,7 @@ function _buildDocx(title, text, opts) {
     { name: 'word/styles.xml', data: enc.encode(_dxStyles()) },
     ...(doc._toc ? [{ name: 'word/settings.xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings ${ns}><w:updateFields w:val="true"/></w:settings>`) }] : []),
     { name: 'word/numbering.xml', data: enc.encode(numbering) },
-    { name: 'word/header1.xml', data: enc.encode(hf('hdr', botB, rr(doc.title) + '<w:r><w:tab/></w:r>' + (doc._h1First ? `<w:fldSimple w:instr=" STYLEREF &quot;Heading 1&quot; "><w:r><w:rPr><w:sz w:val="16"/><w:color w:val="${_DX.GREY}"/></w:rPr><w:t xml:space="preserve">${_xe(doc.customer || doc._h1First)}</w:t></w:r></w:fldSimple>` : rr(doc.customer)))) },   // the stored text is what a viewer that does not update fields shows; Word replaces it with the section the page is in
+    { name: 'word/header1.xml', data: enc.encode(hf('hdr', botB, rr(doc.title + (_dirNote ? '   \u00b7   includes direct reads' : '')) + '<w:r><w:tab/></w:r>' + (doc._h1First ? `<w:fldSimple w:instr=" STYLEREF &quot;Heading 1&quot; "><w:r><w:rPr><w:sz w:val="16"/><w:color w:val="${_DX.GREY}"/></w:rPr><w:t xml:space="preserve">${_xe(doc.customer || doc._h1First)}</w:t></w:r></w:fldSimple>` : rr(doc.customer)))) },   // the stored text is what a viewer that does not update fields shows; Word replaces it with the section the page is in
     { name: 'word/header2.xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${ns}><w:p/></w:hdr>`) },
     { name: 'word/footer1.xml', data: enc.encode(hf('ftr', topB, foot)) },
     { name: 'word/footer2.xml', data: enc.encode(hf('ftr', topB, foot)) },

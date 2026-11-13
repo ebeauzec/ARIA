@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.628 (2026-11-13)
+
+### Added
+- The running header of the Word documents now also says when the scope includes direct reads.
+
 ## 5.6.627 (2026-11-13)
 
 ### Added
