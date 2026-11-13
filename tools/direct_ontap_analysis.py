@@ -200,9 +200,32 @@ def _ports(raw, out, add):
     rows = [{"node": g(p, "node.name"), "name": p.get("name"), "state": p.get("state"), "speed": p.get("speed"), "mtu": p.get("mtu"), "domain": g(p, "broadcast_domain.name")} for p in ports]
     out["ports"] = {"total": len(ports), "mixed_mtu": mixed or None, "rows": rows[:200]}
     out["ports"] = {k: v for k, v in out["ports"].items() if v is not None}
+    _cluster_ports(ports, _l(raw.get("nodes")), add)
     for d, m in sorted(mixed.items())[:10]:
         add("mtu-mismatch", "medium", "Ports in broadcast domain %s use different MTU sizes" % d, "MTU values: %s. Ports in one broadcast domain are meant to share one MTU." % ", ".join(str(x) for x in m),
             "network port show -fields mtu,broadcast-domain", {"domain": d, "mtu": m})
+
+
+def _cluster_ports(ports, nodes, add):
+    """Cluster network cabling, by NetApp's documented rules (docs.netapp.com, "Network cabling guidelines"): there should always be two or more cluster connections to each node.
+    Judged only for a cluster of two or more nodes: a single-node cluster has no cluster network, and a two-node switchless cluster connects the cluster ports node to node (no switch
+    is expected, so none is asserted). The cluster ports are the physical ports of the Cluster broadcast domain / IPspace."""
+    if len(nodes) < 2:
+        return
+    cl = [p for p in ports if (g(p, "broadcast_domain.name") == "Cluster" or g(p, "ipspace.name") == "Cluster") and str(p.get("type") or "physical").lower() == "physical"]
+    if not cl:
+        return
+    per = {}
+    for p in cl:
+        per.setdefault(g(p, "node.name") or "", []).append(p)
+    few = sorted(n for n in (x.get("name") for x in nodes if isinstance(x, dict)) if n and len(per.get(n, [])) < 2)
+    if few:
+        add("cab-cluster-ports-few", "medium", "Node has fewer than two cluster network ports", "Nodes with fewer than two cluster ports: %s. NetApp's cabling guidelines call for two or more cluster connections to each node." % ", ".join(few[:6]),
+            "network port show -ipspace Cluster", {"nodes": few})
+    off = [p for p in cl if p.get("enabled", True) and str(p.get("state") or "").lower() not in ("up", "")]
+    if off:
+        add("cab-cluster-port-down", "medium", "One or more cluster network ports are currently offline", ", ".join("%s:%s (%s)" % (g(p, "node.name"), p.get("name"), p.get("state")) for p in off[:6]) + ".",
+            "network port show -ipspace Cluster", {"ports": [{"node": g(p, "node.name"), "name": p.get("name")} for p in off[:20]]})
 
 
 def _fc(extra_raw, out, add):

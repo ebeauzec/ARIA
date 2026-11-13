@@ -37,7 +37,8 @@
   function risksOf(m, entry) {
     return (m.findings || []).map((f, i) => ({
       id: 'direct-' + (f.id || i), severity: SEV[String(f.severity || 'info').toLowerCase()] || 'low', category: category(f),
-      description: String(f.title || f.id || 'Finding').replace(/\s+/g, ' ') + (f.detail ? ': ' + String(f.detail).replace(/\s+/g, ' ') : ''),
+      description: String(f.title || f.id || 'Finding').replace(/\s+/g, ' ') + (/^cab-/.test(String(f.id)) ? '' : (f.detail ? ': ' + String(f.detail).replace(/\s+/g, ' ') : '')),
+      refs: (f.evidence && f.evidence.refs) || undefined,
       recommendation: f.command ? 'Check on the system with: ' + f.command : 'Review on the system.',
       riskDetail: f.detail || '', firstSeen: (entry.collected_at || '').slice(0, 10), lastSeen: (entry.collected_at || '').slice(0, 10)
     }));
@@ -148,7 +149,7 @@
       const drPairsByNode = {};
       (prot.dr_groups || []).forEach(grp => (grp.pairs || []).forEach(p => { if (p.node) drPairsByNode[p.node] = p.partner; }));
       return nodes.map((n, i) => Object.assign({}, common, {
-        serialNumber: n.serial || (id.uuid || m.name) + '-' + i, systemName: n.name || m.name + '-' + (i + 1), clusterName: m.name, platformType: 'ONTAP',
+        serialNumber: n.serial || (id.uuid || m.name) + '-' + i, systemName: n.name || m.name + '-' + (i + 1), clusterName: m.name, platformType: 'ONTAP', haPartner: (n.partners && n.partners[0]) ? { hostName: n.partners[0] } : null,
         model: n.model || (id.models || [])[0] || '', platform: n.model || (id.models || [])[0] || 'ONTAP', ontapVersion: rel(n.version || id.os_version), haConfigured: nodes.length > 1,
         volumeCount: (f.volumes || []).length || undefined, nodeSvmCount: undefined, dataSvmCount: (f.svms || []).length || undefined,
         switches: switches, bridges: bridges,

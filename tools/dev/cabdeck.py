@@ -26,6 +26,11 @@ try:
         pg.evaluate("n => { window.__custName = n; }", r['name'])
         pg.evaluate("([g, bad, asup, mcc]) => { const s = state.systems.filter(x => x.customerName === window.__custName && _platformFamily(x) === 'ontap'); s[0].cabling = g; s[1].cabling = bad; if (s[2]) s[2].cabling = asup; if (s[3]) s[3].cabling = { source: 'ontap', mcc }; }",
                     [ns['GOOD'], ns['BAD'], ns['ASUP'], MCC])
+        pg.evaluate("""() => { const s = state.systems.filter(x => x.customerName === window.__custName && _platformFamily(x) === 'ontap');
+          const rk = (n, d, sev, id) => ({ id, description: n, riskDetail: d, severity: sev, guidance: [{ url: '', displayName: 'SAS and ACP Cabling Guide' }] });
+          s[1].risks = (s[1].risks || []).concat([rk('All Shelves in a stack are on the same SAS Path', 'The following adapter(s) have shelves connected via the same SAS path; 0a and 0d.', 'medium', 90001), rk('All cluster ports on a node are plugged into a single switch', 'All cluster network ports are plugged into a single cluster switch.', 'medium', 90002)]);
+          s[1].switches = [{ type: 'Cluster Interconnect', deviceName: 'cluster-sw-1', model: 'Nexus', sourcePort: 'e0a', connectedPort: 'Ethernet1/1', portState: 'up', portSpeed: '100G', status: 'Optimal' }, { type: 'Cluster Interconnect', deviceName: 'cluster-sw-1', model: 'Nexus', sourcePort: 'e0b', connectedPort: 'Ethernet1/2', portState: 'up', portSpeed: '100G', status: 'Optimal' }];
+          if (s[2]) s[2].risks = (s[2].risks || []).concat([rk('Mixed Path System', 'Shelf adapter e10b has drives attached with single paths.', 'medium', 90003)]); }""")
         res = pg.evaluate("""async () => { const sc = { systems: state.systems.filter(s => s.customerName === window.__custName), title: 'Customer_' + window.__custName };
           const spec = deckSpec('cabling', sc.systems, sc.title), problems = deckLint(spec), blob = await deckBlob(spec);
           const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });

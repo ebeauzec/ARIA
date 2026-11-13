@@ -66,5 +66,82 @@ class DirectCabling(unittest.TestCase):
         self.assertNotIn("cabling", ex)
 
 
+def _node(shelves_mods, state="UP", internal=False, cable_ok=True, mcc=None):
+    """one node's cabling: shelves_mods = {shelf: module} reached by its single chain; a second level shelf is cabled to the first"""
+    levels = []
+    for i, (sh, mod) in enumerate(shelves_mods):
+        levels.append({"level": i + 1, "shelf": sh, "serial": "S" + sh, "product": "DS224C", "slot": mod, "wwn": "w" + sh, "next": None})
+    for i in range(len(levels) - 1):
+        levels[i]["next"] = {"conn": cable_ok, "tech": "", "len": "", "err": False}
+    c = {"source": "ontap", "chains": [{"channel": "0a", "state": state, "levels": levels, "phy": []}], "shelfPorts": [], "internalStorage": internal}
+    if mcc is not None:
+        c["mcc"] = {"links": mcc, "pairs": []}
+    return c
+
+
+PAIR = [{"name": "n1", "partners": ["n2"]}, {"name": "n2", "partners": ["n1"]}]
+
+
+class DirectFindings(unittest.TestCase):
+    """The dark-site counterpart of Active IQ's cabling risks: NetApp's documented SAS cabling rules judged across each HA pair."""
+
+    def ids(self, cab, nodes=PAIR):
+        return [f["id"] for f in D.findings(cab, nodes)]
+
+    def test_multipath_ha_is_clean(self):
+        both = [("1", "A"), ("1", "B")]
+        cab = {"n1": _node([("1", "A")]), "n2": _node([("1", "B")])}
+        cab["n1"]["chains"].append({"channel": "0d", "state": "UP", "levels": [{"level": 1, "shelf": "1", "serial": "S1", "product": "", "slot": "B", "wwn": "x", "next": None}], "phy": []})
+        cab["n2"]["chains"].append({"channel": "0d", "state": "UP", "levels": [{"level": 1, "shelf": "1", "serial": "S1", "product": "", "slot": "A", "wwn": "y", "next": None}], "phy": []})
+        self.assertEqual(self.ids(cab), [])
+
+    def test_pair_reaching_one_module_only_is_a_single_path(self):
+        cab = {"n1": _node([("1", "A")]), "n2": _node([("1", "A")])}
+        f = D.findings(cab, PAIR)
+        self.assertEqual([x["id"] for x in f], ["cab-single-path"])
+        self.assertEqual(f[0]["severity"], "high")
+        self.assertEqual(f[0]["evidence"]["refs"]["shelves"], ["1"])
+
+    def test_node_on_one_module_partner_on_the_other_is_not_a_single_path(self):
+        # the false positive that started this work: per node it looks like one path, across the pair there are two
+        cab = {"n1": _node([("1", "A")]), "n2": _node([("1", "B")])}
+        f = D.findings(cab, PAIR)
+        self.assertEqual([x["id"] for x in f], ["cab-not-multipath-ha"])   # a documented-rule deviation (multipath HA), low, never a single path
+        self.assertEqual(f[0]["severity"], "low")
+
+    def test_internal_storage_platform_may_be_single_path_hA(self):
+        cab = {"n1": _node([("1", "A")], internal=True), "n2": _node([("1", "B")], internal=True)}
+        self.assertEqual(self.ids(cab), [])
+
+    def test_partner_not_read_asserts_nothing(self):
+        self.assertEqual(self.ids({"n1": _node([("1", "A")])}), [])
+
+    def test_single_node_cluster_one_module_is_a_single_path(self):
+        self.assertEqual(self.ids({"n1": _node([("1", "A")])}, [{"name": "n1", "partners": []}]), ["cab-single-path"])
+
+    def test_disconnected_cable_and_port_state(self):
+        cab = {"n1": _node([("1", "A"), ("2", "A")], cable_ok=False, state="DOWN"), "n2": _node([("1", "B"), ("2", "B")])}
+        f = {x["id"]: x for x in D.findings(cab, PAIR)}
+        self.assertIn("cab-sas-cable", f)
+        self.assertEqual(f["cab-sas-cable"]["evidence"]["refs"]["shelves"], ["1", "2"])
+
+    def test_metrocluster_links(self):
+        up = {"adapter": "a0", "partner": "dr", "state": "up", "mirror": True}
+        down = {"adapter": "a1", "partner": "dr", "state": "down", "mirror": False}
+        ids = self.ids({"n1": _node([("1", "A")], mcc=[up, down]), "n2": _node([("1", "B")])}, [{"name": "n1", "partners": []}])
+        self.assertIn("cab-mcc-link", ids)
+        self.assertIn("cab-mcc-mirror", ids)
+        ids = self.ids({"n1": _node([("1", "A")], mcc=[{"adapter": "a0", "partner": "ha", "state": "up", "mirror": True}])}, [{"name": "n1", "partners": []}])
+        self.assertNotIn("cab-mcc-single", ids)   # the HA interconnect is inside the pair
+
+    def test_findings_are_wired_into_the_collector_and_adapter(self):
+        src = open(os.path.join(ROOT, "tools", "direct_ontap.py"), encoding="utf-8").read()
+        self.assertIn("dcab.findings(cab, payload.get(\"nodes\")", src)
+        ad = open(os.path.join(ROOT, "direct_adapter.js"), encoding="utf-8").read()
+        self.assertIn("refs: (f.evidence && f.evidence.refs)", ad)
+        app = open(os.path.join(ROOT, "app.js"), encoding="utf-8").read()
+        self.assertIn("refs:           (r.refs && typeof r.refs === 'object') ? r.refs : null", app)   # the risk normaliser keeps them
+
+
 if __name__ == "__main__":
     unittest.main()

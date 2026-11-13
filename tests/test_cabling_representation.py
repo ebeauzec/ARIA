@@ -25,7 +25,7 @@ const fs = require('fs'), vm = require('vm');
 const src = fs.readFileSync(process.argv[2], 'utf8');
 const fn = n => { const i = src.indexOf('function ' + n + '('); if (i < 0) throw new Error('missing ' + n); const j = src.indexOf('\n}\n', i); return src.slice(i, j + 3); };
 const rules = (() => { const i = src.indexOf('const _CAB_AIQ_RULES = ['); const j = src.indexOf('];', i); return src.slice(i, j + 2); })();
-const code = [rules].concat(['_cabAiq', '_cabSwitches', '_cabPartner', '_cabReachOf', '_cabAnalyse', '_cabFleet', '_cabConsistency'].map(fn)).join('\n');
+const code = [rules].concat(['_cabAiq', '_cabSwitches', '_cabPartner', '_cabReachOf', '_cabClusterSize', '_cabAnalyse', '_cabFleet', '_cabConsistency'].map(fn)).join('\n');
 const ctx = { console, Set, Map, Object, Array, String, Number, parseInt, isNaN,
   _dfName: s => s.systemName, _unitOf: s => ({ key: (s.customerName || '') + '|' + (s.clusterName || s.systemName), name: s.clusterName || s.systemName }) };
 vm.createContext(ctx);
@@ -35,7 +35,7 @@ const api = ctx.__api;
 const out = {};
 if (input.op === 'fleet') {
   const rows = api._cabFleet(input.systems);
-  out.rows = rows.map(r => ({ name: r.name, issues: r.all.map(i => ({ name: i.name, sev: i.sev, cls: i.cls })), obs: r.an.obs.length, hit: r.an.shelves.filter(x => x.hit).map(x => x.id), hitAdapters: [...r.an.hitAdapters].sort() }));
+  out.rows = rows.map(r => ({ name: r.name, issues: r.all.map(i => ({ name: i.name, sev: i.sev, cls: i.cls, src: i.src })), obs: r.an.obs.length, hit: r.an.shelves.filter(x => x.hit).map(x => x.id), hitAdapters: [...r.an.hitAdapters].sort(), hitShelves: [...r.an.hitShelves].sort() }));
   out.problems = api._cabConsistency(input.systems, rows);
 } else if (input.op === 'guard') {
   const rows = api._cabFleet(input.systems);
@@ -129,7 +129,7 @@ class Representation(unittest.TestCase):
     def test_guard_finds_an_issue_without_an_active_iq_risk(self):
         rk = [risk("Incorrect SAS cabling", "x", rid=5)]
         r = run(op="guard", systems=[node("n1", BOTH, rk)], tamper=True)
-        self.assertTrue(any("no Active IQ risk behind it" in p for p in r["problems"]), r)
+        self.assertTrue(any("no Active IQ risk or documented-rule finding behind it" in p for p in r["problems"]), r)
 
     def test_guard_finds_a_dropped_active_iq_risk(self):
         rk = [risk("Incorrect SAS cabling", "x", rid=5)]
@@ -143,6 +143,23 @@ class Representation(unittest.TestCase):
         body = body[:body.index("\n}\n")]
         self.assertIn("issues: issuesAiq", body)
         self.assertNotRegex(body, r"return \{[^}]*issues,\s")   # never the raw derived list
+
+    def test_directly_read_system_is_flagged_by_documented_rule_findings(self):
+        # dark site: no Active IQ. The finding comes from direct_cabling.findings (NetApp's rules, judged across the HA pair) and carries the shelves it names
+        chain = lambda mod: {"channel": "0a", "state": "UP", "phy": [], "levels": [{"level": 1, "shelf": "1.0", "serial": "S1", "product": "DS224C", "slot": mod, "wwn": "w", "next": None}]}
+        def dn(name, partner, risks):
+            return {"systemName": name, "serialNumber": name, "customerName": "Direct", "clusterName": "DC1", "_direct": True, "haConfigured": True, "haPartner": {"hostName": partner},
+                    "risks": risks, "cabling": {"source": "ontap", "chains": [chain("A")], "shelfPorts": [], "ports": [], "shelves": []}}
+        rk = [{"id": "direct-cab-single-path", "description": "Shelf is reached through one path only", "riskDetail": "The shelf is reached through one module only ...", "severity": "high", "refs": {"shelves": ["1.0"]}}]
+        r = run(op="fleet", systems=[dn("d1", "d2", rk), dn("d2", "d1", rk)])
+        shown = [x for x in r["rows"] if x["issues"]]
+        self.assertEqual(len(shown), 1)   # once per cluster
+        self.assertEqual(shown[0]["issues"][0]["src"], "direct")
+        self.assertIn("1.0", shown[0]["hitShelves"])
+        self.assertEqual(r["problems"], [])
+        # the same data with no finding (a documented single-path HA pair, a partner not read ...) is never flagged
+        r = run(op="fleet", systems=[dn("d1", "d2", []), dn("d2", "d1", [])])
+        self.assertTrue(all(not x["issues"] for x in r["rows"]))
 
 
 if __name__ == "__main__":

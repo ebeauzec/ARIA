@@ -567,6 +567,12 @@ function deckBuild_cabling(systems, scopeTitle) {
   _dkSlideBase(spec, { type: 'findings', title: 'Systems with cabling issues', lead: 'The most serious issue Active IQ reports on each system, with its detail; the Cabling and Shelves document lists every one.',
     items: flagged.slice(0, 5).map(r => { const t = r.all[0]; return { label: t.sev === 'high' ? 'Check now' : t.sev === 'medium' ? 'Plan' : 'Review', tone: t.sev === 'high' ? 'bad' : t.sev === 'medium' ? 'warn' : 'mute', text: _dkClip(r.name + ': ' + t.name + (t.detail ? ' - ' + t.detail : ''), 128), systems: r.all.length, unit: 'issue' }; }),
     notes: 'Each row is the most serious issue Active IQ reports on that system; the number is how many cabling or connectivity issues it has in all. Confirm on the system and with Config Advisor before recabling.' });
+  // where each flagged issue is: the drawing of the system (the same drawing as the tab), for the first few flagged systems
+  flagged.slice(0, 4).forEach(r => {
+    const fg = _cabFigures(r.an)[0], im = fg && _cabSvgPng(fg.svg, 900); if (!im) return;
+    _dkSlideBase(spec, { type: 'diagram', title: _dkClip(r.name + ': where the issue is', 70), lead: _dkClip((fg.issue || r.all[0]).name.replace(/[.\s]+$/, '') + '. Red marks what Active IQ flags.', 140), image: { data: _cabPngB64(im.bytes), w: im.w, h: im.h },
+      notes: 'The drawing comes from the cabling data collected for the system. Only what Active IQ flags is marked in red.' });
+  });
   const d = [];
   const sas = flagged.filter(r => r.cls.indexOf('sas') >= 0), cl = flagged.filter(r => r.cls.indexOf('cluster') >= 0), ha = flagged.filter(r => r.cls.indexOf('ha') >= 0), mc = flagged.filter(r => r.cls.indexOf('mcc') >= 0);
   if (ha.length) d.push({ what: `Restore the HA interconnect link on ${ha[0].name}${ha.length > 1 ? ' and ' + (ha.length - 1) + ' more' : ''}`, who: 'Customer and NetApp support', when: 'Within 7 days', tone: 'bad' });
@@ -757,7 +763,7 @@ function deckLint(spec) {
   const bad = [], err = (i, m) => bad.push(`slide ${i + 1} (${spec.slides[i].type}): ${m}`);
   if (!spec.slides.length) bad.push('deck has no slides');
   const leak = /\b(harvest\w*|undefined|NaN|null|\[object|\$\{)\b|\$\{|\[object/i;
-  const strs = o => { const r = []; (function w(x, k) { if (x == null) return; if (typeof x === 'string') { if (k !== 'source' && k !== 'notes') r.push(x); } else if (typeof x === 'number') { if (!Number.isFinite(x)) r.push('NaN'); } else if (Array.isArray(x)) x.forEach(v => w(v, k)); else if (typeof x === 'object') Object.keys(x).forEach(kk => w(x[kk], kk)); })(o); return r; };
+  const strs = o => { const r = []; (function w(x, k) { if (x == null) return; if (typeof x === 'string') { if (k !== 'source' && k !== 'notes' && k !== 'data') r.push(x); } else if (typeof x === 'number') { if (!Number.isFinite(x)) r.push('NaN'); } else if (Array.isArray(x)) x.forEach(v => w(v, k)); else if (typeof x === 'object') Object.keys(x).forEach(kk => w(x[kk], kk)); })(o); return r; };
   spec.slides.forEach((s, i) => {
     if (!s.title || s.title.length > 80) err(i, `title missing or over 80 characters (${(s.title || '').length})`);
     if (!s.notes) err(i, 'no speaker notes');
@@ -768,6 +774,7 @@ function deckLint(spec) {
     if (s.tiles && (s.tiles.length < 2 || s.tiles.length > 5)) err(i, `${s.tiles.length} tiles (2 to 5 allowed)`);
     (s.tiles || []).forEach(t => { if (String(t.value).length > 8) err(i, `tile value too long: ${t.value}`); if (t.sub && t.sub.length > 60) err(i, `tile text too long: ${t.sub}`); });
     if (s.items && s.items.length > 6) err(i, 'more than 6 rows');
+    if (s.type === 'diagram' && !(s.image && s.image.data && s.image.w > 0 && s.image.h > 0)) err(i, 'diagram slide with no picture');
     if (s.type === 'scorecard') { if ((s.domains || []).length < 3 || s.domains.length > 6) err(i, 'a scorecard has 3 to 6 areas'); s.domains.forEach(d => { if (d.line.length > 90) err(i, 'an area line is over 90 characters'); }); }
     if (s.type === 'timeline') { if (!(s.cols || []).some(c => c.items.length)) err(i, 'timeline with no actions'); s.cols.forEach(c => { if (c.items.length > 4) err(i, 'more than 4 actions in a column'); c.items.forEach(x => { if (x.length > 78) err(i, 'an action is over 78 characters'); }); }); }
     if (s.type === 'grid') { if (!s.rows || !s.rows.length) err(i, 'grid with no rows'); if ((s.rows || []).length > 6) err(i, 'more than 6 rows'); (s.rows || []).forEach(r => { if (r.cells.length !== s.head.length) err(i, 'a row does not match the header'); r.cells.forEach(c => { if (String(c).length > 80) err(i, 'a cell is over 80 characters'); }); }); }
@@ -889,6 +896,10 @@ function _dkDraw(pptx, spec, s, n) {
       slide.addText(l, { x: px + 1.5, y, w: pw - 1.8, h: cell, fontFace: DK.font, fontSize: 16, color: 'FFFFFF', margin: 0, valign: 'middle' });
     });
     if (s.partial) _dkCallout(slide, 'Less than 30 days of history is recorded, so this compares a shorter span.', top + ch + 0.3);
+  } else if (s.type === 'diagram') {
+    const im = s.image, bw = Wd, bh = 7.5 - top - 0.95, k = Math.min(bw / im.w, bh / im.h), w = im.w * k, h = im.h * k;
+    _dkCard(slide, DK.M, top, Wd, h + 0.3);
+    slide.addImage({ data: 'data:image/png;base64,' + im.data, x: DK.M + (Wd - w) / 2, y: top + 0.15, w, h });
   } else if (s.type === 'findings') {
     const rh = _dkRow(s.items.length);
     s.items.forEach((it, i) => {

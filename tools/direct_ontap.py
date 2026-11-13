@@ -53,7 +53,7 @@ ENDPOINTS = [
     ("autosupport", "/api/support/autosupport", {"fields": "enabled,transport,is_minimal,from,to"}),
     ("ems", "/api/support/ems/events", {"fields": "node.name,index,message,log_message,time", "message.severity": "emergency|alert|error", "order_by": "time desc", "max_records": "100"}),
     ("interfaces", "/api/network/ip/interfaces", {"fields": "name,svm.name,state,ip.address,location,service_policy.name,enabled"}),
-    ("ports", "/api/network/ethernet/ports", {"fields": "name,node.name,state,type,speed,mtu,enabled,broadcast_domain.name,lag.member_ports"}),
+    ("ports", "/api/network/ethernet/ports", {"fields": "name,node.name,state,type,speed,mtu,enabled,broadcast_domain.name,ipspace.name,lag.member_ports"}),
     ("metrics", "/api/cluster/metrics", {"interval": "1h", "fields": "iops,throughput,latency,timestamp,status"}),
     ("raid_options", "/api/private/cli/storage/raid-options", {"fields": "name,value,node"}),
 ]
@@ -122,6 +122,12 @@ def collect(source, credential, connect_timeout=8, read_timeout=45, deadline=300
             payload["extra_missing"] = extra_missing
         except Exception:
             pass
+    try:   # cabling findings: NetApp's documented SAS cabling rules judged across each HA pair (the dark-site counterpart of Active IQ's cabling risks)
+        import direct_cabling as dcab
+        cab = ((payload.get("extra") or {}).get("cabling") or {}).get("byNode") or {}
+        payload["findings"] = payload["findings"] + dcab.findings(cab, payload.get("nodes") or [])
+    except Exception:
+        pass
     try:
         import direct_ontap_analysis as oa
         an, an_findings = oa.analyse({k: (None if k in errs else v) for k, v in raw.items()}, extra_raw)

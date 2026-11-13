@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.603 (2026-11-13)
+
+### Added
+- Cabling and Shelves now follows NetApp's documented cluster configurations: single-node clusters (no HA partner, no cluster network), switchless two-node clusters, and switched clusters are told apart and described in the tab and the Word document, and a missing second cluster switch is drawn only where one switch is reported. Pictures of the flagged drawings are in the Word document and the deck. Systems read directly (dark site) are now judged by the same documented rules: SAS paths across each HA pair, internal-storage platforms, single controllers, cluster network ports and MetroCluster links. Port roles are cross-checked against the platform's documented slot assignments.
+
 ## 5.6.602 (2026-11-13)
 
 ### Fixed
