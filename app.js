@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.632";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.633";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.633",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The customer advisory email now carries the direct read marks and footnote when it is compiled, so the text pasted into a mail client has them, and the printed As-Built section marks its tables and states the data basis.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.632",
     date: "2026-11-13",
@@ -41152,6 +41167,7 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
   [problemStatements, customerComms, changeTickets, solutionProposals, implementationPlans, salesProposals, customerSuccessPlan, qbrPack, mspReport, handoverBrief, riskRemediationBrief, securityBrief, sustainabilityReport] =
     [problemStatements, customerComms, changeTickets, solutionProposals, implementationPlans, salesProposals, customerSuccessPlan, qbrPack, mspReport, handoverBrief, riskRemediationBrief, securityBrief, sustainabilityReport].map(_fixText);
 
+  customerComms = _dfMarkText(customerComms, targetSystems);   // the email is pasted into a mail client from here: it carries the marks and footnote
   changeTickets = _dfMergeSystemBlocks(changeTickets, 'ticket');
   { const _n = (changeTickets.match(/^CHANGE TICKET #\d+ \u2014 /gm) || []).length;   // the merge above joins identical tickets: the summary counts what is left
     if (_n) changeTickets = changeTickets.replace(/\b\d+ change tickets? follow\b/, `${_n} change ticket${_n !== 1 ? 's' : ''} follow`); }
@@ -50037,6 +50053,20 @@ function printAsBuiltSection() {
     ta.parentNode.replaceChild(replacement, ta);
   });
 
+  // marks as in the other outputs: the tables of the printed section, one footnote
+  try {
+    const maps = _dfDirectMaps(state.systems || []), used = new Set();
+    if (maps.flag.size || maps.fills.size) {
+      tempDiv.querySelectorAll('table').forEach(tb => {
+        const trs = [...tb.querySelectorAll('tr')], grid = trs.map(tr => [...tr.children].map(c => c.textContent.trim()));
+        const before = grid.map(r => r.slice());
+        _dfMarkRows(grid, maps).forEach(m => used.add(m));
+        grid.forEach((r, i) => r.forEach((c, j) => { if (c !== before[i][j] && trs[i].children[j]) trs[i].children[j].textContent = c; }));
+      });
+      if (used.size) { const n = document.createElement('p'); n.style.cssText = 'font-size:0.78rem;color:#6b7280;'; n.textContent = ['†', '‡'].filter(m => used.has(m)).map(m => _DF_DIRECT_NOTE[m]).join(' '); tempDiv.appendChild(n); }
+      if (_dfSourceMixed(state.systems || [])) { const b = document.createElement('p'); b.style.cssText = 'font-size:0.82rem;color:#374151;'; b.textContent = 'Data basis: ' + _dfBasisText(state.systems || [], new Date().toISOString().slice(0, 10)) + '.'; tempDiv.insertBefore(b, tempDiv.firstChild); }
+    }
+  } catch (e) { /* a mark never stops a print */ }
   const printHtml = tempDiv.innerHTML;
   const printWindow = window.open("", "_blank");
 

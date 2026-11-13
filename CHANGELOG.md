@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.633 (2026-11-13)
+
+### Added
+- The customer advisory email now carries the direct read marks and footnote when it is compiled, so the text pasted into a mail client has them, and the printed As-Built section marks its tables and states the data basis.
+
 ## 5.6.632 (2026-11-13)
 
 ### Added

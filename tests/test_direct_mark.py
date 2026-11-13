@@ -173,6 +173,21 @@ class MarkTests(unittest.TestCase):
         self.assertEqual(filled, "Active IQ; read directly where Active IQ had no value: release, ransomware protection")
         self.assertEqual(plain, "Active IQ")
 
+    def test_marking_a_text_twice_changes_nothing_more(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        src = open(os.path.join(ROOT, "app.js"), encoding="utf-8").read()
+        m = re.search(r"const _DF_DIRECT_COLS = .*?\nconst _DF_DIRECT_NOTE = [^\n]*\n", src, re.S).group(0)
+        f = re.search(r"function _dfMarkText\(text, systems\) \{.*?\n\}\r?\n", src, re.S).group(0)
+        code = m + text_helpers(src) + f + "\nconst a = _dfMarkText(process.argv[1], JSON.parse(process.argv[2])); console.log(JSON.stringify([a, _dfMarkText(a, JSON.parse(process.argv[2]))]));"
+        text = "| System | Release |\n| --- | --- |\n| aiqcl | 9.16.1P11 |\n| dirsys | 9.15.1 |\n"
+        r = subprocess.run([node, "-e", code, text, json.dumps(self.SYS)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        first, second = json.loads(r.stdout)
+        self.assertIn("†", first)
+        self.assertEqual(first, second)    # the email is marked when compiled and again when downloaded
+
     def test_deck_diagram_slides_and_the_cover_legend(self):
         spec = {"slides": [{"type": "diagram", "title": "dirsys: where the issue is", "lead": "One path. Red marks what Active IQ flags.", "source": "Source: x"},
                            {"type": "diagram", "title": "aiqcl: where the issue is", "lead": "One path. Red marks what Active IQ flags.", "source": "Source: y"},
