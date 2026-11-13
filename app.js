@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.613";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.614";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.614",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Documents that mix Active IQ and directly read systems now mark what was read directly inside the tables: a dagger on a system Active IQ does not list, a double dagger on a release or firmware value the direct read supplied, with one footnote.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.613",
     date: "2026-11-13",
@@ -38903,11 +38918,42 @@ function _dfControlMd(kind, scopeTitle, systems, over) {
   return ['## Document control', '', '| Item | Detail |', '|---|---|', `| Customer | ${/^all (systems|customers)$/i.test(cust) || /^total portfolio$/i.test(cust) ? 'All customers in scope' : cust} |`, `| Report date | ${today} |`,
     `| Prepared by | NetApp Technical Account Manager${tam ? ' (' + tam + ')' : ''} |`, `| Scope | ${_dfScopeCountText(systems)} |`, `| Data basis | ${_dfBasisText(systems, today)} |`, ''].join('\n');
 }
+// Marks, inside the tables of a document, what was read directly from the system itself: a dagger on a system Active IQ does not list, a double dagger on a value the direct read supplied
+// where Active IQ had none (the release and the service processor firmware, where the table shows the value itself). Only in a scope that mixes both sources: a scope that is all direct says so in its Data basis.
+function _dfMarkDirect(text, systems) {
+  const sy = (systems || []).filter(Boolean), nd = sy.filter(x => x._direct).length;
+  if (typeof text !== 'string' || !sy.length || nd === sy.length) return text;
+  const flag = new Map(), vals = new Map(), put = (k, m) => { k = String(k || '').trim().toLowerCase(); if (k && !flag.has(k)) flag.set(k, m); };
+  sy.forEach(x => {
+    if (x._direct) { put(x.systemName, '†'); put(x.clusterName, '†'); return; }
+    const f = x._directFilled; if (!f) return;
+    const v = []; if (f.osVersion && x.osVersion) v.push(String(x.osVersion)); if (f.systemFirmware && x.systemFirmware && x.systemFirmware.currentVersion) v.push(String(x.systemFirmware.currentVersion));
+    [x.systemName, x.clusterName].forEach(n => { const k = String(n || '').trim().toLowerCase(); if (k && v.length) vals.set(k, (vals.get(k) || []).concat(v)); });
+  });
+  if (!flag.size && !vals.size) return text;
+  const used = new Set(), strip = c => c.trim().toLowerCase().replace(/\s*\(\d+ nodes?\)$/, '');
+  const lines = text.split('\n'), out = lines.map((l, i) => {
+    const rule = x => /^\|[\s:|-]+\|\s*$/.test(x || '');
+    if (!/^\|.*\|\s*$/.test(l) || rule(l) || rule(lines[i + 1])) { /* not a table row, the rule row or the header row */ }
+    else {
+      const cells = l.slice(1, -1).split('|'); let name = '';
+      cells.forEach(c => { const k = strip(c); if (!name && (flag.has(k) || vals.has(k))) name = k; });
+      if (!name) return l;
+      const mark = flag.get(name) || '', vs = vals.get(name) || [];
+      const res = cells.map(c => { const t = c.trim(); if (mark && strip(c) === name && !/[†‡]$/.test(t)) { used.add(mark); return c.replace(t, t + ' ' + mark); } if (vs.includes(t)) { used.add('‡'); return c.replace(t, t + ' ‡'); } return c; });
+      return '|' + res.join('|') + '|';
+    }
+    return l;
+  });
+  if (!used.size) return text;
+  const note = [used.has('†') ? '† read directly from the system itself; Active IQ does not list it.' : '', used.has('‡') ? '‡ read directly from the system itself where Active IQ had no value.' : ''].filter(Boolean).join(' ');
+  return out.join('\n').replace(/\s*$/, '') + '\n\n' + note + '\n';
+}
 function _dfInsertControlMd(text, kind, scopeTitle, systems) {
   if (typeof text !== 'string' || /\n## Document control/.test(text)) return text;
   const block = _dfControlMd(kind, scopeTitle, systems); if (!block) return text;
   const i = text.search(/\n## /);
-  return i < 0 ? text + '\n\n' + block : text.slice(0, i + 1) + block + '\n' + text.slice(i + 1);
+  return _dfMarkDirect(i < 0 ? text + '\n\n' + block : text.slice(0, i + 1) + block + '\n' + text.slice(i + 1), systems);
 }
 // The "About this document" paragraph on the first page of every download: what the document is for, who it is written for, what it contains and how to use it.
 // Keyed by the document's title (the start of the file name). Each entry: [audience, purpose ("to ..."), contents, use ("as ..." / "to ...")].

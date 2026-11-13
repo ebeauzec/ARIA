@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.614 (2026-11-13)
+
+### Added
+- Documents that mix Active IQ and directly read systems now mark what was read directly inside the tables: a dagger on a system Active IQ does not list, a double dagger on a release or firmware value the direct read supplied, with one footnote.
+
 ## 5.6.613 (2026-11-13)
 
 ### Added
