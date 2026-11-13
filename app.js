@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.626";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.627";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.627",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Every page of the Word documents now says in its footer when the scope includes values read directly from the systems.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.626",
     date: "2026-11-13",
@@ -49230,7 +49245,8 @@ function _buildDocx(title, text, opts) {
   const fld = ins => `<w:fldSimple w:instr=" ${ins} "><w:r><w:rPr><w:sz w:val="16"/><w:color w:val="${_DX.GREY}"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>`;
   const hf = (tag, bdr, inner) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:${tag} ${ns}><w:p><w:pPr><w:pStyle w:val="HeaderFooter"/>${bdr}${tabs}</w:pPr>${inner}</w:p></w:${tag}>`;
   const topB = `<w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="${_DX.RULE}"/></w:pBdr>`, botB = `<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="4" w:color="${_DX.RULE}"/></w:pBdr>`;
-  const foot = rr('Confidential \u2014 prepared for ' + (doc.customer || 'the customer')) + '<w:r><w:tab/></w:r>' + rr('Page ') + fld('PAGE') + rr(' of ') + fld('NUMPAGES');
+  const _dirNote = (() => { try { const sy = ((typeof state !== 'undefined' && state.systems) || []).filter(Boolean); return sy.some(q => q._direct || (q._directFilled && Object.keys(q._directFilled).length)) ? '   \u00b7   Includes values read directly from the systems' : ''; } catch (e) { return ''; } })();   // every page says so when the scope holds directly read values
+  const foot = rr('Confidential \u2014 prepared for ' + (doc.customer || 'the customer') + _dirNote) + '<w:r><w:tab/></w:r>' + rr('Page ') + fld('PAGE') + rr(' of ') + fld('NUMPAGES');
   const numbering = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering ${ns}><w:abstractNum w:abstractNumId="90"><w:multiLevelType w:val="hybridMultilevel"/>${[0, 1, 2].map(n => `<w:lvl w:ilvl="${n}"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="${['\u2022', '\u2013', '\u2013'][n]}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${400 + n * 300}" w:hanging="240"/></w:pPr><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:hint="default"/><w:color w:val="${_DX.ACC}"/></w:rPr></w:lvl>`).join('')}</w:abstractNum><w:num w:numId="90"><w:abstractNumId w:val="90"/></w:num></w:numbering>`;
   const CT = 'application/vnd.openxmlformats-officedocument.wordprocessingml.', RT = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
   const xml = s => enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + s);

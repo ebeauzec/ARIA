@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.627 (2026-11-13)
+
+### Added
+- Every page of the Word documents now says in its footer when the scope includes values read directly from the systems.
+
 ## 5.6.626 (2026-11-13)
 
 ### Added
