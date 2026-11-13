@@ -563,10 +563,9 @@ function deckBuild_cabling(systems, scopeTitle) {
     verdictTone: hiN ? 'bad' : (flagged.length ? 'warn' : 'good'), tiles,
     notes: 'Open with the single-path shelves and disconnected cables: one more failure there takes a shelf offline. Cabling data is what the systems report, so a system with none is not shown.' });
   if (flagged.length) {
-    _dkSlideBase(spec, { type: 'grid', title: 'Systems with cabling issues', lead: 'The first issue on each system; the Cabling and Shelves document lists every one.',
-      head: ['System', 'First issue', 'Issues'], widths: [3.9, 4.4, 0.9],
-      rows: flagged.slice(0, 6).map(r => ({ cells: [r.name.length > 28 ? r.name.slice(0, 27) + '…' : r.name, _dkClip((r.hi[0] || r.me[0]).text, 60), String(r.hi.length + r.me.length)], chip: r.hi.length ? { text: 'Check now', tone: 'bad' } : { text: 'Plan', tone: 'warn' } })),
-      more: Math.max(0, flagged.length - 6), notes: 'Each line is the most serious issue found on that system. Confirm on the system and with Config Advisor before recabling.' });
+    _dkSlideBase(spec, { type: 'findings', title: 'Systems with cabling issues', lead: 'The most serious issue on each system, in full; the Cabling and Shelves document lists every one.',
+      items: flagged.slice(0, 5).map(r => { const n = r.hi.length + r.me.length; return { label: r.hi.length ? 'Check now' : 'Plan', tone: r.hi.length ? 'bad' : 'warn', text: _dkClip(r.name + ': ' + (r.hi[0] || r.me[0]).text.replace(/\s+/g, ' ').replace(/(\.) [A-Z][^.]*\.$/, '$1'), 128), systems: n, unit: 'issue' }; }),
+      notes: 'Each row is the most serious issue found on that system; the number is how many issues the system has in all. Confirm on the system and with Config Advisor before recabling.' });
   }
   const mcc = rows.filter(r => r.an.mcc && r.an.mcc.links.length);
   if (mcc.length) {
@@ -904,8 +903,8 @@ function _dkDraw(pptx, spec, s, n) {
       _dkCard(slide, DK.M, y, Wd, h);
       slide.addShape('rect', { x: DK.M, y: y + 0.1, w: 0.07, h: h - 0.2, fill: { color: _dkCol(it.tone) }, line: { color: _dkCol(it.tone), width: 0 } });
       _dkChip(slide, it.label || (it.sev === 'critical' ? 'Critical' : 'High'), it.tone, DK.M + 0.3, y + (h - 0.3) / 2, 1.2);
-      slide.addText(_dkTxt(it.text), { x: DK.M + 1.75, y, w: Wd - 3.85, h, fontFace: DK.font, fontSize: 16, color: c.text, valign: 'middle', margin: 0 });
-      slide.addText([{ text: String(it.systems), options: { fontSize: 24, bold: true, color: c.ink } }, { text: it.systems === 1 ? '  system' : '  systems', options: { fontSize: 12, color: c.mute } }], { x: DK.W - DK.M - 2.0, y, w: 1.8, h, fontFace: DK.font, align: 'right', valign: 'middle', margin: 0 });
+      slide.addText(_dkTxt(it.text), { x: DK.M + 1.75, y, w: Wd - 3.85, h, fontFace: DK.font, fontSize: String(it.text).length > 110 ? 14 : 16, color: c.text, valign: 'middle', margin: 0, fit: 'shrink' });
+      slide.addText([{ text: String(it.systems), options: { fontSize: 24, bold: true, color: c.ink } }, { text: (it.unit || 'system') + (it.systems === 1 ? '' : 's') ? '  ' + ((it.unit || 'system') + (it.systems === 1 ? '' : 's')) : '', options: { fontSize: 12, color: c.mute } }], { x: DK.W - DK.M - 2.0, y, w: 1.8, h, fontFace: DK.font, align: 'right', valign: 'middle', margin: 0 });
     });
   } else if (s.type === 'chart') {
     const cw = 7.6;

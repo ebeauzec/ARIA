@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.600 (2026-11-13)
+
+### Fixed
+- Cabling deck: the issues slide now states each issue in a full sentence with the system it is on and the number of issues, instead of a clipped phrase.
+
 ## 5.6.599 (2026-11-13)
 
 ### Fixed
