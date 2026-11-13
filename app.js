@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.614";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.615";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.615",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Documents that mix Active IQ and directly read systems now also mark, in the table cell that shows it, each value the direct read supplied: ransomware protection, SnapMirror, last reboot, service processor, shelves, cabling, switches, AutoSupport, automatic update, hardware dates and DR partner.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.614",
     date: "2026-11-13",
@@ -38918,32 +38933,44 @@ function _dfControlMd(kind, scopeTitle, systems, over) {
   return ['## Document control', '', '| Item | Detail |', '|---|---|', `| Customer | ${/^all (systems|customers)$/i.test(cust) || /^total portfolio$/i.test(cust) ? 'All customers in scope' : cust} |`, `| Report date | ${today} |`,
     `| Prepared by | NetApp Technical Account Manager${tam ? ' (' + tam + ')' : ''} |`, `| Scope | ${_dfScopeCountText(systems)} |`, `| Data basis | ${_dfBasisText(systems, today)} |`, ''].join('\n');
 }
-// Marks, inside the tables of a document, what was read directly from the system itself: a dagger on a system Active IQ does not list, a double dagger on a value the direct read supplied
-// where Active IQ had none (the release and the service processor firmware, where the table shows the value itself). Only in a scope that mixes both sources: a scope that is all direct says so in its Data basis.
+// Marks, inside the tables of a document, what was read directly from the system itself: a dagger on a system Active IQ does not list, a double dagger on each value the direct read
+// supplied where Active IQ had none (the cell under the column that shows it, found from the table header: release, ransomware protection, SnapMirror, last reboot, service processor,
+// shelves, cabling, switches, AutoSupport, automatic update, hardware dates, DR partner). Only in a scope that mixes both sources: a scope that is all direct says so in its Data basis.
+const _DF_DIRECT_COLS = [
+  ['osVersion', /release|version|ontap/i], ['isARPEnabled', /ransomware|\bARP\b/i], ['snapMirrorCount', /snapmirror|replicat/i], ['lastRebootTime', /reboot|uptime/i],
+  ['serviceProcessorIP', /(service processor|\bSP\b|BMC).*(address|\bIP\b)/i], ['systemFirmware', /service processor|\bSP\b|BMC|firmware/i], ['autoUpdateEnabled', /auto.*update/i],
+  ['shelves', /shel(f|ves)/i], ['shelvesSummary', /shel(f|ves)/i], ['cabling', /cabl/i], ['switches', /switch/i], ['bridges', /bridge/i], ['drPartner', /dr partner|metrocluster/i],
+  ['mcDrClusterName', /metrocluster/i], ['latestAsupDate', /autosupport|asup/i], ['asupStatus', /autosupport|asup/i], ['asupTransport', /autosupport|asup/i],
+  ['hwEndOfAvailability', /end of (availability|sale)|\bEOA\b/i], ['hwEndOfSupport', /end of support|\bEOS\b/i], ['recommendedDriveFirmwares', /drive/i]];
 function _dfMarkDirect(text, systems) {
   const sy = (systems || []).filter(Boolean), nd = sy.filter(x => x._direct).length;
   if (typeof text !== 'string' || !sy.length || nd === sy.length) return text;
-  const flag = new Map(), vals = new Map(), put = (k, m) => { k = String(k || '').trim().toLowerCase(); if (k && !flag.has(k)) flag.set(k, m); };
+  const flag = new Map(), fills = new Map(), put = (k, m) => { k = String(k || '').trim().toLowerCase(); if (k && !flag.has(k)) flag.set(k, m); };
   sy.forEach(x => {
     if (x._direct) { put(x.systemName, '†'); put(x.clusterName, '†'); return; }
-    const f = x._directFilled; if (!f) return;
+    const f = x._directFilled, keys = f ? Object.keys(f).filter(k => _DF_DIRECT_COLS.some(c => c[0] === k)) : [];
+    if (!keys.length) return;
     const v = []; if (f.osVersion && x.osVersion) v.push(String(x.osVersion)); if (f.systemFirmware && x.systemFirmware && x.systemFirmware.currentVersion) v.push(String(x.systemFirmware.currentVersion));
-    [x.systemName, x.clusterName].forEach(n => { const k = String(n || '').trim().toLowerCase(); if (k && v.length) vals.set(k, (vals.get(k) || []).concat(v)); });
+    [x.systemName, x.clusterName].forEach(n => { const k = String(n || '').trim().toLowerCase(); if (!k) return; const o = fills.get(k) || { keys: new Set(), vals: [] }; keys.forEach(q => o.keys.add(q)); o.vals = o.vals.concat(v); fills.set(k, o); });
   });
-  if (!flag.size && !vals.size) return text;
-  const used = new Set(), strip = c => c.trim().toLowerCase().replace(/\s*\(\d+ nodes?\)$/, '');
-  const lines = text.split('\n'), out = lines.map((l, i) => {
-    const rule = x => /^\|[\s:|-]+\|\s*$/.test(x || '');
-    if (!/^\|.*\|\s*$/.test(l) || rule(l) || rule(lines[i + 1])) { /* not a table row, the rule row or the header row */ }
-    else {
-      const cells = l.slice(1, -1).split('|'); let name = '';
-      cells.forEach(c => { const k = strip(c); if (!name && (flag.has(k) || vals.has(k))) name = k; });
-      if (!name) return l;
-      const mark = flag.get(name) || '', vs = vals.get(name) || [];
-      const res = cells.map(c => { const t = c.trim(); if (mark && strip(c) === name && !/[†‡]$/.test(t)) { used.add(mark); return c.replace(t, t + ' ' + mark); } if (vs.includes(t)) { used.add('‡'); return c.replace(t, t + ' ‡'); } return c; });
-      return '|' + res.join('|') + '|';
-    }
-    return l;
+  if (!flag.size && !fills.size) return text;
+  const used = new Set(), strip = c => c.trim().toLowerCase().replace(/\s*\(\d+ nodes?\)$/, ''), rule = x => /^\|[\s:|-]+\|\s*$/.test(x || '');
+  const lines = text.split('\n'); let hdr = null;
+  const out = lines.map((l, i) => {
+    if (!/^\|.*\|\s*$/.test(l)) { hdr = null; return l; }
+    if (rule(l)) return l;
+    const cells = l.slice(1, -1).split('|');
+    if (rule(lines[i + 1])) { hdr = cells.map(c => c.trim()); return l; }          // the header row
+    let name = ''; cells.forEach(c => { const k = strip(c); if (!name && (flag.has(k) || fills.has(k))) name = k; });
+    if (!name) return l;
+    const mark = flag.get(name) || '', fill = fills.get(name), colKeys = (j) => fill && hdr && hdr[j] ? [...fill.keys].filter(k => (_DF_DIRECT_COLS.find(c => c[0] === k) || [])[1].test(hdr[j])) : [];
+    const res = cells.map((c, j) => {
+      const t = c.trim(); if (!t || /[†‡]$/.test(t)) return c;
+      if (mark && strip(c) === name) { used.add(mark); return c.replace(t, t + ' ' + mark); }
+      if (fill && (fill.vals.includes(t) || (t !== '-' && t !== '—' && colKeys(j).length))) { used.add('‡'); return c.replace(t, t + ' ‡'); }
+      return c;
+    });
+    return '|' + res.join('|') + '|';
   });
   if (!used.size) return text;
   const note = [used.has('†') ? '† read directly from the system itself; Active IQ does not list it.' : '', used.has('‡') ? '‡ read directly from the system itself where Active IQ had no value.' : ''].filter(Boolean).join(' ');

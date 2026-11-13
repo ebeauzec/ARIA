@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.615 (2026-11-13)
+
+### Added
+- Documents that mix Active IQ and directly read systems now also mark, in the table cell that shows it, each value the direct read supplied: ransomware protection, SnapMirror, last reboot, service processor, shelves, cabling, switches, AutoSupport, automatic update, hardware dates and DR partner.
+
 ## 5.6.614 (2026-11-13)
 
 ### Added

@@ -16,7 +16,7 @@ class MarkTests(unittest.TestCase):
         if not node:
             self.skipTest("node not installed")
         src = open(os.path.join(ROOT, "app.js"), encoding="utf-8").read()
-        m = re.search(r"function _dfMarkDirect\(text, systems\) \{.*?\n\}\n", src, re.S)
+        m = re.search(r"const _DF_DIRECT_COLS = .*?\nfunction _dfMarkDirect\(text, systems\) \{.*?\n\}\r?\n", src, re.S)
         self.assertTrue(m)
         code = m.group(0) + "\nconsole.log(JSON.stringify(_dfMarkDirect(JSON.parse(process.argv[1]), JSON.parse(process.argv[2]))));"
         r = subprocess.run([node, "-e", code, json.dumps(text), json.dumps(systems)], capture_output=True, text=True, encoding="utf-8", timeout=60)
@@ -34,6 +34,14 @@ class MarkTests(unittest.TestCase):
         self.assertIn("| other | 9.16.1P11 |", out)
         self.assertIn("read directly from the system itself; Active IQ does not list it.", out)
         self.assertNotIn("| System \u2020", out)                  # the header is never marked
+
+    def test_marks_the_cell_under_the_column_that_shows_a_filled_value(self):
+        t = "## A\n\n| System | Ransomware protection | Shelves | Last reboot | Owner |\n|---|---|---|---|---|\n| aiqcl | Enabled | 4 | 2026-11-01 | Ops |\n| other | Enabled | 2 | - | Ops |\n"
+        sy = [{"systemName": "aiqcl-01", "clusterName": "aiqcl", "_directFilled": {"isARPEnabled": "t", "shelves": "t", "lastRebootTime": "t"}}, {"systemName": "x", "clusterName": "other"},
+              {"systemName": "d", "clusterName": "d", "_direct": True}]
+        out = self.run_js(t, sy)
+        self.assertIn("| aiqcl | Enabled ‡ | 4 ‡ | 2026-11-01 ‡ | Ops |", out)
+        self.assertIn("| other | Enabled | 2 | - | Ops |", out)
 
     def test_no_mark_without_a_mix(self):
         self.assertEqual(self.run_js(self.TABLE, [{"systemName": "dirsys", "clusterName": "dirsys", "_direct": True}]), self.TABLE)
