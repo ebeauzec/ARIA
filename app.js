@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.621";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.622";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.622",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The Markdown and plain-text downloads now mark directly read values in their tables the same way as the Word documents, with one footnote at the end.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.621",
     date: "2026-11-13",
@@ -39076,6 +39091,26 @@ function _dfMarkDoc(doc, systems) {
     if (used.size) doc.blocks.push({ t: 'p', text: ['†', '‡'].filter(m => used.has(m)).map(m => _DF_DIRECT_NOTE[m]).join(' '), ind: 0, gap: true });
   } catch (e) { /* a mark never stops a document */ }
 }
+// Markdown and plain-text downloads: the pipe tables are marked the same way as the Word tables (_dfMarkRows), and one footnote is added at the end.
+function _dfMarkText(text, systems) {
+  if (typeof text !== 'string') return text;
+  try {
+    const maps = _dfDirectMaps(systems), used = new Set();
+    if (!maps.flag.size && !maps.fills.size) return text;
+    const lines = text.split('\n'), isRow = l => /^\s*\|.*\|\s*$/.test(l), isRule = l => /^\s*\|?[\s:|-]*-{3,}[\s:|-]*\|?\s*$/.test(l), cut = l => l.trim().slice(1, -1).split(/(?<!\\)\|/);
+    for (let i = 0; i < lines.length; i++) {
+      if (!isRow(lines[i]) || isRule(lines[i])) continue;
+      let j = i; const idx = [];
+      while (j < lines.length && (isRow(lines[j]) || isRule(lines[j]))) { if (!isRule(lines[j])) idx.push(j); j++; }
+      const cells = idx.map(k => cut(lines[k]).map(c => c.trim()));
+      _dfMarkRows(cells, maps).forEach(m => used.add(m));
+      idx.forEach((k, n) => { const cr = /\r$/.test(lines[k]); lines[k] = '| ' + cells[n].join(' | ') + ' |' + (cr ? '\r' : ''); });
+      i = j;
+    }
+    if (!used.size) return text;
+    return lines.join('\n').replace(/\s*$/, '') + '\n\n' + ['†', '‡'].filter(m => used.has(m)).map(m => _DF_DIRECT_NOTE[m]).join(' ') + '\n';
+  } catch (e) { return text; }
+}
 function _dfInsertControlMd(text, kind, scopeTitle, systems) {
   if (typeof text !== 'string' || /\n## Document control/.test(text)) return text;
   const block = _dfControlMd(kind, scopeTitle, systems); if (!block) return text;
@@ -49550,6 +49585,7 @@ function triggerFileDownload(filename, text, opts) {
   text = _dfWithAbout(_dfWithReadingGuide(text), m[1]);
   const base = m[1], isMd = /^#\s/.test(String(text).trimStart()), fmt = (opts && opts.format) || window.__dlFmtOverride || _getDownloadFormat();
   if (fmt === 'docx') { try { return _dlBlob(base + '.docx', _buildDocx(base, text, { customer: _scope })); } catch (e) { console.warn('[docx] build failed, falling back to text:', e); } }
+  if (fmt !== 'docx') text = _dfMarkText(text, (typeof state !== 'undefined' && state.systems) || []);
   if (fmt === 'md') return _dlBlob(base + '.md', new Blob([isMd ? text : '```text\n' + text + '\n```\n'], { type: 'text/markdown;charset=utf-8' }));
   return _dlBlob(base + '.txt', new Blob([isMd ? _mdToPlain(text) : text], { type: 'text/plain;charset=utf-8' }));
 }

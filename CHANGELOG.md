@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.622 (2026-11-13)
+
+### Added
+- The Markdown and plain-text downloads now mark directly read values in their tables the same way as the Word documents, with one footnote at the end.
+
 ## 5.6.621 (2026-11-13)
 
 ### Added

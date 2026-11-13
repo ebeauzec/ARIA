@@ -152,6 +152,23 @@ class MarkTests(unittest.TestCase):
         self.assertEqual([x.replace(" ", " ") for x in s["cols"][0]["items"]], ["Upgrade dirsys †", "Plan capacity"])
         self.assertIn("read directly", s["source"])
 
+    def test_markdown_and_plain_text_downloads(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        src = open(os.path.join(ROOT, "app.js"), encoding="utf-8").read()
+        m = re.search(r"const _DF_DIRECT_COLS = .*?\nconst _DF_DIRECT_NOTE = [^\n]*\n", src, re.S).group(0)
+        f = re.search(r"function _dfMarkText\(text, systems\) \{.*?\n\}\r?\n", src, re.S).group(0)
+        code = m + f + "\nconsole.log(JSON.stringify(_dfMarkText(process.argv[1], JSON.parse(process.argv[2]))));"
+        text = "# T\n\n| System | Release |\n| --- | --- |\n| aiqcl | 9.16.1P11 |\n| dirsys | 9.15.1 |\n\nafter\n"
+        r = subprocess.run([node, "-e", code, text, json.dumps(self.SYS)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = json.loads(r.stdout)
+        self.assertIn("| aiqcl | 9.16.1P11 ‡ |", out)
+        self.assertIn("| dirsys † | 9.15.1 |", out)
+        self.assertIn("read directly from the system itself; Active IQ does not list it.", out)
+        self.assertIn("after", out)
+
 
 if __name__ == "__main__":
     unittest.main()
