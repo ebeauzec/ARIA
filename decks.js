@@ -460,7 +460,7 @@ function deckBuild_security(systems, scopeTitle) {
   const d = [];
   if (kevN) d.push({ what: `Upgrade the ${_dkN(kev.systems, 'system')} exposed to known exploited vulnerabilities`, who: 'Customer storage team', when: 'Within 14 days', tone: 'bad' });
   if (arp.disabled) d.push({ what: `Turn on ransomware protection on ${_dkN(arp.disabled, 'ONTAP cluster')} where it is off`, who: 'Customer storage team', when: 'Within 30 days' });
-  if (cleared) d.push({ what: `Agree the change window for the upgrades that clear ${cleared} critical and high advisories`, who: 'Customer operations', when: 'Within 30 days' });
+  if (cleared) d.push({ what: `Agree the change window for the upgrades that clear ${cleared} critical and high security findings`, who: 'Customer operations', when: 'Within 30 days' });
   if (gaps.length) d.push({ what: (c => c.length <= 60 ? `Close the hardening gaps, starting with ${c.charAt(0).toLowerCase() + c.slice(1)}` : 'Close the hardening gaps, largest first')(_dkTxt(gaps.sort((a, b) => b.gap.length - a.gap.length)[0].control)), who: 'Customer security and storage', when: 'Within 60 days' });
   if (lapsedN) d.push({ what: `Renew support on ${_dkN(lapsedN, 'system')} with a lapsed contract: fixes and advisories need an entitlement`, who: 'Customer and NetApp', when: 'Next call' });
   if (d.length) _dkSlideBase(spec, { type: 'decisions', title: 'What we need from you', lead: 'Decisions and actions for the coming month.', items: d.slice(0, 5), callout: 'Agree an owner and a date for each line before the call ends.',
@@ -680,7 +680,7 @@ function _dkMgmtModel(systems, scopeTitle) {
 
   // value
   if (cap && cap.savedTB > 0) m.value.push({ label: 'Capacity saved by data reduction', value: _fmtCap(cap.savedTB, 1), sub: 'reported by Active IQ', tone: 'good' });
-  if (up) m.value.push({ label: 'Unplanned downtime', value: up.systemsWithEvents ? up.totalOutageMinutes + ' min' : 'None', sub: up.systemsWithEvents ? `${pn(up.systemsWithEvents, 'system')} affected` : 'None listed by Active IQ (not proof of none)', tone: up.systemsWithEvents ? 'warn' : 'mute' });
+  if (up) m.value.push({ label: 'Unplanned downtime', value: up.systemsWithEvents ? up.totalOutageMinutes + ' min' : 'None', sub: up.systemsWithEvents ? `${pn(up.systemsWithEvents, 'system')} affected` : 'none listed by Active IQ; not proof none occurred', tone: up.systemsWithEvents ? 'warn' : 'mute' });
   if (cap && cap.totalAvailTB > 0) m.value.push({ label: 'Capacity in use', value: cap.utilPct + '%', sub: `${_fmtCap(cap.totalPhysTB, 1)} of ${_fmtCap(cap.totalAvailTB, 1)}`, tone: cap.utilPct >= 85 ? 'bad' : (cap.utilPct >= 70 ? 'warn' : 'good') });
   return m;
 }

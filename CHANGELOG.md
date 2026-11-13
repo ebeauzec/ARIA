@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.611 (2026-11-13)
+
+### Fixed
+- Content checks on the Management Summary and the monthly decks: the capacity area now agrees with the capacity deck, the downtime line is worded once, and security-deck wording separates findings from advisories.
+
 ## 5.6.610 (2026-11-13)
 
 ### Fixed
