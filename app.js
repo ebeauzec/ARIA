@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.615";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.616";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.616",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Plain-text documents and the monthly decks now mark what was read directly in their tables, the same way the other documents do: a dagger on a system Active IQ does not list and a double dagger on a value the direct read supplied, with a note in the document or on the slide source line.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.615",
     date: "2026-11-13",
@@ -38942,45 +38957,55 @@ const _DF_DIRECT_COLS = [
   ['shelves', /shel(f|ves)/i], ['shelvesSummary', /shel(f|ves)/i], ['cabling', /cabl/i], ['switches', /switch/i], ['bridges', /bridge/i], ['drPartner', /dr partner|metrocluster/i],
   ['mcDrClusterName', /metrocluster/i], ['latestAsupDate', /autosupport|asup/i], ['asupStatus', /autosupport|asup/i], ['asupTransport', /autosupport|asup/i],
   ['hwEndOfAvailability', /end of (availability|sale)|\bEOA\b/i], ['hwEndOfSupport', /end of support|\bEOS\b/i], ['recommendedDriveFirmwares', /drive/i]];
-function _dfMarkDirect(text, systems) {
-  const sy = (systems || []).filter(Boolean), nd = sy.filter(x => x._direct).length;
-  if (typeof text !== 'string' || !sy.length || nd === sy.length) return text;
-  const flag = new Map(), fills = new Map(), put = (k, m) => { k = String(k || '').trim().toLowerCase(); if (k && !flag.has(k)) flag.set(k, m); };
-  sy.forEach(x => {
-    if (x._direct) { put(x.systemName, '†'); put(x.clusterName, '†'); return; }
+// What to mark for a set of systems: `flag` (system or cluster name -> dagger, read directly and not listed by Active IQ), `fills` (name -> the filled fields and the filled values), `plain` (names of systems
+// Active IQ lists). Used by the Word documents and the decks, so both mark the same cells.
+function _dfDirectMaps(systems) {
+  const flag = new Map(), fills = new Map(), plain = new Set(), key = n => String(n || '').trim().toLowerCase();
+  (systems || []).filter(Boolean).forEach(x => {
+    const names = [key(x.systemName), key(x.clusterName)].filter(Boolean);
+    if (x._direct) { names.forEach(k => { if (!flag.has(k)) flag.set(k, '†'); }); return; }
+    names.forEach(k => plain.add(k));
     const f = x._directFilled, keys = f ? Object.keys(f).filter(k => _DF_DIRECT_COLS.some(c => c[0] === k)) : [];
     if (!keys.length) return;
     const v = []; if (f.osVersion && x.osVersion) v.push(String(x.osVersion)); if (f.systemFirmware && x.systemFirmware && x.systemFirmware.currentVersion) v.push(String(x.systemFirmware.currentVersion));
-    [x.systemName, x.clusterName].forEach(n => { const k = String(n || '').trim().toLowerCase(); if (!k) return; const o = fills.get(k) || { keys: new Set(), vals: [] }; keys.forEach(q => o.keys.add(q)); o.vals = o.vals.concat(v); fills.set(k, o); });
+    names.forEach(k => { const o = fills.get(k) || { keys: new Set(), vals: [] }; keys.forEach(q => o.keys.add(q)); o.vals = o.vals.concat(v); fills.set(k, o); });
   });
-  if (!flag.size && !fills.size) return text;
-  const used = new Set(), strip = c => c.trim().toLowerCase().replace(/\s*\(\d+ nodes?\)$/, ''), rule = x => /^\|[\s:|-]+\|\s*$/.test(x || '');
-  const lines = text.split('\n'); let hdr = null;
-  const out = lines.map((l, i) => {
-    if (!/^\|.*\|\s*$/.test(l)) { hdr = null; return l; }
-    if (rule(l)) return l;
-    const cells = l.slice(1, -1).split('|');
-    if (rule(lines[i + 1])) { hdr = cells.map(c => c.trim()); return l; }          // the header row
-    let name = ''; cells.forEach(c => { const k = strip(c); if (!name && (flag.has(k) || fills.has(k))) name = k; });
-    if (!name) return l;
-    const mark = flag.get(name) || '', fill = fills.get(name), colKeys = (j) => fill && hdr && hdr[j] ? [...fill.keys].filter(k => (_DF_DIRECT_COLS.find(c => c[0] === k) || [])[1].test(hdr[j])) : [];
-    const res = cells.map((c, j) => {
-      const t = c.trim(); if (!t || /[†‡]$/.test(t)) return c;
-      if (mark && strip(c) === name) { used.add(mark); return c.replace(t, t + ' ' + mark); }
-      if (fill && (fill.vals.includes(t) || (t !== '-' && t !== '—' && colKeys(j).length))) { used.add('‡'); return c.replace(t, t + ' ‡'); }
-      return c;
+  return { flag, fills, plain };
+}
+// Marks the cells of one table (rows[0] is the header): a dagger on the name of a system Active IQ does not list, a double dagger on a value the direct read supplied (the cell under the column that shows it).
+// Returns the set of marks placed. Only a table that names both kinds of system is marked: a table of directly read systems alone is covered by the Data basis line.
+function _dfMarkRows(rows, maps) {
+  const used = new Set(), strip = c => String(c == null ? '' : c).trim().toLowerCase().replace(/^\d+\.\s+/, '').replace(/\s*\(\d+ nodes?\)$/, '');
+  if (!rows || rows.length < 2 || (!maps.flag.size && !maps.fills.size)) return used;
+  const known = k => maps.flag.has(k) || maps.fills.has(k) || maps.plain.has(k), names = rows.slice(1).map(r => r.map(strip).find(known));
+  if (!names.some(n => n && !maps.flag.has(n))) return used;   // no row names a system Active IQ lists: every named row is a directly read system, which the Data basis line covers
+  const hdr = rows[0].map(c => String(c == null ? '' : c).trim());
+  rows.slice(1).forEach((r, ri) => {
+    const name = names[ri]; if (!name) return;
+    const mark = maps.flag.get(name) || '', fill = maps.fills.get(name);
+    if (!mark && !fill) return;
+    r.forEach((c, j) => {
+      const t = String(c == null ? '' : c).trim(); if (!t || /[†‡]$/.test(t)) return;
+      if (mark && strip(c) === name) { r[j] = t + ' ' + mark; used.add(mark); return; }
+      if (fill && (fill.vals.includes(t) || (t !== '-' && t !== '—' && [...fill.keys].some(k => ((_DF_DIRECT_COLS.find(q => q[0] === k) || [])[1] || /^$/).test(hdr[j] || ''))))) { r[j] = t + ' ‡'; used.add('‡'); }
     });
-    return '|' + res.join('|') + '|';
   });
-  if (!used.size) return text;
-  const note = [used.has('†') ? '† read directly from the system itself; Active IQ does not list it.' : '', used.has('‡') ? '‡ read directly from the system itself where Active IQ had no value.' : ''].filter(Boolean).join(' ');
-  return out.join('\n').replace(/\s*$/, '') + '\n\n' + note + '\n';
+  return used;
+}
+const _DF_DIRECT_NOTE = { '†': '† read directly from the system itself; Active IQ does not list it.', '‡': '‡ read directly from the system itself where Active IQ had no value.' };
+// Word documents: marks every table of the parsed document and adds one footnote. `systems` is every system the page holds, so a document of any scope is marked by name.
+function _dfMarkDoc(doc, systems) {
+  try {
+    const maps = _dfDirectMaps(systems), used = new Set();
+    (doc.blocks || []).forEach(b => { if (b.t === 'table' && b.header && b.rows) _dfMarkRows(b.rows, maps).forEach(m => used.add(m)); });
+    if (used.size) doc.blocks.push({ t: 'p', text: ['†', '‡'].filter(m => used.has(m)).map(m => _DF_DIRECT_NOTE[m]).join(' '), ind: 0, gap: true });
+  } catch (e) { /* a mark never stops a document */ }
 }
 function _dfInsertControlMd(text, kind, scopeTitle, systems) {
   if (typeof text !== 'string' || /\n## Document control/.test(text)) return text;
   const block = _dfControlMd(kind, scopeTitle, systems); if (!block) return text;
   const i = text.search(/\n## /);
-  return _dfMarkDirect(i < 0 ? text + '\n\n' + block : text.slice(0, i + 1) + block + '\n' + text.slice(i + 1), systems);
+  return i < 0 ? text + '\n\n' + block : text.slice(0, i + 1) + block + '\n' + text.slice(i + 1);
 }
 // The "About this document" paragraph on the first page of every download: what the document is for, who it is written for, what it contains and how to use it.
 // Keyed by the document's title (the start of the file name). Each entry: [audience, purpose ("to ..."), contents, use ("as ..." / "to ...")].
@@ -48983,6 +49008,7 @@ function _buildDocx(title, text, opts) {
   const ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
   const scope = String(opts.customer || '').replace(/_/g, ' ').replace(/^(Customer|Group|Watchlist|System)[ :]+/i, '').trim();
   const doc = _dxParse(text, isMd, { customer: scope });
+  _dfMarkDoc(doc, (typeof state !== 'undefined' && state.systems) || []);
   if (!doc.title) doc.title = _dxTitleCase(String(title || 'Report').replace(/_/g, ' ').replace(new RegExp('\\s*' + scope.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'i'), '').replace(/\s*Customer\s*$/i, '').trim() || 'Report');
   if (_dxAllCaps(doc.title)) doc.title = _dxTitleCase(doc.title);
   if (!doc.customer) doc.customer = scope;

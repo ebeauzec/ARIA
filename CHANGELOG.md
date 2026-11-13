@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.616 (2026-11-13)
+
+### Added
+- Plain-text documents and the monthly decks now mark what was read directly in their tables, the same way the other documents do: a dagger on a system Active IQ does not list and a double dagger on a value the direct read supplied, with a note in the document or on the slide source line.
+
 ## 5.6.615 (2026-11-13)
 
 ### Added

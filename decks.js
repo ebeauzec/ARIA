@@ -1103,11 +1103,22 @@ function _deckScope() {   // the scope the Deliverables page is on, as downloadD
   else if (state.activeFilterType === 'WATCHLIST') { const w = state.watchlists.find(x => x.id === state.activeFilterValue); if (w) { systems = state.systems.filter(s => w.systemSerials.includes(s.serialNumber)); title = 'Watchlist_' + w.name; } }
   return { systems, title };
 }
+// Marks what was read directly in the grid tables of a deck (the same cells the Word documents mark, found by _dfMarkRows) and says so in the source line of each slide that carries a mark.
+function _dkMarkDirect(spec, systems) {
+  const maps = _dfDirectMaps(systems); if (!maps.flag.size && !maps.fills.size) return;
+  (spec.slides || []).forEach(sl => {
+    if (sl.type !== 'grid' || !sl.head || !sl.rows) return;
+    const rows = [sl.head.slice()].concat(sl.rows.map(r => r.cells)), used = _dfMarkRows(rows, maps);
+    if (used.size) sl.source = (sl.source || '') + '  \u00b7  ' + ['\u2020', '\u2021'].filter(m => used.has(m)).map(m => _DF_DIRECT_NOTE[m]).join(' ');
+  });
+}
 function deckSpec(kind, systems, scopeTitle) {
   const n = (systems || []).filter(x => x && x._direct).length;
   const m = (systems || []).filter(x => x && x._directFilled && Object.keys(x._directFilled).length).length;   // Active IQ systems with values the direct read supplied
   _dkOrigin = n && n === (systems || []).length ? 'direct' : (n || m ? 'both' : 'aiq');
-  return DECK_KINDS[kind].build(systems, scopeTitle);
+  const spec = DECK_KINDS[kind].build(systems, scopeTitle);
+  try { _dkMarkDirect(spec, systems); } catch (e) { /* a mark never stops a deck */ }
+  return spec;
 }
 async function downloadDeck(kind, quiet) {
   const k = DECK_KINDS[kind]; if (!k) return;
