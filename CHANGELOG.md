@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.595 (2026-11-13)
+
+### Added
+- New procedure for clusters still managed through the older ONTAPI interface; reference data review.
+
 ## 5.6.594 (2026-11-13)
 
 ### Fixed
