@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.604 (2026-11-13)
+
+### Added
+- Platform capacity-limit findings are now judged once per cluster against the shared platform maximum, the same basis as the capacity table, instead of one node at a time. A Fibre Channel port that is enabled but offline is now shown for information, since an uncabled port is offline by design.
+
 ## 5.6.603 (2026-11-13)
 
 ### Added

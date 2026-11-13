@@ -244,7 +244,8 @@ def _fc(extra_raw, out, add):
     out["fc_ports"] = rows[:100]
     down = [r for r in rows if r.get("enabled") is not False and str(r.get("state") or "").lower() not in ("online", "")]
     if down:
-        add("fc-port-down", "medium", "%d Fibre Channel port(s) are enabled but not online" % len(down), ", ".join("%s:%s (%s)" % (r["node"], r["name"], r["state"]) for r in down[:6]),
+        # a port with no LIF or no cable is enabled and offline by design, and the data read does not say which: an observation, not a fault
+        add("fc-port-down", "info", "%d Fibre Channel port(s) are enabled but not online" % len(down), ", ".join("%s:%s (%s)" % (r["node"], r["name"], r["state"]) for r in down[:6]) + ". Expected for ports that are not cabled or have no LIF; confirm against the intended design.",
             "network fcp adapter show", {"ports": down[:20]})
 
 

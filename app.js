@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.603";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.604";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.604",
+    date: "2026-11-13",
+    title: "content checks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Platform capacity-limit findings are now judged once per cluster against the shared platform maximum, the same basis as the capacity table, instead of one node at a time. A Fibre Channel port that is enabled but offline is now shown for information, since an uncabled port is offline by design.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.603",
     date: "2026-11-13",
@@ -27088,8 +27103,7 @@ function _dfPlatformInsights(systems) {
     if (x.hwLimits && x.hwLimits.maxCapacityTB > 0 && capTB > 0) {
       const pct = +(capTB / x.hwLimits.maxCapacityTB * 100).toFixed(1);
       hwRows.push({ uk: _uk, un: _un, system: name, customer: cust, family: fam, capTB: +capTB.toFixed(1), maxTB: x.hwLimits.maxCapacityTB, pct });
-      if (pct >= 95) add('high', 'At platform capacity limit', `${_fmtCap(capTB, 1)} raw of a ${x.hwLimits.maxCapacityTB} TB platform maximum (${pct}%); further growth needs a controller upgrade or new cluster.`);
-      else if (pct >= 85) add('medium', 'Approaching platform capacity limit', `${_fmtCap(capTB, 1)} raw of a ${x.hwLimits.maxCapacityTB} TB platform maximum (${pct}%).`);
+      // the finding is raised below, once per cluster: Active IQ's maximum is the same figure on every node of a cluster (a pair or platform limit), so one node's raw capacity is not what it is compared with
     }
     // E-Series NVSRAM
     if (x.nvsram && x.nvsram.cur && x.nvsram.rec && x.nvsram.cur !== x.nvsram.rec) add('medium', 'NVSRAM behind recommended', `${x.nvsram.cur} -> ${x.nvsram.rec} recommended.`);
@@ -27111,7 +27125,10 @@ function _dfPlatformInsights(systems) {
   const _onlyNodes = (un, nodes, total) => nodes.length < total ? `${un} (${nodes.join(', ')} only)` : un;
   { // hardware headroom: raw capacity shared by the nodes counts once, different figures are added
     const out = []; _byUk(hwRows).forEach(rs => { const caps = [...new Set(rs.map(r => r.capTB))], capTB = +_dfRawFromNodes(rs.map(r => r.capTB), _kindOfKey(rs[0].uk)).toFixed(1), maxTB = Math.max(...rs.map(r => r.maxTB)); out.push({ ...rs[0], system: rs[0].un, capTB, maxTB, pct: +(capTB / maxTB * 100).toFixed(1) }); });
-    hwRows.length = 0; out.forEach(r => hwRows.push(r)); }
+    hwRows.length = 0; out.forEach(r => { hwRows.push(r);
+      const nm = _nodesIn.get(r.uk) || 1, base = `${_fmtCap(r.capTB, 1)} raw${nm > 1 ? ' across ' + nm + ' nodes' : ''} of a ${r.maxTB} TB platform maximum (${r.pct}%)`;
+      if (r.pct >= 95) findings.push({ uk: r.uk, un: r.un, severity: 'high', system: r.un, customer: r.customer, family: r.family, title: 'At platform capacity limit', detail: `${base}; further growth needs a controller upgrade or new cluster.` });
+      else if (r.pct >= 85) findings.push({ uk: r.uk, un: r.un, severity: 'medium', system: r.un, customer: r.customer, family: r.family, title: 'Approaching platform capacity limit', detail: `${base}.` }); }); }
   { // power and heat: node figures are added; the watts per TB use the unit's capacity
     const out = []; _byUk(energyRows).forEach(rs => { const caps = [...new Set(rs.map(r => r.capTB))], capTB = _dfRawFromNodes(rs.map(r => r.capTB), _kindOfKey(rs[0].uk)), sm = k => rs.reduce((a, r) => a + (r[k] || 0), 0);
       const w = sm('powerW'); out.push({ ...rs[0], system: rs[0].un, nodes: rs.length, powerW: w, heatBTU: sm('heatBTU'), worstW: rs.some(r => r.worstW) ? sm('worstW') : null, kwhYear: sm('kwhYear'), wPerTB: capTB > 0 ? +(w / capTB).toFixed(1) : null, basis: [...new Set(rs.map(r => r.basis))].join('/') }); });

@@ -17,7 +17,7 @@ JS = """() => {
   const sh = (paths, internal) => ({ id: '1', dev: '0a.1', internal: !!internal, model: 'DS224-12', mods: { A: { ext: 4, conn: 2 }, B: { ext: 4, conn: 2 } }, drives: 24, noSecondary: 0, bad: [], spares: 0, slots: [], bays: { total: 24, empty: 0 }, paths });
   const node = (name, paths, internalShelf, ha) => ({ serialNumber: name, hostName: name, systemName: name, customerName: 'T', clusterName: 'C', haConfigured: ha !== false,
     haPartner: ha === false ? null : { hostName: name === 'n1' ? 'n2' : 'n1' }, cabling: { ports: [{ n: '0a', st: 'UP' }], shelves: [sh(paths)].concat(internalShelf ? [Object.assign(sh([]), { id: '0', internal: true })] : []) } });
-  const run = (a, b) => { const sys = b ? [a, b] : [a]; const an = _cabAnalyse(a, b ? _cabPartner(a, sys) : null, sys.length); const f = _cabFleet(sys)[0]; return { sev: an.issues.map(i => i.sev), X, text: an.issues.map(i => i.text.slice(0, 60)) }; };
+  const run = (a, b) => { const sys = b ? [a, b] : [a]; const an = _cabAnalyse(a, b ? _cabPartner(a, sys) : null, sys.length); const f = _cabFleet(sys)[0]; return { sev: an.obs.map(i => i.sev), single: an.obs.filter(i => i.kind === 'single').length, text: an.obs.map(i => i.text.slice(0, 60)) }; };
   const both = [P('A', 'B')], aOnly = [P('A')], bOnly = [P('B')];
   return {
     multipath: run(node('n1', both), node('n2', both)),
