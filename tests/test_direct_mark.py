@@ -67,5 +67,33 @@ class MarkTests(unittest.TestCase):
         self.assertIn("read directly", out["source"])
 
 
+    def run_deck(self, spec, systems):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        app = open(os.path.join(ROOT, "app.js"), encoding="utf-8").read()
+        decks = open(os.path.join(ROOT, "decks.js"), encoding="utf-8").read()
+        a = re.search(r"const _DF_DIRECT_COLS = .*?\nconst _DF_DIRECT_NOTE = [^\n]*\n", app, re.S).group(0)
+        b = re.search(r"function _dkMarkDirect\(spec, systems\) \{.*?\n\}\r?\n", decks, re.S).group(0)
+        code = a + b + "\nconst spec = JSON.parse(process.argv[1]); _dkMarkDirect(spec, JSON.parse(process.argv[2])); console.log(JSON.stringify(spec));"
+        r = subprocess.run([node, "-e", code, json.dumps(spec), json.dumps(systems)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_deck_tiles_and_charts(self):
+        spec = {"slides": [{"type": "headline", "tiles": [{"label": "Ransomware protection on", "value": "25%"}, {"label": "Open findings", "value": "9"}], "source": "Source: x"},
+                           {"type": "chart", "title": "Data reduction by system", "labels": ["a"], "series": [{"name": "Ratio"}], "source": "Source: x"}]}
+        only_fill = [{"systemName": "aiqcl-01", "clusterName": "aiqcl", "_directFilled": {"isARPEnabled": "t"}}]
+        out = self.run_deck(spec, only_fill)["slides"]
+        self.assertEqual([t["label"] for t in out[0]["tiles"]], ["Ransomware protection on\u00a0\u2021", "Open findings"])   # only the tile about the filled value
+        self.assertIn("where Active IQ had no value", out[0]["source"])
+        self.assertEqual(out[1]["source"], "Source: x")                                                                  # a chart about something else is untouched
+        with_direct = only_fill + [{"systemName": "dirsys", "clusterName": "dirsys", "_direct": True}]
+        out = self.run_deck(spec, with_direct)["slides"]
+        self.assertEqual([t["label"] for t in out[0]["tiles"]], ["Ransomware protection on\u00a0\u2020", "Open findings\u00a0\u2020"])   # a direct-only system is added up in every tile
+        self.assertIn("includes systems read directly", out[0]["source"])
+        self.assertIn("includes systems read directly", out[1]["source"])
+
+
 if __name__ == "__main__":
     unittest.main()

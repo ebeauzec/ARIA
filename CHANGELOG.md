@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.617 (2026-11-13)
+
+### Added
+- The monthly decks now also mark tiles and charts that add up directly read systems: a dagger when the scope holds a system Active IQ does not list, a double dagger when a value was filled from a direct read, with a note in the source line of the slide.
+
 ## 5.6.616 (2026-11-13)
 
 ### Added

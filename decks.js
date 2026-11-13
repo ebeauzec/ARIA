@@ -1103,13 +1103,21 @@ function _deckScope() {   // the scope the Deliverables page is on, as downloadD
   else if (state.activeFilterType === 'WATCHLIST') { const w = state.watchlists.find(x => x.id === state.activeFilterValue); if (w) { systems = state.systems.filter(s => w.systemSerials.includes(s.serialNumber)); title = 'Watchlist_' + w.name; } }
   return { systems, title };
 }
-// Marks what was read directly in the grid tables of a deck (the same cells the Word documents mark, found by _dfMarkRows) and says so in the source line of each slide that carries a mark.
+// Marks what was read directly in a deck: the cells of the grid tables (the same cells the Word documents mark, found by _dfMarkRows), and the tiles and charts, which add up many systems. A figure that adds
+// up systems includes the directly read ones: a dagger on a tile (and a note in the source line of a chart) when the scope holds a system Active IQ does not list, a double dagger when a value it adds up
+// (the tile's or chart's own subject, found by the same column names) was filled from a direct read. Each slide that carries a mark says so in its source line.
 function _dkMarkDirect(spec, systems) {
-  const maps = _dfDirectMaps(systems); if (!maps.flag.size && !maps.fills.size) return;
+  const maps = _dfDirectMaps(systems), sy = (systems || []).filter(Boolean);
+  if (!maps.flag.size && !maps.fills.size) return;
+  const direct = sy.some(x => x._direct), keys = new Set(); sy.forEach(x => Object.keys(x._directFilled || {}).forEach(k => keys.add(k)));
+  const about = t => [...keys].some(k => ((_DF_DIRECT_COLS.find(q => q[0] === k) || [])[1] || /^$/).test(String(t || '')));
+  const note = used => ['\u2020', '\u2021'].filter(m => used.has(m)).map(m => m === '\u2020' && direct && !used.grid ? '\u2020 includes systems read directly from the system itself; Active IQ does not list them.' : _DF_DIRECT_NOTE[m]).join(' ');
   (spec.slides || []).forEach(sl => {
-    if (sl.type !== 'grid' || !sl.head || !sl.rows) return;
-    const rows = [sl.head.slice()].concat(sl.rows.map(r => r.cells)), used = _dfMarkRows(rows, maps);
-    if (used.size) sl.source = (sl.source || '') + '  \u00b7  ' + ['\u2020', '\u2021'].filter(m => used.has(m)).map(m => _DF_DIRECT_NOTE[m]).join(' ');
+    const used = new Set();
+    if (sl.type === 'grid' && sl.head && sl.rows) { used.grid = true; _dfMarkRows([sl.head.slice()].concat(sl.rows.map(r => r.cells)), maps).forEach(m => used.add(m)); }
+    if (sl.tiles && sl.tiles.length) sl.tiles.forEach(t => { const m = direct ? '\u2020' : (about(t.label) ? '\u2021' : ''); if (m && !/[\u2020\u2021]$/.test(t.label)) { t.label = t.label + ' ' + m; used.add(m); } });
+    if (sl.type === 'chart') { const m = direct ? '\u2020' : (about([sl.title].concat(sl.labels || [], (sl.series || []).map(q => q.name)).join(' ')) ? '\u2021' : ''); if (m) used.add(m); }
+    if (used.size) sl.source = (sl.source || '') + '  \u00b7  ' + note(used);
   });
 }
 function deckSpec(kind, systems, scopeTitle) {
