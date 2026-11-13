@@ -152,6 +152,27 @@ class MarkTests(unittest.TestCase):
         self.assertEqual(s[1]["rows"][0]["cells"][0], "1. dirsys †")  # names a system: the row is marked
         self.assertIn("read directly from the system itself", s[1]["source"])
 
+    def test_deck_count_grid_in_a_mixed_scope(self):
+        spec = {"slides": [{"type": "grid", "head": ["Vulnerability", "Systems"], "rows": [{"cells": ["CVE-1", "4"]}], "source": "Source: x"}]}
+        sy = [{"systemName": "aiqcl-01", "clusterName": "aiqcl"}, {"systemName": "dirsys", "clusterName": "dirsys", "_direct": True}]
+        self.assertIn("includes systems read directly", self.run_deck(spec, sy)["slides"][0]["source"])
+        self.assertEqual(self.run_deck(spec, [sy[0]])["slides"][0]["source"], "Source: x")
+
+    def test_export_source_labels(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        src = open(os.path.join(ROOT, "app.js"), encoding="utf-8").read()
+        f = re.search(r"const _DF_FIELD_NAMES = .*?\nfunction _dfSourceMixed\(.*?\nfunction _dfSourceLabel\(x\) \{.*?\n\}\r?\n", src, re.S).group(0)
+        code = f + "\nconsole.log(JSON.stringify([_dfSourceMixed(JSON.parse(process.argv[1])), _dfSourceLabel({_direct: true}), _dfSourceLabel({_directFilled: {osVersion: 1, isARPEnabled: 1}}), _dfSourceLabel({})]));"
+        r = subprocess.run([node, "-e", code, json.dumps(self.SYS)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        mixed, d, filled, plain = json.loads(r.stdout)
+        self.assertTrue(mixed)
+        self.assertTrue(d.startswith("Read directly"))
+        self.assertEqual(filled, "Active IQ; read directly where Active IQ had no value: release, ransomware protection")
+        self.assertEqual(plain, "Active IQ")
+
     def test_deck_diagram_slides_and_the_cover_legend(self):
         spec = {"slides": [{"type": "diagram", "title": "dirsys: where the issue is", "lead": "One path. Red marks what Active IQ flags.", "source": "Source: x"},
                            {"type": "diagram", "title": "aiqcl: where the issue is", "lead": "One path. Red marks what Active IQ flags.", "source": "Source: y"},

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.631";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.632";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.632",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Mixed-scope deck grids that show counts now say in the source line that the scope includes systems read directly, and the spreadsheet and CSV exports (as-built workbook, account report, customer portfolio) carry a Data Source column when the scope holds direct reads.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.631",
     date: "2026-11-13",
@@ -18020,9 +18035,10 @@ function downloadPortfolioCSV() {
   const rows = state._portfolioRows || [];
   if (!rows.length) { alert('No portfolio data to export.'); return; }
   let csv = 'data:text/csv;charset=utf-8,';
-  csv += 'Customer,Systems,Critical Risks,High Risks,Support Contracts Expiring <90d,EOS Systems,SLA Compliance %,Health Score\n';
+  const _pfSrc = _dfSourceMixed(state.systems || []);
+  csv += 'Customer,Systems,Critical Risks,High Risks,Support Contracts Expiring <90d,EOS Systems,SLA Compliance %,Health Score' + (_pfSrc ? ',Includes Direct Reads' : '') + '\n';
   rows.forEach(r => {
-    csv += `"${r.cust.replace(/"/g, '""')}",${r.systemCount},${r.critRisks},${r.highRisks},${r.expiring90},${r.eosCount},${r.slaCompliance == null ? '' : r.slaCompliance},${r.healthScore}\n`;
+    csv += `"${r.cust.replace(/"/g, '""')}",${r.systemCount},${r.critRisks},${r.highRisks},${r.expiring90},${r.eosCount},${r.slaCompliance == null ? '' : r.slaCompliance},${r.healthScore}${_pfSrc ? ',' + ((state.systems || []).some(x => x.customerName === r.cust && _dfSourceMixed([x])) ? 'Yes' : 'No') : ''}\n`;
   });
   const link = document.createElement('a');
   link.setAttribute('href', encodeURI(csv));
@@ -39122,6 +39138,16 @@ function _dfTamName(systems) {
 }
 // What the figures of a document rest on, in one sentence. Active IQ is the source for every system it lists; a system only read directly says so, and a value Active IQ left empty
 // that the system itself supplied is named as read directly (the adapter records it in _directFilled). Plain Active IQ scopes keep the original wording.
+// Spreadsheet and CSV exports: where a system's values came from. Empty-handed when the scope holds no direct read, so an Active IQ-only export keeps its columns.
+const _DF_FIELD_NAMES = { osVersion: 'release', lastRebootTime: 'last reboot', isARPEnabled: 'ransomware protection', snapMirrorCount: 'SnapMirror count', serviceProcessorIP: 'service processor address', systemFirmware: 'service processor firmware', autoUpdateEnabled: 'automatic update', systemState: 'node state',
+  shelves: 'shelves', shelvesSummary: 'shelf firmware', cabling: 'cabling', switches: 'switches', bridges: 'bridges', recommendedDriveFirmwares: 'drive firmware baselines', drPartner: 'DR partner', mcDrClusterName: 'MetroCluster partner', latestAsupDate: 'last AutoSupport', asupStatus: 'AutoSupport state', asupTransport: 'AutoSupport transport', hwEndOfAvailability: 'hardware dates', hwEndOfSupport: 'hardware dates', directDetails: 'configuration details', risks: 'findings' };
+function _dfSourceMixed(systems) { return (systems || []).some(x => x && (x._direct || (x._directFilled && Object.keys(x._directFilled).length))); }
+function _dfSourceLabel(x) {
+  if (!x) return '';
+  if (x._direct) return 'Read directly from the system itself; Active IQ does not list it';
+  const f = x._directFilled && Object.keys(x._directFilled);
+  return f && f.length ? 'Active IQ; read directly where Active IQ had no value: ' + [...new Set(f.map(k => _DF_FIELD_NAMES[k] || k))].join(', ') : 'Active IQ';
+}
 function _dfBasisText(systems, date, tail) {
   const sy = systems || [], direct = sy.filter(x => x && x._direct), filled = sy.filter(x => x && x._directFilled && Object.keys(x._directFilled).length);
   const aiq = sy.length - direct.length;
@@ -39130,8 +39156,7 @@ function _dfBasisText(systems, date, tail) {
   if (direct.length && aiq) t += '; ' + direct.length + ' system' + (direct.length === 1 ? ' that' : 's that') + ' Active IQ does not list ' + (direct.length === 1 ? 'was' : 'were') + ' read directly from ' + (direct.length === 1 ? 'the system itself' : 'the systems themselves');
   if (filled.length) {
     const f = new Set(); filled.forEach(x => Object.keys(x._directFilled).forEach(k => f.add(k)));
-    const names = { osVersion: 'release', lastRebootTime: 'last reboot', isARPEnabled: 'ransomware protection', snapMirrorCount: 'SnapMirror count', serviceProcessorIP: 'service processor address', systemFirmware: 'service processor firmware', autoUpdateEnabled: 'automatic update', systemState: 'node state',
-      shelves: 'shelves', shelvesSummary: 'shelf firmware', cabling: 'cabling', switches: 'switches', bridges: 'bridges', recommendedDriveFirmwares: 'drive firmware baselines', drPartner: 'DR partner', mcDrClusterName: 'MetroCluster partner', latestAsupDate: 'last AutoSupport', asupStatus: 'AutoSupport state', asupTransport: 'AutoSupport transport', hwEndOfAvailability: 'hardware dates', hwEndOfSupport: 'hardware dates', directDetails: 'configuration details', risks: 'findings' };
+    const names = _DF_FIELD_NAMES;
     t += '. Read directly where Active IQ had no value, on ' + filled.length + ' system' + (filled.length === 1 ? '' : 's') + ': ' + [...new Set([...f].map(k => names[k] || k))].join(', ');
   }
   return t;
@@ -49397,6 +49422,7 @@ function downloadAsBuiltXlsx() {
     'Growth Rate (GB/day)', 'Days to Limit', 'Projected Limit Date',
     'Open Risks', 'Cluster / Grid / Array', 'Unit Type', 'Nodes in Unit'];
   const _asbNodes = new Map(); targetSystems.forEach(x => { const k = _unitOf(x).key; _asbNodes.set(k, (_asbNodes.get(k) || 0) + 1); });
+  const _asbSrc = _dfSourceMixed(targetSystems); if (_asbSrc) sysHeaders.push('Data Source');
   const sysRows = targetSystems.map(sys => {
     const eff = sys.efficiency || {}, proj = sys.projections || {};
     const shelfFwSummary = Object.values(_resolveShelfModules(sys)).map(m => `${m.modName}: ${m.currentFw || 'unknown'}`).join('; ');
@@ -49420,7 +49446,7 @@ function downloadAsBuiltXlsx() {
       _v(sys.salesRepName), _v(sys.csmName), _v(sys.samName),
       _num(proj.growthRateGBPerDay), _num(proj.daysToLimit), _v(proj.limitDate),
       (sys.risks || []).length, _unitOf(sys).name, _UNIT_WORD[_unitOf(sys).kind], _asbNodes.get(_unitOf(sys).key) || 1,
-    ];
+    ].concat(_asbSrc ? [_dfSourceLabel(sys)] : []);
   });
 
   const shelfHeaders = ['System Name', 'Shelf #', 'Model', 'Shelf ID', 'Serial Number', 'Module'];
@@ -54682,7 +54708,7 @@ function switchTab(tabId) {
 
 function exportCSV() {
   let csvContent = "data:text/csv;charset=utf-8,";
-  csvContent += "System Name,Serial Number,Cluster Name,Customer Name,Model,Platform Type,Status,ONTAP Version,Efficiency Ratio,Support Contract Expiry,Risks Count,Delivery Address,Primary Contact,Case Health,Daily Growth (GB),Days to Limit,Cluster / Grid / Array,Unit Type,Nodes in Unit\n";
+  csvContent += "System Name,Serial Number,Cluster Name,Customer Name,Model,Platform Type,Status,ONTAP Version,Efficiency Ratio,Support Contract Expiry,Risks Count,Delivery Address,Primary Contact,Case Health,Daily Growth (GB),Days to Limit,Cluster / Grid / Array,Unit Type,Nodes in Unit" + (_dfSourceMixed(state.systems) ? ",Data Source" : "") + "\n";
 
   const _csvNodes = new Map(); state.systems.forEach(x => { const k = _unitOf(x).key; _csvNodes.set(k, (_csvNodes.get(k) || 0) + 1); });
   state.systems.forEach(s => {
@@ -54712,7 +54738,7 @@ function exportCSV() {
       _unitOf(s).name,
       _UNIT_WORD[_unitOf(s).kind],
       _csvNodes.get(_unitOf(s).key) || 1
-    ].map(v => `"${v != null ? v : ''}"`).join(",");
+    ].concat(_dfSourceMixed(state.systems) ? [_dfSourceLabel(s)] : []).map(v => `"${v != null ? v : ''}"`).join(",");
     csvContent += row + "\n";
   });
 

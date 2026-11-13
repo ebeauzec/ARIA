@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.632 (2026-11-13)
+
+### Added
+- Mixed-scope deck grids that show counts now say in the source line that the scope includes systems read directly, and the spreadsheet and CSV exports (as-built workbook, account report, customer portfolio) carry a Data Source column when the scope holds direct reads.
+
 ## 5.6.631 (2026-11-13)
 
 ### Added
