@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.636";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.637";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.637",
+    date: "2026-11-14",
+    title: "Harvest token renewal and one advisory rule",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "A harvest that runs longer than Active IQ's access token lives now renews the token during the run and repeats a call that was refused, so the risk, case and reference reads at the end of a long harvest are no longer lost to a 401 answer.",
+          "A harvest whose risk, case or reference queries failed keeps the previous harvest's findings for the systems that came back empty, names what it kept in Settings, and does not save the gap over the earlier data.",
+          "Security advisories follow one rule for every system: NetApp's published affected-version ranges are matched against the installed release for a system read from Active IQ and for one read directly, and the advisories Active IQ raises are shown with them, so reports and documents carry the same counts in both modes.",
+          "A development server started for checks no longer starts a harvest of its own.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.636",
     date: "2026-11-14",
@@ -31215,7 +31233,9 @@ function enrichSystemTelemetry(s) {
 
   // E. CVE/Advisory Version-Range Matching (risks 510+)
   // Sourced from 2026-07-10 Reference Library: Security-Advisories/ADVISORY-LOG.md
-  if (osVer && !isEseries && (!isLiveData || s._source === 'direct')) {   // Active IQ systems: Active IQ's own risk list decides; a system read directly has none, so NetApp's published version range stands
+  // The advisory logic is part of the engine and is the same for every system (owner, 2026-11-14): a system read from Active IQ and the same system read directly show the same
+  // advisories, from NetApp's published affected-version ranges, and what Active IQ itself raises is shown with them.
+  if (osVer && !isEseries) {
     const sysProduct = isStorageGrid ? "StorageGRID" : "ONTAP";
     REFERENCE_LIBRARY_ADVISORIES.forEach((adv, idx) => {
       // Skip if product doesn't match
@@ -31464,9 +31484,9 @@ function enrichSystemTelemetry(s) {
     // ("12.3.2.3") in the same field it uses for a real ONTAP version, which would
     // parse and false-match the same way -- excluded too.
     const _bulletinFam = _platformFamily({ ...s, model: s.model || model, platform: s.platform || model, osVersion: s.osVersion || osVer });
-    // Owner's rule (2026-11-13): report only what Active IQ reports or the system itself shows. A system Active IQ reads gets the advisories Active IQ raises (the security risks above);
-    // the version-range table is used for demo data and for directly read systems only.
-    const dbMatches = (_bulletinFam === 'eseries' || _bulletinFam === 'element' || (isLiveData && s._source !== 'direct')) ? [] : getApplicableSecurityBulletins(osVer, model);
+    // The same rule for every system, whatever read it (owner, 2026-11-14): NetApp's published version ranges are matched against the installed release, and the advisories Active IQ
+    // raises for the system (the security risks above) are kept with them, once per CVE.
+    const dbMatches = (_bulletinFam === 'eseries' || _bulletinFam === 'element') ? [] : getApplicableSecurityBulletins(osVer, model);
     const existingCveIds = new Set(
       securityBulletins.flatMap(b =>
         (b.cve || b.id || '').split(/[,\s]+/).map(x => x.trim()).filter(x => x.startsWith('CVE-'))

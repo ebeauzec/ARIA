@@ -196,18 +196,31 @@ def _rest(name, token=None, **params):
     """Call a REST endpoint defined under "rest" in api_queries.json. Returns (status, raw bytes)."""
     if name == "access_token" and _is_pat(params.get("refresh_token")):
         return 200, json.dumps({"access_token": params["refresh_token"]}).encode("utf-8")   # nothing to exchange: the token is the access token
-    token = _pat_raw(token)
     d = _api_cfg()["rest"][name]
-    headers = {"Accept": "application/json"}
-    body = None
-    if d.get("auth") == "authorizationToken":
-        headers["authorizationToken"] = token
-    elif d.get("auth") == "bearer":
-        headers["Authorization"] = f"Bearer {token}"
-    if d.get("body") is not None:
-        headers["Content-Type"] = "application/json"
-        body = {k: _expand(v, params) if isinstance(v, str) else v for k, v in d["body"].items()}
-    return _http(d.get("method", "GET"), _rest_base() + _expand(d["path"], params), headers, body)
+
+    def once(tok):
+        tok = _pat_raw(tok)
+        headers = {"Accept": "application/json"}
+        body = None
+        if d.get("auth") == "authorizationToken":
+            headers["authorizationToken"] = tok
+        elif d.get("auth") == "bearer":
+            headers["Authorization"] = f"Bearer {tok}"
+        if d.get("body") is not None:
+            headers["Content-Type"] = "application/json"
+            body = {k: _expand(v, params) if isinstance(v, str) else v for k, v in d["body"].items()}
+        return _http(d.get("method", "GET"), _rest_base() + _expand(d["path"], params), headers, body)
+
+    if not token:
+        return once(token)
+    use = _auth_token(token)                      # a harvest that has run longer than the access token lives uses the renewed one
+    status, raw = once(use)
+    if status == 401:
+        new = _auth_token(use, force=True)
+        if new != use:
+            return once(new)
+        _auth_refused(use)
+    return status, raw
 
 
 # Global sync state
@@ -373,6 +386,12 @@ def _seed_enrich_cache():
         return db.total_changes - before
     finally:
         db.close()
+
+
+def _no_auto_harvest():
+    """A development server (tools/dev/devlib.py sets ARIA_NO_AUTO_HARVEST=1) shares the data folder, the saved token and the harvest resume files with the real server:
+    it must never start a harvest of its own, on the timer or because a page was opened."""
+    return str(os.environ.get("ARIA_NO_AUTO_HARVEST", "")).strip().lower() in ("1", "true", "yes", "on")
 
 
 def _dark_on():
@@ -1189,6 +1208,60 @@ def _keep_unseen_systems(systems, previous):
         if isinstance(x, dict) and x.get("serialNumber") and x.get("serialNumber") not in seen:
             y = dict(x); y["_keptFromPreviousHarvest"] = True; kept.append(y)
     return list(systems or []) + kept, len(kept)
+
+
+# Collections the harvest reads late, one query each; a failed query leaves them empty.
+_REFERENCE_COLLECTIONS = ("tamRecommendations", "tamSustainability", "tamOfficialHealthScore", "tamCaseSummary", "tamRisksCount", "tamWorkloadSummary", "tamSgForecast",
+                          "tamCustomerHealthScores", "tamCustomerRecommendations", "tamSuccessPlans", "tamOsVersions", "tamRenewals", "watchlists")
+
+
+def _keep_unseen_findings(result, previous, risks=False, cases=False, reference=False):
+    """A harvest whose risk or case queries failed for some watchlists (Active IQ answered HTTP 401 once the access token had run out, a rate limit, a dropped
+    connection) holds no risks or cases for the systems in them, and saving it as it stands makes every report read as if those systems had no findings. For each
+    system that has none in this harvest, the records of the previous harvest for the same serial number are kept (the system is marked), and the collections the
+    harvest reads late (recommendations, renewals, health scores, ...) that came back empty are kept the same way. Returns how many were kept."""
+    kept = {"risks": 0, "cases": 0, "reference": 0}
+    previous = previous or {}
+    prev_sys = {x.get("serialNumber"): x for x in previous.get("systems") or [] if isinstance(x, dict) and x.get("serialNumber")}
+    risk_ids = {r.get("riskId") for r in result.get("risks") or [] if isinstance(r, dict)}
+    prev_defs = {r.get("riskId"): r for r in previous.get("risks") or [] if isinstance(r, dict)}
+    case_ids = {c.get("caseId") for c in result.get("cases") or [] if isinstance(c, dict)}
+    instances = 0
+    for s in result.get("systems") or []:
+        p = prev_sys.get(s.get("serialNumber")) if isinstance(s, dict) else None
+        if not p:
+            continue
+        if risks and not s.get("risks") and p.get("risks"):
+            s["risks"] = list(p["risks"])
+            s["_risksKeptFromPreviousHarvest"] = True
+            kept["risks"] += 1
+            instances += len(p["risks"])
+            for r in p["risks"]:
+                rid = r.get("riskId") if isinstance(r, dict) else None
+                if rid and rid not in risk_ids:
+                    risk_ids.add(rid)
+                    result.setdefault("risks", []).append(prev_defs.get(rid) or {k: v for k, v in r.items() if k not in ("systemRiskDetail", "acknowledgement", "riskTriggeredDate", "riskLastTriggeredDate", "fixedVersions")})
+        if cases and not s.get("cases") and p.get("cases"):
+            s["cases"] = list(p["cases"])
+            s["_casesKeptFromPreviousHarvest"] = True
+            kept["cases"] += 1
+            for c in p["cases"]:
+                cid = c.get("caseId") if isinstance(c, dict) else None
+                if cid and cid not in case_ids:
+                    case_ids.add(cid)
+                    result.setdefault("cases", []).append(c)
+    if reference:
+        for k in _REFERENCE_COLLECTIONS:
+            if not result.get(k) and previous.get(k):
+                result[k] = previous[k]
+                kept["reference"] += 1
+    if kept["risks"]:
+        result["totalRisks"] = len(result.get("risks") or [])
+        result["totalRiskInstances"] = (result.get("totalRiskInstances") or 0) + instances
+        result["riskInstances"] = result["totalRiskInstances"]
+    if kept["cases"]:
+        result["totalCases"] = len(result.get("cases") or [])
+    return kept
 
 
 def _harvest_guard(db, account_id, label, result, prev_result, notes=None):
@@ -2772,6 +2845,106 @@ def _resume_finish(success):
     return summary
 
 
+# ── The access token of a running harvest ────────────────────────────────────
+# Active IQ's access token is short-lived (about an hour). A full harvest of a large fleet takes longer than that (about 75 minutes), and every call made after the
+# token ran out came back as HTTP 401 ("Unable to fetch watchlist details: Request failed with status code 401"): whole watchlists lost their risks and cases, and
+# the harvest still saved, so reports read as if those systems had no findings. The harvest therefore registers its refresh token here. Every call it makes on its
+# call swaps in the current access token, the token is renewed when it is older than _TOKEN_RENEW_AFTER_S, and a call that is still refused (HTTP 401, or a
+# GraphQL error that says 401) renews it once and is repeated. The state is found by the token a call carries, so the worker threads the harvest starts (aggregates,
+# per-customer health score and recommendations, which run last) are covered too; a call with any other token passes through unchanged. A personal access token is
+# the access token itself and is never renewed.
+_TOKEN_RENEW_AFTER_S = 40 * 60
+_TOKEN_RETRY_GAP_S = 60       # a refusal is answered with a new token at most once a minute: a refusal that a new token does not cure is not the token's fault
+_auth = {}          # an access token the harvest was issued (the first one and every renewal) -> the state of that harvest
+_auth_thread = {}   # thread id of the harvest -> its state, for the figures at the end
+_AUTH_FAILURE = re.compile(r"status code 401|unauthori[sz]ed|token (?:is )?(?:expired|invalid)|jwt expired|invalid (?:access )?token", re.I)
+
+
+def _auth_begin(refresh_token, token):
+    """Register the access token of the harvest that runs on this thread. The worker threads it starts carry the same token and are covered through it."""
+    _auth_end()                                       # a state an earlier harvest on this thread left behind
+    if _is_pat(refresh_token) or not refresh_token or not token:
+        return
+    st = {"refresh": refresh_token, "token": token, "issued": time.time(), "known": {token}, "lock": threading.Lock(), "renewals": 0, "refused": 0, "tried": 0.0}
+    _auth[token] = st
+    _auth_thread[threading.get_ident()] = st
+
+
+def _auth_end():
+    """Forget the harvest's tokens; returns (renewals, refused calls)."""
+    st = _auth_thread.pop(threading.get_ident(), None) or {}
+    for t in st.get("known", ()):
+        _auth.pop(t, None)
+    return st.get("renewals", 0), st.get("refused", 0)
+
+
+def _auth_stats():
+    st = _auth_thread.get(threading.get_ident()) or {}
+    return {"renewals": st.get("renewals", 0), "refused": st.get("refused", 0)}
+
+
+def _auth_refused(token=None):
+    st = _auth.get(token) or _auth_thread.get(threading.get_ident())
+    if st:
+        st["refused"] += 1
+
+
+def _is_auth_failure(status, resp):
+    """True when Active IQ refused the access token: HTTP 401, or a GraphQL error whose message says so."""
+    if status == 401:
+        return True
+    if isinstance(resp, dict):
+        for e in resp.get("errors") or []:
+            if _AUTH_FAILURE.search(str(e.get("message", "") if isinstance(e, dict) else e)):
+                return True
+    return False
+
+
+def _auth_token(token, force=False):
+    """The access token to send for a call that was given `token`: the harvest's current one when `token` is one this harvest was issued, renewed first when it
+    has aged out (or when `force` says the one in use was refused), whichever thread makes the call. Any other token is returned unchanged."""
+    global _current_token
+    st = _auth.get(token)
+    if not st:
+        return token
+    with st["lock"]:
+        if force and token != st["token"]:
+            return st["token"]                              # already renewed since this call was made
+        due = time.time() - st["issued"] > _TOKEN_RENEW_AFTER_S
+        if force and time.time() - st["tried"] < _TOKEN_RETRY_GAP_S:
+            force = due = False                             # asked for a new token a moment ago: do not hammer the token endpoint
+        if force or due:
+            st["tried"] = time.time()
+            new = None
+            try:
+                status, raw = _rest("access_token", refresh_token=st["refresh"])
+                if status == 200:
+                    text = raw.decode("utf-8", errors="replace")
+                    try:
+                        data = json.loads(text)
+                    except ValueError:
+                        data = None
+                    new = data.get("access_token") if isinstance(data, dict) else None
+                    if not new:
+                        bare = text.strip().strip('"')
+                        new = bare if len(bare) > 30 else None
+                else:
+                    print(f"  [HARVEST] Access token renewal rejected: HTTP {status}", flush=True)
+            except Exception as e:
+                print(f"  [HARVEST] Access token renewal failed: {e}", flush=True)
+            if new:
+                st["known"].add(new)
+                _auth[new] = st
+                st["token"] = new
+                st["issued"] = time.time()
+                st["renewals"] += 1
+                _current_token = new
+                print(f"  [HARVEST] Access token renewed (renewal {st['renewals']})", flush=True)
+            else:
+                st["issued"] = time.time() - _TOKEN_RENEW_AFTER_S + 60      # try again in a minute, not on every call
+        return st["token"]
+
+
 def _gql(token, query, variables=None):
     if _resume_usable(query, variables):
         got = _resume_lookup(query)
@@ -2785,6 +2958,19 @@ def _gql(token, query, variables=None):
 
 
 def _gql_live(token, query, variables=None):
+    token = _auth_token(token)
+    status, parsed = _gql_once(token, query, variables)
+    if _is_auth_failure(status, parsed):
+        new = _auth_token(token, force=True)
+        if new != token:
+            print("  [GQL] Active IQ refused the access token (HTTP 401); a new one was obtained and the call is repeated", flush=True)
+            status, parsed = _gql_once(new, query, variables)
+        if _is_auth_failure(status, parsed):
+            _auth_refused(token)
+    return status, parsed
+
+
+def _gql_once(token, query, variables=None):
     body = {"query": query}
     if variables:
         body["variables"] = variables
@@ -2939,6 +3125,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             raise Exception("No access token in response")
         global _current_token
         _current_token = token
+        _auth_begin(refresh_token, token)
         print("  [HARVEST] Authenticated OK", flush=True)
 
         # 3. Fetch summary (best-effort — accounts without unfiltered_system_access
@@ -3064,6 +3251,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         _early_watchlists = []  # list of watchlist id strings
         _harvest_notes = []     # problems this harvest ran into; saved as warnings so a partial result is never silent
         _paging_failures = []   # systems pages that kept failing after retries: the systems list ended early
+        _risk_err, _case_err = {}, {}   # watchlist -> True when the last risk-instance / case query for it failed
         # One failed call here used to be logged and forgotten, and a watchlist-scoped account then fetched its customers with the wrong scope
         # (fewer customers, no error). Try three times before giving up, and record it if it never worked.
         _wl_problem = ''
@@ -3948,6 +4136,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     err_msg = (ri_resp["errors"][0].get("message", "")[:120] if isinstance(ri_resp, dict) else "non-dict response")
                     scope_label = scope_wl_id or "unfiltered"
                     print(f"  [HARVEST] Risk instances GQL error (scope={scope_label}, skipping): {err_msg}", flush=True)
+                    _risk_err[scope_label] = True
                     break
                 ri_data = (ri_resp.get("data") or {}).get("riskInstances") or {}
                 ri_page_items = ri_data.get("riskInstances") or [] if isinstance(ri_data, dict) else []
@@ -3956,6 +4145,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 if not ri_page_items or not new_cursor or new_cursor == cursor:
                     break
                 cursor = new_cursor
+            _risk_err.setdefault(scope_wl_id or "unfiltered", False)
             return items
 
         all_risk_instances = []
@@ -4004,10 +4194,12 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 _, cr = _gql(token, _Q("cases_page", after=_A("after", c_cursor), product_types=_A("all_product_types", with_product_types), scope=_A("scope", scope_wl_id)))
                 if not isinstance(cr, dict):
                     print(f"  [HARVEST] Cases GQL: non-dict response (network/proxy error)", flush=True)
+                    _case_err[scope_wl_id or "unfiltered"] = True
                     break
                 if cr.get("errors"):
                     err_msg = cr["errors"][0].get("message", "")[:200]
                     print(f"  [HARVEST] Cases GQL error: {err_msg}", flush=True)
+                    _case_err[scope_wl_id or "unfiltered"] = True
                     return None  # caller will retry without productTypes
                 c_data  = (cr.get("data") or {}).get("cases") or {}
                 c_items = c_data.get("cases") or [] if isinstance(c_data, dict) else []
@@ -4019,6 +4211,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 if not c_items or not new_cur or new_cur == c_cursor:
                     break
                 c_cursor = new_cur
+            _case_err[scope_wl_id or "unfiltered"] = False        # a clean answer (the retry without productTypes included) clears an earlier failure
             return cases_out
 
         # Accounts without `unfiltered_system_access` (the same accounts that
@@ -6047,6 +6240,17 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     result["totalSystems"] = len(result["systems"])
                 _harvest_notes.append(f"the systems list ended early ({'; '.join(_paging_failures[:3])}), so the harvest is incomplete; "
                                       + (f"{_kept_n} systems of the previous harvest that this one lacks were kept" if _kept_n else "the previous harvest had nothing further to keep"))
+            _risk_bad, _case_bad, _au = sorted(k for k, bad in _risk_err.items() if bad), sorted(k for k, bad in _case_err.items() if bad), _auth_stats()
+            if _risk_bad or _case_bad or _au["refused"]:
+                _why = []
+                if _risk_bad:
+                    _why.append(f"the risk query failed for {len(_risk_bad)} of {len(_risk_err)} watchlists")
+                if _case_bad:
+                    _why.append(f"the case query failed for {len(_case_bad)} of {len(_case_err)} watchlists")
+                if _au["refused"]:
+                    _why.append(f"Active IQ refused the access token on {_au['refused']} calls even after it was renewed")
+                _kept_f = _keep_unseen_findings(result, prev_result, risks=bool(_risk_bad), cases=bool(_case_bad), reference=True) if prev_result else {"risks": 0, "cases": 0, "reference": 0}
+                _harvest_notes.append("; ".join(_why) + f", so this harvest is incomplete; kept from the previous harvest: risks of {_kept_f['risks']} systems, cases of {_kept_f['cases']} systems, {_kept_f['reference']} lists")
             _harvest_guard(db, _acct_id or "default", _acct_label or "default", result, prev_result, _harvest_notes)
             if account:
                 _save_harvest_account(db, _acct_id or "default", _acct_label or "default", result, duration_ms)
@@ -6074,6 +6278,9 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         _rh, _rm = _resume_finish(True)
         if _rh:
             print(f"  [HARVEST] Resume cache: {_rh} calls replayed, {_rm} fetched from Active IQ", flush=True)
+        _renewed, _refused = _auth_end()
+        if _renewed or _refused:
+            print(f"  [HARVEST] Access token renewed {_renewed} time(s); {_refused} call(s) were still refused", flush=True)
         return result
 
     except Exception as e:
@@ -6083,6 +6290,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         raise
     finally:
         _resume.update({"dir": None, "thread": None})
+        _auth_end()
         with _sync_lock:
             _is_syncing = False
 
@@ -6279,6 +6487,9 @@ def _background_sync():
     """Run a full harvest in the background. Errors are logged, not raised."""
     if _dark_on():
         return          # dark site mode: Active IQ is not used
+    if _no_auto_harvest():
+        print("  [BACKGROUND] Development server: no harvest is started (ARIA_NO_AUTO_HARVEST)", flush=True)
+        return
     try:
         # Read all watchlist IDs from config for background sync.
         # These are the LEGACY top-level fields (see _get_accounts()'s docstring:
@@ -13493,7 +13704,7 @@ def main(block=True, port=None):
     # data schedulers above don't cover.
     try:
         _cfg2 = json.loads(CONFIG_PATH.read_text(encoding='utf-8')) if CONFIG_PATH.exists() else {}
-        if _cfg2.get('autoHarvestEnabled', True) and not _dark_on():
+        if _cfg2.get('autoHarvestEnabled', True) and not _dark_on() and not _no_auto_harvest():
             _auto_harvest_interval = int(_cfg2.get('autoHarvestIntervalHours', 4))
             _harvest_scheduler = HarvestScheduler(interval_hours=_auto_harvest_interval)
             _harvest_scheduler.start()

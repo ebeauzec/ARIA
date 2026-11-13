@@ -39,7 +39,7 @@ def start_server(wait=150):
     os.makedirs(OUT, exist_ok=True)
     if port_open():
         return int(open(PIDFILE).read()) if os.path.exists(PIDFILE) else None
-    env = dict(os.environ, ARIA_AUTH='none', ARIA_PORT=str(PORT))
+    env = dict(os.environ, ARIA_AUTH='none', ARIA_PORT=str(PORT), ARIA_NO_AUTO_HARVEST='1')   # the test server shares the data folder and the token: it must never harvest
     log = open(os.path.join(OUT, 'server.log'), 'w')
     p = subprocess.Popen([sys.executable, os.path.join(ROOT, 'server.py')], cwd=ROOT, env=env, stdout=log, stderr=log, stdin=subprocess.DEVNULL)
     with open(PIDFILE, 'w') as fh:

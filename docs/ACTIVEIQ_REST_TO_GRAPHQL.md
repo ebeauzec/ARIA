@@ -27,6 +27,10 @@ The schema reference at `studio.apollographql.com/public/ActiveIQ-Graph-Prd-API/
 - **Nothing was created, stored or entered.** The owner generates the token in Digital Advisor (Quick Links > API Services > Generate Token > Personal Access Tokens, 1 to 90 days) and pastes `pat:` plus the token in Settings > Connection. Until then nothing changes.
 - **Not covered:** the browser's own writes with a token saved in the browser (a personal access token is used by the server only; the browser says so), and watchlist discovery, which still uses REST (above). With a personal access token the watchlist call may be refused; the harvest then uses the configured watchlist ids or the whole account, as it does today when the call fails.
 
+## 1c. A harvest outlasts the access token (5.6.637)
+
+A full harvest of a large fleet takes about 75 minutes and the access token lives 1 hour (above). The harvest therefore registers its refresh token when it starts (`_auth_begin` in `server.py`), and every call it makes, on any of its threads, goes through `_auth_token`: a token older than 40 minutes is exchanged for a new one first, and a call that Active IQ still refuses (HTTP 401, or a GraphQL error that says 401) gets one new token and is repeated once (`_gql_live`, `_rest`). A new token is asked for at most once a minute, and a personal access token is never exchanged. What a refusal that a new token does not cure leaves empty is not saved over the earlier harvest: the risks and cases of the systems that came back empty, and the lists the harvest reads last, are kept from the previous harvest and named in the harvest notes in Settings (`_keep_unseen_findings`). A development server started for checks never harvests (`ARIA_NO_AUTO_HARVEST`), because it shares the data folder and the token with the real one. Check: `tests/test_harvest_token.py`.
+
 ## 2. What AutoTAM calls today
 
 All endpoints live in `api_queries.json` (nothing about the API is hard-coded elsewhere), so a change of endpoint is a data edit.

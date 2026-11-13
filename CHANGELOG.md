@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.637 (2026-11-14)
+
+### Fixed
+- A harvest that runs longer than Active IQ's access token lives now renews the token during the run and repeats a call that was refused, so the risk, case and reference reads at the end of a long harvest are no longer lost to a 401 answer.
+- A harvest whose risk, case or reference queries failed keeps the previous harvest's findings for the systems that came back empty, names what it kept in Settings, and does not save the gap over the earlier data.
+- Security advisories follow one rule for every system: NetApp's published affected-version ranges are matched against the installed release for a system read from Active IQ and for one read directly, and the advisories Active IQ raises are shown with them, so reports and documents carry the same counts in both modes.
+- A development server started for checks no longer starts a harvest of its own.
+
 ## 5.6.636 (2026-11-14)
 
 ### Added

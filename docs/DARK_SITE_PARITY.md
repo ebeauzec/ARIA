@@ -25,7 +25,7 @@ Rule (owner, 2026-11-13): a figure is shown only where Active IQ reports it or t
 | Cabling, switches, bridges, MetroCluster | Read from the cluster | Same fields; richer than Active IQ for these |
 | Hardware end of availability and support | Shipped reference table by model | Same fields, labelled reference table |
 | Findings | `direct-` documented-rule findings | Same finding shape; source `direct` |
-| Security advisories | Version-range table, installed release against NetApp's published ranges | Same advisory shape; the configuration is not checked |
+| Security advisories | Version-range table, installed release against NetApp's published ranges | Same advisory shape; the configuration is not checked. One rule for every system: the same table and the same match run for a system Active IQ lists and for one read directly (not E-Series or Element, whose release lines the table does not cover), and Active IQ's own list for the system is shown with it |
 | Contract and support level | Pure1 support contract (Pure only) | ONTAP, E-Series, StorageGRID: not readable |
 | Health score | Not readable | Active IQ computes it. Not reproduced, so the tile is omitted |
 | Support cases | Not readable | Not available |
