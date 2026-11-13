@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.623";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.624";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.624",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The plain-text downloads now also mark directly read values in space-aligned tables, with the columns kept aligned and one footnote at the end.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.623",
     date: "2026-11-13",
@@ -39134,6 +39149,21 @@ function _dfMarkText(text, systems) {
       got.forEach(m => used.add(m));
       const w = sg.map((r, ci) => Math.max(r[1], ...rows.map(x => x[ci].length + 2))), pad = r => r.map((c, ci) => String(c).padEnd(w[ci])).join(' ').replace(/\s+$/, '');
       const ch = lines[i + 1].indexOf('─') >= 0 ? '─' : '-', cr = /\r$/.test(lines[i]) ? '\r' : '', out = [pad(rows[0]), w.map(x => ch.repeat(x)).join(' ')].concat(rows.slice(1).map(pad)).map(x => x + cr);
+      lines.splice(i, j - i, ...out); i += out.length;
+    }
+    // plain-text tables with no segmented rule: columns separated by two or more spaces under a header line (the layout _dxParse reads as a table); rows must have the header's column count
+    for (let i = 0; i + 1 < lines.length; i++) {
+      const hl = lines[i].replace(/\r$/, ''), hc = _dxSplitCols(hl);
+      if (hc.length < 3 || !_dxLooksHeader(hc) || _DX_KV_ALIGNED.test(hl) || /^\s*\|/.test(hl) || segs(lines[i + 1])) continue;
+      const ind = hl.match(/^\s*/)[0]; let j = i + 1, rule = '';
+      if (j < lines.length && _dxIsRule(lines[j])) { rule = lines[j].trim()[0]; j++; }
+      const rows = [hc];
+      while (j < lines.length && lines[j].trim() && !_dxIsRule(lines[j]) && !/^\s*\|/.test(lines[j])) { const c = _dxSplitCols(lines[j].replace(/\r$/, '')); if (c.length !== hc.length) break; rows.push(c); j++; }
+      if (rows.length < 2) continue;
+      const got = _dfMarkRows(rows, maps); if (!got.size) { i = j; continue; }
+      got.forEach(m => used.add(m));
+      const w = hc.map((x, ci) => Math.max(...rows.map(r => r[ci].length)) + 2), pad = r => ind + r.map((c, ci) => String(c).padEnd(w[ci])).join('').replace(/\s+$/, ''), cr = /\r$/.test(lines[i]) ? '\r' : '';
+      const out = [pad(rows[0])].concat(rule ? [ind + rule.repeat(w.reduce((x, y) => x + y, 0) - 2)] : [], rows.slice(1).map(pad)).map(x => x + cr);
       lines.splice(i, j - i, ...out); i += out.length;
     }
     if (!used.size) return text;

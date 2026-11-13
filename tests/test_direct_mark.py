@@ -14,6 +14,12 @@ def table(*rows):
     return {"t": "table", "header": True, "rows": [list(r) for r in rows]}
 
 
+def text_helpers(src):
+    """The app.js helpers _dfMarkText reads for the plain-text tables."""
+    h = "".join(re.search(r"function " + n + r"\(.*?\n", src).group(0) for n in ("_dxSplitCols", "_dxLooksHeader", "_dxIsRule"))
+    return h + re.search(r"const _DX_KV_ALIGNED = [^\n]*\n", src).group(0)
+
+
 class MarkTests(unittest.TestCase):
     def run_js(self, blocks, systems):
         node = shutil.which("node")
@@ -159,7 +165,7 @@ class MarkTests(unittest.TestCase):
         src = open(os.path.join(ROOT, "app.js"), encoding="utf-8").read()
         m = re.search(r"const _DF_DIRECT_COLS = .*?\nconst _DF_DIRECT_NOTE = [^\n]*\n", src, re.S).group(0)
         f = re.search(r"function _dfMarkText\(text, systems\) \{.*?\n\}\r?\n", src, re.S).group(0)
-        code = m + f + "\nconsole.log(JSON.stringify(_dfMarkText(process.argv[1], JSON.parse(process.argv[2]))));"
+        code = m + text_helpers(src) + f + "\nconsole.log(JSON.stringify(_dfMarkText(process.argv[1], JSON.parse(process.argv[2]))));"
         text = "# T\n\n| System | Release |\n| --- | --- |\n| aiqcl | 9.16.1P11 |\n| dirsys | 9.15.1 |\n\nafter\n"
         r = subprocess.run([node, "-e", code, text, json.dumps(self.SYS)], capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -176,7 +182,7 @@ class MarkTests(unittest.TestCase):
         src = open(os.path.join(ROOT, "app.js"), encoding="utf-8").read()
         m = re.search(r"const _DF_DIRECT_COLS = .*?\nconst _DF_DIRECT_NOTE = [^\n]*\n", src, re.S).group(0)
         f = re.search(r"function _dfMarkText\(text, systems\) \{.*?\n\}\r?\n", src, re.S).group(0)
-        code = m + f + "\nconsole.log(JSON.stringify(_dfMarkText(process.argv[1], JSON.parse(process.argv[2]))));"
+        code = m + text_helpers(src) + f + "\nconsole.log(JSON.stringify(_dfMarkText(process.argv[1], JSON.parse(process.argv[2]))));"
         text = "SYSTEMS\n\nSystem   Release    Notes\n──────── ────────── ─────\naiqcl    9.16.1P11  ok\ndirsys   9.15.1     ok\n\nafter\n"
         r = subprocess.run([node, "-e", code, text, json.dumps(self.SYS)], capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -189,6 +195,30 @@ class MarkTests(unittest.TestCase):
         self.assertEqual(rows[0].index("9.16.1P11"), col)    # the columns stay aligned
         self.assertEqual(rows[1].index("9.15.1"), col)
         self.assertIn("read directly from the system itself", json.loads(r.stdout))
+
+    def test_plain_text_space_aligned_tables(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        src = open(os.path.join(ROOT, "app.js"), encoding="utf-8").read()
+        m = re.search(r"const _DF_DIRECT_COLS = .*?\nconst _DF_DIRECT_NOTE = [^\n]*\n", src, re.S).group(0)
+        helpers = "".join(re.search(r"function " + n + r"\(.*?\n", src).group(0) for n in ("_dxSplitCols", "_dxLooksHeader", "_dxIsRule"))
+        kv = re.search(r"const _DX_KV_ALIGNED = [^\n]*\n", src).group(0)
+        f = re.search(r"function _dfMarkText\(text, systems\) \{.*?\n\}\r?\n", src, re.S).group(0)
+        code = m + helpers + kv + f + "\nconsole.log(JSON.stringify(_dfMarkText(process.argv[1], JSON.parse(process.argv[2]))));"
+        text = "SYSTEMS\n\nSystem    Release     Notes\naiqcl     9.16.1P11   ok\ndirsys    9.15.1      ok\n\nafter\n"
+        r = subprocess.run([node, "-e", code, text, json.dumps(self.SYS)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        res = json.loads(r.stdout)
+        out = res.split("\n")
+        rows = [x for x in out if x.startswith("aiqcl") or x.startswith("dirsys")]
+        self.assertEqual(len(rows), 2)
+        self.assertIn("9.16.1P11 ‡", rows[0])
+        self.assertIn("dirsys †", rows[1])
+        col = out[2].index("Release")
+        self.assertEqual(rows[0].index("9.16.1P11"), col)
+        self.assertEqual(rows[1].index("9.15.1"), col)
+        self.assertIn("read directly from the system itself", res)
 
 
 if __name__ == "__main__":
