@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.633";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.634";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.634",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The systems audit CSV now carries a Data Source column when the scope holds direct reads.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.633",
     date: "2026-11-13",
@@ -47866,7 +47881,8 @@ function downloadDeliverable(type) {
   } else if (type === 'SUSTAINABILITY_REPORT') {
     triggerFileDownload(_dlFilename('Sustainability and ESG Report', scopeLabel, 'txt'), docs.sustainabilityReport || compileSustainabilityReport(targetSystems, allRisks, expiringContracts, allSupportCases, scopeTitle.replace(/_/g, ' ')));
   } else if (type === 'CSV') {
-    const headers = ["Customer Name", "System Name", "Cluster Name", "Serial Number", "Model", "Platform Type", "ONTAP Version", "Status", "Risks Count", "Support Contract End Date", "TAM Owner"];
+    const _auditSrc = _dfSourceMixed(targetSystems);
+    const headers = ["Customer Name", "System Name", "Cluster Name", "Serial Number", "Model", "Platform Type", "ONTAP Version", "Status", "Risks Count", "Support Contract End Date", "TAM Owner"].concat(_auditSrc ? ["Data Source"] : []);
     const rows = targetSystems.map(sys => [
       sys.customerName,
       sys.systemName,
@@ -47879,7 +47895,7 @@ function downloadDeliverable(type) {
       sys.risks.length,
       sys.contracts.endDate,
       sys.salesHealth ? sys.salesHealth.supportTam : "Not Set"
-    ]);
+    ].concat(_auditSrc ? [_dfSourceLabel(sys)] : []));
     const csvContent = [headers.join(","), ...rows.map(r => r.map(val => `"${String(val).replace(/"/g, '""')}"`).join(","))].join("\n");
     
     triggerFileDownload(_dlFilename('Systems Audit', scopeLabel, 'csv'), csvContent, { single: true });

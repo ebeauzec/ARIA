@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.634 (2026-11-13)
+
+### Added
+- The systems audit CSV now carries a Data Source column when the scope holds direct reads.
+
 ## 5.6.633 (2026-11-13)
 
 ### Added
