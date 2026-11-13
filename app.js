@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.600";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.601";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.601",
+    date: "2026-11-13",
+    title: "Content checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Cabling checks follow the documented NetApp cabling rules across the HA pair: a shelf one node reaches through one module is no longer called a single path when the partner reaches it through the other (noted for platforms with internal storage, a medium finding elsewhere); hardening controls are judged once per cluster instead of once per node.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.600",
     date: "2026-11-13",
@@ -28686,11 +28701,37 @@ function downloadSupportDataPack(serial, opts) {
 // A rail is the path through one shelf module (A or B): a shelf with no tap on a rail cannot be reached that way. Nothing is invented: the order of
 // the shelves inside a stack and the cable between two shelves are NOT reported, so the order shown is by shelf id and is labelled as such.
 // ───────────────────────────────────────────────────────────────────────────────────────────
-function _cabAnalyse(sys) {
+// The HA partner node of a system, taken from the records in scope: the partner Active IQ names (serial or host name), else the other node of a two-node cluster.
+function _cabPartner(sys, systems) {
+  if (!sys || !systems) return null;
+  const hp = sys.haPartner || {}, same = x => x !== sys && (x.customerName || '') === (sys.customerName || '');
+  let p = null;
+  if (hp.serialNumber) p = systems.find(x => same(x) && String(x.serialNumber) === String(hp.serialNumber));
+  if (!p && hp.hostName) p = systems.find(x => same(x) && (String(_dfName(x)) === String(hp.hostName) || String(x.hostName || '') === String(hp.hostName)));
+  if (!p && sys.clusterName) { const nodes = systems.filter(x => same(x) && x.clusterName === sys.clusterName && x.cabling); if (nodes.length === 1) p = nodes[0]; }
+  return p || null;
+}
+// Which modules (A, B) each shelf is reached through, and which shelf serials are reached through which controller channel, as one node reports them.
+function _cabReachOf(sys) {
+  const c = sys && sys.cabling, out = { shelves: {}, serials: new Set(), has: false };
+  if (!c) return out;
+  (c.shelves || []).filter(x => !x.internal).forEach(x => {
+    const m = new Set(); (x.paths || []).forEach(q => { if (q.p && q.pm) m.add(q.pm); if (q.s && q.sm) m.add(q.sm); });
+    if (m.size) { out.shelves[String(x.id)] = m; out.has = true; }
+  });
+  (c.chains || []).forEach(ch => ch.levels.forEach(l => { if (l.serial || l.wwn) { out.serials.add(l.serial || l.wwn); out.has = true; } }));
+  return out;
+}
+function _cabAnalyse(sys, partnerSys) {
   const c = sys && sys.cabling;
   if (!c || !(c.shelves && c.shelves.length) && !(c.ports && c.ports.length) && !(c.chains && c.chains.length) && !(c.neighbors && c.neighbors.length) && !(c.mcc && (c.mcc.links || []).length)) return null;
   const portBy = {};
   (c.ports || []).forEach(p => { if (!(p.n in portBy)) portBy[p.n] = p; });
+  // Cluster rule: both nodes of an HA pair are cabled to the same shelves, and a node may reach a shelf through one module while its partner uses the other
+  // (single-path HA); each node then still has a path and the shelf has two. A single path is a problem only when the pair together reaches the shelf one way.
+  const ha = !!(sys.haPartner && (sys.haPartner.hostName || sys.haPartner.serialNumber)) || !!(sys.haConfigured || sys.isHAConfigured) || !!partnerSys;
+  const internalPlat = (c.shelves || []).some(x => x.internal);
+  const pReach = partnerSys ? _cabReachOf(partnerSys) : null, pName = partnerSys ? _dfName(partnerSys) : (sys.haPartner && sys.haPartner.hostName) || 'the HA partner';
   const shelves = (c.shelves || []).filter(s => !s.internal).map(s => {
     const reach = {};   // module -> { adapters:Set, drives:n }
     let bothSame = 0;
@@ -28701,9 +28742,26 @@ function _cabAnalyse(sys) {
     });
     const issues = [];
     const mods = Object.keys(reach).sort();
-    if ((s.paths || []).length && mods.length === 1) issues.push({ sev: 'high', text: `Shelf ${s.id}: every drive path goes through module ${mods[0]} only, so the shelf has a single path. Check the cable to the other module.` });
-    if (bothSame) issues.push({ sev: 'high', text: `Shelf ${s.id}: ${bothSame} drive${bothSame === 1 ? '' : 's'} use module ${mods[0] || '?'} for both the primary and the secondary path, so one module failure cuts both paths.` });
-    if (s.noSecondary) issues.push({ sev: 'medium', text: `Shelf ${s.id}: ${s.noSecondary} of ${s.drives} drive${s.drives === 1 ? '' : 's'} report no secondary path.` });
+    const pm = pReach && pReach.shelves[String(s.id)] ? [...pReach.shelves[String(s.id)]].sort() : [], both = [...new Set(mods.concat(pm))].sort();
+    const viaPartner = ha && pm.length && both.length >= 2;   // the partner reaches the shelf through a module this node does not use
+    const other = pm.filter(x => mods.indexOf(x) < 0).join(', ');
+    // NetApp's SAS cabling rules: an HA pair is cabled multipath HA, so each controller reaches a stack through both modules (controller 1 ports A/C to module A and B/D to
+    // module B, controller 2 the reverse). The documented exception is a platform with internal storage, cabled single-path from port 0b: controller 1 to module A, controller 2 to module B.
+    if ((s.paths || []).length && mods.length === 1) {
+      if (viaPartner && internalPlat) issues.push({ sev: 'info', kind: 'ha', text: `Shelf ${s.id}: this node reaches the shelf through module ${mods[0]} only and the HA partner ${pName} through module ${other}. NetApp's cabling rules allow this on a platform with internal storage (one path from port 0b, each controller in its own domain), so the shelf has a path through each node.` });
+      else if (viaPartner) issues.push({ sev: 'medium', kind: 'ha', text: `Shelf ${s.id}: this node reaches the shelf through module ${mods[0]} only, and the HA partner ${pName} through module ${other}. The shelf is still reachable through both modules, but NetApp's cabling rules for an HA pair call for multipath HA: each controller connected to both modules. A module failure during a takeover would cut the shelf off.` });
+      else if (ha && !pReach) issues.push({ sev: 'medium', kind: 'single', text: `Shelf ${s.id}: this node reaches the shelf through module ${mods[0]} only. The cabling of the HA partner is not in the data, so it is not known whether the partner provides the second path. Check it.` });
+      else if (ha && pReach && !pm.length) issues.push({ sev: 'medium', kind: 'single', text: `Shelf ${s.id}: this node reaches the shelf through module ${mods[0]} only, and the HA partner ${pName} reports no path to this shelf. Check the cables of both nodes.` });
+      else issues.push({ sev: 'high', kind: 'single', text: `Shelf ${s.id}: every drive path goes through module ${mods[0]} only${ha && pm.length ? ', and the HA partner uses the same module' : ''}, so the shelf has a single path. Check the cable to the other module.` });
+    }
+    if (bothSame) {
+      if (viaPartner) issues.push({ sev: 'info', kind: 'ha', text: `Shelf ${s.id}: ${bothSame} drive${bothSame === 1 ? '' : 's'} use module ${mods[0] || '?'} for both of this node's paths; the HA partner ${pName} uses module ${other}, so the pair still has a path through each module.` });
+      else issues.push({ sev: 'high', kind: 'single', text: `Shelf ${s.id}: ${bothSame} drive${bothSame === 1 ? '' : 's'} use module ${mods[0] || '?'} for both the primary and the secondary path, so one module failure cuts both paths.` });
+    }
+    if (s.noSecondary) {
+      if (viaPartner) issues.push({ sev: 'info', kind: 'ha', text: `Shelf ${s.id}: ${s.noSecondary} of ${s.drives} drive${s.drives === 1 ? '' : 's'} report no second path from this node; the HA partner ${pName} reaches the shelf through the other module.` });
+      else issues.push({ sev: 'medium', kind: 'single', text: `Shelf ${s.id}: ${s.noSecondary} of ${s.drives} drive${s.drives === 1 ? '' : 's'} report no secondary path.` });
+    }
     Object.keys(s.mods || {}).sort().forEach(m => {
       const e = s.mods[m];
       if (e.ext > 0 && e.conn === 0) issues.push({ sev: 'high', text: `Shelf ${s.id}: module ${m} reports no connected external port (0 of ${e.ext}). Check its cables and connectors.` });
@@ -28738,7 +28796,14 @@ function _cabAnalyse(sys) {
   const lab = l => (l.shelf !== '' && l.shelf != null ? 'Shelf ' + l.shelf : 'serial ' + l.serial);
   const seen = {};
   chains.forEach(ch => ch.levels.forEach(l => { (seen[l.serial || l.wwn] = seen[l.serial || l.wwn] || { l, ch: [] }).ch.push(ch.channel); }));
-  if (chains.length > 1) Object.keys(seen).forEach(k => { const e = seen[k]; if (e.ch.length === 1) issues.push({ sev: 'high', text: `${lab(e.l)} is reached through channel ${e.ch[0]} only (module ${e.l.slot}), so it has a single path.` }); });
+  const pSer = pReach ? pReach.serials : null;
+  if (chains.length > 1) Object.keys(seen).forEach(k => {
+    const e = seen[k];
+    if (e.ch.length !== 1) return;
+    if (pSer && pSer.has(k)) issues.push({ sev: internalPlat ? 'info' : 'medium', kind: 'ha', text: `${lab(e.l)} is reached through channel ${e.ch[0]} only from this node (module ${e.l.slot}); the HA partner ${pName} also reaches it, so the pair has a second path.${internalPlat ? ' NetApp\'s cabling rules allow single-path cabling from port 0b on a platform with internal storage.' : ' NetApp\'s cabling rules for an HA pair call for multipath HA: each controller connected through both modules.'}` });
+    else if (ha && !pSer) issues.push({ sev: 'medium', kind: 'single', text: `${lab(e.l)} is reached through channel ${e.ch[0]} only from this node (module ${e.l.slot}). The cabling of the HA partner is not in the data, so it is not known whether the partner provides the second path.` });
+    else issues.push({ sev: 'high', kind: 'single', text: `${lab(e.l)} is reached through channel ${e.ch[0]} only (module ${e.l.slot}), so it has a single path.` });
+  });
   const haveCables = !!(c.shelfPorts && c.shelfPorts.length);
   chains.forEach(ch => {
     if (ch.state && ch.state !== 'UP') issues.push({ sev: 'high', text: `Controller SAS channel ${ch.channel} reports ${ch.state}.` });
@@ -28763,10 +28828,11 @@ function _cabAnalyse(sys) {
     if (l.mirror === false) issues.push({ sev: 'high', text: `MetroCluster ${nm}: NVRAM mirroring is not enabled on this link.` });
   });
   const byPartner = {}; mlinks.forEach(l => { (byPartner[l.partner || '?'] = byPartner[l.partner || '?'] || []).push(l); });
-  Object.keys(byPartner).forEach(k => { if (byPartner[k].length === 1) issues.push({ sev: 'medium', text: `MetroCluster: only one interconnect adapter reaches the ${k.toUpperCase()} partner, so that path has no redundancy.` }); });
+  Object.keys(byPartner).forEach(k => { if (byPartner[k].length === 1 && !/^ha$/i.test(k)) issues.push({ sev: 'medium', text: `MetroCluster: only one interconnect adapter reaches the ${k.toUpperCase()} partner, so that path has no redundancy.` }); });
   const rank = { high: 0, medium: 1, info: 2 };
+  const haNote = partnerSys ? `Checked together with the HA partner ${pName}.` : '';
   issues.sort((a, b) => rank[a.sev] - rank[b.sev]);
-  return { mcc, ports: c.ports || [], portBy, shelves, stacks, issues, noData: shelves.filter(s => !(s.paths || []).length), chains, neighbors: c.neighbors || [], sasPorts: c.sasPorts || [], haveCables, source: c.source || 'activeiq' };
+  return { haNote, partner: partnerSys ? pName : '', mcc, ports: c.ports || [], portBy, shelves, stacks, issues, noData: shelves.filter(s => !(s.paths || []).length), chains, neighbors: c.neighbors || [], sasPorts: c.sasPorts || [], haveCables, source: c.source || 'activeiq' };
 }
 
 function _cabStackSvg(st, an, label) {
@@ -28868,10 +28934,10 @@ function _cabFleet(systems) {
   const seen = new Set(), rows = [];
   (systems || []).forEach(s => {
     if (!s || !s.cabling) return;
-    const an = _cabAnalyse(s); if (!an) return;
+    const an = _cabAnalyse(s, _cabPartner(s, systems)); if (!an) return;
     const name = _dfName(s), key = (s.customerName || '') + '|' + name; if (seen.has(key)) return; seen.add(key);
     const hi = an.issues.filter(i => i.sev === 'high'), me = an.issues.filter(i => i.sev === 'medium');
-    const single = an.issues.filter(i => /single path|no secondary|both the primary/.test(i.text));
+    const single = an.issues.filter(i => i.kind === 'single' && i.sev !== 'info');
     rows.push({ s, name, customer: s.customerName || '', an, hi, me, single, src: an.source === 'ontap' ? 'Cluster REST API' : an.source === 'asup' ? 'AutoSupport bundle' : 'Active IQ' });
   });
   rows.sort((a, b) => b.hi.length - a.hi.length || b.me.length - a.me.length || a.name.localeCompare(b.name));
@@ -28884,7 +28950,7 @@ function compileCablingWordMd(systems, scopeTitle) {
   if (!rows.length) return o + `## 1. Summary\n\nNo cabling data has been collected for the systems in scope yet. Active IQ cabling data arrives with the next full harvest; AutoSupport bundles and direct collection add the shelf order and cable state.\n`;
   const flagged = rows.filter(r => r.hi.length || r.me.length);
   o += `## 1. Summary\n\n` + _wdTable(['Systems with cabling data', 'With an issue to check', 'High', 'Medium', 'With a single-path shelf'], [[rows.length, flagged.length, rows.reduce((a, r) => a + r.hi.length, 0), rows.reduce((a, r) => a + r.me.length, 0), rows.filter(r => r.single.length).length]]);
-  o += `Where the data comes from decides what can be shown. Active IQ reports ports, shelf module ports and the path of every drive, but not which shelf is cabled to which. AutoSupport bundles and direct collection from the cluster add the order of the shelves and the cable between them. A system never shows more than its source reports.\n\n`;
+  o += `Where the data comes from decides what can be shown. Active IQ reports ports, shelf module ports and the path of every drive, but not which shelf is cabled to which. AutoSupport bundles and direct collection from the cluster add the order of the shelves and the cable between them. A system never shows more than its source reports. Each node is checked together with its HA partner, following NetApp's SAS cabling rules: an HA pair is cabled multipath HA, each controller reaching a stack through both modules. A shelf that one node reaches through one module is not reported as a single path when the partner reaches it through the other; on a platform with internal storage, where NetApp's rules allow one path from port 0b, it is noted only, and elsewhere it is a medium finding that the cabling does not follow multipath HA. A shelf that the pair together reaches through one module only is a single path.\n\n`;
   o += `## 2. What to check first\n\n` + (flagged.length ? _wdTable(['System', 'Customer', 'Source', 'High', 'Medium', 'First issue'], flagged.slice(0, 40).map(r => [r.name, r.customer, r.src, r.hi.length, r.me.length, (r.hi[0] || r.me[0]).text])) : `No system shows a cabling issue in the data collected.\n\n`);
   o += `## 3. Systems\n\n`;
   rows.forEach(r => {
@@ -28907,14 +28973,14 @@ function compileCablingWordMd(systems, scopeTitle) {
 function _cabRender(host, sys) {
   if (!host) return;
   if (!sys) { host.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">Choose a system.</p>'; return; }
-  const an = _cabAnalyse(sys);
+  const an = _cabAnalyse(sys, _cabPartner(sys, state.systems || []));
   if (!an) { host.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">Active IQ has not reported cabling data for this system yet. It appears after the next full harvest, for ONTAP systems that send AutoSupport.</p>'; return; }
   const name = _dfName(sys);
   const partner = sys.haPartner && sys.haPartner.hostName ? sys.haPartner.hostName : null;
   const dr = sys.drPartner && (sys.drPartner.hostName || sys.drPartner.serialNumber) ? (sys.drPartner.hostName || sys.drPartner.serialNumber) : null;
   const chip = (sev) => `<span style="display:inline-block;min-width:54px;text-align:center;font-size:0.68rem;font-weight:600;padding:1px 6px;border-radius:4px;margin-right:8px;color:#fff;background:${sev === 'high' ? 'var(--status-critical)' : sev === 'medium' ? 'var(--status-warning)' : 'var(--text-muted)'};">${sev === 'info' ? 'NOTE' : sev.toUpperCase()}</span>`;
   const sevN = an.issues.filter(i => i.sev === 'high').length;
-  let h = `<div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.6;margin-bottom:12px;">Controller ${_esc(name)}${partner ? ', HA partner ' + _esc(partner) : ''}${dr ? ', MetroCluster partner ' + _esc(dr) : ''}. This is the view from this node only. Each stack is a group of shelves that share controller adapters; a green line is a path Active IQ reports through that shelf module, a red dashed line is a module the shelf cannot be reached through. <strong>Measured:</strong> controller ports, shelf module ports and the path of every drive. ${an.chains.length ? '<strong>Not in the bundle:</strong> the inter-site links of a MetroCluster.' : '<strong>Not reported by Active IQ:</strong> which shelf is cabled to which, so shelves are listed by shelf id, and the inter-site links of a MetroCluster.'}</div>`;
+  let h = `<div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.6;margin-bottom:12px;">Controller ${_esc(name)}${partner ? ', HA partner ' + _esc(partner) : ''}${dr ? ', MetroCluster partner ' + _esc(dr) : ''}. ${an.partner ? 'The paths are read for this node and checked together with the HA partner ' + _esc(an.partner) + ', following the SAS cabling rules in NetApp documentation (multipath HA: each controller reaches a stack through both modules; a shelf is a single path only when the pair together reaches it one way).' : 'This is the view from this node only; the cabling of the HA partner is not in the data, so a single path here is not confirmed as a single path for the pair.'} Each stack is a group of shelves that share controller adapters; a green line is a path Active IQ reports through that shelf module, a red dashed line is a module the shelf cannot be reached through. <strong>Measured:</strong> controller ports, shelf module ports and the path of every drive. ${an.chains.length ? '<strong>Not in the bundle:</strong> the inter-site links of a MetroCluster.' : '<strong>Not reported by Active IQ:</strong> which shelf is cabled to which, so shelves are listed by shelf id, and the inter-site links of a MetroCluster.'}</div>`;
   h += `<div style="margin-bottom:14px;padding:10px 12px;border:1px solid var(--border-color,#444);border-radius:8px;font-size:0.85rem;">${an.issues.length ? `<strong>${sevN} cabling issue${sevN === 1 ? '' : 's'} to check</strong>` : '<strong>No cabling issue found in the data Active IQ reports.</strong>'}${an.issues.length ? '<div style="margin-top:8px;line-height:1.7;">' + an.issues.map(i => `<div>${chip(i.sev)}${_esc(i.text)}</div>`).join('') + '</div>' : ''}</div>`;
   if (an.chains.length) {
     h += `<div style="margin:0 0 22px;font-size:0.78rem;color:var(--text-muted);">Source: ${an.source === 'ontap' ? 'the cluster REST API (shelf ports and what each cable connects to)' : 'the AutoSupport bundle imported for this system'}. Level 1 is the shelf module cabled to the controller channel, each next one is daisy-chained behind it. ${an.haveCables ? 'The cable between two shelves is the one recorded for those ports.' : 'No shelf port data was read, so the cables between shelves are not described.'}</div><div style="margin:0 0 22px;">${_cabChainsSvg(an)}</div>`;
@@ -56155,22 +56221,29 @@ const HARDENING_UNOBSERVED = [
   { control: 'An isolated, immutable recovery copy of critical data (a vault SnapMirror relationship or SnapLock) and a tested restore', cmd: 'snapmirror show -fields policy-type; volume show -fields snaplock-type', ref: 'ONTAP data protection and SnapLock documentation' },
 ];
 function _dfHardeningRows(systems) {
-  const ontap = (systems || []).filter(s => _platformFamily(s) === 'ontap');
+  // These controls are cluster-wide settings, so they are judged once per cluster, over all its nodes: a gap on any node is the cluster's gap, and a node that does not
+  // report it does not hide it (a cluster is never counted once per node, and a node pair is not two findings).
+  const ontapNodes = (systems || []).filter(s => _platformFamily(s) === 'ontap'), units = new Map();
+  ontapNodes.forEach(s => { const u = _unitOf(s); if (!units.has(u.key)) units.set(u.key, { name: u.name, nodes: [] }); units.get(u.key).nodes.push(s); });
+  const ontap = [...units.values()];
   const rows = HARDENING_CONTROLS.map(c => {
     const gapSys = [], enabledSys = [];
     let unreported = 0;
-    ontap.forEach(s => {
-      if (c.test) { const t = c.test(s); if (t === undefined) unreported++; else if (t) gapSys.push(s.systemName || s.serialNumber); else enabledSys.push(s.systemName || s.serialNumber); return; }
-      const hit = (s.risks || []).some(r => c.gap.test(String(r.description || '')));
-      if (hit) gapSys.push(s.systemName || s.serialNumber); else if (c.enabled && c.enabled(s)) enabledSys.push(s.systemName || s.serialNumber);
+    ontap.forEach(u => {
+      let gap = false, ok = false;
+      u.nodes.forEach(s => {
+        if (c.test) { const t = c.test(s); if (t === true) gap = true; else if (t === false) ok = true; return; }
+        if ((s.risks || []).some(r => c.gap.test(String(r.description || '')))) gap = true; else if (c.enabled && c.enabled(s)) ok = true;
+      });
+      if (gap) gapSys.push(u.name); else if (ok) enabledSys.push(u.name); else if (c.test) unreported++;
     });
     return { id: c.id, area: c.area, control: c.control, ref: c.ref, evaluated: ontap.length - unreported, unreported, gap: gapSys, enabled: enabledSys, hasConfirm: !!(c.enabled || c.test) };
   });
   // vulnerability management: critical or high severity advisories still open (published CVEs, with the CISA KEV flag where the bulletin data has it)
   const vuln = [], kev = [];
-  ontap.forEach(s => {
+  ontapNodes.forEach(s => {
     const hit = (s.risks || []).filter(r => /^(critical|high)$/i.test(String(r.severity || '')) && /CVE-\d{4}-\d+|NTAP-\d{8}-\d{4}/i.test(String(r.description || '') + ' ' + String(r.riskDetail || '') + ' ' + String(r.advisoryId || '')));
-    if (hit.length) vuln.push(s.systemName || s.serialNumber);
+    if (hit.length && !vuln.includes(_unitOf(s).name)) vuln.push(_unitOf(s).name);
   });
   rows.push({ id: 'vuln', area: 'Vulnerability management', control: 'No critical or high security advisory open against the installed release', ref: 'NetApp security advisories', evaluated: ontap.length, gap: vuln, enabled: [], hasConfirm: false });
   return { rows, evaluated: ontap.length };

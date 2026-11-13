@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.601 (2026-11-13)
+
+### Fixed
+- Cabling checks follow the documented NetApp cabling rules across the HA pair: a shelf one node reaches through one module is no longer called a single path when the partner reaches it through the other (noted for platforms with internal storage, a medium finding elsewhere); hardening controls are judged once per cluster instead of once per node.
+
 ## 5.6.600 (2026-11-13)
 
 ### Fixed
