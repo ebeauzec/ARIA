@@ -25,6 +25,9 @@ state.systems = state.systems.concat([{ serialNumber: 'AIQ-2' }]);
 out.aiqArrives = [A.merge(), state.systems.length, state.systems.filter(s => s._direct).length];
 state.systems = [{ serialNumber: 'S1', customerName: 'Acme', clusterName: 'cl1' }]; A.lastSig = '';
 out.overlap = [A.merge(), state.systems.filter(s => s._direct).map(s => s.systemName).sort()];
+state.systems = [{ serialNumber: 'S1', customerName: 'Acme', clusterName: 'cl1', osVersion: '9.99.9', risks: [{ description: 't' }] }]; A.lastSig = '';
+A.merge(); const hit = state.systems.find(s => s.serialNumber === 'S1');
+out.fill = { os: hit.osVersion, filled: Object.keys(hit._directFilled || {}).sort(), risks: (hit.risks || []).length, src: (hit.risks || []).map(r => r.source || ''), matched: hit._directMatched === true };
 Object.defineProperty(window.DirectFleet, 'dark', { get: () => true });
 state.systems = [{ serialNumber: 'AIQ-3' }]; A.lastSig = '';
 out.dark = [A.merge(), state.systems.length, state.systems.every(s => s._direct)];
@@ -44,6 +47,18 @@ class AdapterTests(unittest.TestCase):
         r = subprocess.run([node, "-e", SCRIPT, os.path.join(ROOT, "direct_docs.js"), json.dumps(entries), os.path.join(ROOT, "direct_adapter.js")], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
+
+    def test_direct_read_fills_only_what_active_iq_leaves_empty(self):
+        ontap = {"identity": {"product": "ONTAP", "name": "cl1", "os_version": "NetApp Release 9.16.1", "models": ["AFF-A30"]}, "nodes": [{"name": "cl1-01", "serial": "S1", "model": "AFF-A30", "version": "9.16.1", "uptime_days": 3}],
+                 "capacity": {"aggregates": [{"size_tb": 10, "used_tb": 4}]}, "findings": [{"id": "x", "severity": "high", "title": "Different direct finding"}]}
+        out = self.run_js([entry(ontap)])
+        f = out["fill"]
+        self.assertEqual(f["os"], "9.99.9")                      # Active IQ's own value is never replaced
+        self.assertIn("lastRebootTime", f["filled"])             # an empty field is taken from the direct read
+        self.assertNotIn("osVersion", f["filled"])
+        self.assertEqual(f["risks"], 2)                          # Active IQ's finding plus the one the system itself shows
+        self.assertEqual(f["src"], ["", "direct"])
+        self.assertTrue(f["matched"])
 
     def test_records_are_added_only_without_active_iq(self):
         ontap = {"identity": {"product": "ONTAP", "name": "cl1", "os_version": "NetApp Release 9.16.1", "models": ["AFF-A30"]}, "nodes": [{"name": "cl1-01", "serial": "S1", "model": "AFF-A30", "version": "NetApp Release 9.16.1"}, {"name": "cl1-02", "serial": "S2", "model": "AFF-A30", "version": "NetApp Release 9.16.1"}],

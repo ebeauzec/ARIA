@@ -188,19 +188,39 @@
     return out;
   }
 
-  // Adds the systems that were read directly and that Active IQ does not list. Active IQ's own record of a system is always kept: a direct record is dropped when
-  // its serial number, or its cluster (same customer, same cluster name), is already in Active IQ's list. Returns true when the list changed.
+  // A system Active IQ lists keeps Active IQ's record. A direct read of the same system (same serial, or same customer and cluster) adds only what Active IQ leaves empty,
+  // never replaces a value Active IQ gives, and says so: `_directFilled` names each field taken from the direct read. Findings the system itself shows (direct- rules) are added
+  // next to Active IQ's, marked source 'direct', unless Active IQ already raises the same thing.
+  const FILL = ['osVersion', 'lastRebootTime', 'isARPEnabled', 'snapMirrorCount', 'serviceProcessorIP', 'systemFirmware', 'autoUpdateEnabled', 'systemState', 'shelves', 'shelvesSummary',
+    'cabling', 'switches', 'bridges', 'recommendedDriveFirmwares', 'drPartner', 'mcDrClusterName', 'latestAsupDate', 'asupStatus', 'asupTransport', 'hwEndOfAvailability', 'hwEndOfSupport'];
+  const empty = v => v == null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
+  const words = t => new Set(String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 3));
+  const same = (a, b) => { const x = words(a), y = words(b); if (!x.size || !y.size) return false; let n = 0; x.forEach(w => { if (y.has(w)) n++; }); return n / Math.min(x.size, y.size) >= 0.6; };
+  function overlay(aiq, direct) {
+    const e = enrichSystemTelemetry(direct), filled = {};
+    FILL.forEach(k => { if (empty(aiq[k]) && !empty(e[k])) { aiq[k] = e[k]; filled[k] = e.directRead || 'direct'; } });
+    if (e.directDetails && empty(aiq.directDetails)) { aiq.directDetails = e.directDetails; filled.directDetails = e.directRead || 'direct'; }
+    const add = (e.risks || []).filter(r => !(aiq.risks || []).some(q => same(q.description, r.description)));
+    if (add.length) { aiq.risks = (aiq.risks || []).concat(add.map(r => Object.assign({}, r, { source: 'direct' }))); filled.risks = e.directRead || 'direct'; }
+    if (Object.keys(filled).length) { aiq._directFilled = Object.assign(aiq._directFilled || {}, filled); aiq._directMatched = true; return true; }
+    return false;
+  }
   DA.merge = function () {
     if (typeof state === 'undefined' || !Array.isArray(state.systems) || typeof enrichSystemTelemetry !== 'function') return false;
     const dark = !!(window.DirectFleet && DirectFleet.dark);       // dark site mode: whatever Active IQ left in the cache is not shown
     const real = dark ? [] : state.systems.filter(s => !s._direct);
     const low = v => String(v || '').trim().toLowerCase();
-    const serials = new Set(real.map(s => low(s.serialNumber))), clusters = new Set(real.map(s => low(s.customerName) + '|' + low(s.clusterName || s.systemName)));
-    const recs = build().filter(r => !serials.has(low(r.serialNumber)) && !clusters.has(low(r.customerName) + '|' + low(r.clusterName || r.systemName)));
-    const sig = recs.map(r => r.serialNumber + '@' + r.directRead).join('|');
+    const bySerial = new Map(real.map(s => [low(s.serialNumber), s])), byCluster = new Map(real.map(s => [low(s.customerName) + '|' + low(s.clusterName || s.systemName), s]));
+    const all = build(), recs = [], matched = [];
+    all.forEach(r => {
+      const hit = bySerial.get(low(r.serialNumber)) || byCluster.get(low(r.customerName) + '|' + low(r.clusterName || r.systemName));
+      if (hit) matched.push([hit, r]); else recs.push(r);
+    });
+    const sig = recs.map(r => r.serialNumber + '@' + r.directRead).join('|') + '#' + matched.map(m => m[1].serialNumber + '@' + m[1].directRead).join('|');
     const cur = state.systems.filter(s => s._direct);
     if (sig === DA.lastSig && cur.length === recs.length && state.systems.length === real.length + recs.length) return false;
     DA.lastSig = sig;
+    matched.forEach(([hit, r]) => { try { overlay(hit, r); } catch (e) { /* one system never stops the rest */ } });
     state.systems = real.concat(recs.map(r => enrichSystemTelemetry(r)));
     try { if (state.systems.length && !state.systems.includes(state.selectedSystem)) state.selectedSystem = state.systems[0]; } catch (e) { /* none */ }
     return true;

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.612 (2026-11-13)
+
+### Added
+- Systems read both by Active IQ and directly: the direct read now fills only the values Active IQ leaves empty (release, last reboot, firmware, shelves, cabling, switches and similar), names each filled field, and adds the findings the system itself shows next to Active IQ's. Active IQ values are never replaced. A parity table for dark-site systems is in docs/DARK_SITE_PARITY.md.
+
 ## 5.6.611 (2026-11-13)
 
 ### Fixed

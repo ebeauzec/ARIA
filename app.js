@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.611";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.612";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.612",
+    date: "2026-11-13",
+    title: "Direct read fills Active IQ gaps",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Systems read both by Active IQ and directly: the direct read now fills only the values Active IQ leaves empty (release, last reboot, firmware, shelves, cabling, switches and similar), names each filled field, and adds the findings the system itself shows next to Active IQ's. Active IQ values are never replaced. A parity table for dark-site systems is in docs/DARK_SITE_PARITY.md.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.611",
     date: "2026-11-13",
