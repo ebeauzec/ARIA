@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.593";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.594";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.594",
+    date: "2026-11-13",
+    title: "Cabling data reaches the page",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Fixed: cabling and shelf data collected from Active IQ was dropped when the page built its system records, so the Cabling & Shelves tab stayed empty.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.593",
     date: "2026-11-12",
@@ -30806,6 +30821,7 @@ function enrichSystemTelemetry(s) {
     contractNRDEndDate: s.contractNRDEndDate || '',
     latestAsupDate:    s.latestAsupDate || '',
     latestRegularAsupDate: s.latestRegularAsupDate || '',   // Active IQ's own "latest" (a regular message); latestAsupDate is the newest of any type
+    cabling:           s.cabling || null,   // controller ports, shelf module ports and drive paths (Action Planner > Cabling & Shelves)
     capacitySplit:     s.capacitySplit || null,   // used capacity split into NAS / SAN / snapshots (ONTAP), from Active IQ
     energyForecast:    Array.isArray(s.energyForecast) ? s.energyForecast : [],   // Active IQ's forecast power / carbon / heat
     efficiencyExtra:   s.efficiencyExtra && Object.keys(s.efficiencyExtra).length ? s.efficiencyExtra : null,   // compaction / snapshots and clones / NAS / SAN ratios (ONTAP)

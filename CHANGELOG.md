@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.594 (2026-11-13)
+
+### Fixed
+- Fixed: cabling and shelf data collected from Active IQ was dropped when the page built its system records, so the Cabling & Shelves tab stayed empty.
+
 ## 5.6.593 (2026-11-12)
 
 ### Fixed

@@ -50,6 +50,13 @@ class CablingBuild(unittest.TestCase):
         self.assertEqual(sorted((p["p"], p["pm"], p["s"], p["sm"], p["n"]) for p in sh["paths"]), [("0a", "A", "", "", 1), ("0a", "A", "0d", "B", 1)])
         json.dumps(c)
 
+    def test_survives_the_client_mapper(self):
+        # enrichSystemTelemetry (app.js) rebuilds every record from a fixed list of fields; a field missing there never reaches the page
+        app = open(os.path.join(ROOT, "app.js"), encoding="utf-8").read()
+        body = app[app.index("function enrichSystemTelemetry(s) {"):]
+        body = body[:body.index("\n}\n")]
+        self.assertIn("cabling:", body)
+
     def test_empty_row(self):
         self.assertIsNone(S._build_cabling({"serialNumber": "X"}))
         self.assertIsNone(S._build_cabling(None))
