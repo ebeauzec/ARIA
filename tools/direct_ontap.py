@@ -11,6 +11,7 @@ import time
 from datetime import datetime, timezone
 
 import direct_rest as dr
+import direct_ontap_inventory as inv
 import pure_client as pc
 from direct_pure import g, num, first   # same small helpers
 
@@ -40,7 +41,7 @@ ENDPOINTS = [
     ("volumes", "/api/storage/volumes", {"fields": "name,state,type,style,svm,space,nas.path,encryption.enabled,anti_ransomware.state,snaplock.type,tiering.policy,snapshot_policy.name,"
                                                     "snapmirror.is_protected,efficiency.compression,efficiency.dedupe,qos.policy.name,files"}),
     ("disks", "/api/storage/disks", {"fields": "name,state,container_type,model,firmware_version,type,node.name"}),
-    ("svms", "/api/svm/svms", {"fields": "name,state,subtype,language,nfs.enabled,cifs.enabled,iscsi.enabled,fcp.enabled,nvme.enabled,s3.enabled"}),
+    ("svms", "/api/svm/svms", {"fields": "name,uuid,state,subtype,language,nfs.enabled,cifs.enabled,iscsi.enabled,fcp.enabled,nvme.enabled,s3.enabled"}),
     ("cifs", "/api/protocols/cifs/services", {"fields": "svm.name,name,enabled,security,options"}),
     ("nfs", "/api/protocols/nfs/services", {"fields": "svm.name,enabled,protocol,transport,security"}),
     ("audit", "/api/protocols/audit", {"fields": "svm.name,enabled,log.format,log.retention,log.rotation"}),
@@ -52,10 +53,15 @@ ENDPOINTS = [
     ("snapmirror", "/api/snapmirror/relationships", {"fields": "uuid,source,destination,state,healthy,lag_time,policy,unhealthy_reason,transfer"}),
     ("autosupport", "/api/support/autosupport", {"fields": "enabled,transport,is_minimal,from,to"}),
     ("ems", "/api/support/ems/events", {"fields": "node.name,index,message,log_message,time", "message.severity": "emergency|alert|error", "order_by": "time desc", "max_records": "100"}),
-    ("interfaces", "/api/network/ip/interfaces", {"fields": "name,svm.name,state,ip.address,location,service_policy.name,enabled"}),
-    ("ports", "/api/network/ethernet/ports", {"fields": "name,node.name,state,type,speed,mtu,enabled,broadcast_domain.name,ipspace.name,lag.member_ports"}),
+    ("interfaces", "/api/network/ip/interfaces", {"fields": "name,svm.name,state,ip.address,location,service_policy.name,services,enabled"}),
+    ("ports", "/api/network/ethernet/ports", {"fields": "name,node.name,state,type,speed,mtu,mac_address,enabled,broadcast_domain.name,ipspace.name,lag.member_ports"}),
     ("metrics", "/api/cluster/metrics", {"interval": "1h", "fields": "iops,throughput,latency,timestamp,status"}),
     ("raid_options", "/api/private/cli/storage/raid-options", {"fields": "name,value,node"}),
+    # Read apart from the endpoints above so a release that lacks one of these properties costs only its own part (docs.netapp.com/us-en/ontap-restapi):
+    # FC logical interfaces, FabricPool object stores per aggregate (cloud_storage.stores), and per-node hardware state (storage_configuration 9.9+, hw_assist 9.11+, nvram 9.9+).
+    ("fc_interfaces", "/api/network/fc/interfaces", {"fields": "name,svm.name,wwpn,wwnn,data_protocol,enabled,state,location"}),
+    ("aggr_cloud", "/api/storage/aggregates", {"fields": "name,cloud_storage.stores"}),
+    ("node_hw", "/api/cluster/nodes", {"fields": "name,storage_configuration,hw_assist,nvram,is_spares_low,system_machine_type,controller.failed_fan,controller.failed_power_supply,controller.over_temperature"}),
 ]
 
 
@@ -155,7 +161,7 @@ def normalise(raw, now=None):
     nodes = raw.get("nodes") or []
     ident = {"vendor": "NetApp", "product": "ONTAP", "name": cl.get("name") or "", "uuid": cl.get("uuid") or "", "os_version": g(cl, "version.full") or "", "location": cl.get("location") or "",
              "nodes": len(nodes), "models": sorted({n.get("model") for n in nodes if n.get("model")}), "serials": [n.get("serial_number") for n in nodes if n.get("serial_number")],
-             "kind": "ontap", "timezone": g(cl, "timezone.name"),
+             "kind": "ontap", "timezone": g(cl, "timezone.name"), "san_optimized": cl.get("san_optimized"), "disaggregated": cl.get("disaggregated"),
              "mgmt_addresses": [a for a in (g(m, "ip.address") for m in (cl.get("management_interfaces") or []) if isinstance(m, dict)) if a]}
     node_rows = [{"name": n.get("name"), "model": n.get("model"), "serial": n.get("serial_number"), "state": n.get("state"), "version": g(n, "version.full"), "uptime_days": round(num(n.get("uptime")) / 86400, 1) if n.get("uptime") is not None else None,
                   "ha_enabled": g(n, "ha.enabled"), "takeover_possible": g(n, "ha.takeover.possible"), "giveback_state": g(n, "ha.giveback.state"), "partners": [p.get("name") for p in (g(n, "ha.partners") or [])],
@@ -286,11 +292,15 @@ def normalise(raw, now=None):
     perf = {"iops_total": g(last, "iops.total"), "throughput_mbps": round(num(g(last, "throughput.total")) / 1e6, 1) if g(last, "throughput.total") is not None else None,
             "latency_ms": round(num(g(last, "latency.total")) / 1000, 2) if g(last, "latency.total") is not None else None}
 
+    try:
+        inventory = inv.inventory(raw, ident, agg_rows)
+    except Exception:
+        inventory = None
     findings = derive_findings(ident, node_rows, cap, vol_inv, svm_rows, prot, sec, health)
     summary = {"used_tb": cap["used_tb"], "capacity_tb": cap["size_tb"], "used_pct": cap["used_pct"], "volumes": vol_inv["data_volumes"], "snapmirror_unhealthy": len(prot["unhealthy"]),
                "ems_critical": sum(1 for e in ems if str(e["severity"]).lower() in ("emergency", "alert")), "arp_enabled": arp.get("enabled", 0), "iops": perf["iops_total"], "latency_ms": perf["latency_ms"]}
     return {"identity": ident, "nodes": node_rows, "capacity": cap, "volumes": vol_inv, "svms": svm_rows, "protection": prot, "security": sec, "health": health, "performance": perf,
-            "findings": findings, "summary": summary, "collected": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
+            "findings": findings, "summary": summary, "inventory": inventory, "collected": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
 def derive_findings(ident, nodes, cap, vols, svms, prot, sec, health):

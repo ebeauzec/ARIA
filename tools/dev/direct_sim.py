@@ -113,6 +113,93 @@ def _fb_data(seed):
 
 
 def _ontap_data(seed):
+    """The simulated cluster as ONTAP REST answers it: the base data plus the inventory (ports, logical interfaces, licences) and each node's controller state."""
+    sd = _ontap_data_base(seed)
+    cluster = sd["/api/cluster"]["name"]
+    for i, nd in enumerate(sd["/api/cluster/nodes"]):
+        nd.update(ontap_node_fields(nd.get("model") or "AFF-A400", i, seed))
+    sd.update(ontap_inventory(sd["/api/cluster/nodes"], cluster, seed))
+    return sd
+
+
+_BASELINE_SP = None
+
+
+def _sp_baseline(model):
+    """The recommended service processor / BMC release NetApp lists for a model, from the table that ships with AutoTAM (data/firmware_baselines.json)."""
+    global _BASELINE_SP
+    if _BASELINE_SP is None:
+        import json as _json
+        import os as _os
+        try:
+            with open(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))), "data", "firmware_baselines.json"), encoding="utf-8") as fh:
+                _BASELINE_SP = {k: v for k, v in (_json.load(fh).get("spBmc", {}).get("byModel", {})).items() if not k.startswith("_")}
+        except Exception:
+            _BASELINE_SP = {}
+    m = str(model or "").upper()
+    keys = [k for k in _BASELINE_SP if __import__("re").search(r"(?<![A-Z0-9])" + __import__("re").escape(k.upper()) + r"(?![0-9])", m)]
+    return _BASELINE_SP[max(keys, key=len)] if keys else ""
+
+
+def ontap_node_fields(model, i, seed):
+    """What one node reports besides its identity: the service processor or BMC, the storage path configuration, hardware-assisted takeover, NVRAM battery and fan/PSU state."""
+    r = random.Random(seed * 31 + i)
+    rec = _sp_baseline(model)
+    older = r.random() < .35 and rec
+    fw = rec
+    if older:
+        head, _, tail = rec.partition(".")
+        fw = (str(max(1, int(head) - 1)) + "." + tail) if head.isdigit() else rec
+    bmc = not any(t in str(model).upper() for t in ("A700", "A300", "A220", "FAS8200", "A200", "FAS26"))
+    sp = {"state": "online", "type": "bmc" if bmc else "sp", "link_status": "up", "is_ip_configured": True, "autoupdate_enabled": r.random() < .6,
+          "ipv4_interface": {"address": "192.0.2.%d" % (100 + (seed * 3 + i) % 100)}}
+    if fw:
+        sp.update(firmware_version=fw, primary={"version": fw}, backup={"version": fw, "is_current": False})
+    return {"service_processor": sp, "storage_configuration": r.choice(["multi_path_ha", "multi_path_ha", "multi_path_ha", "quad_path_ha", "single_path_ha"]),
+            "hw_assist": {"status": {"enabled": r.random() < .85}}, "nvram": {"battery_state": "battery_ok" if r.random() < .96 else "battery_low"}, "is_spares_low": r.random() < .06,
+            "controller": {"failed_fan": {"count": 0 if r.random() < .96 else 1}, "failed_power_supply": {"count": 0 if r.random() < .97 else 1}, "over_temperature": "normal"}}
+
+
+def ontap_inventory(nodes, cluster, seed):
+    """Ports, logical interfaces (IP and FC), FC logical interfaces and licences of a simulated cluster, in the shapes ONTAP REST answers them. Node names come from `nodes`."""
+    r = random.Random(seed + 5000)
+    ports, ifs, fcifs = [], [], []
+    names = [n["name"] for n in nodes]
+    for ni, nd in enumerate(names):
+        mac = lambda k: "02:a0:98:%02x:%02x:%02x" % (seed % 256, ni, k)   # noqa: E731
+        spec = [("e0M", "physical", "Default", "Mgmt", 1000, True, None), ("e3a", "physical", "Cluster", "Cluster", 100000, True, None), ("e3b", "physical", "Cluster", "Cluster", 100000, True, None),
+                ("e4a", "physical", None, None, 25000, True, None), ("e4b", "physical", None, None, 25000, r.random() > .08, None), ("a0a", "lag", "Default", "Data", 50000, True, [(nd, "e4a"), (nd, "e4b")]),
+                ("a0a-100", "vlan", "Default", "Data", 50000, True, None)]
+        for k, (name, typ, ips, bd, spd, up, lag) in enumerate(spec):
+            ports.append({"name": name, "node": {"name": nd}, "state": "up" if up else "down", "enabled": True, "type": typ, "speed": spd if up else 0, "mtu": 1500 if (bd not in ("Cluster", "Data") or (name == "a0a-100" and ni == 0 and seed % 2)) else 9000,
+                          "mac_address": mac(k), "broadcast_domain": {"name": bd} if bd else None, "ipspace": {"name": ips} if ips else None,
+                          "lag": {"member_ports": [{"name": m[1], "node": {"name": m[0]}} for m in lag]} if lag else None})
+        for k, port in enumerate(("e3a", "e3b")):
+            ifs.append({"name": "%s_clus%d" % (nd, k + 1), "svm": {"name": "Cluster"}, "state": "up", "enabled": True, "ip": {"address": "169.254.%d.%d" % (10 + ni, 20 + k)}, "service_policy": {"name": "default-cluster"},
+                        "services": ["cluster_core"], "location": {"home_node": {"name": nd}, "home_port": {"name": port}, "node": {"name": nd}, "port": {"name": port}, "is_home": True, "failover": "home_port_only"}})
+        ifs.append({"name": "%s_mgmt1" % nd, "svm": {"name": cluster}, "state": "up", "enabled": True, "ip": {"address": "192.0.2.%d" % (10 + ni)}, "service_policy": {"name": "default-management"},
+                    "services": ["management_core", "management_ssh", "management_https"], "location": {"home_node": {"name": nd}, "home_port": {"name": "e0M"}, "node": {"name": nd}, "port": {"name": "e0M"}, "is_home": True, "failover": "home_node_only"}})
+        ifs.append({"name": "%s_icl1" % nd, "svm": {"name": cluster}, "state": "up", "enabled": True, "ip": {"address": "198.51.100.%d" % (10 + ni)}, "service_policy": {"name": "default-intercluster"},
+                    "services": ["intercluster_core"], "location": {"home_node": {"name": nd}, "home_port": {"name": "a0a-100"}, "node": {"name": nd}, "port": {"name": "a0a-100"}, "is_home": True, "failover": "home_node_only"}})
+        for si, svm in enumerate(("svm0", "svm1", "svm2")):
+            away = (ni == 0 and si == 0)
+            ifs.append({"name": "%s_data%d" % (svm, ni + 1), "svm": {"name": svm}, "state": "up" if not (ni == 0 and si == 1) else "down", "enabled": True,
+                        "ip": {"address": "203.0.113.%d" % (10 + si * 10 + ni)}, "service_policy": {"name": "default-data-files" if si != 2 else "default-data-blocks"},
+                        "services": ["data_core", "data_nfs", "data_cifs"] if si != 2 else ["data_core", "data_iscsi"],
+                        "location": {"home_node": {"name": nd}, "home_port": {"name": "a0a-100"}, "node": {"name": names[(ni + 1) % len(names)] if away and len(names) > 1 else nd}, "port": {"name": "a0a-100"}, "is_home": not away, "failover": "default"}})
+        fcifs.append({"name": "svm2_fc%d" % (ni + 1), "svm": {"name": "svm2"}, "wwpn": "20:00:00:a0:98:%02x:%02x:01" % (seed % 256, ni), "wwnn": "20:00:00:a0:98:%02x:%02x:00" % (seed % 256, ni), "data_protocol": "fcp",
+                      "enabled": True, "state": "up", "location": {"home_node": {"name": nd}, "home_port": {"name": "1a"}, "node": {"name": nd}, "port": {"name": "1a"}, "is_home": True}})
+    ifs.append({"name": "cluster_mgmt", "svm": {"name": cluster}, "state": "up", "enabled": True, "ip": {"address": "192.0.2.5"}, "service_policy": {"name": "default-management"}, "services": ["management_core"],
+                "location": {"home_node": {"name": names[0]}, "home_port": {"name": "e0M"}, "node": {"name": names[0]}, "port": {"name": "e0M"}, "is_home": True, "failover": "broadcast_domain_wide"}})
+    serial = "1-81-0000000000000000%03d" % seed
+    pk = ["nfs", "cifs", "iscsi", "fcp", "snapmirror", "snaprestore", "flexclone", "snaplock", "ve"]
+    soon = (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(days=20 if seed % 2 else 400)).strftime("%Y-%m-%dT00:00:00Z")
+    lic = [{"name": n, "state": "noncompliant" if (n == "flexclone" and seed % 3 == 0) else "compliant", "scope": "cluster",
+            "licenses": [{"owner": cluster, "serial_number": serial, "evaluation": n == "snaplock" and seed % 3 == 0, "active": True, "expiry_time": soon if n == "snapmirror" else "2099-01-01T00:00:00Z"}]} for n in pk]
+    return {"/api/network/ethernet/ports": ports, "/api/network/ip/interfaces": ifs, "/api/network/fc/interfaces": fcifs, "/api/cluster/licensing/licenses": lic}
+
+
+def _ontap_data_base(seed):
     r = random.Random(seed + 2000)
     n = 2 + 2 * (seed % 2)
     nodes = [{"name": f"ontap-sim-{seed:02d}-{i + 1:02d}", "uuid": f"n{seed}{i}", "model": "AFF-A400", "serial_number": f"72{seed:04d}00{i:03d}", "version": {"full": "NetApp Release 9.15.1P7"}, "state": "up",

@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.635";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.636";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.636",
+    date: "2026-11-14",
+    title: "Direct system inventory",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Directly read ONTAP clusters now fill the system type, storage path, network port, SVM and interface, licence and aggregate views from the cluster's own inventory.",
+          "A parity audit tool measures, per platform family, which fields the screens and documents read and which of them a directly read system leaves empty.",
+          "The demo estate of directly read clusters carries the same inventory.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.635",
     date: "2026-11-14",

@@ -17,6 +17,11 @@ Rule (owner, 2026-11-13): a figure is shown only where Active IQ reports it or t
 | Capacity used and total, monthly capacity history, growth and runway | Read from the cluster; history from successive reads | Same field and the same runway calculation |
 | Service processor / BMC firmware and recommended release | Read from the node; recommended from the shipped baselines | Same field; recommended is a reference table, labelled |
 | Shelves, shelf module firmware, drive firmware | Read from the cluster | Same fields (recommended drive firmware from the shipped baselines) |
+| System type, product type, operating mode, storage path, all-flash optimised | Read from the cluster (model name, each node's `storage_configuration`) | Same fields. System type is the product family in NetApp's model name (AFF, ASA, AFX; FAS is a filer); the storage path is the documented value of the node |
+| Network ports and their role | Read from the cluster (ports, interfaces) | Same shape. The role (cluster, intercluster, node or cluster management, data) is worked out from the interfaces configured on the port and the port name e0M |
+| SVMs, logical interfaces (IP and FC), home node, failover policy, protocols | Read from the cluster | Same shape; the Cluster, admin and node SVMs are listed as Active IQ lists them |
+| Licences | Read from the cluster | Same shape; a package that is not licensed is not listed; an evaluation key is marked |
+| Aggregate count, FabricPool aggregates, efficiency ratio | Read from the cluster | Same fields |
 | Cabling, switches, bridges, MetroCluster | Read from the cluster | Same fields; richer than Active IQ for these |
 | Hardware end of availability and support | Shipped reference table by model | Same fields, labelled reference table |
 | Findings | `direct-` documented-rule findings | Same finding shape; source `direct` |
@@ -27,6 +32,14 @@ Rule (owner, 2026-11-13): a figure is shown only where Active IQ reports it or t
 | AutoSupport history, downtime events | Not readable (last sent time only) | Not available; shown as "none listed", never as proof |
 | Peer comparison, sustainability, energy forecast | Not readable | Not available |
 | Official fix links, success plans | Not readable | Not available (Active IQ only) |
+
+## Measuring the gap
+
+`python tools/dev/parityaudit.py [out dir]` opens the Action Planner, every planner tab, the main tabs, the 13 deliverables and the 5 decks on the demo estate, counts which system fields the page reads, and compares, per platform family, how many Active IQ systems and how many directly read systems carry a value for each. The table it prints is the progress meter for this document. Each field is in one of three classes:
+
+- **read**: the system itself can answer; the gap is in a collector or in the adapter and is closed by reading it.
+- **reference**: worked out by the page from reference tables that ship with AutoTAM (recommended releases, end-of-support dates, hardware limits) once the system's own values are known.
+- **aiq-only**: NetApp holds the value (contracts, contacts, cases, scores, peers, outage events, AutoSupport as received); nothing on the system reproduces it, so it stays blank and is labelled.
 
 ## Not closed on purpose
 

@@ -351,14 +351,17 @@ def ontap_raw(cl, nodes, seed, rng):
         x["ha"]["partners"] = [{"name": nodes[i ^ 1]["n"] if (i ^ 1) < n else nodes[0]["n"]}]
         x["ha"]["takeover"]["possible"] = not (rng.random() < .07)
         node_rows.append(x)
+    for i, x in enumerate(node_rows):      # each node's own controller state, service processor and storage paths (separate RNG: the rest of the demo stays as it was)
+        x.update(sim.ontap_node_fields(x["model"], i, seed))
     sd["/api/cluster/nodes"] = node_rows
+    sd.update(sim.ontap_inventory(node_rows, cl, seed))     # ports, logical interfaces (IP and FC) and licences, named after the demo nodes
     old_names = sorted({d["node"]["name"] for d in sd["/api/storage/disks"]})
     new_of = {o: node_rows[i % len(node_rows)]["name"] for i, o in enumerate(old_names)}
     for d in sd["/api/storage/disks"]:
         d["node"] = {"name": new_of.get(d["node"]["name"], node_rows[0]["name"])}
         if rng.random() < .04:
             d["firmware_version"] = "NA04"
-    for pt in sd["/api/network/ethernet/ports"] + sd["/api/network/fc/ports"]:
+    for pt in sd["/api/network/fc/ports"]:
         pt["node"] = {"name": node_rows[0]["name"]}
     if rng.random() < .4:     # a node with all its drives in aggregates and no spare
         for d in sd["/api/storage/disks"]:

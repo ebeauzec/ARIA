@@ -11,11 +11,27 @@ The result goes to <out>/gaps.json and a table to the console. It is a measuring
 """
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import devlib  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
+
+# What Active IQ holds because NetApp keeps it (contracts and entitlement, sales and support contacts, CRM sites, AutoSupport as received at NetApp, health and sustainability scores, the
+# vCenter/Cloud Insights discovery, history Active IQ keeps): nothing on the system itself can reproduce it, so it is not a gap to close. Named here so the report separates it.
+AIQ_ONLY = re.compile(r'^(_demo|accountId|accountLabel|customerId|csm|sam|salesRep|resellerCompany|domesticParentName|gard|nagp|site(City|Country|State|Id)$|systemId|contract|warranty|serviceLevel|serviceTier|'
+                      r'originalShipDate|hasPvr|eosPVR|propensityCategory|techRefreshStatus|sustainabilityScores|monthlyCarbonStats|monthlyAutoResolvedCases|asupHistory|asupByType|asupOnDemand|latestAsup(Id|Subject|Type)|'
+                      r'latestRegularAsupDate|risksNotApplicable|risksUnverified|bulletinsCleared|bulletinsUnverified|vcenters|hypervisors|lifecycleEvents|cluster(QoQ|YoY)UtilPct|clusterCapacityReportedOn|'
+                      r'upgrades\.(aiq|benefits$)|platformExtras\.(energy|ciHosts|talkingPoints)|marketingType|storagegridCapacity|eseriesCapacity|asupStatus$|asupTransport$|aiqHealth)')
+# Worked out by the page from reference tables that ship with AutoTAM (recommended releases, end-of-support dates, hardware limits) once the system's own values are known.
+REFERENCE = re.compile(r'^(swRec|swEndOf|swReleaseDate|recommendedOSVersion|hwEnd|eos(Earliest|Latest)$|platformExtras\.(hwLimits|upgradeHistory|adapters|drives|nvsram)|recommended(Drive|Shelf)Firmwares|diskQualificationPackage|upgrades\.)')
+
+
+def klass(field):
+    top = field.split('.')[0]
+    return 'aiq-only' if AIQ_ONLY.match(field) or AIQ_ONLY.match(top) else 'reference' if REFERENCE.match(field) or REFERENCE.match(top) else 'read'
+
 
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(devlib.OUT, 'parity')
 os.makedirs(out, exist_ok=True)
@@ -116,14 +132,19 @@ for fam in sorted(set(snap_a['count']) & set(snap_b['count'])):
     for path, n_read in reads.items():
         ra, rb = fa.get(path, 0) / na, fb.get(path, 0) / nb
         if ra >= 0.3 and rb < 0.5 * ra:
-            rows.append({'family': fam, 'field': path, 'reads': n_read, 'active_iq': round(ra, 2), 'direct': round(rb, 2)})
-rows.sort(key=lambda r: (r['family'], -r['reads']))
+            rows.append({'family': fam, 'field': path, 'reads': n_read, 'active_iq': round(ra, 2), 'direct': round(rb, 2), 'class': klass(path)})
+rows.sort(key=lambda r: (r['family'], r['class'], -r['reads']))
 json.dump({'counts_active_iq': snap_a['count'], 'counts_direct': snap_b['count'], 'gaps': rows}, open(os.path.join(out, 'gaps.json'), 'w', encoding='utf-8'), indent=1)
 print('\n%d (family, field) gaps; the fields the page reads, filled on at least 30%% of Active IQ systems and on under half of that share of the direct ones' % len(rows))
 cur = None
 for r in rows:
-    if r['family'] != cur:
-        cur = r['family']
-        print('\n[%s]  Active IQ %d systems, direct %d systems' % (cur, snap_a['count'][cur], snap_b['count'][cur]))
+    if (r['family'], r['class']) != cur:
+        if not cur or cur[0] != r['family']:
+            print('\n[%s]  Active IQ %d systems, direct %d systems' % (r['family'], snap_a['count'][r['family']], snap_b['count'][r['family']]))
+        cur = (r['family'], r['class'])
+        n_cls = sum(1 for x in rows if (x['family'], x['class']) == cur)
+        print('  -- %s (%d)%s' % (r['class'], n_cls, '  <- can be closed from the system itself' if r['class'] == 'read' else '  <- needs shipped reference data' if r['class'] == 'reference' else '  <- only Active IQ holds it'))
+    if r['class'] == 'aiq-only' and len([x for x in rows if (x['family'], x['class']) == cur]) > 0 and not os.environ.get('PARITY_ALL'):
+        continue
     print('  %-44s reads %6d   Active IQ %3d%%   direct %3d%%' % (r['field'], r['reads'], r['active_iq'] * 100, r['direct'] * 100))
 print('\npage errors:', errs_a[:3], errs_b[:3])

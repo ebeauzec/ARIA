@@ -95,12 +95,93 @@
     (rows || []).forEach(r => { if (t[r.model]) out[r.model] = t[r.model]; });
     return Object.keys(out).length ? out : undefined;
   }
+  // ── Inventory the cluster reports about itself (tools/direct_ontap_inventory.py), in the shapes Active IQ gives the same things, so the network, SVM,
+  // licence, aggregate and system-type views and every report that reads them serve both sources. Values are what the cluster says; the few mappings
+  // (system type from the product name, port role from the interfaces configured on the port) are named where they are made.
+  const upper = v => String(v == null ? '' : v).toUpperCase();
+  // The system type Active IQ prints, from the product family in NetApp's model name (AFF, ASA, AFX are named so; FAS is a "Filer"); a cloud model is Cloud ONTAP.
+  function systemTypeOf(model, id) {
+    const m = upper(model);
+    if ((id && id.disaggregated) || /^AFX/.test(m)) return 'AFX';
+    if (/^ASA/.test(m) || (id && id.san_optimized)) return 'ASA';
+    if (/^AFF/.test(m) || /^C\d{2,3}/.test(m)) return 'AFF';
+    if (/CLOUD|ONTAP-SELECT|SELECT/.test(m)) return 'CloudONTAP';
+    return /^FAS/.test(m) ? 'Filer' : '';
+  }
+  // The documented values of a node's storage_configuration (mixed_path, single_path, multi_path, tri_path, quad_path and the same with _ha, unknown, virtual).
+  function storagePathOf(v) {
+    const s = String(v || '').toLowerCase(); if (!s || s === 'unknown') return '';
+    if (s === 'virtual') return 'Virtual';
+    const m = s.match(/^(mixed|single|multi|tri|quad)_path(_ha)?$/); if (!m) return '';
+    return m[1].charAt(0).toUpperCase() + m[1].slice(1) + '-Path' + (m[2] ? ' HA' : '');
+  }
+  const PORT_TYPE = { physical: 'PHYSICAL', vlan: 'VLAN', lag: 'IFGRP' };
+  function networkPortsOf(inv, nodeName) {
+    const ports = (inv.ports || []).filter(p => p.node === nodeName);
+    if (!ports.length) return undefined;
+    const lifs = (inv.lifs || []).filter(l => l.kind === 'ip' && (l.node === nodeName || l.home_node === nodeName));
+    const pol = l => String(l.service_policy || '');
+    const roleOf = p => {
+      const on = lifs.filter(l => l.port === p.name || l.home_port === p.name);
+      if (on.some(l => /cluster/.test(pol(l)) && !/intercluster/.test(pol(l))) || on.some(l => l.svm === 'Cluster')) return 'CLUSTER';
+      if (on.some(l => /intercluster/.test(pol(l)))) return 'INTERCLUSTER';
+      if (p.ipspace === 'Cluster') return 'CLUSTER';
+      if (p.name === 'e0M') return 'NODE_MGMT';   // e0M is the node management port (docs.netapp.com, "Network port naming")
+      const mg = on.filter(l => /management/.test(pol(l)));
+      if (mg.length) return mg.some(l => String(l.name || '').indexOf(nodeName) !== 0) ? 'CLUSTER_MGMT' : 'NODE_MGMT';
+      return on.length || p.broadcast_domain ? 'DATA' : '';
+    };
+    const owner = {};
+    (inv.ports || []).filter(p => p.type === 'lag').forEach(g => (g.lag_members || []).forEach(m => { if (m[0] === nodeName) owner[m[1]] = g.name; }));
+    return { totalCount: ports.length, networkPorts: ports.map(p => stripUndef({
+      port: p.name, role: roleOf(p) || undefined, link: upper(p.state) === 'UP' ? 'UP' : (upper(p.state) || undefined), type: PORT_TYPE[String(p.type || '').toLowerCase()] || upper(p.type) || undefined,
+      broadcastDomain: p.broadcast_domain || null, ipspaceName: p.ipspace || null, speedOperationalMbps: upper(p.state) === 'UP' && p.speed ? String(p.speed) : null,
+      macAddress: p.mac || null, maxTransmissionUnitBytes: p.mtu != null ? p.mtu : null, interfaceGroupOwner: owner[p.name] || null })) };
+  }
+  function vserversOf(inv, nodes) {
+    const svms = inv.svms || [], lifs = inv.lifs || [];
+    if (!svms.length) return undefined;
+    const serial = {}; (nodes || []).forEach(n => { serial[n.name] = n.serial || ''; });
+    const ref = name => name ? { hostName: name, serialNumber: serial[name] || '' } : null;
+    return svms.map(sv => ({ id: sv.id || '', name: sv.name, type: sv.type, subType: sv.subtype || 'default',
+      logicalInterfaces: lifs.filter(l => l.svm === sv.name).map(l => ({
+        name: l.name, ipAddress: l.address || null, worldWidePortName: l.wwpn || null,
+        status: { administrative: l.enabled === false ? 'DOWN' : 'UP', operation: upper(l.state) === 'DOWN' ? 'DOWN' : 'UP' },
+        serviceConfiguration: { servicePolicy: l.service_policy || null, dataProtocols: l.protocols || [] },
+        failoverConfiguration: { homeNode: ref(l.home_node), homePort: l.home_port || '', currentNode: ref(l.node), currentPort: l.port || '', failoverPolicy: upper(l.failover) } })) }));
+  }
+  const LICENSE_NAMES = { nfs: 'NFS', cifs: 'CIFS', iscsi: 'iSCSI', fcp: 'FCP', snapmirror: 'SnapMirror', snaprestore: 'SnapRestore', flexclone: 'FlexClone', snaplock: 'SnapLock', ve: 'VE', tpm: 'TPM' };
+  function licensesOf(inv, nodeName) {
+    const rows = (inv.licenses || []).filter(l => l.package && (!l.owner || l.owner === nodeName || String(l.scope || '').toLowerCase() !== 'node'));
+    if (!rows.length) return undefined;
+    return rows.map(l => { const pk = LICENSE_NAMES[String(l.package).toLowerCase()] || l.package; return { licenseSerialNumber: l.serial || '', package: pk, type: l.evaluation ? 'demo' : 'license', description: pk + ' License', name: 'Key' }; });
+  }
+  function aggregateDetailOf(inv, aggs, nodeName) {
+    const mine = (aggs || []).filter(a => a.node === nodeName), d = inv.aggregate_detail || {}, tiered = d.tiered || [];
+    if (!mine.length) return undefined;
+    const known = !!d.fabricpool_known, n = mine.filter(a => !tiered.includes(a.name)).length;
+    const ratios = mine.map(a => (d.ratios || {})[a.name]).filter(r => r > 0);
+    return stripUndef({ aggregateCount: mine.length, aggregatesWithoutFabricPool: known ? n : undefined,
+      avgEfficiencyRatioWithoutSnapshot: ratios.length ? Math.round(ratios.reduce((x, y) => x + y, 0) / ratios.length * 100) / 100 : undefined });
+  }
+  function inventoryExtras(f, n) {
+    const inv = f.inventory || {}, id = f.identity || {}, hw = (inv.node_hw || {})[n.name] || {}, aggs = (f.capacity || {}).aggregates, d = inv.aggregate_detail || {};
+    const mineTiered = d.fabricpool_known ? (aggs || []).filter(a => a.node === n.name && (d.tiered || []).includes(a.name)).length > 0 : undefined;
+    const model = n.model || (id.models || [])[0];
+    const st = systemTypeOf(model, id);
+    return stripUndef({
+      productType: 'FILER', operatingMode: 'Cluster-Mode', systemType: st || undefined,
+      isAllFlashOptimized: st ? /^(AFF|ASA|AFX)$/.test(st) : undefined,
+      storageConfiguration: storagePathOf(hw.storage_configuration) || undefined,
+      networkPorts: networkPortsOf(inv, n.name), vservers: vserversOf(inv, f.nodes), licenses: licensesOf(inv, n.name),
+      aggregateDetail: aggregateDetailOf(inv, aggs, n.name), isFabricPool: mineTiered });
+  }
   function ontapExtras(f, collected, n, first, nodeCount) {
     const h = f.health || {}, sm = f.summary || {}, prot = f.protection || {}, ex = f.extra || {}, cap = f.capacity || {};
     const read = Date.parse(collected || '') || Date.now();
     const asup = ex.autosupport_messages || {};
     const lc = eolDates(n.model);
-    return stripUndef({
+    return stripUndef(Object.assign(inventoryExtras(f, n), {
       osVersion: n.version || (f.identity || {}).os_version || undefined,
       lastRebootTime: n.uptime_days != null ? new Date(read - n.uptime_days * 86400000).toISOString() : undefined,
       isARPEnabled: sm.arp_enabled != null ? !!sm.arp_enabled : undefined,
@@ -124,7 +205,7 @@
       capacityAvailableKB: first && cap.size_tb != null && cap.used_tb != null ? kb(cap.size_tb - cap.used_tb) : undefined,
       directDetails: first ? { sp: n.sp_firmware ? { firmware: n.sp_firmware, state: n.sp_state } : null, autoUpdate: ex.auto_update || null, snmp: ex.snmp || null,
         securityConfig: ex.security_config || null, loginBanner: ex.login_banner || null, shelves: ex.shelves || [], ssh: ex.ssh || null, exportPolicies: ex.export_policies || null } : undefined
-    });
+    }));
   }
   function statusOf(m) { return m.high ? 'critical' : m.medium ? 'warning' : 'normal'; }
 

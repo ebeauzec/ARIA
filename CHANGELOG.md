@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.636 (2026-11-14)
+
+### Added
+- Directly read ONTAP clusters now fill the system type, storage path, network port, SVM and interface, licence and aggregate views from the cluster's own inventory.
+- A parity audit tool measures, per platform family, which fields the screens and documents read and which of them a directly read system leaves empty.
+- The demo estate of directly read clusters carries the same inventory.
+
 ## 5.6.635 (2026-11-14)
 
 ### Added
