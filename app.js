@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.629";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.630";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.630",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Documents and decks for a scope made up only of systems read directly now mark each system row as read directly, with the same footnote.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.629",
     date: "2026-11-13",
@@ -39173,7 +39188,7 @@ function _dfMarkRows(rows, maps) {
   const used = new Set(), strip = c => String(c == null ? '' : c).trim().toLowerCase().replace(/^\d+\.\s+/, '').replace(/\s*\(\d+ nodes?\)$/, '');
   if (!rows || rows.length < 2 || (!maps.flag.size && !maps.fills.size)) return used;
   const known = k => maps.flag.has(k) || maps.fills.has(k) || maps.plain.has(k), names = rows.slice(1).map(r => r.map(strip).find(known));
-  if (!names.some(n => n && !maps.flag.has(n))) return used;   // no row names a system Active IQ lists: every named row is a directly read system, which the Data basis line covers
+  if (maps.plain.size && !names.some(n => n && !maps.flag.has(n))) return used;   // a scope that also holds Active IQ systems: a table naming only directly read systems is covered by the Data basis line; in a scope that is all direct, every row is marked
   const hdr = rows[0].map(c => String(c == null ? '' : c).trim());
   rows.slice(1).forEach((r, ri) => {
     const name = names[ri]; if (!name) return;

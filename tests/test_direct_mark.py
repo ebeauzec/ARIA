@@ -51,6 +51,13 @@ class MarkTests(unittest.TestCase):
         out = self.run_js(blocks, self.SYS)
         self.assertEqual(out, blocks)
 
+    def test_a_scope_of_directly_read_systems_alone_is_marked(self):
+        blocks = [table(["System", "Release"], ["dirsys", "9.15.1"], ["dir2", "9.16.1"])]
+        out = self.run_js(blocks, [{"systemName": "dirsys", "clusterName": "dirsys", "_direct": True}, {"systemName": "dir2", "clusterName": "dir2", "_direct": True}])
+        self.assertEqual(out[0]["rows"][1][0], "dirsys †")
+        self.assertEqual(out[0]["rows"][2][0], "dir2 †")
+        self.assertIn("†", out[1]["text"])
+
     def test_no_marks_without_direct_reads(self):
         blocks = [table(["System", "Release"], ["other", "9.16.1P11"])]
         self.assertEqual(self.run_js(blocks, [{"systemName": "p", "clusterName": "other"}]), blocks)

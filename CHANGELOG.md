@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.630 (2026-11-13)
+
+### Added
+- Documents and decks for a scope made up only of systems read directly now mark each system row as read directly, with the same footnote.
+
 ## 5.6.629 (2026-11-13)
 
 ### Added
