@@ -200,7 +200,7 @@ function deckBuild_exec(systems, scopeTitle) {
     try { cap = computeFleetCapacitySummary(systems); up = computeFleetUptimeSummary(systems); arp = _dfArpFacts(systems); } catch (e) {}
     const vt = [];
     if (cap && cap.savedTB > 0) vt.push({ label: 'Capacity saved by data reduction', value: _fmtCap(cap.savedTB, 1), sub: 'reported by Active IQ', tone: 'good' });
-    if (up) vt.push({ label: 'Unplanned downtime', value: up.systemsWithEvents ? up.totalOutageMinutes + ' min' : 'None reported', sub: up.systemsWithEvents ? `${_dkN(up.systemsWithEvents, 'system')} affected` : 'Active IQ lists no outage events', tone: up.systemsWithEvents ? 'warn' : 'mute' });
+    if (up) vt.push({ label: 'Unplanned downtime', value: up.systemsWithEvents ? up.totalOutageMinutes + ' min' : 'None', sub: up.systemsWithEvents ? `${_dkN(up.systemsWithEvents, 'system')} affected` : 'None listed by Active IQ (not proof of none)', tone: up.systemsWithEvents ? 'warn' : 'mute' });
     if (arp && arp.ontap) vt.push({ label: 'Ransomware protection on', value: Math.round(arp.enabled / arp.ontap * 100) + '%', sub: `${arp.enabled} of ${arp.ontap} ONTAP clusters`, tone: arp.enabled === arp.ontap ? 'good' : 'warn' });
     if (vt.length >= 2) _dkSlideBase(spec, { type: 'kpis', title: 'Value the environment is delivering', lead: 'Measured from the systems themselves.', tiles: vt,
       notes: 'Use this slide to balance the risk discussion: what the platform is already saving and protecting.' });
@@ -672,7 +672,7 @@ function _dkMgmtModel(systems, scopeTitle) {
 
   // value
   if (cap && cap.savedTB > 0) m.value.push({ label: 'Capacity saved by data reduction', value: _fmtCap(cap.savedTB, 1), sub: 'reported by Active IQ', tone: 'good' });
-  if (up) m.value.push({ label: 'Unplanned downtime', value: up.systemsWithEvents ? up.totalOutageMinutes + ' min' : 'None reported', sub: up.systemsWithEvents ? `${pn(up.systemsWithEvents, 'system')} affected` : 'Active IQ lists no outage events', tone: up.systemsWithEvents ? 'warn' : 'mute' });
+  if (up) m.value.push({ label: 'Unplanned downtime', value: up.systemsWithEvents ? up.totalOutageMinutes + ' min' : 'None', sub: up.systemsWithEvents ? `${pn(up.systemsWithEvents, 'system')} affected` : 'None listed by Active IQ (not proof of none)', tone: up.systemsWithEvents ? 'warn' : 'mute' });
   if (cap && cap.totalAvailTB > 0) m.value.push({ label: 'Capacity in use', value: cap.utilPct + '%', sub: `${_fmtCap(cap.totalPhysTB, 1)} of ${_fmtCap(cap.totalAvailTB, 1)}`, tone: cap.utilPct >= 85 ? 'bad' : (cap.utilPct >= 70 ? 'warn' : 'good') });
   return m;
 }

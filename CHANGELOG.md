@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.608 (2026-11-13)
+
+### Fixed
+- Content checks on the monthly decks: no hedge wording remains, and a tile that exceeded the deck layout limit was corrected.
+
 ## 5.6.607 (2026-11-13)
 
 ### Fixed
