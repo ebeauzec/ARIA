@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.609 (2026-11-13)
+
+### Fixed
+- Content checks on the headline counts of the Executive Summary against the stored data: the number of systems with critical or high findings now counts only systems that have such findings. A dev check reconciles the headline figures with the raw records.
+
 ## 5.6.608 (2026-11-13)
 
 ### Fixed

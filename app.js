@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.608";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.609";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.609",
+    date: "2026-11-13",
+    title: "Content checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Content checks on the headline counts of the Executive Summary against the stored data: the number of systems with critical or high findings now counts only systems that have such findings. A dev check reconciles the headline figures with the raw records.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.608",
     date: "2026-11-13",
@@ -46490,7 +46505,7 @@ function compileExecutiveSummaryMd(systems, scopeTitle) {
   const crit = sev.critical || 0, high = sev.high || 0;
   o += `## 1. Overall position\n\n`;
   const lead = [];
-  if (crit || high) lead.push(`${crit} critical and ${high} high-severity finding${crit + high !== 1 ? 's' : ''} are open across ${_uN(rank.map(r => r.kind), rank.length)}`);
+  if (crit || high) lead.push(`${crit} critical and ${high} high-severity finding${crit + high !== 1 ? 's' : ''} are open across ${(() => { const ch = rank.filter(r => r.critRisks || r.highRisks); return _uN(ch.map(r => r.kind), ch.length); })()}`);
   else lead.push('Active IQ reports no critical or high-severity findings');
   if (ct.expired.length) lead.push(`${_dfPlural(ct.expired.length, 'support contract')} ${ct.expired.length === 1 ? 'has' : 'have'} lapsed`);
   if (kev && kev.rows.length) lead.push(`${kev.rows.length} known exploited vulnerabilit${kev.rows.length === 1 ? 'y' : 'ies'} (CISA KEV) affect${kev.rows.length === 1 ? 's' : ''} the estate`);
