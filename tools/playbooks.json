@@ -7317,16 +7317,17 @@
    "id": "ontap.release-line-out-of-support",
    "status": "approved",
    "family": "ontap",
-   "match": "release lines are out of support",
-   "cause": "{cluster} runs {version}, a release line treated as out of support (the finding names the line). New advisories and bugs have no fix on this line.",
+   "match": "release lines are out of support|past the end of limited support",
+   "cause": "{cluster} runs {version}, a release line past the end of limited support (the finding gives the date). NetApp no longer offers fixes for it, so new advisories and bugs have no fix on this line.",
    "impact": "New vulnerabilities stay open on this system, and NetApp Support can only advise an upgrade. Findings that name a fix on this line cannot be cleared here.",
    "steps": [
     "1. Check the current release and the cluster state: cluster image show ; cluster show",
-    "2. Find the upgrade path from {version} to the target in Upgrade Advisor in Active IQ and in the ONTAP upgrade documentation: some moves need an intermediate release.",
-    "3. Confirm the platform and the connected products (hypervisors, backup software, host multipathing) support the target line in the Interoperability Matrix Tool.",
-    "4. Run the pre-upgrade checks for each release in the path: cluster image validate -version {target|<target>}",
-    "5. Upgrade one cluster at a time with the automated nondisruptive upgrade: cluster image update -version {target|<target>}",
-    "6. Follow the upgrade with: cluster image show-update-progress"
+    "2. Prepare for the upgrade with Upgrade Advisor in Active IQ Digital Advisor (needs a SupportEdge contract), with Upgrade Health Checker (no SupportEdge contract needed) or by the manual preparation in the documentation. Find the path from {version} to the target in the supported upgrade paths page: direct, direct multi-hop (the intermediate image is loaded as well as the target) or multi-stage (upgrade to an intermediate release first). NetApp's best practice is to upgrade first to the latest patch release of the release the cluster runs.",
+    "3. Confirm the platform supports the target release in NetApp Hardware Universe, and the connected products (hypervisors, backup software, host multipathing) in the Interoperability Matrix Tool.",
+    "4. Load the target image into the cluster package repository (and the intermediate image for a direct multi-hop path): cluster image package delete -version <previous version> ; cluster image package get -url <location> ; cluster image package show-repository",
+    "5. Run the pre-upgrade checks: cluster image validate -version {target|<target>}. Resolve all errors; NetApp's best practice is to resolve warnings too. The manual validation checks listed in the output must also be done.",
+    "6. Upgrade one cluster at a time with the automated nondisruptive upgrade (a single-node cluster upgrades disruptively): cluster image update -version {target|<target>} (add -estimate-only first for a report of the steps and their duration).",
+    "7. Follow the upgrade with: cluster image show-update-progress"
    ],
    "options": [
     "Upgrade to the newest P-release of the supported line the path allows (recommended).",
@@ -7340,10 +7341,15 @@
    },
    "sources": [
     "https://docs.netapp.com/us-en/ontap/upgrade/index.html",
-    "https://docs.netapp.com/us-en/ontap/upgrade/concept_upgrade_paths.html"
+    "https://docs.netapp.com/us-en/ontap/upgrade/concept_upgrade_paths.html",
+    "https://docs.netapp.com/us-en/ontap/upgrade/automated-upgrade-task.html",
+    "https://docs.netapp.com/us-en/ontap/upgrade/automated-pre-checks.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-validate.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-update.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-show-update-progress.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
-   "approvedAt": "2026-10-26"
+   "approvedAt": "2026-11-13"
   },
   {
    "id": "ontap.switch-monitoring-cisco",
@@ -7983,7 +7989,7 @@
    "id": "eseries.drive-firmware-assert-storm",
    "status": "approved",
    "family": "eseries",
-   "match": "stnnmnb drive failure with an assert storm",
+   "match": "stnnmnb drive failure with an assert storm|drive failure with an assert storm",
    "cause": "Drives of the STNNMNB family in {model} are affected by a known drive failure that raises repeated controller asserts (an assert storm). Drive firmware issues are cleared by updating the drive firmware, so this procedure is the update procedure from NetApp's documentation.",
    "impact": "An assert storm can make controllers restart repeatedly and can fail further drives, which puts volume groups and pools at risk until the drives run corrected firmware.",
    "steps": [
@@ -8001,15 +8007,185 @@
    ],
    "sources": [
     "https://docs.netapp.com/us-en/e-series-santricity/sm-support/upgrade-drive-firmware.html",
-    "https://docs.netapp.com/us-en/e-series/upgrade-santricity/upgrade-drive-firmware-task.html"
+    "https://docs.netapp.com/us-en/e-series/upgrade-santricity/upgrade-drive-firmware-task.html",
+    "https://docs.netapp.com/us-en/storagegrid-appliances/sg6000/upgrading-drive-firmware-using-santricity-system-manager-online.html",
+    "https://docs.netapp.com/us-en/storagegrid-appliances/sg6000/upgrading-drive-firmware-using-santricity-system-manager-offline.html",
+    "https://docs.netapp.com/us-en/storagegrid-appliances/sg5700/upgrading-drive-firmware-using-santricity-system-manager-offline.html"
    ],
    "ticket": {
     "risk": "Medium",
     "window": "Online: any quiet period; offline: window with host I/O stopped",
-    "rollback": "Reload the previous drive firmware file with the same procedure if NetApp Support advises it."
+    "rollback": "A drive firmware upgrade is not reversed from System Manager; if drives still fail afterwards open a case with NetApp Support and ask which firmware to load."
    },
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
-   "approvedAt": "2026-11-09"
+   "approvedAt": "2026-11-13"
+  },
+  {
+   "id": "ontap.below-minimum-recommended-release",
+   "status": "approved",
+   "family": "ontap",
+   "match": "below the minimum recommended (release|version)",
+   "cause": "{cluster} runs {version}, which is below the minimum recommended ONTAP release. The finding says: {detail} NetApp points to Active IQ Digital Advisor (Health Check, Recommended Software) for the current minimum recommended releases of a system.",
+   "impact": "The system lacks the fixes and improvements that are in the minimum recommended release, so it can meet problems NetApp has already corrected.",
+   "steps": [
+    "1. Check the release each node runs: cluster image show",
+    "2. Find the release to move to: in Active IQ Digital Advisor open the Health Check, Recommended Software section for this system, or generate an Upgrade Advisor plan (see the linked pages). Stay on the release line the cluster runs unless the plan says otherwise.",
+    "3. Confirm the platform and the connected products (hypervisors, backup software, host multipathing) support the target in the Interoperability Matrix Tool.",
+    "4. Run the pre-upgrade checks: cluster image validate -version {target|<target>}",
+    "5. Upgrade with the automated nondisruptive upgrade, one cluster at a time: cluster image update -version {target|<target>}",
+    "6. Follow it with: cluster image show-update-progress",
+    "7. Confirm every node runs the target: cluster image show"
+   ],
+   "options": [
+    "Upgrade to the newest P-release of the line the cluster runs (recommended).",
+    "Upgrade together with other planned work in the same window if it is due within weeks."
+   ],
+   "thirdParty": "Check hypervisor, backup and host software compatibility with the target release in the Interoperability Matrix Tool before the upgrade.",
+   "ticket": {
+    "risk": "Medium",
+    "window": "Planned maintenance window, one cluster at a time",
+    "rollback": "An ONTAP upgrade is not reversed in place; revert only with NetApp Support, from the documented procedure for the release."
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/What_are_the_Minimum_Recommended_ONTAP_releases",
+    "https://docs.netapp.com/us-en/ontap/upgrade/index.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-update.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-validate.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-13"
+  },
+  {
+   "id": "ontap.bmc-susceptible-bulletin",
+   "status": "approved",
+   "family": "ontap",
+   "match": "susceptible to CFBMC|BMC firmware version [0-9.]+ which makes it susceptible",
+   "cause": "The BMC (baseboard management controller) of {node} runs firmware that NetApp lists as susceptible to a condition that can shut a node down unexpectedly. The finding says: {detail}",
+   "impact": "The finding says a single node may shut down unexpectedly and, if both nodes of an HA pair run battery learning cycles at the same time, both may shut down, which is an unplanned outage.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the BMC firmware release that clears the condition and any step NetApp asks for in the meantime.",
+    "2. See the BMC firmware each node runs: system service-processor show -node {node} -fields firmware-version",
+    "3. See the firmware image the node has and whether the automatic update is on: system service-processor image show -node {node}",
+    "4. Update the BMC firmware as NetApp's documentation describes (the firmware is delivered with the ONTAP release, or from a downloaded package): system service-processor image update -node {node} -package <package-file>. Use the package NetApp's firmware page lists for the model.",
+    "5. Follow the update: system service-processor image update-progress show",
+    "6. Confirm the new version: system service-processor show -node {node} -fields firmware-version",
+    "7. Confirm the finding clears in Active IQ after the next AutoSupport."
+   ],
+   "options": [
+    "Update the BMC firmware in the next planned window (recommended).",
+    "Include it in a planned ONTAP upgrade if that is due within weeks and the finding says the release carries the corrected firmware."
+   ],
+   "ticket": {
+    "risk": "Medium (the BMC restarts; the node stays up)",
+    "window": "Planned window",
+    "rollback": "Reinstall the previous package with the same update command, only if NetApp Support advises it"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/system-admin/methods-manage-sp-bmc-firmware-updates-concept.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-update.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-13"
+  },
+  {
+   "id": "ontap.lif-operationally-down",
+   "status": "approved",
+   "family": "ontap",
+   "match": "LIF is operationally down|interfaces? .{0,60}(is|are) operationally down",
+   "cause": "One or more network interfaces (LIFs) of {cluster} are operationally down, so clients cannot use them. The finding says: {detail}",
+   "impact": "Clients cannot use an interface until it is operational again. NetApp's troubleshooting page for a down Ethernet link starts from the port the interface sits on.",
+   "steps": [
+    "1. List the interfaces that are operationally down and where they sit: network interface show -status-oper down -fields home-node,home-port,curr-node,curr-port,status-admin",
+    "2. For an Ethernet interface, check the port it is on: network port show -node <node> -port <port>",
+    "3. See the adapter state on the node (run it with the all-adapters option of sysconfig, as the linked page shows; a link that is down shows 'down' on the port line): system node run -node <node> -command sysconfig",
+    "4. Look for the link event: event log show -message-name netif.linkDown",
+    "5. The event text says 'Link down, check cable': check the cable, the SFP or QSFP module and the switch port at the other end, as the linked page describes.",
+    "6. For a Fibre Channel interface check the adapter instead: network fcp adapter show -node <node>",
+    "7. When the link is up again, send an interface home if it is away: network interface revert -vserver <svm> -lif <lif>",
+    "8. Confirm nothing is left: network interface show -status-oper down"
+   ],
+   "options": [
+    "Repair the link (cable, module, switch port) and revert the interface (recommended).",
+    "Move the interface to a healthy port while the repair is planned: network interface migrate -vserver <svm> -lif <lif> -destination-node <node> -destination-port <port>"
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any for the checks; a cable or module change in a planned window",
+    "rollback": "network interface migrate -vserver <svm> -lif <lif> -destination-node <node> -destination-port <port>"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/ONTAP_reports_network_links_or_NIC_port_down_troubleshooter",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-revert.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-migrate.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-fcp-adapter-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-13"
+  },
+  {
+   "id": "ontap.ns224-module-unavailable",
+   "status": "approved",
+   "family": "ontap",
+   "match": "NSM\\d+ module .{0,40}(unavailable|reporting an error)|NSM\\d* Module is not available",
+   "cause": "A shelf module (NSM) of an NS224 shelf on {cluster} is unavailable or reports an error. The finding says: {detail}",
+   "impact": "An unavailable NSM module takes one of the two paths to the shelf away. NetApp's knowledge base article shows the system moving from multipath HA to single-path HA when one module fails, so a second failure on the remaining path would cut off the shelf.",
+   "steps": [
+    "1. See the state of the modules: storage shelf show -instance (the Modules table shows each module's status and where it sits at the rear of the shelf).",
+    "2. See the alert and what it says about the paths: system health alert show",
+    "3. See the shelf firmware the node reports (use the all-adapters option of sysconfig as the linked page shows; a missing module shows as '----'): system node run -node <node> -command sysconfig",
+    "4. Check the cabling first: each controller must connect to both NSM modules of the shelf. The alert's corrective action says to read the NS224 cabling rules and connect the controller to module A and module B (see the linked page and NetApp's NS224 cabling guide for the platform).",
+    "5. If the module itself reports a fault (the events name a memory, battery or electronics error on it), the module needs replacing: open a case with NetApp Support and give the shelf ID, the module and the events.",
+    "6. After the repair confirm both modules are back: storage shelf show -instance"
+   ],
+   "options": [
+    "Fix the cable if the cabling is the cause; otherwise have the module replaced through NetApp Support (recommended)."
+   ],
+   "ticket": {
+    "risk": "Medium",
+    "window": "Planned window for a module replacement",
+    "rollback": "Not applicable; a replaced module is returned to NetApp as NetApp Support instructs"
+   },
+   "sources": [
+    "https://kb.netapp.com/onprem/ontap/hardware/Module_NSM100_from_NS224_not_available",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-13"
+  },
+  {
+   "id": "eseries.iscsi-data-assurance-read-degradation",
+   "status": "approved",
+   "family": "eseries",
+   "match": "performance degradation on iSCSI volumes with DA|DA enabled iSCSI volume",
+   "cause": "{cluster} has iSCSI volumes with Data Assurance (DA) enabled on controllers where NetApp's knowledge base article describes a read performance degradation. The finding says: {detail}",
+   "impact": "NetApp's article says a hardware limitation of the QLogic chipset can cause read performance degradation on an iSCSI volume with DA enabled compared to one without it, more noticeable at queue depth 1; operations such as creating a datastore may time out or fail, and opening a folder on a VM on an ESXi datastore can take about a minute. The 25 Gb chipset is not affected.",
+   "steps": [
+    "1. Check that the array is one the article names: E28xx or EF280 using the baseboard iSCSI ports or the iSCSI ports on the 16G FC/10GbE 4-port host interface card, or E57xx using the baseboard iSCSI ports only, on controller firmware (SANtricity OS) 11.40.x or later.",
+    "2. Find which iSCSI volumes have Data Assurance enabled and which hosts use them: see the Data Assurance overview in the SANtricity documentation (linked).",
+    "3. Read the resolution in the knowledge base article (linked) and in the SANtricity documentation for Data Assurance before changing a volume: do not change DA on a volume that holds data without a backup and the steps NetApp documents.",
+    "4. If the performance problem cannot be accepted, open a case with NetApp Support and name the array, the controller model, the host interface used and the volumes."
+   ],
+   "options": [
+    "Accept the documented limitation where the performance is adequate (the 25 Gb ports are not affected).",
+    "Follow the resolution in the knowledge base article for the volumes concerned."
+   ],
+   "ticket": {
+    "risk": "Low for the checks; a volume change is Medium to High and needs a backup and a window",
+    "window": "Planned window for any volume change",
+    "rollback": "Restore from the backup taken before a volume change"
+   },
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Systems/E-Series_Storage_Array/Performance_Degradation_with_Data_Assurance_enabled_Volumes_and_iSCSI",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-storage/data-assurance-feature-overview.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-13"
   }
  ]
 }

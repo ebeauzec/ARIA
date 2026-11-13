@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.605";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.606";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.606",
+    date: "2026-11-13",
+    title: "content checks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The Cabling and Shelves port table now shows each port's role and link partner: shelf and module for SAS ports, switch and switch port for Ethernet ports (from the switch connections and CDP or LLDP neighbours), MetroCluster links, and the documented slot role where the data gives none; anything the system does not report shows as not reported. Procedures were added for ONTAP releases below the minimum recommended release, BMC firmware named in a NetApp bulletin, interfaces that are operationally down, NS224 shelf modules that are unavailable and E-Series Data Assurance on iSCSI volumes, and the procedure for release lines past the end of limited support now matches the current wording. Procedure coverage of the stored harvest is 100 percent.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.605",
     date: "2026-11-13",
@@ -28965,7 +28980,23 @@ function _cabAnalyse(sys, partnerSys, nNodes) {
   const evidence = []; shelves.filter(sh => sh.hit).forEach(sh => sh.issues.forEach(i => evidence.push(i.text)));
   const issuesAiq = aiq.map(a => ({ sev: a.sev, src: a.src, kind: a.src, riskId: a.riskId, cls: a.cls, area: a.area, name: a.name, detail: a.detail, guide: a.guide, ack: a.ack, refs: a.refs, text: a.name + (a.detail ? ': ' + a.detail : '') }));
   issuesAiq.sort((a, b) => rank[a.sev] - rank[b.sev]);
-  return { haNote, topology, topologyText, nodes: nodesN, partner: partnerSys ? pName : '', hasData, aiq, obs, evidence, hitAdapters: hitAd, hitShelves, sasFlag: aiqSas.length > 0, switches: sw, mcc, ports: c.ports || [], portBy, shelves, stacks, issues: issuesAiq, noData: shelves.filter(s => !(s.paths || []).length), chains, neighbors: c.neighbors || [], sasPorts: c.sasPorts || [], haveCables, source: c.source || 'activeiq' };
+  // Role and link partner of every reported port, from the collected data only: shelf paths and chains (SAS), CDP/LLDP neighbours and switch connections (Ethernet), MetroCluster links.
+  // Where the data gives no role, the slot's role in NetApp's documentation for the platform is shown and labelled as documented; nothing is guessed.
+  const SWROLE = { cluster: 'Cluster interconnect', storage: 'Storage network', metrocluster: 'MetroCluster back end' };
+  const portRows = (c.ports || []).map(p => {
+    const n = String(p.n || '').toLowerCase(), partner = [], roles = [];
+    shelves.forEach(s => Object.keys(s.reach).sort().forEach(m => { if ([...s.reach[m].adapters].some(a => String(a).toLowerCase() === n)) partner.push(`Shelf ${s.id}, module ${m}`); }));
+    if (!partner.length) chains.forEach(ch => { if (String(ch.channel).toLowerCase() === n && (ch.levels || []).length) { const l0 = ch.levels[0]; partner.push(`${ch.levels.length === 1 ? '1 shelf' : ch.levels.length + ' shelves'}, first ${l0.shelf !== '' && l0.shelf != null ? 'shelf ' + l0.shelf : 'serial ' + l0.serial}`); } });
+    if (/^SAS$/i.test(p.proto || '')) roles.push('Shelf storage (SAS)');
+    (c.neighbors || []).filter(x => String(x.port || '').toLowerCase() === n).forEach(x => partner.push(`${x.device || '?'}${x.remote ? ' ' + x.remote : ''}`));
+    sw.filter(x => String(x.node || '').toLowerCase() === n).forEach(x => { const t = String(x.type || '').toLowerCase().match(/cluster|storage|metrocluster/); if (t && roles.indexOf(SWROLE[t[0]]) < 0) roles.push(SWROLE[t[0]]); const w = `${x.device || '?'}${x.port ? ' ' + x.port : ''}`; if (partner.indexOf(w) < 0) partner.push(w); });
+    mlinks.filter(l => String(l.adapter || '').toLowerCase() === n).forEach(l => { if (roles.indexOf('MetroCluster interconnect') < 0) roles.push('MetroCluster interconnect'); partner.push(`${l.partner ? String(l.partner).toUpperCase() + ' partner' : 'MetroCluster partner'}`); });
+    if (/^e0m$/i.test(p.n || '')) roles.push('Node management (e0M)');
+    let documented = false;
+    if (!roles.length && hw && hw.e && hw.e.slots && p.slot != null && +p.slot > 0 && hw.e.slots[String(p.slot)]) { const r = (hw.e.slots[String(p.slot)].roles || []); if (r.length) { roles.push(r.join(', ') + ' (documented for slot ' + p.slot + ')'); documented = true; } }
+    return { n: p.n, role: roles.join('; '), partner: partner.join('; '), documented };
+  });
+  return { haNote, portRows, topology, topologyText, nodes: nodesN, partner: partnerSys ? pName : '', hasData, aiq, obs, evidence, hitAdapters: hitAd, hitShelves, sasFlag: aiqSas.length > 0, switches: sw, mcc, ports: c.ports || [], portBy, shelves, stacks, issues: issuesAiq, noData: shelves.filter(s => !(s.paths || []).length), chains, neighbors: c.neighbors || [], sasPorts: c.sasPorts || [], haveCables, source: c.source || 'activeiq' };
 }
 
 function _cabStackSvg(st, an, label) {
@@ -29243,7 +29274,7 @@ function _cabRender(host, sys) {
   });
   if (an.noData.length) h += `<p style="font-size:0.8rem;color:var(--text-muted);">No drive path data for ${an.noData.length === 1 ? '1 shelf' : an.noData.length + ' shelves'}: ${an.noData.map(s => _esc(s.id)).join(', ')}.</p>`;
   if (an.ports.length) {
-    h += `<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:0.85rem;">Controller ports reported (${an.ports.length})</summary><div style="overflow-x:auto;"><table class="data-table" style="width:100%;font-size:0.78rem;margin-top:6px;"><thead><tr><th>Port</th><th>Slot</th><th>Protocol</th><th>Status</th><th>Speed</th><th>Plug</th><th>Cable</th></tr></thead><tbody>${an.ports.map(p => `<tr><td>${_esc(p.n)}</td><td>${_esc(p.slot == null ? '' : p.slot)}</td><td>${_esc(p.proto || '')}</td><td style="${p.st && String(p.st).toUpperCase() !== 'UP' ? 'color:var(--status-critical);font-weight:600;' : ''}">${_esc(p.st || 'not reported')}</td><td>${p.gbps ? _esc(p.gbps) + ' Gb/s' : ''}</td><td>${_esc(p.plug || '')}</td><td>${_esc(p.cable || '')}</td></tr>`).join('')}</tbody></table></div></details>`;
+    h += `<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:0.85rem;">Controller ports reported (${an.ports.length})</summary><div style="overflow-x:auto;"><table class="data-table" style="width:100%;font-size:0.78rem;margin-top:6px;"><thead><tr><th>Port</th><th>Slot</th><th>Protocol</th><th>Role</th><th>Link partner</th><th>Status</th><th>Speed</th><th>Plug</th><th>Cable</th></tr></thead><tbody>${an.ports.map((p, i) => { const pr = an.portRows[i] || {}; return `<tr><td>${_esc(p.n)}</td><td>${_esc(p.slot == null ? '' : p.slot)}</td><td>${_esc(p.proto || '')}</td><td${pr.documented ? ' style="color:var(--text-muted);"' : ''}>${pr.role ? _esc(pr.role) : '<span style="color:var(--text-muted);">not reported</span>'}</td><td>${pr.partner ? _esc(pr.partner) : '<span style="color:var(--text-muted);">not reported</span>'}</td><td style="${p.st && String(p.st).toUpperCase() !== 'UP' ? 'color:var(--status-critical);font-weight:600;' : ''}">${_esc(p.st || 'not reported')}</td><td>${p.gbps ? _esc(p.gbps) + ' Gb/s' : ''}</td><td>${_esc(p.plug || '')}</td><td>${_esc(p.cable || '')}</td></tr>`; }).join('')}</tbody></table></div></details>`;
   }
   host.innerHTML = h;
 }

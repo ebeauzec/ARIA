@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.606 (2026-11-13)
+
+### Added
+- The Cabling and Shelves port table now shows each port's role and link partner: shelf and module for SAS ports, switch and switch port for Ethernet ports (from the switch connections and CDP or LLDP neighbours), MetroCluster links, and the documented slot role where the data gives none; anything the system does not report shows as not reported. Procedures were added for ONTAP releases below the minimum recommended release, BMC firmware named in a NetApp bulletin, interfaces that are operationally down, NS224 shelf modules that are unavailable and E-Series Data Assurance on iSCSI volumes, and the procedure for release lines past the end of limited support now matches the current wording. Procedure coverage of the stored harvest is 100 percent.
+
 ## 5.6.605 (2026-11-13)
 
 ### Added
