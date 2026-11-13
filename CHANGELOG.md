@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.625 (2026-11-13)
+
+### Added
+- The Management Summary document now states on its cover what was read directly from the systems themselves, with the legend for the marks used in its tables.
+
 ## 5.6.624 (2026-11-13)
 
 ### Added

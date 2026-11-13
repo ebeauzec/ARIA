@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.624";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.625";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.625",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The Management Summary document now states on its cover what was read directly from the systems themselves, with the legend for the marks used in its tables.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.624",
     date: "2026-11-13",
@@ -39118,6 +39133,7 @@ function _dfMarkDoc(doc, systems) {
   try {
     const maps = _dfDirectMaps(systems), used = new Set();
     (doc.blocks || []).forEach(b => { if (b.t === 'table' && b.header && b.rows) _dfMarkRows(b.rows, maps).forEach(m => used.add(m)); });
+    doc._directUsed = [...used];
     if (used.size) doc.blocks.push({ t: 'p', text: ['†', '‡'].filter(m => used.has(m)).map(m => _DF_DIRECT_NOTE[m]).join(' '), ind: 0, gap: true });
   } catch (e) { /* a mark never stops a document */ }
 }
@@ -49059,6 +49075,14 @@ function _dxRender(doc) {
   x += _dxP('Title', _dxRun(doc.title || 'Report'));
   x += _dxP('Subtitle', _dxRun((doc.customer ? doc.customer + '   \u00b7   ' : '') + doc.date));
   doc.meta.forEach(m => { x += _dxP('Meta', _dxRun(m)); });
+  // The Management Summary's cover says what was read directly (the same basis line and legend as the deck cover) when the scope holds such systems.
+  if (/management summary/i.test(String(doc.title || ''))) { try {
+    const sy = ((typeof state !== 'undefined' && state.systems) || []).filter(Boolean);
+    if (sy.some(q => q._direct || (q._directFilled && Object.keys(q._directFilled).length))) {
+      const lg = (doc._directUsed || []).map(m => _DF_DIRECT_NOTE[m]).join(' ');
+      x += _dxP('Meta', _dxRun('Data basis: ' + _dfBasisText(sy, new Date().toISOString().slice(0, 10)) + '.' + (lg ? ' ' + lg : '')));
+    }
+  } catch (e) { /* the cover never stops a document */ } }
   // The document control table belongs on the title page, above the contents: it is lifted out of the body (heading and table) and set here.
   { const i = B.findIndex(b => b.t === 'h' && /^document control$/i.test(String(_dxHeadText(b.text) || '').trim()));
     if (i >= 0) { let j = i + 1; while (j < B.length && B[j].t === 'table') j++; const part = B.slice(i + 1, j);
