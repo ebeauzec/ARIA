@@ -840,6 +840,7 @@ function _dkTitleSlide(pptx, spec) {
     s.addText('ABOUT THIS PRESENTATION', { x: DK.M, y: 5.25, w: 8.6, h: 0.3, fontFace: DK.font, fontSize: 11, bold: true, color: c.teal, margin: 0, charSpacing: 1 });
     s.addText(ab, { x: DK.M, y: 5.55, w: 8.6, h: 1.1, fontFace: DK.font, fontSize: 13, color: 'D5DEE8', margin: 0, valign: 'top', fit: 'shrink' });
   }
+  if (spec.basis) s.addText(_dkTxt('Data basis: ' + spec.basis + (spec.legend ? '. ' + spec.legend : '')), { x: DK.M, y: 7.02, w: 9.3, h: 0.42, fontFace: DK.font, fontSize: 9, color: '7F93A8', margin: 0, valign: 'top', fit: 'shrink' });
   s.addText('Prepared for the monthly review  ·  Confidential', { x: DK.M, y: 6.75, w: 9, h: 0.3, fontFace: DK.font, fontSize: 11, color: '7F93A8', margin: 0 });
   s.addNotes('Welcome and agenda. State the aim: agree the priorities and the decisions needed this month.');
 }
@@ -1113,6 +1114,7 @@ function _dkMarkDirect(spec, systems) {
   const aiqOnly = /(^|[^a-z])cases?([^a-z]|$)|contract|health score|downtime|sustainab/i;   // figures only Active IQ supplies: a directly read system adds nothing to them
   const about = t => [...keys].some(k => ((_DF_DIRECT_COLS.find(q => q[0] === k) || [])[1] || /^$/).test(String(t || '')));
   const note = used => ['\u2020', '\u2021'].filter(m => used.has(m)).map(m => m === '\u2020' && direct && !used.grid ? '\u2020 the scope includes systems read directly from the system itself; Active IQ does not list them.' : _DF_DIRECT_NOTE[m]).join(' ');
+  const all = new Set();
   (spec.slides || []).forEach(sl => {
     const used = new Set();
     if (sl.type === 'grid' && sl.head && sl.rows) { used.grid = true; _dfMarkRows([sl.head.slice()].concat(sl.rows.map(r => r.cells)), maps).forEach(m => used.add(m)); }
@@ -1138,8 +1140,14 @@ function _dkMarkDirect(spec, systems) {
       });
       used.grid = true;
     }
+    if (sl.type === 'diagram') {   // the drawing of one system: marked by the system it shows, and said to come from the direct read where the system is not listed by Active IQ
+      const nm = String(sl.title || '').split(':')[0].trim().toLowerCase(), f = maps.fills.get(nm), mk = maps.flag.get(nm) || (f && f.keys.has('cabling') ? '‡' : '');
+      if (mk) { sl.title = sl.title + ' ' + mk; used.add(mk); used.grid = true; if (mk === '†' && sl.lead) sl.lead = sl.lead.split('what Active IQ flags').join('what the direct read flags'); }
+    }
+    used.forEach(m => all.add(m));
     if (used.size) sl.source = (sl.source || '') + '  \u00b7  ' + note(used);
   });
+  spec.legend = ['†', '‡'].filter(m => all.has(m)).map(m => _DF_DIRECT_NOTE[m]).join(' ');
 }
 function deckSpec(kind, systems, scopeTitle) {
   const n = (systems || []).filter(x => x && x._direct).length;
@@ -1147,6 +1155,7 @@ function deckSpec(kind, systems, scopeTitle) {
   _dkOrigin = n && n === (systems || []).length ? 'direct' : (n || m ? 'both' : 'aiq');
   const spec = DECK_KINDS[kind].build(systems, scopeTitle);
   try { _dkMarkDirect(spec, systems); } catch (e) { /* a mark never stops a deck */ }
+  try { const sy = (systems || []).filter(Boolean); if (sy.some(x => x._direct || (x._directFilled && Object.keys(x._directFilled).length))) spec.basis = _dfBasisText(sy, new Date().toISOString().slice(0, 10)); } catch (e) { /* none */ }
   return spec;
 }
 async function downloadDeck(kind, quiet) {

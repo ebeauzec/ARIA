@@ -130,5 +130,21 @@ class MarkTests(unittest.TestCase):
         self.assertIn("the scope includes systems read directly", out[0]["source"])
 
 
+    def test_deck_diagram_slides_and_the_cover_legend(self):
+        spec = {"slides": [{"type": "diagram", "title": "dirsys: where the issue is", "lead": "One path. Red marks what Active IQ flags.", "source": "Source: x"},
+                           {"type": "diagram", "title": "aiqcl: where the issue is", "lead": "One path. Red marks what Active IQ flags.", "source": "Source: y"},
+                           {"type": "diagram", "title": "plain: where the issue is", "lead": "L", "source": "Source: z"}]}
+        sy = [{"systemName": "aiqcl-01", "clusterName": "aiqcl", "_directFilled": {"cabling": "t"}}, {"systemName": "dirsys", "clusterName": "dirsys", "_direct": True}, {"systemName": "p", "clusterName": "plain"}]
+        out = self.run_deck(spec, sy)
+        s = out["slides"]
+        self.assertEqual(s[0]["title"], "dirsys: where the issue is †")
+        self.assertIn("what the direct read flags", s[0]["lead"])                  # the flags of a directly read system come from the direct read
+        self.assertEqual(s[1]["title"], "aiqcl: where the issue is ‡")
+        self.assertIn("what Active IQ flags", s[1]["lead"])
+        self.assertEqual(s[2]["title"], "plain: where the issue is")
+        self.assertIn("†", out["legend"])
+        self.assertIn("‡", out["legend"])
+
+
 if __name__ == "__main__":
     unittest.main()

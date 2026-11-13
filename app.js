@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.619";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.620";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.620",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The monthly decks now also mark the cover and the cabling diagram slides: the cover carries the data basis and a legend for the marks, and a diagram slide carries a dagger or double dagger by the system it shows, with its lead naming the direct read where Active IQ does not list the system.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.619",
     date: "2026-11-13",

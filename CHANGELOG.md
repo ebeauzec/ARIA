@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.620 (2026-11-13)
+
+### Added
+- The monthly decks now also mark the cover and the cabling diagram slides: the cover carries the data basis and a legend for the marks, and a diagram slide carries a dagger or double dagger by the system it shows, with its lead naming the direct read where Active IQ does not list the system.
+
 ## 5.6.619 (2026-11-13)
 
 ### Added
