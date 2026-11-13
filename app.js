@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.625";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.626";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.626",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Every Word document now states on its cover what was read directly from the systems themselves, with the legend for the marks used in its tables.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.625",
     date: "2026-11-13",
@@ -49075,8 +49090,8 @@ function _dxRender(doc) {
   x += _dxP('Title', _dxRun(doc.title || 'Report'));
   x += _dxP('Subtitle', _dxRun((doc.customer ? doc.customer + '   \u00b7   ' : '') + doc.date));
   doc.meta.forEach(m => { x += _dxP('Meta', _dxRun(m)); });
-  // The Management Summary's cover says what was read directly (the same basis line and legend as the deck cover) when the scope holds such systems.
-  if (/management summary/i.test(String(doc.title || ''))) { try {
+  // The cover of every document says what was read directly (the same basis line and legend as the deck cover) when the scope holds such systems.
+  { try {
     const sy = ((typeof state !== 'undefined' && state.systems) || []).filter(Boolean);
     if (sy.some(q => q._direct || (q._directFilled && Object.keys(q._directFilled).length))) {
       const lg = (doc._directUsed || []).map(m => _DF_DIRECT_NOTE[m]).join(' ');
