@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.606";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.607";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.607",
+    date: "2026-11-13",
+    title: "Content checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Content checks on the generated documents and decks: statements that restated an assumption or an absence the data cannot confirm were reworded or removed (the unplanned downtime tile now says none is reported by Active IQ, capacity growth is stated as an average, the dependencies heading no longer says assumptions). A dev scan for hedge language in generated documents was added.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.606",
     date: "2026-11-13",
@@ -23252,7 +23267,7 @@ function renderCSMTab() {
           <div style="background: var(--bk-150); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px 14px;" title="Active IQ's monthly uptime PERCENTAGE field is never returned by the API for this tenant (confirmed by inspecting every query field list) -- this shows real downtime EVENTS instead of a fabricated percentage.">
             <div style="font-size: 1.4rem; font-weight: 800; color: ${_mUptime.systemsWithEvents === 0 ? 'var(--status-normal)' : '#f59e0b'};">${_mUptime.systemsWithEvents === 0 ? 'No events' : _mUptime.totalOutageMinutes + ' min'}</div>
             <div style="font-size: 0.78rem; color: var(--text-secondary);">Storage uptime</div>
-            <div style="font-size: 0.68rem; color: var(--text-muted); font-style: italic; margin-top: 2px;">${_mUptime.systemsWithEvents === 0 ? 'No downtime events recorded' : `Across ${_mUptime.systemsWithEvents} system${_mUptime.systemsWithEvents !== 1 ? 's' : ''} -- uptime % not available via API`}</div>
+            <div style="font-size: 0.68rem; color: var(--text-muted); font-style: italic; margin-top: 2px;">${_mUptime.systemsWithEvents === 0 ? 'Active IQ lists no downtime events' : `Across ${_mUptime.systemsWithEvents} system${_mUptime.systemsWithEvents !== 1 ? 's' : ''} -- uptime % not available via API`}</div>
           </div>
         </div>
 
@@ -23279,7 +23294,7 @@ function renderCSMTab() {
             </div>
             <div style="margin-bottom: 10px;">
               <div style="color: var(--accent-cyan); font-weight: 700; text-transform: uppercase; font-size: 0.7rem; margin-bottom: 3px;">NetApp-Delivered Savings &amp; Stability</div>
-              <div>${_mAvgDR ? `Data reduction ${_mAvgDR}:1, ` : ''}${_fmtCap(_mTbSaved, 1)} saved &middot; ${_mUptime.systemsWithEvents > 0 ? `${_mUptime.totalOutageMinutes} outage min across ${_mUptime.systemsWithEvents} system${_mUptime.systemsWithEvents !== 1 ? 's' : ''}` : 'No downtime events recorded'}</div>
+              <div>${_mAvgDR ? `Data reduction ${_mAvgDR}:1, ` : ''}${_fmtCap(_mTbSaved, 1)} saved &middot; ${_mUptime.systemsWithEvents > 0 ? `${_mUptime.totalOutageMinutes} outage min across ${_mUptime.systemsWithEvents} system${_mUptime.systemsWithEvents !== 1 ? 's' : ''}` : 'Active IQ lists no downtime events'}</div>
             </div>
             <div style="margin-bottom: 10px;">
               <div style="color: var(--accent-cyan); font-weight: 700; text-transform: uppercase; font-size: 0.7rem; margin-bottom: 3px;">Security &amp; Future Planning</div>
@@ -29353,7 +29368,7 @@ function _renderSupportPackForm(host, scope) {
 function compileConfigReviewMd(systems, scopeTitle) {
   const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], v = _cfgReview(systems), unowned = _unownedDrives(systems);
   let o = `# ${cust} -- Configuration Review\n\nPrepared ${today} from the configuration and inventory Active IQ holds for ${_dfScopeCountText(systems)}. It collects what is misconfigured or placed wrongly, says what to do about each, and gives the command that shows it on the array.\n\n`;
-  if (!v.rows.length) return o + `## 1. Summary\n\nNo configuration finding is open for the systems in scope: no card in an unsupported slot, no shelf cabling or failover problem, no cluster network or intercluster LIF issue, no Service Processor or AutoSupport transport issue, no unowned drives, and no difference between the cards of the two nodes of an HA pair.\n\n## What this review covers\n\nThe checks are listed in section "What this review does and does not cover" of the Configuration Review when a finding exists; run NetApp Config Advisor for a full validation of cabling and configuration.\n`;
+  if (!v.rows.length) return o + `## 1. Summary\n\nActive IQ lists no open configuration finding for the systems in scope in these areas: cards in unsupported slots, shelf cabling and failover, cluster network and intercluster LIFs, Service Processor and AutoSupport transport, unowned drives, and differences between the cards of the two nodes of an HA pair. Systems that send no AutoSupport data are not assessed by Active IQ.\n\n## What this review covers\n\nThe checks are listed in section "What this review does and does not cover" of the Configuration Review when a finding exists; run NetApp Config Advisor for a full validation of cabling and configuration.\n`;
   const aiq = v.rows.filter(r => r.src === 'aiq').length, own = v.rows.filter(r => r.src === 'aria').length;
   o += `## 1. Summary\n\n` + _wdTable(['Findings', 'Clusters, grids or arrays', 'Customers', 'From Active IQ', 'AutoTAM comparisons', 'With unowned drives'], [[v.rows.length, v.clusters, v.customers, aiq, own, unowned.length]]);
   o += `Findings marked **Active IQ** are raised by Active IQ itself. Those marked **AutoTAM comparison** are derived by AutoTAM from the inventory Active IQ reports (HA partners with different cards in the same slot, ports of one broadcast domain with different MTUs, AutoSupport sent over plain HTTP): Active IQ does not raise them, so confirm each on the array before acting. A card's slot is not judged against the documentation by AutoTAM, because NetApp's slot rules differ by platform; only Active IQ's own unsupported-slot finding is used.\n\n`;
@@ -29598,7 +29613,7 @@ function renderSnapMirrorCard() {
 function _dfSnapMirrorText(systems, heading) {
   const v = _snapMirrorHealth(systems), cell = c => String(c == null || c === '' ? '-' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
   let o = `\n${heading || '## SnapMirror Health'}\n\n`;
-  if (!v.withRel && !v.rows.length) return o + '**Finding:** no cluster in scope reports SnapMirror relationships and no replication finding is open.\n\n';
+  if (!v.withRel && !v.rows.length) return o + '**Finding:** no cluster in scope reports SnapMirror relationships and Active IQ lists no replication finding.\n\n';
   o += `**Finding:** ${v.withRel} cluster${v.withRel !== 1 ? 's' : ''} report SnapMirror relationships (${v.totalRel.toLocaleString()} in all); ${v.noRel} report none. ${v.rows.length ? `${v.rows.length} cluster${v.rows.length !== 1 ? 's have' : ' has'} an open finding about replication${v.failing ? `, ${v.failing} with updates failing` : ''}.` : 'No replication finding is open.'} Active IQ gives the number of relationships but not their source, destination, policy or lag, so this section rests on the findings it raises; confirm the exact state with \`snapmirror show\`.\n\n`;
   if (v.rows.length) o += '| Cluster | Customer | Relationships | Findings | Severity | Open for (days) | What Active IQ says | Next step |\n|---|---|---|---|---|---|---|---|\n' + v.rows.map(r => `| ${cell(r.name)}${r.nodes > 1 ? ' (' + r.nodes + ' nodes)' : ''} | ${cell(r.customer)} | ${r.relationships || 'none'} | ${cell(r.classes.map(k => k.cls.label + (k.items.length > 1 ? ' (' + k.items.length + ')' : '')).join('; '))}${r.nodeNote ? ' (' + r.nodeNote + ')' : ''} | ${cell(r.severity)} | ${r.days == null ? '-' : r.days} | ${cell(String(r.detail).slice(0, 200))} | ${cell(r.classes[0].cls.action)} |`).join('\n') + '\n\n';
   return o;
@@ -33028,7 +33043,7 @@ ${top.map(g => `  - [${g.sev === 'best_practice' ? 'BEST PRACTICE' : g.sev.toUpp
   const sevOrd = { critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 };
   const mix = Object.entries(v.bySev).sort((x, y) => (sevOrd[x[0]] ?? 5) - (sevOrd[y[0]] ?? 5)).map(([k, n]) => `${n} ${lab(k).toLowerCase()}`).join(', ');
   const shown = v.list.slice(0, lim), rest = v.list.length - shown.length;
-  const intro = `${v.list.length} distinct issue${v.list.length !== 1 ? 's' : ''} across ${v.total} system-finding${v.total !== 1 ? 's' : ''} reported by Active IQ, none of them a published vulnerability (${mix}). Each issue names the systems it was detected on. The guidance line is Active IQ's general note or recommendation for that kind of issue (often the impact if left unfixed), not a statement about a particular system.`;
+  const intro = `${v.list.length} distinct issue${v.list.length !== 1 ? 's' : ''} across ${v.total} system-finding${v.total !== 1 ? 's' : ''} reported by Active IQ, none of them a published vulnerability (${mix}). Each issue names the systems it was detected on. The guidance line is Active IQ's general note or recommendation for that kind of issue, not a statement about a particular system.`;
   const more = rest > 0 ? `${rest} more issue${rest !== 1 ? 's' : ''} (lower severity or fewer systems) are not listed here; the complete list is in the Technical Risks report.` : '';
   if (md) {
     let o = `## ${pfx}Configuration & best-practice findings\n\n**Finding:** ${intro.split(' Each issue')[0]}.\n\n`;
@@ -34594,7 +34609,7 @@ function _cspFrontText(c) {
     ['ONTAP systems with Autonomous Ransomware Protection', c.ontapN ? `${c.arpCount}/${c.ontapN} (${pct(c.arpCount, c.ontapN)}%)` : 'No ONTAP systems', c.ontapN ? tgt(pct(c.arpCount, c.ontapN), 100, '%') : 'Not applicable'],
     ['Open critical findings', String(c.critCount), c.critCount ? '0' : 'Hold at 0'],
     ['Open high findings', String(c.highCount), c.highCount === 0 ? 'Hold at 0' : c.highCount <= 10 ? '0' : String(Math.ceil(c.highCount * 0.25)) + ' or fewer'],
-    ['Systems projected to reach the capacity threshold in 12 months', String(c.capAtRisk), c.capAtRisk ? 'An agreed expansion or placement plan for each' : 'None to plan; review each quarter']
+    ['Systems projected, at the growth rate Active IQ reports, to reach the capacity threshold in 12 months', String(c.capAtRisk), c.capAtRisk ? 'An agreed expansion or placement plan for each' : 'None to plan; review each quarter']
   ];
   L.push('================================================================================');
   L.push('TECHNICAL ACCOUNT PLAN');
@@ -34630,7 +34645,7 @@ function _cspFrontText(c) {
   if (c.critCount || c.highCount) goals.push(`Close the ${c.critCount} critical findings and cut the ${c.highCount} high findings to a quarter, starting with the fixes that clear the most risk per change window.`);
   if (c.ontapN && c.arpCount < c.ontapN) goals.push(`Enable Autonomous Ransomware Protection on the ${c.ontapN - c.arpCount} ONTAP system${c.ontapN - c.arpCount !== 1 ? 's' : ''} without it.`);
   if (c.upgrades) goals.push(`Move ${c.upgrades} system${c.upgrades !== 1 ? 's' : ''} to the release that clears their findings, by a supported route and in agreed change windows.`);
-  if (c.capAtRisk) goals.push(`Agree an expansion or data placement plan for the ${c.capAtRisk} system${c.capAtRisk !== 1 ? 's' : ''} projected to reach the capacity threshold within 12 months.`);
+  if (c.capAtRisk) goals.push(`Agree an expansion or data placement plan for the ${c.capAtRisk} system${c.capAtRisk !== 1 ? 's' : ''} projected, at the growth rate Active IQ reports, to reach the capacity threshold within 12 months.`);
   if (!goals.length) goals.push('Keep the environment healthy: hold the current results and review them every quarter.');
   goals.forEach((g, i) => L.push(`  ${i + 1}. ${g}`));
   L.push('');
@@ -34730,7 +34745,7 @@ function _cspFrontText(c) {
   L.push('  - Plan health is GREEN when the target is met or the plan is ahead of the straight line from baseline to target, YELLOW when it is improving but behind, and RED when a milestone date has passed with no improvement.');
   L.push('  - Findings that need a purchase, a hardware replacement or a change to the customer\'s own applications are tracked here, but their delivery depends on the customer\'s decisions.');
   L.push('');
-  L.push('ASSUMPTIONS AND DEPENDENCIES');
+  L.push('DEPENDENCIES');
   L.push('  - Change windows are agreed with the customer before any change; nothing in this plan is changed without one.');
   L.push('  - Active IQ data is as of the last AutoSupport from each system; a fix shows in the measures after the next Active IQ update.');
   L.push('  - Systems that do not send AutoSupport cannot be measured, so restoring AutoSupport comes first.');
@@ -35742,7 +35757,7 @@ function compileQBRPack(targetSystems, allRisks, allUpgrades, expiringContracts,
       }
     }
     return `    \u2022 ${e.systemName}${modelStr} (${e.serialNumber || 'N/A'}) — Expires: ${(e.endDate || '').split('T')[0]}  ${e.daysRemaining != null ? `(${e.daysRemaining} days)` : ''}${trendNote}`;
-  }).join('\n') ||  '  No expiring contracts within scope.';
+  }).join('\n') ||  '  Active IQ lists no expiring contracts in scope.';
 
   // ── Recommendations (real per-customer score when scope is one customer) ──
   const recs = _getScopedRecommendations(targetSystems).recs;
@@ -37354,7 +37369,7 @@ function compileSustainabilityReport(targetSystems, allRisks, expiringContracts,
   const totalDrRatio = totalPhysical > 0 ? (totalLogical / totalPhysical).toFixed(1) : 1;
 
   let recLines = optimizationRecs.join('\n');
-  if (recLines.trim() === '') recLines = '    No urgent optimization recommendations found.';
+  if (recLines.trim() === '') recLines = '    Active IQ lists no urgent optimization recommendations.';
 
   return `================================================================================
   SUSTAINABILITY & ESG REPORT [METRICS + OWNERSHIP]
@@ -37400,7 +37415,7 @@ ${recLines}
 ${(() => { const cap = computeFleetCapacityForecast(targetSystems); return `    Fleet Avg Utilization: ${cap.avgUtilPct}%  |  Growth: ${cap.avgGrowthPctMo}%/mo
     Systems in RED zone (>85%): ${cap.redCount}/${count}
     <60-day runway systems: ${cap.atRisk.length > 0 ? cap.atRisk.map(a => a.name + ' (' + (a.runway === 0 ? 'at threshold' : a.runway + 'd') + ')').join(', ') : 'None'}
-    Estimated New Capacity Needed: ${cap.totalGrowthTBMo > 0 ? _fmtCap(cap.totalGrowthTBMo * 12, 1) + '/year' : 'N/A'}`; })()}
+    Capacity added per year at the growth rate Active IQ reports: ${cap.totalGrowthTBMo > 0 ? _fmtCap(cap.totalGrowthTBMo * 12, 1) + '/year' : 'N/A'}`; })()}
 
   6. CARBON REDUCTION ROADMAP
   ────────────────────────────────────────────────────────────────────────────
@@ -37562,8 +37577,8 @@ function computeFleetDRSummary(allSystems) {
 // ── Fleet Uptime & Downtime Rollup ──────────────────────────────────────────
 // downtimeEvents (per-system: category, EMS date, summary, outage seconds) is
 // a real, queried GraphQL field with real data -- confirmed live, though
-// sparse (most systems report zero events in the harvested window, which is
-// itself a legitimate "healthy" signal, not missing data). Rolls per-system
+// sparse (the stored harvest of this machine lists none for 2,545 systems, so an empty list cannot be told from a field that was not filled: reports say
+// "Active IQ lists none", never "no outage happened"). Rolls per-system
 // events up to fleet/customer scope: total outage minutes, which systems were
 // responsible, and month-over-month trend -- previously only ever shown
 // per-system, buried in the As-Built report.
@@ -37636,7 +37651,7 @@ function renderFleetUptimeCard(targetSystems) {
   const monthRows = u.monthlyTrend.length > 0 ? u.monthlyTrend.map(m => {
     const label = new Date(m.month + '-01').toLocaleDateString('en-US', { year: 'numeric', month: 'short' });
     return `<div style="display:flex;justify-content:space-between;font-size:0.8rem;padding:4px 0;border-bottom:1px solid var(--wa-40);"><span style="color:var(--text-secondary);">${label}</span><span>${Math.round(m.outageSeconds / 60)} min</span></div>`;
-  }).join('') : '<div style="color:var(--text-muted);font-size:0.8rem;">No downtime events reported in the harvested window.</div>';
+  }).join('') : '<div style="color:var(--text-muted);font-size:0.8rem;">Active IQ lists no downtime events in the harvested window.</div>';
 
   const systemRows = u.bySystem.map(s => `
     <div style="border-top:1px solid var(--wa-40);padding:8px 0;">
@@ -37658,7 +37673,7 @@ function renderFleetUptimeCard(targetSystems) {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
       <div>
         <div style="font-size:0.75rem;text-transform:uppercase;color:var(--text-secondary);margin-bottom:6px;letter-spacing:0.5px;">Systems Responsible for Downtime</div>
-        ${u.bySystem.length > 0 ? systemRows : '<div style="color:var(--text-muted);font-size:0.8rem;">No downtime events reported for any system in scope -- a genuinely healthy signal, not missing data.</div>'}
+        ${u.bySystem.length > 0 ? systemRows : '<div style="color:var(--text-muted);font-size:0.8rem;">Active IQ lists no downtime events for any system in scope. This is what Active IQ reports; it does not by itself confirm that no outage happened.</div>'}
       </div>
       <div>
         <div style="font-size:0.75rem;text-transform:uppercase;color:var(--text-secondary);margin-bottom:6px;letter-spacing:0.5px;">Outage Minutes by Month</div>
@@ -38036,7 +38051,7 @@ function _dfTalkingTable(talkRows) {
     });
     const nAge = t.age != null && t.age !== '' && Number(t.age) >= 0 && Number(t.age) <= 30 ? Number(t.age) : (ages.length ? Math.round(ages.reduce((x, y) => x + parseFloat(y), 0) / ages.length * 10) / 10 : null);
     const _av = ages.map(parseFloat), _spread = _av.length ? Math.max(..._av) - Math.min(..._av) : 0;
-    const ageCell = !ages.length ? (nAge != null ? `about ${nAge} yr` : '') : (_spread <= 0.15 ? `${Math.round(_av.reduce((x, y) => x + y, 0) / _av.length * 100) / 100} yr` : `about ${nAge} yr (${ages.join(' / ')})`);
+    const ageCell = !ages.length ? (nAge != null ? `${nAge} yr` : '') : (_spread <= 0.15 ? `${Math.round(_av.reduce((x, y) => x + y, 0) / _av.length * 100) / 100} yr` : `${ages.join(' / ')} yr`);
     return [String(t.system).padEnd(16, ' '), ageCell, aggr, clu, sys, nba.join(' ')];   // padded so the Word table gives the system name room to stay on one line
   });
   // a column that is empty for every system is left out (a table that is mostly blanks is harder to read than a shorter one)
@@ -38387,8 +38402,8 @@ function _dfInferences(systems, opts) {
   const stepOf = (st, sign) => {
     const last = st.d.slice(-6);
     for (let i = last.length - 1; i >= 0; i--) {
-      const x = last[i], rest = st.d.filter(y => y !== x).map(y => Math.abs(y.d)), base = Math.max(med(rest), 0.5);
-      if (sign > 0 ? (x.d >= Math.max(3 * base, 0.15 * x.from, 5)) : (x.d <= -Math.max(3 * base, 0.15 * x.from, 5))) return { ...x, base };
+      const x = last[i], rest = st.d.filter(y => y !== x).map(y => Math.abs(y.d)), base = Math.max(med(rest), 0.5), medRest = med(rest);   // base is only the threshold floor; the document states the real median
+      if (sign > 0 ? (x.d >= Math.max(3 * base, 0.15 * x.from, 5)) : (x.d <= -Math.max(3 * base, 0.15 * x.from, 5))) return { ...x, base, medRest };
     }
     return null;
   };
@@ -38401,7 +38416,7 @@ function _dfInferences(systems, opts) {
     const withSib = items.filter(x => x.sib.length);
     out.push({
       id: 'capacity-step', title: 'A step in used capacity', short: 'Migration, workload or policy', strength: withSib.length ? 'moderate' : 'weak', names: items.map(x => x.st.name),
-      shows: items.slice(0, 5).map(({ st, j, sib }) => `${st.name}: used capacity rose from ${tb(j.from)} to ${tb(j.to)} in ${j.month} (+${tb(j.d)}), against a usual monthly change of about ${tb(j.base)}.${sib.length ? ` At the same customer, ${sib.map(x => `${x.o.name} fell by ${tb(-x.f.d)} in ${x.f.month}`).join(' and ')}.` : ''}`)
+      shows: items.slice(0, 5).map(({ st, j, sib }) => `${st.name}: used capacity rose from ${tb(j.from)} to ${tb(j.to)} in ${j.month} (+${tb(j.d)}), against a median monthly change of ${tb(j.medRest)} in the other months.${sib.length ? ` At the same customer, ${sib.map(x => `${x.o.name} fell by ${tb(-x.f.d)} in ${x.f.month}`).join(' and ')}.` : ''}`)
         .concat(items.length > 5 ? [`${items.length - 5} more clusters show a similar step.`] : []),
       maybe: [withSib.length ? 'Data was moved between the two clusters at that customer.' : 'Data was migrated in from another system, or a new workload started.', 'A retention or snapshot policy changed, so more data is kept.', 'The way capacity is reported changed (for example how efficiency or tiered data is counted).'],
       confirm: 'Ask what started or moved in that month. A step like this also changes the runway estimate, so check the forecast before relying on it.'
@@ -38668,7 +38683,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
   if (asupBad.length) plan.push({ sev: 2, action: `Restore AutoSupport on ${_dfPlural(asupBad.length, 'system')} (${names(asupBad, 4)}).`, why: 'Active IQ can only raise risks, upgrade advice and support cases for systems that send AutoSupport; the others cannot be assessed at all.', type: 'Non-disruptive configuration change', when: '8-30 days', owner: 'Customer storage team' });
   if (waves.wave2.length) plan.push({ sev: 3, action: `Upgrade ONTAP on the remaining ${_dfPlural(waves.wave2.length, 'cluster')} not on the recommended release (${names(waves.wave2.map(c => ({ systemName: c.name })), 4)}).`, why: 'Staying on the recommended release keeps the systems on the current bug- and security-fix stream.', type: 'Non-disruptive rolling upgrade', when: '31-90 days', owner: 'Customer storage team; NetApp TAM to plan' });
   if (refresh.length) plan.push({ sev: refresh.some(r => r.days <= 365) ? 2 : 3, action: `Plan hardware refresh for ${refresh.map(r => `${r.model} (${_dfPlural(r.n, 'system')}, support ends ${_dfDate(r.eos)})`).join('; ')}.`, why: 'Support for the hardware cannot be extended past its end-of-support date; a refresh takes months to quote, order, install and migrate.', type: 'Project (new hardware and data migration)', when: 'Quote within 30 days', owner: 'NetApp account team with the customer' });
-  if (near.length) plan.push({ sev: 3, action: `Plan capacity expansion or data placement for ${names(near, 4)} (projected to reach the capacity threshold within 12 months).`, why: 'Running out of capacity stops writes; expansion and procurement have lead times.', type: 'Non-disruptive (expansion) or planned data move', when: '31-90 days', owner: 'Customer storage team; NetApp account team' });
+  if (near.length) plan.push({ sev: 3, action: `Plan capacity expansion or data placement for ${names(near, 4)} (projected, at the growth rate Active IQ reports, to reach the capacity threshold within 12 months).`, why: 'Running out of capacity stops writes; expansion and procurement have lead times.', type: 'Non-disruptive (expansion) or planned data move', when: '31-90 days', owner: 'Customer storage team; NetApp account team' });
   if (crit && !w1.length) plan.push({ sev: 2, action: `Remediate the ${_dfPlural(crit, 'critical risk')} reported by Active IQ.`, why: 'Critical risks are the findings Active IQ considers most likely to cause data loss, downtime or a security incident.', type: 'See the finding', when: '0-30 days', owner: 'Customer storage team' });
   plan.forEach(p => {
     const m = String(p.action).match(/ ?\(?\u2063([^\u2063]*)\u2063\)?/);
@@ -38701,7 +38716,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
     [/^Restore AutoSupport on (\d+ systems?)[.]?$/, m => ({ title: 'Restore AutoSupport', scope: m[1] + ' not reporting' })],
     [/^Upgrade ONTAP on the remaining (\d+ clusters?) not on the recommended release[.]?$/, m => ({ title: 'Upgrade the remaining clusters to the recommended ONTAP release', scope: m[1] })],
     [/^Plan hardware refresh for (\d+) hardware models$/, m => ({ title: 'Plan hardware refresh', scope: m[1] + ' hardware model' + (m[1] === '1' ? '' : 's') + ' (listed under Why)' })],
-    [/^Plan capacity expansion or data placement for (\d+ systems?) \(projected to reach the capacity threshold within 12 months\)[.]?$/, m => ({ title: 'Plan capacity expansion or data placement', scope: m[1] + ' projected to reach the capacity threshold within 12 months' })],
+    [/^Plan capacity expansion or data placement for (\d+ systems?) \(projected, at the growth rate Active IQ reports, to reach the capacity threshold within 12 months\)[.]?$/, m => ({ title: 'Plan capacity expansion or data placement', scope: m[1] + ' projected, at the growth rate Active IQ reports, to reach the capacity threshold within 12 months' })],
     [/^Remediate the (\d+ critical risks?) reported by Active IQ[.]?$/, m => ({ title: 'Remediate the critical risks reported by Active IQ', scope: m[1], systems: _critSys })],
   ];
   plan.forEach(p => { for (const [re, f] of RULES) { const m = String(p.action).match(re); if (m) { const r = f(m); p.action = r.title; p.scope = r.scope; if (r.systems && r.systems.length && !(p.systems && p.systems.length)) p.systems = r.systems; break; } } });
@@ -39194,9 +39209,9 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
   // 12 Capacity trend
   const _ct = _dfCapacityTrend(targetSystems);
   if (_ct) {
-    o += `## 12. Capacity Trend\n\nAcross ${_dfPlural(_ct.clusters, 'ONTAP cluster')}, used capacity (over up to ${_ct.months} months of history) went from ${_fmtCap(_ct.first, 0)} to ${_fmtCap(_ct.last, 0)}: ${_ct.delta >= 0 ? '+' : ''}${_fmtCap(_ct.delta, 0)} (${_ct.pct >= 0 ? '+' : ''}${_ct.pct.toFixed(0)}%), about ${_fmtCap(_ct.perMonth, 1)} per month.\n\n`;
+    o += `## 12. Capacity Trend\n\nAcross ${_dfPlural(_ct.clusters, 'ONTAP cluster')}, used capacity (over up to ${_ct.months} months of history) went from ${_fmtCap(_ct.first, 0)} to ${_fmtCap(_ct.last, 0)}: ${_ct.delta >= 0 ? '+' : ''}${_fmtCap(_ct.delta, 0)} (${_ct.pct >= 0 ? '+' : ''}${_ct.pct.toFixed(0)}%), an average of ${_fmtCap(_ct.perMonth, 1)} per month.\n\n`;
     if (_ct.drained.length) o += `${_dfPlural(_ct.drained.length, 'cluster')} lost more than half of their used capacity over this period (${_ct.drained.join(', ')}), which may mean data is being migrated off them ahead of decommissioning, or that it was archived, tiered or deleted while the clusters stay in service. The estate total falls for that reason; confirm which applies before renewing support on those clusters.\n\n`;
-    if (_ct.peaks.length) o += `Growth was not steady: ${_ct.peaks.map(x => `${x.name} peaked at ${_fmtCap(x.peak, 0)} in ${x.month} before ending at ${_fmtCap(x.last, 0)}`).join('; ')}. A spike like this usually means a temporary copy or migration; confirm before planning capacity from the trend.\n\n`;
+    if (_ct.peaks.length) o += `Growth was not steady: ${_ct.peaks.map(x => `${x.name} peaked at ${_fmtCap(x.peak, 0)} in ${x.month} before ending at ${_fmtCap(x.last, 0)}`).join('; ')}. Confirm the cause of a change this large before the trend is used to plan capacity.\n\n`;
     if (_ct.top.length && _ct.top[0].d > 0) { const _gr = _ct.top.filter(x => x.d > 0); o += `Fastest-growing clusters${_gr.length > 10 ? ' (10 of ' + _gr.length + ')' : ''}: ${_gr.slice(0, 10).map(x => `${x.name} (+${_fmtCap(x.d, 0)} over ${x.m} months)`).join('; ')}.\n\n`; }   // a fleet of hundreds would make one paragraph of several pages
   }
   { const _hs = _dfInferenceMd(targetSystems, _ct ? 13 : 12); if (_hs) o += _hs; }
@@ -39754,7 +39769,7 @@ CHANGE TICKET #${_ctNo} — ${sys.systemName}
 ${_platformFamily(sys) === 'ontap' ? `    Best Practice:     ${sysFAScore.passed}/${sysFAScore.total} (${sysFAScore.pct}%)\n` : ''}    DR Protection:     ${_platformFamily(sys) !== 'ontap' ? 'N/A (SnapMirror/MetroCluster/HA pairs are ONTAP features)' : (sysSmCount > 0 ? sysSmCount + ' SnapMirror rel.' : 'None') + (sysHasHA ? ' | HA configured' : '')}
     Contract:          ${sys.contractActive === true ? 'Active' : sys.contractActive === false ? 'EXPIRED' : 'Unknown'}
     HW Firmware:       ${(() => { const m = fw.perSystem.find(f => f.name === sys.systemName); return m ? m.status + ' (' + m.score + '%)' : 'N/A'; })()}
-    Disk Shelves:      ${(sys.diskShelves || sys.shelves || []).length > 0 ? (sys.diskShelves || sys.shelves || []).length + ' shelf(s)' : 'None detected'}
+    Disk Shelves:      ${(sys.diskShelves || sys.shelves || []).length > 0 ? (sys.diskShelves || sys.shelves || []).length + ' shelf(s)' : 'None reported'}
     SVMs:              ${_platformFamily(sys) !== 'ontap' ? 'N/A (ONTAP construct)' : `${_ctSvms.length} (${_ctSvms.length > 0 ? [...new Set(_ctSvms.flatMap(s => s.protocols || []))].filter(Boolean).join(', ') || 'No protocols' : 'None'})`}
 
 --- PRE-CHANGE HEALTH VALIDATION ---
@@ -40109,7 +40124,7 @@ SYSTEM ${_ipNo}: ${sys.systemName}
   Site:     ${(sys.siteCity && sys.siteCity.length <= 30 ? sys.siteCity : '') || (sys.siteName && sys.siteName.length <= 45 ? sys.siteName : '') || 'Not recorded'}
   Contract: ${sys.contractActive === true ? 'Active' : sys.contractActive === false ? 'EXPIRED' : 'Unknown'}
   HW Firmware: ${(() => { const m = fw.perSystem.find(f => f.name === sys.systemName); return m ? m.status + ' (' + m.score + '%)' : 'N/A'; })()}
-  Disk Shelves: ${(sys.diskShelves || sys.shelves || []).length > 0 ? (sys.diskShelves || sys.shelves || []).length + ' shelf(s)' : 'None detected'}
+  Disk Shelves: ${(sys.diskShelves || sys.shelves || []).length > 0 ? (sys.diskShelves || sys.shelves || []).length + ' shelf(s)' : 'None reported'}
   Capacity: ${rbCapRAG.toUpperCase()} (runway: ${_dfRunwayText(sys.projections && sys.projections.daysToLimit)})
   Best Practice Score: ${rbFAScore.passed}/${rbFAScore.total} (${rbFAScore.pct}%)
   DR Protection: ${_platformFamily(sys) !== 'ontap' ? 'N/A \u2014 SnapMirror/MetroCluster are ONTAP features' : rbSmCount > 0 ? rbSmCount + ' SnapMirror relationships' : 'UNPROTECTED — no SnapMirror or MetroCluster'}
@@ -45567,7 +45582,7 @@ function generateActionPlan() {
         <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">Configuration Review</h2>
         <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadPlanSection(29)" data-tooltip="Download the Configuration Review as a document.">Download Review</button>
       </div>
-      ${(() => { const _cv = _cfgReview(targetSystems); return _cv.rows.length ? _cfgIntroHtml(_cv) + _cfgReviewHtml(_cv, 200) + _cfgHardeningHtml(_cv) : '<p style="font-size:0.85rem;color:var(--text-muted);">✓ No configuration finding is open for the systems in scope: no card in an unsupported slot, no shelf cabling or failover problem, no cluster network or intercluster LIF issue, no Service Processor or AutoSupport transport issue, no unowned drives, and no difference between the cards of the two nodes of an HA pair.</p>'; })()}
+      ${(() => { const _cv = _cfgReview(targetSystems); return _cv.rows.length ? _cfgIntroHtml(_cv) + _cfgReviewHtml(_cv, 200) + _cfgHardeningHtml(_cv) : '<p style="font-size:0.85rem;color:var(--text-muted);">Active IQ lists no open configuration finding for the systems in scope in these areas: cards in unsupported slots, shelf cabling and failover, cluster network and intercluster LIFs, Service Processor and AutoSupport transport, unowned drives, and differences between the cards of the two nodes of an HA pair. Systems that send no AutoSupport data are not assessed by Active IQ.</p>'; })()}
     </div>
 
     <!-- Deliverables Suite, tab 2 of 3: Customer & Sales (D-I) -->
@@ -46439,7 +46454,7 @@ function compileLogisticsMd(systems, scopeTitle) {
     changes.slice(0, 25).forEach(({ sy, d }) => { o += `### ${sy.systemName} (S/N ${sy.serialNumber})\n\n\`\`\`\n${d.ticketTXT}\n\`\`\`\n\n`; });
     if (changes.length > Infinity) o += `and ${changes.length - 25} more systems with changes.\n\n`;
   } else o += `No record update is pending: no delivery address, access restriction or contact differs from what Active IQ holds.\n\n`;
-  o += `To correct a record Active IQ holds: log in to the NetApp Support Site, open Resources > Register Products / Install Base, open a non-technical ticket in the category Install Base Update, and give the serial numbers with the new address, access rules or contact. NetApp's Install Base Group normally updates the record within one to two working days and Active IQ follows.\n`;
+  o += `To correct a record Active IQ holds: log in to the NetApp Support Site, open Resources > Register Products / Install Base, open a non-technical ticket in the category Install Base Update, and give the serial numbers with the new address, access rules or contact. Active IQ shows the corrected record once NetApp's Install Base Group has updated it.\n`;
   return o;
 }
 function compileExecutiveSummaryMd(systems, scopeTitle) {
@@ -47382,7 +47397,7 @@ function _cvrAddExecSummarySlide(pptx, targetSystems, health, uptime, cap) {
   const kpis = [
     { label: 'Account Health', value: `${health.score}/100`, sub: `Grade ${health.grade}`, color: healthColor },
     { label: 'Data Reduction Savings', value: `${_fmtCap(cap.savedTB, 1)}`, sub: cap.savedTB > 0 ? 'Active IQ efficiency data' : 'No efficiency data', color: CVR_BRAND.cyan },
-    { label: 'Fleet Stability', value: uptime.systemsWithEvents > 0 ? `${uptime.totalOutageMinutes} min` : '0 min', sub: uptime.systemsWithEvents > 0 ? `${uptime.systemsWithEvents} system(s) affected` : 'No downtime events', color: CVR_BRAND.green }
+    { label: 'Fleet Stability', value: uptime.systemsWithEvents > 0 ? `${uptime.totalOutageMinutes} min` : 'None reported', sub: uptime.systemsWithEvents > 0 ? `${uptime.systemsWithEvents} system(s) affected` : 'Active IQ lists no downtime events', color: CVR_BRAND.green }
   ];
   kpis.forEach((k, i) => {
     const x = 0.5 + i * 3.1;
@@ -52591,7 +52606,7 @@ function _spComposePlan(s, over) {
   const notes = [tamNote,
     `How progress is measured: "${s.metricLabel}" is recomputed from each Active IQ data update and compared with the baseline of ${base}. Milestones 2 and 3 complete when the measure reaches ${mid} and ${tgt}; milestone 4 when the target still holds at the next Active IQ update. ${manual ? 'This plan\'s measure is tracked, but its milestones are confirmed by hand.' : ''}`.trim(),
     `Review cadence: every two weeks until ${end}, then monthly. Health: GREEN when the target is met or the plan is ahead of the straight line from baseline to target; YELLOW when it is improving but behind; RED when it is past a milestone date with no improvement.`,
-    'Assumptions and dependencies: change windows are agreed with the customer; findings that need a purchase or a hardware change follow the customer\'s own approval process.'];
+    'Dependencies: change windows are agreed with the customer; findings that need a purchase or a hardware change follow the customer\'s own approval process.'];
   const listText = units.length ? `Complete list of ${unitNoun} in scope at ${today}:\n${_spUnitLines(units)}` : '';
   return { templateKey: s.templateKey, name: s.title, title: _spClip(`${s.title}: ${s.metricLabel} ${base} to ${tgtText} by ${end}`, 180), tier: over.tier || s._tier || 'ESSENTIAL', health: spec.red && base > 0 ? 'RED' : 'YELLOW', stage, status: 'ACTIVE',
     objectives, objective, summary, challengesText: text2, metrics: s.metrics, measures, milestones, notes, listText, stakeholders: people.stakeholders, internalTeamMembers: people.internalTeamMembers,

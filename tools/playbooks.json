@@ -2840,7 +2840,7 @@
    "steps": [
     "1. See the events: event log show -message-name secd.rpc.authRequest.blocked. Note the client address and the SVM.",
     "2. Count how many clients are blocked (advanced privilege): set -privilege advanced ; statistics show -object secd -instance secd -counter num_rpcs_blocked_due_to_wrong_password",
-    "3. Find what runs on that client: the account that logs in with the wrong password is usually a scheduled job, a service, a backup agent, a stale mapped drive or a test script. See its sessions: vserver cifs session show -vserver <svm>",
+    "3. Find what runs on that client: check scheduled jobs, services, backup agents, mapped drives and test scripts that use the account that logs in with the wrong password. See its sessions: vserver cifs session show -vserver <svm>",
     "4. Correct or stop the source: update the stored password, remove the stale connection, or fix the job. The one-minute block and its threshold cannot be tuned.",
     "5. Also check the SVM can reach its domain controllers, DNS and LDAP, because failures there look the same to the client.",
     "6. Confirm the events stop: event log show -message-name secd.rpc.authRequest.blocked"

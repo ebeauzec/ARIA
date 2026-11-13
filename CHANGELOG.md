@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.607 (2026-11-13)
+
+### Fixed
+- Content checks on the generated documents and decks: statements that restated an assumption or an absence the data cannot confirm were reworded or removed (the unplanned downtime tile now says none is reported by Active IQ, capacity growth is stated as an average, the dependencies heading no longer says assumptions). A dev scan for hedge language in generated documents was added.
+
 ## 5.6.606 (2026-11-13)
 
 ### Added
