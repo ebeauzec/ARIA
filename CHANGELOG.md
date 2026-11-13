@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.623 (2026-11-13)
+
+### Added
+- The plain-text downloads now also mark directly read values in their column tables, with the columns kept aligned and one footnote at the end.
+
 ## 5.6.622 (2026-11-13)
 
 ### Added

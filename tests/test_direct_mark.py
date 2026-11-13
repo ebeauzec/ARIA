@@ -169,6 +169,27 @@ class MarkTests(unittest.TestCase):
         self.assertIn("read directly from the system itself; Active IQ does not list it.", out)
         self.assertIn("after", out)
 
+    def test_plain_text_column_tables(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        src = open(os.path.join(ROOT, "app.js"), encoding="utf-8").read()
+        m = re.search(r"const _DF_DIRECT_COLS = .*?\nconst _DF_DIRECT_NOTE = [^\n]*\n", src, re.S).group(0)
+        f = re.search(r"function _dfMarkText\(text, systems\) \{.*?\n\}\r?\n", src, re.S).group(0)
+        code = m + f + "\nconsole.log(JSON.stringify(_dfMarkText(process.argv[1], JSON.parse(process.argv[2]))));"
+        text = "SYSTEMS\n\nSystem   Release    Notes\n──────── ────────── ─────\naiqcl    9.16.1P11  ok\ndirsys   9.15.1     ok\n\nafter\n"
+        r = subprocess.run([node, "-e", code, text, json.dumps(self.SYS)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = json.loads(r.stdout).split("\n")
+        rows = [x for x in out if x.startswith("aiqcl") or x.startswith("dirsys")]
+        self.assertEqual(len(rows), 2)
+        self.assertIn("9.16.1P11 ‡", rows[0])
+        self.assertIn("dirsys †", rows[1])
+        col = out[2].index("Release")
+        self.assertEqual(rows[0].index("9.16.1P11"), col)    # the columns stay aligned
+        self.assertEqual(rows[1].index("9.15.1"), col)
+        self.assertIn("read directly from the system itself", json.loads(r.stdout))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.622";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.623";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.623",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The plain-text downloads now also mark directly read values in their column tables, with the columns kept aligned and one footnote at the end.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.622",
     date: "2026-11-13",
@@ -39106,6 +39121,20 @@ function _dfMarkText(text, systems) {
       _dfMarkRows(cells, maps).forEach(m => used.add(m));
       idx.forEach((k, n) => { const cr = /\r$/.test(lines[k]); lines[k] = '| ' + cells[n].join(' | ') + ' |' + (cr ? '\r' : ''); });
       i = j;
+    }
+    // plain-text column tables: a header line over a rule of separate segments (the _dfTable layout); a marked table is written again with its columns widened, so the columns stay aligned
+    const segs = l => { const out = []; const re = /[─-]{2,}/g; let mm; const t = String(l || ''); if (!/^\s*[─-]{2,}( [─-]{2,})+\s*$/.test(t)) return null; while ((mm = re.exec(t))) out.push([mm.index, mm[0].length]); return out.length >= 3 ? out : null; };
+    for (let i = 0; i + 1 < lines.length; i++) {
+      const sg = segs(lines[i + 1]); if (!sg || !lines[i].trim() || /^\s*\|/.test(lines[i])) continue;
+      const cutRow = ln => sg.map((r, ci) => (ci === sg.length - 1 ? ln.slice(r[0]) : ln.slice(r[0], sg[ci + 1][0])).trim());
+      let j = i + 2; const rows = [cutRow(lines[i].replace(/\r$/, ''))];
+      while (j < lines.length && lines[j].trim() && !segs(lines[j]) && !/^\s*\|/.test(lines[j]) && sg.slice(1).every(r => r[0] - 1 >= lines[j].length || lines[j][r[0] - 1] === ' ')) { rows.push(cutRow(lines[j].replace(/\r$/, ''))); j++; }
+      if (rows.length < 2) continue;
+      const got = _dfMarkRows(rows, maps); if (!got.size) { i = j; continue; }
+      got.forEach(m => used.add(m));
+      const w = sg.map((r, ci) => Math.max(r[1], ...rows.map(x => x[ci].length + 2))), pad = r => r.map((c, ci) => String(c).padEnd(w[ci])).join(' ').replace(/\s+$/, '');
+      const ch = lines[i + 1].indexOf('─') >= 0 ? '─' : '-', cr = /\r$/.test(lines[i]) ? '\r' : '', out = [pad(rows[0]), w.map(x => ch.repeat(x)).join(' ')].concat(rows.slice(1).map(pad)).map(x => x + cr);
+      lines.splice(i, j - i, ...out); i += out.length;
     }
     if (!used.size) return text;
     return lines.join('\n').replace(/\s*$/, '') + '\n\n' + ['†', '‡'].filter(m => used.has(m)).map(m => _DF_DIRECT_NOTE[m]).join(' ') + '\n';
