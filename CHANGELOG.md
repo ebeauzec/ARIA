@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.610 (2026-11-13)
+
+### Fixed
+- Content checks on advisory counts, contract counts and the monthly decks: security advisory figures now come from the advisories Active IQ reports for the systems it reads (the version-range table is used for demo data and directly read systems), advisory severity follows the finding, the executive deck shows the Active IQ health score, the operations deck names the same capacity runways as the capacity deck, and security-deck wording separates findings from advisories. A dev check reconciles the headline figures with the raw records.
+
 ## 5.6.609 (2026-11-13)
 
 ### Fixed

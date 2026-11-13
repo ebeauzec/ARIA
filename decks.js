@@ -106,7 +106,7 @@ function _dkChangesSlide(spec, systems) {
 // ── builder: Executive Review ────────────────────────────────────────────────────────────────────────────
 function deckBuild_exec(systems, scopeTitle) {
   const cust = _dkCustomer(scopeTitle), spec = { kind: 'exec', title: 'Monthly Executive Review', customer: cust, date: _dkMonth(), slides: [] };
-  const score = computeAccountHealthScore(systems), grade = getHealthGrade(score), cnt = _dkCounts(systems), cost = computeCostOfInaction(systems);
+  const cnt = _dkCounts(systems), cost = computeCostOfInaction(systems);
   const out = (() => { try { return _dfOutlook(systems); } catch (e) { return null; } })();
   const cf = _dfContractFacts(systems), bySerial = new Map(systems.map(x => [x.serialNumber, x]));
   const units = recs => { const reps = _dfUnitReps(recs.map(r => bySerial.get(r.serialNumber)).filter(Boolean)); return reps.map(x => { const r = recs.find(q => q.serialNumber === x.serialNumber) || {}; return Object.assign({}, r, { systemName: x.clusterName || x.systemName || r.systemName }); }); };
@@ -116,7 +116,6 @@ function deckBuild_exec(systems, scopeTitle) {
   const eosUnits = new Map(); eos.forEach(s => { const k = _clusterKeyOf(s); if (!eosUnits.has(k)) eosUnits.set(k, s); });
   const rows = (() => { try { return _prPlanRows(systems); } catch (e) { return []; } })();
   const crit = cnt.n.critical, high = cnt.n.high, cleared = out ? out.fixed.critical + out.fixed.high : 0;
-  const healthTone = score >= 80 ? 'good' : score >= 65 ? 'warn' : 'bad';
   const verdictTone = crit >= 10 ? 'bad' : (crit > 0 || high > 0 || lapsed.length > 0) ? 'warn' : 'good';
   const parts = [];
   if (crit + high) parts.push((crit ? `${_dkN(crit, 'critical finding')} and ${_dkN(high, 'high finding')}` : _dkN(high, 'high finding')) + (crit || high === 1 ? (crit + high === 1 ? ' is' : ' are') : ' are') + ' open' + (cnt.affected ? ' across ' + _dkN(cnt.affected, 'system') : '') + (crit ? '' : ', and no critical findings'));
@@ -129,7 +128,10 @@ function deckBuild_exec(systems, scopeTitle) {
 
   // 1 headline
   const tiles = [
-    { label: 'Account health', value: String(score), unit: '/100', sub: 'Grade ' + grade, tone: healthTone },
+    ...(() => {   // the health tile shows Active IQ's own score (lowest node score of each cluster, grid or array, averaged), never a grade AutoTAM computes itself
+      const hs = getClusters(systems).map(u => { const l = u.nodes.map(n => n.aiqHealthScore).filter(v => v != null && v !== '').map(Number); return l.length ? Math.min(...l) : null; }).filter(v => v != null);
+      return hs.length ? [{ label: 'Active IQ health score', value: String(Math.round(hs.reduce((a, b) => a + b, 0) / hs.length)), unit: '/100', sub: `average; lowest ${Math.min(...hs)}`, tone: 'info' }] : [];
+    })(),
     { label: 'Critical and high findings', value: String(crit + high), sub: cleared ? `${cleared} cleared by planned upgrades` : (crit + high ? 'open now' : 'none open'), tone: crit ? (crit >= 10 ? 'bad' : 'warn') : (high ? 'warn' : 'good') },
     { label: 'Support contracts', value: String(lapsed.length), sub: lapsed.length ? `lapsed; ${exp90.length} more end within 90 days` : (exp90.length ? `none lapsed; ${exp90.length} end within 90 days` : 'all current'), tone: lapsed.length ? 'bad' : (exp90.length ? 'warn' : 'good') },
     { label: 'Near end of support', value: String(eosUnits.size), sub: eosUnits.size ? (eosUnits.size === 1 ? 'system to plan for' : 'systems to plan for') : 'nothing approaching', tone: eosUnits.size ? 'warn' : 'good' }
@@ -139,7 +141,7 @@ function deckBuild_exec(systems, scopeTitle) {
     tiles.push({ label: 'Success plan progress', value: base ? Math.round(res / base * 100) + '%' : '0%', sub: `${res} of ${base} systems remediated`, tone: base && res / base >= 0.5 ? 'good' : 'info' });
   }
   _dkSlideBase(spec, { type: 'headline', title: 'Where we stand this month', verdict, verdictTone, tiles,
-    notes: `Open with the verdict. Health score ${score}/100 (grade ${grade}). Findings are counted once per cluster, grid or array. Ask whether anything in the business changed since last month (new projects, freezes, audits) that moves these priorities.` });
+    notes: `Open with the verdict. Findings are counted once per cluster, grid or array. Ask whether anything in the business changed since last month (new projects, freezes, audits) that moves these priorities.` });
 
   // 2 what changed
   _dkChangesSlide(spec, systems);
@@ -289,13 +291,19 @@ function deckBuild_progress(systems, scopeTitle) {
   return spec;
 }
 
+// one record per cluster, grid or array for the capacity figures: the node record with the highest used share, the same choice the capacity deck makes, so every deck names the same systems and runways
+function _dkCapReps(systems) {
+  const seen = new Map();
+  _dfCapacityUniqueSystems(systems).forEach(s => { const k = _unitOf(s).key, u = _capacityUsedPct(s), o = seen.get(k); if (!o || (u != null && (_capacityUsedPct(o) == null || u > _capacityUsedPct(o)))) seen.set(k, s); });
+  return [...seen.values()];
+}
 // ── builder: Operations & Lifecycle ──────────────────────────────────────────────────────────────────────
 function deckBuild_ops(systems, scopeTitle) {
   const cust = _dkCustomer(scopeTitle), spec = { kind: 'ops', title: 'Operations & Lifecycle Review', customer: cust, date: _dkMonth(), slides: [] };
   let waves = { wave1: [], wave2: [] }; try { waves = _dfUpgradeWaves(systems); } catch (e) {}
   const ups = waves.wave1.map(c => ({ c, pri: true })).concat(waves.wave2.map(c => ({ c, pri: false })));
   const reps = _dfUnitReps(systems);
-  const runway = reps.filter(x => x.projections && x.projections.daysToLimit != null && x.projections.daysToLimit <= 365).map(x => ({ name: _unitOf(x).name, days: Math.max(0, Math.round(x.projections.daysToLimit)) })).sort((a, b) => a.days - b.days);
+  const runway = _dkCapReps(systems).filter(x => x.projections && x.projections.daysToLimit != null && x.projections.daysToLimit <= 365).map(x => ({ name: _unitOf(x).name, days: Math.max(0, Math.round(x.projections.daysToLimit)) })).sort((a, b) => a.days - b.days);
   const capSoon = runway.filter(r => r.days <= 180);
   let refresh = []; try { refresh = _dfRefreshPlan(systems); } catch (e) {}
   let nc = { list: [], total: 0 }; try { nc = _dfNonCveFindings(systems); } catch (e) {}
@@ -395,7 +403,7 @@ function deckBuild_security(systems, scopeTitle) {
     { label: 'Hardening gaps', value: String(gaps.length), sub: hard.rows.length ? `of ${hard.rows.length} controls that can be checked` : 'no ONTAP systems', tone: gaps.length ? (gaps.length >= 4 ? 'bad' : 'warn') : 'good' }
   ];
   if (arpPct != null) tiles.push({ label: 'Ransomware protection on', value: arpPct + '%', sub: `${arp.enabled} of ${arp.ontap} ONTAP clusters${arp.unknown ? '; ' + arp.unknown + ' not reported' : ''}`, tone: arpPct === 100 ? 'good' : (arpPct >= 50 ? 'warn' : 'bad') });
-  if (cleared) tiles.push({ label: 'Cleared by upgrades', value: String(cleared), sub: 'critical and high advisories', tone: 'info' });
+  if (cleared) tiles.push({ label: 'Cleared by upgrades', value: String(cleared), sub: 'critical and high security findings', tone: 'info' });
   _dkSlideBase(spec, { type: 'headline', title: 'Security posture this month', verdict: parts.join('; ') + '.', verdictTone: (kevN || cnt.n.critical) ? 'bad' : (cost.cves || gaps.length ? 'warn' : 'good'), tiles: tiles.slice(0, 5),
     notes: 'Lead with exploited vulnerabilities, then the hardening gaps. Advisories are matched to the installed release of each system.' });
 
@@ -426,10 +434,10 @@ function deckBuild_security(systems, scopeTitle) {
   }
 
   if (out && (out.now.critical + out.now.high + out.now.medium) > 0) {
-    _dkSlideBase(spec, { type: 'chart', title: 'Security advisories now, and after the recommended upgrades', kind: 'bar', labels: ['Critical', 'High', 'Medium'],
+    _dkSlideBase(spec, { type: 'chart', title: 'Security findings now, and after the recommended upgrades', kind: 'bar', labels: ['Critical', 'High', 'Medium'],
       series: [{ name: 'Open now', values: [out.now.critical, out.now.high, out.now.medium], color: DK.c.bad }, { name: 'After the recommended upgrades', values: [out.after.critical, out.after.high, out.after.medium], color: DK.c.teal }],
-      points: [`${cleared} of ${out.now.critical + out.now.high} critical and high advisories are cleared by upgrading to the release that fixes them.`,
-        'An advisory counts as cleared only where NetApp publishes a fixed release and the recommended upgrade reaches it.',
+      points: [`${cleared} of ${out.now.critical + out.now.high} critical and high security findings are cleared by upgrading to the release that fixes them.`,
+        'A finding counts as cleared only where NetApp publishes a fixed release and the recommended upgrade reaches it.',
         'What remains has no published fix, or needs a configuration change.'],
       notes: 'This is the security case for the upgrade window.' });
   }
@@ -605,7 +613,7 @@ function _dkMgmtModel(systems, scopeTitle) {
   const ups = waves.wave1.length + waves.wave2.length, pri = waves.wave1.length;
   const oldN = waves.wave1.concat(waves.wave2).filter(c => c.oldLine).length;
   let refresh = []; try { refresh = _dfRefreshPlan(systems); } catch (e) {}
-  const soon = _dfUnitReps(systems).filter(x => x.projections && x.projections.daysToLimit != null && x.projections.daysToLimit <= 180).map(x => ({ name: _unitOf(x).name, days: Math.max(0, Math.round(x.projections.daysToLimit)) })).sort((a, b) => a.days - b.days);
+  const soon = _dkCapReps(systems).filter(x => x.projections && x.projections.daysToLimit != null && x.projections.daysToLimit <= 180).map(x => ({ name: _unitOf(x).name, days: Math.max(0, Math.round(x.projections.daysToLimit)) })).sort((a, b) => a.days - b.days);
   let plans = []; try { plans = _prPlanRows(systems); } catch (e) {}
   let cap = null, up = null; try { cap = computeFleetCapacitySummary(systems); up = computeFleetUptimeSummary(systems); } catch (e) {}
   const pn = _dkN;

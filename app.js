@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.609";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.610";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.610",
+    date: "2026-11-13",
+    title: "Content checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Content checks on advisory counts, contract counts and the monthly decks: security advisory figures now come from the advisories Active IQ reports for the systems it reads (the version-range table is used for demo data and directly read systems), advisory severity follows the finding, the executive deck shows the Active IQ health score, the operations deck names the same capacity runways as the capacity deck, and security-deck wording separates findings from advisories. A dev check reconciles the headline figures with the raw records.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.609",
     date: "2026-11-13",
@@ -29670,7 +29685,7 @@ function _dfCveIndex(systems) {
       const _flagged = b.cisaKEV === true || b.cisaKev === true || (b.tags || []).includes('CISA-KEV');
       ids.forEach(id => add(id, b.severity, b.cvss || b.cvssScore, b.title, sys, _flagged || !!(_kevCves && _kevCves.has(String(id).toUpperCase()))));
     });
-    (sys.risks || []).forEach(r => (r.cveDetails || []).forEach(d => { if (d) add(d.id, d.severity, d.cvss || d.cvssScore, d.title || d.description, sys, !!r.knownExploited); }));
+    (sys.risks || []).forEach(r => (r.cveDetails || []).forEach(d => { if (d) add(d.id, d.severity || r.severity, d.cvss || d.cvssScore, d.title || d.description, sys, !!r.knownExploited); }));
   });
   return map;
 }
@@ -31053,7 +31068,9 @@ function enrichSystemTelemetry(s) {
     // ("12.3.2.3") in the same field it uses for a real ONTAP version, which would
     // parse and false-match the same way -- excluded too.
     const _bulletinFam = _platformFamily({ ...s, model: s.model || model, platform: s.platform || model, osVersion: s.osVersion || osVer });
-    const dbMatches = (_bulletinFam === 'eseries' || _bulletinFam === 'element') ? [] : getApplicableSecurityBulletins(osVer, model);
+    // Owner's rule (2026-11-13): report only what Active IQ reports or the system itself shows. A system Active IQ reads gets the advisories Active IQ raises (the security risks above);
+    // the version-range table is used for demo data and for directly read systems only.
+    const dbMatches = (_bulletinFam === 'eseries' || _bulletinFam === 'element' || (isLiveData && s._source !== 'direct')) ? [] : getApplicableSecurityBulletins(osVer, model);
     const existingCveIds = new Set(
       securityBulletins.flatMap(b =>
         (b.cve || b.id || '').split(/[,\s]+/).map(x => x.trim()).filter(x => x.startsWith('CVE-'))

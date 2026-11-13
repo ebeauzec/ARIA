@@ -38,6 +38,18 @@ exp['avail_pb'] = round(sum(fl(s.get('clusterRawCapacityTB')) for s in rec) / 10
 exp['os_line'] = collections.Counter(s.get('osVersion') for s in ss if s.get('systemType') == 'AFF')
 exp['open_cases'] = collections.Counter(str(c.get('severity') or c.get('priority')) for s in ss for c in s.get('cases') or [] if str(c.get('status')).upper() != 'CLOSED')
 exp['contracts'] = collections.Counter(str(s.get('aspName') or s.get('contractHWId') or '')[:30] for s in ss if unit(s)[0] == 'c')
+import ast
+cv = {}
+for s_ in ss:
+    for r in s_.get('risks') or []:
+        c = r.get('cves')
+        if isinstance(c, str):
+            try: c = ast.literal_eval(c)
+            except Exception: c = []
+        for x in c or []:
+            if x.get('id') and x['id'] not in cv: cv[x['id']] = str(r.get('severity')).lower()
+exp['adv'] = (sum(v == 'critical' for v in cv.values()), sum(v == 'high' for v in cv.values()), sum(v not in ('critical', 'high') for v in cv.values()), len(cv))
+exp['contracts'] = collections.Counter(str(s_.get('serviceLevel') if s_.get('serviceLevel') and s_.get('serviceLevel') != 'None' else s_.get('serviceTier')) for s_ in ss)
 print('RAW', {k: (dict(v) if hasattr(v, 'items') else v) for k, v in exp.items()})
 text = {}
 for f in glob.glob(os.path.join(d, '*.docx')):
@@ -60,4 +72,10 @@ chk('asup reporting', r'AutoSupport: (\d+) of (\d+) systems reporting normally',
 chk('capacity', r'([\d.]+) TB of ([\d.]+) PB is used', (exp['used_tb'], exp['avail_pb']))
 chk('open cases S2', r'S2 - High: (\d+)', (exp['open_cases'].get('2', 0),))
 chk('health', r'health score averages (\d+) \(lowest (\d+)', (exp['health_avg'], exp['health_min']))
+kev = {x['cveID'] for x in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'cisa_kev.json'), encoding='utf-8')).get('vulnerabilities', [])}
+chk('KEV', r'(\d+) CVEs? on CISA', (len(set(cv) & kev),))
+chk('advisories', r'(\d+) critical, (\d+) high, (\d+) other \((\d+) in all\)', exp['adv'])
+chk('contract Advisor', r'Advisor,HW Support: (\d+) systems', (exp['contracts']['Advisor,HW Support'],), ('MSP_Service',))
+chk('contract 4hr', r'4hr Parts Replacement: (\d+) systems', (exp['contracts']['4hr Parts Replacement'],), ('MSP_Service',))
+chk('contract Standard', r'Standard: (\d+) systems', (exp['contracts']['STANDARD'],), ('MSP_Service',))
 print('mismatches:', bad); sys.exit(1 if bad else 0)
