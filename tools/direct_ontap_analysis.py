@@ -11,7 +11,7 @@ The checks:
   * EMS events                recent error, alert and emergency events grouped by message
   * volumes                   inode use at 80% or more, snapshots above their reserve, volumes with no storage efficiency, tiering policy, SnapLock, QoS
   * ports                     a mix of MTU sizes within one broadcast domain
-  * Fibre Channel ports       enabled but not online
+  * Fibre Channel ports       listed (not judged)
   * HA                        a giveback that failed
   * QoS policies              what limits exist and how many objects they cover
 """
@@ -180,11 +180,8 @@ def _volumes(raw, out, add):
     if inode:
         add("inodes-80", "medium", "%d volume(s) have used 80%% or more of their inodes" % len(inode), ", ".join("%s (%s%%)" % (r["volume"], r["used_pct"]) for r in inode[:6]),
             "volume show -files-used > ... -fields files,files-used", {"volumes": inode[:20]})
-    if over:
-        add("snapshots-over-reserve", "info", "%d volume(s) hold more snapshot data than their snapshot reserve" % len(over), ", ".join("%s (%s GB of %s GB)" % (r["volume"], r["snapshot_gb"], r["reserve_gb"]) for r in over[:5]),
-            "volume show -fields snapshot-reserve-available,percent-snapshot-space", {"volumes": over[:20]})
-    if noeff:
-        add("efficiency-off", "info", "%d volume(s) have neither compression nor deduplication" % len(noeff), ", ".join(r["volume"] for r in noeff[:6]), "volume efficiency show", {"volumes": noeff[:20]})
+    # snapshot use above the reserve and volumes without efficiency are shown as data (volume_analysis), not reported as findings: neither is a fault the system reports
+
 
 
 def _ports(raw, out, add):
@@ -242,11 +239,8 @@ def _fc(extra_raw, out, add):
     if not rows:
         return
     out["fc_ports"] = rows[:100]
-    down = [r for r in rows if r.get("enabled") is not False and str(r.get("state") or "").lower() not in ("online", "")]
-    if down:
-        # a port with no LIF or no cable is enabled and offline by design, and the data read does not say which: an observation, not a fault
-        add("fc-port-down", "info", "%d Fibre Channel port(s) are enabled but not online" % len(down), ", ".join("%s:%s (%s)" % (r["node"], r["name"], r["state"]) for r in down[:6]) + ". Expected for ports that are not cabled or have no LIF; confirm against the intended design.",
-            "network fcp adapter show", {"ports": down[:20]})
+    # ports that are enabled but offline stay in the fc_ports data: an uncabled port is offline by design, so it is not reported as a finding
+
 
 
 def _ha(raw, out, add):

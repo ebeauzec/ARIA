@@ -1102,8 +1102,10 @@ class OntapAnalysisTests(unittest.TestCase):
         p = self.collect(5)
         a = p["analysis"]
         self.assertEqual(a["family"], "ontap")
-        for k in ("license-expiring", "spares-none", "inodes-80", "snapshots-over-reserve", "efficiency-off", "mtu-mismatch", "fc-port-down", "giveback-failed"):
+        for k in ("license-expiring", "spares-none", "inodes-80", "mtu-mismatch", "giveback-failed"):
             self.assertIn(k, self.ids(p), k)
+        for k in ("snapshots-over-reserve", "efficiency-off", "fc-port-down"):   # data, not findings: neither the system nor Active IQ reports them as faults
+            self.assertNotIn(k, self.ids(p), k)
         self.assertEqual(a["volume_analysis"]["inodes_80"][0]["volume"], "svm0:vol_009")
         self.assertEqual(a["volume_analysis"]["no_efficiency_count"], 2)
         self.assertEqual(a["qos_policies"][0]["name"], "gold")

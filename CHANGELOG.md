@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.605 (2026-11-13)
+
+### Added
+- Findings are reported only where Active IQ reports them or the system itself shows them. Release lines are called out of support only after NetApp's end of limited support has passed (Active IQ's date for the system, else the published date for the release line); generic advice, name-matched platform or switch notices and locally matched advisories are no longer added to systems that come from Active IQ; several informational direct-collection findings are now shown as data only.
+
 ## 5.6.604 (2026-11-13)
 
 ### Added

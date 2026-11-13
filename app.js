@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.604";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.605";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.605",
+    date: "2026-11-13",
+    title: "content checks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Findings are reported only where Active IQ reports them or the system itself shows them. Release lines are called out of support only after NetApp's end of limited support has passed (Active IQ's date for the system, else the published date for the release line); generic advice, name-matched platform or switch notices and locally matched advisories are no longer added to systems that come from Active IQ; several informational direct-collection findings are now shown as data only.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.604",
     date: "2026-11-13",
@@ -26260,9 +26275,18 @@ function _advLineFloor(cur) {
 // The release that clears every finding of the system that has a published fix on the release line of `ref`: the highest of each finding's lowest fix on that line
 // (null when no finding lists a fix there). Needed when the plan leaves the installed line: a release such as 9.16.1P9 that fixes one finding does not fix the
 // others, whose fixes on 9.16.1 are 9.16.1P14 or 9.16.1P16HF1.
-// The newest ONTAP 9 minor release line that is out of support (9.13.1: end of limited support 2026-06-30). tools/currency_scan.py keeps this number in step with the
-// published support dates (firmware_baselines.json eolBranches, from endoflife.date) on every sweep: do not edit it by hand.
+// Cloud Volumes ONTAP only: the newest release line NetApp's Console offers no hot fix for. It is NOT the support boundary of ONTAP (9.13.1: full support ended 2026-06-30, limited support runs to 2028-06-30).
 const ONTAP_OOS_MAX_MINOR = 13;
+// RULE (owner, 2026-11-13): AutoTAM reports an issue only where Active IQ reports it or the system itself shows it, never one it works out from its own tables or guesses.
+// A release line is out of support when its END OF LIMITED SUPPORT has passed: Active IQ's own date for the system (swEndOfLimitedSupport); only where none is given (systems read
+// directly) NetApp's published date for the release line (kb.netapp.com, "What are the ONTAP Software Version Support dates", read 2026-11-13).
+const ONTAP_LIMITED_END = { 8: '2025-12-31', 9: '2026-06-30', 10: '2027-01-31', 11: '2027-07-31', 12: '2028-02-28', 13: '2028-06-30', 14: '2029-01-31', 15: '2029-07-31', 16: '2030-01-31', 17: '2030-09-30', 18: '2031-01-31' };
+function _ontapLimitedEnded(sys, ver) {
+  const d = Date.parse((sys && sys.swEndOfLimitedSupport) || ''); if (!isNaN(d)) return d < Date.now();
+  const m = String(ver || '').match(/(?:^|\s)9\.(\d+)/); if (!m) return false;
+  if (+m[1] < 8) return true;
+  const e = ONTAP_LIMITED_END[+m[1]]; return !!e && Date.parse(e) < Date.now();
+}
 // Cloud Volumes ONTAP: upgraded from the NetApp Console, and NetApp's hot-fix list for it starts at 9.14.1 (a 9.12.1 hot fix is not offered there).
 function _isCvoSystem(s) { return /cloud volumes|\bcvo\b|CDvM|CDvS/i.test(String((s && (s.platform || s.model)) || '') + ' ' + String((s && s.hardwareModel) || '')); }
 function _sysFixOnBranch(sys, ref, opts) {
@@ -27097,7 +27121,7 @@ function _dfPlatformInsights(systems) {
       const h = x.upgradeHistory.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
       const last = h[0], months = last.date ? Math.round((now - new Date(last.date)) / (30.44 * 86400000)) : null;
       histRows.push({ uk: _uk, un: _un, system: name, customer: cust, count: h.length, lastDate: last.date, lastFrom: last.from, lastTo: last.to, monthsSince: months });
-      if (months != null && months > 24) add('medium', 'No recorded ONTAP upgrade in over 2 years', `Last upgrade ${last.from} -> ${last.to} on ${last.date} (${months} months ago).`);
+      // (the age of the last upgrade is shown in the history table: it is not an issue Active IQ or the system reports)
     }
     // Hardware expansion headroom
     if (x.hwLimits && x.hwLimits.maxCapacityTB > 0 && capTB > 0) {
@@ -30520,7 +30544,7 @@ function enrichSystemTelemetry(s) {
   // A. Check for SnapMirror Synchronous zero-RPO policy alignment
   if (s.snapmirror && s.snapmirror.enabled && s.snapmirror.relationships) {
     const hasSyncRel = s.snapmirror.relationships.some(rel => !rel.countOnly && (rel.type || "").toLowerCase().includes("sync"));
-    if (hasSyncRel && !risks.some(r => r.id === 501)) {
+    if (!isLiveData && hasSyncRel && !risks.some(r => r.id === 501)) {   // generic advice, not a fault: never on a real system
       risks.push({
         id: 501,
         severity: "medium",
@@ -30633,7 +30657,7 @@ function enrichSystemTelemetry(s) {
     const _eoaMs = Date.parse(s.hwEndOfAvailability || '');
     const _hasRealEoa = !isNaN(_eoaMs) && _eoaMs <= Date.now();   // a date still ahead is not a platform that has reached end of availability
     const platformStr = (s.platform || s.model || s.platformModel || name || "").toUpperCase();
-    const matchedEOA = !_hasRealEoa && _getEoaPlatforms().find(eoa => {
+    const matchedEOA = !_hasRealEoa && !isLiveData && _getEoaPlatforms().find(eoa => {   // a name match is a guess: only on demo systems; a real system needs a date from Active IQ or the reference table of a direct read
       const eoaUpper = eoa.toUpperCase();
       // Match "A700" in "AFF A700", "FAS9000" in "FAS9000 (SAS)", etc.
       return platformStr.includes(eoaUpper) || (name || "").toUpperCase().includes(eoaUpper);
@@ -30675,18 +30699,19 @@ function enrichSystemTelemetry(s) {
     }
   }
 
-  // D2. ONTAP release line out of support (risk 507): 9.13.1 and older (ONTAP_OOS_MAX_MINOR). NetApp ships no further fixes on these lines, so a finding "fixed" there needs a new line.
+  // D2. ONTAP release line out of support (risk 507): only when the end of LIMITED support has passed (Active IQ's date for the system, else NetApp's published date for the line).
   if (!isStorageGrid && !isEseries && osVer && !risks.some(r => r.id === 507)) {
     const _ov = String(osVer).match(/^(?:ONTAP NetApp Release )?9\.(\d+)/i);
-    if (_ov && Number(_ov[1]) <= ONTAP_OOS_MAX_MINOR) {
+    if (_ov && _ontapLimitedEnded(s, osVer)) {
       const _line = '9.' + _ov[1] + (Number(_ov[1]) >= 9 ? '.1' : '');
+      const _lend = s.swEndOfLimitedSupport ? new Date(s.swEndOfLimitedSupport).toISOString().slice(0, 10) : ONTAP_LIMITED_END[+_ov[1]] || '';
       risks.push({
         id: 507, severity: 'high', category: 'Lifecycle',
-        description: `ONTAP ${_line} and older release lines are out of support: ${osVer} should not be expected to receive further security or bug fixes.`,
-        recommendation: 'Plan an upgrade to a supported ONTAP release line (9.' + (ONTAP_OOS_MAX_MINOR + 1) + '.1 or later; the newest P-release of a supported line is the target).',
+        description: `ONTAP ${_line} is past the end of limited support${_lend ? ' (' + _lend + ')' : ''}: ${osVer} is no longer offered fixes.`,
+        recommendation: 'Plan an upgrade to a release line that is still in limited support or better (the newest P-release of that line is the target).',
         kbLink: 'https://docs.netapp.com/us-en/ontap/upgrade/index.html',
         remediationPlan: {
-          cause: `${name || 'This system'} runs ${osVer}. AutoTAM treats ONTAP 9.${ONTAP_OOS_MAX_MINOR}.1 and older as out of support (the end-of-support dates for the release are in the system details; confirm them in Active IQ). Advisories and bugs found after the end of support have no fix on this line.`,
+          cause: `${name || 'This system'} runs ${osVer}. The end of limited support for ${_line} ${_lend ? 'was ' + _lend : 'has passed'} (the dates are in the system details and in NetApp's published ONTAP software version support dates). Advisories and bugs found after that date have no fix on this line.`,
           impact: 'New vulnerabilities stay open on this system, and NetApp Support can only advise an upgrade. Findings that name a fix on this line cannot be cleared here.',
           steps: [
             '1. Check the upgrade path for the current and target release in Upgrade Advisor (Active IQ) and the ONTAP upgrade documentation: some moves need an intermediate release.',
@@ -30703,7 +30728,7 @@ function enrichSystemTelemetry(s) {
 
   // E. CVE/Advisory Version-Range Matching (risks 510+)
   // Sourced from 2026-07-10 Reference Library: Security-Advisories/ADVISORY-LOG.md
-  if (osVer && !isEseries) {
+  if (osVer && !isEseries && (!isLiveData || s._source === 'direct')) {   // Active IQ systems: Active IQ's own risk list decides; a system read directly has none, so NetApp's published version range stands
     const sysProduct = isStorageGrid ? "StorageGRID" : "ONTAP";
     REFERENCE_LIBRARY_ADVISORIES.forEach((adv, idx) => {
       // Skip if product doesn't match
@@ -30776,7 +30801,7 @@ function enrichSystemTelemetry(s) {
     const hasCIFS = (s.protocols || []).some(p => (p || "").toLowerCase().includes("cifs") || (p || "").toLowerCase().includes("smb"));
     const hasNAS = (s.platform || "").toLowerCase().includes("nas") || (s.protocols || []).some(p => (p || "").toLowerCase().includes("nfs"));
     // Flag if system has CIFS protocols or is a NAS platform (likely has CIFS SVMs)
-    if ((hasCIFS || hasNAS || !(s.protocols && s.protocols.length > 0)) && !risks.some(r => r.id === 525)) {
+    if (!isLiveData && (hasCIFS || hasNAS || !(s.protocols && s.protocols.length > 0)) && !risks.some(r => r.id === 525)) {   // demo only: a real system shows what Active IQ reports
       risks.push({
         id: 525,
         severity: "medium",
@@ -30806,7 +30831,7 @@ function enrichSystemTelemetry(s) {
 
   // G. EOA Switch Detection (risk 505)
   // Sourced from 2026-07-10 Reference Library: Platforms-Hardware/README.md
-  if (s.switches && s.switches.length > 0) {
+  if (!isLiveData && s.switches && s.switches.length > 0) {   // a table match on a switch name is not something Active IQ or the switch reports: demo only
     const switchNames = s.switches.map(sw => (sw.name || sw.model || "").toUpperCase());
     const matchedSwitchObj = _getEoaSwitches().find(eoaSw =>
       switchNames.some(sn => sn.includes((eoaSw.model || "").toUpperCase()))
@@ -38034,7 +38059,7 @@ function _dfUpgradeWaves(systems) {
     // only a target that is actually newer than what is running (Active IQ sometimes lists an older patch for a retired train)
     const _cur = s.ontapVersion || s.osVersion || '';
     // a target on the release line the cluster runs; Active IQ's figure for another line only when the line itself is out of support (ONTAP_OOS_MAX_MINOR and older)
-    const _cv = _dfVerParse(_cur), _old = !!(_cv && _cv.major === 9 && _cv.n[1] <= ONTAP_OOS_MAX_MINOR);
+    const _cv = _dfVerParse(_cur), _old = !!(_cv && _cv.major === 9 && _ontapLimitedEnded(s, _cur));
     if (_old) c.oldLine = true;
     const _cands = [s.upgrades && s.upgrades.targetVersion !== 'Up to Date' ? s.upgrades.targetVersion : '', s.recommendedOSVersion, s.swRecMin].filter(v => v && _cur && versionLt(_cur, v));
     // a plan target that was raised to clear a finding whose fix is only on another line (a High CVE with no patch of the installed line) is the target, whatever its line;
