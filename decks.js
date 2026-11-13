@@ -1105,7 +1105,8 @@ function _deckScope() {   // the scope the Deliverables page is on, as downloadD
 }
 function deckSpec(kind, systems, scopeTitle) {
   const n = (systems || []).filter(x => x && x._direct).length;
-  _dkOrigin = n && n === (systems || []).length ? 'direct' : (n ? 'both' : 'aiq');
+  const m = (systems || []).filter(x => x && x._directFilled && Object.keys(x._directFilled).length).length;   // Active IQ systems with values the direct read supplied
+  _dkOrigin = n && n === (systems || []).length ? 'direct' : (n || m ? 'both' : 'aiq');
   return DECK_KINDS[kind].build(systems, scopeTitle);
 }
 async function downloadDeck(kind, quiet) {

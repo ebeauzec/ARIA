@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.612";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.613";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.613",
+    date: "2026-11-13",
+    title: "Data basis wording",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Documents and decks now say where their figures come from: the Data basis line names systems read directly (and the values read directly where Active IQ had none), and a scope with no Active IQ says so.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.612",
     date: "2026-11-13",
@@ -34702,7 +34717,7 @@ function _cspFrontText(c) {
   L.push(`  Customer contact:    ${c.contact}`);
   L.push(`  Scope:               ${_dfScopeCountText(sys)}`);
   L.push(`  Review cadence:      Every two weeks until ${review}, then monthly; quarterly business review on or about ${review}`);
-  L.push(`  Data basis:          NetApp Active IQ (AutoSupport) data as of ${today}`);
+  L.push(`  Data basis:          ${_dfBasisText(sys, today)}`);
   L.push('');
   L.push('@@DECISIONS@@');
   L.push('');
@@ -34872,7 +34887,7 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
   L.push(`  Reporting period:    ${since} to ${today} (last 30 days)`);
   L.push(`  Prepared by:         NetApp Technical Account Manager`);
   L.push(`  Plans covered:       ${rows.length}`);
-  L.push(`  Data basis:          NetApp Active IQ (AutoSupport) data as of ${today}, compared with the baseline recorded when each plan was adopted`);
+  L.push(`  Data basis:          ${_dfBasisText(targetSystems, today, ', compared with the baseline recorded when each plan was adopted')}`);
   L.push('');
   L.push('--------------------------------------------------------------------------------');
   L.push('1. SUMMARY');
@@ -38835,13 +38850,29 @@ function _dfTamName(systems) {
   const s = (systems || []).find(x => x.salesHealth && x.salesHealth.supportTam && x.salesHealth.supportTam !== 'Not Set');
   return s ? String(s.salesHealth.supportTam).replace(/\s*\((TAM|SAM)\)\s*$/, '') : '';
 }
+// What the figures of a document rest on, in one sentence. Active IQ is the source for every system it lists; a system only read directly says so, and a value Active IQ left empty
+// that the system itself supplied is named as read directly (the adapter records it in _directFilled). Plain Active IQ scopes keep the original wording.
+function _dfBasisText(systems, date, tail) {
+  const sy = systems || [], direct = sy.filter(x => x && x._direct), filled = sy.filter(x => x && x._directFilled && Object.keys(x._directFilled).length);
+  const aiq = sy.length - direct.length;
+  let t = !direct.length ? 'NetApp Active IQ (AutoSupport) data' : (!aiq ? 'values read directly from the systems themselves (no Active IQ)' : 'NetApp Active IQ (AutoSupport) data');
+  t += ' as of ' + date + (tail || '');
+  if (direct.length && aiq) t += '; ' + direct.length + ' system' + (direct.length === 1 ? ' that' : 's that') + ' Active IQ does not list ' + (direct.length === 1 ? 'was' : 'were') + ' read directly from ' + (direct.length === 1 ? 'the system itself' : 'the systems themselves');
+  if (filled.length) {
+    const f = new Set(); filled.forEach(x => Object.keys(x._directFilled).forEach(k => f.add(k)));
+    const names = { osVersion: 'release', lastRebootTime: 'last reboot', isARPEnabled: 'ransomware protection', snapMirrorCount: 'SnapMirror count', serviceProcessorIP: 'service processor address', systemFirmware: 'service processor firmware', autoUpdateEnabled: 'automatic update', systemState: 'node state',
+      shelves: 'shelves', shelvesSummary: 'shelf firmware', cabling: 'cabling', switches: 'switches', bridges: 'bridges', recommendedDriveFirmwares: 'drive firmware baselines', drPartner: 'DR partner', mcDrClusterName: 'MetroCluster partner', latestAsupDate: 'last AutoSupport', asupStatus: 'AutoSupport state', asupTransport: 'AutoSupport transport', hwEndOfAvailability: 'hardware dates', hwEndOfSupport: 'hardware dates', directDetails: 'configuration details', risks: 'findings' };
+    t += '. Read directly where Active IQ had no value, on ' + filled.length + ' system' + (filled.length === 1 ? '' : 's') + ': ' + [...new Set([...f].map(k => names[k] || k))].join(', ');
+  }
+  return t;
+}
 function _dfControlText(kind, scopeTitle, systems, pad) {
   const d = _DF_DOC_PURPOSE[kind]; if (!d) return '';
   const cust = _dfScopeName(scopeTitle), tam = _dfTamName(systems), p = pad || '';
   return [`${p}DOCUMENT CONTROL`, `${p}  Customer:            ${/^all (systems|customers)$/i.test(cust) || /^total portfolio$/i.test(cust) ? 'All customers in scope' : cust}`,
     `${p}  Report date:         ${new Date().toISOString().slice(0, 10)}`, `${p}  Prepared by:         NetApp Technical Account Manager${tam ? ' (' + tam + ')' : ''}`,
     `${p}  Scope:               ${_dfScopeCountText(systems)}`,
-    `${p}  Data basis:          NetApp Active IQ (AutoSupport) data as of ${new Date().toISOString().slice(0, 10)}`, ''].join('\n');
+    `${p}  Data basis:          ${_dfBasisText(systems, new Date().toISOString().slice(0, 10))}`, ''].join('\n');
 }
 // Documents whose sections were capital-letter titles with no number or rule get their sections as numbered chapters, so the Word contents lists them
 // and they are not nested under the first block. Only the body is touched: the banners that follow it keep their own form.
@@ -38870,7 +38901,7 @@ function _dfControlMd(kind, scopeTitle, systems, over) {
   const d = over || _DF_DOC_PURPOSE[kind]; if (!d) return '';
   const cust = _dfScopeName(scopeTitle), tam = _dfTamName(systems), today = new Date().toISOString().slice(0, 10);
   return ['## Document control', '', '| Item | Detail |', '|---|---|', `| Customer | ${/^all (systems|customers)$/i.test(cust) || /^total portfolio$/i.test(cust) ? 'All customers in scope' : cust} |`, `| Report date | ${today} |`,
-    `| Prepared by | NetApp Technical Account Manager${tam ? ' (' + tam + ')' : ''} |`, `| Scope | ${_dfScopeCountText(systems)} |`, `| Data basis | NetApp Active IQ (AutoSupport) data as of ${today} |`, ''].join('\n');
+    `| Prepared by | NetApp Technical Account Manager${tam ? ' (' + tam + ')' : ''} |`, `| Scope | ${_dfScopeCountText(systems)} |`, `| Data basis | ${_dfBasisText(systems, today)} |`, ''].join('\n');
 }
 function _dfInsertControlMd(text, kind, scopeTitle, systems) {
   if (typeof text !== 'string' || /\n## Document control/.test(text)) return text;

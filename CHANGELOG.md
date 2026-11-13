@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.613 (2026-11-13)
+
+### Added
+- Documents and decks now say where their figures come from: the Data basis line names systems read directly (and the values read directly where Active IQ had none), and a scope with no Active IQ says so.
+
 ## 5.6.612 (2026-11-13)
 
 ### Added
