@@ -114,5 +114,21 @@ class MarkTests(unittest.TestCase):
         self.assertEqual(out[0]["items"][0]["text"], "Release below the minimum on dirsys and aiqcl")
 
 
+    def test_deck_changes_and_plans_slides(self):
+        spec = {"slides": [{"type": "changes", "rows": [{"label": "Ransomware protection", "now": 1, "then": 1}, {"label": "Critical risks", "now": 2, "then": 2}, {"label": "Open severity 1 and 2 cases", "now": 3, "then": 1}], "source": "Source: x"},
+                           {"type": "plans", "rows": [{"name": "Critical Risk Remediation"}, {"name": "Ransomware and security hardening"}], "source": "Source: y"},
+                           {"type": "plan", "title": "p", "measure": "Open findings", "source": "Source: z"}]}
+        filled = [{"systemName": "aiqcl-01", "clusterName": "aiqcl", "_directFilled": {"isARPEnabled": "t"}}]
+        out = self.run_deck(spec, filled)["slides"]
+        self.assertEqual([r["label"] for r in out[0]["rows"]], ["Ransomware protection ‡", "Critical risks", "Open severity 1 and 2 cases"])
+        self.assertEqual([r["name"] for r in out[1]["rows"]], ["Critical Risk Remediation", "Ransomware and security hardening ‡"])
+        self.assertEqual(out[2]["measure"], "Open findings")
+        direct = filled + [{"systemName": "dirsys", "clusterName": "dirsys", "_direct": True}]
+        out = self.run_deck(spec, direct)["slides"]
+        self.assertEqual([r["label"] for r in out[0]["rows"]], ["Ransomware protection †", "Critical risks †", "Open severity 1 and 2 cases"])   # cases come from Active IQ alone
+        self.assertEqual(out[2]["measure"], "Open findings †")
+        self.assertIn("the scope includes systems read directly", out[0]["source"])
+
+
 if __name__ == "__main__":
     unittest.main()

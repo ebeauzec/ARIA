@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.619 (2026-11-13)
+
+### Added
+- The monthly decks now also mark the changes, plans, scorecard and two-column slides: figures that add up the scope carry a dagger when the scope holds a directly read system and a double dagger when a value was filled from a direct read. Figures only Active IQ supplies (cases, contracts, health score, downtime) are never marked.
+
 ## 5.6.618 (2026-11-13)
 
 ### Added

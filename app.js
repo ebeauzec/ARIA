@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.618";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.619";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.619",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The monthly decks now also mark the changes, plans, scorecard and two-column slides: figures that add up the scope carry a dagger when the scope holds a directly read system and a double dagger when a value was filled from a direct read. Figures only Active IQ supplies (cases, contracts, health score, downtime) are never marked.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.618",
     date: "2026-11-13",
