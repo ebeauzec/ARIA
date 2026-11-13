@@ -145,6 +145,13 @@ class MarkTests(unittest.TestCase):
         self.assertIn("†", out["legend"])
         self.assertIn("‡", out["legend"])
 
+    def test_deck_timeline_slide(self):
+        spec = {"slides": [{"type": "timeline", "cols": [{"head": "Next 30 days", "items": ["Upgrade dirsys", "Plan capacity"]}], "source": "Source: x"}]}
+        sy = [{"systemName": "aiqcl-01", "clusterName": "aiqcl"}, {"systemName": "dirsys", "clusterName": "dirsys", "_direct": True}]
+        s = self.run_deck(spec, sy)["slides"][0]
+        self.assertEqual([x.replace(" ", " ") for x in s["cols"][0]["items"]], ["Upgrade dirsys †", "Plan capacity"])
+        self.assertIn("read directly", s["source"])
+
 
 if __name__ == "__main__":
     unittest.main()

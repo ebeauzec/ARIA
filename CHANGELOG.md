@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.621 (2026-11-13)
+
+### Added
+- The monthly decks now also mark the timeline slide: an action that names a system read directly carries a dagger, and the source line says so.
+
 ## 5.6.620 (2026-11-13)
 
 ### Added
