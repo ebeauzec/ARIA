@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.617";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.618";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.618",
+    date: "2026-11-13",
+    title: "Direct read marks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The monthly decks now also mark their findings and decisions slides: a dagger where a directly read system is named and on a finding such a system carries, and a double dagger on a line about a value filled from a direct read, with a note in the slide source line. The tile and chart note now reads that the scope includes directly read systems.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.617",
     date: "2026-11-13",

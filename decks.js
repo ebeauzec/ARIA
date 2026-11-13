@@ -1111,12 +1111,26 @@ function _dkMarkDirect(spec, systems) {
   if (!maps.flag.size && !maps.fills.size) return;
   const direct = sy.some(x => x._direct), keys = new Set(); sy.forEach(x => Object.keys(x._directFilled || {}).forEach(k => keys.add(k)));
   const about = t => [...keys].some(k => ((_DF_DIRECT_COLS.find(q => q[0] === k) || [])[1] || /^$/).test(String(t || '')));
-  const note = used => ['\u2020', '\u2021'].filter(m => used.has(m)).map(m => m === '\u2020' && direct && !used.grid ? '\u2020 includes systems read directly from the system itself; Active IQ does not list them.' : _DF_DIRECT_NOTE[m]).join(' ');
+  const note = used => ['\u2020', '\u2021'].filter(m => used.has(m)).map(m => m === '\u2020' && direct && !used.grid ? '\u2020 the scope includes systems read directly from the system itself; Active IQ does not list them.' : _DF_DIRECT_NOTE[m]).join(' ');
   (spec.slides || []).forEach(sl => {
     const used = new Set();
     if (sl.type === 'grid' && sl.head && sl.rows) { used.grid = true; _dfMarkRows([sl.head.slice()].concat(sl.rows.map(r => r.cells)), maps).forEach(m => used.add(m)); }
     if (sl.tiles && sl.tiles.length) sl.tiles.forEach(t => { const m = direct ? '\u2020' : (about(t.label) ? '\u2021' : ''); if (m && !/[\u2020\u2021]$/.test(t.label)) { t.label = t.label + ' ' + m; used.add(m); } });
     if (sl.type === 'chart') { const m = direct ? '\u2020' : (about([sl.title].concat(sl.labels || [], (sl.series || []).map(q => q.name)).join(' ')) ? '\u2021' : ''); if (m) used.add(m); }
+    if ((sl.type === 'findings' || sl.type === 'decisions') && sl.items) {   // text lists: a directly read system is marked where it is named, and the source line says the counts include such systems
+      const fld = sl.type === 'findings' ? 'text' : 'what', bs = String.fromCharCode(92), esc = k => k.replace(/[^A-Za-z0-9 ]/g, c => bs + c), names = [...maps.flag.keys()].filter(k => k.length > 2).sort((p, q) => q.length - p.length);
+      const rx = names.length ? new RegExp('(^|[^A-Za-z0-9_-])(' + names.map(esc).join('|') + ')(?![A-Za-z0-9_-])(?! [†‡])', 'gi') : null;
+      const wset = z => new Set(String(z || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(w => w.length > 3)), sameWords = (a, b) => { const x = wset(a), y = wset(b); if (!x.size || !y.size) return false; let n = 0; x.forEach(w => { if (y.has(w)) n++; }); return n / Math.min(x.size, y.size) >= 0.6; };
+      const dRisks = sy.filter(x => x._direct).reduce((a, x) => a.concat((x.risks || []).map(r => r.description || r.title || '')), []).filter(Boolean);
+      sl.items.forEach(it => {
+        let t = String(it[fld] == null ? '' : it[fld]);
+        if (rx) t = t.replace(rx, (m, pre, nm) => { used.add('†'); return pre + nm + ' †'; });
+        if (fld === 'text' && t.indexOf('†') < 0 && dRisks.some(r => sameWords(r, t))) { t += ' †'; used.add('†'); }   // a finding that a directly read system carries
+        if (!direct && !/[†‡]$/.test(t) && about(t)) { t += ' ‡'; used.add('‡'); }
+        it[fld] = t;
+      });
+      used.grid = true;
+    }
     if (used.size) sl.source = (sl.source || '') + '  \u00b7  ' + note(used);
   });
 }

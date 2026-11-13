@@ -95,5 +95,24 @@ class MarkTests(unittest.TestCase):
         self.assertIn("includes systems read directly", out[1]["source"])
 
 
+    def test_deck_text_lists_findings_and_decisions(self):
+        spec = {"slides": [{"type": "findings", "items": [{"sev": "high", "text": "Release below the minimum on dirsys and aiqcl"}, {"sev": "high", "text": "Ransomware protection is off"}], "source": "Source: x"},
+                           {"type": "decisions", "items": [{"what": "Upgrade dirsys first", "who": "Ops", "when": "30 days"}, {"what": "Plan capacity", "who": "Ops", "when": "60 days"}], "source": "Source: y"}]}
+        direct = [{"systemName": "aiqcl-01", "clusterName": "aiqcl"}, {"systemName": "dirsys", "clusterName": "dirsys", "_direct": True}]
+        out = self.run_deck(spec, direct)["slides"]
+        self.assertEqual(out[0]["items"][0]["text"], "Release below the minimum on dirsys † and aiqcl")   # the directly read system is marked where it is named
+        self.assertEqual(out[0]["items"][1]["text"], "Ransomware protection is off")                  # no directly read system carries it
+        withrisk = [direct[0], dict(direct[1], risks=[{"description": "Ransomware protection is off on the cluster"}])]
+        out = self.run_deck(spec, withrisk)["slides"]
+        self.assertEqual(out[0]["items"][1]["text"], "Ransomware protection is off †")   # a finding a directly read system carries
+        self.assertEqual(out[1]["items"][0]["what"], "Upgrade dirsys † first")
+        self.assertIn("read directly from the system itself; Active IQ does not list it", out[0]["source"])
+        self.assertIn("read directly from the system itself; Active IQ does not list it", out[1]["source"])
+        filled = [{"systemName": "aiqcl-01", "clusterName": "aiqcl", "_directFilled": {"isARPEnabled": "t"}}]
+        out = self.run_deck(spec, filled)["slides"]
+        self.assertEqual(out[0]["items"][1]["text"], "Ransomware protection is off ‡")                 # only the line about the filled value
+        self.assertEqual(out[0]["items"][0]["text"], "Release below the minimum on dirsys and aiqcl")
+
+
 if __name__ == "__main__":
     unittest.main()

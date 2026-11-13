@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.618 (2026-11-13)
+
+### Added
+- The monthly decks now also mark their findings and decisions slides: a dagger where a directly read system is named and on a finding such a system carries, and a double dagger on a line about a value filled from a direct read, with a note in the slide source line. The tile and chart note now reads that the scope includes directly read systems.
+
 ## 5.6.617 (2026-11-13)
 
 ### Added
