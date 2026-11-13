@@ -1117,7 +1117,9 @@ function _dkMarkDirect(spec, systems) {
   const all = new Set();
   (spec.slides || []).forEach(sl => {
     const used = new Set();
-    if (sl.type === 'grid' && sl.head && sl.rows) { used.grid = true; _dfMarkRows([sl.head.slice()].concat(sl.rows.map(r => r.cells)), maps).forEach(m => used.add(m)); }
+    if (sl.type === 'grid' && sl.head && sl.rows) { used.grid = true; _dfMarkRows([sl.head.slice()].concat(sl.rows.map(r => r.cells)), maps).forEach(m => used.add(m));
+      if (!maps.plain.size && !used.size) { used.add('†'); used.grid = false; }   // a scope that is all direct and a grid that names no system (counts only): the source line says the figures come from systems read directly
+    }
     if (sl.tiles && sl.tiles.length) sl.tiles.forEach(t => { const m = aiqOnly.test(String(t.label || '')) ? '' : (direct ? '\u2020' : (about(t.label) ? '\u2021' : '')); if (m && !/[\u2020\u2021]$/.test(t.label)) { t.label = t.label + ' ' + m; used.add(m); } });
     const lab = (o, f) => { const m = aiqOnly.test(String(o[f] || '')) ? '' : (direct ? '†' : (about(o[f]) ? '‡' : '')); if (m && o[f] && !/[†‡]$/.test(o[f])) { o[f] = o[f] + ' ' + m; used.add(m); } };   // figures that add up the scope's systems: the label carries the mark
     if (sl.type === 'changes' && sl.rows) sl.rows.forEach(r => lab(r, 'label'));

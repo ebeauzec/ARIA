@@ -143,6 +143,15 @@ class MarkTests(unittest.TestCase):
         self.assertIn("the scope includes systems read directly", out[0]["source"])
 
 
+    def test_deck_grid_in_a_direct_only_scope(self):
+        spec = {"slides": [{"type": "grid", "head": ["Vulnerability", "Systems"], "rows": [{"cells": ["CVE-1", "4"]}], "source": "Source: x"},
+                           {"type": "grid", "head": ["Cluster", "Running"], "rows": [{"cells": ["1. dirsys", "9.15.1"]}], "source": "Source: y"}]}
+        sy = [{"systemName": "dirsys", "clusterName": "dirsys", "_direct": True}]
+        s = self.run_deck(spec, sy)["slides"]
+        self.assertIn("includes systems read directly", s[0]["source"])     # counts only: the source line says so
+        self.assertEqual(s[1]["rows"][0]["cells"][0], "1. dirsys †")  # names a system: the row is marked
+        self.assertIn("read directly from the system itself", s[1]["source"])
+
     def test_deck_diagram_slides_and_the_cover_legend(self):
         spec = {"slides": [{"type": "diagram", "title": "dirsys: where the issue is", "lead": "One path. Red marks what Active IQ flags.", "source": "Source: x"},
                            {"type": "diagram", "title": "aiqcl: where the issue is", "lead": "One path. Red marks what Active IQ flags.", "source": "Source: y"},

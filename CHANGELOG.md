@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.631 (2026-11-13)
+
+### Added
+- Grid slides in a deck for a scope made up only of systems read directly now say so in the source line when the grid shows counts rather than system names.
+
 ## 5.6.630 (2026-11-13)
 
 ### Added
