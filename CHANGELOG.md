@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.597 (2026-11-13)
+
+### Added
+- Added a maintenance script that adds cabling data to a stored harvest without a full harvest.
+
 ## 5.6.596 (2026-11-13)
 
 ### Fixed
