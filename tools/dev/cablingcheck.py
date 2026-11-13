@@ -29,7 +29,7 @@ def port(n, st='UP', proto='SAS'):
 GOOD = {'ports': [port('0a'), port('0b'), port('0c'), port('0d')],
         'shelves': [shelf(i, [{'p': '0a', 'pm': 'A', 's': '0d', 'sm': 'B', 'n': 24}]) for i in (0, 1, 2)]}
 BAD = {'ports': [port('0a'), port('0b'), port('0c', 'DOWN'), port('0d')],
-       'shelves': [shelf(0, [{'p': '0a', 'pm': 'A', 's': '0d', 'sm': 'B', 'n': 24}]),
+       'shelves': [shelf(0, [{'p': '0a', 'pm': 'A', 's': '0d', 'sm': 'B', 'n': 24}], bays={'total': 60, 'empty': 36}, slots=list(range(24))),
                    shelf(1, [{'p': '0a', 'pm': 'A', 's': '', 'sm': '', 'n': 24}], noSecondary=24),
                    shelf(2, [{'p': '0a', 'pm': 'A', 's': '0d', 'sm': 'B', 'n': 24}], mod=mods(2, 0), bad=[{'slot': 7, 'mode': 'BROKEN'}, {'slot': 12, 'mode': 'MAINTENANCE'}]),
                    shelf(5, [{'p': '0b', 'pm': 'B', 's': '0c', 'sm': 'B', 'n': 12}]),

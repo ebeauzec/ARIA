@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.597";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.598";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.598",
+    date: "2026-11-13",
+    title: "Cabling diagram bays",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Cabling diagram: the drive bays of large shelves (60 bays) now fit inside the shelf box.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.597",
     date: "2026-11-13",
@@ -28759,12 +28774,12 @@ function _cabStackSvg(st, an, label) {
     g += T(W / 2, y + 25, dev ? (dev.length > 38 ? dev.slice(0, 36) + '...' : dev) : (s.drives + ' drives' + (s.spares ? ', ' + s.spares + ' spare' + (s.spares === 1 ? '' : 's') : '') + (nbad ? ', ' + nbad + ' failed' : '') + (s.bays && s.bays.empty ? ', ' + s.bays.empty + ' empty bay' + (s.bays.empty === 1 ? '' : 's') : '')), { s: 11, c: nbad ? BAD : 'var(--text-secondary)' });
     const nb = (s.bays && s.bays.total) || 0;
     if (nb > 0 && nb <= 60) {
-      const sz = Math.max(3, Math.min(8, Math.floor((boxW - 16) / nb) - 2)), step = sz + 2, sx0 = W / 2 - (nb * step - 2) / 2, byBay = {};
+      const step = Math.min(10, (boxW - 16) / nb), sz = Math.max(1.5, step - 1.5), sx0 = W / 2 - (nb * step - (step - sz)) / 2, byBay = {};   // the strip always fits inside the shelf box, 60-bay shelves included
       (s.bad || []).forEach(d => { byBay[d.slot] = d.mode; });
       const have = new Set(s.slots || []);
       for (let k = 0; k < nb; k++) {
         const m = byBay[k], col = m === 'BROKEN' ? BAD : (m ? WARN : GREY);
-        g += `<rect x="${sx0 + k * step}" y="${y + 34}" width="${sz}" height="${sz + 2}" rx="1" fill="${m ? col : (have.has(k) ? GREY : 'none')}" fill-opacity="${m ? 1 : 0.55}" stroke="${m ? col : GREY}" stroke-width="0.75"/>`;
+        g += `<rect x="${sx0 + k * step}" y="${y + 34}" width="${sz}" height="${Math.max(6, sz + 2)}" rx="1" fill="${m ? col : (have.has(k) ? GREY : 'none')}" fill-opacity="${m ? 1 : 0.55}" stroke="${m ? col : GREY}" stroke-width="0.75"/>`;
       }
     }
     mods.forEach(m => {

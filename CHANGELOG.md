@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.598 (2026-11-13)
+
+### Fixed
+- Cabling diagram: the drive bays of large shelves (60 bays) now fit inside the shelf box.
+
 ## 5.6.597 (2026-11-13)
 
 ### Added
