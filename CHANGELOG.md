@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.602 (2026-11-13)
+
+### Fixed
+- Cabling and Shelves now flags only what Active IQ reports (shelf and SAS cabling, HA interconnect, cluster network and switch cabling, MetroCluster links) and uses the collected cabling data to show where each issue is: the named adapters and shelves are marked in the drawing, a new cluster and switch cabling drawing shows node ports against switch ports, and the Word document and deck list only flagged issues. Findings that came from the data alone are observations. A representation guard and checks against the stored harvest keep the views and the data in step.
+
 ## 5.6.601 (2026-11-13)
 
 ### Fixed

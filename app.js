@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.601";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.602";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.602",
+    date: "2026-11-13",
+    title: "Content checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Cabling and Shelves now flags only what Active IQ reports (shelf and SAS cabling, HA interconnect, cluster network and switch cabling, MetroCluster links) and uses the collected cabling data to show where each issue is: the named adapters and shelves are marked in the drawing, a new cluster and switch cabling drawing shows node ports against switch ports, and the Word document and deck list only flagged issues. Findings that came from the data alone are observations. A representation guard and checks against the stored harvest keep the views and the data in step.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.601",
     date: "2026-11-13",
@@ -28722,9 +28737,38 @@ function _cabReachOf(sys) {
   (c.chains || []).forEach(ch => ch.levels.forEach(l => { if (l.serial || l.wwn) { out.serials.add(l.serial || l.wwn); out.has = true; } }));
   return out;
 }
+// WHAT IS FLAGGED. Only Active IQ flags a cabling or connectivity issue: its risks (shelf and SAS cabling, HA interconnect, cluster network and switch cabling, MetroCluster
+// links) are the findings. The cabling data collected from the system is evidence and the source of the diagram: it shows WHERE a flagged issue is (the adapters and shelf
+// ids Active IQ names are marked in the drawing), and it never creates a finding of its own. What the data shows without an Active IQ flag is an observation, kept apart.
+const _CAB_AIQ_RULES = [
+  { cls: 'sas', label: 'Shelf and SAS cabling', rx: /incorrect sas cabling|same sas path|mixed[- ]path|mpha cabling|sas port is functioning|duplicate shelf id/i },
+  { cls: 'ha', label: 'HA interconnect', rx: /ha interconnect link/i },
+  { cls: 'cluster', label: 'Cluster network and switch cabling', rx: /cluster node connect to cluster switch|all cluster (network )?ports|redundant cluster switch|cluster network ports are currently offline|cluster interconnect lif is not on home port|cluster network degraded/i },
+  { cls: 'mcc', label: 'MetroCluster links', rx: /metrocluster.*(isl|interconnect|cabl)/i }
+];
+function _cabAiq(sys) {
+  const out = [];
+  ((sys && sys.risks) || []).forEach(r => {
+    const name = String(r.description || r.shortName || ''), rule = _CAB_AIQ_RULES.find(x => x.rx.test(name));
+    if (!rule) return;
+    const detail = String(r.riskDetail || r.systemRiskDetail || '').replace(/\s+/g, ' ').trim(), sr = String(r.severity || '').toLowerCase();
+    const refs = { adapters: new Set(), shelves: new Set() };
+    (detail.match(/\b(?:e\d+[a-z]|\d+[a-d])\b/g) || []).forEach(a => refs.adapters.add(a.toLowerCase()));
+    let m; const re1 = /\b(e?\d+[a-d])\.(\d+)\.\d+/gi; while ((m = re1.exec(detail))) { refs.adapters.add(m[1].toLowerCase()); refs.shelves.add(m[2]); }
+    const sm = detail.match(/shelf ids?\s+([0-9][0-9,\sand]*)/i); if (sm) (sm[1].match(/\d+/g) || []).forEach(x => refs.shelves.add(x));
+    out.push({ src: 'aiq', riskId: r.id, cls: rule.cls, area: rule.label, name, sev: /critical|high/.test(sr) ? 'high' : sr === 'medium' ? 'medium' : 'low', detail,
+      guide: (r.guidance || []).map(g => g.displayName).filter(Boolean), ack: !!r.ack, refs });
+  });
+  return out;
+}
+// The switch connections Active IQ lists for a node (cluster interconnect, storage or data, MetroCluster back-end).
+function _cabSwitches(sys) {
+  return ((sys && sys.switches) || []).filter(w => w && /cluster|storage|metrocluster/i.test(String(w.type || ''))).map(w => ({ type: w.type, device: w.deviceName || w.model || '', model: w.model || '', node: w.sourcePort || '', port: w.connectedPort || '', state: w.portState || '', speed: w.portSpeed || '', status: w.status || '', detail: w.validationDetails || '' }));
+}
 function _cabAnalyse(sys, partnerSys) {
-  const c = sys && sys.cabling;
-  if (!c || !(c.shelves && c.shelves.length) && !(c.ports && c.ports.length) && !(c.chains && c.chains.length) && !(c.neighbors && c.neighbors.length) && !(c.mcc && (c.mcc.links || []).length)) return null;
+  const c0 = sys && sys.cabling, c = c0 || {}, aiq = _cabAiq(sys), sw = _cabSwitches(sys);
+  const hasData = !!(c0 && ((c0.shelves && c0.shelves.length) || (c0.ports && c0.ports.length) || (c0.chains && c0.chains.length) || (c0.neighbors && c0.neighbors.length) || (c0.mcc && (c0.mcc.links || []).length)));
+  if (!hasData && !aiq.length) return null;
   const portBy = {};
   (c.ports || []).forEach(p => { if (!(p.n in portBy)) portBy[p.n] = p; });
   // Cluster rule: both nodes of an HA pair are cabled to the same shelves, and a node may reach a shelf through one module while its partner uses the other
@@ -28829,10 +28873,21 @@ function _cabAnalyse(sys, partnerSys) {
   });
   const byPartner = {}; mlinks.forEach(l => { (byPartner[l.partner || '?'] = byPartner[l.partner || '?'] || []).push(l); });
   Object.keys(byPartner).forEach(k => { if (byPartner[k].length === 1 && !/^ha$/i.test(k)) issues.push({ sev: 'medium', text: `MetroCluster: only one interconnect adapter reaches the ${k.toUpperCase()} partner, so that path has no redundancy.` }); });
-  const rank = { high: 0, medium: 1, info: 2 };
+  const rank = { high: 0, medium: 1, low: 2, info: 3 };
   const haNote = partnerSys ? `Checked together with the HA partner ${pName}.` : '';
-  issues.sort((a, b) => rank[a.sev] - rank[b.sev]);
-  return { haNote, partner: partnerSys ? pName : '', mcc, ports: c.ports || [], portBy, shelves, stacks, issues, noData: shelves.filter(s => !(s.paths || []).length), chains, neighbors: c.neighbors || [], sasPorts: c.sasPorts || [], haveCables, source: c.source || 'activeiq' };
+  // What the data shows is an observation. The findings are Active IQ's, and each carries the adapters and shelf ids Active IQ names so the drawing can mark them.
+  const obs = issues.slice().sort((a, b) => rank[a.sev] - rank[b.sev]);
+  const aiqSas = aiq.filter(a => a.cls === 'sas'), hitAd = new Set(), hitShelf = new Set();
+  aiqSas.forEach(a => { a.refs.adapters.forEach(x => hitAd.add(x)); a.refs.shelves.forEach(x => hitShelf.add(String(x))); });
+  shelves.forEach(sh => {
+    const ad = new Set(); Object.values(sh.reach).forEach(r => r.adapters.forEach(x => ad.add(String(x).toLowerCase())));
+    const evid = sh.issues.some(i => i.sev === 'high' || i.sev === 'medium');
+    sh.hit = !!aiqSas.length && (hitShelf.has(String(sh.id)) || [...ad].some(x => hitAd.has(x)) || (!hitAd.size && !hitShelf.size && evid));   // Active IQ flags SAS cabling and this is where the data points
+  });
+  const evidence = []; shelves.filter(sh => sh.hit).forEach(sh => sh.issues.forEach(i => evidence.push(i.text)));
+  const issuesAiq = aiq.map(a => ({ sev: a.sev, src: 'aiq', kind: 'aiq', riskId: a.riskId, cls: a.cls, area: a.area, name: a.name, detail: a.detail, guide: a.guide, ack: a.ack, refs: a.refs, text: a.name + (a.detail ? ': ' + a.detail : '') }));
+  issuesAiq.sort((a, b) => rank[a.sev] - rank[b.sev]);
+  return { haNote, partner: partnerSys ? pName : '', hasData, aiq, obs, evidence, hitAdapters: hitAd, switches: sw, mcc, ports: c.ports || [], portBy, shelves, stacks, issues: issuesAiq, noData: shelves.filter(s => !(s.paths || []).length), chains, neighbors: c.neighbors || [], sasPorts: c.sasPorts || [], haveCables, source: c.source || 'activeiq' };
 }
 
 function _cabStackSvg(st, an, label) {
@@ -28856,7 +28911,7 @@ function _cabStackSvg(st, an, label) {
     g += T(railX[m], topY - 8, 'Path through module ' + m, { s: 12 });
     list.forEach((a, i) => {   // the adapters of one module stand in a column, each box as wide as its name needs
       const p = an.portBy[a], up = p && p.st && String(p.st).toUpperCase() === 'UP', down = p && p.st && !up;
-      const col = down ? BAD : (up ? GOOD : GREY), nm = clip(a, 26), bw = Math.max(70, Math.min(210, nm.length * 7.2 + 22)), y = topY + i * 42;
+      const flagged = an.hitAdapters && an.hitAdapters.has(String(a).toLowerCase()), col = down || flagged ? BAD : (up ? GOOD : GREY), nm = clip(a, 26), bw = Math.max(70, Math.min(210, nm.length * 7.2 + 22)), y = topY + i * 42;
       g += `<rect x="${railX[m] - bw / 2}" y="${y}" width="${bw}" height="36" rx="6" fill="none" stroke="${col}" stroke-width="1.5"/>`;
       g += T(railX[m], y + 12, nm, { s: 12, w: 500, c: 'var(--text-primary)' });
       g += T(railX[m], y + 26, p ? (p.st || 'no state') + (p.gbps ? ' ' + p.gbps + 'G' : '') : 'no port data', { s: 11 });
@@ -28865,8 +28920,8 @@ function _cabStackSvg(st, an, label) {
   });
   st.shelves.forEach((s, i) => {
     const y = firstY + i * pitch, cy = y + boxH / 2;
-    const bad = s.issues.some(x => x.sev === 'high');
-    g += `<rect x="${x0}" y="${y}" width="${boxW}" height="${boxH}" rx="6" fill="none" stroke="${bad ? BAD : GREY}" stroke-width="${bad ? 1.5 : 0.75}"/>`;
+    const bad = !!s.hit;   // marked only where Active IQ flags the cabling and the data points at this shelf
+    g += `<rect x="${x0}" y="${y}" width="${boxW}" height="${boxH}" rx="6" fill="none" stroke="${bad ? BAD : GREY}" stroke-width="${bad ? 2 : 0.75}"/>`;
     g += T(W / 2, y + 11, clip('Shelf ' + s.id + (s.model ? '  ' + s.model : ''), 30), { s: 13, w: 500, c: 'var(--text-primary)' });
     const dev = s.dev && !/^[0-9a-z]+\.\d+$/i.test(s.dev) ? s.dev : '';
     const nbad = (s.bad || []).filter(d => d.mode === 'BROKEN').length;
@@ -28888,8 +28943,9 @@ function _cabStackSvg(st, an, label) {
         g += `<line x1="${rx}" y1="${cy}" x2="${ex}" y2="${cy}" stroke="${dead ? WARN : GOOD}" stroke-width="2"/>`;
         g += `<circle cx="${rx}" cy="${cy}" r="3" fill="${dead ? WARN : GOOD}"/>`;
       } else {
-        g += `<line x1="${rx}" y1="${cy}" x2="${ex}" y2="${cy}" stroke="${BAD}" stroke-width="2" stroke-dasharray="4 4"/>`;
-        const mx = (rx + ex) / 2; g += `<line x1="${mx - 5}" y1="${cy - 5}" x2="${mx + 5}" y2="${cy + 5}" stroke="${BAD}" stroke-width="2"/><line x1="${mx + 5}" y1="${cy - 5}" x2="${mx - 5}" y2="${cy + 5}" stroke="${BAD}" stroke-width="2"/>`;
+        const nc = s.hit ? BAD : GREY;   // a module with no path is red only where Active IQ flags this cabling
+        g += `<line x1="${rx}" y1="${cy}" x2="${ex}" y2="${cy}" stroke="${nc}" stroke-width="2" stroke-dasharray="4 4"/>`;
+        const mx = (rx + ex) / 2; g += `<line x1="${mx - 5}" y1="${cy - 5}" x2="${mx + 5}" y2="${cy + 5}" stroke="${nc}" stroke-width="2"/><line x1="${mx + 5}" y1="${cy - 5}" x2="${mx - 5}" y2="${cy + 5}" stroke="${nc}" stroke-width="2"/>`;
       }
       const lab = (e ? `${m}: ${e.conn}/${e.ext} cabled` : `module ${m}`);
       g += `<text x="${left ? ex - 8 : ex + 8}" y="${cy - 13}" text-anchor="${left ? 'end' : 'start'}" dominant-baseline="central" style="font-size:11px;fill:var(--text-muted)">${_esc(lab)}</text>`;
@@ -28929,44 +28985,96 @@ function _cabChainsSvg(an) {
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Measured shelf chains per controller channel" style="max-width:${W}px;display:block;margin:0 auto;"><title>Measured shelf chains per controller channel</title>${g}</svg>`;
 }
 
-// One row per system that has cabling data, with the analysis the tab draws (shared by the Word document and the deck).
-function _cabFleet(systems) {
-  const seen = new Set(), rows = [];
-  (systems || []).forEach(s => {
-    if (!s || !s.cabling) return;
-    const an = _cabAnalyse(s, _cabPartner(s, systems)); if (!an) return;
-    const name = _dfName(s), key = (s.customerName || '') + '|' + name; if (seen.has(key)) return; seen.add(key);
-    const hi = an.issues.filter(i => i.sev === 'high'), me = an.issues.filter(i => i.sev === 'medium');
-    const single = an.issues.filter(i => i.kind === 'single' && i.sev !== 'info');
-    rows.push({ s, name, customer: s.customerName || '', an, hi, me, single, src: an.source === 'ontap' ? 'Cluster REST API' : an.source === 'asup' ? 'AutoSupport bundle' : 'Active IQ' });
+// Cluster and switch cabling: the node ports and the switch ports they connect to, as Active IQ lists them. A link is red when its port is not up or when a flagged
+// cluster-network issue names its switch port; a flagged "second cluster switch missing" or single-switch issue draws the absent switch.
+function _cabClusterSvg(an) {
+  const T = (x, y, t, o) => { o = o || {}; return `<text x="${x}" y="${y}" text-anchor="${o.a || 'middle'}" dominant-baseline="central" style="font-size:${o.s || 12}px;font-weight:${o.w || 400};fill:${o.c || 'var(--text-secondary)'}">${_esc(t)}</text>`; };
+  const GOOD = '#1D9E75', BAD = '#E24B4A', GREY = '#888780', clip = (t, n) => { t = String(t == null ? '' : t); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+  const sw = an.switches.filter(x => /cluster/i.test(x.type)).concat(an.switches.filter(x => !/cluster/i.test(x.type)));
+  if (!sw.length) return '';
+  const devs = []; sw.forEach(x => { const k = x.type + '|' + (x.device || x.model); if (!devs.find(d => d.k === k)) devs.push({ k, type: x.type, name: x.device || x.model || 'switch', status: x.status }); });
+  const cl = an.aiq.filter(a => a.cls === 'cluster'), clusterDevs = devs.filter(d => /cluster/i.test(d.type));
+  const missing = cl.some(a => /redundant cluster switch|single cluster switch|cabled for redundancy|only one/i.test(a.name + ' ' + a.detail)) && clusterDevs.length < 2;
+  const W = 680, rowH = 44, n = sw.length, H = Math.max(140, 40 + Math.max(n * 32, (devs.length + (missing ? 1 : 0)) * (rowH + 18)) + 20);
+  let g = T(40, 10, 'Node ports and the switch ports they connect to', { a: 'start', s: 14, w: 500, c: 'var(--text-primary)' });
+  g += `<rect x="30" y="34" width="130" height="${n * 32 + 30}" rx="8" fill="none" stroke="${GREY}" stroke-width="1"/>` + T(95, 48, 'This node', { w: 500, c: 'var(--text-primary)' });
+  const dy = {}; devs.forEach((d, i) => { dy[d.k] = 56 + i * (rowH + 18); });
+  devs.forEach(d => {
+    const y = dy[d.k], bad = /warn|degrad|fail|error/i.test(d.status || '') && false;
+    g += `<rect x="470" y="${y}" width="190" height="38" rx="6" fill="none" stroke="${bad ? BAD : GREY}" stroke-width="1.2"/>` + T(565, y + 12, clip(d.name, 26), { s: 12, w: 500, c: 'var(--text-primary)' }) + T(565, y + 27, clip(d.type, 26), { s: 11 });
   });
-  rows.sort((a, b) => b.hi.length - a.hi.length || b.me.length - a.me.length || a.name.localeCompare(b.name));
+  if (missing) { const y = 56 + devs.length * (rowH + 18); g += `<rect x="470" y="${y}" width="190" height="38" rx="6" fill="none" stroke="${BAD}" stroke-width="1.5" stroke-dasharray="4 4"/>` + T(565, y + 19, 'second cluster switch: not connected', { s: 11, c: BAD }); }
+  sw.forEach((x, i) => {
+    const d = devs.find(v => v.k === x.type + '|' + (x.device || x.model)), y1 = 72 + i * 32, y2 = dy[d.k] + 19, st = String(x.state || '');
+    const down = st && !/^(up|online|normal|ok|connected|true)$/i.test(st), named = x.port && cl.some(a => a.detail.indexOf(String(x.port)) >= 0), col = down || named ? BAD : (st ? GOOD : GREY);
+    g += `<line x1="160" y1="${y1}" x2="470" y2="${y2}" stroke="${col}" stroke-width="${named || down ? 2.2 : 1.5}"${st || !x.port ? '' : ' stroke-dasharray="3 3"'}/>`;
+    g += T(172, y1 - 10, clip((x.node || '?') + '  →  ' + (x.port || '?') + (x.speed ? '  ' + x.speed : '') + (st ? '  ' + st : ''), 40), { a: 'start', s: 10, c: col === GREY ? 'var(--text-muted)' : col });
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Cluster and switch cabling" style="max-width:${W}px;display:block;margin:0 auto;"><title>Cluster and switch cabling</title>${g}</svg>`;
+}
+
+// One row per system with an Active IQ cabling or connectivity flag, or with cabling data, and the analysis the tab draws (shared by the Word document and the deck).
+// Guard: every issue in a row must carry src 'aiq' (an Active IQ risk) and a name; anything else is dropped and reported by _cabConsistency, so a representation can never
+// show an issue that no Active IQ risk stands behind.
+function _cabFleet(systems) {
+  const seen = new Set(), rows = [], unitSeen = new Map();
+  (systems || []).forEach(sy => {
+    if (!sy) return;
+    const an = _cabAnalyse(sy, _cabPartner(sy, systems)); if (!an) return;
+    const name = _dfName(sy), key = (sy.customerName || '') + '|' + name; if (seen.has(key)) return; seen.add(key);
+    const uk = _unitOf(sy).key, us = unitSeen.get(uk) || new Set(); unitSeen.set(uk, us);
+    // a cluster-wide risk is repeated on every node of the cluster: it is reported once per cluster
+    const all = an.issues.filter(it => it.src === 'aiq' && it.name).filter(it => { const k = it.cls + '|' + it.name + '|' + it.detail; if (us.has(k)) return false; us.add(k); return true; });
+    rows.push({ s: sy, name, customer: sy.customerName || '', an, all, hi: all.filter(x => x.sev === 'high'), me: all.filter(x => x.sev === 'medium'), lo: all.filter(x => x.sev === 'low'),
+      cls: [...new Set(all.map(x => x.cls))], src: an.hasData ? 'Active IQ risks and ' + (an.source === 'ontap' ? 'cluster REST API' : an.source === 'asup' ? 'AutoSupport bundle' : 'Active IQ cabling data') : 'Active IQ risks' });
+  });
+  rows.sort((a, b) => b.hi.length - a.hi.length || b.me.length - a.me.length || b.lo.length - a.lo.length || a.name.localeCompare(b.name));
   return rows;
+}
+// The representation guard. Returns the list of ways the tab, the Word document and the deck could disagree with the data:
+//   - an issue shown that no Active IQ risk stands behind;
+//   - an Active IQ cabling or connectivity risk on a system that no row shows (silently dropped);
+//   - a row whose counts differ from its issue list.
+// An empty list means every flag is Active IQ's and every Active IQ flag is shown. tests/test_cabling_representation.py and tools/dev/repcheck.py run it.
+function _cabConsistency(systems, rows) {
+  rows = rows || _cabFleet(systems); const p = [];
+  rows.forEach(r => {
+    r.all.forEach(i => { if (i.src !== 'aiq' || !i.name || !i.riskId && i.riskId !== 0) p.push(`${r.name}: an issue with no Active IQ risk behind it (${String(i.text || i.name).slice(0, 60)})`); });
+    if (r.hi.length + r.me.length + r.lo.length !== r.all.length) p.push(`${r.name}: severity counts do not add up to the issue list`);
+  });
+  const shown = new Set(); rows.forEach(r => r.all.forEach(i => shown.add(_unitOf(r.s).key + '|' + i.cls + '|' + i.name + '|' + i.detail)));
+  (systems || []).forEach(sy => _cabAiq(sy).forEach(a => { if (!shown.has(_unitOf(sy).key + '|' + a.cls + '|' + a.name + '|' + a.detail)) p.push(`${_dfName(sy)}: Active IQ risk not shown (${a.name.slice(0, 60)})`); }));
+  return p;
 }
 
 function compileCablingWordMd(systems, scopeTitle) {
-  const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], rows = _cabFleet(systems);
-  let o = `# ${cust} -- Cabling and Shelves\n\nPrepared ${today} for ${_dfScopeCountText(systems)}. It lists what the cabling data of each system shows: controller ports, the shelf chain behind each controller port, cable state, drive paths, failed drives and, where the cluster reports them, MetroCluster interconnects and network neighbours.\n\n`;
-  if (!rows.length) return o + `## 1. Summary\n\nNo cabling data has been collected for the systems in scope yet. Active IQ cabling data arrives with the next full harvest; AutoSupport bundles and direct collection add the shelf order and cable state.\n`;
-  const flagged = rows.filter(r => r.hi.length || r.me.length);
-  o += `## 1. Summary\n\n` + _wdTable(['Systems with cabling data', 'With an issue to check', 'High', 'Medium', 'With a single-path shelf'], [[rows.length, flagged.length, rows.reduce((a, r) => a + r.hi.length, 0), rows.reduce((a, r) => a + r.me.length, 0), rows.filter(r => r.single.length).length]]);
-  o += `Where the data comes from decides what can be shown. Active IQ reports ports, shelf module ports and the path of every drive, but not which shelf is cabled to which. AutoSupport bundles and direct collection from the cluster add the order of the shelves and the cable between them. A system never shows more than its source reports. Each node is checked together with its HA partner, following NetApp's SAS cabling rules: an HA pair is cabled multipath HA, each controller reaching a stack through both modules. A shelf that one node reaches through one module is not reported as a single path when the partner reaches it through the other; on a platform with internal storage, where NetApp's rules allow one path from port 0b, it is noted only, and elsewhere it is a medium finding that the cabling does not follow multipath HA. A shelf that the pair together reaches through one module only is a single path.\n\n`;
-  o += `## 2. What to check first\n\n` + (flagged.length ? _wdTable(['System', 'Customer', 'Source', 'High', 'Medium', 'First issue'], flagged.slice(0, 40).map(r => [r.name, r.customer, r.src, r.hi.length, r.me.length, (r.hi[0] || r.me[0]).text])) : `No system shows a cabling issue in the data collected.\n\n`);
+  const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], rows = _cabFleet(systems), flagged = rows.filter(r => r.all.length);
+  const problems = _cabConsistency(systems, rows); if (problems.length) console.error('Cabling representation guard:', problems);
+  const SEV = { high: 'High', medium: 'Medium', low: 'Low' };
+  let o = `# ${cust} -- Cabling and Shelves\n\nPrepared ${today} for ${_dfScopeCountText(systems)}. It lists the cabling and connectivity issues that Active IQ reports for the systems in scope: shelf and SAS cabling, the HA interconnect, cluster network and switch cabling, and MetroCluster links. For each affected system the cabling data collected from it shows where the issue is. A system for which Active IQ reports no such issue is not listed.\n\n`;
+  if (!rows.length) return o + `## 1. Summary\n\nActive IQ reports no cabling or connectivity issue for the systems in scope, and no cabling data has been collected for them yet.\n`;
+  o += `## 1. Summary\n\n` + _wdTable(['Systems checked', 'Flagged by Active IQ', 'High', 'Medium', 'Low'], [[rows.length, flagged.length, rows.reduce((a, r) => a + r.hi.length, 0), rows.reduce((a, r) => a + r.me.length, 0), rows.reduce((a, r) => a + r.lo.length, 0)]]);
+  if (!flagged.length) return o + `Active IQ reports no cabling or connectivity issue on the systems in scope.\n`;
+  const lines = []; flagged.forEach(r => r.all.forEach(i => lines.push([r.name, r.customer, SEV[i.sev], i.area, i.name])));
+  o += `## 2. What To Fix First\n\n` + _wdTable(['System', 'Customer', 'Severity', 'Area', 'Issue reported by Active IQ'], lines.slice(0, 40));
   o += `## 3. Systems\n\n`;
-  rows.forEach(r => {
+  flagged.forEach(r => {
     const an = r.an;
     o += `### ${r.name}${r.customer ? ' (' + r.customer + ')' : ''}\n\nSource: ${r.src}.\n\n`;
-    o += an.issues.length ? _wdTable(['Severity', 'Issue'], an.issues.map(i => [i.sev === 'high' ? 'High' : i.sev === 'medium' ? 'Medium' : 'Info', i.text])) : `No cabling issue found in the data reported.\n\n`;
-    if (an.chains.length) {
-      o += `**Shelf chains.** Level 1 is the shelf module cabled to the controller port; each next level is daisy-chained behind it.\n\n` + _wdTable(['Controller port', 'State', 'Chain (shelf and module)', 'Cables between shelves'],
-        an.chains.map(c => [c.channel, c.state || 'not reported', c.levels.map(l => (l.shelf !== '' && l.shelf != null ? 'Shelf ' + l.shelf : 'serial ' + l.serial) + ' module ' + l.slot).join(' > '),
-          c.levels.slice(0, -1).map(l => l.next ? ([l.next.tech, l.next.len].filter(Boolean).join(' ') || 'connected') + (l.next.conn ? '' : ' (disconnected)') : 'no cable recorded').join('; ') || 'single shelf']));
+    o += _wdTable(['Severity', 'Area', 'Issue', 'Detail from Active IQ', 'Guidance'], r.all.map(i => [SEV[i.sev], i.area, i.name, i.detail || 'not given', i.guide.length ? i.guide.join('; ') : 'see the finding in Active IQ']));
+    const sas = r.all.some(i => i.cls === 'sas');
+    if (sas) {
+      if (an.evidence.length) o += `**What the cabling data shows for the affected shelves.**\n\n` + _wdTable(['Observation'], an.evidence.map(t => [t]));
+      else if (an.hasData) o += `The cabling data of this system does not point at a particular shelf, so the flagged shelves are named in the Active IQ detail above.\n\n`;
+      else o += `No cabling data has been collected for this system yet, so the affected shelves cannot be drawn; the Active IQ detail above names them.\n\n`;
+      const hitStacks = an.stacks.filter(st => st.shelves.some(x => x.hit));
+      if (hitStacks.length) o += `**Stacks that contain the affected shelves.**\n\n` + _wdTable(['Stack', 'Controller adapters', 'Shelves'], hitStacks.map(st => ['Stack ' + (an.stacks.indexOf(st) + 1), [...st.adapters].sort().join(', '), st.shelves.map(x => x.id + (x.hit ? ' (affected)' : '')).join(', ')]));
+      if (an.chains.length) o += `**Shelf chains.** Level 1 is the shelf module cabled to the controller port; each next level is daisy-chained behind it.\n\n` + _wdTable(['Controller port', 'State', 'Chain (shelf and module)'], an.chains.map(c => [c.channel, c.state || 'not reported', c.levels.map(l => (l.shelf !== '' && l.shelf != null ? 'Shelf ' + l.shelf : 'serial ' + l.serial) + ' module ' + l.slot).join(' > ')]));
     }
-    if (an.stacks.length) o += `**Stacks by drive path.**\n\n` + _wdTable(['Stack', 'Controller adapters', 'Shelves'], an.stacks.map((st, i) => ['Stack ' + (i + 1), [...st.adapters].sort().join(', '), st.shelves.map(x => x.id).join(', ')]));
-    if (an.mcc && an.mcc.links.length) o += `**MetroCluster interconnects.**\n\n` + _wdTable(['Adapter', 'Reaches', 'Type', 'State', 'Mirroring', 'Addresses'], an.mcc.links.map(l => [l.adapter, String(l.partner || '').toUpperCase(), l.type, l.state, l.mirror == null ? '' : (l.mirror ? 'enabled' : 'disabled'), (l.addr || []).join(', ')]));
-    if (an.neighbors.length) o += `**Network neighbours (CDP or LLDP).**\n\n` + _wdTable(['Node', 'Port', 'Neighbour', 'Its port', 'Address'], an.neighbors.map(x => [x.node, x.port, x.device, x.remote, x.ip]));
+    if (r.all.some(i => i.cls === 'cluster') && an.switches.length) o += `**Cluster and switch connections reported by Active IQ.**\n\n` + _wdTable(['Type', 'Switch', 'Node port', 'Switch port', 'Port state', 'Speed', 'Switch status'], an.switches.map(x => [x.type, x.device, x.node, x.port, x.state || 'not reported', x.speed, x.status]));
+    if (r.all.some(i => i.cls === 'mcc') && an.mcc && an.mcc.links.length) o += `**MetroCluster interconnects.**\n\n` + _wdTable(['Adapter', 'Reaches', 'Type', 'State', 'Mirroring', 'Addresses'], an.mcc.links.map(l => [l.adapter, String(l.partner || '').toUpperCase(), l.type, l.state, l.mirror == null ? '' : (l.mirror ? 'enabled' : 'disabled'), (l.addr || []).join(', ')]));
   });
-  o += `## What this document does and does not cover\n\n**Covered:** controller ports, shelf module ports, the path of every drive, failed and maintenance drives, shelf chains and cables where the source reports them, MetroCluster interconnect adapters, CDP and LLDP neighbours.\n\n**Not covered:** the cabling of switches and inter-site links (no source reports them), and any system whose cabling data has not been collected. Run NetApp Config Advisor for a full cabling validation.\n`;
+  o += `## What This Document Does and Does Not Cover\n\n**Covered:** the cabling and connectivity risks Active IQ raises, with the cabling data of each affected system as evidence. Each node is read together with its HA partner, following NetApp's documented SAS cabling rules (multipath HA, each controller reaching a stack through both modules).\n\n**Not covered:** anything Active IQ does not flag; the cabling of inter-site links; and systems whose cabling data has not been collected (their Active IQ flags are still listed). Run NetApp Config Advisor for a full cabling validation.\n`;
   return o;
 }
 
@@ -28974,14 +29082,17 @@ function _cabRender(host, sys) {
   if (!host) return;
   if (!sys) { host.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">Choose a system.</p>'; return; }
   const an = _cabAnalyse(sys, _cabPartner(sys, state.systems || []));
-  if (!an) { host.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">Active IQ has not reported cabling data for this system yet. It appears after the next full harvest, for ONTAP systems that send AutoSupport.</p>'; return; }
+  if (!an) { host.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">Active IQ reports no cabling or connectivity issue for this system, and has no cabling data for it yet (it appears after the next full harvest, for ONTAP systems that send AutoSupport).</p>'; return; }
   const name = _dfName(sys);
   const partner = sys.haPartner && sys.haPartner.hostName ? sys.haPartner.hostName : null;
   const dr = sys.drPartner && (sys.drPartner.hostName || sys.drPartner.serialNumber) ? (sys.drPartner.hostName || sys.drPartner.serialNumber) : null;
   const chip = (sev) => `<span style="display:inline-block;min-width:54px;text-align:center;font-size:0.68rem;font-weight:600;padding:1px 6px;border-radius:4px;margin-right:8px;color:#fff;background:${sev === 'high' ? 'var(--status-critical)' : sev === 'medium' ? 'var(--status-warning)' : 'var(--text-muted)'};">${sev === 'info' ? 'NOTE' : sev.toUpperCase()}</span>`;
-  const sevN = an.issues.filter(i => i.sev === 'high').length;
-  let h = `<div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.6;margin-bottom:12px;">Controller ${_esc(name)}${partner ? ', HA partner ' + _esc(partner) : ''}${dr ? ', MetroCluster partner ' + _esc(dr) : ''}. ${an.partner ? 'The paths are read for this node and checked together with the HA partner ' + _esc(an.partner) + ', following the SAS cabling rules in NetApp documentation (multipath HA: each controller reaches a stack through both modules; a shelf is a single path only when the pair together reaches it one way).' : 'This is the view from this node only; the cabling of the HA partner is not in the data, so a single path here is not confirmed as a single path for the pair.'} Each stack is a group of shelves that share controller adapters; a green line is a path Active IQ reports through that shelf module, a red dashed line is a module the shelf cannot be reached through. <strong>Measured:</strong> controller ports, shelf module ports and the path of every drive. ${an.chains.length ? '<strong>Not in the bundle:</strong> the inter-site links of a MetroCluster.' : '<strong>Not reported by Active IQ:</strong> which shelf is cabled to which, so shelves are listed by shelf id, and the inter-site links of a MetroCluster.'}</div>`;
-  h += `<div style="margin-bottom:14px;padding:10px 12px;border:1px solid var(--border-color,#444);border-radius:8px;font-size:0.85rem;">${an.issues.length ? `<strong>${sevN} cabling issue${sevN === 1 ? '' : 's'} to check</strong>` : '<strong>No cabling issue found in the data Active IQ reports.</strong>'}${an.issues.length ? '<div style="margin-top:8px;line-height:1.7;">' + an.issues.map(i => `<div>${chip(i.sev)}${_esc(i.text)}</div>`).join('') + '</div>' : ''}</div>`;
+  const nIss = an.issues.length;
+  let h = `<div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.6;margin-bottom:12px;">Controller ${_esc(name)}${partner ? ', HA partner ' + _esc(partner) : ''}${dr ? ', MetroCluster partner ' + _esc(dr) : ''}. Only issues that Active IQ flags are marked. The drawings come from the cabling data collected for the system and show where a flagged issue is: the adapters, shelves and switch ports Active IQ names are red; everything else is drawn plain, as data. ${an.partner ? 'Paths are read together with the HA partner ' + _esc(an.partner) + ', following the SAS cabling rules in NetApp documentation (multipath HA).' : 'The cabling of the HA partner is not in the data.'}${an.hasData ? '' : ' No cabling data has been collected for this system, so no drawing is available.'}</div>`;
+  h += `<div style="margin-bottom:14px;padding:10px 12px;border:1px solid var(--border-color,#444);border-radius:8px;font-size:0.85rem;">${nIss ? `<strong>Active IQ flags ${nIss} cabling or connectivity issue${nIss === 1 ? '' : 's'}</strong>` : '<strong>Active IQ reports no cabling or connectivity issue for this system.</strong>'}${nIss ? '<div style="margin-top:8px;line-height:1.7;">' + an.issues.map(i => `<div style="margin-bottom:6px;">${chip(i.sev === 'low' ? 'info' : i.sev)}<strong>${_esc(i.name)}</strong> <span style="color:var(--text-muted);">(${_esc(i.area)})</span>${i.ack ? ' <em>acknowledged</em>' : ''}${i.detail ? '<div style="margin-left:62px;">' + _esc(i.detail) + '</div>' : ''}${i.guide.length ? '<div style="margin-left:62px;color:var(--text-muted);font-size:0.78rem;">Guidance: ' + i.guide.map(_esc).join('; ') + '</div>' : ''}</div>`).join('') + '</div>' : ''}</div>`;
+  if (an.issues.some(i => i.cls === 'sas') && !an.evidence.length) h += `<p style="font-size:0.8rem;color:var(--text-muted);margin:0 0 12px;">${an.hasData ? 'The cabling data does not point at a particular shelf, so nothing is marked in the drawings; the shelves and adapters are named in the Active IQ detail above.' : ''}</p>`;
+  if (an.switches.length && (an.issues.some(i => i.cls === 'cluster') || an.switches.length)) h += `<div style="margin:0 0 22px;">${_cabClusterSvg(an)}</div>`;
+  if (an.obs.length) h += `<details style="margin:0 0 16px;"><summary style="cursor:pointer;font-size:0.82rem;color:var(--text-muted);">What the cabling data shows on its own (${an.obs.length}): observations, not findings</summary><div style="font-size:0.8rem;line-height:1.7;margin-top:6px;color:var(--text-muted);">These come from the collected data read against NetApp's cabling rules. Active IQ does not flag them, so they are not issues and are not in the reports.${an.obs.map(i => `<div>${_esc(i.text)}</div>`).join('')}</div></details>`;
   if (an.chains.length) {
     h += `<div style="margin:0 0 22px;font-size:0.78rem;color:var(--text-muted);">Source: ${an.source === 'ontap' ? 'the cluster REST API (shelf ports and what each cable connects to)' : 'the AutoSupport bundle imported for this system'}. Level 1 is the shelf module cabled to the controller channel, each next one is daisy-chained behind it. ${an.haveCables ? 'The cable between two shelves is the one recorded for those ports.' : 'No shelf port data was read, so the cables between shelves are not described.'}</div><div style="margin:0 0 22px;">${_cabChainsSvg(an)}</div>`;
   }

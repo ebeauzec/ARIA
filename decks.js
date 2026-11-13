@@ -550,36 +550,29 @@ function deckBuild_capacity(systems, scopeTitle) {
 
 // ── Cabling review: what the cabling data of the systems shows (same model as the Cabling Word document, app.js _cabFleet) ──
 function deckBuild_cabling(systems, scopeTitle) {
+  // Only what Active IQ flags is shown (shelf and SAS cabling, HA interconnect, cluster and switch cabling, MetroCluster links); the cabling data stays evidence.
   const cust = _dkCustomer(scopeTitle), spec = { kind: 'cabling', title: 'Cabling & Shelves Review', customer: cust, date: _dkMonth(), slides: [] };
   const rows = _cabFleet(systems);
   if (!rows.length) return spec;
-  const flagged = rows.filter(r => r.hi.length || r.me.length), hiN = rows.reduce((a, r) => a + r.hi.length, 0), singleN = rows.filter(r => r.single.length).length;
-  const failed = rows.reduce((a, r) => a + r.an.shelves.reduce((b, s) => b + (s.bad || []).filter(d => d.mode === 'BROKEN').length, 0), 0);
-  const tiles = [{ label: 'Systems with cabling data', value: String(rows.length), sub: 'ports, shelves and drive paths', tone: 'info' },
-    { label: 'Systems to check', value: String(flagged.length), sub: flagged.length ? `${hiN} high-severity ${hiN === 1 ? 'issue' : 'issues'}` : 'no cabling issue found', tone: hiN ? 'bad' : (flagged.length ? 'warn' : 'good') },
-    { label: 'Single-path shelves', value: String(singleN), sub: singleN ? 'systems with a shelf on one path' : 'every shelf has two paths', tone: singleN ? 'bad' : 'good' }];
-  if (failed) tiles.push({ label: 'Failed drives', value: String(failed), sub: 'in the shelves reported', tone: 'warn' });
-  _dkSlideBase(spec, { type: 'headline', title: 'Cabling and shelves this month', verdict: flagged.length ? `${_dkN(flagged.length, 'system')} of ${rows.length} ${flagged.length === 1 ? 'has' : 'have'} a cabling issue to check${hiN ? ', ' + hiN + ' of high severity' : ''}.` : `No cabling issue was found on the ${_dkN(rows.length, 'system')} with cabling data.`,
+  try { const pr = _cabConsistency(systems, rows); if (pr.length) console.error('Cabling representation guard:', pr); } catch (e) {}
+  const flagged = rows.filter(r => r.all.length), hiN = rows.reduce((a, r) => a + r.hi.length, 0), byCls = c => flagged.filter(r => r.cls.indexOf(c) >= 0).length;
+  const tiles = [{ label: 'Systems checked', value: String(rows.length), sub: 'with cabling data or an Active IQ flag', tone: 'info' },
+    { label: 'Flagged by Active IQ', value: String(flagged.length), sub: flagged.length ? `${hiN} high-severity ${hiN === 1 ? 'issue' : 'issues'}` : 'no cabling issue reported', tone: hiN ? 'bad' : (flagged.length ? 'warn' : 'good') }];
+  if (byCls('sas')) tiles.push({ label: 'Shelf and SAS cabling', value: String(byCls('sas')), sub: byCls('sas') === 1 ? 'system flagged' : 'systems flagged', tone: 'bad' });
+  if (byCls('cluster')) tiles.push({ label: 'Cluster network cabling', value: String(byCls('cluster')), sub: byCls('cluster') === 1 ? 'system flagged' : 'systems flagged', tone: 'warn' });
+  _dkSlideBase(spec, { type: 'headline', title: 'Cabling and shelves this month', verdict: flagged.length ? `Active IQ flags a cabling or connectivity issue on ${_dkN(flagged.length, 'system')} of ${rows.length}${hiN ? ', ' + hiN + ' of high severity' : ''}.` : `Active IQ reports no cabling or connectivity issue on the ${_dkN(rows.length, 'system')} checked.`,
     verdictTone: hiN ? 'bad' : (flagged.length ? 'warn' : 'good'), tiles,
-    notes: 'Open with the single-path shelves and disconnected cables: one more failure there takes a shelf offline. Cabling data is what the systems report, so a system with none is not shown.' });
-  if (flagged.length) {
-    _dkSlideBase(spec, { type: 'findings', title: 'Systems with cabling issues', lead: 'The most serious issue on each system, in full; the Cabling and Shelves document lists every one.',
-      items: flagged.slice(0, 5).map(r => { const n = r.hi.length + r.me.length; return { label: r.hi.length ? 'Check now' : 'Plan', tone: r.hi.length ? 'bad' : 'warn', text: _dkClip(r.name + ': ' + (r.hi[0] || r.me[0]).text.replace(/\s+/g, ' ').replace(/(\.) [A-Z][^.]*\.$/, '$1'), 128), systems: n, unit: 'issue' }; }),
-      notes: 'Each row is the most serious issue found on that system; the number is how many issues the system has in all. Confirm on the system and with Config Advisor before recabling.' });
-  }
-  const mcc = rows.filter(r => r.an.mcc && r.an.mcc.links.length);
-  if (mcc.length) {
-    const bad = mcc.filter(r => r.an.issues.some(i => /MetroCluster/.test(i.text)));
-    _dkSlideBase(spec, { type: 'headline', title: 'MetroCluster interconnects', verdict: bad.length ? `${_dkN(bad.length, 'MetroCluster node')} ${bad.length === 1 ? 'has' : 'have'} an interconnect issue.` : 'Every interconnect reported is up with mirroring on.', verdictTone: bad.length ? 'bad' : 'good',
-      tiles: [{ label: 'Nodes with interconnect data', value: String(mcc.length), sub: 'read from the cluster', tone: 'info' }, { label: 'Nodes with an issue', value: String(bad.length), sub: bad.length ? 'link down, mirroring off or one adapter' : 'none', tone: bad.length ? 'bad' : 'good' }],
-      notes: 'Inter-site switches and ISLs are not reported by the cluster, so they are not covered.' });
-  }
+    notes: 'Only issues that Active IQ raises are shown. The cabling data collected from each system shows where the issue is; it does not create findings of its own.' });
+  if (!flagged.length) return spec;
+  _dkSlideBase(spec, { type: 'findings', title: 'Systems with cabling issues', lead: 'The most serious issue Active IQ reports on each system, with its detail; the Cabling and Shelves document lists every one.',
+    items: flagged.slice(0, 5).map(r => { const t = r.all[0]; return { label: t.sev === 'high' ? 'Check now' : t.sev === 'medium' ? 'Plan' : 'Review', tone: t.sev === 'high' ? 'bad' : t.sev === 'medium' ? 'warn' : 'mute', text: _dkClip(r.name + ': ' + t.name + (t.detail ? ' - ' + t.detail : ''), 128), systems: r.all.length, unit: 'issue' }; }),
+    notes: 'Each row is the most serious issue Active IQ reports on that system; the number is how many cabling or connectivity issues it has in all. Confirm on the system and with Config Advisor before recabling.' });
   const d = [];
-  const sp = rows.filter(r => r.single.length);
-  if (sp.length) d.push({ what: `Restore the second path on ${sp[0].name}${sp.length > 1 ? ' and ' + (sp.length - 1) + ' more' : ''}`, who: 'Customer and NetApp', when: 'Within 14 days', tone: 'bad' });
-  const dis = rows.filter(r => r.hi.some(i => /disconnected|no cable|reports (DOWN|OFFLINE)/i.test(i.text)));
-  if (dis.length) d.push({ what: `Check the cables and ports flagged on ${_dkN(dis.length, 'system')}`, who: 'Customer data centre team', when: 'Within 14 days' });
-  if (failed) d.push({ what: `Replace the ${_dkN(failed, 'failed drive')}`, who: 'Customer and NetApp support', when: 'Within 7 days' });
+  const sas = flagged.filter(r => r.cls.indexOf('sas') >= 0), cl = flagged.filter(r => r.cls.indexOf('cluster') >= 0), ha = flagged.filter(r => r.cls.indexOf('ha') >= 0), mc = flagged.filter(r => r.cls.indexOf('mcc') >= 0);
+  if (ha.length) d.push({ what: `Restore the HA interconnect link on ${ha[0].name}${ha.length > 1 ? ' and ' + (ha.length - 1) + ' more' : ''}`, who: 'Customer and NetApp support', when: 'Within 7 days', tone: 'bad' });
+  if (sas.length) d.push({ what: `Correct the shelf cabling flagged on ${_dkN(sas.length, 'system')}`, who: 'Customer and NetApp', when: 'Within 14 days', tone: sas.some(r => r.hi.length) ? 'bad' : undefined });
+  if (cl.length) d.push({ what: `Correct the cluster network cabling flagged on ${_dkN(cl.length, 'system')}`, who: 'Customer data centre team', when: 'Within 30 days' });
+  if (mc.length) d.push({ what: `Check the MetroCluster links flagged on ${_dkN(mc.length, 'system')}`, who: 'Customer and NetApp', when: 'Within 14 days' });
   d.push({ what: 'Run Config Advisor on the systems flagged above before any recabling', who: 'Customer storage team', when: 'Within 30 days' });
   _dkSlideBase(spec, { type: 'decisions', title: 'Actions for the next 30 days', lead: 'What the data centre and storage teams need to schedule.', items: d.slice(0, 5), callout: 'Recable one path at a time and confirm the other path is healthy first.',
     notes: 'Cabling work carries risk to running service; agree a window and an owner for each line.' });
