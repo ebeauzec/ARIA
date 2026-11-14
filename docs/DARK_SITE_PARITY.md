@@ -22,6 +22,9 @@ Rule (owner, 2026-11-13): a figure is shown only where Active IQ reports it or t
 | SVMs, logical interfaces (IP and FC), home node, failover policy, protocols | Read from the cluster | Same shape; the Cluster, admin and node SVMs are listed as Active IQ lists them |
 | Licences | Read from the cluster | Same shape; a package that is not licensed is not listed; an evaluation key is marked |
 | Aggregate count, FabricPool aggregates, efficiency ratio | Read from the cluster | Same fields |
+| Data reduction ratio (top-level and per system), logical and physical used space, deduplication and compaction saved | Read per aggregate from the cluster | Same fields; the physical figure is the logical used space divided by the ratio the cluster gives |
+| E-Series array record (system type, state, HA, capacity, NVSRAM, drive firmware) | Read from the array (identity, disk pools, controllers, drive firmware) | Same fields. Allocated, free and total come from the disk pools; drives outside a pool are not read, so no unconfigured figure is given. No recommended NVSRAM or drive firmware, and no controller cache or battery state (not read) |
+| StorageGRID grid record (product type, capacity, grid name, node count, primary admin node) | Read from the grid (identity, capacity, nodes) | Same fields. Tenants, buckets, ILM rules, sites and the licence are not read as lists, so those views show nothing rather than a made-up list |
 | Cabling, switches, bridges, MetroCluster | Read from the cluster | Same fields; richer than Active IQ for these |
 | Hardware end of availability and support | Shipped reference table by model | Same fields, labelled reference table |
 | Findings | `direct-` documented-rule findings | Same finding shape; source `direct` |
@@ -32,6 +35,10 @@ Rule (owner, 2026-11-13): a figure is shown only where Active IQ reports it or t
 | AutoSupport history, downtime events | Not readable (last sent time only) | Not available; shown as "none listed", never as proof |
 | Peer comparison, sustainability, energy forecast | Not readable | Not available |
 | Official fix links, success plans | Not readable | Not available (Active IQ only) |
+
+## Marks
+
+A dagger marks a system Active IQ does not list, a double dagger a value filled from a direct read. A document's own footnotes use the superscript digits one and two, so a mark in a document has one meaning.
 
 ## Measuring the gap
 

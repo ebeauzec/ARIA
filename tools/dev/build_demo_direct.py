@@ -114,8 +114,13 @@ def ontap_extra_raw(cl, nodes, rng):
         wide = rng.random() < .22
         pols.append({"name": "pol%d" % i, "svm": {"name": "svm%d" % (i % 3)}, "rules": [{"index": 1, "clients": [{"match": "0.0.0.0/0" if wide else "192.0.2.%d/32" % (10 + i)}], "ro_rule": ["sys"], "rw_rule": ["any" if wide else "sys"], "superuser": ["none"]}]})
     raw["export_policies"] = pols
-    raw["shelves"] = [{"name": "1.%d" % i, "model": rng.choice(["NS224", "DS224C", "DS460C"]), "state": "ok", "serial_number": "SH%03d%d" % (rng.randint(100, 999), i),
-                       "modules": [{"id": m, "state": "failed" if rng.random() < .04 else "ok", "firmware_version": rng.choice(["0270", "0280", "0240"])} for m in "AB"]} for i in range(rng.randint(1, 4))]
+    def shelf(i):
+        model = rng.choice(["NS224", "DS224C", "DS460C"])
+        return {"name": "1.%d" % i, "model": model, "module_type": "nsm100" if model == "NS224" else "iom12", "state": "ok", "serial_number": "SH%03d%d" % (rng.randint(100, 999), i),
+                "disk_count": 24, "frus": [{"type": "module", "id": m, "state": "failed" if rng.random() < .04 else "ok", "firmware_version": rng.choice(["0270", "0280", "0240"])} for m in "AB"]
+                + [{"type": "psu", "id": p, "state": "ok"} for p in "12"]}
+    raw["shelves"] = [shelf(i) for i in range(rng.randint(1, 4))]
+    raw["auto_update"] = {"enabled": sum(map(ord, cl)) % 10 < 7}      # from the cluster name, so the random stream of the rest of the demo does not move
     raw["switches"] = [{"name": "cs%d" % (i + 1), "model": rng.choice(["NX3232C", "BES-53248", "SN2100"]), "software_version": rng.choice(["Cisco NX-OS 9.3(5)", "EFOS 3.4.4.6", "Cumulus 5.4"]), "serial_number": "FOC%06d" % rng.randint(1, 999999), "discovered": True} for i in range(2)]
     raw["ssh"] = {"ciphers": ["aes256-ctr", "aes192-ctr"] + (["aes128-cbc"] if rng.random() < .3 else []), "mac_algorithms": ["hmac-sha2-256"]}
     raw["asup_messages"] = [{"index": 5, "destination": "https", "state": "transmission_failed" if rng.random() < .12 else "sent_successful", "generated_on": "2026-10-21T00:00:00Z"}, {"index": 4, "destination": "https", "state": "sent_successful", "generated_on": "2026-10-20T00:00:00Z"}]
@@ -375,6 +380,14 @@ def ontap_raw(cl, nodes, seed, rng):
         a["space"]["block_storage"]["size"] = int(use_t / 3 * TB) or 20 * TB
         a["space"]["block_storage"]["used"] = int(a["space"]["block_storage"]["size"] * min(.97, max(.2, frac * rng.uniform(.8, 1.15))))
         a["node"] = {"name": node_rows[rng.randrange(n)]["name"]}
+        used_b = a["space"]["block_storage"]["used"]
+        ratio = float((a["space"].get("efficiency") or {}).get("ratio") or 2.5)
+        nosnap = max(1.0, round(ratio * 0.82, 2))
+        a["space"]["block_storage"]["physical_used"] = used_b
+        a["space"]["block_storage"]["volume_deduplication_space_saved"] = int(used_b * (nosnap - 1) * 0.55)
+        a["space"]["block_storage"]["data_compaction_space_saved"] = int(used_b * (nosnap - 1) * 0.30)
+        a["space"]["efficiency"] = {"ratio": ratio, "logical_used": int(used_b * ratio), "savings": int(used_b * (ratio - 1))}
+        a["space"]["efficiency_without_snapshots"] = {"ratio": nosnap, "logical_used": int(used_b * nosnap)}
     for v in sd["/api/storage/volumes"]:
         if v["name"] != "vol0":
             v["anti_ransomware"] = {"state": "enabled" if rng.random() < .55 else "disabled"}

@@ -161,8 +161,43 @@
     if (!mine.length) return undefined;
     const known = !!d.fabricpool_known, n = mine.filter(a => !tiered.includes(a.name)).length;
     const ratios = mine.map(a => (d.ratios || {})[a.name]).filter(r => r > 0);
-    return stripUndef({ aggregateCount: mine.length, aggregatesWithoutFabricPool: known ? n : undefined,
+    const off = Array.isArray(inv.efficiency_off) ? mine.filter(a => inv.efficiency_off.includes(a.name)).length : undefined;   // aggregates holding a data volume whose efficiency is disabled
+    return stripUndef({ aggregateCount: mine.length, aggregatesWithoutFabricPool: known ? n : undefined, aggregatesWithSisDisabledVolumes: off,
       avgEfficiencyRatioWithoutSnapshot: ratios.length ? Math.round(ratios.reduce((x, y) => x + y, 0) / ratios.length * 100) / 100 : undefined });
+  }
+  // Storage efficiency as the cluster reports it per aggregate (bytes), in the fields Active IQ's record carries: logical and physical used space without snapshot savings (TiB),
+  // the data reduction ratio without snapshots, and the space deduplication and compaction saved (KiB). The physical figure is the logical used space divided by the ratio the
+  // cluster gives (the documented definition of that ratio); an aggregate that gives no ratio adds nothing to it.
+  const TIB = 1024 ** 4;
+  function efficiencyOf(inv) {
+    const rows = (inv.efficiency || []).filter(r => r && typeof r === 'object');
+    if (!rows.length) return {};
+    const pos = v => (+v > 0 ? +v : 0), r2 = x => Math.round(x * 100) / 100;
+    const both = rows.filter(r => pos(r.logical_nosnap) && pos(r.ratio_nosnap));
+    const logNo = both.reduce((a, r) => a + pos(r.logical_nosnap), 0), physNo = both.reduce((a, r) => a + pos(r.logical_nosnap) / pos(r.ratio_nosnap), 0);
+    const dedup = rows.reduce((a, r) => a + pos(r.dedup_saved), 0), comp = rows.reduce((a, r) => a + pos(r.compaction_saved), 0);
+    return { logicalUsedNoSnapsTB: logNo ? r2(logNo / TIB) : undefined, physicalUsedNoSnapsTB: physNo ? r2(physNo / TIB) : undefined, dataReductionRatioSys: logNo && physNo ? r2(logNo / physNo) : undefined,
+      dataReductionRatio: logNo && physNo ? r2(logNo / physNo) : undefined,
+      dedupSavedKiB: dedup ? Math.round(dedup / 1024) : undefined, compactionSavedKiB: comp ? Math.round(comp / 1024) : undefined };
+  }
+  // Drives the cluster lists, one row per model and firmware revision, as Active IQ lists them. The recommended firmware is the shipped baseline for the model (a reference table),
+  // left out for a model the table does not know, so a drive is never called behind without a published baseline.
+  const DRIVE_KIND = t => /^ssd/i.test(t) ? 'Solid State Drive' : /^(vmdisk|lun)$/i.test(t) ? 'Virtual Disk' : t ? 'Hard Disk Drive' : '';
+  function drivesOf(inv) {
+    const base = (fwBase().diskFirmware || {}).byModel || {};
+    const rows = (inv.drives || []).map(d => stripUndef({ model: d.model, type: DRIVE_KIND(d.type) || undefined, count: d.count, capGB: d.usable_bytes ? Math.round(d.usable_bytes / 1e9) : undefined,
+      rpm: d.rpm || null, eos: null, fwCur: d.firmware || undefined, fwRec: base[d.model] || undefined }));
+    return rows.length ? rows : undefined;
+  }
+  // Successful software upgrades from the cluster's own history.
+  function upgradeHistoryOf(ex) {
+    const rows = ((ex || {}).upgrade_history || []).filter(h => h && h.to && !/fail|cancel|abort/i.test(String(h.state || '')))
+      .map(h => ({ from: rel(h.from) || h.from || '', to: rel(h.to) || h.to, date: String(h.end || h.start || '').slice(0, 10) }));
+    return rows.length ? rows : undefined;
+  }
+  function platformExtrasOf(f) {
+    const px = stripUndef({ drives: drivesOf(f.inventory || {}), upgradeHistory: upgradeHistoryOf(f.extra) });
+    return Object.keys(px).length ? px : undefined;
   }
   function inventoryExtras(f, n) {
     const inv = f.inventory || {}, id = f.identity || {}, hw = (inv.node_hw || {})[n.name] || {}, aggs = (f.capacity || {}).aggregates, d = inv.aggregate_detail || {};
@@ -181,13 +216,14 @@
     const read = Date.parse(collected || '') || Date.now();
     const asup = ex.autosupport_messages || {};
     const lc = eolDates(n.model);
-    return stripUndef(Object.assign(inventoryExtras(f, n), {
-      osVersion: n.version || (f.identity || {}).os_version || undefined,
+    return stripUndef(Object.assign(inventoryExtras(f, n), efficiencyOf(f.inventory || {}), {
+      osVersion: n.version || (f.identity || {}).os_version || undefined, softwareVersionFull: n.version || undefined,
+      clusterCapacityUtilPct: cap.used_pct != null ? cap.used_pct : undefined, platformExtras: platformExtrasOf(f),
       lastRebootTime: n.uptime_days != null ? new Date(read - n.uptime_days * 86400000).toISOString() : undefined,
       isARPEnabled: sm.arp_enabled != null ? !!sm.arp_enabled : undefined,
       isHAConfigured: nodeCount > 1, nodeCount: nodeCount,
       snapMirrorCount: (prot.relationships || []).length,
-      efficiencyRatio: weightedRatio(cap.aggregates),
+      efficiencyRatio: weightedRatio(cap.aggregates), withSnapshotRatio: weightedRatio(cap.aggregates),
       asupStatus: h.autosupport_enabled == null ? undefined : (h.autosupport_enabled ? 'enabled' : 'disabled'), asupTransport: h.autosupport_transport || undefined,
       latestAsupDate: asup.last_sent || undefined,
       serviceProcessorIP: n.sp_ip || undefined,
@@ -208,6 +244,37 @@
     }));
   }
   function statusOf(m) { return m.high ? 'critical' : m.medium ? 'warning' : 'normal'; }
+
+  // An E-Series array as Active IQ files it (product type Filer, system type EFILER), with the capacity the array reports for its disk pools and the firmware it lists. Allocated is the space
+  // the pools hold data in, free the rest of the pool, total the pool capacity: drives outside any pool are not read, so no unconfigured figure is given.
+  function eseriesExtras(f, collected) {
+    const id = f.identity || {}, cap = f.capacity || {}, ex = f.extra || {}, ctrls = ex.controllers || [];
+    const pools = (cap.pools || []).filter(x => x && +x.total_tb > 0), r2 = x => Math.round(x * 100) / 100;
+    const total = pools.reduce((a, x) => a + (+x.total_tb || 0), 0), used = pools.reduce((a, x) => a + (+x.used_tb || 0), 0);
+    const drives = (ex.drive_firmware || []).filter(x => x && x.firmware).map(x => ({ model: x.product, count: x.count, fwCur: x.firmware }));
+    const px = stripUndef({ drives: drives.length ? drives : undefined, nvsram: ctrls[0] && ctrls[0].nvsram ? { cur: ctrls[0].nvsram } : undefined });
+    return stripUndef({
+      productType: 'FILER', systemType: 'EFILER', softwareVersionFull: id.os_version || undefined, systemState: id.status ? String(id.status).toUpperCase() : undefined,
+      haConfigured: ctrls.length ? ctrls.length > 1 : undefined, isHAConfigured: ctrls.length ? ctrls.length > 1 : undefined,
+      clusterCapacityUtilPct: cap.used_pct != null ? cap.used_pct : undefined,
+      eseriesCapacity: total ? { totalTB: r2(total), allocatedTB: r2(used), freeTB: r2(Math.max(0, total - used)), unconfiguredTB: null, usableTB: r2(total), updatedOn: collected || undefined } : undefined,
+      platformExtras: Object.keys(px).length ? px : undefined
+    });
+  }
+  // A StorageGRID grid as Active IQ files it (product type SWApp), with the capacity the grid reports and the nodes it lists.
+  function storagegridExtras(f, collected) {
+    const id = f.identity || {}, cap = f.capacity || {}, nodes = f.nodes || [], r2 = x => Math.round(x * 100) / 100;
+    const admin = nodes.find(n => /admin/i.test(String(n.type || '')));
+    const total = +cap.total_tb > 0 ? +cap.total_tb : undefined, used = cap.used_tb != null ? +cap.used_tb : undefined;
+    return stripUndef({
+      productType: 'SWApp', systemType: 'UNKNOWN', softwareVersionFull: id.os_version || undefined,
+      haConfigured: nodes.length ? nodes.filter(n => /admin/i.test(String(n.type || ''))).length > 1 : undefined,
+      clusterCapacityUtilPct: cap.used_pct != null ? cap.used_pct : undefined,
+      storagegridCapacity: total ? { gridName: id.grid_name || id.name || undefined, installedNodeCount: id.nodes || nodes.length || undefined, totalTB: r2(total), usedDataTB: used != null ? r2(used) : undefined,
+        remainingTB: used != null ? r2(Math.max(0, total - used)) : undefined, usedPct: cap.used_pct != null ? cap.used_pct : undefined, reportedOn: collected || undefined } : undefined,
+      storagegridTopology: stripUndef({ gridName: id.grid_name || id.name || undefined, installedNodeCount: id.nodes || nodes.length || undefined, primaryAdminNodeName: admin ? admin.name : undefined })
+    });
+  }
 
   // One record per node for an ONTAP cluster, one per array or grid otherwise.
   function recordsFor(entry, m) {
@@ -241,11 +308,11 @@
     }
     if (product === 'E-Series') {
       return [Object.assign({}, common, { serialNumber: id.serial || m.name, systemName: m.name, clusterName: m.name, platformType: 'E-SERIES', model: id.model || '', platform: id.model || 'E-Series',
-        ontapVersion: id.os_version || '', santricityVersion: id.os_version || '' })];
+        ontapVersion: id.os_version || '', santricityVersion: id.os_version || '' }, eseriesExtras(f, entry.collected_at))];
     }
     if (product === 'StorageGRID') {
       return [Object.assign({}, common, { serialNumber: 'SG-' + m.name, systemName: m.name, clusterName: m.name, platformType: 'STORAGEGRID', model: 'StorageGRID', platform: 'StorageGRID',
-        ontapVersion: id.os_version || '', sgVersion: id.os_version || '' })];
+        ontapVersion: id.os_version || '', sgVersion: id.os_version || '' }, storagegridExtras(f, entry.collected_at))];
     }
     // Pure Storage FlashArray and FlashBlade
     const sc = (f.extra || {}).support_contract;   // Pure1 support contract of the array (end date and days left), when the read returned one

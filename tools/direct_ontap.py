@@ -39,8 +39,8 @@ ENDPOINTS = [
     ("mediators", "/api/cluster/mediators", {"fields": "ip_address,port,peer_cluster,reachable"}),
     ("aggregates", "/api/storage/aggregates", {"fields": "name,state,node,home_node,space,data_encryption,block_storage.primary.disk_type,block_storage.mirror.enabled,block_storage.mirror.state"}),
     ("volumes", "/api/storage/volumes", {"fields": "name,state,type,style,svm,space,nas.path,encryption.enabled,anti_ransomware.state,snaplock.type,tiering.policy,snapshot_policy.name,"
-                                                    "snapmirror.is_protected,efficiency.compression,efficiency.dedupe,qos.policy.name,files"}),
-    ("disks", "/api/storage/disks", {"fields": "name,state,container_type,model,firmware_version,type,node.name"}),
+                                                    "snapmirror.is_protected,efficiency.compression,efficiency.dedupe,efficiency.state,aggregates.name,qos.policy.name,files"}),
+    ("disks", "/api/storage/disks", {"fields": "name,state,container_type,model,firmware_version,type,node.name,usable_size,rpm"}),
     ("svms", "/api/svm/svms", {"fields": "name,uuid,state,subtype,language,nfs.enabled,cifs.enabled,iscsi.enabled,fcp.enabled,nvme.enabled,s3.enabled"}),
     ("cifs", "/api/protocols/cifs/services", {"fields": "svm.name,name,enabled,security,options"}),
     ("nfs", "/api/protocols/nfs/services", {"fields": "svm.name,enabled,protocol,transport,security"}),
@@ -61,6 +61,10 @@ ENDPOINTS = [
     # FC logical interfaces, FabricPool object stores per aggregate (cloud_storage.stores), and per-node hardware state (storage_configuration 9.9+, hw_assist 9.11+, nvram 9.9+).
     ("fc_interfaces", "/api/network/fc/interfaces", {"fields": "name,svm.name,wwpn,wwnn,data_protocol,enabled,state,location"}),
     ("aggr_cloud", "/api/storage/aggregates", {"fields": "name,cloud_storage.stores"}),
+    # Storage efficiency per aggregate, with and without snapshot savings, and the space deduplication and compaction saved (docs.netapp.com/us-en/ontap-restapi/get-storage-aggregates.html)
+    ("aggr_eff", "/api/storage/aggregates", {"fields": "name,node.name,space.efficiency.ratio,space.efficiency.logical_used,space.efficiency.savings,space.efficiency_without_snapshots.ratio,"
+                                                       "space.efficiency_without_snapshots.logical_used,space.block_storage.physical_used,space.block_storage.volume_deduplication_space_saved,"
+                                                       "space.block_storage.data_compaction_space_saved"}),
     ("node_hw", "/api/cluster/nodes", {"fields": "name,storage_configuration,hw_assist,nvram,is_spares_low,system_machine_type,controller.failed_fan,controller.failed_power_supply,controller.over_temperature"}),
 ]
 

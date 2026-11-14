@@ -23,14 +23,17 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 AIQ_ONLY = re.compile(r'^(_demo|accountId|accountLabel|customerId|csm|sam|salesRep|resellerCompany|domesticParentName|gard|nagp|site(City|Country|State|Id)$|systemId|contract|warranty|serviceLevel|serviceTier|'
                       r'originalShipDate|hasPvr|eosPVR|propensityCategory|techRefreshStatus|sustainabilityScores|monthlyCarbonStats|monthlyAutoResolvedCases|asupHistory|asupByType|asupOnDemand|latestAsup(Id|Subject|Type)|'
                       r'latestRegularAsupDate|risksNotApplicable|risksUnverified|bulletinsCleared|bulletinsUnverified|vcenters|hypervisors|lifecycleEvents|cluster(QoQ|YoY)UtilPct|clusterCapacityReportedOn|'
-                      r'upgrades\.(aiq|benefits$)|platformExtras\.(energy|ciHosts|talkingPoints)|marketingType|storagegridCapacity|eseriesCapacity|asupStatus$|asupTransport$|aiqHealth)')
+                      r'upgrades\.(aiq|benefits$)|platformExtras\.(energy|ciHosts|talkingPoints|hwLimits)|marketingType|aiqHealth)')
 # Worked out by the page from reference tables that ship with AutoTAM (recommended releases, end-of-support dates, hardware limits) once the system's own values are known.
-REFERENCE = re.compile(r'^(swRec|swEndOf|swReleaseDate|recommendedOSVersion|hwEnd|eos(Earliest|Latest)$|platformExtras\.(hwLimits|upgradeHistory|adapters|drives|nvsram)|recommended(Drive|Shelf)Firmwares|diskQualificationPackage|upgrades\.)')
+REFERENCE = re.compile(r'^(swRec|swEndOf|swReleaseDate|recommendedOSVersion|hwEnd|eos(Earliest|Latest)$|recommended(Drive|Shelf)Firmwares|upgrades\.)')
+# The system can answer, but NetApp's public reference does not say where (the categories of the automatic update settings are not listed, the disk qualification package
+# version and the adapter inventory are not REST properties): not built, because a field name that cannot be confirmed would be a guess.
+BLOCKED = re.compile(r'^(autoUpdateSettings|diskQualificationPackage|platformExtras\.adapters)')
 
 
 def klass(field):
     top = field.split('.')[0]
-    return 'aiq-only' if AIQ_ONLY.match(field) or AIQ_ONLY.match(top) else 'reference' if REFERENCE.match(field) or REFERENCE.match(top) else 'read'
+    return 'aiq-only' if AIQ_ONLY.match(field) or AIQ_ONLY.match(top) else 'blocked' if BLOCKED.match(field) or BLOCKED.match(top) else 'reference' if REFERENCE.match(field) or REFERENCE.match(top) else 'read'
 
 
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(devlib.OUT, 'parity')
@@ -143,7 +146,7 @@ for r in rows:
             print('\n[%s]  Active IQ %d systems, direct %d systems' % (r['family'], snap_a['count'][r['family']], snap_b['count'][r['family']]))
         cur = (r['family'], r['class'])
         n_cls = sum(1 for x in rows if (x['family'], x['class']) == cur)
-        print('  -- %s (%d)%s' % (r['class'], n_cls, '  <- can be closed from the system itself' if r['class'] == 'read' else '  <- needs shipped reference data' if r['class'] == 'reference' else '  <- only Active IQ holds it'))
+        print('  -- %s (%d)%s' % (r['class'], n_cls, '  <- can be closed from the system itself' if r['class'] == 'read' else '  <- needs shipped reference data' if r['class'] == 'reference' else '  <- the system can answer; the public reference does not say where' if r['class'] == 'blocked' else '  <- only Active IQ holds it'))
     if r['class'] == 'aiq-only' and len([x for x in rows if (x['family'], x['class']) == cur]) > 0 and not os.environ.get('PARITY_ALL'):
         continue
     print('  %-44s reads %6d   Active IQ %3d%%   direct %3d%%' % (r['field'], r['reads'], r['active_iq'] * 100, r['direct'] * 100))

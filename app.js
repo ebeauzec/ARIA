@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.637";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.638";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.638",
+    date: "2026-11-14",
+    title: "Direct inventory and page breaks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Direct reads of E-Series arrays and StorageGRID grids now fill the capacity, system type, version and topology fields the pages read, and ONTAP clusters carry the top-level data reduction ratio.",
+          "Word tables keep the header row with the first row after it, and a row taller than half a page may split across pages instead of running off the bottom.",
+          "The systems audit CSV keeps ISO dates, and the older document footnotes use their own marks so the direct-read marks keep one meaning.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.637",
     date: "2026-11-14",
@@ -41309,12 +41326,13 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     // Technical Solution and Architecture Proposal: the architecture roadmap and technology refresh
     solutionProposals = mv(solutionProposals, /$^/, [_dfMoved(Q(/ARCHITECTURE ROADMAP & TECH REFRESH/), '')]);
   } catch (e) { console.warn('[moved sections]', e); }
-  // the same line "no specific change is published" on many findings: defined once per document
-  { const _np = 'No specific change is published for this finding; review it with NetApp support', _nm = 'No change published (‡)', _nn = "‡ NetApp publishes no specific change for this finding; review it with NetApp support.";
+  // the same line "no specific change is published" on many findings: defined once per document. The marks are the superscript digits one and two: the dagger and double dagger
+  // belong to the direct-read marks (_dfMarkDoc, _dfMarkText, _dkMarkDirect), which a document's own footnotes must not reuse.
+  { const _np = 'No specific change is published for this finding; review it with NetApp support', _nm = 'No change published (¹)', _nn = "¹ NetApp publishes no specific change for this finding; review it with NetApp support.";
     riskRemediationBrief = _dfFactorPhrase(riskRemediationBrief, _np, _nm, _nn); handoverBrief = _dfFactorPhrase(handoverBrief, _np, _nm, _nn); solutionProposals = _dfFactorPhrase(solutionProposals, _np, _nm, _nn);
     mspReport = _dfFactorPhrase(mspReport, _np, _nm, _nn); customerSuccessPlan = _dfFactorPhrase(customerSuccessPlan, _np, _nm, _nn); securityBrief = _dfFactorPhrase(securityBrief, _np, _nm, _nn);
     implementationPlans = _dfFactorPhrase(implementationPlans, _np, _nm, _nn); changeTickets = _dfFactorPhrase(changeTickets, _np, _nm, _nn);
-    securityBrief = _dfFactorPhrase(securityBrief, '(target release for the line the system runs -- confirm it contains this fix in the advisory)', '(\u2020)', "\u2020 The release is Active IQ's recommended target for the release line the system runs; confirm in the advisory that it contains the fix."); }
+    securityBrief = _dfFactorPhrase(securityBrief, '(target release for the line the system runs -- confirm it contains this fix in the advisory)', '(²)', "² The release is Active IQ's recommended target for the release line the system runs; confirm in the advisory that it contains the fix."); }
   [problemStatements, solutionProposals, salesProposals, riskRemediationBrief] = [problemStatements, solutionProposals, salesProposals, riskRemediationBrief].map(_dfChapterize);
   customerSuccessPlan = _dfRenumberPartB(customerSuccessPlan);
   [qbrPack, mspReport, handoverBrief, securityBrief, solutionProposals, riskRemediationBrief, problemStatements, sustainabilityReport] =
@@ -48752,10 +48770,13 @@ function _docxTable(rows, opts) {
     const sent = !isH && !isK ? _dxSentiment(t, hdr ? (rows[0] || [])[ci] : '') : null;
     const fill = isH ? _DX.NAVY : isK ? _DX.KV : sent ? sent.fill : (di % 2 === 1 ? _DX.BAND : '');
     const base = (isH ? `<w:color w:val="FFFFFF"/>` : '') + (sent ? `<w:b/><w:color w:val="${sent.color}"/>` : '');
-    return `<w:tc><w:tcPr><w:tcW w:w="${widths[ci]}" w:type="dxa"/>${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}${isH ? '<w:vAlign w:val="center"/>' : ''}</w:tcPr><w:p><w:pPr><w:pStyle w:val="TableText"/></w:pPr>${_docxRuns(String(t == null ? '' : t), base + (isH || isK ? '<w:b/>' : ''))}</w:p></w:tc>`;
+    return `<w:tc><w:tcPr><w:tcW w:w="${widths[ci]}" w:type="dxa"/>${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}${isH ? '<w:vAlign w:val="center"/>' : ''}</w:tcPr><w:p><w:pPr><w:pStyle w:val="TableText"/>${isH ? '<w:keepNext/>' : ''}</w:pPr>${_docxRuns(String(t == null ? '' : t), base + (isH || isK ? '<w:b/>' : ''))}</w:p></w:tc>`;
   };
+  // A row stays whole on one page unless it is taller than about half a page (a long list of systems in one cell): such a row may split, otherwise Word
+  // cuts what does not fit off the bottom of the page. The header row always stays with the row after it.
+  const tall = r => Array.from({ length: cols }, (_, ci) => Math.ceil(String(r[ci] == null ? '' : r[ci]).length / Math.max(8, (widths[ci] - 220) / 100))).reduce((a, b) => Math.max(a, b), 0) > 22;
   return `<w:tbl><w:tblPr><w:tblW w:w="${_DX.W}" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="8" w:space="0" w:color="${_DX.NAVY}"/><w:bottom w:val="single" w:sz="8" w:space="0" w:color="${_DX.NAVY}"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="${_DX.RULE}"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="20" w:type="dxa"/><w:left w:w="110" w:type="dxa"/><w:bottom w:w="20" w:type="dxa"/><w:right w:w="110" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>` +
-    rows.map((r, ri) => `<w:tr><w:trPr><w:cantSplit/>${hdr && ri === 0 ? '<w:tblHeader/>' : ''}</w:trPr>${Array.from({ length: cols }, (_, ci) => cell(r[ci], ri, ci)).join('')}</w:tr>`).join('') + `</w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/></w:pPr></w:p>`;
+    rows.map((r, ri) => `<w:tr><w:trPr>${tall(r) ? '' : '<w:cantSplit/>'}${hdr && ri === 0 ? '<w:tblHeader/>' : ''}</w:trPr>${Array.from({ length: cols }, (_, ci) => cell(r[ci], ri, ci)).join('')}</w:tr>`).join('') + `</w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/></w:pPr></w:p>`;
 }
 // Contents list arranged by subject. Section headings differ between documents (and sit at different heading levels), so the contents page groups
 // them under a fixed set of topics, in a fixed order, instead of repeating the document order. First matching topic wins.
@@ -49830,7 +49851,7 @@ function _dfLabelsOnce(t) {
   const seen = new Set();
   return t.split('\n').map(l => { const s = l.trim(); for (let i = 0; i < _DF_LABEL_ONCE.length; i++) { const m = _DF_LABEL_ONCE[i].exec(s); if (m) { if (seen.has(i)) return l.replace(/ \([^)]*\)/, ''); seen.add(i); } } return l; }).join('\n');
 }
-function _dfPolish(text) {
+function _dfPolish(text, isData) {
   let t = _dfLabelsOnce(String(text));
   t = t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1 ($2)');   // a Markdown link that reached a Word table cell is written out
   _DF_US_WORDS.forEach(([re, to]) => { t = t.replace(re, to); });
@@ -49848,7 +49869,7 @@ function _dfPolish(text) {
   t = t.replace(/\bRpo\b/g, 'RPO');
   t = t.replace(/^(\s*(?:\|\s*)?Service: )(.*)$/gm, (m, a, b) => a + b.replace(/,(?=[A-Za-z0-9])/g, ', '));   // contract service names arrive as "Advisor,HW Support"
   t = t.replace(/(^|, )([^,;|\n]{3,60}? \([^)\n]{1,30}\)), \2(?=,|\.|;|$)/gm, '$1$2');   // "X (45d runway), X (45d runway)" -> one
-  t = t.split('\n').map(l => (/\S {2,}\S/.test(l) || /^\s{4}/.test(l)) ? l : l.replace(/(?<![\w\/=#-])(20\d\d)-(\d\d)-(\d\d)(?![\w-])/g, (m, y, mo, d) => {   // ISO dates in prose and table cells: day, month, year
+  t = t.split('\n').map(l => (isData || /\S {2,}\S/.test(l) || /^\s{4}/.test(l)) ? l : l.replace(/(?<![\w\/=#-])(20\d\d)-(\d\d)-(\d\d)(?![\w-])/g, (m, y, mo, d) => {   // ISO dates in prose and table cells: day, month, year
     const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     if (+mo < 1 || +mo > 12 || +d < 1 || +d > 31) return m;
     return +d + ' ' + (l.trimStart()[0] === '|' ? names[+mo - 1].slice(0, 3) : names[+mo - 1]) + ' ' + y;
@@ -49871,11 +49892,11 @@ function _dfSerialNames(text) {
     return line.replace(/(^|[,;]\s+|\sand\s)([A-Za-z0-9]{8,16})(?=\s*(?:[,;)|]|$|\sand\s))/g, (m, pre, tok) => { if (!/\d/.test(tok) || !_dfSerialMap.has(tok)) return m; const nm = _dfSerialMap.get(tok); return line.includes(nm) ? '' : pre + nm; });
   }).join('\n');
 }
-function _dfUnbrand(text) {
+function _dfUnbrand(text, isData) {   // isData: a data file (a CSV): dates stay ISO, as the file's reader expects
   if (typeof text !== 'string') return text;
   let t = _dfDetool(_dfMarketingNames(_dfDedupeNotes(_dfTidyLists(_dfSerialNames(_dfCompliance(text)))))).replace(/\bARIA\b/g, 'AutoTAM');   // text saved before the rename still says ARIA
   if (/AutoTAM|AIQ Advisor|\b(?:this|the) tool\b/.test(t)) _DF_UNBRAND.forEach(([re, to]) => { t = t.replace(re, to); });
-  return _dfPolish(t);
+  return _dfPolish(t, isData);
 }
 // one basis line under the title of every document
 function _dfAddBasis(text) {
@@ -49894,7 +49915,7 @@ function _dfAddBasis(text) {
 }
 function triggerFileDownload(filename, text, opts) {
   const _scope = window.__dlScope || ''; window.__dlScope = '';
-  text = _dfUnbrand((opts && opts.single) ? text : _dfAddBasis(text));   // a single-file download (a CSV) is only the data: no sentence is added into it. One-shot: set by downloadDeliverable(), never leaks into a later download from another scope
+  text = _dfUnbrand((opts && opts.single) ? text : _dfAddBasis(text), !!(opts && opts.single));   // a single-file download (a CSV) is only the data: no sentence is added into it. One-shot: set by downloadDeliverable(), never leaks into a later download from another scope
   const m = String(filename).match(/^(.*)\.(txt|md)$/i);
   if (!m || (opts && opts.single)) return _dlBlob(filename, new Blob([text], { type: 'text/plain;charset=utf-8' }));
   text = _dfWithAbout(_dfWithReadingGuide(text), m[1]);

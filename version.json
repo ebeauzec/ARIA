@@ -1,8 +1,8 @@
 {
-  "version": "5.6.637",
+  "version": "5.6.638",
   "major": 5,
   "minor": 6,
-  "patch": 637,
+  "patch": 638,
   "date": "2026-11-14",
-  "notes": "Harvest keeps its token; one advisory rule for every system"
+  "notes": "Content checks and layout clean-up."
 }

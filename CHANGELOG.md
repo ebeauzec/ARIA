@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.638 (2026-11-14)
+
+### Fixed
+- Direct reads of E-Series arrays and StorageGRID grids now fill the capacity, system type, version and topology fields the pages read, and ONTAP clusters carry the top-level data reduction ratio.
+- Word tables keep the header row with the first row after it, and a row taller than half a page may split across pages instead of running off the bottom.
+- The systems audit CSV keeps ISO dates, and the older document footnotes use their own marks so the direct-read marks keep one meaning.
+
 ## 5.6.637 (2026-11-14)
 
 ### Fixed

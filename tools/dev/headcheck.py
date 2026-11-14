@@ -1,6 +1,8 @@
 """Reconcile the headline counts of the Executive Summary / Management Summary Word documents with the raw stored harvest (read-only):
     python tools/dev/headcheck.py <customer> <dir with generated .docx>
-Every number is recomputed here from the raw Active IQ records (aiq_cache.db) and looked for in the document text; prints OK / MISMATCH per line, exit 1 on any mismatch."""
+Every number is recomputed here from the raw Active IQ records (aiq_cache.db) and looked for in the document text; prints OK / MISMATCH per line, exit 1 on any mismatch.
+The advisory and KEV lines are floors, not equalities: the documents carry every CVE Active IQ lists and also the ones NetApp's published version ranges add for the installed
+release (one engine rule for every system, owner 2026-11-14), so a document may carry more than the raw Active IQ list, never fewer."""
 import json, re, sqlite3, sys, os, glob, collections
 import docx
 cust, d = sys.argv[1], sys.argv[2]
@@ -66,6 +68,17 @@ def chk(label, pat, want, keys=('Executive_Summary', 'Management_Summary')):
         ok = tuple(str(x) for x in got) == tuple(str(x) for x in want)
         bad += 0 if ok else 1
         print('%-8s %-28s doc=%s raw=%s [%s]' % ('OK' if ok else 'MISMATCH', label, got, want, k[:20]))
+def chk_atleast(label, pat, floor, keys=('Executive_Summary', 'Management_Summary'), pick=0, parts=None):
+    """The document's figure (group `pick`) is at least the raw Active IQ figure; with `parts`, the first `parts` groups also add up to the group after them."""
+    global bad
+    for k, t in text.items():
+        if not any(k.startswith(x) for x in keys): continue
+        m = re.search(pat, t)
+        if not m: print('  (not found) %s in %s' % (label, k[:24])); continue
+        got = [int(x) for x in m.groups()]
+        ok = got[pick] >= floor[0] and (parts is None or sum(got[:parts]) == got[parts])
+        bad += 0 if ok else 1
+        print('%-8s %-28s doc=%s at least the Active IQ list=%s [%s]' % ('OK' if ok else 'MISMATCH', label, tuple(got), floor[0], k[:20]))
 chk('scope', r'for (\d+) systems \((\d+) clusters, (\d+) grid[s]?, (\d+) arrays, (\d+) StorageGRID nodes\), (\d+) nodes', (exp['systems'], exp['clusters'], 1, exp['arrays'], 13, exp['nodes']))
 chk('crit/high', r'(\d+) critical and (\d+) high-severity findings are open across (\d+) systems', (exp['critical'], exp['high'], exp['crit_high_units']))
 chk('asup reporting', r'AutoSupport: (\d+) of (\d+) systems reporting normally', (exp['asup_on_nodes'], exp['nodes']), ('MSP_Service',))
@@ -73,8 +86,8 @@ chk('capacity', r'([\d.]+) TB of ([\d.]+) PB is used', (exp['used_tb'], exp['ava
 chk('open cases S2', r'S2 - High: (\d+)', (exp['open_cases'].get('2', 0),))
 chk('health', r'health score averages (\d+) \(lowest (\d+)', (exp['health_avg'], exp['health_min']))
 kev = {x['cveID'] for x in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'cisa_kev.json'), encoding='utf-8')).get('vulnerabilities', [])}
-chk('KEV', r'(\d+) CVEs? on CISA', (len(set(cv) & kev),))
-chk('advisories', r'(\d+) critical, (\d+) high, (\d+) other \((\d+) in all\)', exp['adv'])
+chk_atleast('KEV', r'(\d+) CVEs? on CISA', (len(set(cv) & kev),))
+chk_atleast('advisories', r'(\d+) critical, (\d+) high, (\d+) other \((\d+) in all\)', (exp['adv'][3],), pick=3, parts=3)
 chk('contract Advisor', r'Advisor,HW Support: (\d+) systems', (exp['contracts']['Advisor,HW Support'],), ('MSP_Service',))
 chk('contract 4hr', r'4hr Parts Replacement: (\d+) systems', (exp['contracts']['4hr Parts Replacement'],), ('MSP_Service',))
 chk('contract Standard', r'Standard: (\d+) systems', (exp['contracts']['STANDARD'],), ('MSP_Service',))

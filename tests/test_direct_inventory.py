@@ -102,6 +102,31 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(self.i["node_hw"]["n1"]["storage_configuration"], "multi_path_ha")
         self.assertEqual((self.i["node_hw"]["n1"]["failed_fans"], self.i["node_hw"]["n1"]["failed_power_supplies"]), (1, 0))
 
+    def test_efficiency_is_read_per_aggregate_and_prefers_the_exact_read(self):
+        raw = dict(RAW, aggr_eff=[{"name": "a1", "node": {"name": "n1"}, "space": {"efficiency": {"ratio": 3.1, "logical_used": 3100, "savings": 2100},
+                                                                                    "efficiency_without_snapshots": {"ratio": 2.5, "logical_used": 2500},
+                                                                                    "block_storage": {"physical_used": 1000, "volume_deduplication_space_saved": 5, "data_compaction_space_saved": 7}}},
+                                  {"name": "a2", "node": {"name": "n2"}}])
+        rows = inv.inventory(raw, {"name": "cl1"}, [])["efficiency"]
+        self.assertEqual(rows, [{"name": "a1", "node": "n1", "ratio": 3.1, "logical_used": 3100, "savings": 2100, "ratio_nosnap": 2.5, "logical_nosnap": 2500,
+                                 "physical_used": 1000, "dedup_saved": 5, "compaction_saved": 7}])          # a2 says nothing: no row
+        self.assertEqual(inv.inventory(raw, {"name": "cl1"}, [])["aggregate_detail"]["ratios"], {"a1": 2.5})
+        old = inv.inventory(RAW, {"name": "cl1"}, [])["efficiency"]                                         # without the exact read, the aggregate read is used
+        self.assertEqual([(r["name"], r["ratio_nosnap"]) for r in old], [("a1", 2.5), ("a2", 3.5)])
+
+    def test_aggregates_with_a_volume_that_has_efficiency_off(self):
+        vols = [{"name": "v1", "efficiency": {"state": "disabled"}, "aggregates": [{"name": "a1"}]}, {"name": "vol0", "efficiency": {"state": "disabled"}, "aggregates": [{"name": "a2"}]},
+                {"name": "MDV_crypt", "efficiency": {"state": "disabled"}, "aggregates": [{"name": "a2"}]}, {"name": "v2", "efficiency": {"state": "enabled"}, "aggregates": [{"name": "a2"}]}]
+        self.assertEqual(inv.efficiency_off({"volumes": vols}), ["a1"])                                   # the root and metadata volumes are not data volumes
+        self.assertIsNone(inv.efficiency_off({"volumes": [{"name": "v1"}]}))                              # an older release does not say: nothing is claimed
+        self.assertIsNone(inv.efficiency_off({}))
+
+    def test_the_drive_inventory_is_one_row_per_model_and_firmware(self):
+        rows = inv.drives({"disks": [{"model": "X371", "type": "ssd", "firmware_version": "NA06", "usable_size": 959000000000}, {"model": "X371", "type": "ssd", "firmware_version": "NA06"},
+                                     {"model": "X371", "type": "ssd", "firmware_version": "NA05"}, {"model": "Y1", "type": "sas", "firmware_version": "A1", "usable_size": 1200000000000, "rpm": 10000}, {"name": "no model"}]})
+        self.assertEqual([(r["model"], r["firmware"], r["count"], r["usable_bytes"], r["rpm"]) for r in rows],
+                         [("X371", "NA05", 1, None, None), ("X371", "NA06", 2, 959000000000, None), ("Y1", "A1", 1, 1200000000000, 10000)])
+
     def test_without_the_object_store_answer_fabricpool_is_not_claimed(self):
         d = inv.inventory({k: v for k, v in RAW.items() if k != "aggr_cloud"}, {"name": "cl1"}, [{"name": "a1"}])["aggregate_detail"]
         self.assertFalse(d["fabricpool_known"])
@@ -147,7 +172,7 @@ class CollectorTests(unittest.TestCase):
 
 
 SCRIPT = r"""
-global.window = global; global.state = { systems: [], selectedSystem: null };
+global.window = global; global.state = { systems: [], selectedSystem: null, firmwareBaselines: JSON.parse(process.argv[4] || '{}') };
 global.enrichSystemTelemetry = s => Object.assign({}, s);
 const DD = require(process.argv[1]); window.DirectDocs = DD;
 const entries = JSON.parse(process.argv[2]);
@@ -155,25 +180,27 @@ window.DirectFleet = { loaded: true, dark: true, forCustomers: () => DD.dedupe(e
 require(process.argv[3]);
 window.DirectAdapter.merge();
 console.log(JSON.stringify(state.systems.map(s => ({ n: s.systemName, st: s.systemType, pt: s.productType, om: s.operatingMode, afo: s.isAllFlashOptimized, sc: s.storageConfiguration, np: s.networkPorts, vs: s.vservers,
-  lic: s.licenses, ad: s.aggregateDetail, fp: s.isFabricPool }))));
+  lic: s.licenses, ad: s.aggregateDetail, fp: s.isFabricPool, svf: s.softwareVersionFull, cu: s.clusterCapacityUtilPct, px: s.platformExtras, dr: s.dataReductionRatioSys,
+  ln: s.logicalUsedNoSnapsTB, pn: s.physicalUsedNoSnapsTB, ds: s.dedupSavedKiB, cs: s.compactionSavedKiB, ws: s.withSnapshotRatio }))));
 """
 
 
 def facts(model="AFF-A400", **extra):
     f = {"identity": {"product": "ONTAP", "name": "cl1", "os_version": "NetApp Release 9.15.1P7", "models": [model], "serials": ["S1", "S2"]},
          "nodes": [{"name": "n1", "serial": "S1", "model": model, "version": "9.15.1P7"}, {"name": "n2", "serial": "S2", "model": model, "version": "9.15.1P7"}],
-         "capacity": {"aggregates": [{"name": "a1", "node": "n1", "size_tb": 10, "used_tb": 4}, {"name": "a2", "node": "n2", "size_tb": 10, "used_tb": 4}]},
+         "capacity": {"used_pct": 40.0, "aggregates": [{"name": "a1", "node": "n1", "size_tb": 10, "used_tb": 4, "efficiency_ratio": 3.0}, {"name": "a2", "node": "n2", "size_tb": 10, "used_tb": 4, "efficiency_ratio": 5.0}]},
          "inventory": inv.inventory(RAW, {"name": "cl1"}, [{"name": "a1"}, {"name": "a2"}])}
     f.update(extra)
     return {"source": {"id": 1, "label": "x", "customer": "Acme", "site": "Hq"}, "collected_at": "2026-10-20T10:00:00Z", "facts": f, "history": []}
 
 
 class AdapterTests(unittest.TestCase):
-    def run_js(self, entries):
+    def run_js(self, entries, baselines=None):
         node = shutil.which("node")
         if not node:
             self.skipTest("node not installed")
-        r = subprocess.run([node, "-e", SCRIPT, os.path.join(ROOT, "direct_docs.js"), json.dumps(entries), os.path.join(ROOT, "direct_adapter.js")], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        r = subprocess.run([node, "-e", SCRIPT, os.path.join(ROOT, "direct_docs.js"), json.dumps(entries), os.path.join(ROOT, "direct_adapter.js"), json.dumps(baselines or {})],
+                           capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
 
@@ -235,6 +262,43 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(n2["ad"], {"aggregateCount": 1, "aggregatesWithoutFabricPool": 1, "avgEfficiencyRatioWithoutSnapshot": 3.5})
         self.assertEqual((n1["fp"], n2["fp"]), (True, False))
 
+    def test_the_efficiency_figures_follow_the_documented_definition_of_the_ratio(self):
+        tib = 1024 ** 4
+        f = facts()
+        f["facts"]["inventory"]["efficiency"] = [{"name": "a1", "node": "n1", "logical_nosnap": 4 * tib, "ratio_nosnap": 2.0, "dedup_saved": 1024 * 100, "compaction_saved": 1024 * 50},
+                                                 {"name": "a2", "node": "n2", "logical_nosnap": 6 * tib, "ratio_nosnap": 3.0, "dedup_saved": 1024 * 20},
+                                                 {"name": "a3", "node": "n2", "ratio": 9.0}]          # no logical figure: adds nothing to the ratio
+        for n in self.run_js([f]):                                                                        # a cluster's figures are repeated on each of its nodes
+            self.assertEqual((n["ln"], n["pn"], n["dr"]), (10.0, 4.0, 2.5))                              # 4 / 2 + 6 / 3 = 4 TiB physical for 10 TiB logical
+            self.assertEqual((n["ds"], n["cs"]), (120, 50))
+            self.assertEqual(n["ws"], 4.0)                                                                # used-weighted ratio with snapshot savings: (3 x 4 + 5 x 4) / 8
+        g = facts()
+        g["facts"]["inventory"]["efficiency"] = []
+        self.assertIsNone(self.run_js([g])[0].get("dr"))                                                 # nothing reported: nothing claimed
+
+    def test_identity_capacity_and_efficiency_off_counts(self):
+        f = facts()
+        f["facts"]["inventory"]["efficiency_off"] = ["a1"]
+        n1, n2 = self.run_js([f])
+        self.assertEqual((n1["svf"], n1["cu"]), ("9.15.1P7", 40.0))
+        self.assertEqual((n1["ad"]["aggregatesWithSisDisabledVolumes"], n2["ad"]["aggregatesWithSisDisabledVolumes"]), (1, 0))
+        self.assertNotIn("aggregatesWithSisDisabledVolumes", self.run_js([facts()])[0]["ad"])           # the cluster did not say
+
+    def test_drives_and_upgrade_history_reach_the_platform_extras(self):
+        f = facts(extra={"upgrade_history": [{"from": "NetApp Release 9.13.1P6", "to": "9.15.1P7", "state": "successful", "start": "2026-03-01", "end": "2026-03-02"},
+                                             {"from": "9.15.1P7", "to": "9.16.1", "state": "failed", "start": "2026-05-01", "end": "2026-05-01"}]})
+        f["facts"]["inventory"]["drives"] = [{"model": "X371", "type": "ssd", "firmware": "NA05", "count": 2, "usable_bytes": 959000000000, "rpm": None},
+                                             {"model": "X371", "type": "ssd", "firmware": "NA06", "count": 22, "usable_bytes": 959000000000, "rpm": None},
+                                             {"model": "Y1", "type": "sas", "firmware": "A1", "count": 4, "usable_bytes": 1200000000000, "rpm": 10000}]
+        px = self.run_js([f], {"diskFirmware": {"byModel": {"X371": "NA06"}}})[0]["px"]
+        self.assertEqual(px["upgradeHistory"], [{"from": "9.13.1P6", "to": "9.15.1P7", "date": "2026-03-02"}])     # a failed upgrade is not history
+        d = {(x["model"], x["fwCur"]): x for x in px["drives"]}
+        self.assertEqual((d[("X371", "NA05")]["fwRec"], d[("X371", "NA05")]["type"], d[("X371", "NA05")]["capGB"], d[("X371", "NA05")]["count"]), ("NA06", "Solid State Drive", 959, 2))
+        self.assertNotIn("fwRec", d[("Y1", "A1")])                                                          # no published baseline for the model: never called behind
+        self.assertEqual((d[("Y1", "A1")]["type"], d[("Y1", "A1")]["rpm"]), ("Hard Disk Drive", 10000))
+        self.assertNotIn("hwLimits", px)                                                                    # the platform maximum is not something the cluster states
+        self.assertIsNone(self.run_js([facts()])[0].get("px"))                                              # no drives and no history read: no object
+
     def test_a_cluster_without_an_inventory_gets_no_invented_values(self):
         f = facts()
         f["facts"].pop("inventory")
@@ -243,6 +307,66 @@ class AdapterTests(unittest.TestCase):
             self.assertIsNone(n.get(k), k)
         self.assertEqual(n["ad"], {"aggregateCount": 1})                       # the aggregate list gives the count; whether it is tiered, and its ratio, are not claimed
         self.assertEqual(n["st"], "AFF")                                       # the model name alone still says it
+
+
+RAW_SCRIPT = SCRIPT.replace("console.log(JSON.stringify(state.systems.map(", "console.log(JSON.stringify(state.systems.map(s => s)));\nif (false) console.log(JSON.stringify(state.systems.map(")
+
+
+def eseries_facts():
+    return {"source": {"id": 2, "label": "x", "customer": "Acme", "site": "Hq"}, "collected_at": "2026-10-20T10:00:00Z", "history": [], "facts": {
+        "identity": {"product": "E-Series", "name": "arr1", "model": "EF600", "serial": "S9", "os_version": "08.90.00.00", "status": "optimal"},
+        "capacity": {"pools": [{"name": "P0", "total_tb": 90.0, "used_tb": 54.0}, {"name": "P1", "total_tb": 90.0, "used_tb": 82.0}], "used_pct": 75.5, "total_tb": 180.0, "used_tb": 136.0},
+        "extra": {"controllers": [{"label": "A", "nvsram": "N2824-890834-D01", "status": "optimal"}, {"label": "B", "nvsram": None, "status": "optimal"}],
+                  "drive_firmware": [{"count": 18, "firmware": "NA01", "product": "X371"}]}}}
+
+
+def grid_facts():
+    return {"source": {"id": 3, "label": "x", "customer": "Acme", "site": "Hq"}, "collected_at": "2026-10-20T10:00:00Z", "history": [], "facts": {
+        "identity": {"product": "StorageGRID", "name": "grid1", "os_version": "11.8.0.1", "nodes": 3, "grid_name": "Grid One"},
+        "capacity": {"total_tb": 300.0, "used_tb": 200.0, "used_pct": 66.7},
+        "nodes": [{"name": "g-adm", "type": "admin", "state": "connected"}, {"name": "g-s1", "type": "storage", "state": "connected"}, {"name": "g-s2", "type": "storage", "state": "connected"}]}}
+
+
+class OtherFamilyTests(unittest.TestCase):
+    """E-Series and StorageGRID records carry the fields Active IQ's record carries, from what the array or grid itself reports and no more."""
+
+    def records(self, entries):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        r = subprocess.run([node, "-e", RAW_SCRIPT, os.path.join(ROOT, "direct_docs.js"), json.dumps(entries), os.path.join(ROOT, "direct_adapter.js"), "{}"],
+                           capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout.strip().splitlines()[0])
+
+    def test_an_eseries_array_is_filed_as_active_iq_files_it(self):
+        s = self.records([eseries_facts()])[0]
+        self.assertEqual((s["productType"], s["systemType"], s["systemState"], s["softwareVersionFull"]), ("FILER", "EFILER", "OPTIMAL", "08.90.00.00"))
+        self.assertEqual((s["haConfigured"], s["clusterCapacityUtilPct"]), (True, 75.5))
+        c = s["eseriesCapacity"]
+        self.assertEqual((c["totalTB"], c["allocatedTB"], c["freeTB"], c["usableTB"]), (180.0, 136.0, 44.0, 180.0))
+        self.assertIsNone(c["unconfiguredTB"])                                   # drives outside a pool are not read: no figure is given
+        self.assertEqual(s["platformExtras"]["nvsram"], {"cur": "N2824-890834-D01"})
+        self.assertEqual(s["platformExtras"]["drives"], [{"model": "X371", "count": 18, "fwCur": "NA01"}])
+        self.assertNotIn("eseriesHardware", s)                                   # cache size and battery state are not read: nothing is shown as if they were
+
+    def test_a_storagegrid_grid_is_filed_as_active_iq_files_it(self):
+        s = self.records([grid_facts()])[0]
+        self.assertEqual((s["productType"], s["systemType"], s["softwareVersionFull"]), ("SWApp", "UNKNOWN", "11.8.0.1"))
+        g = s["storagegridCapacity"]
+        self.assertEqual((g["totalTB"], g["usedDataTB"], g["remainingTB"], g["usedPct"], g["installedNodeCount"]), (300.0, 200.0, 100.0, 66.7, 3))
+        self.assertEqual(s["storagegridTopology"], {"gridName": "Grid One", "installedNodeCount": 3, "primaryAdminNodeName": "g-adm"})
+        self.assertNotIn("tenants", s["storagegridTopology"])                    # only a count is read, not the tenants: no list is made up
+
+    def test_an_array_without_pools_gets_no_capacity_object(self):
+        f = eseries_facts()
+        f["facts"]["capacity"] = {}
+        s = self.records([f])[0]
+        self.assertNotIn("eseriesCapacity", s)
+
+    def test_an_ontap_cluster_carries_the_top_level_data_reduction_ratio(self):
+        s = self.records([facts()])[0]
+        self.assertEqual(s.get("dataReductionRatio"), s.get("dataReductionRatioSys"))
 
 
 if __name__ == "__main__":

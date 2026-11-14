@@ -215,7 +215,8 @@ def _ontap_data_base(seed):
                      "nas": {"path": f"/vol_{i:03d}"}, "encryption": {"enabled": i % 2 == 0}, "anti_ransomware": {"state": "enabled" if i % 3 == 0 else "disabled"}, "snapshot_policy": {"name": "none" if i == 4 else "default"},
                      "tiering": {"policy": "auto" if i % 5 == 0 else "none"},
                      "files": {"used": int(0.86 * 2000000) if i == 9 else 5000, "maximum": 2000000}, "snaplock": {"type": "enterprise" if i == 14 else "non_snaplock"},
-                     "efficiency": {"compression": "none" if i in (3, 8) else "background", "dedupe": "none" if i in (3, 8) else "background"},
+                     "efficiency": {"compression": "none" if i in (3, 8) else "background", "dedupe": "none" if i in (3, 8) else "background", "state": "disabled" if i in (3, 8) else "enabled"},
+                     "aggregates": [{"name": f"aggr{i % 3}"}],
                      "qos": {"policy": {"name": "gold"}} if i % 4 == 0 else {}})
         vols[-1]["space"]["snapshot"] = {"used": int(size * 0.2) if i == 6 else int(size * 0.01), "reserve_percent": 5}
     vols.append({"name": "vol0", "uuid": "root", "state": "online", "type": "rw", "style": "flexvol", "svm": {"name": nodes[0]["name"]}, "space": {"size": 100 * 10 ** 9, "used": 8 * 10 ** 9}})
@@ -235,7 +236,7 @@ def _ontap_data_base(seed):
         "/api/cluster/metrocluster": {}, "/api/cluster/metrocluster/diagnostics": {}, "/api/cluster/metrocluster/dr-groups": [], "/api/cluster/mediators": [],
         "/api/storage/bridges": [], "/api/storage/aggregates": aggs, "/api/storage/volumes": vols,
         "/api/storage/disks": [{"name": f"{nd}.0.{i}", "state": "present" if i != 3 else "broken", "container_type": "aggregate" if i < 10 else ("spare" if nd == 0 else "aggregate"), "model": "X371", "firmware_version": "NA05" if (i % 7 == 0 and nd == 0) else "NA06",
-                                  "type": "ssd", "node": {"name": nodes[nd]["name"]}} for nd in range(n) for i in range(12)],
+                                  "type": "ssd", "usable_size": 959000000000, "node": {"name": nodes[nd]["name"]}} for nd in range(n) for i in range(12)],
         "/api/svm/svms": svms, "/api/protocols/cifs/services": cifs, "/api/protocols/nfs/services": nfs,
         "/api/protocols/audit": [{"svm": {"name": "svm0"}, "enabled": False}, {"svm": {"name": "svm1"}, "enabled": True}],
         "/api/protocols/san/igroups": [{"name": "esx", "svm": {"name": "svm2"}, "os_type": "vmware", "protocol": "mixed", "initiators": [{"name": "iqn.1998-01.com.vmware:esx1"}]}],

@@ -96,11 +96,62 @@ def aggregate_detail(raw, aggregates):
     known = isinstance(cl, list) and bool(cl)
     tiered = [a.get("name") for a in (cl or []) if isinstance(a, dict) and g(a, "cloud_storage.stores")]
     ratios = {}
-    for a in raw.get("aggregates") or []:
+    for a in (raw.get("aggr_eff") if isinstance(raw.get("aggr_eff"), list) and raw.get("aggr_eff") else raw.get("aggregates")) or []:
         r = num(g(a, "space.efficiency_without_snapshots.ratio"))
         if isinstance(a, dict) and a.get("name") and r > 0:
             ratios[a["name"]] = round(r, 2)
     return {"aggregates": len(aggregates), "fabricpool_known": known, "tiered": tiered, "ratios": ratios}
+
+
+def efficiency(raw):
+    """Per aggregate, what the cluster says about storage efficiency (bytes): the ratio with and without snapshot savings, the logical space used, and the space that
+    deduplication and compaction saved. The separate read of exactly these properties is used when it answered, else the aggregate read that asked for all of `space`."""
+    src = raw.get("aggr_eff")
+    if not isinstance(src, list) or not src:
+        src = raw.get("aggregates") or []
+    rows = []
+    for a in src:
+        if not isinstance(a, dict) or not a.get("name"):
+            continue
+        row = {"name": a.get("name"), "node": g(a, "node.name"),
+               "ratio": g(a, "space.efficiency.ratio"), "logical_used": g(a, "space.efficiency.logical_used"), "savings": g(a, "space.efficiency.savings"),
+               "ratio_nosnap": g(a, "space.efficiency_without_snapshots.ratio"), "logical_nosnap": g(a, "space.efficiency_without_snapshots.logical_used"),
+               "physical_used": g(a, "space.block_storage.physical_used"), "dedup_saved": g(a, "space.block_storage.volume_deduplication_space_saved"),
+               "compaction_saved": g(a, "space.block_storage.data_compaction_space_saved")}
+        if any(v is not None for k, v in row.items() if k not in ("name", "node")):
+            rows.append(row)
+    return rows
+
+
+def efficiency_off(raw):
+    """The aggregates that hold at least one data volume whose storage efficiency is disabled (the volume's own efficiency state, ONTAP 9.9 and later); None when the
+    cluster did not state it for any volume. The root volume and the metadata volumes are not data volumes."""
+    stated = [v for v in raw.get("volumes") or [] if isinstance(v, dict) and g(v, "efficiency.state") and v.get("name") != "vol0" and not str(v.get("name") or "").startswith("MDV_")]
+    if not stated:
+        return None
+    off = set()
+    for v in stated:
+        if str(g(v, "efficiency.state")).lower() == "disabled":
+            for a in g(v, "aggregates") or []:
+                if isinstance(a, dict) and a.get("name"):
+                    off.add(a["name"])
+    return sorted(off)
+
+
+def drives(raw):
+    """The drive inventory the cluster reports, one row per model, type and firmware revision: how many drives, the usable size of one (bytes) and its rotational speed."""
+    by = {}
+    for d in raw.get("disks") or []:
+        if not isinstance(d, dict) or not d.get("model"):
+            continue
+        key = (str(d.get("model")), str(d.get("type") or ""), str(d.get("firmware_version") or ""))
+        row = by.setdefault(key, {"model": key[0], "type": key[1], "firmware": key[2], "count": 0, "usable_bytes": None, "rpm": None})
+        row["count"] += 1
+        if row["usable_bytes"] is None and d.get("usable_size"):
+            row["usable_bytes"] = d.get("usable_size")
+        if row["rpm"] is None and d.get("rpm"):
+            row["rpm"] = d.get("rpm")
+    return sorted(by.values(), key=lambda r: (r["model"], r["firmware"]))
 
 
 def node_hardware(raw):
@@ -122,7 +173,8 @@ def inventory(raw, ident, aggregates):
     nodes = [n.get("name") for n in (raw.get("nodes") or []) if isinstance(n, dict) and n.get("name")]
     for key, fn in (("ports", lambda: ports(raw)), ("lifs", lambda: lifs(raw)), ("licenses", lambda: licenses(raw)),
                     ("svms", lambda: svms(raw, ident.get("name"), nodes)), ("aggregate_detail", lambda: aggregate_detail(raw, aggregates)),
-                    ("node_hw", lambda: node_hardware(raw))):
+                    ("node_hw", lambda: node_hardware(raw)), ("efficiency", lambda: efficiency(raw)), ("efficiency_off", lambda: efficiency_off(raw)),
+                    ("drives", lambda: drives(raw))):
         try:
             out[key] = fn()
         except Exception:

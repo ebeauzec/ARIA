@@ -46,6 +46,17 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(self.scope("Gamma Inc", planner, self.SYS), [])
 
 
+class DataFileTests(unittest.TestCase):
+    """A data file (the CSV downloads) keeps ISO dates: the prose polish that writes "14 November 2026" in documents must not run on it."""
+
+    def test_a_single_file_download_is_not_given_prose_dates(self):
+        src = (ROOT / "app.js").read_text(encoding="utf-8")
+        self.assertIn("function _dfPolish(text, isData)", src)
+        self.assertIn("(isData || /\\S {2,}\\S/.test(l)", src)
+        self.assertIn("function _dfUnbrand(text, isData)", src)
+        self.assertIn("_dfAddBasis(text), !!(opts && opts.single))", src)
+
+
 @unittest.skipUnless(os.environ.get("ARIA_WORD_TESTS") == "1", "set ARIA_WORD_TESTS=1 to download and read back the exports in the browser")
 class BrowserTests(unittest.TestCase):
     def test_exports_and_print_window(self):
@@ -58,3 +69,12 @@ class BrowserTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PageBreakRuleTests(unittest.TestCase):
+    """Table rows that are taller than half a page may split; the header row stays with the row after it."""
+
+    def test_header_row_keeps_with_next_and_tall_rows_split(self):
+        src = (ROOT / "app.js").read_text(encoding="utf-8")
+        self.assertIn("${isH ? '<w:keepNext/>' : ''}", src)
+        self.assertIn("${tall(r) ? '' : '<w:cantSplit/>'}", src)
