@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.640 (2026-11-14)
+
+### Fixed
+- The fullest-node figure in the capacity headline leaves out E-Series arrays that are allocated in full to a StorageGRID grid, and compares unrounded values.
+
 ## 5.6.639 (2026-11-14)
 
 ### Fixed

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.639",
+  "version": "5.6.640",
   "major": 5,
   "minor": 6,
-  "patch": 639,
+  "patch": 640,
   "date": "2026-11-14",
-  "notes": "Layout and wording clean-up."
+  "notes": "Wording and content checks."
 }

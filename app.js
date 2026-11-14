@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.639";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.640";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.640",
+    date: "2026-11-14",
+    title: "Capacity headline fullest node",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The fullest-node figure in the capacity headline leaves out E-Series arrays that are allocated in full to a StorageGRID grid, and compares unrounded values.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.639",
     date: "2026-11-14",
@@ -38234,7 +38249,9 @@ function computeFleetCapacitySummary(targetSystems) {
       if (s.clusterCapacityUtilPct > 0 && s.clusterCapacityUtilPct <= 100) u.cl = s.clusterCapacityUtilPct;
       else if (up != null) u.usedRaw += raw * up / 100;
       units.set(k, u);
-      if (up != null && (!fullest || up > fullest.pct)) fullest = { pct: Math.round(up), name: _unitOf(s).name }; }
+      // an E-Series array that backs a StorageGRID grid is allocated to the grid in full by design: its own fullness says nothing, the grid's figure does
+      const _gridBacking = (_platformFamily(s) === 'storagegrid' && s.eseriesCapacity && !s.storagegridCapacity) || (_platformFamily(s) === 'eseries' && s.platformExtras && s.platformExtras.parentGrid);
+      if (up != null && !_gridBacking && (!fullest || up > fullest.raw)) fullest = { raw: up, pct: Math.round(up), name: _unitOf(s).name }; }
     if (s.efficiency) {
       totalPhysTB += s.efficiency.physicalUsedTB || 0;
       totalLogTB += s.efficiency.logicalUsedTB || 0;
