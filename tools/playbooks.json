@@ -8167,7 +8167,7 @@
    "impact": "NetApp's article says a hardware limitation of the QLogic chipset can cause read performance degradation on an iSCSI volume with DA enabled compared to one without it, more noticeable at queue depth 1; operations such as creating a datastore may time out or fail, and opening a folder on a VM on an ESXi datastore can take about a minute. The 25 Gb chipset is not affected.",
    "steps": [
     "1. Check that the array is one the article names: E28xx or EF280 using the baseboard iSCSI ports or the iSCSI ports on the 16G FC/10GbE 4-port host interface card, or E57xx using the baseboard iSCSI ports only, on controller firmware (SANtricity OS) 11.40.x or later.",
-    "2. Find which iSCSI volumes have Data Assurance enabled and which hosts use them: see the Data Assurance overview in the SANtricity documentation (linked).",
+    "2. Find which iSCSI volumes have Data Assurance enabled and which hosts use them: in SANtricity System Manager the pool and volume group candidates table shows 'Yes' next to 'DA' for a DA-capable group (see the Data Assurance section of the linked data integrity page).",
     "3. Read the resolution in the knowledge base article (linked) and in the SANtricity documentation for Data Assurance before changing a volume: do not change DA on a volume that holds data without a backup and the steps NetApp documents.",
     "4. If the performance problem cannot be accepted, open a case with NetApp Support and name the array, the controller model, the host interface used and the volumes."
    ],
@@ -8182,10 +8182,80 @@
    },
    "sources": [
     "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Systems/E-Series_Storage_Array/Performance_Degradation_with_Data_Assurance_enabled_Volumes_and_iSCSI",
-    "https://docs.netapp.com/us-en/e-series-santricity/sm-storage/data-assurance-feature-overview.html"
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-storage/data-integrity-and-data-security-for-volumes.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-13"
+  },
+  {
+   "id": "ontap.nvram12-module-unavailable-during-boot",
+   "status": "approved",
+   "family": "ontap",
+   "match": "NVRAM12 module may become unavailable during boot|NVRAM12 module no longer being detected|NVRAM12 module to become unavailable",
+   "cause": "{cluster} runs an ONTAP release and platform that Active IQ matches to a defect in which the NVRAM12 module is no longer detected at boot. The finding says: {detail}",
+   "impact": "The node can fail to boot after a reboot or an ONTAP upgrade: the console shows 'Device 20/0/0 (IO4) missing' and 'PCIe device missing error detected', the node stops at the LOADER prompt, and the finding says a 5-minute power down is needed to recover. The partner node serves the data meanwhile, so a pair is exposed to a single point of failure until the node is back.",
+   "steps": [
+    "1. Confirm the platform and release the finding names: version",
+    "2. Make sure you can reach each node's console before any reboot or upgrade, through the service processor or BMC: system service-processor show",
+    "3. Read the corrective action in the finding for the ONTAP release that fixes the defect, and plan the cluster's upgrade to it with the upgrade procedure for the cluster. Do the upgrade in a window with someone at the console, because a node that hits the defect stops at the LOADER prompt.",
+    "4. Before a planned reboot of a node, suppress automatic support cases for the window: system node autosupport invoke -node * -type all -message MAINT=2h",
+    "5. If a node stops after a reboot with 'Device 20/0/0 (IO4) missing' and 'PCIe device missing error detected' (NetApp's knowledge base article shows this output), the partner holds the data. Check it from the partner: storage failover show",
+    "6. Keep automatic giveback off until the node is back: storage failover modify -node local -auto-giveback false",
+    "7. Recover the node with the 5-minute power down the finding names; the way to do it for your platform is on the linked page and in NetApp's maintenance documentation for the AFF A70 and A90 (see the linked page). If the node does not come back, open a case with NetApp Support and give the console output.",
+    "8. When the node has booted, give back its storage: storage failover giveback -ofnode <node>",
+    "9. Check that both nodes are healthy: storage failover show"
+   ],
+   "options": [
+    "Upgrade ONTAP to the release the finding names, with console access ready (recommended).",
+    "Keep the current release and accept the risk of a node stopping at the LOADER prompt on its next reboot, with the 5-minute power down as the recovery."
+   ],
+   "ticket": {
+    "risk": "Medium: a node can stop at the LOADER prompt after a reboot and needs a power down; its partner serves the data",
+    "window": "Planned maintenance window with console access",
+    "rollback": "Not applicable to the check; for the upgrade follow the rollback section of the ONTAP upgrade procedure"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CHW-3542",
+    "https://docs.netapp.com/us-en/ontap-systems/a70-90/bootmedia-shutdown.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-giveback.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-14"
+  },
+  {
+   "id": "storagegrid.hdd-firmware-update-iom12b",
+   "status": "approved",
+   "family": "storagegrid",
+   "match": "HDDs require Firmware Update|run at 6Gb/s instead of the expected 12Gb/s|IOM12B",
+   "cause": "The drive models in {model} that NetApp names need newer drive firmware: with an IOM12B they can run at 6 Gb/s instead of 12 Gb/s or not be detected. The finding says: {detail}",
+   "impact": "The affected drives can run at half speed or go undetected, which can slow the appliance or make data unavailable. Drive firmware is cleared by updating it, so this is the update procedure from NetApp's StorageGRID documentation.",
+   "steps": [
+    "1. Read the corrective action in the finding for the drive model and the firmware release that applies. Do not update more than one StorageGRID appliance at a time: doing so can cause data unavailability, depending on your deployment model and ILM policy.",
+    "2. Check the appliance is ready: the storage appliance and all drives have Optimal status. Open SANtricity System Manager from the StorageGRID Appliance Installer (Advanced > SANtricity System Manager) or from the Grid Manager (Nodes > Storage Node > SANtricity System Manager).",
+    "3. Note the drive firmware now installed: in SANtricity System Manager select SUPPORT > Upgrade Center, then under Drive Firmware upgrade select Begin Upgrade; the page lists the current drive firmware and the drive identifiers.",
+    "4. Download the drive firmware: under Drive Firmware upgrade select NetApp Support, then Downloads and E-Series Disk Drive Firmware, find each drive identifier and download the .zip archive of the latest revision. Extract it. The files end in .dlp.",
+    "5. Install it: under Drive Firmware upgrade select Begin Upgrade, Browse, and choose the files (up to four, one at a time). Select Next; only compatible drives are listed with the proposed firmware.",
+    "6. Choose the method. Online upgrades the drives one at a time while the appliance does I/O and does not need maintenance mode, but can take several hours longer. Offline is required for SSDs, for drives of volumes without redundancy and for any degraded pool or volume group. The StorageGRID software also installs its packaged drive firmware by itself when the appliance reboots into maintenance mode or during a StorageGRID upgrade (see the linked page).",
+    "7. Select the drives (the best practice is to upgrade all drives of the same model to the same firmware revision), select Start and confirm. Do not stop the upgrade unless you must: stopping it can cause data loss or unavailable drives. Select Save Log to keep the list of what was upgraded.",
+    "8. Check that the drives now run at the expected speed and that the appliance is Optimal in SANtricity System Manager and in the Grid Manager. If a drive fails to take the firmware, open a case with NetApp Support."
+   ],
+   "options": [
+    "Online upgrade in a quiet period (HDDs of volumes with redundancy; recommended where possible).",
+    "Offline upgrade in a window (required for SSDs and degraded groups; faster)."
+   ],
+   "ticket": {
+    "risk": "Medium: drives update one appliance at a time; offline needs a maintenance window",
+    "window": "Planned window per appliance",
+    "rollback": "Not applicable; return to the earlier firmware only as NetApp Support advises"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid-appliances/sg6000/upgrading-drive-firmware-using-santricity-system-manager-online.html",
+    "https://docs.netapp.com/us-en/storagegrid-appliances/sg6000/upgrading-drive-firmware-using-santricity-system-manager-offline.html",
+    "https://docs.netapp.com/us-en/storagegrid-appliances/sg5700/upgrading-drive-firmware-using-auto-reboot.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-14"
   }
  ]
 }

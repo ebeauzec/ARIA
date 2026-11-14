@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.642 (2026-11-14)
+
+### Added
+- Two new procedures: the NVRAM12 module that may become unavailable during boot, and the HDD firmware update on StorageGRID appliances.
+- The E-Series Data Assurance procedure cites the current page of the SANtricity documentation.
+- One more knowledge base article reviewed.
+
 ## 5.6.641 (2026-11-14)
 
 ### Fixed

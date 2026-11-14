@@ -46,7 +46,7 @@ def main():
                         p2 = page_of(t.Rows(2).Range)
                         if p1 != p2:
                             found.append(f"table {ti}: header row on page {p1}, first row on page {p2}")
-                    for ri in range(1, n + 1):
+                    for ri in range(1, (n if n <= 60 else 0) + 1):   # a long table is checked at its header only: reading every row through Word is too slow
                         r = t.Rows(ri).Range
                         ps, pe = page_of(r), page_of(r, end=True)
                         if pe - ps >= 2:

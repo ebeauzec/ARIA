@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.641";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.642";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.642",
+    date: "2026-11-14",
+    title: "Procedures",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Two new procedures: the NVRAM12 module that may become unavailable during boot, and the HDD firmware update on StorageGRID appliances.",
+          "The E-Series Data Assurance procedure cites the current page of the SANtricity documentation.",
+          "One more knowledge base article reviewed.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.641",
     date: "2026-11-14",
