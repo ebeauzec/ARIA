@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.639 (2026-11-14)
+
+### Fixed
+- Word tables keep the first row with the header, and a short table stays whole on one page.
+- The browser tab shows the AutoTAM icon.
+- The capacity headline in the monthly decks and the capacity chapter gives the cluster figure and the fullest node with its name.
+
 ## 5.6.638 (2026-11-14)
 
 ### Fixed

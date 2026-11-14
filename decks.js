@@ -291,6 +291,13 @@ function deckBuild_progress(systems, scopeTitle) {
   return spec;
 }
 
+// the capacity headline: the cluster figure, then the fullest node's, so a full node is not hidden by an average
+function _dkCapTile(cap) { return (cap.clusterUtilPct != null ? cap.clusterUtilPct : cap.utilPct) + '%'; }
+function _dkCapTileSub(cap) { return cap.fullestPct != null ? cap.fullestPct + '% on the fullest node (' + cap.fullestName + '); ' : ''; }
+function _dkCapHeadline(cap) {
+  const c = cap.clusterUtilPct != null ? cap.clusterUtilPct : cap.utilPct;
+  return cap.fullestPct != null ? c + '% by cluster, and ' + cap.fullestPct + '% on the fullest node (' + cap.fullestName + ')' : c + '%';
+}
 // one record per cluster, grid or array for the capacity figures: the node record with the highest used share, the same choice the capacity deck makes, so every deck names the same systems and runways
 function _dkCapReps(systems) {
   const seen = new Map();
@@ -490,14 +497,14 @@ function deckBuild_capacity(systems, scopeTitle) {
   const usedTone = cap.utilPct >= 85 ? 'bad' : cap.utilPct >= 70 ? 'warn' : 'good';
 
   const tiles = [];
-  if (cap.totalAvailTB > 0) tiles.push({ label: 'Capacity in use', value: cap.utilPct + '%', sub: `${_fmtCap(cap.totalPhysTB, 1)} of ${_fmtCap(cap.totalAvailTB, 1)}`, tone: usedTone });
+  if (cap.totalAvailTB > 0) tiles.push({ label: 'Capacity in use', value: _dkCapTile(cap), sub: `${_dkCapTileSub(cap)}${_fmtCap(cap.totalPhysTB, 1)} of ${_fmtCap(cap.totalAvailTB, 1)}`, tone: usedTone });
   if (fc.totalGrowthTBMo > 0) tiles.push({ label: 'Growth per month', value: _fmtCap(fc.totalGrowthTBMo, 1), sub: fc.avgGrowthPctMo ? `${fc.avgGrowthPctMo}% of capacity a month` : 'from recent growth', tone: 'info' });
   tiles.push({ label: 'Runway under 180 days', value: String(soon.length), sub: soon.length ? `nearest: ${soon[0].name}, ${soon[0].days} days` : 'no system near its limit', tone: soon.length ? (soon[0].days <= 60 ? 'bad' : 'warn') : 'good' });
   if (fleetRatio) tiles.push({ label: 'Data reduction', value: fleetRatio.toFixed(1) + ':1', sub: cap.savedTB > 0 ? `${_fmtCap(cap.savedTB, 1)} saved` : 'logical to physical', tone: fleetRatio >= 2 ? 'good' : 'warn' });
   if (aggs.length) tiles.push({ label: 'Aggregates filling in 12 months', value: String(aggs.length), sub: aggs[0].m90 === 0 ? 'some are already above 90%' : 'forecast by Active IQ', tone: aggs[0].m90 === 0 ? 'bad' : 'warn' });
   if (tiles.length < 2) return spec;
   const parts = [];
-  if (cap.totalAvailTB > 0) parts.push(`${cap.utilPct}% of capacity is in use${fc.totalGrowthTBMo > 0 ? ', growing by about ' + _fmtCap(fc.totalGrowthTBMo, 1) + ' a month' : ''}`);
+  if (cap.totalAvailTB > 0) parts.push(`${cap.fullestPct != null ? 'Capacity in use is ' + (cap.clusterUtilPct != null ? cap.clusterUtilPct : cap.utilPct) + '% by cluster, and the fullest node, ' + cap.fullestName + ', is at ' + cap.fullestPct + '%' : (cap.clusterUtilPct != null ? cap.clusterUtilPct : cap.utilPct) + '% of capacity is in use'}${fc.totalGrowthTBMo > 0 ? ', growing by about ' + _fmtCap(fc.totalGrowthTBMo, 1) + ' a month' : ''}`);
   parts.push(soon.length ? `${_dkN(soon.length, 'system')} ${soon.length === 1 ? 'has' : 'have'} less than 180 days of capacity left` : 'no system is within 180 days of its limit');
   if (fleetRatio) parts.push(`data reduction is ${fleetRatio.toFixed(1)}:1`);
   _dkSlideBase(spec, { type: 'headline', title: 'Capacity and efficiency this month', verdict: parts.join('; ') + '.', verdictTone: (soon[0] && soon[0].days <= 60) || cap.utilPct >= 85 ? 'bad' : (soon.length || cap.utilPct >= 70 ? 'warn' : 'good'), tiles: tiles.slice(0, 5),
@@ -681,7 +688,7 @@ function _dkMgmtModel(systems, scopeTitle) {
   // value
   if (cap && cap.savedTB > 0) m.value.push({ label: 'Capacity saved by data reduction', value: _fmtCap(cap.savedTB, 1), sub: 'reported by Active IQ', tone: 'good' });
   if (up) m.value.push({ label: 'Unplanned downtime', value: up.systemsWithEvents ? up.totalOutageMinutes + ' min' : 'None', sub: up.systemsWithEvents ? `${pn(up.systemsWithEvents, 'system')} affected` : 'none listed by Active IQ; not proof none occurred', tone: up.systemsWithEvents ? 'warn' : 'mute' });
-  if (cap && cap.totalAvailTB > 0) m.value.push({ label: 'Capacity in use', value: cap.utilPct + '%', sub: `${_fmtCap(cap.totalPhysTB, 1)} of ${_fmtCap(cap.totalAvailTB, 1)}`, tone: cap.utilPct >= 85 ? 'bad' : (cap.utilPct >= 70 ? 'warn' : 'good') });
+  if (cap && cap.totalAvailTB > 0) m.value.push({ label: 'Capacity in use', value: _dkCapTile(cap), sub: `${_dkCapTileSub(cap)}${_fmtCap(cap.totalPhysTB, 1)} of ${_fmtCap(cap.totalAvailTB, 1)}`, tone: cap.utilPct >= 85 ? 'bad' : (cap.utilPct >= 70 ? 'warn' : 'good') });
   return m;
 }
 

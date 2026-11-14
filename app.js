@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.638";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.639";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.639",
+    date: "2026-11-14",
+    title: "Page breaks, tab icon, capacity headline",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Word tables keep the first row with the header, and a short table stays whole on one page.",
+          "The browser tab shows the AutoTAM icon.",
+          "The capacity headline in the monthly decks and the capacity chapter gives the cluster figure and the fullest node with its name.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.638",
     date: "2026-11-14",
@@ -38209,7 +38226,15 @@ function computeFleetCapacitySummary(targetSystems) {
   let redCount = 0, amberCount = 0, greenCount = 0;
   const atRisk = [];
   let totalGrowthGBDay = 0, growthCounted = 0;
+  const units = new Map();   // per cluster, grid or array: the cluster's own utilisation weighted by its raw capacity, and the fullest node record
+  let fullest = null;
   _dfCapacityUniqueSystems(targetSystems).forEach(s => {
+    { const k = _unitOf(s).key, up = _capacityUsedPct(s), raw = (s.efficiency && (s.efficiency.rawCapacityTB || s.efficiency.availableCapacityTB)) || 0;
+      const u = units.get(k) || { raw: 0, usedRaw: 0, cl: null }; u.raw += raw;
+      if (s.clusterCapacityUtilPct > 0 && s.clusterCapacityUtilPct <= 100) u.cl = s.clusterCapacityUtilPct;
+      else if (up != null) u.usedRaw += raw * up / 100;
+      units.set(k, u);
+      if (up != null && (!fullest || up > fullest.pct)) fullest = { pct: Math.round(up), name: _unitOf(s).name }; }
     if (s.efficiency) {
       totalPhysTB += s.efficiency.physicalUsedTB || 0;
       totalLogTB += s.efficiency.logicalUsedTB || 0;
@@ -38237,6 +38262,8 @@ function computeFleetCapacitySummary(targetSystems) {
     fleetGrowthGBDay: totalGrowthGBDay,
     avgGrowthGBDay: growthCounted > 0 ? (totalGrowthGBDay / growthCounted) : 0,
     utilPct: totalAvailTB > 0 ? Math.round(totalPhysTB / totalAvailTB * 100) : 0,
+    clusterUtilPct: (() => { let r = 0, w = 0; units.forEach(u => { if (u.raw > 0) { r += u.raw; w += u.cl != null ? u.raw * u.cl / 100 : u.usedRaw; } }); return r > 0 ? Math.round(w / r * 100) : null; })(),
+    fullestPct: fullest ? fullest.pct : null, fullestName: fullest ? fullest.name : null,
     savedTB
   };
 }
@@ -47148,7 +47175,7 @@ function compileExecutiveSummaryMd(systems, scopeTitle) {
   o += `**Software currency:** ${waves.wave1.length + waves.wave2.length ? `${_dfPlural(waves.wave1.length + waves.wave2.length, 'cluster')} should move to the recommended ONTAP release${waves.wave1.length ? `, ${waves.wave1.length} of them as a priority (${waves.wave1.slice(0, 4).map(c => c.name).join(', ')}${waves.wave1.length > 4 ? ', ...' : ''}: ${_dfWave1Reasons(waves.wave1)})` : ''}` : 'every ONTAP cluster is on the recommended release'}.${minSafe && minSafe.behindTotal ? ` ${minSafe.behindTotal} system${minSafe.behindTotal !== 1 ? 's' : ''} run below the minimum safe release for their line.` : ''}\n\n`;
   // 6. capacity
   o += `## 6. Capacity\n\n`;
-  o += cap.totalAvailTB ? `${_fmtCap(cap.totalPhysTB)} of ${_fmtCap(cap.totalAvailTB)} is used (${cap.utilPct}%). ${cap.redCount} system${cap.redCount !== 1 ? 's are' : ' is'} in the red band, ${cap.amberCount} amber, ${cap.greenCount} green.${cap.atRisk && cap.atRisk.length ? ` Closest to the limit: ${cap.atRisk.slice(0, 5).map(a => `${a.name} (${a.utilPct == null ? 'n/r' : a.utilPct + '%'}, runway ${_dfRunwayText(a.runway)})`).join('; ')}.` : ''}\n\n` : `Active IQ does not report capacity for the systems in scope.\n\n`;
+  o += cap.totalAvailTB ? `${_fmtCap(cap.totalPhysTB)} of ${_fmtCap(cap.totalAvailTB)} is used (${cap.clusterUtilPct != null ? cap.clusterUtilPct : cap.utilPct}% by cluster${cap.fullestPct != null ? ', ' + cap.fullestPct + '% on the fullest node, ' + cap.fullestName : ''}). ${cap.redCount} system${cap.redCount !== 1 ? 's are' : ' is'} in the red band, ${cap.amberCount} amber, ${cap.greenCount} green.${cap.atRisk && cap.atRisk.length ? ` Closest to the limit: ${cap.atRisk.slice(0, 5).map(a => `${a.name} (${a.utilPct == null ? 'n/r' : a.utilPct + '%'}, runway ${_dfRunwayText(a.runway)})`).join('; ')}.` : ''}\n\n` : `Active IQ does not report capacity for the systems in scope.\n\n`;
   // 7. protection
   o += `## 7. Data protection and resilience\n\n` + _wdTable(['Measure', 'Result'], [
     ['Ransomware protection (ARP)', arp.ontap ? `${arp.enabled} of ${arp.ontap} ONTAP clusters enabled${arp.disabled ? `, ${arp.disabled} disabled` : ''}${arp.unknown ? `, ${arp.unknown} not reported` : ''}` : 'no ONTAP systems'],
@@ -48770,7 +48797,7 @@ function _docxTable(rows, opts) {
     const sent = !isH && !isK ? _dxSentiment(t, hdr ? (rows[0] || [])[ci] : '') : null;
     const fill = isH ? _DX.NAVY : isK ? _DX.KV : sent ? sent.fill : (di % 2 === 1 ? _DX.BAND : '');
     const base = (isH ? `<w:color w:val="FFFFFF"/>` : '') + (sent ? `<w:b/><w:color w:val="${sent.color}"/>` : '');
-    return `<w:tc><w:tcPr><w:tcW w:w="${widths[ci]}" w:type="dxa"/>${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}${isH ? '<w:vAlign w:val="center"/>' : ''}</w:tcPr><w:p><w:pPr><w:pStyle w:val="TableText"/>${isH ? '<w:keepNext/>' : ''}</w:pPr>${_docxRuns(String(t == null ? '' : t), base + (isH || isK ? '<w:b/>' : ''))}</w:p></w:tc>`;
+    return `<w:tc><w:tcPr><w:tcW w:w="${widths[ci]}" w:type="dxa"/>${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}${isH ? '<w:vAlign w:val="center"/>' : ''}</w:tcPr><w:p><w:pPr><w:pStyle w:val="TableText"/>${(rows.length > 1 && ri === 0) || (rows.length <= 8 && ri < rows.length - 1) ? '<w:keepNext/>' : ''}</w:pPr>${_docxRuns(String(t == null ? '' : t), base + (isH || isK ? '<w:b/>' : ''))}</w:p></w:tc>`;
   };
   // A row stays whole on one page unless it is taller than about half a page (a long list of systems in one cell): such a row may split, otherwise Word
   // cuts what does not fit off the bottom of the page. The header row always stays with the row after it.

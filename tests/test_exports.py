@@ -76,5 +76,5 @@ class PageBreakRuleTests(unittest.TestCase):
 
     def test_header_row_keeps_with_next_and_tall_rows_split(self):
         src = (ROOT / "app.js").read_text(encoding="utf-8")
-        self.assertIn("${isH ? '<w:keepNext/>' : ''}", src)
+        self.assertIn("(rows.length > 1 && ri === 0) || (rows.length <= 8 && ri < rows.length - 1)", src)
         self.assertIn("${tall(r) ? '' : '<w:cantSplit/>'}", src)
