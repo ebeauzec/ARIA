@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.641 (2026-11-14)
+
+### Fixed
+- In Word tables, a systems-affected column that holds long lists gets about 40% of the page width, so a list of dozens of systems no longer runs over several pages.
+
 ## 5.6.640 (2026-11-14)
 
 ### Fixed

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.640";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.641";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.641",
+    date: "2026-11-14",
+    title: "Wider systems column",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "In Word tables, a systems-affected column that holds long lists gets about 40% of the page width, so a list of dozens of systems no longer runs over several pages.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.640",
     date: "2026-11-14",
@@ -48807,6 +48822,20 @@ function _docxTable(rows, opts) {
     else { const len = Array.from({ length: cols }, (_, c) => Math.max(6, Math.min(/systems affected|affected systems|^systems$/i.test(String((rows[0] || [])[c] || '')) && opts.header ? 90 : 40, Math.max(...rows.map(r => String(r[c] || '').length))))).map(x => x + 3); const tot = len.reduce((a, b) => a + b, 0); const hmin = c => opts.header ? Math.min(2400, String((rows[0] || [])[c] || '').split(' ').reduce((a, w) => Math.max(a, w.length), 0) * 105 + 260) : 600; const tmin = c => Math.min(19, Math.max(...rows.map(r => String(r[c] || '').split(/\s+/).reduce((m, w) => Math.max(m, /^[A-Z]{2,5}-[\w-]+$/.test(w) || w.length <= 12 ? w.length : 12), 0)))) * 95 + 360; widths = len.map((l, c) => Math.max(hmin(c), tmin(c), Math.floor(_DX.W * l / tot))); const sum = widths.reduce((a, b) => a + b, 0); widths = widths.map(w => Math.floor(w * _DX.W / sum)); widths[cols - 1] += _DX.W - widths.reduce((a, b) => a + b, 0);
       /* a column of advisory ids (NTAP-20260101-0001) is wide enough to hold one on a line; the width comes from the widest column */
       for (let c = 0; c < cols; c++) { if (rows.some(r => /^NTAP-\d{8}-\d{4}/.test(String(r[c] || '').trim())) && widths[c] < 2300) { const need = 2300 - widths[c], w = widths.indexOf(Math.max(...widths)); if (w !== c && widths[w] - need >= 1800) { widths[w] -= need; widths[c] = 2300; } } } }
+  }
+  // A systems-affected column that holds long lists gets about 40% of the page width, taken from the other columns (none below 950 twips, an advisory id column keeps its width),
+  // so a list of dozens of systems runs over a few lines instead of one name per line across pages.
+  if (!opts.widths && opts.header && cols > 2) {
+    const sc = Array.from({ length: cols }, (_, c) => c).find(c => /systems affected|affected systems|^systems$/i.test(String((rows[0] || [])[c] || '')) && Math.max(...rows.map(r => String(r[c] || '').length)) > 150);
+    if (sc != null) {
+      const target = Math.floor(_DX.W * 0.4);
+      if (widths[sc] < target) {
+        let need = target - widths[sc];
+        const keep = c => rows.some(r => /^NTAP-\d{8}-\d{4}/.test(String(r[c] || '').trim()));
+        const room = widths.map((w, c) => c === sc || keep(c) ? 0 : Math.max(0, w - 950)), tot = room.reduce((a, b) => a + b, 0);
+        if (tot > 0) { need = Math.min(need, tot); widths = widths.map((w, c) => c === sc ? w + need : w - Math.floor(need * room[c] / tot)); widths[sc] += _DX.W - widths.reduce((a, b) => a + b, 0); }
+      }
+    }
   }
   const hdr = !!opts.header;
   const cell = (t, ri, ci) => {
