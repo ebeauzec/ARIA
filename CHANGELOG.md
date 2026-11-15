@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.643 (2026-11-15)
+
+### Fixed
+- A firmware advisory is no longer shown as not applicable in the Risks table or the plan window when the system is not passed in.
+- Cabling observations name the module that both paths share and the modules the HA partner reaches the shelf through.
+
 ## 5.6.642 (2026-11-14)
 
 ### Added

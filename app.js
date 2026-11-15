@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.642";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.643";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.643",
+    date: "2026-11-15",
+    title: "Not applicable verdict and cabling wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "A firmware advisory is no longer shown as not applicable in the Risks table or the plan window when the system is not passed in.",
+          "Cabling observations name the module that both paths share and the modules the HA partner reaches the shelf through.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.642",
     date: "2026-11-14",
@@ -21062,7 +21078,7 @@ function _lazyBuildRiskGroup(groupId, drilldownEl) {
           </div>
           ${r.nodeNote ? `<div style="font-size:0.72rem;color:var(--hx-fbbf24);margin-bottom:3px;">⚑ node-specific: ${String(r.nodeNote).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>` : ''}
           ${_rrIsStockAdvice(r) ? '' : `<div style="font-size:0.8rem;color:var(--text-secondary);line-height:1.45;">${r.recommendation || ''}</div>`}
-          ${_rrHtml(null, r)}
+          ${_rrHtml(_rkOwnerOf(r), r)}
         </td>
         <td style="padding:10px 14px;vertical-align:top;white-space:nowrap;">
           <div style="display:flex;flex-direction:column;gap:6px;">
@@ -21361,7 +21377,7 @@ function openRemediationModal(riskId, regIdx) {
   
   // Display safety tier in description
   document.getElementById("modalRiskDesc").innerHTML = `<span class="rk-tag rk-tag-finding">FINDING ON THIS SYSTEM</span> ${risk.description}
-    ${_rrHtml(null, risk)}
+    ${_rrHtml(ownerSys, risk)}
     <div style="margin-top: 10px; background: var(--wa-30); border: 1px solid var(--border-color); padding: 8px 12px; border-radius: var(--radius-sm); font-size: 0.8rem; display: flex; align-items: center; gap: 8px;">
       <span style="color: var(--text-muted); font-weight: 600;">Safety Tier:</span>
       <span style="background: ${safetyColor}; color: #fff; font-size: 0.68rem; padding: 2px 6px; border-radius: var(--radius-sm); font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;">${safetyTier}</span>
@@ -26758,6 +26774,7 @@ function _advProductApplies(sys, fam, product) {
     if (/\bHCI\b/i.test(product)) return false;
     const tokens = _advModelTokens(product); if (!tokens.length) return true;   // "Service Processor or BMC": no model list, so it can apply
     const model = String(sys.model || sys.platform || '').toUpperCase().replace(/[\s-]/g, '');
+    if (!model) return true;   // the model is not known: a firmware advisory cannot be ruled out, so it is never 'not applicable' for that reason
     return tokens.some(t => model.endsWith(t));
   }
   return true;
@@ -29417,11 +29434,11 @@ function _cabAnalyse(sys, partnerSys, nNodes) {
   const pReach = partnerSys ? _cabReachOf(partnerSys) : null, pName = partnerSys ? _dfName(partnerSys) : (sys.haPartner && sys.haPartner.hostName) || 'the HA partner';
   const shelves = (c.shelves || []).filter(s => !s.internal).map(s => {
     const reach = {};   // module -> { adapters:Set, drives:n }
-    let bothSame = 0;
+    let bothSame = 0; const sameMods = new Set();
     (s.paths || []).forEach(p => {
       if (p.p && p.pm) { const r = reach[p.pm] = reach[p.pm] || { adapters: new Set(), drives: 0 }; r.adapters.add(p.p); r.drives += p.n; }
       if (p.s && p.sm) { const r = reach[p.sm] = reach[p.sm] || { adapters: new Set(), drives: 0 }; r.adapters.add(p.s); r.drives += p.n; }
-      if (p.pm && p.sm && p.pm === p.sm) bothSame += p.n;
+      if (p.pm && p.sm && p.pm === p.sm) { bothSame += p.n; sameMods.add(p.pm); }
     });
     const issues = [];
     const mods = Object.keys(reach).sort();
@@ -29439,8 +29456,8 @@ function _cabAnalyse(sys, partnerSys, nNodes) {
       else issues.push({ sev: 'high', kind: 'single', text: `Shelf ${s.id}: every drive path goes through module ${mods[0]} only${ha && pm.length ? ', and the HA partner uses the same module' : ''}, so the shelf has a single path. Check the cable to the other module.` });
     }
     if (bothSame) {
-      if (viaPartner) issues.push({ sev: 'info', kind: 'ha', text: `Shelf ${s.id}: ${bothSame} drive${bothSame === 1 ? '' : 's'} use module ${mods[0] || '?'} for both of this node's paths; the HA partner ${pName} uses module ${other}, so the pair still has a path through each module.` });
-      else issues.push({ sev: 'high', kind: 'single', text: `Shelf ${s.id}: ${bothSame} drive${bothSame === 1 ? '' : 's'} use module ${mods[0] || '?'} for both the primary and the secondary path, so one module failure cuts both paths.` });
+      if (viaPartner) issues.push({ sev: 'info', kind: 'ha', text: `Shelf ${s.id}: ${bothSame} drive${bothSame === 1 ? '' : 's'} use module ${[...sameMods].sort().join(' and ') || '?'} for both of this node's paths; the HA partner ${pName} reaches the shelf through module${pm.length === 1 ? '' : 's'} ${pm.join(' and ')}, so the pair still has a path through each module.` });
+      else issues.push({ sev: 'high', kind: 'single', text: `Shelf ${s.id}: ${bothSame} drive${bothSame === 1 ? '' : 's'} use module ${[...sameMods].sort().join(' and ') || '?'} for both the primary and the secondary path, so one module failure cuts both paths.` });
     }
     if (s.noSecondary) {
       if (viaPartner) issues.push({ sev: 'info', kind: 'ha', text: `Shelf ${s.id}: ${s.noSecondary} of ${s.drives} drive${s.drives === 1 ? '' : 's'} report no second path from this node; the HA partner ${pName} reaches the shelf through the other module.` });
