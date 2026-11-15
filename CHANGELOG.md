@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.644 (2026-11-15)
+
+### Added
+- Reference data: more drive models and newer controller firmware baselines.
+- Procedure wording check.
+
 ## 5.6.643 (2026-11-15)
 
 ### Fixed
