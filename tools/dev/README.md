@@ -26,3 +26,4 @@ Conventions that are easy to get wrong:
 * The test server is port 8091, one at a time, stopped by PID. Never stop `server.py` by name: that has stopped the owner's own server and harvest before.
 * Do not put real customer names, hostnames or serials in a script, a test or a note; the guard will refuse the commit.
 * `python tests/run_tests.py` is the suite; the tests that need node skip without it.
+| `pagecheck.py` | Opens each .docx of a folder in Word (COM) and reports page-break defects: a table header row on another page than the row after it, a heading apart from its next paragraph or table, a short table row spanning pages. Tables over 60 rows are checked at the header only. `python tools/dev/pagecheck.py <dir> [file fragment]`; run the large documents one at a time. |
