@@ -1,8 +1,8 @@
 {
-  "version": "5.6.653",
+  "version": "5.6.654",
   "major": 5,
   "minor": 6,
-  "patch": 653,
+  "patch": 654,
   "date": "2026-11-17",
-  "notes": "Whole workarounds, sorted lists"
+  "notes": "Even continuation slides, whole control text"
 }

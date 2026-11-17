@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.654 (2026-11-17)
+
+### Fixed
+- Decks: long runs of findings are set eight to a slide, continuation slides have even length, and hardening controls are shown whole.
+
 ## 5.6.653 (2026-11-17)
 
 ### Fixed

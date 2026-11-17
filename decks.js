@@ -457,7 +457,7 @@ function deckBuild_security(systems, scopeTitle) {
     const shown = order;
     _dkSlideBase(spec, { type: 'grid', title: 'Hardening scorecard', lead: `${gaps.length} of ${hard.rows.length} controls have a gap on at least one of the ${_dkN(hard.evaluated, 'ONTAP system')}.`,
       head: ['Area', 'Control'], widths: [2.5, 6.9],
-      rows: shown.map(r => ({ cells: [_dkClip(r.area, 24), _dkClip(r.control, 78)], chip: r.gap.length ? { text: `Gap on ${r.gap.length} of ${r.evaluated}`, tone: 'bad' } : (r.hasConfirm && r.enabled.length ? { text: 'No gap', tone: 'good' } : { text: 'None raised', tone: 'mute' }) })),
+      rows: shown.map(r => ({ cells: [_dkClip(r.area, 24), r.control], chip: r.gap.length ? { text: `Gap on ${r.gap.length} of ${r.evaluated}`, tone: 'bad' } : (r.hasConfirm && r.enabled.length ? { text: 'No gap', tone: 'good' } : { text: 'None raised', tone: 'mute' }) })),
       more: 0,
       notes: 'Each control is tied to the Active IQ check that evidences the gap. The Security Posture Brief lists the systems for each.' });
   }
@@ -789,11 +789,11 @@ function deckLint(spec) {
     if (s.verdict && s.verdict.length > 230) err(i, 'verdict over 230 characters');
     if (s.tiles && (s.tiles.length < 2 || s.tiles.length > 5)) err(i, `${s.tiles.length} tiles (2 to 5 allowed)`);
     (s.tiles || []).forEach(t => { if (String(t.value).length > 8) err(i, `tile value too long: ${t.value}`); if (t.sub && t.sub.length > 60) err(i, `tile text too long: ${t.sub}`); });
-    if (s.items && s.items.length > 6) err(i, 'more than 6 rows');
+    if (s.items && s.items.length > (s.compact ? 8 : 6)) err(i, 'more than 6 rows');
     if (s.type === 'diagram' && !(s.image && s.image.data && s.image.w > 0 && s.image.h > 0)) err(i, 'diagram slide with no picture');
     if (s.type === 'scorecard') { if ((s.domains || []).length < 3 || s.domains.length > 6) err(i, 'a scorecard has 3 to 6 areas'); s.domains.forEach(d => { if (d.line.length > 90) err(i, 'an area line is over 90 characters'); }); }
     if (s.type === 'timeline') { if (!(s.cols || []).some(c => c.items.length)) err(i, 'timeline with no actions'); s.cols.forEach(c => { if (c.items.length > 4) err(i, 'more than 4 actions in a column'); c.items.forEach(x => { if (x.length > 78) err(i, 'an action is over 78 characters'); }); }); }
-    if (s.type === 'grid') { if (!s.rows || !s.rows.length) err(i, 'grid with no rows'); if ((s.rows || []).length > 6) err(i, 'more than 6 rows'); (s.rows || []).forEach(r => { if (r.cells.length !== s.head.length) err(i, 'a row does not match the header'); r.cells.forEach(c => { if (String(c).length > 80) err(i, 'a cell is over 80 characters'); }); }); }
+    if (s.type === 'grid') { if (!s.rows || !s.rows.length) err(i, 'grid with no rows'); if ((s.rows || []).length > 6) err(i, 'more than 6 rows'); (s.rows || []).forEach(r => { if (r.cells.length !== s.head.length) err(i, 'a row does not match the header'); r.cells.forEach(c => { if (String(c).length > (s.head.length === 2 ? 130 : 80)) err(i, 'a cell is over 80 characters'); }); }); }
     (s.items || []).forEach(it => { if ((it.what || it.text || '').length > 130) err(i, 'a row is over 130 characters'); });
     (s.items || []).forEach(it => { if (it.who && it.who.length > 32) err(i, 'an owner is over 32 characters: ' + it.who); });
     if (s.rows && s.type === 'plans' && s.rows.length > 6) err(i, 'more than 6 plans');
@@ -918,13 +918,13 @@ function _dkDraw(pptx, spec, s, n) {
     _dkCard(slide, DK.M, top, Wd, h + 0.3);
     slide.addImage({ data: 'data:image/png;base64,' + im.data, x: DK.M + (Wd - w) / 2, y: top + 0.15, w, h });
   } else if (s.type === 'findings') {
-    const rh = _dkRow(s.items.length);
+    const rh = s.compact ? 0.64 : _dkRow(s.items.length);
     s.items.forEach((it, i) => {
-      const y = top + i * rh, h = rh - 0.14;
+      const y = top + i * rh, h = rh - (s.compact ? 0.1 : 0.14);
       _dkCard(slide, DK.M, y, Wd, h);
       slide.addShape('rect', { x: DK.M, y: y + 0.1, w: 0.07, h: h - 0.2, fill: { color: _dkCol(it.tone) }, line: { color: _dkCol(it.tone), width: 0 } });
       _dkChip(slide, it.label || (it.sev === 'critical' ? 'Critical' : 'High'), it.tone, DK.M + 0.3, y + (h - 0.3) / 2, 1.2);
-      slide.addText(_dkTxt(it.text), { x: DK.M + 1.75, y, w: Wd - 3.85, h, fontFace: DK.font, fontSize: String(it.text).length > 110 ? 14 : 16, color: c.text, valign: 'middle', margin: 0, fit: 'shrink' });
+      slide.addText(_dkTxt(it.text), { x: DK.M + 1.75, y, w: Wd - 3.85, h, fontFace: DK.font, fontSize: s.compact ? (String(it.text).length > 90 ? 12 : 14) : (String(it.text).length > 110 ? 14 : 16), color: c.text, valign: 'middle', margin: 0, fit: 'shrink' });
       slide.addText([{ text: String(it.systems), options: { fontSize: 24, bold: true, color: c.ink } }, { text: (it.unit || 'system') + (it.systems === 1 ? '' : 's') ? '  ' + ((it.unit || 'system') + (it.systems === 1 ? '' : 's')) : '', options: { fontSize: 12, color: c.mute } }], { x: DK.W - DK.M - 2.0, y, w: 1.8, h, fontFace: DK.font, align: 'right', valign: 'middle', margin: 0 });
     });
   } else if (s.type === 'chart') {
@@ -1166,10 +1166,12 @@ function _dkPaginate(spec) {
   const out = [];
   spec.slides.forEach(sl => {
     const key = Array.isArray(sl.rows) && (sl.type === 'grid' || sl.type === 'plans') ? 'rows' : (Array.isArray(sl.items) && sl.type !== 'timeline' ? 'items' : null);
-    const cap = key === 'rows' ? 6 : (sl.type === 'decisions' ? 5 : 6);
+    let cap = key === 'rows' ? 6 : (sl.type === 'decisions' ? 5 : 6);
+    const compact = sl.type === 'findings' && key === 'items' && sl.items.length > 12;   // a long run of findings is set in tighter rows, 8 to a slide
+    if (compact) cap = 8;
     if (key && sl[key].length > cap) {
-      const n = Math.ceil(sl[key].length / cap);
-      for (let k = 0; k < n; k++) out.push(Object.assign({}, sl, { [key]: sl[key].slice(k * cap, (k + 1) * cap), more: 0, title: sl.title + ' (' + (k + 1) + ' of ' + n + ')', lead: k ? 'Continued from the previous slide.' : sl.lead }));
+      const n = Math.ceil(sl[key].length / cap), size = Math.ceil(sl[key].length / n);   // pages of even length, never one row alone on the last page
+      for (let k = 0; k < n; k++) out.push(Object.assign({}, sl, { [key]: sl[key].slice(k * size, (k + 1) * size), more: 0, compact, title: sl.title + ' (' + (k + 1) + ' of ' + n + ')', lead: k ? 'Continued from the previous slide.' : sl.lead }));
       return;
     }
     if ((sl.type === 'twocol' || sl.type === 'timeline') && Array.isArray(sl.cols)) {
