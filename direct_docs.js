@@ -137,7 +137,7 @@
     });
     if (rows.length) o += '## Space analysis\n\n' + tbl(['Array', 'Data reduction', 'Total reduction', 'Snapshots, share of used', 'Volumes connected to no host', 'Destroyed volumes holding space', 'Installed capacity not yet entitled'], rows) +
       'Volumes connected to no host still hold physical space. Destroyed volumes hold theirs until the array eradicates them. Total reduction includes thin provisioning.\n\n';
-    const low = [].concat(...ps.map(s => ((an(s).volumes || {}).least_reduced || []).map(v => [name(s), v.name, nf(v.physical_tb, 2), nf(v.reduction, 1) + ':1']))).slice(0, 25);
+    const low = [].concat(...ps.map(s => ((an(s).volumes || {}).least_reduced || []).map(v => [name(s), v.name, nf(v.physical_tb, 2), nf(v.reduction, 1) + ':1'])));
     if (low.length) o += '## Larger volumes that reduce least\n\n' + tbl(['Array', 'Volume', 'Physical (TB)', 'Data reduction'], low) + 'Data that is already compressed or encrypted reduces little. This shows where the reduction ratio is lowest among the larger volumes.\n\n';
     const hv = [].concat(...ps.map(s => { const h = an(s).hot_volumes; return h ? h.busiest.slice(0, 5).map(v => [name(s), v.name, v.iops, v.mbps, v.read_ms, v.write_ms]) : []; })).slice(0, 40);
     if (hv.length) o += '## Busiest volumes at the last reading\n\n' + tbl(['Array', 'Volume', 'IOPS', 'MB/s', 'Read latency (ms)', 'Write latency (ms)'], hv);
@@ -155,9 +155,9 @@
       ps.map(s => { const p = an(s).protection; return [name(s), p.groups_total, p.retention_locked, p.manual_eradication || '–', p.volumes_unprotected != null ? p.volumes_unprotected : (p.unprotected_note ? 'not worked out' : '–')]; })) +
       'A group whose retention lock is set to ratcheted (SafeMode) cannot have its snapshots eradicated early, even by an administrator. It is the array\'s main defence against ransomware and a stolen administrator login.\n\n';
     const grp = [].concat(...ps.map(s => (an(s).protection.groups || []).map(g => [name(s), g.name, g.volumes != null ? g.volumes : (g.hosts ? g.hosts + ' hosts' : '–'), g.snapshots_enabled === false ? 'off' : g.snapshot_every_s ? hrs(g.snapshot_every_s) : '–',
-      g.keep_days != null ? g.keep_days + ' d' : g.keep_all_s ? hrs(g.keep_all_s) : '–', g.targets || '0', g.retention_lock || '–', g.last_snapshot_age_s != null ? hrs(g.last_snapshot_age_s) + ' ago' : '–']))).slice(0, 150);
+      g.keep_days != null ? g.keep_days + ' d' : g.keep_all_s ? hrs(g.keep_all_s) : '–', g.targets || '0', g.retention_lock || '–', g.last_snapshot_age_s != null ? hrs(g.last_snapshot_age_s) + ' ago' : '–'])));
     if (grp.length) o += '## Protection groups in detail\n\n' + tbl(['Array', 'Group', 'Volumes', 'Snapshot every', 'Keep', 'Replication targets', 'Retention lock', 'Newest snapshot'], grp);
-    const miss = [].concat(...ps.map(s => (an(s).protection.unprotected_examples || []).slice(0, 8).map(v => [name(s), v.name, nf(v.physical_tb, 2)]))).slice(0, 40);
+    const miss = [].concat(...ps.map(s => (an(s).protection.unprotected_examples || []).map(v => [name(s), v.name, nf(v.physical_tb, 2)])));
     if (miss.length) o += '## Largest volumes in no protection group or snapshot policy\n\n' + tbl(['Array', 'Volume', 'Physical (TB)'], miss);
     return o;
   }
@@ -168,7 +168,7 @@
       const h = an(s).host_connectivity;
       return [name(s), h.total, (h.by_state.Redundant || 0) + (h.by_state['Redundant-Failover'] || 0), h.problems.length, Object.entries(h.by_state).map(([k, v]) => k + ': ' + v).join('; ')];
     })) + 'The array classifies each host by how it reaches the two controllers. A host seen by one controller only, or unevenly, loses access when that controller restarts during an upgrade.\n\n';
-    const bad = [].concat(...ps.map(s => an(s).host_connectivity.problems.map(h => [name(s), h.name, h.state, h.health || '–', h.personality || '–', h.host_group || '–', h.volumes != null ? h.volumes : '–']))).slice(0, 100);
+    const bad = [].concat(...ps.map(s => an(s).host_connectivity.problems.map(h => [name(s), h.name, h.state, h.health || '–', h.personality || '–', h.host_group || '–', h.volumes != null ? h.volumes : '–'])));
     if (bad.length) o += '## Hosts without redundant paths\n\n' + tbl(['Array', 'Host', 'Connectivity', 'Health', 'Type', 'Host group', 'Volumes'], bad);
     return o;
   }
@@ -197,7 +197,7 @@
       const sn = ps.filter(s => an(s).fs_snapshots);
       if (sn.length) {
         o += '## File-system snapshots\n\n' + tbl(['Array', 'File systems', 'Snapshots read', 'File systems with no snapshot'], sn.map(s => { const f = an(s).fs_snapshots; return [name(s), f.file_systems.length, f.total, (f.without_snapshots || []).length]; }));
-        const rows = [].concat(...sn.map(s => an(s).fs_snapshots.file_systems.filter(f => f.newest_age_s != null).sort((a, b) => b.newest_age_s - a.newest_age_s).slice(0, 6).map(f => [name(s), f.name, f.snapshots, hrs(f.newest_age_s) + ' ago']))).slice(0, 60);
+        const rows = [].concat(...sn.map(s => an(s).fs_snapshots.file_systems.filter(f => f.newest_age_s != null).sort((a, b) => b.newest_age_s - a.newest_age_s).map(f => [name(s), f.name, f.snapshots, hrs(f.newest_age_s) + ' ago'])));
         if (rows.length) o += '## File systems with the oldest newest snapshot\n\n' + tbl(['Array', 'File system', 'Snapshots', 'Newest snapshot'], rows);
       }
     }
@@ -205,7 +205,7 @@
       const q = ps.filter(s => an(s).quotas && an(s).quotas.total);
       if (q.length) {
         o += '## Quotas\n\n' + tbl(['Array', 'Quotas', 'At 90% or more'], q.map(s => [name(s), an(s).quotas.total, an(s).quotas.near_limit.length]));
-        const rows = [].concat(...q.map(s => an(s).quotas.near_limit.slice(0, 8).map(x => [name(s), x.file_system, x.kind, x.name, x.used_pct + '%', nf(x.quota_gb, 0) + ' GB']))).slice(0, 60);
+        const rows = [].concat(...q.map(s => an(s).quotas.near_limit.map(x => [name(s), x.file_system, x.kind, x.name, x.used_pct + '%', nf(x.quota_gb, 0) + ' GB'])));
         if (rows.length) o += tbl(['Array', 'File system', 'Kind', 'Name', 'Used', 'Quota'], rows);
       }
     }
@@ -213,7 +213,7 @@
       const k = ps.filter(s => an(s).access_keys);
       if (k.length) {
         o += '## Object store access keys\n\n' + tbl(['Array', 'Keys', 'Disabled', 'Older than a year'], k.map(s => [name(s), an(s).access_keys.total, an(s).access_keys.disabled, an(s).access_keys.older_than_year.length]));
-        const rows = [].concat(...k.map(s => an(s).access_keys.older_than_year.slice(0, 8).map(x => [name(s), x.user || x.name, x.age_days + ' d']))).slice(0, 40);
+        const rows = [].concat(...k.map(s => an(s).access_keys.older_than_year.map(x => [name(s), x.user || x.name, x.age_days + ' d'])));
         if (rows.length) o += tbl(['Array', 'Key owner', 'Age'], rows) + 'Rotate keys on a schedule: an old key that leaks stays valid until it is deleted.\n\n';
       }
     }
@@ -221,20 +221,20 @@
   }
   function pureNetwork(systems) {
     const ps = pureOnly(systems).filter(s => an(s).network); if (!ps.length) return '';
-    return '## Network interfaces\n\n' + tbl(['Array', 'Interface', 'Services', 'Enabled', 'Speed (Gb/s)', 'MTU', 'Address'], [].concat(...ps.map(s => an(s).network.interfaces.slice(0, 24).map(n => [name(s), n.name, n.services || '–', yn(n.enabled) || '–', n.speed_gbps || '–', n.mtu || '–', n.address || '–']))).slice(0, 120));
+    return '## Network interfaces\n\n' + tbl(['Array', 'Interface', 'Services', 'Enabled', 'Speed (Gb/s)', 'MTU', 'Address'], [].concat(...ps.map(s => an(s).network.interfaces.map(n => [name(s), n.name, n.services || '–', yn(n.enabled) || '–', n.speed_gbps || '–', n.mtu || '–', n.address || '–']))));
   }
 
   // ── ONTAP analysis (tools/direct_ontap_analysis.py) ──────────────────────────────────────────────
   function ontapLicences(systems) {
     const ps = ontapOnly(systems).filter(s => an(s).licences); if (!ps.length) return '';
-    const rows = [].concat(...ps.map(s => an(s).licences.filter(l => l.days_left != null || /non/i.test(l.state || '')).slice(0, 12).map(l => [name(s), l.name, l.state || '–', l.days_left == null ? '–' : l.days_left < 0 ? 'expired ' + (-l.days_left) + ' d ago' : l.days_left + ' d']))).slice(0, 100);
+    const rows = [].concat(...ps.map(s => an(s).licences.filter(l => l.days_left != null || /non/i.test(l.state || '')).map(l => [name(s), l.name, l.state || '–', l.days_left == null ? '–' : l.days_left < 0 ? 'expired ' + (-l.days_left) + ' d ago' : l.days_left + ' d'])));
     return '## Licences\n\n' + (rows.length ? tbl(['Cluster', 'Licence', 'State', 'Time left'], rows) : 'Every licence read is compliant and has no expiry date near.\n\n') + 'Time left is that of the licence that ends first. Renew a licence before its date.\n\n';
   }
   function ontapStorage(systems) {
     const ps = ontapOnly(systems); let o = '';
-    const sp = [].concat(...ps.filter(s => an(s).spares).map(s => an(s).spares.map(r => [name(s), r.node, r.type || '–', r.aggregate, r.spare, r.shared, r.broken, r.unassigned]))).slice(0, 150);
+    const sp = [].concat(...ps.filter(s => an(s).spares).map(s => an(s).spares.map(r => [name(s), r.node, r.type || '–', r.aggregate, r.spare, r.shared, r.broken, r.unassigned])));
     if (sp.length) o += '## Spare drives by node\n\n' + tbl(['Cluster', 'Node', 'Drive type', 'In aggregates', 'Spare', 'Shared (partitioned)', 'Broken', 'Unassigned'], sp) + 'A node with drives in aggregates and no spare cannot rebuild after a drive failure. Partitioned drives hold their spare capacity inside the shared drive, so they are counted apart.\n\n';
-    const fw = [].concat(...ps.filter(s => an(s).drive_firmware).map(s => an(s).drive_firmware.map(r => [name(s), r.model, r.firmware, r.drives]))).slice(0, 150);
+    const fw = [].concat(...ps.filter(s => an(s).drive_firmware).map(s => an(s).drive_firmware.map(r => [name(s), r.model, r.firmware, r.drives])));
     if (fw.length) o += '## Drive firmware\n\n' + tbl(['Cluster', 'Drive model', 'Firmware', 'Drives'], fw);
     const mixed = ps.filter(s => (an(s).drive_firmware_mixed || []).length);
     if (mixed.length) o += 'Models with more than one firmware version: ' + mixed.map(s => name(s) + ' (' + an(s).drive_firmware_mixed.join(', ') + ')').join('; ') + '.\n\n';
@@ -247,19 +247,19 @@
       const v = an(s).volume_analysis, kvs = x => x ? Object.entries(x).map(([k, n]) => k + ': ' + n).join('; ') : '–';
       return [name(s), v.data_volumes, (v.inodes_80 || []).length, (v.snapshots_over_reserve || []).length, v.no_efficiency_count || 0, v.with_qos_policy || 0, kvs(v.tiering_policy), kvs(v.snaplock)];
     }));
-    const ino = [].concat(...ps.map(s => (an(s).volume_analysis.inodes_80 || []).slice(0, 8).map(v => [name(s), v.volume, v.used_pct + '%', v.files_used, v.files_max]))).slice(0, 40);
+    const ino = [].concat(...ps.map(s => (an(s).volume_analysis.inodes_80 || []).map(v => [name(s), v.volume, v.used_pct + '%', v.files_used, v.files_max])));
     if (ino.length) o += '## Volumes running out of inodes\n\nA volume that runs out of inodes refuses new files even when it has free space. Raise the limit with `volume modify -files`.\n\n' + tbl(['Cluster', 'Volume', 'Used', 'Files used', 'Files allowed'], ino);
-    const sn = [].concat(...ps.map(s => (an(s).volume_analysis.snapshots_over_reserve || []).slice(0, 8).map(v => [name(s), v.volume, v.snapshot_gb, v.reserve_gb]))).slice(0, 40);
+    const sn = [].concat(...ps.map(s => (an(s).volume_analysis.snapshots_over_reserve || []).map(v => [name(s), v.volume, v.snapshot_gb, v.reserve_gb])));
     if (sn.length) o += '## Snapshots above their reserve\n\nSnapshot data beyond the reserve takes space from the active file system.\n\n' + tbl(['Cluster', 'Volume', 'Snapshot data (GB)', 'Reserve (GB)'], sn);
     return o;
   }
   function ontapSan(systems) {
     const ps = ontapOnly(systems); let o = '';
-    const fc = [].concat(...ps.filter(s => an(s).fc_ports).map(s => an(s).fc_ports.map(p => [name(s), p.node, p.name, p.state || '–', p.enabled === false ? 'disabled' : 'enabled', p.speed || '–', p.wwpn || '–']))).slice(0, 150);
+    const fc = [].concat(...ps.filter(s => an(s).fc_ports).map(s => an(s).fc_ports.map(p => [name(s), p.node, p.name, p.state || '–', p.enabled === false ? 'disabled' : 'enabled', p.speed || '–', p.wwpn || '–'])));
     if (fc.length) o += '## Fibre Channel ports\n\n' + tbl(['Cluster', 'Node', 'Port', 'State', 'Admin', 'Speed', 'WWPN'], fc);
-    const q = [].concat(...ps.filter(s => an(s).qos_policies).map(s => an(s).qos_policies.slice(0, 15).map(p => [name(s), p.name, p.svm || '–', p.kind || '–', p.max_iops != null ? p.max_iops : p.peak_iops != null ? p.peak_iops : '–', p.max_mbps != null ? p.max_mbps : '–', p.objects != null ? p.objects : '–']))).slice(0, 100);
+    const q = [].concat(...ps.filter(s => an(s).qos_policies).map(s => an(s).qos_policies.map(p => [name(s), p.name, p.svm || '–', p.kind || '–', p.max_iops != null ? p.max_iops : p.peak_iops != null ? p.peak_iops : '–', p.max_mbps != null ? p.max_mbps : '–', p.objects != null ? p.objects : '–'])));
     if (q.length) o += '## QoS policies\n\n' + tbl(['Cluster', 'Policy', 'SVM', 'Kind', 'Limit (IOPS)', 'Limit (MB/s)', 'Objects'], q);
-    const ems = [].concat(...ps.filter(s => an(s).ems_by_message).map(s => an(s).ems_by_message.slice(0, 8).map(e => [name(s), e.name, e.severity || '–', e.count, e.newest ? e.newest.slice(0, 10) : '–', e.text]))).slice(0, 80);
+    const ems = [].concat(...ps.filter(s => an(s).ems_by_message).map(s => an(s).ems_by_message.map(e => [name(s), e.name, e.severity || '–', e.count, e.newest ? e.newest : '–', e.text])));
     if (ems.length) o += '## Recent error events by message\n\n' + tbl(['Cluster', 'Event', 'Severity', 'Count', 'Newest', 'Text'], ems);
     const mt = ps.filter(s => (an(s).ports || {}).mixed_mtu);
     if (mt.length) o += '## Ports with mixed MTU in one broadcast domain\n\n' + tbl(['Cluster', 'Broadcast domain', 'MTU sizes'], [].concat(...mt.map(s => Object.entries(an(s).ports.mixed_mtu).map(([d, m]) => [name(s), d, m.join(', ')]))));
@@ -338,7 +338,7 @@
     const fs = allFindings(systems).filter(x => ids.test(x.id || '') || ids.test(x.title));
     let o = 'Configuration read from the systems themselves: certificates, administrators, directory services, protocol security settings, audit and time. It covers what the APIs report; it is not a penetration test.\n\n';
     o += '## Findings\n\n' + (fs.length ? tbl(['Severity', T.sys, 'Customer', 'Finding', 'Detail'], fs.map(x => [SEV_LABEL[x.severity] || x.severity, x.system, x.customer, x.title, x.detail])) : 'No security-configuration finding was reported by the ' + T.systems + ' read.\n\n');
-    o += '## Certificates\n\n' + tbl([T.sys, 'Certificate', 'Days left'], [].concat(...systems.map(s => (((s.facts.security || {}).certificates) || []).map(c => [name(s), c.name + (c.svm ? ' (' + c.svm + ')' : ''), c.days_left]))).filter(r => r[2] != null).sort((a, b) => a[2] - b[2]).slice(0, 60));
+    o += '## Certificates\n\n' + tbl([T.sys, 'Certificate', 'Days left'], [].concat(...systems.map(s => (((s.facts.security || {}).certificates) || []).map(c => [name(s), c.name + (c.svm ? ' (' + c.svm + ')' : ''), c.days_left]))).filter(r => r[2] != null).sort((a, b) => a[2] - b[2]));
     const svms = [].concat(...systems.map(s => (s.facts.svms || []).filter(v => v.cifs).map(v => [name(s), v.name, v.cifs.smb_signing, v.cifs.smb_encryption, v.cifs.smb1 ? 'enabled' : 'off', v.audit_enabled])));
     if (svms.length) o += '## CIFS settings by SVM\n\n' + tbl(['Cluster', 'SVM', 'Signing required', 'Encryption', 'SMB1', 'Audit'], svms);
     o += extraSecurity(systems, T);
@@ -356,7 +356,7 @@
     const pgs = [].concat(...systems.map(s => (((s.facts.protection || {}).protection_groups) || []).map(p => [name(s), p.name, p.targets, p.volumes])));
     if (pgs.length) o += '## Protection groups\n\n' + tbl(['Array', 'Protection group', 'Targets', 'Volumes'], pgs);
     const unprot = [].concat(...systems.map(s => (((s.facts.volumes || {}).no_snapshot_policy) || []).map(v => [name(s), v.svm, v.name])));
-    if (unprot.length) o += '## Volumes with no snapshot policy\n\n' + tbl(['Cluster', 'SVM', 'Volume'], unprot.slice(0, 200));
+    if (unprot.length) o += '## Volumes with no snapshot policy\n\n' + tbl(['Cluster', 'SVM', 'Volume'], unprot);
     o += extraProtection(systems, T);
     o += pureProtection(systems) + fbFiles(systems, 'protection');
     const pf = allFindings(systems).filter(x => /snapshot|safemode|replica|replication|pod-|volumes-unprotected|offload|destroyed-volumes|snapshots-over|giveback|spares-none|fs-no-snapshot/i.test(x.id || ''));

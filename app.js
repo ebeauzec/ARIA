@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.651";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.652";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.652",
+    date: "2026-11-17",
+    title: "Full lists, layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Decks: slides carry every row; long lists continue on following slides instead of ending in 'and N more'.",
+          "Documents and views list every system, cluster and node where lists were still capped.",
+          "Capacity trend, AutoSupport issues and runway charts are laid out as sorted tables and lists; a total row always comes last.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.651",
     date: "2026-11-17",
@@ -19302,11 +19319,11 @@ function showEnrichLog() {
       // what was actually added: the identifiers and the first titles, so the log says what the release now carries in AutoTAM
       const lines = [];
       const ids = (e.data.relatedCVEs || []).map(c => (c && c.id) || c).filter(Boolean);
-      if (ids.length) lines.push(`<b>CVEs:</b> ${_esc(ids.slice(0, 6).join(', '))}${ids.length > 6 ? ` +${ids.length - 6} more` : ''}`);
+      if (ids.length) lines.push(`<b>CVEs:</b> ${_esc(ids.join(', '))}${ids.length > Infinity ? ` +${ids.length - 6} more` : ''}`);
       const advs = (e.data.relatedAdvisories || []).map(x => (x && (x.id || x.title)) || x).filter(Boolean);
-      if (advs.length) lines.push(`<b>Advisories:</b> ${_esc(advs.slice(0, 4).join(', '))}${advs.length > 4 ? ` +${advs.length - 4} more` : ''}`);
+      if (advs.length) lines.push(`<b>Advisories:</b> ${_esc(advs.join(', '))}${advs.length > Infinity ? ` +${advs.length - 4} more` : ''}`);
       const bgs = (e.data.relatedBugs || []).map(x => (x && (x.id || x.title)) || x).filter(Boolean);
-      if (bgs.length) lines.push(`<b>Bugs:</b> ${_esc(bgs.slice(0, 4).join(', '))}${bgs.length > 4 ? ` +${bgs.length - 4} more` : ''}`);
+      if (bgs.length) lines.push(`<b>Bugs:</b> ${_esc(bgs.join(', '))}${bgs.length > Infinity ? ` +${bgs.length - 4} more` : ''}`);
       (e.data.knownIssues || []).slice(0, 2).forEach(k => lines.push(`<b>Known issue:</b> ${_esc(_cut(k, 110))}`));
       (e.data.whatsNew || []).slice(0, 2).forEach(k => lines.push(`<b>What's new:</b> ${_esc(_cut(k, 110))}`));
       detail = lines.join('<br>');
@@ -28288,7 +28305,7 @@ function _dfAppendUnowned(doc, systems, kind) {
     return doc.replace(/\s*$/, '\n') + o;
   }
   o += `${risk}\n\n${reco}\n\n`;
-  const top = rows.slice(0, 10);
+  const top = rows;
   o += md ? `| System | Customer | Unowned | Open (days) | Severity |\n|---|---|---|---|---|\n` + top.map(x => `| ${cell(x.name)} | ${cell(x.customer)} | ${x.count == null ? 'not reported' : x.count} | ${x.days == null ? '-' : x.days} | ${cell(x.severity)} |`).join('\n') + '\n' : top.map(x => '  ' + line(x)).join('\n') + '\n';
   if (rows.length > top.length) o += `${md ? '\n' : ''}... and ${rows.length - top.length} more; the complete list, with serials and support state, is in the Security Posture Brief.\n`;
   return doc.replace(/\s*$/, '\n') + o;
@@ -28380,7 +28397,7 @@ function _cfgReview(systems) {
       if (A.size && B.size) {
         const diffs = [];
         new Set([...A.keys(), ...B.keys()]).forEach(k => { const a = A.get(k), b = B.get(k), na = a ? a.n : 0, nb = b ? b.n : 0; if (na !== nb) { const e = a || b; diffs.push(`slot ${e.slot}: ${_spClip(e.name, 60)} (${e.ports} port${e.ports === 1 ? '' : 's'}) is in ${na > nb ? nodes[0].systemName : nodes[1].systemName} and not in ${na > nb ? nodes[1].systemName : nodes[0].systemName}`); } });
-        if (diffs.length) rows.push({ ...base, id: 'ha-asym', src: 'aria', severity: 'medium', sevRank: 2, evidence: diffs.slice(0, 4).join('; ') + (diffs.length > 4 ? `; and ${diffs.length - 4} more` : ''), nodeSpecific: false, days: null, ack: false });
+        if (diffs.length) rows.push({ ...base, id: 'ha-asym', src: 'aria', severity: 'medium', sevRank: 2, evidence: diffs.join('; ') + (diffs.length > Infinity ? `; and ${diffs.length - 4} more` : ''), nodeSpecific: false, days: null, ack: false });
       }
     }
     // 2. one broadcast domain, more than one MTU (VLAN ports follow their parent and the node-management port is left out)
@@ -28394,15 +28411,15 @@ function _cfgReview(systems) {
     if (bad.length) {
       const cl = bad.some(e => /^cluster$/i.test(e.name));
       rows.push({ ...base, id: 'mtu', src: 'aria', severity: cl ? 'high' : 'medium', sevRank: cl ? 1 : 2, nodeSpecific: false, days: null, ack: false,
-        evidence: bad.slice(0, 3).map(e => `${e.name}${e.ip && e.ip !== e.name ? ' (' + e.ip + ')' : ''}: ` + [...e.mtus.entries()].sort((a, b) => b[0] - a[0]).map(([m, l]) => `MTU ${m} on ${l.slice(0, 3).join(', ')}${l.length > 3 ? ' +' + (l.length - 3) : ''}`).join(' but ')).join('; ') });
+        evidence: bad.map(e => `${e.name}${e.ip && e.ip !== e.name ? ' (' + e.ip + ')' : ''}: ` + [...e.mtus.entries()].sort((a, b) => b[0] - a[0]).map(([m, l]) => `MTU ${m} on ${l.join(', ')}${l.length > Infinity ? ' +' + (l.length - 3) : ''}`).join(' but ')).join('; ') });
     }
     // card firmware with a known issue (rules in resolution_rules.json, firmwareKnownIssues, component CARD)
     { const hits = []; nodes.forEach(n => _cardFwKnownIssues(n).forEach(h => hits.push({ n, h })));
       if (hits.length) rows.push({ ...base, id: 'cardfw', src: 'rule', severity: 'medium', sevRank: 2, nodeSpecific: hits.length < nodes.length, days: null, ack: false,
-        evidence: _spClip(hits.slice(0, 3).map(x => `${x.n.systemName} slot ${x.h.slot}: ${x.h.card} (${x.h.pn}) on firmware ${x.h.fw}: ${x.h.rule.id}, ${x.h.rule.summary}`).join('; '), 400) }); }
+        evidence: _spClip(hits.map(x => `${x.n.systemName} slot ${x.h.slot}: ${x.h.card} (${x.h.pn}) on firmware ${x.h.fw}: ${x.h.rule.id}, ${x.h.rule.summary}`).join('; '), 100000) }); }
     // 3. AutoSupport over plain HTTP
     const ht = nodes.filter(n => String(n.asupTransport || '').toUpperCase() === 'HTTP');
-    if (ht.length) rows.push({ ...base, id: 'http', src: 'aria', severity: 'medium', sevRank: 2, evidence: `AutoSupport transport is HTTP on ${ht.map(n => n.systemName).slice(0, 4).join(', ')}${ht.length > 4 ? ' +' + (ht.length - 4) : ''}`, nodeSpecific: ht.length < nodes.length, days: null, ack: false });
+    if (ht.length) rows.push({ ...base, id: 'http', src: 'aria', severity: 'medium', sevRank: 2, evidence: `AutoSupport transport is HTTP on ${ht.map(n => n.systemName).join(', ')}${ht.length > Infinity ? ' +' + (ht.length - 4) : ''}`, nodeSpecific: ht.length < nodes.length, days: null, ack: false });
   });
   const chk = new Map(_CFG_CHECKS.map(c => [c.id, c])), by = new Map();
   rows.forEach(r => { const e = by.get(r.id) || { check: chk.get(r.id), rows: [] }; e.rows.push(r); by.set(r.id, e); });
@@ -28434,7 +28451,7 @@ function renderCfgReviewCard() {
   const v = _cfgReview(getFilteredSystems(true) || []);
   if (!v.rows.length) { card.style.display = 'none'; return; }
   card.style.display = 'block';
-  card.innerHTML = `<div class="section-title" style="margin:0;">Configuration review</div>` + _cfgIntroHtml(v) + _cfgReviewHtml(v, 25) + _cfgHardeningHtml(v);
+  card.innerHTML = `<div class="section-title" style="margin:0;">Configuration review</div>` + _cfgIntroHtml(v) + _cfgReviewHtml(v, Infinity) + _cfgHardeningHtml(v);
   _ovFoldCard(card, `${v.rows.length} finding${v.rows.length !== 1 ? 's' : ''} on ${v.clusters} cluster${v.clusters !== 1 ? 's' : ''}, ${v.checks.length} kind${v.checks.length !== 1 ? 's' : ''}`);
 }
 // The Configuration Review document (Action Planner tab and the deliverable P): every finding, what to do, the commands, the clusters.
@@ -29414,9 +29431,9 @@ function compileSupportDataPack(sys, opts) {
   // 6. network and connected systems
   const net = [];
   const np = (sys.networkPorts && sys.networkPorts.networkPorts) || [];
-  if (np.length) net.push(row('Network ports', np.length), '', _dfTable(['Port', 'Role', 'Type', 'Speed (Mbps)', 'Link', 'Broadcast domain'], np.slice(0, 16).map(p => [v(p.port || p.name), v(p.role), v(p.type), v(p.speedOperationalMbps || p.speed), v(p.link || p.status), v(p.broadcastDomain)])).split('\n').map(l => '    ' + l).join('\n'), np.length > 16 ? `    ... and ${np.length - 16} more ports.` : '');
-  if ((sys.vservers || []).length) net.push(...(np.length ? [' '] : []), row('SVMs', sys.vservers.map(s => s.name).slice(0, 8).join(', ') + (sys.vservers.length > 8 ? ` and ${sys.vservers.length - 8} more` : '')));
-  if ((sys.switches || []).length) net.push(row('Switches', sys.switches.map(s => s.name || s.hostname || s.model).filter(Boolean).slice(0, 6).join(', ')));
+  if (np.length) net.push(row('Network ports', np.length), '', _dfTable(['Port', 'Role', 'Type', 'Speed (Mbps)', 'Link', 'Broadcast domain'], np.map(p => [v(p.port || p.name), v(p.role), v(p.type), v(p.speedOperationalMbps || p.speed), v(p.link || p.status), v(p.broadcastDomain)])).split('\n').map(l => '    ' + l).join('\n'), np.length > 16 ? `    ... and ${np.length - 16} more ports.` : '');
+  if ((sys.vservers || []).length) net.push(...(np.length ? [' '] : []), row('SVMs', sys.vservers.map(s => s.name).join(', ') + (sys.vservers.length > Infinity ? ` and ${sys.vservers.length - 8} more` : '')));
+  if ((sys.switches || []).length) net.push(row('Switches', sys.switches.map(s => s.name || s.hostname || s.model).filter(Boolean).join(', ')));
   if ((sys.hypervisors || []).length) net.push(row('Hosts', sys.hypervisors.map(h => `${v(h.type)} ${v(h.version)}${h.multipathing ? ', multipathing ' + h.multipathing : ''}${h.health ? ', ' + h.health : ''}`).join('; ')));
   if ((sys.vcenters || []).length) net.push(row('vCenter', sys.vcenters.map(c => `${v(c.name)} ${v(c.version)}`).join('; ')));
   sec(6, 'NETWORK AND CONNECTED SYSTEMS', net.length ? net : ['    No network, switch or host detail reported.']);
@@ -30077,7 +30094,7 @@ function compileConfigReviewMd(systems, scopeTitle) {
     o += `### ${g}\n\n`;
     cs.forEach(c => {
       o += `#### ${c.check.label} (${c.rows.length} cluster${c.rows.length !== 1 ? 's' : ''}; ${(c.check.src === 'aiq' ? 'Active IQ finding' : _cfgSrcLabel(c.check.src))})\n\n**What to do:** ${c.check.rec}\n\n**Commands:**\n\n\`\`\`\n${c.check.cmd.join('\n')}\n\`\`\`\n\n`;
-      o += _wdTable(['System', 'Customer', 'Severity', 'Open', 'Evidence'], c.rows.slice().sort((a, b) => a.sevRank - b.sevRank || (b.days || 0) - (a.days || 0)).slice(0, 60).map(r => [r.name + (r.nodeCount > 1 ? ` (${r.nodeCount} nodes${_cfgOn(r) ? ', ' + _cfgOn(r) : (r.nodeSpecific ? ', some only' : '')})` : ''), r.customer, r.severity + (r.ack ? ' (acknowledged)' : ''), r.days == null ? '' : r.days + ' days', r.evidence]));
+      o += _wdTable(['System', 'Customer', 'Severity', 'Open', 'Evidence'], c.rows.slice().sort((a, b) => a.sevRank - b.sevRank || (b.days || 0) - (a.days || 0)).map(r => [r.name + (r.nodeCount > 1 ? ` (${r.nodeCount} nodes${_cfgOn(r) ? ', ' + _cfgOn(r) : (r.nodeSpecific ? ', some only' : '')})` : ''), r.customer, r.severity + (r.ack ? ' (acknowledged)' : ''), r.days == null ? '' : r.days + ' days', r.evidence]));
       if (c.rows.length > Infinity) o += `and ${c.rows.length - 60} more; the Overview card lists every one, and the As-Built Configuration Document has each system's configuration.\n\n`;
     });
   });
@@ -30202,16 +30219,16 @@ function _dfAppendCfg(doc, systems, kind) {
   let o = head('Configuration Review (risks and recommendations)');
   if (kind === 'cli') {
     o += `Commands that show, and fix, the configuration findings above. Run them on the cluster named; confirm the finding on the array first.\n\n`;
-    v.checks.forEach(c => { o += `${md ? '### ' : ''}${c.check.label}  (${c.rows.length} cluster${c.rows.length !== 1 ? 's' : ''}: ${c.rows.slice(0, 8).map(r => r.name).join(', ')}${c.rows.length > 8 ? ', ...' : ''})\n${md ? '```\n' : ''}${c.check.cmd.map(x => (md ? '' : '  ') + x).join('\n')}\n${md ? '```\n' : ''}\n`; });
+    v.checks.forEach(c => { o += `${md ? '### ' : ''}${c.check.label}  (${c.rows.length} cluster${c.rows.length !== 1 ? 's' : ''}: ${c.rows.map(r => r.name).join(', ')}${c.rows.length > Infinity ? ', ...' : ''})\n${md ? '```\n' : ''}${c.check.cmd.map(x => (md ? '' : '  ') + x).join('\n')}\n${md ? '```\n' : ''}\n`; });
     return doc.replace(/\s*$/, '\n') + o;
   }
   o += `${v.rows.length} finding${v.rows.length !== 1 ? 's' : ''} on ${v.clusters} cluster${v.clusters !== 1 ? 's' : ''}. Findings marked "Active IQ" are raised by Active IQ; "AutoTAM comparison" findings are derived by AutoTAM from the inventory Active IQ reports (Active IQ does not raise them) and should be confirmed on the array.\n\n`;
   if (md) o += '| Check | Source | Clusters | Worst severity | Recommendation |\n|---|---|---|---|---|\n' + checks.map(c => `| ${cell(c.check.label)} | ${_cfgSrcLabel(c.check.src)} | ${c.rows.length} | ${cell(c.rows.slice().sort((a, b) => a.sevRank - b.sevRank)[0].severity)} | ${cell(c.check.rec)} |`).join('\n') + '\n';
   else o += '\n  Check | Source | Clusters | Worst severity | Recommendation\n' + checks.map(c => `  ${cell(c.check.label)} | ${_cfgSrcLabel(c.check.src)} | ${c.rows.length} | ${cell(c.rows.slice().sort((a, b) => a.sevRank - b.sevRank)[0].severity)} | ${cell(c.check.rec)}`).join('\n') + '\n';
   const own = v.rows.filter(r => r.src !== 'aiq');
-  if (own.length && kind !== 'full') o += `\n${md ? '**' : ''}Evidence for the AutoTAM comparisons${md ? '**' : ''}\n` + own.slice(0, 10).map(r => `${md ? '- ' : '  '}${r.name} (${r.customer || '-'}): ${r.evidence}`).join('\n') + (own.length > 10 ? `\n${md ? '- ' : '  '}and ${own.length - 10} more` : '') + '\n';
+  if (own.length && kind !== 'full') o += `\n${md ? '**' : ''}Evidence for the AutoTAM comparisons${md ? '**' : ''}\n` + own.map(r => `${md ? '- ' : '  '}${r.name} (${r.customer || '-'}): ${r.evidence}`).join('\n') + (own.length > 10 ? `\n${md ? '- ' : '  '}and ${own.length - 10} more` : '') + '\n';
   if (kind === 'full') {
-    const list = v.rows.filter(r => r.id !== 'unowned').sort((a, b) => a.sevRank - b.sevRank || a.name.localeCompare(b.name)).slice(0, 80);
+    const list = v.rows.filter(r => r.id !== 'unowned').sort((a, b) => a.sevRank - b.sevRank || a.name.localeCompare(b.name));
     o += md ? `\n**Every cluster**\n` : `\nFindings by cluster\n${'-'.repeat(20)}\n`;
     o += md ? '| System | Customer | Check | Severity | Evidence |\n|---|---|---|---|---|\n' + list.map(r => `| ${cell(r.name + (_cfgOn(r) ? ' (' + _cfgOn(r) + ')' : ''))} | ${cell(r.customer)} | ${cell(_CFG_CHECKS.find(c => c.id === r.id).label)} | ${cell(r.severity)} | ${cell(r.evidence)} |`).join('\n') + '\n'
       : list.map(r => `- System: ${cell(r.name + (_cfgOn(r) ? ' (' + _cfgOn(r) + ')' : ''))} | Customer: ${cell(r.customer)} | Check: ${cell(_CFG_CHECKS.find(c => c.id === r.id).label)} | Severity: ${cell(r.severity)} | Evidence: ${cell(r.evidence)}`).join('\n') + '\n';
@@ -35561,7 +35578,7 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
       L.push('');
       L.push('  ACTIONS PAST THEIR DATE');
       L.push('  Action | Owner | Was due');
-      lateA.slice(0, 15).forEach(a => L.push(`  ${cell(a.name)} | ${cell(a.owner)} | ${a.due}`));
+      lateA.forEach(a => L.push(`  ${cell(a.name)} | ${cell(a.owner)} | ${a.due}`));
       if (lateA.length > Infinity) L.push(`  and ${lateA.length - 15} more`);
     }
     L.push('');
@@ -35577,7 +35594,7 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
   L.push(`${bySys.size} system${bySys.size !== 1 ? 's are' : ' is'} covered by at least one plan; ${sysList.filter(e => !e.open.length && !e.fresh.length).length} ${sysList.filter(e => !e.open.length && !e.fresh.length).length === 1 ? 'has' : 'have'} nothing left open under any plan.`);
   L.push('');
   L.push('  System | Remediated under | Still affected under | Newly affected under | Last remediated');
-  sysList.slice(0, 60).forEach(e => L.push(`  ${cell(e.name)} | ${e.res.length ? e.res.length + ' plan' + (e.res.length !== 1 ? 's' : '') : '-'} | ${e.open.length ? cell(e.open.join(', ')) : '-'} | ${e.fresh.length ? cell(e.fresh.join(', ')) : '-'} | ${e.since || '-'}`));
+  sysList.forEach(e => L.push(`  ${cell(e.name)} | ${e.res.length ? e.res.length + ' plan' + (e.res.length !== 1 ? 's' : '') : '-'} | ${e.open.length ? cell(e.open.join(', ')) : '-'} | ${e.fresh.length ? cell(e.fresh.join(', ')) : '-'} | ${e.since || '-'}`));
   if (sysList.length > Infinity) L.push(`  and ${sysList.length - 60} more systems; the Success Plan Progress Report covers every system.`);
   L.push('');
   L.push('--------------------------------------------------------------------------------');
@@ -35590,8 +35607,8 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
     risky.forEach(r => {
       const lm = r.ms.filter(m => m.late), la = r.acts.filter(a => a.late);
       if (r.healthRaw === 'RED' || r.healthRaw === 'YELLOW') L.push(`  ${cell(r.name)} | Health ${cell(r.health)} | ${fracTxt(r)} of the way${r.elapsed != null ? ` with ${Math.round(r.elapsed * 100)}% of the time elapsed` : ''}`);
-      if (lm.length) L.push(`  ${cell(r.name)} | ${lm.length} late milestone${lm.length !== 1 ? 's' : ''} | ${cell(lm.slice(0, 3).map(m => m.name + ' (due ' + m.due + ')').join('; '))}`);
-      if (la.length) L.push(`  ${cell(r.name)} | ${la.length} late action${la.length !== 1 ? 's' : ''} | ${cell(la.slice(0, 2).map(a => a.name).join('; '))}${la.length > 2 ? '; and more' : ''}`);
+      if (lm.length) L.push(`  ${cell(r.name)} | ${lm.length} late milestone${lm.length !== 1 ? 's' : ''} | ${cell(lm.map(m => m.name + ' (due ' + m.due + ')').join('; '))}`);
+      if (la.length) L.push(`  ${cell(r.name)} | ${la.length} late action${la.length !== 1 ? 's' : ''} | ${cell(la.map(a => a.name).join('; '))}`);
       if (r.elapsed != null && r.elapsed >= 0.5 && r.frac < 0.1) L.push(`  ${cell(r.name)} | Stalled | Half the time has gone and the measure has barely moved`);
     });
   }
@@ -35640,12 +35657,12 @@ function _renderPlanTrackingSection(targetSystems) {
   }));
   moved.sort((x, y) => y[3].localeCompare(x[3]));
   const next = new Map(); rows.forEach(r => r.states.forEach(x => { if (x.state === 'open' || x.state === 'new') { if (!next.has(x.serial)) next.set(x.serial, { name: x.name, plans: [] }); next.get(x.serial).plans.push(r.name); } }));
-  const nextList = [...next.values()].sort((a, b) => b.plans.length - a.plans.length || a.name.localeCompare(b.name)).slice(0, 15);
+  const nextList = [...next.values()].sort((a, b) => b.plans.length - a.plans.length || a.name.localeCompare(b.name));
   const totalBase = rows.reduce((n, r) => n + r.baseN, 0), totalRes = rows.reduce((n, r) => n + r.cnt('resolved'), 0), late = items.filter(i => i.a.due < today).length;
   const card = (v, l, c) => `<div style="flex:1;min-width:130px;border:1px solid var(--border-color);border-radius:6px;padding:10px 12px;"><div style="font-size:1.3rem;font-weight:700;color:${c || 'inherit'};">${v}</div><div style="font-size:0.72rem;color:var(--text-muted);">${l}</div></div>`;
   return `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px;">${card(rows.length, 'adopted plans')}${card(`${totalRes} of ${totalBase}`, 'systems remediated', 'var(--status-normal)')}${card(late, 'actions late', late ? 'var(--status-critical)' : 'inherit')}${card(items.length - late, 'due in 14 days', 'var(--status-warning)')}${card(moved.length, 'systems moved in 30 days')}</div>`
     + h('Plans') + tbl(['Plan', 'Health', 'Measure', 'Progress', 'Systems remediated'], rows.map(r => [esc(r.name), `<span style="font-weight:600;">${esc(r.health)}</span>`, `${esc(r.label)}: ${r.base} → ${r.now}`, `${Math.max(0, Math.min(100, Math.round(r.frac * 100)))}%${r.elapsed != null ? ` (${Math.round(r.elapsed * 100)}% of the time)` : ''}`, `${r.cnt('resolved')} of ${r.baseN}`]))
-    + h('Actions late or due in 14 days') + (items.length ? tbl(['Action', 'Plan', 'Owner', 'Due'], items.slice(0, 30).map(i => [esc(i.a.name), esc(i.plan), esc(i.a.owner), `<span style="color:${i.a.due < today ? 'var(--status-critical)' : 'inherit'};font-weight:${i.a.due < today ? 600 : 400};">${esc(i.a.due)}${i.a.due < today ? ' (late)' : ''}</span>`])) : note('Nothing is late or due in the next 14 days.'))
+    + h('Actions late or due in 14 days') + (items.length ? tbl(['Action', 'Plan', 'Owner', 'Due'], items.map(i => [esc(i.a.name), esc(i.plan), esc(i.a.owner), `<span style="color:${i.a.due < today ? 'var(--status-critical)' : 'inherit'};font-weight:${i.a.due < today ? 600 : 400};">${esc(i.a.due)}${i.a.due < today ? ' (late)' : ''}</span>`])) : note('Nothing is late or due in the next 14 days.'))
     + h('Systems that moved in the last 30 days') + (moved.length ? tbl(['System', 'Plan', 'Change', 'Date'], moved.slice(0, 30)) : note('No system has moved since the last 30 days.'))
     + h('Systems to fix next') + (nextList.length ? tbl(['System', 'Still open under'], nextList.map(x => [esc(x.name), esc(x.plans.join(', '))])) : note('Every covered system is remediated.'))
     + `<p style="font-size:0.72rem;color:var(--text-muted);">The Success Plan Progress Report (Word download above, or deliverable J2) carries the same figures with the trend, the milestones and the decisions needed.</p>`;
@@ -35995,7 +36012,7 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
   }).join("\n\n");
 
   // ── Platform summary ──
-  const platformLines = _dfPlatformMix(targetSystems).slice(0, 12).map(({ label, count }) => `  - ${label}: ${count} ${/^StorageGRID/.test(label) ? 'node' : 'system'}${count > 1 ? 's' : ''}`).join('\n') + (_dfPlatformMix(targetSystems).length > 12 ? `
+  const platformLines = _dfPlatformMix(targetSystems).map(({ label, count }) => `  - ${label}: ${count} ${/^StorageGRID/.test(label) ? 'node' : 'system'}${count > 1 ? 's' : ''}`).join('\n') + (_dfPlatformMix(targetSystems).length > Infinity ? `
   - and ${_dfPlatformMix(targetSystems).length - 12} more platforms` : '');
   const _effCount = _dfEffectiveSystemCount(targetSystems);
 
@@ -38258,7 +38275,7 @@ function computeFleetDRSummary(allSystems) {
   });
   const total = targetSystems.length;
   // Ready-to-print wording, so every document says the same thing about the same data.
-  const _names = (a, max) => a.length <= max ? a.join(', ') : a.slice(0, max).join(', ') + ` and ${a.length - max} more`;
+  const _names = (a, max) => a.join(', ');
   const relText = `${smRelCount} relationship${smRelCount !== 1 ? 's' : ''} on ${smSystems} system${smSystems !== 1 ? 's' : ''}` +
     (realRel > 0 ? ` (${smSync} sync, ${smAsync} async)` : (smRelCount > 0 ? ' (Active IQ reports counts only: type, destination and lag are not available)' : ''));
   const rpoText = lagWarnings.length > 0 ? lagWarnings.map(w => w.system + ' (lag ' + w.lag + ')').join('; ')
@@ -39137,8 +39154,7 @@ function _dfInferences(systems, opts) {
     const withSib = items.filter(x => x.sib.length);
     out.push({
       id: 'capacity-step', title: 'A step in used capacity', short: 'Migration, workload or policy', strength: withSib.length ? 'moderate' : 'weak', names: items.map(x => x.st.name),
-      shows: items.slice(0, 5).map(({ st, j, sib }) => `${st.name}: used capacity rose from ${tb(j.from)} to ${tb(j.to)} in ${j.month} (+${tb(j.d)}), against a median monthly change of ${tb(j.medRest)} in the other months.${sib.length ? ` At the same customer, ${sib.map(x => `${x.o.name} fell by ${tb(-x.f.d)} in ${x.f.month}`).join(' and ')}.` : ''}`)
-        .concat(items.length > 5 ? [`${items.length - 5} more clusters show a similar step.`] : []),
+      shows: items.map(({ st, j, sib }) => `${st.name}: used capacity rose from ${tb(j.from)} to ${tb(j.to)} in ${j.month} (+${tb(j.d)}), against a median monthly change of ${tb(j.medRest)} in the other months.${sib.length ? ` At the same customer, ${sib.map(x => `${x.o.name} fell by ${tb(-x.f.d)} in ${x.f.month}`).join(' and ')}.` : ''}`),
       maybe: [withSib.length ? 'Data was moved between the two clusters at that customer.' : 'Data was migrated in from another system, or a new workload started.', 'A retention or snapshot policy changed, so more data is kept.', 'The way capacity is reported changed (for example how efficiency or tiered data is counted).'],
       confirm: 'Ask what started or moved in that month. A step like this also changes the runway estimate, so check the forecast before relying on it.'
     });
@@ -39160,7 +39176,7 @@ function _dfInferences(systems, opts) {
   }));
   if (rev.length) out.push({
     id: 'upgrade-revert', title: 'A release was rolled back', short: 'Failed, tested or blocked', strength: 'moderate', names: rev.map(r => r.name),
-    shows: rev.slice(0, 4).map(r => `${r.name} went from ${r.x.from} to ${r.x.to} on ${r.date}, which is a move back to an earlier release.`).concat(rev.length > 4 ? [`${rev.length - 4} more.`] : []),
+    shows: rev.map(r => `${r.name} went from ${r.x.from} to ${r.x.to} on ${r.date}, which is a move back to an earlier release.`),
     maybe: ['An upgrade failed or caused a problem and was reversed.', 'A test or staged upgrade was undone on purpose.', 'An application or host was not yet supported on the newer release.'],
     confirm: 'Ask why it was reversed. The next upgrade attempt meets the same cause unless it was fixed, so settle that before the target release is scheduled.'
   });
@@ -39168,7 +39184,7 @@ function _dfInferences(systems, opts) {
   const burst = hist.map(({ name, h }) => ({ name, n: [...new Set(h.filter(x => ago(x.date) <= 180 && !revNames.has(name)).map(x => String(x.date).slice(0, 10)))].length })).filter(x => x.n >= 3);
   if (burst.length) out.push({
     id: 'upgrade-burst', title: 'Several upgrades in a short time', short: 'Planned path or chasing a fix', strength: 'weak', names: burst.map(b => b.name),
-    shows: burst.slice(0, 4).map(b => `${b.name} was upgraded ${b.n} times in the last 180 days.`).concat(burst.length > 4 ? [`${burst.length - 4} more.`] : []),
+    shows: burst.map(b => `${b.name} was upgraded ${b.n} times in the last 180 days.`),
     maybe: ['A planned multi-step path to a distant release, which is normal when crossing several release lines.', 'Repeated patching in search of a fix for one problem.', 'Work spread over several maintenance windows.'],
     confirm: 'Ask whether this was the plan. If not, find out which problem the patches were chasing and whether it is solved.'
   });
@@ -39176,7 +39192,7 @@ function _dfInferences(systems, opts) {
     .map(({ name, h }) => ({ name, years: Math.floor(ago(h[h.length - 1].date) / 365), rel: h[h.length - 1].to }));
   if (frozen.length) out.push({
     id: 'line-frozen', title: 'Release has not moved for years', short: 'Frozen, neglected or retiring', strength: 'weak', names: frozen.map(f => f.name),
-    shows: frozen.slice(0, 4).map(f => `${f.name} has run ${f.rel} since its last upgrade more than ${f.years} years ago.`).concat(frozen.length > 4 ? [`${frozen.length - 4} more.`] : []),
+    shows: frozen.map(f => `${f.name} has run ${f.rel} since its last upgrade more than ${f.years} years ago.`),
     maybe: ['A deliberate freeze, for example for an application certification or a change-freeze policy.', 'The system is not being looked after.', 'It is due for retirement and not worth upgrading.'],
     confirm: 'Ask which applies. A long-frozen release collects security advisories and may be out of support, so the answer decides whether to plan an upgrade, a refresh or a retirement.'
   });
@@ -39218,13 +39234,13 @@ function _dfInferences(systems, opts) {
   });
   if (lat.length) out.push({
     id: 'latency-unexplained', title: 'Latency is rising without a matching load', short: 'Shared resource or fault', strength: 'weak', names: lat.map(x => x.nmA),
-    shows: lat.slice(0, 4).map(x => `${x.nmA}: volume latency rose from ${Math.round(x.le.first * 10) / 10} ms to ${Math.round(x.le.last * 10) / 10} ms across the measured period, while ${x.loads.map(l => `${l.id === 'node_cpu_busy' ? 'node CPU busy' : 'disk busy'} went from ${Math.round(l.e.first)}% to ${Math.round(l.e.last)}%`).join(' and ')}.`).concat(lat.length > 4 ? [`${lat.length - 4} more arrays show the same shape.`] : []),
+    shows: lat.map(x => `${x.nmA}: volume latency rose from ${Math.round(x.le.first * 10) / 10} ms to ${Math.round(x.le.last * 10) / 10} ms across the measured period, while ${x.loads.map(l => `${l.id === 'node_cpu_busy' ? 'node CPU busy' : 'disk busy'} went from ${Math.round(l.e.first)}% to ${Math.round(l.e.last)}%`).join(' and ')}.`).concat(lat.length > 4 ? [`${lat.length - 4} more arrays show the same shape.`] : []),
     maybe: ['A shared resource outside the storage is contended, such as the network, a switch, or the hosts.', 'A component is degrading, such as a drive, an adapter or a link.', 'The workload changed in kind rather than amount, for example larger or more random I/O.'],
     confirm: 'Compare with the array\'s events and the hosts\' own view of response time. If the rise holds, collect performance data for support before it grows.'
   });
   if (peaks.length) out.push({
     id: 'latency-peak', title: 'Latency peaks at the same time each day', short: 'Scheduled job or user peak', strength: 'moderate', names: peaks.map(x => x.nmA),
-    shows: peaks.slice(0, 4).map(x => `${x.nmA}: latency peaks around ${String(x.hour).padStart(2, '0')}:00 UTC on ${x.n} of ${x.of} days (up to ${Math.round(x.peak * 10) / 10} ms against a typical ${Math.round(x.typ * 10) / 10} ms).`).concat(peaks.length > 4 ? [`${peaks.length - 4} more arrays show a daily peak.`] : []),
+    shows: peaks.map(x => `${x.nmA}: latency peaks around ${String(x.hour).padStart(2, '0')}:00 UTC on ${x.n} of ${x.of} days (up to ${Math.round(x.peak * 10) / 10} ms against a typical ${Math.round(x.typ * 10) / 10} ms).`).concat(peaks.length > 4 ? [`${peaks.length - 4} more arrays show a daily peak.`] : []),
     maybe: ['A scheduled job such as a backup, a virus scan or a batch run.', 'A daily peak in user activity.', 'A replication or snapshot schedule.'],
     confirm: 'Compare the time with the customer\'s job schedules. If it is a job, it can be moved; if it is users, plan changes and upgrades outside that window.'
   });
@@ -40086,9 +40102,9 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
   const _ct = _dfCapacityTrend(targetSystems);
   if (_ct) {
     o += `## 12. Capacity Trend\n\nAcross ${_dfPlural(_ct.clusters, 'ONTAP cluster')}, used capacity (over up to ${_ct.months} months of history) went from ${_fmtCap(_ct.first, 0)} to ${_fmtCap(_ct.last, 0)}: ${_ct.delta >= 0 ? '+' : ''}${_fmtCap(_ct.delta, 0)} (${_ct.pct >= 0 ? '+' : ''}${_ct.pct.toFixed(0)}%), an average of ${_fmtCap(_ct.perMonth, 1)} per month.\n\n`;
-    if (_ct.drained.length) o += `${_dfPlural(_ct.drained.length, 'cluster')} lost more than half of their used capacity over this period (${_ct.drained.join(', ')}), which may mean data is being migrated off them ahead of decommissioning, or that it was archived, tiered or deleted while the clusters stay in service. The estate total falls for that reason; confirm which applies before renewing support on those clusters.\n\n`;
-    if (_ct.peaks.length) o += `Growth was not steady: ${_ct.peaks.map(x => `${x.name} peaked at ${_fmtCap(x.peak, 0)} in ${x.month} before ending at ${_fmtCap(x.last, 0)}`).join('; ')}. Confirm the cause of a change this large before the trend is used to plan capacity.\n\n`;
-    if (_ct.top.length && _ct.top[0].d > 0) { const _gr = _ct.top.filter(x => x.d > 0); o += `Fastest-growing clusters${_gr.length > 10 ? ' (10 of ' + _gr.length + ')' : ''}: ${_gr.slice(0, 10).map(x => `${x.name} (+${_fmtCap(x.d, 0)} over ${x.m} months)`).join('; ')}.\n\n`; }   // a fleet of hundreds would make one paragraph of several pages
+    if (_ct.drained.length) o += `${_dfPlural(_ct.drained.length, 'cluster')} lost more than half of their used capacity over this period listed below, which may mean data is being migrated off them ahead of decommissioning, or that it was archived, tiered or deleted while the clusters stay in service. The estate total falls for that reason; confirm which applies before renewing support on those clusters.\n\n` + _ct.drained.slice().sort((a, b) => String(a).localeCompare(String(b))).map(n => `- ${n}\n`).join('') + '\n';
+    if (_ct.peaks.length) o += `Growth was not steady on these clusters. Confirm the cause of a change this large before the trend is used to plan capacity.\n\n` + _wdTable(['Cluster', 'Peak', 'Peak month', 'Now'], _ct.peaks.slice().sort((a, b) => (b.peak - b.last) - (a.peak - a.last)).map(x => [x.name, _fmtCap(x.peak, 0), x.month, _fmtCap(x.last, 0)])) + '\n';
+    if (_ct.top.length && _ct.top[0].d > 0) { const _gr = _ct.top.filter(x => x.d > 0); o += `Fastest-growing clusters, largest growth first:\n\n` + _wdTable(['Cluster', 'Growth', 'Over'], _gr.slice().sort((a, b) => b.d - a.d).map(x => [x.name, '+' + _fmtCap(x.d, 0), x.m + ' months'])) + '\n'; }   // a fleet of hundreds would make one paragraph of several pages
   }
   { const _hs = _dfInferenceMd(targetSystems, _ct ? 13 : 12); if (_hs) o += _hs; }
   return o;
@@ -40444,8 +40460,8 @@ ${g.commonNote ? `   Note: ${g.commonNote}\n` : ''}`;
       if (!_asupGroups.has(k)) _asupGroups.set(k, { issue: a.issue, detail: a.detail, names: [] });
       _asupGroups.get(k).names.push(a.name && a.name !== a.serial && a.name !== 'UNNAMED' ? a.name : (a.serial || a.name));
     });
-    [..._asupGroups.values()].forEach((g, i) => {
-      problemStatements += `${i + 1}. ${g.issue} -- ${g.names.length} system${g.names.length !== 1 ? 's' : ''}: ${g.names.join(', ')}\n   ${g.detail}\n`;
+    [..._asupGroups.values()].sort((x, y) => y.names.length - x.names.length || String(x.issue).localeCompare(String(y.issue))).forEach((g, i) => {
+      problemStatements += `${i + 1}. ${g.issue} -- ${g.names.length} system${g.names.length !== 1 ? 's' : ''}\n   ${g.detail}\n` + g.names.slice().sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true })).map(n => `   - ${n}\n`).join('');
     });
     problemStatements += '\n';
   }
@@ -40562,8 +40578,8 @@ ${(() => { const cc = _dfCaseCounts(allSupportCases); return _dfTable(['Security
 ${sustLatest.scorePercentage ? `\nSUSTAINABILITY (Active IQ score): ${sustLatest.scorePercentage}%` : ''}
 
 PRIORITY ACTIONS:
-${sortedRisks.slice(0, 6).map((g, i) => `  ${i+1}. [${g.severity.toUpperCase()}] ${g.fix}${g.count > 1 ? ` (${g.count} finding${g.count !== 1 ? 's' : ''})` : ''}`).join('\n')}${sortedRisks.length > 6 ? `\n  ... and ${sortedRisks.length - 6} more corrective action${sortedRisks.length - 6 !== 1 ? 's' : ''}, listed in full in the advisory email (Template A).` : ''}
-${asupIssues.length > 0 ? `  ${Math.min(sortedRisks.length, 6) + 1}. Restore AutoSupport on ${asupIssues.length} system(s)` : ''}
+${sortedRisks.map((g, i) => `  ${i+1}. [${g.severity.toUpperCase()}] ${g.fix}${g.count > 1 ? ` (${g.count} finding${g.count !== 1 ? 's' : ''})` : ''}`).join('\n')}${sortedRisks.length > Infinity ? `\n  ... and ${sortedRisks.length - 6} more corrective action${sortedRisks.length - 6 !== 1 ? 's' : ''}, listed in full in the advisory email (Template A).` : ''}
+${asupIssues.length > 0 ? `  ${sortedRisks.length + 1}. Restore AutoSupport on ${asupIssues.length} system(s)` : ''}
 ${expiringContracts.length > 0 ? `  ${Math.min(sortedRisks.length, 6) + (asupIssues.length > 0 ? 2 : 1)}. Renew ${expiringContracts.length} expiring support contract(s)` : ''}
 ${_arpFactsNE.disabled > 0 ? `  ${Math.min(sortedRisks.length, 6) + (asupIssues.length > 0 ? 1 : 0) + (expiringContracts.length > 0 ? 1 : 0) + 1}. Enable ARP on ${_arpFactsNE.disabled} ONTAP system(s) with ARP confirmed disabled` : ''}
 ${dr.unprotected.length > 0 ? `  ${Math.min(sortedRisks.length, 6) + (asupIssues.length > 0 ? 1 : 0) + (expiringContracts.length > 0 ? 1 : 0) + (_arpFactsNE.disabled > 0 ? 1 : 0) + 1}. Establish replication for ${dr.unprotected.length} ONTAP system(s) with no SnapMirror or MetroCluster configured` : ''}
@@ -40775,7 +40791,7 @@ ${_nonOntapRollbackLines(sys).map(l => '  ' + l).join('\n')}
     const sum = _ctStats.length ? `## Change summary\n\n${_dfPlural(_ctStats.length, 'change ticket')} follow. The tables below count what they contain.\n\n`
       + _wdTable(['Priority', 'Tickets'], ['CRITICAL', 'HIGH', 'STANDARD'].filter(k => pc[k]).map(k => [prLabel[k], pc[k]]))
       + _wdTable(['Disruption', 'Corrective actions'], Object.keys(tc).sort((a, b) => ['NON-DISRUPTIVE', 'DISRUPTIVE-SAFE', 'DISRUPTIVE', 'DESTRUCTIVE'].indexOf(a) - ['NON-DISRUPTIVE', 'DISRUPTIVE-SAFE', 'DISRUPTIVE', 'DESTRUCTIVE'].indexOf(b)).map(k => [tierLabel[k] || k, tc[k]]))
-      + (_ctStats.length >= 3 ? _wdTable(['System', 'Est. change window (hours)'], _ctStats.slice().sort((a, b) => b.minutes - a.minutes).slice(0, 12).map(x => [x.name, Math.round(x.minutes / 6) / 10])) : '') : '';
+      + (_ctStats.length >= 3 ? _wdTable(['System', 'Est. change window (hours)'], _ctStats.slice().sort((a, b) => b.minutes - a.minutes).map(x => [x.name, Math.round(x.minutes / 6) / 10])) : '') : '';
     changeTickets = changeTickets.replace('@@CHANGE_SUMMARY@@\n', sum);
   }
   if (_ctNoChange.length > 0) {
@@ -43886,7 +43902,7 @@ function _renderFirmwareCurrencySection(systems, opts) {
               <th style="text-align:left;padding:5px 8px;border-bottom:1px solid var(--border-color);color:var(--text-secondary);font-size:0.7rem;">Vendor</th>
               <th style="text-align:center;padding:5px 8px;border-bottom:1px solid var(--border-color);color:var(--text-secondary);font-size:0.7rem;">Count</th>
             </tr></thead><tbody>`;
-      drives.slice(0, 20).forEach(d => {
+      drives.forEach(d => {
         const rec = recDriveFw[d.model] || '';
         const driveMatch = _fwMatch(d.firmware !== 'Unknown' ? d.firmware : null, rec || null);
         cardHtml += `
@@ -43900,7 +43916,6 @@ function _renderFirmwareCurrencySection(systems, opts) {
             </tr>`;
       });
       if (drives.length > 20) {
-        cardHtml += `<tr><td colspan="6" style="padding:4px 8px;color:var(--text-muted);font-style:italic;">... and ${drives.length - 20} more</td></tr>`;
       }
       cardHtml += `</tbody></table></div>`;
     } else {
@@ -45868,7 +45883,7 @@ function generateActionPlan() {
                 <td style="padding:6px 10px;">${c.kev ? '<span style="color:var(--hx-ef4444);font-weight:700;">Yes</span>' : '—'}</td>
                 <td style="padding:6px 10px;text-align:right;">${c.scopeSystemCount}</td>
                 <td style="padding:6px 10px;text-align:right;font-weight:700;color:var(--accent-cyan);">${c.otherCustomerCount} (${c.otherSystemCount} systems)</td>
-                <td style="padding:6px 10px;font-size:0.75rem;color:var(--text-muted);">${c.otherCustomers.slice(0, 4).join(', ')}${c.otherCustomers.length > 4 ? ` +${c.otherCustomers.length - 4} more` : ''}</td>
+                <td style="padding:6px 10px;font-size:0.75rem;color:var(--text-muted);">${c.otherCustomers.join(', ')}${c.otherCustomers.length > Infinity ? ` +${c.otherCustomers.length - 4} more` : ''}</td>
               </tr>
             `).join('')}
             </tbody>
@@ -47332,7 +47347,7 @@ function compileLogisticsMd(systems, scopeTitle) {
   o += `## ${alerts.length ? 4 : 3}. Updating the records\n\n`;
   if (changes.length) {
     o += `${changes.length} system${changes.length !== 1 ? 's have' : ' has'} a delivery address, access restriction or contact that differs from the recorded original. The ticket text for each is below.\n\n`;
-    changes.slice(0, 25).forEach(({ sy, d }) => { o += `### ${sy.systemName} (S/N ${sy.serialNumber})\n\n\`\`\`\n${d.ticketTXT}\n\`\`\`\n\n`; });
+    changes.forEach(({ sy, d }) => { o += `### ${sy.systemName} (S/N ${sy.serialNumber})\n\n\`\`\`\n${d.ticketTXT}\n\`\`\`\n\n`; });
     if (changes.length > Infinity) o += `and ${changes.length - 25} more systems with changes.\n\n`;
   } else o += `No record update is pending: no delivery address, access restriction or contact differs from what Active IQ holds.\n\n`;
   o += `To correct a record Active IQ holds: log in to the NetApp Support Site, open Resources > Register Products / Install Base, open a non-technical ticket in the category Install Base Update, and give the serial numbers with the new address, access rules or contact. Active IQ shows the corrected record once NetApp's Install Base Group has updated it.\n`;
@@ -47382,7 +47397,7 @@ function compileExecutiveSummaryMd(systems, scopeTitle) {
   o += `## 4. Risk and security\n\n` + _wdTable(['Critical', 'High', 'Medium', 'Low', 'Best practice'], [[sev.critical || 0, sev.high || 0, sev.medium || 0, sev.low || 0, sev.best_practice || 0]]);
   o += `Counted once per cluster, grid or array. ${cves.length ? `Security advisories apply to this estate: ${cves.filter(c => c.sev === 'critical').length} critical, ${cves.filter(c => c.sev === 'high').length} high, ${cves.filter(c => c.sev !== 'critical' && c.sev !== 'high').length} other (${cves.length} in all).` : 'No security advisory applies to the systems in scope.'}${kev ? ` ${kev.rows.length ? `${kev.rows.length} CVE${kev.rows.length !== 1 ? 's' : ''} on CISA's known-exploited list ${kev.rows.length !== 1 ? 'apply' : 'applies'} (${kev.rows.slice(0, 5).map(r => r.id).join(', ')}).` : "None of CISA's known-exploited CVEs applies on the evidence Active IQ and NetApp's advisories give."}` : ''}\n\n`;
   o += _dfOutlookMd(systems, '**Before and after the recommended upgrades.**').replace(/^\n\*\*Before and after the recommended upgrades\.\*\*\n\n/, '\n**Before and after the recommended upgrades.** ');
-  if (rank.length) o += `**Where the risk is concentrated** (worst first${rank.length > 8 ? `; the first 8 of ${rank.length}, every one is in the Prioritized Technical Risks section` : ''}):\n\n` + _wdTable(['System', 'Customer', 'Critical', 'High', 'Critical/high CVEs', 'Open cases', 'Health'], rank.slice(0, 8).map(r => [r.systemName + (r.nodeCount > 1 ? ` (${r.nodeCount} nodes)` : ''), r.customerName, r.critRisks, r.highRisks, `${r.critCves}/${r.highCves}`, r.openCases, r.aiqHealthScore == null ? 'Not reported' : r.aiqHealthScore]));
+  if (rank.length) o += `**Where the risk is concentrated** (worst first${rank.length > Infinity ? `; the first 8 of ${rank.length}, every one is in the Prioritized Technical Risks section` : ''}):\n\n` + _wdTable(['System', 'Customer', 'Critical', 'High', 'Critical/high CVEs', 'Open cases', 'Health'], rank.map(r => [r.systemName + (r.nodeCount > 1 ? ` (${r.nodeCount} nodes)` : ''), r.customerName, r.critRisks, r.highRisks, `${r.critCves}/${r.highCves}`, r.openCases, r.aiqHealthScore == null ? 'Not reported' : r.aiqHealthScore]));
   // 5. support and lifecycle
   o += `## 5. Support, contracts and lifecycle\n\n`;
   o += _wdTable(['Open support cases', 'Contracts active', 'Expiring within 90 days', 'Lapsed', 'Not reporting AutoSupport'], [[inp.openCases.length, ct.active.length, ct.expiring90.length, ct.expired.length, asupBad.length]]);
@@ -47432,7 +47447,7 @@ function compileNextStepsMd(systems, scopeTitle) {
   if (!wl.length) o += `Every ONTAP cluster in scope is on the recommended release.\n\n`;
   else {
     o += `Upgrade the clusters marked First before the rest: they carry critical findings or run software that is past full support. A target stays on the release line the cluster already runs unless Active IQ requires a move; check each in the Upgrade Advisor in Active IQ before scheduling.\n\n`;
-    o += _wdTable(['Order', 'Cluster', 'Nodes', 'Running', 'Target', 'Why'], wl.slice(0, 40).map(c => [c.wave, c.name, c.nodes.length, [...c.vers].join(' / '), c.target || 'see Upgrade Advisor', c.reasons.join('; ') || 'not on the recommended release']));
+    o += _wdTable(['Order', 'Cluster', 'Nodes', 'Running', 'Target', 'Why'], wl.map(c => [c.wave, c.name, c.nodes.length, [...c.vers].join(' / '), c.target || 'see Upgrade Advisor', c.reasons.join('; ') || 'not on the recommended release']));
     if (wl.length > 40) o += `The first 40 of ${wl.length} clusters; the complete order, with the hops each needs, is in the OS Upgrade Roadmap.\n\n`;
   }
   // 3. before any change
@@ -49179,6 +49194,7 @@ function _dxDrawLabel(g, lines, xRight, yMid) {
 }
 // horizontal bars: items [{label, value, color}]
 function _dxBarChart(title, items, scale) {
+  items = items.filter(i => !/^(portfolio |grand |fleet )?total$/i.test(String(i.label).trim())).concat(items.filter(i => /^(portfolio |grand |fleet )?total$/i.test(String(i.label).trim())));   // a total row always comes last
   const W = 640, top = 38, lay = _dxLabelLayout(items.map(i => i.label), '13px Calibri, Arial, sans-serif', 190, 300, 28), labW = lay.labW, row = lay.row, h = top + items.length * row + 10, max = scale || Math.max(...items.map(i => i.value), 1);
   return _dxCanvasPng(W, h, (g) => {
     g.font = 'bold 14px Calibri, Arial, sans-serif'; g.fillStyle = '#2A4D82'; g.textBaseline = 'middle'; g.fillText(title, 4, 18);
@@ -49520,14 +49536,14 @@ function _dxChartFor(rows) {
       if (rowsR.length >= 3) {
         const bands = [['3 months or less', 0, 3, '#B91C1C'], ['4 to 6 months', 4, 6, '#EA580C'], ['7 to 12 months', 7, 12, '#CA8A04'], ['13 to 24 months', 13, 24, '#3D6BB3'], ['More than 24 months', 25, 1e9, '#15803D']];
         const items = bands.map(b => ({ label: b[0], value: rowsR.filter(r => r.months >= b[1] && r.months <= b[2]).length, color: b[3] }));
-        const near = rowsR.slice().sort((x, y) => x.months - y.months || (y.used || 0) - (x.used || 0)).slice(0, 10).map(r => ({ label: r.sys + (r.agg ? ' / ' + r.agg : ''), value: r.used || 0, text: (r.used != null ? r.used + '% used, ' : '') + r.months + ' mo', color: _dxRunwayColor(r.months) }));
+        const near = rowsR.slice().sort((x, y) => x.months - y.months || (y.used || 0) - (x.used || 0) || String(x.sys).localeCompare(String(y.sys))).slice(0, 10).map(r => ({ label: r.sys + (r.agg ? ' / ' + r.agg : ''), value: r.used || 0, text: r.months + ' mo left' + (r.used != null ? ', ' + r.used + '% used' : ''), color: _dxRunwayColor(r.months) }));
         return { img: _dxBarChart('Capacity runway: aggregates by months until full (' + rowsR.length + ' aggregates)', items), title: 'Capacity runway',
-          also: near.length >= 3 ? { img: _dxBarChart('Aggregates closest to full (bar = used now, label = months left)', near, 100), title: 'Aggregates closest to full' } : null };
+          also: near.length >= 3 ? { img: _dxBarChart('Aggregates closest to full, soonest first (bar = used now)', near, 100), title: 'Aggregates closest to full' } : null };
       }
     }
     // runway in days per customer: Customer | ... | Runway (1737d)
     if (/^customer/.test(lc[0]) && col('runway') > 0 && body.length >= 2) {
-      const k = col('runway'), items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(_dxCellText(r[k]).replace(/\s*d(ays)?$/i, '')) })).filter(i => i.value != null && i.value < 9999).sort((x, y) => x.value - y.value).slice(0, 12).map(i => ({ ...i, text: i.value + ' days', color: i.value < 90 ? '#B91C1C' : i.value < 365 ? '#CA8A04' : '#15803D' }));
+      const k = col('runway'), items = body.map(r => ({ label: _dxCellText(r[0]), value: _dxNum(_dxCellText(r[k]).replace(/\s*d(ays)?$/i, '')) })).filter(i => i.value != null && i.value < 9999).sort((x, y) => (/^portfolio total$/i.test(x.label) - /^portfolio total$/i.test(y.label)) || x.value - y.value).map(i => ({ ...i, text: i.value + ' days', color: i.value < 90 ? '#B91C1C' : i.value < 365 ? '#CA8A04' : '#15803D' }));
       if (items.length >= 2) return { img: _dxBarChart('Capacity runway by customer (days)', items), title: 'Capacity runway by customer' };
     }
     // capacity by StorageGRID site: used and usable left
@@ -53457,7 +53473,7 @@ function _spUnits(affected) {
 }
 function _spUnitLines(units, cap, brief) {
   const dd = brief ? 2 : 3, dl = brief ? 120 : 400;
-  return units.slice(0, cap || units.length).map(u => `- ${u.name}${u.nodes.length > 1 || (u.nodes[0] && u.nodes[0] !== u.name) ? ` (${u.nodes.length} node${u.nodes.length !== 1 ? 's' : ''}: ${u.nodes.slice(0, 6).join(', ')}${u.nodes.length > 6 ? ', ...' : ''})` : ''}${u.details.length ? ': ' + u.details.slice(0, dd).map(d => _spClip(d, dl)).join('; ') + (u.details.length > dd ? `; +${u.details.length - dd} more` : '') : ''}`).join('\n');
+  return units.slice(0, cap || units.length).map(u => `- ${u.name}${u.nodes.length > 1 || (u.nodes[0] && u.nodes[0] !== u.name) ? ` (${u.nodes.length} node${u.nodes.length !== 1 ? 's' : ''}: ${u.nodes.join(', ')}${u.nodes.length > Infinity ? ', ...' : ''})` : ''}${u.details.length ? ': ' + u.details.map(d => _spClip(d, dl)).join('; ') + (u.details.length > Infinity ? `; +${u.details.length - dd} more` : '') : ''}`).join('\n');
 }
 function _spPeople(s) {
   const sys = (state.systems || []).filter(x => x.nagpId === s.nagpId), seen = new Set(), stake = [], team = new Map();
@@ -53846,8 +53862,8 @@ function renderSystemPlanProgress(selectedSystems) {
       + `<div style="font-size:0.74rem;color:var(--text-secondary);margin:2px 0 6px;">Plan progress: <b>${p.planResolved} of ${p.planBase}</b> systems remediated${p.planPct != null ? ` (${p.planPct}%)` : ''}${p.msTotal ? ` · ${p.msDone} of ${p.msTotal} milestones complete` : ''}${p.health ? ` · ${esc(SUCCESS_PLAN_HEALTH_LABELS[p.health] || p.health)}` : ''}</div>`
       + `<div style="height:6px;background:var(--bk-200);border-radius:3px;overflow:hidden;margin-bottom:8px;"><div style="height:100%;width:${p.planPct || 0}%;background:var(--status-normal);"></div></div>`
       + `<table style="width:100%;border-collapse:collapse;font-size:0.74rem;"><tr style="color:var(--text-muted);text-align:left;"><th style="padding:3px 6px;">System</th><th>Under this plan</th><th>Since</th><th>Findings</th></tr>`
-      + list.slice(0, 25).map(r => `<tr style="border-top:1px solid var(--wa-50);vertical-align:top;"><td style="padding:3px 6px;">${esc(r.name)}</td><td style="color:${_SP_SYS_COLOR[r.state]};font-weight:600;">${_SP_SYS_LABEL[r.state]}</td><td>${r.resolvedAt ? esc(r.resolvedAt) : ''}</td><td style="color:var(--text-secondary);">${r.details.length ? esc(r.details.slice(0, 2).join('; ')) + (r.details.length > 2 ? ` (+${r.details.length - 2})` : '') : (r.state === 'resolved' ? 'No longer reported by Active IQ' : '')}</td></tr>`).join('')
-      + `</table>${mine > 25 ? `<div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px;">and ${mine - 25} more selected systems</div>` : ''}</div>`;
+      + list.map(r => `<tr style="border-top:1px solid var(--wa-50);vertical-align:top;"><td style="padding:3px 6px;">${esc(r.name)}</td><td style="color:${_SP_SYS_COLOR[r.state]};font-weight:600;">${_SP_SYS_LABEL[r.state]}</td><td>${r.resolvedAt ? esc(r.resolvedAt) : ''}</td><td style="color:var(--text-secondary);">${r.details.length ? esc(r.details.slice(0, 2).join('; ')) + (r.details.length > 2 ? ` (+${r.details.length - 2})` : '') : (r.state === 'resolved' ? 'No longer reported by Active IQ' : '')}</td></tr>`).join('')
+      + `</table>${mine > Infinity ? `<div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px;">and ${mine - 25} more selected systems</div>` : ''}</div>`;
   }).join('');
 }
 // for the documents: each adopted plan with the systems remediated, still affected and newly affected

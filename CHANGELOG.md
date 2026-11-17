@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.652 (2026-11-17)
+
+### Fixed
+- Decks: slides carry every row; long lists continue on following slides instead of ending in 'and N more'.
+- Documents and views list every system, cluster and node where lists were still capped.
+- Capacity trend, AutoSupport issues and runway charts are laid out as sorted tables and lists; a total row always comes last.
+
 ## 5.6.651 (2026-11-17)
 
 ### Fixed

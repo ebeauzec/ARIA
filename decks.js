@@ -160,7 +160,7 @@ function deckBuild_exec(systems, scopeTitle) {
     }));
     { const _ents = _dkFold([...m.values()].filter(e => !e.cve).map(e => { e.desc = _dkTidyDesc(e.desc); return e; }), e => e.desc, e => e.sev, (h, e) => { e.units.forEach(u => h.units.add(u)); h.n += e.n; });
       for (const [k, e] of [...m.entries()]) if (!e.cve && !_ents.includes(e)) m.delete(k); }
-    [...m.values()].sort((a, b) => sevRank[a.sev] - sevRank[b.sev] || b.units.size - a.units.size).slice(0, 6).forEach(e => items.push({
+    [...m.values()].sort((a, b) => sevRank[a.sev] - sevRank[b.sev] || b.units.size - a.units.size).forEach(e => items.push({
       sev: e.sev, tone: e.sev === 'critical' ? 'bad' : 'warn',
       text: e.cve ? `${_dkN(e.n, 'known security vulnerability', 'known security vulnerabilities')} in NetApp software` : _dkSentence(e.desc.replace(/^\s*[A-Za-z][A-Za-z0-9 _.-]{1,28}:\s+(?=[A-Z])/, ''), 110),
       systems: e.units.size
@@ -187,11 +187,11 @@ function deckBuild_exec(systems, scopeTitle) {
       cols: [
         { head: 'Support contracts', tone: lapsed.length ? 'bad' : (exp90.length ? 'warn' : 'good'),
           big: String(lapsed.length + exp90.length), bigSub: lapsed.length ? `${lapsed.length} lapsed, ${exp90.length} ending within 90 days` : `ending within 90 days`,
-          rows: lapsed.slice(0, 3).map(r => Object.assign(dl(r), { when: 'Ended ' + dl(r).when, tag: 'Lapsed', tone: 'bad' })).concat(exp90.slice(0, 5 - Math.min(3, lapsed.length)).map(r => Object.assign(dl(r), { when: 'Ends ' + dl(r).when, tag: (r.daysRemaining != null ? 'In ' + r.daysRemaining + ' days' : 'Soon'), tone: 'warn' }))),
-          more: Math.max(0, lapsed.length - 3) + Math.max(0, exp90.length - (5 - Math.min(3, lapsed.length))) },
+          rows: lapsed.map(r => Object.assign(dl(r), { when: 'Ended ' + dl(r).when, tag: 'Lapsed', tone: 'bad' })).concat(exp90.map(r => Object.assign(dl(r), { when: 'Ends ' + dl(r).when, tag: (r.daysRemaining != null ? 'In ' + r.daysRemaining + ' days' : 'Soon'), tone: 'warn' }))),
+          more: 0 },
         { head: 'Approaching end of support', tone: eosUnits.size ? 'warn' : 'good', big: String(eosUnits.size), bigSub: eosUnits.size === 1 ? 'system' : 'systems',
-          rows: [...eosUnits.values()].slice(0, 5).map(s => ({ name: _dkClip(s.clusterName || s.systemName || s.serialNumber, 30), when: _dkDay(s.lifecycle.eosDate) || 'date not reported', tag: 'End of support', tone: 'warn' })),
-          more: Math.max(0, eosUnits.size - 5) }
+          rows: [...eosUnits.values()].map(s => ({ name: _dkClip(s.clusterName || s.systemName || s.serialNumber, 30), when: _dkDay(s.lifecycle.eosDate) || 'date not reported', tag: 'End of support', tone: 'warn' })),
+          more: 0 }
       ].filter(col => col.rows.length || col.big !== '0'),
       notes: 'A lapsed contract means no support entitlement, which matters for any incident or advisory. Ask for the renewal decision here. End-of-support platforms need a refresh plan, not a rush.' });
   }
@@ -211,8 +211,8 @@ function deckBuild_exec(systems, scopeTitle) {
   // 7 success plans
   if (rows.length > 1) {
     _dkSlideBase(spec, { type: 'plans', title: 'Success plan objectives', lead: 'Each objective is measured from Active IQ against the baseline recorded when it was agreed.',
-      rows: rows.slice(0, 6).map(r => ({ name: _dkClip(r.name, 44), health: r.healthRaw, healthLabel: r.health, frac: Math.max(0, Math.min(1, r.frac || 0)), now: r.now, base: r.base, tgt: r.dir === 'down' ? (r.tgt === 0 ? 'none' : '≤ ' + r.tgt) : '≥ ' + r.tgt, end: _dkDay(r.end) })),
-      more: Math.max(0, rows.length - 6), notes: 'The full detail, by system, is in the Success Plan Progress deck.' });
+      rows: rows.map(r => ({ name: _dkClip(r.name, 44), health: r.healthRaw, healthLabel: r.health, frac: Math.max(0, Math.min(1, r.frac || 0)), now: r.now, base: r.base, tgt: r.dir === 'down' ? (r.tgt === 0 ? 'none' : '≤ ' + r.tgt) : '≥ ' + r.tgt, end: _dkDay(r.end) })),
+      more: 0, notes: 'The full detail, by system, is in the Success Plan Progress deck.' });
   }
 
   // 8 decisions
@@ -223,7 +223,7 @@ function deckBuild_exec(systems, scopeTitle) {
     if (exp90.length) d.push({ what: `Start renewal for ${_dkN(exp90.length, 'contract')} ending within 90 days`, who: 'Customer and NetApp', when: 'Within 30 days' });
     if (eosUnits.size) d.push({ what: `Decide the refresh approach for ${_dkN(eosUnits.size, 'system')} approaching end of support`, who: 'Customer and NetApp', when: 'Within 60 days' });
     try { const a = _dfArpFacts(systems); if (a.disabled) d.push({ what: `Turn on ransomware protection on ${_dkN(a.disabled, 'ONTAP cluster')} where it is off`, who: 'Customer storage team', when: 'Within 30 days' }); } catch (e) {}
-    if (d.length) _dkSlideBase(spec, { type: 'decisions', title: 'What we need from you', lead: 'Decisions and actions for the coming month.', items: d.slice(0, 5), callout: 'Agree an owner and a date for each line before the call ends.',
+    if (d.length) _dkSlideBase(spec, { type: 'decisions', title: 'What we need from you', lead: 'Decisions and actions for the coming month.', items: d, callout: 'Agree an owner and a date for each line before the call ends.',
       notes: 'Do not leave the call without an owner and a date against each line. Record the outcome; it opens the next call.' });
   }
   return spec;
@@ -237,7 +237,7 @@ function deckBuild_progress(systems, scopeTitle) {
   if (!rows.length) {
     const objs = (() => { try { return _cspDraftObjectives(systems, scopeTitle); } catch (e) { return []; } })();
     if (objs.length) _dkSlideBase(spec, { type: 'plans', title: 'Objectives proposed for a success plan', lead: 'No plan has been adopted yet. These objectives follow from the current findings.',
-      rows: objs.slice(0, 6).map(o => { const m = o.model.measures[0]; return { name: _dkClip(o.s.title, 44), health: '', healthLabel: 'Proposed', frac: 0, now: m.baseline, base: m.baseline, tgt: _dkClip(m.targetText, 14), end: m.due || '' }; }),
+      rows: objs.map(o => { const m = o.model.measures[0]; return { name: _dkClip(o.s.title, 44), health: '', healthLabel: 'Proposed', frac: 0, now: m.baseline, base: m.baseline, tgt: _dkClip(m.targetText, 14), end: m.due || '' }; }),
       more: 0, notes: 'Adopt the objectives the customer agrees to; tracking starts from the next Active IQ update.' });
     return spec;
   }
@@ -255,8 +255,8 @@ function deckBuild_progress(systems, scopeTitle) {
     { label: 'Actions past their date', value: String(lateAc), sub: lateAc ? 'need an owner decision' : 'none overdue', tone: lateAc ? 'bad' : 'good' }],
     notes: 'This is the standing item of the monthly call. Start with the headline, then take the plans that are at risk.' });
   if (rows.length > 1) _dkSlideBase(spec, { type: 'plans', title: 'All objectives at a glance', lead: 'Measure now against the baseline and the target.',
-    rows: rows.slice(0, 6).map(r => ({ name: _dkClip(r.name, 44), health: r.healthRaw, healthLabel: r.health, frac: Math.max(0, Math.min(1, r.frac || 0)), now: r.now, base: r.base, tgt: r.dir === 'down' ? (r.tgt === 0 ? 'none' : '≤ ' + r.tgt) : '≥ ' + r.tgt, end: _dkDay(r.end) })),
-    more: Math.max(0, rows.length - 6), notes: 'Bars show how far each measure has moved from its baseline to the target.' });
+    rows: rows.map(r => ({ name: _dkClip(r.name, 44), health: r.healthRaw, healthLabel: r.health, frac: Math.max(0, Math.min(1, r.frac || 0)), now: r.now, base: r.base, tgt: r.dir === 'down' ? (r.tgt === 0 ? 'none' : '≤ ' + r.tgt) : '≥ ' + r.tgt, end: _dkDay(r.end) })),
+    more: 0, notes: 'Bars show how far each measure has moved from its baseline to the target.' });
   rows.slice(0, 8).forEach(r => {
     const h = r.hist || [], step = Math.max(1, Math.ceil(h.length / 10)), pick = h.filter((_, k) => k % step === 0 || k === h.length - 1);
     const lateM = r.ms.filter(m => m.late).length;
@@ -277,17 +277,20 @@ function deckBuild_progress(systems, scopeTitle) {
     if (t.state === 'new' && t.firstSeen && t.firstSeen >= since) _put('fresh', fresh, sn, t);
   }));
   _dkSlideBase(spec, { type: 'kpis', title: 'What changed in the last 30 days', lead: 'Systems that moved under the plans since ' + _dkDay(since) + '.', tiles: [
-    { label: 'Remediated', value: String(done.length), sub: done.length ? _dkClip([...new Set(done)].slice(0, 3).join(', ') + (done.length > 3 ? ' and more' : ''), 46) : 'none recorded', tone: 'good' },
-    { label: 'Affected again', value: String(back.length), sub: back.length ? _dkClip([...new Set(back)].slice(0, 3).join(', '), 46) : 'none', tone: back.length ? 'bad' : 'good' },
-    { label: 'Newly affected', value: String(fresh.length), sub: fresh.length ? _dkClip([...new Set(fresh)].slice(0, 3).join(', '), 46) : 'none', tone: fresh.length ? 'warn' : 'good' }],
+    { label: 'Remediated', value: String(done.length), sub: done.length ? 'every system is listed on the next slide' : 'none recorded', tone: 'good' },
+    { label: 'Affected again', value: String(back.length), sub: back.length ? 'every system is listed on the next slide' : 'none', tone: back.length ? 'bad' : 'good' },
+    { label: 'Newly affected', value: String(fresh.length), sub: fresh.length ? 'every system is listed on the next slide' : 'none', tone: fresh.length ? 'warn' : 'good' }],
     notes: 'Systems that were fixed and have come back need a root cause, not another fix.', callout: back.length ? 'A system that was fixed and is affected again needs a root cause, not another fix.' : '' });
+  { const _chg = [['Remediated', done, 'good'], ['Affected again', back, 'bad'], ['Newly affected', fresh, 'warn']].flatMap(([lab, list, tone]) => [...new Set(list)].map(nm => ({ cells: [_dkClip(nm, 60)], chip: { text: lab, tone } })));
+    if (_chg.length) _dkSlideBase(spec, { type: 'grid', title: 'Systems that moved under the plans', lead: 'Every system that changed state since ' + _dkDay(since) + '.', head: ['System'], widths: [9.4], rows: _chg, more: 0,
+      notes: 'These are the systems behind the three counts on the previous slide.' }); }
   // overdue
   const late = []; rows.forEach(r => { r.ms.filter(m => m.late).forEach(m => late.push({ what: _dkClip(_dkMs(m.name), 70), who: _dkClip(r.name, 40), when: 'Was due ' + _dkDay(m.due), tone: 'bad' })); r.acts.filter(a => a.late).forEach(a => late.push({ what: _dkClip(a.name, 70), who: _dkClip(a.owner || 'Unassigned', 40), when: 'Was due ' + _dkDay(a.due), tone: 'warn' })); });
-  if (late.length) _dkSlideBase(spec, { type: 'decisions', title: 'Overdue, and what is needed to unblock it', lead: _dkN(late.length, 'item') + ' past ' + (late.length === 1 ? 'its' : 'their') + ' date.', items: late.slice(0, 5), more: Math.max(0, late.length - 5), headWho: 'Owner / plan', headWhen: 'Date', callout: 'For each item: is it blocked, no longer needed, or just late? Re-date or close it before the call ends.',
+  if (late.length) _dkSlideBase(spec, { type: 'decisions', title: 'Overdue, and what is needed to unblock it', lead: _dkN(late.length, 'item') + ' past ' + (late.length === 1 ? 'its' : 'their') + ' date.', items: late, more: 0, headWho: 'Owner / plan', headWhen: 'Date', callout: 'For each item: is it blocked, no longer needed, or just late? Re-date or close it before the call ends.',
     notes: 'For each item: is it blocked, no longer needed or just late? Re-date or close it before leaving the call.' });
   // next 30 days
   const nxt = []; rows.forEach(r => { r.ms.filter(m => m.status !== 'COMPLETE' && m.due && m.due >= today && m.due <= ahead).forEach(m => nxt.push({ what: _dkClip(_dkMs(m.name), 70), who: _dkClip(r.name, 40), when: _dkDay(m.due) })); r.acts.filter(a => a.status !== 'COMPLETE' && a.due && a.due >= today && a.due <= ahead).forEach(a => nxt.push({ what: _dkClip(a.name, 70), who: _dkClip(a.owner || 'Unassigned', 40), when: _dkDay(a.due) })); });
-  if (nxt.length) _dkSlideBase(spec, { type: 'decisions', title: 'Coming up in the next 30 days', lead: 'Milestones and actions due before the next call.', items: nxt.slice(0, 5), more: Math.max(0, nxt.length - 5), headWho: 'Owner / plan', headWhen: 'Due', callout: 'Confirm an owner and a change window for each before the next call.', notes: 'Confirm owners and change windows for each.' });
+  if (nxt.length) _dkSlideBase(spec, { type: 'decisions', title: 'Coming up in the next 30 days', lead: 'Milestones and actions due before the next call.', items: nxt, more: 0, headWho: 'Owner / plan', headWhen: 'Due', callout: 'Confirm an owner and a change window for each before the next call.', notes: 'Confirm owners and change windows for each.' });
   return spec;
 }
 
@@ -342,8 +345,8 @@ function deckBuild_ops(systems, scopeTitle) {
     const tgt = c => /^latest 9\.15\.1/i.test(c.target) ? 'Latest 9.15.1 patch' : (c.target || 'Latest on its line');
     _dkSlideBase(spec, { type: 'grid', title: 'ONTAP upgrade plan', lead: 'Clusters first that carry the most serious findings or run software past support.',
       head: ['Cluster', 'Running', 'Target', 'Why and scope'], widths: [2.5, 1.3, 1.9, 4.5],
-      rows: ups.slice(0, 6).map((u, i) => ({ cells: [(i + 1) + '. ' + _dkClip(u.c.name, 24), ver(u.c), _dkClip(tgt(u.c), 22), _dkClip([].concat(u.c.reasons.length ? u.c.reasons : ['Behind the recommended release'], [_dkN(u.c.nodes.length, 'node') + (u.c.mc ? ', MetroCluster: upgrade one site at a time' : '')]).join('; '), 78)], chip: { text: u.pri ? 'Priority' : 'Planned', tone: u.pri ? 'bad' : 'info' } })),
-      more: Math.max(0, ups.length - 6),
+      rows: ups.map((u, i) => ({ cells: [(i + 1) + '. ' + _dkClip(u.c.name, 24), ver(u.c), _dkClip(tgt(u.c), 22), _dkClip([].concat(u.c.reasons.length ? u.c.reasons : ['Behind the recommended release'], [_dkN(u.c.nodes.length, 'node') + (u.c.mc ? ', MetroCluster: upgrade one site at a time' : '')]).join('; '), 78)], chip: { text: u.pri ? 'Priority' : 'Planned', tone: u.pri ? 'bad' : 'info' } })),
+      more: 0,
       notes: 'Upgrades stay on the release line the cluster runs wherever possible. Confirm the order, the change window and the pre-checks for each cluster. The upgrade tickets carry the steps.' });
   }
 
@@ -360,8 +363,8 @@ function deckBuild_ops(systems, scopeTitle) {
   if (refresh.length) {
     _dkSlideBase(spec, { type: 'grid', title: 'Hardware reaching end of support', lead: 'Order and migrate in time: hardware support ends on the date shown.',
       head: ['Platform', 'Systems', 'End of support', 'Order by', 'Migrate by'], widths: [3.0, 1.2, 2.2, 2.0, 2.0],
-      rows: refresh.slice(0, 6).map(r => ({ cells: [_dkClip(r.model, 28), String(r.n), _dkDay(r.eos), r.orderBy === 'now' ? 'Now' : _dkDay(r.orderBy), r.migrateBy === 'now' ? 'Now' : _dkDay(r.migrateBy)], chip: r.days <= 365 ? { text: 'Act now', tone: 'bad' } : { text: 'Plan', tone: 'warn' } })),
-      more: Math.max(0, refresh.length - 6),
+      rows: refresh.map(r => ({ cells: [_dkClip(r.model, 28), String(r.n), _dkDay(r.eos), r.orderBy === 'now' ? 'Now' : _dkDay(r.orderBy), r.migrateBy === 'now' ? 'Now' : _dkDay(r.migrateBy)], chip: r.days <= 365 ? { text: 'Act now', tone: 'bad' } : { text: 'Plan', tone: 'warn' } })),
+      more: 0,
       notes: 'Order lead time is about a year, migration 90 days before end of support. A purchase decision is needed for anything marked Act now.' });
   }
 
@@ -371,18 +374,18 @@ function deckBuild_ops(systems, scopeTitle) {
     nc.list.forEach(g => { const t = _dkSentence(_dkTidyDesc(g.desc).replace(/^\s*[A-Za-z][A-Za-z0-9 _.-]{1,28}:\s+(?=[A-Z])/, ''), 110), k = g.sev + '|' + t; const e = merged.get(k) || { sev: g.sev, text: t, units: new Set() }; g.systems.forEach(x => e.units.add(x)); merged.set(k, e); });
     const mlist = _dkFold([...merged.values()], e => e.text, e => e.sev, (h, e) => e.units.forEach(u => h.units.add(u))).sort((a, b) => ({ critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 }[a.sev] ?? 5) - ({ critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 }[b.sev] ?? 5) || b.units.size - a.units.size);
     _dkSlideBase(spec, { type: 'findings', title: 'Configuration issues to work through', lead: 'Grouped, most serious and most widespread first. None of these is a published vulnerability.',
-      items: mlist.slice(0, 6).map(g => ({ sev: g.sev, label: lab[g.sev] || 'Info', tone: tn[g.sev] || 'mute', text: g.text, systems: g.units.size })),
+      items: mlist.map(g => ({ sev: g.sev, label: lab[g.sev] || 'Info', tone: tn[g.sev] || 'mute', text: g.text, systems: g.units.size })),
       notes: 'These are in the Technical Risks report with the systems and the procedure for each. Pick the ones to schedule this month.' });
   }
 
   _dkPerfSlide(spec, systems, 'latency');
   const d = [];
-  if (pri) d.push({ what: `Schedule ONTAP upgrades for ${waves.wave1.slice(0, 3).map(c => c.name).join(', ')}${pri > 3 ? ' and ' + (pri - 3) + ' more' : ''}`, who: 'Customer storage team', when: 'Within 30 days' });
+  if (pri) d.push({ what: `Schedule ONTAP upgrades for ${pri === 1 ? waves.wave1[0].name : 'the ' + pri + ' priority clusters in the upgrade plan'}`, who: 'Customer storage team', when: 'Within 30 days' });
   if (ups.length > pri) d.push({ what: `Plan the ${pri ? 'remaining ' : ''}${_dkN(ups.length - pri, 'cluster upgrade')} into the next change windows`, who: 'Customer storage team', when: 'Within 60 days' });
-  if (capSoon.length) d.push({ what: `Decide how to add capacity for ${capSoon.slice(0, 1).map(r => r.name).join('')}${capSoon.length > 1 ? ' and ' + (capSoon.length - 1) + ' more' : ''}`, who: 'Customer and NetApp', when: capSoon[0].days <= 60 ? 'Within 14 days' : 'Within 30 days' });
+  if (capSoon.length) d.push({ what: `Decide how to add capacity for ${capSoon.length === 1 ? capSoon[0].name : 'the ' + capSoon.length + ' systems with the shortest capacity runway'}`, who: 'Customer and NetApp', when: capSoon[0].days <= 60 ? 'Within 14 days' : 'Within 30 days' });
   if (refresh.length) d.push({ what: `Raise the purchase for ${refresh[0].model} before ${refresh[0].orderBy === 'now' ? 'its end-of-support date' : _dkDay(refresh[0].orderBy)}`, who: 'Customer and NetApp account team', when: refresh[0].days <= 365 ? 'Within 30 days' : 'Within 90 days' });
   if (nc.list.length) d.push({ what: `Work the ${_dkN(nc.list.length, 'configuration issue')}, starting with the most widespread`, who: 'Customer storage team', when: 'Within 60 days' });
-  if (d.length) _dkSlideBase(spec, { type: 'decisions', title: 'Actions for the next 30 to 90 days', lead: 'What the operations team needs to schedule.', items: d.slice(0, 5), callout: 'Agree an owner and a change window for each line before the call ends.',
+  if (d.length) _dkSlideBase(spec, { type: 'decisions', title: 'Actions for the next 30 to 90 days', lead: 'What the operations team needs to schedule.', items: d, callout: 'Agree an owner and a change window for each line before the call ends.',
     notes: 'Record owners and dates. The upgrade tickets and the CLI runbooks carry the detailed steps.' });
   return spec;
 }
@@ -435,8 +438,8 @@ function deckBuild_security(systems, scopeTitle) {
     };
     _dkSlideBase(spec, { type: 'grid', title: 'Known exploited vulnerabilities', lead: 'Listed by CISA as exploited in the wild, and present on these NetApp systems.',
       head: ['Vulnerability', 'Name', 'Product and release', 'Systems', 'Federal due'], widths: [1.9, 3.5, 2.1, 0.9, 1.5],
-      rows: kev.rows.slice(0, 6).map(r => { const due = Date.parse(r.due), late = !isNaN(due) && due < now; return { cells: [r.id, _dkClip(vname(r), 40), _dkClip(products(r), 26), String(r.systems.length), r.due ? _dkDay(r.due) : 'not set'], chip: /^known$/i.test(String(r.ransomware || '').trim()) ? { text: 'Ransomware use', tone: 'bad' } : (late ? { text: 'Past due', tone: 'bad' } : { text: 'Exploited', tone: 'warn' }) }; }),
-      more: Math.max(0, kev.rows.length - 6),
+      rows: kev.rows.map(r => { const due = Date.parse(r.due), late = !isNaN(due) && due < now; return { cells: [r.id, _dkClip(vname(r), 40), _dkClip(products(r), 26), String(r.systems.length), r.due ? _dkDay(r.due) : 'not set'], chip: /^known$/i.test(String(r.ransomware || '').trim()) ? { text: 'Ransomware use', tone: 'bad' } : (late ? { text: 'Past due', tone: 'bad' } : { text: 'Exploited', tone: 'warn' }) }; }),
+      more: 0,
       notes: 'These come first. The fix is the lowest fixed release on the cluster\'s own line; the Security Advisories report lists the release for each system.' });
   }
 
@@ -451,17 +454,17 @@ function deckBuild_security(systems, scopeTitle) {
 
   if (hard.rows.length) {
     const order = hard.rows.slice().sort((a, b) => (b.gap.length > 0) - (a.gap.length > 0) || b.gap.length - a.gap.length);
-    const shown = order.slice(0, 6);
+    const shown = order;
     _dkSlideBase(spec, { type: 'grid', title: 'Hardening scorecard', lead: `${gaps.length} of ${hard.rows.length} controls have a gap on at least one of the ${_dkN(hard.evaluated, 'ONTAP system')}.`,
       head: ['Area', 'Control'], widths: [2.5, 6.9],
       rows: shown.map(r => ({ cells: [_dkClip(r.area, 24), _dkClip(r.control, 78)], chip: r.gap.length ? { text: `Gap on ${r.gap.length} of ${r.evaluated}`, tone: 'bad' } : (r.hasConfirm && r.enabled.length ? { text: 'No gap', tone: 'good' } : { text: 'None raised', tone: 'mute' }) })),
-      more: Math.max(0, order.length - 6),
+      more: 0,
       notes: 'Each control is tied to the Active IQ check that evidences the gap. The Security Posture Brief lists the systems for each.' });
   }
 
   let unobs = []; try { unobs = (typeof HARDENING_UNOBSERVED !== 'undefined') ? HARDENING_UNOBSERVED : []; } catch (e) {}
   if (unobs.length) _dkSlideBase(spec, { type: 'decisions', title: 'Controls to confirm on the arrays', lead: `${_dkNoReport()} these, so they cannot be scored from here.`,
-    items: unobs.slice(0, 5).map(u => ({ what: _dkClip(u.control, 115), who: 'Customer security team', when: 'Next call' })), callout: 'Bring the evidence to the next call; the Security Posture Brief has the commands.',
+    items: unobs.map(u => ({ what: _dkClip(u.control, 115), who: 'Customer security team', when: 'Next call' })), callout: 'Bring the evidence to the next call; the Security Posture Brief has the commands.',
     notes: 'These are best-practice controls (NetApp TR-4569 and the ONTAP documentation). Ask for evidence rather than assurance.' });
 
   const d = [];
@@ -470,7 +473,7 @@ function deckBuild_security(systems, scopeTitle) {
   if (cleared) d.push({ what: `Agree the change window for the upgrades that clear ${cleared} critical and high security findings`, who: 'Customer operations', when: 'Within 30 days' });
   if (gaps.length) d.push({ what: (c => c.length <= 60 ? `Close the hardening gaps, starting with ${c.charAt(0).toLowerCase() + c.slice(1)}` : 'Close the hardening gaps, largest first')(_dkTxt(gaps.sort((a, b) => b.gap.length - a.gap.length)[0].control)), who: 'Customer security and storage', when: 'Within 60 days' });
   if (lapsedN) d.push({ what: `Renew support on ${_dkN(lapsedN, 'system')} with a lapsed contract: fixes and advisories need an entitlement`, who: 'Customer and NetApp', when: 'Next call' });
-  if (d.length) _dkSlideBase(spec, { type: 'decisions', title: 'What we need from you', lead: 'Decisions and actions for the coming month.', items: d.slice(0, 5), callout: 'Agree an owner and a date for each line before the call ends.',
+  if (d.length) _dkSlideBase(spec, { type: 'decisions', title: 'What we need from you', lead: 'Decisions and actions for the coming month.', items: d, callout: 'Agree an owner and a date for each line before the call ends.',
     notes: 'Record the outcome; it opens the next call.' });
   return spec;
 }
@@ -527,8 +530,8 @@ function deckBuild_capacity(systems, scopeTitle) {
   if (withDays.length) {
     _dkSlideBase(spec, { type: 'grid', title: 'Growth and runway', lead: 'How fast each system is growing and how long its capacity lasts at that rate.',
       head: ['System', 'Used', 'Growth per month', 'Runway'], widths: [3.4, 1.4, 2.4, 2.4],
-      rows: withDays.slice(0, 6).map(r => ({ cells: [_dkClip(r.name, 28), r.used != null ? Math.round(r.used) + '%' : 'not reported', r.growth != null ? '+' + r.growth.toFixed(1) + ' TB' : 'not measured', _dfRunwayText(r.days)], chip: r.days <= 60 ? { text: 'Act now', tone: 'bad' } : r.days <= 180 ? { text: 'Plan', tone: 'warn' } : { text: 'Comfortable', tone: 'good' } })),
-      more: Math.max(0, withDays.length - 6),
+      rows: withDays.map(r => ({ cells: [_dkClip(r.name, 28), r.used != null ? Math.round(r.used) + '%' : 'not reported', r.growth != null ? '+' + r.growth.toFixed(1) + ' TB' : 'not measured', _dfRunwayText(r.days)], chip: r.days <= 60 ? { text: 'Act now', tone: 'bad' } : r.days <= 180 ? { text: 'Plan', tone: 'warn' } : { text: 'Comfortable', tone: 'good' } })),
+      more: 0,
       notes: 'Runway is projected from recent growth. Anything under 60 days needs an expansion or migration decision now.' });
   }
 
@@ -546,19 +549,19 @@ function deckBuild_capacity(systems, scopeTitle) {
   if (aggs.length) {
     _dkSlideBase(spec, { type: 'grid', title: 'Aggregates forecast to fill', lead: 'Aggregates Active IQ expects to pass 90% used, or fill, within 12 months.',
       head: ['System', 'Aggregate', 'Used now', 'Months to 90%'], widths: [3.2, 2.6, 1.6, 2.0],
-      rows: aggs.slice(0, 6).map(a => ({ cells: [_dkClip(a.sys, 26), _dkClip(a.name || '', 22), a.pct != null ? Math.round(a.pct) + '%' : 'n/a', a.m90 == null ? 'n/a' : (a.m90 === 0 ? 'Now' : String(a.m90))], chip: a.m90 === 0 || (a.m100 != null && a.m100 <= 3) ? { text: 'Urgent', tone: 'bad' } : { text: 'Plan', tone: 'warn' } })),
-      more: Math.max(0, aggs.length - 6),
+      rows: aggs.map(a => ({ cells: [_dkClip(a.sys, 26), _dkClip(a.name || '', 22), a.pct != null ? Math.round(a.pct) + '%' : 'n/a', a.m90 == null ? 'n/a' : (a.m90 === 0 ? 'Now' : String(a.m90))], chip: a.m90 === 0 || (a.m100 != null && a.m100 <= 3) ? { text: 'Urgent', tone: 'bad' } : { text: 'Plan', tone: 'warn' } })),
+      more: 0,
       notes: 'Aggregates fill before the system does. Moving volumes or adding disks needs lead time.' });
   }
 
   _dkPerfSlide(spec, systems, 'capacity');
   const d = [];
-  if (soon.length) d.push({ what: `Decide how to add capacity for ${soon.slice(0, 1).map(r => r.name).join('')}${soon.length > 1 ? ' and ' + (soon.length - 1) + ' more' : ''}`, who: 'Customer and NetApp', when: soon[0].days <= 60 ? 'Within 14 days' : 'Within 30 days', tone: soon[0].days <= 60 ? 'bad' : undefined });
+  if (soon.length) d.push({ what: `Decide how to add capacity for ${soon.length === 1 ? soon[0].name : 'the ' + soon.length + ' systems with the shortest capacity runway'}`, who: 'Customer and NetApp', when: soon[0].days <= 60 ? 'Within 14 days' : 'Within 30 days', tone: soon[0].days <= 60 ? 'bad' : undefined });
   if (aggs.length) d.push({ what: `Rebalance or extend the ${_dkN(aggs.length, 'aggregate')} forecast to fill within 12 months`, who: 'Customer storage team', when: aggs[0].m90 === 0 ? 'Within 30 days' : 'Within 90 days' });
   const lowN = rows.filter(r => r.ratio != null && r.ratio < 2).length;
   if (lowN) d.push({ what: `Review the efficiency settings on ${_dkN(lowN, 'system')} below 2:1 data reduction`, who: 'Customer storage team', when: 'Within 60 days' });
   if (byUse.length && byUse[0].used >= 70) d.push({ what: `Plan growth for ${byUse.filter(r => r.used >= 70).slice(0, 2).map(r => r.name).join(' and ')}: tiering, clean-up or expansion`, who: 'Customer storage team', when: 'Within 60 days' });
-  if (d.length) _dkSlideBase(spec, { type: 'decisions', title: 'Actions for the next 30 to 90 days', lead: 'What the storage team needs to decide or schedule.', items: d.slice(0, 5), callout: 'Agree an owner and a date for each line before the call ends.',
+  if (d.length) _dkSlideBase(spec, { type: 'decisions', title: 'Actions for the next 30 to 90 days', lead: 'What the storage team needs to decide or schedule.', items: d, callout: 'Agree an owner and a date for each line before the call ends.',
     notes: 'Capacity decisions have lead times of weeks; record owners and dates.' });
   return spec;
 }
@@ -580,7 +583,7 @@ function deckBuild_cabling(systems, scopeTitle) {
     notes: 'Only issues that Active IQ raises are shown. The cabling data collected from each system shows where the issue is; it does not create findings of its own.' });
   if (!flagged.length) return spec;
   _dkSlideBase(spec, { type: 'findings', title: 'Systems with cabling issues', lead: 'The most serious issue Active IQ reports on each system, with its detail; the Cabling and Shelves document lists every one.',
-    items: flagged.slice(0, 5).map(r => { const t = r.all[0]; return { label: t.sev === 'high' ? 'Check now' : t.sev === 'medium' ? 'Plan' : 'Review', tone: t.sev === 'high' ? 'bad' : t.sev === 'medium' ? 'warn' : 'mute', text: _dkClip(r.name + ': ' + t.name + (t.detail ? ' - ' + t.detail : ''), 128), systems: r.all.length, unit: 'issue' }; }),
+    items: flagged.map(r => { const t = r.all[0]; return { label: t.sev === 'high' ? 'Check now' : t.sev === 'medium' ? 'Plan' : 'Review', tone: t.sev === 'high' ? 'bad' : t.sev === 'medium' ? 'warn' : 'mute', text: _dkClip(r.name + ': ' + t.name + (t.detail ? ' - ' + t.detail : ''), 128), systems: r.all.length, unit: 'issue' }; }),
     notes: 'Each row is the most serious issue Active IQ reports on that system; the number is how many cabling or connectivity issues it has in all. Confirm on the system and with Config Advisor before recabling.' });
   // where each flagged issue is: the drawing of the system (the same drawing as the tab), for the first few flagged systems
   flagged.slice(0, 4).forEach(r => {
@@ -590,12 +593,12 @@ function deckBuild_cabling(systems, scopeTitle) {
   });
   const d = [];
   const sas = flagged.filter(r => r.cls.indexOf('sas') >= 0), cl = flagged.filter(r => r.cls.indexOf('cluster') >= 0), ha = flagged.filter(r => r.cls.indexOf('ha') >= 0), mc = flagged.filter(r => r.cls.indexOf('mcc') >= 0);
-  if (ha.length) d.push({ what: `Restore the HA interconnect link on ${ha[0].name}${ha.length > 1 ? ' and ' + (ha.length - 1) + ' more' : ''}`, who: 'Customer and NetApp support', when: 'Within 7 days', tone: 'bad' });
+  if (ha.length) d.push({ what: `Restore the HA interconnect link on ${ha.length === 1 ? ha[0].name : 'the ' + ha.length + ' systems with an HA link down'}`, who: 'Customer and NetApp support', when: 'Within 7 days', tone: 'bad' });
   if (sas.length) d.push({ what: `Correct the shelf cabling flagged on ${_dkN(sas.length, 'system')}`, who: 'Customer and NetApp', when: 'Within 14 days', tone: sas.some(r => r.hi.length) ? 'bad' : undefined });
   if (cl.length) d.push({ what: `Correct the cluster network cabling flagged on ${_dkN(cl.length, 'system')}`, who: 'Customer data centre team', when: 'Within 30 days' });
   if (mc.length) d.push({ what: `Check the MetroCluster links flagged on ${_dkN(mc.length, 'system')}`, who: 'Customer and NetApp', when: 'Within 14 days' });
   d.push({ what: 'Run Config Advisor on the systems flagged above before any recabling', who: 'Customer storage team', when: 'Within 30 days' });
-  _dkSlideBase(spec, { type: 'decisions', title: 'Actions for the next 30 days', lead: 'What the data centre and storage teams need to schedule.', items: d.slice(0, 5), callout: 'Recable one path at a time and confirm the other path is healthy first.',
+  _dkSlideBase(spec, { type: 'decisions', title: 'Actions for the next 30 days', lead: 'What the data centre and storage teams need to schedule.', items: d, callout: 'Recable one path at a time and confirm the other path is healthy first.',
     notes: 'Cabling work carries risk to running service; agree a window and an owner for each line.' });
   return spec;
 }
@@ -649,7 +652,7 @@ function _dkMgmtModel(systems, scopeTitle) {
   try { const sc = _dfScorecard(_dfTrendScope(systems)); if (sc && sc.rows.length) m.changed = { tally: sc.tally[0], from: sc.wins[0].from, partial: sc.wins[0].partial, windows: sc.wins.map((w, i) => ({ n: w.n, from: w.from, partial: w.partial, t: sc.tally[i] })) }; } catch (e) {}
   // contracts to settle: lapsed first, then the ones ending within 90 days
   const dateOf = x => { const r = cf.expired.concat(cf.expiring90).find(q => q.serialNumber === x.serialNumber) || {}; return r.endDate ? _dkDay(r.endDate) : 'date not reported'; };
-  m.renewals = lapsed.slice(0, 5).map(x => ({ name: _unitOf(x).name, state: 'Lapsed', date: dateOf(x) })).concat(exp90.slice(0, Math.max(0, 5 - Math.min(5, lapsed.length))).map(x => ({ name: _unitOf(x).name, state: 'Ends soon', date: dateOf(x) })));
+  m.renewals = lapsed.map(x => ({ name: _unitOf(x).name, state: 'Lapsed', date: dateOf(x) })).concat(exp90.map(x => ({ name: _unitOf(x).name, state: 'Ends soon', date: dateOf(x) })));
   m.renewals = m.renewals.filter((r, k, a) => a.findIndex(q => q.name === r.name && q.date === r.date && q.state === r.state) === k);
   m.renewalsMore = Math.max(0, lapsed.length + exp90.length - m.renewals.length);
 
@@ -663,20 +666,18 @@ function _dkMgmtModel(systems, scopeTitle) {
   if (arp.disabled) m.attention.push({ what: `Ransomware protection is off on ${pn(arp.disabled, 'ONTAP cluster')}`, risk: 'Slower detection of an attack', urgency: 'Soon' });
   if (gaps && m.attention.length < 5) m.attention.push({ what: `${pn(gaps, 'hardening control')} with a gap`, risk: 'Weaker security posture', urgency: 'Planned' });
   if (ups > pri && m.attention.length < 5) m.attention.push({ what: `${pn(ups - pri, 'cluster')} behind the recommended release`, risk: 'Known issues stay open', urgency: 'Planned' });
-  m.attention = m.attention.slice(0, 5);
-
+  
   // decisions for leadership, with what each secures
   if (lapsed.length) m.decisions.push({ what: `Renew support, or confirm retirement, for ${pn(lapsed.length, 'system')}`, why: 'Restores fixes and vendor help', who: 'Customer', when: 'Next call' });
   if (kevN || cleared) m.decisions.push({ what: `Approve a change window for the recommended upgrades${cleared ? ', which clear ' + cleared + ' critical and high findings' : ''}`, why: 'Closes the most serious exposure', who: 'Customer operations', when: kevN ? 'Within 14 days' : 'Within 30 days' });
-  if (soon.length) m.decisions.push({ what: `Decide how to add capacity for ${soon.slice(0, 1).map(r => r.name).join('')}${soon.length > 1 ? ' and ' + (soon.length - 1) + ' more' : ''}`, why: 'Avoids running out of space', who: 'Customer and NetApp', when: soon[0].days <= 60 ? 'Within 14 days' : 'Within 30 days' });
+  if (soon.length) m.decisions.push({ what: `Decide how to add capacity for ${soon.length === 1 ? soon[0].name : 'the ' + soon.length + ' systems with the shortest capacity runway'}`, why: 'Avoids running out of space', who: 'Customer and NetApp', when: soon[0].days <= 60 ? 'Within 14 days' : 'Within 30 days' });
   if (refresh.length) m.decisions.push({ what: `Plan the refresh of ${refresh[0].model} ahead of end of support`, why: 'Keeps the platform supported', who: 'Customer and NetApp', when: refresh[0].days <= 365 ? 'Within 30 days' : 'Within 90 days' });
   if (arp.disabled) m.decisions.push({ what: `Turn on ransomware protection on ${pn(arp.disabled, 'ONTAP cluster')}`, why: 'Earlier warning of an attack', who: 'Customer storage team', when: 'Within 30 days' });
-  m.decisions = m.decisions.slice(0, 5);
-
+  
   // the next 90 days
   if (kevN) m.roadmap.d30.push(`Upgrade the systems exposed to known exploited vulnerabilities`);
   if (lapsed.length || exp90.length) m.roadmap.d30.push(`Settle ${pn(lapsed.length + exp90.length, 'support contract')} that ${lapsed.length + exp90.length === 1 ? 'has' : 'have'} lapsed or end soon`);
-  if (soon.length) m.roadmap.d30.push(`Decide the capacity plan for ${soon[0].name}${soon.length > 1 ? ' and ' + (soon.length - 1) + ' more' : ''}`);
+  if (soon.length) m.roadmap.d30.push(`Decide the capacity plan for ${soon.length === 1 ? soon[0].name : 'the ' + soon.length + ' systems with the shortest capacity runway'}`);
   if (arp.disabled) m.roadmap.d30.push('Turn on ransomware protection where it is off');
   if (pri) m.roadmap.d60.push(`Upgrade the ${pn(pri, 'priority cluster')}`);
   if (ups > pri) m.roadmap.d60.push(`Schedule the other ${pn(ups - pri, 'cluster upgrade')}`);
@@ -701,12 +702,12 @@ function deckBuild_summary(systems, scopeTitle) {
     items: m.attention.map(a => ({ what: _dkClip(a.what, 100), who: a.risk, when: a.urgency, tone: a.urgency === 'Now' ? 'bad' : (a.urgency === 'Soon' ? 'warn' : undefined) })),
     notes: 'Start at the top. The team reviews carry the technical detail, the systems and the steps.' });
   if (m.readings && m.readings.length) _dkSlideBase(spec, { type: 'decisions', title: 'What the history suggests', lead: 'Patterns in the data, each with more than one possible reason.', headWho: 'It may mean', headWhen: 'Confirm with',
-    items: m.readings.slice(0, 4).map(r => ({ what: _dkClip(r.title + ': ' + r.shows[0].replace(/\s*\(.*$/, ''), 100), who: r.short, when: 'The customer' })),
+    items: m.readings.map(r => ({ what: _dkClip(r.title + ': ' + r.shows[0].replace(/\s*\(.*$/, ''), 100), who: r.short, when: 'The customer' })),
     notes: 'These are readings of the history, not conclusions. Raise each as a question with the customer before acting on it.' });
   if (m.decisions.length) _dkSlideBase(spec, { type: 'decisions', title: 'What we need from you', lead: 'Decisions that unblock the work, and what each secures.', headWho: 'Owner', headWhen: 'By when',
     items: m.decisions.map(d => { const _w = d.what + ': ' + d.why.toLowerCase(); return { what: _w.length <= 112 ? _w : _dkClip(d.what, 112), who: d.who, when: d.when }; }),   // a reason that does not fit is left out, never cut off mid-phrase callout: 'Agree an owner and a date for each line before the call ends.',
     notes: 'Do not leave without an owner and a date for each decision.' });
-  const cols = [['Next 30 days', m.roadmap.d30], ['31 to 60 days', m.roadmap.d60], ['61 to 90 days', m.roadmap.d90]].map(([h, items]) => ({ head: h, items: items.slice(0, 4).map(x => _dkClip(x, 74)) }));
+  const cols = [['Next 30 days', m.roadmap.d30], ['31 to 60 days', m.roadmap.d60], ['61 to 90 days', m.roadmap.d90]].map(([h, items]) => ({ head: h, items: items.map(x => _dkClip(x, 74)) }));
   if (cols.some(c => c.items.length)) _dkSlideBase(spec, { type: 'timeline', title: 'The next 90 days', lead: 'What happens, in order.', cols,
     notes: 'The detailed schedule, owners and change windows are in the Operations and Security reviews.' });
   if (m.value.length >= 2) _dkSlideBase(spec, { type: 'kpis', title: 'What the environment delivers', lead: 'Measured from the systems themselves.', tiles: m.value.slice(0, 4),
@@ -1160,11 +1161,31 @@ function _dkMarkDirect(spec, systems) {
   });
   spec.legend = ['†', '‡'].filter(m => all.has(m)).map(m => _DF_DIRECT_NOTE[m]).join(' ');
 }
+// A slide never cuts a list: rows, items and column entries beyond what one slide holds continue on following slides ("1 of 3").
+function _dkPaginate(spec) {
+  const out = [];
+  spec.slides.forEach(sl => {
+    const key = Array.isArray(sl.rows) && (sl.type === 'grid' || sl.type === 'plans') ? 'rows' : (Array.isArray(sl.items) && sl.type !== 'timeline' ? 'items' : null);
+    const cap = key === 'rows' ? 6 : (sl.type === 'decisions' ? 5 : 6);
+    if (key && sl[key].length > cap) {
+      const n = Math.ceil(sl[key].length / cap);
+      for (let k = 0; k < n; k++) out.push(Object.assign({}, sl, { [key]: sl[key].slice(k * cap, (k + 1) * cap), more: 0, title: sl.title + ' (' + (k + 1) + ' of ' + n + ')', lead: k ? 'Continued from the previous slide.' : sl.lead }));
+      return;
+    }
+    if ((sl.type === 'twocol' || sl.type === 'timeline') && Array.isArray(sl.cols)) {
+      const f = sl.type === 'twocol' ? 'rows' : 'items', c2 = sl.type === 'twocol' ? 5 : 4, n = Math.max(1, ...sl.cols.map(c => Math.ceil((c[f] || []).length / c2)));
+      if (n > 1) { for (let k = 0; k < n; k++) out.push(Object.assign({}, sl, { title: sl.title + ' (' + (k + 1) + ' of ' + n + ')', cols: sl.cols.map(c => Object.assign({}, c, { [f]: (c[f] || []).slice(k * c2, (k + 1) * c2), more: 0 })).filter(c => k === 0 || c[f].length) })); return; }
+    }
+    out.push(sl);
+  });
+  spec.slides = out;
+}
 function deckSpec(kind, systems, scopeTitle) {
   const n = (systems || []).filter(x => x && x._direct).length;
   const m = (systems || []).filter(x => x && x._directFilled && Object.keys(x._directFilled).length).length;   // Active IQ systems with values the direct read supplied
   _dkOrigin = n && n === (systems || []).length ? 'direct' : (n || m ? 'both' : 'aiq');
   const spec = DECK_KINDS[kind].build(systems, scopeTitle);
+  try { _dkPaginate(spec); } catch (e) { /* a long list stays on one slide */ }
   try { _dkMarkDirect(spec, systems); } catch (e) { /* a mark never stops a deck */ }
   try { const sy = (systems || []).filter(Boolean); if (sy.some(x => x._direct || (x._directFilled && Object.keys(x._directFilled).length))) spec.basis = _dfBasisText(sy, new Date().toISOString().slice(0, 10)); } catch (e) { /* none */ }
   return spec;
