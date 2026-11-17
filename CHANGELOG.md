@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.655 (2026-11-17)
+
+### Fixed
+- Word documents: no blank page after the contents, headings stay with the line after them (including the back-to-contents link), and a section with a table no longer says it has nothing to report.
+
 ## 5.6.654 (2026-11-17)
 
 ### Fixed

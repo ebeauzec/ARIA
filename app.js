@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.654";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.655";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.655",
+    date: "2026-11-17",
+    title: "Word layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Word documents: no blank page after the contents, headings stay with the line after them (including the back-to-contents link), and a section with a table no longer says it has nothing to report.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.654",
     date: "2026-11-17",
@@ -39806,7 +39821,7 @@ function _dfSlideTail(text) {
 function _dfFillEmptySections(text) {
   if (typeof text !== 'string') return text;
   const L = text.split('\n'), isRule = l => /^\s*[-\u2500]{20,}\s*$/.test(l) && !/^\s*[=\u2550]/.test(l), heads = [];
-  for (let i = 1; i < L.length - 1; i++) if (L[i].trim() && !isRule(L[i]) && isRule(L[i - 1]) && isRule(L[i + 1])) heads.push(i);
+  for (let i = 1; i < L.length - 1; i++) if (L[i].trim() && !isRule(L[i]) && isRule(L[i - 1]) && isRule(L[i + 1]) && (i < 2 || !L[i - 2].trim())) heads.push(i);   // a section title has a blank line above its first rule: a table header between two rules is not one
   const adds = [];
   heads.forEach((h, k) => {
     const from = h + 2, to = k + 1 < heads.length ? heads[k + 1] - 1 : L.length, body = [];
@@ -49654,6 +49669,7 @@ function _dxRender(doc) {
   // Table of contents arranged by subject: topic groups in a fixed order, each listing its sections in document order as links to bookmarks on the
   // headings, with a page-number field (Word fills it in when it updates fields). It is a list, not a Word TOC field, because updating a TOC field
   // would rebuild it in document order and lose the grouping. Numbered [SEVERITY] issues and decorative sub-list headings are left out.
+  let _tocMark = null;
   const _tocItems = []; B.forEach(b => { if (b.t === 'h' && (b.lvl === 1 || b.lvl === 2) && String(_dxHeadText(b.text) || '').trim() && !/^\d+\.\s+\[(CRITICAL|HIGH|MEDIUM|LOW|BEST PRACTICE)\]/i.test(String(b.text)) && !/^\u2500|^[-=─═]{2}/.test(String(b.text).trim())) { _tocItems.push(b); } });
   // Headings that repeat once per system (the same title three or more times) or carry a serial number are per-system detail, not sections.
   { const _cnt = {}; _tocItems.forEach(b => { const k = _dxHeadText(b.text); _cnt[k] = (_cnt[k] || 0) + 1; }); const _keep = _tocItems.filter(b => !/S\/N/.test(String(b.text)) && _cnt[_dxHeadText(b.text)] < 3); _tocItems.length = 0; _keep.forEach(b => _tocItems.push(b)); }
@@ -49685,7 +49701,7 @@ function _dxRender(doc) {
       });
     });
     doc._toc = true;
-    x += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+    _tocMark = x.length;   // the break goes on the first block itself (below): a separate break paragraph can spill onto a page of its own when the contents fill page one
   }
   _dxNumberChapters(B);
   let firstBrk = true;
@@ -49693,11 +49709,18 @@ function _dxRender(doc) {
   let _h1Seen = 0;
   const _secLen = new Map(); { let cur = null; B.forEach(b => { if (b.t === 'h' && b.lvl === 1) { cur = b; _secLen.set(b, 0); } else if (cur) _secLen.set(cur, _secLen.get(cur) + String(b.text || b.title || b.k || '').length + String(b.v || '').length + (b.rows ? b.rows.length * 90 : 0)); }); }
   let _prevLen = 0;
+  const _pbFirst = () => {   // the page break after the contents, set on the first block's own paragraph; a table or picture first gets a break paragraph
+    if (_tocMark == null) return;
+    const tail = x.slice(_tocMark), m = /^<w:p><w:pPr>((?:<w:pStyle[^>]*\/>)?(?:<w:keepNext\/>)?(?:<w:keepLines\/>)?)/.exec(tail);
+    x = x.slice(0, _tocMark) + (m ? '<w:p><w:pPr>' + m[1] + '<w:pageBreakBefore/>' + tail.slice(m[0].length) : '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + tail);
+    _tocMark = null;
+  };
   for (let i = 0; i < B.length; i++) {
+    if (i === 1) _pbFirst();
     const b = B[i];
     switch (b.t) {
       case 'h': x += _dxP('Heading' + b.lvl, b._toc && b._tocId ? `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TC "${_xe(_dxTocText(b, _tocFlat).replace(/"/g, "'"))}" \\f ${b._tocId} \\l 2 </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:bookmarkStart w:id="${b._toc}" w:name="_Toc${100000 + b._toc}"/>${_dxRun(_dxHeadText(b.text))}<w:bookmarkEnd w:id="${b._toc}"/>` : _dxRun(_dxHeadText(b.text)), { brk: (b.brk && !firstBrk) || (_paged && b.lvl === 1 && _h1Seen > 0 && !b.brk && _secLen.get(b) >= 6000 && _prevLen >= 2500), keepNext: true }); if (b.brk) firstBrk = false;
-        if (b.lvl === 1) { _h1Seen++; _prevLen = _secLen.get(b) || 0; if (doc._toc && _h1All.length >= 5) x += `<w:p><w:pPr><w:pStyle w:val="BackLink"/></w:pPr><w:hyperlink w:anchor="_Contents" w:history="1">${_dxRun('Back to contents', { color: _DX.GREY, sz: 16 })}</w:hyperlink></w:p>`; }
+        if (b.lvl === 1) { _h1Seen++; _prevLen = _secLen.get(b) || 0; if (doc._toc && _h1All.length >= 5) x += `<w:p><w:pPr><w:pStyle w:val="BackLink"/><w:keepNext/></w:pPr><w:hyperlink w:anchor="_Contents" w:history="1">${_dxRun('Back to contents', { color: _DX.GREY, sz: 16 })}</w:hyperlink></w:p>`; }
         break;
       case 'cabimg': { const im = _cabImgs[b.n]; if (im) x += _dxImageP(im); break; }
       case 'table': { const ch = _dxChartFor(b.rows); x += _dxImageP(ch) + (ch && ch.also ? _dxImageP(ch.also) : '') + (ch && ch.only ? '' : _docxTable(b.rows, b)); break; }
@@ -49721,7 +49744,7 @@ function _dxRender(doc) {
       case 'step': x += _dxP('StepItem', _dxRun(b.n + '.', { b: 1, color: _DX.ACC }) + '<w:r><w:tab/></w:r>' + _docxRuns(b.text)); break;
       case 'label': x += _dxP('SubLabel', _dxRun(b.text), {}); break;
       case 'kv': x += _dxP(b.deep ? 'Detail' : null, _dxRun(b.k + ': ', { b: 1, color: _DX.NAVY }) + _docxRuns(b.v), b.deep ? {} : { spacing: 'w:before="0" w:after="50"' }); break;
-      default: x += _dxP(b.ind >= 6 ? 'Detail' : null, _docxRuns(b.text), { keepNext: !!(B[i + 1] && B[i + 1].t === 'table' && String(b.text || '').length < 500) });   // a short lead-in stays on the page of its table or chart
+      default: x += _dxP(b.ind >= 6 ? 'Detail' : null, _docxRuns(b.text), { keepNext: !!(B[i + 1] && B[i + 1].t === 'table' && String(b.text || '').length < 500) || !!(B[i - 1] && B[i - 1].t === 'h' && B[i + 1] && String(b.text || '').length < 100) });   // a short lead-in stays on the page of its table or chart
     }
   }
   return x;
