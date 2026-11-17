@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.648 (2026-11-17)
+
+### Fixed
+- Scope count lines say how many StorageGRID nodes the grids list beyond the systems that report.
+- The runbook says how long the AutoSupport case suppression lasts.
+- A system with no contract data shows Not reported instead of Expired in the sales health summary.
+
 ## 5.6.647 (2026-11-17)
 
 ### Added

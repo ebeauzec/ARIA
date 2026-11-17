@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.647";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.648";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.648",
+    date: "2026-11-17",
+    title: "Count and runbook wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Scope count lines say how many StorageGRID nodes the grids list beyond the systems that report.",
+          "The runbook says how long the AutoSupport case suppression lasts.",
+          "A system with no contract data shows Not reported instead of Expired in the sales health summary.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.647",
     date: "2026-11-17",
@@ -27648,8 +27665,9 @@ function _dfScopeCountText(systems) {
   const units = getClusters(systems), kc = {}; units.forEach(c => { kc[c.kind] = (kc[c.kind] || 0) + 1; });
   const parts = [['cluster', 'cluster'], ['grid', 'grid'], ['array', 'array'], ['purearray', 'Pure Storage array'], ['node', 'StorageGRID node']].filter(([k]) => kc[k]).map(([k, w]) => `${kc[k]} ${w}${kc[k] !== 1 ? 's' : ''}`);
   const nodes = (systems || []).length;
-  if (parts.length === 1 && nodes === units.length) return parts[0];
-  return `${units.length} system${units.length !== 1 ? 's' : ''}` + (parts.length ? ` (${parts.join(', ')})` : '') + (nodes !== units.length ? `, ${nodes} nodes in all` : '');
+  let _sgx = 0; try { _sgx = _dfSgExtraNodes(systems || []); } catch (e) { _sgx = 0; }
+  if (parts.length === 1 && nodes === units.length && !_sgx) return parts[0];
+  return `${units.length} system${units.length !== 1 ? 's' : ''}` + (parts.length ? ` (${parts.join(', ')})` : '') + (nodes !== units.length ? `, ${nodes} nodes in all` : '') + (_sgx > 0 ? `; the grids list ${_sgx} more StorageGRID node${_sgx !== 1 ? 's' : ''} that do not report as systems of their own` : '');
 }
 // Platform mix lines: { label, count }. StorageGRID is broken out by node role / appliance model from the grid roster.
 // Active IQ reports some models as a bare number (an E-Series array: 3000, 5700, 2806) or as a virtual platform code (CDvM200 on Cloud Volumes ONTAP, FDvM300 on
@@ -30886,7 +30904,7 @@ function enrichSystemTelemetry(s) {
       accountManager: s.resellerCompany || 'N/A',
       supportTam: 'N/A',
       sentimentScore: null,
-      healthStatus: s.contractActive ? 'Active' : 'Expired',
+      healthStatus: s.contractActive === true || s.contractActive === 'true' ? 'Active' : (s.contractActive === false || s.contractActive === 'false' ? 'Expired' : 'Not reported'),
       upsellPotential: 'N/A',
       refreshWindow: 'N/A'
     };
@@ -47350,7 +47368,7 @@ function compileNextStepsMd(systems, scopeTitle) {
     if (wl.length > 40) o += `The first 40 of ${wl.length} clusters; the complete order, with the hops each needs, is in the OS Upgrade Roadmap.\n\n`;
   }
   // 3. before any change
-  o += `## 3. Before any change\n\nRun on every cluster in the change, and stop if any check shows a fault that is not understood:\n\n\`\`\`\ncluster show\nsystem health alert show\nstorage failover show\nnetwork interface show -is-home false\nsnapmirror show -fields state,status,healthy\nsystem configuration backup show\nsystem node autosupport invoke -node * -type all -message "MAINT=4h"\n\`\`\`\n\n`;
+  o += `## 3. Before any change\n\nRun on every cluster in the change, and stop if any check shows a fault that is not understood:\n\n\`\`\`\ncluster show\nsystem health alert show\nstorage failover show\nnetwork interface show -is-home false\nsnapmirror show -fields state,status,healthy\nsystem configuration backup show\nsystem node autosupport invoke -node * -type all -message "MAINT=4h"\n\`\`\`\n\nThe MAINT message suppresses automatic support cases for the hours it names (4 here), so set the hours to cover the whole change. Nothing needs to be sent afterwards: cases are created again when the hours have passed.\n\n`;
   const pre = [];
   if (ontap.length) pre.push(`**ONTAP clusters (${ontap.length}).** Validate the target release with \`cluster image validate -version <release>\`, confirm zero HA takeover blocks, and confirm the partner node is healthy before each takeover. Update one cluster at a time.`);
   if (mcUnits.length) pre.push(`**MetroCluster (${_apNames(mcUnits, 6)}).** Upgrade one site at a time and run \`metrocluster check run\` then \`metrocluster check show\` before and after each. Do not start while a mediator or automatic switchover issue is open${cr.rows.some(r => r.id === 'takeover') ? ' (a takeover-not-possible finding is open in this scope)' : ''}.`);
