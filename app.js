@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.650";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.651";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.651",
+    date: "2026-11-17",
+    title: "List wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "System lists are written in full: planner selection lines, release-parity driver lists, hardening gaps and lapsed-contract lists no longer end in 'and N more'.",
+          "Configuration findings name the nodes they affect, in the row and in the clusters table.",
+          "Card headings that were cut with an ellipsis now show the whole title.",
+          "Contract and lifecycle rows list lapsed systems first in red, then those ending within 90 days in amber, each tagged.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.650",
     date: "2026-11-17",
@@ -18510,9 +18528,9 @@ document.addEventListener('DOMContentLoaded', () => applyTheme(false)); if (docu
 // A scope of hundreds of systems used to be written out in full in the page header (1,808 names, 33,000 characters, pushing the whole page apart): show the first few and the count.
 function _nameListShort(names, max) {
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  return names.length <= max ? names.map(esc).join(', ') : names.slice(0, max).map(esc).join(', ') + ` and ${names.length - max} more`;
+  return names.map(esc).join(', ');   // every name, always (owner 2026-11-17)
 }
-function _nameListTitle(names) { return String(names.slice(0, 60).join(', ') + (names.length > 60 ? ` ... and ${names.length - 60} more` : '')).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+function _nameListTitle(names) { return String(names.join(', ')).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 
 function renderNeedsAttention() {
   const card = document.getElementById("overviewNeedsAttentionCard");
@@ -28332,6 +28350,11 @@ const _CFG_CHECKS = [
 ];
 const _CFG_GROUPS = ['High availability', 'Hardware', 'Disks', 'Cluster network', 'Management'];
 const _cfgSrcLabel = src => src === 'aria' ? 'AutoTAM comparison' : src === 'rule' ? 'NetApp known-issue rule' : 'Active IQ';
+// Which nodes of a cluster a finding sits on: Active IQ attaches a risk to the node records it was raised for. Named only when it is fewer than all the nodes.
+function _cfgOn(r) {
+  const nn = r && r.nodeNames; if (!nn || !nn.length || !(r.nodeCount > nn.length)) return '';
+  return 'on ' + nn.join(', ');
+}
 function _cfgReview(systems) {
   const units = getClusters(systems || []), rank = { critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 }, rows = [];
   const lbl = v => String(v || '').replace(/_/g, ' ');
@@ -28344,7 +28367,9 @@ function _cfgReview(systems) {
       if (!hits.length) return;
       const worst = hits.map(x => x.risk).sort((a, b) => (rank[a.severity] ?? 9) - (rank[b.severity] ?? 9))[0];
       const detail = String(worst.riskDetail || '').replace(/\s+/g, ' ').trim(), t = Date.parse(worst.firstSeen || '');
-      rows.push({ ...base, id: c.id, src: 'aiq', severity: lbl(worst.severity), sevRank: rank[worst.severity] ?? 9, evidence: _spClip(detail || worst.description || c.label, 240),
+      const _sv = new Set(); hits.forEach(x => (x.serials || []).forEach(sn => _sv.add(sn)));
+      const nodeNames = (u.nodes || []).filter(n => _sv.has(n.serialNumber)).map(n => n.systemName || n.serialNumber);
+      rows.push({ ...base, nodeNames, id: c.id, src: 'aiq', severity: lbl(worst.severity), sevRank: rank[worst.severity] ?? 9, evidence: _spClip(detail || worst.description || c.label, 240),
         nodeSpecific: hits.some(x => x.nodeSpecific), days: isNaN(t) ? null : Math.max(0, Math.floor((Date.now() - t) / 86400000)), ack: hits.every(x => x.risk.ack) });
     });
     if (u.kind !== 'cluster') return;
@@ -28393,7 +28418,7 @@ function _cfgReviewHtml(v, cap) {
   return v.checks.map(c => `<details style="border:1px solid var(--border-color);border-radius:6px;margin-bottom:6px;"><summary style="cursor:pointer;padding:8px 10px;font-size:0.8rem;"><b>${e2(c.check.label)}</b> <span style="${sub}">${e2(c.check.group)} · ${c.rows.length} cluster${c.rows.length !== 1 ? 's' : ''}${c.check.src === 'aiq' ? ' · Active IQ finding' : ` · <b>${_cfgSrcLabel(c.check.src)}</b>`}</span></summary>`
     + `<div style="padding:4px 10px 10px;"><div style="font-size:0.76rem;margin-bottom:6px;"><b>What to do:</b> ${e2(c.check.rec)}</div><div style="font-size:0.72rem;margin-bottom:6px;color:var(--text-secondary);"><b>Commands:</b> ${c.check.cmd.map(x => `<code>${e2(x)}</code>`).join(' &nbsp; ')}</div>`
     + `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;"><thead><tr>${['System', 'Customer', 'Severity', 'Evidence'].map(x => `<th style="${th}">${x}</th>`).join('')}</tr></thead><tbody>`
-    + c.rows.slice(0, cap).map(r => `<tr><td style="${td}"><a href="#" data-ckey="${e2(r.ckey)}" onclick="selectCluster(this.dataset.ckey);return false;">${e2(r.name)}</a>${r.nodeSpecific ? `<div style="${sub}">only on some nodes</div>` : ''}</td><td style="${td}">${e2(r.customer)}</td><td style="${td}">${e2(r.severity)}${r.days != null ? `<div style="${sub}">${r.days} days</div>` : ''}</td><td style="${td}">${e2(r.evidence)}${r.ack ? ` <span style="${sub}">(acknowledged)</span>` : ''}</td></tr>`).join('')
+    + c.rows.slice(0, cap).map(r => `<tr><td style="${td}"><a href="#" data-ckey="${e2(r.ckey)}" onclick="selectCluster(this.dataset.ckey);return false;">${e2(r.name)}</a>${_cfgOn(r) ? `<div style="${sub}">${e2(_cfgOn(r))}</div>` : (r.nodeSpecific ? `<div style="${sub}">only on some nodes</div>` : '')}</td><td style="${td}">${e2(r.customer)}</td><td style="${td}">${e2(r.severity)}${r.days != null ? `<div style="${sub}">${r.days} days</div>` : ''}</td><td style="${td}">${e2(r.evidence)}${r.ack ? ` <span style="${sub}">(acknowledged)</span>` : ''}</td></tr>`).join('')
     + `</tbody></table></div>${c.rows.length > cap ? `<div style="${sub}margin-top:4px;">and ${c.rows.length - cap} more; the complete list is in the Configuration Review document.</div>` : ''}</div></details>`).join('');
 }
 function _cfgHardeningHtml(v) {
@@ -30052,14 +30077,14 @@ function compileConfigReviewMd(systems, scopeTitle) {
     o += `### ${g}\n\n`;
     cs.forEach(c => {
       o += `#### ${c.check.label} (${c.rows.length} cluster${c.rows.length !== 1 ? 's' : ''}; ${(c.check.src === 'aiq' ? 'Active IQ finding' : _cfgSrcLabel(c.check.src))})\n\n**What to do:** ${c.check.rec}\n\n**Commands:**\n\n\`\`\`\n${c.check.cmd.join('\n')}\n\`\`\`\n\n`;
-      o += _wdTable(['System', 'Customer', 'Severity', 'Open', 'Evidence'], c.rows.slice().sort((a, b) => a.sevRank - b.sevRank || (b.days || 0) - (a.days || 0)).slice(0, 60).map(r => [r.name + (r.nodeCount > 1 ? ` (${r.nodeCount} nodes${r.nodeSpecific ? ', some only' : ''})` : ''), r.customer, r.severity + (r.ack ? ' (acknowledged)' : ''), r.days == null ? '' : r.days + ' days', r.evidence]));
+      o += _wdTable(['System', 'Customer', 'Severity', 'Open', 'Evidence'], c.rows.slice().sort((a, b) => a.sevRank - b.sevRank || (b.days || 0) - (a.days || 0)).slice(0, 60).map(r => [r.name + (r.nodeCount > 1 ? ` (${r.nodeCount} nodes${_cfgOn(r) ? ', ' + _cfgOn(r) : (r.nodeSpecific ? ', some only' : '')})` : ''), r.customer, r.severity + (r.ack ? ' (acknowledged)' : ''), r.days == null ? '' : r.days + ' days', r.evidence]));
       if (c.rows.length > Infinity) o += `and ${c.rows.length - 60} more; the Overview card lists every one, and the As-Built Configuration Document has each system's configuration.\n\n`;
     });
   });
   if (unowned.length) o += _dfUnownedText(systems, '## 4. Unowned drives in detail').replace(/\n+$/, '\n\n');
   { const dated = v.rows.filter(r => r.days != null), w = n => dated.filter(r => r.days <= n).length;
     o += `## What changed\n\n` + (dated.length ? `Findings Active IQ first raised on these systems: ${w(30)} in the last 30 days, ${w(60)} in the last 60, ${w(90)} in the last 90, and ${dated.length - w(90)} before that. AutoTAM's own comparisons carry no date, so they are not counted. For how the whole estate has moved (risks, cases, ransomware protection, contracts), see the Progress section of the Risk & Remediation Brief or the Executive Summary.\n\n` : `The dates of the findings are not available.\n\n`); }
-  const by = new Map(); v.rows.forEach(r => { const e = by.get(r.ckey) || { name: r.name, customer: r.customer, nodeCount: r.nodeCount, n: 0, checks: [] }; e.n++; e.checks.push(_CFG_CHECKS.find(c => c.id === r.id).label); by.set(r.ckey, e); });
+  const by = new Map(); v.rows.forEach(r => { const e = by.get(r.ckey) || { name: r.name, customer: r.customer, nodeCount: r.nodeCount, n: 0, checks: [] }; e.n++; e.checks.push(_CFG_CHECKS.find(c => c.id === r.id).label + (_cfgOn(r) ? ' (' + _cfgOn(r) + ')' : '')); by.set(r.ckey, e); });
   const multi = [...by.values()].filter(e => e.n >= 2).sort((a, b) => b.n - a.n).slice(0, 15);
   if (multi.length) o += `## ${unowned.length ? 5 : 4}. Clusters with more than one finding\n\n` + _wdTable(['System', 'Customer', 'Findings', 'Which'], multi.map(e => [e.name + (e.nodeCount > 1 ? ` (${e.nodeCount} nodes)` : ''), e.customer, e.n, e.checks.join('; ')]));
   if (v.hardening && v.hardening.length) o += `## ${(unowned.length ? 5 : 4) + (multi.length ? 1 : 0)}. Security configuration gaps\n\nActive IQ raises a gap on ${v.hardening.length} of the controls in AutoTAM's hardening scorecard. They are listed here so the configuration picture is in one place; the Security Posture Brief (Hardening Scorecard) carries the systems and the references.\n\n` + _wdTable(['Area', 'Control', 'Systems with a gap'], v.hardening.map(r => [r.area, r.control, `${r.gap.length} of ${r.evaluated}`]));
@@ -30188,8 +30213,8 @@ function _dfAppendCfg(doc, systems, kind) {
   if (kind === 'full') {
     const list = v.rows.filter(r => r.id !== 'unowned').sort((a, b) => a.sevRank - b.sevRank || a.name.localeCompare(b.name)).slice(0, 80);
     o += md ? `\n**Every cluster**\n` : `\nFindings by cluster\n${'-'.repeat(20)}\n`;
-    o += md ? '| System | Customer | Check | Severity | Evidence |\n|---|---|---|---|---|\n' + list.map(r => `| ${cell(r.name)} | ${cell(r.customer)} | ${cell(_CFG_CHECKS.find(c => c.id === r.id).label)} | ${cell(r.severity)} | ${cell(r.evidence)} |`).join('\n') + '\n'
-      : list.map(r => `- System: ${cell(r.name)} | Customer: ${cell(r.customer)} | Check: ${cell(_CFG_CHECKS.find(c => c.id === r.id).label)} | Severity: ${cell(r.severity)} | Evidence: ${cell(r.evidence)}`).join('\n') + '\n';
+    o += md ? '| System | Customer | Check | Severity | Evidence |\n|---|---|---|---|---|\n' + list.map(r => `| ${cell(r.name + (_cfgOn(r) ? ' (' + _cfgOn(r) + ')' : ''))} | ${cell(r.customer)} | ${cell(_CFG_CHECKS.find(c => c.id === r.id).label)} | ${cell(r.severity)} | ${cell(r.evidence)} |`).join('\n') + '\n'
+      : list.map(r => `- System: ${cell(r.name + (_cfgOn(r) ? ' (' + _cfgOn(r) + ')' : ''))} | Customer: ${cell(r.customer)} | Check: ${cell(_CFG_CHECKS.find(c => c.id === r.id).label)} | Severity: ${cell(r.severity)} | Evidence: ${cell(r.evidence)}`).join('\n') + '\n';
     if (v.rows.filter(r => r.id !== 'unowned').length > Infinity) o += `... and ${v.rows.filter(r => r.id !== 'unowned').length - 80} more; the complete list is in the Configuration Review (Action Planner tab and deliverable P).\n`;
   }
   return doc.replace(/\s*$/, '\n') + o;
@@ -37424,13 +37449,19 @@ function compileAccountHandoverBrief(targetSystems, allRisks, allUpgrades, expir
     return new Date(s.warrantyEndDate) > new Date();
   }).length;
 
-  const contractDetailLines = targetSystems.map(s => {
+  const _ctState = s => {
+    const raw = s.contractEndDate || s.contractExpiry, t = raw ? Date.parse(raw) : NaN, days = isNaN(t) ? null : Math.ceil((t - Date.now()) / 86400000);
+    if (s.contractActive === false || (days != null && days < 0)) return { rank: 0, tag: 'LAPSED', days };
+    if (days != null && days <= 90) return { rank: 1, tag: 'ENDS IN ' + days + ' DAY' + (days !== 1 ? 'S' : ''), days };
+    return { rank: 2, tag: '', days };
+  };
+  const contractDetailLines = targetSystems.map(s => ({ s, st: _ctState(s) })).sort((x, y) => x.st.rank - y.st.rank || (x.st.days == null ? 1e9 : x.st.days) - (y.st.days == null ? 1e9 : y.st.days)).map(({ s, st }) => {
     const cEnd = (s.contractEndDate || s.contractExpiry || '—').split('T')[0];
     const svc  = _serviceTierName(s.serviceLevel || s.serviceTier) || '—';
     const wEnd = (s.warrantyEndDate || '—').split('T')[0];
       const sys = _sysByName(targetSystems, s.systemName, s.serialNumber);
       const modelStr = sys && sys.platform && sys.platform !== sys.systemName && !sys.systemName?.includes(sys.platform) ? ` (${sys.platform})` : '';
-      return `   ${s.systemName}${modelStr} (${s.serialNumber || 'N/A'}) - Contract End: ${cEnd} | Service: ${svc} | Warranty End: ${wEnd}`;  }).join('\n');
+      return `   ${st.tag ? '[' + st.tag + '] ' : ''}${s.systemName}${modelStr} (${s.serialNumber || 'N/A'}) - Contract End: ${cEnd} | Service: ${svc} | Warranty End: ${wEnd}`;  }).join('\n');
 
   // ── Recent Activity, grouped by system (so a reader sees every open case,
   // pending upgrade and field action for ONE system together before moving to
@@ -45972,7 +46003,7 @@ function generateActionPlan() {
       <strong style="color:var(--hx-94a3b8);">Cross-Site Version Parity Recommendation (Critical NetApp Issues, Non-CVE):</strong>
       ${_dfPlural(_parity.issueSystemCount, 'system')} in this account ${_parity.issueSystemCount === 1 ? 'has' : 'have'} ${_dfPlural(_parity.totalIssueCount, 'outstanding critical/high non-CVE finding')} (see each system's own card below for details). To maintain a consistent version across every site for this customer:
       <ul style="margin:6px 0 0 18px; padding:0;">
-        ${_parity.results.map(r => `<li>All ${r.label} systems should match at <code>${r.version}</code> (highest of Active IQ's recommended releases, driven by: ${r.driverSystems.slice(0, 3).join(', ')}${r.driverSystems.length > 3 ? ` +${r.driverSystems.length - 3} more` : ''})</li>`).join('')}
+        ${_parity.results.map(r => `<li>All ${r.label} systems should match at <code>${r.version}</code> (highest of Active IQ's recommended releases, driven by: ${r.driverSystems.join(', ')}${r.driverSystems.length > Infinity ? ` +${r.driverSystems.length - 3} more` : ''})</li>`).join('')}
       </ul>
     </div>`;
   })();
@@ -47084,7 +47115,7 @@ function compileUpgradesWordMd(systems, scopeTitle) {
   o += _dfOutlookMd(systems, '### Open findings now and after the recommended upgrades');
   if (parity && parity.results && parity.results.length) {
     o += `**Cross-site version parity (critical NetApp issues, non-CVE).** ${_dfPlural(parity.issueSystemCount, 'system')} in this scope ${parity.issueSystemCount === 1 ? 'has' : 'have'} ${_dfPlural(parity.totalIssueCount, 'outstanding critical/high non-CVE finding')}. To keep one consistent version across every site:\n\n`;
-    parity.results.forEach(r => { o += `- All ${r.label} systems should match at **${r.version}** (highest of Active IQ's recommended releases, driven by: ${r.driverSystems.slice(0, 3).join(', ')}${r.driverSystems.length > 3 ? ` and ${r.driverSystems.length - 3} more` : ''}).\n`; });
+    parity.results.forEach(r => { o += `- All ${r.label} systems should match at **${r.version}** (highest of Active IQ's recommended releases, driven by: ${r.driverSystems.join(', ')}${r.driverSystems.length > Infinity ? ` and ${r.driverSystems.length - 3} more` : ''}).\n`; });
     o += `\n`;
   }
   o += `## 2. Upgrades by system\n\n` + _wdTable(['System', 'Platform', 'Current', 'Target', 'Latest supported', 'Path', 'Minimum safe (line)', 'Security fix floor', 'Non-CVE critical/high', 'Urgency'],
@@ -48314,7 +48345,7 @@ function _cvrAddRenewalSlide(pptx, expiringContracts, lapsed) {
   const slide = pptx.addSlide();
   slide.addText('Renewal Value Highlights', { x: 0.5, y: 0.3, w: 9, h: 0.5, fontSize: 24, bold: true, color: CVR_BRAND.ink });
   slide.addText('Real support-contract data from Active IQ (isContractActive / overallContractEndDate).', { x: 0.5, y: 0.85, w: 9, h: 0.4, fontSize: 9, italic: true, color: CVR_BRAND.muted });
-  if ((lapsed || []).length) slide.addText(`${lapsed.length} support contract(s) have already lapsed (no active entitlement): ${lapsed.slice(0, 4).map(e => e.systemName).join(', ')}${lapsed.length > 4 ? ' and ' + (lapsed.length - 4) + ' more' : ''}.`, { x: 0.5, y: 1.25, w: 9, h: 0.6, fontSize: 12, bold: true, color: CVR_BRAND.red });
+  if ((lapsed || []).length) slide.addText(`${lapsed.length} support contract(s) have already lapsed (no active entitlement): ${lapsed.map(e => e.systemName).join(', ')}${lapsed.length > Infinity ? ' and ' + (lapsed.length - 4) + ' more' : ''}.`, { x: 0.5, y: 1.25, w: 9, h: 0.6, fontSize: 12, bold: true, color: CVR_BRAND.red });
   if (expiringContracts.length === 0) {
     slide.addText('No systems with a support contract expiring within 90 days.', { x: 0.5, y: 1.95, w: 9, h: 0.5, fontSize: 14, color: CVR_BRAND.green });
   } else {
@@ -48555,9 +48586,7 @@ function _dxHeadline(t) {
     if (ch === '(') depth++; else if (ch === ')') depth = Math.max(0, depth - 1);
     else if (depth === 0 && i >= 28 && i <= 85 && /^(?:\s+[\u2014\u2013-]\s+|:\s+|;\s+|\.\s+|,\s+)/.test(t.slice(i))) return { head: t.slice(0, i).replace(/[\s,;:.]+$/, ''), rest: t };
   }
-  let head = t.slice(0, 82).replace(/\s+\S*$/, '');
-  if (head.split('(').length > head.split(')').length) head = head.replace(/\s*\([^()]*$/, '');
-  return { head: head + '\u2026', rest: t };
+  return { head: t, rest: '' };   // no clause break: the banner wraps and shows the whole title, never an ellipsis
 }
 function _dxSplitTitle(title) {
   const t = String(title).replace(/^FIX:\s*/i, '').trim();
@@ -48930,6 +48959,8 @@ const _DX_SENT = {
 };
 function _dxSentiment(text, header) {
   const t = String(text == null ? '' : text).replace(/\*\*/g, '').trim(), h = String(header || '').toLowerCase().trim();
+  if (/^\[LAPSED\]/.test(t)) return _DX_SENT.critical;   // contract rows: lapsed support in red, ending within 90 days in amber
+  if (/^\[ENDS IN /.test(t)) return _DX_SENT.caution;
   if (!t || t.length > 44) return null;
   const lc = t.toLowerCase();
   // severity
@@ -57453,7 +57484,7 @@ function renderHardeningScorecard() {
   card.innerHTML = `<div class="section-title" style="margin-bottom:6px;color:var(--accent-cyan);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"><span>Security hardening scorecard</span><span style="font-size:0.75rem;font-weight:500;color:var(--text-muted);">${h.evaluated} ONTAP system${h.evaluated !== 1 ? 's' : ''} in the current filter</span></div>`
     + `<div style="font-size:0.78rem;margin-bottom:10px;">${withGap} of ${h.rows.length} controls have a gap raised by Active IQ on at least one system; ${h.rows.length - withGap} have none. <span style="color:var(--text-muted);">"No gap raised" means Active IQ ran its check and found nothing; it does not confirm the setting.</span></div>`
     + `<table style="width:100%;border-collapse:collapse;"><thead><tr style="text-align:left;color:var(--text-muted);font-size:0.7rem;text-transform:uppercase;"><th style="padding:4px 8px;">Area</th><th>Control</th><th>Result</th><th>Systems with a gap</th></tr></thead><tbody>`
-    + h.rows.map(r => { const bad = r.gap.length > 0, col = bad ? 'var(--status-warning)' : 'var(--status-normal)'; const names = r.gap.slice(0, 6).map(esc2).join(', ') + (r.gap.length > 6 ? ` +${r.gap.length - 6} more` : '');
+    + h.rows.map(r => { const bad = r.gap.length > 0, col = bad ? 'var(--status-warning)' : 'var(--status-normal)'; const names = r.gap.map(esc2).join(', ') + (r.gap.length > Infinity ? ` +${r.gap.length - 6} more` : '');
       return `<tr><td style="${td}">${esc2(r.area)}</td><td style="${td}">${esc2(r.control)}<div style="font-size:0.66rem;color:var(--text-muted);">${esc2(r.ref)}</div></td><td style="${td}color:${col};font-weight:600;white-space:nowrap;">${bad ? `Gap on ${r.gap.length} of ${r.evaluated}` : `No gap raised`}${r.hasConfirm ? `<div style="font-weight:400;color:var(--text-muted);font-size:0.68rem;">enabled on ${r.enabled.length}</div>` : ''}${r.unreported ? `<div style="font-weight:400;color:var(--text-muted);font-size:0.68rem;">${r.unreported} not reported</div>` : ''}</td><td style="${td}">${names}</td></tr>`; }).join('')
     + `</tbody></table>`
     + `<div style="font-size:0.78rem;font-weight:600;margin:14px 0 4px;">Not reported by Active IQ</div><div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:6px;">AutoTAM cannot score these. Check them on the array.</div>`

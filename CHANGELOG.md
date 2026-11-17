@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.651 (2026-11-17)
+
+### Fixed
+- System lists are written in full: planner selection lines, release-parity driver lists, hardening gaps and lapsed-contract lists no longer end in 'and N more'.
+- Configuration findings name the nodes they affect, in the row and in the clusters table.
+- Card headings that were cut with an ellipsis now show the whole title.
+- Contract and lifecycle rows list lapsed systems first in red, then those ending within 90 days in amber, each tagged.
+
 ## 5.6.650 (2026-11-17)
 
 ### Added
