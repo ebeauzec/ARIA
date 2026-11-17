@@ -7797,7 +7797,7 @@
    ],
    "options": [
     "Option A: Upgrade to {target|the latest patch release of the same release line} by the supported path (recommended).",
-    "Option B: If the upgrade cannot be done now, record the date the limited support period ends and plan the upgrade before it; the hotfix releases that NetApp lists for Cloud Volumes ONTAP are offered in the Console only when the Console agent is 4.12.0 or later."
+    "Option B: If the upgrade cannot be done now, record the date the limited support period ends and plan the upgrade before it; the hotfix releases that NetApp lists for Cloud Volumes ONTAP (for the lines 9.12.1 to 9.19.1) are supported only when the Console agent is 4.12.0 or later; with an earlier agent, ignore the hotfix prompt."
    ],
    "ticket": {
     "risk": "Medium (an upgrade: single-node systems are offline during it, HA pairs are usually nondisruptive)",

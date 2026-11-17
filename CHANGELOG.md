@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.646 (2026-11-17)
+
+### Added
+- Reference data: more drive models and a newer firmware baseline.
+- A new procedure and procedure wording checks.
+
 ## 5.6.645 (2026-11-17)
 
 ### Fixed
