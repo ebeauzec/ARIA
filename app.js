@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.648";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.649";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.649",
+    date: "2026-11-17",
+    title: "Direct lifecycle fields and demo data",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Systems read directly carry the end of limited support and the newest release on their own line, from the shipped reference.",
+          "Demo data: consistent site, time zone, drive, controller firmware and upgrade dates; grids have their own node names.",
+          "Reference check no longer reports StorageGRID appliance models as unknown platforms.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.648",
     date: "2026-11-17",
@@ -16503,7 +16520,7 @@ function _demoHydrateSystem(s, ctx) {
     const total = eff.rawCapacityTB || s.clusterRawCapacityTB || 0, used = eff.physicalUsedTB || s.clusterPhysicalUsedTB || 0;
     const meta = +(used * 0.004).toFixed(3), resv = +(total * 0.01).toFixed(3);
     const gridN = 1 + (_demoHash(s.clusterName || s.serialNumber) % 9);
-    out.storagegridCapacity = { gridId: String(120000 + gridN), gridName: 'Demo Grid ' + gridN, installedNodeCount: 4 + (gridN % 6) * 2,
+    out.storagegridCapacity = { gridId: String(120000 + gridN), gridName: s.clusterName || s.systemName || ('Demo Grid ' + gridN), installedNodeCount: 4 + (gridN % 6) * 2,
       licenseCapacity: String(Math.round(total * 1.05)), totalTB: total, usedDataTB: used, usedMetadataTB: meta, reservedMetadataTB: resv,
       remainingTB: +Math.max(0, total - used - meta - resv).toFixed(3), usedPct: total ? +((used / total) * 100).toFixed(1) : 0,
       qoqPct: s.clusterQoQUtilPct != null ? s.clusterQoQUtilPct : null, yoyPct: s.clusterYoYUtilPct != null ? s.clusterYoYUtilPct : null, reportedOn: _demoIso(now - 5 * _demoDay) };
@@ -16512,10 +16529,10 @@ function _demoHydrateSystem(s, ctx) {
       const twoSite = gridN % 2 === 0, nSt = Math.max(3, Math.floor((4 + (gridN % 6) * 2) / (twoSite ? 2 : 1)) - 1);
       const mkNodes = (pfx, site) => [{ hostName: pfx + '-ADM01', serialNumber: '', storageNodeType: 'Primary Admin', osVersion: ver }, { hostName: pfx + '-GW01', serialNumber: '', storageNodeType: 'Gateway', osVersion: ver }]
         .concat(Array.from({ length: nSt }, (_, i) => ({ hostName: pfx + '-ST0' + (i + 1), serialNumber: '', storageNodeType: 'Storage', applianceType: 'Storage Appliance', applianceModel: 'SG5760', raidMode: 'DDP16', driveType: 'NL-SAS HDD', driveSizeGB: 7866, osVersion: ver })));
-      const sites = twoSite ? [{ name: 'DC-A', nodes: mkNodes('DCA') }, { name: 'DC-B', nodes: mkNodes('DCB').slice(1) }] : [{ name: 'DC-A', nodes: mkNodes('DCA') }];
+      const sites = twoSite ? [{ name: 'DC-A', nodes: mkNodes('G' + gridN + 'A') }, { name: 'DC-B', nodes: mkNodes('G' + gridN + 'B').slice(1) }] : [{ name: 'DC-A', nodes: mkNodes('G' + gridN + 'A') }];
       const pool = n => ({ name: n, sitesAndGrades: [{ siteName: n === 'All Sites' ? 'DC-A' : n, grades: ['Storage'] }].concat(n === 'All Sites' && twoSite ? [{ siteName: 'DC-B', grades: ['Storage'] }] : []) });
       out.storagegridTopology = {
-        gridId: String(120000 + gridN), gridName: 'Demo Grid ' + gridN, primaryAdminNodeName: 'DCA-ADM01', primaryAdminNodeSiteName: 'DC-A',
+        gridId: String(120000 + gridN), gridName: s.clusterName || s.systemName || ('Demo Grid ' + gridN), primaryAdminNodeName: 'G' + gridN + 'A-ADM01', primaryAdminNodeSiteName: 'DC-A',
         licenseType: 'SG-WHITEBOX-TB', licenseCapacity: String(Math.round(total * 1.05)), softwareSupportTermEndDate: _demoIso(now + 400 * _demoDay), installedNodeCount: sites.reduce((a, x) => a + x.nodes.length, 0),
         sites,
         tenants: [{ tenantId: '1100' + gridN, buckets: [{ bucketId: 'b1', bucketName: 'backups', versioning: gridN % 3 === 0 ? 'ENABLED' : 'DISABLED', isS3ObjectLockingEnabled: gridN % 3 === 0 }, { bucketId: 'b2', bucketName: 'archive', versioning: 'DISABLED', isS3ObjectLockingEnabled: false, isCloudMirror: gridN % 4 === 0 }] }, { tenantId: '2200' + gridN, buckets: [{ bucketId: 'b3', bucketName: 'media', versioning: 'ENABLED', isS3ObjectLockingEnabled: false }] }],
@@ -16537,7 +16554,8 @@ function _demoHydrateSystem(s, ctx) {
     const eosSoon = rng() > 0.8 ? _demoIso(now + (60 + Math.floor(rng() * 250)) * _demoDay).slice(0, 10) : null;
     if (fam === 'ontap') {
       px.drives = [{ model: 'X371_S163A960ATE', type: 'Solid State Drive', count: 12 + Math.floor(rng() * 36), capGB: 960, rpm: null, eos: eosSoon, fwCur: 'NA51', fwRec: fwBehind ? 'NA53' : 'NA51' }];
-      px.upgradeHistory = [{ from: '9.12.1P7', to: '9.14.1P8', date: _demoIso(now - 700 * _demoDay).slice(0, 10) }, { from: '9.14.1P8', to: '9.15.1P8', date: _demoIso(now - (80 + Math.floor(rng() * 600)) * _demoDay).slice(0, 10) }];
+      const _vb = n => ver.replace(/^9\.(\d+)/, (m, x) => '9.' + Math.max(5, (+x) - n)), _vOld = _vb(4), _vMid = _vb(2);
+      px.upgradeHistory = [{ from: _vOld, to: _vMid, date: _demoIso(now - 700 * _demoDay).slice(0, 10) }, { from: _vMid, to: ver || '9.15.1P8', date: _demoIso(now - (80 + Math.floor(rng() * 600)) * _demoDay).slice(0, 10) }];
       px.hwLimits = { maxCapacityTB: Math.max(60, Math.round(rawTB * (1.05 + rng() * 2.5))), driveLimits: [{ class: 'SSD', max: 480 }], shelfLimits: [{ model: 'DS224C', max: 20 }] };
       if (rng() > 0.7) px.systemFiles = [{ type: 'TZDB', cur: '2024a', rec: '2025b', auto: true }];
       const _wn = '50:0a:09:80:' + String(10 + _demoHash(s.serialNumber) % 89) + ':53:33:53';

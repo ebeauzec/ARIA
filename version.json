@@ -1,8 +1,8 @@
 {
-  "version": "5.6.648",
+  "version": "5.6.649",
   "major": 5,
   "minor": 6,
-  "patch": 648,
+  "patch": 649,
   "date": "2026-11-17",
-  "notes": "Wording and count lines."
+  "notes": "Direct read fields and demo data."
 }

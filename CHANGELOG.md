@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.649 (2026-11-17)
+
+### Added
+- Systems read directly carry the end of limited support and the newest release on their own line, from the shipped reference.
+- Demo data: consistent site, time zone, drive, controller firmware and upgrade dates; grids have their own node names.
+- Reference check no longer reports StorageGRID appliance models as unknown platforms.
+
 ## 5.6.648 (2026-11-17)
 
 ### Fixed

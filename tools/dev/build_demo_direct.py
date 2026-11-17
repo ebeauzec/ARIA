@@ -105,10 +105,17 @@ def add_pure_analysis(payload, raw, p, seed):
     payload["findings"] = payload["findings"] + more
 
 
+def _up_start(rng):
+    """A start time in January to March 2026 (the same two random draws as before); the end time is the same day, so an upgrade never ends before it starts."""
+    m, d = rng.randint(1, 8), rng.randint(0, 9)
+    _up_start.last = "2026-0%d-1%dT01:00:00Z" % ((m - 1) % 3 + 1, d)
+    return _up_start.last
+
+
 def ontap_extra_raw(cl, nodes, rng):
     ver = nodes[0]["ver"] or "9.15.1"
     prev = re.sub(r"9\.(\d+)", lambda m: "9." + str(max(5, int(m.group(1)) - 2)), ver)
-    raw = {"sw_history": [{"from_version": prev, "to_version": ver, "state": "successful", "start_time": "2026-0%d-1%dT01:00:00Z" % (rng.randint(1, 8), rng.randint(0, 9)), "end_time": "2026-04-02T04:10:00Z"}]}
+    raw = {"sw_history": [{"from_version": prev, "to_version": ver, "state": "successful", "start_time": _up_start(rng), "end_time": _up_start.last.replace("T01:00:00Z", "T04:10:00Z")}]}
     pols = []
     for i in range(rng.randint(2, 5)):
         wide = rng.random() < .22
@@ -147,9 +154,12 @@ def grid_extra(payload, rng):
 
 # ── the Pure estate ─────────────────────────────────────────────────────────────────────────────────────────────────
 # name, kind (fa|fb), customer, site, model, release, capacity TB, used %, growth TB / month, via, faults
+SITE_TZ = {"Denver": "America/Denver", "Dallas": "America/Chicago", "Amsterdam": "Europe/Amsterdam", "Johannesburg": "Africa/Johannesburg", "Boston": "America/New_York", "New York": "America/New_York",
+           "London": "Europe/London", "Sydney": "Australia/Sydney", "Seattle": "America/Los_Angeles", "Dublin": "Europe/Dublin", "Singapore": "Asia/Singapore"}
+
 PURE = [
-    ("fa-prod-jnb-01", "fa", "Harbourview Distribution", "Denver", "FA-XL170R4", "6.7.2", 400, 71, 4.1, "both", {"alerts": 1, "pods": 1}),
-    ("fa-prod-jnb-02", "fa", "Harbourview Distribution", "Denver", "FA-X90R4", "6.6.10", 220, 88, 3.2, "direct", {"alerts": 2, "no_repl": 1}),
+    ("fa-prod-den-01", "fa", "Harbourview Distribution", "Denver", "FA-XL170R4", "6.7.2", 400, 71, 4.1, "both", {"alerts": 1, "pods": 1}),
+    ("fa-prod-den-02", "fa", "Harbourview Distribution", "Denver", "FA-X90R4", "6.6.10", 220, 88, 3.2, "direct", {"alerts": 2, "no_repl": 1}),
     ("fa-dr-ams-01", "fa", "Harbourview Distribution", "Amsterdam", "FA-X50R3", "6.3.15", 100, 52, 0.6, "direct", {"old_api": 1, "cert_expired": 1}),
     ("fa-vdi-bos-01", "fa", "Global Bank Corp", "Boston", "FA-X70R3", "6.5.8", 150, 93, 2.4, "direct", {"alerts": 3, "bad_drive": 1, "capacity_warning": 1}),
     ("fa-core-nyc-01", "fa", "Global Bank Corp", "New York", "FA-XL130R3", "6.7.1", 600, 64, 5.5, "both", {"pods": 1, "mediator_down": 1}),
@@ -191,6 +201,8 @@ def fa_raw(p, seed):
     capb, usedb = int(cap * 1024 ** 4), int(cap * 1024 ** 4 * used_pct / 100)
     a = raw["arrays"][0]
     a.update(name=name, version=rel, model=model, id=("fa-%08d" if fa else "fb-%08d") % seed, capacity=capb)
+    if site in SITE_TZ:
+        a["time_zone"] = SITE_TZ[site]
     sp = raw["arrays/space"][0]
     sp["capacity"] = capb
     s = sp["space"]
@@ -364,8 +376,9 @@ def ontap_raw(cl, nodes, seed, rng):
     new_of = {o: node_rows[i % len(node_rows)]["name"] for i, o in enumerate(old_names)}
     for d in sd["/api/storage/disks"]:
         d["node"] = {"name": new_of.get(d["node"]["name"], node_rows[0]["name"])}
-        if rng.random() < .04:
-            d["firmware_version"] = "NA04"
+        _old = rng.random() < .04
+        d["model"] = "X371_S163A960ATE"      # the drive model of the Active IQ demo records, so both sources name the same drive and firmware
+        d["firmware_version"] = "NA49" if _old else "NA51"
     for pt in sd["/api/network/fc/ports"]:
         pt["node"] = {"name": node_rows[0]["name"]}
     if rng.random() < .4:     # a node with all its drives in aggregates and no spare
@@ -373,6 +386,11 @@ def ontap_raw(cl, nodes, seed, rng):
             if d["container_type"] == "spare":
                 d["container_type"] = "aggregate"
     sd["/api/cluster"].update(name=cl, version={"full": full, "generation": 9, "major": int(re.search(r"9\.(\d+)", ver).group(1)) if re.search(r"9\.(\d+)", ver) else 15, "minor": 1})
+    _city = (nodes[0].get("site") or "").split(" - ")[-1]
+    if _city:
+        sd["/api/cluster"]["location"] = _city
+        if _city in SITE_TZ:
+            sd["/api/cluster"]["timezone"] = {"name": SITE_TZ[_city]}
     use = nodes[0].get("used") or 0
     use_t = nodes[0].get("usable") or rng.choice([60, 120, 240])
     frac = (use / use_t) if use and use_t else rng.uniform(.4, .93)
@@ -443,6 +461,12 @@ def sg_raw(cl, nodes, seed, rng):
 def es_raw(cl, nodes, seed, rng):
     sd = sim._eseries_data(seed)
     sd["/devmgr/v2/storage-systems/1"].update(name=cl, model=re.sub(r"\s*\(.*", "", nodes[0]["plat"]), chassisSerialNumber=nodes[0].get("sn") or f"SX{seed:06d}")
+    _m = re.match(r"(\d+)\.(\d+)", str(nodes[0].get("ver") or ""))
+    if _m:
+        _fw = "%02d.%s0.00.00" % (int(_m.group(1)) - 3, _m.group(2)[0])
+        sd["/devmgr/v2/storage-systems/1"]["fwVersion"] = _fw
+        for c_ in sd.get("/devmgr/v2/storage-systems/1/controllers", []):
+            c_["appVersion"] = _fw
     raw = {k: sd[p] for k, p in ds.ENDPOINTS}
     return raw
 

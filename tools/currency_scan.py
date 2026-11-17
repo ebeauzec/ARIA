@@ -284,7 +284,7 @@ def scan(fix=False, today=None, offline=False):
             unknown = {}
             for plat, model, n in con.execute("select coalesce(platform,''), coalesce(model,''), count(*) from reporting_systems group by 1,2"):
                 raw = (model or plat or '').strip()
-                if not raw or re.search(r'cloud|cvo|cdvm|cdvs|select|fdvm|storagegrid|^sg\d|^e\d|^ef\d|^\d{3,4}[a-z]?$|^unknown$|^byol$|^m\d{3}$|astra|virtual|^vsim|element|solidfire|pure', raw, re.I):
+                if not raw or re.search(r'cloud|cvo|cdvm|cdvs|select|fdvm|storagegrid|^sgf?\d|^e\d|^ef\d|^\d{3,4}[a-z]?$|^unknown$|^byol$|^m\d{3}$|astra|virtual|^vsim|element|solidfire|pure', raw, re.I):
                     continue
                 key = ''.join(toks(raw))
                 tk = set(toks(raw)) - {'aff', 'asa', 'fas', 'netapp'}

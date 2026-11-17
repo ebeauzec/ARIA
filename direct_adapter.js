@@ -73,6 +73,16 @@
   }
   // BIOS: no ONTAP API reports it. It is flashed from the system firmware bundled in the ONTAP image during an upgrade, so it is taken to match the installed release
   // (an assumption, stated on the record): it is current when the release is the newest on its line, behind when a newer release of that line exists.
+  // Release lifecycle from NetApp's published reference (the same table the support-boundary rule in app.js uses): the end of limited support of the release line, and the newest
+  // release on the system's own line (never another line). Active IQ's own values stay when it lists the system (see FILL).
+  function limitedEndOf(version) {
+    const m = String(version || '').match(/(?:^|\s)9\.(\d+)/); if (!m || typeof ONTAP_LIMITED_END === 'undefined') return undefined;
+    return ONTAP_LIMITED_END[+m[1]] || undefined;
+  }
+  function lineLatestOf(version) {
+    const cur = rel(version), line = (cur.match(/^\d+\.\d+/) || [''])[0] + '.1';
+    return cur ? (((fwBase().ontap || {}).latestByBranch || {})[line] || undefined) : undefined;
+  }
   function biosOf(version) {
     const cur = rel(version);
     if (!cur) return undefined;
@@ -230,6 +240,7 @@
       systemFirmware: n.sp_firmware ? { type: n.sp_type || 'SP', currentVersion: n.sp_firmware, recommendedVersion: spRecommended(n.model) || '', state: n.sp_state || '' } : undefined,
       motherboardFirmware: biosOf(n.version || (f.identity || {}).os_version),
       hwEndOfAvailability: lc ? lc.eoa || undefined : undefined, hwEndOfSupport: lc ? lc.eos || undefined : undefined, eosEarliest: lc ? lc.eos || undefined : undefined,
+      swEndOfLimitedSupport: limitedEndOf(n.version || (f.identity || {}).os_version), recommendedOSVersion: lineLatestOf(n.version || (f.identity || {}).os_version),
       hwDatesSource: lc ? lc.source : undefined, hwReplacement: lc ? lc.replacement || undefined : undefined,
       autoUpdateEnabled: ex.auto_update ? ex.auto_update.enabled : undefined,
       systemState: n.state ? String(n.state).toUpperCase() : undefined,
@@ -340,7 +351,7 @@
   // never replaces a value Active IQ gives, and says so: `_directFilled` names each field taken from the direct read. Findings the system itself shows (direct- rules) are added
   // next to Active IQ's, marked source 'direct', unless Active IQ already raises the same thing.
   const FILL = ['osVersion', 'lastRebootTime', 'isARPEnabled', 'snapMirrorCount', 'serviceProcessorIP', 'systemFirmware', 'autoUpdateEnabled', 'systemState', 'shelves', 'shelvesSummary',
-    'cabling', 'switches', 'bridges', 'recommendedDriveFirmwares', 'drPartner', 'mcDrClusterName', 'latestAsupDate', 'asupStatus', 'asupTransport', 'hwEndOfAvailability', 'hwEndOfSupport'];
+    'cabling', 'switches', 'bridges', 'recommendedDriveFirmwares', 'drPartner', 'mcDrClusterName', 'latestAsupDate', 'asupStatus', 'asupTransport', 'hwEndOfAvailability', 'hwEndOfSupport', 'swEndOfLimitedSupport', 'recommendedOSVersion'];
   const empty = v => v == null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
   const words = t => new Set(String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 3));
   const same = (a, b) => { const x = words(a), y = words(b); if (!x.size || !y.size) return false; let n = 0; x.forEach(w => { if (y.has(w)) n++; }); return n / Math.min(x.size, y.size) >= 0.6; };
