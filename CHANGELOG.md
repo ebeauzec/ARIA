@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.653 (2026-11-17)
+
+### Fixed
+- Scorecard commands and advisory workarounds are shown whole, never cut with an ellipsis.
+- Advisory system lists in plans use the Systems row; advisory, CVE and system lists are sorted.
+
 ## 5.6.652 (2026-11-17)
 
 ### Fixed

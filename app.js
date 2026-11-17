@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.652";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.653";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.653",
+    date: "2026-11-17",
+    title: "Wording clean-up",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Scorecard commands and advisory workarounds are shown whole, never cut with an ellipsis.",
+          "Advisory system lists in plans use the Systems row; advisory, CVE and system lists are sorted.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.652",
     date: "2026-11-17",
@@ -26955,7 +26971,7 @@ function _advWorkaroundSummary(text, fam) {
     t = keep.join(' ');
   } else t = lines.join(' ');
   const first = t.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ').replace(/\.$/, '');
-  return _rrClip(first, 220);
+  return first;   // whole sentences, never cut mid-sentence
 }
 // the lowest fixed release this system can move to: on its own branch if one exists, else the next branch up
 function _advPickFix(cur, versions) {
@@ -36030,7 +36046,7 @@ Account health, firmware currency and the risk posture behind the scorecard in P
 * FEATURE ADOPTION SCORECARD [STANDARDS & ADOPTION]
   Feature                       Enabled     Total    Coverage    CLI Command
   ───────────────────────────── ─────────── ──────── ─────────── ──────────────────────────
-  Anti-Ransomware (ARP)         ${_fmtAdopt(arpCount, arpKnownSys.length, _ontapN)} security anti-ransomware volume ...
+  Anti-Ransomware (ARP)         ${_fmtAdopt(arpCount, arpKnownSys.length, _ontapN)} security anti-ransomware volume show
   SnapMirror DR                 ${_fmtAdopt(snapMirrorCount, smKnownSys.length, _ontapN)} snapmirror show
   HA Configuration              ${_fmtAdopt(haCount, haKnownSys.length, _ontapN)} cluster ha show
 
@@ -36137,7 +36153,7 @@ ${secBulletins.length > 0 ? (() => {
     const highCount = secBulletins.length - critCount;
     const affectedSystems = new Set(secBulletins.flatMap(b => Array.from(b.systems))).size;
     const SHOWN = Infinity;   // the complete list, with the fix for each, is in the Security Posture Brief
-    const top = secBulletins.slice(0, SHOWN).map((b, i) => `  ${i + 1}. [${(b.severity || '').toUpperCase()}] ${b.id || b.cve || 'Advisory'} — ${b.title || b.description || ''}\n     Affects: ${b.systems.size} system${b.systems.size !== 1 ? 's' : ''} (${Array.from(b.systems).join(', ')})\n     Fix: ${b.mitigation || 'Upgrade to fixed version. See security.netapp.com.'}`).join('\n\n');
+    const top = secBulletins.slice(0, SHOWN).map((b, i) => `  ${i + 1}. [${(b.severity || '').toUpperCase()}] ${b.id || b.cve || 'Advisory'} — ${b.title || b.description || ''}\n     Systems: ${Array.from(b.systems).sort((x, y) => String(x).localeCompare(String(y), undefined, { numeric: true })).join(', ')}\n     Fix: ${b.mitigation || 'Upgrade to fixed version. See security.netapp.com.'}`).join('\n\n');
     const more = secBulletins.length > SHOWN ? `\n\n  + ${secBulletins.length - SHOWN} more -- see the Security Posture Brief for the complete CVE Remediation Priority Matrix.` : '';
     return `ACTIVE SECURITY ADVISORIES: ${secBulletins.length} critical/high security advisor${secBulletins.length !== 1 ? 'ies' : 'y'} (${critCount} critical, ${highCount} high; each advisory may cover several CVEs -- ${Object.keys(_dfCveIndex(targetSystems)).length} unique CVEs in total across all severities) affecting ${affectedSystems} system${affectedSystems !== 1 ? 's' : ''}. In priority order:\n\n${top}${more}`;
   })() : "✓ No critical or high-severity security advisories active."}
@@ -47257,9 +47273,9 @@ function compileAdvisoriesWordMd(systems, scopeTitle) {
     // The release that clears every finding on a system is a column of its own, so "at least X" and "all findings clear at Y" are not mixed in one sentence.
     const rowsA = gs.slice().sort((x, y) => (y.names.length - x.names.length) || String(x.ids[0]).localeCompare(String(y.ids[0]))).map(m => {
       const up = /^Upgrade (.+?) to at least (\S+?)(?: \(now ([^)]+)\))?\.?\s*(?:All findings on this system clear at (\S+?)\.?)?\s*$/i.exec(String(m.text).trim());
-      const cveList = [...m.cves], idOnly = m.ids.map(x => String(x).replace(/\s*\(.*$/, ''));
+      const cveList = [...m.cves].sort((x, y) => String(x).localeCompare(String(y), undefined, { numeric: true })), idOnly = m.ids.map(x => String(x).replace(/\s*\(.*$/, '')).sort((x, y) => String(x).localeCompare(String(y), undefined, { numeric: true }));
       const cves = cveList.length > Infinity ? cveList.slice(0).join(', ') + `, and ${cveList.length - 6} more` : cveList.join(', ');
-      const sysTxt = m.names.length > Infinity ? m.names.slice(0).join(', ') + `, and ${m.names.length - 10} more` : m.names.join(', ');
+      const sysTxt = m.names.slice().sort((x, y) => String(x).localeCompare(String(y), undefined, { numeric: true })).join(', ');
       return { adv: idOnly.join('; '), cves: m.cves.size && !(idOnly.length === 1 && idOnly[0] === cveList[0]) ? cves : '', fixed: up ? `${up[1]} ${up[2]}` : '', clears: up && up[4] ? up[4] : '', action: up ? '' : String(m.text), sys: `${m.names.length} system${m.names.length !== 1 ? 's' : ''}: ${sysTxt}` };
     });
     const hasFix = rowsA.some(r => r.fixed), hasClear = rowsA.some(r => r.clears), hasCves = rowsA.some(r => r.cves), hasAct = rowsA.some(r => r.action);

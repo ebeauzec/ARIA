@@ -1,8 +1,8 @@
 {
-  "version": "5.6.652",
+  "version": "5.6.653",
   "major": 5,
   "minor": 6,
-  "patch": 652,
+  "patch": 653,
   "date": "2026-11-17",
-  "notes": "Complete lists, sorted tables"
+  "notes": "Whole workarounds, sorted lists"
 }
