@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.644";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.645";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.645",
+    date: "2026-11-17",
+    title: "Coverage wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Data protection coverage line now counts systems with SnapMirror or MetroCluster and shows the SnapMirror count on its own line.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.644",
     date: "2026-11-15",
@@ -35948,7 +35963,8 @@ ${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn) return '  N
 ${sn.findings.length ? sn.findings.map(f => `  - ${f}`).join('\n') : '  - No SAN/NAS best-practice concerns identified.'}`; })()}
 
 * DATA PROTECTION & DR POSTURE:
-${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  - SnapMirror Coverage:    ${dr.smSystems}/${dr.ontapCount} systems (${dr.drCoveragePct}%)
+${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  - DR Coverage:            ${dr.drProtectedSystems}/${dr.ontapCount} systems (${dr.drCoveragePct}%) with SnapMirror or MetroCluster
+  - SnapMirror Systems:     ${dr.smSystems} of ${dr.ontapCount}
   - Total DR Relationships: ${dr.relText}
   - MetroCluster:           ${dr.mcSystems > 0 ? dr.mcView.summary + '\n  MetroCluster Health:   ' + dr.mcView.health : '0 systems'}
   - HA Configured:          ${dr.haSystems}/${dr.ontapCount} (${dr.haCoveragePct}%)
@@ -36900,7 +36916,8 @@ ${tierLines}
 --------------------------------------------------------------------------------
 7. DATA PROTECTION & DR COVERAGE [RISK EXPOSURE]
 --------------------------------------------------------------------------------
-${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  SnapMirror Coverage:    ${dr.smSystems}/${dr.ontapCount} systems (${dr.drCoveragePct}%)
+${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  DR Coverage:            ${dr.drProtectedSystems}/${dr.ontapCount} systems (${dr.drCoveragePct}%) with SnapMirror or MetroCluster
+  SnapMirror Systems:     ${dr.smSystems} of ${dr.ontapCount}
   Total DR Relationships: ${dr.relText}
   MetroCluster:           ${dr.mcSystems > 0 ? dr.mcView.summary + '\n  MetroCluster Health:   ' + dr.mcView.health : '0 systems'}
   HA Configured:          ${dr.haSystems}/${dr.ontapCount}
@@ -37537,7 +37554,8 @@ ${_dfPlatformInsightsText(v, ['history', 'drives', 'headroom', 'adapters', 'ci',
 --------------------------------------------------------------------------------
 `; })()}8. DATA PROTECTION & DR POSTURE
 --------------------------------------------------------------------------------
-${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  SnapMirror Coverage:    ${dr.smSystems}/${dr.ontapCount} systems (${dr.drCoveragePct}%)
+${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  DR Coverage:            ${dr.drProtectedSystems}/${dr.ontapCount} systems (${dr.drCoveragePct}%) with SnapMirror or MetroCluster
+  SnapMirror Systems:     ${dr.smSystems} of ${dr.ontapCount}
   MetroCluster:           ${dr.mcSystems > 0 ? dr.mcView.summary + '\n  MetroCluster Health:   ' + dr.mcView.health : '0 systems'}
   HA Configured:          ${dr.haSystems}/${dr.ontapCount} (${dr.haCoveragePct}%)
   Unprotected Systems:    ${dr.unprotectedText}
@@ -38138,7 +38156,7 @@ function computeFleetDRSummary(allSystems) {
     : (unknownNote ? `None confirmed; ${unknownNote}` : 'None -- every ONTAP system has replication configured');
   return {
     relText, rpoText, unprotectedText, smUnknown: smUnknownNames.length, smUnknownNames,
-    smSystems, smRelCount, smAsync, smSync,
+    smSystems, smRelCount, smAsync, smSync, drProtectedSystems,
     mcSystems, syncMirrorSystems, haSystems,
     unprotected, lagWarnings,
     mcMediatorIssues: [...new Set(mcMediatorIssues)],

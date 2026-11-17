@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.645 (2026-11-17)
+
+### Fixed
+- Data protection coverage line now counts systems with SnapMirror or MetroCluster and shows the SnapMirror count on its own line.
+
 ## 5.6.644 (2026-11-15)
 
 ### Added
