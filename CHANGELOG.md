@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.647 (2026-11-17)
+
+### Added
+- Reference sweep: two new procedures and wording checks.
+
 ## 5.6.646 (2026-11-17)
 
 ### Added
