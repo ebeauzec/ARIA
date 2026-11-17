@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.650 (2026-11-17)
+
+### Added
+- Operational Guidelines have a section on stopping or undoing a change: pausing and resuming an automated update, and the revert steps and limits from NetApp upgrade and revert pages.
+- Change tickets name the pause, resume and cancel commands and the revert warning.
+
 ## 5.6.649 (2026-11-17)
 
 ### Added

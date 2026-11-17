@@ -1,8 +1,8 @@
 {
-  "version": "5.6.649",
+  "version": "5.6.650",
   "major": 5,
   "minor": 6,
-  "patch": 649,
+  "patch": 650,
   "date": "2026-11-17",
-  "notes": "Direct read fields and demo data."
+  "notes": "Rollback guidance in the runbooks."
 }

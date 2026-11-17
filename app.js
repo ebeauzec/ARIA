@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.649";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.650";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.650",
+    date: "2026-11-17",
+    title: "Rollback steps",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Operational Guidelines have a section on stopping or undoing a change: pausing and resuming an automated update, and the revert steps and limits from NetApp upgrade and revert pages.",
+          "Change tickets name the pause, resume and cancel commands and the revert warning.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.649",
     date: "2026-11-17",
@@ -40712,7 +40728,10 @@ ${_nonOntapRollbackLines(sys).map(l => '  ' + l).join('\n')}
   If health alerts increase or the failover state degrades, stop and undo the change that was made:
   - Configuration change: set the values recorded in the pre-change step back.
   - Software update: changing the default boot image is not a rollback. An ONTAP release is reverted only with NetApp's supported revert procedure
-    (see NetApp's ONTAP revert documentation); open a support case before the change window.
+    (see NetApp's ONTAP revert documentation); open a support case before the change window. Reversion is disruptive (no client access) and NetApp says not to revert a production
+    cluster without technical support.
+  - During an automated update: cluster image pause-update (stops at the next pause point), then cluster image resume-update; cluster image cancel-update works only on a paused update
+    and can leave a mixed-version cluster or HA pair, so involve NetApp Support before using it.
   Restore configuration from a backup: follow NetApp's node and cluster recovery procedure ('system configuration recovery cluster recreate -from backup' and 'system configuration recovery cluster rejoin', advanced privilege; see the linked page)
 
 `;
@@ -47402,8 +47421,10 @@ function compileNextStepsMd(systems, scopeTitle) {
   o += `## 4. Change control\n\n- Raise one change per cluster (the Change Control and Dispatch Tickets deliverable has one per system): pre-checks, change, verification and rollback written out.\n- Agree the window with the customer, and the rollback point: with ONTAP that is before the first takeover.\n- Generate the plan in the Upgrade Advisor in Active IQ for the exact current and target releases, and attach it.\n- Take a configuration backup (\`system configuration backup show\`) and send an AutoSupport that marks the maintenance window.\n- Disk, firmware and switch changes go in the off-peak window agreed with the customer; one change at a time on a pair.\n\n`;
   // 5. after
   o += `## 5. After the change\n\n\`\`\`\nsystem health alert show\nstorage failover show\nnetwork interface show -is-home false\nevent log show -severity EMERGENCY,ALERT -time >1h\ncluster ping-cluster -node *\nsnapmirror show -fields state,lag-time,healthy\n\`\`\`\n\nThen: confirm the node reports the new release in Active IQ at the next AutoSupport, close the change, and re-run the harvest in AutoTAM so the finding clears from the plan.\n\n`;
+  // 5b. rollback (NetApp's public upgrade and revert pages)
+  o += `## 6. If the change must be stopped or undone\n\nWhat you can do depends on how far the change has gone. This follows NetApp's ONTAP upgrade and revert documentation; agree it with the customer before the window and attach it to the change.\n\n**While an automated nondisruptive upgrade is running.** Watch it, and pause it if a check fails:\n\n\`\`\`\ncluster image show-update-progress\ncluster image pause-update\n\`\`\`\n\n- The update pauses at its next predefined pause point (after validation, after the download to the boot device, after a takeover or after a giveback), which can take some time, and then shows paused-by-user. Fix the cause, then continue with \`cluster image resume-update\`.\n- \`cluster image cancel-update\` works only on an update that is paused by the user or paused on error. NetApp warns that it can leave a mixed-version cluster or a mixed-version HA pair, so do not leave the cluster there: resume and finish, or involve NetApp Support.\n\n**Reverting to the earlier release.** NetApp's documentation is clear that this is a last resort:\n\n- Reversion is disruptive: there is no client access during it, and it affects every node. Finish one HA pair completely before the next. In a mixed-version state enter no command that changes the configuration, except what the reversion needs, and do not upgrade again if only some nodes were reverted.\n- Do not revert a production cluster without help from NetApp Support, and call them if a revert fails or cannot finish. AFX systems do not support reversion.\n- Before it, finish the pre-revert checks for your release (for example end SMB sessions that are not continuously available, check SnapMirror and SnapVault requirements, prepare snapshots, and disable automatic unplanned switchover on MetroCluster), and install the target release image.\n\nFor a test or non-production cluster, with four or more nodes, NetApp's steps for each node are, in short:\n\n\`\`\`\nset -privilege advanced\nsystem image show\nnetwork interface modify {-role data} -status-admin down\nstorage failover modify -node <nodename> -enabled false\nsystem image modify -node <nodename> -image <target_image> -isdefault true\nsystem node revert-to -node <nodename> -check-only true -version <release>\nsystem node revert-to -node <nodename> -version <release>\nrun -node <nodename>\nrevert_to <release>\nsystem node upgrade-revert show -node <nodename>\nstorage failover modify -node * -enabled true\n\`\`\`\n\nRun \`-check-only\` first and fix what it names. After the nodeshell \`revert_to\`, the node reboots; check that the target release is running (\`system node image show\`) and that the revert status is complete before you start the partner. Two-node clusters have extra steps (cluster HA and epsilon), and MetroCluster needs both clusters done: follow NetApp's page for those.\n\n**Configuration only.** If only a setting was changed, set the values recorded in the pre-change step back; a lost configuration is restored with NetApp's node and cluster recovery procedure.\n\nReferences: NetApp's pages 'Revert an ONTAP cluster', 'When to call technical support for an ONTAP revert', 'ONTAP revert issues and limitations', 'Pre-revert requirements for your ONTAP version', and the command reference for \`cluster image pause-update\`, \`cluster image cancel-update\` and \`cluster image resume-update\`.\n\n`;
   // 6. cadence
-  o += `## 6. Review cadence\n\n| When | What |\n|---|---|\n| Weekly | Open cases, new critical findings, AutoSupport reporting, any known exploited CVE |\n| Monthly | The decisions in section 1, contract and capacity runway, change in risk trend |\n| Quarterly | Upgrade order and release targets, hardware refresh, switch firmware and RCF, the Success Plans |\n`;
+  o += `## 7. Review cadence\n\n| When | What |\n|---|---|\n| Weekly | Open cases, new critical findings, AutoSupport reporting, any known exploited CVE |\n| Monthly | The decisions in section 1, contract and capacity runway, change in risk trend |\n| Quarterly | Upgrade order and release targets, hardware refresh, switch firmware and RCF, the Success Plans |\n`;
   return o;
 }
 function compileSwitchesMd(systems, scopeTitle) {
