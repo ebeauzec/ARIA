@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.659";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.660";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.660",
+    date: "2026-11-18",
+    title: "Capacity cards",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Capacity figures: the fleet total, the Overview chart, the capacity deck and the documents now count local use (usable capacity times Active IQ utilisation) and show the reported use above usable capacity apart; efficiency savings still use the reported physical figure.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.659",
     date: "2026-11-18",
@@ -60,7 +75,7 @@ const APP_CHANGELOG = [
         items: [
           "Handover Brief: the direct-collection chapter is a brief (identity, support set-up, licences); the operational detail stays in the documents made for it.",
           "Executive Summary is the page or two it says it is: position, estate, decisions and a risk table; the Executive Review deck no longer repeats the value slide of the Management Summary.",
-          "Overview capacity charts: used capacity above the local capacity (a capacity tier or figures from several nodes) is shown as its own segment instead of leaving free space at zero.",
+          "Overview capacity charts: used capacity above the usable capacity is shown as its own segment instead of leaving free space at zero.",
           "Procedure update: supported upgrade paths for mixed version clusters.",
         ],
       },
@@ -17763,15 +17778,15 @@ let projectionsChartInstance = null; // Line chart for capacity & performance tr
 let _chartDataStamp = null;
 // Used and total capacity of one system for the Overview charts. The total is the first figure that can hold the used capacity: a grid's own total, the usable capacity, then the raw or
 // available figure. Active IQ's physical used figure can be several times the local capacity (it counts data on a capacity tier and figures from several nodes); when it is, the local use is taken
-// from Active IQ's own utilisation percentage and the rest is shown as "above local capacity". With no percentage the free space is unknown (total: null), never zero.
-function _capPair(s) {
+// from Active IQ's own utilisation percentage and the rest is shown as "above usable capacity". With no percentage the free space is unknown (total: null), never zero.
+function _capPair(s, basis) {
   const e = (s && s.efficiency) || {}, g = s && s.storagegridCapacity, es = s && s.eseriesCapacity;
   if (g && g.totalTB > 0) return { used: Math.max(0, g.totalTB - (g.remainingTB || 0)), total: g.totalTB, over: 0 };
   if (es && es.totalTB > 0 && !(e.physicalUsedTB > 0)) return { used: Math.max(0, es.totalTB - (es.freeTB || 0) - (es.unconfiguredTB || 0)), total: es.totalTB, over: 0 };
-  const used = e.physicalUsedTB || 0, totals = [e.usableCapacityTB, e.rawCapacityTB, e.availableCapacityTB].filter(t => t > 0), fit = totals.find(t => t >= used);
+  const used = e.physicalUsedTB || 0, totals = (basis === 'raw' ? [e.rawCapacityTB, e.availableCapacityTB, e.usableCapacityTB] : [e.usableCapacityTB, e.rawCapacityTB, e.availableCapacityTB]).filter(t => t > 0), fit = totals.find(t => t >= used);
   if (fit) return { used, total: fit, over: 0 };
   const pct = s && s.clusterCapacityUtilPct;
-  if (totals.length && pct > 0 && pct <= 100) { const local = totals[0] * pct / 100; return { used: local, total: totals[0], over: Math.max(0, used - local) }; }
+  if (totals.length && pct > 0 && pct <= 100) { const local = (e.usableCapacityTB > 0 ? e.usableCapacityTB : totals[0]) * pct / 100; return { used: local, total: totals[0], over: Math.max(0, used - local) }; }   // the percentage is of the usable capacity
   return { used, total: null, over: 0 };
 }
 function renderCharts() {
@@ -17865,7 +17880,7 @@ function renderCharts() {
   const donutBorder = ['#38bdf8',                   '#34d399'];
 
   if (overSum > 0.05) {
-    donutLabels.push(`Above local capacity — ${fmtTB(overSum)}`);
+    donutLabels.push(`Used above usable capacity — ${fmtTB(overSum)}`);
     donutData.push(parseFloat(overSum.toFixed(1)));
     donutBg.push('rgba(251, 146, 60, 0.7)');
     donutBorder.push('#fb923c');
@@ -17981,7 +17996,7 @@ function renderCharts() {
       stack: 'cap'
     }
   ];
-  if (barOver.some(v => v > 0)) barDatasets.push({ label: 'Above local capacity (TB)', data: barOver, backgroundColor: 'rgba(251, 146, 60, 0.45)', borderColor: '#fb923c', borderWidth: 1, stack: 'cap' });
+  if (barOver.some(v => v > 0)) barDatasets.push({ label: 'Used above usable capacity (TB)', data: barOver, backgroundColor: 'rgba(251, 146, 60, 0.45)', borderColor: '#fb923c', borderWidth: 1, stack: 'cap' });
 
   capacityChartInstance = new Chart(ctxCap, {
     type: 'bar',
@@ -18020,7 +18035,7 @@ function renderCharts() {
               const i = ctx.dataIndex;
               const total = barUsed[i] + barAvail[i];
               const utilPct = total > 0 ? ((barUsed[i] / total) * 100).toFixed(0) : 0;
-              if (ctx.datasetIndex === 2) return `Reported used above local capacity: ${_fmtCap(ctx.parsed.y, 1)}`;
+              if (ctx.datasetIndex === 2) return `Reported used above usable capacity: ${_fmtCap(ctx.parsed.y, 1)}`;
               return ctx.datasetIndex === 0
                 ? (barUnknown[i] ? `Used: ${_fmtCap(ctx.parsed.y, 1)}  (total capacity not reported)` : `Used: ${_fmtCap(ctx.parsed.y, 1)}  (${utilPct}% utilised)`)
                 : `Available: ${_fmtCap(ctx.parsed.y, 1)}`;
@@ -24877,8 +24892,8 @@ function renderCSMTab() {
         const g = sys.storagegridCapacity, e = sys.eseriesCapacity;
         if (g && g.totalTB > 0) return `${g.usedPct}% of ${_fmtCap(g.totalTB, 1)} grid used \u2014 ${_fmtCap(g.remainingTB, 1)} remaining (${Math.round(_h)}%)`;
         if (e && e.totalTB > 0) return `${_fmtCap((e.freeTB + (e.unconfiguredTB || 0)), 1)} free or unconfigured of ${_fmtCap(e.totalTB, 1)} raw \u2014 ${Math.round(_h)}% headroom`;
-        const _u = sys.efficiency.usableCapacityTB, _p = sys.efficiency.physicalUsedTB || 0;
-        return `${_fmtCap(_p, 1)} used / ${_fmtCap(_u, 1)} usable \u2014 ${Math.round(_h)}% headroom`;
+        const _u = sys.efficiency.usableCapacityTB, _cp = _capPair(sys), _p = _cp.over > 0 ? _cp.used : (sys.efficiency.physicalUsedTB || 0);
+        return `${_fmtCap(_p, 1)} used / ${_fmtCap(_u, 1)} usable \u2014 ${Math.round(_h)}% headroom${_cp.over > 0 ? `; Active IQ reports a further ${_fmtCap(_cp.over, 1)} used above the usable capacity` : ''}`;
       })()
     },
     { name: 'HA Pair Configured (No Single Point of Failure)',
@@ -36840,7 +36855,7 @@ function compileMSPServiceReport(targetSystems, allRisks, expiringContracts, all
       }
       // physicalAvailTB is never populated by the harvester — derive real
       // available capacity from usableCapacityTB - physicalUsedTB instead.
-      c.avail += Math.max(0, (s.efficiency.usableCapacityTB || 0) - (s.efficiency.physicalUsedTB || 0));
+      { const _cp = _capPair(s); c.avail += _cp.total != null ? Math.max(0, _cp.total - _cp.used) : 0; }
     }
     if (s.projections && Number.isFinite(s.projections.daysToLimit) && s.projections.daysToLimit >= 0 && s.projections.daysToLimit <= 3650) {
       c.runwaySum += s.projections.daysToLimit;
@@ -38471,7 +38486,7 @@ function computeFleetFeatureMatrix(allSystems) {
 }
 
 function computeFleetCapacitySummary(targetSystems) {
-  let totalPhysTB = 0, totalAvailTB = 0, totalLogTB = 0;
+  let totalPhysTB = 0, totalAvailTB = 0, totalLogTB = 0, totalReportedPhysTB = 0, overTB = 0;   // totalPhysTB is the use on local capacity; totalReportedPhysTB is what Active IQ reports as physical used
   let redCount = 0, amberCount = 0, greenCount = 0;
   const atRisk = [];
   let totalGrowthGBDay = 0, growthCounted = 0;
@@ -38487,7 +38502,8 @@ function computeFleetCapacitySummary(targetSystems) {
       const _gridBacking = (_platformFamily(s) === 'storagegrid' && s.eseriesCapacity && !s.storagegridCapacity) || (_platformFamily(s) === 'eseries' && s.platformExtras && s.platformExtras.parentGrid);
       if (up != null && !_gridBacking && (!fullest || up > fullest.raw)) fullest = { raw: up, pct: Math.round(up), name: _unitOf(s).name }; }
     if (s.efficiency) {
-      totalPhysTB += s.efficiency.physicalUsedTB || 0;
+      const _cp = _capPair(s, 'raw');
+      totalPhysTB += _cp.used; overTB += _cp.over; totalReportedPhysTB += s.efficiency.physicalUsedTB || 0;
       totalLogTB += s.efficiency.logicalUsedTB || 0;
       totalAvailTB += s.efficiency.rawCapacityTB || s.efficiency.availableCapacityTB || 0;
     }
@@ -38505,9 +38521,9 @@ function computeFleetCapacitySummary(targetSystems) {
   // Projected monthly savings: real fleet-wide efficiency (logical - physical
   // TB actually stored) valued at the org's own cost-per-TiB setting, not a
   // hardcoded $50/TiB guess.
-  const savedTB = Math.max(0, totalLogTB - totalPhysTB);
+  const savedTB = Math.max(0, totalLogTB - totalReportedPhysTB);   // logical against the physical figure it was measured with
   return {
-    totalPhysTB, totalAvailTB, totalLogTB,
+    totalPhysTB, totalAvailTB, totalLogTB, overTB, totalReportedPhysTB,
     redCount, amberCount, greenCount,
     atRisk,
     fleetGrowthGBDay: totalGrowthGBDay,
@@ -40380,7 +40396,7 @@ DATA PROTECTION POSTURE
   Unprotected:        ${dr.ontapCount === 0 ? 'N/A' : dr.unprotectedText}${dr.lagWarnings.length > 0 ? '\n  RPO Risks:          ' + dr.lagWarnings.map(w => w.system + ' → ' + w.dest + ' lag: ' + w.lag).join('; ') : ''}
 
 CAPACITY RISK
-  Utilisation:        ${cap.utilPct}% fleet-wide (${_fmtCap(cap.totalPhysTB, 1)} / ${_fmtCap(cap.totalAvailTB, 1)})
+  Utilisation:        ${cap.utilPct}% fleet-wide (${_fmtCap(cap.totalPhysTB, 1)} / ${_fmtCap(cap.totalAvailTB, 1)})${cap.overTB > 0.05 ? `; Active IQ reports a further ${_fmtCap(cap.overTB, 1)} used above usable capacity` : ''}
   RAG Distribution:   ${cap.greenCount} Green / ${cap.amberCount} Amber / ${cap.redCount} Red
   Growth Rate:        ${cap.fleetGrowthGBDay.toFixed(1)} GB/day fleet-wide${cap.atRisk.length > 0 ? '\n  At Risk (≤60d):     ' + cap.atRisk.map(a => a.name + ' (' + (a.runway === 0 ? 'at threshold' : a.runway + 'd') + ')').join(', ') : ''}
 ${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn) return ''; const thinPct = sn.dataVolumeCount ? Math.round(sn.volumeThinProvisionedCount / sn.dataVolumeCount * 100) : 0; return `
@@ -47405,7 +47421,7 @@ function compileExecutiveSummaryMd(systems, scopeTitle) {
   o += `## 2. The estate at a glance\n\n` + _wdTable(['Measure', 'Value'], [
     ['Systems', _dfScopeCountText(systems)], ['Customers and sites', `${custs.size} customer${custs.size !== 1 ? 's' : ''}, ${sites.size} site${sites.size !== 1 ? 's' : ''}`],
     ['Platforms', mix.map(m => `${m.label} (${m.count})`).join(', ') || 'not reported'], ['ONTAP releases in use', relTop.map(([k, n]) => `${k} (${_dfPlural(n, 'cluster')})`).join(', ') || 'not reported'],
-    ['Capacity', cap.totalAvailTB ? `${_fmtCap(cap.totalPhysTB)} used of ${_fmtCap(cap.totalAvailTB)} (${cap.utilPct}%)${cap.savedTB ? `; ${_fmtCap(cap.savedTB)} saved by efficiency` : ''}` : 'not reported'],
+    ['Capacity', cap.totalAvailTB ? `${_fmtCap(cap.totalPhysTB)} used of ${_fmtCap(cap.totalAvailTB)} (${cap.utilPct}%)${cap.overTB > 0.05 ? `, and ${_fmtCap(cap.overTB)} more reported above usable capacity` : ''}${cap.savedTB ? `; ${_fmtCap(cap.savedTB)} saved by efficiency` : ''}` : 'not reported'],
     ['Active IQ health score', hs.length ? `average ${Math.round(hs.reduce((a, b) => a + b, 0) / hs.length)}, lowest ${Math.min(...hs)}` : 'not reported']]);
   // 3. decisions
   o += `## 3. Decisions needed\n\n`;

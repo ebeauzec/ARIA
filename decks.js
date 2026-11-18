@@ -296,7 +296,7 @@ function deckBuild_progress(systems, scopeTitle) {
 
 // the capacity headline: the cluster figure, then the fullest node's, so a full node is not hidden by an average
 function _dkCapTile(cap) { return (cap.clusterUtilPct != null ? cap.clusterUtilPct : cap.utilPct) + '%'; }
-function _dkCapTileSub(cap) { return cap.fullestPct != null ? cap.fullestPct + '% on the fullest node (' + cap.fullestName + '); ' : ''; }
+function _dkCapTileSub(cap) { return (cap.fullestPct != null ? cap.fullestPct + '% on the fullest node (' + cap.fullestName + '); ' : '') + (cap.overTB > 0.05 ? _fmtCap(cap.overTB, 1) + ' more above usable capacity; ' : ''); }
 function _dkCapHeadline(cap) {
   const c = cap.clusterUtilPct != null ? cap.clusterUtilPct : cap.utilPct;
   return cap.fullestPct != null ? c + '% by cluster, and ' + cap.fullestPct + '% on the fullest node (' + cap.fullestName + ')' : c + '%';
@@ -494,7 +494,7 @@ function deckBuild_capacity(systems, scopeTitle) {
       ratio: _platformFamily(s) !== 'ontap' ? null : (e.physicalUsedTB > 0 && e.logicalUsedTB > 0 ? e.logicalUsedTB / e.physicalUsedTB : (e.dataReductionRatio > 0 ? e.dataReductionRatio : null)) };
   });
   const soon = rows.filter(r => r.days != null && r.days <= 180).sort((a, b) => a.days - b.days);
-  const fleetRatio = cap.totalPhysTB > 0 && cap.totalLogTB > 0 ? cap.totalLogTB / cap.totalPhysTB : null;
+  const fleetRatio = cap.totalReportedPhysTB > 0 && cap.totalLogTB > 0 ? cap.totalLogTB / cap.totalReportedPhysTB : null;
   const aggs = []; systems.forEach(s => ((s.aggregateDetail || {}).forecasts || []).forEach(f => {
     const m90 = f.monthsTo90, m100 = f.monthsTo100;
     if ((m100 != null && m100 <= 12) || (m90 != null && m90 <= 12)) aggs.push({ sys: _unitOf(s).name, name: f.name, pct: f.currentPct, m90, m100 });
@@ -543,7 +543,7 @@ function deckBuild_capacity(systems, scopeTitle) {
     const top = withRatio.length > 8 ? withRatio.slice(0, 4).concat(withRatio.slice(-4)) : withRatio, low = withRatio.filter(r => r.ratio < 2).length;
     _dkSlideBase(spec, { type: 'chart', title: 'Data reduction by system, ratio to 1', kind: 'bar', horizontal: true, labelFmt: '0.0', labels: top.map(r => _dkClip(r.name, 28)).reverse(),
       series: [{ name: 'Data reduction ratio', values: top.map(r => Math.round(r.ratio * 10) / 10).reverse(), colors: top.map(r => r.ratio >= 3 ? DK.c.teal : r.ratio >= 2 ? DK.c.info : DK.c.warn).reverse() }],
-      points: [fleetRatio ? `Across the systems, ${_fmtCap(cap.totalLogTB, 1)} of data is stored in ${_fmtCap(cap.totalPhysTB, 1)}: ${fleetRatio.toFixed(1)}:1.` : 'Ratio of logical data to the physical space it uses.',
+      points: [fleetRatio ? `Across the systems, ${_fmtCap(cap.totalLogTB, 1)} of data is stored in ${_fmtCap(cap.totalReportedPhysTB, 1)}: ${fleetRatio.toFixed(1)}:1.` : 'Ratio of logical data to the physical space it uses.',
         low ? `${_dkN(low, 'system')} ${low === 1 ? 'is' : 'are'} below 2:1, worth a look at the efficiency settings.` : 'No system is below 2:1.',
         'Ratios depend on the data: already compressed or encrypted data reduces little.'],
       notes: 'Efficiency is what the platform saves. A low ratio is not always a fault; check the workload before changing settings.' });

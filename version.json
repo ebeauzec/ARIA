@@ -1,8 +1,8 @@
 {
-  "version": "5.6.659",
+  "version": "5.6.660",
   "major": 5,
   "minor": 6,
-  "patch": 659,
+  "patch": 660,
   "date": "2026-11-18",
-  "notes": "Handover and executive trim, capacity chart fix"
+  "notes": "Capacity totals corrected"
 }

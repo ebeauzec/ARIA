@@ -1,11 +1,16 @@
 # Changelog
 
+## 5.6.660 (2026-11-18)
+
+### Fixed
+- Capacity figures: the fleet total, the Overview chart, the capacity deck and the documents now count local use (usable capacity times Active IQ utilisation) and show the reported use above usable capacity apart; efficiency savings still use the reported physical figure.
+
 ## 5.6.659 (2026-11-18)
 
 ### Fixed
 - Handover Brief: the direct-collection chapter is a brief (identity, support set-up, licences); the operational detail stays in the documents made for it.
 - Executive Summary is the page or two it says it is: position, estate, decisions and a risk table; the Executive Review deck no longer repeats the value slide of the Management Summary.
-- Overview capacity charts: used capacity above the local capacity (a capacity tier or figures from several nodes) is shown as its own segment instead of leaving free space at zero.
+- Overview capacity charts: used capacity above the usable capacity is shown as its own segment instead of leaving free space at zero.
 - Procedure update: supported upgrade paths for mixed version clusters.
 
 ## 5.6.658 (2026-11-18)
