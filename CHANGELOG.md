@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.667 (2026-11-18)
+
+### Fixed
+- Documents: support case titles are one clean line with repeated list items shown once; Recent Activity in the handover brief is three tables (cases, upgrades grouped by release, field actions); a network speed such as 40/100G is no longer coloured as a score; wide tables keep every column at least as wide as its longest word, and the cluster switch table has seven columns.
+
 ## 5.6.666 (2026-11-18)
 
 ### Fixed

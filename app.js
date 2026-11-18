@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.666";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.667";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.667",
+    date: "2026-11-18",
+    title: "Document formatting",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Documents: support case titles are one clean line with repeated list items shown once; Recent Activity in the handover brief is three tables (cases, upgrades grouped by release, field actions); a network speed such as 40/100G is no longer coloured as a score; wide tables keep every column at least as wide as its longest word, and the cluster switch table has seven columns.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.666",
     date: "2026-11-18",
@@ -22882,8 +22897,8 @@ function _dfSwitchInventoryText(systems, opts) {
   if (v.disc + v.conn) o += `  ${v.disc + v.conn} switch${(v.disc + v.conn) !== 1 ? 'es are' : ' is'} not monitored, so Active IQ holds no model, firmware, RCF or contract data for ${(v.disc + v.conn) !== 1 ? 'them' : 'it'}; enable CSHM on the cluster to get health alerts and firmware recommendations.\n`;
   if (v.ontapNoSw) o += `  ${v.ontapNoSw} ONTAP system${v.ontapNoSw !== 1 ? 's' : ''} in scope ha${v.ontapNoSw !== 1 ? 've' : 's'} no switch records at all.\n`;
   const show = v.list.slice().sort((x, y) => (y.monitored - x.monitored) || String(x.name).localeCompare(String(y.name), undefined, { numeric: true })).slice(0, lim);
-  o += `\n` + _dfTable(['Switch', 'Vendor / model', 'Network', 'Firmware', 'Version check', 'RCF applied', 'Monitoring', 'SNMP', 'Clusters'],
-    show.map(e => [e.name, [e.vendor, e.model].filter(Boolean).join(' ') || '\u2014', e.type || '\u2014', one(e.fw), e.check.text, one(e.rcf), e.source, e.snmpLabel || '\u2014', [...e.clusters].join(', ')]));
+  o += `\n` + _dfTable(['Switch', 'Vendor / model', 'Network', 'Firmware and check', 'RCF applied', 'Monitoring and SNMP', 'Clusters'],
+    show.map(e => [e.name, [e.vendor, e.model].filter(Boolean).join(' ') || '\u2014', e.type || '\u2014', [one(e.fw), e.check.text].filter(x => x && x !== '\u2014').join(': ') || '\u2014', one(e.rcf), [e.source, e.snmpLabel].filter(x => x && x !== '\u2014').join(', ') || '\u2014', [...e.clusters].join(', ')]));
   if (v.list.length > lim) o += `  ...and ${v.list.length - lim} more (the complete list is in the Network Switch and Fabric Validation document and the Switch Validation tab of the Action Planner)\n`;
   return o;
 }
@@ -32024,7 +32039,7 @@ function enrichSystemTelemetry(s) {
     // Helper: API often returns ' ' (space) for empty fields — treat as empty
     const t = v => (v || "").trim();
     // symptom is the primary descriptive field; description is often just "Core for the Case-XXXX"
-    const _tidyCase = x => String(x || "").replace(/\u{1F87A}|→/gu, "to").replace(/\(\s+/g, "(").replace(/\s+([,;)])/g, "$1").replace(/\s{2,}/g, " ").trim();
+    const _tidyCase = x => _dedupeCsv(x).replace(/\u{1F87A}|→/gu, "to").replace(/\(\s+/g, "(").replace(/\s+([,;)])/g, "$1").replace(/\s{2,}/g, " ").trim();
     const caseTitle = _tidyCase(t(c.symptom) || t(c.title) || t(c.caseTitle) || t(c.description) || t(c.subject)) || "Support case";
     const caseDesc = t(c.description) || t(c.symptom) || "";
     const reporter = t((c.reporterContact || {}).name);
@@ -33649,6 +33664,17 @@ function _caseIsOpen(c) {
   return !_CASE_CLOSED_STATUSES.some(cs => st.includes(cs.replace(/[\s_-]/g, ''))) && !_CASE_INACTIVE_STATUSES.some(cs => st.includes(cs.replace(/[\s_-]/g, '')));
 }
 function _openCaseCount(cases) { return Array.isArray(cases) ? cases.filter(_caseIsOpen).length : 0; }
+// A support case title or summary as one clean line: line breaks and runs of spaces become one space, and a comma-separated list that names the same item again and again (an EMS log string
+// repeated ten times, cut off mid-word at the end) is shown with each item once.
+function _dedupeCsv(x) {
+  return String(x == null ? '' : x).replace(/\s+/g, ' ').trim().replace(/(?<![\w.\-])((?:[\w.\-]{3,}(?: [\w.\-]+)?,){3,}[\w.\-]*(?: [\w.\-]+)?)/g, m => {
+    const parts = m.split(',').map(p => p.replace(/\s+/g, '')).filter(Boolean);
+    if (new Set(parts).size === parts.length && !parts.some((p, i) => i === parts.length - 1 && parts.slice(0, -1).some(o => o.length > p.length && o.startsWith(p)))) return m;   // no item repeats: leave the text alone
+    const seen = new Set(), out = [];
+    parts.forEach((p, i) => { if (seen.has(p)) return; if (i === parts.length - 1 && out.some(o => o.length > p.length && o.startsWith(p))) return; seen.add(p); out.push(p); });
+    return out.join(', ');
+  });
+}
 function filterActiveCases(cases) {
   // Classify each case as active or inactive/closed
   const closedStatuses = _CASE_CLOSED_STATUSES;
@@ -37728,23 +37754,22 @@ function compileAccountHandoverBrief(targetSystems, allRisks, allUpgrades, expir
   allUpgrades.forEach(u => _activitySystem(u.systemName).upgrades.push(u));
   fieldActions.forEach(fa => _activitySystem(fa.systemName).fieldActions.push(fa));
 
+  // Recent activity as three tables (cases, upgrades, field actions) instead of a heading repeated under every system. A case summary has its line breaks and repeated list items removed (an
+  // EMS log string that names the same message ten times reads as the message once), and is cut at a word after 240 characters.
+  const _caseText = t => { const x = _dedupeCsv(t); return x.length > 240 ? x.slice(0, 240).replace(/\s+\S*$/, '') + '…' : x; };
+  const _sysLabel = n => `${n}${_modelStr(n)}`;
+  const _caseRows = [], _fieldRows = [], _upgradeGroups = new Map();
+  [..._activityBySystem.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), undefined, { numeric: true })).forEach(([systemName, a]) => {
+    a.cases.forEach(c => _caseRows.push([_sysLabel(systemName), c.id, c.severity || '', _caseText(c.title), String((c.nextActionBy || 'Under review')).replace(/\s+/g, ' ').trim()]));
+    a.upgrades.forEach(u => { const k = `${u.currentVersion || 'current'} → ${u.targetVersion}|${u.urgency || '—'}`; if (!_upgradeGroups.has(k)) _upgradeGroups.set(k, []); _upgradeGroups.get(k).push(_sysLabel(systemName)); });
+    a.fieldActions.forEach(fa => _fieldRows.push([_sysLabel(systemName), fa.title || fa.description || 'Field action', fa.status || 'Active']));
+  });
   const recentActivityText = _activityBySystem.size === 0 ? '  No open support cases, pending upgrades, or active field actions.' :
-    [..._activityBySystem.entries()].map(([systemName, a]) => {
-      const lines = [`  SYSTEM: ${systemName}${_modelStr(systemName)}`];
-      if (a.cases.length > 0) {
-        lines.push('    Open Support Cases:');
-        a.cases.forEach(c => lines.push(`      • Case ${c.id} [${c.severity}]: ${c.title}\n        Next Action: ${(c.nextActionBy || 'Under Review').replace(/\s+/g, ' ').trim()}`));
-      }
-      if (a.upgrades.length > 0) {
-        lines.push('    Pending Upgrades:');
-        a.upgrades.forEach(u => lines.push(`      • ${u.currentVersion || 'current'} → ${u.targetVersion} (${u.urgency})`));
-      }
-      if (a.fieldActions.length > 0) {
-        lines.push('    Active Field Actions:');
-        a.fieldActions.forEach(fa => lines.push(`      • ${fa.title || fa.description || 'Field Action'} [${fa.status || 'Active'}]`));
-      }
-      return lines.join('\n');
-    }).join('\n\n');
+    '\n' + [
+      _caseRows.length ? `  Open support cases (${new Set(_caseRows.map(r => r[0])).size} system${new Set(_caseRows.map(r => r[0])).size === 1 ? '' : 's'})\n` + _dfTable(['System', 'Case', 'Severity', 'Summary', 'Next action'], _caseRows) : '',
+      _upgradeGroups.size ? `  Pending upgrades (${[..._upgradeGroups.values()].reduce((n, l) => n + l.length, 0)} systems)\n` + _dfTable(['Upgrade', 'Urgency', 'Systems'], [..._upgradeGroups.entries()].map(([k, l]) => [k.split('|')[0], k.split('|')[1], l.join(', ')])) : '',
+      _fieldRows.length ? `  Active field actions (${new Set(_fieldRows.map(r => r[0])).size} system${new Set(_fieldRows.map(r => r[0])).size === 1 ? '' : 's'})\n` + _dfTable(['System', 'Action', 'Status'], _fieldRows) : ''
+    ].filter(Boolean).join('\n\n');
   // ── Key Talking Points ──
   const talkingPoints = [];
 
@@ -48774,7 +48799,7 @@ function _dxTokenColor(tok) {
 }
 function _docxRuns(text, base) {
   text = String(text == null ? '' : text).replace(/(^|[\s(])\*(?=\S)([^*\n]*?\S)\*(?=[\s).,;:]|$)/g, '$1_$2_');   // *italic* -> _italic_
-  const out = []; const re = /(\*\*(.+?)\*\*)|(`([^`]+)`)|((?:^|(?<=[\s(]))_(.+?)_(?=[\s).,;:]|$))|(\[Score (\d+)%[^\]]*\])|(Active IQ score (\d+)%)|(\{\{score:(\d+)\}\})|(\u2713 Healthy)|(\u26a0 \d+ (?:down\/degraded|non-homed)(?:, \d+ (?:down\/degraded|non-homed))*)|(\b(?:MISSED|MET)\b)|(\[(?:CRITICAL|HIGH|MEDIUM|LOW)(?:\/[^\]]*)?\])|(\b\d[\d,]*(?:\.\d+)?\s+(?:critical|high-severity|high|medium|low)\b(?![-\w])|(?<![\w.)\]])[\u2212-]\d+(?:\.\d+)?%?(?![\w.-])|\b(?:EXPIRED|LAPSED|FAILED|OVERDUE|CRITICAL|NOT REPORTING|HEALTHY|ACTIVE|COMPLIANT|PROTECTED|UNKNOWN|PARTIAL|PENDING|NON-DISRUPTIVE|DISRUPTIVE-SAFE|DISRUPTIVE BUT DATA-SAFE|DISRUPTIVE|HIGH|MEDIUM)\b|\b(?:better|worse)\b(?=[ ).,;]|$)|\b\d{1,3}\s?\/\s?100(?:\s\([A-F]\))?|\b\d[\d,]*\s+(?:lapsed|expired|unprotected|overdue|unowned|not reporting|failed|downrev)\b|\b\d[\d,]*\s+(?:active|protected|healthy|compliant)\b)/g; let last = 0, m;
+  const out = []; const re = /(\*\*(.+?)\*\*)|(`([^`]+)`)|((?:^|(?<=[\s(]))_(.+?)_(?=[\s).,;:]|$))|(\[Score (\d+)%[^\]]*\])|(Active IQ score (\d+)%)|(\{\{score:(\d+)\}\})|(\u2713 Healthy)|(\u26a0 \d+ (?:down\/degraded|non-homed)(?:, \d+ (?:down\/degraded|non-homed))*)|(\b(?:MISSED|MET)\b)|(\[(?:CRITICAL|HIGH|MEDIUM|LOW)(?:\/[^\]]*)?\])|(\b\d[\d,]*(?:\.\d+)?\s+(?:critical|high-severity|high|medium|low)\b(?![-\w])|(?<![\w.)\]])[\u2212-]\d+(?:\.\d+)?%?(?![\w.-])|\b(?:EXPIRED|LAPSED|FAILED|OVERDUE|CRITICAL|NOT REPORTING|HEALTHY|ACTIVE|COMPLIANT|PROTECTED|UNKNOWN|PARTIAL|PENDING|NON-DISRUPTIVE|DISRUPTIVE-SAFE|DISRUPTIVE BUT DATA-SAFE|DISRUPTIVE|HIGH|MEDIUM)\b|\b(?:better|worse)\b(?=[ ).,;]|$)|\b\d{1,3}\s?\/\s?100(?![\w.])(?:\s\([A-F]\))?|\b\d[\d,]*\s+(?:lapsed|expired|unprotected|overdue|unowned|not reporting|failed|downrev)\b|\b\d[\d,]*\s+(?:active|protected|healthy|compliant)\b)/g; let last = 0, m;
   const plain = (t, extra) => t ? `<w:r><w:rPr>${extra || ''}${base || ''}</w:rPr><w:t xml:space="preserve">${_xe(t)}</w:t></w:r>` : '';
   const run = (t, extra, code) => {   // plain text: any URL, bare NetApp/web address or e-mail in it becomes a clickable link
     if (!t) return '';
@@ -49248,6 +49273,16 @@ function _docxTable(rows, opts) {
     else { const len = Array.from({ length: cols }, (_, c) => Math.max(6, Math.min(/systems affected|affected systems|^systems$/i.test(String((rows[0] || [])[c] || '')) && opts.header ? 90 : 40, Math.max(...rows.map(r => String(r[c] || '').length))))).map(x => x + 3); const tot = len.reduce((a, b) => a + b, 0); const hmin = c => opts.header ? Math.min(2400, String((rows[0] || [])[c] || '').split(' ').reduce((a, w) => Math.max(a, w.length), 0) * 105 + 260) : 600; const tmin = c => Math.min(19, Math.max(...rows.map(r => String(r[c] || '').split(/\s+/).reduce((m, w) => Math.max(m, /^[A-Z]{2,5}-[\w-]+$/.test(w) || w.length <= 12 ? w.length : 12), 0)))) * 95 + 360; widths = len.map((l, c) => Math.max(hmin(c), tmin(c), Math.floor(_DX.W * l / tot))); const sum = widths.reduce((a, b) => a + b, 0); widths = widths.map(w => Math.floor(w * _DX.W / sum)); widths[cols - 1] += _DX.W - widths.reduce((a, b) => a + b, 0);
       /* a column of advisory ids (NTAP-20260101-0001) is wide enough to hold one on a line; the width comes from the widest column */
       for (let c = 0; c < cols; c++) { if (rows.some(r => /^NTAP-\d{8}-\d{4}/.test(String(r[c] || '').trim())) && widths[c] < 2300) { const need = 2300 - widths[c], w = widths.indexOf(Math.max(...widths)); if (w !== c && widths[w] - need >= 1800) { widths[w] -= need; widths[c] = 2300; } } } }
+  }
+  // A column is never narrower than its longest word ("Firmware", "Interconnect", a switch name) when the page has room for that: a header or a name cut in two reads as a defect.
+  if (!opts.widths && cols >= 4 && cols <= 12) {
+    const tok = c => Math.max(0, ...rows.map(r => Math.max(0, ...String(r[c] == null ? '' : r[c]).split(/[\s\/,;()\-]+/).map(w => w.length))));
+    const minFor = cap => Array.from({ length: cols }, (_, c) => Math.min(tok(c), cap) * 105 + 240);
+    let mins = minFor(22); if (mins.reduce((x, y) => x + y, 0) > _DX.W) mins = minFor(14); if (mins.reduce((x, y) => x + y, 0) > _DX.W) mins = minFor(10);
+    if (mins.reduce((x, y) => x + y, 0) <= _DX.W) {
+      let deficit = 0; widths = widths.map((w, c) => { if (w < mins[c]) { deficit += mins[c] - w; return mins[c]; } return w; });
+      for (let guard = 0; deficit > 0 && guard < 50; guard++) { const m = widths.reduce((bi, w, c) => (w - mins[c] > widths[bi] - mins[bi] ? c : bi), 0), take = Math.min(deficit, Math.max(0, widths[m] - mins[m])); if (!take) break; widths[m] -= take; deficit -= take; }
+    }
   }
   // A systems-affected column that holds long lists gets about 40% of the page width, taken from the other columns (none below 950 twips, an advisory id column keeps its width),
   // so a list of dozens of systems runs over a few lines instead of one name per line across pages.
