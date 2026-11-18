@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.663";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.664";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.664",
+    date: "2026-11-18",
+    title: "Capacity check",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Capacity check: the Overview, the fleet summary and the documents reconcile the capacity Active IQ reports (used against raw and usable, logical against physical plus saved) and confirm the totals tally; systems whose own figures do not add up are named; the chart labels say what the over-usable segments are.",
+          "Review queue: two public KB articles read, no rule written.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.663",
     date: "2026-11-18",
@@ -17868,6 +17884,36 @@ function _capUnits(systems, basis) {
   return out;
 }
 function _capHasFabricPool(x) { const a = x && x.aggregateDetail; return !!(x && (x.isFabricPool === true || (a && a.aggregateCount > 0 && a.aggregateCount > (a.aggregatesWithoutFabricPool || 0)))); }
+// Capacity reconciliation: checks the capacity Active IQ reports against itself and that the figures AutoTAM adds up tally. Two kinds of result.
+//  issues: a system whose own reported figures cannot all be true (more used than raw capacity with no FabricPool tier to hold it, usable above raw, logical not equal to physical plus saved).
+//  tally: the unit accounting always balances (local used + used above usable = what Active IQ reported, per unit), and the fleet summary's totals equal the sum of the units.
+// Run by the Overview, the fleet summary (documents and decks) and the tests; a tally failure is a bug in AutoTAM, an issue is a finding about Active IQ's data.
+function _capReconcile(systems) {
+  const list = (systems || []).filter(s => s && s.efficiency && !s.storagegridCapacity && !s.eseriesCapacity);
+  const units = _capUnits(list), issues = [], diffs = [], nm = s => s.systemName || s.hostName || s.serialNumber;
+  const eps = 0.5;   // TB
+  units.forEach(u => {
+    const names = u.nodes.map(nm).join(', '), e0 = u.nodes[0].efficiency;
+    if (Math.abs(u.used + u.over - u.reported) > eps + (u.nodes.length > 1 ? u.reported * 0.0 : 0)) diffs.push(`${names}: used ${u.used.toFixed(1)} + above usable ${u.over.toFixed(1)} is not the reported ${u.reported.toFixed(1)}`);
+    const usable = u.nodes.reduce((a, x) => a + (x.efficiency.usableCapacityTB || 0), 0), raw = u.nodes.reduce((a, x) => a + (x.efficiency.rawCapacityTB || 0), 0), tier = u.tier || 0;
+    if (raw > 0 && usable > raw * 1.01) issues.push({ name: names, kind: 'usable-above-raw', detail: `usable ${_fmtCap(usable, 1)} is above raw ${_fmtCap(raw, 1)}` });
+    if (raw > 0 && u.reported - tier > raw * 1.02 && !(u.fp && tier <= 0)) issues.push({ name: names, kind: 'used-above-raw', detail: `${_fmtCap(u.reported, 1)} used is above the ${_fmtCap(raw, 1)} raw capacity${tier > 0 ? ` even after the ${_fmtCap(tier, 1)} on the capacity tier` : ''}` });
+    else if (u.over > eps && !u.fp && !(raw > 0 && u.reported > raw * 1.02)) issues.push({ name: names, kind: 'used-above-usable', detail: `${_fmtCap(u.reported, 1)} used is above the ${_fmtCap(usable, 1)} usable capacity` });
+    u.nodes.forEach(x => { const e = x.efficiency, l = e.logicalUsedTB, p = e.physicalUsedTB, sv = e.spaceSavedTB;
+      if (l > 0 && p > 0 && sv > 0 && Math.abs(l - (p + sv)) > Math.max(1, l * 0.03)) issues.push({ name: nm(x), kind: 'logical-mismatch', detail: `logical ${_fmtCap(l, 1)} is not physical ${_fmtCap(p, 1)} plus saved ${_fmtCap(sv, 1)}` }); });
+  });
+  // the fleet totals are the units added up
+  const raw = _capUnits(list, 'raw'), sum = (a, k) => a.reduce((t, u) => t + (u[k] || 0), 0);
+  const fleet = typeof computeFleetCapacitySummary === 'function' ? computeFleetCapacitySummary(list) : null;
+  if (fleet && list.length) {
+    const uniq = _capUnits(_dfCapacityUniqueSystems(list), 'raw');
+    if (Math.abs(fleet.totalPhysTB - sum(uniq, 'used')) > eps) diffs.push(`fleet used ${fleet.totalPhysTB.toFixed(1)} is not the units' ${sum(uniq, 'used').toFixed(1)}`);
+    if (Math.abs(fleet.overTB - sum(uniq, 'over')) > eps) diffs.push(`fleet above usable ${fleet.overTB.toFixed(1)} is not the units' ${sum(uniq, 'over').toFixed(1)}`);
+    if (Math.abs(fleet.totalReportedPhysTB - (fleet.totalPhysTB + fleet.overTB)) > eps + 0.001 * fleet.totalReportedPhysTB && !uniq.some(u => u.nodes.length > 1)) diffs.push(`fleet reported ${fleet.totalReportedPhysTB.toFixed(1)} is not used plus above usable ${(fleet.totalPhysTB + fleet.overTB).toFixed(1)}`);
+  }
+  return { checked: units.length, issues, tally: { ok: diffs.length === 0, diffs } };
+}
+function _capReconcileLite(systems) { try { const r = _capReconcile(systems); return { checked: r.checked, issues: r.issues, tallyOk: r.tally.ok, diffs: r.tally.diffs }; } catch (e) { return null; } }
 function renderCharts() {
   const ctxEff = document.getElementById('efficiencyChart');
   const ctxCap = document.getElementById('capacityChart');
@@ -17905,6 +17951,7 @@ function renderCharts() {
   const _pairs        = _capUnits(_capSys);
   const physicalSum   = _pairs.reduce((a, p) => a + p.used, 0);   // used on local capacity
   const overSum       = _pairs.reduce((a, p) => a + p.over, 0);   // reported used beyond local capacity
+  const overOtherNames = _pairs.filter(p => p.over > 0.05 && !(p.tier > 0 ? Math.min(p.over, p.tier) >= p.over : p.fp)).flatMap(p => p.nodes.map(n => n.systemName || n.hostName)).filter(Boolean);   // systems whose excess no FabricPool tier explains
   const overFpSum     = _pairs.reduce((a, p) => a + (p.tier > 0 ? Math.min(p.over, p.tier) : p.fp ? p.over : 0), 0);   // the part on a FabricPool capacity tier: the measured tiered size where Active IQ gives one, else all of it on systems with FabricPool aggregates
   const availableSum  = _pairs.reduce((a, p) => a + (p.total != null ? Math.max(0, p.total - p.used) : 0), 0);   // free space where the total is known
 
@@ -17967,13 +18014,24 @@ function renderCharts() {
       donutBorder.push('#fb923c');
     }
     if (overSum - overFpSum > 0.05) {   // no FabricPool: a figure Active IQ reports above the usable capacity (logical or snapshot figures, for example)
-      donutLabels.push(`Reported used above usable capacity, no FabricPool — ${fmtTB(overSum - overFpSum)}`);
+      donutLabels.push(`Active IQ reports more used than the capacity it lists, no FabricPool — ${fmtTB(overSum - overFpSum)}`);
       donutData.push(parseFloat((overSum - overFpSum).toFixed(1)));
       donutBg.push('rgba(244, 114, 182, 0.6)');
       donutBorder.push('#f472b6');
     }
   }
 
+  { // capacity check: shown under the charts; the figures that tally say so in a line, the ones Active IQ reports inconsistently are named
+    const _rc = _capReconcileLite(_capSys), _host = ctxCap.closest('.charts-grid');
+    let _el = document.getElementById('capReconcileNote');
+    if (_host && !_el) { _el = document.createElement('div'); _el.id = 'capReconcileNote'; _el.style.cssText = 'grid-column:1/-1;font-size:12px;color:var(--text-muted,#94a3b8);padding:0 4px 6px'; _host.appendChild(_el); }
+    if (_el && _rc) {
+      const _esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+      const _by = {}; _rc.issues.forEach(i => (_by[i.name] = _by[i.name] || []).push(i.detail));
+      _el.innerHTML = `<strong>Capacity check:</strong> ${_rc.tallyOk ? 'the figures tally' : '<span style="color:#f87171">the figures do not tally (' + _esc(_rc.diffs.join('; ')) + ')</span>'}`
+        + (_rc.issues.length ? `; Active IQ's own figures do not add up for ${Object.keys(_by).map(n => _esc(n) + ' (' + _esc(_by[n].join('; ')) + ')').join(', ')}.` : '.');
+    }
+  }
   efficiencyChartInstance = new Chart(ctxEff, {
     type: 'doughnut',
     data: {
@@ -17997,7 +18055,7 @@ function renderCharts() {
             label: ctx => {
               const tb  = fmtTB(ctx.raw);
               const pct = donutTotal > 0 ? ((parseFloat(ctx.raw) / donutTotal) * 100).toFixed(0) : 0;
-              return `${ctx.label} (${pct}%)`;
+              return `${ctx.label} (${pct}%)${/^Active IQ reports more used/.test(ctx.label) && overOtherNames.length ? ' — ' + overOtherNames.join(', ') : ''}`;
             }
           }
         }
@@ -18081,7 +18139,7 @@ function renderCharts() {
     }
   ];
   if (barOverFp.some(v => v > 0)) barDatasets.push({ label: 'FabricPool capacity tier (TB)', data: barOverFp, backgroundColor: 'rgba(251, 146, 60, 0.45)', borderColor: '#fb923c', borderWidth: 1, stack: 'cap' });
-  if (barOverOther.some(v => v > 0)) barDatasets.push({ label: 'Reported used above usable capacity, no FabricPool (TB)', data: barOverOther, backgroundColor: 'rgba(244, 114, 182, 0.4)', borderColor: '#f472b6', borderWidth: 1, stack: 'cap' });
+  if (barOverOther.some(v => v > 0)) barDatasets.push({ label: 'Active IQ reports more used than the capacity it lists, no FabricPool (TB)', data: barOverOther, backgroundColor: 'rgba(244, 114, 182, 0.4)', borderColor: '#f472b6', borderWidth: 1, stack: 'cap' });
 
   capacityChartInstance = new Chart(ctxCap, {
     type: 'bar',
@@ -40480,7 +40538,8 @@ DATA PROTECTION POSTURE
   Unprotected:        ${dr.ontapCount === 0 ? 'N/A' : dr.unprotectedText}${dr.lagWarnings.length > 0 ? '\n  RPO Risks:          ' + dr.lagWarnings.map(w => w.system + ' → ' + w.dest + ' lag: ' + w.lag).join('; ') : ''}
 
 CAPACITY RISK
-  Utilisation:        ${cap.utilPct}% fleet-wide (${_fmtCap(cap.totalPhysTB, 1)} / ${_fmtCap(cap.totalAvailTB, 1)})${cap.overTB > 0.05 ? `; Active IQ reports a further ${_fmtCap(cap.overTB, 1)} used above usable capacity${cap.overFpTB > 0.05 ? ` (${_fmtCap(cap.overFpTB, 1)} of it data on FabricPool capacity tiers, which Active IQ counts as used but which is not on the local disks)` : ''}` : ''}
+  Utilisation:        ${cap.utilPct}% fleet-wide (${_fmtCap(cap.totalPhysTB, 1)} / ${_fmtCap(cap.totalAvailTB, 1)})${cap.overTB > 0.05 ? `; Active IQ reports a further ${_fmtCap(cap.overTB, 1)} used above usable capacity${cap.overFpTB > 0.05 ? ` (${_fmtCap(cap.overFpTB, 1)} of it data on FabricPool capacity tiers, which Active IQ counts as used but which is not on the local disks)` : ''}` : ''}${(() => { const r = _capReconcileLite(targetSystems); return r && r.issues.length ? `
+  Capacity check:     Active IQ's own figures do not add up for ${[...new Set(r.issues.map(i => i.name))].join('; ')}` : ''; })()}
   RAG Distribution:   ${cap.greenCount} Green / ${cap.amberCount} Amber / ${cap.redCount} Red
   Growth Rate:        ${cap.fleetGrowthGBDay.toFixed(1)} GB/day fleet-wide${cap.atRisk.length > 0 ? '\n  At Risk (≤60d):     ' + cap.atRisk.map(a => a.name + ' (' + (a.runway === 0 ? 'at threshold' : a.runway + 'd') + ')').join(', ') : ''}
 ${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn) return ''; const thinPct = sn.dataVolumeCount ? Math.round(sn.volumeThinProvisionedCount / sn.dataVolumeCount * 100) : 0; return `

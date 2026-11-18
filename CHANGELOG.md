@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.664 (2026-11-18)
+
+### Added
+- Capacity check: the Overview, the fleet summary and the documents reconcile the capacity Active IQ reports (used against raw and usable, logical against physical plus saved) and confirm the totals tally; systems whose own figures do not add up are named; the chart labels say what the over-usable segments are.
+- Review queue: two public KB articles read, no rule written.
+
 ## 5.6.663 (2026-11-18)
 
 ### Fixed
