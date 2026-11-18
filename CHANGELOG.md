@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.661 (2026-11-18)
+
+### Fixed
+- Capacity figures: HA partners that report one shared capacity figure are counted once in the fleet total, the Overview chart and the per-customer free space; the Overview chart notes how much of the use above usable capacity sits on systems with FabricPool.
+
 ## 5.6.660 (2026-11-18)
 
 ### Fixed

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.660";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.661";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.661",
+    date: "2026-11-18",
+    title: "Capacity pairs",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Capacity figures: HA partners that report one shared capacity figure are counted once in the fleet total, the Overview chart and the per-customer free space; the Overview chart notes how much of the use above usable capacity sits on systems with FabricPool.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.660",
     date: "2026-11-18",
@@ -17789,6 +17804,36 @@ function _capPair(s, basis) {
   if (totals.length && pct > 0 && pct <= 100) { const local = (e.usableCapacityTB > 0 ? e.usableCapacityTB : totals[0]) * pct / 100; return { used: local, total: totals[0], over: Math.max(0, used - local) }; }   // the percentage is of the usable capacity
   return { used, total: null, over: 0 };
 }
+// HA partners in one cluster that report the same usable and raw capacity to the hundredth of a terabyte are reporting one pair figure on each node (in live data 267 groups did; a pair's used
+// figures differ in 160 of them). Capacity totals count that figure once: the group is one unit; the used figures are added, or averaged when they agree within 10% (then they are the pair's too).
+function _capGroups(systems) {
+  const by = new Map();
+  (systems || []).forEach(s => {
+    const e = s && s.efficiency;
+    if (!e || !(e.usableCapacityTB > 0) || s.storagegridCapacity || s.eseriesCapacity) return;
+    const k = _unitOf(s).key + '|' + e.usableCapacityTB.toFixed(2) + '|' + (e.rawCapacityTB || 0).toFixed(2);
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(s);
+  });
+  return [...by.values()].filter(g => g.length > 1);
+}
+// One entry per unit: a lone system, or an HA group counted once. Fields of _capPair plus raw (the raw or available capacity, once), reported (Active IQ's physical used) and fp (a FabricPool
+// aggregate is present, so the used figure above usable capacity is data on the capacity tier).
+function _capUnits(systems, basis) {
+  const grouped = new Set(), out = [];
+  _capGroups(systems).forEach(g => {
+    g.forEach(x => grouped.add(x));
+    const e0 = g[0].efficiency, pcts = g.map(x => x.clusterCapacityUtilPct).filter(p => p > 0 && p <= 100);
+    const us = g.map(x => x.efficiency.physicalUsedTB || 0), mx = Math.max(...us), mn = Math.min(...us), pairFig = mx > 0 && (mx - mn) / mx <= 0.10;   // used within 10% on every partner: the used figure is the pair's too, counted once
+    const syn = { efficiency: { physicalUsedTB: pairFig ? us.reduce((a, v) => a + v, 0) / us.length : us.reduce((a, v) => a + v, 0), usableCapacityTB: e0.usableCapacityTB, rawCapacityTB: e0.rawCapacityTB, availableCapacityTB: e0.availableCapacityTB },
+      clusterCapacityUtilPct: pcts.length ? pcts.reduce((a, p) => a + p, 0) / pcts.length : null };
+    out.push(Object.assign(_capPair(syn, basis), { raw: e0.rawCapacityTB || e0.availableCapacityTB || 0, reported: syn.efficiency.physicalUsedTB, fp: g.some(_capHasFabricPool), nodes: g }));
+  });
+  (systems || []).forEach(x => { if (grouped.has(x)) return; const e = x.efficiency || {};
+    out.push(Object.assign(_capPair(x, basis), { raw: e.rawCapacityTB || e.availableCapacityTB || 0, reported: e.physicalUsedTB || 0, fp: _capHasFabricPool(x), nodes: [x] })); });
+  return out;
+}
+function _capHasFabricPool(x) { const a = x && x.aggregateDetail; return !!(x && (x.isFabricPool === true || (a && a.aggregateCount > 0 && a.aggregateCount > (a.aggregatesWithoutFabricPool || 0)))); }
 function renderCharts() {
   const ctxEff = document.getElementById('efficiencyChart');
   const ctxCap = document.getElementById('capacityChart');
@@ -17823,9 +17868,10 @@ function renderCharts() {
   //   2. Free Space — usable capacity minus physical used
   //   3. Dedupe + Compression — pure data reduction savings (no snapshots)
   const _capSys = _dfCapacityUniqueSystems(filteredSystems); // each byte once: grid-member E-Series are inside their grid's capacity
-  const _pairs        = _capSys.map(_capPair);
+  const _pairs        = _capUnits(_capSys);
   const physicalSum   = _pairs.reduce((a, p) => a + p.used, 0);   // used on local capacity
   const overSum       = _pairs.reduce((a, p) => a + p.over, 0);   // reported used beyond local capacity
+  const overFpSum     = _pairs.reduce((a, p) => a + (p.fp ? p.over : 0), 0);   // of which on systems with FabricPool aggregates
   const availableSum  = _pairs.reduce((a, p) => a + (p.total != null ? Math.max(0, p.total - p.used) : 0), 0);   // free space where the total is known
 
   // Pure dedupe + compression savings (excluding snapshots).
@@ -17880,7 +17926,7 @@ function renderCharts() {
   const donutBorder = ['#38bdf8',                   '#34d399'];
 
   if (overSum > 0.05) {
-    donutLabels.push(`Used above usable capacity — ${fmtTB(overSum)}`);
+    donutLabels.push(`Used above usable capacity — ${fmtTB(overSum)}${overFpSum > 0.05 ? ` (${fmtTB(overFpSum)} on systems with FabricPool capacity tiers)` : ''}`);
     donutData.push(parseFloat(overSum.toFixed(1)));
     donutBg.push('rgba(251, 146, 60, 0.7)');
     donutBorder.push('#fb923c');
@@ -36855,7 +36901,6 @@ function compileMSPServiceReport(targetSystems, allRisks, expiringContracts, all
       }
       // physicalAvailTB is never populated by the harvester — derive real
       // available capacity from usableCapacityTB - physicalUsedTB instead.
-      { const _cp = _capPair(s); c.avail += _cp.total != null ? Math.max(0, _cp.total - _cp.used) : 0; }
     }
     if (s.projections && Number.isFinite(s.projections.daysToLimit) && s.projections.daysToLimit >= 0 && s.projections.daysToLimit <= 3650) {
       c.runwaySum += s.projections.daysToLimit;
@@ -36866,6 +36911,7 @@ function compileMSPServiceReport(targetSystems, allRisks, expiringContracts, all
     const asupD = s.latestAsupDate ? new Date(s.latestAsupDate) : null;
     if (asupD && !isNaN(asupD) && (Date.now() - asupD.getTime() <= 7 * 24 * 3600 * 1000)) c.asup++;
   });
+  Object.values(mspCustomers).forEach(c => { c.avail = _capUnits(_dfCapacityUniqueSystems(c.systems)).reduce((a, u) => a + (u.total != null ? Math.max(0, u.total - u.used) : 0), 0); });   // free space, an HA pair's shared figure once
   
   allRisks.forEach(r => {
     const s = targetSystems.find(sys => r.serialNumber ? sys.serialNumber === r.serialNumber : sys.systemName === r.systemName);
@@ -38492,8 +38538,9 @@ function computeFleetCapacitySummary(targetSystems) {
   let totalGrowthGBDay = 0, growthCounted = 0;
   const units = new Map();   // per cluster, grid or array: the cluster's own utilisation weighted by its raw capacity, and the fullest node record
   let fullest = null;
+  const _capDup = new Set(); _capGroups(_dfCapacityUniqueSystems(targetSystems)).forEach(g => g.slice(1).forEach(x => _capDup.add(x)));   // partners repeating the first node's raw capacity
   _dfCapacityUniqueSystems(targetSystems).forEach(s => {
-    { const k = _unitOf(s).key, up = _capacityUsedPct(s), raw = (s.efficiency && (s.efficiency.rawCapacityTB || s.efficiency.availableCapacityTB)) || 0;
+    { const k = _unitOf(s).key, up = _capacityUsedPct(s), raw = _capDup.has(s) ? 0 : ((s.efficiency && (s.efficiency.rawCapacityTB || s.efficiency.availableCapacityTB)) || 0);
       const u = units.get(k) || { raw: 0, usedRaw: 0, cl: null }; u.raw += raw;
       if (s.clusterCapacityUtilPct > 0 && s.clusterCapacityUtilPct <= 100) u.cl = s.clusterCapacityUtilPct;
       else if (up != null) u.usedRaw += raw * up / 100;
@@ -38502,10 +38549,7 @@ function computeFleetCapacitySummary(targetSystems) {
       const _gridBacking = (_platformFamily(s) === 'storagegrid' && s.eseriesCapacity && !s.storagegridCapacity) || (_platformFamily(s) === 'eseries' && s.platformExtras && s.platformExtras.parentGrid);
       if (up != null && !_gridBacking && (!fullest || up > fullest.raw)) fullest = { raw: up, pct: Math.round(up), name: _unitOf(s).name }; }
     if (s.efficiency) {
-      const _cp = _capPair(s, 'raw');
-      totalPhysTB += _cp.used; overTB += _cp.over; totalReportedPhysTB += s.efficiency.physicalUsedTB || 0;
       totalLogTB += s.efficiency.logicalUsedTB || 0;
-      totalAvailTB += s.efficiency.rawCapacityTB || s.efficiency.availableCapacityTB || 0;
     }
     const rag = computeCapacityRAG(s);
     if (rag === 'red') { redCount++; { const _e = s.efficiency || {}; const _u = _e.usableCapacityTB || _e.rawCapacityTB || 0;
@@ -38517,6 +38561,7 @@ function computeFleetCapacitySummary(targetSystems) {
       growthCounted++;
     }
   });
+  _capUnits(_dfCapacityUniqueSystems(targetSystems), 'raw').forEach(u => { totalPhysTB += u.used; overTB += u.over; totalReportedPhysTB += u.reported; totalAvailTB += u.raw; });   // HA partners' shared figure once
   atRisk.sort((a, b) => a.runway - b.runway);
   // Projected monthly savings: real fleet-wide efficiency (logical - physical
   // TB actually stored) valued at the org's own cost-per-TiB setting, not a
