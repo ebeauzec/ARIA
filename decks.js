@@ -463,7 +463,10 @@ function deckBuild_security(systems, scopeTitle) {
   }
 
   let unobs = []; try { unobs = (typeof HARDENING_UNOBSERVED !== 'undefined') ? HARDENING_UNOBSERVED : []; } catch (e) {}
-  if (unobs.length) _dkSlideBase(spec, { type: 'decisions', title: 'Controls to confirm on the arrays', lead: `${_dkNoReport()} these, so they cannot be scored from here.`,
+  // only controls that apply to what is in scope: an ONTAP-only control is dropped for a scope without ONTAP, and the unowned-drive line only when a system in scope reports unowned drives
+  try { const _hasOntap = systems.some(s => _platformFamily(s) === 'ontap'), _hasUn = _unownedDrives(systems).length > 0; unobs = _hasOntap ? unobs.filter(u => _hasUn || !/unowned/i.test(u.control)) : []; } catch (e) {}
+  // (owner, 2026-11-18) a generic list of controls Active IQ cannot see is not a finding: no slide for it
+  if (false && unobs.length) _dkSlideBase(spec, { type: 'decisions', title: 'Controls to confirm on the arrays', lead: `${_dkNoReport()} these, so they cannot be scored from here.`,
     items: unobs.map(u => ({ what: _dkClip(u.control, 115), who: 'Customer security team', when: 'Next call' })), callout: 'Bring the evidence to the next call; the Security Posture Brief has the commands.',
     notes: 'These are best-practice controls (NetApp TR-4569 and the ONTAP documentation). Ask for evidence rather than assurance.' });
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.657 (2026-11-18)
+
+### Added
+- Findings that do not apply are no longer mentioned: lines that only say nothing was found, sections with nothing under them and generic check lists are left out, and the chapters are numbered again.
+- In a one-cluster scope every finding names the nodes it affects.
+- Less repetition: the handover, service delivery, account plan and security posture documents list findings in a table and point to the document that holds the detail.
+- A subgroup or watchlist now also scopes the Tracker tab.
+
 ## 5.6.656 (2026-11-18)
 
 ### Added

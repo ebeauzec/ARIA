@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.656";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.657";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.657",
+    date: "2026-11-18",
+    title: "Focused documents",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Findings that do not apply are no longer mentioned: lines that only say nothing was found, sections with nothing under them and generic check lists are left out, and the chapters are numbered again.",
+          "In a one-cluster scope every finding names the nodes it affects.",
+          "Less repetition: the handover, service delivery, account plan and security posture documents list findings in a table and point to the document that holds the detail.",
+          "A subgroup or watchlist now also scopes the Tracker tab.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.656",
     date: "2026-11-18",
@@ -45208,12 +45226,13 @@ function _dfNotApplicable(sys, r) {
 // The risk, upgrade and contract lists every deliverable is built from, one entry per cluster, grid or array.
 // A risk on every node is one entry named for the unit; a hardware or node-firmware risk on only some nodes names them.
 function _dfUnitInputs(targetSystems, allRisks, allUpgrades, expiringContracts) {
-  getClusters(targetSystems).forEach(c => {
+  const _cl = getClusters(targetSystems), _single = _cl.length === 1;   // one cluster in scope: every finding names the nodes it affects, also when it affects all of them
+  _cl.forEach(c => {
     const nameOf = new Map(c.nodes.map(x => [x.serialNumber, _dfNodeTag(x)]));
     c.risks.forEach(x => {
       if (_dfNotApplicable(c.nodes[0], x.risk)) return;
       const nodeNames = x.serials.map(sr => nameOf.get(sr));
-      allRisks.push({ ...x.risk, systemName: x.nodeSpecific ? `${c.name} (${nodeNames.join(', ')} only)` : c.name, unitName: c.name, unitKey: c.key, nodeNames, nodeSerials: x.serials, serialNumber: x.serials[0] });
+      allRisks.push({ ...x.risk, systemName: x.nodeSpecific ? `${c.name} (${nodeNames.join(', ')} only)` : (_single && c.nodes.length > 1 ? `${c.name} (${x.serials.length === c.nodes.length ? 'all ' + c.nodes.length + ' nodes: ' : ''}${nodeNames.join(', ')})` : c.name), unitName: c.name, unitKey: c.key, nodeNames, nodeSerials: x.serials, serialNumber: x.serials[0] });
     });
     const rels = new Set(c.nodes.map(x => (x.santricityVersion ? x.santricityVersion : x.ontapVersion) || '')), seen = new Set();
     c.nodes.forEach(sys => {
@@ -49690,12 +49709,34 @@ function _dxStyles() {
     st('TableText', 'Table Text', '<w:spacing w:before="40" w:after="40" w:line="240" w:lineRule="auto"/>', '<w:sz w:val="18"/><w:szCs w:val="18"/>', 'Normal') +
     st('HeaderFooter', 'Header Footer', '<w:spacing w:after="0"/>', `<w:color w:val="${_DX.GREY}"/><w:sz w:val="16"/><w:szCs w:val="16"/>`, 'Normal') + '</w:styles>';
 }
+// One finding is written in full in one place (Technical Risks, the Risk and Remediation Brief, the Security Advisories); the other documents list the findings in a table and say where the detail is.
+// A run of four or more finding cards in a chapter becomes a table (severity, finding, where) with a line that names the document. The chapters that carry decisions and actions keep their cards.
+const _DF_FOLD_DOCS = /handover|service delivery|technical account plan|tam success|security posture/i, _DF_FOLD_KEEP = /decision|priority item|action|roadmap|objective|next step|plan\b/i;
+function _dfFoldCards(doc, name) {
+  if (!doc || !_DF_FOLD_DOCS.test(String(doc.title || name || ''))) return;
+  const B = doc.blocks, chapters = []; let cur = { head: '', idx: [] };
+  chapters.push(cur);
+  B.forEach((b, i) => { if (b.t === 'h' && b.lvl === 1) { cur = { head: String(b.text || ''), idx: [] }; chapters.push(cur); } else if (b.t === 'fix' && (b.sev ? !b.label : /^Priority \d/.test(b.label || ''))) cur.idx.push(i); });
+  const drop = new Set(), put = new Map();
+  chapters.forEach(c => {
+    if (c.idx.length < 4 || _DF_FOLD_KEEP.test(c.head)) return;
+    const cards = c.idx.map(i => B[i]), cve = cards.filter(x => /^CVE-\d/.test(String(x.title))).length > cards.length / 2;
+    const where = x => { const r = (x.rows || []).find(q => /^(Systems|Affected|Exposure)/.test(q[0])); return r ? [].concat(r[1]).join(', ').replace(/\s{2,}/g, ' ') : ''; };
+    const rows = [[cards[0].sev ? 'Severity' : 'Priority', 'Finding', cve ? 'Systems' : 'Systems and nodes']].concat(cards.map(x => [String(x.sev || x.label), String(x.title), where(x)]));
+    put.set(c.idx[0], [{ t: 'table', header: true, rows, gap: true }, { t: 'p', text: `The steps, commands and the full detail of each finding are in the ${cve ? 'Security Advisories' : 'Technical Risks'} document.`, ind: 0, gap: true }]);
+    c.idx.slice(1).forEach(i => drop.add(i));
+  });
+  if (!put.size) return;
+  const out = []; B.forEach((b, i) => { if (drop.has(i)) return; if (put.has(i)) out.push(...put.get(i)); else out.push(b); });
+  doc.blocks = out;
+}
 function _buildDocx(title, text, opts) {
   opts = opts || {};
   const isMd = /^#\s/.test(String(text).trimStart()), enc = new TextEncoder();
   const ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
   const scope = String(opts.customer || '').replace(/_/g, ' ').replace(/^(Customer|Group|Watchlist|System)[ :]+/i, '').trim();
   const doc = _dxParse(text, isMd, { customer: scope });
+  _dfFoldCards(doc, title);
   _dfMarkDoc(doc, (typeof state !== 'undefined' && state.systems) || []);
   doc._scopeSystems = _dlScopeSystems(scope);
   if (!doc.title) doc.title = _dxTitleCase(String(title || 'Report').replace(/_/g, ' ').replace(new RegExp('\\s*' + scope.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'i'), '').replace(/\s*Customer\s*$/i, '').trim() || 'Report');
@@ -50137,8 +50178,66 @@ function _dfSerialNames(text) {
     return line.replace(/(^|[,;]\s+|\sand\s)([A-Za-z0-9]{8,16})(?=\s*(?:[,;)|]|$|\sand\s))/g, (m, pre, tok) => { if (!/\d/.test(tok) || !_dfSerialMap.has(tok)) return m; const nm = _dfSerialMap.get(tok); return line.includes(nm) ? '' : pre + nm; });
   }).join('\n');
 }
+// What does not apply is not mentioned (owner, 2026-11-18): a line that only says nothing was found ("Active IQ reports no unowned drives", "Nothing to report") and a section left with
+// nothing under it are removed, then the chapters are numbered again. A data file (CSV) is left alone.
+const _DF_ALLCLEAR = /^(?:[-*•]\s+)?(?:\*\*Finding:\*\*\s*)?(?:Active IQ reports no |Active IQ lists no |Nothing to report|no configuration finding\b[^.]*\bis open\b|None reported\b|No (?:system|cluster|node|grid|array)s? in scope\b|no (?:system|cluster|node|grid|array|risk)s? (?:in scope |was |were |is |are )?(?:carries|reports|has|have|first raised|raised|found|listed)\b)/i;
+const _DF_NOTCLEAR = /history|inventory|recommended|newer release|contract|firmware|monthly|adapter|per-|data (?:has|have)|not (?:known|available)|yet\b/i;   // a data gap is not an all-clear: it stays
+function _dfDropNotApplicable(text) {
+  if (typeof text !== 'string' || !text) return text;
+  const isMd = /^#\s/.test(text.trimStart()), before = text;
+  const _unRows = text.split('\n').filter(l => /unowned/i.test(l) && !/no drive is unowned/i.test(l) && !/^(?:[#*\s]*)unowned drives[:*\s]*$/i.test(l) && !_DF_ALLCLEAR.test(l.trim())).length;   // the unowned-drive control is a generic check: it stays only where the document reports unowned drives
+  const _dropLine = t => (t.length < 400 && _DF_ALLCLEAR.test(t) && !_DF_NOTCLEAR.test(t)) || new RegExp('\\|\\s*no system in scope runs a product the advisory lists\\s*$', 'i').test(t) || (/no drive is unowned/i.test(t) && !_unRows);
+  const _isTitle = t => t.length > 2 && t.length <= 50 && /^[A-Z]/.test(t) && /^[A-Za-z0-9 &/,()'-]+$/.test(t);   // a plain-text sub-heading
+  const L = []; let _lastTitle = -1;
+  text.split('\n').forEach(l => {
+    const t = l.trim();
+    if (_dropLine(t)) { if (_lastTitle >= 0) { L.length = _lastTitle; _lastTitle = -1; } return; }   // an all-clear line goes, and so does the plain heading right above it
+    if (t) _lastTitle = _isTitle(t) && !/^(Source|Note)$/i.test(t) ? L.length : -1;
+    L.push(l);
+  });
+  const isRule = l => /^\s*[-─]{20,}\s*$/.test(l) && !/^\s*[=═]/.test(l);
+  // rule-style sections: blank, rule, title, rule, body ... ; a body with nothing in it (or only its Source line) goes with its title
+  for (let pass = 0; pass < 3; pass++) {
+    const heads = [];
+    for (let i = 1; i < L.length - 1; i++) {
+      if (!L[i].trim() || isRule(L[i])) continue;
+      if (isRule(L[i - 1]) && isRule(L[i + 1]) && (i < 2 || !L[i - 2].trim())) heads.push({ i, a: true });
+      else if (/^\s*\d+[a-z]?\. +\S/.test(L[i]) && isRule(L[i + 1]) && !isRule(L[i - 1])) heads.push({ i, a: false });   // a numbered title with one rule under it
+    }
+    const cut = [];
+    heads.forEach((h, k) => {
+      const nx = heads[k + 1], from = h.i + 2, to = nx ? (nx.a ? nx.i - 1 : nx.i) : L.length; let any = false;
+      for (let j = from; j < to; j++) { const t = L[j].trim(); if (t && !/^={20,}$/.test(t) && !/^Source:/i.test(t)) { any = true; break; } }
+      if (!any && !/^={20,}$/.test((L[to] || '').trim())) cut.push([h.a ? h.i - 1 : h.i, to]);
+    });
+    if (!cut.length) break;
+    cut.reverse().forEach(([a, b]) => L.splice(a, b - a));
+  }
+  // markdown sections: "## title" with only blank lines or a Source line before the next heading of the same or a higher level
+  if (isMd) {
+    for (let pass = 0; pass < 3; pass++) {
+      let changed = false;
+      for (let i = 0; i < L.length; i++) {
+        const m = L[i].match(/^(#{2,3})\s+\S/); if (!m) continue;
+        let j = i + 1, any = false;
+        for (; j < L.length; j++) {
+          const hm = L[j].match(/^(#{1,6})\s+\S/);
+          if (hm && hm[1].length <= m[1].length) break;
+          if (hm) { any = true; break; }
+          const t = L[j].trim(); if (t && !/^\*?Source:/i.test(t) && !/^---+$/.test(t)) { any = true; break; }
+        }
+        if (!any) { L.splice(i, j - i); i--; changed = true; }
+      }
+      if (!changed) break;
+    }
+  }
+  let out = L.join('\n').replace(/\n{4,}/g, '\n\n\n');
+  if (out === before) return text;
+  return isMd ? _dfRenumberMd(out) : _dfRenumber(out);
+}
 function _dfUnbrand(text, isData) {   // isData: a data file (a CSV): dates stay ISO, as the file's reader expects
   if (typeof text !== 'string') return text;
+  if (!isData) text = _dfDropNotApplicable(text);
   let t = _dfDetool(_dfMarketingNames(_dfDedupeNotes(_dfTidyLists(_dfSerialNames(_dfCompliance(text)))))).replace(/\bARIA\b/g, 'AutoTAM');   // text saved before the rename still says ARIA
   if (/AutoTAM|AIQ Advisor|\b(?:this|the) tool\b/.test(t)) _DF_UNBRAND.forEach(([re, to]) => { t = t.replace(re, to); });
   return _dfPolish(t, isData);
@@ -55022,7 +55121,11 @@ function renderTrackerTab() {
 
   const _curKeys = _trackerCurrentKeys(), _haveFindings = (state.systems || []).some(s => (s.risks || []).length);
   const _gone = i => _haveFindings && i.sourceType === 'risk' && i.status === 'open' && !i.owner && !i.notes && !_curKeys.has(_trackerItemKey('risk', i.systemSerial, i.title));
+  // a subgroup or watchlist in the sidebar limits the tracker to its systems
+  let _grpSet = null;
+  if (state.activeFilterType === 'GROUP' || state.activeFilterType === 'WATCHLIST') { const g = (state.activeFilterType === 'GROUP' ? state.groups : state.watchlists || []).find(x => x.id === state.activeFilterValue); if (g) _grpSet = new Set(g.systemSerials || []); }
   let items = state.trackerItems.filter(i => {
+    if (_grpSet && !_grpSet.has(i.systemSerial)) return false;
     if (statusFilter && i.status !== statusFilter) return false;
     if (customerFilter && i.customerName !== customerFilter) return false;
     if (_gone(i)) return false;
@@ -55033,7 +55136,7 @@ function renderTrackerTab() {
   // customers actually changes what's shown) but NOT the status filter --
   // status breakdown wouldn't mean anything if it were itself filtered by
   // status.
-  const _scopedAll = customerFilter ? state.trackerItems.filter(i => i.customerName === customerFilter) : state.trackerItems;
+  const _scopedAll = (customerFilter ? state.trackerItems.filter(i => i.customerName === customerFilter) : state.trackerItems).filter(i => !_grpSet || _grpSet.has(i.systemSerial));
   const scopedItems = _scopedAll.filter(i => !_gone(i)), _goneCount = _scopedAll.length - scopedItems.length;
 
   // ── Recent Activity (last 7 days) ──────────────────────────────────────
