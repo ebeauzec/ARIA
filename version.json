@@ -1,8 +1,8 @@
 {
-  "version": "5.6.661",
+  "version": "5.6.662",
   "major": 5,
   "minor": 6,
-  "patch": 661,
+  "patch": 662,
   "date": "2026-11-18",
-  "notes": "Capacity totals count shared HA figures once"
+  "notes": "FabricPool capacity tier shown apart"
 }

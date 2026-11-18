@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.661";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.662";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.662",
+    date: "2026-11-18",
+    title: "Capacity tier",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Capacity chart: the Overview donut and bar name the FabricPool capacity tier apart from other reported use above usable capacity; the data-reduction savings moved from the donut ring to its centre; the direct ONTAP read adds the capacity-tier size per cluster and the capacity document lists it.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.661",
     date: "2026-11-18",
@@ -17827,10 +17842,10 @@ function _capUnits(systems, basis) {
     const us = g.map(x => x.efficiency.physicalUsedTB || 0), mx = Math.max(...us), mn = Math.min(...us), pairFig = mx > 0 && (mx - mn) / mx <= 0.10;   // used within 10% on every partner: the used figure is the pair's too, counted once
     const syn = { efficiency: { physicalUsedTB: pairFig ? us.reduce((a, v) => a + v, 0) / us.length : us.reduce((a, v) => a + v, 0), usableCapacityTB: e0.usableCapacityTB, rawCapacityTB: e0.rawCapacityTB, availableCapacityTB: e0.availableCapacityTB },
       clusterCapacityUtilPct: pcts.length ? pcts.reduce((a, p) => a + p, 0) / pcts.length : null };
-    out.push(Object.assign(_capPair(syn, basis), { raw: e0.rawCapacityTB || e0.availableCapacityTB || 0, reported: syn.efficiency.physicalUsedTB, fp: g.some(_capHasFabricPool), nodes: g }));
+    out.push(Object.assign(_capPair(syn, basis), { raw: e0.rawCapacityTB || e0.availableCapacityTB || 0, reported: syn.efficiency.physicalUsedTB, fp: g.some(_capHasFabricPool), tier: g.reduce((a, x) => a + (x.efficiency.fabricPoolTieredTB || 0), 0), nodes: g }));
   });
   (systems || []).forEach(x => { if (grouped.has(x)) return; const e = x.efficiency || {};
-    out.push(Object.assign(_capPair(x, basis), { raw: e.rawCapacityTB || e.availableCapacityTB || 0, reported: e.physicalUsedTB || 0, fp: _capHasFabricPool(x), nodes: [x] })); });
+    out.push(Object.assign(_capPair(x, basis), { raw: e.rawCapacityTB || e.availableCapacityTB || 0, reported: e.physicalUsedTB || 0, fp: _capHasFabricPool(x), tier: e.fabricPoolTieredTB || 0, nodes: [x] })); });
   return out;
 }
 function _capHasFabricPool(x) { const a = x && x.aggregateDetail; return !!(x && (x.isFabricPool === true || (a && a.aggregateCount > 0 && a.aggregateCount > (a.aggregatesWithoutFabricPool || 0)))); }
@@ -17871,7 +17886,7 @@ function renderCharts() {
   const _pairs        = _capUnits(_capSys);
   const physicalSum   = _pairs.reduce((a, p) => a + p.used, 0);   // used on local capacity
   const overSum       = _pairs.reduce((a, p) => a + p.over, 0);   // reported used beyond local capacity
-  const overFpSum     = _pairs.reduce((a, p) => a + (p.fp ? p.over : 0), 0);   // of which on systems with FabricPool aggregates
+  const overFpSum     = _pairs.reduce((a, p) => a + (p.tier > 0 ? Math.min(p.over, p.tier) : p.fp ? p.over : 0), 0);   // the part on a FabricPool capacity tier: the measured tiered size where Active IQ gives one, else all of it on systems with FabricPool aggregates
   const availableSum  = _pairs.reduce((a, p) => a + (p.total != null ? Math.max(0, p.total - p.used) : 0), 0);   // free space where the total is known
 
   // Pure dedupe + compression savings (excluding snapshots).
@@ -17897,7 +17912,7 @@ function renderCharts() {
   const snapshotSavings    = Math.max(0, totalSavedIncSnaps - dedupCompressSum);
 
   // Total for donut = physical + free + dedup savings (represents raw disk perspective)
-  const donutTotal = physicalSum + availableSum + overSum + dedupCompressSum;
+  const donutTotal = physicalSum + availableSum + overSum;   // capacity only: the savings are not space on the system and sit in the centre
 
   // Fleet-average data reduction ratio — weighted by physical capacity.
   let drrWeightedSum = 0, drrPhysSum = 0;
@@ -17926,16 +17941,18 @@ function renderCharts() {
   const donutBorder = ['#38bdf8',                   '#34d399'];
 
   if (overSum > 0.05) {
-    donutLabels.push(`Used above usable capacity — ${fmtTB(overSum)}${overFpSum > 0.05 ? ` (${fmtTB(overFpSum)} on systems with FabricPool capacity tiers)` : ''}`);
-    donutData.push(parseFloat(overSum.toFixed(1)));
-    donutBg.push('rgba(251, 146, 60, 0.7)');
-    donutBorder.push('#fb923c');
-  }
-  if (dedupCompressSum > 0.05) {
-    donutLabels.push(`Dedupe + Compression — ${fmtTB(dedupCompressSum)}`);
-    donutData.push(parseFloat(dedupCompressSum.toFixed(1)));
-    donutBg.push('rgba(168, 85, 247, 0.7)');
-    donutBorder.push('#a855f7');
+    if (overFpSum > 0.05) {   // used above usable capacity on systems whose aggregates tier to an object store: data on the FabricPool capacity tier
+      donutLabels.push(`FabricPool capacity tier — ${fmtTB(overFpSum)}`);
+      donutData.push(parseFloat(overFpSum.toFixed(1)));
+      donutBg.push('rgba(251, 146, 60, 0.7)');
+      donutBorder.push('#fb923c');
+    }
+    if (overSum - overFpSum > 0.05) {   // no FabricPool: a figure Active IQ reports above the usable capacity (logical or snapshot figures, for example)
+      donutLabels.push(`Reported used above usable capacity, no FabricPool — ${fmtTB(overSum - overFpSum)}`);
+      donutData.push(parseFloat((overSum - overFpSum).toFixed(1)));
+      donutBg.push('rgba(244, 114, 182, 0.6)');
+      donutBorder.push('#f472b6');
+    }
   }
 
   efficiencyChartInstance = new Chart(ctxEff, {
@@ -17977,10 +17994,11 @@ function renderCharts() {
           c.fillStyle = _cText();
           c.textAlign = 'center';
           c.textBaseline = 'middle';
-          c.fillText(`${avgDRR}:1`, width / 2, height / 2 - 10);
+          c.fillText(`${avgDRR}:1`, width / 2, height / 2 - (dedupCompressSum > 0.05 ? Math.round(height / 8) : 10));
           c.font = `${Math.round(height / 14)}px Inter, sans-serif`;
           c.fillStyle = _cTick();
-          c.fillText('avg reduction', width / 2, height / 2 + Math.round(height / 10));
+          c.fillText('avg reduction', width / 2, height / 2 + (dedupCompressSum > 0.05 ? Math.round(height / 90) : Math.round(height / 10)));
+          if (dedupCompressSum > 0.05) { c.font = `${Math.round(height / 17)}px Inter, sans-serif`; c.fillText(`${fmtTB(dedupCompressSum)} saved`, width / 2, height / 2 + Math.round(height / 11)); }
         } else if (dedupCompressSum > 0.05) {
           c.font = `bold ${Math.round(height / 9)}px Inter, sans-serif`;
           c.fillStyle = _cAccent2();
@@ -18015,6 +18033,7 @@ function renderCharts() {
 
   const barUsed = barSystems.map(s => parseFloat(_capPair(s).used.toFixed(1)));
   const barOver = barSystems.map(s => parseFloat(_capPair(s).over.toFixed(1)));
+  const barOverFp = barSystems.map((s, i) => _capHasFabricPool(s) ? barOver[i] : 0), barOverOther = barSystems.map((s, i) => _capHasFabricPool(s) ? 0 : barOver[i]);
   const barAvail = barSystems.map(s => { const p = _capPair(s); return p.total != null ? parseFloat(Math.max(0, p.total - p.used).toFixed(1)) : 0; });
   const barUnknown = barSystems.map(s => _capPair(s).total == null);
 
@@ -18042,7 +18061,8 @@ function renderCharts() {
       stack: 'cap'
     }
   ];
-  if (barOver.some(v => v > 0)) barDatasets.push({ label: 'Used above usable capacity (TB)', data: barOver, backgroundColor: 'rgba(251, 146, 60, 0.45)', borderColor: '#fb923c', borderWidth: 1, stack: 'cap' });
+  if (barOverFp.some(v => v > 0)) barDatasets.push({ label: 'FabricPool capacity tier (TB)', data: barOverFp, backgroundColor: 'rgba(251, 146, 60, 0.45)', borderColor: '#fb923c', borderWidth: 1, stack: 'cap' });
+  if (barOverOther.some(v => v > 0)) barDatasets.push({ label: 'Reported used above usable capacity, no FabricPool (TB)', data: barOverOther, backgroundColor: 'rgba(244, 114, 182, 0.4)', borderColor: '#f472b6', borderWidth: 1, stack: 'cap' });
 
   capacityChartInstance = new Chart(ctxCap, {
     type: 'bar',
@@ -18081,7 +18101,7 @@ function renderCharts() {
               const i = ctx.dataIndex;
               const total = barUsed[i] + barAvail[i];
               const utilPct = total > 0 ? ((barUsed[i] / total) * 100).toFixed(0) : 0;
-              if (ctx.datasetIndex === 2) return `Reported used above usable capacity: ${_fmtCap(ctx.parsed.y, 1)}`;
+              if (ctx.datasetIndex >= 2) return `${ctx.dataset.label.replace(' (TB)', '')}: ${_fmtCap(ctx.parsed.y, 1)}`;
               return ctx.datasetIndex === 0
                 ? (barUnknown[i] ? `Used: ${_fmtCap(ctx.parsed.y, 1)}  (total capacity not reported)` : `Used: ${_fmtCap(ctx.parsed.y, 1)}  (${utilPct}% utilised)`)
                 : `Available: ${_fmtCap(ctx.parsed.y, 1)}`;

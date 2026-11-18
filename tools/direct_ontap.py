@@ -37,7 +37,7 @@ ENDPOINTS = [
     # MetroCluster-over-IP only (docs.netapp.com/us-en/ontap-restapi/get-cluster-metrocluster-dr-groups.html); empty/error on MetroCluster FC, fail-soft.
     ("mcc_dr_groups", "/api/cluster/metrocluster/dr-groups", {"fields": "id,partner_cluster.name,partner_cluster.uuid,dr_pairs.node.name,dr_pairs.node.uuid,dr_pairs.partner.name,dr_pairs.partner.uuid"}),
     ("mediators", "/api/cluster/mediators", {"fields": "ip_address,port,peer_cluster,reachable"}),
-    ("aggregates", "/api/storage/aggregates", {"fields": "name,state,node,home_node,space,data_encryption,block_storage.primary.disk_type,block_storage.mirror.enabled,block_storage.mirror.state"}),
+    ("aggregates", "/api/storage/aggregates", {"fields": "name,state,node,home_node,space,space.cloud_storage.used,data_encryption,block_storage.primary.disk_type,block_storage.mirror.enabled,block_storage.mirror.state"}),
     ("volumes", "/api/storage/volumes", {"fields": "name,state,type,style,svm,space,nas.path,encryption.enabled,anti_ransomware.state,snaplock.type,tiering.policy,snapshot_policy.name,"
                                                     "snapmirror.is_protected,efficiency.compression,efficiency.dedupe,efficiency.state,aggregates.name,qos.policy.name,files"}),
     ("disks", "/api/storage/disks", {"fields": "name,state,container_type,model,firmware_version,type,node.name,usable_size,rpm"}),
@@ -185,6 +185,7 @@ def normalise(raw, now=None):
         sz, us = num(bs.get("size")), num(bs.get("used"))
         size_t, used_t = size_t + sz, used_t + us
         agg_rows.append({"name": a.get("name"), "state": a.get("state"), "node": g(a, "node.name"), "size_tb": round(sz / TB, 2), "used_tb": round(us / TB, 2), "used_pct": round(100 * us / sz, 1) if sz else None,
+                         "cloud_used_tb": round(num(g(a, "space.cloud_storage.used")) / TB, 2),   # FabricPool data on the capacity tier (space.cloud_storage.used); the used figure above is local only
                          "full_threshold": bs.get("full_threshold_percent"), "efficiency_ratio": g(a, "space.efficiency.ratio"), "encrypted": g(a, "data_encryption.software_encryption_enabled"),
                          # block_storage.mirror.enabled/.state (confirmed on docs.netapp.com/us-en/ontap-restapi/get-storage-aggregates.html) is the real,
                          # authoritative signal for a SyncMirror/MetroCluster-mirrored aggregate -- Active IQ has no equivalent field anywhere.
@@ -207,7 +208,7 @@ def normalise(raw, now=None):
                "no_snapshot_policy": [{"name": v.get("name"), "svm": g(v, "svm.name")} for v in snap_none],
                "full": [{"name": v.get("name"), "svm": g(v, "svm.name"), "used_pct": round(100 * num(g(v, "space.used")) / num(g(v, "space.size")), 1)} for v in data_vols
                         if num(g(v, "space.size")) and num(g(v, "space.used")) / num(g(v, "space.size")) >= 0.9][:50]}
-    cap = {"aggregates": agg_rows, "size_tb": round(size_t / TB, 2), "used_tb": round(used_t / TB, 2), "used_pct": round(100 * used_t / size_t, 1) if size_t else None,
+    cap = {"aggregates": agg_rows, "cloud_tier_tb": round(sum(r["cloud_used_tb"] for r in agg_rows), 2), "size_tb": round(size_t / TB, 2), "used_tb": round(used_t / TB, 2), "used_pct": round(100 * used_t / size_t, 1) if size_t else None,
            "sync_mirrored_aggregates": [a["name"] for a in agg_rows if a.get("mirrored")]}
 
     svm_rows = []

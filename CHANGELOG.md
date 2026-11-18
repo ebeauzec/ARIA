@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.662 (2026-11-18)
+
+### Fixed
+- Capacity chart: the Overview donut and bar name the FabricPool capacity tier apart from other reported use above usable capacity; the data-reduction savings moved from the donut ring to its centre; the direct ONTAP read adds the capacity-tier size per cluster and the capacity document lists it.
+
 ## 5.6.661 (2026-11-18)
 
 ### Fixed

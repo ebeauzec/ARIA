@@ -327,6 +327,8 @@
       const c = cap(s), cp = s.facts.capacity || {}, r = runway(s);
       return [name(s), product(s), nf(c.total), nf(c.used), c.pct != null ? nf(c.pct) + '%' : '–', cp.data_reduction ? nf(cp.data_reduction, 1) + ':1' : '–', r ? nf(r.perDay, 3) : 'needs a week of readings', r ? (r.days == null ? 'not growing' : r.days) : '–'];
     }));
+    const _tiered = systems.filter(s => (s.facts.capacity || {}).cloud_tier_tb > 0);
+    if (_tiered.length) o += '**FabricPool capacity tier.** The capacity above is local (performance tier) only. Data tiered to the object store, read from the aggregates: ' + _tiered.map(s => name(s) + ' ' + nf((s.facts.capacity || {}).cloud_tier_tb) + ' TB').join('; ') + '.\n\n';
     o += 'Growth and days to 90% are worked out from the daily readings AutoTAM keeps for each system, so they appear after a week of collection.' + (ownHistory(systems) ? ' Where an array reports its own space history (Pure Storage), growth is worked out from that history and appears from the first reading.' : '') + '\n\n';
     const perf = systems.filter(s => s.facts.performance);
     if (perf.length) o += '## Performance at the last reading\n\n' + tbl([T.sys, 'Read IOPS', 'Write IOPS', 'Read latency (ms)', 'Write latency (ms)', 'IOPS', 'Latency (ms)'], perf.map(s => { const p = s.facts.performance; return [name(s), p.read_iops, p.write_iops, p.read_latency_ms, p.write_latency_ms, p.iops_total, p.latency_ms]; }));
