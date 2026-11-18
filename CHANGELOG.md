@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.663 (2026-11-18)
+
+### Fixed
+- Capacity: nodes that report the same usable figure are no longer merged (that invented use above usable capacity); a cluster whose nodes each repeat the cluster's used figure is counted once; the capacity lines in the documents and decks say how much of the use above usable capacity is on FabricPool capacity tiers.
+
 ## 5.6.662 (2026-11-18)
 
 ### Fixed

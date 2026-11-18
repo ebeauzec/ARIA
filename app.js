@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.662";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.663";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.663",
+    date: "2026-11-18",
+    title: "Capacity nodes",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Capacity: nodes that report the same usable figure are no longer merged (that invented use above usable capacity); a cluster whose nodes each repeat the cluster's used figure is counted once; the capacity lines in the documents and decks say how much of the use above usable capacity is on FabricPool capacity tiers.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.662",
     date: "2026-11-18",
@@ -17819,18 +17834,22 @@ function _capPair(s, basis) {
   if (totals.length && pct > 0 && pct <= 100) { const local = (e.usableCapacityTB > 0 ? e.usableCapacityTB : totals[0]) * pct / 100; return { used: local, total: totals[0], over: Math.max(0, used - local) }; }   // the percentage is of the usable capacity
   return { used, total: null, over: 0 };
 }
-// HA partners in one cluster that report the same usable and raw capacity to the hundredth of a terabyte are reporting one pair figure on each node (in live data 267 groups did; a pair's used
-// figures differ in 160 of them). Capacity totals count that figure once: the group is one unit; the used figures are added, or averaged when they agree within 10% (then they are the pair's too).
+// Nodes of one cluster often report the same usable figure because the hardware is the same (eight identical AFF nodes, for example), and the reported utilisation matches the sum of the nodes'
+// usable capacity, so each node's usable figure is its own and nothing is merged on that account (5.6.661 did, and invented use above usable capacity; undone in 5.6.663).
+// What does repeat is Active IQ's used figure on some clusters: every node reports the cluster's use (within 10% of each other), and summing them overstates the use against the reported
+// utilisation by 30% or more while one copy matches it. Such a cluster is one unit: the usable capacity of all its nodes against one copy of the use.
 function _capGroups(systems) {
   const by = new Map();
-  (systems || []).forEach(s => {
-    const e = s && s.efficiency;
-    if (!e || !(e.usableCapacityTB > 0) || s.storagegridCapacity || s.eseriesCapacity) return;
-    const k = _unitOf(s).key + '|' + e.usableCapacityTB.toFixed(2) + '|' + (e.rawCapacityTB || 0).toFixed(2);
-    if (!by.has(k)) by.set(k, []);
-    by.get(k).push(s);
+  (systems || []).forEach(s => { const e = s && s.efficiency; if (!e || !(e.usableCapacityTB > 0) || !(e.physicalUsedTB > 0) || !(s.clusterCapacityUtilPct > 0) || s.storagegridCapacity || s.eseriesCapacity) return;
+    const k = _unitOf(s).key; if (!by.has(k)) by.set(k, []); by.get(k).push(s); });
+  return [...by.values()].filter(g => {
+    if (g.length < 2) return false;
+    const us = g.map(x => x.efficiency.physicalUsedTB), mx = Math.max(...us), mn = Math.min(...us);
+    if ((mx - mn) / mx > 0.10) return false;
+    const mean = us.reduce((a, v) => a + v, 0) / us.length, sum = us.reduce((a, v) => a + v, 0), su = g.reduce((a, x) => a + x.efficiency.usableCapacityTB, 0), pct = g.reduce((a, x) => a + x.clusterCapacityUtilPct, 0) / g.length;
+    const expect = su * pct / 100;
+    return sum > expect * 1.3 && Math.abs(mean - expect) / expect <= 0.30;
   });
-  return [...by.values()].filter(g => g.length > 1);
 }
 // One entry per unit: a lone system, or an HA group counted once. Fields of _capPair plus raw (the raw or available capacity, once), reported (Active IQ's physical used) and fp (a FabricPool
 // aggregate is present, so the used figure above usable capacity is data on the capacity tier).
@@ -17839,10 +17858,10 @@ function _capUnits(systems, basis) {
   _capGroups(systems).forEach(g => {
     g.forEach(x => grouped.add(x));
     const e0 = g[0].efficiency, pcts = g.map(x => x.clusterCapacityUtilPct).filter(p => p > 0 && p <= 100);
-    const us = g.map(x => x.efficiency.physicalUsedTB || 0), mx = Math.max(...us), mn = Math.min(...us), pairFig = mx > 0 && (mx - mn) / mx <= 0.10;   // used within 10% on every partner: the used figure is the pair's too, counted once
-    const syn = { efficiency: { physicalUsedTB: pairFig ? us.reduce((a, v) => a + v, 0) / us.length : us.reduce((a, v) => a + v, 0), usableCapacityTB: e0.usableCapacityTB, rawCapacityTB: e0.rawCapacityTB, availableCapacityTB: e0.availableCapacityTB },
+    const us = g.map(x => x.efficiency.physicalUsedTB || 0);
+    const syn = { efficiency: { physicalUsedTB: us.reduce((a, v) => a + v, 0) / us.length, usableCapacityTB: g.reduce((a, x) => a + x.efficiency.usableCapacityTB, 0), rawCapacityTB: g.reduce((a, x) => a + (x.efficiency.rawCapacityTB || 0), 0), availableCapacityTB: g.reduce((a, x) => a + (x.efficiency.availableCapacityTB || 0), 0) },
       clusterCapacityUtilPct: pcts.length ? pcts.reduce((a, p) => a + p, 0) / pcts.length : null };
-    out.push(Object.assign(_capPair(syn, basis), { raw: e0.rawCapacityTB || e0.availableCapacityTB || 0, reported: syn.efficiency.physicalUsedTB, fp: g.some(_capHasFabricPool), tier: g.reduce((a, x) => a + (x.efficiency.fabricPoolTieredTB || 0), 0), nodes: g }));
+    out.push(Object.assign(_capPair(syn, basis), { raw: syn.efficiency.rawCapacityTB || syn.efficiency.availableCapacityTB || 0, reported: syn.efficiency.physicalUsedTB, fp: g.some(_capHasFabricPool), tier: g.reduce((a, x) => a + (x.efficiency.fabricPoolTieredTB || 0), 0), nodes: g }));
   });
   (systems || []).forEach(x => { if (grouped.has(x)) return; const e = x.efficiency || {};
     out.push(Object.assign(_capPair(x, basis), { raw: e.rawCapacityTB || e.availableCapacityTB || 0, reported: e.physicalUsedTB || 0, fp: _capHasFabricPool(x), tier: e.fabricPoolTieredTB || 0, nodes: [x] })); });
@@ -38552,13 +38571,13 @@ function computeFleetFeatureMatrix(allSystems) {
 }
 
 function computeFleetCapacitySummary(targetSystems) {
-  let totalPhysTB = 0, totalAvailTB = 0, totalLogTB = 0, totalReportedPhysTB = 0, overTB = 0;   // totalPhysTB is the use on local capacity; totalReportedPhysTB is what Active IQ reports as physical used
+  let totalPhysTB = 0, totalAvailTB = 0, totalLogTB = 0, totalReportedPhysTB = 0, overTB = 0, overFpTB = 0;   // totalPhysTB is the use on local capacity; totalReportedPhysTB is what Active IQ reports as physical used
   let redCount = 0, amberCount = 0, greenCount = 0;
   const atRisk = [];
   let totalGrowthGBDay = 0, growthCounted = 0;
   const units = new Map();   // per cluster, grid or array: the cluster's own utilisation weighted by its raw capacity, and the fullest node record
   let fullest = null;
-  const _capDup = new Set(); _capGroups(_dfCapacityUniqueSystems(targetSystems)).forEach(g => g.slice(1).forEach(x => _capDup.add(x)));   // partners repeating the first node's raw capacity
+  const _capDup = new Set();   // raw capacity is each node's own: nothing is dropped
   _dfCapacityUniqueSystems(targetSystems).forEach(s => {
     { const k = _unitOf(s).key, up = _capacityUsedPct(s), raw = _capDup.has(s) ? 0 : ((s.efficiency && (s.efficiency.rawCapacityTB || s.efficiency.availableCapacityTB)) || 0);
       const u = units.get(k) || { raw: 0, usedRaw: 0, cl: null }; u.raw += raw;
@@ -38581,14 +38600,14 @@ function computeFleetCapacitySummary(targetSystems) {
       growthCounted++;
     }
   });
-  _capUnits(_dfCapacityUniqueSystems(targetSystems), 'raw').forEach(u => { totalPhysTB += u.used; overTB += u.over; totalReportedPhysTB += u.reported; totalAvailTB += u.raw; });   // HA partners' shared figure once
+  _capUnits(_dfCapacityUniqueSystems(targetSystems), 'raw').forEach(u => { totalPhysTB += u.used; overTB += u.over; overFpTB += (u.tier > 0 ? Math.min(u.over, u.tier) : u.fp ? u.over : 0); totalReportedPhysTB += u.reported; totalAvailTB += u.raw; });
   atRisk.sort((a, b) => a.runway - b.runway);
   // Projected monthly savings: real fleet-wide efficiency (logical - physical
   // TB actually stored) valued at the org's own cost-per-TiB setting, not a
   // hardcoded $50/TiB guess.
   const savedTB = Math.max(0, totalLogTB - totalReportedPhysTB);   // logical against the physical figure it was measured with
   return {
-    totalPhysTB, totalAvailTB, totalLogTB, overTB, totalReportedPhysTB,
+    totalPhysTB, totalAvailTB, totalLogTB, overTB, overFpTB, totalReportedPhysTB,
     redCount, amberCount, greenCount,
     atRisk,
     fleetGrowthGBDay: totalGrowthGBDay,
@@ -40461,7 +40480,7 @@ DATA PROTECTION POSTURE
   Unprotected:        ${dr.ontapCount === 0 ? 'N/A' : dr.unprotectedText}${dr.lagWarnings.length > 0 ? '\n  RPO Risks:          ' + dr.lagWarnings.map(w => w.system + ' → ' + w.dest + ' lag: ' + w.lag).join('; ') : ''}
 
 CAPACITY RISK
-  Utilisation:        ${cap.utilPct}% fleet-wide (${_fmtCap(cap.totalPhysTB, 1)} / ${_fmtCap(cap.totalAvailTB, 1)})${cap.overTB > 0.05 ? `; Active IQ reports a further ${_fmtCap(cap.overTB, 1)} used above usable capacity` : ''}
+  Utilisation:        ${cap.utilPct}% fleet-wide (${_fmtCap(cap.totalPhysTB, 1)} / ${_fmtCap(cap.totalAvailTB, 1)})${cap.overTB > 0.05 ? `; Active IQ reports a further ${_fmtCap(cap.overTB, 1)} used above usable capacity${cap.overFpTB > 0.05 ? ` (${_fmtCap(cap.overFpTB, 1)} of it data on FabricPool capacity tiers, which Active IQ counts as used but which is not on the local disks)` : ''}` : ''}
   RAG Distribution:   ${cap.greenCount} Green / ${cap.amberCount} Amber / ${cap.redCount} Red
   Growth Rate:        ${cap.fleetGrowthGBDay.toFixed(1)} GB/day fleet-wide${cap.atRisk.length > 0 ? '\n  At Risk (≤60d):     ' + cap.atRisk.map(a => a.name + ' (' + (a.runway === 0 ? 'at threshold' : a.runway + 'd') + ')').join(', ') : ''}
 ${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn) return ''; const thinPct = sn.dataVolumeCount ? Math.round(sn.volumeThinProvisionedCount / sn.dataVolumeCount * 100) : 0; return `
@@ -47486,7 +47505,7 @@ function compileExecutiveSummaryMd(systems, scopeTitle) {
   o += `## 2. The estate at a glance\n\n` + _wdTable(['Measure', 'Value'], [
     ['Systems', _dfScopeCountText(systems)], ['Customers and sites', `${custs.size} customer${custs.size !== 1 ? 's' : ''}, ${sites.size} site${sites.size !== 1 ? 's' : ''}`],
     ['Platforms', mix.map(m => `${m.label} (${m.count})`).join(', ') || 'not reported'], ['ONTAP releases in use', relTop.map(([k, n]) => `${k} (${_dfPlural(n, 'cluster')})`).join(', ') || 'not reported'],
-    ['Capacity', cap.totalAvailTB ? `${_fmtCap(cap.totalPhysTB)} used of ${_fmtCap(cap.totalAvailTB)} (${cap.utilPct}%)${cap.overTB > 0.05 ? `, and ${_fmtCap(cap.overTB)} more reported above usable capacity` : ''}${cap.savedTB ? `; ${_fmtCap(cap.savedTB)} saved by efficiency` : ''}` : 'not reported'],
+    ['Capacity', cap.totalAvailTB ? `${_fmtCap(cap.totalPhysTB)} used of ${_fmtCap(cap.totalAvailTB)} (${cap.utilPct}%)${cap.overTB > 0.05 ? `, and ${_fmtCap(cap.overTB)} more reported above usable capacity${cap.overFpTB > 0.05 ? `, ${_fmtCap(cap.overFpTB)} of it on FabricPool capacity tiers` : ''}` : ''}${cap.savedTB ? `; ${_fmtCap(cap.savedTB)} saved by efficiency` : ''}` : 'not reported'],
     ['Active IQ health score', hs.length ? `average ${Math.round(hs.reduce((a, b) => a + b, 0) / hs.length)}, lowest ${Math.min(...hs)}` : 'not reported']]);
   // 3. decisions
   o += `## 3. Decisions needed\n\n`;

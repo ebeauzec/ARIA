@@ -296,7 +296,7 @@ function deckBuild_progress(systems, scopeTitle) {
 
 // the capacity headline: the cluster figure, then the fullest node's, so a full node is not hidden by an average
 function _dkCapTile(cap) { return (cap.clusterUtilPct != null ? cap.clusterUtilPct : cap.utilPct) + '%'; }
-function _dkCapTileSub(cap) { return (cap.fullestPct != null ? cap.fullestPct + '% on the fullest node (' + cap.fullestName + '); ' : '') + (cap.overTB > 0.05 ? _fmtCap(cap.overTB, 1) + ' more above usable capacity; ' : ''); }
+function _dkCapTileSub(cap) { return (cap.fullestPct != null ? cap.fullestPct + '% on the fullest node (' + cap.fullestName + '); ' : '') + (cap.overTB > 0.05 ? _fmtCap(cap.overTB, 1) + ' more above usable capacity' + (cap.overFpTB > 0.05 ? ' (' + _fmtCap(cap.overFpTB, 1) + ' on FabricPool capacity tiers)' : '') + '; ' : ''); }
 function _dkCapHeadline(cap) {
   const c = cap.clusterUtilPct != null ? cap.clusterUtilPct : cap.utilPct;
   return cap.fullestPct != null ? c + '% by cluster, and ' + cap.fullestPct + '% on the fullest node (' + cap.fullestName + ')' : c + '%';
