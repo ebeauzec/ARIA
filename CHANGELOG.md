@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.658 (2026-11-18)
+
+### Added
+- Procedure update: multi-admin verification now covers Cloud Volumes ONTAP roles.
+
 ## 5.6.657 (2026-11-18)
 
 ### Added

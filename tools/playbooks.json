@@ -168,7 +168,8 @@
     "4. Protect the destructive operations, for example: security multi-admin-verify rule create -operation \"volume delete\" ; security multi-admin-verify rule create -operation \"volume snapshot delete\" ; security multi-admin-verify rule create -operation \"snapmirror delete\"",
     "5. Check: security multi-admin-verify show ; security multi-admin-verify rule show ; then test with a non-critical volume so the approval flow is known before it is needed.",
     "6. From ONTAP 9.20.1 an approval group can also include identity provider (Entra ID, ADFS), Active Directory domain or LDAP (nsswitch) groups, so membership follows the directory and needs no MAV change. Register each group first (System Manager: Cluster > Settings > Users, groups, and roles > Groups > add the group, with the UUID only for Microsoft Entra groups, and map it to a role that may approve MAV requests), then select it under Approvers (groups). A change of a user's group membership takes effect at that user's next login.",
-    "7. If MAV is used with Autonomous Ransomware Protection, define an approval group that approves ARP pause, disable and clear-suspect requests. Approval and execution expiry default to one hour (1 second to 14 days): set them to what the approvers can meet. Once MAV is on, changing or disabling it needs approval; if no approver is available, NetApp Support must be contacted (see the linked page)."
+    "7. If MAV is used with Autonomous Ransomware Protection, define an approval group that approves ARP pause, disable and clear-suspect requests. Approval and execution expiry default to one hour (1 second to 14 days): set them to what the approvers can meet. Once MAV is on, changing or disabling it needs approval; if no approver is available, NetApp Support must be contacted (see the linked page).",
+    "8. Cloud Volumes ONTAP managed from the NetApp Console: the Console does not support multi-admin verification at present, so an admin user there can delete systems without a second approval. NetApp added a Cloud Volumes ONTAP contributor role (17 November 2026) that can create systems, change settings, manage replication and storage, but cannot delete systems, volumes, aggregates or replication relationships, turn systems on or off, or set a password. Give day-to-day users the contributor or operator role and keep the admin role for few people (see the linked page)."
    ],
    "minVersion": "9.11.1",
    "belowMin": {
@@ -192,7 +193,8 @@
    "sources": [
     "https://docs.netapp.com/us-en/ontap/",
     "https://docs.netapp.com/us-en/ontap/multi-admin-verify/manage-groups-task.html",
-    "https://docs.netapp.com/us-en/ontap/multi-admin-verify/enable-disable-task.html"
+    "https://docs.netapp.com/us-en/ontap/multi-admin-verify/enable-disable-task.html",
+    "https://docs.netapp.com/us-en/storage-management-cloud-volumes-ontap/whats-new.html"
    ]
   },
   {
