@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.664";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.665";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.665",
+    date: "2026-11-18",
+    title: "Capacity coverage",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Capacity check: systems that report no capacity (for example a Cloud Volumes ONTAP instance with no AutoSupport) and capacity readings older than 30 days are listed, in full, under the Overview charts and in the capacity text of the documents.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.664",
     date: "2026-11-18",
@@ -17911,9 +17926,14 @@ function _capReconcile(systems) {
     if (Math.abs(fleet.overTB - sum(uniq, 'over')) > eps) diffs.push(`fleet above usable ${fleet.overTB.toFixed(1)} is not the units' ${sum(uniq, 'over').toFixed(1)}`);
     if (Math.abs(fleet.totalReportedPhysTB - (fleet.totalPhysTB + fleet.overTB)) > eps + 0.001 * fleet.totalReportedPhysTB && !uniq.some(u => u.nodes.length > 1)) diffs.push(`fleet reported ${fleet.totalReportedPhysTB.toFixed(1)} is not used plus above usable ${(fleet.totalPhysTB + fleet.overTB).toFixed(1)}`);
   }
-  return { checked: units.length, issues, tally: { ok: diffs.length === 0, diffs } };
+  // coverage: systems that report no capacity are not in any total (a Cloud Volumes ONTAP instance with no AutoSupport reports none), and a capacity reading older than 30 days is stale
+  const coverage = { none: [], stale: [] }, now = Date.now();
+  list.forEach(x => { const e = x.efficiency, d = x.clusterCapacityReportedOn || null, a = x.latestAsupDate ? Math.round((now - new Date(x.latestAsupDate).getTime()) / 86400000) : null;
+    if (!(e.usableCapacityTB > 0) && !(e.physicalUsedTB > 0)) coverage.none.push({ name: nm(x), why: !x.latestAsupDate ? 'no AutoSupport received' : a > 30 ? `last AutoSupport ${a} days ago` : 'reports no capacity' });
+    else if (d && (now - new Date(d).getTime()) > 30 * 86400000) coverage.stale.push({ name: nm(x), days: Math.round((now - new Date(d).getTime()) / 86400000) }); });
+  return { checked: units.length, issues, coverage, tally: { ok: diffs.length === 0, diffs } };
 }
-function _capReconcileLite(systems) { try { const r = _capReconcile(systems); return { checked: r.checked, issues: r.issues, tallyOk: r.tally.ok, diffs: r.tally.diffs }; } catch (e) { return null; } }
+function _capReconcileLite(systems) { try { const r = _capReconcile(systems); return { checked: r.checked, issues: r.issues, coverage: r.coverage, tallyOk: r.tally.ok, diffs: r.tally.diffs }; } catch (e) { return null; } }
 function renderCharts() {
   const ctxEff = document.getElementById('efficiencyChart');
   const ctxCap = document.getElementById('capacityChart');
@@ -18029,7 +18049,9 @@ function renderCharts() {
       const _esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
       const _by = {}; _rc.issues.forEach(i => (_by[i.name] = _by[i.name] || []).push(i.detail));
       _el.innerHTML = `<strong>Capacity check:</strong> ${_rc.tallyOk ? 'the figures tally' : '<span style="color:#f87171">the figures do not tally (' + _esc(_rc.diffs.join('; ')) + ')</span>'}`
-        + (_rc.issues.length ? `; Active IQ's own figures do not add up for ${Object.keys(_by).map(n => _esc(n) + ' (' + _esc(_by[n].join('; ')) + ')').join(', ')}.` : '.');
+        + (_rc.issues.length ? `; Active IQ's own figures do not add up for ${Object.keys(_by).map(n => _esc(n) + ' (' + _esc(_by[n].join('; ')) + ')').join(', ')}.` : '.')
+        + (_rc.coverage.none.length ? `<details style="margin-top:4px"><summary>${_rc.coverage.none.length} system${_rc.coverage.none.length === 1 ? '' : 's'} report no capacity and are not in these totals</summary>${_rc.coverage.none.map(c => _esc(c.name) + ' (' + _esc(c.why) + ')').join(', ')}</details>` : '')
+        + (_rc.coverage.stale.length ? `<details style="margin-top:4px"><summary>${_rc.coverage.stale.length} system${_rc.coverage.stale.length === 1 ? '' : 's'} report capacity older than 30 days</summary>${_rc.coverage.stale.map(c => _esc(c.name) + ' (' + c.days + ' days)').join(', ')}</details>` : '');
     }
   }
   efficiencyChartInstance = new Chart(ctxEff, {
@@ -40539,7 +40561,9 @@ DATA PROTECTION POSTURE
 
 CAPACITY RISK
   Utilisation:        ${cap.utilPct}% fleet-wide (${_fmtCap(cap.totalPhysTB, 1)} / ${_fmtCap(cap.totalAvailTB, 1)})${cap.overTB > 0.05 ? `; Active IQ reports a further ${_fmtCap(cap.overTB, 1)} used above usable capacity${cap.overFpTB > 0.05 ? ` (${_fmtCap(cap.overFpTB, 1)} of it data on FabricPool capacity tiers, which Active IQ counts as used but which is not on the local disks)` : ''}` : ''}${(() => { const r = _capReconcileLite(targetSystems); return r && r.issues.length ? `
-  Capacity check:     Active IQ's own figures do not add up for ${[...new Set(r.issues.map(i => i.name))].join('; ')}` : ''; })()}
+  Capacity check:     Active IQ's own figures do not add up for ${[...new Set(r.issues.map(i => i.name))].join('; ')}` : ''; })()}${(() => { const r = _capReconcileLite(targetSystems); return r && r.coverage.none.length ? `
+  Not reporting:      ${r.coverage.none.length} system${r.coverage.none.length === 1 ? '' : 's'} report no capacity and are not in these totals: ${r.coverage.none.map(c => c.name + ' (' + c.why + ')').join('; ')}` : ''; })()}${(() => { const r = _capReconcileLite(targetSystems); return r && r.coverage.stale.length ? `
+  Stale readings:     capacity older than 30 days for ${r.coverage.stale.map(c => c.name + ' (' + c.days + ' days)').join('; ')}` : ''; })()}
   RAG Distribution:   ${cap.greenCount} Green / ${cap.amberCount} Amber / ${cap.redCount} Red
   Growth Rate:        ${cap.fleetGrowthGBDay.toFixed(1)} GB/day fleet-wide${cap.atRisk.length > 0 ? '\n  At Risk (≤60d):     ' + cap.atRisk.map(a => a.name + ' (' + (a.runway === 0 ? 'at threshold' : a.runway + 'd') + ')').join(', ') : ''}
 ${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn) return ''; const thinPct = sn.dataVolumeCount ? Math.round(sn.volumeThinProvisionedCount / sn.dataVolumeCount * 100) : 0; return `

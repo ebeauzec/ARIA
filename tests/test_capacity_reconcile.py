@@ -87,6 +87,18 @@ class CapacityReconcile(unittest.TestCase):
         r = _run(nodes)
         self.assertTrue(r["tally"]["ok"], r["tally"])
 
+    def test_systems_without_capacity_and_stale_readings_are_listed(self):
+        none = _sys("cvo-1", "c9", 0, 0, 0)
+        none["latestAsupDate"] = "2025-03-16T04:03:31.000Z"
+        old = _sys("old", "c8", 10, 100, 120, 10)
+        old["clusterCapacityReportedOn"] = "2020-01-01"
+        ok = _sys("ok", "c7", 10, 100, 120, 10)
+        r = _run([none, old, ok])
+        self.assertEqual([c["name"] for c in r["coverage"]["none"]], ["cvo-1"])
+        self.assertIn("days ago", r["coverage"]["none"][0]["why"])
+        self.assertEqual([c["name"] for c in r["coverage"]["stale"]], ["old"])
+        self.assertTrue(r["tally"]["ok"], r["tally"])
+
 
 if __name__ == "__main__":
     unittest.main()

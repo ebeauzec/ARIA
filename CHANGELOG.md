@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.665 (2026-11-18)
+
+### Added
+- Capacity check: systems that report no capacity (for example a Cloud Volumes ONTAP instance with no AutoSupport) and capacity readings older than 30 days are listed, in full, under the Overview charts and in the capacity text of the documents.
+
 ## 5.6.664 (2026-11-18)
 
 ### Added
