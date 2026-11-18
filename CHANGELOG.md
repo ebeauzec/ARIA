@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.666 (2026-11-18)
+
+### Fixed
+- Capacity: a node with no AutoSupport for over 90 days while the rest of its cluster reports (a replaced or removed node) is left out of the capacity totals and named under the Overview charts and in the capacity text of the documents; direct-collected systems are never left out.
+
 ## 5.6.665 (2026-11-18)
 
 ### Added

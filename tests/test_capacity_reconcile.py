@@ -99,6 +99,21 @@ class CapacityReconcile(unittest.TestCase):
         self.assertEqual([c["name"] for c in r["coverage"]["stale"]], ["old"])
         self.assertTrue(r["tally"]["ok"], r["tally"])
 
+    def test_replaced_node_is_left_out_of_the_totals_and_named(self):
+        import datetime
+        now = datetime.datetime.now(datetime.timezone.utc)
+        iso = lambda d: (now - datetime.timedelta(days=d)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        old = _sys("old-head", "c", 0, 549, 722, 0)
+        old["latestAsupDate"] = iso(297)
+        new = _sys("new-head", "c", 40, 126, 146, 30)
+        new["latestAsupDate"] = iso(1)
+        alone = _sys("alone", "d", 5, 100, 120, 5)
+        alone["latestAsupDate"] = iso(400)
+        r = _run([old, new, alone])
+        self.assertEqual([c["name"] for c in r["coverage"]["superseded"]], ["old-head"])
+        self.assertTrue(r["tally"]["ok"], r["tally"])
+        self.assertEqual(r["checked"], 2)   # the replaced node is not a unit; a lone old system still is
+
 
 if __name__ == "__main__":
     unittest.main()
