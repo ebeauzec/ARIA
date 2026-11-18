@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.658";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.659";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.659",
+    date: "2026-11-18",
+    title: "Focused documents, capacity charts",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Handover Brief: the direct-collection chapter is a brief (identity, support set-up, licences); the operational detail stays in the documents made for it.",
+          "Executive Summary is the page or two it says it is: position, estate, decisions and a risk table; the Executive Review deck no longer repeats the value slide of the Management Summary.",
+          "Overview capacity charts: used capacity above the local capacity (a capacity tier or figures from several nodes) is shown as its own segment instead of leaving free space at zero.",
+          "Procedure update: supported upgrade paths for mixed version clusters.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.658",
     date: "2026-11-18",
@@ -17743,7 +17761,19 @@ let projectionsChartInstance = null; // Line chart for capacity & performance tr
 // Skipping the expensive Chart.js teardown+init when the underlying data is
 // bit-for-bit identical eliminates the most visible jank in the app.
 let _chartDataStamp = null;
-
+// Used and total capacity of one system for the Overview charts. The total is the first figure that can hold the used capacity: a grid's own total, the usable capacity, then the raw or
+// available figure. Active IQ's physical used figure can be several times the local capacity (it counts data on a capacity tier and figures from several nodes); when it is, the local use is taken
+// from Active IQ's own utilisation percentage and the rest is shown as "above local capacity". With no percentage the free space is unknown (total: null), never zero.
+function _capPair(s) {
+  const e = (s && s.efficiency) || {}, g = s && s.storagegridCapacity, es = s && s.eseriesCapacity;
+  if (g && g.totalTB > 0) return { used: Math.max(0, g.totalTB - (g.remainingTB || 0)), total: g.totalTB, over: 0 };
+  if (es && es.totalTB > 0 && !(e.physicalUsedTB > 0)) return { used: Math.max(0, es.totalTB - (es.freeTB || 0) - (es.unconfiguredTB || 0)), total: es.totalTB, over: 0 };
+  const used = e.physicalUsedTB || 0, totals = [e.usableCapacityTB, e.rawCapacityTB, e.availableCapacityTB].filter(t => t > 0), fit = totals.find(t => t >= used);
+  if (fit) return { used, total: fit, over: 0 };
+  const pct = s && s.clusterCapacityUtilPct;
+  if (totals.length && pct > 0 && pct <= 100) { const local = totals[0] * pct / 100; return { used: local, total: totals[0], over: Math.max(0, used - local) }; }
+  return { used, total: null, over: 0 };
+}
 function renderCharts() {
   const ctxEff = document.getElementById('efficiencyChart');
   const ctxCap = document.getElementById('capacityChart');
@@ -17778,9 +17808,10 @@ function renderCharts() {
   //   2. Free Space — usable capacity minus physical used
   //   3. Dedupe + Compression — pure data reduction savings (no snapshots)
   const _capSys = _dfCapacityUniqueSystems(filteredSystems); // each byte once: grid-member E-Series are inside their grid's capacity
-  const physicalSum   = _capSys.reduce((a, s) => a + (s.efficiency.physicalUsedTB  || 0), 0);
-  const usableSum     = _capSys.reduce((a, s) => a + (s.efficiency.usableCapacityTB || s.efficiency.physicalUsedTB || 0), 0);
-  const availableSum  = Math.max(0, usableSum - physicalSum);
+  const _pairs        = _capSys.map(_capPair);
+  const physicalSum   = _pairs.reduce((a, p) => a + p.used, 0);   // used on local capacity
+  const overSum       = _pairs.reduce((a, p) => a + p.over, 0);   // reported used beyond local capacity
+  const availableSum  = _pairs.reduce((a, p) => a + (p.total != null ? Math.max(0, p.total - p.used) : 0), 0);   // free space where the total is known
 
   // Pure dedupe + compression savings (excluding snapshots).
   // Priority 1: dataReductionRatio — point-in-time ratio from ONTAP; savings = physical × (ratio − 1).
@@ -17805,7 +17836,7 @@ function renderCharts() {
   const snapshotSavings    = Math.max(0, totalSavedIncSnaps - dedupCompressSum);
 
   // Total for donut = physical + free + dedup savings (represents raw disk perspective)
-  const donutTotal = physicalSum + availableSum + dedupCompressSum;
+  const donutTotal = physicalSum + availableSum + overSum + dedupCompressSum;
 
   // Fleet-average data reduction ratio — weighted by physical capacity.
   let drrWeightedSum = 0, drrPhysSum = 0;
@@ -17827,11 +17858,18 @@ function renderCharts() {
   const fmtTB = v => _fmtCap(v);
 
   // Build chart data — labels include actual TB values
-  const donutLabels = [`Used — ${fmtTB(physicalSum)}`, `Free — ${fmtTB(availableSum)}`];
+  const _freeKnown = _capSys.every(s => _capPair(s).total != null);
+  const donutLabels = [`Used — ${fmtTB(physicalSum)}`, `Free — ${fmtTB(availableSum)}${_freeKnown ? '' : ' (where reported)'}`];
   const donutData   = [parseFloat(physicalSum.toFixed(1)), parseFloat(Math.max(0, availableSum).toFixed(1))];
   const donutBg     = ['rgba(56, 189, 248, 0.8)',  'rgba(52, 211, 153, 0.55)'];
   const donutBorder = ['#38bdf8',                   '#34d399'];
 
+  if (overSum > 0.05) {
+    donutLabels.push(`Above local capacity — ${fmtTB(overSum)}`);
+    donutData.push(parseFloat(overSum.toFixed(1)));
+    donutBg.push('rgba(251, 146, 60, 0.7)');
+    donutBorder.push('#fb923c');
+  }
   if (dedupCompressSum > 0.05) {
     donutLabels.push(`Dedupe + Compression — ${fmtTB(dedupCompressSum)}`);
     donutData.push(parseFloat(dedupCompressSum.toFixed(1)));
@@ -17914,11 +17952,10 @@ function renderCharts() {
     .sort((a, b) => b.efficiency.physicalUsedTB - a.efficiency.physicalUsedTB)
     .slice(0, 15);
 
-  const barUsed = barSystems.map(s => parseFloat((s.efficiency.physicalUsedTB || 0).toFixed(1)));
-  const barAvail = barSystems.map(s => {
-    const usable = s.efficiency.usableCapacityTB || s.efficiency.physicalUsedTB || 0;
-    return parseFloat(Math.max(0, usable - (s.efficiency.physicalUsedTB || 0)).toFixed(1));
-  });
+  const barUsed = barSystems.map(s => parseFloat(_capPair(s).used.toFixed(1)));
+  const barOver = barSystems.map(s => parseFloat(_capPair(s).over.toFixed(1)));
+  const barAvail = barSystems.map(s => { const p = _capPair(s); return p.total != null ? parseFloat(Math.max(0, p.total - p.used).toFixed(1)) : 0; });
+  const barUnknown = barSystems.map(s => _capPair(s).total == null);
 
   // Update card title
   const capCardTitle = ctxCap.closest('.chart-card')?.querySelector('.card-title');
@@ -17944,6 +17981,7 @@ function renderCharts() {
       stack: 'cap'
     }
   ];
+  if (barOver.some(v => v > 0)) barDatasets.push({ label: 'Above local capacity (TB)', data: barOver, backgroundColor: 'rgba(251, 146, 60, 0.45)', borderColor: '#fb923c', borderWidth: 1, stack: 'cap' });
 
   capacityChartInstance = new Chart(ctxCap, {
     type: 'bar',
@@ -17982,8 +18020,9 @@ function renderCharts() {
               const i = ctx.dataIndex;
               const total = barUsed[i] + barAvail[i];
               const utilPct = total > 0 ? ((barUsed[i] / total) * 100).toFixed(0) : 0;
+              if (ctx.datasetIndex === 2) return `Reported used above local capacity: ${_fmtCap(ctx.parsed.y, 1)}`;
               return ctx.datasetIndex === 0
-                ? `Used: ${_fmtCap(ctx.parsed.y, 1)}  (${utilPct}% utilised)`
+                ? (barUnknown[i] ? `Used: ${_fmtCap(ctx.parsed.y, 1)}  (total capacity not reported)` : `Used: ${_fmtCap(ctx.parsed.y, 1)}  (${utilPct}% utilised)`)
                 : `Available: ${_fmtCap(ctx.parsed.y, 1)}`;
             }
           }
@@ -41619,8 +41658,8 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     const _dcust = [...new Set((targetSystems || []).map(s => s.customerName).filter(Boolean))];
     const _dsys = (window.DirectFleet && window.DirectDocs && _dcust.length) ? DirectFleet.forCustomers(_dcust) : [];
     if (_dsys.length) {
-      const _dadd = (key, kinds) => { if (typeof _deliverables[key] === 'string' && _deliverables[key]) _deliverables[key] += '\n\n' + kinds.map(k => DirectDocs.part(k, _dsys, { scope: scopeTitle })).filter(Boolean).join('\n\n'); };
-      _dadd('handoverBrief', ['handover']); _dadd('riskRemediationBrief', ['risk']); _dadd('securityBrief', ['security']); _dadd('mspReport', ['capacity', 'protection']); _dadd('managementSummary', ['summary']);
+      const _dadd = (key, kinds, more) => { if (typeof _deliverables[key] === 'string' && _deliverables[key]) _deliverables[key] += '\n\n' + kinds.map(k => DirectDocs.part(k, _dsys, Object.assign({ scope: scopeTitle }, more || {}))).filter(Boolean).join('\n\n'); };
+      _dadd('handoverBrief', ['handover'], { brief: true }); _dadd('riskRemediationBrief', ['risk']); _dadd('securityBrief', ['security']); _dadd('mspReport', ['capacity', 'protection']); _dadd('managementSummary', ['summary']);
     }
   } catch (e) { console.warn('[AutoTAM] direct collection chapter skipped:', e); }
   Object.keys(_deliverables).forEach(k => { if (typeof _deliverables[k] === 'string') _deliverables[k] = _dfUnbrand(_deliverables[k]); });
@@ -47379,29 +47418,8 @@ function compileExecutiveSummaryMd(systems, scopeTitle) {
   o += `## 4. Risk and security\n\n` + _wdTable(['Critical', 'High', 'Medium', 'Low', 'Best practice'], [[sev.critical || 0, sev.high || 0, sev.medium || 0, sev.low || 0, sev.best_practice || 0]]);
   o += `Counted once per cluster, grid or array. ${cves.length ? `Security advisories apply to this estate: ${cves.filter(c => c.sev === 'critical').length} critical, ${cves.filter(c => c.sev === 'high').length} high, ${cves.filter(c => c.sev !== 'critical' && c.sev !== 'high').length} other (${cves.length} in all).` : 'No security advisory applies to the systems in scope.'}${kev ? ` ${kev.rows.length ? `${kev.rows.length} CVE${kev.rows.length !== 1 ? 's' : ''} on CISA's known-exploited list ${kev.rows.length !== 1 ? 'apply' : 'applies'} (${kev.rows.slice(0, 5).map(r => r.id).join(', ')}).` : "None of CISA's known-exploited CVEs applies on the evidence Active IQ and NetApp's advisories give."}` : ''}\n\n`;
   o += _dfOutlookMd(systems, '**Before and after the recommended upgrades.**').replace(/^\n\*\*Before and after the recommended upgrades\.\*\*\n\n/, '\n**Before and after the recommended upgrades.** ');
-  if (rank.length) o += `**Where the risk is concentrated** (worst first${rank.length > Infinity ? `; the first 8 of ${rank.length}, every one is in the Prioritized Technical Risks section` : ''}):\n\n` + _wdTable(['System', 'Customer', 'Critical', 'High', 'Critical/high CVEs', 'Open cases', 'Health'], rank.map(r => [r.systemName + (r.nodeCount > 1 ? ` (${r.nodeCount} nodes)` : ''), r.customerName, r.critRisks, r.highRisks, `${r.critCves}/${r.highCves}`, r.openCases, r.aiqHealthScore == null ? 'Not reported' : r.aiqHealthScore]));
-  // 5. support and lifecycle
-  o += `## 5. Support, contracts and lifecycle\n\n`;
-  o += _wdTable(['Open support cases', 'Contracts active', 'Expiring within 90 days', 'Lapsed', 'Not reporting AutoSupport'], [[inp.openCases.length, ct.active.length, ct.expiring90.length, ct.expired.length, asupBad.length]]);
-  if (inp.openCases.length) o += `Open cases by severity: ${Object.entries(openBySev).sort().map(([k, n]) => `${k}: ${n}`).join(', ')}${oldest ? `; the oldest was opened ${_dfDate(new Date(oldest).toISOString())}` : ''}.\n\n`;
-  if (ct.expired.length || ct.expiring90.length) o += _wdTable(['System', 'Contract', 'Ends', 'Days'], [...ct.expired.map(e => [e.systemName, 'Lapsed', _dfDate(e.endDate), e.daysRemaining]), ...ct.expiring90.map(e => [e.systemName, 'Expiring', _dfDate(e.endDate), e.daysRemaining])].slice(0, 15)) + (ct.expired.length + ct.expiring90.length > 15 ? `The first 15 of ${ct.expired.length + ct.expiring90.length}; every contract is in the Customer Health and Lifecycle Report.\n\n` : '');
-  if (refresh.length) o += `**Hardware end of support (within 36 months):** ` + refresh.map(r => `${r.model}, ${_dfPlural(r.n, 'system')}, support ends ${_dfDate(r.eos)}`).join('; ') + '.\n\n';
-  o += `**Software currency:** ${waves.wave1.length + waves.wave2.length ? `${_dfPlural(waves.wave1.length + waves.wave2.length, 'cluster')} should move to the recommended ONTAP release${waves.wave1.length ? `, ${waves.wave1.length} of them as a priority (${waves.wave1.slice(0, 4).map(c => c.name).join(', ')}${waves.wave1.length > 4 ? ', ...' : ''}: ${_dfWave1Reasons(waves.wave1)})` : ''}` : 'every ONTAP cluster is on the recommended release'}.${minSafe && minSafe.behindTotal ? ` ${minSafe.behindTotal} system${minSafe.behindTotal !== 1 ? 's' : ''} run below the minimum safe release for their line.` : ''}\n\n`;
-  // 6. capacity
-  o += `## 6. Capacity\n\n`;
-  o += cap.totalAvailTB ? `${_fmtCap(cap.totalPhysTB)} of ${_fmtCap(cap.totalAvailTB)} is used (${cap.clusterUtilPct != null ? cap.clusterUtilPct : cap.utilPct}% by cluster${cap.fullestPct != null ? ', ' + cap.fullestPct + '% on the fullest node, ' + cap.fullestName : ''}). ${cap.redCount} system${cap.redCount !== 1 ? 's are' : ' is'} in the red band, ${cap.amberCount} amber, ${cap.greenCount} green.${cap.atRisk && cap.atRisk.length ? ` Closest to the limit: ${cap.atRisk.slice(0, 5).map(a => `${a.name} (${a.utilPct == null ? 'n/r' : a.utilPct + '%'}, runway ${_dfRunwayText(a.runway)})`).join('; ')}.` : ''}\n\n` : `Active IQ does not report capacity for the systems in scope.\n\n`;
-  // 7. protection
-  o += `## 7. Data protection and resilience\n\n` + _wdTable(['Measure', 'Result'], [
-    ['Ransomware protection (ARP)', arp.ontap ? `${arp.enabled} of ${arp.ontap} ONTAP clusters enabled${arp.disabled ? `, ${arp.disabled} disabled` : ''}${arp.unknown ? `, ${arp.unknown} not reported` : ''}` : 'no ONTAP systems'],
-    ['Replication', dr.ontapCount ? `${dr.unprotected.length} of ${dr.ontapCount} ONTAP systems have no SnapMirror or MetroCluster confirmed; ${dr.drCoveragePct}% covered` : 'no ONTAP systems'],
-    ['SnapMirror', sm.withRel || sm.rows.length ? `${sm.withRel} clusters report relationships; ${sm.rows.length} have a replication finding${sm.failing ? `, ${sm.failing} with updates failing` : ''}` : 'no relationships reported'],
-    ['High availability', dr.ontapCount ? `${dr.haCoveragePct}% of ONTAP systems have HA configured` : 'not applicable']]);
-  // 8. configuration
-  o += `## 8. Configuration\n\n`;
-  o += cr.rows.length ? `${cr.rows.length} configuration finding${cr.rows.length !== 1 ? 's' : ''} on ${cr.clusters} cluster${cr.clusters !== 1 ? 's' : ''}: ${cr.checks.slice(0, 6).map(c => `${c.check.label} (${c.rows.length})`).join('; ')}${cr.checks.length > 6 ? '; ...' : ''}. ${unowned.length ? `Unowned drives are present on ${_dfPlural(unowned.length, 'cluster')}: they cannot serve as spares or hold data. ` : ''}The Risk & Remediation Brief lists each with its recommendation.\n\n` : `No configuration finding (cards, failover, cluster network, AutoSupport transport, unowned drives) is open.\n\n`;
-  { const trend = _dfTrendText(_dfTrendScope(systems), '## 9. Progress over 30, 60 and 90 days (better / unchanged / worse)'), chg = _dfChangesText(systems, `## ${trend ? 10 : 9}. What changed in the last 30 days`, 30, 8);
-    o += trend + chg; }
-  o += `## ${(_dfTrendText(_dfTrendScope(systems), '#') ? 1 : 0) + 10}. Where to find the detail\n\nPrioritised risks with fix steps: Technical Risks. Security advisories and known exploited CVEs: Security Advisories and the Security Posture Brief. Upgrade order: Operational Guidelines and Next Steps and the OS Upgrade Roadmap. Cases: Support Cases. Switches: Network Switch and Fabric Validation. Per-system configuration: the As-Built Configuration Document.\n`;
+  // (owner, 2026-11-18) this document is the page or two for sponsors: support, capacity, protection, configuration, progress and the per-system risk table are in the Management Summary and the topic documents
+  o += `## 5. Where to find the detail\n\nContracts, capacity, data protection and what changed since the last review: Management Summary. Where the risk is concentrated, and the prioritised risks with fix steps: Technical Risks. Security advisories and known exploited CVEs: Security Advisories and the Security Posture Brief. Upgrade order: Operational Guidelines and Next Steps and the OS Upgrade Roadmap. Cases: Support Cases. Switches: Network Switch and Fabric Validation. Per-system configuration: the As-Built Configuration Document.\n`;
   return o;
 }
 function compileNextStepsMd(systems, scopeTitle) {

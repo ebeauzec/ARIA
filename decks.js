@@ -204,7 +204,7 @@ function deckBuild_exec(systems, scopeTitle) {
     if (cap && cap.savedTB > 0) vt.push({ label: 'Capacity saved by data reduction', value: _fmtCap(cap.savedTB, 1), sub: 'reported by Active IQ', tone: 'good' });
     if (up) vt.push({ label: 'Unplanned downtime', value: up.systemsWithEvents ? up.totalOutageMinutes + ' min' : 'None', sub: up.systemsWithEvents ? `${_dkN(up.systemsWithEvents, 'system')} affected` : 'None listed by Active IQ (not proof of none)', tone: up.systemsWithEvents ? 'warn' : 'mute' });
     if (arp && arp.ontap) vt.push({ label: 'Ransomware protection on', value: Math.round(arp.enabled / arp.ontap * 100) + '%', sub: `${arp.enabled} of ${arp.ontap} ONTAP clusters`, tone: arp.enabled === arp.ontap ? 'good' : 'warn' });
-    if (vt.length >= 2) _dkSlideBase(spec, { type: 'kpis', title: 'Value the environment is delivering', lead: 'Measured from the systems themselves.', tiles: vt,
+    if (false && vt.length >= 2) _dkSlideBase(spec, { type: 'kpis', title: 'Value the environment is delivering', lead: 'Measured from the systems themselves.', tiles: vt,
       notes: 'Use this slide to balance the risk discussion: what the platform is already saving and protecting.' });
   }
 

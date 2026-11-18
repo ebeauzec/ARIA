@@ -91,6 +91,7 @@
     if (sc) rows.push(['Support contract', (sc.description ? sc.description + ', ' : '') + 'ends ' + (sc.ends || '–') + (sc.days_left != null ? ' (' + sc.days_left + ' days)' : '')]);
     const r2 = rows.filter(r => r[1] != null && r[1] !== '');
     if (r2.length) o += '**Support and notification set-up**\n\n' + tbl(['Setting', 'Value'], r2);
+    if (BRIEF) return o;
     if (e.upgrade_history) o += '**Software upgrade history**\n\n' + tbl(['From', 'To', 'State', 'Started', 'Finished'], e.upgrade_history.map(h => [h.from, h.to, h.state, h.start, h.end]));
     if (e.shelves) o += '**Shelves**\n\n' + tbl(['Shelf', 'Model', 'State', 'Modules', 'Modules not OK', 'Firmware'], e.shelves.map(h => [h.name, h.model, h.state, h.modules, h.modules_not_ok, (h.firmware || []).join(', ')]));
     if (e.switches) o += '**Cluster and storage switches**\n\n' + tbl(['Switch', 'Model', 'Software', 'Serial'], e.switches.map(h => [h.name, h.model, h.version, h.serial]));
@@ -282,6 +283,7 @@
     return o;
   }
 
+  let BRIEF = false;   // the handover chapter is a brief: who and what each system is, how it is supported; the operational detail is in the documents made for it
   function handover(systems, T) {
     let o = '## ' + T.sys + 's\n\n' + tbl([T.sys, 'Type', 'Model', 'Software', 'Customer', 'Site', 'Capacity (TB)', 'Used (TB)', 'Used %'], systems.map(s => {
       const id = s.facts.identity || {}, c = cap(s);
@@ -296,10 +298,11 @@
       if (f.inventory) Object.entries(f.inventory).filter(([k, v]) => typeof v === 'number').forEach(([k, v]) => rows.push([k.replace(/_/g, ' '), v]));
       if (f.security && f.security.network_interfaces != null) rows.push(['Network interfaces', f.security.network_interfaces]);
       o += tbl(['Item', 'Value'], rows.filter(r => r[1] != null && r[1] !== ''));
-      if (f.volumes && f.volumes.largest) o += '**Largest volumes**\n\n' + tbl(['Volume', 'SVM', 'Used (GB)', 'Size (GB)'], f.volumes.largest.map(v => [v.name, v.svm, nf(v.used_gb), nf(v.size_gb)]));
-      if (f.inventory && f.inventory.volumes_largest) o += '**Largest volumes**\n\n' + tbl(['Volume', 'Physical (TB)', 'Provisioned (TB)', 'Reduction'], f.inventory.volumes_largest.map(v => [v.name, nf(v.physical_tb, 2), nf(v.provisioned_tb, 2), v.reduction]));
+      if (!BRIEF && f.volumes && f.volumes.largest) o += '**Largest volumes**\n\n' + tbl(['Volume', 'SVM', 'Used (GB)', 'Size (GB)'], f.volumes.largest.map(v => [v.name, v.svm, nf(v.used_gb), nf(v.size_gb)]));
+      if (!BRIEF && f.inventory && f.inventory.volumes_largest) o += '**Largest volumes**\n\n' + tbl(['Volume', 'Physical (TB)', 'Provisioned (TB)', 'Reduction'], f.inventory.volumes_largest.map(v => [v.name, nf(v.physical_tb, 2), nf(v.provisioned_tb, 2), v.reduction]));
       o += extraHandover(s);
     });
+    if (BRIEF) return o + ontapLicences(systems);
     o += pureHosts(systems) + pureSettings(systems) + pureNetwork(systems) + ontapLicences(systems) + ontapStorage(systems) + ontapSan(systems);
     return o;
   }
@@ -437,7 +440,8 @@
   // The report as a chapter of another document: the title line goes, every heading moves one level down, and one heading of its own opens it.
   function part(kind, systems, opts) {
     const k = KINDS[kind]; if (!k) return '';
-    const md = build(kind, systems, Object.assign({}, opts || {}));
+    BRIEF = !!(opts && opts.brief);
+    let md; try { md = build(kind, systems, Object.assign({}, opts || {})); } finally { BRIEF = false; }
     if (!systems.length) return '';
     const two = /^## Part A/m.test(md);
     // At most three heading levels reach the Word document: the chapter, one part per vendor, and bold labels below that.
