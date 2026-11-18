@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.655";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.656";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.656",
+    date: "2026-11-18",
+    title: "Subgroups and system picker",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Subgroups: paste serial numbers, system names, host names or cluster names into the subgroup editor; names that are not found stay in the box.",
+          "System picker: customers, then clusters, then nodes, each level selectable on its own, with search, in the subgroup editor and the Technical Audit selector.",
+          "A selected subgroup or watchlist now scopes the Action Planner, deliverables, decks, the overview health tile and the Systems Direct page.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.655",
     date: "2026-11-17",
@@ -18220,7 +18237,7 @@ function updateOverviewKpis() {
       // level score alone can't say that. Appended to the existing subtitle
       // rather than a new DOM element, since index.html/index_src.html don't
       // have a dedicated slot for it and this keeps the change to app.js only.
-      const _sysHsTile = _dfSystemHealthScores(state.activeFilterType === "CUSTOMER" && state.activeFilterValue ? state.systems.filter(s => s.customerName === state.activeFilterValue) : state.systems);
+      const _sysHsTile = _dfSystemHealthScores(state.activeFilterType === "CUSTOMER" && state.activeFilterValue ? state.systems.filter(s => s.customerName === state.activeFilterValue) : (state.activeFilterType === "GROUP" || state.activeFilterType === "WATCHLIST" ? getFilteredSystems(true) : state.systems));
       const _sysHsNote = _sysHsTile && _sysHsTile.worst[0] ? ` • Lowest system: ${_sysHsTile.worst[0].systemName} (${_sysHsTile.worst[0].score})` : '';
       kpiHsSubEl.innerText = (_officialHsIsFleetWide ? `${_asOf} (fleet-wide, not this customer)` : _asOf) + _sysHsNote;
     } else {
@@ -19690,134 +19707,19 @@ function populateSystemSelectors() {
   if (customDropdown) {
     customDropdown.innerHTML = "";
     
-    if (currentFiltered.length === 0) {
-      customDropdown.innerHTML = `<div style="padding: 8px 12px; font-size: 0.8rem; color: var(--text-muted);">No systems in current scope.</div>`;
-    } else {
-      // Select All Option
-      const selectAllDiv = document.createElement("div");
-      selectAllDiv.style.padding = "6px 12px";
-      selectAllDiv.style.display = "flex";
-      selectAllDiv.style.alignItems = "center";
-      selectAllDiv.style.gap = "8px";
-      selectAllDiv.style.cursor = "pointer";
-      selectAllDiv.style.borderBottom = "1px solid var(--border-color)";
-      selectAllDiv.style.background = "rgba(255, 255, 255, 0.02)";
-      
-      const allSelected = allSerialsInScope.length > 0 && allSerialsInScope.every(ser => state.selectedTAMSerials.includes(ser));
-      
-      selectAllDiv.innerHTML = `
-        <input type="checkbox" id="chk_tam_all" ${allSelected ? 'checked' : ''} style="cursor: pointer;">
-        <label for="chk_tam_all" style="cursor: pointer; font-weight: 700; font-size: 0.8rem; flex: 1;">Select All Systems</label>
-      `;
-      selectAllDiv.onclick = (e) => e.stopPropagation();
-      
-      const selectAllChk = selectAllDiv.querySelector("input");
-      selectAllChk.onchange = (e) => {
-        if (e.target.checked) {
-          // Warn when selecting a very large number of systems — the TAM tab
-          // renders risks/upgrades/switches/bulletins for every selected node
-          // and selecting 100+ can freeze the browser for several seconds.
-          const SELECT_ALL_WARN = 30;
-          if (allSerialsInScope.length > SELECT_ALL_WARN) {
-            const ok = confirm(
-              `This will select all ${allSerialsInScope.length} systems.\n\n` +
-              `The Technical Audit tab renders detailed risk and upgrade data for every selected node. ` +
-              `Selecting more than ${SELECT_ALL_WARN} systems may cause the browser to become slow.\n\n` +
-              `Consider using customer/site/cluster filters first to narrow the scope.\n\n` +
-              `Continue?`
-            );
-            if (!ok) { e.target.checked = false; return; }
-          }
-          state.selectedTAMSerials = [...allSerialsInScope];
-        } else {
-          state.selectedTAMSerials = [];
-        }
-        updateTAMSelectLabel();
-        renderTAMTab();
-      };
-      customDropdown.appendChild(selectAllDiv);
-      
-      // One entry per cluster, grid or array; the nodes are listed under it only when there is more than one
-      const clustersMap = new Map(), _uInfo = new Map();
-      currentFiltered.forEach(sys => {
-        const u = _unitOf(sys);
-        if (!clustersMap.has(u.key)) { clustersMap.set(u.key, []); _uInfo.set(u.key, u); }
-        clustersMap.get(u.key).push(sys);
-      });
-      let _unitIdx = 0;
+    // Tree: customer > cluster / grid / array > node, each level selectable (buildSystemTree)
+    const SELECT_ALL_WARN = 30;   // the tab renders risks, upgrades and switches for every selected node; 100+ can freeze the browser
+    const tree = buildSystemTree(currentFiltered, state.selectedTAMSerials, {
+      id: 'tam',
+      guard: n => n <= SELECT_ALL_WARN || confirm(`This will add ${n} systems.
 
-      clustersMap.forEach((nodes, ukey) => {
-        const _ui = _uInfo.get(ukey), clusterName = _ui.name, _cid = 'chk_cluster_' + (_unitIdx++);
-        const clusterDiv = document.createElement("div");
-        clusterDiv.style.padding = "6px 12px";
-        clusterDiv.style.background = "rgba(0, 229, 255, 0.02)";
-        clusterDiv.style.borderBottom = "1px solid rgba(255, 255, 255, 0.05)";
-        clusterDiv.style.display = "flex";
-        clusterDiv.style.alignItems = "center";
-        clusterDiv.style.gap = "8px";
-        clusterDiv.style.cursor = "pointer";
-        
-        const nodeSerials = nodes.map(n => n.serialNumber);
-        const allClusterNodesChecked = nodeSerials.every(ser => state.selectedTAMSerials.includes(ser));
-        const clusterHasMC = nodes.some(n => n.isMetroCluster);
+The Technical Audit tab renders detailed risk and upgrade data for every selected node. Selecting more than ${SELECT_ALL_WARN} systems may cause the browser to become slow.
 
-        clusterDiv.innerHTML = `
-          <input type="checkbox" id="${_cid}" ${allClusterNodesChecked ? 'checked' : ''} style="cursor: pointer;">
-          <label for="${_cid}" style="cursor: pointer; font-weight: 600; font-size: 0.8rem; color: var(--accent-cyan); flex: 1;">
-            ${_UNIT_WORD[_ui.kind]}: ${String(clusterName).replace(/&/g, '&amp;').replace(/</g, '&lt;')}${nodes.length === 1 && nodes[0].platform ? ' <span style="color:var(--text-muted);font-weight:400;">(' + String(nodes[0].platform).replace(/&/g, '&amp;').replace(/</g, '&lt;') + ')</span>' : ''}${clusterHasMC ? ' <span style="color:var(--hx-ff9800);font-size:0.68rem;font-weight:700;">⬡ MC</span>' : ''}
-          </label>
-        `;
-        clusterDiv.onclick = (e) => e.stopPropagation();
-        
-        const clusterChk = clusterDiv.querySelector("input");
-        clusterChk.onchange = (e) => {
-          if (e.target.checked) {
-            nodeSerials.forEach(ser => {
-              if (!state.selectedTAMSerials.includes(ser)) {
-                state.selectedTAMSerials.push(ser);
-              }
-            });
-          } else {
-            state.selectedTAMSerials = state.selectedTAMSerials.filter(ser => !nodeSerials.includes(ser));
-          }
-          updateTAMSelectLabel();
-          renderTAMTab();
-        };
-        customDropdown.appendChild(clusterDiv);
-        
-        (nodes.length > 1 ? nodes : []).forEach(sys => {
-          const itemDiv = document.createElement("div");
-          itemDiv.style.padding = "6px 12px 6px 28px";
-          itemDiv.style.display = "flex";
-          itemDiv.style.alignItems = "center";
-          itemDiv.style.gap = "8px";
-          itemDiv.style.cursor = "pointer";
-          
-          const isChecked = state.selectedTAMSerials.includes(sys.serialNumber);
-          
-          itemDiv.innerHTML = `
-            <input type="checkbox" value="${sys.serialNumber}" id="chk_tam_${sys.serialNumber}" ${isChecked ? 'checked' : ''} style="cursor: pointer;">
-            <label for="chk_tam_${sys.serialNumber}" style="cursor: pointer; font-size: 0.8rem; flex: 1;">Node: ${sys.systemName} (${sys.platform})${sys.isMetroCluster ? ' <span style="color:var(--hx-ff9800);font-size:0.68rem;font-weight:700;">⬡ MC</span>' : ''}</label>
-          `;
-          itemDiv.onclick = (e) => e.stopPropagation();
-          
-          const chk = itemDiv.querySelector("input");
-          chk.onchange = (e) => {
-            const serial = sys.serialNumber;
-            if (e.target.checked) {
-              if (!state.selectedTAMSerials.includes(serial)) {
-                state.selectedTAMSerials.push(serial);
-              }
-            } else {
-              state.selectedTAMSerials = state.selectedTAMSerials.filter(s => s !== serial);
-            }
-            updateTAMSelectLabel();
-            renderTAMTab();
-          };
-          customDropdown.appendChild(itemDiv);
-        });
-      });
-  }
+Continue?`),
+      onChange: set => { state.selectedTAMSerials = [...set]; updateTAMSelectLabel(); renderTAMTab(); }
+    });
+    tree.el.onclick = e => e.stopPropagation();
+    customDropdown.appendChild(tree.el);
 }
 
 updateTAMSelectLabel();
@@ -48193,13 +48095,26 @@ function _plannerCustomerScope() {
   const name = v.slice(5);
   return state.systems.some(s => s.customerName === name) ? name : null;
 }
+// The planner's own pick of a subgroup (GRP:), watchlist (WL:) or single system (SYS:) while the sidebar filter is on All: the deliverables follow it, like they follow a customer pick.
+function _plannerSetScope() {
+  if (state.activeFilterType !== 'ALL' || ((state.activeSearchQuery || '').trim())) return null;
+  const sel = typeof document !== 'undefined' && document.getElementById('planTargetSelect'), v = (sel && sel.value) || '';
+  let list = null, title = '';
+  if (v.indexOf('GRP:') === 0) { const g = (state.groups || []).find(x => x.id === v.slice(4)); if (g) { list = g.systemSerials; title = 'Group_' + g.name; } }
+  else if (v.indexOf('WL:') === 0) { const w = (state.watchlists || []).find(x => x.id === v.slice(3)); if (w) { list = w.systemSerials; title = 'Watchlist_' + w.name; } }
+  if (!list) return null;
+  const set = new Set(list), systems = state.systems.filter(s => set.has(s.serialNumber));
+  return systems.length ? { systems, title } : null;
+}
 function downloadDeliverable(type) {
   if (!window.__dlFmtOverride && type !== 'CSV') return _askFormat(() => downloadDeliverable(type));
   let targetSystems = [];
   let scopeTitle = "";
   
-  const _plannerCust = _plannerCustomerScope();
-  if (state.activeFilterType === "ALL" && !_plannerCust) {
+  const _plannerCust = _plannerCustomerScope(), _plannerSet = _plannerSetScope();
+  if (_plannerSet) {
+    targetSystems = _plannerSet.systems; scopeTitle = _plannerSet.title;
+  } else if (state.activeFilterType === "ALL" && !_plannerCust) {
     targetSystems = getFilteredSystems();
     const query = (state.activeSearchQuery || "").trim();
     scopeTitle = query !== "" ? "Filtered_Portfolio" : "All_Systems";
@@ -50947,9 +50862,7 @@ function editCustomGroup(groupId) {
   document.getElementById("subgroupFormTitle").innerText = "Edit Custom Subgroup";
   document.getElementById("newGroupNameInput").value = grp.name;
   
-  document.querySelectorAll(".group-system-checkbox").forEach(chk => {
-    chk.checked = grp.systemSerials.includes(chk.value);
-  });
+  if (window._groupTree) window._groupTree.setSelected(grp.systemSerials);
   
   document.getElementById("saveSubgroupBtn").innerText = "Update Subgroup";
   document.getElementById("cancelSubgroupEditBtn").style.display = "inline-block";
@@ -50959,7 +50872,7 @@ function cancelSubgroupEdit() {
   state.editingGroupId = null;
   document.getElementById("subgroupFormTitle").innerText = "Create Custom Subgroup";
   document.getElementById("newGroupNameInput").value = "";
-  document.querySelectorAll(".group-system-checkbox").forEach(chk => chk.checked = false);
+  if (window._groupTree) window._groupTree.setSelected([]);
   document.getElementById("saveSubgroupBtn").innerText = "Create Subgroup";
   document.getElementById("cancelSubgroupEditBtn").style.display = "none";
 }
@@ -51033,26 +50946,156 @@ function updateCustomSearchSuggestions(query) {
   container.style.display = "block";
 }
 
+// ── System tree picker: customer > cluster / grid / array > node, every level selectable ─────────────────────────────────────────────────
+// One widget for the subgroup editor and the Technical Audit picker. Ticking a customer or cluster ticks every node under it (a half-ticked parent
+// shows a dash); a node can be ticked alone. A search box narrows the tree to what matches and opens it. What is open survives a redraw.
+const _treeOpen = new Set(), _treeSearch = {};
+function buildSystemTree(systems, selectedIn, opts) {
+  opts = opts || {};
+  const id = opts.id || 'tree', sel = new Set(selectedIn || []), host = document.createElement('div');
+  const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const custs = new Map();
+  (systems || []).forEach(sys => {
+    if (!sys || !sys.serialNumber) return;
+    const cn = sys.customerName || 'No customer', u = _unitOf(sys);
+    if (!custs.has(cn)) custs.set(cn, new Map());
+    const cm = custs.get(cn);
+    if (!cm.has(u.key)) cm.set(u.key, { u, nodes: [] });
+    cm.get(u.key).nodes.push(sys);
+  });
+  const parents = [];
+  const refresh = () => parents.forEach(pn => {
+    const n = pn.serials.filter(x => sel.has(x)).length;
+    pn.box.checked = n === pn.serials.length && n > 0; pn.box.indeterminate = n > 0 && n < pn.serials.length;
+    pn.count.textContent = n ? n + ' of ' + pn.serials.length : String(pn.serials.length);
+  });
+  const syncLeaves = () => host.querySelectorAll('input.group-system-checkbox').forEach(b => { b.checked = sel.has(b.value); });
+  const changed = () => { refresh(); if (opts.onChange) opts.onChange(new Set(sel)); };
+  const setMany = (serials, on, box) => {
+    if (on && opts.guard && !opts.guard(serials.filter(x => !sel.has(x)).length)) { box.checked = false; refresh(); return; }
+    serials.forEach(x => on ? sel.add(x) : sel.delete(x)); syncLeaves(); changed();
+  };
+  const row = (pad, inner) => { const d = document.createElement('div'); d.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 10px 4px ' + pad + 'px;font-size:0.8rem;'; d.innerHTML = inner; return d; };
+  const leaf = (pad, n, prefix) => {
+    const r = row(pad, '<input type="checkbox" class="group-system-checkbox" value="' + esc(n.serialNumber) + '" style="cursor:pointer;"><label style="flex:1;cursor:pointer;">' + (prefix || '') + esc(n.systemName) + ' <span style="color:var(--text-muted);">(' + esc(n.platform || '') + ', S/N ' + esc(n.serialNumber) + ')</span></label>');
+    const b = r.querySelector('input'); b.checked = sel.has(n.serialNumber);
+    b.onchange = () => setMany([n.serialNumber], b.checked, b);
+    r.querySelector('label').onclick = e => { e.preventDefault(); b.checked = !b.checked; b.onchange(); };
+    return r;
+  };
+  const bar = document.createElement('div');
+  bar.style.cssText = 'display:flex;gap:10px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--border-color);position:sticky;top:0;background:var(--bk-150, #11151c);z-index:2;flex-wrap:wrap;';
+  bar.innerHTML = '<input type="search" class="form-input" placeholder="Find a customer, cluster, node or serial" style="flex:1;min-width:140px;font-size:0.78rem;padding:4px 8px;" value="' + esc(_treeSearch[id] || '') + '">'
+    + '<a href="#" data-a="all" style="font-size:0.72rem;">Select all</a><a href="#" data-a="none" style="font-size:0.72rem;">Clear</a><a href="#" data-a="open" style="font-size:0.72rem;">Expand</a><a href="#" data-a="shut" style="font-size:0.72rem;">Collapse</a>'
+    + '<span data-r style="font-size:0.72rem;color:var(--text-muted);"></span>';
+  host.appendChild(bar);
+  const body = document.createElement('div'); host.appendChild(body);
+  const all = [];
+  [...custs.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).forEach(([cn, cm]) => {
+    const cSerials = [...cm.values()].flatMap(c => c.nodes.map(n => n.serialNumber)), ckey = id + '|' + cn;
+    all.push(...cSerials);
+    const cd = document.createElement('details'); cd.dataset.key = ckey; cd.dataset.name = cn.toLowerCase(); cd.open = _treeOpen.has(ckey) || custs.size === 1;
+    const cs = document.createElement('summary');
+    cs.style.cssText = 'cursor:pointer;display:flex;align-items:center;gap:8px;padding:5px 10px;font-size:0.82rem;font-weight:700;border-bottom:1px solid rgba(255,255,255,0.05);';
+    cs.innerHTML = '<input type="checkbox" style="cursor:pointer;"><span style="flex:1;">' + esc(cn) + '</span><span data-c style="font-size:0.7rem;font-weight:400;color:var(--text-muted);"></span>';
+    const cbox = cs.querySelector('input'); cbox.onclick = e => e.stopPropagation(); cbox.onchange = () => setMany(cSerials, cbox.checked, cbox);
+    parents.push({ box: cbox, serials: cSerials, count: cs.querySelector('[data-c]') });
+    cd.appendChild(cs); cd.addEventListener('toggle', () => { if (cd.open) _treeOpen.add(ckey); else _treeOpen.delete(ckey); });
+    [...cm.values()].sort((a, b) => String(a.u.name).localeCompare(String(b.u.name), undefined, { numeric: true })).forEach(c => {
+      const nodes = c.nodes.slice().sort((a, b) => String(a.systemName).localeCompare(String(b.systemName), undefined, { numeric: true })), nSerials = nodes.map(n => n.serialNumber);
+      const word = _UNIT_WORD[c.u.kind] || 'System';
+      if (nodes.length === 1) {
+        const r = leaf(28, nodes[0], '<b style="color:var(--accent-cyan);">' + esc(word) + ':</b> ');
+        r.dataset.hay = (c.u.name + ' ' + nodes[0].systemName + ' ' + nodes[0].serialNumber + ' ' + (nodes[0].hostName || '')).toLowerCase();
+        cd.appendChild(r); return;
+      }
+      const kd = document.createElement('details'), kkey = id + '|' + cn + '|' + c.u.key; kd.dataset.key = kkey; kd.open = _treeOpen.has(kkey);
+      kd.dataset.hay = (c.u.name + ' ' + nodes.map(n => n.systemName + ' ' + n.serialNumber + ' ' + (n.hostName || '')).join(' ')).toLowerCase(); kd.dataset.name = String(c.u.name).toLowerCase();
+      const ks = document.createElement('summary');
+      ks.style.cssText = 'cursor:pointer;display:flex;align-items:center;gap:8px;padding:4px 10px 4px 24px;font-size:0.8rem;font-weight:600;color:var(--accent-cyan);';
+      ks.innerHTML = '<input type="checkbox" style="cursor:pointer;"><span style="flex:1;">' + esc(word) + ': ' + esc(c.u.name) + '</span><span data-c style="font-size:0.7rem;font-weight:400;color:var(--text-muted);"></span>';
+      const kbox = ks.querySelector('input'); kbox.onclick = e => e.stopPropagation(); kbox.onchange = () => setMany(nSerials, kbox.checked, kbox);
+      parents.push({ box: kbox, serials: nSerials, count: ks.querySelector('[data-c]') });
+      kd.appendChild(ks); kd.addEventListener('toggle', () => { if (kd.open) _treeOpen.add(kkey); else _treeOpen.delete(kkey); });
+      nodes.forEach(n => { const r = leaf(48, n, ''); r.dataset.hay = (n.systemName + ' ' + n.serialNumber + ' ' + (n.hostName || '')).toLowerCase(); kd.appendChild(r); });
+      cd.appendChild(kd);
+    });
+    body.appendChild(cd);
+  });
+  if (!all.length) body.innerHTML = '<div style="padding:8px 12px;font-size:0.8rem;color:var(--text-muted);">No systems in current scope.</div>';
+  // Search: a customer name keeps all its content; a cluster name keeps all its nodes; a node or serial keeps that node only.
+  const filt = () => {
+    const q = (bar.querySelector('input').value || '').trim().toLowerCase(); _treeSearch[id] = q;
+    let shown = 0;
+    body.querySelectorAll('details, div[data-hay]').forEach(d => { d.style.display = ''; });
+    if (q) {
+      body.querySelectorAll(':scope > details').forEach(cd => {
+        const custHit = cd.dataset.name.includes(q); let any = custHit;
+        cd.querySelectorAll(':scope > details, :scope > div[data-hay]').forEach(k => {
+          const unitHit = custHit || (k.dataset.name || '').includes(q);
+          if (k.tagName === 'DETAILS') {
+            let kid = false;
+            k.querySelectorAll(':scope > div[data-hay]').forEach(l => { const h = unitHit || l.dataset.hay.includes(q); l.style.display = h ? '' : 'none'; if (h) kid = true; });
+            k.style.display = kid ? '' : 'none'; if (kid) { k.open = true; any = true; }
+          } else { const h = unitHit || k.dataset.hay.includes(q); k.style.display = h ? '' : 'none'; if (h) any = true; }
+        });
+        cd.style.display = any ? '' : 'none'; if (any) { cd.open = true; shown++; }
+      });
+    }
+    bar.querySelector('[data-r]').textContent = q ? shown + ' customer' + (shown !== 1 ? 's' : '') + ' match' : all.length + ' node' + (all.length !== 1 ? 's' : '');
+  };
+  bar.querySelector('input').oninput = filt;
+  bar.querySelectorAll('a').forEach(a => a.onclick = e => {
+    e.preventDefault(); const k = a.dataset.a;
+    if (k === 'all') { if (!opts.guard || opts.guard(all.filter(x => !sel.has(x)).length)) { all.forEach(x => sel.add(x)); syncLeaves(); changed(); } }
+    else if (k === 'none') { sel.clear(); syncLeaves(); changed(); }
+    else body.querySelectorAll('details').forEach(d => { d.open = k === 'open'; if (k === 'open') _treeOpen.add(d.dataset.key); else _treeOpen.delete(d.dataset.key); });
+  });
+  refresh(); filt();
+  return {
+    el: host,
+    getSelected: () => new Set(sel),
+    setSelected: set => { sel.clear(); (set || []).forEach(x => sel.add(x)); syncLeaves(); changed(); },
+    add: arr => { arr.forEach(x => sel.add(x)); syncLeaves(); changed(); }
+  };
+}
+
+// Pasted serial numbers or host names: split on lines, commas, semicolons, tabs and spaces; a name matches a system by serial number, system name,
+// host name or cluster name (case does not matter, a name with a domain also matches its short form). A cluster or host name takes every node of it.
+function _parseSubgroupPaste(text) {
+  const seen = new Set(), out = [];
+  String(text || '').split(/[\s,;|]+/).forEach(t => { t = t.replace(/^["'`(\[]+|["'`)\],.]+$/g, '').trim(); if (t && !seen.has(t.toLowerCase())) { seen.add(t.toLowerCase()); out.push(t); } });
+  return out;
+}
+function resolveSubgroupTokens(tokens) {
+  const idx = new Map(), add = (k, sn) => { k = String(k == null ? '' : k).trim().toLowerCase(); if (!k) return; if (!idx.has(k)) idx.set(k, new Set()); idx.get(k).add(sn); };
+  (state.systems || []).forEach(sys => {
+    const sn = sys.serialNumber; if (!sn) return;
+    [sys.serialNumber, sys.systemName, sys.hostName, sys.hostname, sys.clusterName, sys.systemId].forEach(v => { add(v, sn); if (v && String(v).includes('.') && !/^\d+(\.\d+)*$/.test(String(v))) add(String(v).split('.')[0], sn); });
+  });
+  const serials = new Set(), matched = [], unmatched = [];
+  tokens.forEach(t => { const hit = idx.get(t.toLowerCase()) || (t.includes('.') && !/^\d+(\.\d+)*$/.test(t) ? idx.get(t.split('.')[0].toLowerCase()) : null); if (hit && hit.size) { hit.forEach(sn => serials.add(sn)); matched.push({ token: t, n: hit.size }); } else unmatched.push(t); });
+  return { serials, matched, unmatched };
+}
+function applyPastedSubgroupSystems() {
+  const ta = document.getElementById('groupPasteInput'), out = document.getElementById('groupPasteResult');
+  if (!ta) return;
+  const tokens = _parseSubgroupPaste(ta.value);
+  if (!tokens.length) { if (out) out.innerHTML = '<span style="color:var(--text-muted);">Paste serial numbers, system names, host names or cluster names first.</span>'; return; }
+  const r = resolveSubgroupTokens(tokens);
+  if (window._groupTree) window._groupTree.add([...r.serials]);
+  if (out) out.innerHTML = `<span style="color:var(--status-normal);">${r.serials.size} system${r.serials.size !== 1 ? 's' : ''} ticked from ${r.matched.length} of ${tokens.length} pasted name${tokens.length !== 1 ? 's' : ''}.</span>` + (r.unmatched.length ? `<br><span style="color:var(--status-critical);">Not found (${r.unmatched.length}): ${r.unmatched.map(x => _esc(x)).join(', ')}</span>` : '');
+  ta.value = r.unmatched.join(String.fromCharCode(10));   // what matched is now ticked in the list; what did not stays here to correct
+}
+
 function populateGroupManagerSystems() {
   const container = document.getElementById("groupManagerSystemsList");
   if (!container) return;
   container.innerHTML = "";
 
-  state.systems.forEach(sys => {
-    const div = document.createElement("div");
-    div.style.display = "flex";
-    div.style.alignItems = "center";
-    div.style.gap = "8px";
-    div.style.marginBottom = "8px";
-    div.style.fontSize = "0.85rem";
+  window._groupTree = buildSystemTree(state.systems, [], { id: 'subgroup' });
+  container.appendChild(window._groupTree.el);
 
-    div.innerHTML = `
-      <input type="checkbox" class="group-system-checkbox" value="${sys.serialNumber}" id="chk_${sys.serialNumber}" style="cursor: pointer;">
-      <label for="chk_${sys.serialNumber}" style="cursor: pointer;">${sys.systemName} (S/N: ${sys.serialNumber} - ${sys.platform})</label>
-    `;
-    container.appendChild(div);
-  });
-  
   // Render existing groups list in settings for deletion & edit
   const listContainer = document.getElementById("settingsGroupsManagerList");
   if (!listContainer) return;
@@ -51089,6 +51132,7 @@ function populateGroupManagerSystems() {
 }
 
 function handleCreateGroup() {
+  { const _ta = document.getElementById('groupPasteInput'); if (_ta && _ta.value.trim()) applyPastedSubgroupSystems(); }   // text still in the paste box is added first
   const nameInput = document.getElementById("newGroupNameInput");
   const name = nameInput.value.trim();
   if (!name) {
@@ -51096,10 +51140,7 @@ function handleCreateGroup() {
     return;
   }
 
-  const selectedSerials = [];
-  document.querySelectorAll(".group-system-checkbox:checked").forEach(chk => {
-    selectedSerials.push(chk.value);
-  });
+  const selectedSerials = window._groupTree ? [...window._groupTree.getSelected()] : [];
 
   if (selectedSerials.length === 0) {
     alert("Please select at least one system to assign to this group.");
@@ -51125,7 +51166,7 @@ function handleCreateGroup() {
     state.groups.push(newGroup);
     saveGroups();
     nameInput.value = "";
-    document.querySelectorAll(".group-system-checkbox").forEach(chk => chk.checked = false);
+    if (window._groupTree) window._groupTree.setSelected([]);
     alert("Group created successfully!");
   }
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.656 (2026-11-18)
+
+### Added
+- Subgroups: paste serial numbers, system names, host names or cluster names into the subgroup editor; names that are not found stay in the box.
+- System picker: customers, then clusters, then nodes, each level selectable on its own, with search, in the subgroup editor and the Technical Audit selector.
+- A selected subgroup or watchlist now scopes the Action Planner, deliverables, decks, the overview health tile and the Systems Direct page.
+
 ## 5.6.655 (2026-11-17)
 
 ### Fixed

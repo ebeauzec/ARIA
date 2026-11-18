@@ -40,11 +40,11 @@
   <!-- Load Inter Font from Google Fonts -->
   
   <!-- CSS Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=5.6.655-1">
+  <link rel="stylesheet" href="styles.css?v=5.6.656-1">
   
   <!-- Load Chart.js locally -->
-  <script src="chart.js?v=5.6.655-1"></script>
-  <script src="pptxgen.bundle.js?v=5.6.655-1"></script>
+  <script src="chart.js?v=5.6.656-1"></script>
+  <script src="pptxgen.bundle.js?v=5.6.656-1"></script>
 <script>
   /* theme: 'dark' (default), 'light' or 'system'; applied before the page paints */
   (function () { var m = 'dark'; try { m = localStorage.getItem('aria_theme') || 'dark'; } catch (e) {}
@@ -1500,7 +1500,7 @@
               </div>
               <div>
                 <div class="settings-card-title">Custom Subgroups</div>
-                <div class="settings-card-desc">Named sets of systems for filtered views: name one below and tick its systems</div>
+                <div class="settings-card-desc">Named sets of systems for filtered views: name one below, paste serial numbers or host names, or tick its systems</div>
               </div>
             </div>
             <div id="settingsGroupsManagerList" style="display: flex; flex-direction: column; gap: 6px; min-height: 60px;"></div>
@@ -1510,6 +1510,14 @@
                 <div class="form-group">
                   <label class="form-label" for="newGroupNameInput">Subgroup Name</label>
                   <input type="text" id="newGroupNameInput" class="form-input" placeholder="e.g. US Production, SG nodes...">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="groupPasteInput">Paste serial numbers or host names</label>
+                  <textarea id="groupPasteInput" class="form-input" rows="4" style="resize: vertical; font-family: monospace; font-size: 0.8rem;" placeholder="One per line, or separated by commas or spaces. Serial numbers, system names, host names and cluster names all work; a cluster name takes every node of it."></textarea>
+                  <div style="display: flex; gap: 10px; align-items: center; margin-top: 6px;">
+                    <button type="button" class="action-btn secondary" style="font-size: 0.75rem;" onclick="applyPastedSubgroupSystems()">Add pasted systems</button>
+                    <div id="groupPasteResult" style="font-size: 0.75rem;"></div>
+                  </div>
                 </div>
                 <div class="form-group">
                   <label class="form-label">Select Systems</label>
@@ -1738,14 +1746,14 @@
   <input type="file" id="importFileInput" style="display: none;" accept=".json" onchange="handleJSONImport(event)">
 
   <!-- Javascript File -->
-  <script src="aria-api.js?v=5.6.655-1"></script>
-  <script src="data/reference_library.js?v=5.6.655-1"></script>
-  <script src="app.js?v=5.6.655-1" onerror="alert('❌ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
-  <script src="decks.js?v=5.6.655-1"></script>
-  <script src="direct_docs.js?v=5.6.655-1"></script>
-  <script src="direct.js?v=5.6.655-1"></script>
-  <script src="direct_adapter.js?v=5.6.655-1"></script>
-  <script src="direct_view.js?v=5.6.655-1"></script>
+  <script src="aria-api.js?v=5.6.656-1"></script>
+  <script src="data/reference_library.js?v=5.6.656-1"></script>
+  <script src="app.js?v=5.6.656-1" onerror="alert('❌ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
+  <script src="decks.js?v=5.6.656-1"></script>
+  <script src="direct_docs.js?v=5.6.656-1"></script>
+  <script src="direct.js?v=5.6.656-1"></script>
+  <script src="direct_adapter.js?v=5.6.656-1"></script>
+  <script src="direct_view.js?v=5.6.656-1"></script>
   <script>
     // Verify app.js parsed OK — if APP_VERSION is undefined, the file had a parse error
     if (typeof APP_VERSION === 'undefined') {

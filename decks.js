@@ -1105,7 +1105,9 @@ const DECK_KINDS = { exec: { build: deckBuild_exec, label: 'Executive Review' },
 function _deckScope() {   // the scope the Deliverables page is on, as downloadDeliverable() reads it
   let systems = [], title = 'All_Systems';
   const _pc = typeof _plannerCustomerScope === 'function' ? _plannerCustomerScope() : null;
-  if (_pc) { systems = state.systems.filter(s => s.customerName === _pc); title = 'Customer_' + _pc; }
+  const _ps = typeof _plannerSetScope === 'function' ? _plannerSetScope() : null;
+  if (_ps) { systems = _ps.systems; title = _ps.title; }
+  else if (_pc) { systems = state.systems.filter(s => s.customerName === _pc); title = 'Customer_' + _pc; }
   else if (state.activeFilterType === 'ALL') { systems = getFilteredSystems(); if ((state.activeSearchQuery || '').trim()) title = 'Filtered_Portfolio'; }
   else if (state.activeFilterType === 'CUSTOMER') { systems = state.systems.filter(s => s.customerName === state.activeFilterValue); title = 'Customer_' + state.activeFilterValue; }
   else if (state.activeFilterType === 'GROUP') { const g = state.groups.find(x => x.id === state.activeFilterValue); if (g) { systems = state.systems.filter(s => g.systemSerials.includes(s.serialNumber)); title = 'Group_' + g.name; } }

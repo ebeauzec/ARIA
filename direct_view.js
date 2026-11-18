@@ -186,6 +186,7 @@
   function inScope(s) {
     if (V.customer && s.source.customer !== V.customer) return false;
     if (V.vendor && DD().family(s) !== V.vendor) return false;
+    if (V.scope) { const n = String(DD().name(s) || '').toLowerCase(), sn = String((s.identity && s.identity.serial) || s.serial || '').toLowerCase(); if (!V.scope.has(n) && !(sn && V.scope.has(sn))) return false; }   // a subgroup or watchlist is on: only its systems
     return true;
   }
 
@@ -305,6 +306,7 @@
   }
   window.renderDirectPage = function () {
     try { if (!V.customer && window.state && state.activeFilterType === 'CUSTOMER') V.customer = state.activeFilterValue || ''; } catch (e) { /* none */ }
+    try { V.scope = null; if (window.state && (state.activeFilterType === 'GROUP' || state.activeFilterType === 'WATCHLIST')) { const g = (state.activeFilterType === 'GROUP' ? state.groups : state.watchlists).find(x => x.id === state.activeFilterValue); if (g) { const ser = new Set(g.systemSerials || []); V.scope = new Set(); (state.systems || []).forEach(x => { if (ser.has(x.serialNumber)) [x.serialNumber, x.systemName, x.clusterName, x.hostName].forEach(v => v && V.scope.add(String(v).toLowerCase())); }); } } } catch (e) { V.scope = null; }
     render();
     load(true).then(render);
   };
