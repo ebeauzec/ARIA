@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.668 (2026-11-19)
+
+### Fixed
+- Overview capacity donut: the legend sits to the right of the ring, the centre text is centred on the ring and the legend labels are shorter, with the detail in the tooltips.
+
 ## 5.6.667 (2026-11-18)
 
 ### Fixed

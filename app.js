@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.667";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.668";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.668",
+    date: "2026-11-19",
+    title: "Donut legend",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Overview capacity donut: the legend sits to the right of the ring, the centre text is centred on the ring and the legend labels are shorter, with the detail in the tooltips.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.667",
     date: "2026-11-18",
@@ -18062,20 +18077,20 @@ function renderCharts() {
 
   // Build chart data — labels include actual TB values
   const _freeKnown = _capSys.every(s => _capPair(s).total != null);
-  const donutLabels = [`Used — ${fmtTB(physicalSum)}`, `Free — ${fmtTB(availableSum)}${_freeKnown ? '' : ' (where reported)'}`];
+  const donutLabels = [`Used — ${fmtTB(physicalSum)}`, `Free — ${fmtTB(availableSum)}${_freeKnown ? '' : ' *'}`];
   const donutData   = [parseFloat(physicalSum.toFixed(1)), parseFloat(Math.max(0, availableSum).toFixed(1))];
   const donutBg     = ['rgba(56, 189, 248, 0.8)',  'rgba(52, 211, 153, 0.55)'];
   const donutBorder = ['#38bdf8',                   '#34d399'];
 
   if (overSum > 0.05) {
     if (overFpSum > 0.05) {   // used above usable capacity on systems whose aggregates tier to an object store: data on the FabricPool capacity tier
-      donutLabels.push(`FabricPool capacity tier — ${fmtTB(overFpSum)}`);
+      donutLabels.push(`FabricPool tier — ${fmtTB(overFpSum)}`);
       donutData.push(parseFloat(overFpSum.toFixed(1)));
       donutBg.push('rgba(251, 146, 60, 0.7)');
       donutBorder.push('#fb923c');
     }
     if (overSum - overFpSum > 0.05) {   // no FabricPool: a figure Active IQ reports above the usable capacity (logical or snapshot figures, for example)
-      donutLabels.push(`Active IQ reports more used than the capacity it lists, no FabricPool — ${fmtTB(overSum - overFpSum)}`);
+      donutLabels.push(`Over usable, no FabricPool — ${fmtTB(overSum - overFpSum)}`);
       donutData.push(parseFloat((overSum - overFpSum).toFixed(1)));
       donutBg.push('rgba(244, 114, 182, 0.6)');
       donutBorder.push('#f472b6');
@@ -18113,13 +18128,13 @@ function renderCharts() {
       maintainAspectRatio: false,
       cutout: '68%',
       plugins: {
-        legend: { position: 'bottom', labels: { color: _cText(), font: { size: 11 }, padding: 14, usePointStyle: true, pointStyle: 'circle' } },
+        legend: { position: 'right', align: 'center', labels: { color: _cText(), font: { size: 12 }, padding: 12, boxWidth: 12, usePointStyle: true, pointStyle: 'circle' } },
         tooltip: {
           callbacks: {
             label: ctx => {
               const tb  = fmtTB(ctx.raw);
               const pct = donutTotal > 0 ? ((parseFloat(ctx.raw) / donutTotal) * 100).toFixed(0) : 0;
-              return `${ctx.label} (${pct}%)${/^Active IQ reports more used/.test(ctx.label) && overOtherNames.length ? ' — ' + overOtherNames.join(', ') : ''}`;
+              return `${ctx.label} (${pct}%)${/^Over usable, no FabricPool/.test(ctx.label) ? ': Active IQ reports more used than the capacity it lists' + (overOtherNames.length ? ' — ' + overOtherNames.join(', ') : '') : ''}${/^Free .*\*$/.test(ctx.label) ? ': free space of the systems that report a capacity' : ''}${/^FabricPool tier/.test(ctx.label) ? ': used above usable capacity on systems with FabricPool aggregates (data on the capacity tier)' : ''}`;
             }
           }
         }
@@ -18128,7 +18143,7 @@ function renderCharts() {
     plugins: [{
       id: 'centerText',
       afterDraw(chart) {
-        const { width, height, ctx: c } = chart;
+        const { ctx: c, chartArea: ca } = chart, width = ca.left + ca.right, height = ca.top + ca.bottom;   // width / 2 and height / 2 are the ring's centre
         c.save();
         if (avgDRR) {
           c.font = `bold ${Math.round(height / 8)}px Inter, sans-serif`;
