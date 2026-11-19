@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.669 (2026-11-19)
+
+### Fixed
+- Reference refresh: latest drive firmware recorded for the WVAX and SCBPE models; review queue read and closed.
+
 ## 5.6.668 (2026-11-19)
 
 ### Fixed

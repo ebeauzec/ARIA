@@ -1,8 +1,8 @@
 {
-  "version": "5.6.668",
+  "version": "5.6.669",
   "major": 5,
   "minor": 6,
-  "patch": 668,
+  "patch": 669,
   "date": "2026-11-19",
-  "notes": "Donut legend to the side"
+  "notes": "Reference refresh"
 }
