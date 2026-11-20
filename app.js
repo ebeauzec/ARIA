@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.671";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.672";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.672",
+    date: "2026-11-20",
+    title: "Replication wording and progress slide",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Data protection wording: a cluster without replication is shown as information, not as a gap, risk or action; replication that is unhealthy is still reported.",
+          "Decks: a Progress over 30, 60 and 90 days slide in the Management Summary, Executive Review and Success Plan Progress decks.",
+          "Content checks and reference pack refresh.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.671",
     date: "2026-11-20",
@@ -24554,7 +24571,7 @@ function renderCSMTab() {
 
       // 17. SnapMirror replication configured
       if (_isOnt && s.snapmirror && s.snapmirror.enabled) _drPass++;
-      else if (_isOnt) _fail('dr', s, 'no SnapMirror relationship');
+      // replication is optional: counted for the information line, never a failed check
 
       // 18. Zero high/critical risks
       { const _ch = s.risks.filter(r => r.severity === 'critical' || r.severity === 'high');
@@ -24678,7 +24695,7 @@ function renderCSMTab() {
     // ── Right column: Data Protection & Lifecycle ───────────────────────────
     const _rightChecks = [
       // — Data Protection —
-      { cat: 'DATA PROTECTION', name: 'SnapMirror Async/Sync Replication Configured',  total: _nOntap, completedCount: _drPass, fails: _fl.dr,     detail: '', tip: 'Systems with at least one active SnapMirror relationship, providing off-system data protection or disaster recovery replication.' },
+      { cat: 'DATA PROTECTION', name: 'SnapMirror Replication In Use (optional)', info: true, total: 0, completedCount: 0, detail: `${_drPass} of ${_nOntap} ONTAP clusters replicate with SnapMirror. Not scored: replication is needed only where an off-site copy is required.`, tip: 'Information only. A cluster without SnapMirror is not a failed check.' },
       { name: 'SVM/LIF Inventory Mapped',                             total: _nOntap, completedCount: _svmPass, fails: _fl.svm,    detail: '', tip: 'Systems where Storage Virtual Machine (SVM) and Logical Interface (LIF) topology was successfully retrieved from Active IQ. A system failing this check has a data gap here, not necessarily a real SVM/LIF problem.' },
       { name: 'No Excessive FlexClone Sprawl (\u226410 clones)',          total: _nOntap, completedCount: _clonePass, fails: _fl.clone,  detail: '', tip: 'Systems with 10 or fewer FlexClone volumes. Excessive clone sprawl without a cleanup/lifecycle policy consumes capacity and complicates management over time.' },
       // — Risk & Remediation —
@@ -24697,6 +24714,19 @@ function renderCSMTab() {
       // total = systems this check applies to (ONTAP-only checks exclude
       // E-Series/StorageGRID); 0 applicable => N/A, never a fake pass/fail.
       const _tot = item.total != null ? item.total : n;
+      if (item.info) {
+        return {
+          html: `
+          <div style="padding: 6px 10px; background: var(--wa-10); border-bottom: 1px solid var(--border-color);"${item.tip ? ` title="${_esc(item.tip)}"` : ''}>
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <span style="font-size: 0.78rem;">${item.name}</span>
+              <span style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted); white-space: nowrap; margin-left: 8px;">Info</span>
+            </div>
+            <div style="font-size: 0.68rem; color: var(--text-muted); margin-top: 2px;">${item.detail || ''}</div>
+          </div>`,
+          status: 'info',
+        };
+      }
       if (_tot === 0) {
         return {
           html: `
@@ -24753,7 +24783,8 @@ function renderCSMTab() {
         const naCount = rendered.filter(r => r.status === 'na').length;
         const open = failCount > 0;
         const badgeColor = failCount > 0 ? 'var(--status-warning)' : 'var(--status-normal)';
-        const badgeText = failCount > 0 ? `${failCount} need${failCount === 1 ? 's' : ''} attention` : (naCount === rendered.length ? 'N/A' : `${passCount}/${rendered.length} ✓`);
+        const _scored = rendered.filter(r => r.status !== 'info').length;
+        const badgeText = failCount > 0 ? `${failCount} need${failCount === 1 ? 's' : ''} attention` : (!_scored ? 'Info' : naCount === _scored ? 'N/A' : `${passCount}/${_scored} ✓`);
         return `
           <details${open ? ' open' : ''} style="border-top:1px solid rgba(129,140,248,0.12); margin-top:2px;">
             <summary style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; padding:8px 10px 3px; list-style:none;">
@@ -25084,7 +25115,7 @@ function renderCSMTab() {
         `;
       });
     } else {
-      relationshipsHTML = `<div style="color: var(--text-muted); font-size: 0.8rem; margin-top: 10px;">No SnapMirror relations mapped. Add sync/async replication for disaster recovery.</div>`;
+      relationshipsHTML = `<div style="color: var(--text-muted); font-size: 0.8rem; margin-top: 10px;">No SnapMirror relationships. Replication is optional; it is needed only where an off-site copy is required.</div>`;
     }
 
     smContainer.innerHTML = `
@@ -25258,10 +25289,10 @@ function renderCSMTab() {
   const _sRightChecks = [
     // DATA PROTECTION
     { cat: 'DATA PROTECTION',
-      name: 'SnapMirror Async/Sync Replication Configured',
-      na: !_sIsOnt,
-      ok: !!(sys.snapmirror && sys.snapmirror.enabled),
-      detail: !_sIsOnt ? `${_sNA} (ONTAP replication)` : (sys.snapmirror && sys.snapmirror.enabled) ? `${(sys.snapmirror.relationships || []).length} relationship(s) active` : 'No replication configured'
+      name: 'SnapMirror Replication In Use (optional)',
+      na: true, info: true,
+      ok: true,
+      detail: !_sIsOnt ? `${_sNA} (ONTAP replication)` : (sys.snapmirror && sys.snapmirror.enabled) ? `${(sys.snapmirror.relationships || []).length} relationship(s) active` : 'No replication configured; not scored, as replication is optional'
     },
     { name: 'SVM/LIF Inventory Mapped',
       na: !_sIsOnt,
@@ -25319,7 +25350,7 @@ function renderCSMTab() {
         <div style="padding: 6px 10px; background: var(--wa-10); border-bottom: 1px solid var(--border-color); opacity: 0.6;">
           <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 2px;">
             <span style="font-size: 0.78rem; flex: 1;">${item.name}</span>
-            <span style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted); flex-shrink: 0;">N/A</span>
+            <span style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted); flex-shrink: 0;">${item.info ? 'Info' : 'N/A'}</span>
           </div>
           <div style="font-size: 0.68rem; color: var(--text-muted);">${item.detail}</div>
         </div>`;
@@ -26394,9 +26425,6 @@ function computeFeatureAdoptionScore(sys) {
   // SnapMirror -- real per-cluster relationship count when this system is
   // part of a cluster Active IQ returned; null (excluded, not "0 = no SM")
   // when it isn't, e.g. StorageGRID/E-Series or an ungrouped system.
-  const smCount = sys.snapmirrorCount != null ? sys.snapmirrorCount : sys.snapMirrorCount;
-  const smKnown = smCount != null || (sys.snapmirror && sys.snapmirror.totalCount != null);
-  if (smKnown) { total++; if ((smCount || (sys.snapmirror && sys.snapmirror.totalCount) || 0) > 0) passed++; }
   // HA configured
   const haVal = sys.haConfigured != null ? sys.haConfigured : (sys.isHAConfigured != null ? sys.isHAConfigured : (sys.snapmirror && sys.snapmirror.isHAConfigured));
   if (haVal != null) { total++; if (haVal === true) passed++; }
@@ -34107,7 +34135,7 @@ function _dfMergeSystemBlocks(text, kind) {
     while ((m = rx.exec(last))) { if (!/^(CHANGE TICKET #|SYSTEM \d+: )/.test(m[1])) { tail = last.slice(m.index); parts[parts.length - 1] = last.slice(0, m.index); break; } } }
   const fp = ch => {
     let t = ch.replace(headRe, '').replace(/^  Serial:.*\n/m, '').replace(/^  Cluster:.*\n/m, '');
-    t = ticket ? t.replace(/  SYSTEM INTELLIGENCE:\n(?:    .*\n)+\n?/, '') : t.replace(/^  (Contract|HW Firmware|Disk Shelves|Capacity|Best Practice Score|DR Protection|SVMs):.*\n/gm, '');
+    t = ticket ? t.replace(/  SYSTEM INTELLIGENCE:\n(?:    .*\n)+\n?/, '') : t.replace(/^  (Contract|HW Firmware|Disk Shelves|Capacity|Best Practice Score|DR Protection|Replication|SVMs):.*\n/gm, '');
     // the nodes of one cluster differ only in their own names: compare the text with the node's name, serial and site masked
     const _h = headRe.exec(ch), _ser = ((/^  Serial:\s+(\S+)/m.exec(ch)) || [])[1] || '', _site = ((/^  Site:\s+(.+?)\s*$/m.exec(ch)) || [])[1] || '';
     [_h && _h[2], _ser].forEach(x => { if (x && String(x).length >= 4) t = t.split(x).join('{node}'); });
@@ -34131,7 +34159,7 @@ function _dfMergeSystemBlocks(text, kind) {
     if (g.items.length < 2) return `${RULE}\n${ticket ? 'CHANGE TICKET #' + n + ' \u2014 ' : 'SYSTEM ' + n + ': '}${_cl0 && _cl0 !== h[2] ? _cl0 + ' (node ' + h[2] + ')' : h[2]}\n${RULE}\n${body}`;
     const list = g.items.map(i => i.name + (i.serial ? ' (' + i.serial + ')' : '')).join(', ');
     let b = body.replace(/^  Serial:.*\n/m, '').replace(/^  Cluster:.*\n/m, '');
-    b = ticket ? b.replace(/  SYSTEM INTELLIGENCE:\n(?:    .*\n)+\n?/, '') : b.replace(/^  (Contract|HW Firmware|Disk Shelves|Capacity|Best Practice Score|DR Protection|SVMs):.*\n/gm, '');
+    b = ticket ? b.replace(/  SYSTEM INTELLIGENCE:\n(?:    .*\n)+\n?/, '') : b.replace(/^  (Contract|HW Firmware|Disk Shelves|Capacity|Best Practice Score|DR Protection|Replication|SVMs):.*\n/gm, '');
     const cls = [...new Set(g.items.map(i => i.cluster || i.name))], shown = cls.slice(0).join(', ') + (cls.length > Infinity ? ` and ${cls.length - 3} more` : '');
     const title = cls.length === 1 ? `${cls[0]} (${g.items.length} nodes with identical changes)` : `${shown} (${cls.length} clusters with identical changes)`;
     return `${RULE}\n${ticket ? 'CHANGE TICKET #' + n + ' \u2014 ' : 'SYSTEM ' + n + ': '}${title}\n${RULE}\n  Systems:  ${list}\n${b}`;
@@ -36404,12 +36432,12 @@ ${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn) return '  N
 ${sn.findings.length ? sn.findings.map(f => `  - ${f}`).join('\n') : '  - No SAN/NAS best-practice concerns identified.'}`; })()}
 
 * DATA PROTECTION & DR POSTURE:
-${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  - DR Coverage:            ${dr.drProtectedSystems}/${dr.ontapCount} systems (${dr.drCoveragePct}%) with SnapMirror or MetroCluster
+${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  - Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} ONTAP clusters (SnapMirror or MetroCluster; optional)
   - SnapMirror Systems:     ${dr.smSystems} of ${dr.ontapCount}
   - Total DR Relationships: ${dr.relText}
   - MetroCluster:           ${dr.mcSystems > 0 ? dr.mcView.summary + '\n  MetroCluster Health:   ' + dr.mcView.health : '0 systems'}
   - HA Configured:          ${dr.haSystems}/${dr.ontapCount} (${dr.haCoveragePct}%)
-  - Unprotected Systems:    ${dr.unprotectedText}
+  - No replication:  ${dr.unprotectedText}
   - RPO Lag Warnings:       ${dr.rpoText}`; })()}
 
 * SUPPORT CASE HEALTH:
@@ -37047,10 +37075,10 @@ ${_dfLapsedText(expiringContracts, '  ')}
 --------------------------------------------------------------------------------
 7. DATA PROTECTION & DR POSTURE [RISK EXPOSURE]
 --------------------------------------------------------------------------------
-${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  DR Coverage:           ${dr.drCoveragePct}% (${dr.smSystems} SnapMirror, ${dr.mcSystems} MetroCluster)
+${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} clusters (${dr.smSystems} SnapMirror, ${dr.mcSystems} MetroCluster)
   SnapMirror Relations:  ${dr.relText}
   HA Configured:         ${dr.haSystems}/${dr.ontapCount}
-  Unprotected Systems:   ${dr.unprotectedText}
+  No replication:  ${dr.unprotectedText}
   RPO Warnings:          ${dr.rpoText}${dr.mcSystems > 0 ? `
   MetroCluster Health:   ${dr.mcView.health}` : ''}`; })()}
 
@@ -37357,12 +37385,12 @@ ${tierLines}
 --------------------------------------------------------------------------------
 7. DATA PROTECTION & DR COVERAGE [RISK EXPOSURE]
 --------------------------------------------------------------------------------
-${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  DR Coverage:            ${dr.drProtectedSystems}/${dr.ontapCount} systems (${dr.drCoveragePct}%) with SnapMirror or MetroCluster
+${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} ONTAP clusters (SnapMirror or MetroCluster; optional)
   SnapMirror Systems:     ${dr.smSystems} of ${dr.ontapCount}
   Total DR Relationships: ${dr.relText}
   MetroCluster:           ${dr.mcSystems > 0 ? dr.mcView.summary + '\n  MetroCluster Health:   ' + dr.mcView.health : '0 systems'}
   HA Configured:          ${dr.haSystems}/${dr.ontapCount}
-  Unprotected Systems:    ${dr.unprotectedText}
+  No replication:  ${dr.unprotectedText}
   RPO Lag Warnings:       ${dr.rpoText}`; })()}
 
 ${compilePerformanceText(targetSystems)}--------------------------------------------------------------------------------
@@ -37595,7 +37623,7 @@ function compileRiskRemediationBrief(targetSystems, allRisks, expiringContracts,
     Support Contract Coverage: ${contractPct}% (active per Active IQ's contract data)
 ${(() => { const dr = computeFleetDRSummary(targetSystems); const cap = computeFleetCapacityForecast(targetSystems); if (dr.ontapCount === 0) return `    DR / HA Coverage:         N/A \u2014 ONTAP-only concepts (no ONTAP systems in scope)
     Fleet Utilization:        ${cap.avgUtilPct}% avg  |  Growth: ${cap.avgGrowthPctMo}%/mo
-    Capacity at Risk (<60d):  ${cap.atRisk.length} system${cap.atRisk.length !== 1 ? 's' : ''}`; return `    DR Coverage:             ${dr.drCoveragePct}% (${dr.smSystems} SnapMirror, ${dr.mcSystems} MetroCluster)${dr.mcSystems > 0 ? ` [Mediator ${dr.mcMediatorIssues.length > 0 ? 'UNREACHABLE' : 'OK'} | AUSO ${dr.mcAusoDisabled.length > 0 ? 'DISABLED' : 'ENABLED'}]` : ''}
+    Capacity at Risk (<60d):  ${cap.atRisk.length} system${cap.atRisk.length !== 1 ? 's' : ''}`; return `    Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} clusters (${dr.smSystems} SnapMirror, ${dr.mcSystems} MetroCluster)${dr.mcSystems > 0 ? ` [Mediator ${dr.mcMediatorIssues.length > 0 ? 'UNREACHABLE' : 'OK'} | AUSO ${dr.mcAusoDisabled.length > 0 ? 'DISABLED' : 'ENABLED'}]` : ''}
     HA Configured:            ${dr.haSystems}/${dr.ontapCount}
     Fleet Utilization:        ${cap.avgUtilPct}% avg  |  Growth: ${cap.avgGrowthPctMo}%/mo
     Capacity at Risk (<60d):  ${cap.atRisk.length} system${cap.atRisk.length !== 1 ? 's' : ''}`; })()}
@@ -38000,11 +38028,11 @@ ${_dfPlatformInsightsText(v, ['history', 'drives', 'headroom', 'adapters', 'ci',
 --------------------------------------------------------------------------------
 `; })()}8. DATA PROTECTION & DR POSTURE
 --------------------------------------------------------------------------------
-${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  DR Coverage:            ${dr.drProtectedSystems}/${dr.ontapCount} systems (${dr.drCoveragePct}%) with SnapMirror or MetroCluster
+${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} ONTAP clusters (SnapMirror or MetroCluster; optional)
   SnapMirror Systems:     ${dr.smSystems} of ${dr.ontapCount}
   MetroCluster:           ${dr.mcSystems > 0 ? dr.mcView.summary + '\n  MetroCluster Health:   ' + dr.mcView.health : '0 systems'}
   HA Configured:          ${dr.haSystems}/${dr.ontapCount} (${dr.haCoveragePct}%)
-  Unprotected Systems:    ${dr.unprotectedText}
+  No replication:  ${dr.unprotectedText}
   RPO Lag Warnings:       ${dr.rpoText}`; })()}
 
 --------------------------------------------------------------------------------
@@ -38271,8 +38299,8 @@ ${featureLines}
 ${compileSvmLifSummaryText(targetSystems)}
   6. DATA PROTECTION POSTURE
   ────────────────────────────────────────────────────────────────────────────
-    DR Coverage:       ${dr.ontapCount > 0 ? dr.drCoveragePct + '% (' + dr.smSystems + ' SnapMirror / ' + dr.mcSystems + ' MetroCluster)' : 'N/A (ONTAP-only; none in scope)'}
-    Unprotected:       ${dr.ontapCount === 0 ? 'N/A' : dr.unprotectedText}
+    Replication in use: ${dr.ontapCount > 0 ? dr.drProtectedSystems + ' of ' + dr.ontapCount + ' clusters (' + dr.smSystems + ' SnapMirror / ' + dr.mcSystems + ' MetroCluster)' : 'N/A (ONTAP-only; none in scope)'}
+    No replication:    ${dr.ontapCount === 0 ? 'N/A' : dr.unprotectedText}
     RPO at Risk:       ${dr.rpoText}${dr.mcSystems > 0 ? `
     MetroCluster:      ${dr.mcView.health}` : ''}
 ${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn || !sn.volumeSnapshotReserveOverflowCount) return ''; return `    Snapshot Reserve:  ${_dfPlural(sn.volumeSnapshotReserveOverflowCount, 'NAS volume')} with snapshot reserve over 100% used -- snapshots have overflowed into active/user data capacity, reducing the effective recovery point available on those volumes\n`; })()}
@@ -38300,7 +38328,6 @@ ${(() => {
     if (critical > 0) actions.push(`Patch ${critical} critical risk${critical !== 1 ? 's' : ''} immediately — see CVE Remediation Priority Matrix above`);
     { const _a = _dfArpFacts(targetSystems); if (_a.disabled > 0) actions.push(`Enable Anti-Ransomware Protection (ARP) on the ${_a.disabled} of ${_a.ontap} ONTAP system${_a.ontap !== 1 ? 's' : ''} where it is confirmed disabled${_a.unknown > 0 ? ' and verify the ' + _a.unknown + ' not reported by Active IQ' : ''}`); }
     if (fwKnown - fwCurrent > 0) actions.push(`Update the OS on ${fwKnown - fwCurrent} system${fwKnown - fwCurrent !== 1 ? 's' : ''} not on the recommended release`);
-    if (dr.unprotected.length > 0) actions.push(`Establish replication (SnapMirror/MetroCluster) for the ${dr.unprotected.length} ONTAP system${dr.unprotected.length !== 1 ? 's' : ''} with none configured: ${dr.unprotectedText.replace(/^\d+ confirmed with no SnapMirror or MetroCluster \(|\)(?=;|$)/g, '')}`);
     if (cveExposures.size > 0) actions.push(`Remediate ${cveExposures.size} tracked CVE${cveExposures.size !== 1 ? 's' : ''} affecting ${systemsWithCve.size} system${systemsWithCve.size !== 1 ? 's' : ''}`);
     { const _sn = _sanNasStorageSummary(targetSystems); if (_sn && _sn.volumeSnapshotReserveOverflowCount > 0) actions.push(`Review snapshot retention or increase the reserve on the ${_dfPlural(_sn.volumeSnapshotReserveOverflowCount, 'NAS volume')} with snapshot reserve over 100% used`); }
     if (actions.length === 0) return '    ✓ No outstanding security actions identified for this scope.\n';
@@ -38598,8 +38625,8 @@ function computeFleetDRSummary(allSystems) {
     : realRel > 0 ? 'None reported' : 'Not reported by Active IQ (relationship counts only) -- verify replication lag on-cluster';
   const unknownNote = smUnknownNames.length > 0 ? `SnapMirror status not reported by Active IQ for ${smUnknownNames.length} system${smUnknownNames.length !== 1 ? 's' : ''}` : '';
   const unprotectedText = unprotected.length > 0
-    ? `${unprotected.length} confirmed with no SnapMirror or MetroCluster (${_names(unprotected, Infinity)})${unknownNote ? '; ' + unknownNote : ''}`
-    : (unknownNote ? `None confirmed; ${unknownNote}` : 'None -- every ONTAP system has replication configured');
+    ? `${unprotected.length} with no SnapMirror or MetroCluster configured (${_names(unprotected, Infinity)}); replication is optional and depends on the recovery objectives for the data${unknownNote ? '; ' + unknownNote : ''}`
+    : (unknownNote ? `None confirmed; ${unknownNote}` : 'Every ONTAP system has replication configured');
   return {
     relText, rpoText, unprotectedText, smUnknown: smUnknownNames.length, smUnknownNames,
     smSystems, smRelCount, smAsync, smSync, drProtectedSystems,
@@ -39730,7 +39757,6 @@ function _dfActionPlan(systems, allRisks, openCases) {
   const _io6 = [...w1, ...waves.wave2].filter(c => c.iom6);
   if (_io6.length) plan.push({ sev: 2, action: `Do not upgrade ${_dfPlural(_io6.length, 'cluster')} with IOM6 shelf modules to ONTAP 9.16.1 or newer (${names(_io6.map(c => ({ systemName: c.name })), 4)}): stay on the latest 9.15.1 patch, or replace the IOM6 modules with IOM12 first.`, why: 'ONTAP 9.16.1 and later do not support IOM6 modules (DS2246, DS4246, DS4486 shelves); upgrading creates an unsupported configuration and possible shelf errors. The shelves are also past end of support.', type: 'Hardware change (IOM12 module swap) or hold the ONTAP target', when: 'Before the upgrade', owner: 'Customer storage team with NetApp support' });
   if (arp.disabled > 0) plan.push({ sev: 2, action: `Enable Autonomous Ransomware Protection on the ${arp.disabled} ONTAP system${arp.disabled !== 1 ? 's' : ''} where it is disabled${arp.unknown ? ` and confirm the ${arp.unknown} not reported` : ''}.`, why: 'ARP detects ransomware-like encryption activity on NAS volumes and takes a protective snapshot automatically, limiting the damage of an attack.', type: 'Non-disruptive configuration change', when: '8-30 days', owner: 'Customer storage team' });
-  if (dr.unprotected.length) plan.push({ sev: 2, action: `Review replication for the ${dr.unprotected.length} ONTAP system${dr.unprotected.length !== 1 ? 's' : ''} with no SnapMirror or MetroCluster configured (${names(dr.unprotected, 4)}).`, why: 'A cluster that is not replicated has no copy elsewhere if the site, the cluster or the data is lost; in-cluster HA does not protect against that.', type: 'Design and configuration (non-disruptive to existing data)', when: '31-90 days', owner: 'Customer with NetApp account team (sizing)' });
   if (contracts.expiring90.length) plan.push({ sev: 2, action: `Renew ${_dfPlural(contracts.expiring90.length, 'support contract')} expiring within 90 days (${names(contracts.expiring90, 4)}).`, why: 'A lapse leaves the systems unsupported and a renewal after expiry can carry re-instatement conditions.', type: 'Commercial', when: '0-30 days', owner: 'NetApp account team with the customer' });
   if (asupBad.length) plan.push({ sev: 2, action: `Restore AutoSupport on ${_dfPlural(asupBad.length, 'system')} (${names(asupBad, 4)}).`, why: 'Active IQ can only raise risks, upgrade advice and support cases for systems that send AutoSupport; the others cannot be assessed at all.', type: 'Non-disruptive configuration change', when: '8-30 days', owner: 'Customer storage team' });
   if (waves.wave2.length) plan.push({ sev: 3, action: `Upgrade ONTAP on the remaining ${_dfPlural(waves.wave2.length, 'cluster')} not on the recommended release (${names(waves.wave2.map(c => ({ systemName: c.name })), 4)}).`, why: 'Staying on the recommended release keeps the systems on the current bug- and security-fix stream.', type: 'Non-disruptive rolling upgrade', when: '31-90 days', owner: 'Customer storage team; NetApp TAM to plan' });
@@ -39763,7 +39789,6 @@ function _dfActionPlan(systems, allRisks, openCases) {
     [/^Upgrade ONTAP on (\d+ clusters?) first$/, m => ({ title: 'Upgrade the highest-risk ONTAP clusters first', scope: m[1] })],
     [/^Do not upgrade (.+?) with IOM6 shelf modules to ONTAP 9.16.1 or newer[.]?$/, m => ({ title: 'Hold IOM6 clusters below ONTAP 9.16.1', scope: m[1] + ' with IOM6 shelf modules' })],
     [/^Enable Autonomous Ransomware Protection on the (\d+) ONTAP systems? where it is disabled(?: and confirm the (\d+) not reported)?[.]?$/, m => ({ title: 'Enable Autonomous Ransomware Protection', scope: m[1] + ' ONTAP system' + (m[1] === '1' ? '' : 's') + ' with it disabled' + (m[2] ? '; ' + m[2] + ' not reported' : ''), systems: _arpOff })],
-    [/^Review replication for the (\d+) ONTAP systems? with no SnapMirror or MetroCluster configured[.]?$/, m => ({ title: 'Review replication for unprotected systems', scope: m[1] + ' ONTAP system' + (m[1] === '1' ? '' : 's') + ' with no SnapMirror or MetroCluster' })],
     [/^Renew (\d+ support contracts?) expiring within 90 days[.]?$/, m => ({ title: 'Renew expiring support contracts', scope: m[1] + ' expiring within 90 days' })],
     [/^Restore AutoSupport on (\d+ systems?)[.]?$/, m => ({ title: 'Restore AutoSupport', scope: m[1] + ' not reporting' })],
     [/^Upgrade ONTAP on the remaining (\d+ clusters?) not on the recommended release[.]?$/, m => ({ title: 'Upgrade the remaining clusters to the recommended ONTAP release', scope: m[1] })],
@@ -40669,10 +40694,10 @@ ACCOUNT HEALTH SCORE: ${healthScore}/100 (Grade ${healthGrade})
 COST OF INACTION:     ${coi.score} (${coiLabel}) — ${coi.critRisks} critical risks, ${coi.cves} unique CVEs (all severities), ${coi.capacityRed} capacity-red system${coi.capacityRed !== 1 ? 's' : ''}${_ontapNE > 0 ? ', ' + coi.noArp + ' with ARP confirmed disabled' : ''}
 
 DATA PROTECTION POSTURE
-  DR Coverage:        ${dr.ontapCount > 0 ? dr.drCoveragePct + '% (' + dr.smSystems + ' SnapMirror + ' + dr.mcSystems + ' MetroCluster of ' + dr.ontapCount + ' ONTAP)' : 'N/A (SnapMirror/MetroCluster are ONTAP-only; none in scope)'}${dr.mcSystems > 0 ? '\n  MetroCluster:       Mediator ' + (dr.mcMediatorIssues.length > 0 ? 'UNREACHABLE' : 'OK') + ' | AUSO ' + (dr.mcAusoDisabled.length > 0 ? 'DISABLED' : 'ENABLED') : ''}
+  Replication in use: ${dr.ontapCount > 0 ? dr.drProtectedSystems + ' of ' + dr.ontapCount + ' ONTAP clusters (' + dr.smSystems + ' SnapMirror + ' + dr.mcSystems + ' MetroCluster)' : 'N/A (SnapMirror/MetroCluster are ONTAP-only; none in scope)'}${dr.mcSystems > 0 ? '\n  MetroCluster:       Mediator ' + (dr.mcMediatorIssues.length > 0 ? 'UNREACHABLE' : 'OK') + ' | AUSO ' + (dr.mcAusoDisabled.length > 0 ? 'DISABLED' : 'ENABLED') : ''}
   HA Coverage:        ${dr.ontapCount > 0 ? dr.haCoveragePct + '% (' + dr.haSystems + '/' + dr.ontapCount + ')' : 'N/A (HA pairs are an ONTAP concept)'}
   Relationships:      ${dr.relText}
-  Unprotected:        ${dr.ontapCount === 0 ? 'N/A' : dr.unprotectedText}${dr.lagWarnings.length > 0 ? '\n  RPO Risks:          ' + dr.lagWarnings.map(w => w.system + ' → ' + w.dest + ' lag: ' + w.lag).join('; ') : ''}
+  No replication:    ${dr.ontapCount === 0 ? 'N/A' : dr.unprotectedText}${dr.lagWarnings.length > 0 ? '\n  RPO Risks:          ' + dr.lagWarnings.map(w => w.system + ' → ' + w.dest + ' lag: ' + w.lag).join('; ') : ''}
 
 CAPACITY RISK
   Utilisation:        ${cap.utilPct}% fleet-wide (${_fmtCap(cap.totalPhysTB, 1)} / ${_fmtCap(cap.totalAvailTB, 1)})${cap.overTB > 0.05 ? `; Active IQ reports a further ${_fmtCap(cap.overTB, 1)} used above usable capacity${cap.overFpTB > 0.05 ? ` (${_fmtCap(cap.overFpTB, 1)} of it data on FabricPool capacity tiers, which Active IQ counts as used but which is not on the local disks)` : ''}` : ''}${(() => { const r = _capReconcileLite(targetSystems); return r && r.issues.length ? `
@@ -40848,7 +40873,7 @@ OPERATIONAL HEALTH SNAPSHOT:
 ACCOUNT HEALTH: ${healthScore}/100 (Grade ${healthGrade})
 COST OF INACTION: ${coiLabel} — ${coi.critRisks} critical risk${coi.critRisks !== 1 ? 's' : ''}, ${coi.cves} unique CVE${coi.cves !== 1 ? "s" : ""} (all severities), ${coi.capacityRed} system${coi.capacityRed !== 1 ? 's' : ''} near capacity${_ontapNE > 0 ? ', ' + coi.noArp + ' with ARP confirmed disabled' : ''}
 
-DATA PROTECTION: ${dr.ontapCount > 0 ? dr.drCoveragePct + '% DR coverage (' + dr.smSystems + ' SnapMirror / ' + dr.mcSystems + ' MetroCluster)' : 'N/A (SnapMirror/MetroCluster are ONTAP-only; none in scope)'}${dr.mcSystems > 0 && (dr.mcMediatorIssues.length > 0 || dr.mcAusoDisabled.length > 0) ? '\n  ⚠ METROCLUSTER: Mediator ' + (dr.mcMediatorIssues.length > 0 ? 'UNREACHABLE' : 'OK') + ' | AUSO ' + (dr.mcAusoDisabled.length > 0 ? 'DISABLED' : 'ENABLED') : ''}${dr.unprotected.length > 0 ? '\n  ⚠ NO REPLICATION CONFIGURED: ' + dr.unprotectedText : ''}${dr.lagWarnings.length > 0 ? '\n  ⚠ RPO AT RISK: ' + dr.lagWarnings.map(w => w.system).join(', ') : ''}
+DATA PROTECTION: ${dr.ontapCount > 0 ? 'replication in use on ' + dr.drProtectedSystems + ' of ' + dr.ontapCount + ' clusters (' + dr.smSystems + ' SnapMirror / ' + dr.mcSystems + ' MetroCluster)' : 'N/A (SnapMirror/MetroCluster are ONTAP-only; none in scope)'}${dr.mcSystems > 0 && (dr.mcMediatorIssues.length > 0 || dr.mcAusoDisabled.length > 0) ? '\n  ⚠ METROCLUSTER: Mediator ' + (dr.mcMediatorIssues.length > 0 ? 'UNREACHABLE' : 'OK') + ' | AUSO ' + (dr.mcAusoDisabled.length > 0 ? 'DISABLED' : 'ENABLED') : ''}${dr.unprotected.length > 0 ? '\n  Replication (optional): ' + dr.unprotectedText : ''}${dr.lagWarnings.length > 0 ? '\n  ⚠ RPO AT RISK: ' + dr.lagWarnings.map(w => w.system).join(', ') : ''}
 
 CAPACITY: ${cap.utilPct}% fleet utilisation (${cap.greenCount}G/${cap.amberCount}A/${cap.redCount}R)${cap.atRisk.length > 0 ? '\n  ⚠ SYSTEMS AT RISK: ' + cap.atRisk.map(a => a.name + ' (' + (a.runway === 0 ? 'at the threshold now' : a.runway + 'd runway') + ')').join(', ') : ''}
 
@@ -40887,7 +40912,7 @@ HEALTH METRICS:
   HW Firmware:        ${fw.ontapCount === 0 ? 'N/A (SP/BMC, BIOS, DQP and drive-firmware tracking is ONTAP-only)' : fw.overallFwScore + '% ' + (fw.overallFwScore < 80 ? '⚠' : '✓') + ' (SP ' + fw.spPct + '% / MB ' + fw.mbPct + '% / DQP ' + fw.dqpPct + '% / Shelf ' + fw.shelfPct + '% / Drive ' + fw.drivePct + '%)'}
   Support Contract Coverage: ${pctContract}% ${pctContract < 100 ? '⚠' : '✓'} (active per Active IQ's contract data)
   Feature Adoption:   ${fm.ontapCount > 0 ? fm.fleetAvgScore + '% fleet average' : 'N/A (ONTAP feature set)'}
-  DR Coverage:        ${dr.ontapCount > 0 ? dr.drCoveragePct + '% (' + dr.smSystems + ' SM / ' + dr.mcSystems + ' MC)' : 'N/A (ONTAP-only)'}${dr.mcSystems > 0 ? ` ${(dr.mcMediatorIssues.length > 0 || dr.mcAusoDisabled.length > 0) ? '⚠' : '✓'} MC: Mediator ${dr.mcMediatorIssues.length > 0 ? 'DOWN' : 'OK'}/AUSO ${dr.mcAusoDisabled.length > 0 ? 'OFF' : 'ON'}` : ''}
+  Replication in use: ${dr.ontapCount > 0 ? dr.drProtectedSystems + ' of ' + dr.ontapCount + ' (' + dr.smSystems + ' SM / ' + dr.mcSystems + ' MC)' : 'N/A (ONTAP-only)'}${dr.mcSystems > 0 ? ` ${(dr.mcMediatorIssues.length > 0 || dr.mcAusoDisabled.length > 0) ? '⚠' : '✓'} MC: Mediator ${dr.mcMediatorIssues.length > 0 ? 'DOWN' : 'OK'}/AUSO ${dr.mcAusoDisabled.length > 0 ? 'OFF' : 'ON'}` : ''}
   Capacity:           ${cap.utilPct}% fleet (${cap.greenCount}G/${cap.amberCount}A/${cap.redCount}R)
   Support contracts:  ${contractActiveCount}/${sysCount} active${sysCount - contractActiveCount > 0 ? ', ' + (sysCount - contractActiveCount) + ' lapsed' : ''}${expiringContracts.length > 0 ? ', ' + expiringContracts.length + ' ending within 90 days' : ''}
 
@@ -40901,7 +40926,6 @@ ${sortedRisks.map((g, i) => `  ${i+1}. [${g.severity.toUpperCase()}] ${g.fix}${g
 ${asupIssues.length > 0 ? `  ${sortedRisks.length + 1}. Restore AutoSupport on ${asupIssues.length} system(s)` : ''}
 ${expiringContracts.length > 0 ? `  ${Math.min(sortedRisks.length, 6) + (asupIssues.length > 0 ? 2 : 1)}. Renew ${expiringContracts.length} expiring support contract(s)` : ''}
 ${_arpFactsNE.disabled > 0 ? `  ${Math.min(sortedRisks.length, 6) + (asupIssues.length > 0 ? 1 : 0) + (expiringContracts.length > 0 ? 1 : 0) + 1}. Enable ARP on ${_arpFactsNE.disabled} ONTAP system(s) with ARP confirmed disabled` : ''}
-${dr.unprotected.length > 0 ? `  ${Math.min(sortedRisks.length, 6) + (asupIssues.length > 0 ? 1 : 0) + (expiringContracts.length > 0 ? 1 : 0) + (_arpFactsNE.disabled > 0 ? 1 : 0) + 1}. Establish replication for ${dr.unprotected.length} ONTAP system(s) with no SnapMirror or MetroCluster configured` : ''}
 ${imtFindings.length > 0 ? `\nINTEROPERABILITY POSTURE (IMT CHECK):\n${imtFindings.map(f => '  ' + (f.severity === 'critical' ? '‼' : f.severity === 'warning' ? '⚠' : 'ℹ') + ' ' + f.message).join('\n')}` : ''}`;
   // ===================== 3. CHANGE TICKETS =====================
   let changeTickets = `================================================================================
@@ -40977,7 +41001,7 @@ CHANGE TICKET #${_ctNo} — ${sys.systemName}
   SYSTEM INTELLIGENCE:
     Warranty:          ${sysWarranty}
     Capacity:          ${sysCapRAG.toUpperCase()} (runway: ${_dfRunwayText(sys.projections && sys.projections.daysToLimit)})
-${_platformFamily(sys) === 'ontap' ? `    Best Practice:     ${sysFAScore.passed}/${sysFAScore.total} (${sysFAScore.pct}%)\n` : ''}    DR Protection:     ${_platformFamily(sys) !== 'ontap' ? 'N/A (SnapMirror/MetroCluster/HA pairs are ONTAP features)' : (sysSmCount > 0 ? sysSmCount + ' SnapMirror rel.' : 'None') + (sysHasHA ? ' | HA configured' : '')}
+${_platformFamily(sys) === 'ontap' ? `    Best Practice:     ${sysFAScore.passed}/${sysFAScore.total} (${sysFAScore.pct}%)\n` : ''}    Replication:       ${_platformFamily(sys) !== 'ontap' ? 'N/A (SnapMirror/MetroCluster/HA pairs are ONTAP features)' : (sysSmCount > 0 ? sysSmCount + ' SnapMirror rel.' : 'none configured (optional)') + (sysHasHA ? ' | HA configured' : '')}
     Contract:          ${sys.contractActive === true ? 'Active' : sys.contractActive === false ? 'EXPIRED' : 'Unknown'}
     HW Firmware:       ${(() => { const m = fw.perSystem.find(f => f.name === sys.systemName); return m ? m.status + ' (' + m.score + '%)' : 'N/A'; })()}
     Disk Shelves:      ${(sys.diskShelves || sys.shelves || []).length > 0 ? (sys.diskShelves || sys.shelves || []).length + ' shelf(s)' : 'None reported'}
@@ -41219,7 +41243,7 @@ OPERATIONAL HEALTH BASELINE:
 --------------------------------------------------------------------------------
   Phase 1 (Days 1-7):   CAB approval, pre-change health validation, critical risk remediation
   Phase 2 (Days 8-30):  ${allUpgrades.length > 0 ? 'OS upgrades for ' + allUpgrades.length + ' system' + (allUpgrades.length !== 1 ? 's' : '') + ' (rolling, one cluster at a time), then firmware updates flagged in Active IQ' : 'Firmware updates flagged in Active IQ'}
-  Phase 3 (Days 31-90): ${targetSystems.some(s => _platformFamily(s) === 'ontap') ? (_dfArpFacts(targetSystems).disabled > 0 ? 'Enable ARP on ' + _dfArpFacts(targetSystems).disabled + ' system' + (_dfArpFacts(targetSystems).disabled !== 1 ? 's' : '') + '; review replication and AutoSupport coverage' : 'Review replication and AutoSupport coverage') : 'Review AutoSupport coverage and configuration'}
+  Phase 3 (Days 31-90): ${targetSystems.some(s => _platformFamily(s) === 'ontap') ? (_dfArpFacts(targetSystems).disabled > 0 ? 'Enable ARP on ' + _dfArpFacts(targetSystems).disabled + ' system' + (_dfArpFacts(targetSystems).disabled !== 1 ? 's' : '') + '; check AutoSupport coverage' : 'Check AutoSupport coverage') : 'Review AutoSupport coverage and configuration'}
   Phase 4 (Day 90+):    Post-change verification, QBR review, documentation sign-off
 
 CHANGE SAFETY CLASSIFICATION
@@ -41341,7 +41365,7 @@ SYSTEM ${_ipNo}: ${sys.systemName}
   Disk Shelves: ${(sys.diskShelves || sys.shelves || []).length > 0 ? (sys.diskShelves || sys.shelves || []).length + ' shelf(s)' : 'None reported'}
   Capacity: ${rbCapRAG.toUpperCase()} (runway: ${_dfRunwayText(sys.projections && sys.projections.daysToLimit)})
   Best Practice Score: ${rbFAScore.passed}/${rbFAScore.total} (${rbFAScore.pct}%)
-  DR Protection: ${_platformFamily(sys) !== 'ontap' ? 'N/A \u2014 SnapMirror/MetroCluster are ONTAP features' : rbSmCount > 0 ? rbSmCount + ' SnapMirror relationships' : 'UNPROTECTED — no SnapMirror or MetroCluster'}
+  Replication: ${_platformFamily(sys) !== 'ontap' ? 'N/A \u2014 SnapMirror/MetroCluster are ONTAP features' : rbSmCount > 0 ? rbSmCount + ' SnapMirror relationships' : 'no SnapMirror or MetroCluster configured (optional)'}
   SVMs:     ${_platformFamily(sys) !== 'ontap' ? 'N/A (ONTAP construct)' : `${(() => { const _svms = typeof getSystemSvms === 'function' ? (getSystemSvms(sys) || []) : (sys.vservers || []); return _svms.length + ' (' + (_svms.length > 0 ? [...new Set(_svms.flatMap(s => s.protocols || []))].filter(Boolean).join(', ') || 'No protocols' : 'None') + ')'; })()}`}
 `;
 
@@ -41483,7 +41507,7 @@ Account Health: ${healthScore}/100 (${healthGrade})  |  CoI: ${coiLabel} (${coi.
 
 OPPORTUNITY INTELLIGENCE:
   Capacity:         ${cap.utilPct}% fleet utilisation (${cap.redCount} RED system${cap.redCount !== 1 ? 's' : ''}${cap.atRisk.length > 0 ? ', ' + cap.atRisk.length + ' with <60d runway' : ''})
-  DR Gaps:          ${dr.ontapCount === 0 ? 'N/A (ONTAP-only)' : dr.unprotected.length + ' ONTAP system' + (dr.unprotected.length !== 1 ? 's' : '') + ' with no SnapMirror/MetroCluster configured (opportunity)' + (dr.smUnknown ? '; SnapMirror status not reported for ' + dr.smUnknown + ' more' : '')}
+  Replication:      ${dr.ontapCount === 0 ? 'N/A (ONTAP-only)' : dr.unprotected.length + ' ONTAP system' + (dr.unprotected.length !== 1 ? 's' : '') + ' with no SnapMirror/MetroCluster configured (optional; a conversation where the customer wants an off-site copy)' + (dr.smUnknown ? '; SnapMirror status not reported for ' + dr.smUnknown + ' more' : '')}
   Feature Gaps:     ${fm.ontapCount === 0 ? 'N/A (ONTAP feature set; no ONTAP systems in scope)' : fm.fleetAvgScore < 60 ? 'LOW (' + fm.fleetAvgScore + '%) \u2014 significant enablement opportunity' : fm.fleetAvgScore < 80 ? 'MODERATE (' + fm.fleetAvgScore + '%)' : 'GOOD (' + fm.fleetAvgScore + '%)'}
   Support contracts: ${sysCount - contractActiveCount} lapsed, ${expiringContracts.length} ending within 90 days
   HW Firmware:      ${fw.ontapCount === 0 ? 'N/A (SP/BMC, BIOS, DQP and drive-firmware tracking is ONTAP-only)' : fw.overallFwScore < 80 ? 'AT RISK (' + fw.overallFwScore + '%) — upgrade engagement opportunity' : 'CURRENT (' + fw.overallFwScore + '%)'}
@@ -41569,10 +41593,11 @@ OPPORTUNITY INTELLIGENCE:
 
   // DR protection upsell
   if (dr.unprotected.length > 0) {
-    salesProposals += `\nDATA PROTECTION UPSELL [RISK EXPOSURE]
+    salesProposals += `\nDATA PROTECTION CONVERSATION [OPPORTUNITY]
 --------------------------------------------------------------------------------
   ${dr.unprotected.length} ONTAP system(s) with no SnapMirror or MetroCluster configured${dr.smUnknown ? ' (SnapMirror status not reported for ' + dr.smUnknown + ' more)' : ''}:
 ${dr.unprotected.map(n => `    • ${n}`).join('\n')}
+  Replication is optional: raise it only where the customer wants an off-site copy or shorter recovery times; snapshots, backups and HA may already meet their needs.
   → SnapMirror async/sync licensing + destination capacity
   → Cloud Volumes ONTAP as DR target (AWS/Azure/GCP)
   → MetroCluster IP for zero-RPO metro-distance sites
@@ -43448,7 +43473,7 @@ function _renderDRReplicationSection(allSystems) {
   let html = (_drExcluded > 0 ? `<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px;">Showing the ${systems.length} ONTAP cluster(s); ${_drExcluded} E-Series array(s) and StorageGRID grid(s) are excluded (these are ONTAP-only features).</div>` : '') + `
     <div style="display:flex; gap: 16px; margin-bottom: 24px; flex-wrap: wrap;">
       <div style="flex:1; min-width: 200px; background: var(--wa-20); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--wa-50);">
-        <h4 style="margin:0 0 8px 0; color:var(--text-secondary); font-size:0.75rem; text-transform:uppercase;">Protection Coverage</h4>
+        <h4 style="margin:0 0 8px 0; color:var(--text-secondary); font-size:0.75rem; text-transform:uppercase;">Replication in use</h4>
         <div style="font-size: 1.1rem; margin-bottom: 4px;"><strong>${snapMirrorSys.length} / ${systems.length}</strong> <span style="font-size:0.8rem; color:var(--text-secondary);">with SnapMirror</span></div>
         <div style="font-size: 1.1rem; margin-bottom: 4px;"><strong>${metroClusterSys.length} / ${systems.length}</strong> <span style="font-size:0.8rem; color:var(--text-secondary);">with MetroCluster</span></div>
         <div style="font-size: 1.1rem;"><strong>${syncMirrorSys.length} / ${systems.length}</strong> <span style="font-size:0.8rem; color:var(--text-secondary);">with SyncMirror</span></div>
@@ -43459,9 +43484,9 @@ function _renderDRReplicationSection(allSystems) {
         <div style="font-size:0.8rem; color:var(--text-secondary);">HA Configured</div>
       </div>
       <div style="flex:1; min-width: 200px; background: var(--wa-20); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--wa-50);">
-        <h4 style="margin:0 0 8px 0; color:var(--text-secondary); font-size:0.75rem; text-transform:uppercase;">Unprotected Systems</h4>
-        <div style="font-size: 1.5rem; color: ${unprotectedSys.length > 0 ? '#f59e0b' : '#10b981'}; margin-bottom: 4px;">${unprotectedSys.length}</div>
-        <div style="font-size:0.8rem; color:var(--text-secondary);">No SnapMirror, MetroCluster, or SyncMirror</div>
+        <h4 style="margin:0 0 8px 0; color:var(--text-secondary); font-size:0.75rem; text-transform:uppercase;">Without replication</h4>
+        <div style="font-size: 1.5rem; color: var(--text-secondary); margin-bottom: 4px;">${unprotectedSys.length}</div>
+        <div style="font-size:0.8rem; color:var(--text-secondary);">No SnapMirror, MetroCluster or SyncMirror (optional; not a fault)</div>
       </div>
     </div>
     ${(() => { const anyDirect = systems.some(s => s._syncMirrorReported); return anyDirect ? '' : `<div style="font-size:0.72rem;color:var(--text-muted);margin:-16px 0 20px;">SyncMirror above is confirmed only for directly-collected systems (Settings &gt; Systems Direct), from the aggregate's own mirror state. Active IQ has no field anywhere that reports classic SyncMirror, so an Active IQ-only system always shows as not SyncMirror-protected here, even if it genuinely is -- treat 0/${systems.length} as "not reported by Active IQ", not "confirmed absent".</div>`; })()}
@@ -53648,24 +53673,24 @@ const SUCCESS_PLAN_TEMPLATES = [
     },
   },
   {
-    key: 'dr_readiness', title: 'Disaster Recovery Readiness', stage: 'PREVENT_AND_SOLVE',
+    key: 'dr_readiness', title: 'Recovery Objectives Review', stage: 'PREVENT_AND_SOLVE',
     metrics: ['REDUCED_RECOVERY_TIME_OBJECTIVE', 'REDUCED_OPERATIONAL_RISK'],
     evaluate(systems) {
       const _smCount = (s) => s.snapmirrorCount || s.snapMirrorCount || (s.snapmirror && s.snapmirror.totalCount) || 0;
       const unprotected = systems.filter(s => _platformFamily(s) === 'ontap' && s.snapMirrorReported !== false && _smCount(s) === 0 && !s.isMetroCluster && !s.isSyncMirror);
       if (unprotected.length === 0) return null;
       return {
-        metricLabel: 'Systems with no SnapMirror, MetroCluster, or SyncMirror protection', metricValue: unprotected.length, targetDirection: 'down',
-        challenges: `${unprotected.length} system(s) have no replication or DR protection configured (no SnapMirror, MetroCluster, or SyncMirror relationships reported by Active IQ).`,
+        metricLabel: 'Systems with no SnapMirror, MetroCluster or SyncMirror configured (optional)', metricValue: unprotected.length, targetDirection: 'down',
+        challenges: `${unprotected.length} system(s) have no SnapMirror, MetroCluster or SyncMirror relationship reported by Active IQ. Replication is optional: whether a system needs an off-site copy depends on the recovery objectives for its data, and snapshots, backups or HA may already meet them.`,
         objectives: [
-          `Establish DR protection for ${unprotected.length} unprotected system(s)`,
-          'Document and validate recovery point/time objectives for critical workloads',
+          'Confirm the recovery point and recovery time objectives for the critical workloads on these systems',
+          'Check whether the existing protection (snapshots, backups, HA) already meets them',
         ],
-        affectedSystems: unprotected.map(s => ({ name: s.systemName, serial: s.serialNumber, detail: 'No SnapMirror, MetroCluster, or SyncMirror relationship reported' })),
+        affectedSystems: unprotected.map(s => ({ name: s.systemName, serial: s.serialNumber, detail: 'No SnapMirror, MetroCluster or SyncMirror relationship reported (optional)' })),
         remediationSteps: [
-          'Identify critical volumes on unprotected systems and define target RPO/RTO',
-          'Configure SnapMirror relationships to a DR target for critical workloads',
-          'Validate recovery through a test failover once protection is in place',
+          'Identify the critical volumes on these systems and agree target RPO/RTO with the data owners',
+          'Add replication only where the objectives call for an off-site copy (SnapMirror to a DR target, or MetroCluster for zero data loss)',
+          'Validate recovery through a test, whatever the protection method',
         ],
       };
     },

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.672 (2026-11-20)
+
+### Added
+- Data protection wording: a cluster without replication is shown as information, not as a gap, risk or action; replication that is unhealthy is still reported.
+- Decks: a Progress over 30, 60 and 90 days slide in the Management Summary, Executive Review and Success Plan Progress decks.
+- Content checks and reference pack refresh.
+
 ## 5.6.671 (2026-11-20)
 
 ### Added

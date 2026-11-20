@@ -90,17 +90,16 @@ function _dkSlideBase(spec, s) { spec.slides.push(Object.assign({ notes: '', sou
 function _dkChangesSlide(spec, systems) {
   try {
     const sc = _dfScorecard(_dfTrendScope(systems));
-    if (sc && sc.rows.length) {
-      const pick = sc.rows.filter(r => r.cells[0] && r.cells[0].verdict !== 'n/a').slice(0, 7);
-      const tone = v => v === 'Better' ? 'good' : v === 'Worse' ? 'bad' : 'mute';
-      const t = sc.tally[0];
-      _dkSlideBase(spec, { type: 'changes', title: 'What changed in the last 30 days',
-        lead: 'The measures that matter, now against ' + (sc.wins[0].partial ? 'the oldest daily snapshot on record' : 'the same day last month') + ' (' + sc.wins[0].from + ').', tally: t, from: sc.wins[0].from, partial: sc.wins[0].partial && pick.length <= 5,   // a long table leaves no room for the callout: the note goes in the footnote instead
-        footnote: 'Risks are counted per node, so a risk on both nodes of a pair counts twice: read the direction. Ransomware protection and contracts are counted per cluster, grid or array.' + (sc.wins[0].partial && pick.length > 5 ? ' Less than 30 days of history is recorded, so this compares a shorter span.' : ''),
-        rows: pick.map(r => ({ label: r.label, now: r.now, then: r.cells[0].then, verdict: r.cells[0].verdict, tone: tone(r.cells[0].verdict) })),
-        notes: `Compared with the daily Active IQ snapshot of ${sc.wins[0].from}. Walk the "worse" rows first, then credit what improved.` });
-    }
-  } catch (e) { console.warn('[deck changes]', e); }
+    if (!sc || !sc.rows.length) return;
+    const tone = v => v === 'Better' ? 'good' : v === 'Worse' ? 'bad' : 'mute';
+    const partial = sc.wins.some(w => w.partial);
+    _dkSlideBase(spec, { type: 'trend', title: 'Progress over 30, 60 and 90 days',
+      lead: 'Each measure now, against the same measure 30, 60 and 90 days ago: better, unchanged or worse.',
+      windows: sc.wins.map((w, k) => ({ n: w.n, from: w.from, partial: w.partial, t: sc.tally[k] })),
+      rows: sc.rows.map(r => ({ label: r.label, now: r.now, cells: r.cells.map(c => !c ? null : { verdict: c.verdict, then: c.then, now: c.now, tone: c.verdict === 'n/a' ? 'mute' : tone(c.verdict) }) })),
+      footnote: 'Risks are counted per node record, so a risk on both nodes of a pair counts twice: read the direction. Ransomware protection and contracts are counted per cluster, grid or array.' + (partial ? ' * Less history than that is recorded, so the comparison uses the oldest snapshot on record.' : ''),
+      notes: `Compared with the daily Active IQ snapshots of ${[...new Set(sc.wins.map(w => w.from))].join(' and ')}. Read the tally under each column first, walk the worse rows, then credit what improved. A measure that is worse on every column is a trend; one that is worse on one column only may be noise.` });
+  } catch (e) { console.warn('[deck trend]', e); }
 }
 
 // ── builder: Executive Review ────────────────────────────────────────────────────────────────────────────
@@ -284,6 +283,7 @@ function deckBuild_progress(systems, scopeTitle) {
   { const _chg = [['Remediated', done, 'good'], ['Affected again', back, 'bad'], ['Newly affected', fresh, 'warn']].flatMap(([lab, list, tone]) => [...new Set(list)].map(nm => ({ cells: [_dkClip(nm, 60)], chip: { text: lab, tone } })));
     if (_chg.length) _dkSlideBase(spec, { type: 'grid', title: 'Systems that moved under the plans', lead: 'Every system that changed state since ' + _dkDay(since) + '.', head: ['System'], widths: [9.4], rows: _chg, more: 0,
       notes: 'These are the systems behind the three counts on the previous slide.' }); }
+  _dkChangesSlide(spec, systems);
   // overdue
   const late = []; rows.forEach(r => { r.ms.filter(m => m.late).forEach(m => late.push({ what: _dkClip(_dkMs(m.name), 70), who: _dkClip(r.name, 40), when: 'Was due ' + _dkDay(m.due), tone: 'bad' })); r.acts.filter(a => a.late).forEach(a => late.push({ what: _dkClip(a.name, 70), who: _dkClip(a.owner || 'Unassigned', 40), when: 'Was due ' + _dkDay(a.due), tone: 'warn' })); });
   if (late.length) _dkSlideBase(spec, { type: 'decisions', title: 'Overdue, and what is needed to unblock it', lead: _dkN(late.length, 'item') + ' past ' + (late.length === 1 ? 'its' : 'their') + ' date.', items: late, more: 0, headWho: 'Owner / plan', headWhen: 'Date', callout: 'For each item: is it blocked, no longer needed, or just late? Re-date or close it before the call ends.',
@@ -794,6 +794,7 @@ function deckLint(spec) {
     (s.tiles || []).forEach(t => { if (String(t.value).length > 8) err(i, `tile value too long: ${t.value}`); if (t.sub && t.sub.length > 60) err(i, `tile text too long: ${t.sub}`); });
     if (s.items && s.items.length > (s.compact ? 8 : 6)) err(i, 'more than 6 rows');
     if (s.type === 'diagram' && !(s.image && s.image.data && s.image.w > 0 && s.image.h > 0)) err(i, 'diagram slide with no picture');
+    if (s.type === 'trend') { if (!(s.rows || []).length || s.rows.length > 8) err(i, 'a trend table has 1 to 8 rows'); if ((s.windows || []).length !== 3) err(i, 'a trend table has three periods'); (s.rows || []).forEach(r => { if (String(r.label).length > 44) err(i, 'a measure name is over 44 characters'); (r.cells || []).forEach(c => { if (c && (c.verdict + ' ' + c.then + ' \u2192 ' + c.now).length > 40) err(i, 'a cell is over 40 characters'); }); }); }
     if (s.type === 'scorecard') { if ((s.domains || []).length < 3 || s.domains.length > 6) err(i, 'a scorecard has 3 to 6 areas'); s.domains.forEach(d => { if (d.line.length > 90) err(i, 'an area line is over 90 characters'); }); }
     if (s.type === 'timeline') { if (!(s.cols || []).some(c => c.items.length)) err(i, 'timeline with no actions'); s.cols.forEach(c => { if (c.items.length > 4) err(i, 'more than 4 actions in a column'); c.items.forEach(x => { if (x.length > 78) err(i, 'an action is over 78 characters'); }); }); }
     if (s.type === 'grid') { if (!s.rows || !s.rows.length) err(i, 'grid with no rows'); if ((s.rows || []).length > 6) err(i, 'more than 6 rows'); (s.rows || []).forEach(r => { if (r.cells.length !== s.head.length) err(i, 'a row does not match the header'); r.cells.forEach(c => { if (String(c).length > (s.head.length === 2 ? 130 : 80)) err(i, 'a cell is over 80 characters'); }); }); }
@@ -916,6 +917,31 @@ function _dkDraw(pptx, spec, s, n) {
       slide.addText(l, { x: px + 1.5, y, w: pw - 1.8, h: cell, fontFace: DK.font, fontSize: 16, color: 'FFFFFF', margin: 0, valign: 'middle' });
     });
     if (s.partial) _dkCallout(slide, 'Less than 30 days of history is recorded, so this compares a shorter span.', top + ch + 0.3);
+  } else if (s.type === 'trend') {
+    const x0 = DK.M, w0 = Wd, n = s.rows.length, rh = n > 7 ? 0.46 : 0.52, hh = 1.0, ch = hh + n * rh + (s.footnote ? 0.62 : 0.2);
+    _dkCard(slide, x0, top, w0, ch);
+    const mw = 3.35, nw = 1.1, ww = (w0 - 0.6 - mw - nw) / 3, cx = k => x0 + 0.3 + mw + nw + k * ww;
+    slide.addText('MEASURE', { x: x0 + 0.3, y: top + 0.18, w: mw, h: 0.3, fontFace: DK.font, fontSize: 10, bold: true, color: c.mute, margin: 0, charSpacing: 1 });
+    slide.addText('NOW', { x: x0 + 0.3 + mw, y: top + 0.18, w: nw, h: 0.3, fontFace: DK.font, fontSize: 10, bold: true, color: c.mute, align: 'center', margin: 0, charSpacing: 1 });
+    s.windows.forEach((w, k) => {
+      slide.addText(`${w.n} DAYS AGO${w.partial ? ' *' : ''}`, { x: cx(k), y: top + 0.18, w: ww - 0.08, h: 0.3, fontFace: DK.font, fontSize: 10, bold: true, color: c.mute, align: 'center', margin: 0, charSpacing: 1 });
+      slide.addText([{ text: w.t.better + ' better', options: { color: c.good, bold: true } }, { text: '  ·  ' + w.t.unchanged + ' same  ·  ', options: { color: c.mute } }, { text: w.t.worse + ' worse', options: { color: c.bad, bold: true } }],
+        { x: cx(k), y: top + 0.5, w: ww - 0.08, h: 0.32, fontFace: DK.font, fontSize: 12, align: 'center', margin: 0 });
+    });
+    s.rows.forEach((r, i) => {
+      const y = top + hh + i * rh;
+      slide.addShape('line', { x: x0 + 0.3, y: y - 0.02, w: w0 - 0.6, h: 0, line: { color: c.line, width: 0.5 } });
+      slide.addText(_dkTxt(r.label), { x: x0 + 0.3, y, w: mw - 0.1, h: rh - 0.06, fontFace: DK.font, fontSize: 13, color: c.text, valign: 'middle', margin: 0, fit: 'shrink' });
+      slide.addText(_dkTxt(r.now), { x: x0 + 0.3 + mw, y, w: nw, h: rh - 0.06, fontFace: DK.font, fontSize: 14, bold: true, color: c.ink, align: 'center', valign: 'middle', margin: 0, fit: 'shrink' });
+      (r.cells || []).forEach((cell, k) => {
+        if (!cell) { slide.addText('not recorded', { x: cx(k), y, w: ww - 0.08, h: rh - 0.06, fontFace: DK.font, fontSize: 10, italic: true, color: c.mute, align: 'center', valign: 'middle', margin: 0 }); return; }
+        const na = cell.verdict === 'n/a';
+        if (!na) slide.addShape('roundRect', { x: cx(k), y: y + 0.03, w: ww - 0.08, h: rh - 0.1, rectRadius: 0.06, fill: { color: _dkCol(cell.tone, true) }, line: { color: _dkCol(cell.tone, true), width: 0 } });
+        slide.addText(na ? [{ text: _dkTxt(cell.then), options: { color: c.mute, fontSize: 12 } }] : [{ text: cell.verdict + '  ', options: { bold: true, color: _dkCol(cell.tone), fontSize: 11 } }, { text: _dkTxt(cell.then) + ' → ' + _dkTxt(cell.now), options: { color: _dkCol(cell.tone), fontSize: 10 } }],
+          { x: cx(k), y: y + 0.03, w: ww - 0.08, h: rh - 0.1, fontFace: DK.font, align: 'center', valign: 'middle', margin: 0, fit: 'shrink' });
+      });
+    });
+    if (s.footnote) slide.addText(_dkTxt(s.footnote), { x: x0 + 0.3, y: top + ch - 0.6, w: w0 - 0.6, h: 0.5, fontFace: DK.font, fontSize: 10, color: c.mute, valign: 'middle', margin: 0 });
   } else if (s.type === 'diagram') {
     const im = s.image, bw = Wd, bh = 7.5 - top - 0.95, k = Math.min(bw / im.w, bh / im.h), w = im.w * k, h = im.h * k;
     _dkCard(slide, DK.M, top, Wd, h + 0.3);
@@ -1135,7 +1161,7 @@ function _dkMarkDirect(spec, systems) {
     }
     if (sl.tiles && sl.tiles.length) sl.tiles.forEach(t => { const m = aiqOnly.test(String(t.label || '')) ? '' : (direct ? '\u2020' : (about(t.label) ? '\u2021' : '')); if (m && !/[\u2020\u2021]$/.test(t.label)) { t.label = t.label + ' ' + m; used.add(m); } });
     const lab = (o, f) => { const m = aiqOnly.test(String(o[f] || '')) ? '' : (direct ? '†' : (about(o[f]) ? '‡' : '')); if (m && o[f] && !/[†‡]$/.test(o[f])) { o[f] = o[f] + ' ' + m; used.add(m); } };   // figures that add up the scope's systems: the label carries the mark
-    if (sl.type === 'changes' && sl.rows) sl.rows.forEach(r => lab(r, 'label'));
+    if ((sl.type === 'changes' || sl.type === 'trend') && sl.rows) sl.rows.forEach(r => lab(r, 'label'));
     if (sl.type === 'plans' && sl.rows) sl.rows.forEach(r => lab(r, 'name'));
     if (sl.type === 'plan') lab(sl, 'measure');
     if (sl.type === 'scorecard' && sl.domains) sl.domains.forEach(r => lab(r, 'name'));
