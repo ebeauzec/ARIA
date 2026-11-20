@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.702 (2026-11-21)
+
+### Fixed
+- The full capture no longer holds the database write lock while it waits for Active IQ: every stored page is committed at once, so dashboard requests no longer fail with a locked database
+
 ## 5.6.701 (2026-11-20)
 
 ### Fixed

@@ -648,6 +648,7 @@ class Capture:
                 return True
             for r in rows:
                 self._keep_system(sweep, r)
+            self.db.commit()                    # one page at a time: the write lock is not held while the next call waits for Active IQ (the web pages need this database too)
             got += len(rows)
             self.got = got
             cursor = (data or {}).get("cursor")
@@ -731,6 +732,7 @@ class Capture:
                         break
                     ok = True
                     self.store.put("", "Query", "root:%s:%s:%d" % (g["label"], scope, page_no), data)
+                    self.db.commit()              # not held across the next (slow) call: a request for the dashboard would otherwise wait for it and fail with "database is locked"
                     page_no += 1
                     cursor = data.get("cursor") if isinstance(data, dict) and g["paged"] else None
                     if not cursor:

@@ -271,6 +271,33 @@ class RawCaptureTests(unittest.TestCase):
         c2.run_roots([g for g in R.root_groups(self.schema) if g["name"] == "caseSummary"])
         self.assertEqual(len(seen) - before, 1)                                  # the learned argument is used from the first call
 
+    def test_the_write_lock_is_not_held_while_waiting_for_the_next_call(self):
+        """Another connection (a web request) must be able to write between two calls of the capture: a lock held across a slow call fails the dashboard with 'database is locked'."""
+        import tempfile
+        path = os.path.join(tempfile.mkdtemp(), "lock.db")
+        db = sqlite3.connect(path, timeout=0.2)
+        db.execute("PRAGMA journal_mode=WAL")
+        R.init_db(db)
+        other = sqlite3.connect(path, timeout=0.2)
+        other.execute("CREATE TABLE IF NOT EXISTS probe (x)")
+        other.commit()
+        errors = []
+
+        def gql(text):
+            try:
+                other.execute("INSERT INTO probe VALUES (1)")
+                other.commit()
+            except sqlite3.OperationalError as e:
+                errors.append(str(e))
+            if text.startswith("{ caseSummary"):
+                return 200, {"data": {"caseSummary": {"n": 7}}}
+            return 200, {"data": {}}
+        c = R.Capture(db, "a", gql, self.schema, None, ["W1", "W2", "W3"], sleep=lambda s: None, log=lambda m: None)
+        c.run_roots([g for g in R.root_groups(self.schema) if g["name"] == "caseSummary"])
+        self.assertEqual(errors, [])
+        db.close()
+        other.close()
+
     def test_a_refused_account_query_is_not_repeated_for_every_watchlist(self):
         db = sqlite3.connect(":memory:")
         R.init_db(db)
