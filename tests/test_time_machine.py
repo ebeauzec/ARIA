@@ -36,7 +36,7 @@ class TimeMachineTests(unittest.TestCase):
         m = {x["key"]: x for x in r["measures"]}
         self.assertEqual((m["usedTB"]["then"], m["usedTB"]["now"]), (300.0, 360.0))
         self.assertEqual((m["health"]["then"], m["health"]["now"]), (70.0, 80.0))
-        self.assertEqual(r["versionSpread"]["now"], {"9.14.1": 3, "9.12.1": 3})
+        self.assertEqual(r["versionSpread"]["now"], {"ONTAP|9.14.1": 3, "ONTAP|9.12.1": 3})
         self.assertTrue(any("cfg" in c and "usedTB" in c["cfg"] for c in r["changed"]))
 
     def test_new_and_gone_systems(self):

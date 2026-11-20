@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.682 (2026-11-20)
+
+### Fixed
+- Time Machine: software releases are listed and counted per product (ONTAP, SANtricity OS, StorageGRID), not as one mixed list
+- Time Machine: sorting by severity follows critical, high, medium, low, then best practice
+
 ## 5.6.681 (2026-11-20)
 
 ### Fixed

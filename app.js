@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.681";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.682";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.682",
+    date: "2026-11-20",
+    title: "Time Machine releases per product",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Time Machine: software releases are listed and counted per product (ONTAP, SANtricity OS, StorageGRID), not as one mixed list",
+          "Time Machine: sorting by severity follows critical, high, medium, low, then best practice",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.681",
     date: "2026-11-20",
@@ -30575,7 +30591,9 @@ function _tmModel(res) {
   const riskRows = m => [...m.entries()].map(([id, set]) => ({ id, title: (titles[id] || {}).title || ('Risk ' + id), sev: (titles[id] || {}).sev || '', clusters: set.size }))
     .sort((p, q) => ({ CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 }[p.sev] ?? 9) - ({ CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 }[q.sev] ?? 9) || q.clusters - p.clusters);
   const names = list => [...new Set((list || []).map(r => { const x = bySerial.get(r.serial); return x ? (x.clusterName || x.systemName) : (r.name || r.serial); }).filter(Boolean))].sort((p, q) => p.localeCompare(q));
-  const sp = res.versionSpread || { then: {}, now: {} }, rels = [...new Set([...Object.keys(sp.then), ...Object.keys(sp.now)])].sort((p, q) => { const A = _tmVer(p), B = _tmVer(q); for (let i = 0; i < 4; i++) { if ((A[i] || 0) !== (B[i] || 0)) return (B[i] || 0) - (A[i] || 0); } return 0; });
+  const sp = res.versionSpread || { then: {}, now: {} }, relKey = k => (k.indexOf('|') < 0 ? 'ONTAP|' + k : k), norm = o => { const n = {}; Object.keys(o).forEach(k => { n[relKey(k)] = o[k]; }); return n; };
+  sp.then = norm(sp.then); sp.now = norm(sp.now);
+  const rels = [...new Set([...Object.keys(sp.then), ...Object.keys(sp.now)])].sort((p, q) => { const [P, pv] = p.split('|'), [Q, qv] = q.split('|'); if (P !== Q) return P.localeCompare(Q); const A = _tmVer(pv), B = _tmVer(qv); for (let i = 0; i < 4; i++) { if ((A[i] || 0) !== (B[i] || 0)) return (B[i] || 0) - (A[i] || 0); } return 0; });
   const lic = res.licenses || { added: {}, removed: {} };
   const life = res.lifecycle || { added: [], removed: [], customersAdded: [], customersRemoved: [] };
   const byCluster = list => { const m = new Map(); (list || []).forEach(e => { const k = e.customer + '|' + (e.cluster || e.name || e.serial); let g = m.get(k); if (!g) { g = { ...e, nodes: 0, usableTB: 0, usedTB: 0, critical: 0, high: 0, _cap: false }; m.set(k, g); } g.nodes++; g.critical += e.critical || 0; g.high += e.high || 0; if (e.usableTB != null) { g.usableTB = e.usableTB; g._cap = true; } if (e.usedTB != null) g.usedTB = e.usedTB; if (e.firstSeen && (!g.firstSeen || e.firstSeen < g.firstSeen)) g.firstSeen = e.firstSeen; if (e.lastSeen && (!g.lastSeen || e.lastSeen > g.lastSeen)) g.lastSeen = e.lastSeen; }); return [...m.values()].sort((p, q) => String(p.customer).localeCompare(String(q.customer)) || String(p.cluster).localeCompare(String(q.cluster))); };
@@ -30583,7 +30601,7 @@ function _tmModel(res) {
     clusters: [...groups.values()].filter(g => g.lines.size).sort((p, q) => p.name.localeCompare(q.name)),
     capacity: [...cap.values()].map(e => ({ ...e, dUsed: e.usedTB ? Number(e.usedTB.to) - Number(e.usedTB.from) : 0 })).sort((p, q) => q.dUsed - p.dUsed),
     newRisks: riskRows(newIds), resolvedRisks: riskRows(resIds), added: names(res.added), removed: names(res.removed),
-    spread: rels.map(r => ({ release: r, then: sp.then[r] || 0, now: sp.now[r] || 0 })), licAdded: Object.entries(lic.added), licRemoved: Object.entries(lic.removed) };
+    spread: rels.map(r => ({ product: r.split('|')[0], release: r.split('|')[1], then: sp.then[r] || 0, now: sp.now[r] || 0 })), licAdded: Object.entries(lic.added), licRemoved: Object.entries(lic.removed) };
 }
 function _tmHeadline(M) {
   const t = M.tally, r = M.res, parts = [];
@@ -30604,7 +30622,7 @@ function compileTimeMachineMd(systems, scopeTitle) {
   }
   if (M.capacity.length) secs.push(['Capacity By Cluster', _wdTable(['Cluster', 'Customer', 'Used then (TB)', 'Used now (TB)', 'Change (TB)', 'Usable then (TB)', 'Usable now (TB)'],
     M.capacity.map(e => [e.name, e.customer, e.usedTB ? _tmNum(e.usedTB.from, 1) : '-', e.usedTB ? _tmNum(e.usedTB.to, 1) : '-', e.usedTB ? (e.dUsed > 0 ? '+' : '') + _tmNum(e.dUsed, 1) : '-', e.usableTB ? _tmNum(e.usableTB.from, 1) : '-', e.usableTB ? _tmNum(e.usableTB.to, 1) : '-']))]);
-  if (M.spread.length) secs.push(['Software Releases In Use', _wdTable(['Release', `Clusters on ${r.fromDate}`, `Clusters on ${r.toDate}`, 'Change'], M.spread.map(s => [s.release, s.then, s.now, (s.now - s.then > 0 ? '+' : '') + (s.now - s.then)]))]);
+  if (M.spread.length) secs.push(['Software Releases In Use', _wdTable(['Product', 'Release', `Clusters on ${r.fromDate}`, `Clusters on ${r.toDate}`, 'Change'], M.spread.map(s => [s.product, s.release, s.then, s.now, (s.now - s.then > 0 ? '+' : '') + (s.now - s.then)]))]);
   if (M.clusters.length) secs.push(['What Changed By Cluster', _wdTable(['Cluster', 'Customer', 'Change'], M.clusters.map(g => [g.name, g.customer, [...g.lines.entries()].map(([k, v]) => `${k}: ${_tmVal(v.from)} -> ${_tmVal(v.to)}`).join('; ')]))]);
   if (M.newRisks.length || M.resolvedRisks.length) {
     let b = '';
@@ -30677,7 +30695,7 @@ async function _tmRun() {
 // Click a column heading to sort the table by it (numbers as numbers, text as text); a second click reverses.
 function _tmSort(th) {
   const table = th.closest('table'), idx = [...th.parentNode.children].indexOf(th), tb = table.tBodies[0], dir = th.dataset.dir === 'asc' ? 'desc' : 'asc';
-  const val = tr => { const t = (tr.children[idx] ? tr.children[idx].textContent : '').trim(), n = parseFloat(t.replace(/,/g, '').replace(/^\+/, '')); const sv = { critical: 0, high: 1, medium: 2, low: 3, worse: 0, better: 1 }[t.toLowerCase()]; return { t, n: sv != null ? sv : (/^[-+]?[\d,.]+(\s|$)/.test(t) ? n : NaN) }; };
+  const val = tr => { const t = (tr.children[idx] ? tr.children[idx].textContent : '').trim(), n = parseFloat(t.replace(/,/g, '').replace(/^\+/, '')); const sv = { critical: 0, high: 1, medium: 2, low: 3, 'best practice': 4, informational: 5, info: 5, worse: 0, better: 1 }[t.toLowerCase()]; return { t, n: sv != null ? sv : (/^[-+]?[\d,.]+(\s|$)/.test(t) ? n : NaN) }; };
   const rows = [...tb.rows].map((r, i) => ({ r, i, v: val(r) }));
   rows.sort((p, q) => { let c = (!isNaN(p.v.n) && !isNaN(q.v.n)) ? p.v.n - q.v.n : p.v.t.localeCompare(q.v.t, undefined, { numeric: true }); return (dir === 'asc' ? c : -c) || p.i - q.i; });
   rows.forEach(x => tb.appendChild(x.r));
@@ -30710,7 +30728,7 @@ function _tmShow(res) {
     });
   }
   if (M.capacity.length) h += h3('Capacity by cluster') + tbl(['Cluster', 'Customer', 'Used then (TB)', 'Used now (TB)', 'Change (TB)', 'Usable then (TB)', 'Usable now (TB)'], M.capacity.map(x => [e(x.name), e(x.customer), x.usedTB ? _tmNum(x.usedTB.from, 1) : '-', x.usedTB ? _tmNum(x.usedTB.to, 1) : '-', x.usedTB ? e((x.dUsed > 0 ? '+' : '') + _tmNum(x.dUsed, 1)) : '-', x.usableTB ? _tmNum(x.usableTB.from, 1) : '-', x.usableTB ? _tmNum(x.usableTB.to, 1) : '-']), [20, 20, 12, 12, 12, 12, 12]);
-  if (M.spread.length) h += h3('Software releases in use') + tbl(['Release', 'Clusters then', 'Clusters now', 'Change'], M.spread.map(s => [e(s.release), s.then, s.now, e((s.now - s.then > 0 ? '+' : '') + (s.now - s.then))]), [40, 20, 20, 20]);
+  if (M.spread.length) h += h3('Software releases in use') + tbl(['Product', 'Release', 'Clusters then', 'Clusters now', 'Change'], M.spread.map(s => [e(s.product), e(s.release), s.then, s.now, e((s.now - s.then > 0 ? '+' : '') + (s.now - s.then))]), [22, 30, 16, 16, 16]);
   if (M.clusters.length) h += h3('What changed by cluster') + tbl(['Cluster', 'Customer', 'Change'], M.clusters.map(g => [e(g.name), e(g.customer), [...g.lines.entries()].map(([k, v]) => `${e(k)}: ${e(_tmVal(v.from))} &rarr; ${e(_tmVal(v.to))}`).join('<br>')]), [20, 20, 60]);
   if (M.newRisks.length) h += h3('Risks raised since ' + res.fromDate) + tbl(['Severity', 'Risk', 'Clusters'], M.newRisks.map(x => [e(String(x.sev).toLowerCase()), e(x.title), x.clusters]), [12, 76, 12]);
   if (M.resolvedRisks.length) h += h3('Risks resolved since ' + res.fromDate) + tbl(['Severity', 'Risk', 'Clusters'], M.resolvedRisks.map(x => [e(String(x.sev).toLowerCase() || '-'), e(x.title), x.clusters]), [12, 76, 12]);

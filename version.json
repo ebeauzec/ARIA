@@ -1,8 +1,8 @@
 {
-  "version": "5.6.681",
+  "version": "5.6.682",
   "major": 5,
   "minor": 6,
-  "patch": 681,
+  "patch": 682,
   "date": "2026-11-20",
-  "notes": "Sortable tables, aligned dates, working download"
+  "notes": "Releases per product, severity sort order"
 }

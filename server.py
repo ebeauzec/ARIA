@@ -2375,6 +2375,18 @@ def _system_lifecycle(db, old, new, base):
     return out
 
 
+def _release_product(platform):
+    """The software a snapshot's release belongs to: a SANtricity OS version is not an ONTAP release, so releases are counted and listed per product."""
+    p = str(platform or "").upper()
+    if p.startswith("E-SERIES") or "SANTRICITY" in p:
+        return "SANtricity OS"
+    if p.startswith("STORAGEGRID") or p.startswith("SG "):
+        return "StorageGRID"
+    if "PURE" in p or "FLASHARRAY" in p or "FLASHBLADE" in p:
+        return "Purity"
+    return "ONTAP"
+
+
 def _time_machine(db, from_date, to_date=None, customer_name=None, serials=None):
     """Time Machine: the scope as it is now (or at to_date) against the state on from_date. The itemised comparison (_changes_between) plus measures totalled
     over the systems recorded on BOTH days, so a fleet that grew is not read as a change: risks, open cases, capacity, health, support and lifecycle exposure,
@@ -2439,13 +2451,15 @@ def _time_machine(db, from_date, to_date=None, customer_name=None, serials=None)
             pairs = [c for c in have if c.get(x) and c.get(y)]
             o[tag] = sum(1 for c in pairs if str(c[x]) != str(c[y])) if pairs else None
         o["autoUpdateOn"] = sum(1 for c in have if c.get("autoUpdate") is True) if any("autoUpdate" in c for c in have) else None
-        o["releases"] = len({str(snaps[k].get("osVersion")) for k in common if snaps[k].get("osVersion")})
         dist = {}
         for _, r, _c in u:
             v = str(r.get("osVersion") or "")
             if v:
-                dist[v] = dist.get(v, 0) + 1
+                key = _release_product(r.get("platform")) + "|" + v
+                dist[key] = dist.get(key, 0) + 1
         o["osDist"] = dist
+        for prod in {k.split("|")[0] for k in dist}:
+            o["releases:" + prod] = sum(1 for k in dist if k.startswith(prod + "|"))
         return o
     arp_both = {k2 for k2, r, _c in units(old) if r.get("isARPEnabled") is not None} & {k2 for k2, r, _c in units(new) if r.get("isARPEnabled") is not None}
     a, b = stats(old, base["fromDate"]), stats(new, base["toDate"])
@@ -2469,7 +2483,10 @@ def _time_machine(db, from_date, to_date=None, customer_name=None, serials=None)
     add("lapsed", "Clusters with a lapsed contract", -1, "Support")
     add("pastEofs", "Clusters past end of full software support", -1, "Lifecycle", needs_cfg=True)
     add("pastHwEos", "Clusters past hardware end of support", -1, "Lifecycle", needs_cfg=True)
-    add("releases", "Different ONTAP and software releases in use", 0, "Versions")
+    for prod in sorted({k[len("releases:"):] for k in list(a) + list(b) if k.startswith("releases:")}):
+        a.setdefault("releases:" + prod, 0)
+        b.setdefault("releases:" + prod, 0)
+        add("releases:" + prod, "Different " + prod + " releases in use", 0, "Versions")
     add("spBehind", "Clusters with service processor firmware behind the recommendation", -1, "Firmware", needs_cfg=True)
     add("biosBehind", "Clusters with BIOS behind the recommendation", -1, "Firmware", needs_cfg=True)
     add("dqpBehind", "Clusters with the disk qualification package behind the recommendation", -1, "Firmware", needs_cfg=True)
