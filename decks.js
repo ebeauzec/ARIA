@@ -87,6 +87,25 @@ function _dkPerfSlide(spec, systems, what) {
 function _dkSlideBase(spec, s) { spec.slides.push(Object.assign({ notes: '', source: _dkSource() }, s)); return s; }
 
 // "What changed in the last 30 days" from the daily snapshots, shared by every deck
+// Time Machine: the scope now against 90 days ago, the measures that moved (worst first), and the new and gone systems.
+function _dkTimeMachineSlide(spec, systems) {
+  try {
+    const res = _tmDeckData((systems || []).map(s => s.serialNumber).filter(Boolean), 90);
+    if (!res || !res.available) return;
+    const M = _tmModel(res), moved = M.measures.filter(m => m.verdict !== 'Unchanged');
+    const rank = m => m.verdict === 'Worse' ? 0 : m.verdict === 'Better' ? 1 : 2;
+    const pick = (moved.length ? moved : M.measures).slice().sort((p, q) => rank(p) - rank(q) || Math.abs(q.delta) - Math.abs(p.delta));
+    if (!pick.length) return;
+    const rows = pick.slice(0, 6).map(m => ({ cells: [_dkClip(m.label, 52), _tmNum(m.then, m.dec) + (m.ofThen != null ? ' of ' + m.ofThen : ''), _tmNum(m.now, m.dec) + (m.ofNow != null ? ' of ' + m.ofNow : '')],
+      chip: { text: m.verdict, tone: m.verdict === 'Better' ? 'good' : m.verdict === 'Worse' ? 'bad' : 'info' } }));
+    const life = [M.newSystems.length ? M.newSystems.length + ' new cluster' + (M.newSystems.length === 1 ? '' : 's') : '', M.goneSystems.length ? M.goneSystems.length + ' no longer reporting' : ''].filter(Boolean).join(', ');
+    _dkSlideBase(spec, { type: 'grid', title: 'Compared with ' + res.fromDate, lead: `${M.tally.Better} better, ${M.tally.Worse} worse and ${M.tally.Unchanged} unchanged over the ${res.systemsCompared} system records present on both days.`,
+      head: ['Measure', res.fromDate, res.toDate], widths: [4.9, 1.7, 1.7], rows, more: Math.max(0, pick.length - 6),
+      callout: life ? 'Since then: ' + life + '. The Time Machine report lists them.' : '',
+      notes: 'The same measures as the Time Machine report in the Action Planner, over the systems recorded on both days. Walk the worse rows first, then credit what improved.' });
+  } catch (e) { console.warn('[deck time machine]', e); }
+}
+
 function _dkChangesSlide(spec, systems) {
   try {
     const sc = _dfScorecard(_dfTrendScope(systems));
@@ -144,6 +163,7 @@ function deckBuild_exec(systems, scopeTitle) {
 
   // 2 what changed
   _dkChangesSlide(spec, systems);
+  _dkTimeMachineSlide(spec, systems);
 
   // 3 top findings
   {
@@ -284,6 +304,7 @@ function deckBuild_progress(systems, scopeTitle) {
     if (_chg.length) _dkSlideBase(spec, { type: 'grid', title: 'Systems that moved under the plans', lead: 'Every system that changed state since ' + _dkDay(since) + '.', head: ['System'], widths: [9.4], rows: _chg, more: 0,
       notes: 'These are the systems behind the three counts on the previous slide.' }); }
   _dkChangesSlide(spec, systems);
+  _dkTimeMachineSlide(spec, systems);
   // overdue
   const late = []; rows.forEach(r => { r.ms.filter(m => m.late).forEach(m => late.push({ what: _dkClip(_dkMs(m.name), 70), who: _dkClip(r.name, 40), when: 'Was due ' + _dkDay(m.due), tone: 'bad' })); r.acts.filter(a => a.late).forEach(a => late.push({ what: _dkClip(a.name, 70), who: _dkClip(a.owner || 'Unassigned', 40), when: 'Was due ' + _dkDay(a.due), tone: 'warn' })); });
   if (late.length) _dkSlideBase(spec, { type: 'decisions', title: 'Overdue, and what is needed to unblock it', lead: _dkN(late.length, 'item') + ' past ' + (late.length === 1 ? 'its' : 'their') + ' date.', items: late, more: 0, headWho: 'Owner / plan', headWhen: 'Date', callout: 'For each item: is it blocked, no longer needed, or just late? Re-date or close it before the call ends.',
@@ -701,6 +722,7 @@ function deckBuild_summary(systems, scopeTitle) {
   _dkSlideBase(spec, { type: 'scorecard', title: 'Where we stand', verdict: m.verdict, verdictTone: m.tone, domains: m.domains.map(d => ({ name: d.name, tone: d.tone, status: d.status, line: _dkClip(d.line, 84) })),
     notes: 'One page for the whole account. Green is in good order, amber needs watching, red needs action this month. Each area is detailed in the team reviews.' });
   _dkChangesSlide(spec, systems);
+  _dkTimeMachineSlide(spec, systems);
   if (m.attention.length) _dkSlideBase(spec, { type: 'decisions', title: 'What needs attention', lead: 'The issues that matter to the business, and what each puts at risk.', headWho: 'What it puts at risk', headWhen: 'Urgency',
     items: m.attention.map(a => ({ what: _dkClip(a.what, 100), who: a.risk, when: a.urgency, tone: a.urgency === 'Now' ? 'bad' : (a.urgency === 'Soon' ? 'warn' : undefined) })),
     notes: 'Start at the top. The team reviews carry the technical detail, the systems and the steps.' });

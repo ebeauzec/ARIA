@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.679";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.680";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.680",
+    date: "2026-11-20",
+    title: "Time Machine deck slide",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Time Machine slide in the Management Summary, Executive Review and Success Plan Progress decks: the measures that moved since 90 days ago, worst first, with the count of new and no longer reporting clusters",
+          "Time Machine ransomware-protection count compares only the clusters whose state is known on both days",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.679",
     date: "2026-11-20",
@@ -30587,6 +30603,20 @@ function compileTimeMachineMd(systems, scopeTitle) {
   secs.forEach((s, i) => { o += `## ${i + 1}. ${s[0]}\n\n${s[1]}`; });
   return o;
 }
+// The Time Machine comparison with 90 days ago for a set of systems, for the decks: requested once and kept, like the trend; a deck made before it arrives simply has no such slide.
+const _tmDeckCache = new Map(), _tmDeckInFlight = new Set();
+function _tmDeckData(serials, days) {
+  days = days || 90;
+  const s = (serials || []).slice().sort(), key = days + '|' + s.length + '|' + (s[0] || '') + '|' + (s[s.length - 1] || '');
+  if (_tmDeckCache.has(key)) return _tmDeckCache.get(key);
+  if (!_tmDeckInFlight.has(key) && s.length && /^https?:/.test(location.protocol)) {
+    _tmDeckInFlight.add(key);
+    fetch('/api/history/timemachine', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: new Date(Date.now() - days * 86400000).toISOString().slice(0, 10), serials: s }) })
+      .then(r => r.ok ? r.json() : null).then(j => { _tmDeckCache.set(key, j && j.ok && j.available ? j : null); })
+      .catch(() => { _tmDeckCache.set(key, null); }).finally(() => { _tmDeckInFlight.delete(key); });
+  }
+  return undefined;
+}
 // ── the Action Planner view ──
 let _tmDates = null;
 function _renderTimeMachineSection(host, scope) {
@@ -46159,7 +46189,7 @@ function generateActionPlan() {
   // history yet fetched" while this runs in the background; regenerating
   // the plan after it completes (cached, so near-instant) picks it up.
   prefetchSystemHistory(targetSystems);
-  try { const _sr = targetSystems.map(s => s.serialNumber).filter(Boolean); _dfTrendData(_dfTrendScope(targetSystems), 90); _chgData(30, _sr); _chgData(90, _sr); } catch (e) { /* the sections appear on the next generation */ }
+  try { const _sr = targetSystems.map(s => s.serialNumber).filter(Boolean); _dfTrendData(_dfTrendScope(targetSystems), 90); _tmDeckData(_sr, 90); _chgData(30, _sr); _chgData(90, _sr); } catch (e) { /* the sections appear on the next generation */ }
   annotateAdoptionScores(targetSystems);
 
   // 8. Compile Executable Deliverables (Draft Email, Upgrade Proposal, and Internal Dispatch Ticket)

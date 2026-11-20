@@ -2424,8 +2424,8 @@ def _time_machine(db, from_date, to_date=None, customer_name=None, serials=None)
         have = [c for _, _, c in u if c]
         o = {"critical": tot_risk(snaps, "critical"), "high": tot_risk(snaps, "high"), "medium": tot_risk(snaps, "medium"), "low": tot_risk(snaps, "low"),
              "cases": sum(int(snaps[k].get("openCriticalCases") or 0) for k in common), "clusters": len(u), "withCfg": len(have)}
-        o["arpOn"] = sum(1 for _, r, _c in u if r.get("isARPEnabled") is True)
-        o["arpKnown"] = sum(1 for _, r, _c in u if r.get("isARPEnabled") is not None)
+        o["arpOn"] = sum(1 for k2, r, _c in u if k2 in arp_both and r.get("isARPEnabled") is True)   # only clusters whose protection state is known on BOTH days
+        o["arpKnown"] = len(arp_both)
         o["lapsed"] = sum(1 for _, r, _c in u if r.get("contractActive") is False or (str(r.get("contractEndDate") or "")[:10] and str(r.get("contractEndDate"))[:10] < date))
         for key in ("usableTB", "rawTB", "usedTB", "logicalTB"):
             vals = [float(c[key]) for c in have if isinstance(c.get(key), (int, float))]
@@ -2447,6 +2447,7 @@ def _time_machine(db, from_date, to_date=None, customer_name=None, serials=None)
                 dist[v] = dist.get(v, 0) + 1
         o["osDist"] = dist
         return o
+    arp_both = {k2 for k2, r, _c in units(old) if r.get("isARPEnabled") is not None} & {k2 for k2, r, _c in units(new) if r.get("isARPEnabled") is not None}
     a, b = stats(old, base["fromDate"]), stats(new, base["toDate"])
     both_cfg = a["withCfg"] > 0 and b["withCfg"] > 0
     M = base["measures"]

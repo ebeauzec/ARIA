@@ -1,8 +1,8 @@
 {
-  "version": "5.6.679",
+  "version": "5.6.680",
   "major": 5,
   "minor": 6,
-  "patch": 679,
+  "patch": 680,
   "date": "2026-11-20",
-  "notes": "Full backup and restore"
+  "notes": "Time Machine slide in the decks"
 }

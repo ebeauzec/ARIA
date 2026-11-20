@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.680 (2026-11-20)
+
+### Added
+- Time Machine slide in the Management Summary, Executive Review and Success Plan Progress decks: the measures that moved since 90 days ago, worst first, with the count of new and no longer reporting clusters
+- Time Machine ransomware-protection count compares only the clusters whose state is known on both days
+
 ## 5.6.679 (2026-11-20)
 
 ### Added
