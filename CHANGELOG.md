@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.695 (2026-11-20)
+
+### Fixed
+- The full capture of published fields finds out how many aliases Active IQ accepts in one query and splits its requests to fit; a refused request counts as a failed sweep and is printed
+
 ## 5.6.694 (2026-11-20)
 
 ### Fixed

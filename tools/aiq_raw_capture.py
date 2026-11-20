@@ -190,20 +190,20 @@ def build_packs(schema):
     for tname in system_types(schema):
         scalars, objs = type_fields(schema, tname)
         if scalars:
-            packs.append({"type": tname, "fields": ["_scalars"], "names": [n for n, _ in scalars], "text": " ".join(t for _, t in scalars), "heavy": False})
+            packs.append({"type": tname, "fields": ["_scalars"], "names": [n for n, _ in scalars], "text": " ".join(t for _, t in scalars), "heavy": False, "items": list(scalars), "chunk": 0})
         cur, size = [], 0
         for name, txt in sorted(objs, key=lambda x: len(x[1])):
             heavy = len(txt) > 700 or "pageSize" in txt
             if heavy:
-                packs.append({"type": tname, "fields": [name], "names": [name], "text": txt, "heavy": True})
+                packs.append({"type": tname, "fields": [name], "names": [name], "text": txt, "heavy": True, "items": [(name, txt)], "chunk": 0})
                 continue
             if cur and (size + len(txt) > PACK_CHARS or len(cur) >= PACK_FIELDS):
-                packs.append({"type": tname, "fields": [n for n, _ in cur], "names": [n for n, _ in cur], "text": " ".join(t for _, t in cur), "heavy": False})
+                packs.append({"type": tname, "fields": [n for n, _ in cur], "names": [n for n, _ in cur], "text": " ".join(t for _, t in cur), "heavy": False, "items": list(cur), "chunk": 0})
                 cur, size = [], 0
             cur.append((name, txt))
             size += len(txt)
         if cur:
-            packs.append({"type": tname, "fields": [n for n, _ in cur], "names": [n for n, _ in cur], "text": " ".join(t for _, t in cur), "heavy": False})
+            packs.append({"type": tname, "fields": [n for n, _ in cur], "names": [n for n, _ in cur], "text": " ".join(t for _, t in cur), "heavy": False, "items": list(cur), "chunk": 0})
     return packs
 
 
@@ -212,9 +212,34 @@ def build_packs(schema):
 SWEEP_CHARS = 5500
 
 
-def sweeps(packs):
+def alias_count(text):
+    """Aliases in a piece of query text (the capture names every field Type__field)."""
+    return len(re.findall(r"\b\w+__\w+:", text))
+
+
+def split_pack(p, cap):
+    """A pack with more aliases than the service accepts in one query becomes several packs (scalars: chunks of the same _scalars set, stored as _scalars, _scalars.2 ...)."""
+    if not cap or alias_count(p["text"]) <= cap or len(p.get("items") or []) < 2:
+        return [p]
+    groups, cur, n = [], [], 0
+    for name, txt in p["items"]:
+        a = alias_count(txt)
+        if cur and n + a > cap:
+            groups.append(cur)
+            cur, n = [], 0
+        cur.append((name, txt))
+        n += a
+    if cur:
+        groups.append(cur)
+    scal = p["fields"] == ["_scalars"]
+    return [dict(p, items=c, names=[x for x, _ in c], fields=(["_scalars"] if scal else [x for x, _ in c]), text=" ".join(y for _, y in c), chunk=(i if scal else 0))
+            for i, c in enumerate(groups)]
+
+
+def sweeps(packs, alias_cap=None):
     """Query sweeps: one pass over the systems serves the packs of several system types. Packs are taken in turn per type (light first) and added to a sweep while it stays under
-    SWEEP_CHARS and holds no pack of the same type twice."""
+    SWEEP_CHARS (and alias_cap aliases, when the service has shown a limit) and holds no pack of the same type twice."""
+    packs = [q for p in packs for q in split_pack(p, alias_cap)]
     by_type = {}
     for p in packs:
         by_type.setdefault(p["type"], []).append(p)
@@ -223,14 +248,16 @@ def sweeps(packs):
     todo = [p for k in range(max((len(v) for v in by_type.values()), default=0)) for v in by_type.values() for p in v[k:k + 1]]
     out = []
     while todo:
-        cur, size, types, rest = [], 0, set(), []
+        cur, size, types, rest, al = [], 0, set(), [], 0
         for p in todo:
             n = len(p["text"]) + 40
-            if p["type"] in types or (cur and size + n > SWEEP_CHARS):
+            a = alias_count(p["text"])
+            if p["type"] in types or (cur and size + n > SWEEP_CHARS) or (alias_cap and cur and al + a > alias_cap):
                 rest.append(p)
                 continue
             cur.append(p)
             size += n
+            al += a
             types.add(p["type"])
         out.append(cur)
         todo = rest
@@ -387,8 +414,18 @@ class Store:
 
 def read_latest(db, serial, field=None):
     """The latest captured values for a system: {field: object}."""
-    q = "SELECT field, data_z FROM aiq_raw WHERE serial_number=? AND is_latest=1" + (" AND field=?" if field else "")
-    return {f: json.loads(zlib.decompress(z).decode("utf-8")) for f, z in db.execute(q, (serial, field) if field else (serial,))}
+    q = "SELECT field, data_z FROM aiq_raw WHERE serial_number=? AND is_latest=1" + (" AND (field=? OR field LIKE ?)" if field else "")
+    args = (serial, field, field + ".%") if field else (serial,)
+    out = {}
+    for f, z in db.execute(q, args):
+        v = json.loads(zlib.decompress(z).decode("utf-8"))
+        if f.startswith("_scalars."):          # one more chunk of the scalars (the service limits the aliases in a query)
+            out.setdefault("_scalars", {}).update(v)
+        elif f == "_scalars":
+            out["_scalars"] = dict(v, **out.get("_scalars", {}))
+        else:
+            out[f] = v
+    return out
 
 
 # ── the capture ─────────────────────────────────────────────────────────────────────────────
@@ -408,7 +445,7 @@ class Capture:
         self.wls = [w for w in (watchlists or []) if w] or [None]
         self.deadline = time.time() + budget_s
         self.log, self.sleep, self.last_call, self.blocks = log, sleep, 0.0, 0
-        self.ctx, self._seen, self.got, self.ptypes, self.rows_total = "", {}, 0, None, 0
+        self.ctx, self._seen, self.got, self.ptypes, self.rows_total, self.alias_cap = "", {}, 0, None, 0, None
         self.stats = {"calls": 0, "failedCalls": 0, "packsDone": 0, "packsFailed": [], "rootsDone": 0, "rootsFailed": [], "truncated": [], "stopped": ""}
         self.store = Store(db, account_id)
 
@@ -454,10 +491,32 @@ class Capture:
         msgs = [str(e.get("message", "")) for e in (resp or {}).get("errors") or [] if isinstance(e, dict)] if isinstance(resp, dict) else []
         return any(m.startswith("Non-JSON") or "timeout" in m.lower() for m in msgs)
 
+    @staticmethod
+    def _alias_error(resp):
+        return isinstance(resp, dict) and any("aliases limit" in str(e.get("message", "")).lower() for e in (resp.get("errors") or []) if isinstance(e, dict))
+
+    def learn_alias_cap(self, packs):
+        """The service refuses a query with too many aliases (HTTP 400 "Maximum aliases limit exceeded"). Find what it accepts: ask with the biggest sweep, halve until it answers."""
+        cap = None
+        for _ in range(9):
+            plan = sweeps(packs, cap)
+            big = max(plan, key=lambda s: sum(alias_count(p["text"]) for p in s))
+            n = sum(alias_count(p["text"]) for p in big)
+            self.ctx = "probe of the alias limit (%d aliases)" % n
+            st, resp = self._call(sweep_query(big, 1, None, self.wls[0], None))
+            if not self._alias_error(resp):
+                break
+            cap = max(1, n // 2)
+            self.log("Active IQ accepts fewer than %d aliases in one query; trying %d" % (n, cap))
+        self.alias_cap = cap
+        self.log("alias limit: " + ("at most %d aliases in a query" % cap if cap else "the largest sweep was accepted"))
+        return cap
+
     def run_sweeps(self, packs):
         pairs = 0
+        cap = self.learn_alias_cap(packs)
         for ptypes in (None, OTHER_PRODUCT_TYPES):          # the harvest's own two passes: the default product types, then the others
-            for k, sweep in enumerate(sweeps(packs)):
+            for k, sweep in enumerate(sweeps(packs, cap)):
                 if time.time() > self.deadline:
                     self.stats["stopped"] = "time budget reached before sweep %d" % (k + 1)
                     return
@@ -487,6 +546,12 @@ class Capture:
                 st, resp = self._call(sweep_query(sweep, page, cursor, wl, self.ptypes))
                 data = ((resp or {}).get("data") or {}).get("systems") if isinstance(resp, dict) else None
                 rows = (data or {}).get("systems") or []
+                if st >= 400 and st not in (429, 500, 502, 503, 504):        # the service understood and said no (the reason is printed): trying again cannot help
+                    self.stats["failedCalls"] += 1
+                    return False
+                if isinstance(resp, dict) and resp.get("errors") and not rows and data is None and not self._failed(st, resp, False):
+                    self.stats["failedCalls"] += 1
+                    return False
                 if not self._failed(st, resp, bool(rows)):
                     break
                 self.stats["failedCalls"] += 1
@@ -514,7 +579,7 @@ class Capture:
                 continue
             pre = tn + "__"
             if p["fields"] == ["_scalars"]:
-                self.store.put(sn, tn, "_scalars", {k: r.get(pre + k) for k in p["names"] if pre + k in r})
+                self.store.put(sn, tn, "_scalars" if not p.get("chunk") else "_scalars.%d" % (p["chunk"] + 1), {k: r.get(pre + k) for k in p["names"] if pre + k in r})
             else:
                 for f in p["fields"]:
                     if pre + f in r:

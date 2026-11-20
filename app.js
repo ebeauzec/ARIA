@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.694";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.695";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.695",
+    date: "2026-11-20",
+    title: "Capture alias limit",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The full capture of published fields finds out how many aliases Active IQ accepts in one query and splits its requests to fit; a refused request counts as a failed sweep and is printed",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.694",
     date: "2026-11-20",

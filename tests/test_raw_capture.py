@@ -98,6 +98,7 @@ class RawCaptureTests(unittest.TestCase):
                 return 504, {"errors": [{"message": "Non-JSON response (HTTP 504): timeout"}]}
             return 200, {"data": {"systems": {"totalCount": 0, "cursor": None, "systems": []}}}
         c = R.Capture(db, "a", gql, self.schema, None, [], sleep=lambda s: None)
+        c.learn_alias_cap = lambda packs: None
         c.run_sweeps(R.build_packs(self.schema)[:1])
         self.assertTrue(any(n <= 30 for n in seen) and seen[0] > 30)
 
@@ -145,6 +146,39 @@ class RawCaptureTests(unittest.TestCase):
         self.assertEqual(status, "error")
         self.assertLessEqual(st["calls"], 12)
         self.assertTrue(any("without returning one system" in l for l in lines), lines)
+
+    def test_the_alias_limit_is_learned_and_the_scalars_are_kept_whole(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        lines = []
+        limit = 3
+
+        def gql(text):
+            if R.alias_count(text) > limit:
+                return 400, {"errors": [{"message": "Maximum aliases limit exceeded in this operation"}]}
+            row = {"serialNumber": "S1", "systemId": "id1", "__typename": "ONTAPSystem"}
+            for k in ("osVersion", "ageInYears", "licenses"):
+                if "ONTAPSystem__%s:" % k in text:
+                    row["ONTAPSystem__" + k] = {"osVersion": "9.14", "ageInYears": 3, "licenses": ["a"]}[k]
+            return 200, {"data": {"systems": {"totalCount": 1, "cursor": None, "systems": [row]}}}
+        c = R.Capture(db, "a", gql, self.schema, None, ["W"], sleep=lambda s: None, log=lines.append)
+        status, st = c.run()
+        self.assertIsNotNone(c.alias_cap)
+        self.assertLessEqual(c.alias_cap, limit)
+        got = R.read_latest(db, "S1")
+        self.assertEqual(got["_scalars"]["osVersion"], "9.14")           # chunks of the scalars come back as one set
+        self.assertEqual(got["_scalars"]["ageInYears"], 3)
+        self.assertTrue(any("alias limit" in l for l in lines), lines)
+
+    def test_a_refused_sweep_is_a_failed_sweep_and_is_printed(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        lines = []
+        c = R.Capture(db, "a", lambda text: (400, {"errors": [{"message": "Syntax Error: nope"}]}), self.schema, None, ["W"], sleep=lambda s: None, log=lines.append)
+        c.learn_alias_cap = lambda packs: None
+        c.run_sweeps(R.build_packs(self.schema))
+        self.assertTrue(any("SWEEP FAILED" in l for l in lines), lines)
+        self.assertTrue(any("Syntax Error: nope" in l for l in lines), lines)
 
 
 if __name__ == "__main__":

@@ -12277,12 +12277,14 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     needle = (q.get('q') or '').strip().lower()
                     rows = db.execute("SELECT serial_number, MAX(typename), COUNT(*), MAX(last_seen), SUM(LENGTH(data_z)) FROM aiq_raw WHERE is_latest=1 GROUP BY serial_number ORDER BY serial_number").fetchall()
                     names = {}
-                    for sn, z in db.execute("SELECT serial_number, data_z FROM aiq_raw WHERE is_latest=1 AND field='_scalars'"):
+                    for sn, z in db.execute("SELECT serial_number, data_z FROM aiq_raw WHERE is_latest=1 AND (field='_scalars' OR field LIKE '_scalars.%')"):
                         try:
                             d = unz(z)
                         except Exception:
                             continue
-                        names[sn] = (str(d.get('hostName') or d.get('gridName') or d.get('name') or d.get('systemName') or ''), '')
+                        _nm = str(d.get('hostName') or d.get('gridName') or d.get('name') or d.get('systemName') or '')
+                        if _nm or sn not in names:
+                            names[sn] = (_nm, '')
                     found = set()
                     if needle:      # any stored value: scan the latest values (a few seconds on a large capture)
                         nb = needle.encode('utf-8')

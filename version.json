@@ -1,8 +1,8 @@
 {
-  "version": "5.6.694",
+  "version": "5.6.695",
   "major": 5,
   "minor": 6,
-  "patch": 694,
+  "patch": 695,
   "date": "2026-11-20",
-  "notes": "Capture requests aligned with the harvest"
+  "notes": "Capture requests split to the accepted size"
 }
