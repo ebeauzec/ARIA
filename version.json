@@ -1,8 +1,8 @@
 {
-  "version": "5.6.687",
+  "version": "5.6.688",
   "major": 5,
   "minor": 6,
-  "patch": 687,
+  "patch": 688,
   "date": "2026-11-20",
-  "notes": "Settings page to browse the raw capture"
+  "notes": "Weekly published-schema scan"
 }

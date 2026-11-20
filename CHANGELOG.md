@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.688 (2026-11-20)
+
+### Added
+- Weekly scan of the published Active IQ schema: what changed, what the harvest does not read yet, and which gaps in the reports and deliverables the unread fields could fill; shown in Settings > Raw Capture and at the start of each development session
+
 ## 5.6.687 (2026-11-20)
 
 ### Added

@@ -92,6 +92,17 @@ def portal_check(root=ROOT, force=False, verify=None, now=None):
     return f"{len(dropped)} address(es) no longer published" + (' (' + ', '.join(dropped[:3]) + '; still used in: ' + (', '.join(used) or 'nowhere') + ')' if dropped else '')
 
 
+def schema_scan(root=ROOT, force=False):
+    """Once a week: scan the public Active IQ GraphQL schema (tools/aiq_schema_watch.py): what changed, what AutoTAM does not read yet, which gaps the new fields could fill. Returns a sentence."""
+    import aiq_schema_watch as w
+    r = w.scan(root, force=force)
+    if r.get('skipped'):
+        return 'skipped: ' + r['skipped']
+    if r.get('error') and not r.get('at'):
+        return 'failed: ' + r['error']
+    return ('changed' if r.get('changed') else 'no change') + f", {sum(1 for o in r.get('opportunities', []) if o['status'] == 'open')} opportunities open"
+
+
 def start_background(root=ROOT):
     """Start the sweep detached. Returns a sentence saying what happened."""
     p = _paths(root)
@@ -191,6 +202,7 @@ def background(root=ROOT):
     step('procedure coverage record (headless)', record)
     step('upgrade plan check on the whole fleet (after the reference data is refreshed)', plan_check)
     step('verified links still published by NetApp (weekly)', lambda: portal_check(root))
+    step('published Active IQ GraphQL schema scan (weekly)', lambda: schema_scan(root))
     st['finishedAt'] = datetime.now(timezone.utc).isoformat()
     save()
     try:
@@ -258,6 +270,15 @@ def report(root=ROOT, started_note=None):
                    + ('FAILED ' if plan.get('failed') else 'clean ') + f"({sm.get('withPlan')} plans, {sm.get('bad')} short of a fix, {sm.get('oldLinePlan')} old line planned on itself, {sm.get('cvoOldLine')} Cloud Volumes ONTAP on an old line, {sm.get('headMismatch')} heading mismatches).")
         for x in (plan.get('samples') or [])[:4]:
             out.append('  ' + ' | '.join(x))
+    try:
+        import aiq_schema_watch as _w
+        _sr = _jload(os.path.join(p['data'], 'aiq_schema_report.json'))
+        out.extend(_w.summary(_sr))
+        _schema_work = _w.needs_attention(_sr)
+        if _schema_work:
+            out.append("  -> Tell the owner in your first reply what changed in the published Active IQ schema and which opportunities it opens (python tools/aiq_schema_watch.py --report), then mark it seen: python tools/aiq_schema_watch.py --ack")
+    except Exception:
+        _schema_work = False
     pc = _jload(p['portal'])
     if pc.get('removed'):
         out.append('VERIFIED LINKS NetApp no longer publishes (removed from tools/public_portal_links.json): ' + ', '.join(pc['removed'][:4])
@@ -276,7 +297,7 @@ def report(root=ROOT, started_note=None):
             out.append(f'Library entries not yet absorbed: {n} (python tools/library_manager.py --unharvested).')
     except Exception:
         pass
-    work = bool(by) or bool(plan.get('failed')) or bool((cur or {}).get('remaining')) or bool(any('release needed' in x for x in (cur or {}).get('fixed') or [])) or (not gaps.get('pct') is None and bool(gaps.get('gaps'))) or bool(pc.get('removed'))
+    work = bool(by) or bool(plan.get('failed')) or bool((cur or {}).get('remaining')) or bool(any('release needed' in x for x in (cur or {}).get('fixed') or [])) or (not gaps.get('pct') is None and bool(gaps.get('gaps'))) or bool(pc.get('removed')) or _schema_work
     out.append('')
     if work:
         out.append("INSTRUCTION (the handoff notes, 'Session start'): before other work, unless the user's first message is urgent, work this queue: (1) library items and new releases/advisories: "

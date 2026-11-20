@@ -12236,7 +12236,13 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             import aiq_raw_capture as rc
             db = _init_db()
             try:
-                self._json_response(200, {"ok": True, "enabled": rc.enabled(), **rc.status(db)})
+                try:
+                    import aiq_schema_watch as _sw
+                    _rep = json.loads((DATA_ROOT / "aiq_schema_report.json").read_text(encoding="utf-8")) if (DATA_ROOT / "aiq_schema_report.json").exists() else {}
+                    _schema = {"lines": _sw.summary(_rep), "opportunities": [{"title": o["title"], "improves": o["improves"], "status": o["status"], "open": o["open"]} for o in _rep.get("opportunities", [])]} if _rep else None
+                except Exception:
+                    _schema = None
+                self._json_response(200, {"ok": True, "enabled": rc.enabled(), "schema": _schema, **rc.status(db)})
             finally:
                 db.close()
         except Exception as e:

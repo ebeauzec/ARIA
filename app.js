@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.687";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.688";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.688",
+    date: "2026-11-20",
+    title: "Active IQ schema scan",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Weekly scan of the published Active IQ schema: what changed, what the harvest does not read yet, and which gaps in the reports and deliverables the unread fields could fill; shown in Settings > Raw Capture and at the start of each development session",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.687",
     date: "2026-11-20",
@@ -59685,6 +59700,8 @@ async function rawLoad() {
     const r = (j.runs || [])[0], sm = r ? r.summary || {} : {};
     st.innerHTML = `${j.enabled ? '' : '<strong style="color:var(--accent-amber);">Capture is switched off (ARIA_RAW_CAPTURE=0).</strong> '}${j.rows.toLocaleString('en-US')} stored values for ${j.systems.toLocaleString('en-US')} systems, ${_bkSize(j.bytes)} compressed` + (j.first ? `, first captured ${_esc(j.first)}, last seen ${_esc(j.last)}` : '') + '.'
       + (r ? ` Last run: ${_esc(r.status)} (${_esc(String(r.startedAt || '').replace('T', ' ').slice(0, 16))} UTC), ${sm.calls || 0} calls, ${sm.new || 0} new, ${sm.changed || 0} changed values` + ((sm.packsFailed || []).length || (sm.rootsFailed || []).length ? `; <span style="color:var(--accent-amber);">${(sm.packsFailed || []).length} system query groups and ${(sm.rootsFailed || []).length} account queries failed (${_esc([...(sm.packsFailed || []), ...(sm.rootsFailed || [])].slice(0, 6).join(', '))})</span>` : '') + (sm.stopped ? `; stopped: ${_esc(sm.stopped)}` : '') + '.' : ' No capture has run yet: it runs after the next harvest.');
+    const sc = document.getElementById('rawSchema');
+    if (sc) sc.innerHTML = j.schema ? `<div style="font-weight:600;margin-bottom:4px;">Published schema scan (weekly)</div>${j.schema.lines.map(l => `<div>${_esc(l)}</div>`).join('')}<details style="margin-top:6px;"><summary style="cursor:pointer;">Opportunities: what the unread fields could improve</summary>${j.schema.opportunities.map(o => `<div style="margin:6px 0;"><strong>${_esc(o.title)}</strong> <span style="color:${o.status === 'open' ? 'var(--accent-amber)' : 'var(--accent-green)'};">${_esc(o.status)}</span><br>${_esc(o.improves)}<br><span style="color:var(--text-muted);">${_esc(o.open.join(', '))}</span></div>`).join('')}</details>` : '';
     if (j.rows) rawLoadSystems();
   } catch (e) { st.textContent = 'The raw capture could not be read.'; }
 }
