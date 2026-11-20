@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.681 (2026-11-20)
+
+### Fixed
+- Time Machine: measure tables share fixed column widths, show the worst changes first and can be limited to what changed; every table sorts by clicking a column heading (severity, name, date, numbers)
+- Time Machine: the quick choices (30, 60, 90 days, 6 months, a year) set the start date and the headings follow it; a day with no snapshot says which earlier day is used
+- Time Machine report download works from the Action Planner
+
 ## 5.6.680 (2026-11-20)
 
 ### Added

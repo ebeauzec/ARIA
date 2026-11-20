@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.680";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.681";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.681",
+    date: "2026-11-20",
+    title: "Time Machine tables",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Time Machine: measure tables share fixed column widths, show the worst changes first and can be limited to what changed; every table sorts by clicking a column heading (severity, name, date, numbers)",
+          "Time Machine: the quick choices (30, 60, 90 days, 6 months, a year) set the start date and the headings follow it; a day with no snapshot says which earlier day is used",
+          "Time Machine report download works from the Action Planner",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.680",
     date: "2026-11-20",
@@ -30641,7 +30658,7 @@ function _renderTimeMachineSection(host, scope) {
   }).catch(() => {});
   if (window.__tmLast && window.__tmLast.res && window.__tmLast.res.available) { _tmShow(window.__tmLast.res); }
 }
-function _tmQuick(n) { const d = new Date(Date.now() - n * 86400000).toISOString().slice(0, 10), inp = document.getElementById('tmDate'); if (inp) inp.value = d; _tmRun(); }
+function _tmQuick(n) { const d = new Date(Date.now() - n * 86400000).toISOString().slice(0, 10), inp = document.getElementById('tmDate'); if (inp) inp.value = d; window.__tmAsked = { date: d, days: n }; _tmRun(); }
 async function _tmRun() {
   const inp = document.getElementById('tmDate'), out = document.getElementById('tmOut'); if (!inp || !out) return;
   if (!inp.value) { out.innerHTML = '<p style="font-size:0.85rem;color:var(--accent-amber);">Choose a date first.</p>'; return; }
@@ -30654,25 +30671,50 @@ async function _tmRun() {
     const j = await r.json();
     if (!j || !j.ok) { out.innerHTML = `<p style="font-size:0.85rem;color:var(--accent-red);">${_esc((j && j.error) || 'The comparison failed.')}</p>`; return; }
     if (!j.available) { out.innerHTML = `<p style="font-size:0.85rem;color:var(--text-muted);">${_esc(j.reason || 'There is not enough history to compare.')}</p>`; return; }
-    window.__tmLast = { res: j }; _tmShow(j);
+    window.__tmLast = { res: j, asked: (window.__tmAsked && window.__tmAsked.date === inp.value) ? window.__tmAsked : { date: inp.value } }; window.__tmAsked = null; _tmShow(j);
   } catch (e) { out.innerHTML = '<p style="font-size:0.85rem;color:var(--accent-red);">The comparison could not be run (' + _esc(String(e && e.message || e)) + '). If the server was started before this version was installed, restart it and reload the page.</p>'; }
+}
+// Click a column heading to sort the table by it (numbers as numbers, text as text); a second click reverses.
+function _tmSort(th) {
+  const table = th.closest('table'), idx = [...th.parentNode.children].indexOf(th), tb = table.tBodies[0], dir = th.dataset.dir === 'asc' ? 'desc' : 'asc';
+  const val = tr => { const t = (tr.children[idx] ? tr.children[idx].textContent : '').trim(), n = parseFloat(t.replace(/,/g, '').replace(/^\+/, '')); const sv = { critical: 0, high: 1, medium: 2, low: 3, worse: 0, better: 1 }[t.toLowerCase()]; return { t, n: sv != null ? sv : (/^[-+]?[\d,.]+(\s|$)/.test(t) ? n : NaN) }; };
+  const rows = [...tb.rows].map((r, i) => ({ r, i, v: val(r) }));
+  rows.sort((p, q) => { let c = (!isNaN(p.v.n) && !isNaN(q.v.n)) ? p.v.n - q.v.n : p.v.t.localeCompare(q.v.t, undefined, { numeric: true }); return (dir === 'asc' ? c : -c) || p.i - q.i; });
+  rows.forEach(x => tb.appendChild(x.r));
+  [...th.parentNode.children].forEach(h => { delete h.dataset.dir; h.textContent = h.textContent.replace(/ [▲▼]$/, ''); });
+  th.dataset.dir = dir; th.textContent += dir === 'asc' ? ' ▲' : ' ▼';
 }
 function _tmShow(res) {
   const out = document.getElementById('tmOut'); if (!out) return;
   const M = _tmModel(res), e = _esc, dl = document.getElementById('tmDl'); if (dl) dl.style.display = '';
-  const tbl = (head, rows) => rows.length ? `<table class="data-table" style="width:100%;font-size:0.8rem;margin-bottom:16px;"><thead><tr>${head.map(h => `<th style="text-align:left;">${e(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
+  const plain = c => String(c).replace(/<[^>]*>/g, '').trim();
+  const tbl = (head, rows, widths) => {
+    if (!rows.length) return '';
+    const num = head.map((_, i) => rows.every(r => /^[-+]?[\d,.]+(\s+of\s+[\d,.]+)?$|^-$/.test(plain(r[i] == null ? '' : r[i]))));
+    const w = widths || head.map((_, i) => i === 0 ? 30 : Math.floor(70 / (head.length - 1)));
+    return `<table class="data-table" style="width:100%;table-layout:fixed;font-size:0.8rem;margin-bottom:18px;"><colgroup>${w.map(x => `<col style="width:${x}%">`).join('')}</colgroup><thead><tr>${head.map((h, i) => `<th style="text-align:${num[i] ? 'right' : 'left'};cursor:pointer;white-space:nowrap;" title="Click to sort" onclick="_tmSort(this)">${e(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td style="text-align:${num[i] ? 'right' : 'left'};vertical-align:top;word-break:break-word;">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  };
   const h3 = t => `<h3 style="font-size:0.95rem;margin:18px 0 8px;color:var(--accent-cyan);">${e(t)}</h3>`;
   const chip = v => { const col = v === 'Better' ? 'var(--accent-green)' : v === 'Worse' ? 'var(--accent-red)' : 'var(--text-muted)'; return `<span style="color:${col};font-weight:600;">${e(v)}</span>`; };
   const card = (n, l, col) => `<div style="flex:1;min-width:120px;background:var(--wa-10);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:10px 14px;"><div style="font-size:1.4rem;font-weight:700;color:${col};">${n}</div><div style="font-size:0.75rem;color:var(--text-muted);">${e(l)}</div></div>`;
-  let h = `<p style="font-size:0.9rem;margin-bottom:12px;">${e(_tmHeadline(M))}</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px;">${card(M.tally.Better, 'better', 'var(--accent-green)')}${card(M.tally.Worse, 'worse', 'var(--accent-red)')}${card(M.tally.Unchanged, 'unchanged', 'var(--text-secondary)')}${card(res.systemsCompared, 'systems compared', 'var(--text-primary)')}${card(M.newSystems.length, 'new clusters', 'var(--accent-green)')}${card(M.goneSystems.length, 'gone clusters', M.goneSystems.length ? 'var(--accent-amber)' : 'var(--text-primary)')}</div>`;
+  const asked = (window.__tmLast && window.__tmLast.asked) || {}, inpD = document.getElementById('tmDate'); if (inpD && res.fromDate) inpD.value = res.fromDate;
+  const askNote = asked.date && asked.date !== res.fromDate ? `<p style="font-size:0.78rem;color:var(--accent-amber);margin-bottom:8px;">You asked for ${e(asked.date)}${asked.days ? ' (' + asked.days + ' days ago)' : ''}; AutoTAM has no snapshot of that day, so the nearest earlier one, ${e(res.fromDate)}, is used.</p>` : '';
+  let h = askNote + `<p style="font-size:0.9rem;margin-bottom:12px;">${e(_tmHeadline(M))}</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px;">${card(M.tally.Better, 'better', 'var(--accent-green)')}${card(M.tally.Worse, 'worse', 'var(--accent-red)')}${card(M.tally.Unchanged, 'unchanged', 'var(--text-secondary)')}${card(res.systemsCompared, 'systems compared', 'var(--text-primary)')}${card(M.newSystems.length, 'new clusters', 'var(--accent-green)')}${card(M.goneSystems.length, 'gone clusters', M.goneSystems.length ? 'var(--accent-amber)' : 'var(--text-primary)')}</div>`;
   const groups = [...new Set(M.measures.map(m => m.group))];
-  if (M.measures.length) { h += h3('Measures'); groups.forEach(gr => { h += tbl([gr, res.fromDate, res.toDate, 'Change', 'Result'], M.measures.filter(m => m.group === gr).map(m => [e(m.label), e(_tmNum(m.then, m.dec) + (m.ofThen != null ? ' of ' + m.ofThen : '')), e(_tmNum(m.now, m.dec) + (m.ofNow != null ? ' of ' + m.ofNow : '')), e((m.delta > 0 ? '+' : '') + _tmNum(m.delta, m.dec)), chip(m.verdict)])); }); }
-  if (M.capacity.length) h += h3('Capacity by cluster') + tbl(['Cluster', 'Customer', 'Used then (TB)', 'Used now (TB)', 'Change (TB)', 'Usable then (TB)', 'Usable now (TB)'], M.capacity.map(x => [e(x.name), e(x.customer), x.usedTB ? _tmNum(x.usedTB.from, 1) : '-', x.usedTB ? _tmNum(x.usedTB.to, 1) : '-', x.usedTB ? e((x.dUsed > 0 ? '+' : '') + _tmNum(x.dUsed, 1)) : '-', x.usableTB ? _tmNum(x.usableTB.from, 1) : '-', x.usableTB ? _tmNum(x.usableTB.to, 1) : '-']));
-  if (M.spread.length) h += h3('Software releases in use') + tbl(['Release', 'Clusters then', 'Clusters now', 'Change'], M.spread.map(s => [e(s.release), s.then, s.now, e((s.now - s.then > 0 ? '+' : '') + (s.now - s.then))]));
-  if (M.clusters.length) h += h3('What changed by cluster') + tbl(['Cluster', 'Customer', 'Change'], M.clusters.map(g => [e(g.name), e(g.customer), [...g.lines.entries()].map(([k, v]) => `${e(k)}: ${e(_tmVal(v.from))} &rarr; ${e(_tmVal(v.to))}`).join('<br>')]));
-  if (M.newRisks.length) h += h3('Risks raised since ' + res.fromDate) + tbl(['Severity', 'Risk', 'Clusters'], M.newRisks.map(x => [e(String(x.sev).toLowerCase()), e(x.title), x.clusters]));
-  if (M.resolvedRisks.length) h += h3('Risks resolved since ' + res.fromDate) + tbl(['Severity', 'Risk', 'Clusters'], M.resolvedRisks.map(x => [e(String(x.sev).toLowerCase() || '-'), e(x.title), x.clusters]));
-  if (M.licAdded.length || M.licRemoved.length) h += h3('Licenses') + tbl(['Change', 'License', 'Clusters'], [...M.licAdded.map(([k, n]) => ['Gained', e(k), n]), ...M.licRemoved.map(([k, n]) => ['Lost', e(k), n])]);
+  if (M.measures.length) {
+    const hide = window.__tmHideSame === true, rk = m => ({ Worse: 0, Better: 1, Up: 2, Down: 2 }[m.verdict] ?? 3);
+    h += h3('Measures') + `<label style="font-size:0.78rem;color:var(--text-secondary);display:inline-block;margin-bottom:8px;"><input type="checkbox" ${hide ? 'checked' : ''} onchange="window.__tmHideSame=this.checked; _tmShow(window.__tmLast.res)"> Show only the measures that changed</label>`;
+    groups.forEach(gr => {
+      const list = M.measures.filter(m => m.group === gr && (!hide || m.verdict !== 'Unchanged')).sort((p, q) => rk(p) - rk(q));
+      h += tbl([gr, res.fromDate, res.toDate, 'Change', 'Result'], list.map(m => [e(m.label), e(_tmNum(m.then, m.dec) + (m.ofThen != null ? ' of ' + m.ofThen : '')), e(_tmNum(m.now, m.dec) + (m.ofNow != null ? ' of ' + m.ofNow : '')), e((m.delta > 0 ? '+' : '') + _tmNum(m.delta, m.dec)), chip(m.verdict)]), [40, 17, 17, 13, 13]);
+    });
+  }
+  if (M.capacity.length) h += h3('Capacity by cluster') + tbl(['Cluster', 'Customer', 'Used then (TB)', 'Used now (TB)', 'Change (TB)', 'Usable then (TB)', 'Usable now (TB)'], M.capacity.map(x => [e(x.name), e(x.customer), x.usedTB ? _tmNum(x.usedTB.from, 1) : '-', x.usedTB ? _tmNum(x.usedTB.to, 1) : '-', x.usedTB ? e((x.dUsed > 0 ? '+' : '') + _tmNum(x.dUsed, 1)) : '-', x.usableTB ? _tmNum(x.usableTB.from, 1) : '-', x.usableTB ? _tmNum(x.usableTB.to, 1) : '-']), [20, 20, 12, 12, 12, 12, 12]);
+  if (M.spread.length) h += h3('Software releases in use') + tbl(['Release', 'Clusters then', 'Clusters now', 'Change'], M.spread.map(s => [e(s.release), s.then, s.now, e((s.now - s.then > 0 ? '+' : '') + (s.now - s.then))]), [40, 20, 20, 20]);
+  if (M.clusters.length) h += h3('What changed by cluster') + tbl(['Cluster', 'Customer', 'Change'], M.clusters.map(g => [e(g.name), e(g.customer), [...g.lines.entries()].map(([k, v]) => `${e(k)}: ${e(_tmVal(v.from))} &rarr; ${e(_tmVal(v.to))}`).join('<br>')]), [20, 20, 60]);
+  if (M.newRisks.length) h += h3('Risks raised since ' + res.fromDate) + tbl(['Severity', 'Risk', 'Clusters'], M.newRisks.map(x => [e(String(x.sev).toLowerCase()), e(x.title), x.clusters]), [12, 76, 12]);
+  if (M.resolvedRisks.length) h += h3('Risks resolved since ' + res.fromDate) + tbl(['Severity', 'Risk', 'Clusters'], M.resolvedRisks.map(x => [e(String(x.sev).toLowerCase() || '-'), e(x.title), x.clusters]), [12, 76, 12]);
+  if (M.licAdded.length || M.licRemoved.length) h += h3('Licenses') + tbl(['Change', 'License', 'Clusters'], [...M.licAdded.map(([k, n]) => ['Gained', e(k), n]), ...M.licRemoved.map(([k, n]) => ['Lost', e(k), n])], [14, 70, 16]);
   if (M.newSystems.length) h += h3(`New systems since ${res.fromDate} (${M.newSystems.length})`) + tbl(['Cluster', 'Customer', 'Model', 'Nodes', 'First seen', 'Release', 'Usable (TB)', 'Critical / high risks'], M.newSystems.map(x => [e(x.cluster), e(x.customer), e(x.model || '-'), x.nodes, e(x.firstSeen || '-'), e(x.osVersion || '-'), x._cap ? _tmNum(x.usableTB, 1) : '-', x.critical + ' / ' + x.high]));
   if (M.goneSystems.length) h += h3(`Decommissioned or no longer reporting (${M.goneSystems.length})`) + `<p style="font-size:0.78rem;color:var(--text-muted);">On ${e(res.fromDate)} and not in the latest snapshot, while the customer still reports other systems. AutoTAM cannot tell a decommissioned system from one that stopped reporting, so the date it was last seen is shown.</p>` + tbl(['Cluster', 'Customer', 'Model', 'Nodes', 'Last seen', 'Last release', 'Usable (TB)'], M.goneSystems.map(x => [e(x.cluster), e(x.customer), e(x.model || '-'), x.nodes, e(x.lastSeen || '-'), e(x.osVersion || '-'), x._cap ? _tmNum(x.usableTB, 1) : '-']));
   if (M.customersAdded.length || M.customersRemoved.length) h += h3('Customers that came into or left the data') + `<p style="font-size:0.8rem;line-height:1.6;color:var(--text-muted);">${M.customersAdded.length ? 'Now in the data, not on ' + e(res.fromDate) + ': ' + e(M.customersAdded.join(', ')) + '. ' : ''}${M.customersRemoved.length ? 'On ' + e(res.fromDate) + ', not in the data now: ' + e(M.customersRemoved.join(', ')) + '.' : ''} This is a change in which accounts and watchlists are harvested; their systems are not counted as new or gone.</p>`;
@@ -48299,6 +48341,7 @@ function downloadPlanSection(index) {
   if (String(index) === '31') return;   // the Support Case Pack is a one-system tool with its own buttons: never part of a section loop or Download All
   if (!window.__dlFmtOverride) return _askFormat(() => downloadPlanSection(index));
   if (String(index) === '30' && window.__dlFmtOverride !== 'docx') { const _sc = _planScopeSystems(); triggerFileDownload(_dlFilename('Success Plan Progress Report', _sc.title.replace(/_/g, ' '), 'txt'), compileSuccessPlanProgressReport(_sc.systems, _sc.title)); return; }
+  if (String(index) === '33') { const _sc = _planScopeSystems(); if (window.__dlFmtOverride === 'docx') return downloadPlanSectionWord(index); triggerFileDownload(_dlFilename('Time Machine Report', _sc.title.replace(/_/g, ' '), 'md'), compileTimeMachineMd(_sc.systems, _sc.title)); return; }
   if (window.__dlFmtOverride === 'docx' && ['1', '2', '3', '4', '5', '6', '7', '8', '12', '29', '30', '32'].includes(String(index)) && document.querySelector(`#generatedPlanBody .plan-section[data-section-index="${index}"]`)) return downloadPlanSectionWord(index);
   const selectValue = document.getElementById("planTargetSelect").value;
   let targetSystems = [];
