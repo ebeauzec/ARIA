@@ -39,6 +39,19 @@ class TimeMachineTests(unittest.TestCase):
         self.assertEqual(r["versionSpread"]["now"], {"ONTAP|9.14.1": 3, "ONTAP|9.12.1": 3})
         self.assertTrue(any("cfg" in c and "usedTB" in c["cfg"] for c in r["changed"]))
 
+    def test_clusters_are_counted_alike_when_the_old_day_has_no_cluster_name(self):
+        db = self._db()
+        today, then = date.today(), date.today() - timedelta(days=60)
+        for k in range(6):   # six nodes of two clusters; the old day recorded no configuration block
+            old = {"systemName": f"n{k}", "customerName": "C", "osVersion": "9.12.1", "platform": "ONTAP", "riskCounts": {"critical": 0, "high": 0, "medium": 0, "low": 0}}
+            new = {**old, "osVersion": "9.14.1", "cfg": {"cluster": "cl" + str(k % 2)}}
+            db.execute("INSERT INTO system_snapshots VALUES (?,?,?,?,?,?)", (f"S{k}", then.isoformat(), 'C', f"n{k}", json.dumps(old), 'x'))
+            db.execute("INSERT INTO system_snapshots VALUES (?,?,?,?,?,?)", (f"S{k}", today.isoformat(), 'C', f"n{k}", json.dumps(new), 'x'))
+        db.commit()
+        r = server._time_machine(db, then.isoformat(), None, serials=[f"S{k}" for k in range(6)])
+        self.assertEqual(sum(r["versionSpread"]["then"].values()), 2)
+        self.assertEqual(sum(r["versionSpread"]["now"].values()), 2)
+
     def test_new_and_gone_systems(self):
         db = self._db()
         today, then = date.today(), date.today() - timedelta(days=60)

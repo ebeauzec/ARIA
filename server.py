@@ -2415,13 +2415,22 @@ def _time_machine(db, from_date, to_date=None, customer_name=None, serials=None)
     if not common:
         return base
 
+    def _unit_key(k):
+        # the same cluster identity on both days: snapshots from before the configuration block was recorded carry no cluster name, and would otherwise count every node as a cluster
+        for r in (new[k], old[k]):
+            cn = (r.get("cfg") or {}).get("cluster")
+            if cn:
+                return f"{new[k].get('customerName') or ''}|{cn}"
+        return f"{new[k].get('customerName') or ''}|{new[k].get('systemName') or k}"
+    ukeys = {k: _unit_key(k) for k in common}
+
     def units(snaps):
         """one record per cluster, grid or array (cluster-level fields repeat on every node)"""
         seen, out = set(), []
         for k in common:
             r = snaps[k]
             cfg = r.get("cfg") or {}
-            u = f"{r.get('customerName') or ''}|{cfg.get('cluster') or r.get('systemName') or k}"
+            u = ukeys[k]
             if u in seen:
                 continue
             seen.add(u)

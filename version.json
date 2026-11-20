@@ -1,8 +1,8 @@
 {
-  "version": "5.6.683",
+  "version": "5.6.684",
   "major": 5,
   "minor": 6,
-  "patch": 683,
+  "patch": 684,
   "date": "2026-11-20",
-  "notes": "Time Machine compares 30 days on opening"
+  "notes": "Cluster counts match on both days"
 }

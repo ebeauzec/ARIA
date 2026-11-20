@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.684 (2026-11-20)
+
+### Fixed
+- Time Machine: clusters are counted the same way on both days, so the release table and the cluster measures add up (older snapshots without a cluster name counted every node as a cluster)
+
 ## 5.6.683 (2026-11-20)
 
 ### Fixed
