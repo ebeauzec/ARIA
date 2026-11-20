@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.671 (2026-11-20)
+
+### Added
+- Reference review: one procedure amended and one new procedure added from public documentation.
+- Reference data pack rebuilt with this version.
+
 ## 5.6.670 (2026-11-20)
 
 ### Added

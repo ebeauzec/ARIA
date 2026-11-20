@@ -5015,10 +5015,11 @@
    "cause": "Cloud backup is not turned on for the system. The finding says: {detail}",
    "impact": "Backups stay on the same system or site, so a loss of the site loses the backups too, and keeping them locally uses more of the system's own capacity.",
    "steps": [
-    "1. Check the prerequisites on the ONTAP side: ONTAP 9.8 or later, and an intercluster LIF on every node that hosts the volumes with outbound HTTPS (port 443) to the object store: network interface show -service-policy default-intercluster",
-    "2. In the NetApp Console, enable NetApp Backup and Recovery for the system (the linked page), choose the volumes, define the backup strategy (local snapshots, replicated volumes, backup files) and activate it on the review page.",
-    "3. Pick the object store: AWS S3, Azure Blob, Google Cloud Storage, StorageGRID, ONTAP S3 or an S3-compatible store; the guides for each give the permissions and the network needs.",
-    "4. Confirm the first backup completes and the volumes show as protected."
+    "1. Check the prerequisites on the ONTAP side: ONTAP 9.8 or later, a SnapMirror licence (part of the Premium Bundle or Data Protection Bundle), and an intercluster LIF on every node that hosts the volumes, in the IPspace ONTAP should use to reach the object store, with outbound HTTPS (port 443) to the object store (name resolution over port 53 from the storage VM): network interface show -service-policy default-intercluster",
+    "2. Confirm the licence for NetApp Backup and Recovery (NetApp Console: Administration > Licenses > Add license). A backup licence is only needed for backups to object storage; local snapshots and replication to ONTAP secondary storage need none. Backups to StorageGRID need a BYOL licence (pay-as-you-go is not supported there); the service also offers a free trial.",
+    "3. In the NetApp Console, enable NetApp Backup and Recovery for the system (the linked page), choose the volumes, define the backup strategy (local snapshots, replicated volumes, backup files) and activate it on the review page.",
+    "4. Pick the object store: AWS S3, Azure Blob, Google Cloud Storage, StorageGRID (needs an S3 tenant account and its access keys), ONTAP S3 or an S3-compatible store; the guides for each give the permissions and the network needs.",
+    "5. Confirm the first backup completes and the volumes show as protected."
    ],
    "options": [
     "StorageGRID or ONTAP S3 keep the backups on premises."
@@ -5032,13 +5033,14 @@
     "https://docs.netapp.com/us-en/data-services-backup-recovery/br-start-enable.html",
     "https://docs.netapp.com/us-en/data-services-backup-recovery/concept-backup-to-cloud.html",
     "https://docs.netapp.com/us-en/data-services-backup-recovery/prev-ontap-backup-onprem-aws.html",
+    "https://docs.netapp.com/us-en/data-services-backup-recovery/prev-ontap-backup-onprem-storagegrid.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
    ],
    "status": "approved",
    "family": "ontap",
    "matchOn": "description",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
-   "approvedAt": "2026-10-18"
+   "approvedAt": "2026-11-20"
   },
   {
    "id": "ontap.cluster-ports-offline",
@@ -8258,6 +8260,39 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-14"
+  },
+  {
+   "id": "ontap.mixed-version-cluster",
+   "match": "not running the same version of Data ONTAP|nodes in this cluster are not running the same version",
+   "cause": "The nodes of the cluster run different major ONTAP releases (a mixed version cluster). The finding says: {detail}",
+   "impact": "Mixed version clusters are supported only for a limited time: 90 days when the lowest release is ONTAP 9.8 or later, 7 days for ONTAP 9.7 or earlier. Until all nodes run the same release the cluster cannot use the features of the higher release, a takeover between HA partners on different releases may not succeed, and configuration-changing commands should be avoided.",
+   "steps": [
+    "1. Confirm which nodes run which release (different patch levels of the same release, for example 9.9.1P1 and 9.9.1P5, are not a mixed version cluster): cluster image show",
+    "2. Decide whether the state is intended: an ONTAP upgrade of a large cluster in progress, or an upgrade done before adding new nodes. If an upgrade is under way, finish it on the remaining nodes (the upgrade pages linked below) and follow its progress: cluster image show-update-progress",
+    "3. If nothing is under way, find the nodes left on the older release and upgrade them to the release the rest of the cluster runs. A mixed version cluster can hold only two major releases, and both must be supported for a direct upgrade; when the target is not a direct upgrade from the lowest release, plan a multi-stage upgrade (see the supported upgrade paths page).",
+    "4. While the cluster is mixed, do not run commands that change its operation or configuration except those the upgrade or data migration needs (for example LIF migration, planned storage failover, large-scale object creation or deletion).",
+    "5. In a MetroCluster configuration, upgrade both clusters (all nodes) within the same upgrade window; a long mixed state is not supported there. Cloud Volumes ONTAP does not support mixed version clusters.",
+    "6. Confirm every node reports the same release and the cluster is healthy: cluster image show"
+   ],
+   "options": [
+    "If an upgrade is genuinely paused, record the start date and finish it within the 90-day limit (7 days on ONTAP 9.7 or earlier)."
+   ],
+   "ticket": {
+    "risk": "Medium",
+    "window": "Within the supported mixed-version period; node upgrades follow the ONTAP upgrade plan",
+    "rollback": "Follow the ONTAP revert documentation; a node upgrade can be reverted only on the paths it describes"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/upgrade/concept_mixed_version_requirements.html",
+    "https://kb.netapp.com/onprem/ontap/os/How_long_can_ONTAP_remain_in_a_mixed_version_state",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-show-update-progress.html"
+   ],
+   "status": "approved",
+   "family": "ontap",
+   "matchOn": "description",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-20"
   }
  ]
 }
