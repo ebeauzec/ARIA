@@ -4549,6 +4549,8 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     if _n_wl % 5 == 0 or _n_wl == len(_early_watchlists):
                         print(f"  [HARVEST] Risk instances: watchlist {_n_wl}/{len(_early_watchlists)} done ({len(all_risk_instances)} so far)", flush=True)
                 print(f"  [HARVEST] Risk instances via {len(_early_watchlists)} discovered watchlist(s): {len(all_risk_instances)}", flush=True)
+                if all_risk_instances:
+                    _risk_err.pop("unfiltered", None)      # the refusal of the unfiltered query is why the watchlists were used: it is not a failed query
         print(f"  [HARVEST] Total risk instances: {len(all_risk_instances)}", flush=True)
 
         # 7. Fetch all support cases — paginated + fallback without productTypes if the
@@ -4627,6 +4629,8 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                             _case_seen.add(_cid)
                             all_cases.append(_c)
                 print(f"  [HARVEST] Cases via {len(_early_watchlists)} discovered watchlist(s): {len(all_cases)}", flush=True)
+                if all_cases:
+                    _case_err.pop("unfiltered", None)      # same: the privilege refusal that led to the per-watchlist queries is not a failure
         print(f"  [HARVEST] Cases total: {len(all_cases)}", flush=True)
 
         # Accounts without `unfiltered_system_access` need a watchlistId on

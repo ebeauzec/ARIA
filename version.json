@@ -1,8 +1,8 @@
 {
-  "version": "5.6.700",
+  "version": "5.6.701",
   "major": 5,
   "minor": 6,
-  "patch": 700,
+  "patch": 701,
   "date": "2026-11-20",
-  "notes": "Content checks"
+  "notes": "Warning only for real failures"
 }

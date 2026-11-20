@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.701 (2026-11-20)
+
+### Fixed
+- The warning that a harvest is incomplete no longer fires for the refused unfiltered query of accounts that are read per watchlist; only real watchlist failures count
+
 ## 5.6.700 (2026-11-20)
 
 ### Fixed
