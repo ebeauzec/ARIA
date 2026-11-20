@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.697 (2026-11-20)
+
+### Fixed
+- Account-level queries of the full capture: a value outside the accepted range is corrected, an argument the service insists on is added and remembered, a refused query is no longer repeated for every watchlist, and paged queries start with smaller pages
+
 ## 5.6.696 (2026-11-20)
 
 ### Added

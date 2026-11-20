@@ -25,6 +25,8 @@ type Query {
   systems(pageSize: Int, after: String, watchlistId: String, productTypes: [ProductType!], includeStorageGridNodes: Boolean, includeAllStates: Boolean): Systems
   summary(mode: Mode!): Count
   users: [User]
+  caseSummary(maxDaysSinceCreated: Int, watchlistId: String): Count
+  forecast(watchlistId: String, months: [Int]): Count
   cases(pageSize: Int, after: String, includeAllStates: Boolean!): Count
 }
 type Mutation { doIt: Boolean }
@@ -144,7 +146,7 @@ class RawCaptureTests(unittest.TestCase):
         c = R.Capture(db, "a", empty, self.schema, None, ["W%d" % i for i in range(20)], sleep=lambda s: None, log=lines.append)
         status, st = c.run()
         self.assertEqual(status, "error")
-        self.assertLessEqual(st["calls"], 12)
+        self.assertLessEqual(st["calls"], 40)               # the account queries (run first) and the eight empty sweeps, not the whole plan
         self.assertTrue(any("without returning one system" in l for l in lines), lines)
 
     def test_the_alias_limit_is_learned_and_the_scalars_are_kept_whole(self):
@@ -245,6 +247,41 @@ class RawCaptureTests(unittest.TestCase):
         c2 = R.Capture(db, "a", gql, self.schema, "pub", ["W"], sleep=lambda s: None, log=lambda m: None)
         self.assertEqual(c2.learn_alias_cap(R.build_packs(self.schema)), cap)
         self.assertLessEqual(len(calls) - before, 2)                            # remembered: one call to confirm
+
+    def test_an_argument_the_service_calls_required_is_added_and_remembered(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        lines, seen = [], []
+
+        def gql(text):
+            seen.append(text)
+            if text.startswith("{ caseSummary") and "maxDaysSinceCreated" not in text:
+                return 200, {"errors": [{"message": "maxDaysSinceCreated is a required argument."}], "data": None}
+            if text.startswith("{ caseSummary"):
+                return 200, {"data": {"caseSummary": {"n": 7}}}
+            return 200, {"data": {}}
+        c = R.Capture(db, "a", gql, self.schema, None, ["W1", "W2", "W3"], sleep=lambda s: None, log=lines.append)
+        c.run_roots([g for g in R.root_groups(self.schema) if g["name"] == "caseSummary"])
+        self.assertTrue(any("needs the argument maxDaysSinceCreated" in l for l in lines), lines)
+        self.assertEqual(c.stats["rootsFailed"], [])
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM aiq_raw WHERE field LIKE 'root:caseSummary%'").fetchone()[0], 3)   # one answer per watchlist
+        c2 = R.Capture(db, "a", gql, self.schema, None, ["W1"], sleep=lambda s: None, log=lambda m: None)
+        before = len(seen)
+        c2.run_roots([g for g in R.root_groups(self.schema) if g["name"] == "caseSummary"])
+        self.assertEqual(len(seen) - before, 1)                                  # the learned argument is used from the first call
+
+    def test_a_refused_account_query_is_not_repeated_for_every_watchlist(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        calls, lines = [], []
+
+        def gql(text):
+            calls.append(text)
+            return 200, {"errors": [{"message": "interval should be in the range 0 to 6"}], "data": None}
+        c = R.Capture(db, "a", gql, self.schema, None, ["W%d" % i for i in range(30)], sleep=lambda s: None, log=lines.append)
+        c.run_roots([g for g in R.root_groups(self.schema) if g["name"] == "forecast"])
+        self.assertLessEqual(len(calls), 2)
+        self.assertEqual(c.stats["rootsFailed"], ["forecast"])
 
 
 if __name__ == "__main__":

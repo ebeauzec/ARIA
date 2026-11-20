@@ -281,8 +281,8 @@ def sweep_query(sweep, page_size, cursor=None, watchlist=None, product_types=Non
     return "{ systems(%s) { totalCount cursor systems { serialNumber systemId __typename %s } } }" % (args, frags)
 
 
-_INTS = {"limit": "100", "thresholdCapacityPercentage": "80"}
-_INT_LISTS = {"capacityForecastIntervalMonth": "[6, 12]"}
+_INTS = {"limit": "100", "thresholdCapacityPercentage": "80", "maxDaysSinceCreated": "365"}
+_INT_LISTS = {"capacityForecastIntervalMonth": "[3, 6]"}      # the service accepts 0 to 6
 _BOOLS = {"distinctMajorOSVersions": "false"}
 
 
@@ -333,10 +333,31 @@ def root_groups(schema):
         inner = selection(schema, nt, 1, ("Query",), ())
         if not inner:
             continue
+        argdefs = {}
+        for an, a in f.args.items():
+            an_t = _named(a.type)
+            argdefs[an] = (an_t.name, a.type.__class__.__name__ == "GraphQLList" or getattr(a.type, "of_type", None).__class__.__name__ == "GraphQLList",
+                           list(an_t.values) if hasattr(an_t, "values") and an_t.__class__.__name__ == "GraphQLEnumType" else [])
         for lab, fixed in variants:
             out.append({"name": name, "label": name + (":" + lab if lab else ""), "fixed": fixed, "paged": "after" in f.args and "pageSize" in f.args,
-                        "scoped": "watchlistId" in f.args, "text": inner})
+                        "scoped": "watchlistId" in f.args, "text": inner, "args": argdefs})
     return out
+
+
+def fill_argument(defn, name):
+    """'name: value' for an argument the service says is required although the schema does not (maxDaysSinceCreated), or None when no sensible value exists."""
+    tname, listy, enums = defn
+    if enums:
+        v = enums[0]
+    elif tname == "Boolean":
+        v = "true"
+    elif tname == "Int":
+        v = _INTS.get(name) or ("365" if "day" in name.lower() else "6" if "month" in name.lower() else "100")
+    elif tname == "Float":
+        v = "1"
+    else:
+        return None
+    return "%s: %s" % (name, "[%s]" % v if listy else v)
 
 
 def root_query(g, page_size=100, cursor=None, watchlist=None):
@@ -468,7 +489,7 @@ class Capture:
         self.wls = [w for w in (watchlists or []) if w] or [None]
         self.deadline = time.time() + budget_s
         self.log, self.sleep, self.last_call, self.blocks = log, sleep, 0.0, 0
-        self.ctx, self._seen, self.got, self.ptypes, self.rows_total, self.alias_cap, self.resumed, self.incomplete = "", {}, 0, None, 0, None, False, False
+        self.ctx, self._seen, self.got, self.ptypes, self.rows_total, self.alias_cap, self.resumed, self.incomplete, self.learned = "", {}, 0, None, 0, None, False, False, {}
         self.stats = {"calls": 0, "failedCalls": 0, "packsDone": 0, "packsFailed": [], "rootsDone": 0, "rootsFailed": [], "truncated": [], "stopped": ""}
         self.store = Store(db, account_id)
 
@@ -647,28 +668,57 @@ class Capture:
                     if pre + f in r:
                         self.store.put(sn, tn, f, r[pre + f])
 
+    def _learn_required(self, g, resp):
+        """A 200 answer that says 'x is a required argument': add x (a value from its type) to the query and say so; True when the query changed."""
+        msgs = [str(e.get("message", "")) for e in (resp.get("errors") or []) if isinstance(e, dict)] if isinstance(resp, dict) else []
+        for m in msgs:
+            mm = re.search(r"\b(\w+) is a required argument", m)
+            if not mm or mm.group(1) not in (g.get("args") or {}) or (mm.group(1) + ":") in (g.get("fixed") or ""):
+                continue
+            add = fill_argument(g["args"][mm.group(1)], mm.group(1))
+            if add:
+                g["fixed"] = (g["fixed"] + ", " if g.get("fixed") else "") + add
+                self.log("account query %s needs the argument %s: added (%s)" % (g["label"], mm.group(1), add))
+                self.learned[g["label"]] = g["fixed"]
+                _state_set(self.db, self.acct, "root_fixed", json.dumps(self.learned))
+                return True
+        return False
+
     def run_roots(self, roots):
+        try:
+            self.learned = json.loads(_state_get(self.db, self.acct, "root_fixed") or "{}")
+        except Exception:
+            self.learned = {}
         for g in roots:
+            if g["label"] in self.learned:
+                g["fixed"] = self.learned[g["label"]]
             self.ctx = "account query " + str(g.get("label"))
             if time.time() > self.deadline:
                 self.stats["stopped"] = "time budget reached before " + g["name"]
                 return
             ok = False
+            hard = False
             for wl in (self.wls if g["scoped"] else [None]):
+                if hard:
+                    break                  # the answer is the same for every watchlist (a refused argument): do not ask 88 times
                 scope = wl or "all"
-                cursor, page_no, size = None, 0, 100
+                cursor, page_no, size = None, 0, 25 if g["paged"] else 100
                 while page_no < ROOT_PAGES and time.time() <= self.deadline:
-                    for attempt in range(4):
+                    st, resp, data = 0, None, None
+                    for attempt in range(6):
                         st, resp = self._call(root_query(g, size, cursor, wl))
                         data = ((resp or {}).get("data") or {}).get(g["name"]) if isinstance(resp, dict) else None
+                        if data is None and self._learn_required(g, resp):
+                            continue       # the argument was added: ask again
                         if not self._failed(st, resp, data is not None):
                             break
                         self.stats["failedCalls"] += 1
-                        size = max(10, size // 2)
+                        size = max(5, size // 2)
                         self.sleep(min(10, 0.5 * 2 ** attempt))
                     else:
                         data = None
                     if data is None:
+                        hard = not self._failed(st, resp, False)      # the service understood and refused: asking again changes nothing
                         break
                     ok = True
                     self.store.put("", "Query", "root:%s:%s:%d" % (g["label"], scope, page_no), data)
