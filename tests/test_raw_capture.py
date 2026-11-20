@@ -298,6 +298,22 @@ class RawCaptureTests(unittest.TestCase):
         db.close()
         other.close()
 
+    def test_every_finished_account_query_prints_its_progress(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        lines = []
+
+        def gql(text):
+            return (200, {"data": {"caseSummary": {"n": 1}}}) if text.startswith("{ caseSummary") else (200, {"data": {}})
+        c = R.Capture(db, "a", gql, self.schema, None, ["W1", "W2"], sleep=lambda s: None, log=lines.append)
+        roots = [g for g in R.root_groups(self.schema) if g["name"] == "caseSummary"]
+        c.run_roots(roots)
+        msg = [l for l in lines if "account query caseSummary finished" in l]
+        self.assertEqual(len(msg), 1, lines)
+        self.assertIn("(1 of 1)", msg[0])
+        self.assertIn("2 of 2 watchlists gave data", msg[0])
+        self.assertIn("2 pages stored", msg[0])
+
     def test_a_refused_account_query_is_not_repeated_for_every_watchlist(self):
         db = sqlite3.connect(":memory:")
         R.init_db(db)

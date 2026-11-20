@@ -273,6 +273,10 @@ def report(root=ROOT, started_note=None):
     try:
         import aiq_schema_watch as _w
         _sr = _jload(os.path.join(p['data'], 'aiq_schema_report.json'))
+        if isinstance(_sr, dict):
+            _live = _w._raw_state(root)          # the saved scan is weekly: the capture's own state is read now
+            if _live:
+                _sr['raw'] = _live
         out.extend(_w.summary(_sr))
         _schema_work = _w.needs_attention(_sr)
         if _schema_work:

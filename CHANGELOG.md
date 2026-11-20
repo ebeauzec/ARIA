@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.703 (2026-11-21)
+
+### Added
+- Each finished account query of the full capture prints a progress line (queries finished, watchlists with data, pages, calls), and the session-start report reads the capture state live instead of the weekly saved scan
+
 ## 5.6.702 (2026-11-21)
 
 ### Fixed

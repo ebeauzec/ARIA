@@ -701,6 +701,7 @@ class Capture:
                 return
             ok = False
             hard = False
+            n_calls0, pages, answered = self.stats["calls"], 0, 0
             for wl in (self.wls if g["scoped"] else [None]):
                 if hard:
                     break                  # the answer is the same for every watchlist (a refused argument): do not ask 88 times
@@ -734,6 +735,9 @@ class Capture:
                     self.store.put("", "Query", "root:%s:%s:%d" % (g["label"], scope, page_no), data)
                     self.db.commit()              # not held across the next (slow) call: a request for the dashboard would otherwise wait for it and fail with "database is locked"
                     page_no += 1
+                    pages += 1
+                    if page_no == 1:
+                        answered += 1
                     cursor = data.get("cursor") if isinstance(data, dict) and g["paged"] else None
                     if not cursor:
                         break
@@ -741,6 +745,8 @@ class Capture:
                     if cursor:
                         self.stats["truncated"].append(g["label"])
             self.db.commit()
+            self.log("account query %s finished (%d of %d): %d of %d watchlists gave data, %d pages stored, %d calls" % (
+                g["label"], roots.index(g) + 1, len(roots), answered, len(self.wls) if g["scoped"] else 1, pages, self.stats["calls"] - n_calls0))
             if ok:
                 self.stats["rootsDone"] += 1
             else:

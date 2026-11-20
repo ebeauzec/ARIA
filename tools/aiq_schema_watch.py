@@ -186,7 +186,7 @@ def _raw_state(root):
     if not db_path.exists():
         return None
     try:
-        db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=30)
         rows = db.execute("SELECT COUNT(*), COUNT(DISTINCT serial_number), COUNT(DISTINCT field) FROM aiq_raw").fetchone()
         run = db.execute("SELECT started_at, finished_at, status, summary_json FROM aiq_raw_runs ORDER BY run_id DESC LIMIT 1").fetchone()
         db.close()
