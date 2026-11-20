@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.676 (2026-11-20)
+
+### Added
+- Time Machine in the Action Planner: compare a customer, subgroup or fleet with its state on an earlier day (risks, capacity, health, versions, lifecycle, firmware, licenses, per-cluster changes) with a Word report
+- Each daily snapshot now also records the state of the system (capacity, health, firmware, lifecycle, licenses)
+
 ## 5.6.675 (2026-11-20)
 
 ### Fixed

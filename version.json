@@ -1,8 +1,8 @@
 {
-  "version": "5.6.675",
+  "version": "5.6.676",
   "major": 5,
   "minor": 6,
-  "patch": 675,
+  "patch": 676,
   "date": "2026-11-20",
-  "notes": "Progress periods, settings kept in the database"
+  "notes": "Time Machine comparison and report"
 }

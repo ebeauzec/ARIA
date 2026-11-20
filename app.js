@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.675";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.676";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.676",
+    date: "2026-11-20",
+    title: "Time Machine",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Time Machine in the Action Planner: compare a customer, subgroup or fleet with its state on an earlier day (risks, capacity, health, versions, lifecycle, firmware, licenses, per-cluster changes) with a Word report",
+          "Each daily snapshot now also records the state of the system (capacity, health, firmware, lifecycle, licenses)",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.675",
     date: "2026-11-20",
@@ -30433,6 +30449,152 @@ function _cabRender(host, sys) {
   host.innerHTML = h;
 }
 
+// ── Time Machine ────────────────────────────────────────────────────────────
+// The scope as it is now against the state on an earlier day: what changed, how much better or worse, capacity, versions, lifecycle, firmware, licences.
+// The comparison is made by the server from the daily snapshots (/api/history/timemachine); this builds the model, the Action Planner view and the Word report.
+const _TM_LABELS = { usableTB: 'Usable capacity (TB)', rawTB: 'Raw capacity (TB)', usedTB: 'Physical capacity used (TB)', logicalTB: 'Logical data (TB)', dataReduction: 'Data reduction ratio', utilPct: 'Capacity utilization (%)',
+  health: 'Active IQ health score', asup: 'AutoSupport', autoUpdate: 'Automatic firmware update', autoUpdateSettings: 'Automatic update settings', metroCluster: 'MetroCluster', fabricPool: 'FabricPool', ha: 'HA configured',
+  swRec: 'Recommended release', swEofs: 'End of full software support', swEols: 'End of limited software support', hwEos: 'Hardware end of support', spCur: 'Service processor firmware', spRec: 'Recommended SP firmware',
+  biosCur: 'BIOS', biosRec: 'Recommended BIOS', dqpCur: 'Disk qualification package', dqpRec: 'Recommended disk qualification package', licenses: 'Licenses', shelves: 'Shelves', sustain: 'Sustainability score',
+  techRefresh: 'Tech refresh status', serviceLevel: 'Service level', model: 'Model', platform: 'Platform', cluster: 'Cluster name' };
+const _TM_SKIP = new Set(['asupDate', 'usedTB', 'logicalTB', 'utilPct', 'rawTB', 'usableTB', 'dataReduction']);   // changes daily, or shown in the capacity table
+function _tmVal(v) { if (v == null || v === '') return '-'; if (Array.isArray(v)) return v.join(', ') || '-'; if (v === true) return 'yes'; if (v === false) return 'no'; return String(v); }
+function _tmNum(v, dec) { return v == null ? '-' : Number(v).toLocaleString('en-US', { minimumFractionDigits: dec || 0, maximumFractionDigits: dec || 0 }); }
+function _tmVerdict(m) {
+  const d = Number(m.now) - Number(m.then), tol = m.dec ? 0.05 : 0.5;
+  if (!(Math.abs(d) >= tol)) return 'Unchanged';
+  if (!m.good) return d > 0 ? 'Up' : 'Down';
+  return d * m.good > 0 ? 'Better' : 'Worse';
+}
+function _tmVer(v) { return String(v).split(/[.P]/).map(x => (parseInt(x, 10) || 0)); }
+function _tmModel(res) {
+  const bySerial = new Map((state.systems || []).map(x => [x.serialNumber, x]));
+  const nameOf = c => { const x = bySerial.get(c.serial); return x ? (x.clusterName || x.systemName || c.name || c.serial) : (c.name || c.serial); };
+  const measures = (res.measures || []).map(m => ({ ...m, verdict: _tmVerdict(m), delta: +(Number(m.now) - Number(m.then)).toFixed(3) }));
+  const tally = { Better: 0, Worse: 0, Unchanged: 0 }; measures.forEach(m => { if (m.verdict in tally) tally[m.verdict]++; });
+  const groups = new Map(), cap = new Map(), newIds = new Map(), resIds = new Map();
+  (res.changed || []).forEach(c => {
+    const x = bySerial.get(c.serial), k = x ? _clusterKeyOf(x) : 'x|' + c.serial;
+    let g = groups.get(k); if (!g) { g = { name: nameOf(c), customer: c.customer || (x && x.customerName) || '', lines: new Map() }; groups.set(k, g); }
+    const put = (label, f, t) => { if (!g.lines.has(label)) g.lines.set(label, { from: f, to: t }); };
+    if (c.os) put('Software release', c.os.from, c.os.to); if (c.sp) put('SP/BMC version', c.sp.from, c.sp.to);
+    if (c.contractEnd) put('Contract end', String(c.contractEnd.from || '').slice(0, 10), String(c.contractEnd.to || '').slice(0, 10));
+    if (c.contractActive) put('Contract active', c.contractActive.from, c.contractActive.to);
+    if (c.arp) put('Ransomware protection', c.arp.from, c.arp.to); if (c.ha) put('HA configured', c.ha.from, c.ha.to); if (c.snapMirror) put('SnapMirror relationships', c.snapMirror.from, c.snapMirror.to);
+    Object.entries(c.cfg || {}).forEach(([f, v]) => {
+      if (f === 'usedTB' || f === 'usableTB') { let e = cap.get(k); if (!e) { e = { name: g.name, customer: g.customer }; cap.set(k, e); } e[f] = v; return; }
+      if (_TM_SKIP.has(f)) return;
+      if (f === 'health' && !(Math.abs(Number(v.to) - Number(v.from)) >= 5)) return;
+      put(_TM_LABELS[f] || f, v.from, v.to);
+    });
+    (c.newRiskIds || []).forEach(i => { if (!newIds.has(i)) newIds.set(i, new Set()); newIds.get(i).add(k); });
+    (c.resolvedRiskIds || []).forEach(i => { if (!resIds.has(i)) resIds.set(i, new Set()); resIds.get(i).add(k); });
+  });
+  const titles = _chgRiskTitles(state.systems || []);
+  const riskRows = m => [...m.entries()].map(([id, set]) => ({ id, title: (titles[id] || {}).title || ('Risk ' + id), sev: (titles[id] || {}).sev || '', clusters: set.size }))
+    .sort((p, q) => ({ CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 }[p.sev] ?? 9) - ({ CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 }[q.sev] ?? 9) || q.clusters - p.clusters);
+  const names = list => [...new Set((list || []).map(r => { const x = bySerial.get(r.serial); return x ? (x.clusterName || x.systemName) : (r.name || r.serial); }).filter(Boolean))].sort((p, q) => p.localeCompare(q));
+  const sp = res.versionSpread || { then: {}, now: {} }, rels = [...new Set([...Object.keys(sp.then), ...Object.keys(sp.now)])].sort((p, q) => { const A = _tmVer(p), B = _tmVer(q); for (let i = 0; i < 4; i++) { if ((A[i] || 0) !== (B[i] || 0)) return (B[i] || 0) - (A[i] || 0); } return 0; });
+  const lic = res.licenses || { added: {}, removed: {} };
+  return { res, measures, tally,
+    clusters: [...groups.values()].filter(g => g.lines.size).sort((p, q) => p.name.localeCompare(q.name)),
+    capacity: [...cap.values()].map(e => ({ ...e, dUsed: e.usedTB ? Number(e.usedTB.to) - Number(e.usedTB.from) : 0 })).sort((p, q) => q.dUsed - p.dUsed),
+    newRisks: riskRows(newIds), resolvedRisks: riskRows(resIds), added: names(res.added), removed: names(res.removed),
+    spread: rels.map(r => ({ release: r, then: sp.then[r] || 0, now: sp.now[r] || 0 })), licAdded: Object.entries(lic.added), licRemoved: Object.entries(lic.removed) };
+}
+function _tmHeadline(M) {
+  const t = M.tally, r = M.res, parts = [];
+  parts.push(`${t.Better} measure${t.Better !== 1 ? 's' : ''} better, ${t.Worse} worse and ${t.Unchanged} unchanged`);
+  return `Between ${r.fromDate} and ${r.toDate} (${r.actualDays} days), over the ${r.systemsCompared} system record${r.systemsCompared !== 1 ? 's' : ''} present on both days: ` + parts.join('; ') + '.';
+}
+function compileTimeMachineMd(systems, scopeTitle) {
+  const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], last = window.__tmLast;
+  let o = `# ${cust} -- Time Machine Report\n\nPrepared ${today}.\n\n`;
+  if (!last || !last.res || !last.res.available) return o + 'No comparison has been run. In the Action Planner, open Time Machine, choose a date and press Compare, then download the report.\n';
+  const M = _tmModel(last.res), r = last.res, secs = [];
+  secs.push(['Summary', `${_tmHeadline(M)}\n\nThe earlier state is the daily snapshot of ${r.fromDate}; the current state is that of ${r.toDate}. Both days are totalled over the same systems, so systems added or removed in between do not show as changes.\n\n`
+    + _wdTable(['Better', 'Worse', 'Unchanged', 'Systems compared', 'Systems added', 'Systems removed'], [[M.tally.Better, M.tally.Worse, M.tally.Unchanged, r.systemsCompared, M.added.length, M.removed.length]])]);
+  if (M.measures.length) {
+    let b = ''; const groups = [...new Set(M.measures.map(m => m.group))];
+    groups.forEach(gr => { b += `### ${gr}\n\n` + _wdTable(['Measure', r.fromDate, r.toDate, 'Change', 'Result'], M.measures.filter(m => m.group === gr).map(m => [m.label, _tmNum(m.then, m.dec) + (m.ofThen != null ? ` of ${m.ofThen}` : ''), _tmNum(m.now, m.dec) + (m.ofNow != null ? ` of ${m.ofNow}` : ''), (m.delta > 0 ? '+' : '') + _tmNum(m.delta, m.dec), m.verdict])); });
+    secs.push(['Measures', b]);
+  }
+  if (M.capacity.length) secs.push(['Capacity By Cluster', _wdTable(['Cluster', 'Customer', 'Used then (TB)', 'Used now (TB)', 'Change (TB)', 'Usable then (TB)', 'Usable now (TB)'],
+    M.capacity.map(e => [e.name, e.customer, e.usedTB ? _tmNum(e.usedTB.from, 1) : '-', e.usedTB ? _tmNum(e.usedTB.to, 1) : '-', e.usedTB ? (e.dUsed > 0 ? '+' : '') + _tmNum(e.dUsed, 1) : '-', e.usableTB ? _tmNum(e.usableTB.from, 1) : '-', e.usableTB ? _tmNum(e.usableTB.to, 1) : '-']))]);
+  if (M.spread.length) secs.push(['Software Releases In Use', _wdTable(['Release', `Clusters on ${r.fromDate}`, `Clusters on ${r.toDate}`, 'Change'], M.spread.map(s => [s.release, s.then, s.now, (s.now - s.then > 0 ? '+' : '') + (s.now - s.then)]))]);
+  if (M.clusters.length) secs.push(['What Changed By Cluster', _wdTable(['Cluster', 'Customer', 'Change'], M.clusters.map(g => [g.name, g.customer, [...g.lines.entries()].map(([k, v]) => `${k}: ${_tmVal(v.from)} -> ${_tmVal(v.to)}`).join('; ')]))]);
+  if (M.newRisks.length || M.resolvedRisks.length) {
+    let b = '';
+    if (M.newRisks.length) b += `### Raised Since ${r.fromDate}\n\n` + _wdTable(['Severity', 'Risk', 'Clusters'], M.newRisks.map(x => [String(x.sev).toLowerCase(), x.title, x.clusters]));
+    if (M.resolvedRisks.length) b += `### Resolved Since ${r.fromDate}\n\n` + _wdTable(['Severity', 'Risk', 'Clusters'], M.resolvedRisks.map(x => [String(x.sev).toLowerCase() || '-', x.title, x.clusters]));
+    secs.push(['Risks Raised And Resolved', b]);
+  }
+  if (M.licAdded.length || M.licRemoved.length) secs.push(['Licenses', _wdTable(['Change', 'License', 'Clusters'], [...M.licAdded.map(([k, n]) => ['Gained', k, n]), ...M.licRemoved.map(([k, n]) => ['Lost', k, n])])]);
+  if (M.added.length || M.removed.length) secs.push(['Systems Added And Removed', (M.added.length ? `**Present now, not on ${r.fromDate} (${M.added.length}):** ${M.added.join(', ')}\n\n` : '') + (M.removed.length ? `**On ${r.fromDate}, not present now (${M.removed.length}):** ${M.removed.join(', ')}\n\n` : '') + (r.addedRemovedReliable === false ? 'The two snapshots covered different sets of systems, so this list mostly reflects which accounts and watchlists each harvest covered, not real additions or removals.\n\n' : '')]);
+  if ((r.notes || []).length) secs.push(['Notes On The Data', r.notes.map(n => `- ${n}`).join('\n') + '\n\n']);
+  secs.forEach((s, i) => { o += `## ${i + 1}. ${s[0]}\n\n${s[1]}`; });
+  return o;
+}
+// ── the Action Planner view ──
+let _tmDates = null;
+function _renderTimeMachineSection(host, scope) {
+  if (!host) return;
+  const serials = (scope || []).map(s => s.serialNumber).filter(Boolean);
+  host.innerHTML = `<p style="font-size:0.85rem;color:var(--text-secondary);line-height:1.6;margin-bottom:12px;">Compare the systems in scope as they are now with how they were on an earlier day: risks, capacity, health, versions, lifecycle, firmware, licenses and what moved on each cluster. Pick a date or a quick choice, then Compare. The comparison uses the daily snapshots AutoTAM keeps; the nearest snapshot on or before the date is used.</p>
+    <div id="tmControls" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px;">
+      <label class="form-label" style="margin:0;">Compare today with</label>
+      <input id="tmDate" type="date" class="form-input" style="font-size:0.82rem;">
+      ${[[30, '30 days ago'], [60, '60 days ago'], [90, '90 days ago'], [180, '6 months ago'], [365, 'A year ago']].map(([n, t]) => `<button class="action-btn secondary" style="font-size:0.72rem;padding:4px 10px;" onclick="_tmQuick(${n})">${t}</button>`).join('')}
+      <button class="action-btn" id="tmGo" style="font-size:0.8rem;padding:5px 14px;" onclick="_tmRun()">Compare</button>
+      <button class="action-btn secondary" id="tmDl" style="font-size:0.72rem;padding:4px 10px;display:none;" onclick="downloadPlanSection(33)">Download Time Machine Report</button>
+    </div>
+    <div id="tmAvail" style="font-size:0.78rem;color:var(--text-muted);margin-bottom:14px;"></div>
+    <div id="tmOut"></div>`;
+  window.__tmScope = serials;
+  fetch('/api/history/dates').then(r => r.ok ? r.json() : null).then(j => {
+    if (!j || !j.ok || !j.dates.length) { document.getElementById('tmAvail').textContent = 'No snapshots recorded yet.'; return; }
+    _tmDates = j.dates; const first = j.dates[0], cfg = j.dates.find(d => d.withCfg > 0), el = document.getElementById('tmAvail');
+    if (el) el.textContent = `History from ${first.date} (${j.dates.length} daily snapshots)` + (cfg ? `; the full state of each system (capacity, health, firmware, lifecycle, licenses) has been recorded since ${cfg.date}.` : '; the full state of each system starts being recorded with this version, so capacity, health and firmware comparisons become available as history builds up.');
+    const inp = document.getElementById('tmDate'); if (inp) { inp.min = first.date; inp.max = j.dates[j.dates.length - 1].date; }
+  }).catch(() => {});
+  if (window.__tmLast && window.__tmLast.res && window.__tmLast.res.available) { _tmShow(window.__tmLast.res); }
+}
+function _tmQuick(n) { const d = new Date(Date.now() - n * 86400000).toISOString().slice(0, 10), inp = document.getElementById('tmDate'); if (inp) inp.value = d; _tmRun(); }
+async function _tmRun() {
+  const inp = document.getElementById('tmDate'), out = document.getElementById('tmOut'); if (!inp || !out) return;
+  if (!inp.value) { out.innerHTML = '<p style="font-size:0.85rem;color:var(--accent-amber);">Choose a date first.</p>'; return; }
+  const serials = window.__tmScope || [];
+  if (!serials.length) { out.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">No systems in the current scope.</p>'; return; }
+  out.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">Comparing...</p>';
+  try {
+    const r = await fetch('/api/history/timemachine', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: inp.value, serials }) });
+    const j = await r.json();
+    if (!j || !j.ok) { out.innerHTML = `<p style="font-size:0.85rem;color:var(--accent-red);">${_esc((j && j.error) || 'The comparison failed.')}</p>`; return; }
+    if (!j.available) { out.innerHTML = `<p style="font-size:0.85rem;color:var(--text-muted);">${_esc(j.reason || 'There is not enough history to compare.')}</p>`; return; }
+    window.__tmLast = { res: j }; _tmShow(j);
+  } catch (e) { out.innerHTML = '<p style="font-size:0.85rem;color:var(--accent-red);">The comparison could not be run.</p>'; }
+}
+function _tmShow(res) {
+  const out = document.getElementById('tmOut'); if (!out) return;
+  const M = _tmModel(res), e = _esc, dl = document.getElementById('tmDl'); if (dl) dl.style.display = '';
+  const tbl = (head, rows) => rows.length ? `<table class="data-table" style="width:100%;font-size:0.8rem;margin-bottom:16px;"><thead><tr>${head.map(h => `<th style="text-align:left;">${e(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
+  const h3 = t => `<h3 style="font-size:0.95rem;margin:18px 0 8px;color:var(--accent-cyan);">${e(t)}</h3>`;
+  const chip = v => { const col = v === 'Better' ? 'var(--accent-green)' : v === 'Worse' ? 'var(--accent-red)' : 'var(--text-muted)'; return `<span style="color:${col};font-weight:600;">${e(v)}</span>`; };
+  const card = (n, l, col) => `<div style="flex:1;min-width:120px;background:var(--wa-10);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:10px 14px;"><div style="font-size:1.4rem;font-weight:700;color:${col};">${n}</div><div style="font-size:0.75rem;color:var(--text-muted);">${e(l)}</div></div>`;
+  let h = `<p style="font-size:0.9rem;margin-bottom:12px;">${e(_tmHeadline(M))}</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px;">${card(M.tally.Better, 'better', 'var(--accent-green)')}${card(M.tally.Worse, 'worse', 'var(--accent-red)')}${card(M.tally.Unchanged, 'unchanged', 'var(--text-secondary)')}${card(res.systemsCompared, 'systems compared', 'var(--text-primary)')}${card(M.added.length, 'added', 'var(--text-primary)')}${card(M.removed.length, 'removed', 'var(--text-primary)')}</div>`;
+  const groups = [...new Set(M.measures.map(m => m.group))];
+  if (M.measures.length) { h += h3('Measures'); groups.forEach(gr => { h += tbl([gr, res.fromDate, res.toDate, 'Change', 'Result'], M.measures.filter(m => m.group === gr).map(m => [e(m.label), e(_tmNum(m.then, m.dec) + (m.ofThen != null ? ' of ' + m.ofThen : '')), e(_tmNum(m.now, m.dec) + (m.ofNow != null ? ' of ' + m.ofNow : '')), e((m.delta > 0 ? '+' : '') + _tmNum(m.delta, m.dec)), chip(m.verdict)])); }); }
+  if (M.capacity.length) h += h3('Capacity by cluster') + tbl(['Cluster', 'Customer', 'Used then (TB)', 'Used now (TB)', 'Change (TB)', 'Usable then (TB)', 'Usable now (TB)'], M.capacity.map(x => [e(x.name), e(x.customer), x.usedTB ? _tmNum(x.usedTB.from, 1) : '-', x.usedTB ? _tmNum(x.usedTB.to, 1) : '-', x.usedTB ? e((x.dUsed > 0 ? '+' : '') + _tmNum(x.dUsed, 1)) : '-', x.usableTB ? _tmNum(x.usableTB.from, 1) : '-', x.usableTB ? _tmNum(x.usableTB.to, 1) : '-']));
+  if (M.spread.length) h += h3('Software releases in use') + tbl(['Release', 'Clusters then', 'Clusters now', 'Change'], M.spread.map(s => [e(s.release), s.then, s.now, e((s.now - s.then > 0 ? '+' : '') + (s.now - s.then))]));
+  if (M.clusters.length) h += h3('What changed by cluster') + tbl(['Cluster', 'Customer', 'Change'], M.clusters.map(g => [e(g.name), e(g.customer), [...g.lines.entries()].map(([k, v]) => `${e(k)}: ${e(_tmVal(v.from))} &rarr; ${e(_tmVal(v.to))}`).join('<br>')]));
+  if (M.newRisks.length) h += h3('Risks raised since ' + res.fromDate) + tbl(['Severity', 'Risk', 'Clusters'], M.newRisks.map(x => [e(String(x.sev).toLowerCase()), e(x.title), x.clusters]));
+  if (M.resolvedRisks.length) h += h3('Risks resolved since ' + res.fromDate) + tbl(['Severity', 'Risk', 'Clusters'], M.resolvedRisks.map(x => [e(String(x.sev).toLowerCase() || '-'), e(x.title), x.clusters]));
+  if (M.licAdded.length || M.licRemoved.length) h += h3('Licenses') + tbl(['Change', 'License', 'Clusters'], [...M.licAdded.map(([k, n]) => ['Gained', e(k), n]), ...M.licRemoved.map(([k, n]) => ['Lost', e(k), n])]);
+  if (M.added.length) h += h3(`Present now, not on ${res.fromDate} (${M.added.length})`) + `<p style="font-size:0.82rem;line-height:1.6;">${e(M.added.join(', '))}</p>`;
+  if (M.removed.length) h += h3(`On ${res.fromDate}, not present now (${M.removed.length})`) + `<p style="font-size:0.82rem;line-height:1.6;">${e(M.removed.join(', '))}</p>`;
+  if ((res.notes || []).length) h += h3('Notes on the data') + res.notes.map(n => `<p style="font-size:0.8rem;color:var(--text-muted);line-height:1.5;">${e(n)}</p>`).join('');
+  out.innerHTML = h;
+}
 function _renderCablingSection(host, scope) {
   if (!host) return;
   const pool = (state.systems || []).filter(s => s && s.cabling);
@@ -40144,6 +40306,7 @@ const _DF_ABOUT = {
   'TAM Quarterly Business Review Pack': ['the customer and the NetApp account team', 'to prepare the quarterly business review', 'the quarter\'s health, risks, lifecycle, capacity and support position, and the proposals for the next quarter', 'as the paper for the review meeting, and to agree the priorities for the next quarter'],
   'MSP Service Delivery Report': ['service delivery managers', 'to report the service position', 'health, service levels, incidents, capacity, support contracts and renewals', 'at the service review, to show what was delivered and what needs attention'],
   'Account Handover and Transition Brief': ['the incoming Technical Account Manager or account lead', 'to hand over the account without losing knowledge', 'the account profile, the team, the inventory, the risks, the contracts and the open work', 'when taking over the account. Work through the open items first'],
+  'Time Machine Report': ['account teams, storage administrators and managers', 'to show what changed on a customer, subgroup or fleet between an earlier day and today, and whether each measure is better or worse', 'the measures with their direction, capacity by cluster, software releases in use, the changes on each cluster, risks raised and resolved, and systems added or removed', 'to review progress, explain a change to the customer, and decide what to follow up. Both days are totalled over the same systems'],
   'Cabling and Shelves': ['storage administrators and data centre teams', 'to show how controllers, shelves and drives are cabled and where a path, cable or drive needs attention', 'the issues to check first, then per system the shelf chains, drive paths, failed drives and any MetroCluster interconnects', 'as a checklist for cabling checks. Confirm each item on the system and with Config Advisor before recabling'],
   'Configuration Review': ['storage and network administrators', 'to show what is misconfigured or wrongly placed', 'the findings by cluster, in the order to fix them, with the setting to change', 'as a checklist for configuration clean-up. Confirm each item on the system before changing it'],
   'Sustainability and ESG Report': ['sustainability and finance leads', 'to report power, space and carbon figures and the ways to improve them', 'the efficiency, power and carbon figures for the estate and the optimisations that reduce them', 'for sustainability reporting and to support consolidation or refresh. Check the figures against your own metering before quoting them outside the company'],
@@ -47272,6 +47435,19 @@ function generateActionPlan() {
   planBody.appendChild(sec32);
   try { _renderCablingSection(sec32.querySelector('#cablingHost'), targetSystems); } catch (e) { console.warn('[cabling] section failed', e); sec32.querySelector('#cablingHost').innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">The cabling view could not be built.</p>'; }
 
+  const sec33 = document.createElement('div');
+  sec33.className = 'plan-section';
+  sec33.setAttribute('data-section-index', '33');
+  sec33.style.display = 'none';
+  sec33.style.marginTop = '32px';
+  sec33.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent-cyan); padding-bottom: 8px; margin-bottom: 16px;">
+      <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">Time Machine</h2>
+    </div>
+    <div id="timeMachineHost"></div>`;
+  planBody.appendChild(sec33);
+  try { _renderTimeMachineSection(sec33.querySelector('#timeMachineHost'), targetSystems); } catch (e) { console.warn('[time machine] section failed', e); sec33.querySelector('#timeMachineHost').innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">The Time Machine view could not be built.</p>'; }
+
   const sec19 = document.createElement('div');
   sec19.className = 'plan-section';
   sec19.setAttribute('data-section-index', '19');
@@ -47360,6 +47536,7 @@ function generateActionPlan() {
           <button class="plan-tab-btn" data-tab-index="17" onclick="switchPlanTab(17)" title="ONTAP feature adoption analysis — tracks which advanced features (ARP, SnapMirror, HA, encryption, etc.) are enabled or missing per system.">✅ Feature Adoption</button>
           <button class="plan-tab-btn" data-tab-index="31" onclick="switchPlanTab(31)" title="Everything NetApp support asks for when a case is opened, for one system: pick the system and the symptom, download as Word or text.">Support Case Pack</button>
           <button class="plan-tab-btn" data-tab-index="32" onclick="switchPlanTab(32)" title="Cabling per ONTAP node as Active IQ reports it: controller ports, shelf module ports and the path every drive uses, drawn per stack, with single-path shelves, missing secondary paths and modules with no connected cable flagged.">Cabling &amp; Shelves</button>
+          <button class="plan-tab-btn" data-tab-index="33" onclick="switchPlanTab(33)" title="Compare the systems in scope as they are now with an earlier day: risks, capacity, health, versions, lifecycle, firmware, licenses and what changed on each cluster, with a Word report.">Time Machine</button>
           <button class="plan-tab-btn" data-tab-index="30" onclick="switchPlanTab(30)" title="Adopted Success Plans: what is late or due, which systems moved, which plans need attention and what to fix next.">Plan Tracking</button>
           <button class="plan-tab-btn" data-tab-index="18" onclick="switchPlanTab(18)" title="Firmware currency report — system, disk, shelf, and motherboard firmware versions compared against NetApp recommended baselines.">🔧 Firmware Currency</button>
           <button class="plan-tab-btn" data-tab-index="25" onclick="switchPlanTab(25)" title="LUN (SAN) and NAS volume inventory — counts, capacity, thin-provisioning and efficiency, with best-practice findings. Does not cover igroup-to-LUN mapping or multipathing (not available from Active IQ's API).">💾 SAN &amp; NAS Storage</button>
@@ -47418,7 +47595,7 @@ function generateActionPlan() {
 // Markdown conventions _buildDocx understands, so tables, headings, lists and findings arrive as real Word structure.
 // Deliverable-suite tabs and the As-Built document have their own downloads and are skipped; StorageGRID uses the fuller
 // dedicated report (compileStorageGridReport).
-const _PLAN_WORD_SKIP = new Set(['9', '19', '23', '24', '31']);
+const _PLAN_WORD_SKIP = new Set(['9', '19', '23', '24', '31', '33']);
 function _ensurePlanWordButton(sec) {
   if (!sec || sec.querySelector('.plan-word-btn')) return;
   const idx = sec.getAttribute('data-section-index');
@@ -47962,7 +48139,7 @@ function downloadPlanSectionWord(index) {
   const sec = body && body.querySelector(`.plan-section[data-section-index="${index}"]`);
   if (!sec) { alert('Generate an action plan first.'); return; }
   const { title: scopeTitle, systems: _scopeSys } = _planScopeSystems();
-  { const _apDoc = { '1': ['Executive Summary', compileExecutiveSummaryMd], '6': ['Network Switch and Fabric Validation', compileSwitchesMd], '8': ['Operational Guidelines and Next Steps', compileNextStepsMd], '7': ['Site Logistics, Contacts and Customer Health', compileLogisticsMd], '29': ['Configuration Review', compileConfigReviewMd], '30': ['Success Plan Progress Report', compileSuccessPlanProgressReport, 'txt'], '32': ['Cabling and Shelves', compileCablingWordMd] }[String(index)];
+  { const _apDoc = { '1': ['Executive Summary', compileExecutiveSummaryMd], '6': ['Network Switch and Fabric Validation', compileSwitchesMd], '8': ['Operational Guidelines and Next Steps', compileNextStepsMd], '7': ['Site Logistics, Contacts and Customer Health', compileLogisticsMd], '29': ['Configuration Review', compileConfigReviewMd], '30': ['Success Plan Progress Report', compileSuccessPlanProgressReport, 'txt'], '32': ['Cabling and Shelves', compileCablingWordMd], '33': ['Time Machine Report', compileTimeMachineMd] }[String(index)];
     if (_apDoc) { window.__dlScope = scopeTitle.replace(/_/g, ' '); triggerFileDownload(_dlFilename(_apDoc[0], scopeTitle.replace(/_/g, ' '), _apDoc[2] || 'md'), _apDoc[1](_scopeSys, scopeTitle), { format: 'docx' }); return; } }
   if (String(index) === '18') {
     window.__dlScope = scopeTitle.replace(/_/g, ' ');

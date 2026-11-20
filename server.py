@@ -1779,6 +1779,44 @@ def _load_all_accounts_cached(db):
 _SNAPSHOT_RETENTION_DAYS = 400
 
 
+def _snapshot_cfg(s):
+    """The state of one system worth comparing with a later day (Time Machine): version and lifecycle, capacity, health, firmware, licences, flags.
+    Only fields Active IQ reported; a field it did not report is left out, never guessed. Kept small: one flat dict of scalars."""
+    def d10(v):
+        v = str(v or "")
+        return v[:10] or None
+    def first(v):
+        return v[0] if isinstance(v, list) and v else v
+    sp, mb, dq = first(s.get("systemFirmware")), s.get("motherboardFirmware") or {}, s.get("diskQualificationPackage") or {}
+    lic = []
+    for x in (s.get("licenses") or []):
+        if isinstance(x, dict):
+            nm = x.get("name") or x.get("licenseName") or x.get("package") or x.get("feature")
+            if nm:
+                lic.append(str(nm))
+        elif x:
+            lic.append(str(x))
+    sus = s.get("sustainabilityScores")
+    sus = sus[0].get("scorePercentage") if isinstance(sus, list) and sus and isinstance(sus[0], dict) else None
+    shelves = s.get("shelves")
+    aus = s.get("autoUpdateSettings")
+    cfg = {
+        "model": s.get("model"), "platform": s.get("platform"), "cluster": s.get("clusterName"),
+        "swRec": s.get("swRecMin"), "swEofs": d10(s.get("swEndOfFullSupport")), "swEols": d10(s.get("swEndOfLimitedSupport")), "hwEos": d10(s.get("hwEndOfSupport")),
+        "health": s.get("aiqHealthScore"), "asup": s.get("asupStatus"), "asupDate": d10(s.get("latestAsupDate")),
+        "autoUpdate": s.get("autoUpdateEnabled"), "autoUpdateSettings": ",".join(f"{k}:{v}" for k, v in sorted(aus.items())) if isinstance(aus, dict) else None,
+        "metroCluster": s.get("isMetroCluster"), "fabricPool": s.get("isFabricPool"),
+        "usableTB": s.get("clusterUsableCapacityTB"), "rawTB": s.get("clusterRawCapacityTB"), "usedTB": s.get("clusterPhysicalUsedTB"),
+        "logicalTB": s.get("clusterLogicalUsedTB"), "dataReduction": s.get("dataReductionRatio"), "utilPct": s.get("clusterCapacityUtilPct"),
+        "spCur": sp.get("currentVersion") if isinstance(sp, dict) else None, "spRec": sp.get("recommendedVersion") if isinstance(sp, dict) else None,
+        "biosCur": mb.get("currentVersion") if isinstance(mb, dict) else None, "biosRec": mb.get("recommendedVersion") if isinstance(mb, dict) else None,
+        "dqpCur": dq.get("currentVersion") if isinstance(dq, dict) else None, "dqpRec": dq.get("recommendedVersion") if isinstance(dq, dict) else None,
+        "licenses": sorted(set(lic)) or None, "shelves": len(shelves) if isinstance(shelves, list) else None,
+        "sustain": sus, "techRefresh": s.get("techRefreshStatus"), "serviceLevel": s.get("serviceLevel"), "ha": s.get("isHAConfigured"),
+    }
+    return {k: v for k, v in cfg.items() if v not in (None, "")}
+
+
 def _capture_snapshots(db, result):
     """Extract a small per-system metrics record from a completed harvest and
     store it as today's dated snapshot, for later trend comparison (vs last
@@ -1814,6 +1852,7 @@ def _capture_snapshots(db, result):
             _fw = s.get("systemFirmware")
             _fw = _fw[0] if isinstance(_fw, list) and _fw else _fw
             snap = {
+                "cfg": _snapshot_cfg(s),
                 "riskIds": sorted({str(r.get("riskId")) for r in risks if r.get("riskId") is not None}),
                 "watchlists": sorted(wl_of.get(str(serial), set())),
                 "spVersion": (_fw or {}).get("currentVersion") if isinstance(_fw, dict) else None,
@@ -2124,7 +2163,7 @@ def _get_trend_windows(db, windows=(30, 60, 90), customer_name=None, serials=Non
     return out
 
 
-def _changes_between(db, days=30, customer_name=None, serials=None):
+def _changes_between(db, days=30, customer_name=None, serials=None, from_date=None, to_date=None):
     """Itemised comparison of the latest daily snapshot with the one nearest to `days` days earlier: which systems appeared or went away, and for every system
     that stayed, what moved (OS and SP/BMC version, risk counts, the risks that appeared or went away, cases, contract, ARP / HA / SnapMirror flags).
     The risk lists need risk ids in both snapshots; snapshots from before they were recorded only give counts, and the result says so."""
@@ -2134,9 +2173,15 @@ def _changes_between(db, days=30, customer_name=None, serials=None):
     dates = [r[0] for r in db.execute("SELECT DISTINCT snapshot_date FROM system_snapshots ORDER BY snapshot_date").fetchall()]
     if len(dates) < 2:
         return {"ok": True, "available": False, "reason": "Fewer than two daily snapshots exist yet.", "snapshotDates": len(dates)}
-    to_date = dates[-1]
-    target = (datetime.strptime(to_date, "%Y-%m-%d") - timedelta(days=int(days))).strftime("%Y-%m-%d")
-    older = [d for d in dates if d <= target]
+    explicit = bool(from_date)
+    if to_date:   # Time Machine: the snapshot on or before the chosen end date
+        to_date = ([d for d in dates if d <= to_date] or dates[-1:])[-1]
+    else:
+        to_date = dates[-1]
+    if explicit:
+        days = max(1, (datetime.strptime(to_date, "%Y-%m-%d") - datetime.strptime(from_date, "%Y-%m-%d")).days)
+    target = from_date if explicit else (datetime.strptime(to_date, "%Y-%m-%d") - timedelta(days=int(days))).strftime("%Y-%m-%d")
+    older = [d for d in dates if d <= target and d < to_date]
     if len(dates) < 2:
         return {"ok": True, "available": False, "reason": "Only one snapshot date exists.", "snapshotDates": len(dates)}
 
@@ -2166,7 +2211,7 @@ def _changes_between(db, days=30, customer_name=None, serials=None):
     t_ord = datetime.strptime(target, "%Y-%m-%d")
     cands = sorted((d for d in dates if d != to_date), key=lambda d: abs((datetime.strptime(d, "%Y-%m-%d") - t_ord).days))
     from_date, old = None, None
-    for d in cands[:40]:
+    for d in ([] if explicit else cands[:40]):
         o_ = load(d)
         if _comparable(o_) and abs((datetime.strptime(d, "%Y-%m-%d") - t_ord).days) <= max(5, int(days) // 2):
             from_date, old = d, o_
@@ -2175,6 +2220,9 @@ def _changes_between(db, days=30, customer_name=None, serials=None):
         from_date = older[-1] if older else dates[0]
         if from_date == to_date:
             from_date = dates[0]
+        old = load(from_date)
+    elif explicit and old is None:   # the snapshot nearest to the chosen day, on or before it (else the first one after it)
+        from_date = older[-1] if older else next((d for d in dates if d < to_date), dates[0])
         old = load(from_date)
 
     def pair(x, y):
@@ -2195,6 +2243,11 @@ def _changes_between(db, days=30, customer_name=None, serials=None):
             d = pair(o.get(a_), n.get(b_))
             if d:
                 row[key] = d
+        ocf, ncf = o.get("cfg") or {}, n.get("cfg") or {}
+        if ocf and ncf:   # only where both days recorded the state: a field one day lacks is not a change
+            cd = {k: {"from": ocf[k], "to": ncf[k]} for k in sorted(set(ocf) & set(ncf)) if ocf[k] != ncf[k]}
+            if cd:
+                row["cfg"] = cd
         orc, nrc = o.get("riskCounts") or {}, n.get("riskCounts") or {}
         rc = {}
         for sev in ("critical", "high", "medium", "low"):
@@ -2255,6 +2308,134 @@ def _changes_between(db, days=30, customer_name=None, serials=None):
             "actualDays": (datetime.strptime(to_date, "%Y-%m-%d") - datetime.strptime(from_date, "%Y-%m-%d")).days,
             "partialWindow": not bool(older), "snapshotDates": len(dates), "riskListsAvailable": both_ids,
             "systemsCompared": sum(1 for s in new if s in old), "added": added, "removed": removed, "changed": changed, "totals": totals}
+
+
+def _snapshot_dates(db):
+    """[{date, systems, withCfg}] for the Time Machine date picker: every day a snapshot exists, with how many systems it holds and how many recorded their state."""
+    out = []
+    for d, n, c in db.execute("SELECT snapshot_date, COUNT(*), SUM(CASE WHEN snapshot_json LIKE '%\"cfg\"%' THEN 1 ELSE 0 END) FROM system_snapshots GROUP BY snapshot_date ORDER BY snapshot_date"):
+        out.append({"date": d, "systems": n, "withCfg": int(c or 0)})
+    return out
+
+
+def _time_machine(db, from_date, to_date=None, customer_name=None, serials=None):
+    """Time Machine: the scope as it is now (or at to_date) against the state on from_date. The itemised comparison (_changes_between) plus measures totalled
+    over the systems recorded on BOTH days, so a fleet that grew is not read as a change: risks, open cases, capacity, health, support and lifecycle exposure,
+    firmware currency, version spread and licences. Each measure carries which direction is better (good: 1 higher, -1 lower, 0 neither)."""
+    base = _changes_between(db, days=30, customer_name=customer_name, serials=serials, from_date=from_date, to_date=to_date)
+    if not base.get("available"):
+        return base
+    wanted = set(str(x) for x in serials) if serials is not None else None
+
+    def load(date):
+        out = {}
+        for serial, cust, snap in db.execute("SELECT serial_number, customer_name, snapshot_json FROM system_snapshots WHERE snapshot_date = ?", (date,)):
+            if wanted is not None and serial not in wanted:
+                continue
+            if customer_name and cust != customer_name:
+                continue
+            try:
+                out[serial] = json.loads(snap)
+            except Exception:
+                pass
+        return out
+    old, new = load(base["fromDate"]), load(base["toDate"])
+    common = [k for k in new if k in old]
+    base["measures"] = []
+    if not common:
+        return base
+
+    def units(snaps):
+        """one record per cluster, grid or array (cluster-level fields repeat on every node)"""
+        seen, out = set(), []
+        for k in common:
+            r = snaps[k]
+            cfg = r.get("cfg") or {}
+            u = f"{r.get('customerName') or ''}|{cfg.get('cluster') or r.get('systemName') or k}"
+            if u in seen:
+                continue
+            seen.add(u)
+            out.append((u, r, cfg))
+        return out
+
+    def tot_risk(snaps, sev):
+        return sum(int(((snaps[k].get("riskCounts") or {}).get(sev)) or 0) for k in common)
+
+    def stats(snaps, date):
+        u = units(snaps)
+        have = [c for _, _, c in u if c]
+        o = {"critical": tot_risk(snaps, "critical"), "high": tot_risk(snaps, "high"), "medium": tot_risk(snaps, "medium"), "low": tot_risk(snaps, "low"),
+             "cases": sum(int(snaps[k].get("openCriticalCases") or 0) for k in common), "clusters": len(u), "withCfg": len(have)}
+        o["arpOn"] = sum(1 for _, r, _c in u if r.get("isARPEnabled") is True)
+        o["arpKnown"] = sum(1 for _, r, _c in u if r.get("isARPEnabled") is not None)
+        o["lapsed"] = sum(1 for _, r, _c in u if r.get("contractActive") is False or (str(r.get("contractEndDate") or "")[:10] and str(r.get("contractEndDate"))[:10] < date))
+        for key in ("usableTB", "rawTB", "usedTB", "logicalTB"):
+            vals = [float(c[key]) for c in have if isinstance(c.get(key), (int, float))]
+            o[key] = round(sum(vals), 1) if vals else None
+        hs = [float(c["health"]) for c in have if isinstance(c.get("health"), (int, float))]
+        o["health"] = round(sum(hs) / len(hs), 1) if hs else None
+        o["asupNotOn"] = sum(1 for c in have if c.get("asup") and str(c["asup"]).upper() != "ON") if any("asup" in c for c in have) else None
+        o["pastEofs"] = sum(1 for c in have if c.get("swEofs") and c["swEofs"] < date) if any("swEofs" in c for c in have) else None
+        o["pastHwEos"] = sum(1 for c in have if c.get("hwEos") and c["hwEos"] < date) if any("hwEos" in c for c in have) else None
+        for tag, x, y in (("spBehind", "spCur", "spRec"), ("biosBehind", "biosCur", "biosRec"), ("dqpBehind", "dqpCur", "dqpRec")):
+            pairs = [c for c in have if c.get(x) and c.get(y)]
+            o[tag] = sum(1 for c in pairs if str(c[x]) != str(c[y])) if pairs else None
+        o["autoUpdateOn"] = sum(1 for c in have if c.get("autoUpdate") is True) if any("autoUpdate" in c for c in have) else None
+        o["releases"] = len({str(snaps[k].get("osVersion")) for k in common if snaps[k].get("osVersion")})
+        dist = {}
+        for _, r, _c in u:
+            v = str(r.get("osVersion") or "")
+            if v:
+                dist[v] = dist.get(v, 0) + 1
+        o["osDist"] = dist
+        return o
+    a, b = stats(old, base["fromDate"]), stats(new, base["toDate"])
+    both_cfg = a["withCfg"] > 0 and b["withCfg"] > 0
+    M = base["measures"]
+
+    def add(key, label, good, group, dec=0, of=None, needs_cfg=False):
+        x, y = a.get(key), b.get(key)
+        if x is None or y is None or (needs_cfg and not both_cfg):
+            return
+        M.append({"key": key, "label": label, "group": group, "good": good, "dec": dec, "then": x, "now": y, "ofThen": a.get(of) if of else None, "ofNow": b.get(of) if of else None})
+    if base.get("riskCountsReliable", True):   # an incomplete harvest on one of the days would read as every risk gained or resolved
+        add("critical", "Critical risks (per node record)", -1, "Risks")
+        add("high", "High risks (per node record)", -1, "Risks")
+        add("medium", "Medium risks (per node record)", -1, "Risks")
+        add("low", "Low risks (per node record)", -1, "Risks")
+    add("cases", "Open severity 1 and 2 cases", -1, "Support")
+    add("health", "Average Active IQ health score", 1, "Health", 1, needs_cfg=True)
+    add("asupNotOn", "Clusters with AutoSupport not on", -1, "Health", needs_cfg=True)
+    add("arpOn", "Clusters with ransomware protection on", 1, "Security", of="arpKnown")
+    add("lapsed", "Clusters with a lapsed contract", -1, "Support")
+    add("pastEofs", "Clusters past end of full software support", -1, "Lifecycle", needs_cfg=True)
+    add("pastHwEos", "Clusters past hardware end of support", -1, "Lifecycle", needs_cfg=True)
+    add("releases", "Different ONTAP and software releases in use", 0, "Versions")
+    add("spBehind", "Clusters with service processor firmware behind the recommendation", -1, "Firmware", needs_cfg=True)
+    add("biosBehind", "Clusters with BIOS behind the recommendation", -1, "Firmware", needs_cfg=True)
+    add("dqpBehind", "Clusters with the disk qualification package behind the recommendation", -1, "Firmware", needs_cfg=True)
+    add("autoUpdateOn", "Clusters with automatic firmware update on", 1, "Firmware", needs_cfg=True)
+    add("usableTB", "Usable capacity (TB)", 0, "Capacity", 1, needs_cfg=True)
+    add("usedTB", "Physical capacity used (TB)", 0, "Capacity", 1, needs_cfg=True)
+    add("logicalTB", "Logical data stored (TB)", 0, "Capacity", 1, needs_cfg=True)
+    if both_cfg and a.get("usableTB") and b.get("usableTB") and a.get("usedTB") is not None and b.get("usedTB") is not None:
+        M.append({"key": "utilPct", "label": "Capacity used (% of usable)", "group": "Capacity", "good": -1, "dec": 1,
+                  "then": round(100.0 * a["usedTB"] / a["usableTB"], 1), "now": round(100.0 * b["usedTB"] / b["usableTB"], 1)})
+    base["versionSpread"] = {"then": a["osDist"], "now": b["osDist"]}
+    lic_add, lic_del = {}, {}
+    for k in common:
+        lo, ln = (old[k].get("cfg") or {}).get("licenses"), (new[k].get("cfg") or {}).get("licenses")
+        if lo is None or ln is None:
+            continue
+        for x in set(ln) - set(lo):
+            lic_add[x] = lic_add.get(x, 0) + 1
+        for x in set(lo) - set(ln):
+            lic_del[x] = lic_del.get(x, 0) + 1
+    base["licenses"] = {"added": lic_add, "removed": lic_del}
+    base["cfgRecorded"] = {"then": a["withCfg"], "now": b["withCfg"], "clusters": a["clusters"]}
+    if not both_cfg:
+        base["notes"] = list(base.get("notes") or []) + ["The state of each system (capacity, health, firmware, lifecycle, licenses) has been recorded daily only since AutoTAM began capturing it; the earlier day holds risks, versions, cases and contract data only, so those measures are not compared."]
+    return base
 
 
 def _populate_reporting_tables(db, account_id, account_label, result):
@@ -11172,6 +11353,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_resolve_watchlist()
         elif self.path == '/api/kv':
             self.handle_kv_get()
+        elif self.path == '/api/history/dates':
+            self.handle_history_dates()
         elif self.path.startswith('/api/config'):
             self.handle_config_get()
         elif self.path.startswith('/api/watchlists'):
@@ -11600,6 +11783,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_harvest()
         elif self.path == '/api/kv':
             self.handle_kv_post()
+        elif self.path == '/api/history/timemachine':
+            self.handle_time_machine()
         elif self.path == '/api/config':
             self.handle_config_post()
         elif self.path == '/api/advisory-resolutions':
@@ -11830,6 +12015,41 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         except Exception as e:
             print(f"  [HISTORY] Error: {e}", flush=True)
             self._json_response(500, {"ok": False, "error": str(e), "history": []})
+
+    def handle_history_dates(self):
+        """GET /api/history/dates: the days a snapshot exists (Time Machine date picker)."""
+        try:
+            db = _init_db()
+            try:
+                dates = _snapshot_dates(db)
+            finally:
+                db.close()
+            self._json_response(200, {"ok": True, "dates": dates})
+        except Exception as e:
+            self._json_response(500, {"ok": False, "error": str(e), "dates": []})
+
+    def handle_time_machine(self):
+        """POST /api/history/timemachine {from: 'YYYY-MM-DD', to?: 'YYYY-MM-DD', serials: [...]}: the scope now against the state on an earlier day (_time_machine)."""
+        try:
+            length = int(self.headers.get('Content-Length') or 0)
+            body = json.loads(self.rfile.read(length).decode('utf-8') or '{}')
+            frm = str(body.get('from') or '')
+            if not re.match(r'^\d{4}-\d{2}-\d{2}$', frm):
+                self._json_response(400, {"ok": False, "error": "from must be a date, YYYY-MM-DD"})
+                return
+            to = str(body.get('to') or '') or None
+            if to and not re.match(r'^\d{4}-\d{2}-\d{2}$', to):
+                self._json_response(400, {"ok": False, "error": "to must be a date, YYYY-MM-DD"})
+                return
+            db = _init_db()
+            try:
+                res = _time_machine(db, frm, to, serials=body.get('serials') or [])
+            finally:
+                db.close()
+            self._json_response(200, res)
+        except Exception as e:
+            print(f"  [HISTORY] Time Machine error: {e}", flush=True)
+            self._json_response(500, {"ok": False, "error": str(e)})
 
     def handle_kv_get(self):
         """GET /api/kv: the browser state kept in the database (custom subgroups, saved filters, ...)."""
