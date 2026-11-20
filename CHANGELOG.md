@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.673 (2026-11-20)
+
+### Added
+- Data protection wording: replication that Active IQ does not report is shown as not reported, not as zero in use, and zero-value lines are left out.
+- Content checks and reference pack refresh.
+
 ## 5.6.672 (2026-11-20)
 
 ### Added

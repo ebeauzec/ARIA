@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.672";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.673";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.673",
+    date: "2026-11-20",
+    title: "Replication wording",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Data protection wording: replication that Active IQ does not report is shown as not reported, not as zero in use, and zero-value lines are left out.",
+          "Content checks and reference pack refresh.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.672",
     date: "2026-11-20",
@@ -36431,13 +36447,13 @@ ${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn) return '  N
   - Snapshot Reserve Overflow: ${_dfPlural(sn.volumeSnapshotReserveOverflowCount, 'volume')}
 ${sn.findings.length ? sn.findings.map(f => `  - ${f}`).join('\n') : '  - No SAN/NAS best-practice concerns identified.'}`; })()}
 
-* DATA PROTECTION & DR POSTURE:
+* DATA PROTECTION & REPLICATION:
 ${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  - Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} ONTAP clusters (SnapMirror or MetroCluster; optional)
   - SnapMirror Systems:     ${dr.smSystems} of ${dr.ontapCount}
   - Total DR Relationships: ${dr.relText}
   - MetroCluster:           ${dr.mcSystems > 0 ? dr.mcView.summary + '\n  MetroCluster Health:   ' + dr.mcView.health : '0 systems'}
   - HA Configured:          ${dr.haSystems}/${dr.ontapCount} (${dr.haCoveragePct}%)
-  - No replication:  ${dr.unprotectedText}
+  - Without replication: ${dr.unprotectedText}
   - RPO Lag Warnings:       ${dr.rpoText}`; })()}
 
 * SUPPORT CASE HEALTH:
@@ -37073,12 +37089,12 @@ ${sustainSection}
 ${contractLines}
 ${_dfLapsedText(expiringContracts, '  ')}
 --------------------------------------------------------------------------------
-7. DATA PROTECTION & DR POSTURE [RISK EXPOSURE]
+7. DATA PROTECTION & REPLICATION [STANDARDS & ADOPTION]
 --------------------------------------------------------------------------------
 ${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} clusters (${dr.smSystems} SnapMirror, ${dr.mcSystems} MetroCluster)
   SnapMirror Relations:  ${dr.relText}
   HA Configured:         ${dr.haSystems}/${dr.ontapCount}
-  No replication:  ${dr.unprotectedText}
+  Without replication: ${dr.unprotectedText}
   RPO Warnings:          ${dr.rpoText}${dr.mcSystems > 0 ? `
   MetroCluster Health:   ${dr.mcView.health}` : ''}`; })()}
 
@@ -37383,14 +37399,14 @@ ${casesLines}
 ${tierLines}
 
 --------------------------------------------------------------------------------
-7. DATA PROTECTION & DR COVERAGE [RISK EXPOSURE]
+7. DATA PROTECTION & REPLICATION [STANDARDS & ADOPTION]
 --------------------------------------------------------------------------------
 ${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} ONTAP clusters (SnapMirror or MetroCluster; optional)
   SnapMirror Systems:     ${dr.smSystems} of ${dr.ontapCount}
   Total DR Relationships: ${dr.relText}
   MetroCluster:           ${dr.mcSystems > 0 ? dr.mcView.summary + '\n  MetroCluster Health:   ' + dr.mcView.health : '0 systems'}
   HA Configured:          ${dr.haSystems}/${dr.ontapCount}
-  No replication:  ${dr.unprotectedText}
+  Without replication: ${dr.unprotectedText}
   RPO Lag Warnings:       ${dr.rpoText}`; })()}
 
 ${compilePerformanceText(targetSystems)}--------------------------------------------------------------------------------
@@ -38026,13 +38042,13 @@ ${_dfStorageGridText(v, { summaryIn: 'the Risk & Remediation Brief' })}
 --------------------------------------------------------------------------------
 ${_dfPlatformInsightsText(v, ['history', 'drives', 'headroom', 'adapters', 'ci', 'talking', 'findings'], { limit: 12 })}
 --------------------------------------------------------------------------------
-`; })()}8. DATA PROTECTION & DR POSTURE
+`; })()}8. DATA PROTECTION & REPLICATION
 --------------------------------------------------------------------------------
 ${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} ONTAP clusters (SnapMirror or MetroCluster; optional)
   SnapMirror Systems:     ${dr.smSystems} of ${dr.ontapCount}
   MetroCluster:           ${dr.mcSystems > 0 ? dr.mcView.summary + '\n  MetroCluster Health:   ' + dr.mcView.health : '0 systems'}
   HA Configured:          ${dr.haSystems}/${dr.ontapCount} (${dr.haCoveragePct}%)
-  No replication:  ${dr.unprotectedText}
+  Without replication: ${dr.unprotectedText}
   RPO Lag Warnings:       ${dr.rpoText}`; })()}
 
 --------------------------------------------------------------------------------
@@ -50549,8 +50565,19 @@ function _dfSerialNames(text) {
 // nothing under it are removed, then the chapters are numbered again. A data file (CSV) is left alone.
 const _DF_ALLCLEAR = /^(?:[-*•]\s+)?(?:\*\*Finding:\*\*\s*)?(?:Active IQ reports no |Active IQ lists no |Nothing to report|no configuration finding\b[^.]*\bis open\b|None reported\b|No (?:system|cluster|node|grid|array)s? in scope\b|no (?:system|cluster|node|grid|array|risk)s? (?:in scope |was |were |is |are )?(?:carries|reports|has|have|first raised|raised|found|listed)\b)/i;
 const _DF_NOTCLEAR = /history|inventory|recommended|newer release|contract|firmware|monthly|adapter|per-|data (?:has|have)|not (?:known|available)|yet\b/i;   // a data gap is not an all-clear: it stays
+// Replication that Active IQ never reported for any cluster is not "0 in use": one line says it is not reported (optional), and the zero-value lines that follow say nothing.
+function _dfReplicationHonest(text) {
+  const un = /SnapMirror status not reported by Active IQ for (\d+) systems?/.exec(text), inUse = /^([ \t]*[-\u2022*]?[ \t]*)Replication in use:[ \t]+0 of (\d+)[^\n]*$/m.exec(text);
+  if (!un || !inUse || un[1] !== inUse[2]) return text;
+  return text.replace(inUse[0], `${inUse[1]}Replication: not reported by Active IQ for ${un[1]} cluster${un[1] === '1' ? '' : 's'}; replication is optional, confirm on the cluster where it matters`)
+    .replace(/^[ \t]*[-\u2022*]?[ \t]*Without replication:[ \t]+None confirmed; SnapMirror status not reported[^\n]*\n/m, '');
+}
+// A line that only says that a count is zero or that something does not apply
+const _DF_ZERO_LINE = [/^[-\u2022*\s]*Total DR Relationships:\s*0 relationships on 0 systems\s*$/i, /^[-\u2022*\s]*MetroCluster:\s*0 systems\s*$/i, /^[-\u2022*\s]*RPO[^:]{0,20}:\s*N\/A \(no SnapMirror relationships\)\s*$/i,
+  /^[-\u2022*\s]*SnapMirror Systems:\s*0 of \d+\s*$/i, /^[-\u2022*\s]*(?:Amber|Green) Zone[^:]{0,12}:\s*0 systems?\s*$/i];
 function _dfDropNotApplicable(text) {
   if (typeof text !== 'string' || !text) return text;
+  text = _dfReplicationHonest(text);
   const isMd = /^#\s/.test(text.trimStart()), before = text;
   const _unRows = text.split('\n').filter(l => /unowned/i.test(l) && !/no drive is unowned/i.test(l) && !/^(?:[#*\s]*)unowned drives[:*\s]*$/i.test(l) && !_DF_ALLCLEAR.test(l.trim())).length;   // the unowned-drive control is a generic check: it stays only where the document reports unowned drives
   const _dropLine = t => (t.length < 400 && _DF_ALLCLEAR.test(t) && !_DF_NOTCLEAR.test(t)) || new RegExp('\\|\\s*no system in scope runs a product the advisory lists\\s*$', 'i').test(t) || (/no drive is unowned/i.test(t) && !_unRows);
@@ -50558,7 +50585,7 @@ function _dfDropNotApplicable(text) {
   const L = []; let _lastTitle = -1;
   text.split('\n').forEach(l => {
     const t = l.trim();
-    if (_dropLine(t)) { if (_lastTitle >= 0) { L.length = _lastTitle; _lastTitle = -1; } return; }   // an all-clear line goes, and so does the plain heading right above it
+    if (_dropLine(t) || _DF_ZERO_LINE.some(r => r.test(t))) { if (_lastTitle >= 0) { L.length = _lastTitle; _lastTitle = -1; } return; }   // an all-clear line goes, and so does the plain heading right above it
     if (t) _lastTitle = _isTitle(t) && !/^(Source|Note)$/i.test(t) ? L.length : -1;
     L.push(l);
   });
