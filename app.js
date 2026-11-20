@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.678";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.679";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.679",
+    date: "2026-11-20",
+    title: "Backup and restore",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Settings > Backup & Restore: back up the whole installation (database, accounts and settings, users, data folder) to one compressed file and restore it on a new install; also python server.py --backup and --restore",
+          "Time Machine tells you to restart the server when it does not have the new routes",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.678",
     date: "2026-11-20",
@@ -59442,6 +59458,45 @@ async function signInToggle() {
     _uaMsg(d.restart_needed ? 'Saved. Restart AutoTAM to apply it.' : 'Saved.');
   } catch (e) { _uaMsg(e.message, true); }
 }
+// ── Settings > Backup & Restore ──
+function _bkSize(b) { return b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+async function backupLoad() {
+  const est = document.getElementById('backupEstimate'), list = document.getElementById('backupList'), pend = document.getElementById('restorePending'); if (!est) return;
+  try {
+    const r = await fetch('/api/backup/status'); const j = await r.json();
+    if (!j.ok) { est.textContent = j.error || 'The backup status could not be read.'; return; }
+    est.textContent = `A backup made now holds about ${j.estimate.files} files, ${_bkSize(j.estimate.bytes)} before compression (version ${j.version}).`;
+    list.innerHTML = j.backups.length ? `<table class="data-table" style="width:100%;font-size:0.8rem;"><thead><tr><th style="text-align:left;">File</th><th style="text-align:left;">Made</th><th style="text-align:left;">Size</th><th></th></tr></thead><tbody>${j.backups.map(b => `<tr><td>${_esc(b.name)}</td><td>${_esc(b.modified.replace('T', ' ').replace('Z', ' UTC'))}</td><td>${_bkSize(b.bytes)}</td><td style="white-space:nowrap;"><a class="action-btn secondary" style="font-size:0.72rem;padding:3px 9px;text-decoration:none;" href="/api/backup/download?name=${encodeURIComponent(b.name)}">Download</a> <button class="action-btn secondary" style="font-size:0.72rem;padding:3px 9px;" onclick="backupDelete('${_esc(b.name)}')">Delete</button></td></tr>`).join('')}</tbody></table><div style="font-size:0.74rem;color:var(--text-muted);margin-top:6px;">Folder: ${_esc(j.folder)}</div>` : '<span style="color:var(--text-muted);">None yet.</span>';
+    pend.innerHTML = j.pending ? `<div style="border:1px solid var(--accent-amber);border-radius:var(--radius-sm);padding:10px 12px;"><strong>A restore is ready.</strong> Backup made ${_esc(String(j.pending.created || '').replace('T', ' '))} by version ${_esc(j.pending.appVersion || '?')}, ${j.pending.files} files, ${_bkSize(j.pending.bytes || 0)}. It is applied when AutoTAM starts next: <strong>restart AutoTAM now to apply it.</strong> <button class="action-btn secondary" style="font-size:0.72rem;padding:3px 9px;margin-left:8px;" onclick="backupCancel()">Cancel the restore</button></div>` : '';
+    if (j.lastRestore) pend.innerHTML += j.lastRestore.ok ? `<div style="color:var(--accent-green);margin-top:8px;">The last start applied a restore of ${j.lastRestore.restored} files. The state before it was saved in ${_esc(j.lastRestore.safetyBackup || 'a safety backup')}.</div>` : `<div style="color:var(--accent-red);margin-top:8px;">The last staged restore was not applied: ${_esc(j.lastRestore.error)}</div>`;
+  } catch (e) { est.textContent = 'The backup status could not be read.'; }
+}
+async function backupCreate() {
+  const btn = document.getElementById('backupNowBtn'), msg = document.getElementById('backupMsg'); if (btn) btn.disabled = true; if (msg) msg.textContent = 'Backing up...';
+  try {
+    const r = await fetch('/api/backup/create', { method: 'POST' }); const j = await r.json();
+    if (!j.ok) { msg.textContent = j.error || 'The backup failed.'; return; }
+    msg.textContent = `Done: ${j.name} (${_bkSize(j.bytes)}).`;
+    const a = document.createElement('a'); a.href = '/api/backup/download?name=' + encodeURIComponent(j.name); a.download = j.name; document.body.appendChild(a); a.click(); a.remove();
+    backupLoad();
+  } catch (e) { if (msg) msg.textContent = 'The backup failed.'; } finally { if (btn) btn.disabled = false; }
+}
+async function backupDelete(name) {
+  if (!confirm('Delete the backup ' + name + ' from this machine? A copy you downloaded is not affected.')) return;
+  try { await fetch('/api/backup/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }); } catch (e) { /* the list shows what is left */ }
+  backupLoad();
+}
+async function backupStage() {
+  const f = document.getElementById('backupFile'), msg = document.getElementById('restoreMsg'); if (!f || !f.files.length) { msg.textContent = 'Choose a backup file first.'; return; }
+  msg.textContent = 'Uploading and checking ' + f.files[0].name + '...';
+  try {
+    const r = await fetch('/api/backup/restore', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: f.files[0] }); const j = await r.json();
+    if (!j.ok) { msg.innerHTML = `<span style="color:var(--accent-red);">${_esc(j.error || 'The backup could not be used.')}</span>`; return; }
+    msg.innerHTML = `<span style="color:var(--accent-green);">The backup is good: ${j.info.files} files, made ${_esc(String(j.info.created || '').replace('T', ' '))} by version ${_esc(j.info.appVersion || '?')}.</span> It is applied when AutoTAM starts next: restart AutoTAM now.`;
+    backupLoad();
+  } catch (e) { msg.innerHTML = '<span style="color:var(--accent-red);">The upload failed.</span>'; }
+}
+async function backupCancel() { try { await fetch('/api/backup/cancel', { method: 'POST' }); } catch (e) { /* the status shows what is left */ } const m = document.getElementById('restoreMsg'); if (m) m.textContent = 'The restore was cancelled.'; backupLoad(); }
 // ── Settings: tabbed panes ──
 function settingsShowPane(name) {
   document.querySelectorAll('#settingsTab .settings-pane').forEach(p => p.classList.toggle('active', p.id === 'settingsPane-' + name));

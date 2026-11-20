@@ -48,6 +48,7 @@ import subprocess
 import os
 import re
 import tempfile
+import shutil
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 import html
@@ -75,6 +76,26 @@ DATA_ROOT = Path(os.environ.get("ARIA_DATA_DIR") or SCRIPT_DIR)
 DB_PATH = DATA_ROOT / "aiq_cache.db"
 CONFIG_PATH = DATA_ROOT / "aiq_config.json"
 aria_auth.apply_cli_flags(DATA_ROOT, sys.argv)     # --sign-in / --no-sign-in
+
+
+def _app_version():
+    try:
+        return json.loads((SCRIPT_DIR / "version.json").read_text(encoding="utf-8")).get("version", "")
+    except Exception:
+        return ""
+
+
+# A restore staged from the Settings page is applied here, before anything reads the database, the settings or the user accounts.
+_RESTORE_RESULT = None
+try:
+    if str(SCRIPT_DIR / "tools") not in sys.path:
+        sys.path.insert(0, str(SCRIPT_DIR / "tools"))
+    import backup_restore as _bk
+    _RESTORE_RESULT = _bk.apply_pending(DATA_ROOT, SCRIPT_DIR, _app_version())
+    if _RESTORE_RESULT:
+        print("  [RESTORE] " + (f"restored {_RESTORE_RESULT.get('restored')} files from the backup of {_RESTORE_RESULT.get('created')}; the state before it is in {_RESTORE_RESULT.get('safetyBackup')}" if _RESTORE_RESULT.get("ok") else "the staged restore was not applied: " + str(_RESTORE_RESULT.get("error"))), flush=True)
+except Exception as _bk_err:
+    print(f"  [RESTORE] not checked: {_bk_err}", flush=True)
 AUTH = aria_auth.Auth(DATA_ROOT)
 BULLETINS_PATH = SCRIPT_DIR / "data" / "security_bulletins.json"
 # ---- Active IQ API definitions ---------------------------------------------------------------------------------------
@@ -11388,6 +11409,10 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_sync_status()
         elif self.path.startswith('/api/resolve-watchlist'):
             self.handle_resolve_watchlist()
+        elif self.path == '/api/backup/status':
+            self.handle_backup_status()
+        elif self.path.startswith('/api/backup/download'):
+            self.handle_backup_download()
         elif self.path == '/api/kv':
             self.handle_kv_get()
         elif self.path == '/api/history/dates':
@@ -11818,6 +11843,14 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         elif self.path.startswith('/api/harvest'):
             # POST /api/harvest and POST /api/harvest?force=1 both trigger harvest
             self.handle_harvest()
+        elif self.path == '/api/backup/create':
+            self.handle_backup_create()
+        elif self.path.startswith('/api/backup/restore'):
+            self.handle_backup_restore()
+        elif self.path == '/api/backup/cancel':
+            self.handle_backup_cancel()
+        elif self.path == '/api/backup/delete':
+            self.handle_backup_delete()
         elif self.path == '/api/kv':
             self.handle_kv_post()
         elif self.path == '/api/history/timemachine':
@@ -12086,6 +12119,115 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self._json_response(200, res)
         except Exception as e:
             print(f"  [HISTORY] Time Machine error: {e}", flush=True)
+            self._json_response(500, {"ok": False, "error": str(e)})
+
+    def _backup_admin_only(self):
+        if (getattr(self, '_user', None) or {}).get('role') == 'viewer':
+            self._json_response(403, {"ok": False, "error": "Only an administrator can make or restore backups"})
+            return False
+        return True
+
+    def handle_backup_status(self):
+        """GET /api/backup/status: the backups kept on this machine, what a new one would hold, and a restore waiting for the next start."""
+        try:
+            if not self._backup_admin_only():
+                return
+            self._json_response(200, {"ok": True, "version": _app_version(), "backups": _bk.list_backups(DATA_ROOT), "estimate": _bk.estimate(DATA_ROOT, SCRIPT_DIR),
+                                      "pending": _bk.pending(DATA_ROOT), "lastRestore": _RESTORE_RESULT, "folder": str(DATA_ROOT / _bk.BACKUP_DIR)})
+        except Exception as e:
+            self._json_response(500, {"ok": False, "error": str(e)})
+
+    def handle_backup_create(self):
+        """POST /api/backup/create: write a full backup to the backups folder; the page then downloads it."""
+        try:
+            if not self._backup_admin_only():
+                return
+            res = _bk.create(DATA_ROOT, SCRIPT_DIR, app_version=_app_version())
+            self._json_response(200, {"ok": True, **res})
+        except Exception as e:
+            print(f"  [BACKUP] failed: {e}", flush=True)
+            self._json_response(500, {"ok": False, "error": str(e)})
+
+    def handle_backup_download(self):
+        """GET /api/backup/download?name=autotam-backup-....zip: a backup from the backups folder."""
+        try:
+            if not self._backup_admin_only():
+                return
+            from urllib.parse import urlparse, parse_qs
+            name = (parse_qs(urlparse(self.path).query).get('name') or [''])[0]
+            p = DATA_ROOT / _bk.BACKUP_DIR / name
+            if not re.match(r'^[A-Za-z0-9._-]+\.zip$', name) or not p.is_file():
+                self._json_response(404, {"ok": False, "error": "No such backup"})
+                return
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/zip')
+            self.send_header('Content-Length', str(p.stat().st_size))
+            self.send_header('Content-Disposition', f'attachment; filename="{name}"')
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            with open(p, 'rb') as fh:
+                shutil.copyfileobj(fh, self.wfile, 1 << 20)
+        except Exception as e:
+            print(f"  [BACKUP] download failed: {e}", flush=True)
+
+    def handle_backup_restore(self):
+        """POST /api/backup/restore[?force=1]: the body is a backup file. It is checked and staged; it is applied at the next start of AutoTAM."""
+        tmp = None
+        try:
+            if not self._backup_admin_only():
+                return
+            length = int(self.headers.get('Content-Length') or 0)
+            if length <= 0 or length > 8 * 1024 ** 3:
+                self._json_response(400, {"ok": False, "error": "No backup file was sent"})
+                return
+            force = 'force=1' in self.path
+            fd, tmp = tempfile.mkstemp(prefix='autotam-upload-', suffix='.zip', dir=str(DATA_ROOT))
+            with os.fdopen(fd, 'wb') as out:
+                left = length
+                while left > 0:
+                    chunk = self.rfile.read(min(1 << 20, left))
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    left -= len(chunk)
+            if left:
+                raise _bk.RestoreError("The upload was cut short.")
+            info = _bk.stage(tmp, DATA_ROOT, _app_version(), force)
+            tmp = None
+            self._json_response(200, {"ok": True, "info": info, "restartNeeded": True})
+        except _bk.RestoreError as e:
+            self._json_response(400, {"ok": False, "error": str(e)})
+        except Exception as e:
+            print(f"  [BACKUP] restore staging failed: {e}", flush=True)
+            self._json_response(500, {"ok": False, "error": str(e)})
+        finally:
+            if tmp:
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+
+    def handle_backup_cancel(self):
+        """POST /api/backup/cancel: drop a staged restore."""
+        if not self._backup_admin_only():
+            return
+        _bk.cancel_pending(DATA_ROOT)
+        self._json_response(200, {"ok": True})
+
+    def handle_backup_delete(self):
+        """POST /api/backup/delete {name}: remove one backup from the backups folder."""
+        try:
+            if not self._backup_admin_only():
+                return
+            length = int(self.headers.get('Content-Length') or 0)
+            name = str((json.loads(self.rfile.read(length).decode('utf-8') or '{}')).get('name') or '')
+            p = DATA_ROOT / _bk.BACKUP_DIR / name
+            if not re.match(r'^[A-Za-z0-9._-]+\.zip$', name) or not p.is_file():
+                self._json_response(404, {"ok": False, "error": "No such backup"})
+                return
+            p.unlink()
+            self._json_response(200, {"ok": True})
+        except Exception as e:
             self._json_response(500, {"ok": False, "error": str(e)})
 
     def handle_kv_get(self):
@@ -13910,6 +14052,30 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(err_str.encode('utf-8'))
 
 
+def _backup_command(argv):
+    """python server.py --backup [FILE]   write a full backup (default: the backups folder)
+       python server.py --restore FILE [--force]   restore a backup on a stopped AutoTAM: use it on a new install to continue where the old one left off"""
+    import argparse
+    ap = argparse.ArgumentParser(prog="server.py")
+    ap.add_argument("--backup", nargs="?", const="", default=None); ap.add_argument("--restore"); ap.add_argument("--force", action="store_true")
+    a, _ = ap.parse_known_args(argv)
+    if a.backup is None and not a.restore:
+        return False
+    if a.restore:
+        try:
+            res = _bk.apply(a.restore, DATA_ROOT, SCRIPT_DIR, _app_version(), a.force)
+        except _bk.RestoreError as e:
+            raise SystemExit("Restore stopped: " + str(e))
+        print(f"Restored {res['restored']} files from the backup made {res.get('created')} by version {res.get('appVersion')}.")
+        if res.get("safetyBackup"):
+            print("The state before the restore was saved in " + str(res["safetyBackup"]))
+        print("Start AutoTAM to continue.")
+        return True
+    res = _bk.create(DATA_ROOT, SCRIPT_DIR, a.backup or None, _app_version())
+    print(f"Backup written: {res['path']} ({res['files']} files, {res['bytes'] // 1024 // 1024} MB)")
+    return True
+
+
 def _user_command(argv):
     """python server.py --add-user NAME [--role admin|viewer] | --set-password NAME | --remove-user NAME | --list-users
     The password is read from ARIA_NEW_PASSWORD or prompted for."""
@@ -13943,6 +14109,8 @@ def main(block=True, port=None):
     global PORT, _enrichment_scheduler, _harvest_scheduler   # module-level: as locals here, every handler and the Settings page saw "no scheduler"
     if port:
         PORT = int(port)
+    if _backup_command(sys.argv[1:]):
+        sys.exit(0)
     if _user_command(sys.argv[1:]):
         sys.exit(0)
     if BIND_ADDRESS not in ("127.0.0.1", "localhost", "::1") and AUTH.mode == "none" and os.environ.get("ARIA_INSECURE_NO_AUTH") != "1":

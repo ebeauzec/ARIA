@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.679 (2026-11-20)
+
+### Added
+- Settings > Backup & Restore: back up the whole installation (database, accounts and settings, users, data folder) to one compressed file and restore it on a new install; also python server.py --backup and --restore
+- Time Machine tells you to restart the server when it does not have the new routes
+
 ## 5.6.678 (2026-11-20)
 
 ### Added
