@@ -55,6 +55,7 @@ class RawCaptureTests(unittest.TestCase):
         self.assertIn("summary:B", labels)
         self.assertIn("cases", labels)
         self.assertNotIn("users", labels)
+        self.assertNotIn("aggregates", labels)           # the sweeps capture aggregates per system; the account-level call always times out
         for g in roots:
             self.assertEqual([e.message for e in validate(self.schema, parse(R.root_query(g, 100, 'x', 'W')))], [])
 

@@ -36,7 +36,8 @@ SCHEMA_GRAPH, SCHEMA_VARIANT = "ActiveIQ-Graph-Prd-API", "current"
 MAX_DEPTH = 4
 PACK_CHARS = 1800          # a pack of light fields stays under this many characters of selection
 PACK_FIELDS = 6
-SKIP_ROOTS = {"users", "roles", "userPreferences", "user", "userInfo", "patTokens", "myPatTokens"}
+SKIP_ROOTS = {"aggregates", "users", "roles", "userPreferences", "user", "userInfo", "patTokens", "myPatTokens"}
+# "aggregates" at the account level asks for the whole fleet in one call and always times out (HTTP 504); the per-system sweeps already capture it (ONTAPSystem, CloudVolumeONTAP)
 SKIP_FIELDS = {"risks"}    # per-system risk lists: the harvest has its own, much more careful risk queries
 ROOT_PAGES = 40            # pages of 100 kept from one account-level list
 MIN_INTERVAL = 1.1         # seconds between calls: about 270 per 5 minutes, just under NetApp's 300 (the harvest shares that allowance: do not run both at once)

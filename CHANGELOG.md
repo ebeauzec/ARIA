@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.699 (2026-11-20)
+
+### Fixed
+- The account-level aggregates query, which always timed out, is skipped: the per-system sweeps already capture aggregates
+
 ## 5.6.698 (2026-11-20)
 
 ### Fixed
