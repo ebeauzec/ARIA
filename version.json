@@ -1,8 +1,8 @@
 {
-  "version": "5.6.689",
+  "version": "5.6.690",
   "major": 5,
   "minor": 6,
-  "patch": 689,
+  "patch": 690,
   "date": "2026-11-20",
-  "notes": "Dependencies ship in the repository; capture pacing and logging"
+  "notes": "Start-up runs only what is due"
 }

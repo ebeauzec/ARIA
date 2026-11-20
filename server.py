@@ -6705,6 +6705,82 @@ def _sync_all_accounts(extra_watchlist_ids=None):
     return {"succeeded": succeeded, "failed": failed}
 
 
+def _raw_only_sync(max_age_hours=4):
+    """Start-up shortcut. A server restart used to start a full harvest (about half an hour) before anything else. When every account's cached harvest is younger than
+    max_age_hours there is nothing to scan again: only the full capture of published fields is run for the accounts that are due for it, and the harvest waits for its
+    normal interval. Returns True when it handled the start (nothing else to do now), False when a full harvest is needed (no cache, an old cache, no token...)."""
+    global _is_syncing
+    if _dark_on() or _no_auto_harvest():
+        return False
+    try:
+        accounts = _get_accounts()
+    except Exception:
+        return False
+    if not accounts:
+        return False
+    db = _init_db()
+    try:
+        for acct in accounts:
+            row = None
+            try:
+                row = db.execute("SELECT harvested_at FROM harvest_cache_meta WHERE account_id = ?", (acct.get("id"),)).fetchone()
+            except Exception:
+                pass
+            if not row or not row[0]:
+                return False
+            try:
+                when = datetime.fromisoformat(str(row[0]).replace("Z", "+00:00"))
+                if when.tzinfo is None:
+                    when = when.replace(tzinfo=timezone.utc)
+            except Exception:
+                return False
+            if datetime.now(timezone.utc) - when > timedelta(hours=max_age_hours):
+                return False
+        if str(SCRIPT_DIR / "tools") not in sys.path:
+            sys.path.insert(0, str(SCRIPT_DIR / "tools"))
+        import aiq_raw_capture as rc
+        rc.init_db(db)
+        due = [a for a in accounts if rc.enabled() and rc.due(db, a.get("id") or "default")]
+        print(f"  [BACKGROUND] Every cached harvest is under {max_age_hours} hours old: no new harvest at start-up"
+              + (f"; capturing the published fields for {len(due)} account(s)" if due else ""), flush=True)
+        for acct in due:
+            with _sync_lock:
+                if _is_syncing:
+                    return True
+                _is_syncing = True
+            try:
+                rt = _clean_token(acct.get("refreshToken"))
+                if not rt:
+                    continue
+                _harvest_progress.clear()
+                _harvest_progress.update({"account": acct.get("label") or acct.get("id"), "accountIndex": 1, "accountTotal": 1, "accountStartedAt": time.time()})
+                st, raw = _rest("access_token", refresh_token=rt)
+                if st != 200:
+                    print(f"  [RAW] Token exchange rejected (HTTP {st}); capture skipped", flush=True)
+                    continue
+                tok = json.loads(raw.decode("utf-8", errors="replace")).get("access_token")
+                if not tok:
+                    continue
+                _auth_begin(rt, tok)
+                wls = [w.strip() for w in str(acct.get("watchlistId") or "").split(",") if w.strip()]
+                if not wls:
+                    wst, wraw = _rest("watchlist_list", token=tok)
+                    if wst == 200:
+                        wls = [w.get("watchlist_id") for w in ((json.loads(wraw.decode("utf-8", errors="replace")).get("results") or {}).get("watchlist") or []) if isinstance(w, dict) and w.get("watchlist_id")]
+                _raw_capture(db, tok, acct.get("id") or "default", wls, lambda label: _harvest_progress.update({"phase": str(label)[:60], "phaseStartedAt": time.time()}))
+            finally:
+                try:
+                    _auth_end()
+                except Exception:
+                    pass
+                with _sync_lock:
+                    _is_syncing = False
+                _harvest_progress.clear()
+        return True
+    finally:
+        db.close()
+
+
 def _get_merged_harvest(db, account_id=None):
     """Read cached harvest data for the dashboard. With no account_id, merges
     every currently-configured account's cached result into one unified fleet
@@ -7525,7 +7601,7 @@ class HarvestScheduler:
         # First run 3 minutes after startup -- long enough that a manual
         # sync the user kicks off right after launching isn't immediately
         # duplicated by this timer.
-        self._timer = threading.Timer(180, self._do_sync)
+        self._timer = threading.Timer(180, self._do_sync, kwargs={"startup": True})
         self._timer.daemon = True
         self._timer.start()
         print(f'  [AUTO-HARVEST] Scheduler started (interval: {self._interval // 3600}h)', flush=True)
@@ -7566,9 +7642,13 @@ class HarvestScheduler:
         self._timer.daemon = True
         self._timer.start()
 
-    def _do_sync(self):
+    def _do_sync(self, startup=False):
         self._running = True
         try:
+            if startup and _raw_only_sync(self._interval // 3600):   # restarted with a fresh cache: no full harvest, only the capture that is due
+                self._last_sync = datetime.now(timezone.utc).isoformat()
+                self._last_error = None
+                return
             # _background_sync() catches its own exceptions and no-ops
             # harmlessly (logs "Sync already in progress") if a manual sync
             # is already running -- safe to call unconditionally here.

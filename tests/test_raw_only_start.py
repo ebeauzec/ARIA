@@ -1,0 +1,35 @@
+import os, sys, sqlite3, unittest, tempfile
+from unittest import mock
+os.environ.setdefault("ARIA_DATA_DIR", tempfile.mkdtemp(prefix="autotam_raw_only_"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+import server
+
+
+class RawOnlyStartTests(unittest.TestCase):
+    def _db(self, harvested_at):
+        db = sqlite3.connect(":memory:")
+        db.execute("CREATE TABLE harvest_cache_meta (account_id TEXT PRIMARY KEY, harvested_at TEXT)")
+        if harvested_at:
+            db.execute("INSERT INTO harvest_cache_meta VALUES ('a1', ?)", (harvested_at,))
+        return db
+
+    def _run(self, harvested_at):
+        import datetime
+        when = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=harvested_at)).isoformat() if harvested_at is not None else None
+        db = self._db(when)
+        with mock.patch.object(server, "_get_accounts", return_value=[{"id": "a1", "refreshToken": ""}]), mock.patch.object(server, "_init_db", return_value=mock.Mock(wraps=db, close=lambda: None)), \
+                mock.patch.object(server, "_dark_on", return_value=False), mock.patch.object(server, "_no_auto_harvest", return_value=False):
+            return server._raw_only_sync(4)
+
+    def test_a_fresh_cache_skips_the_harvest(self):
+        self.assertTrue(self._run(1))
+
+    def test_an_old_cache_needs_a_full_harvest(self):
+        self.assertFalse(self._run(5))
+
+    def test_no_cache_needs_a_full_harvest(self):
+        self.assertFalse(self._run(None))
+
+
+if __name__ == "__main__":
+    unittest.main()

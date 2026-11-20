@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.689";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.690";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.690",
+    date: "2026-11-20",
+    title: "Restart without a new harvest",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "A restart with a recent harvest no longer starts a new full harvest: only the capture of published fields that is due is run, and the harvest waits for its normal interval",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.689",
     date: "2026-11-20",

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.690 (2026-11-20)
+
+### Added
+- A restart with a recent harvest no longer starts a new full harvest: only the capture of published fields that is due is run, and the harvest waits for its normal interval
+
 ## 5.6.689 (2026-11-20)
 
 ### Fixed
