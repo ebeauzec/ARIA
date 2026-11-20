@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.693 (2026-11-20)
+
+### Fixed
+- The full capture of published fields prints every failed call, failed sweep and failed account query to the console, with the reason and a count of repeats, and every skip at start-up says why
+
 ## 5.6.692 (2026-11-20)
 
 ### Fixed

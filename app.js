@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.692";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.693";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.693",
+    date: "2026-11-20",
+    title: "Capture failures are printed",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The full capture of published fields prints every failed call, failed sweep and failed account query to the console, with the reason and a count of repeats, and every skip at start-up says why",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.692",
     date: "2026-11-20",

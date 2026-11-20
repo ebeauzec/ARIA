@@ -116,6 +116,20 @@ class RawCaptureTests(unittest.TestCase):
         self.assertFalse(R.due(db, "a"))                # and not again straight away
 
 
+    def test_failures_are_printed_not_swallowed(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        lines = []
+
+        def gql(text):
+            return 200, {"errors": [{"message": "Cannot query field x on type Y"}], "data": None}
+        c = R.Capture(db, "a", gql, self.schema, None, [], sleep=lambda s: None, log=lines.append)
+        c.run_sweeps(R.build_packs(self.schema)[:1])
+        self.assertTrue(any("call failed" in l and "Cannot query field x" in l for l in lines), lines)
+        c2 = R.Capture(db, "a", lambda text: (500, {"errors": [{"message": "boom"}]}), self.schema, None, [], sleep=lambda s: None, log=lines.append)
+        c2.run_roots(R.root_groups(self.schema)[:1])
+        self.assertTrue(any("ACCOUNT QUERY FAILED" in l for l in lines), lines)
+
 
 if __name__ == "__main__":
     unittest.main()

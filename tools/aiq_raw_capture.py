@@ -397,6 +397,7 @@ class Capture:
         self.wls = [w for w in (watchlists or []) if w] or [None]
         self.deadline = time.time() + budget_s
         self.log, self.sleep, self.last_call, self.blocks = log, sleep, 0.0, 0
+        self.ctx, self._seen, self.got = "", {}, 0
         self.stats = {"calls": 0, "failedCalls": 0, "packsDone": 0, "packsFailed": [], "rootsDone": 0, "rootsFailed": [], "truncated": [], "stopped": ""}
         self.store = Store(db, account_id)
 
@@ -407,6 +408,7 @@ class Capture:
         self.last_call = time.time()
         self.stats["calls"] += 1
         st, resp = self.gql(text)
+        self._report(st, resp)
         if st == 403 or (st == 429 and self.blocks):          # CloudFront / the rate limit saying no: more calls only make it last longer
             self.blocks += 1
             if self.blocks >= 3:
@@ -416,6 +418,21 @@ class Capture:
         elif st == 200:
             self.blocks = 0
         return st, resp
+
+    def _report(self, st, resp):
+        """Nothing fails quietly: every failed call, and every GraphQL error that came back with a 200, is printed (the same message again only every 25th time, with its count)."""
+        msgs = []
+        if isinstance(resp, dict):
+            msgs = [str(e.get("message", e))[:240] for e in (resp.get("errors") or []) if isinstance(e, dict)][:2]
+        elif resp is not None:
+            msgs = [str(resp)[:240]]
+        if st == 200 and not msgs:
+            return
+        what = "; ".join(msgs) or "no error message"
+        key = (st, what[:100])
+        n = self._seen[key] = self._seen.get(key, 0) + 1
+        if n == 1 or n % 25 == 0:
+            self.log("call failed in %s: HTTP %s: %s%s" % (self.ctx or "-", st, what, " (x%d)" % n if n > 1 else ""))
 
     @staticmethod
     def _failed(status, resp, has):
@@ -433,10 +450,13 @@ class Capture:
                 return
             label = "+".join(sorted({p["type"] for p in sweep}))[:60] + " #%d" % (k + 1)
             for wl in self.wls:
+                self.ctx, self.got = label + (" [watchlist %s]" % wl if wl else ""), 0
                 if self._sweep(sweep, wl, 25 if any(p["heavy"] for p in sweep) else 100, label):
                     self.stats["packsDone"] += 1
+                    self.log("sweep %s done: %d systems" % (self.ctx, self.got))
                 else:
                     self.stats["packsFailed"].append(label)
+                    self.log("SWEEP FAILED %s: %d systems read before it gave up" % (self.ctx, self.got))
                 self.db.commit()
 
     def _sweep(self, sweep, wl, page, label):
@@ -461,6 +481,7 @@ class Capture:
             for r in rows:
                 self._keep_system(sweep, r)
             got += len(rows)
+            self.got = got
             cursor = (data or {}).get("cursor")
             if not cursor:
                 return True
@@ -483,6 +504,7 @@ class Capture:
 
     def run_roots(self, roots):
         for g in roots:
+            self.ctx = "account query " + str(g.get("label"))
             if time.time() > self.deadline:
                 self.stats["stopped"] = "time budget reached before " + g["name"]
                 return
@@ -517,6 +539,7 @@ class Capture:
                 self.stats["rootsDone"] += 1
             else:
                 self.stats["rootsFailed"].append(g["label"])
+                self.log("ACCOUNT QUERY FAILED %s" % g["label"])
 
     def run(self):
         started = _utcnow().isoformat() + "Z"
@@ -530,9 +553,11 @@ class Capture:
             if self.stats["stopped"]:
                 status = "partial"
         except Blocked as e:
+            self.log("CAPTURE STOPPED: %s" % e)
             status = "blocked"
             self.stats["stopped"] = str(e)
         except Exception as e:
+            self.log("CAPTURE STOPPED BY AN ERROR in %s: %s" % (self.ctx or "-", e))
             status = "error"
             self.stats["error"] = str(e)[:200]
         self.stats.update({"new": self.store.new, "changed": self.store.changed, "unchanged": self.store.same})

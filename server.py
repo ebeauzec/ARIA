@@ -6751,6 +6751,7 @@ def _raw_only_sync(max_age_hours=4):
             try:
                 rt = _clean_token(acct.get("refreshToken"))
                 if not rt:
+                    print(f"  [RAW] Account '{acct.get('label') or acct.get('id')}' has no refresh token; capture skipped", flush=True)
                     continue
                 _harvest_progress.clear()
                 _harvest_progress.update({"account": acct.get("label") or acct.get("id"), "accountIndex": 1, "accountTotal": 1, "accountStartedAt": time.time()})
@@ -6760,6 +6761,7 @@ def _raw_only_sync(max_age_hours=4):
                     continue
                 tok = json.loads(raw.decode("utf-8", errors="replace")).get("access_token")
                 if not tok:
+                    print("  [RAW] The token exchange returned no access token; capture skipped", flush=True)
                     continue
                 _auth_begin(rt, tok)
                 wls = [w.strip() for w in str(acct.get("watchlistId") or "").split(",") if w.strip()]
