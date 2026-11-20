@@ -8293,6 +8293,41 @@
    "matchOn": "description",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-20"
+  },
+  {
+   "id": "ontap.partition-owners-different-clusters",
+   "status": "approved",
+   "family": "ontap",
+   "match": "partitions are owned by nodes from different clusters|partitions from different clusters|Partitions are shared between clusters",
+   "cause": "Drives that are partitioned for root-data (advanced drive partitioning) have their partitions owned by nodes of more than one cluster on {cluster}. The finding says: {detail}",
+   "impact": "A drive can be shared only between the nodes of one HA pair (and, in MetroCluster, its DR partners). When partitions of one drive belong to nodes of different clusters, a failure of that drive affects aggregates of both clusters, and replacing or reassigning it can break either. Do not reassign or zero any of these drives until you know which cluster should own them.",
+   "steps": [
+    "1. List the drives and who owns each partition, on every cluster that appears in the finding: storage disk show -partition-ownership",
+    "2. For each drive named in the finding note the container type, the owner of each partition and the owning node's cluster (storage disk show -disk <disk> -fields owner, container-type). In a MetroCluster IP or FC configuration the remote pool 1 drives owned by the DR partner site are expected; partitions of one drive owned by nodes of two different clusters are not.",
+    "3. Find out how the drive got there: shelves or drives moved between systems, a drive replaced with one that was in use elsewhere, or an interrupted disk reassign after a controller replacement. Check the node's recent history: event log show -message-name *disk*",
+    "4. Do not run storage disk removeowner or storage disk assign on a partition that holds data. If the partitions are unused spares, remove the stale owner and assign the drive to the cluster that should have it, following the disk assignment page linked below for your configuration (ADP, MetroCluster IP or MetroCluster FC).",
+    "5. If any partition belongs to an aggregate, or you cannot tell who should own it, open a NetApp support case before changing ownership; give the output of the commands in steps 1 and 2 from both clusters.",
+    "6. Confirm every drive now has partitions owned within one cluster: storage disk show -partition-ownership"
+   ],
+   "options": [
+    "Option A: Correct the ownership of unused partitions with the disk assignment procedure for your configuration (recommended when the partitions hold no data).",
+    "Option B: Leave the drives as they are and raise a support case when an aggregate uses a partition; reassigning in use partitions without guidance can cause data loss."
+   ],
+   "ticket": {
+    "risk": "High (a drive failure affects both clusters; ownership changes on in-use partitions risk data loss)",
+    "window": "Checks any time; ownership changes in a planned window with support involved",
+    "rollback": "Ownership changes are not simply undone; record the output of storage disk show -partition-ownership before any change."
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-assign.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-removeowner.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-metrocluster/disaster-recovery/task_verify_assignment_mcip.html",
+    "https://docs.netapp.com/us-en/ontap-metrocluster/install-ip/task_sw_config_configure_clusters.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-20"
   }
  ]
 }

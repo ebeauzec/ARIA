@@ -1,5 +1,6 @@
 import os, sys, sqlite3, json, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools'))
+import vendor_path  # noqa: F401
 try:
     from graphql import build_schema, parse, validate
     HAVE = True
@@ -99,6 +100,21 @@ class RawCaptureTests(unittest.TestCase):
         c = R.Capture(db, "a", gql, self.schema, None, [], sleep=lambda s: None)
         c.run_sweeps(R.build_packs(self.schema)[:1])
         self.assertTrue(any(n <= 30 for n in seen) and seen[0] > 30)
+
+    def test_a_403_stops_the_capture_at_once(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        calls = []
+
+        def gql(text):
+            calls.append(1)
+            return 403, {"errors": [{"message": "Non-JSON response (HTTP 403): ERROR: The request could not be satisfied"}]}
+        c = R.Capture(db, "a", gql, self.schema, None, [], sleep=lambda s: None)
+        status, st = c.run()
+        self.assertEqual(status, "blocked")
+        self.assertEqual(len(calls), 3)                 # three refusals, then stop: not one call for every query group
+        self.assertFalse(R.due(db, "a"))                # and not again straight away
+
 
 
 if __name__ == "__main__":

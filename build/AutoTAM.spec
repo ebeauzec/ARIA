@@ -88,7 +88,7 @@ elif IS_MAC:
 # ---------------------------------------------------------------------------
 a = Analysis(
     [os.path.join(SPECPATH, '..', 'launcher.py')],
-    pathex=[os.path.join(SPECPATH, '..'), os.path.join(SPECPATH, '..', 'tools')],
+    pathex=[os.path.join(SPECPATH, '..'), os.path.join(SPECPATH, '..', 'tools'), os.path.join(SPECPATH, '..', 'vendor')],
     binaries=all_binaries,
     datas=all_datas,
     hiddenimports=all_hidden,

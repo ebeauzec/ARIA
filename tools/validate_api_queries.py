@@ -10,6 +10,9 @@ import sys
 import urllib.request
 from pathlib import Path
 
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vendor_path  # noqa: F401
 from graphql import GraphQLError, build_schema, parse, validate
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

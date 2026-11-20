@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.688";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.689";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.689",
+    date: "2026-11-20",
+    title: "Packaged dependencies, capture pacing",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Packages the program needs now ship in the repository (vendor folder, pinned requirements file, macOS and Linux start script), so a fresh download runs without installing them",
+          "The full capture of published fields sends smaller requests, waits longer between them and stops when the service refuses calls, with a cool-down before the next try",
+          "Error pages from the service are logged as one short line",
+          "New approved procedure for drive partitions owned by nodes of different clusters; review queue closed",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.688",
     date: "2026-11-20",

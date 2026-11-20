@@ -21,6 +21,11 @@ import sys
 import time
 from pathlib import Path
 
+try:
+    import vendor_path  # noqa: F401  (the graphql-core copy shipped in vendor/)
+except ImportError:
+    pass
+
 ROOT = Path(__file__).resolve().parents[1]
 SCAN_DAYS = 7
 

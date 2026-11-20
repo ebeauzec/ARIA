@@ -53,6 +53,11 @@ from pathlib import Path
 from datetime import datetime, timezone, timedelta
 import html
 import urllib.parse
+try:
+    sys.path.insert(0, str(Path(__file__).parent / "tools"))
+    import vendor_path   # noqa: F401  (packages shipped in vendor/ become importable: a fresh clone needs no pip install for them)
+except Exception:
+    pass
 import perf_integration
 import aria_auth
 
@@ -3326,6 +3331,9 @@ def _gql_live(token, query, variables=None):
     return status, parsed
 
 
+_GQL_NOISE = {}
+
+
 def _gql_once(token, query, variables=None):
     body = {"query": query}
     if variables:
@@ -3351,7 +3359,16 @@ def _gql_once(token, query, variables=None):
     except json.JSONDecodeError:
         # Non-JSON body (e.g. HTML error page from proxy/Zscaler)
         snippet = raw_text[:300].strip()
-        print(f"  [GQL] Non-JSON response (HTTP {status}): {snippet}", flush=True)
+        _m = re.search(r"<title>(.*?)</title>", raw_text, re.I | re.S)
+        if _m:                                              # an error page from the gateway: say so in one line, and not on every repeat
+            snippet = re.sub(r"\s+", " ", _m.group(1)).strip()[:120]
+        _k = (status, snippet)
+        _n = _GQL_NOISE.get(_k, [0, 0.0])
+        _n[0] += 1
+        if time.time() - _n[1] > 60:
+            print(f"  [GQL] Non-JSON response (HTTP {status}): {snippet}" + (f" (x{_n[0]} since the last line)" if _n[0] > 1 else ""), flush=True)
+            _n[0], _n[1] = 0, time.time()
+        _GQL_NOISE[_k] = _n
         return status, {"errors": [{"message": f"Non-JSON response (HTTP {status}): {snippet}"}]}
 
 

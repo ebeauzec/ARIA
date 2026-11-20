@@ -27,6 +27,11 @@ import urllib.request
 import zlib
 from pathlib import Path
 
+try:
+    import vendor_path  # noqa: F401  (the graphql-core copy shipped in vendor/)
+except ImportError:
+    pass
+
 SCHEMA_GRAPH, SCHEMA_VARIANT = "ActiveIQ-Graph-Prd-API", "current"
 MAX_DEPTH = 4
 PACK_CHARS = 1800          # a pack of light fields stays under this many characters of selection
@@ -34,7 +39,7 @@ PACK_FIELDS = 6
 SKIP_ROOTS = {"users", "roles", "userPreferences", "user", "userInfo", "patTokens", "myPatTokens"}
 SKIP_FIELDS = {"risks"}    # per-system risk lists: the harvest has its own, much more careful risk queries
 ROOT_PAGES = 40            # pages of 100 kept from one account-level list
-MIN_INTERVAL = 1.1         # seconds between calls: stays under NetApp's 300 requests per 5 minutes
+MIN_INTERVAL = 2.5         # seconds between calls: about 120 per 5 minutes, well under NetApp's 300 (the harvest shares that allowance; 1.1 s got the address refused with HTTP 403)
 ALL_PRODUCT_TYPES = "FILER, SWApp, NON_FILER, UNKNOWN, SWITCH, AIDE_DCN, SOFTWARE_SERVICES"
 
 SCHEMA = None
@@ -202,7 +207,9 @@ def build_packs(schema):
     return packs
 
 
-SWEEP_CHARS = 9000
+# Gateway limit: requests whose body is over about 8 KB are refused with an HTTP 403 page (the first live capture sent up to 9 KB and not one call succeeded),
+# so a sweep stays well below it (the JSON body is a little larger than the query text).
+SWEEP_CHARS = 5500
 
 
 def sweeps(packs):
@@ -378,6 +385,10 @@ def read_latest(db, serial, field=None):
 
 
 # ── the capture ─────────────────────────────────────────────────────────────────────────────
+class Blocked(Exception):
+    """The service (or a proxy in front of it) refuses the calls: stop at once instead of sending the rest of them."""
+
+
 class Capture:
     """gql(query_text) -> (status, response dict); injected so the harvest's own authenticated, retrying call is used (and tests can replace it)."""
 
@@ -385,7 +396,7 @@ class Capture:
         self.db, self.acct, self.gql, self.schema, self.pub = db, account_id, gql, schema, schema_published
         self.wls = [w for w in (watchlists or []) if w] or [None]
         self.deadline = time.time() + budget_s
-        self.log, self.sleep, self.last_call = log, sleep, 0.0
+        self.log, self.sleep, self.last_call, self.blocks = log, sleep, 0.0, 0
         self.stats = {"calls": 0, "failedCalls": 0, "packsDone": 0, "packsFailed": [], "rootsDone": 0, "rootsFailed": [], "truncated": [], "stopped": ""}
         self.store = Store(db, account_id)
 
@@ -395,7 +406,16 @@ class Capture:
             self.sleep(wait)
         self.last_call = time.time()
         self.stats["calls"] += 1
-        return self.gql(text)
+        st, resp = self.gql(text)
+        if st == 403 or (st == 429 and self.blocks):          # CloudFront / the rate limit saying no: more calls only make it last longer
+            self.blocks += 1
+            if self.blocks >= 3:
+                raise Blocked("Active IQ refused the calls (HTTP %d) three times in a row; capture stopped, next try after the cool-down" % st)
+            self.log("Active IQ refused a call (HTTP %d); waiting 5 minutes before the next one" % st)
+            self.sleep(300)
+        elif st == 200:
+            self.blocks = 0
+        return st, resp
 
     @staticmethod
     def _failed(status, resp, has):
@@ -509,6 +529,9 @@ class Capture:
             self.run_roots(root_groups(self.schema))
             if self.stats["stopped"]:
                 status = "partial"
+        except Blocked as e:
+            status = "blocked"
+            self.stats["stopped"] = str(e)
         except Exception as e:
             status = "error"
             self.stats["error"] = str(e)[:200]
@@ -526,8 +549,10 @@ def last_run(db, account_id):
 def due(db, account_id, hours=20):
     """False when a capture for this account finished (fully or partly) within `hours`."""
     r = last_run(db, account_id)
-    if not r or not r["finishedAt"] or r["status"] not in ("ok", "partial"):
+    if not r or not r["finishedAt"] or r["status"] not in ("ok", "partial", "blocked"):
         return True
+    if r["status"] == "blocked":
+        hours = 6                                    # cool-down after a refusal
     t = datetime.datetime.strptime(r["finishedAt"][:19], "%Y-%m-%dT%H:%M:%S")
     return (_utcnow() - t).total_seconds() > hours * 3600
 

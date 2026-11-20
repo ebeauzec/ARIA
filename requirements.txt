@@ -1,0 +1,10 @@
+# Everything AutoTAM needs, pinned. The web dashboard itself runs on the Python standard library alone.
+# graphql-core is pure Python and ALSO ships inside the repository (vendor/), so a fresh clone works without installing it;
+# it is listed so `pip install -r requirements.txt` gives the same version everywhere.
+graphql-core==3.2.6
+
+# Optional features. These contain compiled code, so they cannot ship inside the repository; start_dashboard.command / start_dashboard.bat
+# (and `python tools/dev/bootstrap.py --fix`) install them into a local .venv.
+cryptography>=42,<51      # Pure1 source of Direct collection
+py7zr>=0.20,<1            # offline AutoSupport bundles in .7z format
+pywebview>=4.4.1          # only for the desktop window (python launcher.py)

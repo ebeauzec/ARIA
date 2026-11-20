@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.689 (2026-11-20)
+
+### Fixed
+- Packages the program needs now ship in the repository (vendor folder, pinned requirements file, macOS and Linux start script), so a fresh download runs without installing them
+- The full capture of published fields sends smaller requests, waits longer between them and stops when the service refuses calls, with a cool-down before the next try
+- Error pages from the service are logged as one short line
+- New approved procedure for drive partitions owned by nodes of different clusters; review queue closed
+
 ## 5.6.688 (2026-11-20)
 
 ### Added

@@ -8,7 +8,7 @@ ENV PYTHONUNBUFFERED=1 \
     ARIA_DATA_DIR=/var/lib/aria \
     ARIA_AUTH=local
 
-RUN pip install --no-cache-dir graphql-core==3.2.6 py7zr==0.22.0 "cryptography>=42,<51" \
+RUN pip install --no-cache-dir py7zr==0.22.0 "cryptography>=42,<51" \
  && useradd --uid 10001 --create-home --shell /usr/sbin/nologin aria \
  && mkdir -p /app /var/lib/aria/data \
  && ln -s /var/lib/aria/data /app/data \
@@ -18,6 +18,7 @@ WORKDIR /app
 COPY --chown=aria:aria server.py aria_auth.py perf_integration.py hw_docs_harvester.py api_queries.json resolution_rules.json version.json \
      index.html index_src.html app.js decks.js direct.js direct_docs.js direct_adapter.js direct_view.js styles.css chart.js pptxgen.bundle.js /app/
 COPY --chown=aria:aria tools/*.py tools/*.json /app/tools/
+COPY --chown=aria:aria vendor/ /app/vendor/
 COPY --chown=aria:aria reference/ /app/reference/
 COPY --chown=aria:aria docker/entrypoint.sh /app/entrypoint.sh
 RUN chmod +x /app/entrypoint.sh

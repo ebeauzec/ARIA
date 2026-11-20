@@ -1,6 +1,6 @@
 # AutoTAM — Active IQ Risk Intelligence Advisor
 
-[![Version](https://img.shields.io/badge/version-5.6.688-0066cc)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-5.6.689-0066cc)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Proprietary-red)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.8+-3776AB?logo=python&logoColor=white)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)]()
@@ -378,7 +378,7 @@ Settings has a **Direct collection** pane for reading systems through their own 
 | **Active IQ Refresh Token** | — | Generated from the Active IQ portal |
 | **Network access** | — | To `gql.aiq.netapp.com` and `api.activeiq.netapp.com` for initial sync |
 
-> **No pip packages required** for the web dashboard. The server uses only Python standard library modules (the optional Pure1 source of Direct collection also needs the `cryptography` package). `requirements_desktop.txt` is only needed for the optional standalone desktop app.
+> **Nothing to install for the dashboard.** A fresh clone runs as it is: the pure-Python package (graphql-core) ships in `vendor/`, and the reference data, procedures and library ship in `reference/seed/seed_pack.zip` and `reference/netapp-library/` (taken in on the first start). Packages with compiled code (`cryptography` for the Pure1 source, `py7zr` for .7z AutoSupport bundles, `pywebview` for the desktop window) are listed in `requirements.txt`; on macOS and Linux `./start_dashboard.command` creates a private `.venv`, installs them and starts the server.
 
 > **No pip packages required** for the standalone desktop app installer. Run `python build/Install_AutoTAM.py` to create a desktop shortcut and auto-launch.
 

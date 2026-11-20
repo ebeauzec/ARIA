@@ -1,5 +1,6 @@
 import os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools'))
+import vendor_path  # noqa: F401
 try:
     from graphql import build_schema
     HAVE = True
