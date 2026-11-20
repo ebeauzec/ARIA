@@ -8,7 +8,7 @@ ENV PYTHONUNBUFFERED=1 \
     ARIA_DATA_DIR=/var/lib/aria \
     ARIA_AUTH=local
 
-RUN pip install --no-cache-dir py7zr==0.22.0 "cryptography>=42,<51" \
+RUN pip install --no-cache-dir graphql-core==3.2.6 py7zr==0.22.0 "cryptography>=42,<51" \
  && useradd --uid 10001 --create-home --shell /usr/sbin/nologin aria \
  && mkdir -p /app /var/lib/aria/data \
  && ln -s /var/lib/aria/data /app/data \

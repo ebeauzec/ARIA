@@ -1,0 +1,550 @@
+"""Raw capture of everything Active IQ publishes.
+
+The normal harvest asks for the fields AutoTAM uses today. This module asks, once a day after the harvest, for EVERY field the public Active IQ GraphQL schema
+offers on the systems and on the account-level queries, and keeps the answers in the database (table `aiq_raw`) exactly as received, so that what to do with them
+can be decided later without another harvest. Nothing here feeds the screens or the documents.
+
+How it works
+  * The schema is the public one (Apollo GraphOS Studio, no sign-in), kept in data/aiq_schema.graphql and refreshed weekly; offline it uses the kept copy.
+  * For every system type (ONTAPSystem, SantricitySystem, StorageGrid, ...) the field selection is generated from the schema: every scalar and enum, and every object
+    down to MAX_DEPTH levels, skipping a field that needs a required argument and a type that would loop back on itself. The fields are packed into queries of
+    limited size; a field that is big or paged gets a query of its own.
+  * One sweep over the systems (all product types, all states, StorageGRID nodes) per query pack, with a page size that halves after a timeout.
+  * The account-level queries (customers, sites, clusters, cases, summaries, firmware lists, ...) are captured the same way, paged up to a cap.
+  * A value is stored again only when it changed: each row has a content hash, `first_seen` and `last_seen`, so the table is a history of changes.
+  * Never captured: user, role and token administration (personal data and credentials), and every mutation.
+
+Needs graphql-core (pure Python). Without it, or without a schema, the capture does nothing and says so.
+"""
+import datetime
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import time
+import urllib.request
+import zlib
+from pathlib import Path
+
+SCHEMA_GRAPH, SCHEMA_VARIANT = "ActiveIQ-Graph-Prd-API", "current"
+MAX_DEPTH = 4
+PACK_CHARS = 1800          # a pack of light fields stays under this many characters of selection
+PACK_FIELDS = 6
+SKIP_ROOTS = {"users", "roles", "userPreferences", "user", "userInfo", "patTokens", "myPatTokens"}
+SKIP_FIELDS = {"risks"}    # per-system risk lists: the harvest has its own, much more careful risk queries
+ROOT_PAGES = 40            # pages of 100 kept from one account-level list
+MIN_INTERVAL = 1.1         # seconds between calls: stays under NetApp's 300 requests per 5 minutes
+ALL_PRODUCT_TYPES = "FILER, SWApp, NON_FILER, UNKNOWN, SWITCH, AIDE_DCN, SOFTWARE_SERVICES"
+
+SCHEMA = None
+SYSTEM_TYPES = {"CloudVolumeONTAP", "DCNSystem", "ONTAPSystem", "SantricitySystem", "StorageGrid", "StorageGridChildNode", "StorageGridNode"}
+
+
+# ── schema ──────────────────────────────────────────────────────────────────────────────────
+def _fetch_sdl(timeout=60):
+    q = 'query { graph(id:"%s") { variant(name:"%s") { latestPublication { publishedAt schema { document } } } } }' % (SCHEMA_GRAPH, SCHEMA_VARIANT)
+    req = urllib.request.Request("https://graphql.api.apollographql.com/api/graphql", json.dumps({"query": q}).encode(),
+                                 {"content-type": "application/json", "origin": "https://studio.apollographql.com"})
+    pub = json.load(urllib.request.urlopen(req, timeout=timeout))["data"]["graph"]["variant"]["latestPublication"]
+    return pub["schema"]["document"], pub["publishedAt"]
+
+
+def load_schema(data_dir, max_age_days=7, fetch=True):
+    """The public schema as a graphql-core schema, from the kept copy when it is recent, else fetched; the kept copy is used when the fetch fails. None when neither works."""
+    try:
+        from graphql import build_schema
+    except Exception:
+        return None, "graphql-core is not installed"
+    path = Path(data_dir) / "aiq_schema.graphql"
+    meta = Path(data_dir) / "aiq_schema.json"
+    fresh = path.exists() and (time.time() - path.stat().st_mtime) < max_age_days * 86400
+    sdl, published = None, None
+    if fetch and not fresh:
+        try:
+            sdl, published = _fetch_sdl()
+            path.write_text(sdl, encoding="utf-8")
+            meta.write_text(json.dumps({"publishedAt": published, "fetchedAt": _utcnow().isoformat() + "Z"}), encoding="utf-8")
+        except Exception as e:
+            sdl = None
+            note = f"the schema could not be fetched ({str(e)[:80]})"
+    if sdl is None and path.exists():
+        sdl = path.read_text(encoding="utf-8")
+        try:
+            published = json.loads(meta.read_text(encoding="utf-8")).get("publishedAt")
+        except Exception:
+            published = None
+    if sdl is None:
+        return None, "no schema available (offline and none kept)"
+    try:
+        return build_schema(sdl), published
+    except Exception as e:
+        return None, "the schema could not be read: " + str(e)[:80]
+
+
+# ── selection generator ─────────────────────────────────────────────────────────────────────
+def _named(t):
+    while hasattr(t, "of_type"):
+        t = t.of_type
+    return t
+
+
+def _is_list(t):
+    while hasattr(t, "of_type"):
+        if t.__class__.__name__ == "GraphQLList":
+            return True
+        t = t.of_type
+    return False
+
+
+def _kind(t):
+    from graphql import is_leaf_type, is_object_type, is_interface_type, is_union_type
+    if is_leaf_type(t):
+        return "leaf"
+    if is_object_type(t) or is_interface_type(t):
+        return "obj"
+    if is_union_type(t):
+        return "union"
+    return "other"
+
+
+def selection(schema, gtype, depth=0, path=(), skip=()):
+    """The selection set (without braces) for every field of `gtype` that can be asked for without arguments. '' when there is nothing to ask."""
+    from graphql import is_object_type, is_interface_type, is_union_type
+    parts = []
+    if is_union_type(gtype):
+        for pt in sorted(gtype.types, key=lambda x: x.name):
+            inner = selection(schema, pt, depth, path, skip)
+            if inner:
+                parts.append("... on %s { %s }" % (pt.name, inner))
+        return "__typename " + " ".join(parts) if parts else ""
+    for name in sorted(gtype.fields):
+        if name in skip or name.startswith("__"):
+            continue
+        f = gtype.fields[name]
+        txt = field_text(schema, name, f, depth, path + (gtype.name,))
+        if txt:
+            parts.append(txt)
+    if is_interface_type(gtype) and depth <= 1:   # what the implementing types add to the interface
+        base = set(gtype.fields)
+        for pt in sorted(schema.get_possible_types(gtype), key=lambda x: x.name):
+            extra = []
+            for name in sorted(set(pt.fields) - base):
+                txt = field_text(schema, name, pt.fields[name], depth, path + (gtype.name, pt.name))
+                if txt:
+                    extra.append(txt)
+            if extra:
+                parts.append("... on %s { %s }" % (pt.name, " ".join(extra)))
+    return " ".join(parts)
+
+
+def field_text(schema, name, f, depth, path):
+    """One field as query text: scalars by name, objects with their own selection (limited depth, no loops), paged fields with a page size."""
+    from graphql import Undefined
+    for a in f.args.values():
+        if a.type.__class__.__name__ == "GraphQLNonNull" and a.default_value is Undefined:
+            return ""
+    nt = _named(f.type)
+    kind = _kind(nt)
+    if kind == "obj" and (nt.name == "System" or nt.name in SYSTEM_TYPES) and path and path[0] in SYSTEM_TYPES:
+        return ""    # a link to another system (partner, DR partner, a cluster's systems): that system is captured on its own
+    args = ""
+    if "pageSize" in f.args:
+        args = "(pageSize: 200)"
+    if kind == "leaf":
+        return name + args
+    if kind == "other" or depth + 1 >= MAX_DEPTH or nt.name in path:
+        return ""
+    inner = selection(schema, nt, depth + 1, path, ())
+    return "%s%s { %s }" % (name, args, inner) if inner else ""
+
+
+# ── packs ───────────────────────────────────────────────────────────────────────────────────
+def system_types(schema):
+    return sorted((t.name for t in schema.get_possible_types(schema.type_map["System"])))
+
+
+def type_fields(schema, tname):
+    """(scalars_text, [(field, text)...]) for one system type; the objects are the fields with a selection of their own."""
+    t = schema.type_map[tname]
+    scalars, objs = [], []
+    for name in sorted(t.fields):
+        if name in SKIP_FIELDS or name.startswith("__"):
+            continue
+        txt = field_text(schema, name, t.fields[name], 0, (tname,))
+        if not txt:
+            continue
+        txt = "%s__%s: %s" % (tname, name, txt)      # an alias per type: two types may give one field name different types
+        (scalars if _kind(_named(t.fields[name].type)) == "leaf" else objs).append((name, txt))
+    return scalars, objs
+
+
+def build_packs(schema):
+    """Packs of fields per system type: [{type, fields:[names], text, heavy}]. The scalars of a type are one pack; light objects are packed together, a big or paged one is alone."""
+    packs = []
+    for tname in system_types(schema):
+        scalars, objs = type_fields(schema, tname)
+        if scalars:
+            packs.append({"type": tname, "fields": ["_scalars"], "names": [n for n, _ in scalars], "text": " ".join(t for _, t in scalars), "heavy": False})
+        cur, size = [], 0
+        for name, txt in sorted(objs, key=lambda x: len(x[1])):
+            heavy = len(txt) > 700 or "pageSize" in txt
+            if heavy:
+                packs.append({"type": tname, "fields": [name], "names": [name], "text": txt, "heavy": True})
+                continue
+            if cur and (size + len(txt) > PACK_CHARS or len(cur) >= PACK_FIELDS):
+                packs.append({"type": tname, "fields": [n for n, _ in cur], "names": [n for n, _ in cur], "text": " ".join(t for _, t in cur), "heavy": False})
+                cur, size = [], 0
+            cur.append((name, txt))
+            size += len(txt)
+        if cur:
+            packs.append({"type": tname, "fields": [n for n, _ in cur], "names": [n for n, _ in cur], "text": " ".join(t for _, t in cur), "heavy": False})
+    return packs
+
+
+SWEEP_CHARS = 9000
+
+
+def sweeps(packs):
+    """Query sweeps: one pass over the systems serves the packs of several system types. Packs are taken in turn per type (light first) and added to a sweep while it stays under
+    SWEEP_CHARS and holds no pack of the same type twice."""
+    by_type = {}
+    for p in packs:
+        by_type.setdefault(p["type"], []).append(p)
+    for lst in by_type.values():
+        lst.sort(key=lambda p: (p["heavy"], len(p["text"])))
+    todo = [p for k in range(max((len(v) for v in by_type.values()), default=0)) for v in by_type.values() for p in v[k:k + 1]]
+    out = []
+    while todo:
+        cur, size, types, rest = [], 0, set(), []
+        for p in todo:
+            n = len(p["text"]) + 40
+            if p["type"] in types or (cur and size + n > SWEEP_CHARS):
+                rest.append(p)
+                continue
+            cur.append(p)
+            size += n
+            types.add(p["type"])
+        out.append(cur)
+        todo = rest
+    return out
+
+
+def sweep_query(sweep, page_size, cursor=None, watchlist=None):
+    frags = " ".join("... on %s { %s }" % (p["type"], p["text"]) for p in sweep)
+    args = "pageSize: %d, includeStorageGridNodes: true, includeAllStates: true, productTypes: [%s]" % (page_size, ALL_PRODUCT_TYPES)
+    if cursor:
+        args += ', after: "%s"' % cursor
+    if watchlist:
+        args += ', watchlistId: "%s"' % watchlist
+    return "{ systems(%s) { totalCount cursor systems { serialNumber systemId __typename %s } } }" % (args, frags)
+
+
+_INTS = {"limit": "100", "thresholdCapacityPercentage": "80"}
+_INT_LISTS = {"capacityForecastIntervalMonth": "[6, 12]"}
+_BOOLS = {"distinctMajorOSVersions": "false"}
+
+
+def _required_args(schema, f):
+    """Text for each required argument, or None when one cannot be filled; an enum argument gives one variant per value: [(label, 'arg: value, ...')]."""
+    from graphql import Undefined, is_enum_type, is_list_type, is_non_null_type
+    fixed, variants = [], []
+    for an, a in f.args.items():
+        if not (a.type.__class__.__name__ == "GraphQLNonNull" and a.default_value is Undefined):
+            continue
+        t = a.type.of_type
+        listy = t.__class__.__name__ == "GraphQLList"
+        nt = _named(a.type)
+        if is_enum_type(nt):
+            vals = list(nt.values)
+            if listy:
+                fixed.append("%s: [%s]" % (an, ", ".join(vals)))
+            else:
+                variants.append((an, vals))
+        elif nt.name == "Boolean":
+            fixed.append("%s: %s" % (an, _BOOLS.get(an, "true")))
+        elif nt.name == "Int" and listy and an in _INT_LISTS:
+            fixed.append("%s: %s" % (an, _INT_LISTS[an]))
+        elif nt.name == "Int" and not listy and an in _INTS:
+            fixed.append("%s: %s" % (an, _INTS[an]))
+        else:
+            return None
+    out = [("", ", ".join(fixed))]
+    for an, vals in variants:
+        out = [(lab + ("," if lab else "") + v, (base + ", " if base else "") + "%s: %s" % (an, v)) for lab, base in out for v in vals]
+    return out
+
+
+def root_groups(schema):
+    """The account-level queries worth capturing: [{name, label, fixed, paged, scoped, text}]; required arguments are filled (all product types and states, ...)."""
+    out = []
+    q = schema.type_map["Query"]
+    for name in sorted(q.fields):
+        if name in SKIP_ROOTS or name == "systems":
+            continue
+        f = q.fields[name]
+        nt = _named(f.type)
+        if _kind(nt) == "leaf":
+            continue
+        variants = _required_args(schema, f)
+        if variants is None:
+            continue
+        inner = selection(schema, nt, 1, ("Query",), ())
+        if not inner:
+            continue
+        for lab, fixed in variants:
+            out.append({"name": name, "label": name + (":" + lab if lab else ""), "fixed": fixed, "paged": "after" in f.args and "pageSize" in f.args,
+                        "scoped": "watchlistId" in f.args, "text": inner})
+    return out
+
+
+def root_query(g, page_size=100, cursor=None, watchlist=None):
+    args = [g["fixed"]] if g.get("fixed") else []
+    if g["paged"]:
+        args.append("pageSize: %d" % page_size)
+        if cursor:
+            args.append('after: "%s"' % cursor)
+    if watchlist and g["scoped"]:
+        args.append('watchlistId: "%s"' % watchlist)
+    return "{ %s%s { %s } }" % (g["name"], "(%s)" % ", ".join(args) if args else "", g["text"])
+
+
+# ── database ────────────────────────────────────────────────────────────────────────────────
+def init_db(db):
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS aiq_raw (
+            account_id   TEXT NOT NULL,
+            serial_number TEXT NOT NULL,
+            typename     TEXT DEFAULT '',
+            field        TEXT NOT NULL,
+            content_hash TEXT NOT NULL,
+            data_z       BLOB NOT NULL,
+            first_seen   TEXT NOT NULL,
+            last_seen    TEXT NOT NULL,
+            is_latest    INTEGER NOT NULL DEFAULT 1,
+            PRIMARY KEY (account_id, serial_number, field, content_hash)
+        );
+        CREATE INDEX IF NOT EXISTS idx_aiq_raw_latest ON aiq_raw(account_id, is_latest);
+        CREATE INDEX IF NOT EXISTS idx_aiq_raw_serial ON aiq_raw(serial_number);
+        CREATE TABLE IF NOT EXISTS aiq_raw_runs (
+            run_id       INTEGER PRIMARY KEY AUTOINCREMENT,
+            account_id   TEXT NOT NULL,
+            started_at   TEXT NOT NULL,
+            finished_at  TEXT,
+            status       TEXT,
+            schema_published TEXT,
+            summary_json TEXT
+        );
+    """)
+
+
+def _canon(obj):
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), default=str)
+
+
+class Store:
+    """Writes captured values, keeping a row only when the value changed since the last capture."""
+
+    def __init__(self, db, account_id, today=None):
+        self.db, self.acct = db, account_id
+        self.today = today or datetime.date.today().isoformat()
+        self.latest = {(r[0], r[1]): r[2] for r in db.execute("SELECT serial_number, field, content_hash FROM aiq_raw WHERE account_id=? AND is_latest=1", (account_id,))}
+        self.new = self.changed = self.same = 0
+
+    def put(self, serial, typename, field, obj):
+        if obj is None:
+            return
+        blob = _canon(obj)
+        h = hashlib.sha1(blob.encode("utf-8")).hexdigest()
+        key = (serial, field)
+        old = self.latest.get(key)
+        if old == h:
+            self.db.execute("UPDATE aiq_raw SET last_seen=? WHERE account_id=? AND serial_number=? AND field=? AND content_hash=?", (self.today, self.acct, serial, field, h))
+            self.same += 1
+            return
+        if old is not None:
+            self.db.execute("UPDATE aiq_raw SET is_latest=0 WHERE account_id=? AND serial_number=? AND field=? AND content_hash=?", (self.acct, serial, field, old))
+            self.changed += 1
+        else:
+            self.new += 1
+        self.db.execute("INSERT OR REPLACE INTO aiq_raw VALUES (?,?,?,?,?,?,?,?,1)", (self.acct, serial, typename or "", field, h, zlib.compress(blob.encode("utf-8"), 6), self.today, self.today))
+        self.latest[key] = h
+
+
+def read_latest(db, serial, field=None):
+    """The latest captured values for a system: {field: object}."""
+    q = "SELECT field, data_z FROM aiq_raw WHERE serial_number=? AND is_latest=1" + (" AND field=?" if field else "")
+    return {f: json.loads(zlib.decompress(z).decode("utf-8")) for f, z in db.execute(q, (serial, field) if field else (serial,))}
+
+
+# ── the capture ─────────────────────────────────────────────────────────────────────────────
+class Capture:
+    """gql(query_text) -> (status, response dict); injected so the harvest's own authenticated, retrying call is used (and tests can replace it)."""
+
+    def __init__(self, db, account_id, gql, schema, schema_published=None, watchlists=None, budget_s=5400, log=print, sleep=time.sleep):
+        self.db, self.acct, self.gql, self.schema, self.pub = db, account_id, gql, schema, schema_published
+        self.wls = [w for w in (watchlists or []) if w] or [None]
+        self.deadline = time.time() + budget_s
+        self.log, self.sleep, self.last_call = log, sleep, 0.0
+        self.stats = {"calls": 0, "failedCalls": 0, "packsDone": 0, "packsFailed": [], "rootsDone": 0, "rootsFailed": [], "truncated": [], "stopped": ""}
+        self.store = Store(db, account_id)
+
+    def _call(self, text):
+        wait = MIN_INTERVAL - (time.time() - self.last_call)
+        if wait > 0:
+            self.sleep(wait)
+        self.last_call = time.time()
+        self.stats["calls"] += 1
+        return self.gql(text)
+
+    @staticmethod
+    def _failed(status, resp, has):
+        if has:
+            return False
+        if status in (0, 429, 500, 502, 503, 504):
+            return True
+        msgs = [str(e.get("message", "")) for e in (resp or {}).get("errors") or [] if isinstance(e, dict)] if isinstance(resp, dict) else []
+        return any(m.startswith("Non-JSON") or "timeout" in m.lower() for m in msgs)
+
+    def run_sweeps(self, packs):
+        for k, sweep in enumerate(sweeps(packs)):
+            if time.time() > self.deadline:
+                self.stats["stopped"] = "time budget reached before sweep %d" % (k + 1)
+                return
+            label = "+".join(sorted({p["type"] for p in sweep}))[:60] + " #%d" % (k + 1)
+            for wl in self.wls:
+                if self._sweep(sweep, wl, 25 if any(p["heavy"] for p in sweep) else 100, label):
+                    self.stats["packsDone"] += 1
+                else:
+                    self.stats["packsFailed"].append(label)
+                self.db.commit()
+
+    def _sweep(self, sweep, wl, page, label):
+        cursor, got = None, 0
+        while True:
+            if time.time() > self.deadline:
+                self.stats["stopped"] = "time budget reached in " + label
+                return got > 0
+            for attempt in range(5):
+                st, resp = self._call(sweep_query(sweep, page, cursor, wl))
+                data = ((resp or {}).get("data") or {}).get("systems") if isinstance(resp, dict) else None
+                rows = (data or {}).get("systems") or []
+                if not self._failed(st, resp, bool(rows)):
+                    break
+                self.stats["failedCalls"] += 1
+                page = max(5, page // 2)
+                self.sleep(min(30, 2 ** attempt))
+            else:
+                return got > 0
+            if not rows:
+                return True
+            for r in rows:
+                self._keep_system(sweep, r)
+            got += len(rows)
+            cursor = (data or {}).get("cursor")
+            if not cursor:
+                return True
+
+    def _keep_system(self, sweep, r):
+        sn = r.get("serialNumber") or r.get("systemId") or ""
+        tn = r.get("__typename") or ""
+        if not sn:
+            return
+        for p in sweep:
+            if p["type"] != tn:
+                continue
+            pre = tn + "__"
+            if p["fields"] == ["_scalars"]:
+                self.store.put(sn, tn, "_scalars", {k: r.get(pre + k) for k in p["names"] if pre + k in r})
+            else:
+                for f in p["fields"]:
+                    if pre + f in r:
+                        self.store.put(sn, tn, f, r[pre + f])
+
+    def run_roots(self, roots):
+        for g in roots:
+            if time.time() > self.deadline:
+                self.stats["stopped"] = "time budget reached before " + g["name"]
+                return
+            ok = False
+            for wl in (self.wls if g["scoped"] else [None]):
+                scope = wl or "all"
+                cursor, page_no, size = None, 0, 100
+                while page_no < ROOT_PAGES and time.time() <= self.deadline:
+                    for attempt in range(4):
+                        st, resp = self._call(root_query(g, size, cursor, wl))
+                        data = ((resp or {}).get("data") or {}).get(g["name"]) if isinstance(resp, dict) else None
+                        if not self._failed(st, resp, data is not None):
+                            break
+                        self.stats["failedCalls"] += 1
+                        size = max(10, size // 2)
+                        self.sleep(min(30, 2 ** attempt))
+                    else:
+                        data = None
+                    if data is None:
+                        break
+                    ok = True
+                    self.store.put("", "Query", "root:%s:%s:%d" % (g["label"], scope, page_no), data)
+                    page_no += 1
+                    cursor = data.get("cursor") if isinstance(data, dict) and g["paged"] else None
+                    if not cursor:
+                        break
+                else:
+                    if cursor:
+                        self.stats["truncated"].append(g["label"])
+            self.db.commit()
+            if ok:
+                self.stats["rootsDone"] += 1
+            else:
+                self.stats["rootsFailed"].append(g["label"])
+
+    def run(self):
+        started = _utcnow().isoformat() + "Z"
+        cur = self.db.execute("INSERT INTO aiq_raw_runs (account_id, started_at, status, schema_published) VALUES (?,?,?,?)", (self.acct, started, "running", self.pub))
+        run_id = cur.lastrowid
+        self.db.commit()
+        status = "ok"
+        try:
+            self.run_sweeps(build_packs(self.schema))
+            self.run_roots(root_groups(self.schema))
+            if self.stats["stopped"]:
+                status = "partial"
+        except Exception as e:
+            status = "error"
+            self.stats["error"] = str(e)[:200]
+        self.stats.update({"new": self.store.new, "changed": self.store.changed, "unchanged": self.store.same})
+        self.db.execute("UPDATE aiq_raw_runs SET finished_at=?, status=?, summary_json=? WHERE run_id=?", (_utcnow().isoformat() + "Z", status, json.dumps(self.stats), run_id))
+        self.db.commit()
+        return status, self.stats
+
+
+def last_run(db, account_id):
+    r = db.execute("SELECT started_at, finished_at, status, summary_json FROM aiq_raw_runs WHERE account_id=? ORDER BY run_id DESC LIMIT 1", (account_id,)).fetchone()
+    return {"startedAt": r[0], "finishedAt": r[1], "status": r[2], "summary": json.loads(r[3] or "{}")} if r else None
+
+
+def due(db, account_id, hours=20):
+    """False when a capture for this account finished (fully or partly) within `hours`."""
+    r = last_run(db, account_id)
+    if not r or not r["finishedAt"] or r["status"] not in ("ok", "partial"):
+        return True
+    t = datetime.datetime.strptime(r["finishedAt"][:19], "%Y-%m-%dT%H:%M:%S")
+    return (_utcnow() - t).total_seconds() > hours * 3600
+
+
+def status(db):
+    try:
+        rows = db.execute("SELECT COUNT(*), COUNT(DISTINCT serial_number), COALESCE(SUM(LENGTH(data_z)),0), MIN(first_seen), MAX(last_seen) FROM aiq_raw").fetchone()
+        runs = [{"account": r[0], "startedAt": r[1], "finishedAt": r[2], "status": r[3], "summary": json.loads(r[4] or "{}")} for r in db.execute(
+            "SELECT account_id, started_at, finished_at, status, summary_json FROM aiq_raw_runs ORDER BY run_id DESC LIMIT 5")]
+        return {"rows": rows[0], "systems": rows[1], "bytes": rows[2], "first": rows[3], "last": rows[4], "runs": runs}
+    except sqlite3.OperationalError:
+        return {"rows": 0, "systems": 0, "bytes": 0, "runs": []}
+
+
+def _utcnow():
+    return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+
+
+def enabled():
+    return os.environ.get("ARIA_RAW_CAPTURE", "1") != "0"

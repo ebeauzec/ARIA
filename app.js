@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.685";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.686";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.686",
+    date: "2026-11-20",
+    title: "Direction arrows and full Active IQ capture",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Documents show a rise or a fall in a number (+5, -4) with an up or down arrow and no colour, so a drop is no longer shown in red as if it were a problem; Better and Worse verdicts keep their colour",
+          "Time Machine tables show the same arrows in the change columns",
+          "Full capture of every field Active IQ publishes: after the harvest, once a day, AutoTAM keeps every field of the public Active IQ schema for systems and account-level queries in the database, changes only, for later decisions (docs/ACTIVEIQ_RAW_CAPTURE.md)",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.685",
     date: "2026-11-20",
@@ -30600,6 +30617,7 @@ const _TM_LABELS = { usableTB: 'Usable capacity (TB)', rawTB: 'Raw capacity (TB)
   biosCur: 'BIOS', biosRec: 'Recommended BIOS', dqpCur: 'Disk qualification package', dqpRec: 'Recommended disk qualification package', licenses: 'Licenses', shelves: 'Shelves', sustain: 'Sustainability score',
   techRefresh: 'Tech refresh status', serviceLevel: 'Service level', model: 'Model', platform: 'Platform', cluster: 'Cluster name' };
 const _TM_SKIP = new Set(['asupDate', 'usedTB', 'logicalTB', 'utilPct', 'rawTB', 'usableTB', 'dataReduction']);   // changes daily, or shown in the capacity table
+function _tmArrow(d) { return d > 0 ? '\u25B2 ' : d < 0 ? '\u25BC ' : ''; }   // direction only: a rise or a fall is not in itself good or bad
 function _tmVal(v) { if (v == null || v === '') return '-'; if (Array.isArray(v)) return v.join(', ') || '-'; if (v === true) return 'yes'; if (v === false) return 'no'; return String(v); }
 function _tmNum(v, dec) { return v == null ? '-' : Number(v).toLocaleString('en-US', { minimumFractionDigits: dec || 0, maximumFractionDigits: dec || 0 }); }
 function _tmVerdict(m) {
@@ -30778,11 +30796,11 @@ function _tmShow(res) {
     h += h3('Measures') + `<label style="font-size:0.78rem;color:var(--text-secondary);display:inline-block;margin-bottom:8px;"><input type="checkbox" ${hide ? 'checked' : ''} onchange="window.__tmHideSame=this.checked; _tmShow(window.__tmLast.res)"> Show only the measures that changed</label>`;
     groups.forEach(gr => {
       const list = M.measures.filter(m => m.group === gr && (!hide || m.verdict !== 'Unchanged')).sort((p, q) => rk(p) - rk(q));
-      h += tbl([gr, res.fromDate, res.toDate, 'Change', 'Result'], list.map(m => [e(m.label), e(_tmNum(m.then, m.dec) + (m.ofThen != null ? ' of ' + m.ofThen : '')), e(_tmNum(m.now, m.dec) + (m.ofNow != null ? ' of ' + m.ofNow : '')), e((m.delta > 0 ? '+' : '') + _tmNum(m.delta, m.dec)), chip(m.verdict)]), [40, 17, 17, 13, 13]);
+      h += tbl([gr, res.fromDate, res.toDate, 'Change', 'Result'], list.map(m => [e(m.label), e(_tmNum(m.then, m.dec) + (m.ofThen != null ? ' of ' + m.ofThen : '')), e(_tmNum(m.now, m.dec) + (m.ofNow != null ? ' of ' + m.ofNow : '')), e(_tmArrow(m.delta) + (m.delta > 0 ? '+' : '') + _tmNum(m.delta, m.dec)), chip(m.verdict)]), [40, 17, 17, 13, 13]);
     });
   }
-  if (M.capacity.length) h += h3('Capacity by cluster') + tbl(['Cluster', 'Customer', 'Used then (TB)', 'Used now (TB)', 'Change (TB)', 'Usable then (TB)', 'Usable now (TB)'], M.capacity.map(x => [e(x.name), e(x.customer), x.usedTB ? _tmNum(x.usedTB.from, 1) : '-', x.usedTB ? _tmNum(x.usedTB.to, 1) : '-', x.usedTB ? e((x.dUsed > 0 ? '+' : '') + _tmNum(x.dUsed, 1)) : '-', x.usableTB ? _tmNum(x.usableTB.from, 1) : '-', x.usableTB ? _tmNum(x.usableTB.to, 1) : '-']), [20, 20, 12, 12, 12, 12, 12]);
-  if (M.spread.length) h += h3('Software releases in use') + tbl(['Product', 'Release', 'Clusters then', 'Clusters now', 'Change'], M.spread.map(s => [e(s.product), e(s.release), s.then, s.now, e((s.now - s.then > 0 ? '+' : '') + (s.now - s.then))]), [22, 30, 16, 16, 16]);
+  if (M.capacity.length) h += h3('Capacity by cluster') + tbl(['Cluster', 'Customer', 'Used then (TB)', 'Used now (TB)', 'Change (TB)', 'Usable then (TB)', 'Usable now (TB)'], M.capacity.map(x => [e(x.name), e(x.customer), x.usedTB ? _tmNum(x.usedTB.from, 1) : '-', x.usedTB ? _tmNum(x.usedTB.to, 1) : '-', x.usedTB ? e(_tmArrow(x.dUsed) + (x.dUsed > 0 ? '+' : '') + _tmNum(x.dUsed, 1)) : '-', x.usableTB ? _tmNum(x.usableTB.from, 1) : '-', x.usableTB ? _tmNum(x.usableTB.to, 1) : '-']), [20, 20, 12, 12, 12, 12, 12]);
+  if (M.spread.length) h += h3('Software releases in use') + tbl(['Product', 'Release', 'Clusters then', 'Clusters now', 'Change'], M.spread.map(s => [e(s.product), e(s.release), s.then, s.now, e(_tmArrow(s.now - s.then) + (s.now - s.then > 0 ? '+' : '') + (s.now - s.then))]), [22, 30, 16, 16, 16]);
   if (M.clusters.length) h += h3('What changed by cluster') + tbl(['Cluster', 'Customer', 'Change'], M.clusters.map(g => [e(g.name), e(g.customer), [...g.lines.entries()].map(([k, v]) => `${e(k)}: ${e(_tmVal(v.from))} &rarr; ${e(_tmVal(v.to))}`).join('<br>')]), [20, 20, 60]);
   if (M.newRisks.length) h += h3('Risks raised since ' + res.fromDate) + tbl(['Severity', 'Risk', 'Clusters'], M.newRisks.map(x => [e(String(x.sev).toLowerCase()), e(x.title), x.clusters]), [12, 76, 12]);
   if (M.resolvedRisks.length) h += h3('Risks resolved since ' + res.fromDate) + tbl(['Severity', 'Risk', 'Clusters'], M.resolvedRisks.map(x => [e(String(x.sev).toLowerCase() || '-'), e(x.title), x.clusters]), [12, 76, 12]);
@@ -49364,7 +49382,6 @@ function _dxTokenColor(tok) {
   m = /^(\d{1,3})\s?\/\s?100/.exec(t); if (m) return +m[1] >= 85 ? _DX_SENT.good.color : +m[1] >= 70 ? _DX_SENT.caution.color : _DX_SENT.bad.color;
   m = /^(\d[\d,]*)\s+(lapsed|expired|unprotected|overdue|unowned|not reporting|failed|downrev)$/.exec(lc); if (m) return parseFloat(m[1].replace(/,/g, '')) > 0 ? _DX_SENT.critical.color : _DX_SENT.good.color;
   m = /^(\d[\d,]*)\s+(active|protected|healthy|compliant)$/.exec(lc); if (m) return parseFloat(m[1].replace(/,/g, '')) > 0 ? _DX_SENT.good.color : _DX_SENT.neutral.color;
-  if (/^[\u2212-]\d/.test(t)) return _DX_SENT.bad.color;
   if (lc === 'better') return _DX_SENT.good.color;
   if (lc === 'worse') return _DX_SENT.bad.color;
   if (/^(expired|lapsed|failed|overdue|critical|not reporting|disruptive)$/.test(lc)) return _DX_SENT.critical.color;
@@ -49375,7 +49392,7 @@ function _dxTokenColor(tok) {
 }
 function _docxRuns(text, base) {
   text = String(text == null ? '' : text).replace(/(^|[\s(])\*(?=\S)([^*\n]*?\S)\*(?=[\s).,;:]|$)/g, '$1_$2_');   // *italic* -> _italic_
-  const out = []; const re = /(\*\*(.+?)\*\*)|(`([^`]+)`)|((?:^|(?<=[\s(]))_(.+?)_(?=[\s).,;:]|$))|(\[Score (\d+)%[^\]]*\])|(Active IQ score (\d+)%)|(\{\{score:(\d+)\}\})|(\u2713 Healthy)|(\u26a0 \d+ (?:down\/degraded|non-homed)(?:, \d+ (?:down\/degraded|non-homed))*)|(\b(?:MISSED|MET)\b)|(\[(?:CRITICAL|HIGH|MEDIUM|LOW)(?:\/[^\]]*)?\])|(\b\d[\d,]*(?:\.\d+)?\s+(?:critical|high-severity|high|medium|low)\b(?![-\w])|(?<![\w.)\]])[\u2212-]\d+(?:\.\d+)?%?(?![\w.-])|\b(?:EXPIRED|LAPSED|FAILED|OVERDUE|CRITICAL|NOT REPORTING|HEALTHY|ACTIVE|COMPLIANT|PROTECTED|UNKNOWN|PARTIAL|PENDING|NON-DISRUPTIVE|DISRUPTIVE-SAFE|DISRUPTIVE BUT DATA-SAFE|DISRUPTIVE|HIGH|MEDIUM)\b|\b(?:better|worse)\b(?=[ ).,;]|$)|\b\d{1,3}\s?\/\s?100(?![\w.])(?:\s\([A-F]\))?|\b\d[\d,]*\s+(?:lapsed|expired|unprotected|overdue|unowned|not reporting|failed|downrev)\b|\b\d[\d,]*\s+(?:active|protected|healthy|compliant)\b)/g; let last = 0, m;
+  const out = []; const re = /(\*\*(.+?)\*\*)|(`([^`]+)`)|((?:^|(?<=[\s(]))_(.+?)_(?=[\s).,;:]|$))|(\[Score (\d+)%[^\]]*\])|(Active IQ score (\d+)%)|(\{\{score:(\d+)\}\})|(\u2713 Healthy)|(\u26a0 \d+ (?:down\/degraded|non-homed)(?:, \d+ (?:down\/degraded|non-homed))*)|(\b(?:MISSED|MET)\b)|(\[(?:CRITICAL|HIGH|MEDIUM|LOW)(?:\/[^\]]*)?\])|(\b\d[\d,]*(?:\.\d+)?\s+(?:critical|high-severity|high|medium|low)\b(?![-\w])|(?<![\w.)\]])(?:[\u2212-]\d+(?:\.\d+)?%?|\+\d{1,6}(?:\.\d+)?%?(?!\s?\d))(?![\w.-])|\b(?:EXPIRED|LAPSED|FAILED|OVERDUE|CRITICAL|NOT REPORTING|HEALTHY|ACTIVE|COMPLIANT|PROTECTED|UNKNOWN|PARTIAL|PENDING|NON-DISRUPTIVE|DISRUPTIVE-SAFE|DISRUPTIVE BUT DATA-SAFE|DISRUPTIVE|HIGH|MEDIUM)\b|\b(?:better|worse)\b(?=[ ).,;]|$)|\b\d{1,3}\s?\/\s?100(?![\w.])(?:\s\([A-F]\))?|\b\d[\d,]*\s+(?:lapsed|expired|unprotected|overdue|unowned|not reporting|failed|downrev)\b|\b\d[\d,]*\s+(?:active|protected|healthy|compliant)\b)/g; let last = 0, m;
   const plain = (t, extra) => t ? `<w:r><w:rPr>${extra || ''}${base || ''}</w:rPr><w:t xml:space="preserve">${_xe(t)}</w:t></w:r>` : '';
   const run = (t, extra, code) => {   // plain text: any URL, bare NetApp/web address or e-mail in it becomes a clickable link
     if (!t) return '';
@@ -49392,7 +49409,7 @@ function _docxRuns(text, base) {
     }
     return o + plain(t.slice(at), extra);
   };
-  while ((m = re.exec(text))) { out.push(run(text.slice(last, m.index))); if (m[2] != null) out.push(run(m[2], '<w:b/>')); else if (m[4] != null) out.push(run(m[4], '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="18"/>', true)); else if (m[7] != null) out.push(run(m[7], '<w:b/>' + _dxScoreColor(+m[8]))); else if (m[9] != null) { out.push(run('Active IQ score ')); out.push(run(m[10] + '%', '<w:b/>' + _dxScoreColor(+m[10]))); } else if (m[11] != null) out.push(run(m[12] + '%', '<w:b/>' + _dxScoreColor(+m[12]))); else if (m[13] != null) out.push(run(m[13], '<w:b/>' + '<w:color w:val="15803D"/>')); else if (m[14] != null) out.push(run(m[14], '<w:b/>' + `<w:color w:val="${/down/.test(m[14]) ? 'B91C1C' : 'B45309'}"/>`)); else if (m[15] != null) out.push(run(m[15], '<w:b/>' + `<w:color w:val="${m[15] === 'MET' ? '15803D' : 'B91C1C'}"/>`)); else if (m[17] != null) { const _c = _dxTokenColor(m[17]); out.push(_c ? run(m[17], '<w:b/>' + `<w:color w:val="${_c}"/>`) : run(m[17])); } else if (m[16] != null) out.push(run(m[16], '<w:b/>' + `<w:color w:val="${_DX_SENT[({ critical: 'critical', high: 'high', medium: 'caution', low: 'info' })[/^\[(\w+)/.exec(m[16])[1].toLowerCase()] || 'neutral'].color}"/>`)); else out.push(run(m[6], '<w:i/>')); last = m.index + m[0].length; }
+  while ((m = re.exec(text))) { out.push(run(text.slice(last, m.index))); if (m[2] != null) out.push(run(m[2], '<w:b/>')); else if (m[4] != null) out.push(run(m[4], '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="18"/>', true)); else if (m[7] != null) out.push(run(m[7], '<w:b/>' + _dxScoreColor(+m[8]))); else if (m[9] != null) { out.push(run('Active IQ score ')); out.push(run(m[10] + '%', '<w:b/>' + _dxScoreColor(+m[10]))); } else if (m[11] != null) out.push(run(m[12] + '%', '<w:b/>' + _dxScoreColor(+m[12]))); else if (m[13] != null) out.push(run(m[13], '<w:b/>' + '<w:color w:val="15803D"/>')); else if (m[14] != null) out.push(run(m[14], '<w:b/>' + `<w:color w:val="${/down/.test(m[14]) ? 'B91C1C' : 'B45309'}"/>`)); else if (m[15] != null) out.push(run(m[15], '<w:b/>' + `<w:color w:val="${m[15] === 'MET' ? '15803D' : 'B91C1C'}"/>`)); else if (m[17] != null && /^[+\u2212-]\d/.test(m[17])) { out.push(run((m[17][0] === '+' ? '\u25B2' : '\u25BC') + ' ', '<w:color w:val="6B7280"/>')); out.push(run(m[17].replace('\u2212', '-'))); } else if (m[17] != null) { const _c = _dxTokenColor(m[17]); out.push(_c ? run(m[17], '<w:b/>' + `<w:color w:val="${_c}"/>`) : run(m[17])); } else if (m[16] != null) out.push(run(m[16], '<w:b/>' + `<w:color w:val="${_DX_SENT[({ critical: 'critical', high: 'high', medium: 'caution', low: 'info' })[/^\[(\w+)/.exec(m[16])[1].toLowerCase()] || 'neutral'].color}"/>`)); else out.push(run(m[6], '<w:i/>')); last = m.index + m[0].length; }
   out.push(run(text.slice(last))); return out.join('');
 }
 

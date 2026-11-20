@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.686 (2026-11-20)
+
+### Added
+- Documents show a rise or a fall in a number (+5, -4) with an up or down arrow and no colour, so a drop is no longer shown in red as if it were a problem; Better and Worse verdicts keep their colour
+- Time Machine tables show the same arrows in the change columns
+- Full capture of every field Active IQ publishes: after the harvest, once a day, AutoTAM keeps every field of the public Active IQ schema for systems and account-level queries in the database, changes only, for later decisions (docs/ACTIVEIQ_RAW_CAPTURE.md)
+
 ## 5.6.685 (2026-11-20)
 
 ### Fixed

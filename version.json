@@ -1,8 +1,8 @@
 {
-  "version": "5.6.685",
+  "version": "5.6.686",
   "major": 5,
   "minor": 6,
-  "patch": 685,
+  "patch": 686,
   "date": "2026-11-20",
-  "notes": "Start script title without special characters"
+  "notes": "Direction arrows instead of red; full field capture"
 }

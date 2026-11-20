@@ -1,0 +1,105 @@
+import os, sys, sqlite3, json, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools'))
+try:
+    from graphql import build_schema, parse, validate
+    HAVE = True
+except Exception:
+    HAVE = False
+import aiq_raw_capture as R
+
+SDL = """
+interface System { serialNumber: String systemId: String osVersion: String partner: System }
+type Contract { endDate: String active: Boolean }
+type Port { name: String speed: Int }
+type Ports { totalCount: Int ports: [Port] }
+type ONTAPSystem implements System { serialNumber: String systemId: String osVersion: String partner: System
+  contract: Contract ageInYears: Int licenses: [String] networkPorts(pageSize: Int): Ports needsArg(id: String!): String }
+type StorageGrid implements System { serialNumber: String systemId: String osVersion: String partner: System gridName: String licenses: [Int] }
+type Systems { totalCount: Int cursor: String systems: [System] }
+type Count { n: Int }
+type User { name: String }
+enum Mode { A B }
+enum ProductType { FILER SWApp NON_FILER UNKNOWN SWITCH AIDE_DCN SOFTWARE_SERVICES }
+type Query {
+  systems(pageSize: Int, after: String, watchlistId: String, productTypes: [ProductType!], includeStorageGridNodes: Boolean, includeAllStates: Boolean): Systems
+  summary(mode: Mode!): Count
+  users: [User]
+  cases(pageSize: Int, after: String, includeAllStates: Boolean!): Count
+}
+type Mutation { doIt: Boolean }
+"""
+
+
+@unittest.skipUnless(HAVE, "graphql-core not installed")
+class RawCaptureTests(unittest.TestCase):
+    def setUp(self):
+        self.schema = build_schema(SDL)
+
+    def test_packs_cover_every_askable_field_and_validate(self):
+        packs = R.build_packs(self.schema)
+        text = " ".join(p["text"] for p in packs)
+        for want in ("ONTAPSystem__contract: contract", "ONTAPSystem__ageInYears: ageInYears", "StorageGrid__gridName: gridName", "networkPorts(pageSize: 200)"):
+            self.assertIn(want, text)
+        self.assertNotIn("needsArg", text)             # a required argument
+        self.assertNotIn("partner", text)              # a link to another system
+        for sw in R.sweeps(packs):
+            self.assertEqual([e.message for e in validate(self.schema, parse(R.sweep_query(sw, 50, 'abc', 'W')))], [])
+
+    def test_roots_fill_required_arguments_and_skip_users(self):
+        roots = R.root_groups(self.schema)
+        labels = [g["label"] for g in roots]
+        self.assertIn("summary:A", labels)
+        self.assertIn("summary:B", labels)
+        self.assertIn("cases", labels)
+        self.assertNotIn("users", labels)
+        for g in roots:
+            self.assertEqual([e.message for e in validate(self.schema, parse(R.root_query(g, 100, 'x', 'W')))], [])
+
+    def _fake(self, osv, ports=2):
+        def gql(text):
+            if text.startswith("{ systems("):
+                row = {"serialNumber": "S1", "systemId": "id1", "__typename": "ONTAPSystem", "ONTAPSystem__osVersion": osv, "ONTAPSystem__ageInYears": 3, "ONTAPSystem__licenses": ["a"],
+                       "ONTAPSystem__contract": {"endDate": "2030-01-01", "active": True}, "ONTAPSystem__networkPorts": {"totalCount": ports, "ports": []}}
+                return 200, {"data": {"systems": {"totalCount": 1, "cursor": None, "systems": [row]}}}
+            return 200, {"data": {"summary": {"n": 1}, "cases": {"n": 2}}}
+        return gql
+
+    def test_capture_keeps_values_once_and_history_of_changes(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        c = R.Capture(db, "acct", self._fake("9.14"), self.schema, "pub", ["W"], sleep=lambda s: None)
+        c.run()
+        got = R.read_latest(db, "S1")
+        self.assertEqual(got["_scalars"]["osVersion"], "9.14")
+        self.assertEqual(got["contract"]["endDate"], "2030-01-01")
+        n1 = db.execute("SELECT COUNT(*) FROM aiq_raw").fetchone()[0]
+        c2 = R.Capture(db, "acct", self._fake("9.14"), self.schema, "pub", ["W"], sleep=lambda s: None)
+        c2.run()
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM aiq_raw").fetchone()[0], n1)      # nothing changed, nothing stored again
+        self.assertEqual(c2.store.changed, 0)
+        c3 = R.Capture(db, "acct", self._fake("9.16"), self.schema, "pub", ["W"], sleep=lambda s: None)
+        c3.run()
+        self.assertEqual(R.read_latest(db, "S1")["_scalars"]["osVersion"], "9.16")
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM aiq_raw WHERE serial_number='S1' AND field='_scalars'").fetchone()[0], 2)   # the old value is kept as history
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM aiq_raw WHERE serial_number='S1' AND field='_scalars' AND is_latest=1").fetchone()[0], 1)
+        self.assertFalse(R.due(db, "acct"))
+        self.assertTrue(R.due(db, "other"))
+
+    def test_a_timeout_halves_the_page_size(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        seen = []
+
+        def gql(text):
+            n = int(text.split("pageSize: ")[1].split(",")[0]) if text.startswith("{ systems(") else 0
+            seen.append(n)
+            if n > 30:
+                return 504, {"errors": [{"message": "Non-JSON response (HTTP 504): timeout"}]}
+            return 200, {"data": {"systems": {"totalCount": 0, "cursor": None, "systems": []}}}
+        c = R.Capture(db, "a", gql, self.schema, None, [], sleep=lambda s: None)
+        c.run_sweeps(R.build_packs(self.schema)[:1])
+        self.assertTrue(any(n <= 30 for n in seen) and seen[0] > 30)
+
+
+if __name__ == "__main__":
+    unittest.main()

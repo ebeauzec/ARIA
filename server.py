@@ -1838,6 +1838,37 @@ def _snapshot_cfg(s):
     return {k: v for k, v in cfg.items() if v not in (None, "")}
 
 
+def _raw_capture(db, token, account_id, watchlists, phase=None):
+    """After a harvest: keep every field the public Active IQ schema publishes (tools/aiq_raw_capture.py) in the table aiq_raw, for decisions later. Once a day per account,
+    never longer than ARIA_RAW_CAPTURE_MINUTES (default 90); ARIA_RAW_CAPTURE=0 turns it off. Never raises."""
+    try:
+        if str(SCRIPT_DIR / "tools") not in sys.path:
+            sys.path.insert(0, str(SCRIPT_DIR / "tools"))
+        import aiq_raw_capture as rc
+        if not rc.enabled():
+            return None
+        rc.init_db(db)
+        if not rc.due(db, account_id):
+            print("  [RAW] A full capture for this account is less than 20 hours old; skipped", flush=True)
+            return None
+        schema, published = rc.load_schema(DATA_ROOT)
+        if schema is None:
+            print(f"  [RAW] Not captured: {published}", flush=True)
+            return None
+        if phase:
+            phase("Capturing every published Active IQ field...")
+        minutes = int(os.environ.get("ARIA_RAW_CAPTURE_MINUTES") or 90)
+        cap = rc.Capture(db, account_id, lambda text: _gql_live(token, text), schema, published, watchlists, budget_s=minutes * 60, log=lambda m: print("  [RAW] " + m, flush=True))
+        print(f"  [RAW] Capturing every published field (schema of {published}); up to {minutes} minutes", flush=True)
+        status, st = cap.run()
+        print(f"  [RAW] {status}: {st['calls']} calls, {st['new']} new, {st['changed']} changed, {st['unchanged']} unchanged values; "
+              f"{len(st['packsFailed'])} query groups and {len(st['rootsFailed'])} account queries failed" + (f"; {st['stopped']}" if st['stopped'] else ""), flush=True)
+        return st
+    except Exception as e:
+        print(f"  [RAW] Capture failed: {e}", flush=True)
+        return None
+
+
 def _capture_snapshots(db, result):
     """Extract a small per-system metrics record from a completed harvest and
     store it as today's dated snapshot, for later trend comparison (vs last
@@ -6584,6 +6615,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             _capture_snapshots(db, result)
             _populate_reporting_tables(db, _acct_id or "default", _acct_label or "default", result)
             _maybe_send_webhook_alert(db, result, _acct_label or "default")
+            _raw_capture(db, token, _acct_id or "default", list(watchlist_ids or _early_watchlists or []), _phase)
         finally:
             db.close()
 
@@ -11442,6 +11474,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_backup_download()
         elif self.path == '/api/kv':
             self.handle_kv_get()
+        elif self.path == '/api/raw/status':
+            self.handle_raw_status()
         elif self.path == '/api/history/dates':
             self.handle_history_dates()
         elif self.path.startswith('/api/config'):
@@ -12112,6 +12146,20 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         except Exception as e:
             print(f"  [HISTORY] Error: {e}", flush=True)
             self._json_response(500, {"ok": False, "error": str(e), "history": []})
+
+    def handle_raw_status(self):
+        """GET /api/raw/status: what the raw capture of published Active IQ fields holds (rows, systems, size, the last runs)."""
+        try:
+            if str(SCRIPT_DIR / "tools") not in sys.path:
+                sys.path.insert(0, str(SCRIPT_DIR / "tools"))
+            import aiq_raw_capture as rc
+            db = _init_db()
+            try:
+                self._json_response(200, {"ok": True, "enabled": rc.enabled(), **rc.status(db)})
+            finally:
+                db.close()
+        except Exception as e:
+            self._json_response(500, {"ok": False, "error": str(e)})
 
     def handle_history_dates(self):
         """GET /api/history/dates: the days a snapshot exists (Time Machine date picker)."""
