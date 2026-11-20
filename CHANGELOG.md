@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.698 (2026-11-20)
+
+### Fixed
+- An account-level query that Active IQ answers with no data is reported as such in the console and counted as answered, not as a failure
+
 ## 5.6.697 (2026-11-20)
 
 ### Fixed

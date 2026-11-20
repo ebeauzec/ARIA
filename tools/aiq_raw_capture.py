@@ -490,6 +490,7 @@ class Capture:
         self.deadline = time.time() + budget_s
         self.log, self.sleep, self.last_call, self.blocks = log, sleep, 0.0, 0
         self.ctx, self._seen, self.got, self.ptypes, self.rows_total, self.alias_cap, self.resumed, self.incomplete, self.learned = "", {}, 0, None, 0, None, False, False, {}
+        self.empty_said = set()
         self.stats = {"calls": 0, "failedCalls": 0, "packsDone": 0, "packsFailed": [], "rootsDone": 0, "rootsFailed": [], "truncated": [], "stopped": ""}
         self.store = Store(db, account_id)
 
@@ -718,6 +719,13 @@ class Capture:
                     else:
                         data = None
                     if data is None:
+                        if st == 200 and isinstance(resp, dict) and not resp.get("errors"):
+                            # a clean answer with nothing in it (null, no error): the account has none of this; say so instead of calling it a failure
+                            if g["label"] not in self.empty_said:
+                                self.empty_said.add(g["label"])
+                                self.log("account query %s: Active IQ answered with no data (%s); asking the other watchlists too" % (g["label"], json.dumps(resp)[:160]))
+                            ok = True
+                            break
                         hard = not self._failed(st, resp, False)      # the service understood and refused: asking again changes nothing
                         break
                     ok = True

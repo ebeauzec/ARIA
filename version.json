@@ -1,8 +1,8 @@
 {
-  "version": "5.6.697",
+  "version": "5.6.698",
   "major": 5,
   "minor": 6,
-  "patch": 697,
+  "patch": 698,
   "date": "2026-11-20",
-  "notes": "Capture account-level queries"
+  "notes": "Account queries with no data"
 }

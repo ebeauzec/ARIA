@@ -146,7 +146,7 @@ class RawCaptureTests(unittest.TestCase):
         c = R.Capture(db, "a", empty, self.schema, None, ["W%d" % i for i in range(20)], sleep=lambda s: None, log=lines.append)
         status, st = c.run()
         self.assertEqual(status, "error")
-        self.assertLessEqual(st["calls"], 40)               # the account queries (run first) and the eight empty sweeps, not the whole plan
+        self.assertLessEqual(st["calls"], 80)               # the account queries (run first) and the eight empty sweeps, not the whole plan
         self.assertTrue(any("without returning one system" in l for l in lines), lines)
 
     def test_the_alias_limit_is_learned_and_the_scalars_are_kept_whole(self):
@@ -209,7 +209,7 @@ class RawCaptureTests(unittest.TestCase):
         inner = first.gql
 
         def stop_after_a_few(text):
-            if len(calls) > 8:
+            if len(calls) > 20:
                 first.deadline = 0                       # the time budget ends here
             return inner(text)
         first.gql = stop_after_a_few
