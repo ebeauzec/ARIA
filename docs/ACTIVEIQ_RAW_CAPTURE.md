@@ -6,8 +6,18 @@ Written 2026-11-20. The normal harvest asks for the fields AutoTAM uses. `tools/
 - **What is asked:** for each system type (ONTAPSystem, SantricitySystem, StorageGrid, StorageGridNode and child nodes, CloudVolumeONTAP, DCNSystem) every scalar and every object down to four levels, except fields that need a required argument and links to another system (that system is captured on its own); all product types, all system states (so decommissioned systems are included), StorageGRID nodes. Account-level queries (customers, sites, clusters, cases, summaries, sustainability, firmware lists, auto updates, contract renewals, risks, volumes, workloads, success plans, ...) with their required arguments filled, paged up to 40 pages of 100.
 - **Never captured:** user, role and token administration, and every mutation.
 - **Storage:** `aiq_raw(account_id, serial_number, typename, field, content_hash, data_z, first_seen, last_seen, is_latest)`. The scalars of a system are one row (`_scalars`), every object field is a row; a row is written again only when its value changed, so the table is a history of changes. `aiq_raw_runs` records each run. Values are zlib-compressed JSON. `GET /api/raw/status` shows the size and the last runs; `aiq_raw_capture.read_latest(db, serial)` reads a system.
-- **Load:** one call per 1.1 s at most (NetApp's limit is 300 per 5 minutes), page size halves after a timeout, at most 90 minutes per run (`ARIA_RAW_CAPTURE_MINUTES`), a day apart. `ARIA_RAW_CAPTURE=0` turns it off. It runs inside the harvest after the data is saved, so a failure never touches the harvest.
+- **Load:** one call per 2.5 s at most (NetApp's limit is 300 per 5 minutes, shared with the harvest), page size halves after a timeout, at most 90 minutes per run (`ARIA_RAW_CAPTURE_MINUTES`), a day apart. `ARIA_RAW_CAPTURE=0` turns it off. It runs inside the harvest after the data is saved, so a failure never touches the harvest.
 - **Not verified live:** the generated queries were checked against the public schema (every query validates) and the logic against a fake Active IQ. They have not run against the real service: the first live run may show queries that time out or fields that return errors; the run record lists them.
+
+## Gateway refusals (HTTP 403) and start-up behaviour
+
+- **What happened (2026-11-20):** the first live run stored nothing and the console filled with the gateway's "The request could not be satisfied" page (HTTP 403, not a GraphQL error). The sweep queries were up to 9,000 characters; the likely cause is the gateway's request-body limit of about 8 KB, so a sweep is now capped at 5,500 characters (`SWEEP_CHARS`) and the pace is one call per 2.5 s. Not confirmed against a live response.
+- **A refusal stops the capture:** the first and second 403 in a row wait 5 minutes each, the third stops the run with status `blocked` (`Blocked` in `Capture._call`), and the next try comes after 6 hours (`due`). Server log: one short line per distinct error page, repeats counted (`_GQL_NOISE` in `server.py`).
+- **Restart without a new harvest:** the scheduler's first run, 3 minutes after the server starts, used to start a full harvest every time. `_raw_only_sync` (`server.py`) now skips it when every account's cached harvest is under the schedule interval (4 hours) and runs only the capture that is due; an old or missing cache, dark-site mode and `ARIA_NO_AUTO_HARVEST` fall back to the normal behaviour. Test: `tests/test_raw_only_start.py`.
+
+## Packaging
+
+graphql-core is pure Python and ships in `vendor/` (`tools/vendor_path.py` puts it on the path after any installed copy), so a fresh clone needs no install for it. `requirements.txt` pins everything; the packages with compiled code (`cryptography`, `py7zr`, `pywebview`) are installed into a private `.venv` by `start_dashboard.command` (macOS and Linux). `vendor/` is third-party code and is not scanned by the compliance guard.
 
 ## Weekly schema scan
 

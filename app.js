@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.691";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.692";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.692",
+    date: "2026-11-20",
+    title: "Library copy and documentation",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Library copy refreshed; weekly library entry absorbed with no procedure change",
+          "Documentation of the capture, the start-up behaviour and the packaging",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.691",
     date: "2026-11-20",

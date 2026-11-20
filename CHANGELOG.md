@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.692 (2026-11-20)
+
+### Fixed
+- Library copy refreshed; weekly library entry absorbed with no procedure change
+- Documentation of the capture, the start-up behaviour and the packaging
+
 ## 5.6.691 (2026-11-20)
 
 ### Fixed
