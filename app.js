@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.676";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.677";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.677",
+    date: "2026-11-20",
+    title: "Footnote once per table",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Security Posture Executive Brief: a footnote under the priority table is written once, not after every row",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.676",
     date: "2026-11-20",
@@ -20856,12 +20871,14 @@ function _dfFactorPhrase(text, phrase, mark, note, min) {
   if (parts.length - 1 < (min || 4)) return text;
   // the note stands directly under the block (table or list) that carries the mark, so the reader finds it next to the figure it explains
   // (a block ends at a blank line or where the next "Priority n:" group starts)
-  let out = '', noted = false;
+  // The "Priority n:" groups of one table are one block for the note: it is written once, after the last of them, not after each group.
+  let out = '', pending = false;
   text.split(/(\n[ \t]*\n|\n(?=[ \t]*Priority \d+:))/).forEach(blk => {
-    if (blk === '\n' || /^\n[ \t]*\n$/.test(blk)) { out += noted && blk === '\n' ? '\n\n' : blk; noted = false; return; }
-    noted = blk.indexOf(phrase) >= 0;
-    out += noted ? blk.split(phrase).join(mark).replace(/\s*$/, '') + `\n\nNote: ${note}` : blk;
+    if (blk === '\n') { out += blk; return; }   // a Priority boundary inside one block
+    if (/^\n[ \t]*\n$/.test(blk)) { if (pending) out += `\n\nNote: ${note}`; pending = false; out += blk; return; }
+    if (blk.indexOf(phrase) >= 0) { pending = true; out += blk.split(phrase).join(mark).replace(/\s*$/, ''); } else out += blk;
   });
+  if (pending) out = out.replace(/\s*$/, '') + `\n\nNote: ${note}`;
   return out.replace(/\s*$/, '') + '\n';
 }
 function getStoragegridHopInfo(from, to) {

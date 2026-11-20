@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.677 (2026-11-20)
+
+### Fixed
+- Security Posture Executive Brief: a footnote under the priority table is written once, not after every row
+
 ## 5.6.676 (2026-11-20)
 
 ### Added
