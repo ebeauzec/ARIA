@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.687 (2026-11-20)
+
+### Added
+- Settings > Raw Capture: browse everything captured from the Active IQ schema: a searchable, sortable list of systems and account-level queries, every stored field as an expandable tree, the history of each field's changes, and a JSON download per system (administrators only)
+
 ## 5.6.686 (2026-11-20)
 
 ### Added

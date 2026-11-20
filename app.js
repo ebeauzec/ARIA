@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.686";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.687";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.687",
+    date: "2026-11-20",
+    title: "Raw capture browser",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Settings > Raw Capture: browse everything captured from the Active IQ schema: a searchable, sortable list of systems and account-level queries, every stored field as an expandable tree, the history of each field's changes, and a JSON download per system (administrators only)",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.686",
     date: "2026-11-20",
@@ -59660,6 +59675,70 @@ async function backupStage() {
   } catch (e) { msg.innerHTML = '<span style="color:var(--accent-red);">The upload failed.</span>'; }
 }
 async function backupCancel() { try { await fetch('/api/backup/cancel', { method: 'POST' }); } catch (e) { /* the status shows what is left */ } const m = document.getElementById('restoreMsg'); if (m) m.textContent = 'The restore was cancelled.'; backupLoad(); }
+// ── Settings > Raw Capture ──
+let _rawSort = { k: 'serial', dir: 1 }, _rawRows = [], _rawCur = null;
+async function rawLoad() {
+  const st = document.getElementById('rawStatus'); if (!st) return;
+  try {
+    const j = await (await fetch('/api/raw/status')).json();
+    if (!j.ok) { st.textContent = j.error || 'The raw capture could not be read.'; return; }
+    const r = (j.runs || [])[0], sm = r ? r.summary || {} : {};
+    st.innerHTML = `${j.enabled ? '' : '<strong style="color:var(--accent-amber);">Capture is switched off (ARIA_RAW_CAPTURE=0).</strong> '}${j.rows.toLocaleString('en-US')} stored values for ${j.systems.toLocaleString('en-US')} systems, ${_bkSize(j.bytes)} compressed` + (j.first ? `, first captured ${_esc(j.first)}, last seen ${_esc(j.last)}` : '') + '.'
+      + (r ? ` Last run: ${_esc(r.status)} (${_esc(String(r.startedAt || '').replace('T', ' ').slice(0, 16))} UTC), ${sm.calls || 0} calls, ${sm.new || 0} new, ${sm.changed || 0} changed values` + ((sm.packsFailed || []).length || (sm.rootsFailed || []).length ? `; <span style="color:var(--accent-amber);">${(sm.packsFailed || []).length} system query groups and ${(sm.rootsFailed || []).length} account queries failed (${_esc([...(sm.packsFailed || []), ...(sm.rootsFailed || [])].slice(0, 6).join(', '))})</span>` : '') + (sm.stopped ? `; stopped: ${_esc(sm.stopped)}` : '') + '.' : ' No capture has run yet: it runs after the next harvest.');
+    if (j.rows) rawLoadSystems();
+  } catch (e) { st.textContent = 'The raw capture could not be read.'; }
+}
+async function rawLoadSystems() {
+  const host = document.getElementById('rawSystems'), q = (document.getElementById('rawSearch') || {}).value || ''; if (!host) return;
+  host.innerHTML = '<span style="color:var(--text-muted);">Searching...</span>';
+  try {
+    const j = await (await fetch('/api/raw/systems?limit=500&q=' + encodeURIComponent(q))).json();
+    if (!j.ok) { host.textContent = j.error || 'Failed.'; return; }
+    _rawRows = j.systems; document.getElementById('rawCount').textContent = j.total > j.systems.length ? `${j.systems.length} of ${j.total} shown: narrow the search` : `${j.total} entries`;
+    rawDrawSystems();
+  } catch (e) { host.textContent = 'The list could not be read.'; }
+}
+function rawSortBy(k) { _rawSort = { k, dir: _rawSort.k === k ? -_rawSort.dir : 1 }; rawDrawSystems(); }
+function rawDrawSystems() {
+  const host = document.getElementById('rawSystems'); if (!host) return;
+  const k = _rawSort.k, d = _rawSort.dir, rows = _rawRows.slice().sort((p, q) => (typeof p[k] === 'number' ? p[k] - q[k] : String(p[k] || '').localeCompare(String(q[k] || ''), undefined, { numeric: true })) * d);
+  const th = (key, t) => `<th style="text-align:left;cursor:pointer;white-space:nowrap;" onclick="rawSortBy('${key}')">${t}${_rawSort.k === key ? (d > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+  host.innerHTML = rows.length ? `<table class="data-table" style="width:100%;font-size:0.78rem;"><thead><tr>${th('name', 'Name')}${th('type', 'Type')}${th('serial', 'Serial')}${th('fields', 'Fields')}${th('lastSeen', 'Last seen')}</tr></thead><tbody>${rows.map(r => `<tr style="cursor:pointer;${_rawCur === r.serial ? 'background:var(--wa-10);' : ''}" onclick="rawOpen('${_esc(r.serial)}')"><td>${_esc(r.name || '-')}</td><td>${_esc(r.type)}</td><td>${_esc(r.serial || '-')}</td><td>${r.fields}</td><td>${_esc(r.lastSeen || '')}</td></tr>`).join('')}</tbody></table>` : '<span style="color:var(--text-muted);">Nothing found.</span>';
+}
+function _rawTree(v, depth, open) {
+  if (v === null || v === undefined) return '<span style="color:var(--text-muted);">null</span>';
+  if (typeof v === 'string') return `<span style="color:var(--accent-green);">"${_esc(v.length > 600 ? v.slice(0, 600) + '... (' + v.length + ' characters)' : v)}"</span>`;
+  if (typeof v !== 'object') return `<span style="color:var(--accent-cyan);">${_esc(String(v))}</span>`;
+  const arr = Array.isArray(v), keys = arr ? v.map((_, i) => i) : Object.keys(v);
+  if (!keys.length) return arr ? '[]' : '{}';
+  const shown = keys.slice(0, 300), more = keys.length - shown.length;
+  const body = shown.map(k => `<div style="margin-left:16px;">${arr ? '' : `<span style="color:var(--text-secondary);">${_esc(k)}</span>: `}${_rawTree(v[k], depth + 1, false)}</div>`).join('') + (more > 0 ? `<div style="margin-left:16px;color:var(--text-muted);">... ${more} more (use Download for all)</div>` : '');
+  const label = arr ? `[${keys.length}]` : `{${keys.length}}`;
+  return `<details ${open || depth < 1 ? 'open' : ''}><summary style="cursor:pointer;color:var(--text-muted);">${label}</summary>${body}</details>`;
+}
+async function rawOpen(serial) {
+  _rawCur = serial; rawDrawSystems();
+  const host = document.getElementById('rawDetail'); if (!host) return;
+  host.innerHTML = '<span style="color:var(--text-muted);">Loading...</span>';
+  try {
+    const j = await (await fetch('/api/raw/system?serial=' + encodeURIComponent(serial))).json();
+    if (!j.ok) { host.textContent = j.error || 'Failed.'; return; }
+    window.__rawFields = j.fields;
+    host.innerHTML = `<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap;"><strong>${_esc(serial || 'Account-level queries')}</strong><span style="color:var(--text-muted);font-size:0.78rem;">${j.fields.length} fields</span>
+      <a class="action-btn secondary" style="font-size:0.72rem;padding:3px 9px;text-decoration:none;" href="/api/raw/export?serial=${encodeURIComponent(serial)}">Download JSON</a>
+      <button class="action-btn secondary" style="font-size:0.72rem;padding:3px 9px;" onclick="document.querySelectorAll('#rawFields details').forEach(d => d.open = true)">Expand all</button>
+      <button class="action-btn secondary" style="font-size:0.72rem;padding:3px 9px;" onclick="document.querySelectorAll('#rawFields details').forEach(d => d.open = false)">Collapse all</button></div>
+      <div id="rawFields" style="max-height:600px;overflow:auto;font-family:Consolas,monospace;font-size:0.76rem;line-height:1.5;">${j.fields.map((f, i) => `<details style="border-bottom:1px solid var(--border-color);padding:4px 0;" ${f.field === '_scalars' ? 'open' : ''}><summary style="cursor:pointer;"><strong>${_esc(f.field === '_scalars' ? 'Plain values' : f.field)}</strong> <span style="color:var(--text-muted);">${_bkSize(f.bytes)}${f.versions > 1 ? ', ' + f.versions + ' versions' : ''}, seen ${_esc(f.firstSeen)} to ${_esc(f.lastSeen)}</span>${f.versions > 1 ? ` <button class="action-btn secondary" style="font-size:0.68rem;padding:1px 7px;" onclick="event.preventDefault(); rawHistory('${_esc(serial)}', '${_esc(f.field)}', this)">History</button>` : ''}</summary><div class="rawBody" style="padding:4px 0 4px 8px;">${f.tooBig ? '<span style="color:var(--accent-amber);">Too large to show here (' + _bkSize(f.bytes) + '): use Download JSON.</span>' : _rawTree(f.data, 1, false)}</div></details>`).join('')}</div>`;
+  } catch (e) { host.textContent = 'The system could not be read.'; }
+}
+async function rawHistory(serial, field, btn) {
+  const body = btn.closest('details').querySelector('.rawBody'); if (!body) return;
+  try {
+    const j = await (await fetch('/api/raw/history?serial=' + encodeURIComponent(serial) + '&field=' + encodeURIComponent(field))).json();
+    if (!j.ok) return;
+    body.innerHTML = j.versions.map(v => `<details ${v.latest ? 'open' : ''} style="margin-bottom:6px;"><summary style="cursor:pointer;color:var(--accent-cyan);">${v.latest ? 'Latest: ' : ''}${_esc(v.firstSeen)} to ${_esc(v.lastSeen)}</summary>${_rawTree(v.data, 1, false)}</details>`).join('');
+  } catch (e) { /* the latest value stays */ }
+}
 // ── Settings: tabbed panes ──
 function settingsShowPane(name) {
   document.querySelectorAll('#settingsTab .settings-pane').forEach(p => p.classList.toggle('active', p.id === 'settingsPane-' + name));

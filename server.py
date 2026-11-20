@@ -11476,6 +11476,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_kv_get()
         elif self.path == '/api/raw/status':
             self.handle_raw_status()
+        elif self.path.startswith('/api/raw/'):
+            self.handle_raw_browse()
         elif self.path == '/api/history/dates':
             self.handle_history_dates()
         elif self.path.startswith('/api/config'):
@@ -12146,6 +12148,85 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         except Exception as e:
             print(f"  [HISTORY] Error: {e}", flush=True)
             self._json_response(500, {"ok": False, "error": str(e), "history": []})
+
+    def handle_raw_browse(self):
+        """GET /api/raw/systems?q=&limit=&offset=   the systems (and the account-level entry) in the raw capture
+           GET /api/raw/system?serial=              the fields of one system with their latest values ('' for the account-level queries)
+           GET /api/raw/history?serial=&field=      every stored version of one field
+           GET /api/raw/export?serial=              one system's latest values as a JSON file. Administrators only: the capture holds everything Active IQ publishes."""
+        try:
+            if (getattr(self, '_user', None) or {}).get('role') == 'viewer':
+                self._json_response(403, {"ok": False, "error": "Only an administrator can browse the raw capture"})
+                return
+            from urllib.parse import urlparse, parse_qs
+            import zlib
+            if str(SCRIPT_DIR / "tools") not in sys.path:
+                sys.path.insert(0, str(SCRIPT_DIR / "tools"))
+            u = urlparse(self.path)
+            q = {k: v[0] for k, v in parse_qs(u.query, keep_blank_values=True).items()}
+            what = u.path.rsplit('/', 1)[-1]
+            db = _init_db()
+            try:
+                import aiq_raw_capture as _rc
+                _rc.init_db(db)
+
+                def unz(b):
+                    return json.loads(zlib.decompress(b).decode('utf-8'))
+                if what == 'systems':
+                    limit = max(1, min(500, int(q.get('limit') or 100)))
+                    offset = max(0, int(q.get('offset') or 0))
+                    needle = (q.get('q') or '').strip().lower()
+                    rows = db.execute("SELECT serial_number, MAX(typename), COUNT(*), MAX(last_seen), SUM(LENGTH(data_z)) FROM aiq_raw WHERE is_latest=1 GROUP BY serial_number ORDER BY serial_number").fetchall()
+                    names = {}
+                    for sn, z in db.execute("SELECT serial_number, data_z FROM aiq_raw WHERE is_latest=1 AND field='_scalars'"):
+                        try:
+                            d = unz(z)
+                        except Exception:
+                            continue
+                        names[sn] = (str(d.get('hostName') or d.get('gridName') or d.get('name') or d.get('systemName') or ''), '')
+                    found = set()
+                    if needle:      # any stored value: scan the latest values (a few seconds on a large capture)
+                        nb = needle.encode('utf-8')
+                        for sn, z in db.execute("SELECT serial_number, data_z FROM aiq_raw WHERE is_latest=1"):
+                            if sn not in found and nb in zlib.decompress(z).lower():
+                                found.add(sn)
+                    out = []
+                    for sn, tn, n, last, size in rows:
+                        nm, blob = names.get(sn, ('', ''))
+                        if needle and needle not in sn.lower() and needle not in (tn or '').lower() and needle not in nm.lower() and sn not in found:
+                            continue
+                        out.append({"serial": sn, "type": tn or ("account-level queries" if sn == '' else ''), "name": nm, "fields": n, "lastSeen": last, "bytes": size})
+                    self._json_response(200, {"ok": True, "total": len(out), "systems": out[offset:offset + limit]})
+                elif what == 'system':
+                    sn = q.get('serial', '')
+                    fields = []
+                    for f, tn, z, first, last, vers in db.execute(
+                            "SELECT a.field, a.typename, a.data_z, a.first_seen, a.last_seen, (SELECT COUNT(*) FROM aiq_raw b WHERE b.account_id=a.account_id AND b.serial_number=a.serial_number AND b.field=a.field) "
+                            "FROM aiq_raw a WHERE a.serial_number=? AND a.is_latest=1 ORDER BY a.field", (sn,)).fetchall():
+                        raw = zlib.decompress(z)
+                        big = len(raw) > 400000
+                        fields.append({"field": f, "type": tn, "bytes": len(raw), "versions": vers, "firstSeen": first, "lastSeen": last, "data": None if big else json.loads(raw.decode('utf-8')), "tooBig": big})
+                    self._json_response(200, {"ok": True, "serial": sn, "fields": fields})
+                elif what == 'history':
+                    rows = db.execute("SELECT content_hash, first_seen, last_seen, is_latest, data_z FROM aiq_raw WHERE serial_number=? AND field=? ORDER BY first_seen DESC, last_seen DESC", (q.get('serial', ''), q.get('field', ''))).fetchall()
+                    self._json_response(200, {"ok": True, "versions": [{"hash": h[:10], "firstSeen": a, "lastSeen": b, "latest": bool(c), "data": unz(z)} for h, a, b, c, z in rows[:50]]})
+                elif what == 'export':
+                    sn = q.get('serial', '')
+                    doc = {f: unz(z) for f, z in db.execute("SELECT field, data_z FROM aiq_raw WHERE serial_number=? AND is_latest=1 ORDER BY field", (sn,))}
+                    body = json.dumps({"serial": sn, "exported": datetime.now(timezone.utc).isoformat(), "fields": doc}, indent=1).encode('utf-8')
+                    name = re.sub(r'[^A-Za-z0-9._-]', '_', sn or 'account-level') + '.json'
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.send_header('Content-Disposition', f'attachment; filename="raw-{name}"')
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self._json_response(404, {"ok": False, "error": "Unknown request"})
+            finally:
+                db.close()
+        except Exception as e:
+            self._json_response(500, {"ok": False, "error": str(e)})
 
     def handle_raw_status(self):
         """GET /api/raw/status: what the raw capture of published Active IQ fields holds (rows, systems, size, the last runs)."""
