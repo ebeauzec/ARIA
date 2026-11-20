@@ -687,12 +687,18 @@ class Capture:
                 return True
         return False
 
-    def run_roots(self, roots):
+    def run_roots(self, roots, plan=None):
+        """Each account query that finished is recorded under `plan` (when given): a run that is stopped or restarted carries on with the next one instead of asking them all again."""
+        done = self._done_units(plan) if plan else set()
+        if done:
+            self.log("account queries: %d of %d were finished by an earlier run" % (len([g for g in roots if "Q|" + g["label"] in done]), len(roots)))
         try:
             self.learned = json.loads(_state_get(self.db, self.acct, "root_fixed") or "{}")
         except Exception:
             self.learned = {}
         for g in roots:
+            if "Q|" + g["label"] in done:
+                continue
             if g["label"] in self.learned:
                 g["fixed"] = self.learned[g["label"]]
             self.ctx = "account query " + str(g.get("label"))
@@ -749,6 +755,9 @@ class Capture:
                 g["label"], roots.index(g) + 1, len(roots), answered, len(self.wls) if g["scoped"] else 1, pages, self.stats["calls"] - n_calls0))
             if ok:
                 self.stats["rootsDone"] += 1
+                if plan and time.time() <= self.deadline and not self.stats["stopped"] and g["label"] not in self.stats["truncated"]:
+                    self._mark_done(plan, "Q|" + g["label"])          # the whole query ran to the end: not asked again by a restart
+                    self.db.commit()
             else:
                 self.stats["rootsFailed"].append(g["label"])
                 self.log("ACCOUNT QUERY FAILED %s" % g["label"])
@@ -764,7 +773,7 @@ class Capture:
             if "ROOTS" in self._done_units(rootplan):
                 self.log("account queries: finished by an earlier run")
             else:
-                self.run_roots(root_groups(self.schema))
+                self.run_roots(root_groups(self.schema), rootplan)
                 if not self.stats["stopped"] and not self.stats["rootsFailed"]:
                     self._mark_done(rootplan, "ROOTS")
                     self.db.commit()

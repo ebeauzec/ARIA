@@ -314,6 +314,34 @@ class RawCaptureTests(unittest.TestCase):
         self.assertIn("2 of 2 watchlists gave data", msg[0])
         self.assertIn("2 pages stored", msg[0])
 
+    def test_a_finished_account_query_is_not_asked_again_after_a_restart(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        roots = [g for g in R.root_groups(self.schema) if g["name"] in ("caseSummary", "forecast", "cases")]
+        self.assertEqual(len(roots), 3)
+        asked1, asked2, lines = [], [], []
+
+        def gql1(text):
+            asked1.append(text.split("(")[0].split("{")[1].strip())
+            if len({a for a in asked1}) > 1:
+                c1.deadline = 0                          # the run is stopped while the second query is running
+            return 200, {"data": {"caseSummary": {"n": 1}, "forecast": {"n": 1}, "cases": {"n": 1, "cursor": None}}}
+        c1 = R.Capture(db, "a", gql1, self.schema, None, ["W1", "W2"], sleep=lambda s: None, log=lambda m: None)
+        c1.run_roots(roots, "roots|p")
+        first = db.execute("SELECT COUNT(*) FROM aiq_raw_progress WHERE plan='roots|p'").fetchone()[0]
+        self.assertGreaterEqual(first, 1)
+        self.assertLess(first, 3)                        # the query that was cut short is not recorded
+
+        def gql2(text):
+            asked2.append(text.split("(")[0].split("{")[1].strip())
+            return 200, {"data": {"caseSummary": {"n": 1}, "forecast": {"n": 1}, "cases": {"n": 1, "cursor": None}}}
+        c2 = R.Capture(db, "a", gql2, self.schema, None, ["W1", "W2"], sleep=lambda s: None, log=lines.append)
+        c2.run_roots(roots, "roots|p")
+        self.assertTrue(any("were finished by an earlier run" in l for l in lines), lines)
+        done_first = {r[0] for r in db.execute("SELECT unit FROM aiq_raw_progress WHERE plan='roots|p'")}
+        self.assertEqual(len(done_first), 3)
+        self.assertLess(len(asked2), 6)                  # not all three queries for both watchlists again
+
     def test_a_refused_account_query_is_not_repeated_for_every_watchlist(self):
         db = sqlite3.connect(":memory:")
         R.init_db(db)

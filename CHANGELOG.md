@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.704 (2026-11-21)
+
+### Added
+- The full capture records each finished account query, so a stopped or restarted run carries on with the next query instead of asking them all again
+
 ## 5.6.703 (2026-11-21)
 
 ### Added
