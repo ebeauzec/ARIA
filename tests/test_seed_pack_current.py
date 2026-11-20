@@ -44,6 +44,24 @@ class SeedPackCurrentTests(unittest.TestCase):
         files = {p.relative_to(ROOT).as_posix() for p in lib.rglob("*") if p.is_file()}
         self.assertEqual(sorted(files - names), [], "library files missing from the seed pack; " + HOW)
 
+    def test_reference_data_files_match_this_machine(self):
+        """The reference datasets (firmware baselines, reviewed KB ids, enrichment, ...) that sit in data/ on the development machine are in the pack as they are now.
+        Skipped where those files do not exist (a plain checkout): the pack is then the only source."""
+        import sys
+        sys.path.insert(0, str(ROOT / "tools"))
+        import reference_pack as rp
+        stale = []
+        for rel, p in rp._collect(str(ROOT)):
+            if not rel.startswith("data/") or rel == "data/" + rp.ENRICH_SEED or not rel.lower().endswith(".json"):
+                continue
+            try:
+                want = rp._scrub_json(Path(p).read_bytes())
+            except ImportError:
+                self.skipTest("guards not available")
+            if rel not in self.z.namelist() or self.z.read(rel) != want:
+                stale.append(rel)
+        self.assertEqual(stale, [], "reference files newer than the seed pack; " + HOW)
+
 
 if __name__ == "__main__":
     unittest.main()

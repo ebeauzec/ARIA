@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.670 (2026-11-20)
+
+### Added
+- Reference data now ships pre-updated with every version: the release routine rebuilds the bundled reference pack automatically when its contents changed.
+- Settings > Data & Sync shows which reference data came with this version and when it was taken in.
+- Content checks: the bundled pack is tested against the reference data on the development machine.
+
 ## 5.6.669 (2026-11-19)
 
 ### Fixed

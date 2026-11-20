@@ -303,6 +303,43 @@ def apply(base_dir, zip_bytes, force=False):
 SEED = os.path.join('reference', 'seed', 'seed_pack.zip')
 
 
+def refresh_seed(base_dir):
+    """Rebuild the pack that ships with the program (reference/seed/seed_pack.zip) from this machine's reference data, only when its contents differ from the shipped one
+    (so a release that changed no reference data does not add a new binary to git). Returns True when the file was written. Needs the guards (development machine)."""
+    data = build(base_dir)
+    dest = os.path.join(base_dir, SEED)
+    try:
+        with open(dest, 'rb') as fh:
+            _, old = _read(fh.read())
+        _, new = _read(data)
+        if old == new:
+            return False
+    except (PackError, OSError):
+        pass
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    with open(dest + '.tmp', 'wb') as fh:
+        fh.write(data)
+    os.replace(dest + '.tmp', dest)
+    return True
+
+
+def seed_status(base_dir):
+    """What the program was shipped with: the pack built into this version and when this machine last took it in (data/seed_applied.json)."""
+    out = {}
+    try:
+        with open(os.path.join(base_dir, 'data', 'seed_applied.json'), 'r', encoding='utf-8') as fh:
+            out = json.load(fh) or {}
+    except (OSError, ValueError):
+        pass
+    try:
+        with open(os.path.join(base_dir, SEED), 'rb') as fh:
+            man, _ = _read(fh.read())
+        out = dict(out, shippedCreated=man.get('created', ''), shippedVersion=man.get('ariaVersion', ''))
+    except (PackError, OSError):
+        pass
+    return out
+
+
 def seed_missing(base_dir):
     """First start on a new installation (for example a site with no internet): fill in the reference datasets that are not there yet from the pack shipped with the program.
     Files that already exist are never touched. Returns the number of files written."""
@@ -398,6 +435,11 @@ def main(argv):
         with open(out, 'wb') as fh:
             fh.write(data)
         print('Wrote %s (%.1f MB)' % (out, len(data) / 1048576)); return 0
+    if len(argv) >= 1 and argv[0] == 'refresh-seed':
+        try:
+            print('Seed pack rewritten.' if refresh_seed(base) else 'Seed pack already current.'); return 0
+        except PackError as e:
+            print(e); return 1
     if len(argv) >= 2 and argv[0] in ('inspect', 'import'):
         with open(argv[1], 'rb') as fh:
             data = fh.read()

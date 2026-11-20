@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.669";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.670";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.670",
+    date: "2026-11-20",
+    title: "Reference data ships with each version",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference data now ships pre-updated with every version: the release routine rebuilds the bundled reference pack automatically when its contents changed.",
+          "Settings > Data & Sync shows which reference data came with this version and when it was taken in.",
+          "Content checks: the bundled pack is tested against the reference data on the development machine.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.669",
     date: "2026-11-19",
@@ -52056,7 +52073,8 @@ async function loadReferencePackInfo() {
   const el = document.getElementById('refPackInfo'); if (!el) return;
   try {
     const d = await (await fetch('/api/library/pack/status', { cache: 'no-store' })).json(), l = d.last || {};
-    el.textContent = l.at ? `Last import ${l.at.slice(0, 10)} (file made ${String(l.created || '').slice(0, 10)}, ${l.applied} file(s) updated).` : 'Nothing imported yet.';
+    const sh = d.shipped || {}, shipped = sh.shippedCreated ? `Shipped with this version (AutoTAM ${sh.shippedVersion || '?'}): reference data as of ${sh.shippedCreated.slice(0, 10)}${sh.at ? `, taken in on ${sh.at.slice(0, 10)}` : ''}.` : '';
+    el.textContent = [shipped, l.at ? `Last manual import ${l.at.slice(0, 10)} (file made ${String(l.created || '').slice(0, 10)}, ${l.applied} file(s) updated).` : ''].filter(Boolean).join(' ') || 'Nothing imported yet.';
     const ex = document.getElementById('refPackExportBtn'); if (ex && d.canExport === false) { ex.disabled = true; ex.title = 'Export is made on the development machine, where the sensitive-data guard is present.'; }
   } catch (e) { /* the panel works without the line */ }
 }

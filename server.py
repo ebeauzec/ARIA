@@ -12474,7 +12474,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     self._send_json(400, {'ok': False, 'error': str(e)})
             elif method == 'GET' and route == '/api/library/pack/status':
                 import reference_pack as _rp
-                self._send_json(200, {'ok': True, 'last': _rp._last_import(str(SCRIPT_DIR)), 'canExport': bool(os.path.exists(str(SCRIPT_DIR / 'tools' / 'guard_sensitive.py')))})
+                self._send_json(200, {'ok': True, 'last': _rp._last_import(str(SCRIPT_DIR)), 'shipped': _rp.seed_status(str(SCRIPT_DIR)), 'canExport': bool(os.path.exists(str(SCRIPT_DIR / 'tools' / 'guard_sensitive.py')))})
             elif method == 'POST' and route == '/api/library/refresh':
                 if not _enrichment_scheduler:
                     self._send_json(503, {'error': 'Scanner is not running'}); return

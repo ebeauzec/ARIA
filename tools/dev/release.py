@@ -8,7 +8,7 @@ defaults to the next patch number. It edits, keeping each file's line endings:
 
 It does NOT run the tests, the guard, commit or push. The rest of the routine, in order:
   node --check app.js ; python tests/run_tests.py ; python tools/guard_sensitive.py --tree HEAD   (the commit and push hooks run the guard again)
-  python tools/reference_pack.py export reference/seed/seed_pack.zip   (when procedures, rules, reference data or the library copy changed; tests/test_seed_pack_current.py checks it)
+  (the seed pack reference/seed/seed_pack.zip is rebuilt by this script when procedures, rules, reference data or the library copy changed; tests/test_seed_pack_current.py checks it)
   git add -A ; git commit -m "AutoTAM <version>: <summary>"       (no assistant credit trailer, ever; never --no-verify)
   git push origin main   (about 15 minutes with the pre-push guard: run it in the background with stdin from /dev/null, then check git status -sb)
 """
@@ -84,6 +84,13 @@ def main(argv=None):
     edit('index_src.html', lambda t: t.replace('?v=' + old, '?v=' + new))
     edit('README.md', lambda t: t.replace(f'badge/version-{old}-', f'badge/version-{new}-'))
     print('updated: version.json, app.js, CHANGELOG.md, index_src.html, README.md')
+    if not a.root:   # the reference data ships with every version: the pack is rebuilt here (only written when its contents changed)
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+        import reference_pack
+        try:
+            print('seed pack: ' + ('rewritten (commit reference/seed/seed_pack.zip)' if reference_pack.refresh_seed(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))) else 'already current'))
+        except reference_pack.PackError as e:
+            print('SEED PACK NOT REFRESHED: %s' % e)
     print('next: node --check app.js ; python tests/run_tests.py ; guard ; commit "AutoTAM %s: ..." (no assistant trailer) ; push in the background' % new)
     return 0
 
