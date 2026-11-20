@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.673";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.674";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.674",
+    date: "2026-11-20",
+    title: "Progress history and document use",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Progress table: a period the recorded history does not reach shows 'history too short' instead of repeating the oldest day",
+          "Full snapshot history is kept: nothing is deleted",
+          "Technical Risks and Security Advisories open with a What Needs Attention table",
+          "Downloaded files name their use: Management, Working, Presentation or Data",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.673",
     date: "2026-11-20",
@@ -26621,25 +26639,27 @@ function _dfScorecard(customer) {
   const trend = _dfTrendData(customer, 90); if (!trend) return null;
   const last = trend[trend.length - 1], lastT = Date.parse(last.date);
   const wins = [30, 60, 90].map(n => { const cutoff = new Date(lastT - n * 86400000).toISOString().slice(0, 10), start = trend.find(t => t.date >= cutoff) || trend[0]; return { n, from: start.date, partial: start.date > cutoff, start }; });
+  wins.forEach((w, k) => { if (k > 0 && w.from === wins[k - 1].from) w.short = true; });   // the history does not reach back that far: the same oldest snapshot would be shown under every column
   const fmt = (m, v, rec) => { if (v == null) return ''; const t = m.of && rec ? m.of.reduce((a, k) => a + (Number(rec[k]) || 0), 0) : 0; return (m.dec ? Number(v).toFixed(m.dec) : String(v)) + (t > 0 ? ` of ${t}` : ''); };   // "82 of 217": how many of the systems that report it
   const rows = _DF_SCORE_MEASURES.filter(m => last[m.k] != null).map(m => ({ label: m.label, now: fmt(m, last[m.k], last), good: m.good, cells: wins.map(w => {
+    if (w.short) return null;
     const then = w.start[m.k]; if (then == null) return null;
     const d = +(Number(last[m.k]) - Number(then)).toFixed(3), tol = m.dec ? 0.05 : 0;
     return { then: fmt(m, then, w.start), now: fmt(m, last[m.k], last), verdict: m.good === 0 ? 'n/a' : (Math.abs(d) <= tol ? 'Unchanged' : (d * m.good > 0 ? 'Better' : 'Worse')) };
   }) }));
-  const tally = wins.map((w, i) => { const t = { better: 0, unchanged: 0, worse: 0 }; rows.forEach(r => { const c = r.cells[i]; if (c && c.verdict !== 'n/a') t[c.verdict.toLowerCase()]++; }); return t; });
+  const tally = wins.map((w, i) => { const t = { better: 0, unchanged: 0, worse: 0, short: !!w.short }; rows.forEach(r => { const c = r.cells[i]; if (c && c.verdict !== 'n/a') t[c.verdict.toLowerCase()]++; }); return t; });
   return { rows, wins, tally, last };
 }
 function _dfTrendText(customerName, heading) {
   const sc = _dfScorecard(customerName);
   if (!sc || !sc.rows.length) return '';
   const md = /^#/.test(heading || '');
-  const head = ['Measure', 'Now', ...sc.wins.map(w => `${w.n} days ago${w.partial ? ' *' : ''}`)];
-  const cells = sc.rows.map(r => [r.label, r.now, ...r.cells.map(c => !c ? 'not recorded' : (c.verdict === 'n/a' ? c.then : `${c.verdict} (${c.then} -> ${c.now})`))]);
+  const head = ['Measure', 'Now', ...sc.wins.map(w => `${w.n} days ago${w.partial && !w.short ? ' *' : ''}`)];
+  const cells = sc.rows.map(r => [r.label, r.now, ...r.cells.map((c, i) => !c ? (sc.wins[i].short ? 'history too short' : 'not recorded') : (c.verdict === 'n/a' ? c.then : `${c.verdict} (${c.then} -> ${c.now})`))]);
   const rows = md
     ? ['| ' + head.join(' | ') + ' |', '|' + head.map(() => '---').join('|') + '|'].concat(cells.map(c => '| ' + c.join(' | ') + ' |')).join('\n')
     : ['  ' + head.join(' | ')].concat(cells.map(c => '  ' + c.join(' | '))).join('\n');
-  const verdictLine = sc.wins.map((w, i) => `${w.n} days: ${sc.tally[i].better} better, ${sc.tally[i].unchanged} unchanged, ${sc.tally[i].worse} worse`).join('; ');
+  const verdictLine = sc.wins.map((w, i) => w.short ? `${w.n} days: not enough history yet (${sc.wins[0].from} is the oldest snapshot)` : `${w.n} days: ${sc.tally[i].better} better, ${sc.tally[i].unchanged} unchanged, ${sc.tally[i].worse} worse`).join('; ');
   return `\n${heading || 'PROGRESS OVER 30, 60 AND 90 DAYS (BETTER / UNCHANGED / WORSE)'}\n\n${md ? '' : '  '}${verdictLine}.\n\n${rows}\n\n`
     + `${md ? '' : '  '}Each measure is the total over the system records AutoTAM captured on that day for this scope, compared with ${[...new Set(sc.wins.map(w => w.from))].join(' and ')}. Risks are counted per record and a record is a node, so a risk on both nodes of a pair counts twice: read the direction, not the absolute number. Ransomware protection and lapsed contracts are counted once per cluster, grid or array.${sc.wins.some(w => w.partial) ? ` An asterisk (*) means fewer days of history exist than the window asks for (AutoTAM's history for this scope starts ${sc.wins[2].from}), so the change is over the span AutoTAM has${new Set(sc.wins.map(w => w.from)).size === 1 ? '; all three windows compare with the same day and will differ as history builds up' : ''}.` : ''}\n\n`;
 }
@@ -40099,7 +40119,8 @@ function _dfAboutPara(title) {
 }
 function _dfWithAbout(text, base) {
   const t = String(text == null ? '' : text); if (!t.trim() || /About this document|ABOUT THIS DOCUMENT/.test(t)) return t;
-  const para = _dfAboutPara(String(base || '').split(' - ')[0].trim());
+  const _b = String(base || '').replace(_DL_USAGE_RE, ''), _use = (String(base || '').match(_DL_USAGE_RE) || [])[1];
+  const para = _dfAboutPara(_b.split(' - ')[0].trim()) + (_use === 'Management' ? ' It is a briefing for presenting to management: the full detail is in the working documents.' : _use === 'Working' ? ' It is a working document with the full detail, for the teams who act on it; the briefing for management is the Management Summary.' : '');
   if (/^#\s/.test(t.trimStart())) {
     const block = '## About this document\n\n' + para + '\n\n', i = t.search(/\n## /);
     if (i >= 0) return t.slice(0, i + 1) + block + t.slice(i + 1);
@@ -40194,7 +40215,22 @@ function _dfDecisionsText(plan, indent, kind) {
   const top = allowed ? plan.filter(p => { const k = (_DF_DECISION_KIND.find(([, re]) => re.test(String(p.action))) || ['other'])[0]; return allowed.includes(k) || k === 'other'; }) : plan;
   if (allowed && !top.length && plan.length) return '';
   if (!top.length) return `${pad}DECISIONS NEEDED: none -- no corrective action is required at this time.\n`;
-  return `${pad}DECISIONS NEEDED (${top.length} priority item${top.length !== 1 ? 's' : ''}):\n` + top.map((p, i) => `${pad}  ${i + 1}. ${p.action}${p.scope ? `\n${pad}     Scope: ${p.scope}` : ''}\n${pad}     Why: ${p.why}\n${pad}     When: ${p.when}  |  Owner: ${p.owner}${p.systems && p.systems.length ? `\n${pad}     Systems: ${p.systems.slice(0, 6).join(', ')}${p.systems.length > 6 ? ` and ${p.systems.length - 6} more` : ''}` : ''}`).join('\n') + '\n';
+  return `${pad}DECISIONS NEEDED (${top.length} priority item${top.length !== 1 ? 's' : ''}):\n` + top.map((p, i) => `${pad}  ${i + 1}. ${p.action}${p.scope ? `\n${pad}     Scope: ${p.scope}` : ''}\n${pad}     Why: ${p.why}\n${pad}     When: ${p.when}  |  Owner: ${p.owner}${p.systems && p.systems.length ? `\n${pad}     Systems: ${p.systems.join(', ')}` : ''}`).join('\n') + '\n';
+}
+// The same decisions as a front page for a Markdown document: layer one of two (what needs attention, in a table), then a marker for layer two (the evidence).
+// Only what Active IQ or the systems themselves report is in it; the absence of an optional feature (replication) never is.
+function _dfAttentionMd(kind, systems) {
+  try {
+    const allRisks = [], allUp = [], exp = []; _dfUnitInputs(systems, allRisks, allUp, exp);
+    const plan = _dfActionPlan(systems, allRisks, []), allowed = _DF_DECISION_AUDIENCE[kind];
+    const top = allowed ? plan.filter(p => { const k = (_DF_DECISION_KIND.find(([, re]) => re.test(String(p.action))) || ['other'])[0]; return allowed.includes(k) || k === 'other'; }) : plan;
+    const cell = x => String(x == null ? '' : x).replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
+    let o = '## What Needs Attention\n\n';
+    if (!top.length) return o + 'Nothing in this scope needs a decision now. The evidence follows.\n\n## Evidence and Reference\n\nThe sections below hold the detail; use the contents to find what you need.\n\n';
+    o += 'Conditions that Active IQ or the systems themselves report, most serious first. The detail is in the evidence sections that follow.\n\n| Priority | Action | Why it matters | When | Owner |\n|---|---|---|---|---|\n';
+    top.forEach((p, i) => { o += `| ${i + 1} | ${cell(p.action)}${p.scope ? ' (' + cell(p.scope) + ')' : ''}${p.systems && p.systems.length ? ': ' + cell(p.systems.join(', ')) : ''} | ${cell(p.why)} | ${cell(p.when)} | ${cell(p.owner)} |\n`; });
+    return o + '\n## Evidence and Reference\n\nThe sections below hold the detail behind these decisions; use the contents to find what you need.\n\n';
+  } catch (e) { console.warn('[attention]', e); return ''; }
 }
 
 // ═══ Customer Value Report (text, one heading per slide) ══════════════════
@@ -47538,6 +47574,7 @@ function compileRisksWordMd(systems, scopeTitle) {
   const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], cap = x => { const t = String(x).replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
   let o = `# ${cust} -- Technical Risks\n\nPrepared ${today} from NetApp Active IQ risk signatures.\n\n`;
   if (!all.length) return o + `No technical risk signatures other than CVE advisories were identified across the monitored scope.\n` + (_cveNote ? '\n' + _cveNote : '');
+  o += _dfAttentionMd('technical', systems);
   const nSys = new Set(all.map(x => x.sys)).size;
   const bySev = {}; all.forEach(x => { const k = sev(x.r); (bySev[k] = bySev[k] || { n: 0, s: new Set() }); bySev[k].n++; bySev[k].s.add(x.sys); });
   o += `## 1. Summary\n\n- **${all.length}** open risk findings across **${nSys}** system${nSys !== 1 ? 's' : ''} (clusters, grids and arrays; a finding on several nodes of one cluster is counted once).\n${_cveNote}${_rrNaText(systems) ? '- ' + _rrNaText(systems) + '\n' : ''}\n`;
@@ -47589,6 +47626,7 @@ function compileAdvisoriesWordMd(systems, scopeTitle) {
   const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], cap = x => { const t = String(x).replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
   let o = `# ${cust} -- Security Advisories\n\nPrepared ${today} from NetApp security advisories matched to each system's software version.\n\n`;
   if (!all.length) return o + `No security vulnerabilities were mapped against release baselines for this scope.\n`;
+  o += _dfAttentionMd('security', systems);
   const groups = new Map();
   all.forEach(({ sys, b }) => { const k = _advDisplay(b) + '|' + sev(b); let g = groups.get(k); if (!g) { g = { b, sys: new Set() }; groups.set(k, g); } g.sys.add(sys); });
   const list = [...groups.values()].sort((x, y) => ((rank[sev(x.b)] ?? 4) - (rank[sev(y.b)] ?? 4)) || (y.sys.size - x.sys.size) || String(x.b.cve || x.b.id).localeCompare(String(y.b.cve || y.b.id)));
@@ -50317,11 +50355,21 @@ function setDownloadFormat(v) { try { localStorage.setItem('aiq_dl_format', v); 
 // download follows the same convention instead of each call site inventing its own
 // underscored fragment. `base` also becomes the Word title block via _buildDocx(),
 // so this fixes the in-document title for free, not just the filename on disk.
+// What a downloaded file is for, in its name: a presentation, a briefing for management, a working document with all the detail for the teams who act on it, or data.
+// Documents with "summary", "executive" or "management" in the title, the review packs and the proposals are for presenting; everything else is a working document.
+const _DL_USAGE_RE = /^(Management|Working|Presentation|Data) - /;
+function _dlUsage(title, ext) {
+  const e = String(ext || '').toLowerCase(), t = String(title || '');
+  if (e === 'pptx') return 'Presentation';
+  if (e === 'csv' || e === 'xlsx') return 'Data';
+  if (/^Technical Solution/i.test(t)) return 'Working';
+  return /summary|executive|management|business review|value report|health and lifecycle|sustainability|success plan progress|advisory email|proposal/i.test(t) ? 'Management' : 'Working';
+}
 function _dlFilename(title, scope, ext) {
   const d = new Date();
   const dateStr = `${String(d.getDate()).padStart(2, '0')} ${d.toLocaleString('en-US', { month: 'long' })} ${d.getFullYear()}`;
   const clean = s => String(s || '').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
-  return [clean(title), clean(scope), dateStr].filter(Boolean).join(' - ') + '.' + ext;
+  return [_dlUsage(title, ext), clean(title), clean(scope), dateStr].filter(Boolean).join(' - ') + '.' + ext;
 }
 // Findings vs general guidance. Every deliverable says which statements describe THIS customer's systems and which are general NetApp advice.
 const _DF_GUIDE_TITLE = 'How to read this document';

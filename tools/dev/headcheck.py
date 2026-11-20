@@ -3,7 +3,7 @@
 Every number is recomputed here from the raw Active IQ records (aiq_cache.db) and looked for in the document text; prints OK / MISMATCH per line, exit 1 on any mismatch.
 The advisory and KEV lines are floors, not equalities: the documents carry every CVE Active IQ lists and also the ones NetApp's published version ranges add for the installed
 release (one engine rule for every system, owner 2026-11-14), so a document may carry more than the raw Active IQ list, never fewer."""
-import json, re, sqlite3, sys, os, glob, collections
+import re, json, sqlite3, sys, os, glob, collections
 import docx
 cust, d = sys.argv[1], sys.argv[2]
 db = sqlite3.connect('file:' + os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'aiq_cache.db') + '?mode=ro', uri=True)
@@ -55,7 +55,7 @@ exp['contracts'] = collections.Counter(str(s_.get('serviceLevel') if s_.get('ser
 print('RAW', {k: (dict(v) if hasattr(v, 'items') else v) for k, v in exp.items()})
 text = {}
 for f in glob.glob(os.path.join(d, '*.docx')):
-    k = os.path.basename(f).split(' - ')[0].split('_-_')[0]
+    k = re.sub(r'^(Management|Working|Presentation|Data)(?: - |_-_)', '', os.path.basename(f)).split(' - ')[0].split('_-_')[0]
     dd = docx.Document(f); text[k] = '\n'.join([p.text for p in dd.paragraphs] + [c.text for t in dd.tables for r in t.rows for c in r.cells])
 bad = 0
 def chk(label, pat, want, keys=('Executive_Summary', 'Management_Summary')):

@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.674 (2026-11-20)
+
+### Fixed
+- Progress table: a period the recorded history does not reach shows 'history too short' instead of repeating the oldest day
+- Full snapshot history is kept: nothing is deleted
+- Technical Risks and Security Advisories open with a What Needs Attention table
+- Downloaded files name their use: Management, Working, Presentation or Data
+
 ## 5.6.673 (2026-11-20)
 
 ### Added

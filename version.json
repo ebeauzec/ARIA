@@ -1,8 +1,8 @@
 {
-  "version": "5.6.673",
+  "version": "5.6.674",
   "major": 5,
   "minor": 6,
-  "patch": 673,
+  "patch": 674,
   "date": "2026-11-20",
-  "notes": "Wording clean-up"
+  "notes": "Full history kept, progress table, file names show their use"
 }

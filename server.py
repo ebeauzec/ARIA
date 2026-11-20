@@ -1768,8 +1768,9 @@ def _load_all_accounts_cached(db):
 # One row per (system, calendar day). Re-syncing multiple times in the same
 # UTC day overwrites that day's row rather than accumulating noise — the
 # point is week/month/quarter/year-over-year comparison, not intraday
-# tracking. Retention is capped (see _SNAPSHOT_RETENTION_DAYS) so the table
-# doesn't grow unbounded on a fleet that syncs daily for years.
+# tracking. The full history is kept (owner rule): nothing is deleted. Rows are small
+# (one compact JSON per system per day). _SNAPSHOT_RETENTION_DAYS is only the default
+# look-back of the per-system history read, not a deletion limit.
 _SNAPSHOT_RETENTION_DAYS = 400
 
 
@@ -1834,17 +1835,13 @@ def _capture_snapshots(db, result):
             (serial_number, snapshot_date, customer_name, system_name, snapshot_json, captured_at)
             VALUES (?, ?, ?, ?, ?, ?)
         """, rows)
-        db.execute(
-            "DELETE FROM system_snapshots WHERE snapshot_date < date('now', ?)",
-            (f"-{_SNAPSHOT_RETENTION_DAYS} days",)
-        )
         db.commit()
         print(f"  [SNAPSHOT] Captured {len(rows)} system snapshot(s) for {today}", flush=True)
     except Exception as e:
         print(f"  [SNAPSHOT] Capture failed (non-fatal): {e}", flush=True)
 
 
-def _get_system_history(db, serial_number, days=400):
+def _get_system_history(db, serial_number, days=36500):
     """Return this system's dated snapshots, oldest first, each as
     {date, ...snapshot fields}. Used for week/month/quarter/year trend
     comparisons in the UI and in deliverables."""
@@ -11754,7 +11751,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             parsed = urlparse(self.path)
             params = parse_qs(parsed.query)
             serial = unquote(parsed.path[len('/api/history/'):].strip('/'))
-            days = int((params.get('days') or ['400'])[0])
+            days = int((params.get('days') or ['36500'])[0])
             if not serial:
                 self._json_response(400, {"ok": False, "error": "serial number required"})
                 return

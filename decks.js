@@ -92,12 +92,12 @@ function _dkChangesSlide(spec, systems) {
     const sc = _dfScorecard(_dfTrendScope(systems));
     if (!sc || !sc.rows.length) return;
     const tone = v => v === 'Better' ? 'good' : v === 'Worse' ? 'bad' : 'mute';
-    const partial = sc.wins.some(w => w.partial);
+    const partial = sc.wins.some(w => w.partial && !w.short), shortN = sc.wins.filter(w => w.short).map(w => w.n);
     _dkSlideBase(spec, { type: 'trend', title: 'Progress over 30, 60 and 90 days',
       lead: 'Each measure now, against the same measure 30, 60 and 90 days ago: better, unchanged or worse.',
-      windows: sc.wins.map((w, k) => ({ n: w.n, from: w.from, partial: w.partial, t: sc.tally[k] })),
+      windows: sc.wins.map((w, k) => ({ n: w.n, from: w.from, partial: w.partial, short: !!w.short, t: sc.tally[k] })),
       rows: sc.rows.map(r => ({ label: r.label, now: r.now, cells: r.cells.map(c => !c ? null : { verdict: c.verdict, then: c.then, now: c.now, tone: c.verdict === 'n/a' ? 'mute' : tone(c.verdict) }) })),
-      footnote: 'Risks are counted per node record, so a risk on both nodes of a pair counts twice: read the direction. Ransomware protection and contracts are counted per cluster, grid or array.' + (partial ? ' * Less history than that is recorded, so the comparison uses the oldest snapshot on record.' : ''),
+      footnote: 'Risks are counted per node record, so a risk on both nodes of a pair counts twice: read the direction. Ransomware protection and contracts are counted per cluster, grid or array.' + (partial ? ' * Less history than that is recorded, so the comparison uses the oldest snapshot on record.' : '') + (shortN.length ? ' History is recorded only since ' + sc.wins[0].from + ', so the ' + shortN.join(' and ') + ' day comparisons will appear as it builds up.' : ''),
       notes: `Compared with the daily Active IQ snapshots of ${[...new Set(sc.wins.map(w => w.from))].join(' and ')}. Read the tally under each column first, walk the worse rows, then credit what improved. A measure that is worse on every column is a trend; one that is worse on one column only may be noise.` });
   } catch (e) { console.warn('[deck trend]', e); }
 }
@@ -652,7 +652,7 @@ function _dkMgmtModel(systems, scopeTitle) {
     : (watch.length ? `Nothing needs urgent action. ${watch.length} of ${m.domains.length} areas to watch: ${watch.map(d => d.name.toLowerCase()).join(', ')}.` : 'All areas are in good order.');
 
   // what changed (30, 60 and 90 days)
-  try { const sc = _dfScorecard(_dfTrendScope(systems)); if (sc && sc.rows.length) m.changed = { tally: sc.tally[0], from: sc.wins[0].from, partial: sc.wins[0].partial, windows: sc.wins.map((w, i) => ({ n: w.n, from: w.from, partial: w.partial, t: sc.tally[i] })) }; } catch (e) {}
+  try { const sc = _dfScorecard(_dfTrendScope(systems)); if (sc && sc.rows.length) m.changed = { tally: sc.tally[0], from: sc.wins[0].from, partial: sc.wins[0].partial, windows: sc.wins.filter(w => !w.short).map((w, i) => ({ n: w.n, from: w.from, partial: w.partial, t: sc.tally[i] })) }; } catch (e) {}
   // contracts to settle: lapsed first, then the ones ending within 90 days
   const dateOf = x => { const r = cf.expired.concat(cf.expiring90).find(q => q.serialNumber === x.serialNumber) || {}; return r.endDate ? _dkDay(r.endDate) : 'date not reported'; };
   m.renewals = lapsed.map(x => ({ name: _unitOf(x).name, state: 'Lapsed', date: dateOf(x) })).concat(exp90.map(x => ({ name: _unitOf(x).name, state: 'Ends soon', date: dateOf(x) })));
@@ -924,8 +924,9 @@ function _dkDraw(pptx, spec, s, n) {
     slide.addText('MEASURE', { x: x0 + 0.3, y: top + 0.18, w: mw, h: 0.3, fontFace: DK.font, fontSize: 10, bold: true, color: c.mute, margin: 0, charSpacing: 1 });
     slide.addText('NOW', { x: x0 + 0.3 + mw, y: top + 0.18, w: nw, h: 0.3, fontFace: DK.font, fontSize: 10, bold: true, color: c.mute, align: 'center', margin: 0, charSpacing: 1 });
     s.windows.forEach((w, k) => {
-      slide.addText(`${w.n} DAYS AGO${w.partial ? ' *' : ''}`, { x: cx(k), y: top + 0.18, w: ww - 0.08, h: 0.3, fontFace: DK.font, fontSize: 10, bold: true, color: c.mute, align: 'center', margin: 0, charSpacing: 1 });
-      slide.addText([{ text: w.t.better + ' better', options: { color: c.good, bold: true } }, { text: '  ·  ' + w.t.unchanged + ' same  ·  ', options: { color: c.mute } }, { text: w.t.worse + ' worse', options: { color: c.bad, bold: true } }],
+      slide.addText(`${w.n} DAYS AGO${w.partial && !w.short ? ' *' : ''}`, { x: cx(k), y: top + 0.18, w: ww - 0.08, h: 0.3, fontFace: DK.font, fontSize: 10, bold: true, color: c.mute, align: 'center', margin: 0, charSpacing: 1 });
+      if (w.short) slide.addText('history too short', { x: cx(k), y: top + 0.5, w: ww - 0.08, h: 0.32, fontFace: DK.font, fontSize: 12, italic: true, color: c.mute, align: 'center', margin: 0 });
+      else slide.addText([{ text: w.t.better + ' better', options: { color: c.good, bold: true } }, { text: '  ·  ' + w.t.unchanged + ' same  ·  ', options: { color: c.mute } }, { text: w.t.worse + ' worse', options: { color: c.bad, bold: true } }],
         { x: cx(k), y: top + 0.5, w: ww - 0.08, h: 0.32, fontFace: DK.font, fontSize: 12, align: 'center', margin: 0 });
     });
     s.rows.forEach((r, i) => {
@@ -934,7 +935,7 @@ function _dkDraw(pptx, spec, s, n) {
       slide.addText(_dkTxt(r.label), { x: x0 + 0.3, y, w: mw - 0.1, h: rh - 0.06, fontFace: DK.font, fontSize: 13, color: c.text, valign: 'middle', margin: 0, fit: 'shrink' });
       slide.addText(_dkTxt(r.now), { x: x0 + 0.3 + mw, y, w: nw, h: rh - 0.06, fontFace: DK.font, fontSize: 14, bold: true, color: c.ink, align: 'center', valign: 'middle', margin: 0, fit: 'shrink' });
       (r.cells || []).forEach((cell, k) => {
-        if (!cell) { slide.addText('not recorded', { x: cx(k), y, w: ww - 0.08, h: rh - 0.06, fontFace: DK.font, fontSize: 10, italic: true, color: c.mute, align: 'center', valign: 'middle', margin: 0 }); return; }
+        if (!cell) { slide.addText(s.windows[k] && s.windows[k].short ? '' : 'not recorded', { x: cx(k), y, w: ww - 0.08, h: rh - 0.06, fontFace: DK.font, fontSize: 10, italic: true, color: c.mute, align: 'center', valign: 'middle', margin: 0 }); return; }
         const na = cell.verdict === 'n/a';
         if (!na) slide.addShape('roundRect', { x: cx(k), y: y + 0.03, w: ww - 0.08, h: rh - 0.1, rectRadius: 0.06, fill: { color: _dkCol(cell.tone, true) }, line: { color: _dkCol(cell.tone, true), width: 0 } });
         slide.addText(na ? [{ text: _dkTxt(cell.then), options: { color: c.mute, fontSize: 12 } }] : [{ text: cell.verdict + '  ', options: { bold: true, color: _dkCol(cell.tone), fontSize: 11 } }, { text: _dkTxt(cell.then) + ' → ' + _dkTxt(cell.now), options: { color: _dkCol(cell.tone), fontSize: 10 } }],
