@@ -1,8 +1,8 @@
 {
-  "version": "5.6.690",
+  "version": "5.6.691",
   "major": 5,
   "minor": 6,
-  "patch": 690,
+  "patch": 691,
   "date": "2026-11-20",
-  "notes": "Start-up runs only what is due"
+  "notes": "Weekly reference sweep review"
 }

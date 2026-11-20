@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.691 (2026-11-20)
+
+### Fixed
+- Review queue closed after the weekly sweep
+
 ## 5.6.690 (2026-11-20)
 
 ### Added
