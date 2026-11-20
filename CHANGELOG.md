@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.696 (2026-11-20)
+
+### Added
+- The full capture of published fields resumes where an earlier run stopped (finished steps are recorded), a run cut off by its time budget carries on after an hour, and the alias limit is searched by bisection and remembered
+
 ## 5.6.695 (2026-11-20)
 
 ### Fixed

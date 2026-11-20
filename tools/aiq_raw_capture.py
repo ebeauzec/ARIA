@@ -39,7 +39,7 @@ PACK_FIELDS = 6
 SKIP_ROOTS = {"users", "roles", "userPreferences", "user", "userInfo", "patTokens", "myPatTokens"}
 SKIP_FIELDS = {"risks"}    # per-system risk lists: the harvest has its own, much more careful risk queries
 ROOT_PAGES = 40            # pages of 100 kept from one account-level list
-MIN_INTERVAL = 1.5         # seconds between calls: about 200 per 5 minutes, under NetApp's 300 (the harvest shares that allowance)
+MIN_INTERVAL = 1.1         # seconds between calls: about 270 per 5 minutes, just under NetApp's 300 (the harvest shares that allowance: do not run both at once)
 ALL_PRODUCT_TYPES = "FILER, SWApp, NON_FILER, UNKNOWN, SWITCH, AIDE_DCN, SOFTWARE_SERVICES"
 
 SCHEMA = None
@@ -376,7 +376,30 @@ def init_db(db):
             schema_published TEXT,
             summary_json TEXT
         );
+        CREATE TABLE IF NOT EXISTS aiq_raw_progress (
+            account_id TEXT NOT NULL,
+            plan       TEXT NOT NULL,
+            unit       TEXT NOT NULL,
+            done_at    TEXT,
+            PRIMARY KEY (account_id, plan, unit)
+        );
+        CREATE TABLE IF NOT EXISTS aiq_raw_state (
+            account_id TEXT NOT NULL,
+            k          TEXT NOT NULL,
+            v          TEXT,
+            PRIMARY KEY (account_id, k)
+        );
     """)
+
+
+def _state_get(db, acct, k):
+    r = db.execute("SELECT v FROM aiq_raw_state WHERE account_id=? AND k=?", (acct, k)).fetchone()
+    return r[0] if r else None
+
+
+def _state_set(db, acct, k, v):
+    db.execute("INSERT OR REPLACE INTO aiq_raw_state (account_id, k, v) VALUES (?,?,?)", (acct, k, v))
+    db.commit()
 
 
 def _canon(obj):
@@ -445,7 +468,7 @@ class Capture:
         self.wls = [w for w in (watchlists or []) if w] or [None]
         self.deadline = time.time() + budget_s
         self.log, self.sleep, self.last_call, self.blocks = log, sleep, 0.0, 0
-        self.ctx, self._seen, self.got, self.ptypes, self.rows_total, self.alias_cap = "", {}, 0, None, 0, None
+        self.ctx, self._seen, self.got, self.ptypes, self.rows_total, self.alias_cap, self.resumed, self.incomplete = "", {}, 0, None, 0, None, False, False
         self.stats = {"calls": 0, "failedCalls": 0, "packsDone": 0, "packsFailed": [], "rootsDone": 0, "rootsFailed": [], "truncated": [], "stopped": ""}
         self.store = Store(db, account_id)
 
@@ -496,35 +519,72 @@ class Capture:
         return isinstance(resp, dict) and any("aliases limit" in str(e.get("message", "")).lower() for e in (resp.get("errors") or []) if isinstance(e, dict))
 
     def learn_alias_cap(self, packs):
-        """The service refuses a query with too many aliases (HTTP 400 "Maximum aliases limit exceeded"). Find what it accepts: ask with the biggest sweep, halve until it answers."""
-        cap = None
-        for _ in range(9):
+        """The service refuses a query with too many aliases (HTTP 400 "Maximum aliases limit exceeded"). Find the largest query it accepts by bisection (a probe is one call with a
+        page of one system), and keep the answer: a later run asks once to confirm it, and searches again only if it no longer holds."""
+        stored = _state_get(self.db, self.acct, "alias_cap")
+        cap = int(stored) if stored and stored.isdigit() else None
+        lo, hi, last = 0, None, None
+        for _ in range(14):
             plan = sweeps(packs, cap)
             big = max(plan, key=lambda s: sum(alias_count(p["text"]) for p in s))
             n = sum(alias_count(p["text"]) for p in big)
+            if n == last:
+                break
+            last = n
             self.ctx = "probe of the alias limit (%d aliases)" % n
             st, resp = self._call(sweep_query(big, 1, None, self.wls[0], None))
-            if not self._alias_error(resp):
+            if self._alias_error(resp):
+                hi = n if hi is None else min(hi, n)
+                nxt = (lo + hi) // 2 if lo else hi // 2
+                self.log("Active IQ accepts fewer than %d aliases in one query" % n)
+            else:
+                lo = max(lo, n)
+                if hi is None or hi - lo <= 2:
+                    break
+                nxt = (lo + hi) // 2
+            nxt = max(1, nxt)
+            if lo and nxt <= lo:
                 break
-            cap = max(1, n // 2)
-            self.log("Active IQ accepts fewer than %d aliases in one query; trying %d" % (n, cap))
+            cap = nxt
+        if hi is not None:
+            cap = lo or max(1, (hi - 1) // 2)
         self.alias_cap = cap
+        _state_set(self.db, self.acct, "alias_cap", str(cap) if cap else "none")
         self.log("alias limit: " + ("at most %d aliases in a query" % cap if cap else "the largest sweep was accepted"))
         return cap
+
+    def _done_units(self, plan):
+        return {r[0] for r in self.db.execute("SELECT unit FROM aiq_raw_progress WHERE account_id=? AND plan=?", (self.acct, plan))}
+
+    def _mark_done(self, plan, unit):
+        self.db.execute("INSERT OR IGNORE INTO aiq_raw_progress (account_id, plan, unit, done_at) VALUES (?,?,?,?)", (self.acct, plan, unit, _utcnow().isoformat() + "Z"))
 
     def run_sweeps(self, packs):
         pairs = 0
         cap = self.learn_alias_cap(packs)
+        plan_sweeps = sweeps(packs, cap)
+        plan = hashlib.sha1(json.dumps([[[p["type"], p["fields"], p.get("chunk", 0)] for p in s] for s in plan_sweeps] + [cap, self.pub]).encode()).hexdigest()[:16]
+        self.db.execute("DELETE FROM aiq_raw_progress WHERE account_id=? AND plan<>? AND plan NOT LIKE 'roots|%'", (self.acct, plan))   # another plan (new schema or alias limit): start over
+        done = self._done_units(plan)
+        total = len(plan_sweeps) * len(self.wls) * 2
+        if done:
+            self.log("resuming: %d of %d steps were finished by an earlier run" % (len(done), total))
+        self.resumed = bool(done)
         for ptypes in (None, OTHER_PRODUCT_TYPES):          # the harvest's own two passes: the default product types, then the others
-            for k, sweep in enumerate(sweeps(packs, cap)):
+            for k, sweep in enumerate(plan_sweeps):
                 if time.time() > self.deadline:
                     self.stats["stopped"] = "time budget reached before sweep %d" % (k + 1)
                     return
                 label = "+".join(sorted({p["type"] for p in sweep}))[:60] + " #%d" % (k + 1) + (" (other product types)" if ptypes else "")
                 for wl in self.wls:
+                    unit = "%s|%d|%s" % ("B" if ptypes else "A", k, wl or "-")
+                    if unit in done:
+                        continue
                     self.ctx, self.got = label + (" [watchlist %s]" % wl if wl else ""), 0
                     self.ptypes = ptypes
                     if self._sweep(sweep, wl, 25 if any(p["heavy"] for p in sweep) else 100, label):
+                        if not self.stats["stopped"] and not self.incomplete:
+                            self._mark_done(plan, unit)
                         self.stats["packsDone"] += 1
                         self.log("sweep %s done: %d systems" % (self.ctx, self.got))
                     else:
@@ -533,11 +593,12 @@ class Capture:
                     self.db.commit()
                     pairs += 1
                     self.rows_total += self.got
-                    if ptypes is None and pairs == 8 and self.rows_total == 0:      # eight watchlists in a row and not one system: the arguments are wrong, do not spend the budget on it
+                    if ptypes is None and pairs == 8 and self.rows_total == 0 and not self.resumed:      # eight watchlists in a row and not one system: the arguments are wrong, do not spend the budget on it
                         raise NothingReturned("Active IQ answered %d sweeps without returning one system; the query arguments are probably wrong (see the first query in the console)" % pairs)
 
     def _sweep(self, sweep, wl, page, label):
         cursor, got = None, 0
+        self.incomplete = False
         while True:
             if time.time() > self.deadline:
                 self.stats["stopped"] = "time budget reached in " + label
@@ -556,8 +617,9 @@ class Capture:
                     break
                 self.stats["failedCalls"] += 1
                 page = max(5, page // 2)
-                self.sleep(min(30, 2 ** attempt))
+                self.sleep(min(10, 0.5 * 2 ** attempt))
             else:
+                self.incomplete = True              # it kept failing: what was read is kept, but the step is not finished
                 return got > 0
             if not rows:
                 return True
@@ -603,7 +665,7 @@ class Capture:
                             break
                         self.stats["failedCalls"] += 1
                         size = max(10, size // 2)
-                        self.sleep(min(30, 2 ** attempt))
+                        self.sleep(min(10, 0.5 * 2 ** attempt))
                     else:
                         data = None
                     if data is None:
@@ -631,10 +693,21 @@ class Capture:
         self.db.commit()
         status = "ok"
         try:
-            self.run_sweeps(build_packs(self.schema))
-            self.run_roots(root_groups(self.schema))
+            rootplan = "roots|%s" % self.pub
+            if "ROOTS" in self._done_units(rootplan):
+                self.log("account queries: finished by an earlier run")
+            else:
+                self.run_roots(root_groups(self.schema))
+                if not self.stats["stopped"] and not self.stats["rootsFailed"]:
+                    self._mark_done(rootplan, "ROOTS")
+                    self.db.commit()
+            if not self.stats["stopped"]:
+                self.run_sweeps(build_packs(self.schema))
             if self.stats["stopped"]:
                 status = "partial"
+            else:
+                self.db.execute("DELETE FROM aiq_raw_progress WHERE account_id=?", (self.acct,))      # a whole cycle is finished: the next one starts from the beginning
+                self.db.commit()
         except NothingReturned as e:
             self.log("CAPTURE STOPPED: %s" % e)
             status = "error"
@@ -665,6 +738,8 @@ def due(db, account_id, hours=20):
         return True
     if r["status"] == "blocked":
         hours = 6                                    # cool-down after a refusal
+    elif r["status"] == "partial":
+        hours = min(hours, 1)                        # the time budget ended it: carry on soon, from where it stopped
     t = datetime.datetime.strptime(r["finishedAt"][:19], "%Y-%m-%dT%H:%M:%S")
     return (_utcnow() - t).total_seconds() > hours * 3600
 

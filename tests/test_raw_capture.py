@@ -180,6 +180,72 @@ class RawCaptureTests(unittest.TestCase):
         self.assertTrue(any("SWEEP FAILED" in l for l in lines), lines)
         self.assertTrue(any("Syntax Error: nope" in l for l in lines), lines)
 
+    def _fake_wl(self, calls):
+        def gql(text):
+            calls.append(text)
+            if text.startswith("{ systems("):
+                row = {"serialNumber": "S1", "systemId": "id1", "__typename": "ONTAPSystem"}
+                for k, v in (("osVersion", "9.14"), ("ageInYears", 3), ("licenses", ["a"])):
+                    if "ONTAPSystem__%s:" % k in text:
+                        row["ONTAPSystem__" + k] = v
+                return 200, {"data": {"systems": {"totalCount": 1, "cursor": None, "systems": [row]}}}
+            return 200, {"data": {"summary": {"n": 1}, "cases": {"n": 2}}}
+        return gql
+
+    def test_a_run_stopped_by_the_time_budget_carries_on_where_it_stopped(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        wls = ["W1", "W2", "W3"]
+        calls = []
+        full_calls = []
+        fdb = sqlite3.connect(":memory:")
+        R.init_db(fdb)
+        full = R.Capture(fdb, "a", self._fake_wl(full_calls), self.schema, "pub", wls, sleep=lambda s: None, log=lambda m: None)
+        self.assertEqual(full.run()[0], "ok")
+
+        first = R.Capture(db, "a", self._fake_wl(calls), self.schema, "pub", wls, sleep=lambda s: None, log=lambda m: None)
+        inner = first.gql
+
+        def stop_after_a_few(text):
+            if len(calls) > 8:
+                first.deadline = 0                       # the time budget ends here
+            return inner(text)
+        first.gql = stop_after_a_few
+        status, st = first.run()
+        self.assertEqual(status, "partial")
+        n_first = len(calls)
+        self.assertGreater(db.execute("SELECT COUNT(*) FROM aiq_raw_progress").fetchone()[0], 0)
+        self.assertTrue(R.due.__call__(db, "a") is False)                       # a partial run is not due at once
+        calls2, lines = [], []
+        second = R.Capture(db, "a", self._fake_wl(calls2), self.schema, "pub", wls, sleep=lambda s: None, log=lines.append)
+        status2, st2 = second.run()
+        self.assertEqual(status2, "ok")
+        self.assertTrue(any("resuming" in l for l in lines), lines)
+        self.assertLess(len(calls2), len(full_calls))                          # it did not start over
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM aiq_raw_progress").fetchone()[0], 0)   # the cycle is finished: progress cleared
+        self.assertEqual(R.read_latest(db, "S1")["_scalars"]["osVersion"], "9.14")
+
+    def test_the_alias_limit_is_searched_once_and_remembered(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        limit = 4
+        calls = []
+
+        def gql(text):
+            calls.append(R.alias_count(text))
+            if R.alias_count(text) > limit:
+                return 400, {"errors": [{"message": "Maximum aliases limit exceeded in this operation"}]}
+            return 200, {"data": {"systems": {"totalCount": 0, "cursor": None, "systems": []}}}
+        c = R.Capture(db, "a", gql, self.schema, "pub", ["W"], sleep=lambda s: None, log=lambda m: None)
+        cap = c.learn_alias_cap(R.build_packs(self.schema))
+        self.assertIsNotNone(cap)
+        self.assertLessEqual(cap, limit)
+        self.assertGreaterEqual(cap, limit - 2)                                 # the largest query it accepts, found by bisection
+        before = len(calls)
+        c2 = R.Capture(db, "a", gql, self.schema, "pub", ["W"], sleep=lambda s: None, log=lambda m: None)
+        self.assertEqual(c2.learn_alias_cap(R.build_packs(self.schema)), cap)
+        self.assertLessEqual(len(calls) - before, 2)                            # remembered: one call to confirm
+
 
 if __name__ == "__main__":
     unittest.main()

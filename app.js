@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.695";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.696";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.696",
+    date: "2026-11-20",
+    title: "Capture resume",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The full capture of published fields resumes where an earlier run stopped (finished steps are recorded), a run cut off by its time budget carries on after an hour, and the alias limit is searched by bisection and remembered",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.695",
     date: "2026-11-20",
