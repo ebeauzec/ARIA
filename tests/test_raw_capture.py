@@ -130,6 +130,22 @@ class RawCaptureTests(unittest.TestCase):
         c2.run_roots(R.root_groups(self.schema)[:1])
         self.assertTrue(any("ACCOUNT QUERY FAILED" in l for l in lines), lines)
 
+    def test_the_arguments_are_the_harvests_and_an_empty_answer_stops_the_run(self):
+        sw = R.sweeps(R.build_packs(self.schema))[0]
+        q = R.sweep_query(sw, 100, None, "W")
+        self.assertNotIn("includeAllStates", q)
+        self.assertNotIn("productTypes", q)
+        self.assertIn("productTypes: [NON_FILER", R.sweep_query(sw, 100, None, "W", R.OTHER_PRODUCT_TYPES))
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        lines = []
+        empty = lambda text: (200, {"data": {"systems": {"totalCount": 0, "cursor": None, "systems": []}}})
+        c = R.Capture(db, "a", empty, self.schema, None, ["W%d" % i for i in range(20)], sleep=lambda s: None, log=lines.append)
+        status, st = c.run()
+        self.assertEqual(status, "error")
+        self.assertLessEqual(st["calls"], 12)
+        self.assertTrue(any("without returning one system" in l for l in lines), lines)
+
 
 if __name__ == "__main__":
     unittest.main()

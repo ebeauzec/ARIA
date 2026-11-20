@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.694 (2026-11-20)
+
+### Fixed
+- The full capture of published fields now uses the same request arguments as the harvest (the first version got empty answers), reads the other product types in a second pass, stops early when nothing comes back, and may run up to three hours
+
 ## 5.6.693 (2026-11-20)
 
 ### Fixed

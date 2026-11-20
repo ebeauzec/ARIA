@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.693";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.694";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.694",
+    date: "2026-11-20",
+    title: "Capture request arguments",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The full capture of published fields now uses the same request arguments as the harvest (the first version got empty answers), reads the other product types in a second pass, stops early when nothing comes back, and may run up to three hours",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.693",
     date: "2026-11-20",

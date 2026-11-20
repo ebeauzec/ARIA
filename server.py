@@ -1845,7 +1845,7 @@ def _snapshot_cfg(s):
 
 def _raw_capture(db, token, account_id, watchlists, phase=None):
     """After a harvest: keep every field the public Active IQ schema publishes (tools/aiq_raw_capture.py) in the table aiq_raw, for decisions later. Once a day per account,
-    never longer than ARIA_RAW_CAPTURE_MINUTES (default 90); ARIA_RAW_CAPTURE=0 turns it off. Never raises."""
+    never longer than ARIA_RAW_CAPTURE_MINUTES (default 180); ARIA_RAW_CAPTURE=0 turns it off. Never raises."""
     try:
         if str(SCRIPT_DIR / "tools") not in sys.path:
             sys.path.insert(0, str(SCRIPT_DIR / "tools"))
@@ -1862,7 +1862,7 @@ def _raw_capture(db, token, account_id, watchlists, phase=None):
             return None
         if phase:
             phase("Capturing every published Active IQ field...")
-        minutes = int(os.environ.get("ARIA_RAW_CAPTURE_MINUTES") or 90)
+        minutes = int(os.environ.get("ARIA_RAW_CAPTURE_MINUTES") or 180)
         cap = rc.Capture(db, account_id, lambda text: _gql_live(token, text), schema, published, watchlists, budget_s=minutes * 60, log=lambda m: print("  [RAW] " + m, flush=True))
         print(f"  [RAW] Capturing every published field (schema of {published}); up to {minutes} minutes", flush=True)
         status, st = cap.run()

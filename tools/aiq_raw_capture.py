@@ -39,7 +39,7 @@ PACK_FIELDS = 6
 SKIP_ROOTS = {"users", "roles", "userPreferences", "user", "userInfo", "patTokens", "myPatTokens"}
 SKIP_FIELDS = {"risks"}    # per-system risk lists: the harvest has its own, much more careful risk queries
 ROOT_PAGES = 40            # pages of 100 kept from one account-level list
-MIN_INTERVAL = 2.5         # seconds between calls: about 120 per 5 minutes, well under NetApp's 300 (the harvest shares that allowance; 1.1 s got the address refused with HTTP 403)
+MIN_INTERVAL = 1.5         # seconds between calls: about 200 per 5 minutes, under NetApp's 300 (the harvest shares that allowance)
 ALL_PRODUCT_TYPES = "FILER, SWApp, NON_FILER, UNKNOWN, SWITCH, AIDE_DCN, SOFTWARE_SERVICES"
 
 SCHEMA = None
@@ -237,9 +237,16 @@ def sweeps(packs):
     return out
 
 
-def sweep_query(sweep, page_size, cursor=None, watchlist=None):
+# The harvest's own systems query asks for pageSize, includeStorageGridNodes and the watchlist, and reads the other product types in a second pass with
+# productTypes. The first capture asked for all of them at once with includeAllStates: Active IQ answered every call with an empty list and no error.
+OTHER_PRODUCT_TYPES = "NON_FILER, UNKNOWN, SWITCH, AIDE_DCN"
+
+
+def sweep_query(sweep, page_size, cursor=None, watchlist=None, product_types=None):
     frags = " ".join("... on %s { %s }" % (p["type"], p["text"]) for p in sweep)
-    args = "pageSize: %d, includeStorageGridNodes: true, includeAllStates: true, productTypes: [%s]" % (page_size, ALL_PRODUCT_TYPES)
+    args = "pageSize: %d, includeStorageGridNodes: true" % page_size
+    if product_types:
+        args += ", productTypes: [%s]" % product_types
     if cursor:
         args += ', after: "%s"' % cursor
     if watchlist:
@@ -385,6 +392,10 @@ def read_latest(db, serial, field=None):
 
 
 # ── the capture ─────────────────────────────────────────────────────────────────────────────
+class NothingReturned(Exception):
+    """Calls succeed but no system comes back: stop instead of spending the whole budget."""
+
+
 class Blocked(Exception):
     """The service (or a proxy in front of it) refuses the calls: stop at once instead of sending the rest of them."""
 
@@ -397,7 +408,7 @@ class Capture:
         self.wls = [w for w in (watchlists or []) if w] or [None]
         self.deadline = time.time() + budget_s
         self.log, self.sleep, self.last_call, self.blocks = log, sleep, 0.0, 0
-        self.ctx, self._seen, self.got = "", {}, 0
+        self.ctx, self._seen, self.got, self.ptypes, self.rows_total = "", {}, 0, None, 0
         self.stats = {"calls": 0, "failedCalls": 0, "packsDone": 0, "packsFailed": [], "rootsDone": 0, "rootsFailed": [], "truncated": [], "stopped": ""}
         self.store = Store(db, account_id)
 
@@ -444,20 +455,27 @@ class Capture:
         return any(m.startswith("Non-JSON") or "timeout" in m.lower() for m in msgs)
 
     def run_sweeps(self, packs):
-        for k, sweep in enumerate(sweeps(packs)):
-            if time.time() > self.deadline:
-                self.stats["stopped"] = "time budget reached before sweep %d" % (k + 1)
-                return
-            label = "+".join(sorted({p["type"] for p in sweep}))[:60] + " #%d" % (k + 1)
-            for wl in self.wls:
-                self.ctx, self.got = label + (" [watchlist %s]" % wl if wl else ""), 0
-                if self._sweep(sweep, wl, 25 if any(p["heavy"] for p in sweep) else 100, label):
-                    self.stats["packsDone"] += 1
-                    self.log("sweep %s done: %d systems" % (self.ctx, self.got))
-                else:
-                    self.stats["packsFailed"].append(label)
-                    self.log("SWEEP FAILED %s: %d systems read before it gave up" % (self.ctx, self.got))
-                self.db.commit()
+        pairs = 0
+        for ptypes in (None, OTHER_PRODUCT_TYPES):          # the harvest's own two passes: the default product types, then the others
+            for k, sweep in enumerate(sweeps(packs)):
+                if time.time() > self.deadline:
+                    self.stats["stopped"] = "time budget reached before sweep %d" % (k + 1)
+                    return
+                label = "+".join(sorted({p["type"] for p in sweep}))[:60] + " #%d" % (k + 1) + (" (other product types)" if ptypes else "")
+                for wl in self.wls:
+                    self.ctx, self.got = label + (" [watchlist %s]" % wl if wl else ""), 0
+                    self.ptypes = ptypes
+                    if self._sweep(sweep, wl, 25 if any(p["heavy"] for p in sweep) else 100, label):
+                        self.stats["packsDone"] += 1
+                        self.log("sweep %s done: %d systems" % (self.ctx, self.got))
+                    else:
+                        self.stats["packsFailed"].append(label)
+                        self.log("SWEEP FAILED %s: %d systems read before it gave up" % (self.ctx, self.got))
+                    self.db.commit()
+                    pairs += 1
+                    self.rows_total += self.got
+                    if ptypes is None and pairs == 8 and self.rows_total == 0:      # eight watchlists in a row and not one system: the arguments are wrong, do not spend the budget on it
+                        raise NothingReturned("Active IQ answered %d sweeps without returning one system; the query arguments are probably wrong (see the first query in the console)" % pairs)
 
     def _sweep(self, sweep, wl, page, label):
         cursor, got = None, 0
@@ -466,7 +484,7 @@ class Capture:
                 self.stats["stopped"] = "time budget reached in " + label
                 return got > 0
             for attempt in range(5):
-                st, resp = self._call(sweep_query(sweep, page, cursor, wl))
+                st, resp = self._call(sweep_query(sweep, page, cursor, wl, self.ptypes))
                 data = ((resp or {}).get("data") or {}).get("systems") if isinstance(resp, dict) else None
                 rows = (data or {}).get("systems") or []
                 if not self._failed(st, resp, bool(rows)):
@@ -552,6 +570,10 @@ class Capture:
             self.run_roots(root_groups(self.schema))
             if self.stats["stopped"]:
                 status = "partial"
+        except NothingReturned as e:
+            self.log("CAPTURE STOPPED: %s" % e)
+            status = "error"
+            self.stats["error"] = str(e)[:200]
         except Blocked as e:
             self.log("CAPTURE STOPPED: %s" % e)
             status = "blocked"
