@@ -1,8 +1,8 @@
 {
-  "version": "5.6.684",
+  "version": "5.6.685",
   "major": 5,
   "minor": 6,
-  "patch": 684,
+  "patch": 685,
   "date": "2026-11-20",
-  "notes": "Cluster counts match on both days"
+  "notes": "Start script title without special characters"
 }

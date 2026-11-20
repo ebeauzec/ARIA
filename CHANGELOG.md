@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.685 (2026-11-20)
+
+### Fixed
+- The console window title of the start script no longer shows garbled characters
+
 ## 5.6.684 (2026-11-20)
 
 ### Fixed
