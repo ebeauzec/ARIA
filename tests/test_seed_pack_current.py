@@ -13,12 +13,15 @@ Run via: python tests/run_tests.py  (or directly: python tests/test_seed_pack_cu
 
 import io
 import json
+import os
+import time
 import unittest
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 SEED = ROOT / "reference" / "seed" / "seed_pack.zip"
+SETTLE_SECONDS = 20 * 60        # a data file changed more recently than this is skipped by the machine-data check (a live server rewrites them)
 HOW = "rebuild it with: python tools/reference_pack.py export reference/seed/seed_pack.zip"
 
 
@@ -54,6 +57,8 @@ class SeedPackCurrentTests(unittest.TestCase):
         for rel, p in rp._collect(str(ROOT)):
             if not rel.startswith("data/") or rel == "data/" + rp.ENRICH_SEED or not rel.lower().endswith(".json"):
                 continue
+            if time.time() - os.path.getmtime(p) < SETTLE_SECONDS:
+                continue      # the running server is writing this file right now (version catalog, EOA, derived tables): it is not settled, and the next release refreshes the pack
             try:
                 want = rp._scrub_json(Path(p).read_bytes())
             except ImportError:

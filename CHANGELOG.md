@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.700 (2026-11-20)
+
+### Fixed
+- Release checks no longer trip over reference files a running server is still writing
+
 ## 5.6.699 (2026-11-20)
 
 ### Fixed
