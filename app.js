@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.677";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.678";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.678",
+    date: "2026-11-20",
+    title: "Time Machine new and gone systems",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Time Machine reports new systems (with the day each was first seen) and systems that are gone (with the day each was last seen), and lists customers that came into or left the data separately",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.677",
     date: "2026-11-20",
@@ -30513,7 +30528,9 @@ function _tmModel(res) {
   const names = list => [...new Set((list || []).map(r => { const x = bySerial.get(r.serial); return x ? (x.clusterName || x.systemName) : (r.name || r.serial); }).filter(Boolean))].sort((p, q) => p.localeCompare(q));
   const sp = res.versionSpread || { then: {}, now: {} }, rels = [...new Set([...Object.keys(sp.then), ...Object.keys(sp.now)])].sort((p, q) => { const A = _tmVer(p), B = _tmVer(q); for (let i = 0; i < 4; i++) { if ((A[i] || 0) !== (B[i] || 0)) return (B[i] || 0) - (A[i] || 0); } return 0; });
   const lic = res.licenses || { added: {}, removed: {} };
-  return { res, measures, tally,
+  const life = res.lifecycle || { added: [], removed: [], customersAdded: [], customersRemoved: [] };
+  const byCluster = list => { const m = new Map(); (list || []).forEach(e => { const k = e.customer + '|' + (e.cluster || e.name || e.serial); let g = m.get(k); if (!g) { g = { ...e, nodes: 0, usableTB: 0, usedTB: 0, critical: 0, high: 0, _cap: false }; m.set(k, g); } g.nodes++; g.critical += e.critical || 0; g.high += e.high || 0; if (e.usableTB != null) { g.usableTB = e.usableTB; g._cap = true; } if (e.usedTB != null) g.usedTB = e.usedTB; if (e.firstSeen && (!g.firstSeen || e.firstSeen < g.firstSeen)) g.firstSeen = e.firstSeen; if (e.lastSeen && (!g.lastSeen || e.lastSeen > g.lastSeen)) g.lastSeen = e.lastSeen; }); return [...m.values()].sort((p, q) => String(p.customer).localeCompare(String(q.customer)) || String(p.cluster).localeCompare(String(q.cluster))); };
+  return { res, measures, tally, newSystems: byCluster(life.added), goneSystems: byCluster(life.removed), customersAdded: life.customersAdded || [], customersRemoved: life.customersRemoved || [],
     clusters: [...groups.values()].filter(g => g.lines.size).sort((p, q) => p.name.localeCompare(q.name)),
     capacity: [...cap.values()].map(e => ({ ...e, dUsed: e.usedTB ? Number(e.usedTB.to) - Number(e.usedTB.from) : 0 })).sort((p, q) => q.dUsed - p.dUsed),
     newRisks: riskRows(newIds), resolvedRisks: riskRows(resIds), added: names(res.added), removed: names(res.removed),
@@ -30530,7 +30547,7 @@ function compileTimeMachineMd(systems, scopeTitle) {
   if (!last || !last.res || !last.res.available) return o + 'No comparison has been run. In the Action Planner, open Time Machine, choose a date and press Compare, then download the report.\n';
   const M = _tmModel(last.res), r = last.res, secs = [];
   secs.push(['Summary', `${_tmHeadline(M)}\n\nThe earlier state is the daily snapshot of ${r.fromDate}; the current state is that of ${r.toDate}. Both days are totalled over the same systems, so systems added or removed in between do not show as changes.\n\n`
-    + _wdTable(['Better', 'Worse', 'Unchanged', 'Systems compared', 'Systems added', 'Systems removed'], [[M.tally.Better, M.tally.Worse, M.tally.Unchanged, r.systemsCompared, M.added.length, M.removed.length]])]);
+    + _wdTable(['Better', 'Worse', 'Unchanged', 'Systems compared', 'New clusters', 'Gone clusters'], [[M.tally.Better, M.tally.Worse, M.tally.Unchanged, r.systemsCompared, M.newSystems.length, M.goneSystems.length]])]);
   if (M.measures.length) {
     let b = ''; const groups = [...new Set(M.measures.map(m => m.group))];
     groups.forEach(gr => { b += `### ${gr}\n\n` + _wdTable(['Measure', r.fromDate, r.toDate, 'Change', 'Result'], M.measures.filter(m => m.group === gr).map(m => [m.label, _tmNum(m.then, m.dec) + (m.ofThen != null ? ` of ${m.ofThen}` : ''), _tmNum(m.now, m.dec) + (m.ofNow != null ? ` of ${m.ofNow}` : ''), (m.delta > 0 ? '+' : '') + _tmNum(m.delta, m.dec), m.verdict])); });
@@ -30547,7 +30564,9 @@ function compileTimeMachineMd(systems, scopeTitle) {
     secs.push(['Risks Raised And Resolved', b]);
   }
   if (M.licAdded.length || M.licRemoved.length) secs.push(['Licenses', _wdTable(['Change', 'License', 'Clusters'], [...M.licAdded.map(([k, n]) => ['Gained', k, n]), ...M.licRemoved.map(([k, n]) => ['Lost', k, n])])]);
-  if (M.added.length || M.removed.length) secs.push(['Systems Added And Removed', (M.added.length ? `**Present now, not on ${r.fromDate} (${M.added.length}):** ${M.added.join(', ')}\n\n` : '') + (M.removed.length ? `**On ${r.fromDate}, not present now (${M.removed.length}):** ${M.removed.join(', ')}\n\n` : '') + (r.addedRemovedReliable === false ? 'The two snapshots covered different sets of systems, so this list mostly reflects which accounts and watchlists each harvest covered, not real additions or removals.\n\n' : '')]);
+  if (M.newSystems.length) secs.push(['New Systems', `Clusters that are in the latest snapshot and were not on ${r.fromDate}, for customers that reported on both days.\n\n` + _wdTable(['Cluster', 'Customer', 'Model', 'Nodes', 'First seen', 'Release', 'Usable (TB)', 'Critical risks', 'High risks'], M.newSystems.map(x => [x.cluster, x.customer, x.model || '-', x.nodes, x.firstSeen || '-', x.osVersion || '-', x._cap ? _tmNum(x.usableTB, 1) : '-', x.critical, x.high]))]);
+  if (M.goneSystems.length) secs.push(['Decommissioned Or No Longer Reporting', `Clusters that were on ${r.fromDate} and are not in the latest snapshot, for customers that still report other systems. AutoTAM cannot tell a decommissioned system from one that stopped reporting, so the date each was last seen is shown; confirm the status with the customer.\n\n` + _wdTable(['Cluster', 'Customer', 'Model', 'Nodes', 'Last seen', 'Last release', 'Usable (TB)'], M.goneSystems.map(x => [x.cluster, x.customer, x.model || '-', x.nodes, x.lastSeen || '-', x.osVersion || '-', x._cap ? _tmNum(x.usableTB, 1) : '-']))]);
+  if (M.customersAdded.length || M.customersRemoved.length) secs.push(['Customers That Came Into Or Left The Data', (M.customersAdded.length ? `Now in the data, not on ${r.fromDate}: ${M.customersAdded.join(', ')}.\n\n` : '') + (M.customersRemoved.length ? `On ${r.fromDate}, not in the data now: ${M.customersRemoved.join(', ')}.\n\n` : '') + 'This is a change in which accounts and watchlists are harvested; the systems of these customers are not counted as new or gone.\n\n']);
   if ((r.notes || []).length) secs.push(['Notes On The Data', r.notes.map(n => `- ${n}`).join('\n') + '\n\n']);
   secs.forEach((s, i) => { o += `## ${i + 1}. ${s[0]}\n\n${s[1]}`; });
   return o;
@@ -30569,7 +30588,7 @@ function _renderTimeMachineSection(host, scope) {
     <div id="tmOut"></div>`;
   window.__tmScope = serials;
   fetch('/api/history/dates').then(r => r.ok ? r.json() : null).then(j => {
-    if (!j || !j.ok || !j.dates.length) { document.getElementById('tmAvail').textContent = 'No snapshots recorded yet.'; return; }
+    if (!j || !j.ok || !j.dates.length) { document.getElementById('tmAvail').textContent = j ? 'No snapshots recorded yet.' : 'This AutoTAM server does not have Time Machine yet: restart it (version 5.6.676 or later) and reload this page.'; return; }
     _tmDates = j.dates; const first = j.dates[0], cfg = j.dates.find(d => d.withCfg > 0), el = document.getElementById('tmAvail');
     if (el) el.textContent = `History from ${first.date} (${j.dates.length} daily snapshots)` + (cfg ? `; the full state of each system (capacity, health, firmware, lifecycle, licenses) has been recorded since ${cfg.date}.` : '; the full state of each system starts being recorded with this version, so capacity, health and firmware comparisons become available as history builds up.');
     const inp = document.getElementById('tmDate'); if (inp) { inp.min = first.date; inp.max = j.dates[j.dates.length - 1].date; }
@@ -30585,11 +30604,12 @@ async function _tmRun() {
   out.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">Comparing...</p>';
   try {
     const r = await fetch('/api/history/timemachine', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: inp.value, serials }) });
+    if (r.status === 404 || r.status === 405 || r.status === 501) { out.innerHTML = '<p style="font-size:0.85rem;color:var(--accent-red);">This AutoTAM server does not have Time Machine yet. Restart it so that it runs version 5.6.676 or later, then reload this page.</p>'; return; }
     const j = await r.json();
     if (!j || !j.ok) { out.innerHTML = `<p style="font-size:0.85rem;color:var(--accent-red);">${_esc((j && j.error) || 'The comparison failed.')}</p>`; return; }
     if (!j.available) { out.innerHTML = `<p style="font-size:0.85rem;color:var(--text-muted);">${_esc(j.reason || 'There is not enough history to compare.')}</p>`; return; }
     window.__tmLast = { res: j }; _tmShow(j);
-  } catch (e) { out.innerHTML = '<p style="font-size:0.85rem;color:var(--accent-red);">The comparison could not be run.</p>'; }
+  } catch (e) { out.innerHTML = '<p style="font-size:0.85rem;color:var(--accent-red);">The comparison could not be run (' + _esc(String(e && e.message || e)) + '). If the server was started before this version was installed, restart it and reload the page.</p>'; }
 }
 function _tmShow(res) {
   const out = document.getElementById('tmOut'); if (!out) return;
@@ -30598,7 +30618,7 @@ function _tmShow(res) {
   const h3 = t => `<h3 style="font-size:0.95rem;margin:18px 0 8px;color:var(--accent-cyan);">${e(t)}</h3>`;
   const chip = v => { const col = v === 'Better' ? 'var(--accent-green)' : v === 'Worse' ? 'var(--accent-red)' : 'var(--text-muted)'; return `<span style="color:${col};font-weight:600;">${e(v)}</span>`; };
   const card = (n, l, col) => `<div style="flex:1;min-width:120px;background:var(--wa-10);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:10px 14px;"><div style="font-size:1.4rem;font-weight:700;color:${col};">${n}</div><div style="font-size:0.75rem;color:var(--text-muted);">${e(l)}</div></div>`;
-  let h = `<p style="font-size:0.9rem;margin-bottom:12px;">${e(_tmHeadline(M))}</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px;">${card(M.tally.Better, 'better', 'var(--accent-green)')}${card(M.tally.Worse, 'worse', 'var(--accent-red)')}${card(M.tally.Unchanged, 'unchanged', 'var(--text-secondary)')}${card(res.systemsCompared, 'systems compared', 'var(--text-primary)')}${card(M.added.length, 'added', 'var(--text-primary)')}${card(M.removed.length, 'removed', 'var(--text-primary)')}</div>`;
+  let h = `<p style="font-size:0.9rem;margin-bottom:12px;">${e(_tmHeadline(M))}</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px;">${card(M.tally.Better, 'better', 'var(--accent-green)')}${card(M.tally.Worse, 'worse', 'var(--accent-red)')}${card(M.tally.Unchanged, 'unchanged', 'var(--text-secondary)')}${card(res.systemsCompared, 'systems compared', 'var(--text-primary)')}${card(M.newSystems.length, 'new clusters', 'var(--accent-green)')}${card(M.goneSystems.length, 'gone clusters', M.goneSystems.length ? 'var(--accent-amber)' : 'var(--text-primary)')}</div>`;
   const groups = [...new Set(M.measures.map(m => m.group))];
   if (M.measures.length) { h += h3('Measures'); groups.forEach(gr => { h += tbl([gr, res.fromDate, res.toDate, 'Change', 'Result'], M.measures.filter(m => m.group === gr).map(m => [e(m.label), e(_tmNum(m.then, m.dec) + (m.ofThen != null ? ' of ' + m.ofThen : '')), e(_tmNum(m.now, m.dec) + (m.ofNow != null ? ' of ' + m.ofNow : '')), e((m.delta > 0 ? '+' : '') + _tmNum(m.delta, m.dec)), chip(m.verdict)])); }); }
   if (M.capacity.length) h += h3('Capacity by cluster') + tbl(['Cluster', 'Customer', 'Used then (TB)', 'Used now (TB)', 'Change (TB)', 'Usable then (TB)', 'Usable now (TB)'], M.capacity.map(x => [e(x.name), e(x.customer), x.usedTB ? _tmNum(x.usedTB.from, 1) : '-', x.usedTB ? _tmNum(x.usedTB.to, 1) : '-', x.usedTB ? e((x.dUsed > 0 ? '+' : '') + _tmNum(x.dUsed, 1)) : '-', x.usableTB ? _tmNum(x.usableTB.from, 1) : '-', x.usableTB ? _tmNum(x.usableTB.to, 1) : '-']));
@@ -30607,8 +30627,9 @@ function _tmShow(res) {
   if (M.newRisks.length) h += h3('Risks raised since ' + res.fromDate) + tbl(['Severity', 'Risk', 'Clusters'], M.newRisks.map(x => [e(String(x.sev).toLowerCase()), e(x.title), x.clusters]));
   if (M.resolvedRisks.length) h += h3('Risks resolved since ' + res.fromDate) + tbl(['Severity', 'Risk', 'Clusters'], M.resolvedRisks.map(x => [e(String(x.sev).toLowerCase() || '-'), e(x.title), x.clusters]));
   if (M.licAdded.length || M.licRemoved.length) h += h3('Licenses') + tbl(['Change', 'License', 'Clusters'], [...M.licAdded.map(([k, n]) => ['Gained', e(k), n]), ...M.licRemoved.map(([k, n]) => ['Lost', e(k), n])]);
-  if (M.added.length) h += h3(`Present now, not on ${res.fromDate} (${M.added.length})`) + `<p style="font-size:0.82rem;line-height:1.6;">${e(M.added.join(', '))}</p>`;
-  if (M.removed.length) h += h3(`On ${res.fromDate}, not present now (${M.removed.length})`) + `<p style="font-size:0.82rem;line-height:1.6;">${e(M.removed.join(', '))}</p>`;
+  if (M.newSystems.length) h += h3(`New systems since ${res.fromDate} (${M.newSystems.length})`) + tbl(['Cluster', 'Customer', 'Model', 'Nodes', 'First seen', 'Release', 'Usable (TB)', 'Critical / high risks'], M.newSystems.map(x => [e(x.cluster), e(x.customer), e(x.model || '-'), x.nodes, e(x.firstSeen || '-'), e(x.osVersion || '-'), x._cap ? _tmNum(x.usableTB, 1) : '-', x.critical + ' / ' + x.high]));
+  if (M.goneSystems.length) h += h3(`Decommissioned or no longer reporting (${M.goneSystems.length})`) + `<p style="font-size:0.78rem;color:var(--text-muted);">On ${e(res.fromDate)} and not in the latest snapshot, while the customer still reports other systems. AutoTAM cannot tell a decommissioned system from one that stopped reporting, so the date it was last seen is shown.</p>` + tbl(['Cluster', 'Customer', 'Model', 'Nodes', 'Last seen', 'Last release', 'Usable (TB)'], M.goneSystems.map(x => [e(x.cluster), e(x.customer), e(x.model || '-'), x.nodes, e(x.lastSeen || '-'), e(x.osVersion || '-'), x._cap ? _tmNum(x.usableTB, 1) : '-']));
+  if (M.customersAdded.length || M.customersRemoved.length) h += h3('Customers that came into or left the data') + `<p style="font-size:0.8rem;line-height:1.6;color:var(--text-muted);">${M.customersAdded.length ? 'Now in the data, not on ' + e(res.fromDate) + ': ' + e(M.customersAdded.join(', ')) + '. ' : ''}${M.customersRemoved.length ? 'On ' + e(res.fromDate) + ', not in the data now: ' + e(M.customersRemoved.join(', ')) + '.' : ''} This is a change in which accounts and watchlists are harvested; their systems are not counted as new or gone.</p>`;
   if ((res.notes || []).length) h += h3('Notes on the data') + res.notes.map(n => `<p style="font-size:0.8rem;color:var(--text-muted);line-height:1.5;">${e(n)}</p>`).join('');
   out.innerHTML = h;
 }

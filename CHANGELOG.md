@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.678 (2026-11-20)
+
+### Added
+- Time Machine reports new systems (with the day each was first seen) and systems that are gone (with the day each was last seen), and lists customers that came into or left the data separately
+
 ## 5.6.677 (2026-11-20)
 
 ### Fixed

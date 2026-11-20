@@ -39,6 +39,30 @@ class TimeMachineTests(unittest.TestCase):
         self.assertEqual(r["versionSpread"]["now"], {"9.14.1": 3, "9.12.1": 3})
         self.assertTrue(any("cfg" in c and "usedTB" in c["cfg"] for c in r["changed"]))
 
+    def test_new_and_gone_systems(self):
+        db = self._db()
+        today, then = date.today(), date.today() - timedelta(days=60)
+        def put(sn, d, cust):
+            snap = {"systemName": sn, "customerName": cust, "osVersion": "9.14.1", "riskCounts": {"critical": 1, "high": 2, "medium": 0, "low": 0}, "cfg": {"cluster": "cl-" + sn, "model": "AFF A400"}}
+            db.execute("INSERT INTO system_snapshots VALUES (?,?,?,?,?,?)", (sn, d.isoformat(), cust, sn, json.dumps(snap), 'x'))
+        for sn in ('A', 'B', 'C', 'D', 'E', 'F'):
+            put(sn, then, 'Acme')
+        put('X', then, 'Gone Co')                 # a customer that left the data as a whole
+        put('N', today - timedelta(days=5), 'Acme')   # first seen 5 days ago
+        for sn in ('A', 'B', 'C', 'D', 'E'):      # F is no longer reporting
+            put(sn, today, 'Acme')
+        put('N', today, 'Acme')
+        put('Y', today, 'New Co')                 # a customer that entered the data
+        db.commit()
+        r = server._time_machine(db, then.isoformat(), None)
+        life = r["lifecycle"]
+        self.assertEqual([e["serial"] for e in life["added"]], ["N"])
+        self.assertEqual(life["added"][0]["firstSeen"], (today - timedelta(days=5)).isoformat())
+        self.assertEqual([e["serial"] for e in life["removed"]], ["F"])
+        self.assertEqual(life["removed"][0]["lastSeen"], then.isoformat())
+        self.assertEqual(life["customersAdded"], ["New Co"])
+        self.assertEqual(life["customersRemoved"], ["Gone Co"])
+
 
 if __name__ == '__main__':
     unittest.main()

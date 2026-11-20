@@ -2318,6 +2318,42 @@ def _snapshot_dates(db):
     return out
 
 
+def _system_lifecycle(db, old, new, base):
+    """New systems and systems that are gone, between the two days, with when each was first or last seen and what it was.
+    A system counts as new or gone for the estate only when its customer has systems on BOTH days; a customer that appears or disappears as a whole is a change
+    in which accounts and watchlists are harvested, so it is listed apart (customersAdded, customersRemoved) and its systems are not counted as new or gone.
+    "Gone" means no longer in the latest snapshot: AutoTAM cannot tell a decommissioned system from one that stopped reporting, so it says when it was last seen."""
+    def cust(rec):
+        return str(rec.get("customerName") or "")
+    c_old, c_new = {cust(r) for r in old.values()}, {cust(r) for r in new.values()}
+    added = [k for k in new if k not in old]
+    removed = [k for k in old if k not in new]
+    ids = added + removed
+    span = {}
+    for i in range(0, len(ids), 500):
+        part = ids[i:i + 500]
+        q = "SELECT serial_number, MIN(snapshot_date), MAX(snapshot_date), COUNT(*) FROM system_snapshots WHERE serial_number IN (%s) GROUP BY serial_number" % ",".join("?" * len(part))
+        for sn, first, last, n in db.execute(q, part):
+            span[str(sn)] = (first, last, n)
+
+    def entry(k, rec):
+        cfg = rec.get("cfg") or {}
+        rc = rec.get("riskCounts") or {}
+        sev = {x: int(rc.get(x) or 0) for x in ("critical", "high")}
+        first, last, n = span.get(str(k), (None, None, 0))
+        return {"serial": k, "name": rec.get("systemName"), "cluster": cfg.get("cluster") or rec.get("systemName"), "customer": cust(rec), "model": cfg.get("model") or rec.get("platform"),
+                "platform": rec.get("platform"), "osVersion": rec.get("osVersion"), "usableTB": cfg.get("usableTB"), "usedTB": cfg.get("usedTB"),
+                "critical": sev["critical"], "high": sev["high"], "firstSeen": first, "lastSeen": last, "daysSeen": n}
+    out = {"added": [], "removed": [], "customersAdded": sorted(c for c in c_new - c_old if c), "customersRemoved": sorted(c for c in c_old - c_new if c)}
+    for k in added:
+        if cust(new[k]) in c_old:
+            out["added"].append(entry(k, new[k]))
+    for k in removed:
+        if cust(old[k]) in c_new:
+            out["removed"].append(entry(k, old[k]))
+    return out
+
+
 def _time_machine(db, from_date, to_date=None, customer_name=None, serials=None):
     """Time Machine: the scope as it is now (or at to_date) against the state on from_date. The itemised comparison (_changes_between) plus measures totalled
     over the systems recorded on BOTH days, so a fleet that grew is not read as a change: risks, open cases, capacity, health, support and lifecycle exposure,
@@ -2341,6 +2377,7 @@ def _time_machine(db, from_date, to_date=None, customer_name=None, serials=None)
         return out
     old, new = load(base["fromDate"]), load(base["toDate"])
     common = [k for k in new if k in old]
+    base["lifecycle"] = _system_lifecycle(db, old, new, base)
     base["measures"] = []
     if not common:
         return base
