@@ -1,8 +1,8 @@
 {
-  "version": "5.6.682",
+  "version": "5.6.683",
   "major": 5,
   "minor": 6,
-  "patch": 682,
+  "patch": 683,
   "date": "2026-11-20",
-  "notes": "Releases per product, severity sort order"
+  "notes": "Time Machine compares 30 days on opening"
 }

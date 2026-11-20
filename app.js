@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.682";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.683";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.683",
+    date: "2026-11-20",
+    title: "Time Machine opens with results",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Time Machine: opening the tab shows the last 30 days at once instead of an empty page; a result left over from another scope is no longer shown",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.682",
     date: "2026-11-20",
@@ -30667,6 +30682,8 @@ function _renderTimeMachineSection(host, scope) {
     </div>
     <div id="tmAvail" style="font-size:0.78rem;color:var(--text-muted);margin-bottom:14px;"></div>
     <div id="tmOut"></div>`;
+  const key = serials.length + '|' + (serials[0] || '') + '|' + (serials[serials.length - 1] || '');
+  if (window.__tmScopeKey !== key) { window.__tmLast = null; window.__tmScopeKey = key; }   // a result for another scope must not be shown
   window.__tmScope = serials;
   fetch('/api/history/dates').then(r => r.ok ? r.json() : null).then(j => {
     if (!j || !j.ok || !j.dates.length) { document.getElementById('tmAvail').textContent = j ? 'No snapshots recorded yet.' : 'This AutoTAM server does not have Time Machine yet: restart it (version 5.6.676 or later) and reload this page.'; return; }
@@ -30676,13 +30693,19 @@ function _renderTimeMachineSection(host, scope) {
   }).catch(() => {});
   if (window.__tmLast && window.__tmLast.res && window.__tmLast.res.available) { _tmShow(window.__tmLast.res); }
 }
+// Opening the Time Machine tab shows the last 30 days at once; the buttons and the date box change it.
+function _tmAutoRun() {
+  const out = document.getElementById('tmOut'), inp = document.getElementById('tmDate');
+  if (!out || !inp || (window.__tmLast && window.__tmLast.res) || window.__tmBusy) return;
+  _tmQuick(30);
+}
 function _tmQuick(n) { const d = new Date(Date.now() - n * 86400000).toISOString().slice(0, 10), inp = document.getElementById('tmDate'); if (inp) inp.value = d; window.__tmAsked = { date: d, days: n }; _tmRun(); }
 async function _tmRun() {
   const inp = document.getElementById('tmDate'), out = document.getElementById('tmOut'); if (!inp || !out) return;
   if (!inp.value) { out.innerHTML = '<p style="font-size:0.85rem;color:var(--accent-amber);">Choose a date first.</p>'; return; }
   const serials = window.__tmScope || [];
   if (!serials.length) { out.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">No systems in the current scope.</p>'; return; }
-  out.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">Comparing...</p>';
+  out.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">Comparing...</p>'; window.__tmBusy = true;
   try {
     const r = await fetch('/api/history/timemachine', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: inp.value, serials }) });
     if (r.status === 404 || r.status === 405 || r.status === 501) { out.innerHTML = '<p style="font-size:0.85rem;color:var(--accent-red);">This AutoTAM server does not have Time Machine yet. Restart it so that it runs version 5.6.676 or later, then reload this page.</p>'; return; }
@@ -30691,6 +30714,7 @@ async function _tmRun() {
     if (!j.available) { out.innerHTML = `<p style="font-size:0.85rem;color:var(--text-muted);">${_esc(j.reason || 'There is not enough history to compare.')}</p>`; return; }
     window.__tmLast = { res: j, asked: (window.__tmAsked && window.__tmAsked.date === inp.value) ? window.__tmAsked : { date: inp.value } }; window.__tmAsked = null; _tmShow(j);
   } catch (e) { out.innerHTML = '<p style="font-size:0.85rem;color:var(--accent-red);">The comparison could not be run (' + _esc(String(e && e.message || e)) + '). If the server was started before this version was installed, restart it and reload the page.</p>'; }
+  finally { window.__tmBusy = false; }
 }
 // Click a column heading to sort the table by it (numbers as numbers, text as text); a second click reverses.
 function _tmSort(th) {
@@ -48338,6 +48362,7 @@ function switchPlanTab(index) {
       sec.style.display = "block";
       sec.classList.add("active");
       try { _ensurePlanWordButton(sec); } catch (_e) { /* non-fatal */ }
+      if (secIdx === 33) { try { _tmAutoRun(); } catch (_e) { /* non-fatal */ } }
     } else {
       sec.style.display = "none";
       sec.classList.remove("active");

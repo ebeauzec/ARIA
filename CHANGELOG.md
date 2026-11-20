@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.683 (2026-11-20)
+
+### Fixed
+- Time Machine: opening the tab shows the last 30 days at once instead of an empty page; a result left over from another scope is no longer shown
+
 ## 5.6.682 (2026-11-20)
 
 ### Fixed
