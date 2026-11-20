@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.675 (2026-11-20)
+
+### Fixed
+- Progress table: three consecutive periods (last 30 days, 30 to 60, 60 to 90), each compared start to end over the same systems, so a change counts once
+- Subgroups and saved filters are kept in the database; the settings files are mirrored to it and restored after a re-installation
+- Fleet and watchlist scopes compare like for like
+
 ## 5.6.674 (2026-11-20)
 
 ### Fixed

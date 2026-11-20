@@ -297,6 +297,11 @@ def _direct_ensure_scheduler():
         print('  [DIRECT] collection schedule started', flush=True)
 
 
+def _MIRROR_FILES():
+    """The owner-edited settings files that are also kept in the database (tools/state_store.py)."""
+    return {n: DATA_ROOT / n for n in ('aiq_config.json', 'aria_settings.json', 'aria_users.json')}
+
+
 def _load_config():
     """Read aiq_config.json, creating a blank template if it doesn't exist."""
     if not CONFIG_PATH.exists():
@@ -1997,7 +2002,25 @@ def _get_fleet_trend(db, days=90, customer_name=None, serials=None):
     fewer than 70% of those systems were captured, or when far more of them than today have no risks recorded (a harvest that stored none). `coverage` is
     the share of those systems captured that day. Callers draw and compare only the valid days.
     """
-    # A snapshot row has no cluster name: it is taken from the current systems table (the cluster of the serial number), used to count one unit per cluster.
+    by_date = _trend_by_date(db, days, customer_name, serials)
+    if not by_date:
+        return []
+    dates = sorted(by_date)
+    cohort = set(by_date[dates[-1]])
+    ref_zero = _zero_share({k: v for k, v in by_date[dates[-1]].items() if k in cohort})
+    out = []
+    for date_str in dates:
+        recs = {k: v for k, v in by_date[date_str].items() if k in cohort}
+        coverage = (len(recs) / len(cohort)) if cohort else 0.0
+        d = _day_totals(recs, date_str)
+        d["coverage"] = round(coverage, 3)
+        d["valid"] = bool(recs) and coverage >= 0.7 and _zero_share(recs) <= ref_zero + 0.25
+        out.append(d)
+    return out
+
+
+def _trend_by_date(db, days, customer_name=None, serials=None):
+    """{date: {serial: compact snapshot + _unit}} for the systems in scope."""
     wanted = set(str(x) for x in serials) if serials is not None else None
     try:
         clusters = dict(db.execute("SELECT serial_number, MAX(cluster_name) FROM reporting_systems GROUP BY serial_number").fetchall())
@@ -2013,52 +2036,91 @@ def _get_fleet_trend(db, days=90, customer_name=None, serials=None):
             rec = dict(rec0)
             rec["_unit"] = f"{cust or ''}|{clusters.get(serial) or serial}"   # one cluster, grid or array: ransomware protection and the contract belong to it, not to each node
             by_date.setdefault(date_str, {})[serial] = rec
+    return by_date
+
+
+def _no_risks(rec):
+    rc = rec.get("riskCounts") or {}
+    return not any(int(rc.get(k) or 0) for k in ("critical", "high", "medium", "low"))
+
+
+def _zero_share(recs):
+    return (sum(1 for r in recs.values() if _no_risks(r)) / len(recs)) if recs else 1.0
+
+
+def _day_totals(recs, date_str):
+    d = {"date": date_str, "critical": 0, "high": 0, "medium": 0, "low": 0, "openCriticalCases": 0, "systemCount": len(recs),
+         "arpEnabled": 0, "arpDisabled": 0, "contractsLapsed": 0}
+    eff_sum, eff_n = 0.0, 0
+    arp_on, arp_off, lapsed = set(), set(), set()
+    for rec in recs.values():
+        rc = rec.get("riskCounts") or {}
+        d["critical"] += int(rc.get("critical") or 0)
+        d["high"] += int(rc.get("high") or 0)
+        d["medium"] += int(rc.get("medium") or 0)
+        d["low"] += int(rc.get("low") or 0)
+        d["openCriticalCases"] += int(rec.get("openCriticalCases") or 0)
+        if rec.get("isARPEnabled") is True:
+            arp_on.add(rec["_unit"])
+        elif rec.get("isARPEnabled") is False:
+            arp_off.add(rec["_unit"])
+        end = str(rec.get("contractEndDate") or "")[:10]
+        if rec.get("contractActive") is False or (end and end < date_str):
+            lapsed.add(rec["_unit"])
+        try:
+            eff = float(rec.get("efficiencyRatio"))
+            if eff > 0:
+                eff_sum += eff
+                eff_n += 1
+        except (TypeError, ValueError):
+            pass
+    d["arpEnabled"], d["arpDisabled"], d["contractsLapsed"] = len(arp_on), len(arp_off - arp_on), len(lapsed)   # per cluster, grid or array
+    d["avgEfficiency"] = round(eff_sum / eff_n, 2) if eff_n else None
+    return d
+
+
+def _get_trend_windows(db, windows=(30, 60, 90), customer_name=None, serials=None):
+    """The progress table: three consecutive periods, each compared start to end, so a change is counted in the period it happened and a measure that moved
+    once and has been steady since reads Unchanged in the later period. Boundaries are the latest day and the days 30, 60 and 90 days before it. Period n is
+    the one that ENDS at boundary (n - 30) and STARTS at boundary n: last 30 days, 30 to 60 days ago, 60 to 90 days ago.
+    Both ends of a period are totalled over the SAME systems, those recorded on both days: a fleet grows as systems are added, so whole-day totals would
+    count systems that did not exist then. A boundary is the first day on or after its target that holds at least 5 systems and 30% of the latest day's;
+    a period whose two boundaries are the same day (history too short) is returned with from: None. partial is true when a boundary day is more than 3 days
+    after its target."""
+    by_date = _trend_by_date(db, max(windows) + 5, customer_name, serials)
     if not by_date:
         return []
     dates = sorted(by_date)
-    cohort = set(by_date[dates[-1]])
+    latest = dates[-1]
+    last = by_date[latest]
+    lt = datetime.strptime(latest, "%Y-%m-%d")
 
-    def _no_risks(rec):
-        rc = rec.get("riskCounts") or {}
-        return not any(int(rc.get(k) or 0) for k in ("critical", "high", "medium", "low"))
+    def pick(n):
+        target = (lt - timedelta(days=int(n))).strftime("%Y-%m-%d")
+        for d in dates:
+            if d < target or d >= latest:
+                continue
+            common = set(by_date[d]) & set(last)
+            if len(common) < 5 or len(common) / len(last) < 0.3:
+                continue
+            then = {k: by_date[d][k] for k in common}
+            if _zero_share(then) > _zero_share({k: last[k] for k in common}) + 0.25:
+                continue
+            return d, target
+        return None, target
 
-    def _zero_share(recs):
-        return (sum(1 for r in recs.values() if _no_risks(r)) / len(recs)) if recs else 1.0
-
-    ref_zero = _zero_share({k: v for k, v in by_date[dates[-1]].items() if k in cohort})
+    bounds = [(latest, latest)] + [pick(n) for n in windows]
     out = []
-    for date_str in dates:
-        recs = {k: v for k, v in by_date[date_str].items() if k in cohort}
-        coverage = (len(recs) / len(cohort)) if cohort else 0.0
-        d = {"date": date_str, "critical": 0, "high": 0, "medium": 0, "low": 0, "openCriticalCases": 0, "systemCount": len(recs),
-             "arpEnabled": 0, "arpDisabled": 0, "contractsLapsed": 0, "coverage": round(coverage, 3)}
-        eff_sum, eff_n = 0.0, 0
-        arp_on, arp_off, lapsed = set(), set(), set()
-        for rec in recs.values():
-            rc = rec.get("riskCounts") or {}
-            d["critical"] += int(rc.get("critical") or 0)
-            d["high"] += int(rc.get("high") or 0)
-            d["medium"] += int(rc.get("medium") or 0)
-            d["low"] += int(rc.get("low") or 0)
-            d["openCriticalCases"] += int(rec.get("openCriticalCases") or 0)
-            if rec.get("isARPEnabled") is True:
-                arp_on.add(rec["_unit"])
-            elif rec.get("isARPEnabled") is False:
-                arp_off.add(rec["_unit"])
-            end = str(rec.get("contractEndDate") or "")[:10]
-            if rec.get("contractActive") is False or (end and end < date_str):
-                lapsed.add(rec["_unit"])
-            try:
-                eff = float(rec.get("efficiencyRatio"))
-                if eff > 0:
-                    eff_sum += eff
-                    eff_n += 1
-            except (TypeError, ValueError):
-                pass
-        d["arpEnabled"], d["arpDisabled"], d["contractsLapsed"] = len(arp_on), len(arp_off - arp_on), len(lapsed)   # per cluster, grid or array
-        d["avgEfficiency"] = round(eff_sum / eff_n, 2) if eff_n else None
-        d["valid"] = bool(recs) and coverage >= 0.7 and _zero_share(recs) <= ref_zero + 0.25
-        out.append(d)
+    for k, n in enumerate(windows):
+        (end_d, end_t), (start_d, start_t) = bounds[k], bounds[k + 1]
+        w = {"n": int(n), "target": start_t, "from": None, "to": end_d}
+        if start_d and end_d and start_d < end_d:
+            common = set(by_date[start_d]) & set(by_date[end_d])
+            if len(common) >= 5:
+                w.update({"from": start_d, "partial": (datetime.strptime(start_d, "%Y-%m-%d") - datetime.strptime(start_t, "%Y-%m-%d")).days > 3,
+                          "common": len(common), "then": _day_totals({x: by_date[start_d][x] for x in common}, start_d),
+                          "now": _day_totals({x: by_date[end_d][x] for x in common}, end_d)})
+        out.append(w)
     return out
 
 
@@ -11108,6 +11170,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_sync_status()
         elif self.path.startswith('/api/resolve-watchlist'):
             self.handle_resolve_watchlist()
+        elif self.path == '/api/kv':
+            self.handle_kv_get()
         elif self.path.startswith('/api/config'):
             self.handle_config_get()
         elif self.path.startswith('/api/watchlists'):
@@ -11534,6 +11598,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         elif self.path.startswith('/api/harvest'):
             # POST /api/harvest and POST /api/harvest?force=1 both trigger harvest
             self.handle_harvest()
+        elif self.path == '/api/kv':
+            self.handle_kv_post()
         elif self.path == '/api/config':
             self.handle_config_post()
         elif self.path == '/api/advisory-resolutions':
@@ -11765,6 +11831,35 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             print(f"  [HISTORY] Error: {e}", flush=True)
             self._json_response(500, {"ok": False, "error": str(e), "history": []})
 
+    def handle_kv_get(self):
+        """GET /api/kv: the browser state kept in the database (custom subgroups, saved filters, ...)."""
+        try:
+            import state_store as _ss
+            db = _init_db()
+            try:
+                items = _ss.kv_all(db)
+            finally:
+                db.close()
+            self._json_response(200, {"ok": True, "items": items})
+        except Exception as e:
+            self._json_response(500, {"ok": False, "error": str(e), "items": {}})
+
+    def handle_kv_post(self):
+        """POST /api/kv {key, value} or {items: {key: value}}: store browser state in the database. An empty value deletes the key."""
+        try:
+            import state_store as _ss
+            length = int(self.headers.get('Content-Length') or 0)
+            body = json.loads(self.rfile.read(length).decode('utf-8') or '{}')
+            items = body.get('items') if isinstance(body.get('items'), dict) else ({body['key']: body.get('value', '')} if 'key' in body else {})
+            db = _init_db()
+            try:
+                stored = [k for k, v in items.items() if _ss.kv_set(db, k, v)]
+            finally:
+                db.close()
+            self._json_response(200, {"ok": True, "stored": stored, "refused": [k for k in items if k not in stored]})
+        except Exception as e:
+            self._json_response(500, {"ok": False, "error": str(e)})
+
     def handle_fleet_trend_post(self):
         """POST /api/history/trend {days, serials:[...]} -- trend for an arbitrary
         set of systems (a watchlist or custom group), which have no snapshot column."""
@@ -11776,9 +11871,10 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             db = _init_db()
             try:
                 trend = _get_fleet_trend(db, days=days, serials=serials)
+                windows = _get_trend_windows(db, serials=serials)
             finally:
                 db.close()
-            self._json_response(200, {"ok": True, "trend": trend, "count": len(trend)})
+            self._json_response(200, {"ok": True, "trend": trend, "windows": windows, "count": len(trend)})
         except Exception as e:
             print(f"  [HISTORY] Trend (scoped) error: {e}", flush=True)
             self._json_response(500, {"ok": False, "error": str(e), "trend": []})
@@ -11870,9 +11966,10 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             db = _init_db()
             try:
                 trend = _get_fleet_trend(db, days=days, customer_name=customer)
+                windows = _get_trend_windows(db, customer_name=customer)
             finally:
                 db.close()
-            self._json_response(200, {"ok": True, "trend": trend, "count": len(trend)})
+            self._json_response(200, {"ok": True, "trend": trend, "windows": windows, "count": len(trend)})
         except Exception as e:
             print(f"  [HISTORY] Trend error: {e}", flush=True)
             self._json_response(500, {"ok": False, "error": str(e), "trend": []})
@@ -13595,6 +13692,15 @@ def main(block=True, port=None):
         raise SystemExit("Refusing to listen on " + BIND_ADDRESS + " without sign-in. Set ARIA_AUTH=local (or header), or ARIA_INSECURE_NO_AUTH=1 on a trusted private network.")
     # Initialize the cache DB on startup
     db = _init_db()
+    # owner settings files are kept in the database too: restore a missing or blank one (a re-installation), save a manually edited one
+    try:
+        import state_store as _ss
+        _mirror_res = _ss.mirror_files(db, _MIRROR_FILES())
+        if any(v in ('saved', 'restored') for v in _mirror_res.values()):
+            print('  [MIRROR] ' + ', '.join(f'{k}: {v}' for k, v in _mirror_res.items() if v in ('saved', 'restored')), flush=True)
+        _ss.watch(_init_db, _MIRROR_FILES(), log=lambda m: print(m, flush=True))
+    except Exception as _mir_err:
+        print(f'  [MIRROR] not started: {_mir_err}', flush=True)
     cached, meta = _load_cached(db)
     db.close()
 

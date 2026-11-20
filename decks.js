@@ -94,7 +94,7 @@ function _dkChangesSlide(spec, systems) {
     const tone = v => v === 'Better' ? 'good' : v === 'Worse' ? 'bad' : 'mute';
     const partial = sc.wins.some(w => w.partial && !w.short), shortN = sc.wins.filter(w => w.short).map(w => w.n);
     _dkSlideBase(spec, { type: 'trend', title: 'Progress over 30, 60 and 90 days',
-      lead: 'Each measure now, against the same measure 30, 60 and 90 days ago: better, unchanged or worse.',
+      lead: 'Each measure at the start and the end of three consecutive periods: better, unchanged or worse. A change counts in the period it happened.',
       windows: sc.wins.map((w, k) => ({ n: w.n, from: w.from, partial: w.partial, short: !!w.short, t: sc.tally[k] })),
       rows: sc.rows.map(r => ({ label: r.label, now: r.now, cells: r.cells.map(c => !c ? null : { verdict: c.verdict, then: c.then, now: c.now, tone: c.verdict === 'n/a' ? 'mute' : tone(c.verdict) }) })),
       footnote: 'Risks are counted per node record, so a risk on both nodes of a pair counts twice: read the direction. Ransomware protection and contracts are counted per cluster, grid or array.' + (partial ? ' * Less history than that is recorded, so the comparison uses the oldest snapshot on record.' : '') + (shortN.length ? ' History is recorded only since ' + sc.wins[0].from + ', so the ' + shortN.join(' and ') + ' day comparisons will appear as it builds up.' : ''),
@@ -924,7 +924,7 @@ function _dkDraw(pptx, spec, s, n) {
     slide.addText('MEASURE', { x: x0 + 0.3, y: top + 0.18, w: mw, h: 0.3, fontFace: DK.font, fontSize: 10, bold: true, color: c.mute, margin: 0, charSpacing: 1 });
     slide.addText('NOW', { x: x0 + 0.3 + mw, y: top + 0.18, w: nw, h: 0.3, fontFace: DK.font, fontSize: 10, bold: true, color: c.mute, align: 'center', margin: 0, charSpacing: 1 });
     s.windows.forEach((w, k) => {
-      slide.addText(`${w.n} DAYS AGO${w.partial && !w.short ? ' *' : ''}`, { x: cx(k), y: top + 0.18, w: ww - 0.08, h: 0.3, fontFace: DK.font, fontSize: 10, bold: true, color: c.mute, align: 'center', margin: 0, charSpacing: 1 });
+      slide.addText(`${_dfPeriodLabel(w.n).toUpperCase()}${w.partial && !w.short ? ' *' : ''}`, { x: cx(k), y: top + 0.18, w: ww - 0.08, h: 0.3, fontFace: DK.font, fontSize: 10, bold: true, color: c.mute, align: 'center', margin: 0, charSpacing: 1 });
       if (w.short) slide.addText('history too short', { x: cx(k), y: top + 0.5, w: ww - 0.08, h: 0.32, fontFace: DK.font, fontSize: 12, italic: true, color: c.mute, align: 'center', margin: 0 });
       else slide.addText([{ text: w.t.better + ' better', options: { color: c.good, bold: true } }, { text: '  ·  ' + w.t.unchanged + ' same  ·  ', options: { color: c.mute } }, { text: w.t.worse + ' worse', options: { color: c.bad, bold: true } }],
         { x: cx(k), y: top + 0.5, w: ww - 0.08, h: 0.32, fontFace: DK.font, fontSize: 12, align: 'center', margin: 0 });

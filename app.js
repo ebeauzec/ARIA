@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.674";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.675";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.675",
+    date: "2026-11-20",
+    title: "Progress periods and database copy of settings",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Progress table: three consecutive periods (last 30 days, 30 to 60, 60 to 90), each compared start to end over the same systems, so a change counts once",
+          "Subgroups and saved filters are kept in the database; the settings files are mirrored to it and restored after a re-installation",
+          "Fleet and watchlist scopes compare like for like",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.674",
     date: "2026-11-20",
@@ -17465,7 +17482,37 @@ function safeSetItem(key, value) {
   } catch (e) {
     console.warn("Storage write blocked:", e);
   }
+  _kvPush(key, value);
 }
+// Owner state that is also kept in the server's database, so it survives a new browser, a cleared cache and a re-installation:
+// the custom subgroups, saved filters and a few choices. The browser's localStorage stays a cache; the database is the record.
+// Tokens and the cached systems are never sent.
+const _KV_KEYS = new Set(['aiq_custom_groups', 'aiq_saved_filters', 'aiq_watchlist_ids_text', 'aiq_dl_format', 'aiq_bp_logical', 'aria_plan_autosync', 'aria_theme', 'aria_direct_vendor']);
+const _kvTimers = {};
+function _kvPush(key, value) {
+  if (!_KV_KEYS.has(key) || typeof fetch !== 'function' || !/^https?:/.test(location.protocol)) return;
+  clearTimeout(_kvTimers[key]);
+  _kvTimers[key] = setTimeout(() => { fetch('/api/kv', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, value: value == null ? '' : String(value) }) }).catch(() => {}); }, 400);
+}
+// At start: the database wins where it has a value; a value only this browser has is sent up. Returns true when the subgroups changed.
+async function _kvHydrate() {
+  try {
+    if (!/^https?:/.test(location.protocol)) return false;
+    const r = await fetch('/api/kv'); if (!r.ok) return false;
+    const j = await r.json(); if (!j || !j.ok) return false;
+    const have = j.items || {}, up = {}; let groupsChanged = false;
+    _KV_KEYS.forEach(k => {
+      const local = (() => { try { return localStorage.getItem(k); } catch (e) { return null; } })();
+      if (have[k] != null) {
+        if (have[k] !== local) { try { localStorage.setItem(k, have[k]); } catch (e) { /* cache only */ } if (k === 'aiq_custom_groups') groupsChanged = true; }
+      } else if (local) up[k] = local;
+    });
+    if (Object.keys(up).length) fetch('/api/kv', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: up }) }).catch(() => {});
+    if (groupsChanged) { try { const p = JSON.parse(localStorage.getItem('aiq_custom_groups') || '[]'); if (Array.isArray(p)) { state.groups = p; if (typeof refreshUIState === 'function') refreshUIState(); } } catch (e) { /* keep what is loaded */ } }
+    return groupsChanged;
+  } catch (e) { return false; }
+}
+if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { _kvHydrate(); }); else setTimeout(() => { _kvHydrate(); }, 0); }
 
 // 3. Storage & Groups Helpers
 // restoreSystemsFromCache: true only for the genuine one-time boot call. This
@@ -19003,7 +19050,7 @@ function applyTheme(redraw) {
   if (redraw && typeof _chartDataStamp !== 'undefined') _chartDataStamp = null;   // the capacity and efficiency charts skip a redraw when their data is unchanged, which would keep the old theme's text colours
   if (redraw && typeof switchTab === 'function' && state && state.currentTab) { try { switchTab(state.currentTab); } catch (e) { /* the next navigation redraws it */ } }
 }
-function setTheme(mode) { try { localStorage.setItem('aria_theme', mode); } catch (e) { /* the choice just does not persist */ } applyTheme(true); }
+function setTheme(mode) { try { safeSetItem('aria_theme', mode); } catch (e) { /* the choice just does not persist */ } applyTheme(true); }
 function cycleTheme() { setTheme(_themeIsLight() ? 'dark' : 'light'); }
 if (window.matchMedia) { try { window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (_themeMode() === 'system') applyTheme(true); }); } catch (e) { /* older browser */ } }
 // canvas colours (Chart.js cannot read CSS variables)
@@ -26570,7 +26617,7 @@ function _dfTrendData(customerName, days) {
     (_serials
       ? fetch('/api/history/trend', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ days, serials: _serials }) })
       : fetch('/api/history/trend' + qs)).then(r => r.ok ? r.json() : null)
-      .then(j => { const ok = j && j.ok && Array.isArray(j.trend) ? j.trend.filter(t => t.valid !== false) : []; _trendCache.set(key, ok.length >= 2 ? ok : null); })
+      .then(j => { const ok = j && j.ok && Array.isArray(j.trend) ? j.trend.filter(t => t.valid !== false) : []; ok.windows = j && Array.isArray(j.windows) ? j.windows : []; _trendCache.set(key, ok.length >= 2 || ok.windows.some(w => w.from) ? ok : null); })
       .catch(() => { _trendCache.set(key, null); })
       .finally(() => { _trendInFlight.delete(key); });
   }
@@ -26628,6 +26675,8 @@ function _dfTrendScope(systems) {
   const names = new Set((systems || []).map(s => s.customerName).filter(Boolean));
   return names.size === 1 ? [...names][0] : ((systems || []).length && (systems || []).length < (state.systems || []).length ? systems.map(s => s.serialNumber).filter(Boolean) : null);
 }
+// The three periods of the progress table, each compared start to end (a change counts in the period it happened).
+function _dfPeriodLabel(n) { return n === 30 ? 'Last 30 days' : n === 60 ? '30 to 60 days ago' : '60 to 90 days ago'; }
 // 30, 60 and 90 days: each measure now against the same measure that many days ago, and whether that is better, unchanged or worse.
 const _DF_SCORE_MEASURES = [
   { k: 'critical', label: 'Critical risks (per node record)', good: -1 }, { k: 'high', label: 'High risks (per node record)', good: -1 }, { k: 'medium', label: 'Medium risks (per node record)', good: -1 },
@@ -26638,14 +26687,22 @@ const _DF_SCORE_MEASURES = [
 function _dfScorecard(customer) {
   const trend = _dfTrendData(customer, 90); if (!trend) return null;
   const last = trend[trend.length - 1], lastT = Date.parse(last.date);
-  const wins = [30, 60, 90].map(n => { const cutoff = new Date(lastT - n * 86400000).toISOString().slice(0, 10), start = trend.find(t => t.date >= cutoff) || trend[0]; return { n, from: start.date, partial: start.date > cutoff, start }; });
-  wins.forEach((w, k) => { if (k > 0 && w.from === wins[k - 1].from) w.short = true; });   // the history does not reach back that far: the same oldest snapshot would be shown under every column
+  // like-for-like windows from the server (both days totalled over the systems recorded on both days); the whole-day series is the fallback for an older server
+  const sw = trend.windows || [];
+  const wins = [30, 60, 90].map(n => {
+    const sv = sw.find(w => w.n === n);
+    if (sv) return sv.from ? { n, from: sv.from, to: sv.to, partial: !!sv.partial, start: sv.then, nowRec: sv.now, common: sv.common } : { n, from: null, short: true, start: {} };
+    const cutoff = new Date(lastT - n * 86400000).toISOString().slice(0, 10), start = trend.find(t => t.date >= cutoff) || trend[0]; return { n, from: start.date, partial: start.date > cutoff, start };
+  });
+  // an older server sends no periods: the same boundaries, taken from the whole-day series
+  if (!sw.length) wins.forEach((w, k) => { w.nowRec = k === 0 ? last : wins[k - 1].start; if (k > 0 && w.start === wins[k - 1].start) { w.short = true; w.start = {}; } });
+
   const fmt = (m, v, rec) => { if (v == null) return ''; const t = m.of && rec ? m.of.reduce((a, k) => a + (Number(rec[k]) || 0), 0) : 0; return (m.dec ? Number(v).toFixed(m.dec) : String(v)) + (t > 0 ? ` of ${t}` : ''); };   // "82 of 217": how many of the systems that report it
   const rows = _DF_SCORE_MEASURES.filter(m => last[m.k] != null).map(m => ({ label: m.label, now: fmt(m, last[m.k], last), good: m.good, cells: wins.map(w => {
     if (w.short) return null;
     const then = w.start[m.k]; if (then == null) return null;
-    const d = +(Number(last[m.k]) - Number(then)).toFixed(3), tol = m.dec ? 0.05 : 0;
-    return { then: fmt(m, then, w.start), now: fmt(m, last[m.k], last), verdict: m.good === 0 ? 'n/a' : (Math.abs(d) <= tol ? 'Unchanged' : (d * m.good > 0 ? 'Better' : 'Worse')) };
+    const nr = w.nowRec || last, d = +(Number(nr[m.k]) - Number(then)).toFixed(3), tol = m.dec ? 0.05 : 0;
+    return { then: fmt(m, then, w.start), now: fmt(m, nr[m.k], nr), verdict: m.good === 0 ? 'n/a' : (Math.abs(d) <= tol ? 'Unchanged' : (d * m.good > 0 ? 'Better' : 'Worse')) };
   }) }));
   const tally = wins.map((w, i) => { const t = { better: 0, unchanged: 0, worse: 0, short: !!w.short }; rows.forEach(r => { const c = r.cells[i]; if (c && c.verdict !== 'n/a') t[c.verdict.toLowerCase()]++; }); return t; });
   return { rows, wins, tally, last };
@@ -26654,14 +26711,14 @@ function _dfTrendText(customerName, heading) {
   const sc = _dfScorecard(customerName);
   if (!sc || !sc.rows.length) return '';
   const md = /^#/.test(heading || '');
-  const head = ['Measure', 'Now', ...sc.wins.map(w => `${w.n} days ago${w.partial && !w.short ? ' *' : ''}`)];
+  const head = ['Measure', 'Now', ...sc.wins.map(w => `${_dfPeriodLabel(w.n)}${w.partial && !w.short ? ' *' : ''}`)];
   const cells = sc.rows.map(r => [r.label, r.now, ...r.cells.map((c, i) => !c ? (sc.wins[i].short ? 'history too short' : 'not recorded') : (c.verdict === 'n/a' ? c.then : `${c.verdict} (${c.then} -> ${c.now})`))]);
   const rows = md
     ? ['| ' + head.join(' | ') + ' |', '|' + head.map(() => '---').join('|') + '|'].concat(cells.map(c => '| ' + c.join(' | ') + ' |')).join('\n')
     : ['  ' + head.join(' | ')].concat(cells.map(c => '  ' + c.join(' | '))).join('\n');
-  const verdictLine = sc.wins.map((w, i) => w.short ? `${w.n} days: not enough history yet (${sc.wins[0].from} is the oldest snapshot)` : `${w.n} days: ${sc.tally[i].better} better, ${sc.tally[i].unchanged} unchanged, ${sc.tally[i].worse} worse`).join('; ');
-  return `\n${heading || 'PROGRESS OVER 30, 60 AND 90 DAYS (BETTER / UNCHANGED / WORSE)'}\n\n${md ? '' : '  '}${verdictLine}.\n\n${rows}\n\n`
-    + `${md ? '' : '  '}Each measure is the total over the system records AutoTAM captured on that day for this scope, compared with ${[...new Set(sc.wins.map(w => w.from))].join(' and ')}. Risks are counted per record and a record is a node, so a risk on both nodes of a pair counts twice: read the direction, not the absolute number. Ransomware protection and lapsed contracts are counted once per cluster, grid or array.${sc.wins.some(w => w.partial) ? ` An asterisk (*) means fewer days of history exist than the window asks for (AutoTAM's history for this scope starts ${sc.wins[2].from}), so the change is over the span AutoTAM has${new Set(sc.wins.map(w => w.from)).size === 1 ? '; all three windows compare with the same day and will differ as history builds up' : ''}.` : ''}\n\n`;
+  const verdictLine = sc.wins.map((w, i) => w.short ? `${_dfPeriodLabel(w.n).toLowerCase()}: not enough history yet` : `${_dfPeriodLabel(w.n).toLowerCase()}: ${sc.tally[i].better} better, ${sc.tally[i].unchanged} unchanged, ${sc.tally[i].worse} worse`).join('; ');
+  return `\n${heading || 'PROGRESS OVER THREE 30-DAY PERIODS (BETTER / UNCHANGED / WORSE)'}\n\n${md ? '' : '  '}${verdictLine}.\n\n${rows}\n\n`
+    + `${md ? '' : '  '}Each period compares the start with the end of the period, so a change counts once, in the period it happened. Both ends are totalled over the same systems (those recorded on both days) from the AutoTAM snapshots of ${[...new Set(sc.wins.map(w => w.from))].join(' and ')}. Risks are counted per record and a record is a node, so a risk on both nodes of a pair counts twice: read the direction, not the absolute number. Ransomware protection and lapsed contracts are counted once per cluster, grid or array.${sc.wins.some(w => w.partial) ? ` An asterisk (*) means fewer days of history exist than the window asks for (AutoTAM's history for this scope starts ${sc.wins[2].from}), so the change is over the span AutoTAM has${new Set(sc.wins.map(w => w.from)).size === 1 ? '; all three windows compare with the same day and will differ as history builds up' : ''}.` : ''}\n\n`;
 }
 // Open findings now, and after the recommended upgrades. A finding counts as cleared only where NetApp publishes a release that fixes it and the
 // recommended upgrade reaches that release (the target of a system is the highest fixed release of its findings, so it reaches all of them); findings with no
@@ -50349,7 +50406,7 @@ function _askFormat(run, label, keepMs) {
   document.body.appendChild(wrap);
 }
 function _getDownloadFormat() { try { const v = localStorage.getItem('aiq_dl_format'); return ['txt', 'md', 'docx'].includes(v) ? v : 'txt'; } catch (e) { return 'txt'; } }
-function setDownloadFormat(v) { try { localStorage.setItem('aiq_dl_format', v); } catch (e) { /* storage blocked: the choice just is not remembered */ } }
+function setDownloadFormat(v) { try { safeSetItem('aiq_dl_format', v); } catch (e) { /* storage blocked: the choice just is not remembered */ } }
 // Standard filename for every downloadable deliverable (txt/md/docx/xlsx/pptx/csv):
 // "<Document Title> - <Customer/Scope> - <DD Month YYYY>.<ext>". One place so every
 // download follows the same convention instead of each call site inventing its own
@@ -54581,7 +54638,7 @@ async function syncPlanToActiveIQ(id) {
 // Success Plans tab turns it off); the result of the last pass is shown on that tab. Nothing is written for a plan whose measure has not changed.
 const SP_AUTOSYNC_KEY = 'aria_plan_autosync';
 const _spAutoOn = () => { try { return localStorage.getItem(SP_AUTOSYNC_KEY) !== 'off'; } catch (e) { return true; } };
-function setPlanAutoSync(on) { try { localStorage.setItem(SP_AUTOSYNC_KEY, on ? 'on' : 'off'); } catch (e) { /* default stays on */ } if (on) autoSyncSuccessPlans(); else _spShowAutoStatus(); }
+function setPlanAutoSync(on) { try { safeSetItem(SP_AUTOSYNC_KEY, on ? 'on' : 'off'); } catch (e) { /* default stays on */ } if (on) autoSyncSuccessPlans(); else _spShowAutoStatus(); }
 function _spShowAutoStatus() {
   const el = document.getElementById('successAutoSyncStatus'), cb = document.getElementById('successAutoSyncToggle'); if (cb) cb.checked = _spAutoOn();
   if (!el) return; const a = state.planAutoSync;
@@ -57587,7 +57644,7 @@ function bpLifPorts(lifPort, ports) {
 let _bpShowLogical = false; try { _bpShowLogical = localStorage.getItem('aiq_bp_logical') === '1'; } catch (e) { }
 function bpToggleLogical(on) {
   _bpShowLogical = !!on;
-  try { localStorage.setItem('aiq_bp_logical', on ? '1' : '0'); } catch (e) { }
+  try { safeSetItem('aiq_bp_logical', on ? '1' : '0'); } catch (e) { }
   const w = document.getElementById('bpPortWrap'); if (w) w.classList.toggle('bp-logical-hidden', !on);
 }
 let _bpHoverPort = null, _bpPinned = null, _bpLifHoverRow = null, _bpLifPinnedRow = null;
