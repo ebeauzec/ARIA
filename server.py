@@ -1854,7 +1854,7 @@ def _raw_capture(db, token, account_id, watchlists, phase=None):
             return None
         rc.init_db(db)
         if not rc.due(db, account_id):
-            print("  [RAW] A full capture for this account is less than 20 hours old; skipped", flush=True)
+            print("  [RAW] A full capture for this account is less than a week old; skipped", flush=True)
             return None
         schema, published = rc.load_schema(DATA_ROOT)
         if schema is None:

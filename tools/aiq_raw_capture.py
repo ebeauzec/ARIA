@@ -1,6 +1,6 @@
 """Raw capture of everything Active IQ publishes.
 
-The normal harvest asks for the fields AutoTAM uses today. This module asks, once a day after the harvest, for EVERY field the public Active IQ GraphQL schema
+The normal harvest asks for the fields AutoTAM uses today. This module asks, once a week after the harvest, for EVERY field the public Active IQ GraphQL schema
 offers on the systems and on the account-level queries, and keeps the answers in the database (table `aiq_raw`) exactly as received, so that what to do with them
 can be decided later without another harvest. Nothing here feeds the screens or the documents.
 
@@ -37,6 +37,11 @@ MAX_DEPTH = 4
 PACK_CHARS = 1800          # a pack of light fields stays under this many characters of selection
 PACK_FIELDS = 6
 SKIP_ROOTS = {"aggregates", "users", "roles", "userPreferences", "user", "userInfo", "patTokens", "myPatTokens"}
+# Account-level queries the normal harvest already asks for (api_queries.json). The capture is for discovery, so it does not repeat them: cases, clusters and customers
+# alone were 9,400 of 9,700 calls in one run. Their fields are compared with the harvest's own selections later; per-system fields are still captured by the sweeps.
+HARVEST_ROOTS = {"ONTAPSystemCapacity", "StorageGridCapacityExceededForecast", "caseSummary", "cases", "clusters", "customers", "diskQualificationPackages", "driveFirmwares",
+                 "energyConsumptionMetrics", "osVersions", "recommendations", "riskInstances", "riskMeta", "risks", "risksCount", "securityFiles", "shelfFirmwares", "sites",
+                 "successPlan", "summary", "sustainabilityScore", "systemAutoUpdates", "systemContractRenewals", "systemFiles", "systemFirmwares", "volumes", "workloadSummary"}
 # "aggregates" at the account level asks for the whole fleet in one call and always times out (HTTP 504); the per-system sweeps already capture it (ONTAPSystem, CloudVolumeONTAP)
 SKIP_FIELDS = {"risks"}    # per-system risk lists: the harvest has its own, much more careful risk queries
 ROOT_PAGES = 40            # pages of 100 kept from one account-level list
@@ -322,7 +327,7 @@ def root_groups(schema):
     out = []
     q = schema.type_map["Query"]
     for name in sorted(q.fields):
-        if name in SKIP_ROOTS or name == "systems":
+        if name in SKIP_ROOTS or name in HARVEST_ROOTS or name == "systems":
             continue
         f = q.fields[name]
         nt = _named(f.type)
@@ -807,8 +812,8 @@ def last_run(db, account_id):
     return {"startedAt": r[0], "finishedAt": r[1], "status": r[2], "summary": json.loads(r[3] or "{}")} if r else None
 
 
-def due(db, account_id, hours=20):
-    """False when a capture for this account finished (fully or partly) within `hours`."""
+def due(db, account_id, hours=168):
+    """False when a capture for this account finished (fully or partly) within `hours` (a week: the capture is for discovery, not a daily job)."""
     r = last_run(db, account_id)
     if not r or not r["finishedAt"] or r["status"] not in ("ok", "partial", "blocked"):
         return True

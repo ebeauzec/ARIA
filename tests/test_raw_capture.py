@@ -37,6 +37,16 @@ type Mutation { doIt: Boolean }
 class RawCaptureTests(unittest.TestCase):
     def setUp(self):
         self.schema = build_schema(SDL)
+        self._harvest_roots = R.HARVEST_ROOTS
+        R.HARVEST_ROOTS = set()                        # the test schema reuses names the harvest covers
+        self.addCleanup(setattr, R, "HARVEST_ROOTS", self._harvest_roots)
+
+    def test_queries_the_harvest_already_asks_for_are_not_captured(self):
+        R.HARVEST_ROOTS = {"summary"}
+        names = {g["name"] for g in R.root_groups(self.schema)}
+        self.assertNotIn("summary", names)
+        self.assertIn("forecast", names)
+        self.assertEqual(R.due.__defaults__[0], 168)       # discovery, not a daily job: due once a week
 
     def test_packs_cover_every_askable_field_and_validate(self):
         packs = R.build_packs(self.schema)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.705 (2026-11-21)
+
+### Fixed
+- The raw capture asks only for account queries the harvest does not already use and runs weekly, so the time goes to the per-system sweeps
+
 ## 5.6.704 (2026-11-21)
 
 ### Added

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.704";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.705";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.705",
+    date: "2026-11-21",
+    title: "Capture discovery focus",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The raw capture asks only for account queries the harvest does not already use and runs weekly, so the time goes to the per-system sweeps",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.704",
     date: "2026-11-21",

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.704",
+  "version": "5.6.705",
   "major": 5,
   "minor": 6,
-  "patch": 704,
+  "patch": 705,
   "date": "2026-11-21",
-  "notes": "Resume per account query"
+  "notes": "Raw capture limited to new queries, weekly"
 }
