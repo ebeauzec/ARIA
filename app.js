@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.719";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.720";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.720",
+    date: "2026-11-21",
+    title: "Reported values replace wording",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Volume encryption text uses the counts Active IQ reports",
+          "MetroCluster configuration type taken from Active IQ and shown beside each pair",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.719",
     date: "2026-11-21",
@@ -30501,7 +30517,7 @@ function compileSupportDataPack(sys, opts) {
   // 2. identity and entitlement
   sec(2, 'SYSTEM IDENTITY AND ENTITLEMENT', [
     row('Product type', v(sys.productType || sys.systemType)), row('Operating mode', v(sys.operatingMode)), row('HA configured', sys.haConfigured == null ? 'not reported' : (sys.haConfigured ? 'yes' : 'no')),
-    row('MetroCluster', sys.isMetroCluster ? 'yes' + (sys.mcDrClusterName ? ', DR cluster ' + sys.mcDrClusterName : '') + (sys.drPartner && sys.drPartner.hostName ? ', DR partner node ' + sys.drPartner.hostName : '') : 'no'),
+    row('MetroCluster', sys.isMetroCluster ? 'yes' + (sys.mcDrClusterName ? ', DR cluster ' + sys.mcDrClusterName : '') + (sys.mcConfigType ? ', ' + _mcTypeText([sys]) : '') + (sys.drPartner && sys.drPartner.hostName ? ', DR partner node ' + sys.drPartner.hostName : '') : 'no'),
     row('HA partner', sys.haPartner && sys.haPartner.hostName ? sys.haPartner.hostName : (sys.isHAConfigured ? 'configured, not named by Active IQ' : 'not configured')),
     row('Storage configuration', v(sys.storageConfiguration)),
     row('Status in Active IQ', v(sys.status)), row('Shipped', dt(sys.originalShipDate)), row('Last reboot', dt(sys.lastRebootTime)),
@@ -33343,6 +33359,7 @@ function enrichSystemTelemetry(s) {
     // actually activated, silently falling back to name-inference every time.
     mcDrClusterName:   s.mcDrClusterName || '',
     mcDrClusterId:     s.mcDrClusterId || '',
+    mcConfigType:      s.mcConfigType || '',
     aiqHealthScore:    s.aiqHealthScore != null ? s.aiqHealthScore : null,
     aiqHealthScoreDate: s.aiqHealthScoreDate || '',
     isAllFlashOptimized: s.isAllFlashOptimized,
@@ -35708,6 +35725,15 @@ function getFleetRelevantArticles(targetSystems) {
  *   - _counts: article counts per deliverable (for UI badges)
  *   - _fleetProfile: human-readable fleet summary string
  */
+// What Active IQ reports about volume encryption (Volume.isEncrypted, counted per system in the harvest as volumeUnencryptedCount).
+function _encFacts(systems) {
+  const rows = (systems || []).filter(s => s && s.lunVolumeSummary && s.lunVolumeSummary.volumeDataCount != null);
+  if (!rows.length) return 'Active IQ reported no volume list for these systems.';
+  const unenc = rows.filter(s => s.lunVolumeSummary.volumeUnencryptedCount > 0).sort((x, y) => y.lunVolumeSummary.volumeUnencryptedCount - x.lunVolumeSummary.volumeUnencryptedCount);
+  const tot = rows.reduce((n, s) => n + (s.lunVolumeSummary.volumeUnencryptedCount || 0), 0), vols = rows.reduce((n, s) => n + (s.lunVolumeSummary.volumeDataCount || 0), 0);
+  return unenc.length ? `Active IQ reports ${tot.toLocaleString()} of ${vols.toLocaleString()} data volumes not encrypted, on ${unenc.map(s => `${s.systemName || s.serialNumber} (${s.lunVolumeSummary.volumeUnencryptedCount})`).join(', ')}.`
+    : `Active IQ reports all ${vols.toLocaleString()} data volumes on these ${rows.length} systems encrypted.`;
+}
 function getFleetEnrichmentSections(targetSystems) {
   const grouped = getFleetRelevantArticles(targetSystems);
   const sections = {};
@@ -35812,7 +35838,7 @@ function getFleetEnrichmentSections(targetSystems) {
     if (t.includes('encryption') || t.includes('nve') || t.includes('nae')) {
       return {
         covers: 'Volume encryption (NVE), aggregate encryption (NAE), key management',
-        action: 'Verify encryption status on-cluster — Active IQ does not report NVE/NAE state. Check key management connectivity and key rotation.',
+        action: `${_encFacts(targetSystems)} Active IQ does not report aggregate encryption (NAE) or key manager state: check key management connectivity and key rotation on the cluster.`,
         cli: 'security key-manager key query; vol show -fields encryption-state',
         effort: '30 min/system'
       };
@@ -39584,6 +39610,12 @@ ${(() => { const cap = computeFleetCapacityForecast(targetSystems); return `    
 // (EXAMPLE-SYSTEM-04) showed as 4 unpaired clusters under name-inference alone,
 // even though Active IQ actually reports each one's real DR partner cluster.
 // Returns pairs as [clusterA, clusterB, isRealData] tuples.
+// Active IQ's MetroCluster configuration type (ONTAPSystem.derivedMetroClusterConfigType) in words.
+const _MC_TYPE_LABEL = { EIGHT_NODE_FABRIC: 'eight-node fabric-attached', FOUR_NODE_FABRIC: 'four-node fabric-attached', TWO_NODE_FABRIC: 'two-node fabric-attached', TWO_NODE_STRETCH_ATTO: 'two-node stretch (ATTO bridges)', TWO_NODE_STRETCH_GLOWWORM: 'two-node stretch (direct-attached)' };
+function _mcTypeText(nodes) {
+  const t = [...new Set((nodes || []).map(x => x.mcConfigType).filter(Boolean))];
+  return t.length ? t.map(x => _MC_TYPE_LABEL[x] || String(x).toLowerCase().replace(/_/g, ' ')).join(', ') : 'not reported';
+}
 function _dfMcPairs(clusterNames, byCluster) {
   const realPartner = {};
   clusterNames.forEach(c => {
@@ -41453,10 +41485,10 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
     o += `## 7. Data Protection\n\n- SnapMirror: ${dr.relText}.\n- Replication status: ${dr.unprotectedText}.\n- Replication lag: ${dr.rpoText}.\n`;
     if (dr.mcSystems > 0) {
       o += `- MetroCluster: ${dr.mcView.summary}.\n- MetroCluster health: ${dr.mcView.health}. Run a switchover/switchback test at least annually to confirm the design behaves as expected.\n`;
-      o += `\n| MetroCluster cluster | DR partner | Nodes | Model | ONTAP |\n|---|---|---|---|---|\n` + dr.mcView.clusters.map(c => {
+      o += `\n| MetroCluster cluster | DR partner | Configuration | Nodes | Model | ONTAP |\n|---|---|---|---|---|---|\n` + dr.mcView.clusters.map(c => {
         const ns = dr.mcView.byCluster[c], p = dr.mcView.pairs.find(x => x[0] === c || x[1] === c);
         const partner = p ? `${p[0] === c ? p[1] : p[0]}${p[2] ? '' : ' (inferred)'}` : 'not identifiable';
-        return `| ${c} | ${partner} | ${ns.length} (${ns.map(x => x.systemName || x.serialNumber).join(', ')}) | ${[...new Set(ns.map(x => x.model || x.platform).filter(Boolean))].join(', ')} | ${[...new Set(ns.map(x => x.ontapVersion || x.osVersion).filter(Boolean))].join(', ')} |`;
+        return `| ${c} | ${partner} | ${_mcTypeText(ns)} | ${ns.length} (${ns.map(x => x.systemName || x.serialNumber).join(', ')}) | ${[...new Set(ns.map(x => x.model || x.platform).filter(Boolean))].join(', ')} | ${[...new Set(ns.map(x => x.ontapVersion || x.osVersion).filter(Boolean))].join(', ')} |`;
       }).join('\n') + `\n\n_${dr.mcView.pairs.some(p => p[2]) ? 'DR partner reported directly by Active IQ except where marked "(inferred)" (inferred from cluster naming)' : 'Active IQ did not report a DR partner cluster for these systems; pairs shown are inferred from cluster names'} -- confirm with \`metrocluster show\` on each cluster._\n`;
     }
     o += '\nActive IQ reports SnapMirror as a relationship count; destination and lag should be confirmed on the clusters.\n\n';

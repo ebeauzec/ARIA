@@ -1,8 +1,8 @@
 {
-  "version": "5.6.719",
+  "version": "5.6.720",
   "major": 5,
   "minor": 6,
-  "patch": 719,
+  "patch": 720,
   "date": "2026-11-21",
-  "notes": "Capture and harvest changes"
+  "notes": "Content checks"
 }

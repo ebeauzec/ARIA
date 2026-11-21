@@ -90,3 +90,39 @@ console.log(JSON.stringify(ctx.__f(['critical', 'best_practice', 'unknown'])));
         self.assertIn("**Critical** is data loss", out)
         self.assertIn("**Best practice** is a deviation from documented best practices", out)
         self.assertNotIn("nknown", out)
+
+
+def _node_eval(start, end, expr):
+    h = r"""
+const fs = require('fs'), vm = require('vm');
+const src = fs.readFileSync(process.argv[2], 'utf8');
+const a = src.indexOf(process.argv[3]), b = src.indexOf(process.argv[4]);
+if (a < 0 || b < 0) { console.error('markers not found'); process.exit(2); }
+const ctx = { console, String, Set, Number };
+vm.createContext(ctx);
+vm.runInContext(src.slice(a, b) + '\nthis.__r = ' + process.argv[5] + ';', ctx);
+console.log(JSON.stringify(ctx.__r));
+"""
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "h.js"
+        p.write_text(h, encoding="utf-8")
+        r = subprocess.run([NODE, str(p), str(ROOT / "app.js"), start, end, expr], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class ReportedNotInferred(unittest.TestCase):
+    def test_encryption_text_uses_what_active_iq_reports(self):
+        sy = [{"systemName": "n1", "lunVolumeSummary": {"volumeDataCount": 10, "volumeUnencryptedCount": 4}},
+              {"systemName": "n2", "lunVolumeSummary": {"volumeDataCount": 5, "volumeUnencryptedCount": 0}}]
+        out = _node_eval("// What Active IQ reports about volume encryption", "function getFleetEnrichmentSections", "_encFacts(%s)" % json.dumps(sy))
+        self.assertIn("4 of 15 data volumes not encrypted", out)
+        self.assertIn("n1 (4)", out)
+        none = _node_eval("// What Active IQ reports about volume encryption", "function getFleetEnrichmentSections", "_encFacts([])")
+        self.assertIn("no volume list", none)
+
+    def test_metrocluster_type_is_active_iqs_own(self):
+        txt = _node_eval("// Active IQ's MetroCluster configuration type", "function _dfMcPairs", "_mcTypeText(%s)" % json.dumps([{"mcConfigType": "FOUR_NODE_FABRIC"}, {"mcConfigType": "FOUR_NODE_FABRIC"}]))
+        self.assertEqual(txt, "four-node fabric-attached")
+        self.assertEqual(_node_eval("// Active IQ's MetroCluster configuration type", "function _dfMcPairs", "_mcTypeText([{}])"), "not reported")

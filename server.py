@@ -4173,6 +4173,8 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     _s["drPartner"] = _rr["drPartner"]
                 if _rr.get("partner"):
                     _s["haPartner"] = _rr["partner"]
+                if _rr.get("derivedMetroClusterConfigType"):
+                    _s["mcConfigType"] = _rr["derivedMetroClusterConfigType"]
                 _drp_n += 1
             print(f"  [HARVEST] Real DR/HA partner fields merged for {_drp_n} systems", flush=True)
         except Exception as _e:
@@ -6263,6 +6265,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 # clusters under the old name-inference heuristic).
                 "mcDrClusterName": ((s.get("drCluster") or {}).get("name") or ""),
                 "mcDrClusterId": ((s.get("drCluster") or {}).get("id") or ""),
+                "mcConfigType": s.get("mcConfigType") or "",             # Active IQ's own MetroCluster configuration type (FOUR_NODE_FABRIC, TWO_NODE_STRETCH_ATTO, ...)
                 # Real per-NODE MetroCluster DR partner and HA partner (ONTAPSystem.drPartner / .partner --
                 # confirmed unused via a live schema-gap check on 2026-11-09, fetched by the DR_PARTNER_FIELDS
                 # pass above). drCluster above already names the real partner CLUSTER; this is the specific

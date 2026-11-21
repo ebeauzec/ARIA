@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.720 (2026-11-21)
+
+### Added
+- Volume encryption text uses the counts Active IQ reports
+- MetroCluster configuration type taken from Active IQ and shown beside each pair
+
 ## 5.6.719 (2026-11-21)
 
 ### Added
