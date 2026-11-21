@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.738";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.739";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.739",
+    date: "2026-11-21",
+    title: "Ticket titles",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Change ticket titles for several clusters stay short; the cluster names move to a line under the title",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.738",
     date: "2026-11-21",
@@ -35617,8 +35632,8 @@ function _dfMergeSystemBlocks(text, kind) {
     let b = body.replace(/^  Serial:.*\n/m, '').replace(/^  Cluster:.*\n/m, '');
     b = ticket ? b.replace(/  SYSTEM INTELLIGENCE:\n(?:    .*\n)+\n?/, '') : b.replace(/^  (Contract|HW Firmware|Disk Shelves|Capacity|Best Practice Score|DR Protection|Replication|SVMs):.*\n/gm, '');
     const cls = [...new Set(g.items.map(i => i.cluster || i.name))], shown = cls.slice(0).join(', ') + (cls.length > Infinity ? ` and ${cls.length - 3} more` : '');
-    const title = cls.length === 1 ? `${cls[0]} (${g.items.length} nodes with identical changes)` : `${shown} (${cls.length} clusters with identical changes)`;
-    return `${RULE}\n${ticket ? 'CHANGE TICKET #' + n + ' \u2014 ' : 'SYSTEM ' + n + ': '}${title}\n${RULE}\n  Systems:  ${list}\n${b}`;
+    const _long = cls.length > 2 || shown.length > 70, title = cls.length === 1 ? `${cls[0]} (${g.items.length} nodes with identical changes)` : _long ? `${cls.length} clusters with identical changes` : `${shown} (${cls.length} clusters with identical changes)`;
+    return `${RULE}\n${ticket ? 'CHANGE TICKET #' + n + ' \u2014 ' : 'SYSTEM ' + n + ': '}${title}\n${RULE}\n${_long && cls.length > 1 ? '  Clusters: ' + shown + '\n' : ''}  Systems:  ${list}\n${b}`;
   });
   return pre + out.join('') + tail;
 }

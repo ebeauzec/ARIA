@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.739 (2026-11-21)
+
+### Fixed
+- Change ticket titles for several clusters stay short; the cluster names move to a line under the title
+
 ## 5.6.738 (2026-11-21)
 
 ### Fixed
