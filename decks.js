@@ -792,7 +792,8 @@ function compileManagementSummary(systems, scopeTitle) {
   const areaOf = t => /vulnerab|hardening/i.test(t) ? 'Security' : /support contract/i.test(t) ? 'Support' : /capacity/i.test(t) ? 'Capacity' : /ransomware/i.test(t) ? 'Data protection' : /upgrade|replacement|order/i.test(t) ? 'Lifecycle' : /plan|review|measures/i.test(t) ? 'Plan delivery' : 'General';
   [['Next 30 days', m.roadmap.d30], ['31 to 60 days', m.roadmap.d60], ['61 to 90 days', m.roadmap.d90]].forEach(([h, a]) => a.forEach(x => L.push(`  ${h} | ${cell(x)} | ${areaOf(x)}`)));
   L.push('');
-  L.push(rule, `${sn(3) + rn + (m.value.length ? 4 : 3)}. WHERE THE DETAIL IS`, rule);
+  let insN = 0; try { const ins = _insMd(systems, 'lines', sn(3) + rn + (m.value.length ? 4 : 3)); if (ins && ins.text) { L.push(ins.text); insN = ins.count; } } catch (e) { console.warn('[insights] summary part failed', e); }
+  L.push(rule, `${sn(3) + rn + (m.value.length ? 4 : 3) + insN}. WHERE THE DETAIL IS`, rule);
   L.push('This summary is the only document leadership needs; it covers what the separate value, executive risk, quarterly review and customer health reports used to carry for management. The working detail (systems, versions, steps and owners) is in the Operations, Security and Capacity reviews and the technical reports that the storage and security teams use.');
   L.push('');
   return L.join('\n');

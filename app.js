@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.725";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.726";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.726",
+    date: "2026-11-21",
+    title: "Estate insights",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Estate Insights tab: where each figure comes from, capacity runway with dates, what capacity is worth in money from your own price, hardware refresh by site, sustainability, and one view across Active IQ and directly read systems",
+          "The same views are added to the Management Summary document",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.725",
     date: "2026-11-21",
@@ -44462,6 +44478,88 @@ function _renderWorkloadAnalysisSection(systems) {
   return html;
 }
 
+// ── Estate Insights (TAM view and the Management Summary) ──────────────────────────────────────────────
+// Six views built from data the harvest, the raw capture and the direct reads already hold; nothing is invented, a view with no data says so or is left out of the documents.
+//  1 data basis (where each figure comes from)   2 capacity runway with dates (tier aware)   3 savings in money (needs a price per TB per year, set here)
+//  4 refresh timeline per site   5 sustainability (Active IQ's scores and forecast power and carbon)   6 one view across Active IQ and directly read systems
+function _insPrice() { try { const v = parseFloat(localStorage.getItem('autotam_price_tb_year')); return v > 0 ? v : null; } catch (e) { return null; } }
+function _insSetPrice(v) { try { const n = parseFloat(v); if (n > 0) localStorage.setItem('autotam_price_tb_year', String(n)); else localStorage.removeItem('autotam_price_tb_year'); } catch (e) {} const h = document.getElementById('insightsHost'); if (h) h.innerHTML = _renderEstateInsights(_insLastScope || []); }
+let _insLastScope = [];
+function _insDateIn(days) { const d = new Date(Date.now() + days * 86400000); return d.toISOString().split('T')[0]; }
+function _insModel(systems) {
+  const sy = (systems || []).filter(Boolean), units = _dkCapReps(sy), m = {};
+  // 6 + 1: sources and basis
+  const direct = sy.filter(s => s._direct), both = sy.filter(s => !s._direct && s._directFilled && Object.keys(s._directFilled).length), aiqOnly = sy.length - direct.length - both.length;
+  const filled = {}; both.forEach(s => Object.keys(s._directFilled).forEach(k => { filled[k] = (filled[k] || 0) + 1; }));
+  const byCust = new Map(); sy.forEach(s => { const c = s.customerName || '(no customer)', e = byCust.get(c) || { customer: c, units: new Set(), aiq: new Set(), direct: new Set(), both: new Set() }, k = _unitOf(s).key; e.units.add(k); (s._direct ? e.direct : (s._directFilled && Object.keys(s._directFilled).length ? e.both : e.aiq)).add(k); byCust.set(c, e); });
+  m.sources = { systems: sy.length, aiqOnly, direct: direct.length, both: both.length, filled, customers: [...byCust.values()].map(e => ({ customer: e.customer, units: e.units.size, aiq: e.aiq.size, direct: e.direct.size, both: e.both.size })).sort((a, b) => a.customer.localeCompare(b.customer)) };
+  const ontap = sy.filter(s => _platformFamily(s) === 'ontap'), src = f => { const c = { adapter: 0, derived: 0, aiq: 0, none: 0 }; ontap.forEach(s => { const x = s[f]; if (!x || !(x.currentVersion || x.version)) c.none++; else if (x._source === 'adapter') c.adapter++; else if (/derived/i.test(String(x._source || ''))) c.derived++; else c.aiq++; }); return c; };
+  const noCap = units.filter(s => !(s.efficiency && (s.efficiency.rawCapacityTB || s.efficiency.availableCapacityTB))).length;
+  const tierAware = units.filter(s => s.clusterPerfTierUsedTB != null).length;
+  m.basis = [
+    ['Release and platform', 'Active IQ' + (direct.length ? ' and the direct read' : ''), _dfPlural(sy.length, 'node, array or grid record'), 'Reported by the system itself'],
+    ['Capacity in use', tierAware ? 'Active IQ performance-tier figure where reported, otherwise usable capacity times reported utilisation' : 'Usable capacity times the utilisation Active IQ reports (equal to its performance-tier figure on a live capture)', `${units.length - noCap} of ${units.length} clusters, grids and arrays`, noCap ? `${noCap} report no capacity and are left out of free space` : 'All report capacity'],
+    ['Service processor and BMC firmware', 'Active IQ system firmware, else the adapter inventory, else the release\'s bundled version', ontap.length ? (() => { const c = src('motherboardFirmware'), d = src('systemFirmware'); return `adapter ${d.adapter + c.adapter}, Active IQ ${d.aiq + c.aiq}, derived ${d.derived + c.derived}`; })() : 'no ONTAP system', 'Derived values are labelled derived wherever they are shown'],
+    ['Drives (roles, age, firmware)', 'Active IQ per-drive read; the system itself on a direct source', _dfPlural(sy.filter(s => s.driveDetail && s.driveDetail.drives).length, 'system'), 'Role is the drive mode (Active IQ) or container type (direct)'],
+    ['Disaster recovery partner', 'MetroCluster partner cluster name (Active IQ\'s drPartner is the HA partner)', _dfPlural(sy.filter(s => s.mcDrClusterName).length, 'system'), 'Hardware of the partner is shown only when that cluster is in scope']
+  ];
+  // 2: runway with dates
+  m.runway = units.map(s => { const p = s.projections || {}, d = p.daysToLimit, pair = (() => { try { return _capPair(s, 'raw'); } catch (e) { return null; } })(); return { name: _unitOf(s).name, customer: s.customerName || '', usedPct: _capacityUsedPct(s), days: d != null ? Math.max(0, Math.round(d)) : null, full: d != null ? _insDateIn(Math.max(0, d)) : null,
+    basis: s.clusterPerfTierUsedTB != null ? 'performance tier' : 'usable x utilisation', outsideTB: s.clusterOutsidePerfTierTB != null ? Math.round(s.clusterOutsidePerfTierTB * 10) / 10 : null }; })
+    .filter(r => r.usedPct != null).sort((a, b) => (a.days == null) - (b.days == null) || a.days - b.days || (b.usedPct - a.usedPct));
+  // 3: money
+  let cap = null; try { cap = computeFleetCapacitySummary(sy); } catch (e) {}
+  const price = _insPrice(), growthTBYear = cap ? (cap.fleetGrowthGBDay / 1024) * 365 : null, savedTB = cap ? cap.savedTB : null;
+  m.money = { price, savedTB, growthTBYear, savedValue: price && savedTB ? Math.round(savedTB * price) : null, growthValue: price && growthTBYear > 0 ? Math.round(growthTBYear * price) : null };
+  // 4: refresh per site
+  const g = new Map(); const seenU = new Set();
+  sy.forEach(s => { const k = _unitOf(s).key; if (seenU.has(k)) return; seenU.add(k); const eos = s.hwEndOfSupport || (s.lifecycle && s.lifecycle.eosDate), eoa = s.hwEndOfAvailability, d = _dfDays(eos); if (d == null || d > 1825) return;
+    const site = [s.siteName, s.siteCity, s.siteCountry].filter(Boolean).join(', ') || 'Site not reported', mdl = s.model || s.platform || 'Unknown', key = site + '|' + mdl;
+    const e = g.get(key) || { site, model: mdl, n: 0, names: [], eoa, eos, days: d }; e.n++; e.names.push(_unitOf(s).name); g.set(key, e); });
+  m.refresh = [...g.values()].sort((a, b) => a.site.localeCompare(b.site) || a.days - b.days).map(e => { const t = Date.parse(e.eos); return { ...e, orderBy: e.days <= 365 ? 'now' : new Date(t - 365 * 86400000).toISOString().split('T')[0], migrateBy: e.days <= 90 ? 'now' : new Date(t - 90 * 86400000).toISOString().split('T')[0] }; });
+  // 5: sustainability
+  const scores = sy.map(s => (s.sustainabilityScores || [])[0]).filter(x => x && x.scorePercentage != null).map(x => x.scorePercentage);
+  let fc = { forecastRows: [] }; try { fc = _dfForecastSplit(sy); } catch (e) {}
+  m.sustain = { scoreAvg: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null, scored: scores.length, rows: fc.forecastRows, powerW: fc.forecastRows.reduce((a, r) => a + r.powerW, 0), carbonKg: fc.forecastRows.reduce((a, r) => a + r.carbonKg, 0) };
+  return m;
+}
+function _insMd(systems, heading, num) {   // heading '##' gives Markdown; heading 'lines' gives the plain-text layout of the Management Summary, numbered from num
+  const m = _insModel(systems), o = [], lines = heading === 'lines', n = x => Number(x).toLocaleString('en-US');
+  const cl = c => String(c == null ? '' : c).split('|').join('/').split(/\s+/).join(' ');
+  const T = (h, r) => lines ? '  ' + h.join(' | ') + '\n' + r.map(x => '  ' + x.map(cl).join(' | ')).join('\n') + '\n\n' : _wdTable(h, r);
+  let k = num || 1; const rule = '-'.repeat(80);
+  const H = t => lines ? `${rule}\n${k++}. ${t.toUpperCase()}\n${rule}\n` : `${heading || '##'} ${t}\n\n`;
+  const src = m.sources;
+  if (m.runway.some(r => r.days != null && r.days <= 730)) {
+    const rows = m.runway.filter(r => r.days != null && r.days <= 730);
+    o.push(H('Capacity Runway') + `Date each cluster, grid or array is expected to reach its capacity limit at its current growth. Used capacity is on the performance tier where Active IQ reports it, otherwise usable capacity times the reported utilisation.\n\n` + T(['System', 'Used', 'Days left', 'Full by', 'Basis'], rows.map(r => [r.name, r.usedPct + '%', r.days, r.full, r.basis])));
+  }
+  if (m.money.price && (m.money.savedValue || m.money.growthValue)) o.push(H('What Capacity Is Worth') + `At ${n(m.money.price)} per TB per year (the price entered in AutoTAM; not a NetApp price).\n\n` + T(['Measure', 'Terabytes', 'Value per year'], [
+    ...(m.money.savedValue ? [['Capacity saved by efficiency (data reduction, snapshots, clones)', n(Math.round(m.money.savedTB)), n(m.money.savedValue)]] : []), ...(m.money.growthValue ? [['Growth expected over the next 12 months at the current rate', n(Math.round(m.money.growthTBYear)), n(m.money.growthValue)]] : [])]));
+  if (m.refresh.length) o.push(H('Refresh Timeline By Site') + `Hardware reaching the end of support within five years, by site. Order and migrate dates are the planning rule used throughout AutoTAM: order one year before the end of support, finish the migration 90 days before.\n\n` + T(['Site', 'Platform', 'Systems', 'End of availability', 'End of support', 'Order by', 'Migrate by'], m.refresh.map(r => [r.site, r.model, r.n + ' (' + r.names.join(', ') + ')', r.eoa ? String(r.eoa).slice(0, 10) : 'not reported', String(r.eos).slice(0, 10), r.orderBy, r.migrateBy])));
+  if (m.sustain.scoreAvg != null || m.sustain.rows.length) o.push(H('Sustainability') + (m.sustain.scoreAvg != null ? `Active IQ's sustainability score averages ${m.sustain.scoreAvg}% over ${m.sustain.scored} systems. ` : '') + (m.sustain.rows.length ? `Active IQ forecasts ${n(m.sustain.powerW)} W of power and ${n(m.sustain.carbonKg)} kg of carbon for the ${m.sustain.rows.length} units it reports on.` : '') + '\n\n');
+  o.push(H('Where The Figures Come From') + (src.direct || src.both ? `Of ${_dfPlural(src.systems, 'system')}, ${src.aiqOnly} are read from Active IQ only, ${src.both} from both Active IQ and a direct read (the direct read fills only what Active IQ leaves empty) and ${src.direct} from a direct read only.\n\n` : 'Every figure comes from Active IQ unless the table says otherwise.\n\n') + T(['Measure', 'Source', 'Covers', 'Note'], m.basis));
+  return lines ? { text: o.join(''), count: o.length } : o.join('');
+}
+function _renderEstateInsights(systems) {
+  _insLastScope = systems || [];
+  const m = _insModel(systems), box = (t, b) => `<div style="border:1px solid var(--border-color,#334155);border-radius:8px;padding:12px 14px;margin-bottom:14px;"><h3 style="margin:0 0 8px;font-size:0.95rem;">${t}</h3>${b}</div>`;
+  const tbl = (head, rows) => rows.length ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.78rem;"><thead><tr>${head.map(h => `<th style="text-align:left;padding:4px 8px;border-bottom:1px solid var(--border-color,#334155);">${_esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td style="padding:4px 8px;border-bottom:1px solid rgba(148,163,184,.15);">${_esc(c == null ? '' : String(c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
+  const none = t => `<p style="font-size:0.8rem;color:var(--text-muted);margin:0;">${t}</p>`;
+  const s = m.sources, n = x => Number(x).toLocaleString('en-US');
+  let h = '';
+  h += box('1. Where the figures come from', `<p style="font-size:0.8rem;margin:0 0 8px;">${s.systems} systems: ${s.aiqOnly} from Active IQ only, ${s.both} from both Active IQ and a direct read, ${s.direct} from a direct read only. A direct read fills only what Active IQ leaves empty.</p>` + tbl(['Measure', 'Source', 'Covers', 'Note'], m.basis));
+  const rw = m.runway.filter(r => r.days != null);
+  h += box('2. Capacity runway', rw.length ? tbl(['System', 'Customer', 'Used', 'Days left', 'Full by', 'Basis'], m.runway.slice(0, 400).map(r => [r.name, r.customer, r.usedPct == null ? '' : r.usedPct + '%', r.days == null ? 'no growth trend' : r.days, r.full || '', r.basis])) : none('No system reports a growth trend, so no date can be given.'));
+  const pr = m.money.price;
+  h += box('3. What capacity is worth', `<p style="font-size:0.8rem;margin:0 0 8px;">Price per TB per year (your own figure, kept in this browser only): <input id="insPrice" type="number" min="0" step="1" value="${pr || ''}" style="width:90px;" onchange="_insSetPrice(this.value)"></p>` +
+    (pr ? tbl(['Measure', 'Terabytes', 'Value per year'], [['Capacity saved by efficiency', m.money.savedTB != null ? n(Math.round(m.money.savedTB)) : '', m.money.savedValue != null ? n(m.money.savedValue) : ''], ['Growth expected in 12 months', m.money.growthTBYear > 0 ? n(Math.round(m.money.growthTBYear)) : '', m.money.growthValue != null ? n(m.money.growthValue) : '']]) : none('Enter a price to turn the terabytes saved and the growth ahead into money. It is not a NetApp price and is never sent anywhere.')));
+  h += box('4. Refresh timeline by site', m.refresh.length ? tbl(['Site', 'Platform', 'Systems', 'End of availability', 'End of support', 'Order by', 'Migrate by'], m.refresh.map(r => [r.site, r.model, r.n + ': ' + r.names.join(', '), r.eoa ? String(r.eoa).slice(0, 10) : 'not reported', String(r.eos).slice(0, 10), r.orderBy, r.migrateBy])) : none('No hardware in scope reaches the end of support within five years.'));
+  h += box('5. Sustainability', (m.sustain.scoreAvg != null || m.sustain.rows.length) ? `<p style="font-size:0.8rem;margin:0 0 8px;">${m.sustain.scoreAvg != null ? 'Active IQ sustainability score averages ' + m.sustain.scoreAvg + '% over ' + m.sustain.scored + ' systems. ' : ''}${m.sustain.rows.length ? 'Forecast: ' + n(m.sustain.powerW) + ' W of power and ' + n(m.sustain.carbonKg) + ' kg of carbon.' : ''}</p>` + tbl(['System', 'Customer', 'Forecast power (W)', 'Forecast carbon (kg)'], m.sustain.rows.map(r => [r.system, r.customer, n(r.powerW), n(r.carbonKg)])) : none('Active IQ reports no sustainability score or energy forecast for these systems.'));
+  h += box('6. One view across Active IQ and direct reads', tbl(['Customer', 'Clusters, grids and arrays', 'Active IQ only', 'Both', 'Direct only'], s.customers.map(c => [c.customer, c.units, c.aiq, c.both, c.direct])));
+  return h;
+}
+
 // ── Management Software (TAM view) ──────────────────────────────────────────────────────────────────────
 // Built from what each cluster reports to Active IQ about the software that manages it (Unified Manager, the NetApp Console agent, a Data Infrastructure Insights acquisition unit):
 // name, version, address and last check-in, plus whether VMware is in use and whether the cluster is connected to the NetApp Console. Active IQ's own names are shown.
@@ -48570,6 +48668,19 @@ function generateActionPlan() {
   planBody.appendChild(sec32);
   try { _renderCablingSection(sec32.querySelector('#cablingHost'), targetSystems); } catch (e) { console.warn('[cabling] section failed', e); sec32.querySelector('#cablingHost').innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">The cabling view could not be built.</p>'; }
 
+  const sec36 = document.createElement('div');
+  sec36.className = 'plan-section';
+  sec36.setAttribute('data-section-index', '36');
+  sec36.style.display = 'none';
+  sec36.style.marginTop = '32px';
+  sec36.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent-cyan); padding-bottom: 8px; margin-bottom: 16px;">
+      <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">Estate Insights</h2>
+    </div>
+    <div id="insightsHost"></div>`;
+  planBody.appendChild(sec36);
+  try { sec36.querySelector('#insightsHost').innerHTML = _renderEstateInsights(targetSystems); } catch (e) { console.warn('[insights] section failed', e); sec36.querySelector('#insightsHost').innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">The estate insights could not be built.</p>'; }
+
   const sec35 = document.createElement('div');
   sec35.className = 'plan-section';
   sec35.setAttribute('data-section-index', '35');
@@ -48700,6 +48811,7 @@ function generateActionPlan() {
           <button class="plan-tab-btn" data-tab-index="33" onclick="switchPlanTab(33)" title="Compare the systems in scope as they are now with an earlier day: risks, capacity, health, versions, lifecycle, firmware, licenses and what changed on each cluster, with a Word report.">Time Machine</button>
           <button class="plan-tab-btn" data-tab-index="34" onclick="switchPlanTab(34)" title="What the storage is used for, from Active IQ's volume list: workloads, cold data with no tiering, production volumes without snapshots or ARP, idle and busy volumes, cloud readiness and housekeeping. TAM view.">Workload Analysis</button>
           <button class="plan-tab-btn" data-tab-index="35" onclick="switchPlanTab(35)" title="Unified Manager, NetApp Console agent and Data Infrastructure Insights units each cluster reports to Active IQ: product, version, address and last check-in, with the registrations that stopped reporting and the clusters that report none. TAM view.">Management Software</button>
+          <button class="plan-tab-btn" data-tab-index="36" onclick="switchPlanTab(36)" title="Where each figure comes from, capacity runway with dates, what capacity is worth in money (your own price), hardware refresh by site, sustainability, and one view across Active IQ and directly read systems. TAM view.">Estate Insights</button>
           <button class="plan-tab-btn" data-tab-index="30" onclick="switchPlanTab(30)" title="Adopted Success Plans: what is late or due, which systems moved, which plans need attention and what to fix next.">Plan Tracking</button>
           <button class="plan-tab-btn" data-tab-index="18" onclick="switchPlanTab(18)" title="Firmware currency report — system, disk, shelf, and motherboard firmware versions compared against NetApp recommended baselines.">🔧 Firmware Currency</button>
           <button class="plan-tab-btn" data-tab-index="25" onclick="switchPlanTab(25)" title="LUN (SAN) and NAS volume inventory — counts, capacity, thin-provisioning and efficiency, with best-practice findings. Does not cover igroup-to-LUN mapping or multipathing (not available from Active IQ's API).">💾 SAN &amp; NAS Storage</button>

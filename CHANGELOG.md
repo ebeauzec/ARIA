@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.726 (2026-11-21)
+
+### Added
+- Estate Insights tab: where each figure comes from, capacity runway with dates, what capacity is worth in money from your own price, hardware refresh by site, sustainability, and one view across Active IQ and directly read systems
+- The same views are added to the Management Summary document
+
 ## 5.6.725 (2026-11-21)
 
 ### Added
