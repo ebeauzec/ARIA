@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.735";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.736";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.736",
+    date: "2026-11-21",
+    title: "Document content checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Empty table columns left out, decision scope for critical risks, fold of findings per list, service level wording",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.735",
     date: "2026-11-21",
@@ -37946,7 +37961,7 @@ ${_ontapN === 0 ? '' : `* ACTION 1.3: Restore Physical Path Redundancy
   - Shelf module IOM/NSM LED status inspection
   - Reference: docs.netapp.com/us-en/ontap-systems/
 
-`}${allRisks.length > 0 ? "* IDENTIFIED PHASE 1 ITEMS IN ACTIVE ENVIRONMENT:\n" + risksText : ""}
+`}${allRisks.length > 0 && String(risksText || "").trim() ? "* IDENTIFIED PHASE 1 ITEMS IN ACTIVE ENVIRONMENT:\n" + risksText : ""}
 
 PHASE 2: FIRMWARE & SOFTWARE LIFECYCLE ALIGNMENT (DAYS 8 - 30) [REMEDIATION PLAN]
 ------------------------------------------------------------
@@ -38668,7 +38683,7 @@ function compileMSPServiceReport(targetSystems, allRisks, expiringContracts, all
   // ── Contract tiers ──
   const tierMap = {};
   targetSystems.forEach(s => {
-    const tier = _serviceTierName(s.serviceLevel || s.serviceTier) || 'Unknown';
+    const tier = _serviceTierName(s.serviceLevel || s.serviceTier) || 'No service level reported';
     tierMap[tier] = (tierMap[tier] || 0) + 1;
   });
   const tierLines = Object.keys(tierMap).map(t => `    ${t}: ${tierMap[t]} system${tierMap[t] > 1 ? 's' : ''}`).join('\n') || '    No tier data available.';
@@ -38965,7 +38980,7 @@ function compileRiskRemediationBrief(targetSystems, allRisks, expiringContracts,
 
   const tierMap = {};
   targetSystems.forEach(s => {
-    const tier = _serviceTierName(s.serviceLevel || s.serviceTier) || 'Unknown';
+    const tier = _serviceTierName(s.serviceLevel || s.serviceTier) || 'No service level reported';
     tierMap[tier] = (tierMap[tier] || 0) + 1;
   });
   const tierLines = Object.keys(tierMap).map(t => `    ${t}: ${tierMap[t]} system${tierMap[t] > 1 ? 's' : ''}`).join('\n') || '    No tier data available.';
@@ -41205,7 +41220,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
     [/^Upgrade ONTAP on the remaining (\d+ clusters?) not on the recommended release[.]?$/, m => ({ title: 'Upgrade the remaining clusters to the recommended ONTAP release', scope: m[1] })],
     [/^Plan hardware refresh for (\d+) hardware models$/, m => ({ title: 'Plan hardware refresh', scope: m[1] + ' hardware model' + (m[1] === '1' ? '' : 's') + ' (listed under Why)' })],
     [/^Plan capacity expansion or data placement for (\d+ systems?) \(projected, at the growth rate Active IQ reports, to reach the capacity threshold within 12 months\)[.]?$/, m => ({ title: 'Plan capacity expansion or data placement', scope: m[1] + ' projected, at the growth rate Active IQ reports, to reach the capacity threshold within 12 months' })],
-    [/^Remediate the (\d+ critical risks?) reported by Active IQ[.]?$/, m => ({ title: 'Remediate the critical risks reported by Active IQ', scope: m[1], systems: _critSys })],
+    [/^Remediate the (\d+ critical risks?) reported by Active IQ(?:: (.*?))?[.]?$/, m => ({ title: 'Remediate the critical risks reported by Active IQ', scope: m[1], systems: _critSys, why: m[2] ? m[2].replace(/\s*\([^)]*\)\.?$/, '').replace(/[.]$/, '') + '.' : '' })],
   ];
   plan.forEach(p => { for (const [re, f] of RULES) { const m = String(p.action).match(re); if (m) { const r = f(m); p.action = r.title; p.scope = r.scope; if (r.why) p.why = r.why + ' ' + p.why; if (r.systems && r.systems.length && !(p.systems && p.systems.length)) p.systems = r.systems; break; } }
     // Scope: one system is named; several are counted; a scope the rules did not set is never left as a dash when the systems are known
@@ -51172,6 +51187,12 @@ function _dxSentiment(text, header) {
 }
 function _docxTable(rows, opts) {
   opts = opts || {}; rows = rows.filter(r => r && r.length);
+  // A column in which no row has a value (every cell empty or a dash) says nothing: it is left out, whatever the table.
+  if (opts.header && !opts.widths && rows.length >= 3 && Math.max(...rows.map(r => r.length)) > 2) {
+    const nc = Math.max(...rows.map(r => r.length)), empty = v => v == null || /^\s*(?:-|—|–)?\s*$/.test(String(v)), keep = [];
+    for (let c = 0; c < nc; c++) if (c === 0 || rows.slice(1).some(r => !empty(r[c]))) keep.push(c);
+    if (keep.length < nc && keep.length >= 2) rows = rows.map(r => keep.map(c => r[c]));
+  }
   const cols = Math.max(...rows.map(r => r.length)); let widths = opts.widths;
   if (!widths) {
     if (opts.keyCol && cols === 2) widths = [2900, _DX.W - 2900];
@@ -51899,14 +51920,16 @@ function _dxStyles() {
 const _DF_FOLD_DOCS = /handover|service delivery|technical account plan|tam success|security posture/i, _DF_FOLD_KEEP = /decision|priority item|action|roadmap|objective|next step|plan\b/i;
 function _dfFoldCards(doc, name) {
   if (!doc || !_DF_FOLD_DOCS.test(String(doc.title || name || ''))) return;
-  // StoragePerf's top findings sit under their own heading and their detail is in no other document, so they are never folded into the table of another list.
-  const B = doc.blocks, chapters = []; let cur = { head: '', idx: [] }, lastH = '';
+  // Cards fold per list: when text, a table or another list sits between two cards the later ones are a different list (for example the "Phase 1 items" of the plan) and get their own table, so they are never swallowed by an earlier list's table.
+  const B = doc.blocks, chapters = []; let cur = { head: '', idx: [] }, lastH = '', sawContent = false;
   chapters.push(cur);
-  B.forEach((b, i) => { if (b.t === 'h' && b.lvl === 1) { cur = { head: String(b.text || ''), idx: [] }; chapters.push(cur); lastH = String(b.text || ''); }
+  B.forEach((b, i) => { if (b.t === 'h' && b.lvl === 1) { cur = { head: String(b.text || ''), idx: [] }; chapters.push(cur); lastH = String(b.text || ''); sawContent = false; }
     else if (b.t === 'h') lastH = String(b.text || '');
     else if (b.t === 'fix' && (b.sev ? !b.label : /^Priority \d/.test(b.label || ''))) {
       if (/top findings/i.test(lastH)) return;
-      cur.idx.push(i); } });
+      if (sawContent && cur.idx.length) { cur = { head: cur.head, idx: [] }; chapters.push(cur); }
+      sawContent = false; cur.idx.push(i); }
+    else if (b.t !== 'blank' && !(b.t === 'p' && !String(b.text || '').trim())) sawContent = true; });
   const drop = new Set(), put = new Map();
   chapters.forEach(c => {
     if (c.idx.length < 4 || _DF_FOLD_KEEP.test(c.head)) return;

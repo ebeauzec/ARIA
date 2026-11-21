@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.736 (2026-11-21)
+
+### Fixed
+- Empty table columns left out, decision scope for critical risks, fold of findings per list, service level wording
+
 ## 5.6.735 (2026-11-21)
 
 ### Fixed
