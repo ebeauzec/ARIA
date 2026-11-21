@@ -6502,7 +6502,10 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     return _serial, None
 
             with ThreadPoolExecutor(max_workers=10, thread_name_prefix='aggregates') as _pool:
-                for _serial, _summary in _pool.map(_fetch_aggregates, _agg_targets):
+                for _agg_i, (_serial, _summary) in enumerate(_pool.map(_fetch_aggregates, _agg_targets), 1):
+                    if _agg_i % 100 == 0 or _agg_i == len(_agg_targets):
+                        print(f"  [HARVEST] Per-aggregate detail: {_agg_i}/{len(_agg_targets)} systems read", flush=True)
+                        _phase(f"Fetching per-aggregate detail: {_agg_i} of {len(_agg_targets)} systems")
                     if _summary:
                         _agg_ok += 1
                         for _s in systems_out:

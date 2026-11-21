@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.721 (2026-11-21)
+
+### Added
+- Progress lines while the per-system detail is read
+
 ## 5.6.720 (2026-11-21)
 
 ### Added
