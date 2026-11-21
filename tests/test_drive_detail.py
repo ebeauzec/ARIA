@@ -17,6 +17,11 @@ class DriveDetail(unittest.TestCase):
         self.assertEqual(d["powerOnYears"]["over5"], 1)
         self.assertEqual(d["powerOnYears"]["oldest"], 5.7)
 
+    def test_tiered_measured(self):
+        self.assertEqual(server._tiered_measured_tb({"workload": {"tieredKiB": 1024 ** 3 * 2}}), 2.0)
+        self.assertIsNone(server._tiered_measured_tb({"workload": {"tieredKiB": 0}}))
+        self.assertIsNone(server._tiered_measured_tb(None))
+
     def test_empty(self):
         self.assertIsNone(server._drive_detail_summary([]))
         self.assertIsNone(server._drive_detail_summary(None))

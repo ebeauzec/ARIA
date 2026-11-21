@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.728 (2026-11-21)
+
+### Added
+- Measured object-tier size shown beside the capacity runway
+- Capture comparison with the harvest written up and Active IQ upgrade lists checked against plan targets
+- Schema watch counts populated fields over every stored value
+
 ## 5.6.727 (2026-11-21)
 
 ### Added

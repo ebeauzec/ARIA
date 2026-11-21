@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.727";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.728";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.728",
+    date: "2026-11-21",
+    title: "Capture findings",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Measured object-tier size shown beside the capacity runway",
+          "Capture comparison with the harvest written up and Active IQ upgrade lists checked against plan targets",
+          "Schema watch counts populated fields over every stored value",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.727",
     date: "2026-11-21",
@@ -44571,7 +44588,7 @@ function _insModel(systems) {
   ];
   // 2: runway with dates
   m.runway = units.map(s => { const p = s.projections || {}, d = p.daysToLimit, pair = (() => { try { return _capPair(s, 'raw'); } catch (e) { return null; } })(); return { name: _unitOf(s).name, customer: s.customerName || '', usedPct: _capacityUsedPct(s), days: d != null ? Math.max(0, Math.round(d)) : null, full: d != null ? _insDateIn(Math.max(0, d)) : null,
-    basis: s.clusterPerfTierUsedTB != null ? 'performance tier' : 'usable x utilisation', outsideTB: s.clusterOutsidePerfTierTB != null ? Math.round(s.clusterOutsidePerfTierTB * 10) / 10 : null }; })
+    basis: s.clusterPerfTierUsedTB != null ? 'performance tier' : 'usable x utilisation', outsideTB: s.clusterOutsidePerfTierTB != null ? Math.round(s.clusterOutsidePerfTierTB * 10) / 10 : null, tieredTB: s.clusterTieredMeasuredTB > 0 ? Math.round(s.clusterTieredMeasuredTB * 10) / 10 : null }; })
     .filter(r => r.usedPct != null).sort((a, b) => (a.days == null) - (b.days == null) || a.days - b.days || (b.usedPct - a.usedPct));
   // 3: money
   let cap = null; try { cap = computeFleetCapacitySummary(sy); } catch (e) {}
@@ -44598,7 +44615,7 @@ function _insMd(systems, heading, num) {   // heading '##' gives Markdown; headi
   const src = m.sources;
   if (m.runway.some(r => r.days != null && r.days <= 730)) {
     const rows = m.runway.filter(r => r.days != null && r.days <= 730);
-    o.push(H('Capacity Runway') + `Date each cluster, grid or array is expected to reach its capacity limit at its current growth. Used capacity is on the performance tier where Active IQ reports it, otherwise usable capacity times the reported utilisation.\n\n` + T(['System', 'Used', 'Days left', 'Full by', 'Basis'], rows.map(r => [r.name, r.usedPct + '%', r.days, r.full, r.basis])));
+    o.push(H('Capacity Runway') + `Date each cluster, grid or array is expected to reach its capacity limit at its current growth. Used capacity is on the performance tier where Active IQ reports it, otherwise usable capacity times the reported utilisation.\n\n` + T(['System', 'Used', 'Days left', 'Full by', 'Basis', 'Tiered to object store (TB)'], rows.map(r => [r.name, r.usedPct + '%', r.days, r.full, r.basis, r.tieredTB != null ? r.tieredTB + ' (measured)' : 'not reported'])));
   }
   if (m.money.price && (m.money.savedValue || m.money.growthValue)) o.push(H('What Capacity Is Worth') + `At ${n(m.money.price)} per TB per year (the price entered in AutoTAM; not a NetApp price).\n\n` + T(['Measure', 'Terabytes', 'Value per year'], [
     ...(m.money.savedValue ? [['Capacity saved by efficiency (data reduction, snapshots, clones)', n(Math.round(m.money.savedTB)), n(m.money.savedValue)]] : []), ...(m.money.growthValue ? [['Growth expected over the next 12 months at the current rate', n(Math.round(m.money.growthTBYear)), n(m.money.growthValue)]] : [])]));
@@ -44619,7 +44636,7 @@ function _renderEstateInsights(systems) {
   let h = '';
   h += box('1. Where the figures come from', `<p style="font-size:0.8rem;margin:0 0 8px;">${s.systems} systems: ${s.aiqOnly} from Active IQ only, ${s.both} from both Active IQ and a direct read, ${s.direct} from a direct read only. A direct read fills only what Active IQ leaves empty.</p>` + tbl(['Measure', 'Source', 'Covers', 'Note'], m.basis));
   const rw = m.runway.filter(r => r.days != null);
-  h += box('2. Capacity runway', rw.length ? tbl(['System', 'Customer', 'Used', 'Days left', 'Full by', 'Basis'], m.runway.slice(0, 400).map(r => [r.name, r.customer, r.usedPct == null ? '' : r.usedPct + '%', r.days == null ? 'no growth trend' : r.days, r.full || '', r.basis])) : none('No system reports a growth trend, so no date can be given.'));
+  h += box('2. Capacity runway', rw.length ? tbl(['System', 'Customer', 'Used', 'Days left', 'Full by', 'Basis', 'Tiered to object store (TB)'], m.runway.slice(0, 400).map(r => [r.name, r.customer, r.usedPct == null ? '' : r.usedPct + '%', r.days == null ? 'no growth trend' : r.days, r.full || '', r.basis, r.tieredTB != null ? r.tieredTB + ' (measured)' : 'not reported'])) : none('No system reports a growth trend, so no date can be given.'));
   const pr = m.money.price;
   h += box('3. What capacity is worth', `<p style="font-size:0.8rem;margin:0 0 8px;">Price per TB per year (your own figure, kept in this browser only): <input id="insPrice" type="number" min="0" step="1" value="${pr || ''}" style="width:90px;" onchange="_insSetPrice(this.value)"></p>` +
     (pr ? tbl(['Measure', 'Terabytes', 'Value per year'], [['Capacity saved by efficiency', m.money.savedTB != null ? n(Math.round(m.money.savedTB)) : '', m.money.savedValue != null ? n(m.money.savedValue) : ''], ['Growth expected in 12 months', m.money.growthTBYear > 0 ? n(Math.round(m.money.growthTBYear)) : '', m.money.growthValue != null ? n(m.money.growthValue) : '']]) : none('Enter a price to turn the terabytes saved and the growth ahead into money. It is not a NetApp price and is never sent anywhere.')));

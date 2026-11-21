@@ -2973,6 +2973,14 @@ def _workload_summary(vols):
     return out
 
 
+def _tiered_measured_tb(lv):
+    """The size of the data Active IQ reports as tiered to an object store (Aggregate.tieredKB, summed over the aggregates behind the system's volumes), in TB; None when the volume read gave no such figure.
+    It is a measured figure, unlike clusterOutsidePerfTierTB, which is worked out as used capacity minus the performance tier."""
+    w = (lv or {}).get("workload") if isinstance(lv, dict) else None
+    kib = (w or {}).get("tieredKiB") if isinstance(w, dict) else None
+    return round(kib / (1024 ** 3), 3) if isinstance(kib, (int, float)) and kib > 0 else None
+
+
 def _ship_date_of(s):
     """Original ship date: the field the system list carries, else Active IQ's own shipment date from the platform extras (every ONTAP system has one; the list field is empty)."""
     d = (s.get("originalShipDate") or "")
@@ -6399,6 +6407,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 "clusterCapacityUtilPct": _util_pct,
                 "clusterPerfTierUsedTB": round(_perf_used_kib / (1024**3), 3) if _perf_used_kib else 0,
                 "clusterOutsidePerfTierTB": round((_used_kib - _perf_used_kib) / (1024**3), 3) if _perf_used_kib and _used_kib > _perf_used_kib * 1.02 else 0,
+                "clusterTieredMeasuredTB": _tiered_measured_tb(s.get("lunVolumeSummary")),
                 "clusterCapacityReportedOn": (cap.get("reportedOn") or cl_cap.get("capacityReportedOn", "") or "")[:10],
                 "clusterMonthlyCapacity": _sys_monthly if _sys_monthly else cl_cap.get("monthlyCapacity", []),
                 # ── Efficiency (from system-level GQL) ──

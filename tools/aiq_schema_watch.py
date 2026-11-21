@@ -197,7 +197,7 @@ def _raw_state(root):
         return None
 
 
-def populated(root, ops, limit=20000):
+def populated(root, ops, limit=400000):
     """Once the raw capture holds data: for each open opportunity field, in how many of the first `limit` stored values does the key carry a real (not null) value? {path: count}; {} without data."""
     import re
     import zlib
@@ -323,6 +323,10 @@ if __name__ == "__main__":
         _r = _jload(_paths(ROOT)["report"])
         if isinstance(_r, dict):
             _r["raw"] = _raw_state(ROOT) or _r.get("raw")        # the live state, not the one saved with the weekly scan
+            _ops = [o for o in _r.get("opportunities", []) if o.get("status") == "open"]
+            _pop = populated(ROOT, _ops)              # counted over every stored value, so the figures are current
+            for o in _ops:
+                o["populated"] = {k: _pop[k] for k in o["open"] if k in _pop}
         print("\n".join(summary(_r)))
     else:
         rep = scan(ROOT, force="--force" in args)
