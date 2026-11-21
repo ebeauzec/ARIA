@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.723";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.724";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.724",
+    date: "2026-11-21",
+    title: "Drive detail",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Drive detail pass: roles, power-on age and firmware per drive are kept for each ONTAP system and shown in the system hardware section",
+          "Disaster recovery partner is read as the MetroCluster partner cluster, not the HA partner",
+          "Firmware read from the adapters is compared with Active IQ and logged",
+          "Query file check test",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.723",
     date: "2026-11-21",
@@ -30562,7 +30580,7 @@ function compileSupportDataPack(sys, opts) {
   // 2. identity and entitlement
   sec(2, 'SYSTEM IDENTITY AND ENTITLEMENT', [
     row('Product type', v(sys.productType || sys.systemType)), row('Operating mode', v(sys.operatingMode)), row('HA configured', sys.haConfigured == null ? 'not reported' : (sys.haConfigured ? 'yes' : 'no')),
-    row('MetroCluster', sys.isMetroCluster ? 'yes' + (sys.mcDrClusterName ? ', DR cluster ' + sys.mcDrClusterName : '') + (sys.mcConfigType ? ', ' + _mcTypeText([sys]) : '') + (sys.drPartner && sys.drPartner.hostName ? ', DR partner node ' + sys.drPartner.hostName : '') : 'no'),
+    row('MetroCluster', sys.isMetroCluster ? 'yes' + (sys.mcDrClusterName ? ', ' + _drClusterText(sys, state.systems || []) : '') + (sys.mcConfigType ? ', ' + _mcTypeText([sys]) : '') : 'no'),
     row('HA partner', sys.haPartner && sys.haPartner.hostName ? sys.haPartner.hostName : (sys.isHAConfigured ? 'configured, not named by Active IQ' : 'not configured')),
     row('Storage configuration', v(sys.storageConfiguration)),
     row('Status in Active IQ', v(sys.status)), row('Shipped', dt(sys.originalShipDate)), row('Last reboot', dt(sys.lastRebootTime)),
@@ -30594,6 +30612,11 @@ function compileSupportDataPack(sys, opts) {
   const hw = [];
   if ((sys.shelves || []).length) hw.push('', _dfTable(['Shelf', 'Model', 'Serial number', 'Drives'], sys.shelves.map(s => [v(s.shelfId), v(nmOf(s.hardwareModel) || nmOf(s.moduleHardwareModel)), v(s.serialNumber), (s.drives && (s.drives.totalCount != null ? s.drives.totalCount : (s.drives.drives || s.drives).length)) || 'not reported'])).split('\n').map(l => '    ' + l).join('\n'));
   if ((sys.shelvesSummary || []).length) hw.push('', ...sys.shelvesSummary.map(s => row(v(s.shelfModuleName || nmOf(s.moduleHardwareModel)), `${s.shelfModuleCount || s.count || ''} module(s), firmware ${v(nmOf(s.firmware))}${s.firmware && s.firmware.recommendedVersion && s.firmware.recommendedVersion !== s.firmware.currentVersion ? ' (recommended ' + s.firmware.recommendedVersion + ')' : ''}`)));
+  if (sys.driveDetail && sys.driveDetail.drives) { const dd = sys.driveDetail, py = dd.powerOnYears;
+    hw.push('', row('Drive roles', Object.keys(dd.modes || {}).map(k => `${dd.modes[k]} ${k.toLowerCase()}`).join(', ') || 'not reported'),
+      row('Drive age (hours powered on)', py ? `median ${py.median} years, oldest ${py.oldest} years${py.over5 ? ', ' + py.over5 + ' over 5 years' : ''}` : 'not reported'),
+      row('Drive firmware in use', Object.keys(dd.firmware || {}).map(k => `${k} on ${dd.firmware[k]}`).join(', ') || 'not reported'),
+      ...(dd.noSecondPath ? [row('Drives with one path only', String(dd.noSecondPath))] : [])); }
   if (sys.directPorts && sys.directPorts.length) hw.push('', row('Ports read directly', sys.directPorts.length + ' (see the Configuration Review)'));
   sec(4, 'HARDWARE', hw.length ? hw : ['    No shelf or drive inventory reported.']);
 
@@ -30692,6 +30715,22 @@ function downloadSupportDataPack(serial, opts) {
 // the shelves inside a stack and the cable between two shelves are NOT reported, so the order shown is by shelf id and is labelled as such.
 // ───────────────────────────────────────────────────────────────────────────────────────────
 // The HA partner node of a system, taken from the records in scope: the partner Active IQ names (serial or host name), else the other node of a two-node cluster.
+// The hardware of a MetroCluster system's DR cluster, read from the harvest: the nodes of the cluster named by mcDrClusterName and their shelves and drives. Active IQ's own
+// drPartner field is the HA partner (the same node as `partner` on every system), so the DR side is found through the DR cluster, never through that field. null when the system is
+// not MetroCluster or the DR cluster is not in the loaded systems (another account or watchlist).
+function _drClusterHw(sys, systems) {
+  if (!sys || !sys.isMetroCluster || !sys.mcDrClusterName) return null;
+  const nodes = (systems || []).filter(x => x !== sys && x.clusterName === sys.mcDrClusterName && (x.customerName || '') === (sys.customerName || ''));
+  if (!nodes.length) return { cluster: sys.mcDrClusterName, inScope: false, nodes: [], shelves: 0, drives: 0 };
+  const sh = new Set(), dr = new Set(); let anon = 0;
+  nodes.forEach(n => (n.shelves || []).forEach(s => { sh.add(s.serialNumber || 'sh' + (anon++)); ((s.drives && s.drives.drives) || []).forEach(d => dr.add((s.serialNumber || '') + '/' + (d.serialNumber || 'd' + (anon++)))); }));
+  return { cluster: sys.mcDrClusterName, inScope: true, nodes: nodes.map(n => _dfName(n)), shelves: sh.size, drives: Math.max(dr.size, nodes.reduce((m, n) => Math.max(m, (n.shelves || []).reduce((t, s) => t + ((s.drives && s.drives.totalCount) || 0), 0)), 0)) };
+}
+function _drClusterText(sys, systems) {
+  const h = _drClusterHw(sys, systems);
+  if (!h) return '';
+  return h.inScope ? `DR cluster ${h.cluster}: ${h.nodes.length} node${h.nodes.length !== 1 ? 's' : ''} (${h.nodes.join(', ')}), ${h.shelves} shelves, ${h.drives} drives` : `DR cluster ${h.cluster} (its systems are not in this scope)`;
+}
 function _cabPartner(sys, systems) {
   if (!sys || !systems) return null;
   const hp = sys.haPartner || {}, same = x => x !== sys && (x.customerName || '') === (sys.customerName || '');
@@ -31153,10 +31192,10 @@ function _cabRender(host, sys) {
   if (!an) { host.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">Active IQ reports no cabling or connectivity issue for this system, and has no cabling data for it yet (it appears after the next full harvest, for ONTAP systems that send AutoSupport).</p>'; return; }
   const name = _dfName(sys);
   const partner = sys.haPartner && sys.haPartner.hostName ? sys.haPartner.hostName : null;
-  const dr = sys.drPartner && (sys.drPartner.hostName || sys.drPartner.serialNumber) ? (sys.drPartner.hostName || sys.drPartner.serialNumber) : null;
+  const dr = sys.isMetroCluster && sys.mcDrClusterName ? 'DR cluster ' + sys.mcDrClusterName : null;
   const chip = (sev) => `<span style="display:inline-block;min-width:54px;text-align:center;font-size:0.68rem;font-weight:600;padding:1px 6px;border-radius:4px;margin-right:8px;color:#fff;background:${sev === 'high' ? 'var(--status-critical)' : sev === 'medium' ? 'var(--status-warning)' : 'var(--text-muted)'};">${sev === 'info' ? 'NOTE' : sev.toUpperCase()}</span>`;
   const nIss = an.issues.length;
-  let h = `<div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.6;margin-bottom:12px;">Controller ${_esc(name)}${partner ? ', HA partner ' + _esc(partner) : ''}${dr ? ', MetroCluster partner ' + _esc(dr) : ''}. ${_esc(an.topologyText)} Only issues that Active IQ flags are marked. The drawings come from the cabling data collected for the system and show where a flagged issue is: the adapters, shelves and switch ports Active IQ names are red; everything else is drawn plain, as data. ${an.partner ? 'Paths are read together with the HA partner ' + _esc(an.partner) + ', following the SAS cabling rules in NetApp documentation (multipath HA).' : 'The cabling of the HA partner is not in the data.'}${an.hasData ? '' : ' No cabling data has been collected for this system, so no drawing is available.'}</div>`;
+  let h = `<div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.6;margin-bottom:12px;">Controller ${_esc(name)}${partner ? ', HA partner ' + _esc(partner) : ''}${dr ? ', MetroCluster ' + _esc(dr) : ''}. ${_esc(an.topologyText)} Only issues that Active IQ flags are marked. The drawings come from the cabling data collected for the system and show where a flagged issue is: the adapters, shelves and switch ports Active IQ names are red; everything else is drawn plain, as data. ${an.partner ? 'Paths are read together with the HA partner ' + _esc(an.partner) + ', following the SAS cabling rules in NetApp documentation (multipath HA).' : 'The cabling of the HA partner is not in the data.'}${an.hasData ? '' : ' No cabling data has been collected for this system, so no drawing is available.'}</div>`;
   h += `<div style="margin-bottom:14px;padding:10px 12px;border:1px solid var(--border-color,#444);border-radius:8px;font-size:0.85rem;">${nIss ? `<strong>Active IQ flags ${nIss} cabling or connectivity issue${nIss === 1 ? '' : 's'}</strong>` : '<strong>Active IQ reports no cabling or connectivity issue for this system.</strong>'}${nIss ? '<div style="margin-top:8px;line-height:1.7;">' + an.issues.map(i => `<div style="margin-bottom:6px;">${chip(i.sev === 'low' ? 'info' : i.sev)}<strong>${_esc(i.name)}</strong> <span style="color:var(--text-muted);">(${_esc(i.area)})</span>${i.ack ? ' <em>acknowledged</em>' : ''}${i.detail ? '<div style="margin-left:62px;">' + _esc(i.detail) + '</div>' : ''}${i.guide.length ? '<div style="margin-left:62px;color:var(--text-muted);font-size:0.78rem;">Guidance: ' + i.guide.map(_esc).join('; ') + '</div>' : ''}</div>`).join('') + '</div>' : ''}</div>`;
   if (an.issues.some(i => i.cls === 'sas') && !an.evidence.length) h += `<p style="font-size:0.8rem;color:var(--text-muted);margin:0 0 12px;">${an.hasData ? 'The cabling data does not point at a particular shelf, so nothing is marked in the drawings; the shelves and adapters are named in the Active IQ detail above.' : ''}</p>`;
   if (an.switches.length && (an.issues.some(i => i.cls === 'cluster') || an.switches.length)) h += `<div style="margin:0 0 22px;">${_cabClusterSvg(an)}</div>`;
@@ -33425,6 +33464,7 @@ function enrichSystemTelemetry(s) {
     diskQualificationPackage: s.diskQualificationPackage || {},
     recommendedDriveFirmwares: s.recommendedDriveFirmwares || {},
     shelves:               s.shelves || [],
+    driveDetail:           s.driveDetail || null,
     // shelvesSummary -- separate from `shelves` above; Active IQ's per-shelf list has
     // no installed-firmware field, only this module-type-grouped one does (see the
     // Firmware Currency section's comment in _renderFirmwareCurrencySection).

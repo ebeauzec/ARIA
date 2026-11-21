@@ -1,8 +1,8 @@
 {
-  "version": "5.6.723",
+  "version": "5.6.724",
   "major": 5,
   "minor": 6,
-  "patch": 723,
+  "patch": 724,
   "date": "2026-11-21",
-  "notes": "Capture reads oversized fields in pieces"
+  "notes": "Drive detail pass, disaster recovery cluster hardware, firmware comparison"
 }

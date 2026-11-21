@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.724 (2026-11-21)
+
+### Added
+- Drive detail pass: roles, power-on age and firmware per drive are kept for each ONTAP system and shown in the system hardware section
+- Disaster recovery partner is read as the MetroCluster partner cluster, not the HA partner
+- Firmware read from the adapters is compared with Active IQ and logged
+- Query file check test
+
 ## 5.6.723 (2026-11-21)
 
 ### Added

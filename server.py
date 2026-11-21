@@ -3125,6 +3125,22 @@ def _build_cabling(r):
     return out or None
 
 
+def _drive_detail_summary(shelves):
+    """Compact per-system summary of the drives Active IQ lists on a system's shelves: how many, their roles (the drive `mode`: SHARED, DATA, SPARE, PARTNER, PARITY...), how long they have run
+    (power-on hours: years, median and oldest, and how many are over 5 years), firmware and model counts, and how many report no second path. None when the system lists no drive."""
+    drives = [d for sh in (shelves or []) for d in (((sh or {}).get("drives") or {}).get("drives") or []) if isinstance(d, dict)]
+    if not drives:
+        return None
+    hrs = sorted(d["powerOnHours"] for d in drives if isinstance(d.get("powerOnHours"), (int, float)))
+    yrs = lambda h: round(h / 8766.0, 1)
+    count = lambda key: {k: n for k, n in sorted(collections.Counter(str(key(d)) for d in drives if key(d)).items(), key=lambda kv: -kv[1])}
+    out = {"drives": len(drives), "modes": count(lambda d: d.get("mode")), "firmware": count(lambda d: d.get("firmwareRevision")),
+           "models": count(lambda d: (d.get("hardwareModel") or {}).get("name")), "noSecondPath": sum(1 for d in drives if not d.get("secondaryPath"))}
+    if hrs:
+        out["powerOnYears"] = {"median": yrs(hrs[len(hrs) // 2]), "oldest": yrs(hrs[-1]), "over5": sum(1 for h in hrs if h / 8766.0 > 5), "reported": len(hrs)}
+    return out
+
+
 def _sp_adapter_firmware(r):
     """{type: 'SP' | 'BMC', version} from the service processor or BMC adapter of one system record, None when it reports none."""
     for slot in ((r.get("adapterInterface") or {}).get("slots") or []):
@@ -3718,6 +3734,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         ESERIES_CAP_FIELDS = _frag("ESERIES_CAP_FIELDS")
 
         ONTAP_EXTRA2_FIELDS = _frag("ONTAP_EXTRA2_FIELDS")
+        ONTAP_DRIVE_DETAIL_FIELDS = _frag("ONTAP_DRIVE_DETAIL_FIELDS")      # per drive: mode (spare, data, partner...), power-on hours, firmware, model, second path: read apart from the shelf list (field-count limit)
         ONTAP_SPFW_FIELDS = _frag("ONTAP_SPFW_FIELDS")      # the firmware revision of the service processor / BMC adapters, read apart from the adapter inventory (field-count limit)
 
         # LUN and NAS volume inventory summary — requested by the user for SAN/NAS
@@ -4121,6 +4138,19 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     print(f"  [HARVEST] Service processor / BMC firmware read from the adapters of {_spn} ONTAP system(s)" + (f" (for example {', '.join(_spx)})" if _spx else ""), flush=True)
                 except Exception as _e3:
                     print(f"  [HARVEST] Service processor / BMC adapter firmware not read: {_e3}", flush=True)
+                try:                                    # per-drive detail of every ONTAP system: kept as a compact summary per system (see _drive_detail_summary)
+                    _ddn, _dd_by = 0, {}
+                    for _r in _fetch_rows_all_scopes(ONTAP_DRIVE_DETAIL_FIELDS, give_up_after=3):
+                        _dd = _drive_detail_summary(_r.get("shelves"))
+                        if _dd:
+                            _dd_by[_r.get("serialNumber")] = _dd
+                            _ddn += 1
+                    for _s in all_systems:
+                        if _s.get("serialNumber") in _dd_by:
+                            _s["driveDetail"] = _dd_by[_s["serialNumber"]]
+                    print(f"  [HARVEST] Drive detail (power-on hours, roles, firmware) read for {_ddn} ONTAP system(s)", flush=True)
+                except Exception as _e4:
+                    print(f"  [HARVEST] Drive detail not read: {_e4}", flush=True)
                 for _s in all_systems:
                     _px2 = _pextra_by_serial.get(_s.get("serialNumber"))
                     if _px2:
@@ -4169,10 +4199,12 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 _rr = _drp_by_serial.get(_s.get("serialNumber"))
                 if not _rr:
                     continue
-                if _rr.get("drPartner"):
-                    _s["drPartner"] = _rr["drPartner"]
                 if _rr.get("partner"):
                     _s["haPartner"] = _rr["partner"]
+                # Active IQ's drPartner is the HA partner: checked on the live data, it is the same node as `partner` for every one of the 999 systems that report it (92 MetroCluster, 907 not),
+                # and for a MetroCluster node it sits in the node's own cluster. It is kept only when it names a different node; the real DR cluster is `drCluster` (mcDrClusterName).
+                if _rr.get("drPartner") and (_rr["drPartner"].get("serialNumber") != (_rr.get("partner") or {}).get("serialNumber")):
+                    _s["drPartner"] = _rr["drPartner"]
                 if _rr.get("derivedMetroClusterConfigType"):
                     _s["mcConfigType"] = _rr["derivedMetroClusterConfigType"]
                 _drp_n += 1
@@ -5379,6 +5411,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     _shelf_fw_by_os_module[(_os_ver, _smod)] = _sver
                     _latest_shelf_fw_by_module[_smod] = _sver  # last wins
         _fw_derived = 0
+        _fw_cmp = {"both": 0, "differ": 0, "ex": []}
 
         # ── Override firmware baselines with external ground-truth ──
         # The GQL catalog only knows firmware bundled with ONTAP releases.
@@ -6109,6 +6142,18 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     }
                     _fw_derived += 1
 
+            # ── Check Active IQ's system firmware against what the adapter itself reports ──
+            # Two independent readings of the installed service processor / BMC version. They are only compared here (the adapter version is shown beside Active IQ's, nothing is replaced),
+            # and every disagreement is counted and listed in the console so the first harvests show whether either source lags.
+            _adp = (s.get("pExtras") or {}).get("spFirmware")
+            if _adp and _raw_sfw.get("currentVersion") and _raw_sfw.get("_source") != "adapter" and not _raw_sfw.get("_derived"):
+                _fw_cmp["both"] += 1
+                if str(_adp["version"]).strip().lower() != str(_raw_sfw["currentVersion"]).strip().lower():
+                    _raw_sfw["adapterVersion"] = _adp["version"]
+                    _fw_cmp["differ"] += 1
+                    if len(_fw_cmp["ex"]) < 5:
+                        _fw_cmp["ex"].append(f"{_adp['type']} adapter {_adp['version']} vs Active IQ {_raw_sfw['currentVersion']}")
+
             # ── Override SP/BMC recommendedVersion with external ground-truth ──
             if not _is_eseries:
                 _ext_sp_ver, _ext_sp_src = _resolve_ext_sp_bmc(_sys_model)
@@ -6273,6 +6318,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 # inferred, let alone confirmed).
                 "drPartner": s.get("drPartner") or None,
                 "haPartner": s.get("haPartner") or None,
+                "driveDetail": s.get("driveDetail") or None,
                 # Real per-system Active IQ Health Score (ONTAPSystem.healthScore --
                 # confirmed live: same 0-100 scoring already used fleet-wide/per-
                 # customer via summary(nagpId).healthScore (see tam_official_health_score/
@@ -6408,6 +6454,8 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 "_source": "graphql",
             })
 
+        if _fw_cmp["both"]:
+            print(f"  [HARVEST] Firmware check: the adapter and Active IQ both report the service processor / BMC version of {_fw_cmp['both']} system(s); {_fw_cmp['differ']} differ" + (f" (for example {'; '.join(_fw_cmp['ex'])})" if _fw_cmp["ex"] else ""), flush=True)
         if _fw_derived:
             print(f"  [HARVEST] Firmware derived from osVersions catalog for {_fw_derived}/{len(systems_out)} systems", flush=True)
 

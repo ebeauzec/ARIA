@@ -126,3 +126,22 @@ class ReportedNotInferred(unittest.TestCase):
         txt = _node_eval("// Active IQ's MetroCluster configuration type", "function _dfMcPairs", "_mcTypeText(%s)" % json.dumps([{"mcConfigType": "FOUR_NODE_FABRIC"}, {"mcConfigType": "FOUR_NODE_FABRIC"}]))
         self.assertEqual(txt, "four-node fabric-attached")
         self.assertEqual(_node_eval("// Active IQ's MetroCluster configuration type", "function _dfMcPairs", "_mcTypeText([{}])"), "not reported")
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class DrClusterHardware(unittest.TestCase):
+    """Active IQ's drPartner is the HA partner; the DR side is the cluster named by mcDrClusterName."""
+
+    def test_dr_cluster_hardware_comes_from_the_dr_cluster_not_the_ha_partner(self):
+        a = {"name": "a1", "isMetroCluster": True, "mcDrClusterName": "DRC", "clusterName": "SRC", "customerName": "C",
+             "haPartner": {"serialNumber": "S2"}, "drPartner": {"serialNumber": "S2"}, "shelves": []}
+        ha = {"name": "a2", "clusterName": "SRC", "customerName": "C", "shelves": [{"serialNumber": "HAX", "drives": {"totalCount": 24, "drives": []}}]}
+        d1 = {"name": "d1", "clusterName": "DRC", "customerName": "C", "shelves": [{"serialNumber": "SH1", "drives": {"totalCount": 2, "drives": [{"serialNumber": "x1"}, {"serialNumber": "x2"}]}}, {"serialNumber": "SH2", "drives": {"totalCount": 1, "drives": [{"serialNumber": "x3"}]}}]}
+        other = {"name": "o1", "clusterName": "DRC", "customerName": "OTHER", "shelves": [{"serialNumber": "SHZ", "drives": {"totalCount": 9, "drives": []}}]}
+        expr = "(function(){ globalThis._dfName = function(x){ return x.name; }; var systems = %s; return [_drClusterHw(systems[0], systems), _drClusterText(systems[0], systems), _drClusterHw({isMetroCluster: false}, systems)]; })()" % json.dumps([a, ha, d1, other])
+        out = _node_eval("// The hardware of a MetroCluster system's DR cluster", "function _cabPartner", expr)
+        self.assertEqual(out[0]["nodes"], ["d1"])
+        self.assertEqual(out[0]["shelves"], 2)
+        self.assertEqual(out[0]["drives"], 3)
+        self.assertIn("DR cluster DRC: 1 node (d1), 2 shelves, 3 drives", out[1])
+        self.assertIsNone(out[2])
