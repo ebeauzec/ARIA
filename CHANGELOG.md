@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.734 (2026-11-21)
+
+### Fixed
+- Sales proposal: refresh status shown as a table with a chart and no long name lists, duplicate grid findings removed
+
 ## 5.6.733 (2026-11-21)
 
 ### Fixed

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.733";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.734";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.734",
+    date: "2026-11-21",
+    title: "Sales proposal layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Sales proposal: refresh status shown as a table with a chart and no long name lists, duplicate grid findings removed",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.733",
     date: "2026-11-21",
@@ -42943,22 +42958,19 @@ OPPORTUNITY INTELLIGENCE:
 
   // TAM renewal pipeline
   if (scopedRenewals.length > 0) {
-    salesProposals += `RENEWAL PIPELINE (${scopedRenewals.length} system${scopedRenewals.length !== 1 ? 's' : ''} from TAM data)
+    // Active IQ's technology-refresh status per system. "None" is the usual value and means Active IQ records no refresh status for the system, so it is counted, not listed: a list of dozens of
+    // names under "None" says nothing. Systems with a status are shown in one table with their service level and hardware dates.
+    const _status = r => String(r.techRefreshStatus || '').trim(), _none = r => !_status(r) || /^none$/i.test(_status(r));
+    const _withStatus = scopedRenewals.filter(r => !_none(r)), _noneN = scopedRenewals.length - _withStatus.length;
+    salesProposals += `TECHNOLOGY REFRESH STATUS (${scopedRenewals.length} system${scopedRenewals.length !== 1 ? 's' : ''})
 --------------------------------------------------------------------------------
-`;
-    const refreshGroups = {};
-    scopedRenewals.forEach(r => {
-      const cat = r.techRefreshStatus || 'Unknown';
-      if (!refreshGroups[cat]) refreshGroups[cat] = [];
-      refreshGroups[cat].push(r);
-    });
-    Object.entries(refreshGroups).forEach(([cat, items]) => {
-      salesProposals += `  ${cat}: ${items.length} system(s)\n`;
-      items.forEach(r => {
-        salesProposals += `    • ${r.hostName || 'Unnamed system'}${r.hwServiceLevel ? ' | ' + r.hwServiceLevel : ''}${r.hwEndOfAvailability ? ' | HW end of availability: ' + String(r.hwEndOfAvailability).substring(0,10) : ''}${r.hwEndOfSupport ? ' | end of support: ' + String(r.hwEndOfSupport).substring(0,10) : ''}\n`;
-      });
+  Source: Active IQ's technology-refresh status for each system.${_noneN ? ' ' + _noneN + ' of the ' + scopedRenewals.length + ' systems have no refresh status recorded.' : ''}
 
-    });
+`;
+    if (_withStatus.length) {
+      const _grp = {}; _withStatus.forEach(r => { (_grp[_status(r)] = _grp[_status(r)] || []).push(r); });   // one row per status, every system named
+      salesProposals += _dfTable(['Refresh status', 'Systems', 'Which systems'], Object.keys(_grp).sort().map(k => [k, _grp[k].length, _grp[k].map(r => r.hostName || 'Unnamed system').sort().join(', ')])) + '\n';
+    }
     salesProposals += '\n';
   }
 
@@ -43016,7 +43028,7 @@ ${cap.atRisk.map(a => `    • ${a.name}: ${a.utilPct != null ? a.utilPct + '% u
   }
 
   // StorageGRID optimization upsell (second site, immutability, versioning, expansion)
-  { const _sgUp = _dfStorageGridView(targetSystems); const _sgUf = _sgUp.findings.filter(f => f.severity !== 'info');
+  { const _sgUp = _dfStorageGridView(targetSystems); const _sgSeen = new Set(), _sgUf = _sgUp.findings.filter(f => f.severity !== 'info').filter(f => { const k = f.grid + '|' + f.title; if (_sgSeen.has(k)) return false; _sgSeen.add(k); return true; });
     if (_sgUf.length) {
       salesProposals += `\nSTORAGEGRID OPTIMIZATION [STANDARDS & ADOPTION]
 --------------------------------------------------------------------------------
@@ -43024,7 +43036,6 @@ ${_sgUf.map(f => `  • ${f.grid}: ${f.title}`).join('\n')}
   → Multi-site ILM design review (copies / erasure coding across sites)
   → Object Lock / versioning policy for ransomware resilience
   → Capacity expansion and node refresh planning
---------------------------------------------------------------------------------
 `;
     } }
 
@@ -43038,7 +43049,6 @@ ${Object.keys(_kinds).map(k => `  • ${k}: ${_dfPlural(_kinds[k], 'system')}`).
   → Drive firmware and end-of-support remediation
   → Controller / capacity expansion planning for systems near platform limits
   → Upgrade-cadence review (systems with no recent ONTAP upgrade)
---------------------------------------------------------------------------------
 `;
     } }
 
