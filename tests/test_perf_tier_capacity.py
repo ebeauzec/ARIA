@@ -63,8 +63,12 @@ class PerfTierTests(unittest.TestCase):
     def test_the_harvest_does_not_add_a_field_to_its_systems_query(self):
         # 5.6.706 added usedPerformanceTierKiB to the systems selections and Active IQ answered "Maximum height (field count) limit exceeded" for every watchlist, so the harvest fell
         # back to thinner tiers. The figure is usable capacity x utilisation instead (equal to it on a live capture), so the selection must stay as it was.
-        q = (ROOT / "api_queries.json").read_text(encoding="utf-8")
-        self.assertEqual(q.count("usedPerformanceTierKiB"), 0)
+        # Since 5.6.728 the monthly history asks for it in its own small query (ONTAP_PERF_HISTORY_FIELDS), never in the systems selections.
+        import json
+        q = json.loads((ROOT / "api_queries.json").read_text(encoding="utf-8"))
+        q = {**{k: v for k, v in q.items() if k != "fragments"}, **(q.get("fragments") or {})}
+        offenders = [k for k, v in q.items() if k != "ONTAP_PERF_HISTORY_FIELDS" and "usedPerformanceTierKiB" in json.dumps(v)]
+        self.assertEqual(offenders, [])
         self.assertIn('"clusterPerfTierUsedTB"', (ROOT / "server.py").read_text(encoding="utf-8"))
         self.assertIn("clusterPerfTierUsedTB", (ROOT / "direct_adapter.js").read_text(encoding="utf-8"))
 

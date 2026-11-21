@@ -3133,20 +3133,64 @@ def _build_cabling(r):
     return out or None
 
 
-def _drive_detail_summary(shelves):
-    """Compact per-system summary of the drives Active IQ lists on a system's shelves: how many, their roles (the drive `mode`: SHARED, DATA, SPARE, PARTNER, PARITY...), how long they have run
-    (power-on hours: years, median and oldest, and how many are over 5 years), firmware and model counts, and how many report no second path. None when the system lists no drive."""
-    drives = [d for sh in (shelves or []) for d in (((sh or {}).get("drives") or {}).get("drives") or []) if isinstance(d, dict)]
-    if not drives:
+def _shelf_detail(r):
+    """{shelf serial: {moduleType, logicalIdentifier, productIdentification}} from one system record, None when no shelf reports any."""
+    out = {}
+    for sh in (r.get("shelves") or []):
+        if isinstance(sh, dict) and sh.get("serialNumber"):
+            d = {k: sh[k] for k in ("moduleType", "logicalIdentifier", "productIdentification") if sh.get(k)}
+            if d:
+                out[sh["serialNumber"]] = d
+    return out or None
+
+
+def _lif_failover_summary(r):
+    """How many logical interfaces the cluster has, which have automatic revert to the home port switched off (named svm/lif, all of them), and the failover groups in use."""
+    n, off, groups = 0, [], set()
+    for v in (((r.get("cluster") or {}).get("vservers")) or []):
+        for lif in ((v or {}).get("logicalInterfaces") or []):
+            fc = (lif or {}).get("failoverConfiguration") or {}
+            n += 1
+            if fc.get("isAutoRevertToHomeEnabled") is False:
+                off.append("%s/%s" % ((v or {}).get("name"), lif.get("name")))
+            if fc.get("groupName"):
+                groups.add(fc["groupName"])
+    return {"lifs": n, "autoRevertOff": sorted(off), "groups": sorted(groups)} if n else None
+
+
+def _perf_history(r):
+    """The cluster's monthly capacity series on the performance tier: [{month, usableKiB, perfUsedKiB}] oldest first; None when no month reports the performance-tier figure."""
+    rows = [{"month": m.get("month"), "usableKiB": (m.get("configured") or {}).get("usableKiB"), "perfUsedKiB": (m.get("physical") or {}).get("usedPerformanceTierKiB")}
+            for m in (((r.get("cluster") or {}).get("monthlyCapacity")) or []) if isinstance(m, dict) and m.get("month")]
+    rows = [x for x in rows if x["perfUsedKiB"] is not None]
+    return sorted(rows, key=lambda x: str(x["month"])) or None
+
+
+def _site_carbon(r):
+    c = ((r.get("site") or {}).get("carbonEmission")) or {}
+    if c.get("emissionFactorPerKwh") is None and not c.get("carbonMitigation"):
         return None
-    hrs = sorted(d["powerOnHours"] for d in drives if isinstance(d.get("powerOnHours"), (int, float)))
-    yrs = lambda h: round(h / 8766.0, 1)
-    count = lambda key: {k: n for k, n in sorted(collections.Counter(str(key(d)) for d in drives if key(d)).items(), key=lambda kv: -kv[1])}
-    out = {"drives": len(drives), "modes": count(lambda d: d.get("mode")), "firmware": count(lambda d: d.get("firmwareRevision")),
-           "models": count(lambda d: (d.get("hardwareModel") or {}).get("name")), "noSecondPath": sum(1 for d in drives if not d.get("secondaryPath"))}
-    if hrs:
-        out["powerOnYears"] = {"median": yrs(hrs[len(hrs) // 2]), "oldest": yrs(hrs[-1]), "over5": sum(1 for h in hrs if h / 8766.0 > 5), "reported": len(hrs)}
-    return out
+    m = c.get("carbonMitigation") or {}
+    return {"emissionFactorPerKwh": c.get("emissionFactorPerKwh"), "mitigationPercentage": m.get("mitigationPercentage"), "userModified": m.get("userModified")}
+
+
+def _drive_detail_summary(shelves):
+    """Per-shelf drive summary of one system record, so a cluster's drives can be counted once however many nodes list its shelves: [{serial, internal, drives, modes, firmware, models,
+    noSecondPath, hoursN, hoursSum, maxHours, over5}] where `internal` is the shelf's own isInternal (None when not reported) and the drive's role is its `mode`. None when no shelf lists a drive."""
+    out = []
+    for sh in (shelves or []):
+        if not isinstance(sh, dict):
+            continue
+        drives = [d for d in (((sh.get("drives") or {}).get("drives")) or []) if isinstance(d, dict)]
+        if not drives:
+            continue
+        hrs = [d["powerOnHours"] for d in drives if isinstance(d.get("powerOnHours"), (int, float))]
+        count = lambda key: {k: n for k, n in sorted(collections.Counter(str(key(d)) for d in drives if key(d)).items(), key=lambda kv: -kv[1])}
+        out.append({"serial": sh.get("serialNumber"), "internal": sh.get("isInternal"), "drives": len(drives), "modes": count(lambda d: d.get("mode")),
+                    "firmware": count(lambda d: d.get("firmwareRevision")), "models": count(lambda d: (d.get("hardwareModel") or {}).get("name")),
+                    "noSecondPath": sum(1 for d in drives if not d.get("secondaryPath")), "hoursN": len(hrs), "hoursSum": sum(hrs), "maxHours": max(hrs) if hrs else None,
+                    "over5": sum(1 for h in hrs if h / 8766.0 > 5)})
+    return {"shelves": out} if out else None
 
 
 def _sp_adapter_firmware(r):
@@ -3743,6 +3787,10 @@ def _do_full_harvest(watchlist_ids=None, account=None):
 
         ONTAP_EXTRA2_FIELDS = _frag("ONTAP_EXTRA2_FIELDS")
         ONTAP_DRIVE_DETAIL_FIELDS = _frag("ONTAP_DRIVE_DETAIL_FIELDS")      # per drive: mode (spare, data, partner...), power-on hours, firmware, model, second path: read apart from the shelf list (field-count limit)
+        ONTAP_SHELF_DETAIL_FIELDS = _frag("ONTAP_SHELF_DETAIL_FIELDS")
+        ONTAP_LIF_FAILOVER_FIELDS = _frag("ONTAP_LIF_FAILOVER_FIELDS")
+        ONTAP_PERF_HISTORY_FIELDS = _frag("ONTAP_PERF_HISTORY_FIELDS")
+        SITE_CARBON_FIELDS = _frag("SITE_CARBON_FIELDS")
         ONTAP_SPFW_FIELDS = _frag("ONTAP_SPFW_FIELDS")      # the firmware revision of the service processor / BMC adapters, read apart from the adapter inventory (field-count limit)
 
         # LUN and NAS volume inventory summary — requested by the user for SAN/NAS
@@ -4159,6 +4207,24 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     print(f"  [HARVEST] Drive detail (power-on hours, roles, firmware) read for {_ddn} ONTAP system(s)", flush=True)
                 except Exception as _e4:
                     print(f"  [HARVEST] Drive detail not read: {_e4}", flush=True)
+                # more per-system detail, each in its own small query so one refusal never costs the rest: shelf module type, LIF failover settings, the performance-tier capacity history, the site's carbon factor
+                for _key, _flds, _reduce, _label in (("shelfDetail", ONTAP_SHELF_DETAIL_FIELDS, _shelf_detail, "Shelf module type and identifiers"),
+                                                     ("lifFailover", ONTAP_LIF_FAILOVER_FIELDS, _lif_failover_summary, "LIF failover settings"),
+                                                     ("perfTierHistory", ONTAP_PERF_HISTORY_FIELDS, _perf_history, "Performance-tier capacity history"),
+                                                     ("siteCarbon", SITE_CARBON_FIELDS, _site_carbon, "Site carbon factor")):
+                    try:
+                        _by, _n = {}, 0
+                        for _r in _fetch_rows_all_scopes(_flds, give_up_after=3):
+                            _v = _reduce(_r)
+                            if _v:
+                                _by[_r.get("serialNumber")] = _v
+                                _n += 1
+                        for _s in all_systems:
+                            if _s.get("serialNumber") in _by:
+                                _s[_key] = _by[_s["serialNumber"]]
+                        print(f"  [HARVEST] {_label} read for {_n} ONTAP system(s)", flush=True)
+                    except Exception as _e5:
+                        print(f"  [HARVEST] {_label} not read: {_e5}", flush=True)
                 for _s in all_systems:
                     _px2 = _pextra_by_serial.get(_s.get("serialNumber"))
                     if _px2:
@@ -6327,6 +6393,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 "drPartner": s.get("drPartner") or None,
                 "haPartner": s.get("haPartner") or None,
                 "driveDetail": s.get("driveDetail") or None,
+                "shelfDetail": s.get("shelfDetail") or None, "lifFailover": s.get("lifFailover") or None, "perfTierHistory": s.get("perfTierHistory") or None, "siteCarbon": s.get("siteCarbon") or None,
                 # Real per-system Active IQ Health Score (ONTAPSystem.healthScore --
                 # confirmed live: same 0-100 scoring already used fleet-wide/per-
                 # customer via summary(nagpId).healthScore (see tam_official_health_score/

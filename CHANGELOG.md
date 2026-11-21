@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.729 (2026-11-21)
+
+### Added
+- Drives counted once per cluster, with internal bays and external shelves shown apart
+- Extra per-system detail read in the harvest and shown in the estate views
+- Estate checks applied to every source
+
 ## 5.6.728 (2026-11-21)
 
 ### Added

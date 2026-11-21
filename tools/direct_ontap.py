@@ -40,7 +40,7 @@ ENDPOINTS = [
     ("aggregates", "/api/storage/aggregates", {"fields": "name,state,node,home_node,space,space.cloud_storage.used,data_encryption,block_storage.primary.disk_type,block_storage.mirror.enabled,block_storage.mirror.state"}),
     ("volumes", "/api/storage/volumes", {"fields": "name,state,type,style,svm,space,nas.path,encryption.enabled,anti_ransomware.state,snaplock.type,tiering.policy,snapshot_policy.name,"
                                                     "snapmirror.is_protected,efficiency.compression,efficiency.dedupe,efficiency.state,aggregates.name,qos.policy.name,files"}),
-    ("disks", "/api/storage/disks", {"fields": "name,state,container_type,model,firmware_version,type,node.name,usable_size,rpm,stats.power_on_hours,paths"}),
+    ("disks", "/api/storage/disks", {"fields": "name,state,container_type,model,firmware_version,type,node.name,usable_size,rpm,stats.power_on_hours,paths,shelf.uid"}),
     ("svms", "/api/svm/svms", {"fields": "name,uuid,state,subtype,language,nfs.enabled,cifs.enabled,iscsi.enabled,fcp.enabled,nvme.enabled,s3.enabled"}),
     ("cifs", "/api/protocols/cifs/services", {"fields": "svm.name,name,enabled,security,options"}),
     ("nfs", "/api/protocols/nfs/services", {"fields": "svm.name,enabled,protocol,transport,security"}),
@@ -160,25 +160,27 @@ def _days_to(ts, now):
 
 
 def _drive_detail(disks):
-    """Same shape as the harvest's driveDetail (server._drive_detail_summary): drives, roles, firmware, models, power-on age, drives with one path only. The role is the drive's container type
-    (aggregate, spare, shared, broken...): ONTAP REST has no separate drive mode. None when no drive was read."""
-    disks = [d for d in (disks or []) if isinstance(d, dict)]
-    if not disks:
-        return None
-    hrs = sorted(d["stats"]["power_on_hours"] for d in disks if isinstance(d.get("stats"), dict) and isinstance(d["stats"].get("power_on_hours"), (int, float)))
-    def count(key):
-        c = {}
-        for d in disks:
-            k = key(d)
-            if k:
-                c[str(k).upper() if key is _role else str(k)] = c.get(str(k).upper() if key is _role else str(k), 0) + 1
-        return dict(sorted(c.items(), key=lambda kv: -kv[1]))
-    out = {"drives": len(disks), "modes": count(_role), "firmware": count(lambda d: d.get("firmware_version")), "models": count(lambda d: d.get("model")),
-           "noSecondPath": sum(1 for d in disks if isinstance(d.get("paths"), list) and len(d["paths"]) < 2)}
-    if hrs:
-        yrs = lambda h: round(h / 8766.0, 1)
-        out["powerOnYears"] = {"median": yrs(hrs[len(hrs) // 2]), "oldest": yrs(hrs[-1]), "over5": sum(1 for h in hrs if h / 8766.0 > 5), "reported": len(hrs)}
-    return out
+    """Same shape as the harvest's driveDetail (server._drive_detail_summary): one record per shelf, keyed here by the shelf uid each disk reports (`uid`; the adapter swaps it for the shelf
+    serial and adds `internal` from the shelf list). A drive's role is its container type (aggregate, spare, shared, broken...): ONTAP REST has no separate drive mode. None when no drive was read."""
+    by = {}
+    for d in (disks or []):
+        if isinstance(d, dict):
+            by.setdefault(str((d.get("shelf") or {}).get("uid") or ""), []).append(d)
+    out = []
+    for uid, ds in sorted(by.items()):
+        hrs = [x["stats"]["power_on_hours"] for x in ds if isinstance(x.get("stats"), dict) and isinstance(x["stats"].get("power_on_hours"), (int, float))]
+        def count(key, upper=False):
+            c = {}
+            for x in ds:
+                v = key(x)
+                if v:
+                    v = str(v).upper() if upper else str(v)
+                    c[v] = c.get(v, 0) + 1
+            return dict(sorted(c.items(), key=lambda kv: -kv[1]))
+        out.append({"uid": uid or None, "drives": len(ds), "modes": count(_role, True), "firmware": count(lambda x: x.get("firmware_version")), "models": count(lambda x: x.get("model")),
+                    "noSecondPath": sum(1 for x in ds if isinstance(x.get("paths"), list) and len(x["paths"]) < 2), "hoursN": len(hrs), "hoursSum": sum(hrs), "maxHours": max(hrs) if hrs else None,
+                    "over5": sum(1 for h in hrs if h / 8766.0 > 5)})
+    return {"shelves": out} if out else None
 
 
 def _role(d):

@@ -221,6 +221,11 @@
       networkPorts: networkPortsOf(inv, n.name), vservers: vserversOf(inv, f.nodes), licenses: licensesOf(inv, n.name),
       aggregateDetail: aggregateDetailOf(inv, aggs, n.name), isFabricPool: mineTiered });
   }
+  // Each shelf summary carries the uid its drives report; the shelf list gives that shelf's serial number (the key Active IQ uses) and whether it is internal.
+  function driveDetailOf(dd, shelves) {
+    const byUid = {}; (shelves || []).forEach(s => { if (s && s.uid) byUid[String(s.uid)] = s; });
+    return { shelves: (dd.shelves || []).map(x => { const sh = byUid[String(x.uid)] || {}; const o = Object.assign({}, x, { serial: sh.serial || sh.name || x.uid || undefined, internal: sh.internal == null ? undefined : !!sh.internal }); delete o.uid; return o; }) };
+  }
   function ontapExtras(f, collected, n, first, nodeCount) {
     const h = f.health || {}, sm = f.summary || {}, prot = f.protection || {}, ex = f.extra || {}, cap = f.capacity || {};
     const read = Date.parse(collected || '') || Date.now();
@@ -247,7 +252,7 @@
       systemState: n.state ? String(n.state).toUpperCase() : undefined,
       shelves: first ? shelvesOf(ex.shelves, (f.analysis || {}).drive_by_shelf) : undefined,
       shelvesSummary: first ? shelfSummary(ex.shelves) : undefined,
-      driveDetail: first && h.drive_detail ? h.drive_detail : undefined,
+      driveDetail: first && h.drive_detail ? driveDetailOf(h.drive_detail, ex.shelves) : undefined,
       cabling: ex.cabling && ex.cabling.byNode ? ex.cabling.byNode[n.name] : undefined,
       recommendedDriveFirmwares: first ? driveBaselines((f.analysis || {}).drive_firmware) : undefined,
       capacityUsedKB: first ? kb(cap.used_tb) : undefined, capacityAllocatedKB: first ? kb(cap.size_tb) : undefined,

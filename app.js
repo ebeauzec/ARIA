@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.728";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.729";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.729",
+    date: "2026-11-21",
+    title: "Drive inventory",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Drives counted once per cluster, with internal bays and external shelves shown apart",
+          "Extra per-system detail read in the harvest and shown in the estate views",
+          "Estate checks applied to every source",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.728",
     date: "2026-11-21",
@@ -30676,13 +30693,14 @@ function compileSupportDataPack(sys, opts) {
 
   // 4. hardware
   const hw = [];
-  if ((sys.shelves || []).length) hw.push('', _dfTable(['Shelf', 'Model', 'Serial number', 'Drives'], sys.shelves.map(s => [v(s.shelfId), v(nmOf(s.hardwareModel) || nmOf(s.moduleHardwareModel)), v(s.serialNumber), (s.drives && (s.drives.totalCount != null ? s.drives.totalCount : (s.drives.drives || s.drives).length)) || 'not reported'])).split('\n').map(l => '    ' + l).join('\n'));
+  if ((sys.shelves || []).length) hw.push('', _dfTable(['Shelf', 'Model', 'Module type', 'Serial number', 'Drives'], sys.shelves.map(s => [v(s.shelfId), v(nmOf(s.hardwareModel) || nmOf(s.moduleHardwareModel)), v(((sys.shelfDetail || {})[s.serialNumber] || {}).moduleType || s.moduleType), v(s.serialNumber), (s.drives && (s.drives.totalCount != null ? s.drives.totalCount : (s.drives.drives || s.drives).length)) || 'not reported'])).split('\n').map(l => '    ' + l).join('\n'));
   if ((sys.shelvesSummary || []).length) hw.push('', ...sys.shelvesSummary.map(s => row(v(s.shelfModuleName || nmOf(s.moduleHardwareModel)), `${s.shelfModuleCount || s.count || ''} module(s), firmware ${v(nmOf(s.firmware))}${s.firmware && s.firmware.recommendedVersion && s.firmware.recommendedVersion !== s.firmware.currentVersion ? ' (recommended ' + s.firmware.recommendedVersion + ')' : ''}`)));
-  if (sys.driveDetail && sys.driveDetail.drives) { const dd = sys.driveDetail, py = dd.powerOnYears;
-    hw.push('', row('Drive roles', Object.keys(dd.modes || {}).map(k => `${dd.modes[k]} ${k.toLowerCase()}`).join(', ') || 'not reported'),
-      row('Drive age (hours powered on)', py ? `median ${py.median} years, oldest ${py.oldest} years${py.over5 ? ', ' + py.over5 + ' over 5 years' : ''}` : 'not reported'),
-      row('Drive firmware in use', Object.keys(dd.firmware || {}).map(k => `${k} on ${dd.firmware[k]}`).join(', ') || 'not reported'),
-      ...(dd.noSecondPath ? [row('Drives with one path only', String(dd.noSecondPath))] : [])); }
+  { const dv = _driveInventory([sys])[0]; if (dv) hw.push('', row('Drives', `${dv.total}: ${dv.intDrives ? dv.intDrives + ' internal (' + dv.intShelves + ' bay)' : 'none internal'}, ${dv.extDrives + dv.unclassified ? (dv.extDrives + dv.unclassified) + ' in ' + dv.extShelves + ' external shelf(s)' : 'none in external shelves'}`),
+      row('Drive roles', _driveRolesText(dv.modes)),
+      row('Drive age (hours powered on)', dv.avgYears != null ? `average ${dv.avgYears} years, oldest ${dv.oldestYears} years${dv.over5 ? ', ' + dv.over5 + ' over 5 years' : ''}` : 'not reported'),
+      row('Drive firmware in use', Object.keys(dv.firmware).map(k => `${k} on ${dv.firmware[k]}`).join(', ') || 'not reported'),
+      ...(dv.noSecondExt ? [row('External drives with one path only', String(dv.noSecondExt))] : [])); }
+  if (sys.lifFailover && sys.lifFailover.lifs) { const lf = sys.lifFailover; hw.push('', row('Logical interfaces', `${lf.lifs}; automatic revert to the home port is off on ${lf.autoRevertOff.length}${lf.autoRevertOff.length ? ' (' + lf.autoRevertOff.join(', ') + ')' : ''}`)); }
   if (sys.directPorts && sys.directPorts.length) hw.push('', row('Ports read directly', sys.directPorts.length + ' (see the Configuration Review)'));
   sec(4, 'HARDWARE', hw.length ? hw : ['    No shelf or drive inventory reported.']);
 
@@ -31218,12 +31236,27 @@ function _cabConsistency(systems, rows) {
   return p;
 }
 
-// Drive estate table for the Cabling and Shelves document: one row per system that reports drive detail (Active IQ's per-drive read, or the system's own read on a direct source).
+// Drive inventory per cluster. Every node of a cluster lists the same shelves, so shelves are counted once by serial number. A shelf Active IQ (isInternal) or ONTAP (internal) marks as internal is the
+// controller's own drive bay (for example FAS2720, AFF C30): those drives are reported apart from the external shelves, and "one path only" counts external drives alone, because internal drives never have a second path.
+function _driveInventory(systems) {
+  const by = new Map();
+  (systems || []).forEach(s => { const dd = s && s.driveDetail; if (!dd || !Array.isArray(dd.shelves)) return;
+    const u = typeof _unitOf === 'function' ? _unitOf(s) : { key: s.serialNumber, name: s.systemName }; let r = by.get(u.key);
+    if (!r) by.set(u.key, r = { name: u.name || s.systemName || '', customer: s.customerName || '', seen: new Set(), intShelves: 0, intDrives: 0, extShelves: 0, extDrives: 0, unclassified: 0, modes: {}, firmware: {}, noSecondExt: 0, hoursN: 0, hoursSum: 0, maxHours: null, over5: 0 });
+    dd.shelves.forEach((x, i) => { const id = x.serial || (u.key + '#' + i); if (r.seen.has(id)) return; r.seen.add(id);
+      if (x.internal === true) { r.intShelves++; r.intDrives += x.drives || 0; } else if (x.internal === false) { r.extShelves++; r.extDrives += x.drives || 0; r.noSecondExt += x.noSecondPath || 0; } else { r.unclassified += x.drives || 0; r.noSecondExt += x.noSecondPath || 0; }
+      ['modes', 'firmware'].forEach(f => Object.keys(x[f] || {}).forEach(k => { r[f][k] = (r[f][k] || 0) + x[f][k]; }));
+      r.hoursN += x.hoursN || 0; r.hoursSum += x.hoursSum || 0; if (x.maxHours != null && (r.maxHours == null || x.maxHours > r.maxHours)) r.maxHours = x.maxHours; r.over5 += x.over5 || 0; }); });
+  const yrs = h => Math.round(h / 8766 * 10) / 10;
+  return [...by.values()].map(r => { r.avgYears = r.hoursN ? yrs(r.hoursSum / r.hoursN) : null; r.oldestYears = r.maxHours != null ? yrs(r.maxHours) : null; r.total = r.intDrives + r.extDrives + r.unclassified; return r; }).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+function _driveRolesText(o) { return Object.keys(o || {}).map(k => `${o[k]} ${String(k).toLowerCase()}`).join(', ') || 'not reported'; }
+
+// Drive estate table for the Cabling and Shelves document: one row per cluster that reports drive detail (Active IQ's per-drive read, or the system's own read on a direct source).
 function _driveEstateMd(systems) {
-  const rows = (systems || []).filter(s => s && s.driveDetail && s.driveDetail.drives).map(s => { const d = s.driveDetail, py = d.powerOnYears, kv = o => Object.keys(o || {}).map(k => `${o[k]} ${k}`).join(', ') || 'not reported';
-    return [s.systemName || s.hostname || '', d.drives, kv(d.modes), py ? `${py.median} / ${py.oldest}${py.over5 ? ' (' + py.over5 + ' over 5)' : ''}` : 'not reported', Object.keys(d.firmware || {}).map(k => `${k} (${d.firmware[k]})`).join(', ') || 'not reported', d.noSecondPath || 0]; }).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
-  if (!rows.length) return '';
-  return `## Drive Estate\n\nRoles, age and firmware of the drives each system reports. Age is the hours a drive has been powered on, in years (median / oldest).\n\n` + _wdTable(['System', 'Drives', 'Roles', 'Age in years', 'Firmware (drives)', 'One path only'], rows);
+  const inv = _driveInventory(systems); if (!inv.length) return '';
+  const rows = inv.map(r => [r.name, r.total, r.intDrives ? `${r.intDrives} in ${r.intShelves} internal bay(s)` : 'none', r.extDrives || r.unclassified ? `${r.extDrives + r.unclassified} in ${r.extShelves + (r.unclassified ? 1 : 0) || 0} shelf(s)${r.unclassified ? ' (placement not reported)' : ''}` : 'none', _driveRolesText(r.modes), r.avgYears != null ? `${r.avgYears} / ${r.oldestYears}${r.over5 ? ' (' + r.over5 + ' over 5)' : ''}` : 'not reported', Object.keys(r.firmware).map(k => `${k} (${r.firmware[k]})`).join(', ') || 'not reported', r.noSecondExt]);
+  return `## Drive Estate\n\nDrives are counted once per cluster. Internal drives sit in the controller's own bay; external drives sit in disk shelves. Age is the hours a drive has been powered on, in years (average / oldest). "One path only" counts external drives, because internal drives have a single path by design.\n\n` + _wdTable(['Cluster', 'Drives', 'Internal', 'External', 'Roles', 'Age in years', 'Firmware (drives)', 'One path only (external)'], rows);
 }
 
 // The standalone Estate Insights document: the same six views as the planner tab and the Management Summary, one chapter each, in full.
@@ -33545,6 +33578,7 @@ function enrichSystemTelemetry(s) {
     recommendedDriveFirmwares: s.recommendedDriveFirmwares || {},
     shelves:               s.shelves || [],
     driveDetail:           s.driveDetail || null,
+    shelfDetail:           s.shelfDetail || null, lifFailover: s.lifFailover || null, perfTierHistory: s.perfTierHistory || null, siteCarbon: s.siteCarbon || null,
     // shelvesSummary -- separate from `shelves` above; Active IQ's per-shelf list has
     // no installed-firmware field, only this module-type-grouped one does (see the
     // Firmware Currency section's comment in _renderFirmwareCurrencySection).
@@ -41135,6 +41169,7 @@ function _dfBasisText(systems, date, tail) {
     const names = _DF_FIELD_NAMES;
     t += '. Read directly where Active IQ had no value, on ' + filled.length + ' system' + (filled.length === 1 ? '' : 's') + ': ' + [...new Set([...f].map(k => names[k] || k))].join(', ');
   }
+  if (direct.length) { const nm = [...new Set(direct.map(x => _unitOf(x).name).filter(Boolean))].sort(); t += '. For ' + nm.join(', ') + ' only Active IQ reports ' + _EST_AIQ_ONLY.join(', ') + ', so those measures are not available from a direct read and are not shown for ' + (nm.length === 1 ? 'it' : 'them'); }
   return t;
 }
 function _dfControlText(kind, scopeTitle, systems, pad) {
@@ -44583,12 +44618,15 @@ function _insModel(systems) {
     ['Release and platform', 'Active IQ' + (direct.length ? ' and the direct read' : ''), _dfPlural(sy.length, 'node, array or grid record'), 'Reported by the system itself'],
     ['Capacity in use', tierAware ? 'Active IQ performance-tier figure where reported, otherwise usable capacity times reported utilisation' : 'Usable capacity times the utilisation Active IQ reports (equal to its performance-tier figure on a live capture)', `${units.length - noCap} of ${units.length} clusters, grids and arrays`, noCap ? `${noCap} report no capacity and are left out of free space` : 'All report capacity'],
     ['Service processor and BMC firmware', 'Active IQ system firmware, else the adapter inventory, else the release\'s bundled version', ontap.length ? (() => { const c = src('motherboardFirmware'), d = src('systemFirmware'); return `adapter ${d.adapter + c.adapter}, Active IQ ${d.aiq + c.aiq}, derived ${d.derived + c.derived}`; })() : 'no ONTAP system', 'Derived values are labelled derived wherever they are shown'],
-    ['Drives (roles, age, firmware)', 'Active IQ per-drive read; the system itself on a direct source', _dfPlural(sy.filter(s => s.driveDetail && s.driveDetail.drives).length, 'system'), 'Role is the drive mode (Active IQ) or container type (direct)'],
+    ['Drives (roles, age, firmware)', 'Active IQ per-drive read; the system itself on a direct source', _dfPlural(_driveInventory(sy).length, 'cluster'), 'Role is the drive mode (Active IQ) or container type (direct)'],
     ['Disaster recovery partner', 'MetroCluster partner cluster name (Active IQ\'s drPartner is the HA partner)', _dfPlural(sy.filter(s => s.mcDrClusterName).length, 'system'), 'Hardware of the partner is shown only when that cluster is in scope']
   ];
   // 2: runway with dates
-  m.runway = units.map(s => { const p = s.projections || {}, d = p.daysToLimit, pair = (() => { try { return _capPair(s, 'raw'); } catch (e) { return null; } })(); return { name: _unitOf(s).name, customer: s.customerName || '', usedPct: _capacityUsedPct(s), days: d != null ? Math.max(0, Math.round(d)) : null, full: d != null ? _insDateIn(Math.max(0, d)) : null,
-    basis: s.clusterPerfTierUsedTB != null ? 'performance tier' : 'usable x utilisation', outsideTB: s.clusterOutsidePerfTierTB != null ? Math.round(s.clusterOutsidePerfTierTB * 10) / 10 : null, tieredTB: s.clusterTieredMeasuredTB > 0 ? Math.round(s.clusterTieredMeasuredTB * 10) / 10 : null }; })
+  const _perfTrend = s => { const h = (s.perfTierHistory || []).slice(-12); if (h.length < 3) return null; const T = k => k / (1024 ** 3), y = h.map(x => T(x.perfUsedKiB)), n = y.length, xm = (n - 1) / 2, ym = y.reduce((a, b) => a + b, 0) / n;
+    let num = 0, den = 0; y.forEach((v, i) => { num += (i - xm) * (v - ym); den += (i - xm) ** 2; }); const slope = den ? num / den : 0, last = h[h.length - 1], usable = T(last.usableKiB || 0);
+    return { perMonthTB: Math.round(slope * 10) / 10, daysLeft: slope > 0 && usable > y[n - 1] ? Math.round((usable - y[n - 1]) / slope * 30.4) : null, months: n }; };
+  m.runway = units.map(s => { const p = s.projections || {}, d = p.daysToLimit, pt = _perfTrend(s), pair = (() => { try { return _capPair(s, 'raw'); } catch (e) { return null; } })(); return { name: _unitOf(s).name, customer: s.customerName || '', usedPct: _capacityUsedPct(s), days: d != null ? Math.max(0, Math.round(d)) : null, full: d != null ? _insDateIn(Math.max(0, d)) : null,
+    basis: s.clusterPerfTierUsedTB != null ? 'performance tier' : 'usable x utilisation', outsideTB: s.clusterOutsidePerfTierTB != null ? Math.round(s.clusterOutsidePerfTierTB * 10) / 10 : null, tieredTB: s.clusterTieredMeasuredTB > 0 ? Math.round(s.clusterTieredMeasuredTB * 10) / 10 : null, perfPerMonthTB: pt ? pt.perMonthTB : null, perfDaysLeft: pt ? pt.daysLeft : null }; })
     .filter(r => r.usedPct != null).sort((a, b) => (a.days == null) - (b.days == null) || a.days - b.days || (b.usedPct - a.usedPct));
   // 3: money
   let cap = null; try { cap = computeFleetCapacitySummary(sy); } catch (e) {}
@@ -44603,7 +44641,8 @@ function _insModel(systems) {
   // 5: sustainability
   const scores = sy.map(s => (s.sustainabilityScores || [])[0]).filter(x => x && x.scorePercentage != null).map(x => x.scorePercentage);
   let fc = { forecastRows: [] }; try { fc = _dfForecastSplit(sy); } catch (e) {}
-  m.sustain = { scoreAvg: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null, scored: scores.length, rows: fc.forecastRows, powerW: fc.forecastRows.reduce((a, r) => a + r.powerW, 0), carbonKg: fc.forecastRows.reduce((a, r) => a + r.carbonKg, 0) };
+  const _cf = sy.map(x => x.siteCarbon && x.siteCarbon.emissionFactorPerKwh).filter(v => v > 0);
+  m.sustain = { carbonFactor: _cf.length ? { min: Math.min(..._cf), max: Math.max(..._cf), n: _cf.length } : null, scoreAvg: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null, scored: scores.length, rows: fc.forecastRows, powerW: fc.forecastRows.reduce((a, r) => a + r.powerW, 0), carbonKg: fc.forecastRows.reduce((a, r) => a + r.carbonKg, 0) };
   return m;
 }
 function _insMd(systems, heading, num) {   // heading '##' gives Markdown; heading 'lines' gives the plain-text layout of the Management Summary, numbered from num
@@ -44615,12 +44654,12 @@ function _insMd(systems, heading, num) {   // heading '##' gives Markdown; headi
   const src = m.sources;
   if (m.runway.some(r => r.days != null && r.days <= 730)) {
     const rows = m.runway.filter(r => r.days != null && r.days <= 730);
-    o.push(H('Capacity Runway') + `Date each cluster, grid or array is expected to reach its capacity limit at its current growth. Used capacity is on the performance tier where Active IQ reports it, otherwise usable capacity times the reported utilisation.\n\n` + T(['System', 'Used', 'Days left', 'Full by', 'Basis', 'Tiered to object store (TB)'], rows.map(r => [r.name, r.usedPct + '%', r.days, r.full, r.basis, r.tieredTB != null ? r.tieredTB + ' (measured)' : 'not reported'])));
+    o.push(H('Capacity Runway') + `Date each cluster, grid or array is expected to reach its capacity limit at its current growth. Used capacity is on the performance tier where Active IQ reports it, otherwise usable capacity times the reported utilisation.\n\n` + T(['System', 'Used', 'Days left', 'Full by', 'Basis', 'Tiered to object store (TB)', 'Performance-tier growth (TB per month)'], rows.map(r => [r.name, r.usedPct + '%', r.days, r.full, r.basis, r.tieredTB != null ? r.tieredTB + ' (measured)' : 'not reported', r.perfPerMonthTB != null ? r.perfPerMonthTB + (r.perfDaysLeft != null ? ' (full in about ' + r.perfDaysLeft + ' days at that rate)' : '') : 'not reported'])));
   }
   if (m.money.price && (m.money.savedValue || m.money.growthValue)) o.push(H('What Capacity Is Worth') + `At ${n(m.money.price)} per TB per year (the price entered in AutoTAM; not a NetApp price).\n\n` + T(['Measure', 'Terabytes', 'Value per year'], [
     ...(m.money.savedValue ? [['Capacity saved by efficiency (data reduction, snapshots, clones)', n(Math.round(m.money.savedTB)), n(m.money.savedValue)]] : []), ...(m.money.growthValue ? [['Growth expected over the next 12 months at the current rate', n(Math.round(m.money.growthTBYear)), n(m.money.growthValue)]] : [])]));
   if (m.refresh.length) o.push(H('Refresh Timeline By Site') + `Hardware reaching the end of support within five years, by site. Order and migrate dates are the planning rule used throughout AutoTAM: order one year before the end of support, finish the migration 90 days before.\n\n` + T(['Site', 'Platform', 'Systems', 'End of availability', 'End of support', 'Order by', 'Migrate by'], m.refresh.map(r => [r.site, r.model, r.n + ' (' + r.names.join(', ') + ')', r.eoa ? String(r.eoa).slice(0, 10) : 'not reported', String(r.eos).slice(0, 10), r.orderBy, r.migrateBy])));
-  if (m.sustain.scoreAvg != null || m.sustain.rows.length) o.push(H('Sustainability') + (m.sustain.scoreAvg != null ? `Active IQ's sustainability score averages ${m.sustain.scoreAvg}% over ${m.sustain.scored} systems. ` : '') + (m.sustain.rows.length ? `Active IQ forecasts ${n(m.sustain.powerW)} W of power and ${n(m.sustain.carbonKg)} kg of carbon for the ${m.sustain.rows.length} units it reports on.` : '') + '\n\n');
+  if (m.sustain.scoreAvg != null || m.sustain.rows.length) o.push(H('Sustainability') + (m.sustain.scoreAvg != null ? `Active IQ's sustainability score averages ${m.sustain.scoreAvg}% over ${m.sustain.scored} systems. ` : '') + (m.sustain.rows.length ? `Active IQ forecasts ${n(m.sustain.powerW)} W of power and ${n(m.sustain.carbonKg)} kg of carbon for the ${m.sustain.rows.length} units it reports on.` : '') + (m.sustain.carbonFactor ? ` Active IQ applies a grid emission factor of ${m.sustain.carbonFactor.min === m.sustain.carbonFactor.max ? m.sustain.carbonFactor.min : m.sustain.carbonFactor.min + ' to ' + m.sustain.carbonFactor.max} kg of carbon per kWh at the sites in scope.` : '') + '\n\n');
   { const c = m.check, fx = Object.keys(c.fixed || {}).map(k => `${c.fixed[k]} ${k}`).join(', ');
     o.push(H('Data Checks') + `Every system, whichever source supplied it, is checked against the same rules before it is shown: ${c.checked} checked${fx ? '; corrected: ' + fx : ''}; ${c.issues.length ? c.issues.length + ' could not be corrected and are listed.' : 'nothing is outside the rules.'}\n\n` + (c.issues.length ? T(['System', 'Field', 'Problem', 'Source'], c.issues.map(i => [i.system, i.field, i.problem, i.source])) : '')); }
   if (m.gaps.length) o.push(H('Not Available From A Direct Read') + `These systems are read directly and appear in every table with the Active IQ systems. For the measures below only Active IQ reports a value, so each system's cell says so.\n\n` + T(['System', 'Customer', 'Not available from a direct read'], m.gaps));
@@ -44636,7 +44675,7 @@ function _renderEstateInsights(systems) {
   let h = '';
   h += box('1. Where the figures come from', `<p style="font-size:0.8rem;margin:0 0 8px;">${s.systems} systems: ${s.aiqOnly} from Active IQ only, ${s.both} from both Active IQ and a direct read, ${s.direct} from a direct read only. A direct read fills only what Active IQ leaves empty.</p>` + tbl(['Measure', 'Source', 'Covers', 'Note'], m.basis));
   const rw = m.runway.filter(r => r.days != null);
-  h += box('2. Capacity runway', rw.length ? tbl(['System', 'Customer', 'Used', 'Days left', 'Full by', 'Basis', 'Tiered to object store (TB)'], m.runway.slice(0, 400).map(r => [r.name, r.customer, r.usedPct == null ? '' : r.usedPct + '%', r.days == null ? 'no growth trend' : r.days, r.full || '', r.basis, r.tieredTB != null ? r.tieredTB + ' (measured)' : 'not reported'])) : none('No system reports a growth trend, so no date can be given.'));
+  h += box('2. Capacity runway', rw.length ? tbl(['System', 'Customer', 'Used', 'Days left', 'Full by', 'Basis', 'Tiered to object store (TB)', 'Performance-tier growth (TB per month)'], m.runway.slice(0, 400).map(r => [r.name, r.customer, r.usedPct == null ? '' : r.usedPct + '%', r.days == null ? 'no growth trend' : r.days, r.full || '', r.basis, r.tieredTB != null ? r.tieredTB + ' (measured)' : 'not reported', r.perfPerMonthTB != null ? r.perfPerMonthTB + (r.perfDaysLeft != null ? ' (full in about ' + r.perfDaysLeft + ' days at that rate)' : '') : 'not reported'])) : none('No system reports a growth trend, so no date can be given.'));
   const pr = m.money.price;
   h += box('3. What capacity is worth', `<p style="font-size:0.8rem;margin:0 0 8px;">Price per TB per year (your own figure, kept in this browser only): <input id="insPrice" type="number" min="0" step="1" value="${pr || ''}" style="width:90px;" onchange="_insSetPrice(this.value)"></p>` +
     (pr ? tbl(['Measure', 'Terabytes', 'Value per year'], [['Capacity saved by efficiency', m.money.savedTB != null ? n(Math.round(m.money.savedTB)) : '', m.money.savedValue != null ? n(m.money.savedValue) : ''], ['Growth expected in 12 months', m.money.growthTBYear > 0 ? n(Math.round(m.money.growthTBYear)) : '', m.money.growthValue != null ? n(m.money.growthValue) : '']]) : none('Enter a price to turn the terabytes saved and the growth ahead into money. It is not a NetApp price and is never sent anywhere.')));

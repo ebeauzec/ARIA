@@ -30,7 +30,7 @@ PURE_FB = PURE_COMMON + [("replica_links", "file-system-replica-links", {}),
 # ONTAP REST: (key, path, params, kind) with kind "records" (a list) or "object"
 ONTAP = [("sw_history", "/api/cluster/software/history", {"fields": "start_time,end_time,from_version,to_version,state"}, "records"),
          ("export_policies", "/api/protocols/nfs/export-policies", {"fields": "name,svm.name,rules"}, "records"),
-         ("shelves", "/api/storage/shelves", {"fields": "name,model,module_type,state,serial_number,connection_type,disk_count,internal,frus"}, "records"),
+         ("shelves", "/api/storage/shelves", {"fields": "name,uid,model,module_type,state,serial_number,connection_type,disk_count,internal,frus"}, "records"),
          # "version" (not "software_version", which this endpoint does not have -- confirmed on docs.netapp.com/us-en/ontap-restapi/
          # get-network-ethernet-switches.html) is the switch's software version; requesting the wrong name meant it was silently
          # never fetched. monitoring/role/network/rcf_version/snmp added for the same reason bridges below carry more than identity.
@@ -266,7 +266,7 @@ def normalise_ontap(raw):
         frus = [m for m in _list(s.get("frus")) if isinstance(m, dict)]
         mods = [m for m in frus if str(m.get("type") or "").lower() in ("module", "iom", "sas_module")] or [m for m in frus if m.get("firmware_version") and str(m.get("type") or "").lower() not in ("psu", "fan")]
         bad = [m for m in frus if m.get("state") and str(m.get("state")).lower() not in ("ok", "normal", "operational", "online")]
-        sh.append({"name": s.get("name"), "model": s.get("model"), "module_type": s.get("module_type"), "state": s.get("state"), "serial": s.get("serial_number"), "disks": s.get("disk_count"),
+        sh.append({"uid": s.get("uid"), "internal": s.get("internal"), "name": s.get("name"), "model": s.get("model"), "module_type": s.get("module_type"), "state": s.get("state"), "serial": s.get("serial_number"), "disks": s.get("disk_count"),
                    "modules": len(mods), "modules_not_ok": len(bad), "firmware": sorted({str(m.get("firmware_version")) for m in mods if m.get("firmware_version")})})
     if sh:
         ex["shelves"] = sh[:100]
