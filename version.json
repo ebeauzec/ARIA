@@ -1,8 +1,8 @@
 {
-  "version": "5.6.729",
+  "version": "5.6.731",
   "major": 5,
   "minor": 6,
-  "patch": 729,
+  "patch": 731,
   "date": "2026-11-21",
-  "notes": "Drive counts per cluster, internal and external"
+  "notes": "Shorter security brief, LIF table, spacing"
 }

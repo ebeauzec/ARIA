@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.6.731 (2026-11-21)
+
+### Fixed
+- Security brief shows one line for known exploited CVEs not counted; the full list stays in the technical risks document
+- Network health lists down LIFs in a table, once per cluster
+- Source labels shortened, more space after tables
+
+## 5.6.730 (2026-11-21)
+
+### Fixed
+- Dates in the estate tables shortened (23 Nov 2031) and table columns no longer cut a word in two
+
 ## 5.6.729 (2026-11-21)
 
 ### Added

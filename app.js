@@ -45,9 +45,41 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.729";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.731";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.731",
+    date: "2026-11-21",
+    title: "Brief and table layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Security brief shows one line for known exploited CVEs not counted; the full list stays in the technical risks document",
+          "Network health lists down LIFs in a table, once per cluster",
+          "Source labels shortened, more space after tables",
+        ],
+      },
+    ],
+  },
+  {
+    version: "5.6.730",
+    date: "2026-11-21",
+    title: "Table layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Dates in the estate tables shortened (23 Nov 2031) and table columns no longer cut a word in two",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.729",
     date: "2026-11-21",
@@ -29473,7 +29505,7 @@ function renderKevCard() {
   card.innerHTML = h;
   _ovFoldCard(card, ex.rows.length ? `${ex.rows.length} known exploited CVE${ex.rows.length !== 1 ? 's' : ''} on ${_uN(ex.kinds, ex.systems)}` : 'No exposure found');
 }
-function _dfKevExposureText(systems, heading) {
+function _dfKevExposureText(systems, heading, brief) {
   if (!_kevCves || !_kevCves.size) return '';
   const ex = _kevExposure(systems), cell = c => String(c == null || c === '' ? '-' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
   let o = `\n${heading || '## Known Exploited Vulnerabilities (CISA KEV)'}\n\n`;
@@ -29481,7 +29513,12 @@ function _dfKevExposureText(systems, heading) {
   o += `**Finding:** ${ex.rows.length} known exploited CVE${ex.rows.length !== 1 ? 's' : ''} on ${_uN(ex.kinds, ex.systems)}. A cluster, grid or array is listed only when Active IQ has reported the CVE on one of its nodes, or NetApp's advisory lists a fixed release for its product and a node's installed release is below the fix on its line. Where only some nodes are affected, the table says which.\n\n`;
   o += '| CVE | Product | Added to KEV | Federal due date | Systems | Customers | Evidence | Fix (lowest fixed release on its own line, else the next line up) |\n|---|---|---|---|---|---|---|---|\n' + ex.rows.map(r => `| ${cell(r.id)} | ${cell(r.name)} | ${cell(r.added)} | ${cell(_kevDueText(r.due))} | ${r.systems.length} | ${r.customers.size} | ${r.aiq ? r.aiq + ' reported by Active IQ' : ''}${r.aiq && r.advisoryOnly ? '; ' : ''}${r.advisoryOnly ? r.advisoryOnly + " confirmed by NetApp's advisory" : ''} | ${cell([...new Set(r.systems.map(x => x.fix).filter(Boolean))].join(', '))} |`).join('\n') + '\n\n';
   ex.rows.forEach(r => { o += `**${r.id}**${r.action ? ' (CISA required action: ' + r.action + ')' : ''}\n\n| System | Customer | Installed release | Fix | Evidence |\n|---|---|---|---|---|\n` + r.systems.map(x => `| ${cell(x.name + _kevNodeNote(x))} | ${cell(x.customer)} | ${cell(x.release)} | ${cell(x.fix)} | ${x.tier === 'advisory' ? "NetApp advisory" : 'Active IQ'}${x.ack ? ', acknowledged' : ''} |`).join('\n') + '\n\n'; });
-  if (ex.notCounted.length) o += `**Other known exploited CVEs that NetApp has advisories for, and why they are not counted (${ex.notCounted.length}):**\n\n| CVE | Advisory | Products | Why it is not counted |\n|---|---|---|---|\n` + ex.notCounted.map(x => `| ${cell(x.id)} | ${cell(String(x.ntap).toUpperCase())} | ${cell(x.products.slice(0, 3).join(', '))} | ${cell(x.why)} |`).join('\n') + '\n\n';
+  if (ex.notCounted.length && brief) {   // the executive brief gets one line; the full table stays in the Technical Risks document
+    const k = x => ex.notCounted.filter(n => n.kind === x).length, nf = k('unverified'), nd = k('nodata'), rest = ex.notCounted.length - nf - nd;
+    o += `${ex.notCounted.length} other known exploited CVEs have NetApp advisories but are not counted as exposure: ${nf} because the advisory lists a product the systems run but publishes no fixed release, ${nd} because the advisory lists no affected product yet${rest > 0 ? ', and ' + rest + ' for other reasons' : ''}. The full list is in the Technical Risks document.
+
+`;
+  } else if (ex.notCounted.length) o += `**Other known exploited CVEs that NetApp has advisories for, and why they are not counted (${ex.notCounted.length}):**\n\n| CVE | Advisory | Products | Why it is not counted |\n|---|---|---|---|\n` + ex.notCounted.map(x => `| ${cell(x.id)} | ${cell(String(x.ntap).toUpperCase())} | ${cell(x.products.slice(0, 3).join(', '))} | ${cell(x.why)} |`).join('\n') + '\n\n';
   return o;
 }
 
@@ -36864,7 +36901,7 @@ function compileSvmLifInventoryText(targetSystems) {
 function compileSvmLifSummaryText(targetSystems) {
   let totalSvms = 0, totalLifs = 0, totalMigratedLifs = 0, totalDownLifs = 0;
   let systemsWithData = 0, systemsWithIssues = 0;
-  const _lifDetail = [];
+  const _lifMap = new Map();
   for (const sys of targetSystems) {
     if (!sys) continue;
     const svms = getSystemSvms(sys);
@@ -36880,7 +36917,8 @@ function compileSvmLifSummaryText(targetSystems) {
       (svm.lifs || []).forEach(lif => {
         if ((lif.operStatus || 'UP').toUpperCase() !== 'UP') { sysDown++; totalDownLifs++; _downNames.push(lif.name || '(unnamed LIF)'); }
       });
-      if (_downNames.length || svm.migratedLifs) _lifDetail.push(`${sys.systemName} / ${svm.name || '(SVM)'}: ${_downNames.length ? _downNames.length + ' LIF' + (_downNames.length !== 1 ? 's' : '') + ' down (' + _downNames.join(', ') + ')' : ''}${_downNames.length && svm.migratedLifs ? ', ' : ''}${svm.migratedLifs ? svm.migratedLifs + ' not on the home port' : ''}`);
+      if (_downNames.length || svm.migratedLifs) { const _u = typeof _unitOf === 'function' ? _unitOf(sys) : { key: sys.serialNumber, name: sys.systemName }, _k = _u.key + '|' + (svm.name || '') + '|' + _downNames.join(',') + '|' + (svm.migratedLifs || 0);
+        let _e = _lifMap.get(_k); if (!_e) _lifMap.set(_k, _e = { cluster: _u.name || sys.systemName, svm: svm.name || '(SVM)', down: _downNames, moved: svm.migratedLifs || 0, nodes: [] }); _e.nodes.push(sys.systemName); }
     }
     if (sysDown > 0 || sysMigrated > 0) systemsWithIssues++;
   }
@@ -36889,7 +36927,10 @@ function compileSvmLifSummaryText(targetSystems) {
   if (totalDownLifs === 0 && totalMigratedLifs === 0) {
     return `* SVM & LIF NETWORK: ${totalSvms} SVMs across ${systemsWithData} system${systemsWithData !== 1 ? 's' : ''}, ${totalLifs} LIFs -- all homed and operational.\n`;
   }
-  return `* SVM & LIF NETWORK: ${totalSvms} SVMs across ${systemsWithData} system${systemsWithData !== 1 ? 's' : ''}, ${totalLifs} LIFs. ${totalDownLifs} LIF${totalDownLifs !== 1 ? 's' : ''} down/degraded and ${totalMigratedLifs} non-homed across ${systemsWithIssues} system${systemsWithIssues !== 1 ? 's' : ''}: ${_lifDetail.join('; ')}.\n`;
+  const _rows = [..._lifMap.values()].sort((a, b) => String(a.cluster).localeCompare(String(b.cluster)) || String(a.svm).localeCompare(String(b.svm)));
+  const _nDown = _rows.reduce((a, r) => a + r.down.length, 0), _nMoved = _rows.reduce((a, r) => a + r.moved, 0), _nClu = new Set(_rows.map(r => r.cluster)).size;
+  return `* SVM & LIF NETWORK: ${totalSvms} SVMs across ${systemsWithData} system${systemsWithData !== 1 ? 's' : ''}, ${totalLifs} LIFs. ${_nDown} LIF${_nDown !== 1 ? 's' : ''} down or degraded and ${_nMoved} not on the home port, on ${_nClu} cluster${_nClu !== 1 ? 's' : ''}, counted once per cluster:\n\n`
+    + _dfTable(['Cluster', 'SVM', 'LIFs down', 'Not on home port', 'Nodes reporting it'], _rows.map(r => [r.cluster, r.svm, r.down.length ? r.down.length + ': ' + r.down.join(', ') : '0', r.moved, r.nodes.join(', ')])) + '\n';
 }
 
 // ── The Technical Account Plan a TAM delivers (not a NetApp Success Plan: those are the plans in Active IQ that the Success Plans tab adopts) ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -43068,7 +43109,7 @@ ${_eosOverlap.map(g => `  ${g.model}: also approaching EOS for ${g.customers.len
   let securityBrief = compileSecurityBrief(targetSystems, allRisks, expiringContracts, allSupportCases, scopeTitle, fw);
   if (_riskTrendText) securityBrief += _riskTrendText;
   securityBrief += _dfHardeningText(targetSystems, '## Hardening Scorecard');
-  securityBrief += _dfKevExposureText(targetSystems, '## Known Exploited Vulnerabilities (CISA KEV)');
+  securityBrief += _dfKevExposureText(targetSystems, '## Known Exploited Vulnerabilities (CISA KEV)', true);
   securityBrief += _dfUnownedText(targetSystems, '## Unowned Drives');
   securityBrief += _dfSnapMirrorText(targetSystems, '## SnapMirror Health');
   // Portfolio Exposure: counts only, never names other customers -- see the comment
@@ -44602,6 +44643,8 @@ function _estateGaps(systems) {
     rows.push([typeof _unitOf === 'function' ? _unitOf(s).name : s.systemName, s.customerName || '', miss.join('; ')]); });
   return rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
 }
+// A date as "23 Nov 2031": short enough that a table column holds it on one line.
+function _insDate(d) { const m = String(d == null ? '' : d).match(/^(20\d\d)-(\d\d)-(\d\d)/); if (!m || +m[2] < 1 || +m[2] > 12) return d; return (+m[3]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1] + ' ' + m[1]; }
 function _insModel(systems) {
   const sy = (systems || []).filter(Boolean), units = _dkCapReps(sy), m = {};
   // 6 + 1: sources and basis
@@ -44615,11 +44658,11 @@ function _insModel(systems) {
   const noCap = units.filter(s => !(s.efficiency && (s.efficiency.rawCapacityTB || s.efficiency.availableCapacityTB))).length;
   const tierAware = units.filter(s => s.clusterPerfTierUsedTB != null).length;
   m.basis = [
-    ['Release and platform', 'Active IQ' + (direct.length ? ' and the direct read' : ''), _dfPlural(sy.length, 'node, array or grid record'), 'Reported by the system itself'],
-    ['Capacity in use', tierAware ? 'Active IQ performance-tier figure where reported, otherwise usable capacity times reported utilisation' : 'Usable capacity times the utilisation Active IQ reports (equal to its performance-tier figure on a live capture)', `${units.length - noCap} of ${units.length} clusters, grids and arrays`, noCap ? `${noCap} report no capacity and are left out of free space` : 'All report capacity'],
-    ['Service processor and BMC firmware', 'Active IQ system firmware, else the adapter inventory, else the release\'s bundled version', ontap.length ? (() => { const c = src('motherboardFirmware'), d = src('systemFirmware'); return `adapter ${d.adapter + c.adapter}, Active IQ ${d.aiq + c.aiq}, derived ${d.derived + c.derived}`; })() : 'no ONTAP system', 'Derived values are labelled derived wherever they are shown'],
-    ['Drives (roles, age, firmware)', 'Active IQ per-drive read; the system itself on a direct source', _dfPlural(_driveInventory(sy).length, 'cluster'), 'Role is the drive mode (Active IQ) or container type (direct)'],
-    ['Disaster recovery partner', 'MetroCluster partner cluster name (Active IQ\'s drPartner is the HA partner)', _dfPlural(sy.filter(s => s.mcDrClusterName).length, 'system'), 'Hardware of the partner is shown only when that cluster is in scope']
+    ['Release and platform', 'AIQ' + (direct.length ? ', direct' : ''), _dfPlural(sy.length, 'node, array or grid record'), 'Reported by the system itself'],
+    ['Capacity in use', tierAware ? 'AIQ performance-tier figure, else derived (usable x utilisation)' : 'Derived (usable capacity x AIQ utilisation)', `${units.length - noCap} of ${units.length} clusters, grids and arrays`, noCap ? `${noCap} report no capacity and are left out of free space` : 'All report capacity'],
+    ['Service processor and BMC firmware', 'AIQ, else AIQ adapters, else derived from the release', ontap.length ? (() => { const c = src('motherboardFirmware'), d = src('systemFirmware'); return `AIQ ${d.aiq + c.aiq} (adapters ${d.adapter + c.adapter}), derived ${d.derived + c.derived}`; })() : 'no ONTAP system', 'Derived values are labelled derived wherever they are shown'],
+    ['Drives (roles, age, firmware)', 'AIQ, direct', _dfPlural(_driveInventory(sy).length, 'cluster'), 'Role is the drive mode (Active IQ) or container type (direct)'],
+    ['Disaster recovery partner', 'AIQ (MetroCluster partner name)', _dfPlural(sy.filter(s => s.mcDrClusterName).length, 'system'), 'Hardware of the partner is shown only when that cluster is in scope']
   ];
   // 2: runway with dates
   const _perfTrend = s => { const h = (s.perfTierHistory || []).slice(-12); if (h.length < 3) return null; const T = k => k / (1024 ** 3), y = h.map(x => T(x.perfUsedKiB)), n = y.length, xm = (n - 1) / 2, ym = y.reduce((a, b) => a + b, 0) / n;
@@ -44654,11 +44697,11 @@ function _insMd(systems, heading, num) {   // heading '##' gives Markdown; headi
   const src = m.sources;
   if (m.runway.some(r => r.days != null && r.days <= 730)) {
     const rows = m.runway.filter(r => r.days != null && r.days <= 730);
-    o.push(H('Capacity Runway') + `Date each cluster, grid or array is expected to reach its capacity limit at its current growth. Used capacity is on the performance tier where Active IQ reports it, otherwise usable capacity times the reported utilisation.\n\n` + T(['System', 'Used', 'Days left', 'Full by', 'Basis', 'Tiered to object store (TB)', 'Performance-tier growth (TB per month)'], rows.map(r => [r.name, r.usedPct + '%', r.days, r.full, r.basis, r.tieredTB != null ? r.tieredTB + ' (measured)' : 'not reported', r.perfPerMonthTB != null ? r.perfPerMonthTB + (r.perfDaysLeft != null ? ' (full in about ' + r.perfDaysLeft + ' days at that rate)' : '') : 'not reported'])));
+    o.push(H('Capacity Runway') + `Date each cluster, grid or array is expected to reach its capacity limit at its current growth. Used capacity is on the performance tier where Active IQ reports it, otherwise usable capacity times the reported utilisation.\n\n` + T(['System', 'Used', 'Days left', 'Full by', 'Basis', 'Tiered to object store (TB)', 'Performance-tier growth (TB per month)'], rows.map(r => [r.name, r.usedPct + '%', r.days, _insDate(r.full), r.basis, r.tieredTB != null ? r.tieredTB + ' (measured)' : 'not reported', r.perfPerMonthTB != null ? r.perfPerMonthTB + (r.perfDaysLeft != null ? ' (full in about ' + r.perfDaysLeft + ' days at that rate)' : '') : 'not reported'])));
   }
   if (m.money.price && (m.money.savedValue || m.money.growthValue)) o.push(H('What Capacity Is Worth') + `At ${n(m.money.price)} per TB per year (the price entered in AutoTAM; not a NetApp price).\n\n` + T(['Measure', 'Terabytes', 'Value per year'], [
     ...(m.money.savedValue ? [['Capacity saved by efficiency (data reduction, snapshots, clones)', n(Math.round(m.money.savedTB)), n(m.money.savedValue)]] : []), ...(m.money.growthValue ? [['Growth expected over the next 12 months at the current rate', n(Math.round(m.money.growthTBYear)), n(m.money.growthValue)]] : [])]));
-  if (m.refresh.length) o.push(H('Refresh Timeline By Site') + `Hardware reaching the end of support within five years, by site. Order and migrate dates are the planning rule used throughout AutoTAM: order one year before the end of support, finish the migration 90 days before.\n\n` + T(['Site', 'Platform', 'Systems', 'End of availability', 'End of support', 'Order by', 'Migrate by'], m.refresh.map(r => [r.site, r.model, r.n + ' (' + r.names.join(', ') + ')', r.eoa ? String(r.eoa).slice(0, 10) : 'not reported', String(r.eos).slice(0, 10), r.orderBy, r.migrateBy])));
+  if (m.refresh.length) o.push(H('Refresh Timeline By Site') + `Hardware reaching the end of support within five years, by site. Order and migrate dates are the planning rule used throughout AutoTAM: order one year before the end of support, finish the migration 90 days before.\n\n` + T(['Site', 'Platform', 'Systems', 'End of availability', 'End of support', 'Order by', 'Migrate by'], m.refresh.map(r => [r.site, r.model, r.n + ' (' + r.names.join(', ') + ')', r.eoa ? _insDate(String(r.eoa).slice(0, 10)) : 'not reported', _insDate(String(r.eos).slice(0, 10)), _insDate(r.orderBy), _insDate(r.migrateBy)])));
   if (m.sustain.scoreAvg != null || m.sustain.rows.length) o.push(H('Sustainability') + (m.sustain.scoreAvg != null ? `Active IQ's sustainability score averages ${m.sustain.scoreAvg}% over ${m.sustain.scored} systems. ` : '') + (m.sustain.rows.length ? `Active IQ forecasts ${n(m.sustain.powerW)} W of power and ${n(m.sustain.carbonKg)} kg of carbon for the ${m.sustain.rows.length} units it reports on.` : '') + (m.sustain.carbonFactor ? ` Active IQ applies a grid emission factor of ${m.sustain.carbonFactor.min === m.sustain.carbonFactor.max ? m.sustain.carbonFactor.min : m.sustain.carbonFactor.min + ' to ' + m.sustain.carbonFactor.max} kg of carbon per kWh at the sites in scope.` : '') + '\n\n');
   { const c = m.check, fx = Object.keys(c.fixed || {}).map(k => `${c.fixed[k]} ${k}`).join(', ');
     o.push(H('Data Checks') + `Every system, whichever source supplied it, is checked against the same rules before it is shown: ${c.checked} checked${fx ? '; corrected: ' + fx : ''}; ${c.issues.length ? c.issues.length + ' could not be corrected and are listed.' : 'nothing is outside the rules.'}\n\n` + (c.issues.length ? T(['System', 'Field', 'Problem', 'Source'], c.issues.map(i => [i.system, i.field, i.problem, i.source])) : '')); }
@@ -44675,11 +44718,11 @@ function _renderEstateInsights(systems) {
   let h = '';
   h += box('1. Where the figures come from', `<p style="font-size:0.8rem;margin:0 0 8px;">${s.systems} systems: ${s.aiqOnly} from Active IQ only, ${s.both} from both Active IQ and a direct read, ${s.direct} from a direct read only. A direct read fills only what Active IQ leaves empty.</p>` + tbl(['Measure', 'Source', 'Covers', 'Note'], m.basis));
   const rw = m.runway.filter(r => r.days != null);
-  h += box('2. Capacity runway', rw.length ? tbl(['System', 'Customer', 'Used', 'Days left', 'Full by', 'Basis', 'Tiered to object store (TB)', 'Performance-tier growth (TB per month)'], m.runway.slice(0, 400).map(r => [r.name, r.customer, r.usedPct == null ? '' : r.usedPct + '%', r.days == null ? 'no growth trend' : r.days, r.full || '', r.basis, r.tieredTB != null ? r.tieredTB + ' (measured)' : 'not reported', r.perfPerMonthTB != null ? r.perfPerMonthTB + (r.perfDaysLeft != null ? ' (full in about ' + r.perfDaysLeft + ' days at that rate)' : '') : 'not reported'])) : none('No system reports a growth trend, so no date can be given.'));
+  h += box('2. Capacity runway', rw.length ? tbl(['System', 'Customer', 'Used', 'Days left', 'Full by', 'Basis', 'Tiered to object store (TB)', 'Performance-tier growth (TB per month)'], m.runway.slice(0, 400).map(r => [r.name, r.customer, r.usedPct == null ? '' : r.usedPct + '%', r.days == null ? 'no growth trend' : r.days, _insDate(r.full || ''), r.basis, r.tieredTB != null ? r.tieredTB + ' (measured)' : 'not reported', r.perfPerMonthTB != null ? r.perfPerMonthTB + (r.perfDaysLeft != null ? ' (full in about ' + r.perfDaysLeft + ' days at that rate)' : '') : 'not reported'])) : none('No system reports a growth trend, so no date can be given.'));
   const pr = m.money.price;
   h += box('3. What capacity is worth', `<p style="font-size:0.8rem;margin:0 0 8px;">Price per TB per year (your own figure, kept in this browser only): <input id="insPrice" type="number" min="0" step="1" value="${pr || ''}" style="width:90px;" onchange="_insSetPrice(this.value)"></p>` +
     (pr ? tbl(['Measure', 'Terabytes', 'Value per year'], [['Capacity saved by efficiency', m.money.savedTB != null ? n(Math.round(m.money.savedTB)) : '', m.money.savedValue != null ? n(m.money.savedValue) : ''], ['Growth expected in 12 months', m.money.growthTBYear > 0 ? n(Math.round(m.money.growthTBYear)) : '', m.money.growthValue != null ? n(m.money.growthValue) : '']]) : none('Enter a price to turn the terabytes saved and the growth ahead into money. It is not a NetApp price and is never sent anywhere.')));
-  h += box('4. Refresh timeline by site', m.refresh.length ? tbl(['Site', 'Platform', 'Systems', 'End of availability', 'End of support', 'Order by', 'Migrate by'], m.refresh.map(r => [r.site, r.model, r.n + ': ' + r.names.join(', '), r.eoa ? String(r.eoa).slice(0, 10) : 'not reported', String(r.eos).slice(0, 10), r.orderBy, r.migrateBy])) : none('No hardware in scope reaches the end of support within five years.'));
+  h += box('4. Refresh timeline by site', m.refresh.length ? tbl(['Site', 'Platform', 'Systems', 'End of availability', 'End of support', 'Order by', 'Migrate by'], m.refresh.map(r => [r.site, r.model, r.n + ': ' + r.names.join(', '), r.eoa ? _insDate(String(r.eoa).slice(0, 10)) : 'not reported', _insDate(String(r.eos).slice(0, 10)), _insDate(r.orderBy), _insDate(r.migrateBy)])) : none('No hardware in scope reaches the end of support within five years.'));
   h += box('5. Sustainability', (m.sustain.scoreAvg != null || m.sustain.rows.length) ? `<p style="font-size:0.8rem;margin:0 0 8px;">${m.sustain.scoreAvg != null ? 'Active IQ sustainability score averages ' + m.sustain.scoreAvg + '% over ' + m.sustain.scored + ' systems. ' : ''}${m.sustain.rows.length ? 'Forecast: ' + n(m.sustain.powerW) + ' W of power and ' + n(m.sustain.carbonKg) + ' kg of carbon.' : ''}</p>` + tbl(['System', 'Customer', 'Forecast power (W)', 'Forecast carbon (kg)'], m.sustain.rows.map(r => [r.system, r.customer, n(r.powerW), n(r.carbonKg)])) : none('Active IQ reports no sustainability score or energy forecast for these systems.'));
   { const c = m.check, fx = Object.keys(c.fixed || {}).map(k => c.fixed[k] + ' ' + k).join(', ');
     h += box('Data checks', `<p style="font-size:0.8rem;margin:0 0 8px;">Every system, whichever source supplied it, is checked against the same rules before it is shown: ${c.checked} checked${fx ? '; corrected: ' + _esc(fx) : ''}; ${c.issues.length ? c.issues.length + ' could not be corrected and are listed.' : 'nothing is outside the rules.'}</p>` + tbl(['System', 'Field', 'Problem', 'Source'], c.issues.map(i => [i.system, i.field, i.problem, i.source]))); }
@@ -51099,7 +51142,8 @@ function _docxTable(rows, opts) {
       if (widths[sc] < target) {
         let need = target - widths[sc];
         const keep = c => rows.some(r => /^NTAP-\d{8}-\d{4}/.test(String(r[c] || '').trim()));
-        const room = widths.map((w, c) => c === sc || keep(c) ? 0 : Math.max(0, w - 950)), tot = room.reduce((a, b) => a + b, 0);
+        const wordMin = c => Math.min(14, Math.max(0, ...rows.map(r => Math.max(0, ...String(r[c] == null ? '' : r[c]).split(/[\s\/,;()\-]+/).map(w => w.length))))) * 105 + 240;
+        const room = widths.map((w, c) => c === sc || keep(c) ? 0 : Math.max(0, w - Math.max(950, wordMin(c)))), tot = room.reduce((a, b) => a + b, 0);
         if (tot > 0) { need = Math.min(need, tot); widths = widths.map((w, c) => c === sc ? w + need : w - Math.floor(need * room[c] / tot)); widths[sc] += _DX.W - widths.reduce((a, b) => a + b, 0); }
       }
     }
@@ -51116,7 +51160,7 @@ function _docxTable(rows, opts) {
   // cuts what does not fit off the bottom of the page. The header row always stays with the row after it.
   const tall = r => Array.from({ length: cols }, (_, ci) => Math.ceil(String(r[ci] == null ? '' : r[ci]).length / Math.max(8, (widths[ci] - 220) / 100))).reduce((a, b) => Math.max(a, b), 0) > 22;
   return `<w:tbl><w:tblPr><w:tblW w:w="${_DX.W}" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="8" w:space="0" w:color="${_DX.NAVY}"/><w:bottom w:val="single" w:sz="8" w:space="0" w:color="${_DX.NAVY}"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="${_DX.RULE}"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="20" w:type="dxa"/><w:left w:w="110" w:type="dxa"/><w:bottom w:w="20" w:type="dxa"/><w:right w:w="110" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>` +
-    rows.map((r, ri) => `<w:tr><w:trPr>${tall(r) ? '' : '<w:cantSplit/>'}${hdr && ri === 0 ? '<w:tblHeader/>' : ''}</w:trPr>${Array.from({ length: cols }, (_, ci) => cell(r[ci], ri, ci)).join('')}</w:tr>`).join('') + `</w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/></w:pPr></w:p>`;
+    rows.map((r, ri) => `<w:tr><w:trPr>${tall(r) ? '' : '<w:cantSplit/>'}${hdr && ri === 0 ? '<w:tblHeader/>' : ''}</w:trPr>${Array.from({ length: cols }, (_, ci) => cell(r[ci], ri, ci)).join('')}</w:tr>`).join('') + `</w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="exact"/></w:pPr></w:p>`;
 }
 // Contents list arranged by subject. Section headings differ between documents (and sit at different heading levels), so the contents page groups
 // them under a fixed set of topics, in a fixed order, instead of repeating the document order. First matching topic wins.
