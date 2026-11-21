@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.736";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.737";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.737",
+    date: "2026-11-21",
+    title: "Large account layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Executive security brief shortened: procedures named with a pointer, known exploited CVEs grouped by identical systems",
+          "Lapsed contracts, feature gaps and platform ages shown as tables; long runs of one-line name bullets become one paragraph",
+          "Time Machine wording and cabling summary fixed, blank page after a full contents page avoided",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.736",
     date: "2026-11-21",
@@ -27525,8 +27542,9 @@ function _dfLapsedText(expiringContracts, indent) {
   const lapsed = (expiringContracts && expiringContracts._expired) || [];
   if (!lapsed.length) return '';
   const pad = indent || '';
-  return `\n${pad}LAPSED SUPPORT CONTRACTS (${lapsed.length}) -- already expired, no active support entitlement:\n` + lapsed.map(e =>
-    `${pad}  \u2022 ${e.systemName}${e.serialNumber && e.serialNumber !== e.systemName ? ' (' + e.serialNumber + ')' : ''} -- ${_dfEndedText(e, 'expired')}`).join('\n') + '\n';
+  // one table row per contract (a bullet per contract made pages of one-line items); a system known only by its serial number has no separate serial column value
+  const tbl = _dfTable(['System', 'Serial number', 'Contract'], lapsed.map(e => [e.systemName, e.serialNumber && e.serialNumber !== e.systemName ? e.serialNumber : '-', _dfEndedText(e, 'expired')])).split('\n').map(l => pad + '  ' + l).join('\n');
+  return `\n${pad}LAPSED SUPPORT CONTRACTS (${lapsed.length}) -- already expired, no active support entitlement:\n\n` + tbl + '\n';
 }
 
 // ARP is tri-state: enabled, confirmed disabled, or never reported by Active IQ.
@@ -27676,7 +27694,7 @@ function _dfTrendText(customerName, heading) {
     : ['  ' + head.join(' | ')].concat(cells.map(c => '  ' + c.join(' | '))).join('\n');
   const verdictLine = sc.wins.map((w, i) => w.short ? `${_dfPeriodLabel(w.n).toLowerCase()}: not enough history yet` : `${_dfPeriodLabel(w.n).toLowerCase()}: ${sc.tally[i].better} better, ${sc.tally[i].unchanged} unchanged, ${sc.tally[i].worse} worse`).join('; ');
   return `\n${heading || 'PROGRESS OVER THREE 30-DAY PERIODS (BETTER / UNCHANGED / WORSE)'}\n\n${md ? '' : '  '}${verdictLine}.\n\n${rows}\n\n`
-    + `${md ? '' : '  '}Each period compares the start with the end of the period, so a change counts once, in the period it happened. Both ends are totalled over the same systems (those recorded on both days) from the AutoTAM snapshots of ${[...new Set(sc.wins.map(w => w.from))].join(' and ')}. Risks are counted per record and a record is a node, so a risk on both nodes of a pair counts twice: read the direction, not the absolute number. Ransomware protection and lapsed contracts are counted once per cluster, grid or array.${sc.wins.some(w => w.partial) ? ` An asterisk (*) means fewer days of history exist than the window asks for (AutoTAM's history for this scope starts ${sc.wins[2].from}), so the change is over the span AutoTAM has${new Set(sc.wins.map(w => w.from)).size === 1 ? '; all three windows compare with the same day and will differ as history builds up' : ''}.` : ''}\n\n`;
+    + `${md ? '' : '  '}Each period compares the start with the end of the period, so a change counts once, in the period it happened. Both ends are totalled over the same systems (those recorded on both days) from the recorded snapshots of ${[...new Set(sc.wins.map(w => w.from).filter(Boolean))].map(_dfLongDay).join(' and ')}. Risks are counted per record and a record is a node, so a risk on both nodes of a pair counts twice: read the direction, not the absolute number. Ransomware protection and lapsed contracts are counted once per cluster, grid or array.${sc.wins.some(w => w.partial) ? ` An asterisk (*) means fewer days of history exist than the window asks for (the history recorded for this scope starts ${_dfLongDay((sc.wins.find(w => w.partial && w.from) || sc.wins.find(w => w.from) || {}).from) || 'later than the window'}), so the change is over the span available${new Set(sc.wins.map(w => w.from)).size === 1 ? '; all three windows compare with the same day and will differ as history builds up' : ''}.` : ''}\n\n`;
 }
 // Open findings now, and after the recommended upgrades. A finding counts as cleared only where NetApp publishes a release that fixes it and the
 // recommended upgrade reaches that release (the target of a system is the highest fixed release of its findings, so it reaches all of them); findings with no
@@ -29587,7 +29605,17 @@ function _dfKevExposureText(systems, heading, brief) {
   if (!ex.rows.length) return o + `**Finding:** no system in scope carries a known exploited CVE that Active IQ has reported or that NetApp's advisory confirms for its release.\n\n`;
   o += `**Finding:** ${ex.rows.length} known exploited CVE${ex.rows.length !== 1 ? 's' : ''} on ${_uN(ex.kinds, ex.systems)}. A cluster, grid or array is listed only when Active IQ has reported the CVE on one of its nodes, or NetApp's advisory lists a fixed release for its product and a node's installed release is below the fix on its line. Where only some nodes are affected, the table says which.\n\n`;
   o += '| CVE | Product | Added to KEV | Federal due date | Systems | Customers | Evidence | Fix (lowest fixed release on its own line, else the next line up) |\n|---|---|---|---|---|---|---|---|\n' + ex.rows.map(r => `| ${cell(r.id)} | ${cell(r.name)} | ${cell(r.added)} | ${cell(_kevDueText(r.due))} | ${r.systems.length} | ${r.customers.size} | ${r.aiq ? r.aiq + ' reported by Active IQ' : ''}${r.aiq && r.advisoryOnly ? '; ' : ''}${r.advisoryOnly ? r.advisoryOnly + " confirmed by NetApp's advisory" : ''} | ${cell([...new Set(r.systems.map(x => x.fix).filter(Boolean))].join(', '))} |`).join('\n') + '\n\n';
-  ex.rows.forEach(r => { o += `**${r.id}**${r.action ? ' (CISA required action: ' + r.action + ')' : ''}\n\n| System | Customer | Installed release | Fix | Evidence |\n|---|---|---|---|---|\n` + r.systems.map(x => `| ${cell(x.name + _kevNodeNote(x))} | ${cell(x.customer)} | ${cell(x.release)} | ${cell(x.fix)} | ${x.tier === 'advisory' ? "NetApp advisory" : 'Active IQ'}${x.ack ? ', acknowledged' : ''} |`).join('\n') + '\n\n'; });
+  if (brief) o += 'The affected systems for each CVE, with their installed and fixed releases, are listed in the Security Advisories document.' + '\n\n';
+  else {   // CVEs that affect exactly the same systems (and need the same fix) share one table, so a system list is not repeated once per CVE
+    const sig = r => r.systems.map(x => x.name + '|' + x.release + '|' + x.fix + '|' + x.tier).sort().join(';'), groups = new Map();
+    ex.rows.forEach(r => { const k2 = sig(r); if (!groups.has(k2)) groups.set(k2, []); groups.get(k2).push(r); });
+    groups.forEach(g => {
+      const acts = [...new Set(g.map(r => r.action).filter(Boolean))];
+      o += `**${g.map(r => r.id).join(', ')}**${acts.length === 1 ? ' (CISA required action: ' + acts[0] + ')' : ''}\n\n`;
+      if (acts.length > 1) o += g.filter(r => r.action).map(r => `- ${r.id}: ${r.action}`).join('\n') + '\n\n';
+      o += '| System | Customer | Installed release | Fix | Evidence |\n|---|---|---|---|---|\n' + g[0].systems.map(x => `| ${cell(x.name + _kevNodeNote(x))} | ${cell(x.customer)} | ${cell(x.release)} | ${cell(x.fix)} | ${x.tier === 'advisory' ? "NetApp advisory" : 'Active IQ'}${x.ack ? ', acknowledged' : ''} |`).join('\n') + '\n\n';
+    });
+  }
   if (ex.notCounted.length && brief) {   // the executive brief gets one line; the full table stays in the Technical Risks document
     const k = x => ex.notCounted.filter(n => n.kind === x).length, nf = k('unverified'), nd = k('nodata'), rest = ex.notCounted.length - nf - nd;
     o += `${ex.notCounted.length} other known exploited CVEs have NetApp advisories but are not counted as exposure: ${nf} because the advisory lists a product the systems run but publishes no fixed release, ${nd} because the advisory lists no affected product yet${rest > 0 ? ', and ' + rest + ' for other reasons' : ''}. The full list is in the Technical Risks document.
@@ -31383,7 +31411,7 @@ function compileCablingWordMd(systems, scopeTitle) {
   const SEV = { high: 'High', medium: 'Medium', low: 'Low' };
   _cabImgs = [];
   let o = `# ${cust} -- Cabling and Shelves\n\nPrepared ${today} for ${_dfScopeCountText(systems)}. It lists the cabling and connectivity issues that Active IQ reports for the systems in scope: shelf and SAS cabling, the HA interconnect, cluster network and switch cabling, and MetroCluster links. For each affected system the cabling data collected from it shows where the issue is. A system for which Active IQ reports no such issue is not listed.\n\n`;
-  if (!rows.length) return o + `## 1. Summary\n\nActive IQ reports no cabling or connectivity issue for the systems in scope, and no cabling data has been collected for them yet.\n`;
+  if (!rows.length) { const de = _driveEstateMd(systems); return o + (de ? de : `## 1. Summary\n\nActive IQ reports no cabling or connectivity issue for the systems in scope, and no cabling data has been collected for them yet.\n`); }
   o += `## 1. Summary\n\n` + _wdTable(['Systems checked', 'Flagged by Active IQ', 'High', 'Medium', 'Low'], [[rows.length, flagged.length, rows.reduce((a, r) => a + r.hi.length, 0), rows.reduce((a, r) => a + r.me.length, 0), rows.reduce((a, r) => a + r.lo.length, 0)]]);
   if (!flagged.length) return o + `Active IQ reports no cabling or connectivity issue on the systems in scope.\n\n` + _driveEstateMd(systems);
   const lines = []; flagged.forEach(r => r.all.forEach(i => lines.push([r.name, r.customer, SEV[i.sev], i.area, i.name])));
@@ -31805,7 +31833,7 @@ function _dfAppendProcedures(doc, systems, kind, owner) {   // owner: this docum
   const groups = new Map(), best = _pbBestUpgrade(systems);
   (systems || []).forEach(sys => (sys.risks || []).forEach(r => {
     if (!r.hasPlaybook || !r.remediationPlan) return;
-    if (kind === 'sec' && !r.remediationPlan.security) return;
+    if ((kind === 'sec' || kind === 'secbrief') && !r.remediationPlan.security) return;
     const u = _unitOf(sys), gk = r.remediationPlan.groupKey, up = /^(ONTAP|SANtricity|StorageGRID) upgrade to /.test(gk || ''), eff = up ? (best.get(u.name + '|' + gk.split(' ')[0]) || gk) : gk;
     const key = eff || String(r.description || '').replace(/\s+/g, ' ').trim(), g = groups.get(key) || { key, units: new Map(), plan: null, sev: r.severity };
     if (!g.units.has(u.name)) g.units.set(u.name, { name: u.name, customer: sys.customerName || '', detail: String(r.riskDetail || ''), nodes: new Set(), refs: new Set() });
@@ -31818,6 +31846,12 @@ function _dfAppendProcedures(doc, systems, kind, owner) {   // owner: this docum
   const md = /\n#{1,3} /.test(doc), W = 78, cell = c => String(c == null || c === '' ? '-' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
   const head = t => md ? `\n## ${t}\n\n` : `\n${'='.repeat(W)}\n${t.toUpperCase()}\n${'='.repeat(W)}\n`;
   const CAP = Infinity, shown = list.slice(0), nUnits = new Set(list.flatMap(g => [...g.units.keys()])).size;
+  if (kind === 'secbrief') {   // the executive brief names the procedures and where they are; the steps and commands are in the working documents
+    return doc + head('Procedures for the security findings') + `${list.length} finding type${list.length !== 1 ? 's' : ''} on ${nUnits} system${nUnits !== 1 ? 's' : ''} have a documented procedure. The steps and the commands for each cluster are in the Risk and Remediation Brief and the CLI Runbooks.
+
+`
+      + _wdTable(['Procedure', 'Clusters'], list.slice().sort((x, y) => y.units.size - x.units.size).map(g => [g.key.length > 140 ? g.key.slice(0, 137) + '...' : g.key, g.units.size]));
+  }
   let o = head(kind === 'sec' ? 'Hardening procedures for the findings on these systems' : 'Procedures for the findings on these systems');
   const _pbTop = list.slice().sort((x, y) => y.units.size - x.units.size).slice(0, 10);
   o += `${list.length} finding type${list.length !== 1 ? 's' : ''} on ${nUnits} system${nUnits !== 1 ? 's' : ''} have a documented procedure below, with commands written for the cluster, node and SVM the finding names. They follow NetApp's published procedures and best practice; run them under change control, one cluster at a time, and confirm each against the command reference for the release the cluster runs.\n`;
@@ -37527,11 +37561,11 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
     if (s.lifecycle && s.lifecycle.isNearEos) platformAges[p].refreshCand++;
   });
   let refreshCandidatesCount = 0;
-  const platformAgeLines = Object.entries(platformAges).map(([p, data]) => {
+  const _paRows = Object.entries(platformAges).map(([p, data]) => {
     refreshCandidatesCount += data.refreshCand;
-    const avgAge = data.ageKnown > 0 ? `${Math.round(data.ageSum / data.ageKnown / 12)} years` : 'Unknown';
-    return `  - ${p}: ${data.count} system(s), Avg Age: ${avgAge}`;
-  }).join('\n');
+    return [p, data.count, data.ageKnown > 0 ? `${Math.round(data.ageSum / data.ageKnown / 12)} years` : 'not reported'];
+  });
+  const platformAgeLines = _paRows.length ? _dfTable(['Platform', 'Systems', 'Average age'], _paRows).split('\n').map(l => '  ' + l).join('\n') : '';
 
   // ── ASUP & ARP health ──
   const now = Date.now();
@@ -41267,13 +41301,16 @@ function _dfTamName(systems) {
 // that the system itself supplied is named as read directly (the adapter records it in _directFilled). Plain Active IQ scopes keep the original wording.
 // Spreadsheet and CSV exports: where a system's values came from. Empty-handed when the scope holds no direct read, so an Active IQ-only export keeps its columns.
 const _DF_FIELD_NAMES = { osVersion: 'release', lastRebootTime: 'last reboot', isARPEnabled: 'ransomware protection', snapMirrorCount: 'SnapMirror count', serviceProcessorIP: 'service processor address', systemFirmware: 'service processor firmware', autoUpdateEnabled: 'automatic update', systemState: 'node state',
-  shelves: 'shelves', shelvesSummary: 'shelf firmware', cabling: 'cabling', switches: 'switches', bridges: 'bridges', recommendedDriveFirmwares: 'drive firmware baselines', drPartner: 'DR partner', mcDrClusterName: 'MetroCluster partner', latestAsupDate: 'last AutoSupport', asupStatus: 'AutoSupport state', asupTransport: 'AutoSupport transport', hwEndOfAvailability: 'hardware dates', hwEndOfSupport: 'hardware dates', directDetails: 'configuration details', risks: 'findings' };
+  shelves: 'shelves', shelvesSummary: 'shelf firmware', cabling: 'cabling', switches: 'switches', bridges: 'bridges', recommendedDriveFirmwares: 'drive firmware baselines', drPartner: 'DR partner', mcDrClusterName: 'MetroCluster partner', latestAsupDate: 'last AutoSupport', asupStatus: 'AutoSupport state', asupTransport: 'AutoSupport transport', hwEndOfAvailability: 'hardware dates', hwEndOfSupport: 'hardware dates', directDetails: 'configuration details', risks: 'findings', driveDetail: 'drive detail', swEndOfLimitedSupport: 'end of limited software support', recommendedOSVersion: 'recommended release' };
+// A field key as words when no name is listed for it (swEndOfLimitedSupport -> sw end of limited support); the key itself never reaches a reader.
+function _dfLongDay(d) { const m = String(d || '').match(/^(20\d\d)-(\d\d)-(\d\d)/); return m ? (+m[3]) + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+m[2] - 1] + ' ' + m[1] : (d || ''); }
+function _dfFieldName(k) { return _DF_FIELD_NAMES[k] || String(k).replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase(); }
 function _dfSourceMixed(systems) { return (systems || []).some(x => x && (x._direct || (x._directFilled && Object.keys(x._directFilled).length))); }
 function _dfSourceLabel(x) {
   if (!x) return '';
   if (x._direct) return 'Read directly from the system itself; Active IQ does not list it';
   const f = x._directFilled && Object.keys(x._directFilled);
-  return f && f.length ? 'Active IQ; read directly where Active IQ had no value: ' + [...new Set(f.map(k => _DF_FIELD_NAMES[k] || k))].join(', ') : 'Active IQ';
+  return f && f.length ? 'Active IQ; read directly where Active IQ had no value: ' + [...new Set(f.map(_dfFieldName))].join(', ') : 'Active IQ';
 }
 function _dfBasisText(systems, date, tail) {
   const sy = systems || [], direct = sy.filter(x => x && x._direct), filled = sy.filter(x => x && x._directFilled && Object.keys(x._directFilled).length);
@@ -41284,7 +41321,7 @@ function _dfBasisText(systems, date, tail) {
   if (filled.length) {
     const f = new Set(); filled.forEach(x => Object.keys(x._directFilled).forEach(k => f.add(k)));
     const names = _DF_FIELD_NAMES;
-    t += '. Read directly where Active IQ had no value, on ' + filled.length + ' system' + (filled.length === 1 ? '' : 's') + ': ' + [...new Set([...f].map(k => names[k] || k))].join(', ');
+    t += '. Read directly where Active IQ had no value, on ' + filled.length + ' system' + (filled.length === 1 ? '' : 's') + ': ' + [...new Set([...f].map(_dfFieldName))].join(', ');
   }
   if (direct.length) { const nm = [...new Set(direct.map(x => _unitOf(x).name).filter(Boolean))].sort(); t += '. For ' + nm.join(', ') + ' only Active IQ reports ' + _EST_AIQ_ONLY.join(', ') + ', so those measures are not available from a direct read and are not shown for ' + (nm.length === 1 ? 'it' : 'them'); }
   return t;
@@ -43053,7 +43090,7 @@ ${dr.unprotected.map(n => `    • ${n}`).join('\n')}
     salesProposals += `\nCAPACITY EXPANSION [CONTRACTS & ENTITLEMENTS]
 --------------------------------------------------------------------------------
   ${cap.redCount} system(s) in RED capacity zone, ${cap.atRisk.length} with <60d runway:
-${cap.atRisk.map(a => `    • ${a.name}: ${a.utilPct != null ? a.utilPct + '% used, ' : ''}${a.runway === 0 ? 'at the threshold now' : a.runway + 'd remaining'}`).join('\n')}
+${[...new Set(cap.atRisk.map(a => `    • ${a.name}: ${a.utilPct != null ? a.utilPct + '% used, ' : ''}${a.runway === 0 ? 'at the threshold now' : a.runway + 'd remaining'}`))].join('\n')}
   → Additional disk shelves or Flash Cache
   → Keystone capacity-on-demand (burst without CAPEX)
 `;
@@ -43099,7 +43136,7 @@ ${_snUp.findings.map(f => `  • ${f}`).join('\n')}
     salesProposals += `\nFEATURE ADOPTION UPLIFT [STANDARDS & ADOPTION + MODERNIZATION OUTLOOK]
 --------------------------------------------------------------------------------
   Fleet Average: ${fm.fleetAvgScore}%  |  Bottom Performers:
-${fm.perSystem.filter(s => s.pct < 60).map(s => { const gaps = []; if (!s.arp) gaps.push('ARP'); if (!s.snapMirror) gaps.push('SnapMirror'); if (!s.ha) gaps.push('HA'); return `    • ${s.name}: ${s.score}/${s.total} (${s.pct}%) — gaps: ${gaps.join(', ')}`; }).join('\n')}
+${(() => { const rows = fm.perSystem.filter(s => s.pct < 60).map(s => { const gaps = []; if (!s.arp) gaps.push('ARP'); if (!s.snapMirror) gaps.push('SnapMirror'); if (!s.ha) gaps.push('HA'); return [s.name, `${s.score} of ${s.total} (${s.pct}%)`, gaps.join(', ')]; }); return rows.length ? _dfTable(['System', 'Features in use', 'Missing'], rows).split('\n').map(l => '  ' + l).join('\n') : ''; })()}
   → Professional Services enablement engagement
   → NetApp Learning Services training credits
 `;
@@ -43209,13 +43246,13 @@ ${_eosOverlap.map(g => `  ${g.model}: also approaching EOS for ${g.customers.len
   mspReport = _dfAppendCfg(mspReport, targetSystems, 'brief');
   handoverBrief = _dfAppendCfg(handoverBrief, targetSystems, 'brief');
   riskRemediationBrief = _dfAppendCfg(riskRemediationBrief, targetSystems, 'full');
-  securityBrief = _dfAppendCfg(securityBrief, targetSystems, 'full');
+  securityBrief = _dfAppendCfg(securityBrief, targetSystems, 'brief');
   // the procedures for the findings on these systems, with the commands for each cluster
   riskRemediationBrief = _dfAppendProcedures(riskRemediationBrief, targetSystems, 'full', true);
   implementationPlans = _dfAppendProcedures(implementationPlans, targetSystems, 'full');
   changeTickets = _dfAppendProcedureTickets(changeTickets, targetSystems);
   handoverBrief = _dfAppendProcedures(handoverBrief, targetSystems, 'full');
-  securityBrief = _dfAppendProcedures(securityBrief, targetSystems, 'sec');
+  securityBrief = _dfAppendProcedures(securityBrief, targetSystems, 'secbrief');
   // readings of the history (a gone-quiet AutoSupport, a step in capacity, the retired-or-abandoned pattern), worded as possibilities: the working reports that plan on the state of the estate
   mspReport = _dfAppendReadings(mspReport, targetSystems);
   handoverBrief = _dfAppendReadings(handoverBrief, targetSystems);
@@ -51189,7 +51226,7 @@ function _docxTable(rows, opts) {
   opts = opts || {}; rows = rows.filter(r => r && r.length);
   // A column in which no row has a value (every cell empty or a dash) says nothing: it is left out, whatever the table.
   if (opts.header && !opts.widths && rows.length >= 3 && Math.max(...rows.map(r => r.length)) > 2) {
-    const nc = Math.max(...rows.map(r => r.length)), empty = v => v == null || /^\s*(?:-|—|–)?\s*$/.test(String(v)), keep = [];
+    const nc = Math.max(...rows.map(r => r.length)), empty = v => v == null || /^\s*(?:-|—|–|n\/a)?\s*$/i.test(String(v)), keep = [];
     for (let c = 0; c < nc; c++) if (c === 0 || rows.slice(1).some(r => !empty(r[c]))) keep.push(c);
     if (keep.length < nc && keep.length >= 2) rows = rows.map(r => keep.map(c => r[c]));
   }
@@ -51784,6 +51821,12 @@ function _dxImageP(ch) {
 }
 function _dxRender(doc) {
   const B = doc.blocks; let x = '';
+  // A run of 12 or more short one-line bullets (a list of system names, one per line) becomes one paragraph of names: every name stays, but it no longer takes pages of a narrow column.
+  for (let i = 0; i < B.length; i++) {
+    if (B[i].t !== 'bullet' || B[i].lvl) continue;
+    let j = i; while (j < B.length && B[j].t === 'bullet' && !B[j].lvl && String(B[j].text || '').length <= 42 && !/ — |: /.test(String(B[j].text || ''))) j++;
+    if (j - i >= 12) { const names = B.slice(i, j).map(b => String(b.text).trim()); B.splice(i, j - i, { t: 'p', text: names.join(', '), ind: 0 }); }
+  }
   x += _dxP('Title', _dxRun(doc.title || 'Report'));
   x += _dxP('Subtitle', _dxRun((doc.customer ? doc.customer + '   \u00b7   ' : '') + doc.date));
   doc.meta.forEach(m => { x += _dxP('Meta', _dxRun(m)); });
@@ -51792,7 +51835,9 @@ function _dxRender(doc) {
     const sy = (doc._scopeSystems || []).filter(Boolean);
     if (sy.some(q => q._direct || (q._directFilled && Object.keys(q._directFilled).length))) {
       const lg = (doc._directUsed || []).map(m => _DF_DIRECT_NOTE[m]).join(' ');
-      x += _dxP('Meta', _dxRun('Data basis: ' + _dfBasisText(sy, new Date().toISOString().slice(0, 10)) + '.' + (lg ? ' ' + lg : '')));
+      const _basisInControl = /"Data basis/.test(JSON.stringify((doc.blocks || []).slice(0, 14)));   // the Document control table already carries the basis: the cover keeps only the legend of the marks
+      if (!_basisInControl) x += _dxP('Meta', _dxRun('Data basis: ' + _dfBasisText(sy, new Date().toISOString().slice(0, 10)) + '.' + (lg ? ' ' + lg : '')));
+      else if (lg) x += _dxP('Meta', _dxRun(lg));
     }
   } catch (e) { /* the cover never stops a document */ } }
   // The document control table belongs on the title page, above the contents: it is lifted out of the body (heading and table) and set here.
@@ -51852,7 +51897,8 @@ function _dxRender(doc) {
   const _pbFirst = () => {   // the page break after the contents, set on the first block's own paragraph; a table or picture first gets a break paragraph
     if (_tocMark == null) return;
     const tail = x.slice(_tocMark), m = /^<w:p><w:pPr>((?:<w:pStyle[^>]*\/>)?(?:<w:keepNext\/>)?(?:<w:keepLines\/>)?)/.exec(tail);
-    x = x.slice(0, _tocMark) + (m ? '<w:p><w:pPr>' + m[1] + '<w:pageBreakBefore/>' + tail.slice(m[0].length) : '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + tail);
+    x = x.slice(0, _tocMark) + (m ? '<w:p><w:pPr>' + m[1] + '<w:pageBreakBefore/>' + tail.slice(m[0].length) : '<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>' + tail)   // starts the page itself, so a full contents page never leaves a blank page behind
+    ;
     _tocMark = null;
   };
   for (let i = 0; i < B.length; i++) {

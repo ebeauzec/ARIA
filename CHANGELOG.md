@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.737 (2026-11-21)
+
+### Fixed
+- Executive security brief shortened: procedures named with a pointer, known exploited CVEs grouped by identical systems
+- Lapsed contracts, feature gaps and platform ages shown as tables; long runs of one-line name bullets become one paragraph
+- Time Machine wording and cabling summary fixed, blank page after a full contents page avoided
+
 ## 5.6.736 (2026-11-21)
 
 ### Fixed
