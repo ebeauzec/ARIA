@@ -28,7 +28,9 @@ ROOT = Path(__file__).resolve().parents[1]
 FOLDER = "library_refreshed/Active-IQ-API"
 REPORT = "aiq_docs_report.json"
 # Example-query errors known to be the documentation's own (checked 2026-11-21 against the published schema); remove an entry when the page is corrected.
-KNOWN_DOC_ERRORS = ["usedSnapshotsAndFlexClonesKiB"]
+KNOWN_DOC_ERRORS = ["usedSnapshotsAndFlexClonesKiB", "usedWithoutSnapshotsAndFlexClonesKiB", "Cannot query field 'system' on type 'Query'", "Cannot query field 'id' on type 'System'"]
+# Words the prose pages use that are not schema names: REST parameters, JSON keys of the token call, placeholders, product words (read 2026-11-21).
+KNOWN_TERMS = {"iOS", "vCenters", "accessToken", "refreshToken", "filterByPlatform", "variableName", "getSystems"}
 
 # (id, page file contains, regex that must still match, what it says, how AutoTAM follows it)
 FACTS = [
@@ -60,6 +62,45 @@ def _code_limits(root):
     c = (Path(root) / "tools" / "aiq_raw_capture.py").read_text(encoding="utf-8", errors="replace")
     m = re.search(r"^MIN_INTERVAL\s*=\s*([\d.]+)", c, re.M)
     out["capture"] = int(300 / float(m.group(1))) if m else None
+    return out
+
+
+def _short(name):
+    m = re.search(r"(?:active-iq|digital-advisor-automation)-(.+?)-html", name)
+    return (m.group(1) if m else name)[:50]
+
+
+def _schema_names(schema):
+    """Every type, field, argument and enum value the published schema has."""
+    names = set(schema.type_map)
+    for t in schema.type_map.values():
+        for fn, f in (getattr(t, "fields", None) or {}).items():
+            names.add(fn)
+            names.update(getattr(f, "args", None) or {})
+        names.update(getattr(t, "values", None) or {})
+    return names
+
+
+# Figures that are two different rules about the same thing, read in the pages 2026-11-21: a refresh token is valid 7 days, and the chain of refreshes ends 90 days after the login that made it.
+CONSISTENT = {("refresh token", "days"): ("90",), ("personal access token", "days"): ("90",)}
+TOPICS = ["refresh token", "access token", "personal access token", "requests", "timeout", "timed out"]
+
+
+def _cross_page(pages):
+    """Two pages that give a different figure for the same thing (a number and unit in a sentence about the same topic)."""
+    seen = {}
+    for name, t in pages.items():
+        for sent in re.split(r"(?<=[.!?])\s+|\n", t):
+            low = sent.lower()
+            for tp in TOPICS:
+                if tp in low:
+                    for v, u in re.findall(r"\b(\d+)\s*(requests|seconds|minutes|hours|days|months)\b", low):
+                        seen.setdefault((tp, u), {}).setdefault(v, set()).add(_short(name))
+    out = []
+    for (tp, u), vals in seen.items():
+        vals = {v: pg for v, pg in vals.items() if v not in CONSISTENT.get((tp, u), ())}
+        if len(vals) > 1:
+            out.append("the pages disagree on the %s (%s): %s" % (tp, u, "; ".join("%s %s on %s" % (v, u, ", ".join(sorted(pg))) for v, pg in sorted(vals.items()))))
     return out
 
 
@@ -150,8 +191,6 @@ def check(root=ROOT, schema=None, now=None):
         n = bad = 0
         unused = {}
         for name, t in pages.items():
-            if "sample-api-queries" not in name:
-                continue
             for q in extract_queries(t):
                 n += 1
                 q2 = re.sub(r"#[^\n]*", "", q)
@@ -159,17 +198,32 @@ def check(root=ROOT, schema=None, now=None):
                     errs = validate(schema, parse(q2))
                 except Exception as e:
                     errs = [e]
+                errs = [e for e in errs if "Syntax Error" not in str(e)]          # a fragment quoted in the prose (a placeholder such as "N"), not a whole query
                 if errs:
                     bad += 1
-                    msg = str(errs[0]).splitlines()[0][:140]
-                    if any(k in msg for k in KNOWN_DOC_ERRORS):
-                        rep.setdefault("documentationErrors", []).append(msg)       # NetApp's page is behind its own schema; AutoTAM does not use the field
-                    else:
-                        rep["problems"].append("a documented example query fails against the published schema: " + msg)
+                    for e in errs:
+                        msg = str(e).splitlines()[0][:140]
+                        if any(k in msg for k in KNOWN_DOC_ERRORS):
+                            if (_short(name) + ": " + msg) not in rep.setdefault("documentationErrors", []):
+                                rep["documentationErrors"].append(_short(name) + ": " + msg)       # NetApp's page is behind its own schema; AutoTAM does not use the field
+                        elif msg not in " ".join(rep["problems"]):
+                            rep["problems"].append("a documented example query (%s) fails against the published schema: %s" % (_short(name), msg))
                 for f in set(re.findall(r"\b([a-zA-Z_][A-Za-z0-9_]*)\b(?=\s*[\({\n])", q2)):
                     if f not in own and f not in ("query", "mutation") and not f[0].isupper():
                         unused[f] = unused.get(f, 0) + 1
         rep["examples"] = {"queries": n, "failing": bad}
+        names = _schema_names(schema)
+        for pname, t in pages.items():
+            ops = set(re.findall(r"\b(?:query|mutation)\s+([A-Za-z_]\w*)", t))
+            toks = set(re.findall(r"`([A-Za-z_][A-Za-z0-9_]{3,})`", t)) | set(re.findall(r"\b([a-z]+[A-Z][A-Za-z0-9]+)\b", t)) | set(re.findall(r"\b([A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+)\b", t))
+            for x in sorted(toks):
+                if x in names or x in ops or x in KNOWN_TERMS or re.match(r"(YOUR|[A-Z_]+)_(TOKEN|ERROR|EXCEEDED|FAILED|INPUT|TIMEOUT|SUCCESS)$", x):
+                    continue
+                if any(x in m for m in KNOWN_DOC_ERRORS):
+                    continue
+                rep["problems"].append("%s names '%s', which the published schema does not have (a documentation error, a REST term or a new name): read it, then add it to KNOWN_TERMS if it is harmless" % (_short(pname), x))
+        rep["crossPage"] = _cross_page(pages)
+        rep["problems"] += rep["crossPage"]
         rep["unused"] = sorted(unused)[:60]
     rep["failed"] = bool(rep["problems"])
     sp.parent.mkdir(exist_ok=True)
@@ -187,6 +241,8 @@ def summary(rep):
            + f"({sum(1 for f in rep.get('facts', []) if f['found'])}/{len(rep.get('facts', []))} facts still stated, "
            + (f"{ex.get('queries')} example queries, {ex.get('failing')} failing" if 'queries' in ex else 'examples not checked') + ")"]
     out += ["  PROBLEM: " + p for p in rep.get("problems", [])[:6]]
+    if rep.get("documentationErrors"):
+        out.append(f"  Known errors in NetApp's own pages ({len(rep['documentationErrors'])}, listed in data/aiq_docs_report.json): " + "; ".join(rep["documentationErrors"][:2])[:200])
     out += ["  CHANGED on the pages (" + c["kind"] + "): " + c["line"] for c in rep.get("changed", [])[:6]]
     if rep.get("changed") or rep.get("problems"):
         out.append("  -> Read the page, amend code and docs/ACTIVEIQ_API_FACTS.md, then re-run python tools/aiq_docs_check.py")

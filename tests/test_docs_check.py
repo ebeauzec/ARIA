@@ -47,6 +47,21 @@ class DocsCheckTests(unittest.TestCase):
         (root / "server.py").write_text('os.environ.get("ARIA_GQL_BUDGET", "300")', encoding="utf-8")
         self.assertTrue(any("limiter" in p for p in D.check(root, schema=False)["problems"]))
 
+    def test_two_pages_giving_different_figures_are_reported(self):
+        pages = {"a-active-iq-x-html": "The refresh token is valid for 7 days.", "b-active-iq-y-html": "A refresh token lasts 30 days."}
+        out = D._cross_page(pages)
+        self.assertEqual(len(out), 1)
+        self.assertIn("refresh token", out[0])
+        self.assertEqual(D._cross_page({"a": "The refresh token is valid for 7 days.", "b": "The refresh token expires after 7 days."}), [])
+
+    def test_a_name_the_schema_does_not_have_is_found_in_the_prose(self):
+        from graphql import build_schema
+        sc = build_schema("type Query { systems: [String] }")
+        root = self._root({"x-active-iq-guide-html-1.md": "Use `systems` and `fooBarBaz` here."})
+        r = D.check(root, schema=sc)
+        self.assertTrue(any("fooBarBaz" in p for p in r["problems"]), r["problems"])
+        self.assertFalse(any("'systems'" in p for p in r["problems"]))
+
 
 if __name__ == "__main__":
     unittest.main()

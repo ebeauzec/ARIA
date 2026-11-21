@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.714 (2026-11-21)
+
+### Added
+- Documentation check covers the prose pages: names, figures across pages, every example query
+- Token card states the 90 day limit of a refresh chain
+
 ## 5.6.713 (2026-11-21)
 
 ### Added

@@ -1466,7 +1466,7 @@ def _doctor_run(test_tokens=False):
                 add("token", "ok", f"Token exchange, account '{a_.get('label')}'", "Active IQ accepted the refresh token.")
             elif status in (401, 403):
                 add("token", "fail", f"Token exchange, account '{a_.get('label')}'", f"Active IQ answered HTTP {status}.",
-                    "The refresh token is rejected: a refresh token is valid for 7 days and is replaced each time it is used, so one that was not used for 7 days has expired (it may also have been revoked or copied with extra characters). Create a new one in Active IQ and paste it in Settings > Connection." + (" A proxy is in use; if every account fails the same way, try ARIA_NO_PROXY=1." if px and not os.environ.get("ARIA_NO_PROXY") else ""))
+                    "The refresh token is rejected: a refresh token is valid for 7 days and is replaced each time it is used, so one that was not used for 7 days has expired, and the whole chain of refresh tokens ends 90 days after the login that created it (it may also have been revoked or copied with extra characters). Create a new one in Active IQ and paste it in Settings > Connection." + (" A proxy is in use; if every account fails the same way, try ARIA_NO_PROXY=1." if px and not os.environ.get("ARIA_NO_PROXY") else ""))
             elif status == 429:
                 add("token", "warn", f"Token exchange, account '{a_.get('label')}'", "Active IQ is rate limiting requests (HTTP 429).", "Wait a few minutes and try again.")
             else:

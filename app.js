@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.713";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.714";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.714",
+    date: "2026-11-21",
+    title: "Documentation check on all pages",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Documentation check covers the prose pages: names, figures across pages, every example query",
+          "Token card states the 90 day limit of a refresh chain",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.713",
     date: "2026-11-21",
