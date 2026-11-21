@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.731";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.732";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.732",
+    date: "2026-11-21",
+    title: "Section clean-up",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Empty sections no longer leave a stray heading in documents that do not start with a title",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.731",
     date: "2026-11-21",
@@ -52364,7 +52379,7 @@ function _dfDropNotApplicable(text) {
     cut.reverse().forEach(([a, b]) => L.splice(a, b - a));
   }
   // markdown sections: "## title" with only blank lines or a Source line before the next heading of the same or a higher level
-  if (isMd) {
+  if (isMd || L.some(l => /^##\s+\S/.test(l))) {   // also a document whose first line is not a title
     for (let pass = 0; pass < 3; pass++) {
       let changed = false;
       for (let i = 0; i < L.length; i++) {

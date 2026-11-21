@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.732 (2026-11-21)
+
+### Fixed
+- Empty sections no longer leave a stray heading in documents that do not start with a title
+
 ## 5.6.731 (2026-11-21)
 
 ### Fixed
