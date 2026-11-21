@@ -25,6 +25,8 @@ The Active IQ API is **not** open source and **not** freely available: it is Net
 | Source | Used for | Code |
 |---|---|---|
 | **CISA Known Exploited Vulnerabilities catalog** (cisa.gov JSON feed) | Flags vulnerabilities that are being exploited | `server.py` `_scan_cisa_kev` |
+| **docs.netapp.com sitemaps** (one per documentation section, with a last-modified date for every page) | Which documentation pages are new or changed, so the reference updater reads changed pages first and queues new pages in the Active IQ, REST API, release-note and Console sections (5.6.711) | `sitemap_feed` in `tools/library_updater.py` |
+| **Digital Advisor API documentation** (docs.netapp.com/us-en/digital-advisor-automation) | The published limits, token lifetimes, error codes and paging rules the Active IQ calls follow | key pages in `tools/library_updater.py`, summary in `docs/ACTIVEIQ_API_FACTS.md` |
 | **NIST National Vulnerability Database** (NVD API 2.0, services.nvd.nist.gov; a free API key is optional and raises the rate limit) | CVE scores and descriptions | `fetch_cve_nvd`, `_scan_nvd_netapp` |
 | **FIRST EPSS** (api.first.org) | Exploit-probability scores | `_scan_epss` |
 | **NetApp security advisories** (security.netapp.com, public advisory index) | Which advisories affect which ONTAP versions | `_scan_netapp_psirt`, `tools/reference_harvester.py` |

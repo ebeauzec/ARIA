@@ -54,6 +54,7 @@ A dagger marks a system Active IQ does not list, a double dagger a value filled 
 ## Not closed on purpose
 
 | Workload analysis (TAM planner tab) | Volume list per ONTAP system: workload tags, used and inactive capacity, tiering policy, snapshots, ARP, IOPS, QoS, inodes, cloud recommendations (`lunVolumeSummary.workload`, 5.6.710) | Not covered: workload tags and cloud recommendations are Active IQ analytics. Capacity, tiering policy, snapshots, ARP, state, inodes and QoS can be read from the cluster; a name-based workload guess would be labelled ARIA-side and is not built |
+| Management software (Unified Manager, Console agent, Cloud Insights unit; Action Planner > Management Software, 5.6.711) | Registrations each cluster reports to Active IQ: product, version, address, last check-in, VMware flag, Console connection (`clusterMgmt`) | Not covered: it is what Active IQ knows about registrations, not something the cluster exposes. A directly read cluster does not list the managers that registered it |
 A value Active IQ computes from data the system does not expose (health score, peer comparison, case history, outage events) is not reproduced. A made-up equivalent would break the rule.
 
 ## Unproven on real hardware

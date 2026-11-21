@@ -188,5 +188,70 @@ class RunTests(unittest.TestCase):
         self.assertEqual(tables['REFERENCE_LIBRARY_PLATFORM_REPLACEMENTS']['mode'], 'manual')
 
 
+INDEX = '<sitemapindex><sitemap><loc>https://docs.netapp.com/us-en/ontap/sitemap.xml</loc></sitemap><sitemap><loc>https://docs.netapp.com/us-en/digital-advisor-automation/sitemap.xml</loc></sitemap>{extra}</sitemapindex>'
+
+
+def sm(pages):
+    return '<urlset>' + ''.join(f'<url><loc>{u}</loc><lastmod>{d}</lastmod></url>' for u, d in pages.items()) + '</urlset>'
+
+
+class SitemapFeedTests(unittest.TestCase):
+    def setUp(self):
+        self.base = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.base, 'data'))
+        self.q = {}
+        self.o = 'https://docs.netapp.com/us-en/ontap/'
+        self.d = 'https://docs.netapp.com/us-en/digital-advisor-automation/'
+
+    def tearDown(self):
+        shutil.rmtree(self.base, ignore_errors=True)
+
+    def feed(self, extra, ontap, da, pages, hours=0):
+        f = Fetcher({'https://docs.netapp.com/sitemap.xml': INDEX.format(extra=extra), self.o + 'sitemap.xml': sm(ontap), self.d + 'sitemap.xml': sm(da)})
+        return lu.sitemap_feed(self.base, pages, f, self.q, '2026-11-21', log=lambda *_a: None, sleep=lambda s: None, hours=hours)
+
+    def test_first_feed_is_a_baseline_then_new_pages_are_queued_and_changed_pages_read_first(self):
+        pages = {self.o + 'a.html': {'fetchedAt': '2026-11-01T00:00:00+00:00'}}
+        sm1, due = self.feed('', {self.o + 'a.html': '2026-10-01'}, {self.d + 'x.html': '2026-10-01'}, pages)
+        self.assertTrue(sm1['baseline'])
+        self.assertEqual((self.q, due), ({}, set()))
+        sm2, due = self.feed('', {self.o + 'a.html': '2026-11-10', self.o + 'b.html': '2026-11-10'},
+                             {self.d + 'x.html': '2026-10-01', self.d + 'limits.html': '2026-11-12', self.d + 'sidebar.html': '2026-11-12'}, pages)
+        self.assertEqual(due, {self.o + 'a.html'})
+        self.assertEqual(sm2['newPages'], {'ontap': 1, 'digital-advisor-automation': 1})
+        items = list(self.q.values())
+        self.assertEqual(len(items), 1)       # only the watched Active IQ API section is queued; the sidebar is noise
+        self.assertEqual(items[0]['kind'], 'new-docs-pages')
+        self.assertIn(self.d + 'limits.html', items[0]['detail'])
+        self.assertNotIn('sidebar', items[0]['detail'])
+
+    def test_new_section_is_queued_and_versioned_archives_are_not(self):
+        self.feed('', {self.o + 'a.html': '2026-10-01'}, {}, {})
+        self.feed('<sitemap><loc>https://docs.netapp.com/us-en/newproduct/sitemap.xml</loc></sitemap><sitemap><loc>https://docs.netapp.com/us-en/oldthing-912/sitemap.xml</loc></sitemap>',
+                  {self.o + 'a.html': '2026-10-01'}, {}, {})
+        kinds = [i['title'] for i in self.q.values() if i['kind'] == 'new-docs-section']
+        self.assertEqual(len(kinds), 1)
+        self.assertIn('newproduct', kinds[0])
+        self.assertNotIn('oldthing', kinds[0])
+
+    def test_offline_feed_changes_nothing_and_a_recent_feed_is_not_repeated(self):
+        r, due = lu.sitemap_feed(self.base, {}, Fetcher({}), self.q, '2026-11-21', log=lambda *_a: None, sleep=lambda s: None)
+        self.assertIn('error', r)
+        self.assertFalse(os.path.exists(os.path.join(self.base, 'data', lu.SITEMAP_NAME)))
+        f = Fetcher({'https://docs.netapp.com/sitemap.xml': INDEX.format(extra=''), self.o + 'sitemap.xml': sm({}), self.d + 'sitemap.xml': sm({})})
+        lu.sitemap_feed(self.base, {}, f, self.q, '2026-11-21', log=lambda *_a: None, sleep=lambda s: None)
+        n = len(f.calls)
+        lu.sitemap_feed(self.base, {}, f, self.q, '2026-11-21', log=lambda *_a: None, sleep=lambda s: None)
+        self.assertEqual(len(f.calls), n)
+
+
+class KeyPageTests(unittest.TestCase):
+    def test_active_iq_interface_pages_are_key_pages(self):
+        urls = [k[2] for k in lu.KEY_PAGES]
+        for part in ('digital-advisor-automation/rate-query-limits.html', 'digital-advisor-automation/pagination.html', 'active-iq/reference_limitations_activeiq.html'):
+            self.assertTrue(any(u.endswith(part) for u in urls), part)
+        self.assertEqual(len(urls), len(set(urls)))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -159,6 +159,12 @@
       "query": "{ clusters(pageSize: 100, watchlistId: \"<<watchlist_id>>\"<<after>>) { cursor clusters {<<@CLUSTER_FIELDS>>} } }",
       "schema_check": "validated against the public schema reference"
     },
+    "clusters_apps_watchlist": {
+      "description": "Management software each cluster reports (Unified Manager, Console agent, Cloud Insights acquisition unit: name, version, address, last check-in), whether VMware is in use and whether the cluster is connected to the NetApp Console. One watchlist, merged into the clusters by id.",
+      "type": "query",
+      "query": "{ clusters(pageSize: 100, watchlistId: \"<<watchlist_id>>\"<<after>>) { cursor clusters { id name applications { name version url lastCheckin dateAdded } vmwareFlag isBlueXpConnected } } }",
+      "schema_check": "validated against the public schema reference"
+    },
     "risk_instances_page": {
       "description": "One page (500) of risk instances with the risk details, the affected system and any acknowledgement.",
       "type": "query",

@@ -38,6 +38,8 @@ from html.parser import HTMLParser
 UA = 'Mozilla/5.0 (compatible; AutoTAM-reference-updater/1.0)'
 RATE_SECONDS = 1.0
 MAX_BYTES = 2_500_000
+SITEMAP_MAX_BYTES = 12_000_000   # the ONTAP section's sitemap alone is 5.7 MB
+SITEMAP_NAME = 'library_sitemap_state.json'
 TIMEOUT = 20
 STATE_NAME = 'library_update_state.json'
 REPORT_NAME = 'library_update_report.json'
@@ -87,7 +89,33 @@ KEY_PAGES = [
     ('Hypervisors', 'ONTAP tools for VMware vSphere 9.x documentation', 'https://docs.netapp.com/us-en/ontap-tools-vmware-vsphere/'),
     ('Hypervisors', 'VASA Provider and SRA 9.7 documentation', 'https://docs.netapp.com/us-en/vsc-vasa-provider-sra-97/'),
     ('Security-Advisories', 'NetApp security advisories', 'https://security.netapp.com/advisory/'),
+    # the public documentation of the Active IQ (Digital Advisor) interface AutoTAM calls: limits, paging, tokens, errors, the REST-to-GraphQL move
+    ('Active-IQ-API', 'Digital Advisor API: rate and query limits', 'https://docs.netapp.com/us-en/digital-advisor-automation/rate-query-limits.html'),
+    ('Active-IQ-API', 'Digital Advisor API: pagination', 'https://docs.netapp.com/us-en/digital-advisor-automation/pagination.html'),
+    ('Active-IQ-API', 'Digital Advisor API: queries and mutations', 'https://docs.netapp.com/us-en/digital-advisor-automation/queries-mutations.html'),
+    ('Active-IQ-API', 'Digital Advisor API: authentication', 'https://docs.netapp.com/us-en/digital-advisor-automation/authentication.html'),
+    ('Active-IQ-API', 'Digital Advisor API: choose a token type', 'https://docs.netapp.com/us-en/digital-advisor-automation/decide-token-type.html'),
+    ('Active-IQ-API', 'Digital Advisor API: error handling', 'https://docs.netapp.com/us-en/digital-advisor-automation/error-handling.html'),
+    ('Active-IQ-API', 'Digital Advisor API: sample queries', 'https://docs.netapp.com/us-en/digital-advisor-automation/sample-api-queries.html'),
+    ('Active-IQ-API', 'Digital Advisor API: migration to GraphQL', 'https://docs.netapp.com/us-en/digital-advisor-automation/migrate-to-graphql.html'),
+    ('Active-IQ-API', 'Digital Advisor API: about the migration', 'https://docs.netapp.com/us-en/digital-advisor-automation/learn-about-migration.html'),
+    ('Active-IQ-API', 'Digital Advisor API documentation', 'https://docs.netapp.com/us-en/digital-advisor-automation/index.html'),
+    ('Active-IQ-API', 'Active IQ Digital Advisor: what is new', 'https://docs.netapp.com/us-en/active-iq/reference_new_activeiq.html'),
+    ('Active-IQ-API', 'Active IQ Digital Advisor: limitations', 'https://docs.netapp.com/us-en/active-iq/reference_limitations_activeiq.html'),
+    ('Active-IQ-API', 'Active IQ Digital Advisor: key terms', 'https://docs.netapp.com/us-en/active-iq/concept_key_terms.html'),
+    ('Active-IQ-API', 'Active IQ Digital Advisor: wellness overview', 'https://docs.netapp.com/us-en/active-iq/concept_overview_wellness.html'),
+    ('Active-IQ-API', 'Active IQ Digital Advisor: API service overview', 'https://docs.netapp.com/us-en/active-iq/concept_overview_API_service.html'),
 ]
+
+# Documentation sections watched through their sitemap (new and changed pages) beyond the sections that already hold a page AutoTAM reads. The sitemap of each section
+# lists every page with its last-modified date, so one request tells which pages changed or appeared without reading them.
+WATCH_SECTIONS = ['active-iq', 'digital-advisor-automation', 'ontap-restapi', 'ontap-automation', 'ontap-cli', 'ontap-ems', 'ontap-whatsnew', 'console-relnotes',
+                  'console-setup-admin', 'console-software-updates', 'console-lifecycle-planning', 'data-services-replication', 'data-services-cloud-tiering',
+                  'data-services-data-classification', 'cloud-volumes-ontap-relnotes', 'storagegrid', 'storagegrid-appliances', 'e-series-santricity', 'e-series-cli',
+                  'ontap-systems-family', 'ontap-select', 'keystone-staas', 'interoperability-matrix-tool', 'asa-r2', 'ontap-afx']
+# A new page in one of these is queued for a look (the others are only counted in the report).
+ATTENTION_SECTIONS = {'active-iq', 'digital-advisor-automation', 'ontap-restapi', 'ontap-whatsnew', 'console-relnotes', 'cloud-volumes-ontap-relnotes', 'asa-r2', 'ontap-afx'}
+_SITEMAP_NOISE = re.compile(r'/(?:lang-dropdown|pdf-entries|sidebar|legal-notices)\.html$')
 
 # The curated reference tables (data/reference_library.js): how each is kept, what backs it, and which official pages it is compiled from.
 # mode: 'scanner' = rebuilt by a scanner, 'partial' = scanner for the facts a page states, by hand for the rest, 'manual' = by hand.
@@ -117,7 +145,7 @@ TABLES = [
 
 
 # ── fetch ───────────────────────────────────────────────────────────────────────────────────
-def http_get(url, timeout=TIMEOUT, ctx=None):
+def http_get(url, timeout=TIMEOUT, ctx=None, max_bytes=MAX_BYTES):
     """(text, error). Never raises; refuses sign-in hosts and anything but https. ctx: the ssl context to use (the server passes its own, which trusts a corporate proxy)."""
     p = urllib.parse.urlsplit(url)
     if p.scheme != 'https' or p.netloc.lower() in NEVER_HOSTS:
@@ -125,11 +153,11 @@ def http_get(url, timeout=TIMEOUT, ctx=None):
     req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,application/atom+xml,application/json;q=0.9,*/*;q=0.5', 'Accept-Encoding': 'gzip'})
     try:
         with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
-            raw = r.read(MAX_BYTES + 1)
+            raw = r.read(max_bytes + 1)
             if r.headers.get('Content-Encoding') == 'gzip':
-                raw = gzip.GzipFile(fileobj=io.BytesIO(raw)).read(MAX_BYTES + 1)
-            if len(raw) > MAX_BYTES:
-                return None, 'page larger than 2.5 MB'
+                raw = gzip.GzipFile(fileobj=io.BytesIO(raw)).read(max_bytes + 1)
+            if len(raw) > max_bytes:
+                return None, 'page larger than %.1f MB' % (max_bytes / 1e6)
             enc = (r.headers.get_content_charset() or 'utf-8')
             return raw.decode(enc, errors='replace'), None
     except urllib.error.HTTPError as e:
@@ -426,13 +454,92 @@ def compare(prev_text, new_text, prev_facts, new_facts):
 
 
 # ── review queue ─────────────────────────────────────────────────────────────────────────────
+def _sitemap_urls(text):
+    """{url: last-modified date} from one section sitemap (pages without a date get an empty string)."""
+    out = {}
+    for blk in (text or '').split('<url>')[1:]:
+        m = re.search(r'<loc>([^<]+)</loc>', blk)
+        if m:
+            d = re.search(r'<lastmod>([^<]+)</lastmod>', blk)
+            out[m.group(1).strip()] = (d.group(1).strip()[:10] if d else '')
+    return out
+
+
+def sitemap_feed(base_dir, pages, fetch, queue, today, log=print, sleep=time.sleep, hours=12):
+    """One request per documentation section tells which pages appeared and which changed: every section sitemap lists each page with its last-modified date.
+    Compared with the copy from the last feed. Returns (summary, due) where `due` is the set of pages AutoTAM reads whose date is later than its last read (the sweep reads them
+    first). New pages in the ATTENTION_SECTIONS, and new sections, go to the review queue with every page address. Never raises; an offline run changes nothing."""
+    data_dir = os.path.join(base_dir, 'data')
+    path = os.path.join(data_dir, SITEMAP_NAME)
+    st = _jload(path) or {}
+    last = _iso_ts(st.get('checkedAt') or '')
+    if last and time.time() - last < hours * 3600:
+        return st.get('summary') or {}, set(st.get('due') or [])
+
+    def get(url):
+        try:
+            return fetch(url, max_bytes=SITEMAP_MAX_BYTES)
+        except TypeError:
+            return fetch(url)
+    idx, err = get('https://docs.netapp.com/sitemap.xml')
+    if err or not idx:
+        return {'error': err or 'empty'}, set()
+    all_slugs = sorted(set(re.findall(r'https://docs\.netapp\.com/us-en/([a-z0-9][a-z0-9_-]*)/sitemap\.xml', idx)))
+    tracked = {m.group(1) for u in pages for m in [re.match(r'https://docs\.netapp\.com/us-en/([^/]+)/', u)] if m}
+    wanted = sorted((tracked | set(WATCH_SECTIONS)) & set(all_slugs))
+    prev_sections = st.get('sections') or {}
+    prev_slugs = set(st.get('slugs') or [])
+    new_sections = [x for x in all_slugs if prev_slugs and x not in prev_slugs and not re.search(r'-\d{2,4}[a-z]?$', x)]
+    sections, due, errors, new_pages, changed_pages, total = {}, set(), [], {}, {}, 0
+    for n, slug in enumerate(wanted):
+        if n:
+            sleep(RATE_SECONDS)
+        text, e = get(f'https://docs.netapp.com/us-en/{slug}/sitemap.xml')
+        if e or not text:
+            errors.append(f'{slug}: {e or "empty"}')
+            if slug in prev_sections:
+                sections[slug] = prev_sections[slug]
+            continue
+        cur = _sitemap_urls(text)
+        pre = {('https://docs.netapp.com/us-en/' + slug + '/' + k): v for k, v in (prev_sections.get(slug) or {}).items()}
+        sections[slug] = {k.split('/us-en/' + slug + '/', 1)[-1]: v for k, v in cur.items()}
+        total += len(cur)
+        for u, d in cur.items():
+            rec = pages.get(u)
+            if rec and d and d > str(rec.get('fetchedAt') or '')[:10]:
+                due.add(u)
+        if slug in prev_sections:
+            fresh = sorted(u for u in cur if u not in pre and not _SITEMAP_NOISE.search(u))
+            chg = sorted(u for u in cur if u in pre and cur[u] and cur[u] > pre[u] and not _SITEMAP_NOISE.search(u))
+            if fresh:
+                new_pages[slug] = fresh
+            if chg:
+                changed_pages[slug] = len(chg)
+    for slug, urls in new_pages.items():
+        if slug in ATTENTION_SECTIONS:
+            iid = _item_id('newpages', slug, ','.join(urls)[:4000])
+            queue.setdefault(iid, {'id': iid, 'kind': 'new-docs-pages', 'category': 'Sources', 'title': f'{len(urls)} new page{"s" if len(urls) != 1 else ""} in the {slug} documentation',
+                                   'detail': 'New in the section sitemap since the last feed. Read each page for what it adds (a limit, a field, a release, a procedure) and add the useful ones to AutoTAM\'s sources: ' + ' | '.join(urls),
+                                   'status': 'open', 'firstSeen': today})
+    if new_sections:
+        iid = _item_id('newsections', ','.join(new_sections))
+        queue.setdefault(iid, {'id': iid, 'kind': 'new-docs-section', 'category': 'Sources', 'title': f'{len(new_sections)} new documentation section{"s" if len(new_sections) != 1 else ""}: ' + ', '.join(new_sections),
+                               'detail': 'New in the docs.netapp.com sitemap index. Decide whether the product matters to AutoTAM and add its key pages to the updater: ' + ' | '.join('https://docs.netapp.com/us-en/' + x + '/' for x in new_sections),
+                               'status': 'open', 'firstSeen': today})
+    summary = {'checkedAt': datetime.now(timezone.utc).isoformat(), 'sections': len(sections), 'pages': total, 'baseline': not prev_sections, 'newSections': new_sections,
+               'newPages': {k: len(v) for k, v in new_pages.items()}, 'changedPages': changed_pages, 'readFirst': len(due), 'errors': errors[:10]}
+    save_json(path, {'checkedAt': summary['checkedAt'], 'slugs': all_slugs, 'sections': sections, 'summary': summary, 'due': sorted(due)})
+    log(f'  [LIBRARY] Sitemap feed: {len(sections)} section(s), {total} page(s), {sum(len(v) for v in new_pages.values())} new, {len(due)} of our pages changed since read')
+    return summary, due
+
+
 def _item_id(*parts):
     return hashlib.sha1('|'.join(str(p) for p in parts).encode()).hexdigest()[:12]
 
 
 def make_fetch(ctx_getter):
     """A fetch function that uses the caller's ssl context."""
-    return lambda url: http_get(url, ctx=ctx_getter() if ctx_getter else None)
+    return lambda url, **kw: http_get(url, ctx=ctx_getter() if ctx_getter else None, **kw)
 
 
 def kb_stub(kb_id, page_title, page_url, today):
@@ -566,11 +673,17 @@ def run_update(base_dir, cfg=None, fetch=http_get, budget=30, log=print, sleep=t
     sources = load_sources(base_dir, lib_root)
     state = load_state(data_dir)
     pages = state['pages']
+    queue = load_queue(data_dir)
+    feed, due = {}, set()
+    if cfg.get('librarySitemapFeed', True):
+        try:
+            feed, due = sitemap_feed(base_dir, pages, fetch, queue, today, log=log, sleep=sleep)
+        except Exception as e:
+            feed = {'error': f'{type(e).__name__}: {str(e)[:80]}'}
     keyp = [s for s in sources if s['key']]
-    rest = sorted((s for s in sources if not s['key']), key=lambda s: pages.get(s['url'], {}).get('fetchedAt') or '')
+    rest = sorted((s for s in sources if not s['key']), key=lambda s: (s['url'] not in due, pages.get(s['url'], {}).get('fetchedAt') or ''))
     batch = keyp + rest[:max(0, budget)]
     hold = aria_holdings(base_dir)
-    queue = load_queue(data_dir)
     queue_at_start = json.loads(json.dumps(queue))   # a sweep takes minutes; what others change meanwhile (an acknowledged item, a procedure gap that closed) must survive the save
     pbmap = playbook_sources(base_dir)
     events, checked, failed, changed_n, baselined = [], 0, [], 0, 0
@@ -674,7 +787,7 @@ def run_update(base_dir, cfg=None, fetch=http_get, budget=30, log=print, sleep=t
         'unreachable': failed[:20], 'gated': [u for u, p in pages.items() if p.get('gated')][:20], 'events': events[:60], 'scannersNeeded': bool(relevant),
         'library': {'found': bool(lib_root), 'entriesRead': [e['heading'] for e in lib['entries']], 'autoMarkedHarvested': auto_marked},
         'playbookPages': len(pbmap), 'openItems': len(open_items), 'neverChecked': sum(1 for s in sources if s['url'] not in pages or not pages[s['url']].get('hash')),
-        'tables': tables_status(base_dir, pages),
+        'tables': tables_status(base_dir, pages), 'sitemapFeed': feed,
     }
     save_json(os.path.join(data_dir, REPORT_NAME), report)
     log(f'  [LIBRARY] Reference updater: {checked} page(s) read, {changed_n} changed, {len(events)} event(s), {len(open_items)} open review item(s)')

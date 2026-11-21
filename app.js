@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.710";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.711";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.711",
+    date: "2026-11-21",
+    title: "documentation feed and management software",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference updater reads the documentation sitemaps (new and changed pages found without reading every page, changed pages read first) and watches the Active IQ interface documentation",
+          "Management Software tab in the Action Planner (TAM view): Unified Manager, Console agent and Data Infrastructure Insights registrations per cluster with versions and check-ins",
+          "Active IQ interface facts (limits, tokens, errors, paging) written up and the token and acknowledgement screens state them",
+          "Capacity notes rewritten with the measured explanation",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.710",
     date: "2026-11-21",
@@ -22366,6 +22384,7 @@ function openRiskAckDialog(riskId, serialNumber, riskTitle, withdraw) {
       <a href="#" onclick="document.querySelectorAll('#riskAckList input').forEach(x=>x.checked=true);_ackCount();return false;" style="font-size:0.72rem;margin-left:6px;">all (${list.length})</a>
       <a href="#" onclick="document.querySelectorAll('#riskAckList input').forEach(x=>x.checked=false);_ackCount();return false;" style="font-size:0.72rem;margin-left:6px;">none</a></div>
     <div id="riskAckList" style="max-height:170px;overflow:auto;border:1px solid var(--border-color);border-radius:6px;padding:6px 8px;margin-bottom:12px;font-size:0.76rem;">${list.map(x => `<label style="display:flex;gap:8px;align-items:center;padding:2px 0;"><input type="checkbox" value="${_esc(x.serial)}" data-cust="${_esc(x.customer)}" ${x.serial === serialNumber ? 'checked' : ''} onchange="_ackCount()"> <span>${_esc(x.name)}</span><span style="color:var(--text-muted);">${_esc(x.customer)}</span></label>`).join('')}</div>
+    <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:10px;">Active IQ takes up to 60 minutes to show this change in Digital Advisor and in the wellness report; AutoTAM shows it after its next sync past that time.</div>
     ${withdraw ? `<div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:10px;">The acknowledgement is withdrawn with the comment "Acknowledgement withdrawn from AutoTAM" unless you write another below.</div>` : `
     <div style="margin-bottom:10px;"><label style="font-size:0.78rem;font-weight:600;">Justification</label><select id="riskAckJust" style="${inp}">${_ACK_JUSTIFICATIONS.map(j => `<option value="${j[0]}">${_esc(j[1])}${j[2] ? ' (' + _esc(j[2]) + ')' : ''}</option>`).join('')}</select></div>`}
     <div style="margin-bottom:10px;"><label style="font-size:0.78rem;font-weight:600;">Comment</label><textarea id="riskAckComment" style="${inp}min-height:60px;" maxlength="500" placeholder="${withdraw ? 'optional' : 'why this risk is acknowledged'}"></textarea></div>
@@ -33315,6 +33334,7 @@ function enrichSystemTelemetry(s) {
     // with no LUNs or volumes reported (E-Series, StorageGRID, systems with none).
     // Does not cover igroup mapping or multipathing -- confirmed not in Active IQ's API.
     lunVolumeSummary:  s.lunVolumeSummary || null,
+    clusterMgmt:       s.clusterMgmt || null,
     // ── As-Built: Additional Identity & Site ──
     siteState:         s.siteState || '',
     systemId:          s.systemId || '',
@@ -44089,6 +44109,81 @@ function _renderWorkloadAnalysisSection(systems) {
   return html;
 }
 
+// ── Management Software (TAM view) ──────────────────────────────────────────────────────────────────────
+// Built from what each cluster reports to Active IQ about the software that manages it (Unified Manager, the NetApp Console agent, a Data Infrastructure Insights acquisition unit):
+// name, version, address and last check-in, plus whether VMware is in use and whether the cluster is connected to the NetApp Console. Active IQ's own names are shown.
+// "Newest seen" is the newest version in this fleet, not NetApp's current release; the current release is on the product's release page.
+const _MGMT_NAMES = { OCUM: 'Unified Manager', OCCM: 'NetApp Console agent (Cloud Manager connector)', CI: 'Data Infrastructure Insights acquisition unit' };
+function _mgmtVer(v) {
+  const m = /^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:P(\d+))?/i.exec(String(v || ''));
+  return m ? [+m[1], +(m[2] || 0), +(m[3] || 0), +(m[4] || 0)] : null;
+}
+function _mgmtCmp(a, b) {
+  const x = _mgmtVer(a), y = _mgmtVer(b);
+  if (!x || !y) return String(a).localeCompare(String(b));
+  for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+}
+function _mgmtFleet(systems, now) {
+  const seen = {}, clusters = [];
+  (systems || []).forEach(s => {
+    if (!s || !s.clusterMgmt) return;
+    const k = (s.customerName || '') + '|' + (s.clusterName || s.systemName);
+    if (seen[k]) return; seen[k] = 1;
+    clusters.push({ name: s.clusterName || s.systemName, customer: s.customerName || '', m: s.clusterMgmt });
+  });
+  const apps = [];
+  clusters.forEach(c => (c.m.apps || []).forEach(a => {
+    const t = Date.parse(a.lastCheckin);
+    apps.push({ cluster: c.name, customer: c.customer, name: a.name || '(unnamed)', version: a.version || '', url: a.url || '', lastCheckin: a.lastCheckin || '',
+                days: isNaN(t) ? null : Math.floor((now - t) / 86400000) });
+  }));
+  return { clusters, apps };
+}
+function _renderMgmtSoftwareSection(systems) {
+  const n = x => (x || 0).toLocaleString(), now = Date.now();
+  const f = _mgmtFleet(systems, now);
+  const note = t => `<p style="font-size:0.78rem;color:var(--text-muted);margin:0 0 10px;">${t}</p>`;
+  const h4 = t => `<h4 style="color:var(--accent-cyan);margin:22px 0 8px;font-size:0.95rem;">${t}</h4>`;
+  let html = note('Source: what each cluster reports to Active IQ about the software that manages it (name, version, address, last check-in), VMware use and NetApp Console connection. Product names are Active IQ\'s: OCUM is Unified Manager, OCCM the Cloud Manager connector (now the NetApp Console agent), CI a Data Infrastructure Insights acquisition unit. For the TAM; not in customer documents.');
+  if (!f.clusters.length) return html + note('No management software data in this harvest yet. The next full Active IQ sync reads it. Systems read directly (dark site) are not covered by this section.');
+  const total = f.clusters.length;
+  const withApps = f.clusters.filter(c => (c.m.apps || []).length).length;
+  const vm = f.clusters.filter(c => c.m.vmware === true).length, bx = f.clusters.filter(c => c.m.blueXp === true).length;
+  const stale = f.apps.filter(a => a.days != null && a.days > 90);
+  html += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px;">
+    ${_shTile(`${n(withApps)} of ${n(total)}`, 'Clusters with management software', _shPct(withApps, total, 0) + ' report at least one', '#3b82f6')}
+    ${_shTile(n(f.apps.filter(a => a.name === 'OCUM').length), 'Unified Manager registrations', 'instances reporting to Active IQ', '#10b981')}
+    ${_shTile(n(stale.length), 'Not checked in for 90+ days', 'the software has stopped reporting', stale.length ? '#f59e0b' : '#6b7280')}
+    ${_shTile(n(vm), 'Clusters with VMware', 'flagged by Active IQ', '#6b7280')}
+    ${_shTile(n(bx), 'Connected to the NetApp Console', `${n(total - bx)} not`, '#6b7280')}
+  </div>`;
+
+  // 1. product and version spread (total last)
+  const by = {};
+  f.apps.forEach(a => { const k = a.name + '|' + a.version; (by[k] = by[k] || { name: a.name, version: a.version, clusters: new Set() }).clusters.add(a.cluster); });
+  const newest = {};
+  Object.values(by).forEach(o => { if (!newest[o.name] || _mgmtCmp(o.version, newest[o.name]) > 0) newest[o.name] = o.version; });
+  const rows = Object.values(by).sort((a, b) => a.name.localeCompare(b.name) || _mgmtCmp(b.version, a.version))
+    .map(o => [_esc((_MGMT_NAMES[o.name] || o.name) + ' (' + o.name + ')'), _esc(o.version || '(none)'), n(o.clusters.size), o.version === newest[o.name] ? 'Newest seen in this fleet' : 'Older than ' + _esc(newest[o.name])]);
+  html += h4('Management software by product and version');
+  html += _shTable(['Product', 'Version', 'Clusters', 'Position in this fleet'], rows.concat([['Total registrations', '', n(f.apps.length), '']]), 2);
+  html += note('Newest seen is the newest version among these clusters. NetApp\'s current release and its support dates are on the product\'s release page; compare there before advising an upgrade.');
+
+  // 2. check-ins that stopped
+  html += h4(`Management software that stopped reporting (${stale.length})`);
+  html += stale.length ? _shTable(['Cluster', 'Customer', 'Product', 'Version', 'Address', 'Last check-in', 'Days'],
+    stale.slice().sort((a, b) => b.days - a.days).map(a => [_esc(a.cluster), _esc(a.customer), _esc(_MGMT_NAMES[a.name] || a.name), _esc(a.version), _esc(a.url), _esc(a.lastCheckin), n(a.days)]), 6)
+    : note('Every registered instance checked in within 90 days.');
+  html += note('A registration that stopped checking in usually means the instance was retired, moved or can no longer reach Active IQ. Active IQ keeps showing the registration; confirm with the customer before relying on it.');
+
+  // 3. clusters with nothing registered
+  const none = f.clusters.filter(c => !(c.m.apps || []).length).map(c => c.name).sort();
+  html += h4(`Clusters with no management software reported (${none.length})`);
+  html += none.length ? `<p style="font-size:0.8rem;color:var(--text-secondary);">${none.map(_esc).join(', ')}</p>` : note('Every cluster has at least one registered management product.');
+  return html;
+}
+
 function _renderServiceHistorySection(systems) {
   const ont = (systems || []).filter(s => _platformFamily(s) === 'ontap');
   const h4 = t => `<h4 style="color:var(--accent-cyan);margin:22px 0 8px;font-size:0.95rem;">${t}</h4>`;
@@ -48122,6 +48217,19 @@ function generateActionPlan() {
   planBody.appendChild(sec32);
   try { _renderCablingSection(sec32.querySelector('#cablingHost'), targetSystems); } catch (e) { console.warn('[cabling] section failed', e); sec32.querySelector('#cablingHost').innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">The cabling view could not be built.</p>'; }
 
+  const sec35 = document.createElement('div');
+  sec35.className = 'plan-section';
+  sec35.setAttribute('data-section-index', '35');
+  sec35.style.display = 'none';
+  sec35.style.marginTop = '32px';
+  sec35.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent-cyan); padding-bottom: 8px; margin-bottom: 16px;">
+      <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">Management Software</h2>
+    </div>
+    <div id="mgmtSoftwareHost"></div>`;
+  planBody.appendChild(sec35);
+  try { sec35.querySelector('#mgmtSoftwareHost').innerHTML = _renderMgmtSoftwareSection(targetSystems); } catch (e) { console.warn('[mgmt software] section failed', e); sec35.querySelector('#mgmtSoftwareHost').innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">The management software view could not be built.</p>'; }
+
   const sec34 = document.createElement('div');
   sec34.className = 'plan-section';
   sec34.setAttribute('data-section-index', '34');
@@ -48238,6 +48346,7 @@ function generateActionPlan() {
           <button class="plan-tab-btn" data-tab-index="32" onclick="switchPlanTab(32)" title="Cabling per ONTAP node as Active IQ reports it: controller ports, shelf module ports and the path every drive uses, drawn per stack, with single-path shelves, missing secondary paths and modules with no connected cable flagged.">Cabling &amp; Shelves</button>
           <button class="plan-tab-btn" data-tab-index="33" onclick="switchPlanTab(33)" title="Compare the systems in scope as they are now with an earlier day: risks, capacity, health, versions, lifecycle, firmware, licenses and what changed on each cluster, with a Word report.">Time Machine</button>
           <button class="plan-tab-btn" data-tab-index="34" onclick="switchPlanTab(34)" title="What the storage is used for, from Active IQ's volume list: workloads, cold data with no tiering, production volumes without snapshots or ARP, idle and busy volumes, cloud readiness and housekeeping. TAM view.">Workload Analysis</button>
+          <button class="plan-tab-btn" data-tab-index="35" onclick="switchPlanTab(35)" title="Unified Manager, NetApp Console agent and Data Infrastructure Insights units each cluster reports to Active IQ: product, version, address and last check-in, with the registrations that stopped reporting and the clusters that report none. TAM view.">Management Software</button>
           <button class="plan-tab-btn" data-tab-index="30" onclick="switchPlanTab(30)" title="Adopted Success Plans: what is late or due, which systems moved, which plans need attention and what to fix next.">Plan Tracking</button>
           <button class="plan-tab-btn" data-tab-index="18" onclick="switchPlanTab(18)" title="Firmware currency report — system, disk, shelf, and motherboard firmware versions compared against NetApp recommended baselines.">🔧 Firmware Currency</button>
           <button class="plan-tab-btn" data-tab-index="25" onclick="switchPlanTab(25)" title="LUN (SAN) and NAS volume inventory — counts, capacity, thin-provisioning and efficiency, with best-practice findings. Does not cover igroup-to-LUN mapping or multipathing (not available from Active IQ's API).">💾 SAN &amp; NAS Storage</button>
@@ -53139,7 +53248,7 @@ async function loadLibraryUpdater() {
     const btn = document.getElementById('refUpdaterBtn'); if (btn) { btn.disabled = !!d.running || !d.enabled; btn.textContent = d.running ? 'Sweeping…' : 'Sweep now'; }
     const ev = (d.events || []).filter(e => e.kind === 'new-version').map(e => `${_esc(e.product)} ${_esc(e.was)} → ${_esc(e.now)}`);
     sum.innerHTML = d.enabled === false ? 'The reference updater is switched off (libraryUpdateEnabled in aiq_config.json).'
-      : `Last sweep ${_esc(ago(d.lastRun))}: ${d.checked || 0} page${d.checked === 1 ? '' : 's'} read of ${d.sources || '?'} sources (${d.pagesKnown || 0} known so far; ${d.neverChecked || 0} not read yet), ${d.changedPages || 0} changed${d.baselined ? `, ${d.baselined} read for the first time` : ''}, ${(d.unreachable || []).length} not readable.` + (ev.length ? ` <b>Newer releases seen:</b> ${ev.join('; ')}.` : '') + (d.library && d.library.autoMarkedHarvested ? ' The library changelog was read and needs nothing.' : '') + ` Each sweep reads the key pages plus the stalest sources, one request a second; it runs by itself every day.`;
+      : `Last sweep ${_esc(ago(d.lastRun))}: ${d.checked || 0} page${d.checked === 1 ? '' : 's'} read of ${d.sources || '?'} sources (${d.pagesKnown || 0} known so far; ${d.neverChecked || 0} not read yet), ${d.changedPages || 0} changed${d.baselined ? `, ${d.baselined} read for the first time` : ''}, ${(d.unreachable || []).length} not readable.` + (ev.length ? ` <b>Newer releases seen:</b> ${ev.join('; ')}.` : '') + (d.library && d.library.autoMarkedHarvested ? ' The library changelog was read and needs nothing.' : '') + ` Each sweep reads the key pages plus the stalest sources, one request a second; it runs by itself every day.` + (d.sitemapFeed && d.sitemapFeed.sections ? ` Documentation feed: ${d.sitemapFeed.sections} sections and ${(d.sitemapFeed.pages || 0).toLocaleString()} pages watched through their sitemaps; ${Object.values(d.sitemapFeed.newPages || {}).reduce((a, b) => a + b, 0)} new page${Object.values(d.sitemapFeed.newPages || {}).reduce((a, b) => a + b, 0) === 1 ? '' : 's'} since the last feed, ${d.sitemapFeed.readFirst || 0} of the pages AutoTAM reads changed since they were read and are read first.` : '');
     loadReferencePackInfo();
     const q = d.queue || [];
     document.getElementById('refUpdaterQueue').innerHTML = q.length ? `<div style="font-weight:600; margin-bottom:4px;">${q.length} item${q.length === 1 ? '' : 's'} for a person to review</div>` + q.map(i => `<div style="padding:6px 0; border-top:1px solid var(--wa-50);"><div><b>${_esc(i.title)}</b> <span style="color:var(--text-muted);">(${_esc(i.kind)}${i.category ? ', ' + _esc(i.category) : ''}, ${_esc(i.firstSeen || '')})</span></div><div style="color:var(--text-secondary);">${_esc(i.detail || '')}</div>`

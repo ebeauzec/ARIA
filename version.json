@@ -1,8 +1,8 @@
 {
-  "version": "5.6.710",
+  "version": "5.6.711",
   "major": 5,
   "minor": 6,
-  "patch": 710,
+  "patch": 711,
   "date": "2026-11-21",
-  "notes": "Workload Analysis tab in the Action Planner"
+  "notes": "Documentation sitemap feed, Management Software tab, interface facts"
 }

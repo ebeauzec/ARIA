@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.711 (2026-11-21)
+
+### Added
+- Reference updater reads the documentation sitemaps (new and changed pages found without reading every page, changed pages read first) and watches the Active IQ interface documentation
+- Management Software tab in the Action Planner (TAM view): Unified Manager, Console agent and Data Infrastructure Insights registrations per cluster with versions and check-ins
+- Active IQ interface facts (limits, tokens, errors, paging) written up and the token and acknowledgement screens state them
+- Capacity notes rewritten with the measured explanation
+
 ## 5.6.710 (2026-11-21)
 
 ### Added

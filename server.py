@@ -4590,6 +4590,42 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                         break
                     _cl_wl_cursor = _cl_new_cur
             print(f"  [HARVEST] Clusters (after watchlist scoping): {len(all_clusters)}", flush=True)
+            # Management software per cluster (Unified Manager, Console agent, Cloud Insights unit), VMware use and Console connection: one small query per watchlist, merged by cluster id.
+            # Any refusal ends this step quietly; the cluster read above does not depend on it.
+            _apps_by_id, _apps_n = {}, 0
+            for _wl_ap_id in _wl_ids_for_cl:
+                _ap_cursor, _ap_stop = None, False
+                while True:
+                    try:
+                        _, _ap_r = _gql(token, _Q("clusters_apps_watchlist", watchlist_id=_wl_ap_id, after=_A("after", _ap_cursor)))
+                    except Exception:
+                        _ap_stop = True
+                        break
+                    if not isinstance(_ap_r, dict) or _ap_r.get("errors"):
+                        if isinstance(_ap_r, dict) and _ap_r.get("errors"):
+                            print("  [HARVEST] Cluster management software: Active IQ refused the extra fields (" + str(_ap_r["errors"][0].get("message", ""))[:100] + "); skipped", flush=True)
+                        _ap_stop = True
+                        break
+                    _ap_d = (_ap_r.get("data") or {}).get("clusters") or {}
+                    _ap_page = _ap_d.get("clusters") or [] if isinstance(_ap_d, dict) else []
+                    for _c in _ap_page:
+                        if _c.get("id"):
+                            _apps_by_id[_c["id"]] = _c
+                            _apps_n += 1
+                    _ap_new = _ap_d.get("cursor") if isinstance(_ap_d, dict) else None
+                    if not _ap_page or not _ap_new or _ap_new == _ap_cursor:
+                        break
+                    _ap_cursor = _ap_new
+                if _ap_stop:
+                    break
+            for _cl in all_clusters:
+                _x = _apps_by_id.get(_cl.get("id"))
+                if _x:
+                    _cl["applications"] = _x.get("applications") or []
+                    _cl["vmwareFlag"] = _x.get("vmwareFlag")
+                    _cl["isBlueXpConnected"] = _x.get("isBlueXpConnected")
+            if _apps_n:
+                print(f"  [HARVEST] Cluster management software read for {_apps_n} cluster record(s)", flush=True)
 
         # 6. Fetch risk instances (paginated, 500 per page)
         # Accounts without the `unfiltered_system_access` privilege (the same
@@ -5086,6 +5122,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         serial_to_cluster_cap = {}
         serial_to_cluster_sm = {}   # serial → snapMirror relationship count
         serial_to_cluster_ha = {}   # serial → HA configured flag
+        serial_to_cluster_mgmt = {}  # serial → {apps, vmware, blueXp} from the cluster
         serial_to_cluster_switches = {}  # serial → switches list from cluster
         serial_to_cluster_bridges = {}   # serial → FC-to-SAS bridges list from cluster (MetroCluster FC / SAS shelves)
         serial_to_cluster_shelves = {}   # serial → shelves list from cluster
@@ -5147,6 +5184,11 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     serial_to_cluster_cap[cs_serial] = cap_data
                     serial_to_cluster_sm[cs_serial] = sm_count
                     serial_to_cluster_ha[cs_serial] = is_ha
+                    if cl.get("applications") is not None or cl.get("vmwareFlag") is not None or cl.get("isBlueXpConnected") is not None:
+                        serial_to_cluster_mgmt[cs_serial] = {
+                            "apps": [{"name": a.get("name"), "version": a.get("version"), "url": a.get("url"), "lastCheckin": (a.get("lastCheckin") or "")[:10], "added": (a.get("dateAdded") or "")[:10]}
+                                     for a in (cl.get("applications") or []) if isinstance(a, dict)],
+                            "vmware": cl.get("vmwareFlag"), "blueXp": cl.get("isBlueXpConnected")}
                     serial_to_cluster_switches[cs_serial] = cl_switches
                     serial_to_cluster_bridges[cs_serial] = cl_bridges
                     serial_to_cluster_shelves[cs_serial] = cl_shelves
@@ -6250,6 +6292,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 # disabled" in the Feature Matrix instead of "not reported".
                 "snapMirrorCount": serial_to_cluster_sm.get(serial),
                 "isHAConfigured": serial_to_cluster_ha.get(serial),
+                "clusterMgmt": serial_to_cluster_mgmt.get(serial),
                 # ── Aggregate / Volume / SVM topology counts ──
                 "localTierCount": (s.get("storageAggregates") or {}).get("totalCount", 0) or 0,
                 "volumeCount": (s.get("storageVolumes") or {}).get("totalCount", 0) or 0,

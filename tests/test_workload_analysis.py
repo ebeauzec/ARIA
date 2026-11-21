@@ -100,5 +100,33 @@ class Renderer(unittest.TestCase):
         self.assertIn("No workload data", self._html([{"systemName": "x", "lunVolumeSummary": {}}]))
 
 
+MGMT_HARNESS = HARNESS.replace("// ── Workload Analysis (TAM view)", "// ── Management Software (TAM view)").replace("_renderWorkloadAnalysisSection", "_renderMgmtSoftwareSection")
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class MgmtRenderer(unittest.TestCase):
+    def _html(self, systems):
+        with tempfile.TemporaryDirectory() as d:
+            h = Path(d) / "h.js"
+            h.write_text(MGMT_HARNESS, encoding="utf-8")
+            r = subprocess.run([NODE, str(h), str(ROOT / "app.js"), json.dumps(systems)], capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout
+
+    def test_versions_stale_checkins_and_clusters_without_software(self):
+        def s(cl, apps):
+            return {"systemName": cl + "-01", "clusterName": cl, "customerName": "Cust A", "clusterMgmt": {"apps": apps, "vmware": True, "blueXp": False}}
+        old = {"name": "OCUM", "version": "9.7P1", "url": "https://um.example.test:443", "lastCheckin": "2024-01-15"}
+        new = {"name": "OCUM", "version": "9.18P3", "url": "https://um2.example.test:443", "lastCheckin": "2099-01-01"}
+        h = self._html([s("c1", [old]), s("c2", [new]), s("c3", [])] + [s("c%d" % i, [new]) for i in range(4, 7)])
+        self.assertIn("Newest seen in this fleet", h)
+        self.assertIn("Older than 9.18P3", h)
+        self.assertIn("um.example.test", h)          # the instance that stopped reporting is listed with its address
+        self.assertNotIn("um2.example.test", h)      # the one that checks in is not a stale row
+        self.assertIn("c3", h)                       # the cluster with nothing registered is named
+        self.assertNotRegex(h, r"and \d+ more")
+        self.assertIn("No management software data", self._html([{"systemName": "x"}]))
+
+
 if __name__ == "__main__":
     unittest.main()
