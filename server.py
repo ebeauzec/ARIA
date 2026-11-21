@@ -1221,7 +1221,8 @@ def _gql_page(token, query_text, tries=4, pause=3.0, sleep=None):
         else:
             got = ((resp.get("data") or {}).get("systems") or {}).get("systems")
             msgs = [str(e.get("message", "")) for e in (resp.get("errors") or []) if isinstance(e, dict)]
-            failed = (not got) and (st == 0 or st in (429, 500, 502, 503, 504) or any(m.startswith("Non-JSON response") for m in msgs))
+            failed = (not got) and (st == 0 or st in (429, 500, 502, 503, 504) or any(m.startswith("Non-JSON response") for m in msgs)
+                                    or bool(_error_codes(resp) & {"USER_API_RATE_LIMIT_EXCEEDED", "REQUEST_TIMEOUT"}))
         if not failed:
             return st, resp, False
         if attempt + 1 < tries:
@@ -3344,9 +3345,21 @@ def _auth_refused(token=None):
         st["refused"] += 1
 
 
+def _error_codes(resp):
+    """The error codes Active IQ documents (extensions.code: UNAUTHENTICATED, FORBIDDEN, BAD_USER_INPUT, NOT_FOUND_ERROR, USER_API_RATE_LIMIT_EXCEEDED, REQUEST_TIMEOUT) in a response."""
+    out = set()
+    if isinstance(resp, dict):
+        for e in resp.get("errors") or []:
+            if isinstance(e, dict):
+                c = (e.get("extensions") or {}).get("code") if isinstance(e.get("extensions"), dict) else None
+                if c:
+                    out.add(str(c))
+    return out
+
+
 def _is_auth_failure(status, resp):
-    """True when Active IQ refused the access token: HTTP 401, or a GraphQL error whose message says so."""
-    if status == 401:
+    """True when Active IQ refused the access token: HTTP 401, the documented UNAUTHENTICATED code, or a GraphQL error whose message says so (FORBIDDEN is a missing role: a new token does not help)."""
+    if status == 401 or "UNAUTHENTICATED" in _error_codes(resp):
         return True
     if isinstance(resp, dict):
         for e in resp.get("errors") or []:

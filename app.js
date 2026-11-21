@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.714";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.715";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.715",
+    date: "2026-11-21",
+    title: "Severity definitions and error codes",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Risk documents carry Active IQ's own definition of each severity",
+          "Documented error codes handled: retry on rate limit and timeout, new token on unauthenticated",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.714",
     date: "2026-11-21",
@@ -48743,6 +48759,18 @@ function compileUpgradesWordMd(systems, scopeTitle) {
   }
   return o;
 }
+// What each risk severity means in Active IQ (Digital Advisor, "Learn about wellness widget": the consequence of each risk type).
+const _SEV_DEFS = {
+  critical: 'data loss, data corruption, a cluster data outage, a personal safety issue or a potential legal compliance issue',
+  high: 'short-term loss of data access or prolonged loss of node redundancy',
+  medium: 'performance degradation or short-term loss of node redundancy',
+  low: 'low impact scenarios',
+  best_practice: 'a deviation from documented best practices'
+};
+function _sevDefsLine(keys) {
+  const k = (keys || []).map(x => String(x).toLowerCase().replace(/[ -]/g, '_')).filter(x => _SEV_DEFS[x]);
+  return k.length ? `What the severities mean in Active IQ: ` + k.map(x => `**${x === 'best_practice' ? 'Best practice' : x.charAt(0).toUpperCase() + x.slice(1)}** is ${_SEV_DEFS[x]}`).join('; ') + '.\n\n' : '';
+}
 function compileRisksWordMd(systems, scopeTitle) {
   const rank = { critical: 0, high: 1, medium: 2, low: 3 }, sev = r => String(r.severity || 'low').toLowerCase();
   // CVE advisories (Active IQ lists them as risks of category Security) are in the Security Advisories document, which has them by advisory with their
@@ -48757,6 +48785,7 @@ function compileRisksWordMd(systems, scopeTitle) {
   const bySev = {}; all.forEach(x => { const k = sev(x.r); (bySev[k] = bySev[k] || { n: 0, s: new Set() }); bySev[k].n++; bySev[k].s.add(x.sys); });
   o += `## 1. Summary\n\n- **${all.length}** open risk findings across **${nSys}** system${nSys !== 1 ? 's' : ''} (clusters, grids and arrays; a finding on several nodes of one cluster is counted once).\n${_cveNote}${_rrNaText(systems) ? '- ' + _rrNaText(systems) + '\n' : ''}\n`;
   o += _wdTable(['Severity', 'Findings', 'Systems affected'], Object.keys(bySev).sort((x, y) => (rank[x] ?? 4) - (rank[y] ?? 4)).map(k => [cap(k), bySev[k].n, bySev[k].s.size]));
+  o += _sevDefsLine(Object.keys(bySev).sort((x, y) => (rank[x] ?? 4) - (rank[y] ?? 4)));
   o += _dfOutlookMd(systems, '### Open findings now and after the recommended upgrades', { noCve: true });
   // distinct issues (same severity, category and description) with the systems they affect
   const issues = new Map();

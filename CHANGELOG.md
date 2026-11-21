@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.715 (2026-11-21)
+
+### Added
+- Risk documents carry Active IQ's own definition of each severity
+- Documented error codes handled: retry on rate limit and timeout, new token on unauthenticated
+
 ## 5.6.714 (2026-11-21)
 
 ### Added

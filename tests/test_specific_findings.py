@@ -67,3 +67,26 @@ class SpecificFindings(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class SeverityDefinitions(unittest.TestCase):
+    def test_the_severities_in_a_scope_carry_active_iqs_own_definitions(self):
+        h = r"""
+const fs = require('fs'), vm = require('vm');
+const src = fs.readFileSync(process.argv[2], 'utf8');
+const a = src.indexOf('// What each risk severity means in Active IQ'), b = src.indexOf('function compileRisksWordMd');
+const ctx = { console, String };
+vm.createContext(ctx);
+vm.runInContext(src.slice(a, b) + '\nthis.__f = _sevDefsLine;', ctx);
+console.log(JSON.stringify(ctx.__f(['critical', 'best_practice', 'unknown'])));
+"""
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "h.js"
+            p.write_text(h, encoding="utf-8")
+            r = subprocess.run([NODE, str(p), str(ROOT / "app.js")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = json.loads(r.stdout)
+        self.assertIn("**Critical** is data loss", out)
+        self.assertIn("**Best practice** is a deviation from documented best practices", out)
+        self.assertNotIn("nknown", out)
