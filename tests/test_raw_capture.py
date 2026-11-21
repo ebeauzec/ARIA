@@ -413,6 +413,68 @@ class RawCaptureTests(unittest.TestCase):
         self.assertEqual(c.stats["rootsFailed"], ["forecast"])
 
 
+class FocusedCaptureTests(unittest.TestCase):
+    """The first capture asks for every published field; later ones only for the fields that gave a value, plus fields the schema has gained or changed."""
+
+    def setUp(self):
+        self._harvest_roots = R.HARVEST_ROOTS
+        R.HARVEST_ROOTS = set()
+        self.addCleanup(setattr, R, "HARVEST_ROOTS", self._harvest_roots)
+
+    def _gql(self, seen):
+        def gql(text):
+            seen.append(text)
+            if text.startswith("{ systems("):
+                row = {"serialNumber": "S1", "systemId": "id1", "__typename": "ONTAPSystem", "ONTAPSystem__osVersion": "9.14", "ONTAPSystem__ageInYears": 3,
+                       "ONTAPSystem__licenses": None}
+                if "ONTAPSystem__newThing:" in text:
+                    row["ONTAPSystem__newThing"] = "yes"
+                return 200, {"data": {"systems": {"totalCount": 1, "cursor": None, "systems": [row]}}}
+            return 200, {"data": {"summary": {"n": 1}, "cases": None}}
+        return gql
+
+    def _run(self, db, sdl, seen):
+        c = R.Capture(db, "a", self._gql(seen), build_schema(sdl), "pub", ["W"], sleep=lambda s: None, log=lambda m: None)
+        c.learn_alias_cap = lambda packs: None
+        status, st = c.run()
+        return st
+
+    def test_the_second_capture_asks_only_for_fields_that_gave_values_and_for_new_ones(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        first, second, third = [], [], []
+        st1 = self._run(db, SDL, first)
+        self.assertEqual(st1["mode"], "full")
+        self.assertTrue(any("ONTAPSystem__licenses:" in q for q in first))
+        st2 = self._run(db, SDL, second)
+        self.assertEqual(st2["mode"], "focused")
+        sys_q = [q for q in second if q.startswith("{ systems(")]
+        self.assertTrue(sys_q and all("ONTAPSystem__osVersion:" in q for q in sys_q[:1]))
+        self.assertFalse(any("ONTAPSystem__licenses:" in q or "StorageGrid__" in q for q in sys_q), "fields that gave nothing are not asked again")
+        grown = SDL.replace("ageInYears: Int", "ageInYears: Int newThing: String", 1)
+        st3 = self._run(db, grown, third)
+        self.assertEqual(st3["mode"], "focused")
+        self.assertIn("ONTAPSystem.newThing", st3["newOrChangedFields"])
+        self.assertTrue(any("ONTAPSystem__newThing:" in q for q in third))
+        self.assertIn("ONTAPSystem.newThing", st3["newFieldsWithValues"])
+
+    def test_a_full_capture_is_repeated_after_the_set_number_of_days(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        self._run(db, SDL, [])
+        R._state_set(db, "a", "full_at", "2020-01-01T00:00:00Z")
+        self.assertEqual(self._run(db, SDL, [])["mode"], "full")
+
+    def test_an_older_full_capture_without_a_list_is_taken_from_its_stored_values(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        self._run(db, SDL, [])
+        for k in ("useful", "known", "full_at"):
+            db.execute("DELETE FROM aiq_raw_state WHERE k=?", (k,))
+        db.commit()
+        self.assertEqual(self._run(db, SDL, [])["mode"], "focused")
+
+
 class WithoutFieldsTests(unittest.TestCase):
     """5.6.709 left the selection set of a removed object field behind, which Active IQ refused (HTTP 400 'must not have a selection') for every later sweep."""
 

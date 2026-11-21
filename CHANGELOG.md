@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.716 (2026-11-21)
+
+### Added
+- Weekly discovery sweep: asks only for fields that gave values and for new or changed fields; full capture every 28 days
+
 ## 5.6.715 (2026-11-21)
 
 ### Added

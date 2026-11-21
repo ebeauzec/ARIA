@@ -51,6 +51,7 @@ ROOT_PAGES = 40            # pages of 100 kept from one account-level list
 MIN_INTERVAL = 1.1         # seconds between calls: about 270 per 5 minutes, just under NetApp's 300 (the harvest shares that allowance: do not run both at once)
 ALL_PRODUCT_TYPES = "FILER, SWApp, NON_FILER, UNKNOWN, SWITCH, AIDE_DCN, SOFTWARE_SERVICES"
 
+FULL_EVERY_DAYS = 28       # a full capture (every published field) this often; between, only the fields that gave values and the fields that are new or changed
 SCHEMA = None
 SYSTEM_TYPES = {"CloudVolumeONTAP", "DCNSystem", "ONTAPSystem", "SantricitySystem", "StorageGrid", "StorageGridChildNode", "StorageGridNode"}
 
@@ -180,12 +181,14 @@ def system_types(schema):
     return sorted((t.name for t in schema.get_possible_types(schema.type_map["System"])))
 
 
-def type_fields(schema, tname):
+def type_fields(schema, tname, only=None):
     """(scalars_text, [(field, text)...]) for one system type; the objects are the fields with a selection of their own."""
     t = schema.type_map[tname]
     scalars, objs = [], []
     for name in sorted(t.fields):
         if name in SKIP_FIELDS or name.startswith("__") or (tname + "." + name) in BROKEN_FIELDS:
+            continue
+        if only is not None and (tname + "." + name) not in only:
             continue
         txt = field_text(schema, name, t.fields[name], 0, (tname,))
         if not txt:
@@ -195,11 +198,11 @@ def type_fields(schema, tname):
     return scalars, objs
 
 
-def build_packs(schema):
+def build_packs(schema, only=None):
     """Packs of fields per system type: [{type, fields:[names], text, heavy}]. The scalars of a type are one pack; light objects are packed together, a big or paged one is alone."""
     packs = []
     for tname in system_types(schema):
-        scalars, objs = type_fields(schema, tname)
+        scalars, objs = type_fields(schema, tname, only)
         if scalars:
             packs.append({"type": tname, "fields": ["_scalars"], "names": [n for n, _ in scalars], "text": " ".join(t for _, t in scalars), "heavy": False, "items": list(scalars), "chunk": 0})
         cur, size = [], 0
@@ -221,6 +224,49 @@ def build_packs(schema):
 # Gateway limit: requests whose body is over about 8 KB are refused with an HTTP 403 page (the first live capture sent up to 9 KB and not one call succeeded),
 # so a sweep stays well below it (the JSON body is a little larger than the query text).
 SWEEP_CHARS = 5500
+
+
+def inventory(schema):
+    """{ "Type.field": type } for every field of the system types and every account-level query: what 'new or changed field' is measured against."""
+    inv = {}
+    for tname in system_types(schema):
+        for name, f in schema.type_map[tname].fields.items():
+            inv[tname + "." + name] = str(f.type)
+    for name, f in schema.type_map["Query"].fields.items():
+        inv["Query." + name] = str(f.type)
+    return inv
+
+
+def _has_value(v):
+    """True when a captured value holds something: not null, not an empty text, list or object (0 and false are values)."""
+    if v is None or v == "" or v == [] or v == {}:
+        return False
+    if isinstance(v, dict):
+        return any(_has_value(x) for x in v.values())
+    if isinstance(v, list):
+        return any(_has_value(x) for x in v)
+    return True
+
+
+def useful_from_db(db, acct):
+    """What the stored values say gave something: ({ 'Type.field' }, { account query labels }) from the latest rows."""
+    fields, roots = set(), set()
+    for tn, f, z in db.execute("SELECT typename, field, data_z FROM aiq_raw WHERE account_id=? AND is_latest=1", (acct,)):
+        try:
+            v = json.loads(zlib.decompress(z).decode("utf-8"))
+        except Exception:
+            continue
+        if f.startswith("root:"):
+            if _has_value(v):
+                roots.add(f[5:].rsplit(":", 2)[0])
+            continue
+        if f == "_scalars" or f.startswith("_scalars."):
+            for k, x in (v or {}).items():
+                if _has_value(x):
+                    fields.add("%s.%s" % (tn, re.sub(r"^%s__" % re.escape(tn), "", k)))
+        elif _has_value(v):
+            fields.add("%s.%s" % (tn, f))
+    return fields, roots
 
 
 def alias_count(text):
@@ -920,6 +966,62 @@ class Capture:
                 self.stats["rootsFailed"].append(g["label"])
                 self.log("ACCOUNT QUERY FAILED %s" % g["label"])
 
+    def plan_focus(self):
+        """Full or focused? Focused (every week after a full capture) asks only for the fields that gave a value in the last full capture, plus the fields the schema has now and
+        did not have then (or whose type changed): those are tried once and kept when they give a value. A full capture again every FULL_EVERY_DAYS, so a field that was empty
+        and has since filled is found. Returns (only_fields or None, only_roots or None, new_fields)."""
+        inv = inventory(self.schema)
+        try:
+            useful = json.loads(_state_get(self.db, self.acct, "useful") or "null")
+            known = json.loads(_state_get(self.db, self.acct, "known") or "null")
+        except Exception:
+            useful = known = None
+        if not useful:
+            r0 = self.db.execute("SELECT finished_at FROM aiq_raw_runs WHERE account_id=? AND status='ok' AND finished_at IS NOT NULL ORDER BY run_id DESC LIMIT 1", (self.acct,)).fetchone()
+            lr = {"status": "ok", "finishedAt": r0[0]} if r0 else None
+            left = self.db.execute("SELECT COUNT(*) FROM aiq_raw_progress WHERE account_id=?", (self.acct,)).fetchone()[0]
+            if lr and lr["status"] == "ok" and lr["finishedAt"] and not left:      # a full cycle ended under the older code, which kept no list: take it from what it stored
+                f, r = useful_from_db(self.db, self.acct)
+                if f:
+                    useful, known = {"fields": sorted(f), "roots": sorted(r)}, dict(inv)
+                    _state_set(self.db, self.acct, "useful", json.dumps(useful))
+                    _state_set(self.db, self.acct, "known", json.dumps(known))
+                    _state_set(self.db, self.acct, "full_at", lr["finishedAt"])
+                    self.log("the earlier full capture gave %d fields with values: a focused capture will use that list" % len(f))
+        full_at = _state_get(self.db, self.acct, "full_at")
+        age = None
+        if full_at:
+            try:
+                age = (_utcnow() - datetime.datetime.strptime(full_at[:19], "%Y-%m-%dT%H:%M:%S")).days
+            except ValueError:
+                age = None
+        resuming = bool(self._done_units("roots|%s" % self.pub))            # a full cycle begun and not finished carries on as a full one
+        if not useful or not known or age is None or age >= FULL_EVERY_DAYS or resuming and _state_get(self.db, self.acct, "cycle") == "full":
+            return None, None, [], inv
+        new = sorted(k for k, t in inv.items() if known.get(k) != t)
+        only = set(useful.get("fields", [])) | {k for k in new if not k.startswith("Query.")}
+        roots = set(useful.get("roots", []))
+        new_roots = {k[6:] for k in new if k.startswith("Query.")}
+        return only, (roots, new_roots), new, inv
+
+    def _finish_cycle(self, mode, inv, new):
+        """After a cycle that ran to the end: what gave a value becomes the list for the focused runs, the schema as it is becomes the baseline for 'new or changed'."""
+        fields, roots = useful_from_db(self.db, self.acct)
+        if mode == "focused":
+            try:
+                old = json.loads(_state_get(self.db, self.acct, "useful") or "{}")
+            except Exception:
+                old = {}
+            fields |= set(old.get("fields", []))
+            roots |= set(old.get("roots", []))
+            self.stats["newFieldsWithValues"] = sorted(f for f in fields if f in set(new))[:60]
+        else:
+            _state_set(self.db, self.acct, "full_at", _utcnow().isoformat() + "Z")
+        _state_set(self.db, self.acct, "useful", json.dumps({"fields": sorted(fields), "roots": sorted(roots)}))
+        _state_set(self.db, self.acct, "known", json.dumps(inv))
+        _state_set(self.db, self.acct, "cycle", "")
+        self.stats["usefulFields"] = len(fields)
+
     def run(self):
         started = _utcnow().isoformat() + "Z"
         # a run that was still "running" when the server stopped never finished: say so, so the list does not show it running for ever
@@ -930,20 +1032,33 @@ class Capture:
         status = "ok"
         try:
             rootplan = "roots|%s" % self.pub
+            only, only_roots, new, inv = self.plan_focus()
+            mode = "focused" if only is not None else "full"
+            self.stats["mode"] = mode
+            if mode == "full":
+                _state_set(self.db, self.acct, "cycle", "full")
+                self.log("full capture (every published field, every %d days)" % FULL_EVERY_DAYS)
+            else:
+                self.stats["newOrChangedFields"] = new[:80]
+                self.log("weekly discovery sweep: %d fields that gave values before, %d new or changed in the schema (%s)" % (len(only) - len([k for k in new if not k.startswith("Query.")]), len(new), ", ".join(new[:6]) + (" ..." if len(new) > 6 else "")))
+            roots_all = root_groups(self.schema)
+            if only_roots is not None:
+                roots_all = [g for g in roots_all if g["label"] in only_roots[0] or g["name"] in only_roots[1]]
             if "ROOTS" in self._done_units(rootplan):
                 self.log("account queries: finished by an earlier run")
             else:
-                self.run_roots(root_groups(self.schema), rootplan)
+                self.run_roots(roots_all, rootplan)
                 if not self.stats["stopped"] and not self.stats["rootsFailed"]:
                     self._mark_done(rootplan, "ROOTS")
                     self.db.commit()
             if not self.stats["stopped"]:
-                self.run_sweeps(build_packs(self.schema))
+                self.run_sweeps(build_packs(self.schema, only))
             if self.stats["stopped"]:
                 status = "partial"
             else:
                 self.db.execute("DELETE FROM aiq_raw_progress WHERE account_id=?", (self.acct,))      # a whole cycle is finished: the next one starts from the beginning
                 self.db.commit()
+                self._finish_cycle(mode, inv, new)
         except NothingReturned as e:
             self.log("CAPTURE STOPPED: %s" % e)
             status = "error"
