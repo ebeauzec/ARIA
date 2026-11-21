@@ -789,6 +789,14 @@ def run_update(base_dir, cfg=None, fetch=http_get, budget=30, log=print, sleep=t
         'playbookPages': len(pbmap), 'openItems': len(open_items), 'neverChecked': sum(1 for s in sources if s['url'] not in pages or not pages[s['url']].get('hash')),
         'tables': tables_status(base_dir, pages), 'sitemapFeed': feed,
     }
+    try:                                   # the Active IQ documentation pages just read: do the facts, limits and example queries still hold (tools/aiq_docs_check.py)
+        import aiq_docs_check as _dc
+        _r = _dc.check(base_dir)
+        report['docsCheck'] = {'problems': _r.get('problems', [])[:8], 'changed': [c['line'] for c in _r.get('changed', [])][:8]}
+        for _l in _dc.summary(_r)[:3]:
+            log('  [LIBRARY] ' + _l)
+    except Exception as _e:
+        report['docsCheck'] = {'error': str(_e)[:120]}
     save_json(os.path.join(data_dir, REPORT_NAME), report)
     log(f'  [LIBRARY] Reference updater: {checked} page(s) read, {changed_n} changed, {len(events)} event(s), {len(open_items)} open review item(s)')
     return report

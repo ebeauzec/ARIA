@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.712";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.713";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.713",
+    date: "2026-11-21",
+    title: "Specific findings and ongoing checks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Content checks: findings and plans name the systems, releases and objects concerned",
+          "Call pacing within the published request limit",
+          "Documentation check that runs after every reference sweep",
+          "Capture splits a request Active IQ refuses as too large",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.712",
     date: "2026-11-21",
@@ -33581,6 +33599,81 @@ function _remedPlaybook(risk, sys) {
   return _dataPlaybook(risk, sys);
 }
 
+// ── Findings with no stored procedure: say what is actually known about the system and the finding ─────────────────────────────────────────
+// The wording used to be the same for every system ("review the configuration, consult the documentation, engage support"). These helpers write the cause, the impact and the steps from the
+// finding's own text and from the system's record: which system, release and serial, what Active IQ reports, since when, and what to hand to NetApp if it has to become a case.
+function _riskWhere(sys) {
+  sys = sys || {};
+  const name = sys.systemName || sys.hostName || 'this system';
+  const cl = sys.clusterName && sys.clusterName !== sys.systemName ? 'cluster ' + sys.clusterName + ', ' : '';
+  const m = sys.model || sys.platform || '';
+  const ver = sys.ontapVersion || sys.osVersion || sys.santricityVersion || '';
+  return `${name} (${cl}${m ? m + ', ' : ''}${sys.serialNumber ? 'serial ' + sys.serialNumber : 'serial not reported'}${ver ? ', running ' + ver : ''})`;
+}
+function _riskTimeline(risk) {
+  const d = x => String(x || '').slice(0, 10);
+  const f = d(risk && risk.firstSeen), l = d(risk && risk.lastSeen);
+  return f ? `Active IQ first raised it on ${f}${l && l !== f ? ' and last saw it on ' + l : ''}.` : '';
+}
+function _specificFallback(risk, sys) {
+  const where = _riskWhere(sys), title = String(risk.description || '').replace(/\s+/g, ' ').trim();
+  const detail = risk.riskDetail && String(risk.riskDetail).trim() !== title ? String(risk.riskDetail).trim() : '';
+  const name = (sys && (sys.systemName || sys.hostName)) || 'the system', time = _riskTimeline(risk);
+  const days = (re) => { const m = title.match(re); return m ? parseInt(m[1], 10) : null; };
+  const num = (arr) => arr.map((x, i) => `${i + 1}. ${x}`);
+  if (/support contract|contract (?:has )?(?:expired|ended|expires)|entitlement/i.test(title)) {
+    const dm = title.match(/(\d{1,2} [A-Za-z]+ \d{4})/), t = dm ? Date.parse(dm[1]) : NaN, lapsed = isNaN(t) ? null : Math.floor((Date.now() - t) / 86400000);
+    const ends = dm ? dm[1] : '';
+    return {
+      cause: `${name}${sys && sys.serialNumber ? ' (serial ' + sys.serialNumber + ')' : ''} has no valid support contract${ends ? `: it ended on ${ends}${lapsed != null && lapsed >= 0 ? `, ${lapsed} day${lapsed === 1 ? '' : 's'} ago` : ''}` : ''}.`,
+      impact: `NetApp support, parts replacement and software updates do not apply to ${name} while it is out of contract, and Active IQ stops returning systems without a valid contract after 90 days, so AutoTAM can no longer assess it from then on${lapsed != null ? ` (${lapsed < 90 ? 'about ' + (90 - lapsed) + ' days left' : 'that point is passed'})` : ''}.`,
+      steps: num([
+        `Confirm the contract end date and offering for ${where} in the contract record, and whether a renewal is already quoted (the renewal pipeline lists it).`,
+        `Renew through the NetApp account team or the reseller, quoting serial ${sys && sys.serialNumber ? sys.serialNumber : '(serial from the contract record)'}${sys && sys.clusterName ? ' and cluster ' + sys.clusterName : ''}; if the system is being retired or migrated instead, record the decommission date so it is not counted as an unsupported system.`,
+        `After the renewal posts, confirm the contract end date moved and the finding cleared in Active IQ at the next sync.`
+      ]),
+      options: [`Option A: Renew the contract for ${name} before the 90-day point (recommended).`, `Option B: Retire or migrate ${name} and record the decommission date.`, `Option C: Run out of contract: record a time-limited exception with an owner and a review date, knowing hardware failures and software defects are then not covered.`],
+      thirdParty: ''
+    };
+  }
+  if (/certificate/i.test(title) && /expir/i.test(title)) {
+    const parts = title.split(':').map(x => x.trim()), cert = parts.length > 1 ? parts[1] : '', d = days(/(-?\d+)\s*days?/i);
+    return {
+      cause: `A certificate on ${where}${cert ? ' (' + cert + ')' : ''} ${d != null && d < 0 ? 'expired ' + (-d) + ' day' + (d === -1 ? '' : 's') + ' ago' : d != null ? 'expires in ' + d + ' day' + (d === 1 ? '' : 's') : 'is expired or about to expire'}.${time ? ' ' + time : ''}`,
+      impact: `Everything that validates this certificate (administrators' browsers and API clients, monitoring, replication or AutoSupport peers that trust it) warns or refuses the connection once it has expired${cert ? '; Active IQ names it as "' + cert + '"' : ''}.`,
+      steps: num([
+        `On ${where}: ${title}${detail ? '. ' + detail : ''}.`,
+        `Find out whether the certificate is self-signed or issued by the organisation's CA, then renew or replace it on ${name} with the platform's own procedure and install the new one before restarting any service that uses it.`,
+        `Check from a client that connects to ${name} that the new certificate is presented and trusted, then update any monitoring or peer that pinned the old one.`,
+        `The finding clears after the next AutoSupport reports the new certificate.`
+      ]),
+      options: [`Option A: Renew the certificate on ${name} now (recommended: an expired management certificate also stops clients that enforce validation).`, `Option B: Replace it with a certificate from the organisation's CA so renewals follow the CA's lifecycle.`],
+      thirdParty: ''
+    };
+  }
+  let res = null; try { res = _rrBase(sys, risk); } catch (e) { res = null; }
+  const rec = risk.recommendation && !(typeof _rrIsStockText === 'function' && _rrIsStockText(risk.recommendation)) ? String(risk.recommendation).replace(/\s+/g, ' ').trim() : '';
+  const sum = res && res.summary && !/^No specific change is published/i.test(res.summary) ? res.summary : '';
+  const g = (risk.guidance || []).map(x => x && x.displayName).filter(Boolean)[0];
+  const steps = [`On ${where}: ${title}${detail ? '. ' + detail : ''}.${time ? ' ' + time : ''}`];
+  if (rec) steps.push(`Active IQ's recommended action: ${rec}`);
+  if (sum) steps.push(sum);
+  if (g) steps.push(`NetApp guidance Active IQ links to this finding: "${g}" (the link is in the finding's guidance list).`);
+  steps.push(`If it cannot be corrected on ${name}, open a support case for serial ${sys && sys.serialNumber ? sys.serialNumber : '(not reported)'}${sys && sys.clusterName ? ' (cluster ' + sys.clusterName + ')' : ''} quoting "${title.slice(0, 120)}"${risk.firstSeen ? ' and the date it was first raised (' + String(risk.firstSeen).slice(0, 10) + ')' : ''}, with the latest AutoSupport attached.`);
+  return {
+    cause: detail || title || 'Reported by Active IQ.',
+    impact: [risk.severity ? `Active IQ rates it ${String(risk.severity).toLowerCase()}` : '', risk.category ? `in the ${risk.category} category` : '', risk.fixCategory ? `; the fix is ${/^NON/i.test(risk.fixCategory) ? 'non-disruptive' : /DISRUPT/i.test(risk.fixCategory) ? 'disruptive and needs a change window' : String(risk.fixCategory).toLowerCase()}` : ''].join(' ').replace(/ ;/, ';').trim() + (sum ? '' : '. Active IQ gives no further impact statement for it.'),
+    steps: num(steps),
+    options: [`Option A: Correct it on ${name} in the next change window.`, `Option B: If the setting is intentional, record a time-limited exception for ${name} with an owner and a review date.`],
+    thirdParty: ''
+  };
+}
+// What the plan says when no plan exists at all for a finding.
+function _noPlanText(risk) {
+  const t = String((risk && risk.description) || '').replace(/\s+/g, ' ').trim();
+  return `No procedure is attached to this finding. Open a support case quoting "${t.slice(0, 120)}"${risk && risk.firstSeen ? ' (first raised ' + String(risk.firstSeen).slice(0, 10) + ')' : ''} with the serial numbers of the systems listed above.`;
+}
+
 function generateDynamicRemediationPlan(risk, sys) {
   const desc = (risk.description || "").toLowerCase();
   const cat  = risk.category || "General";
@@ -33607,18 +33700,12 @@ function generateDynamicRemediationPlan(risk, sys) {
   const versionCaveats = REFERENCE_LIBRARY_UPGRADE_CAVEATS || {};
 
   // ─── Default fallback ────────────────────────────────────────────────────────
-  let cause   = "Configuration deviation identified in Active IQ telemetry sync.";
-  let impact  = "Potential compliance degradation or risk of localized performance instability.";
-  let steps   = [
-    "1. Review configuration using standard ONTAP diagnostic commands.",
-    "2. Consult target platform documentation at https://docs.netapp.com/us-en/ontap/",
-    "3. Engage NetApp Support if baseline deviations require custom adjustment."
-  ];
-  let options = [
-    "Option A: Apply recommended changes under next scheduled change control window.",
-    "Option B: Retain current parameters if business exceptions mandate legacy settings."
-  ];
-  let thirdParty = "No direct third-party virtualization or backup hypervisor dependencies identified.";
+  const _sf = _specificFallback(risk, sys);
+  let cause   = _sf.cause;
+  let impact  = _sf.impact;
+  let steps   = _sf.steps;
+  let options = _sf.options;
+  let thirdParty = _sf.thirdParty || "";
   // ═════════════════════════════════════════════════════════════════
   // CVE / SECURITY ADVISORY FINDINGS
   // ═════════════════════════════════════════════════════════════════
@@ -33629,18 +33716,24 @@ function generateDynamicRemediationPlan(risk, sys) {
   if (/cve-\d{4}-\d+/.test(desc) || (risk.cveDetails && risk.cveDetails.length > 0)) {
     const _cd = (risk.cveDetails || [])[0] || {};
     const _adv = risk.advisoryUrl || 'https://security.netapp.com/advisory/';
+    const _where = _riskWhere(sys), _ids = (risk.cveDetails || []).map(c => c && c.id).filter(Boolean);
+    let _res = null; try { _res = _rrBase(sys, risk); } catch (e) { _res = null; }
+    let _tgt = null; try { _tgt = typeof _sysFixTarget === 'function' ? _sysFixTarget(sys, { security: true }) : null; } catch (e) { _tgt = null; }
+    const _rec = risk.recommendation && !/^See (?:the )?Security Advisory/i.test(risk.recommendation) ? risk.recommendation : '';
+    const _st = [`${_where} is affected by ${_ids.length ? _ids.join(', ') : 'this advisory'}${_res && _res.advisoryId ? ' (' + _res.advisoryId + ')' : ''}: ${_adv}`];
+    if (_res && _res.summary) _st.push(_res.summary + (_res.minVersion ? '.' : ''));
+    else if (_rec) _st.push(_rec);
+    if (_tgt && _tgt.version && (!_res || !_res.minVersion || _tgt.vtext !== String(_res.minVersion).replace(/^\S+\s+/, ''))) _st.push(`The upgrade plan for ${sys.systemName || 'this system'} targets ${_tgt.version}, which also covers this finding.`);
+    if (_res && _res.workaround && !/^(Interim )?workaround/i.test(_res.summary || '')) _st.push(`Until then: ${_res.workaround}`);
+    _st.push(`Schedule the upgrade under change control (rolling, one cluster at a time) and validate cluster health before and after.`);
+    _st.push(`Confirm the finding clears in Active IQ after the next AutoSupport from ${sys.systemName || 'the system'}.`);
     return {
-      cause: _cd.summary || `NetApp has published a security advisory for this vulnerability, and Active IQ has matched the software installed on this system as affected.`,
-      impact: _cd.description || `See the NetApp security advisory for the impact of this vulnerability.`,
-      steps: [
-        `1. Review the NetApp advisory: ${_adv}`,
-        `2. ${risk.recommendation && !/^See (?:the )?Security Advisory/i.test(risk.recommendation) ? risk.recommendation : 'Upgrade to the ONTAP release that includes the fix (see the advisory for fixed versions).'}`,
-        `3. Schedule the upgrade under change control (rolling, one cluster at a time) and validate cluster health before and after.`,
-        `4. Confirm the finding clears in Active IQ after the next AutoSupport.`
-      ],
+      cause: _cd.summary || `NetApp advisory ${_res && _res.advisoryId ? _res.advisoryId : ''} affects the software installed on ${sys.systemName || 'this system'}${_res && _res.current ? ' (' + _res.current + ')' : ''}.`.replace(/\s+/g, ' '),
+      impact: _cd.description || `${_ids.length ? _ids.join(', ') : 'The advisory'} ${_ids.length > 1 ? 'are' : 'is'} rated ${String(risk.severity || 'unrated').toLowerCase()} by Active IQ${_cd.cvssScore ? ' (CVSS ' + _cd.cvssScore + ')' : ''} for ${_res && _res.current ? _res.current : 'the installed release'}; the advisory text on the page above gives the exposure.`,
+      steps: _st.map((x, i) => `${i + 1}. ${x}`),
       options: [
-        `Option A: Upgrade to the fixed release (recommended).`,
-        `Option B: If an immediate upgrade is not possible, limit access to the affected service on the management network and record a time-limited risk exception.`
+        `Option A: Upgrade ${sys.systemName || 'the system'} to ${_res && _res.minVersion ? _res.minVersion : (_tgt && _tgt.version) || 'the fixed release'} (recommended).`,
+        `Option B: If an immediate upgrade is not possible, limit access to the affected service on the management network and record a time-limited risk exception for ${sys.systemName || 'the system'}.`
       ],
       thirdParty: ''
     };
@@ -34351,19 +34444,20 @@ function generateDynamicRemediationPlan(risk, sys) {
       ];
       thirdParty = "SnapLock volumes are supported for NAS (NFS/CIFS) and SAN (iSCSI/FCP). Verify backup software (CommVault, Veeam) can write to SnapLock Compliance volumes via SnapVault.";
     } else {
-      cause  = "Security configuration deviates from the ONTAP Security Hardening baseline (TR-4569).";
-      impact = "Increased administrative attack surface and reduction in active compliance validation scores.";
-      steps  = [
-        "1. Consult the ONTAP Security Hardening Guide TR-4569: https://www.netapp.com/pdf.html?item=/media/10674-tr4569pdf.pdf",
-        "2. Review PSIRT advisories at: https://security.netapp.com/advisory/",
-        "3. Apply target hardening modifications under a standard change control window.",
-        "4. Validate with 'security compliance show' if available for your ONTAP version."
-      ];
-      options = [
-        "Option A: Apply security hardening settings (non-disruptive).",
-        "Option B: Register a security policy exception in the corporate risk register if full hardening cannot be applied immediately."
-      ];
-      thirdParty = "Verify that third-party management tools (SolarWinds, Nagios, Zabbix) continue to authenticate via HTTPS/SNMPv3 after cipher hardening.";
+      if (/harden|cipher|tls|ssl|ssh|telnet|snmp|password|login|rbac|multi-admin|audit|banner/.test(desc)) {
+        cause  = `${_riskWhere(sys)}: ${risk.description}. This is a deviation from the ONTAP Security Hardening baseline (TR-4569) for the setting named.`;
+        impact = _sf.impact;
+        steps  = [
+          `1. ${_sf.steps[0].replace(/^\d+\.\s*/, '')}`,
+          "2. Apply the setting named in the finding under a standard change control window, and validate with 'security compliance show' where the ONTAP version has it.",
+          `3. Confirm the finding clears at the next AutoSupport from ${sys.systemName || 'the system'}.`
+        ];
+        options = [
+          `Option A: Apply the setting on ${sys.systemName || 'the system'} (non-disruptive).`,
+          `Option B: Register a security policy exception for ${sys.systemName || 'the system'} with an owner and a review date if it cannot be applied now.`
+        ];
+        thirdParty = "If a monitoring tool authenticates to this system over HTTPS or SNMPv3, check it still does after any cipher change.";
+      }
     }
     return { cause, impact, steps, options, thirdParty };
   }
@@ -36451,6 +36545,7 @@ function compileSvmLifInventoryText(targetSystems) {
 function compileSvmLifSummaryText(targetSystems) {
   let totalSvms = 0, totalLifs = 0, totalMigratedLifs = 0, totalDownLifs = 0;
   let systemsWithData = 0, systemsWithIssues = 0;
+  const _lifDetail = [];
   for (const sys of targetSystems) {
     if (!sys) continue;
     const svms = getSystemSvms(sys);
@@ -36462,9 +36557,11 @@ function compileSvmLifSummaryText(targetSystems) {
       totalLifs += (svm.lifsCount || 0);
       sysMigrated += (svm.migratedLifs || 0);
       totalMigratedLifs += (svm.migratedLifs || 0);
+      const _downNames = [];
       (svm.lifs || []).forEach(lif => {
-        if ((lif.operStatus || 'UP').toUpperCase() !== 'UP') { sysDown++; totalDownLifs++; }
+        if ((lif.operStatus || 'UP').toUpperCase() !== 'UP') { sysDown++; totalDownLifs++; _downNames.push(lif.name || '(unnamed LIF)'); }
       });
+      if (_downNames.length || svm.migratedLifs) _lifDetail.push(`${sys.systemName} / ${svm.name || '(SVM)'}: ${_downNames.length ? _downNames.length + ' LIF' + (_downNames.length !== 1 ? 's' : '') + ' down (' + _downNames.join(', ') + ')' : ''}${_downNames.length && svm.migratedLifs ? ', ' : ''}${svm.migratedLifs ? svm.migratedLifs + ' not on the home port' : ''}`);
     }
     if (sysDown > 0 || sysMigrated > 0) systemsWithIssues++;
   }
@@ -36473,7 +36570,7 @@ function compileSvmLifSummaryText(targetSystems) {
   if (totalDownLifs === 0 && totalMigratedLifs === 0) {
     return `* SVM & LIF NETWORK: ${totalSvms} SVMs across ${systemsWithData} system${systemsWithData !== 1 ? 's' : ''}, ${totalLifs} LIFs -- all homed and operational.\n`;
   }
-  return `* SVM & LIF NETWORK: ${totalSvms} SVMs across ${systemsWithData} system${systemsWithData !== 1 ? 's' : ''}, ${totalLifs} LIFs. ${totalDownLifs} LIF${totalDownLifs !== 1 ? 's' : ''} down/degraded and ${totalMigratedLifs} non-homed across ${systemsWithIssues} system${systemsWithIssues !== 1 ? 's' : ''} -- see the Risk & Remediation Brief for the full per-system breakdown.\n`;
+  return `* SVM & LIF NETWORK: ${totalSvms} SVMs across ${systemsWithData} system${systemsWithData !== 1 ? 's' : ''}, ${totalLifs} LIFs. ${totalDownLifs} LIF${totalDownLifs !== 1 ? 's' : ''} down/degraded and ${totalMigratedLifs} non-homed across ${systemsWithIssues} system${systemsWithIssues !== 1 ? 's' : ''}: ${_lifDetail.join('; ')}.\n`;
 }
 
 // ── The Technical Account Plan a TAM delivers (not a NetApp Success Plan: those are the plans in Active IQ that the Success Plans tab adopts) ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -37467,8 +37564,8 @@ ${shelfDrift.length > 0 ? '  SHELF FIRMWARE DRIFT DETECTED:\n' + shelfDrift.map(
 ${spDrift.length > 0 ? '  SP/BMC FIRMWARE DRIFT DETECTED:\n' + spDrift.map(sp => `    ⚠ ${sp.systemName}: current=${sp.current}, target=${sp.recommended}`).join('\n') + (() => { const by = new Map(); spDrift.forEach(sp => (sp.issues || []).forEach(i => { if (!by.has(i.id)) by.set(i.id, { i, n: 0 }); by.get(i.id).n++; })); return by.size ? '\n  KNOWN ISSUES OF THE INSTALLED FIRMWARE:\n' + [...by.values()].map(({ i, n }) => `    - ${i.id} (${_dfPlural(n, 'system')}): ${i.summary}. ${i.note} ${i.url}`).join('\n') : ''; })() : '  ✓ All SP/BMC firmware at recommended baseline.'}
 
 * ACTION 2.6: Motherboard Firmware
-  - Update: follow the motherboard (BIOS) firmware procedure for the platform (see the linked page)
-  - Verify: confirm the BIOS version as described on the linked page
+  - Update: raise the motherboard (BIOS) firmware of ${mbDrift.length ? mbDrift.length + ' system' + (mbDrift.length !== 1 ? 's' : '') + ' from the current to the target version listed below (the target is the baseline held for that platform)' : 'any system found behind its baseline'}
+  - Verify: read the BIOS version of each system listed below again after the update and compare it with its target
 ${mbDrift.length > 0 ? '  MOTHERBOARD FIRMWARE DRIFT DETECTED:\n' + mbDrift.map(mb => `    ⚠ ${mb.systemName}: current=${mb.current}, target=${mb.recommended}`).join('\n') : '  ✓ All motherboard firmware at recommended baseline.'}
 
 `}PHASE 3: REPLICATION & DATA PROTECTION HYGIENE (DAYS 15 - 30) [REMEDIATION PLAN + STANDARDS & ADOPTION]
@@ -40645,7 +40742,13 @@ function _dfActionPlan(systems, allRisks, openCases) {
   if (waves.wave2.length) plan.push({ sev: 3, action: `Upgrade ONTAP on the remaining ${_dfPlural(waves.wave2.length, 'cluster')} not on the recommended release (${names(waves.wave2.map(c => ({ systemName: c.name })), 4)}).`, why: 'Staying on the recommended release keeps the systems on the current bug- and security-fix stream.', type: 'Non-disruptive rolling upgrade', when: '31-90 days', owner: 'Customer storage team; NetApp TAM to plan' });
   if (refresh.length) plan.push({ sev: refresh.some(r => r.days <= 365) ? 2 : 3, action: `Plan hardware refresh for ${refresh.map(r => `${r.model} (${_dfPlural(r.n, 'system')}, support ends ${_dfDate(r.eos)})`).join('; ')}.`, why: 'Support for the hardware cannot be extended past its end-of-support date; a refresh takes months to quote, order, install and migrate.', type: 'Project (new hardware and data migration)', when: 'Quote within 30 days', owner: 'NetApp account team with the customer' });
   if (near.length) plan.push({ sev: 3, action: `Plan capacity expansion or data placement for ${names(near, 4)} (projected, at the growth rate Active IQ reports, to reach the capacity threshold within 12 months).`, why: 'Running out of capacity stops writes; expansion and procurement have lead times.', type: 'Non-disruptive (expansion) or planned data move', when: '31-90 days', owner: 'Customer storage team; NetApp account team' });
-  if (crit && !w1.length) plan.push({ sev: 2, action: `Remediate the ${_dfPlural(crit, 'critical risk')} reported by Active IQ.`, why: 'Critical risks are the findings Active IQ considers most likely to cause data loss, downtime or a security incident.', type: 'See the finding', when: '0-30 days', owner: 'Customer storage team' });
+  if (crit && !w1.length) {
+    const _cr = (allRisks || []).filter(r => String(r.severity).toLowerCase() === 'critical'), _cg = {};
+    _cr.forEach(r => { const t = String(r.description || '').replace(/\s+/g, ' ').trim().slice(0, 140) || '(no title)'; (_cg[t] = _cg[t] || new Set()).add(r.systemName || ''); });
+    const _fc = { dis: 0, non: 0, unk: 0 }; _cr.forEach(r => { const c = String(r.fixCategory || ''); if (/^NON/i.test(c)) _fc.non++; else if (/DISRUPT/i.test(c)) _fc.dis++; else _fc.unk++; });
+    plan.push({ sev: 2, action: `Remediate the ${_dfPlural(crit, 'critical risk')} reported by Active IQ: ${Object.keys(_cg).map(t => `${t} (${[..._cg[t]].filter(Boolean).join(', ')})`).join('; ')}.`, why: 'Critical risks are the findings Active IQ considers most likely to cause data loss, downtime or a security incident.',
+      type: `Active IQ classes ${_fc.dis} of the fixes as disruptive (outage window needed), ${_fc.non} as non-disruptive and gives no class for ${_fc.unk}`, when: '0-30 days', owner: 'Customer storage team' });
+  }
   plan.forEach(p => {
     const m = String(p.action).match(/ ?\(?\u2063([^\u2063]*)\u2063\)?/);
     if (!m) return;
@@ -42018,7 +42121,7 @@ ${_nonOntapRollbackLines(sys).map(l => '  ' + l).join('\n')}
   If health alerts increase or the failover state degrades, stop and undo the change that was made:
   - Configuration change: set the values recorded in the pre-change step back.
   - Software update: changing the default boot image is not a rollback. An ONTAP release is reverted only with NetApp's supported revert procedure
-    (see NetApp's ONTAP revert documentation); open a support case before the change window. Reversion is disruptive (no client access) and NetApp says not to revert a production
+    (for this system: now ${sys.ontapVersion || sys.osVersion || 'release not reported'}${(() => { const h = (sys.upgradeHistory || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; return h ? ', last upgraded from ' + h.from + ' to ' + h.to + ' on ' + h.date : ', no upgrade history reported'; })()}); open a support case before the change window. Reversion is disruptive (no client access) and NetApp says not to revert a production
     cluster without technical support.
   - During an automated update: cluster image pause-update (stops at the next pause point), then cluster image resume-update; cluster image cancel-update works only on a paused update
     and can leave a mixed-version cluster or HA pair, so involve NetApp Support before using it.
@@ -47183,7 +47286,7 @@ function generateActionPlan() {
           <div style="font-size: 0.85rem; color: var(--text-muted);">
             <span class="rk-tag rk-tag-guide" title="General NetApp advice for this kind of issue, not a statement about this system">GENERAL GUIDANCE</span> <strong>Options & Trade-offs:</strong>
             <ul style="margin-left: 20px; margin-top: 4px; line-height: 1.4;">
-              ${r.remediationPlan ? r.remediationPlan.options.map(o => `<li>${o}</li>`).join("") : "<li>Contact NetApp Support.</li>"}
+              ${r.remediationPlan ? r.remediationPlan.options.map(o => `<li>${o}</li>`).join("") : `<li>${_noPlanText(r)}</li>`}
             </ul>
           </div>
           ${typeof r.id === 'string' && r.serialNumber ? (() => {
@@ -48672,7 +48775,7 @@ function compileRisksWordMd(systems, scopeTitle) {
     o += `**Finding (detected on the systems above)**\n\n**Root cause:** ${p && p.cause ? _wdClean(_dfCleanCause(p.cause)) : 'Undetermined'}\n\n**Operations impact:** ${p && p.impact ? _wdClean(p.impact) : 'Undetermined'}\n\n**General guidance (not specific to these systems; verify before applying)**\n\n`;
     const steps = _rrSteps((g.pairs && g.pairs[0] && g.pairs[0].sys) || null, r, p);
     o += `**Remediation steps**\n\n` + steps.map((s, k) => `${k + 1}. ${_wdClean(String(s).replace(/^\d+\.\s*/, ''))}`).join('\n') + '\n\n';
-    const opts = p && p.options && p.options.length ? p.options : ['Contact NetApp Support.'];
+    const opts = p && p.options && p.options.length ? p.options : [_noPlanText(r)];
     o += `**Options and trade-offs**\n\n` + opts.map(x => `- ${_wdClean(x)}`).join('\n') + '\n\n';
   });
     o = _dfAppendProgress(o, systems, 30);
@@ -49163,7 +49266,7 @@ ${_rkAction(r).length ? '- RECOMMENDED ACTION: ' + _rrJoinActions(_rkAction(r), 
 - GENERAL GUIDANCE (not specific to a system) -- remediation steps:
 ${_rrSteps(_sxiR.byName(g.systems[0]) || null, r, plan).map((s, i) => `   ${i + 1}. ${_rkStep(s)}`).join("\n")}
 - GENERAL GUIDANCE -- trade-offs:
-${plan ? plan.options.map(o => `   * ${o}`).join("\n") : "   * Contact NetApp Support."}`; }).join("\n\n")}`;
+${plan ? plan.options.map(o => `   * ${o}`).join("\n") : "   * " + _noPlanText(r)}`; }).join("\n\n")}`;
   } else if (index === 3) {
     filename = _dlFilename('Security Advisories and Vulnerability Mitigations', scopeTitle, 'txt');
     const _saSevRank = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -55198,7 +55301,7 @@ function _spComposePlan(s, over) {
   const milestones = [
     { key: 'scope', name: 'Confirm scope, owners and baseline', stage, status: 'IN_PROGRESS', due: 7, criterion: { type: 'baseline' }, actions: [
       A(`Record the baseline: ${s.metricLabel} = ${base} (${today})`, 'tam', 0, 'COMPLETE'),
-      A(`Review the ${unitNoun} in scope with the customer and agree what is in and out`, 'tam', 7),
+      A(`Review the ${unitNoun} in scope with the customer (${units.map(u => u.name).join(', ')}) and agree what is in and out`, 'tam', 7),
       A('Name an owner for each workstream and agree the change windows', 'cust', 7)] },
     { key: 'half', name: `${verb[0]} ${s.metricLabel} ${verb[1]} ${mid}${dir === 'up' ? '' : ' or fewer'}`, stage, status: 'NOT_STARTED', due: Math.round(horizon * 0.5), criterion: manual ? { type: 'manual' } : { type: 'metric', dir, value: mid },
       actions: (early.length ? early : ['Work through the affected systems, most severe first']).map((t, i) => A(t, 'cust', Math.round(horizon * 0.5 * (i + 1) / Math.max(1, early.length || 1)))) },

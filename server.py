@@ -41,6 +41,7 @@ import json
 import gzip
 import ssl
 import sqlite3
+import collections
 import threading
 from concurrent.futures import ThreadPoolExecutor
 import time
@@ -1465,7 +1466,7 @@ def _doctor_run(test_tokens=False):
                 add("token", "ok", f"Token exchange, account '{a_.get('label')}'", "Active IQ accepted the refresh token.")
             elif status in (401, 403):
                 add("token", "fail", f"Token exchange, account '{a_.get('label')}'", f"Active IQ answered HTTP {status}.",
-                    "The refresh token is rejected: it has expired, was revoked, or was copied with extra characters. Create a new one in Active IQ and paste it in Settings > Connection." + (" A proxy is in use; if every account fails the same way, try ARIA_NO_PROXY=1." if px and not os.environ.get("ARIA_NO_PROXY") else ""))
+                    "The refresh token is rejected: a refresh token is valid for 7 days and is replaced each time it is used, so one that was not used for 7 days has expired (it may also have been revoked or copied with extra characters). Create a new one in Active IQ and paste it in Settings > Connection." + (" A proxy is in use; if every account fails the same way, try ARIA_NO_PROXY=1." if px and not os.environ.get("ARIA_NO_PROXY") else ""))
             elif status == 429:
                 add("token", "warn", f"Token exchange, account '{a_.get('label')}'", "Active IQ is rate limiting requests (HTTP 429).", "Wait a few minutes and try again.")
             else:
@@ -3427,7 +3428,43 @@ def _gql_live(token, query, variables=None):
 _GQL_NOISE = {}
 
 
+class _AiqBudget:
+    """NetApp publishes the Active IQ limit: 300 requests in any five-minute period per originating IP address; past it every call answers HTTP 429 until the window moves on.
+    The harvest (several threads) and the raw capture share this address, so every call passes here first: when 290 calls were made in the last 300 seconds the next one waits until
+    the oldest leaves the window. Below that it never waits. ARIA_GQL_BUDGET=0 switches it off, another number changes the 290."""
+
+    def __init__(self, limit=290, window=300.0, clock=time.monotonic, sleep=time.sleep):
+        self.limit, self.window, self.clock, self.sleep = limit, window, clock, sleep
+        self.calls = collections.deque()
+        self.lock = threading.Lock()
+        self.waited = 0.0
+
+    def wait(self):
+        if self.limit <= 0:
+            return 0.0
+        total = 0.0
+        while True:
+            with self.lock:
+                now = self.clock()
+                while self.calls and now - self.calls[0] >= self.window:
+                    self.calls.popleft()
+                if len(self.calls) < self.limit:
+                    self.calls.append(now)
+                    self.waited += total
+                    return total
+                pause = self.window - (now - self.calls[0]) + 0.05
+            self.sleep(pause)
+            total += pause
+
+
+try:
+    _AIQ_BUDGET = _AiqBudget(limit=int(os.environ.get("ARIA_GQL_BUDGET", "290")))
+except ValueError:
+    _AIQ_BUDGET = _AiqBudget()
+
+
 def _gql_once(token, query, variables=None):
+    _AIQ_BUDGET.wait()
     body = {"query": query}
     if variables:
         body["variables"] = variables

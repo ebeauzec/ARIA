@@ -103,6 +103,13 @@ def schema_scan(root=ROOT, force=False):
     return ('changed' if r.get('changed') else 'no change') + f", {sum(1 for o in r.get('opportunities', []) if o['status'] == 'open')} opportunities open"
 
 
+def docs_check(root=ROOT):
+    """tools/aiq_docs_check.py: the kept Active IQ API pages still say what AutoTAM relies on, and the documented example queries still validate. Returns a sentence."""
+    import aiq_docs_check as d
+    r = d.check(root)
+    return ('PROBLEMS: ' + '; '.join(r['problems'][:2]) if r.get('problems') else 'clean') + (f", {len(r['changed'])} changed line(s)" if r.get('changed') else '')
+
+
 def start_background(root=ROOT):
     """Start the sweep detached. Returns a sentence saying what happened."""
     p = _paths(root)
@@ -203,6 +210,7 @@ def background(root=ROOT):
     step('upgrade plan check on the whole fleet (after the reference data is refreshed)', plan_check)
     step('verified links still published by NetApp (weekly)', lambda: portal_check(root))
     step('published Active IQ GraphQL schema scan (weekly)', lambda: schema_scan(root))
+    step('Active IQ documentation check: facts, limits and example queries against the code and the schema', lambda: docs_check(root))
     st['finishedAt'] = datetime.now(timezone.utc).isoformat()
     save()
     try:
@@ -283,6 +291,11 @@ def report(root=ROOT, started_note=None):
             out.append("  -> Tell the owner in your first reply what changed in the published Active IQ schema and which opportunities it opens (python tools/aiq_schema_watch.py --report), then mark it seen: python tools/aiq_schema_watch.py --ack")
     except Exception:
         _schema_work = False
+    try:
+        import aiq_docs_check as _d
+        out.extend(_d.summary(_jload(os.path.join(p['data'], 'aiq_docs_report.json'))))
+    except Exception:
+        pass
     pc = _jload(p['portal'])
     if pc.get('removed'):
         out.append('VERIFIED LINKS NetApp no longer publishes (removed from tools/public_portal_links.json): ' + ', '.join(pc['removed'][:4])

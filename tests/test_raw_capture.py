@@ -214,6 +214,22 @@ class RawCaptureTests(unittest.TestCase):
         self.assertEqual(got["_scalars"]["ageInYears"], 3)
         self.assertTrue(any("alias limit" in l for l in lines), lines)
 
+    def test_a_sweep_refused_for_its_field_count_is_read_in_parts(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        lines = []
+
+        def gql(text):
+            if R.alias_count(text) > 5:
+                return 400, {"errors": [{"message": "Maximum height (field count) limit exceeded in this operation"}]}
+            return 200, {"data": {"systems": {"totalCount": 1, "cursor": None, "systems": [{"serialNumber": "S1", "systemId": "id1", "__typename": "ONTAPSystem"}]}}}
+        c = R.Capture(db, "a", gql, self.schema, None, ["W"], sleep=lambda s: None, log=lines.append)
+        c.learn_alias_cap = lambda packs: None
+        c.run_sweeps(R.build_packs(self.schema))
+        self.assertTrue(any("one at a time" in l for l in lines), lines[:5])
+        self.assertGreater(c.stats["packsDone"], 0)
+        self.assertFalse(any("SWEEP FAILED" in l and "part" not in l and "#" in l and "height" in l for l in lines))
+
     def test_a_refused_sweep_is_a_failed_sweep_and_is_printed(self):
         db = sqlite3.connect(":memory:")
         R.init_db(db)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.713 (2026-11-21)
+
+### Added
+- Content checks: findings and plans name the systems, releases and objects concerned
+- Call pacing within the published request limit
+- Documentation check that runs after every reference sweep
+- Capture splits a request Active IQ refuses as too large
+
 ## 5.6.712 (2026-11-21)
 
 ### Fixed

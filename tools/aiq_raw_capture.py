@@ -569,6 +569,7 @@ class Capture:
         self.deadline = time.time() + budget_s
         self.log, self.sleep, self.last_call, self.blocks = log, sleep, 0.0, 0
         self.ctx, self._seen, self.got, self.ptypes, self.rows_total, self.alias_cap, self.resumed, self.incomplete, self.learned = "", {}, 0, None, 0, None, False, False, {}
+        self.height_hit, self.too_big, self.split_sigs = False, set(), set()
         self.empty_said = set()
         try:
             BROKEN_FIELDS.update(x for x in (_state_get(db, account_id, "broken_fields") or "").split(",") if x)
@@ -638,6 +639,10 @@ class Capture:
         return any(m.startswith("Non-JSON") or "timeout" in m.lower() for m in msgs)
 
     @staticmethod
+    def _height_error(resp):
+        return isinstance(resp, dict) and any("maximum height" in str(e.get("message", "")).lower() for e in (resp.get("errors") or []) if isinstance(e, dict))
+
+    @staticmethod
     def _alias_error(resp):
         return isinstance(resp, dict) and any("aliases limit" in str(e.get("message", "")).lower() for e in (resp.get("errors") or []) if isinstance(e, dict))
 
@@ -705,7 +710,30 @@ class Capture:
                         continue
                     self.ctx, self.got = label + (" [watchlist %s]" % wl if wl else ""), 0
                     self.ptypes = ptypes
-                    if self._sweep(sweep, wl, 25 if any(p["heavy"] for p in sweep) else 100, label):
+                    sig = hashlib.sha1(json.dumps([[p["type"], p["fields"], p.get("chunk", 0)] for p in sweep]).encode()).hexdigest()[:10]
+                    if sig in self.too_big:
+                        continue
+                    if sig in self.split_sigs and len(sweep) > 1:
+                        ok = self._split_sweep(sweep, wl, label, done, plan, unit)
+                        pairs += 1
+                        if not ok:
+                            self.stats["packsFailed"].append(label)
+                        self.db.commit()
+                        continue
+                    ok = self._sweep(sweep, wl, 25 if any(p["heavy"] for p in sweep) else 100, label)
+                    if not ok and self.height_hit:
+                        if len(sweep) > 1:
+                            self.split_sigs.add(sig)       # too many fields for one operation (HTTP 400 "Maximum height"): its packs are read one query each from now on
+                            self.log("Active IQ refuses the sweep %s as too large (field count): its %d parts are read one at a time" % (label, len(sweep)))
+                            ok = self._split_sweep(sweep, wl, label, done, plan, unit)
+                            pairs += 1
+                            if not ok:
+                                self.stats["packsFailed"].append(label)
+                            self.db.commit()
+                            continue
+                        self.too_big.add(sig)
+                        self.log("Active IQ refuses %s even on its own (field count too high): left out, listed in the run record" % label)
+                    if ok:
                         if not self.stats["stopped"] and not self.incomplete:
                             self._mark_done(plan, unit)
                         self.stats["packsDone"] += 1
@@ -719,9 +747,38 @@ class Capture:
                     if ptypes is None and pairs == 8 and self.rows_total == 0 and not self.resumed:      # eight watchlists in a row and not one system: the arguments are wrong, do not spend the budget on it
                         raise NothingReturned("Active IQ answered %d sweeps without returning one system; the query arguments are probably wrong (see the first query in the console)" % pairs)
 
+    def _split_sweep(self, sweep, wl, label, done, plan, unit):
+        """A sweep Active IQ refused as too large, read as one query per pack. Each part is its own resumable step; a pack that is refused alone is left out for the rest of the run."""
+        all_ok = True
+        for i, pk in enumerate(sweep):
+            sub = unit + "." + str(i)
+            if sub in done:
+                continue
+            sig = hashlib.sha1(json.dumps([[pk["type"], pk["fields"], pk.get("chunk", 0)]]).encode()).hexdigest()[:10]
+            if sig in self.too_big:
+                continue
+            self.ctx, self.got = "%s part %d [watchlist %s]" % (label, i + 1, wl), 0
+            if self._sweep([pk], wl, 25 if pk["heavy"] else 100, label):
+                if not self.stats["stopped"] and not self.incomplete:
+                    self._mark_done(plan, sub)
+                self.stats["packsDone"] += 1
+                self.log("sweep %s done: %d systems" % (self.ctx, self.got))
+                self.rows_total += self.got
+            else:
+                all_ok = False
+                if self.height_hit:
+                    self.too_big.add(sig)
+                    self.log("Active IQ refuses %s even on its own (field count too high): left out" % self.ctx)
+                else:
+                    self.log("SWEEP FAILED %s: %d systems read before it gave up" % (self.ctx, self.got))
+        if all_ok:
+            self._mark_done(plan, unit)
+        return all_ok
+
     def _sweep(self, sweep, wl, page, label):
         cursor, got = None, 0
         self.incomplete = False
+        self.height_hit = False
         while True:
             if time.time() > self.deadline:
                 self.stats["stopped"] = "time budget reached in " + label
@@ -732,6 +789,7 @@ class Capture:
                 rows = (data or {}).get("systems") or []
                 if st >= 400 and st not in (429, 500, 502, 503, 504):        # the service understood and said no (the reason is printed): trying again cannot help
                     self.stats["failedCalls"] += 1
+                    self.height_hit = self._height_error(resp)
                     return False
                 if isinstance(resp, dict) and resp.get("errors") and not rows and data is None and not self._failed(st, resp, False):
                     self.stats["failedCalls"] += 1
