@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.726";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.727";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.727",
+    date: "2026-11-21",
+    title: "One estate",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Estate Insights is a standard deliverable: card N on the TAM tab, in Download All, and a Download button on its planner tab",
+          "Every system, whichever source supplied it, passes one set of data checks before any view or document reads it; corrections and anything outside the rules are listed in Estate Insights",
+          "Directly read systems are shown in the same tables as Active IQ systems, with the measures only Active IQ reports named per system; the separate vendor chapters are no longer appended to documents",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.726",
     date: "2026-11-21",
@@ -31192,6 +31209,12 @@ function _driveEstateMd(systems) {
   return `## Drive Estate\n\nRoles, age and firmware of the drives each system reports. Age is the hours a drive has been powered on, in years (median / oldest).\n\n` + _wdTable(['System', 'Drives', 'Roles', 'Age in years', 'Firmware (drives)', 'One path only'], rows);
 }
 
+// The standalone Estate Insights document: the same six views as the planner tab and the Management Summary, one chapter each, in full.
+function compileEstateInsightsMd(systems, scopeTitle) {
+  const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], body = _insMd(systems, '##');
+  return `# ${cust} -- Estate Insights\n\nPrepared ${today} for ${_dfScopeCountText(systems)}. It shows when capacity runs out, what capacity is worth, when hardware needs replacing at each site, the sustainability position and where every figure comes from, so a decision can be dated and priced. Active IQ and directly read systems are shown as one estate.\n\n` + (body || 'No capacity, lifecycle or sustainability data is available for the systems in scope.\n');
+}
+
 function compileCablingWordMd(systems, scopeTitle) {
   const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], rows = _cabFleet(systems), flagged = rows.filter(r => r.all.length);
   const problems = _cabConsistency(systems, rows); if (problems.length) console.error('Cabling representation guard:', problems);
@@ -41289,6 +41312,7 @@ const _DF_ABOUT = {
   'MSP Service Delivery Report': ['service delivery managers', 'to report the service position', 'health, service levels, incidents, capacity, support contracts and renewals', 'at the service review, to show what was delivered and what needs attention'],
   'Account Handover and Transition Brief': ['the incoming Technical Account Manager or account lead', 'to hand over the account without losing knowledge', 'the account profile, the team, the inventory, the risks, the contracts and the open work', 'when taking over the account. Work through the open items first'],
   'Time Machine Report': ['account teams, storage administrators and managers', 'to show what changed on a customer, subgroup or fleet between an earlier day and today, and whether each measure is better or worse', 'the measures with their direction, capacity by cluster, software releases in use, the changes on each cluster, risks raised and resolved, and systems added or removed', 'to review progress, explain a change to the customer, and decide what to follow up. Both days are totalled over the same systems'],
+  'Estate Insights': ['account teams, managers and finance leads', 'to date and price the decisions that capacity, hardware age and sustainability call for', 'the capacity runway with dates, the value of capacity saved and growing, the refresh timeline by site, the sustainability position and the source of every figure', 'to plan budgets and refresh dates. The money lines use the price per terabyte entered in AutoTAM, so check it before quoting a figure'],
   'Cabling and Shelves': ['storage administrators and data centre teams', 'to show how controllers, shelves and drives are cabled and where a path, cable or drive needs attention', 'the issues to check first, then per system the shelf chains, drive paths, failed drives and any MetroCluster interconnects', 'as a checklist for cabling checks. Confirm each item on the system and with Config Advisor before recabling'],
   'Configuration Review': ['storage and network administrators', 'to show what is misconfigured or wrongly placed', 'the findings by cluster, in the order to fix them, with the setting to change', 'as a checklist for configuration clean-up. Confirm each item on the system before changing it'],
   'Sustainability and ESG Report': ['sustainability and finance leads', 'to report power, space and carbon figures and the ways to improve them', 'the efficiency, power and carbon figures for the estate and the optimisations that reduce them', 'for sustainability reporting and to support consolidation or refresh. Check the figures against your own metering before quoting them outside the company'],
@@ -43212,6 +43236,7 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     securityBrief,
     configurationReview: compileConfigReviewMd(targetSystems, scopeTitle),
     cablingShelves: compileCablingWordMd(targetSystems, scopeTitle),
+    estateInsights: compileEstateInsightsMd(targetSystems, scopeTitle),
     sustainabilityReport,
     // Headings deliberately say "90-Day Trend", not "Since Last Check-In/Review" --
     // this is a trend over harvest-sync history (system_snapshots, captured
@@ -43235,7 +43260,7 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
   try {
     const _dcust = [...new Set((targetSystems || []).map(s => s.customerName).filter(Boolean))];
     const _dsys = (window.DirectFleet && window.DirectDocs && _dcust.length) ? DirectFleet.forCustomers(_dcust) : [];
-    if (_dsys.length) {
+    if (_dsys.length && _DIRECT_SEPARATE_CHAPTERS) {   // off since 5.6.727: a directly read system is a record in the same tables as every other system
       const _dadd = (key, kinds, more) => { if (typeof _deliverables[key] === 'string' && _deliverables[key]) _deliverables[key] += '\n\n' + kinds.map(k => DirectDocs.part(k, _dsys, Object.assign({ scope: scopeTitle }, more || {}))).filter(Boolean).join('\n\n'); };
       _dadd('handoverBrief', ['handover'], { brief: true }); _dadd('riskRemediationBrief', ['risk']); _dadd('securityBrief', ['security']); _dadd('mspReport', ['capacity', 'protection']); _dadd('managementSummary', ['summary']);
     }
@@ -44478,6 +44503,36 @@ function _renderWorkloadAnalysisSection(systems) {
   return html;
 }
 
+const _DIRECT_SEPARATE_CHAPTERS = false;   // true restores the vendor chapters that were appended to five documents for directly read systems
+// ── One estate, one set of rules ──────────────────────────────────────────────────────────────────────
+// Every system, whether Active IQ or a direct read supplied it, passes this check once the lists are merged (refreshUIState), before any view or document reads it. It makes the
+// harmless corrections (trimmed names, upper-case states, numbers held as text, dates in one ISO form) and records what it cannot fix, so a figure that breaks a rule is named
+// instead of silently shown. Nothing is guessed: a value that cannot be read is left as it was and listed.
+const _EST_NUMS = ['capacityUsedKB', 'capacityAllocatedKB', 'clusterCapacityUtilPct', 'efficiencyRatio', 'nodeCount', 'snapMirrorCount'];
+const _EST_DATES = ['hwEndOfSupport', 'hwEndOfAvailability', 'lastRebootTime', 'originalShipDate', 'latestAsupDate', 'contractEndDate', 'swEndOfLimitedSupport', 'warrantyEndDate'];
+function _normaliseEstate(systems) {
+  const out = { checked: 0, fixed: {}, issues: [], bySource: { aiq: 0, direct: 0, both: 0 } }, seen = new Map();
+  const fix = (s, f, why) => { out.fixed[why] = (out.fixed[why] || 0) + 1; (s._normalised = s._normalised || {})[f] = why; };
+  const bad = (s, f, what) => out.issues.push({ system: s.systemName || s.serialNumber || '(unnamed)', serial: s.serialNumber || '', field: f, problem: what, source: s._direct ? 'direct' : 'Active IQ' });
+  (systems || []).forEach(s => {
+    if (!s || typeof s !== 'object') return;
+    out.checked++; out.bySource[s._direct ? 'direct' : (s._directFilled && Object.keys(s._directFilled).length ? 'both' : 'aiq')]++;
+    ['systemName', 'serialNumber', 'customerName', 'model', 'platform', 'clusterName'].forEach(f => { if (typeof s[f] === 'string' && s[f] !== s[f].trim()) { s[f] = s[f].trim(); fix(s, f, 'trimmed text'); } });
+    if (typeof s.systemState === 'string' && s.systemState && s.systemState !== s.systemState.toUpperCase()) { s.systemState = s.systemState.toUpperCase(); fix(s, 'systemState', 'upper-case state'); }
+    _EST_NUMS.forEach(f => { const v = s[f]; if (typeof v === 'string' && v.trim() !== '') { const n = Number(v); if (isFinite(n)) { s[f] = n; fix(s, f, 'number held as text'); } else bad(s, f, `"${v}" is not a number`); } else if (typeof v === 'number' && !isFinite(v)) bad(s, f, 'not a finite number'); });
+    _EST_DATES.forEach(f => { const v = s[f]; if (!v || typeof v !== 'string') return; const t = Date.parse(v); if (isNaN(t)) { bad(s, f, `"${v}" is not a date`); return; }
+      if (!/^\d{4}-\d{2}-\d{2}(T|$)/.test(v)) { s[f] = new Date(t).toISOString(); fix(s, f, 'date in ISO form'); } });
+    if (!s.serialNumber) bad(s, 'serialNumber', 'no serial number');
+    if (!s.systemName) bad(s, 'systemName', 'no system name');
+    if (s.clusterCapacityUtilPct != null && (s.clusterCapacityUtilPct < 0 || s.clusterCapacityUtilPct > 100)) bad(s, 'clusterCapacityUtilPct', `utilisation ${s.clusterCapacityUtilPct}% is outside 0 to 100`);
+    if (s.capacityUsedKB != null && s.capacityUsedKB < 0) bad(s, 'capacityUsedKB', 'used capacity is negative');
+    if (s.hwEndOfAvailability && s.hwEndOfSupport && Date.parse(s.hwEndOfSupport) < Date.parse(s.hwEndOfAvailability)) bad(s, 'hwEndOfSupport', 'end of support is before end of availability');
+    if (typeof _platformFamily === 'function' && _platformFamily(s) === 'ontap' && (s.osVersion || s.ontapVersion) && !/^\d+\.\d+/.test(String(s.osVersion || s.ontapVersion).replace(/^NetApp Release\s+/i, ''))) bad(s, 'osVersion', `release "${s.osVersion || s.ontapVersion}" is not in the form 9.x`);
+    if (s.serialNumber) { if (seen.has(s.serialNumber)) bad(s, 'serialNumber', `listed twice (also ${seen.get(s.serialNumber)})`); else seen.set(s.serialNumber, s._direct ? 'direct' : 'Active IQ'); }
+  });
+  return out;
+}
+
 // ── Estate Insights (TAM view and the Management Summary) ──────────────────────────────────────────────
 // Six views built from data the harvest, the raw capture and the direct reads already hold; nothing is invented, a view with no data says so or is left out of the documents.
 //  1 data basis (where each figure comes from)   2 capacity runway with dates (tier aware)   3 savings in money (needs a price per TB per year, set here)
@@ -44486,12 +44541,23 @@ function _insPrice() { try { const v = parseFloat(localStorage.getItem('autotam_
 function _insSetPrice(v) { try { const n = parseFloat(v); if (n > 0) localStorage.setItem('autotam_price_tb_year', String(n)); else localStorage.removeItem('autotam_price_tb_year'); } catch (e) {} const h = document.getElementById('insightsHost'); if (h) h.innerHTML = _renderEstateInsights(_insLastScope || []); }
 let _insLastScope = [];
 function _insDateIn(days) { const d = new Date(Date.now() + days * 86400000); return d.toISOString().split('T')[0]; }
+// What only Active IQ reports. A system that is read directly is shown in the same tables as every other system; for these measures its cell says "not available from a direct read".
+const _EST_AIQ_ONLY = ['support contract and entitlement', 'support cases', 'health score and peer comparison', 'AutoSupport history', 'sustainability score and energy forecast', 'official fix links and success plans'];
+function _estateGaps(systems) {
+  const rows = [], seen = new Set();
+  (systems || []).forEach(s => { if (!s || !s._direct) return; const k = (typeof _unitOf === 'function' ? _unitOf(s).key : s.serialNumber); if (seen.has(k)) return; seen.add(k);
+    const miss = _EST_AIQ_ONLY.filter(m => !(/contract/.test(m) && (s.contractEndDate || s.contractActive != null)));
+    rows.push([typeof _unitOf === 'function' ? _unitOf(s).name : s.systemName, s.customerName || '', miss.join('; ')]); });
+  return rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+}
 function _insModel(systems) {
   const sy = (systems || []).filter(Boolean), units = _dkCapReps(sy), m = {};
   // 6 + 1: sources and basis
   const direct = sy.filter(s => s._direct), both = sy.filter(s => !s._direct && s._directFilled && Object.keys(s._directFilled).length), aiqOnly = sy.length - direct.length - both.length;
   const filled = {}; both.forEach(s => Object.keys(s._directFilled).forEach(k => { filled[k] = (filled[k] || 0) + 1; }));
   const byCust = new Map(); sy.forEach(s => { const c = s.customerName || '(no customer)', e = byCust.get(c) || { customer: c, units: new Set(), aiq: new Set(), direct: new Set(), both: new Set() }, k = _unitOf(s).key; e.units.add(k); (s._direct ? e.direct : (s._directFilled && Object.keys(s._directFilled).length ? e.both : e.aiq)).add(k); byCust.set(c, e); });
+  m.check = (typeof state !== 'undefined' && state.estateCheck) || _normaliseEstate(sy);
+  m.gaps = _estateGaps(sy);
   m.sources = { systems: sy.length, aiqOnly, direct: direct.length, both: both.length, filled, customers: [...byCust.values()].map(e => ({ customer: e.customer, units: e.units.size, aiq: e.aiq.size, direct: e.direct.size, both: e.both.size })).sort((a, b) => a.customer.localeCompare(b.customer)) };
   const ontap = sy.filter(s => _platformFamily(s) === 'ontap'), src = f => { const c = { adapter: 0, derived: 0, aiq: 0, none: 0 }; ontap.forEach(s => { const x = s[f]; if (!x || !(x.currentVersion || x.version)) c.none++; else if (x._source === 'adapter') c.adapter++; else if (/derived/i.test(String(x._source || ''))) c.derived++; else c.aiq++; }); return c; };
   const noCap = units.filter(s => !(s.efficiency && (s.efficiency.rawCapacityTB || s.efficiency.availableCapacityTB))).length;
@@ -44538,6 +44604,9 @@ function _insMd(systems, heading, num) {   // heading '##' gives Markdown; headi
     ...(m.money.savedValue ? [['Capacity saved by efficiency (data reduction, snapshots, clones)', n(Math.round(m.money.savedTB)), n(m.money.savedValue)]] : []), ...(m.money.growthValue ? [['Growth expected over the next 12 months at the current rate', n(Math.round(m.money.growthTBYear)), n(m.money.growthValue)]] : [])]));
   if (m.refresh.length) o.push(H('Refresh Timeline By Site') + `Hardware reaching the end of support within five years, by site. Order and migrate dates are the planning rule used throughout AutoTAM: order one year before the end of support, finish the migration 90 days before.\n\n` + T(['Site', 'Platform', 'Systems', 'End of availability', 'End of support', 'Order by', 'Migrate by'], m.refresh.map(r => [r.site, r.model, r.n + ' (' + r.names.join(', ') + ')', r.eoa ? String(r.eoa).slice(0, 10) : 'not reported', String(r.eos).slice(0, 10), r.orderBy, r.migrateBy])));
   if (m.sustain.scoreAvg != null || m.sustain.rows.length) o.push(H('Sustainability') + (m.sustain.scoreAvg != null ? `Active IQ's sustainability score averages ${m.sustain.scoreAvg}% over ${m.sustain.scored} systems. ` : '') + (m.sustain.rows.length ? `Active IQ forecasts ${n(m.sustain.powerW)} W of power and ${n(m.sustain.carbonKg)} kg of carbon for the ${m.sustain.rows.length} units it reports on.` : '') + '\n\n');
+  { const c = m.check, fx = Object.keys(c.fixed || {}).map(k => `${c.fixed[k]} ${k}`).join(', ');
+    o.push(H('Data Checks') + `Every system, whichever source supplied it, is checked against the same rules before it is shown: ${c.checked} checked${fx ? '; corrected: ' + fx : ''}; ${c.issues.length ? c.issues.length + ' could not be corrected and are listed.' : 'nothing is outside the rules.'}\n\n` + (c.issues.length ? T(['System', 'Field', 'Problem', 'Source'], c.issues.map(i => [i.system, i.field, i.problem, i.source])) : '')); }
+  if (m.gaps.length) o.push(H('Not Available From A Direct Read') + `These systems are read directly and appear in every table with the Active IQ systems. For the measures below only Active IQ reports a value, so each system's cell says so.\n\n` + T(['System', 'Customer', 'Not available from a direct read'], m.gaps));
   o.push(H('Where The Figures Come From') + (src.direct || src.both ? `Of ${_dfPlural(src.systems, 'system')}, ${src.aiqOnly} are read from Active IQ only, ${src.both} from both Active IQ and a direct read (the direct read fills only what Active IQ leaves empty) and ${src.direct} from a direct read only.\n\n` : 'Every figure comes from Active IQ unless the table says otherwise.\n\n') + T(['Measure', 'Source', 'Covers', 'Note'], m.basis));
   return lines ? { text: o.join(''), count: o.length } : o.join('');
 }
@@ -44556,6 +44625,9 @@ function _renderEstateInsights(systems) {
     (pr ? tbl(['Measure', 'Terabytes', 'Value per year'], [['Capacity saved by efficiency', m.money.savedTB != null ? n(Math.round(m.money.savedTB)) : '', m.money.savedValue != null ? n(m.money.savedValue) : ''], ['Growth expected in 12 months', m.money.growthTBYear > 0 ? n(Math.round(m.money.growthTBYear)) : '', m.money.growthValue != null ? n(m.money.growthValue) : '']]) : none('Enter a price to turn the terabytes saved and the growth ahead into money. It is not a NetApp price and is never sent anywhere.')));
   h += box('4. Refresh timeline by site', m.refresh.length ? tbl(['Site', 'Platform', 'Systems', 'End of availability', 'End of support', 'Order by', 'Migrate by'], m.refresh.map(r => [r.site, r.model, r.n + ': ' + r.names.join(', '), r.eoa ? String(r.eoa).slice(0, 10) : 'not reported', String(r.eos).slice(0, 10), r.orderBy, r.migrateBy])) : none('No hardware in scope reaches the end of support within five years.'));
   h += box('5. Sustainability', (m.sustain.scoreAvg != null || m.sustain.rows.length) ? `<p style="font-size:0.8rem;margin:0 0 8px;">${m.sustain.scoreAvg != null ? 'Active IQ sustainability score averages ' + m.sustain.scoreAvg + '% over ' + m.sustain.scored + ' systems. ' : ''}${m.sustain.rows.length ? 'Forecast: ' + n(m.sustain.powerW) + ' W of power and ' + n(m.sustain.carbonKg) + ' kg of carbon.' : ''}</p>` + tbl(['System', 'Customer', 'Forecast power (W)', 'Forecast carbon (kg)'], m.sustain.rows.map(r => [r.system, r.customer, n(r.powerW), n(r.carbonKg)])) : none('Active IQ reports no sustainability score or energy forecast for these systems.'));
+  { const c = m.check, fx = Object.keys(c.fixed || {}).map(k => c.fixed[k] + ' ' + k).join(', ');
+    h += box('Data checks', `<p style="font-size:0.8rem;margin:0 0 8px;">Every system, whichever source supplied it, is checked against the same rules before it is shown: ${c.checked} checked${fx ? '; corrected: ' + _esc(fx) : ''}; ${c.issues.length ? c.issues.length + ' could not be corrected and are listed.' : 'nothing is outside the rules.'}</p>` + tbl(['System', 'Field', 'Problem', 'Source'], c.issues.map(i => [i.system, i.field, i.problem, i.source]))); }
+  if (m.gaps.length) h += box('Not available from a direct read', `<p style="font-size:0.8rem;margin:0 0 8px;">These systems appear in every table with the Active IQ systems. Only Active IQ reports these measures, so each system's cell says so.</p>` + tbl(['System', 'Customer', 'Not available from a direct read'], m.gaps));
   h += box('6. One view across Active IQ and direct reads', tbl(['Customer', 'Clusters, grids and arrays', 'Active IQ only', 'Both', 'Direct only'], s.customers.map(c => [c.customer, c.units, c.aiq, c.both, c.direct])));
   return h;
 }
@@ -48477,6 +48549,16 @@ function generateActionPlan() {
         <textarea style="width: 100%; height: 220px; background: var(--bk-250); border: 1px solid var(--border-color); color: var(--text-primary); font-family: monospace; font-size: 0.8rem; padding: 10px; border-radius: var(--radius-sm); resize: vertical;" readonly>${docs.handoverBrief}</textarea>
       </div>
 
+
+      <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">N. Estate Insights</h4>
+          <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('ESTATE_INSIGHTS')">Download Estate Insights</button>
+        </div>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">Capacity runway with dates, what capacity is worth in money, the hardware refresh timeline by site, sustainability and where every figure comes from, for Active IQ and directly read systems as one estate.</p>
+        <textarea style="width: 100%; height: 160px; background: var(--bk-250); border: 1px solid var(--border-color); color: var(--text-primary); font-family: monospace; font-size: 0.8rem; padding: 10px; border-radius: var(--radius-sm); resize: vertical;" readonly>${docs.estateInsights}</textarea>
+      </div>
+
     </div>
 
     <!-- ═══ SECTION 10: Contracts & Lifecycle ═══ -->
@@ -48676,6 +48758,7 @@ function generateActionPlan() {
   sec36.innerHTML = `
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent-cyan); padding-bottom: 8px; margin-bottom: 16px;">
       <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">Estate Insights</h2>
+      <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadPlanSection(36)">Download Estate Insights</button>
     </div>
     <div id="insightsHost"></div>`;
   planBody.appendChild(sec36);
@@ -49427,7 +49510,7 @@ function downloadPlanSectionWord(index) {
   const sec = body && body.querySelector(`.plan-section[data-section-index="${index}"]`);
   if (!sec) { alert('Generate an action plan first.'); return; }
   const { title: scopeTitle, systems: _scopeSys } = _planScopeSystems();
-  { const _apDoc = { '1': ['Executive Summary', compileExecutiveSummaryMd], '6': ['Network Switch and Fabric Validation', compileSwitchesMd], '8': ['Operational Guidelines and Next Steps', compileNextStepsMd], '7': ['Site Logistics, Contacts and Customer Health', compileLogisticsMd], '29': ['Configuration Review', compileConfigReviewMd], '30': ['Success Plan Progress Report', compileSuccessPlanProgressReport, 'txt'], '32': ['Cabling and Shelves', compileCablingWordMd], '33': ['Time Machine Report', compileTimeMachineMd] }[String(index)];
+  { const _apDoc = { '1': ['Executive Summary', compileExecutiveSummaryMd], '6': ['Network Switch and Fabric Validation', compileSwitchesMd], '8': ['Operational Guidelines and Next Steps', compileNextStepsMd], '7': ['Site Logistics, Contacts and Customer Health', compileLogisticsMd], '29': ['Configuration Review', compileConfigReviewMd], '30': ['Success Plan Progress Report', compileSuccessPlanProgressReport, 'txt'], '32': ['Cabling and Shelves', compileCablingWordMd], '36': ['Estate Insights', compileEstateInsightsMd], '33': ['Time Machine Report', compileTimeMachineMd] }[String(index)];
     if (_apDoc) { window.__dlScope = scopeTitle.replace(/_/g, ' '); triggerFileDownload(_dlFilename(_apDoc[0], scopeTitle.replace(/_/g, ' '), _apDoc[2] || 'md'), _apDoc[1](_scopeSys, scopeTitle), { format: 'docx' }); return; } }
   if (String(index) === '18') {
     window.__dlScope = scopeTitle.replace(/_/g, ' ');
@@ -49996,7 +50079,7 @@ ${sepThin}\n`;
 const _DELIVERABLE_CATEGORIES = {
   RISK: ['TICKET', 'IMPLEMENTATION', 'CONFIGURATION_REVIEW', 'CABLING_SHELVES'],
   SALES: ['EMAIL', 'SOLUTION_PROPOSAL', 'SALES_PROPOSAL', 'RISK_REMEDIATION_BRIEF', 'SECURITY_BRIEF', 'SUSTAINABILITY_REPORT'],
-  TAM: ['MANAGEMENT_SUMMARY', 'SUCCESS_PLAN', 'PROGRESS_REPORT', 'MSP_REPORT', 'HANDOVER_BRIEF'],
+  TAM: ['MANAGEMENT_SUMMARY', 'SUCCESS_PLAN', 'PROGRESS_REPORT', 'MSP_REPORT', 'HANDOVER_BRIEF', 'ESTATE_INSIGHTS'],
 };
 // The monthly call decks (decks.js), downloaded with the documents
 const _DECK_DOWNLOADS = ['summary', 'exec', 'ops', 'security', 'capacity', 'progress', 'cabling'];
@@ -50148,6 +50231,8 @@ function downloadDeliverable(type) {
     triggerFileDownload(_dlFilename('Risk and Remediation Brief', scopeLabel, 'txt'), docs.riskRemediationBrief || compileRiskRemediationBrief(targetSystems, allRisks, expiringContracts, allSupportCases, scopeTitle.replace(/_/g, ' ')));
   } else if (type === 'CONFIGURATION_REVIEW') {
     triggerFileDownload(_dlFilename('Configuration Review', scopeLabel, 'md'), docs.configurationReview || compileConfigReviewMd(targetSystems, scopeTitle.replace(/_/g, ' ')));
+  } else if (type === 'ESTATE_INSIGHTS') {
+    triggerFileDownload(_dlFilename('Estate Insights', scopeLabel, 'md'), docs.estateInsights || compileEstateInsightsMd(targetSystems, scopeTitle.replace(/_/g, ' ')));
   } else if (type === 'CABLING_SHELVES') {
     triggerFileDownload(_dlFilename('Cabling and Shelves', scopeLabel, 'md'), docs.cablingShelves || compileCablingWordMd(targetSystems, scopeTitle.replace(/_/g, ' ')));
   } else if (type === 'SECURITY_BRIEF') {
@@ -54317,6 +54402,7 @@ function updateStatusIndicators() {
 function refreshUIState() {
   try { _applyPerfRunway(state.systems); } catch (e) { /* the measured runway is optional */ }
   try { if (window.DirectAdapter) DirectAdapter.merge(); } catch (e) { /* direct systems are optional */ }   // Active IQ's list was replaced: add the directly read systems it does not list again
+  try { state.estateCheck = _normaliseEstate(state.systems); } catch (e) { console.warn('[estate check] failed', e); }   // one set of rules for every source
   // 1. Redraw sidebar groups and filter menus
   renderSidebarGroups();
   

@@ -44,7 +44,7 @@ try:
             print(pg.evaluate(SEED))
         pg.evaluate("() => { try { generateActionPlan(); } catch (e) { window.__genErr = String(e); } }")
         pg.wait_for_timeout(4000)
-        steps = [(f"downloadDeliverable('{t}')", t) for t in docscan.DELIVERABLES + ['PROGRESS_REPORT']] + [(f'downloadPlanSectionWord({i})', f'tab {i}') for i in (1, 2, 3, 5, 6, 7, 8, 12, 29, 30)]
+        steps = [(f"downloadDeliverable('{t}')", t) for t in docscan.DELIVERABLES + ['PROGRESS_REPORT']] + [(f'downloadPlanSectionWord({i})', f'tab {i}') for i in (1, 2, 3, 5, 6, 7, 8, 12, 29, 30, 32, 36)]
         import docx
         lint_all = []
         if len(sys.argv) > 3:

@@ -8,7 +8,7 @@ const src = fs.readFileSync(process.argv[2], 'utf8');
 const a = src.indexOf('// ── Estate Insights'), b = src.indexOf('// ── Management Software (TAM view)');
 if (a < 0 || b < 0) { console.error('markers'); process.exit(2); }
 const ctx = { console, String, Set, Map, Number, Math, Date, Object, Array, JSON, parseFloat, localStorage: { getItem: () => '10', setItem() {}, removeItem() {} }, document: { getElementById: () => null } };
-ctx.state = {}; ctx._dkCapReps = s => s; ctx._unitOf = s => ({ key: s.serialNumber, name: s.systemName }); ctx._capacityUsedPct = s => s.util; ctx._platformFamily = s => 'ontap';
+ctx.state = {}; ctx._normaliseEstate = () => ({ checked: 2, fixed: {}, issues: [], bySource: {} }); ctx._dkCapReps = s => s; ctx._unitOf = s => ({ key: s.serialNumber, name: s.systemName }); ctx._capacityUsedPct = s => s.util; ctx._platformFamily = s => 'ontap';
 ctx._capPair = () => null; ctx.computeFleetCapacitySummary = () => ({ fleetGrowthGBDay: 1024, savedTB: 100 }); ctx._dfDays = d => { const t = d ? Date.parse(d) : NaN; return isNaN(t) ? null : Math.ceil((t - Date.now()) / 86400000); };
 ctx._dfForecastSplit = () => ({ forecastRows: [{ system: 'a', customer: 'c', powerW: 500, carbonKg: 20 }] }); ctx._esc = x => String(x); ctx._dfPlural = (n, w, w2) => n + ' ' + (n === 1 ? w : (w2 || w + 's')); ctx._wdTable = (h, r) => h.join('|') + '\n' + r.map(x => x.join('|')).join('\n') + '\n\n';
 vm.createContext(ctx);

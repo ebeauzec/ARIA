@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.727 (2026-11-21)
+
+### Added
+- Estate Insights is a standard deliverable: card N on the TAM tab, in Download All, and a Download button on its planner tab
+- Every system, whichever source supplied it, passes one set of data checks before any view or document reads it; corrections and anything outside the rules are listed in Estate Insights
+- Directly read systems are shown in the same tables as Active IQ systems, with the measures only Active IQ reports named per system; the separate vendor chapters are no longer appended to documents
+
 ## 5.6.726 (2026-11-21)
 
 ### Added
