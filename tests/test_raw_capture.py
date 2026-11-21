@@ -559,6 +559,28 @@ class SampleTests(unittest.TestCase):
         self.assertTrue(c.sample)
 
 
+class SampledSecondPassTests(unittest.TestCase):
+    """The second pass (other product types) is sampled too: a few watchlists, not all of them."""
+
+    def test_only_a_spread_of_watchlists_holding_about_the_sample_is_read(self):
+        wls = ["W%d" % i for i in range(40)]
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+
+        def gql(text):
+            if "{ totalCount } }" in text:
+                return 200, {"data": {"systems": {"totalCount": 20}}}
+            return 200, {"data": {"systems": {"totalCount": 0, "systems": []}}}
+        logs = []
+        c = R.Capture(db, "a", gql, build_schema(SDL), None, wls, sleep=lambda s: None, log=logs.append)
+        c.stats["mode"] = "full"
+        scope = c.plan_scope()
+        self.assertTrue(c.sample)
+        self.assertLess(len(scope[R.OTHER_PRODUCT_TYPES]), len(wls))
+        self.assertGreaterEqual(sum(20 for _ in scope[R.OTHER_PRODUCT_TYPES]), R.SAMPLE_SYSTEMS)
+        self.assertTrue(any("other product types" in m for m in logs))
+
+
 class InterfaceDepthTests(unittest.TestCase):
     def test_fields_only_an_implementing_type_has_are_asked_for_deep_in_the_tree(self):
         sc = build_schema("""

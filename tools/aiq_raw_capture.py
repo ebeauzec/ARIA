@@ -792,6 +792,19 @@ class Capture:
             self.log("discovery sample: %d watchlists holding about %d systems" % (len(scope[None]), tot))
         elif self.sample and scope[None] == [None]:
             self.log("discovery sample: about %d systems per sweep (every system is read by the weekly sweeps)" % SAMPLE_SYSTEMS)
+        if self.sample and scope[OTHER_PRODUCT_TYPES] != [None] and len(scope[OTHER_PRODUCT_TYPES]) > 1:     # the second pass too: a spread of watchlists holding about the sample, not all of them
+            perb = counts["B"]
+            ordb = sorted([w for w in scope[OTHER_PRODUCT_TYPES] if w], key=lambda w: -(perb.get(w) or 0))
+            pickb, totb, stepb = [], 0, max(1, len(ordb) // 12)
+            for i in range(len(ordb)):
+                if totb >= SAMPLE_SYSTEMS:
+                    break
+                w = ordb[(i * stepb) % len(ordb)] if i * stepb < len(ordb) else ordb[i]
+                if w not in pickb:
+                    pickb.append(w)
+                    totb += perb.get(w) or 0
+            scope[OTHER_PRODUCT_TYPES] = pickb or scope[OTHER_PRODUCT_TYPES]
+            self.log("discovery sample, other product types: %d watchlists holding about %d systems" % (len(scope[OTHER_PRODUCT_TYPES]), totb))
         self.stats["scope"] = {"A": "account" if scope[None] == [None] else "%d watchlists" % len(scope[None]), "B": "account" if scope[OTHER_PRODUCT_TYPES] == [None] else "%d watchlists" % len(scope[OTHER_PRODUCT_TYPES])}
         return scope
 

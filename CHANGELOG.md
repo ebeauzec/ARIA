@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.722 (2026-11-21)
+
+### Added
+- Discovery capture samples the second pass too, so a full discovery finishes in minutes
+
 ## 5.6.721 (2026-11-21)
 
 ### Added

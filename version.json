@@ -1,8 +1,8 @@
 {
-  "version": "5.6.721",
+  "version": "5.6.722",
   "major": 5,
   "minor": 6,
-  "patch": 721,
+  "patch": 722,
   "date": "2026-11-21",
-  "notes": "Progress lines during the longest harvest step"
+  "notes": "Discovery capture reads a sample of both passes"
 }
