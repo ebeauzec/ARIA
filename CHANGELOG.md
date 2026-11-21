@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.709 (2026-11-21)
+
+### Fixed
+- The raw capture leaves out a field Active IQ declares non-nullable but answers with null (one such field emptied the whole workloads query), remembers it for later runs, and retries the call without it
+
 ## 5.6.708 (2026-11-21)
 
 ### Added

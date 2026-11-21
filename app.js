@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.708";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.709";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.709",
+    date: "2026-11-21",
+    title: "Capture skips broken fields",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The raw capture leaves out a field Active IQ declares non-nullable but answers with null (one such field emptied the whole workloads query), remembers it for later runs, and retries the call without it",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.708",
     date: "2026-11-21",

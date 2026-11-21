@@ -43,6 +43,9 @@ HARVEST_ROOTS = {"ONTAPSystemCapacity", "StorageGridCapacityExceededForecast", "
                  "energyConsumptionMetrics", "osVersions", "recommendations", "riskInstances", "riskMeta", "risks", "risksCount", "securityFiles", "shelfFirmwares", "sites",
                  "successPlan", "summary", "sustainabilityScore", "systemAutoUpdates", "systemContractRenewals", "systemFiles", "systemFirmwares", "volumes", "workloadSummary"}
 # "aggregates" at the account level asks for the whole fleet in one call and always times out (HTTP 504); the per-system sweeps already capture it (ONTAPSystem, CloudVolumeONTAP)
+# Fields Active IQ declares non-nullable and then answers with null: one such field empties the whole object that holds it (workloads came back with nothing because of
+# Aggregate.snapLockMode). Written as Type.field; more are learned during a run (aiq_raw_state "broken_fields") and kept for the next one.
+BROKEN_FIELDS = {"Aggregate.snapLockMode"}
 SKIP_FIELDS = {"risks"}    # per-system risk lists: the harvest has its own, much more careful risk queries
 ROOT_PAGES = 40            # pages of 100 kept from one account-level list
 MIN_INTERVAL = 1.1         # seconds between calls: about 270 per 5 minutes, just under NetApp's 300 (the harvest shares that allowance: do not run both at once)
@@ -130,7 +133,7 @@ def selection(schema, gtype, depth=0, path=(), skip=()):
                 parts.append("... on %s { %s }" % (pt.name, inner))
         return "__typename " + " ".join(parts) if parts else ""
     for name in sorted(gtype.fields):
-        if name in skip or name.startswith("__"):
+        if name in skip or name.startswith("__") or (gtype.name + "." + name) in BROKEN_FIELDS:
             continue
         f = gtype.fields[name]
         txt = field_text(schema, name, f, depth, path + (gtype.name,))
@@ -141,6 +144,8 @@ def selection(schema, gtype, depth=0, path=(), skip=()):
         for pt in sorted(schema.get_possible_types(gtype), key=lambda x: x.name):
             extra = []
             for name in sorted(set(pt.fields) - base):
+                if (pt.name + "." + name) in BROKEN_FIELDS:
+                    continue
                 txt = field_text(schema, name, pt.fields[name], depth, path + (gtype.name, pt.name))
                 if txt:
                     extra.append(txt)
@@ -180,7 +185,7 @@ def type_fields(schema, tname):
     t = schema.type_map[tname]
     scalars, objs = [], []
     for name in sorted(t.fields):
-        if name in SKIP_FIELDS or name.startswith("__"):
+        if name in SKIP_FIELDS or name.startswith("__") or (tname + "." + name) in BROKEN_FIELDS:
             continue
         txt = field_text(schema, name, t.fields[name], 0, (tname,))
         if not txt:
@@ -483,6 +488,27 @@ class NothingReturned(Exception):
     """Calls succeed but no system comes back: stop instead of spending the whole budget."""
 
 
+_NON_NULL_RX = re.compile(r"non-nullable field ([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)")
+
+
+def _non_nullable(resp):
+    """Type.field names Active IQ reported as 'Cannot return null for non-nullable field Type.field'."""
+    out = []
+    for e in (resp.get("errors") or []) if isinstance(resp, dict) else []:
+        for m in _NON_NULL_RX.finditer(str((e or {}).get("message") or "")):
+            b = m.group(1) + "." + m.group(2)
+            if b not in out:
+                out.append(b)
+    return out
+
+
+def _without_fields(text, names):
+    """The query text without these field names (and the alias in front of one at the top of a pack)."""
+    for n in names:
+        text = re.sub(r"(?<![A-Za-z0-9_])" + re.escape(n) + r"(?![A-Za-z0-9_])", "", text)
+    return re.sub(r"[A-Za-z0-9]+__[A-Za-z0-9_]+:\s*(?=[A-Za-z0-9]+__[A-Za-z0-9_]+:|\}|$)", "", text)      # an alias left with nothing after it
+
+
 class Blocked(Exception):
     """The service (or a proxy in front of it) refuses the calls: stop at once instead of sending the rest of them."""
 
@@ -497,6 +523,10 @@ class Capture:
         self.log, self.sleep, self.last_call, self.blocks = log, sleep, 0.0, 0
         self.ctx, self._seen, self.got, self.ptypes, self.rows_total, self.alias_cap, self.resumed, self.incomplete, self.learned = "", {}, 0, None, 0, None, False, False, {}
         self.empty_said = set()
+        try:
+            BROKEN_FIELDS.update(x for x in (_state_get(db, account_id, "broken_fields") or "").split(",") if x)
+        except Exception:
+            pass
         self.stats = {"calls": 0, "failedCalls": 0, "packsDone": 0, "packsFailed": [], "rootsDone": 0, "rootsFailed": [], "truncated": [], "stopped": ""}
         self.store = Store(db, account_id)
 
@@ -507,6 +537,24 @@ class Capture:
         self.last_call = time.time()
         self.stats["calls"] += 1
         st, resp = self.gql(text)
+        for _ in range(4):                                  # a field Active IQ cannot answer: leave it out of this call, remember it for the next
+            bad = _non_nullable(resp) if st == 200 else []
+            if not bad:
+                break
+            for b in bad:
+                if b not in BROKEN_FIELDS:
+                    BROKEN_FIELDS.add(b)
+                    self.log("Active IQ cannot answer %s (declared non-nullable, returns null): left out from now on" % b)
+            try:
+                _state_set(self.db, self.acct, "broken_fields", ",".join(sorted(BROKEN_FIELDS)))
+            except Exception:
+                pass
+            shorter = _without_fields(text, [b.split(".", 1)[1] for b in bad])
+            if shorter == text:
+                break
+            text = shorter
+            self.stats["calls"] += 1
+            st, resp = self.gql(text)
         self._report(st, resp)
         if st == 403 or (st == 429 and self.blocks):          # CloudFront / the rate limit saying no: more calls only make it last longer
             self.blocks += 1

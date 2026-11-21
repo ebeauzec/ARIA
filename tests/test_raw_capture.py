@@ -50,6 +50,28 @@ class RawCaptureTests(unittest.TestCase):
         c.run()
         self.assertEqual(db.execute("SELECT status FROM aiq_raw_runs WHERE run_id=1").fetchone()[0], "interrupted")
 
+    def test_a_field_active_iq_cannot_answer_is_left_out_and_remembered(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        asked = []
+
+        def gql(text):
+            asked.append(text)
+            if "forecast" in text and "months" in text:
+                return 200, {"data": {"x": None}, "errors": [{"message": "Cannot return null for non-nullable field Forecast.months."}]}
+            return 200, {"data": {"x": {"ok": 1}}}
+        before = set(R.BROKEN_FIELDS)
+        try:
+            c = R.Capture(db, "a", gql, self.schema, "pub", [], sleep=lambda s: None, log=lambda m: None)
+            st, resp = c._call("{ forecast { months count } }")
+            self.assertEqual(len(asked), 2)
+            self.assertNotIn("months", asked[1])
+            self.assertIn("count", asked[1])
+            self.assertIn("Forecast.months", R.BROKEN_FIELDS)
+            self.assertIn("Forecast.months", db.execute("SELECT v FROM aiq_raw_state WHERE k='broken_fields'").fetchone()[0])
+        finally:
+            R.BROKEN_FIELDS.clear(); R.BROKEN_FIELDS.update(before)
+
     def test_queries_the_harvest_already_asks_for_are_not_captured(self):
         R.HARVEST_ROOTS = {"summary"}
         names = {g["name"] for g in R.root_groups(self.schema)}
