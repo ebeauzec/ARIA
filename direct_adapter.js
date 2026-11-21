@@ -247,6 +247,7 @@
       systemState: n.state ? String(n.state).toUpperCase() : undefined,
       shelves: first ? shelvesOf(ex.shelves, (f.analysis || {}).drive_by_shelf) : undefined,
       shelvesSummary: first ? shelfSummary(ex.shelves) : undefined,
+      driveDetail: first && h.drive_detail ? h.drive_detail : undefined,
       cabling: ex.cabling && ex.cabling.byNode ? ex.cabling.byNode[n.name] : undefined,
       recommendedDriveFirmwares: first ? driveBaselines((f.analysis || {}).drive_firmware) : undefined,
       capacityUsedKB: first ? kb(cap.used_tb) : undefined, capacityAllocatedKB: first ? kb(cap.size_tb) : undefined,
@@ -351,7 +352,7 @@
   // A system Active IQ lists keeps Active IQ's record. A direct read of the same system (same serial, or same customer and cluster) adds only what Active IQ leaves empty,
   // never replaces a value Active IQ gives, and says so: `_directFilled` names each field taken from the direct read. Findings the system itself shows (direct- rules) are added
   // next to Active IQ's, marked source 'direct', unless Active IQ already raises the same thing.
-  const FILL = ['osVersion', 'lastRebootTime', 'isARPEnabled', 'snapMirrorCount', 'serviceProcessorIP', 'systemFirmware', 'autoUpdateEnabled', 'systemState', 'shelves', 'shelvesSummary',
+  const FILL = ['osVersion', 'lastRebootTime', 'isARPEnabled', 'snapMirrorCount', 'serviceProcessorIP', 'systemFirmware', 'autoUpdateEnabled', 'systemState', 'shelves', 'shelvesSummary', 'driveDetail',
     'cabling', 'switches', 'bridges', 'recommendedDriveFirmwares', 'drPartner', 'mcDrClusterName', 'latestAsupDate', 'asupStatus', 'asupTransport', 'hwEndOfAvailability', 'hwEndOfSupport', 'swEndOfLimitedSupport', 'recommendedOSVersion'];
   const empty = v => v == null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
   const words = t => new Set(String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 3));

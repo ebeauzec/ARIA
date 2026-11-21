@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.724";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.725";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.725",
+    date: "2026-11-21",
+    title: "Drive estate",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Drive estate table in the Cabling and Shelves document",
+          "Directly read ONTAP systems give the same drive detail (roles, age, firmware, single-path drives)",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.724",
     date: "2026-11-21",
@@ -31152,6 +31168,14 @@ function _cabConsistency(systems, rows) {
   return p;
 }
 
+// Drive estate table for the Cabling and Shelves document: one row per system that reports drive detail (Active IQ's per-drive read, or the system's own read on a direct source).
+function _driveEstateMd(systems) {
+  const rows = (systems || []).filter(s => s && s.driveDetail && s.driveDetail.drives).map(s => { const d = s.driveDetail, py = d.powerOnYears, kv = o => Object.keys(o || {}).map(k => `${o[k]} ${k}`).join(', ') || 'not reported';
+    return [s.systemName || s.hostname || '', d.drives, kv(d.modes), py ? `${py.median} / ${py.oldest}${py.over5 ? ' (' + py.over5 + ' over 5)' : ''}` : 'not reported', Object.keys(d.firmware || {}).map(k => `${k} (${d.firmware[k]})`).join(', ') || 'not reported', d.noSecondPath || 0]; }).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  if (!rows.length) return '';
+  return `## Drive Estate\n\nRoles, age and firmware of the drives each system reports. Age is the hours a drive has been powered on, in years (median / oldest).\n\n` + _wdTable(['System', 'Drives', 'Roles', 'Age in years', 'Firmware (drives)', 'One path only'], rows);
+}
+
 function compileCablingWordMd(systems, scopeTitle) {
   const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], rows = _cabFleet(systems), flagged = rows.filter(r => r.all.length);
   const problems = _cabConsistency(systems, rows); if (problems.length) console.error('Cabling representation guard:', problems);
@@ -31160,7 +31184,7 @@ function compileCablingWordMd(systems, scopeTitle) {
   let o = `# ${cust} -- Cabling and Shelves\n\nPrepared ${today} for ${_dfScopeCountText(systems)}. It lists the cabling and connectivity issues that Active IQ reports for the systems in scope: shelf and SAS cabling, the HA interconnect, cluster network and switch cabling, and MetroCluster links. For each affected system the cabling data collected from it shows where the issue is. A system for which Active IQ reports no such issue is not listed.\n\n`;
   if (!rows.length) return o + `## 1. Summary\n\nActive IQ reports no cabling or connectivity issue for the systems in scope, and no cabling data has been collected for them yet.\n`;
   o += `## 1. Summary\n\n` + _wdTable(['Systems checked', 'Flagged by Active IQ', 'High', 'Medium', 'Low'], [[rows.length, flagged.length, rows.reduce((a, r) => a + r.hi.length, 0), rows.reduce((a, r) => a + r.me.length, 0), rows.reduce((a, r) => a + r.lo.length, 0)]]);
-  if (!flagged.length) return o + `Active IQ reports no cabling or connectivity issue on the systems in scope.\n`;
+  if (!flagged.length) return o + `Active IQ reports no cabling or connectivity issue on the systems in scope.\n\n` + _driveEstateMd(systems);
   const lines = []; flagged.forEach(r => r.all.forEach(i => lines.push([r.name, r.customer, SEV[i.sev], i.area, i.name])));
   o += `## 2. What To Fix First\n\n` + _wdTable(['System', 'Customer', 'Severity', 'Area', 'Issue reported by Active IQ'], lines.slice(0, 40));
   o += `## 3. Systems\n\n`;
@@ -31182,7 +31206,7 @@ function compileCablingWordMd(systems, scopeTitle) {
     if (r.all.some(i => i.cls === 'mcc') && an.mcc && an.mcc.links.length) o += `**MetroCluster interconnects.**\n\n` + _wdTable(['Adapter', 'Reaches', 'Type', 'State', 'Mirroring', 'Addresses'], an.mcc.links.map(l => [l.adapter, String(l.partner || '').toUpperCase(), l.type, l.state, l.mirror == null ? '' : (l.mirror ? 'enabled' : 'disabled'), (l.addr || []).join(', ')]));
   });
   o += `## What This Document Does and Does Not Cover\n\n**Covered:** the cabling and connectivity risks Active IQ raises, with the cabling data of each affected system as evidence. Each node is read together with its HA partner, following NetApp's documented SAS cabling rules (multipath HA, each controller reaching a stack through both modules).\n\n**Not covered:** anything Active IQ does not flag; the cabling of inter-site links; and systems whose cabling data has not been collected (their Active IQ flags are still listed). Run NetApp Config Advisor for a full cabling validation.\n`;
-  return o;
+  return o + _driveEstateMd(systems);
 }
 
 function _cabRender(host, sys) {

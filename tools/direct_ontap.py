@@ -40,7 +40,7 @@ ENDPOINTS = [
     ("aggregates", "/api/storage/aggregates", {"fields": "name,state,node,home_node,space,space.cloud_storage.used,data_encryption,block_storage.primary.disk_type,block_storage.mirror.enabled,block_storage.mirror.state"}),
     ("volumes", "/api/storage/volumes", {"fields": "name,state,type,style,svm,space,nas.path,encryption.enabled,anti_ransomware.state,snaplock.type,tiering.policy,snapshot_policy.name,"
                                                     "snapmirror.is_protected,efficiency.compression,efficiency.dedupe,efficiency.state,aggregates.name,qos.policy.name,files"}),
-    ("disks", "/api/storage/disks", {"fields": "name,state,container_type,model,firmware_version,type,node.name,usable_size,rpm"}),
+    ("disks", "/api/storage/disks", {"fields": "name,state,container_type,model,firmware_version,type,node.name,usable_size,rpm,stats.power_on_hours,paths"}),
     ("svms", "/api/svm/svms", {"fields": "name,uuid,state,subtype,language,nfs.enabled,cifs.enabled,iscsi.enabled,fcp.enabled,nvme.enabled,s3.enabled"}),
     ("cifs", "/api/protocols/cifs/services", {"fields": "svm.name,name,enabled,security,options"}),
     ("nfs", "/api/protocols/nfs/services", {"fields": "svm.name,enabled,protocol,transport,security"}),
@@ -157,6 +157,32 @@ def _days_to(ts, now):
         return int((t - now).total_seconds() // 86400)
     except (TypeError, ValueError):
         return None
+
+
+def _drive_detail(disks):
+    """Same shape as the harvest's driveDetail (server._drive_detail_summary): drives, roles, firmware, models, power-on age, drives with one path only. The role is the drive's container type
+    (aggregate, spare, shared, broken...): ONTAP REST has no separate drive mode. None when no drive was read."""
+    disks = [d for d in (disks or []) if isinstance(d, dict)]
+    if not disks:
+        return None
+    hrs = sorted(d["stats"]["power_on_hours"] for d in disks if isinstance(d.get("stats"), dict) and isinstance(d["stats"].get("power_on_hours"), (int, float)))
+    def count(key):
+        c = {}
+        for d in disks:
+            k = key(d)
+            if k:
+                c[str(k).upper() if key is _role else str(k)] = c.get(str(k).upper() if key is _role else str(k), 0) + 1
+        return dict(sorted(c.items(), key=lambda kv: -kv[1]))
+    out = {"drives": len(disks), "modes": count(_role), "firmware": count(lambda d: d.get("firmware_version")), "models": count(lambda d: d.get("model")),
+           "noSecondPath": sum(1 for d in disks if isinstance(d.get("paths"), list) and len(d["paths"]) < 2)}
+    if hrs:
+        yrs = lambda h: round(h / 8766.0, 1)
+        out["powerOnYears"] = {"median": yrs(hrs[len(hrs) // 2]), "oldest": yrs(hrs[-1]), "over5": sum(1 for h in hrs if h / 8766.0 > 5), "reported": len(hrs)}
+    return out
+
+
+def _role(d):
+    return d.get("container_type")
 
 
 def normalise(raw, now=None):
@@ -284,12 +310,13 @@ def normalise(raw, now=None):
     lifs = raw.get("interfaces") or []
     lif_not_home = [{"name": l.get("name"), "svm": g(l, "svm.name")} for l in lifs if g(l, "location.is_home") is False]
     lif_down = [{"name": l.get("name"), "svm": g(l, "svm.name")} for l in lifs if str(l.get("state")) == "down" and l.get("enabled", True)]
+    drive_detail = _drive_detail(disks)
     ro = {}
     for r in raw.get("raid_options") or []:
         ro.setdefault(str(r.get("name")), []).append({"node": r.get("node"), "value": r.get("value")})
     ntp_n = len(raw.get("ntp") or []) if "ntp" in raw and "ntp" not in (raw.get("_errors") or {}) else None
     health = {"nodes_not_healthy": [n["name"] for n in node_rows if str(n.get("state")) not in ("up", "None") and n.get("state")], "takeover_not_possible": [n["name"] for n in node_rows if n.get("takeover_possible") is False],
-              "disk_states": d_states, "disks_failed": [d.get("name") for d in disks if str(d.get("state")) in ("broken", "failed")][:50], "ems_events": ems[:100],
+              "disk_states": d_states, "drive_detail": drive_detail, "disks_failed": [d.get("name") for d in disks if str(d.get("state")) in ("broken", "failed")][:50], "ems_events": ems[:100],
               "autosupport_enabled": asup.get("enabled"), "autosupport_transport": asup.get("transport"), "ports_down": ports_down[:50], "lifs_not_home": lif_not_home[:50], "lifs_down": lif_down[:50],
               "ntp_servers": ntp_n, "ntp_known": "ntp" in raw and bool(raw.get("ntp")), "raid_options": ro}
     mt = (raw.get("metrics") or [])

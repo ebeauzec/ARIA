@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.725 (2026-11-21)
+
+### Added
+- Drive estate table in the Cabling and Shelves document
+- Directly read ONTAP systems give the same drive detail (roles, age, firmware, single-path drives)
+
 ## 5.6.724 (2026-11-21)
 
 ### Added
