@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.739";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.740";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.740",
+    date: "2026-11-21",
+    title: "Contents layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Contents lists run tighter and a long contents list no longer leaves a nearly empty page",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.739",
     date: "2026-11-21",
@@ -51934,6 +51949,7 @@ function _dxRender(doc) {
   let _prevLen = 0;
   const _pbFirst = () => {   // the page break after the contents, set on the first block's own paragraph; a table or picture first gets a break paragraph
     if (_tocMark == null) return;
+    if (_tocItems.length >= 16) { _tocMark = null; return; }   // a long contents list runs onto page 2: the first chapter follows it instead of leaving most of that page empty
     const tail = x.slice(_tocMark), m = /^<w:p><w:pPr>((?:<w:pStyle[^>]*\/>)?(?:<w:keepNext\/>)?(?:<w:keepLines\/>)?)/.exec(tail);
     x = x.slice(0, _tocMark) + (m ? '<w:p><w:pPr>' + m[1] + '<w:pageBreakBefore/>' + tail.slice(m[0].length) : '<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>' + tail)   // starts the page itself, so a full contents page never leaves a blank page behind
     ;
@@ -51988,8 +52004,8 @@ function _dxStyles() {
     st('Title', 'Title', '<w:keepNext/><w:spacing w:before="0" w:after="80" w:line="240" w:lineRule="auto"/>', `<w:b/><w:color w:val="${_DX.NAVY}"/><w:sz w:val="52"/><w:szCs w:val="52"/>`, 'Normal', 'Normal') +
     st('Subtitle', 'Subtitle', `<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="8" w:color="${_DX.ACC}"/></w:pBdr><w:spacing w:before="0" w:after="240"/>`, `<w:color w:val="${_DX.GREY}"/><w:sz w:val="24"/><w:szCs w:val="24"/>`, 'Normal', 'Normal') +
     st('TOCHeading', 'TOC Heading', `<w:keepNext/><w:spacing w:before="240" w:after="120"/>`, `<w:b/><w:color w:val="${_DX.NAVY}"/><w:sz w:val="30"/><w:szCs w:val="30"/>`, 'Normal', 'Normal') +
-    st('TOC1', 'toc 1', `<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="${_DX.W}"/></w:tabs><w:spacing w:before="80" w:after="20"/>`, `<w:b/><w:color w:val="${_DX.NAVY}"/>`, 'Normal', 'Normal') +
-    st('TOC2', 'toc 2', `<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="${_DX.W}"/></w:tabs><w:spacing w:before="0" w:after="10"/><w:ind w:left="280"/>`, `<w:color w:val="1F2937"/><w:sz w:val="20"/><w:szCs w:val="20"/>`, 'Normal', 'Normal') +
+    st('TOC1', 'toc 1', `<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="${_DX.W}"/></w:tabs><w:spacing w:before="40" w:after="0" w:line="240" w:lineRule="auto"/>`, `<w:b/><w:color w:val="${_DX.NAVY}"/><w:sz w:val="19"/><w:szCs w:val="19"/>`, 'Normal', 'Normal') +
+    st('TOC2', 'toc 2', `<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="${_DX.W}"/></w:tabs><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:ind w:left="280"/>`, `<w:color w:val="1F2937"/><w:sz w:val="19"/><w:szCs w:val="19"/>`, 'Normal', 'Normal') +
     st('Meta', 'Meta', '<w:spacing w:after="40"/>', `<w:color w:val="${_DX.GREY}"/><w:sz w:val="19"/><w:szCs w:val="19"/>`, 'Normal') +
     st('Detail', 'Detail', '<w:spacing w:after="50"/><w:ind w:left="284"/>', '<w:sz w:val="20"/><w:szCs w:val="20"/>', 'Normal') +
     st('NumItem', 'Numbered Item', '<w:tabs><w:tab w:val="left" w:pos="360"/></w:tabs><w:spacing w:before="100" w:after="40"/><w:ind w:left="360" w:hanging="360"/>', '', 'Normal') +

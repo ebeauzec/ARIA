@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.740 (2026-11-21)
+
+### Fixed
+- Contents lists run tighter and a long contents list no longer leaves a nearly empty page
+
 ## 5.6.739 (2026-11-21)
 
 ### Fixed
