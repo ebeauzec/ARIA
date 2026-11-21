@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.735 (2026-11-21)
+
+### Fixed
+- Decisions table names the system in Scope when it is one, and counts them otherwise
+
 ## 5.6.734 (2026-11-21)
 
 ### Fixed

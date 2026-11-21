@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.734";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.735";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.735",
+    date: "2026-11-21",
+    title: "Decision scope",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Decisions table names the system in Scope when it is one, and counts them otherwise",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.734",
     date: "2026-11-21",
@@ -41182,7 +41197,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
   const RULES = [
     [/^Reinstate support on (.+?) whose contract has lapsed[.]?$/, m => ({ title: 'Reinstate lapsed support contracts', scope: m[1] + ' with a lapsed contract' })],
     [/^Address the actively exploited vulnerability (\S+) \((.+?)\)[.]?$/, m => ({ title: 'Address the actively exploited vulnerability ' + m[1], scope: m[2] + ' affected', systems: _kevSys })],
-    [/^Upgrade ONTAP on (\d+ clusters?) first$/, m => ({ title: 'Upgrade the highest-risk ONTAP clusters first', scope: m[1] })],
+    [/^Upgrade ONTAP on (\d+ clusters?) first(?:: .*)?$/, m => ({ title: 'Upgrade the highest-risk ONTAP clusters first', scope: m[1], why: m[0].includes(': ') ? m[0].split(': ').slice(1).join(': ').replace(/[.]$/, '') + '.' : '' })],
     [/^Do not upgrade (.+?) with IOM6 shelf modules to ONTAP 9.16.1 or newer[.]?$/, m => ({ title: 'Hold IOM6 clusters below ONTAP 9.16.1', scope: m[1] + ' with IOM6 shelf modules' })],
     [/^Enable Autonomous Ransomware Protection on the (\d+) ONTAP systems? where it is disabled(?: and confirm the (\d+) not reported)?[.]?$/, m => ({ title: 'Enable Autonomous Ransomware Protection', scope: m[1] + ' ONTAP system' + (m[1] === '1' ? '' : 's') + ' with it disabled' + (m[2] ? '; ' + m[2] + ' not reported' : ''), systems: _arpOff })],
     [/^Renew (\d+ support contracts?) expiring within 90 days[.]?$/, m => ({ title: 'Renew expiring support contracts', scope: m[1] + ' expiring within 90 days' })],
@@ -41192,7 +41207,9 @@ function _dfActionPlan(systems, allRisks, openCases) {
     [/^Plan capacity expansion or data placement for (\d+ systems?) \(projected, at the growth rate Active IQ reports, to reach the capacity threshold within 12 months\)[.]?$/, m => ({ title: 'Plan capacity expansion or data placement', scope: m[1] + ' projected, at the growth rate Active IQ reports, to reach the capacity threshold within 12 months' })],
     [/^Remediate the (\d+ critical risks?) reported by Active IQ[.]?$/, m => ({ title: 'Remediate the critical risks reported by Active IQ', scope: m[1], systems: _critSys })],
   ];
-  plan.forEach(p => { for (const [re, f] of RULES) { const m = String(p.action).match(re); if (m) { const r = f(m); p.action = r.title; p.scope = r.scope; if (r.systems && r.systems.length && !(p.systems && p.systems.length)) p.systems = r.systems; break; } } });
+  plan.forEach(p => { for (const [re, f] of RULES) { const m = String(p.action).match(re); if (m) { const r = f(m); p.action = r.title; p.scope = r.scope; if (r.why) p.why = r.why + ' ' + p.why; if (r.systems && r.systems.length && !(p.systems && p.systems.length)) p.systems = r.systems; break; } }
+    // Scope: one system is named; several are counted; a scope the rules did not set is never left as a dash when the systems are known
+    if (p.systems && p.systems.length === 1) p.scope = p.systems[0]; else if (!p.scope && p.systems && p.systems.length) p.scope = _dfPlural(p.systems.length, 'system'); });
   return plan.sort((a, b) => a.sev - b.sev);
 }
 // ── Document control: every document says who it is for and what it is for, and when it was made ───────────────────────────────────────────────
