@@ -51,6 +51,7 @@ ROOT_PAGES = 40            # pages of 100 kept from one account-level list
 MIN_INTERVAL = 1.1         # seconds between calls: about 270 per 5 minutes, just under NetApp's 300 (the harvest shares that allowance: do not run both at once)
 ALL_PRODUCT_TYPES = "FILER, SWApp, NON_FILER, UNKNOWN, SWITCH, AIDE_DCN, SOFTWARE_SERVICES"
 
+SAMPLE_SYSTEMS = int(os.environ.get("ARIA_RAW_SAMPLE", "300") or 0)    # a discovery (full) capture reads about this many systems per sweep: to learn which fields hold values, not every system is needed (0: every system)
 FULL_EVERY_DAYS = 28       # a full capture (every published field) this often; between, only the fields that gave values and the fields that are new or changed
 SCHEMA = None
 SYSTEM_TYPES = {"CloudVolumeONTAP", "DCNSystem", "ONTAPSystem", "SantricitySystem", "StorageGrid", "StorageGridChildNode", "StorageGridNode"}
@@ -616,6 +617,7 @@ class Capture:
         self.log, self.sleep, self.last_call, self.blocks = log, sleep, 0.0, 0
         self.ctx, self._seen, self.got, self.ptypes, self.rows_total, self.alias_cap, self.resumed, self.incomplete, self.learned = "", {}, 0, None, 0, None, False, False, {}
         self.height_hit, self.too_big, self.split_sigs = False, set(), set()
+        self.sample = False
         self.empty_said = set()
         try:
             BROKEN_FIELDS.update(x for x in (_state_get(db, account_id, "broken_fields") or "").split(",") if x)
@@ -774,6 +776,22 @@ class Capture:
                 self.log("pass B: systems of the other product types are in %d of %d watchlists" % (len(scope[ptypes]), len(real)))
             else:
                 self.log("pass A: read per watchlist (account-wide read gave %s systems against %d in the watchlists)" % (whole, total))
+        self.sample = bool(SAMPLE_SYSTEMS) and self.stats.get("mode") == "full"
+        if self.sample and scope[None] != [None] and len(scope[None]) > 1:        # per watchlist: a spread of watchlists (large and small) that holds about the sample
+            per = counts["A"]
+            ordered = sorted([w for w in scope[None] if w], key=lambda w: -(per.get(w) or 0))
+            pick, tot, step = [], 0, max(1, len(ordered) // 12)
+            for i in range(0, len(ordered), 1):
+                if tot >= SAMPLE_SYSTEMS:
+                    break
+                w = ordered[(i * step) % len(ordered)] if i * step < len(ordered) else ordered[i]
+                if w not in pick:
+                    pick.append(w)
+                    tot += per.get(w) or 0
+            scope[None] = pick or scope[None]
+            self.log("discovery sample: %d watchlists holding about %d systems" % (len(scope[None]), tot))
+        elif self.sample and scope[None] == [None]:
+            self.log("discovery sample: about %d systems per sweep (every system is read by the weekly sweeps)" % SAMPLE_SYSTEMS)
         self.stats["scope"] = {"A": "account" if scope[None] == [None] else "%d watchlists" % len(scope[None]), "B": "account" if scope[OTHER_PRODUCT_TYPES] == [None] else "%d watchlists" % len(scope[OTHER_PRODUCT_TYPES])}
         return scope
 
@@ -813,7 +831,8 @@ class Capture:
                             self.stats["packsFailed"].append(label)
                         self.db.commit()
                         continue
-                    ok = self._sweep(sweep, wl, (25 if wl else 50) if any(p["heavy"] for p in sweep) else 100, label)
+                    _pg = (25 if wl else 50) if any(p["heavy"] for p in sweep) else 100
+                    ok = self._sweep(sweep, wl, _pg, label, max(1, -(-SAMPLE_SYSTEMS // _pg)) if (self.sample and wl is None) else None)
                     if not ok and self.height_hit:
                         if len(sweep) > 1:
                             self.split_sigs.add(sig)       # too many fields for one operation (HTTP 400 "Maximum height"): its packs are read one query each from now on
@@ -851,7 +870,8 @@ class Capture:
             if sig in self.too_big:
                 continue
             self.ctx, self.got = "%s part %d [watchlist %s]" % (label, i + 1, wl), 0
-            if self._sweep([pk], wl, (25 if wl else 50) if pk["heavy"] else 100, label):
+            _pg = (25 if wl else 50) if pk["heavy"] else 100
+            if self._sweep([pk], wl, _pg, label, max(1, -(-SAMPLE_SYSTEMS // _pg)) if (self.sample and wl is None) else None):
                 if not self.stats["stopped"] and not self.incomplete:
                     self._mark_done(plan, sub)
                 self.stats["packsDone"] += 1
@@ -868,8 +888,8 @@ class Capture:
             self._mark_done(plan, unit)
         return all_ok
 
-    def _sweep(self, sweep, wl, page, label):
-        cursor, got = None, 0
+    def _sweep(self, sweep, wl, page, label, max_pages=None):
+        cursor, got, pages = None, 0, 0
         self.incomplete = False
         self.height_hit = False
         while True:
@@ -902,6 +922,9 @@ class Capture:
             self.db.commit()                    # one page at a time: the write lock is not held while the next call waits for Active IQ (the web pages need this database too)
             got += len(rows)
             self.got = got
+            pages += 1
+            if max_pages and pages >= max_pages:
+                return True                         # a sample is enough to learn which fields hold values
             cursor = (data or {}).get("cursor")
             if not cursor:
                 return True

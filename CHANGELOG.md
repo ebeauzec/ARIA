@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.718 (2026-11-21)
+
+### Added
+- Discovery capture reads a sample of the systems to learn which fields hold values; the weekly sweeps read every system for those fields
+
 ## 5.6.717 (2026-11-21)
 
 ### Added

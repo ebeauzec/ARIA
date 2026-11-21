@@ -528,6 +528,37 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(c.stats["scope"]["B"], "1 watchlists")
 
 
+class SampleTests(unittest.TestCase):
+    """A discovery (full) capture reads a sample of the systems: enough to learn which fields hold values."""
+
+    def setUp(self):
+        self._harvest_roots = R.HARVEST_ROOTS
+        R.HARVEST_ROOTS = set()
+        self.addCleanup(setattr, R, "HARVEST_ROOTS", self._harvest_roots)
+
+    def _gql(self, calls, **kw):
+        def gql(text):
+            calls.append(text)
+            if "{ totalCount } }" in text:
+                return 200, {"data": {"systems": {"totalCount": 1000 if 'watchlistId' not in text else 10}}}
+            rows = [{"serialNumber": "S%d" % i, "systemId": "i", "__typename": "ONTAPSystem"} for i in range(100)]
+            return 200, {"data": {"systems": {"totalCount": 1000, "cursor": "more", "systems": rows}}}
+        return gql
+
+    def test_the_account_wide_discovery_stops_after_the_sample(self):
+        calls = []
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        c = R.Capture(db, "a", self._gql(calls), build_schema(SDL), None, ["W1", "W2"], sleep=lambda s: None, log=lambda m: None)
+        c.learn_alias_cap = lambda packs: None
+        c.stats["mode"] = "full"
+        c.run_sweeps(R.build_packs(c.schema))
+        sweeps = [q for q in calls if "{ totalCount } }" not in q and "productTypes" not in q]
+        n_sweeps = len(R.sweeps(R.build_packs(c.schema)))
+        self.assertLessEqual(len(sweeps), n_sweeps * 3 + 3 * 3)         # three pages of 100 per sweep part, not ten
+        self.assertTrue(c.sample)
+
+
 class WithoutFieldsTests(unittest.TestCase):
     """5.6.709 left the selection set of a removed object field behind, which Active IQ refused (HTTP 400 'must not have a selection') for every later sweep."""
 
