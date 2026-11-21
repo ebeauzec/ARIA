@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.733 (2026-11-21)
+
+### Fixed
+- Findings no longer folded into another list's table, rules no longer glued to table rows, empty sub-headings removed
+
 ## 5.6.732 (2026-11-21)
 
 ### Fixed

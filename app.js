@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.732";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.733";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.733",
+    date: "2026-11-21",
+    title: "Layout clean-up",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Findings no longer folded into another list's table, rules no longer glued to table rows, empty sub-headings removed",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.732",
     date: "2026-11-21",
@@ -23959,7 +23974,7 @@ function _dfSwitchInventoryText(systems, opts) {
   o += `\n` + _dfTable(['Switch', 'Vendor / model', 'Network', 'Firmware and check', 'RCF applied', 'Monitoring and SNMP', 'Clusters'],
     show.map(e => [e.name, [e.vendor, e.model].filter(Boolean).join(' ') || '\u2014', e.type || '\u2014', [one(e.fw), e.check.text].filter(x => x && x !== '\u2014').join(': ') || '\u2014', one(e.rcf), [e.source, e.snmpLabel].filter(x => x && x !== '\u2014').join(', ') || '\u2014', [...e.clusters].join(', ')]));
   if (v.list.length > lim) o += `  ...and ${v.list.length - lim} more (the complete list is in the Network Switch and Fabric Validation document and the Switch Validation tab of the Action Planner)\n`;
-  return o;
+  return o.replace(/\n*$/, '\n');
 }
 // sys.bridges (real, harvested from Active IQ's cluster-level bridges{} query -- see server.py's serial_to_cluster_bridges merge; the
 // GraphQL field (Cluster.bridges) was confirmed unused before 2026-11-09, so this inventory did not exist at all). FC-to-SAS bridges
@@ -24015,7 +24030,7 @@ function _dfBridgeInventoryText(systems, opts) {
   o += `\n` + _dfTable(['Bridge', 'Vendor / model', 'Firmware', 'SNMP', 'Clusters'],
     show.map(e => [e.name, [e.vendor, e.model].filter(Boolean).join(' ') || '—', one(e.fw), one(e.snmp), [...e.clusters].join(', ')]));
   if (v.list.length > lim) o += `  ...and ${v.list.length - lim} more\n`;
-  return o;
+  return o.replace(/\n*$/, '\n');
 }
 // Active IQ also tracks records that are not storage controllers (product types NON_FILER / SWITCH / UNKNOWN / AIDE_DCN): on the live
 // fleet 37 SnapMirror-licence entries and 2 Brocade storage switches. They are kept out of the controller fleet (so ONTAP statistics are
@@ -37901,8 +37916,7 @@ ${_ontapN === 0 ? '' : `* ACTION 1.3: Restore Physical Path Redundancy
   - Shelf module IOM/NSM LED status inspection
   - Reference: docs.netapp.com/us-en/ontap-systems/
 
-`}* IDENTIFIED PHASE 1 ITEMS IN ACTIVE ENVIRONMENT:
-${allRisks.length > 0 ? risksText : "✓ No active high-priority configuration drifts detected."}
+`}${allRisks.length > 0 ? "* IDENTIFIED PHASE 1 ITEMS IN ACTIVE ENVIRONMENT:\n" + risksText : ""}
 
 PHASE 2: FIRMWARE & SOFTWARE LIFECYCLE ALIGNMENT (DAYS 8 - 30) [REMEDIATION PLAN]
 ------------------------------------------------------------
@@ -39661,11 +39675,11 @@ ${compileSvmLifSummaryText(targetSystems)}
 ${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn || !sn.volumeSnapshotReserveOverflowCount) return ''; return `    Snapshot Reserve:  ${_dfPlural(sn.volumeSnapshotReserveOverflowCount, 'NAS volume')} with snapshot reserve over 100% used -- snapshots have overflowed into active/user data capacity, reducing the effective recovery point available on those volumes\n`; })()}
 ${(() => { const t = _dfSwitchInventoryText(targetSystems, { limit: 30 }); if (!t) return ''; return `  6c. CLUSTER SWITCHES (SNMP version, monitoring, firmware)
   ────────────────────────────────────────────────────────
-${t}  ────────────────────────────────────────────────────────
+${t.replace(/\n*$/, '\n')}  ────────────────────────────────────────────────────────
 `; })()}
 ${(() => { const t = _dfBridgeInventoryText(targetSystems, { limit: 30 }); if (!t) return ''; return `  6d. FC-TO-SAS BRIDGES (ATTO FibreBridge inventory)
   ────────────────────────────────────────────────────────
-${t}  ────────────────────────────────────────────────────────
+${t.replace(/\n*$/, '\n')}  ────────────────────────────────────────────────────────
 `; })()}
 ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) return ''; return `  6a. STORAGEGRID DATA PROTECTION & IMMUTABILITY
   ────────────────────────────────────────────────────────────────────────
@@ -51858,9 +51872,14 @@ function _dxStyles() {
 const _DF_FOLD_DOCS = /handover|service delivery|technical account plan|tam success|security posture/i, _DF_FOLD_KEEP = /decision|priority item|action|roadmap|objective|next step|plan\b/i;
 function _dfFoldCards(doc, name) {
   if (!doc || !_DF_FOLD_DOCS.test(String(doc.title || name || ''))) return;
-  const B = doc.blocks, chapters = []; let cur = { head: '', idx: [] };
+  // StoragePerf's top findings sit under their own heading and their detail is in no other document, so they are never folded into the table of another list.
+  const B = doc.blocks, chapters = []; let cur = { head: '', idx: [] }, lastH = '';
   chapters.push(cur);
-  B.forEach((b, i) => { if (b.t === 'h' && b.lvl === 1) { cur = { head: String(b.text || ''), idx: [] }; chapters.push(cur); } else if (b.t === 'fix' && (b.sev ? !b.label : /^Priority \d/.test(b.label || ''))) cur.idx.push(i); });
+  B.forEach((b, i) => { if (b.t === 'h' && b.lvl === 1) { cur = { head: String(b.text || ''), idx: [] }; chapters.push(cur); lastH = String(b.text || ''); }
+    else if (b.t === 'h') lastH = String(b.text || '');
+    else if (b.t === 'fix' && (b.sev ? !b.label : /^Priority \d/.test(b.label || ''))) {
+      if (/top findings/i.test(lastH)) return;
+      cur.idx.push(i); } });
   const drop = new Set(), put = new Map();
   chapters.forEach(c => {
     if (c.idx.length < 4 || _DF_FOLD_KEEP.test(c.head)) return;

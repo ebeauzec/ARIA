@@ -1,8 +1,8 @@
 {
-  "version": "5.6.732",
+  "version": "5.6.733",
   "major": 5,
   "minor": 6,
-  "patch": 732,
+  "patch": 733,
   "date": "2026-11-21",
-  "notes": "Empty section headings removed"
+  "notes": "Document layout fixes"
 }
