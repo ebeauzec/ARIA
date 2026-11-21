@@ -5713,7 +5713,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             _qoq      = _sys_phys.get("qoqUtilizationPercentage") or 0
             _yoy      = _sys_phys.get("yoyUtilizationPercentage") or 0
             _util_pct = _sys_phys.get("utilizationPercentage") or 0
-            # Performance-tier use: Active IQ's own figure (usedPerformanceTierKiB), else usable capacity x utilisation (checked on 46 watchlists: the two agree, median ratio 1.00).
+            # Performance-tier use: usable capacity x utilisation (checked on 46 watchlists against Active IQ's usedPerformanceTierKiB: median ratio 1.00). The field itself is NOT requested (5.6.707): adding it exceeded Active IQ's field-count limit.
             # physical.usedKiB can run far above usable capacity (all tiers, or a different base), so utilisation and headroom are judged on this one.
             _perf_used_kib = _sys_phys.get("usedPerformanceTierKiB") or 0
             if not _perf_used_kib and _usbl_kib and _util_pct and 0 < _util_pct <= 100:

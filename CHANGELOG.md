@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.707 (2026-11-21)
+
+### Fixed
+- Systems query back to its earlier field list: the added capacity field exceeded Active IQ field-count limit and made the harvest fall back to thinner tiers
+
 ## 5.6.706 (2026-11-21)
 
 ### Fixed
