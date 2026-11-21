@@ -29373,8 +29373,16 @@ function _dfPlatformInsightsText(v, which, opts) {
     o += `\n  ARP/AI & Timezone Files Behind Recommended\n` + _dfTable(['System', 'File', 'Current', 'Recommended', 'Auto-update'], v.fileRows.slice(0, lim).map(r => [r.system, r.type, r.cur, r.rec, r.auto ? 'Yes' : 'No'])) + more(v.fileRows.length, 'files') + '\n';
   }
   if (which.includes('adapters') && v.adapterRows.length) {
-    const rows = v.adapterRows.slice().sort((a, b) => (b.fcTotal - a.fcTotal) || String(a.system).localeCompare(b.system));
-    o += `\n  Adapter & FC Port Inventory (ONTAP)\n` + _dfTable(['System', 'Slot', 'Adapter', 'Type', 'Firmware', 'Ports', 'FC Online', 'FC Node Name (WWNN)'], rows.slice(0, lim).map(r => [r.system, r.slot, r.name, r.type, r.fw || '—', r.ports, r.fcTotal ? `${r.fcOnline}/${r.fcTotal}` : '—', r.wwnn || '—'])) + more(rows.length, 'adapters') + '\n';
+    // Systems with identical adapters (the two nodes of a pair, or clusters built alike) share one block: the adapter list is written once and the systems it applies to are named once.
+    // The WWNN is different on every node, so the FC node names go in their own small table.
+    const by = new Map(); v.adapterRows.slice().sort((a, b) => String(a.system).localeCompare(String(b.system), undefined, { numeric: true }) || (a.slot - b.slot) || String(a.name).localeCompare(String(b.name))).forEach(r => { if (!by.has(r.system)) by.set(r.system, []); by.get(r.system).push(r); });
+    const sigOf = rs => rs.map(r => [r.slot, r.name, r.type, r.fw, r.ports, r.fcOnline, r.fcTotal].join('~')).join('|'), blocks = new Map();
+    by.forEach((rs, sysName) => { const sg = sigOf(rs); if (!blocks.has(sg)) blocks.set(sg, { systems: [], rows: rs }); blocks.get(sg).systems.push(sysName); });
+    const list = [...blocks.values()].sort((a, b) => (b.systems.length - a.systems.length) || String(a.systems[0]).localeCompare(String(b.systems[0]), undefined, { numeric: true }));
+    const trows = []; list.forEach(bk => bk.rows.forEach((r, j) => trows.push([j === 0 ? `${bk.systems.length} system${bk.systems.length !== 1 ? 's' : ''}: ${bk.systems.join(', ')}` : '', r.slot, r.name, r.type, r.fw || '—', r.ports, r.fcTotal ? `${r.fcOnline}/${r.fcTotal}` : '—'])));
+    o += `\n  Adapter & FC Port Inventory (ONTAP)\n  Systems with the same adapters are shown together, so each list is written once.\n\n` + _dfTable(['Systems', 'Slot', 'Adapter', 'Type', 'Firmware', 'Ports', 'FC Online'], trows) + '\n';
+    const wr = v.adapterRows.filter(r => r.wwnn).sort((a, b) => String(a.system).localeCompare(String(b.system), undefined, { numeric: true }) || (a.slot - b.slot));
+    if (wr.length) o += `\n  FC Node Names (WWNN)\n` + _dfTable(['System', 'Slot', 'Adapter', 'FC Node Name (WWNN)'], wr.map(r => [r.system, r.slot, r.name, r.wwnn])) + '\n';
   }
   if (which.includes('ci') && v.ciRows.length) {
     o += `\n  Cloud Insights Hosts Using This Storage\n` + _dfTable(['System', 'Host', 'OS', 'Hypervisor', 'Active', 'VMs'], v.ciRows.slice(0, lim).map(r => [r.system, r.host, r.os || '—', r.hypervisor ? 'Yes' : 'No', r.active ? 'Yes' : 'No', r.vms])) + more(v.ciRows.length, 'hosts') + '\n';
