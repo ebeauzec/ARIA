@@ -59,3 +59,20 @@ class ErrorHandlingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AdapterFirmwareTests(unittest.TestCase):
+    def test_the_sp_or_bmc_adapter_firmware_is_read(self):
+        r = {"adapterInterface": {"slots": [{"adapters": [{"__typename": "EthernetAdapter", "firmwareRevision": "1.0"},
+                                                         {"__typename": "BaseboardManagementControllerAdapter", "firmwareRevision": " 13.8 "}]}]}}
+        self.assertEqual(server._sp_adapter_firmware(r), {"type": "BMC", "version": "13.8"})
+        self.assertEqual(server._sp_adapter_firmware({"adapterInterface": {"slots": [{"adapters": [{"__typename": "ServiceProcessorAdapter", "firmwareRevision": "5.11P3"}]}]}}),
+                         {"type": "SP", "version": "5.11P3"})
+        self.assertIsNone(server._sp_adapter_firmware({"adapterInterface": {"slots": [{"adapters": [{"__typename": "ServiceProcessorAdapter", "firmwareRevision": None}]}]}}))
+        self.assertIsNone(server._sp_adapter_firmware({}))
+
+    def test_the_query_fragment_exists_and_is_small(self):
+        import json
+        frag = json.loads((Path(__file__).resolve().parent.parent / "api_queries.json").read_text(encoding="utf-8"))["fragments"]["ONTAP_SPFW_FIELDS"]
+        self.assertIn("ServiceProcessorAdapter { firmwareRevision }", frag)
+        self.assertLess(len(frag), 600)

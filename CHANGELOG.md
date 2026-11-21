@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.719 (2026-11-21)
+
+### Added
+- Capture asks for the fields that only one implementing type of an interface has, at every depth
+- Service processor and BMC firmware read from the system's own adapters where Active IQ gives no system firmware figure
+
 ## 5.6.718 (2026-11-21)
 
 ### Added

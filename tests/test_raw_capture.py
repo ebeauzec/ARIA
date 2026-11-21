@@ -559,6 +559,20 @@ class SampleTests(unittest.TestCase):
         self.assertTrue(c.sample)
 
 
+class InterfaceDepthTests(unittest.TestCase):
+    def test_fields_only_an_implementing_type_has_are_asked_for_deep_in_the_tree(self):
+        sc = build_schema("""
+            interface Adapter { name: String }
+            type Bmc implements Adapter { name: String firmwareRevision: String }
+            type Slot { adapters: [Adapter!]! }
+            type Iface { slots: [Slot!]! }
+            type Sys { adapterInterface: Iface }
+            type Query { s: Sys }
+        """)
+        txt = R.field_text(sc, "adapterInterface", sc.type_map["Sys"].fields["adapterInterface"], 0, ("Sys",))
+        self.assertIn("... on Bmc { firmwareRevision }", txt)
+
+
 class WithoutFieldsTests(unittest.TestCase):
     """5.6.709 left the selection set of a removed object field behind, which Active IQ refused (HTTP 400 'must not have a selection') for every later sweep."""
 

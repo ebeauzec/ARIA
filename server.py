@@ -3125,6 +3125,17 @@ def _build_cabling(r):
     return out or None
 
 
+def _sp_adapter_firmware(r):
+    """{type: 'SP' | 'BMC', version} from the service processor or BMC adapter of one system record, None when it reports none."""
+    for slot in ((r.get("adapterInterface") or {}).get("slots") or []):
+        for a in (slot.get("adapters") or []):
+            t = (a or {}).get("__typename")
+            v = str((a or {}).get("firmwareRevision") or "").strip()
+            if t in ("ServiceProcessorAdapter", "BaseboardManagementControllerAdapter") and v:
+                return {"type": "SP" if t == "ServiceProcessorAdapter" else "BMC", "version": v}
+    return None
+
+
 def _build_ontap_extras2(r):
     """Adapter/FC inventory, Cloud Insights hosts/tenants and Active IQ talking points for one ONTAP system."""
     if not isinstance(r, dict):
@@ -3707,6 +3718,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         ESERIES_CAP_FIELDS = _frag("ESERIES_CAP_FIELDS")
 
         ONTAP_EXTRA2_FIELDS = _frag("ONTAP_EXTRA2_FIELDS")
+        ONTAP_SPFW_FIELDS = _frag("ONTAP_SPFW_FIELDS")      # the firmware revision of the service processor / BMC adapters, read apart from the adapter inventory (field-count limit)
 
         # LUN and NAS volume inventory summary — requested by the user for SAN/NAS
         # capacity reporting and best-practice alignment. Confirmed live via schema
@@ -4097,6 +4109,18 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                         _o2 = _build_ontap_extras2(_r)
                         if _o2:
                             _pextra_by_serial.setdefault(_r.get("serialNumber"), {}).update(_o2)
+                try:                                    # installed SP / BMC firmware as the system reports it (used where Active IQ gives no system firmware figure)
+                    _spn, _spx = 0, []
+                    for _r in _fetch_rows_all_scopes(ONTAP_SPFW_FIELDS, give_up_after=3):
+                        _sp = _sp_adapter_firmware(_r)
+                        if _sp:
+                            _pextra_by_serial.setdefault(_r.get("serialNumber"), {})["spFirmware"] = _sp
+                            _spn += 1
+                            if len(_spx) < 3:
+                                _spx.append(f"{_sp['type']} {_sp['version']}")
+                    print(f"  [HARVEST] Service processor / BMC firmware read from the adapters of {_spn} ONTAP system(s)" + (f" (for example {', '.join(_spx)})" if _spx else ""), flush=True)
+                except Exception as _e3:
+                    print(f"  [HARVEST] Service processor / BMC adapter firmware not read: {_e3}", flush=True)
                 for _s in all_systems:
                     _px2 = _pextra_by_serial.get(_s.get("serialNumber"))
                     if _px2:
@@ -6033,6 +6057,10 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     _raw_mbfw = {}
                     _raw_dqp = {}
                     _fw_derived += 1
+            elif (not _raw_sfw.get("currentVersion")) and (s.get("pExtras") or {}).get("spFirmware") and re.match(r"^\d+(\.\d+)*[A-Za-z0-9]*$", (s.get("pExtras") or {})["spFirmware"]["version"]):
+                _spf = s["pExtras"]["spFirmware"]            # Active IQ gave no system firmware: the version the adapter itself reports is the installed one (the release's bundled version is only what shipped with it)
+                _bnd0 = _latest_fw_by_model.get(_sys_model) or {}
+                _raw_sfw = {"type": _spf["type"], "currentVersion": _spf["version"], "recommendedVersion": _bnd0.get("version") or _spf["version"], "_source": "adapter"}
             elif (not _raw_sfw.get("currentVersion")) and _sys_model and _sys_os:
                 # Try exact match first
                 _bundled = _fw_by_os_model.get((_sys_os, _sys_model))

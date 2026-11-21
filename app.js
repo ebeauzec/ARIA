@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.718";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.719";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.719",
+    date: "2026-11-21",
+    title: "Adapter firmware",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Capture asks for the fields that only one implementing type of an interface has, at every depth",
+          "Service processor and BMC firmware read from the system's own adapters where Active IQ gives no system firmware figure",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.718",
     date: "2026-11-21",

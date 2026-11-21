@@ -141,7 +141,7 @@ def selection(schema, gtype, depth=0, path=(), skip=()):
         txt = field_text(schema, name, f, depth, path + (gtype.name,))
         if txt:
             parts.append(txt)
-    if is_interface_type(gtype) and depth <= 1:   # what the implementing types add to the interface
+    if is_interface_type(gtype) and depth < MAX_DEPTH:   # what the implementing types add to the interface (at every depth the query reaches: the adapters of a system sit three levels down, and their firmware revision is on the implementing type only)
         base = set(gtype.fields)
         for pt in sorted(schema.get_possible_types(gtype), key=lambda x: x.name):
             extra = []
