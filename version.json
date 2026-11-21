@@ -1,8 +1,8 @@
 {
-  "version": "5.6.722",
+  "version": "5.6.723",
   "major": 5,
   "minor": 6,
-  "patch": 722,
+  "patch": 723,
   "date": "2026-11-21",
-  "notes": "Discovery capture reads a sample of both passes"
+  "notes": "Capture reads oversized fields in pieces"
 }

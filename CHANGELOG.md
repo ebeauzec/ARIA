@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.723 (2026-11-21)
+
+### Added
+- Capture reads a refused field as child pieces, so component firmware (disks, shelves, bridges, switches) is captured
+
 ## 5.6.722 (2026-11-21)
 
 ### Added

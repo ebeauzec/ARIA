@@ -581,6 +581,29 @@ class SampledSecondPassTests(unittest.TestCase):
         self.assertTrue(any("other product types" in m for m in logs))
 
 
+class HeavyFieldSplitTests(unittest.TestCase):
+    """A field Active IQ refuses even alone is read as child pieces, so nothing inside it is lost."""
+    SDL2 = """
+        interface System { serialNumber: String systemId: String }
+        type Dev { name: String firmwareRevision: String }
+        type Raid { name: String devices: [Dev!]! }
+        type Cap { used: Float free: Float }
+        type Aggr { name: String capacity: Cap raidGroups: [Raid!]! }
+        type Sys implements System { serialNumber: String systemId: String aggregates: [Aggr!]! }
+        type Query { systems(pageSize: Int, includeStorageGridNodes: Boolean, after: String, watchlistId: String, productTypes: [String]): SystemPage }
+        type SystemPage { totalCount: Int cursor: String systems: [System!]! }
+    """
+
+    def test_pieces_keep_the_whole_path_and_are_stored_under_it(self):
+        sc = build_schema(self.SDL2)
+        pk = [p for p in R.build_packs(sc, None) if p["fields"] == ["aggregates"]][0]
+        kids = R.child_packs(sc, pk)
+        keys = sorted(k["fields"][0] for k in kids)
+        self.assertEqual(keys, ["aggregates._leaves", "aggregates.capacity", "aggregates.raidGroups"])
+        self.assertTrue(any("firmwareRevision" in k["text"] for k in kids))
+        self.assertEqual(R.child_packs(sc, {"type": "Sys", "fields": ["_scalars"], "items": []}), [])
+
+
 class InterfaceDepthTests(unittest.TestCase):
     def test_fields_only_an_implementing_type_has_are_asked_for_deep_in_the_tree(self):
         sc = build_schema("""

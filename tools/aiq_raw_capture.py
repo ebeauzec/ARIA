@@ -275,6 +275,39 @@ def alias_count(text):
     return len(re.findall(r"\b\w+__\w+:", text))
 
 
+def child_packs(schema, pk):
+    """A pack of ONE object field that Active IQ refuses even alone (field count): the same field read as separate pieces, one per child object and one for the scalar children together.
+    Every piece keeps the whole path to its own values, so nothing is dropped; an empty list when the pack is not one object field or has no children to split by."""
+    if len(pk.get("items") or []) != 1 or pk["fields"] == ["_scalars"]:
+        return []
+    fname = pk["fields"][0]
+    gt = schema.type_map.get(pk["type"])
+    f = gt.fields.get(fname) if gt else None
+    if f is None:
+        return []
+    nt = _named(f.type)
+    if _kind(nt) != "obj":
+        return []
+    args = "(pageSize: 200)" if "pageSize" in f.args else ""
+    leaves, objs = [], []
+    for cname in sorted(nt.fields):
+        if cname.startswith("__") or (nt.name + "." + cname) in BROKEN_FIELDS:
+            continue
+        txt = field_text(schema, cname, nt.fields[cname], 0, (pk["type"], nt.name))      # a fresh depth budget: each piece is its own query, so the disks and shelves inside it are reached
+        if not txt:
+            continue
+        (leaves if _kind(_named(nt.fields[cname].type)) == "leaf" else objs).append((cname, txt))
+    out = []
+    pieces = ([("_leaves", " ".join(t for _, t in leaves))] if leaves else []) + objs
+    if len(pieces) < 2:
+        return []
+    for cname, txt in pieces:
+        key = "%s.%s" % (fname, cname)
+        out.append({"type": pk["type"], "fields": [key], "names": [key], "heavy": True, "chunk": 0, "items": [(key, txt)],
+                    "text": "%s__%s__%s: %s%s { %s }" % (pk["type"], fname, cname, fname, args, txt)})
+    return out
+
+
 def split_pack(p, cap):
     """A pack with more aliases than the service accepts in one query becomes several packs (scalars: chunks of the same _scalars set, stored as _scalars, _scalars.2 ...)."""
     if not cap or alias_count(p["text"]) <= cap or len(p.get("items") or []) < 2:
@@ -616,7 +649,7 @@ class Capture:
         self.deadline = time.time() + budget_s
         self.log, self.sleep, self.last_call, self.blocks = log, sleep, 0.0, 0
         self.ctx, self._seen, self.got, self.ptypes, self.rows_total, self.alias_cap, self.resumed, self.incomplete, self.learned = "", {}, 0, None, 0, None, False, False, {}
-        self.height_hit, self.too_big, self.split_sigs = False, set(), set()
+        self.height_hit, self.too_big, self.split_sigs, self.split_heavy, self._announced = False, set(), set(), set(), set()
         self.sample = False
         self.empty_said = set()
         try:
@@ -835,6 +868,11 @@ class Capture:
                     self.ctx, self.got = label + (" [watchlist %s]" % wl if wl else ""), 0
                     self.ptypes = ptypes
                     sig = hashlib.sha1(json.dumps([[p["type"], p["fields"], p.get("chunk", 0)] for p in sweep]).encode()).hexdigest()[:10]
+                    if sig in self.split_heavy:
+                        if not self._split_heavy(sweep[0], wl, label, done, plan, unit):
+                            self.stats["packsFailed"].append(label)
+                        self.db.commit()
+                        continue
                     if sig in self.too_big:
                         continue
                     if sig in self.split_sigs and len(sweep) > 1:
@@ -856,6 +894,12 @@ class Capture:
                                 self.stats["packsFailed"].append(label)
                             self.db.commit()
                             continue
+                        if child_packs(self.schema, sweep[0]):
+                            self.split_heavy.add(sig)       # the whole field is not asked again; its pieces are (and resume) by themselves
+                            if not self._split_heavy(sweep[0], wl, label, done, plan, unit):
+                                self.stats["packsFailed"].append(label)
+                            self.db.commit()
+                            continue
                         self.too_big.add(sig)
                         self.log("Active IQ refuses %s even on its own (field count too high): left out, listed in the run record" % label)
                     if ok:
@@ -872,6 +916,42 @@ class Capture:
                     if ptypes is None and pairs == 8 and self.rows_total == 0 and not self.resumed:      # eight watchlists in a row and not one system: the arguments are wrong, do not spend the budget on it
                         raise NothingReturned("Active IQ answered %d sweeps without returning one system; the query arguments are probably wrong (see the first query in the console)" % pairs)
 
+    def _split_heavy(self, pk, wl, label, done, plan, unit):
+        """A single object field refused even alone: read it as child pieces (child_packs). Each piece is its own resumable step; a piece refused alone is left out and listed."""
+        kids = child_packs(self.schema, pk)
+        if not kids:
+            return None
+        if pk["fields"][0] + pk["type"] not in self._announced:
+            self._announced.add(pk["fields"][0] + pk["type"])
+            self.log("Active IQ refuses %s even on its own: its %d child pieces are read one at a time" % (label, len(kids)))
+        all_ok = True
+        for j, kp in enumerate(kids):
+            sub = "%s.c%d" % (unit, j)
+            if sub in done:
+                continue
+            sig = hashlib.sha1(json.dumps([[kp["type"], kp["fields"], 0]]).encode()).hexdigest()[:10]
+            if sig in self.too_big:
+                all_ok = False
+                continue
+            self.ctx, self.got = "%s piece %s [watchlist %s]" % (label, kp["fields"][0], wl), 0
+            _pg = 25 if wl else 50
+            if self._sweep([kp], wl, _pg, label, max(1, -(-SAMPLE_SYSTEMS // _pg)) if (self.sample and wl is None) else None):
+                if not self.stats["stopped"] and not self.incomplete:
+                    self._mark_done(plan, sub)
+                self.stats["packsDone"] += 1
+                self.log("sweep %s done: %d systems" % (self.ctx, self.got))
+                self.rows_total += self.got
+            else:
+                all_ok = False
+                if self.height_hit:
+                    self.too_big.add(sig)
+                    self.log("Active IQ refuses %s even on its own (field count too high): left out" % self.ctx)
+                else:
+                    self.log("SWEEP FAILED %s: %d systems read before it gave up" % (self.ctx, self.got))
+        if all_ok:
+            self._mark_done(plan, unit)
+        return all_ok
+
     def _split_sweep(self, sweep, wl, label, done, plan, unit):
         """A sweep Active IQ refused as too large, read as one query per pack. Each part is its own resumable step; a pack that is refused alone is left out for the rest of the run."""
         all_ok = True
@@ -880,6 +960,10 @@ class Capture:
             if sub in done:
                 continue
             sig = hashlib.sha1(json.dumps([[pk["type"], pk["fields"], pk.get("chunk", 0)]]).encode()).hexdigest()[:10]
+            if sig in self.split_heavy:
+                if not self._split_heavy(pk, wl, label, done, plan, sub):
+                    all_ok = False
+                continue
             if sig in self.too_big:
                 continue
             self.ctx, self.got = "%s part %d [watchlist %s]" % (label, i + 1, wl), 0
@@ -890,6 +974,10 @@ class Capture:
                 self.stats["packsDone"] += 1
                 self.log("sweep %s done: %d systems" % (self.ctx, self.got))
                 self.rows_total += self.got
+            elif self.height_hit and child_packs(self.schema, pk):
+                self.split_heavy.add(sig)
+                if not self._split_heavy(pk, wl, label, done, plan, sub):
+                    all_ok = False
             else:
                 all_ok = False
                 if self.height_hit:
@@ -955,8 +1043,9 @@ class Capture:
                 self.store.put(sn, tn, "_scalars" if not p.get("chunk") else "_scalars.%d" % (p["chunk"] + 1), {k: r.get(pre + k) for k in p["names"] if pre + k in r})
             else:
                 for f in p["fields"]:
-                    if pre + f in r:
-                        self.store.put(sn, tn, f, r[pre + f])
+                    al = pre + f.replace(".", "__")
+                    if al in r:
+                        self.store.put(sn, tn, f, r[al])
 
     def _learn_required(self, g, resp):
         """A 200 answer that says 'x is a required argument': add x (a value from its type) to the query and say so; True when the query changed."""
