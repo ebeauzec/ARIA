@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.705";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.706";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.706",
+    date: "2026-11-21",
+    title: "Performance tier capacity and ship date",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Capacity in use is judged on the performance tier (Active IQ's own figure, usable capacity against use) in the harvest and in the direct read, so use no longer runs above usable capacity; the figure above it is shown as reported outside that tier",
+          "Original ship date and age fall back to Active IQ's shipment date when the list field is empty or the age is missing or impossible",
+          "A capture run left running by a stopped server is marked interrupted; the schema report prints the live capture state",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.705",
     date: "2026-11-21",
@@ -18512,6 +18529,8 @@ function _capPair(s, basis) {
   const e = (s && s.efficiency) || {}, g = s && s.storagegridCapacity, es = s && s.eseriesCapacity;
   if (g && g.totalTB > 0) return { used: Math.max(0, g.totalTB - (g.remainingTB || 0)), total: g.totalTB, over: 0 };
   if (es && es.totalTB > 0 && !(e.physicalUsedTB > 0)) return { used: Math.max(0, es.totalTB - (es.freeTB || 0) - (es.unconfiguredTB || 0)), total: es.totalTB, over: 0 };
+  const perf = s && s.clusterPerfTierUsedTB;
+  if (perf > 0 && e.usableCapacityTB > 0) return { used: perf, total: (basis === 'raw' && e.rawCapacityTB > 0) ? e.rawCapacityTB : e.usableCapacityTB, over: Math.max(0, (e.physicalUsedTB || 0) - perf) };   // Active IQ's performance-tier use against usable capacity (5.6.706)
   const used = e.physicalUsedTB || 0, totals = (basis === 'raw' ? [e.rawCapacityTB, e.availableCapacityTB, e.usableCapacityTB] : [e.usableCapacityTB, e.rawCapacityTB, e.availableCapacityTB]).filter(t => t > 0), fit = totals.find(t => t >= used);
   if (fit) return { used, total: fit, over: 0 };
   const pct = s && s.clusterCapacityUtilPct;

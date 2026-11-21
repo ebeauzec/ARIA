@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.706 (2026-11-21)
+
+### Fixed
+- Capacity in use is judged on the performance tier (Active IQ's own figure, usable capacity against use) in the harvest and in the direct read, so use no longer runs above usable capacity; the figure above it is shown as reported outside that tier
+- Original ship date and age fall back to Active IQ's shipment date when the list field is empty or the age is missing or impossible
+- A capture run left running by a stopped server is marked interrupted; the schema report prints the live capture state
+
 ## 5.6.705 (2026-11-21)
 
 ### Fixed

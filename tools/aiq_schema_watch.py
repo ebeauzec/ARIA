@@ -320,7 +320,10 @@ if __name__ == "__main__":
         ack()
         print("acknowledged")
     elif "--report" in args:
-        print("\n".join(summary(_jload(_paths(ROOT)["report"]))))
+        _r = _jload(_paths(ROOT)["report"])
+        if isinstance(_r, dict):
+            _r["raw"] = _raw_state(ROOT) or _r.get("raw")        # the live state, not the one saved with the weekly scan
+        print("\n".join(summary(_r)))
     else:
         rep = scan(ROOT, force="--force" in args)
         print("\n".join(summary(rep)))

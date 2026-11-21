@@ -229,6 +229,7 @@
     return stripUndef(Object.assign(inventoryExtras(f, n), efficiencyOf(f.inventory || {}), {
       osVersion: n.version || (f.identity || {}).os_version || undefined, softwareVersionFull: n.version || undefined,
       clusterCapacityUtilPct: cap.used_pct != null ? cap.used_pct : undefined, platformExtras: platformExtrasOf(f),
+      clusterPerfTierUsedTB: first && cap.used_tb != null ? cap.used_tb : undefined, clusterOutsidePerfTierTB: first && cap.cloud_tier_tb ? cap.cloud_tier_tb : undefined,   // block_storage.used is the local (performance) tier; cloud_storage.used sits outside it: the same basis as Active IQ's usedPerformanceTierKiB
       lastRebootTime: n.uptime_days != null ? new Date(read - n.uptime_days * 86400000).toISOString() : undefined,
       isARPEnabled: sm.arp_enabled != null ? !!sm.arp_enabled : undefined,
       isHAConfigured: nodeCount > 1, nodeCount: nodeCount,

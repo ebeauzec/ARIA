@@ -769,6 +769,8 @@ class Capture:
 
     def run(self):
         started = _utcnow().isoformat() + "Z"
+        # a run that was still "running" when the server stopped never finished: say so, so the list does not show it running for ever
+        self.db.execute("UPDATE aiq_raw_runs SET status='interrupted', finished_at=started_at WHERE account_id=? AND status='running' AND finished_at IS NULL", (self.acct,))
         cur = self.db.execute("INSERT INTO aiq_raw_runs (account_id, started_at, status, schema_published) VALUES (?,?,?,?)", (self.acct, started, "running", self.pub))
         run_id = cur.lastrowid
         self.db.commit()

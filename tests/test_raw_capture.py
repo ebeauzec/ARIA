@@ -41,6 +41,15 @@ class RawCaptureTests(unittest.TestCase):
         R.HARVEST_ROOTS = set()                        # the test schema reuses names the harvest covers
         self.addCleanup(setattr, R, "HARVEST_ROOTS", self._harvest_roots)
 
+    def test_a_run_left_running_by_a_stopped_server_is_marked_interrupted(self):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        db.execute("INSERT INTO aiq_raw_runs (account_id, started_at, status, schema_published) VALUES ('a','2026-01-01T00:00:00Z','running','x')")
+        db.commit()
+        c = R.Capture(db, "a", lambda text: (200, {"data": {}}), self.schema, "pub", [], sleep=lambda s: None, log=lambda m: None)
+        c.run()
+        self.assertEqual(db.execute("SELECT status FROM aiq_raw_runs WHERE run_id=1").fetchone()[0], "interrupted")
+
     def test_queries_the_harvest_already_asks_for_are_not_captured(self):
         R.HARVEST_ROOTS = {"summary"}
         names = {g["name"] for g in R.root_groups(self.schema)}

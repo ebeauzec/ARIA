@@ -31,6 +31,8 @@ Rule (owner, 2026-11-13): a figure is shown only where Active IQ reports it or t
 | Findings | `direct-` documented-rule findings | Same finding shape; source `direct` |
 | Security advisories | Version-range table, installed release against NetApp's published ranges | Same advisory shape; the configuration is not checked. One rule for every system: the same table and the same match run for a system Active IQ lists and for one read directly (not E-Series or Element, whose release lines the table does not cover), and Active IQ's own list for the system is shown with it |
 | Contract and support level | Pure1 support contract (Pure only) | ONTAP, E-Series, StorageGRID: not readable |
+| Capacity in use (performance tier) | Active IQ `physical.usedPerformanceTierKiB` against `usablePerformanceTierKiB` (5.6.706). `physical.usedKiB` can run far above usable capacity and is kept as "reported", the excess named | Aggregate `block_storage.used` against `block_storage.size`: the local tier on the same basis. Data on the capacity tier (`cloud_storage.used`) is shown outside it. Same fields (`clusterPerfTierUsedTB`, `clusterOutsidePerfTierTB`) |
+| Original ship date and age | Active IQ shipment date; the age is counted from it when Active IQ gives none or an impossible one | Not readable: the ONTAP REST API has no ship date, and no age is invented |
 | Health score | Not readable | Active IQ computes it. Not reproduced, so the tile is omitted |
 | Support cases | Not readable | Not available |
 | AutoSupport history, downtime events | Not readable (last sent time only) | Not available; shown as "none listed", never as proof |

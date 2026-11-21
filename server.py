@@ -2900,6 +2900,28 @@ def _http(method, url, headers=None, body=None, _retry=True, _attempt=0):
         return 0, str(e).encode("utf-8")
 
 
+def _ship_date_of(s):
+    """Original ship date: the field the system list carries, else Active IQ's own shipment date from the platform extras (every ONTAP system has one; the list field is empty)."""
+    d = (s.get("originalShipDate") or "")
+    if d:
+        return d
+    return str(((s.get("pExtras") or {}).get("shipDate")) or "")
+
+
+def _age_of(s):
+    """Age in years as Active IQ reports it when that is plausible (0-30), else counted from the shipment date (some systems have no age and a few carry impossible ones)."""
+    a = s.get("ageInYears")
+    if isinstance(a, (int, float)) and 0 <= a <= 30:
+        return a
+    d = _ship_date_of(s)
+    try:
+        t = datetime.strptime(d[:10], "%Y-%m-%d")
+        y = (datetime.now() - t).days / 365.25
+        return round(y) if 0 <= y <= 40 else None
+    except Exception:
+        return None
+
+
 def _build_platform_extras(r):
     """Compact per-system extras from the ESERIES_CAP_FIELDS merge row (ONTAP / E-Series / StorageGRID)."""
     if not isinstance(r, dict):
@@ -5691,6 +5713,11 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             _qoq      = _sys_phys.get("qoqUtilizationPercentage") or 0
             _yoy      = _sys_phys.get("yoyUtilizationPercentage") or 0
             _util_pct = _sys_phys.get("utilizationPercentage") or 0
+            # Performance-tier use: Active IQ's own figure (usedPerformanceTierKiB), else usable capacity x utilisation (checked on 46 watchlists: the two agree, median ratio 1.00).
+            # physical.usedKiB can run far above usable capacity (all tiers, or a different base), so utilisation and headroom are judged on this one.
+            _perf_used_kib = _sys_phys.get("usedPerformanceTierKiB") or 0
+            if not _perf_used_kib and _usbl_kib and _util_pct and 0 < _util_pct <= 100:
+                _perf_used_kib = _usbl_kib * _util_pct / 100.0
             # Fix API gap: if usedKiB is 0 but utilizationPercentage is set, derive it
             if _used_kib == 0 and _raw_kib > 0 and _util_pct > 0:
                 _used_kib = _raw_kib * _util_pct / 100.0
@@ -5929,13 +5956,13 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 "productType": s.get("productType", ""),
                 "systemState": s.get("systemState", ""),
                 "systemId": s.get("systemId", ""),
-                "ageInYears": s.get("ageInYears"),
+                "ageInYears": _age_of(s),
                 "serviceTier": s.get("serviceTier", ""),
                 "recommendedOSVersion": s.get("recommendedOSVersion", ""),
                 "resellerCompany": s.get("incumbentResellerCompany", ""),
                 "techRefreshStatus": s.get("techRefreshStatus", ""),
                 "lastRebootTime": s.get("lastRebootTime", ""),
-                "originalShipDate": s.get("originalShipDate") or "",
+                "originalShipDate": _ship_date_of(s),
                 "marketingType": s.get("marketingType", ""),
                 "storageConfiguration": s.get("storageConfiguration", ""),
                 "isFabricPool": s.get("isFabricPool"),
@@ -6108,6 +6135,8 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 "clusterQoQUtilPct": _qoq,
                 "clusterYoYUtilPct": _yoy,
                 "clusterCapacityUtilPct": _util_pct,
+                "clusterPerfTierUsedTB": round(_perf_used_kib / (1024**3), 3) if _perf_used_kib else 0,
+                "clusterOutsidePerfTierTB": round((_used_kib - _perf_used_kib) / (1024**3), 3) if _perf_used_kib and _used_kib > _perf_used_kib * 1.02 else 0,
                 "clusterCapacityReportedOn": (cap.get("reportedOn") or cl_cap.get("capacityReportedOn", "") or "")[:10],
                 "clusterMonthlyCapacity": _sys_monthly if _sys_monthly else cl_cap.get("monthlyCapacity", []),
                 # ── Efficiency (from system-level GQL) ──
