@@ -4520,13 +4520,20 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         print("  [HARVEST] Fetching risk instances...", flush=True)
         _phase("Fetching risk instances...")
 
+        _risk_rich = [True]        # also ask for the affected objects, the System Manager link and the playbook name; one refusal turns it off for the rest of this harvest
+
         def _fetch_risk_instances_for_scope(scope_wl_id=None):
             items = []
             cursor = None
             page = 0
             while True:
                 page += 1
-                _, ri_resp = _gql(token, _Q("risk_instances_page", after=_A("after", cursor), scope=_A("scope", scope_wl_id)))
+                _, ri_resp = _gql(token, _Q("risk_instances_page" if _risk_rich[0] else "risk_instances_page_lite", after=_A("after", cursor), scope=_A("scope", scope_wl_id)))
+                if _risk_rich[0] and (not isinstance(ri_resp, dict) or ri_resp.get("errors")) and not ((ri_resp or {}).get("data") if isinstance(ri_resp, dict) else None):
+                    _risk_rich[0] = False
+                    print("  [HARVEST] Risk instances: the extra fields were refused; asking without them", flush=True)
+                    page -= 1
+                    continue
                 if not isinstance(ri_resp, dict) or ri_resp.get("errors"):
                     err_msg = (ri_resp["errors"][0].get("message", "")[:120] if isinstance(ri_resp, dict) else "non-dict response")
                     scope_label = scope_wl_id or "unfiltered"
@@ -4925,6 +4932,8 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 risk_entry["riskTriggeredDate"] = ri.get("riskTriggeredDate") or ""        # when Active IQ first raised this risk on the system
                 risk_entry["riskLastTriggeredDate"] = ri.get("riskLastTriggeredDate") or ""
                 risk_entry["fixedVersions"] = ri.get("fixedVersions") or []
+                risk_entry["affectedObjects"] = [str(o.get("name")) for o in (ri.get("affectedObjects") or []) if isinstance(o, dict) and o.get("name")][:200]   # run-time, the customer's own objects
+                risk_entry["systemManagerURL"] = ri.get("systemManagerURL") or ""
                 risks_by_serial.setdefault(serial, []).append(risk_entry)
 
         # 9b. Cross-reference acknowledged risks against the CISA KEV catalog —

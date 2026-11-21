@@ -161,6 +161,12 @@
     "risk_instances_page": {
       "description": "One page (500) of risk instances with the risk details, the affected system and any acknowledgement.",
       "type": "query",
+      "query": "{\n  riskInstances(pageSize: 500<<after>><<scope>>) {\n    cursor\n    riskInstances {\n      risk {\n        riskId\n        severity\n        category\n        shortName\n        riskDetail\n        potentialImpact\n        impactArea\n        correctiveAction { url displayName }\n        cves { id cvssScore description summary lastUpdated }\n      }\n      system { serialNumber hostName }\n      systemRiskDetail\n      riskTriggeredDate riskLastTriggeredDate\n      fixedVersions { displayName url }\n      affectedObjects { name }\n      systemManagerURL\n      playbook\n      riskAcknowledgementInfo { acknowledgedBy acknowledgementDate justification comments acknowledgementExpiryDate }\n    }\n  }\n}",
+      "schema_check": "validated against the public schema reference"
+    },
+    "risk_instances_page_lite": {
+      "description": "One page (500) of risk instances with the risk details, the affected system and any acknowledgement.",
+      "type": "query",
       "query": "{\n  riskInstances(pageSize: 500<<after>><<scope>>) {\n    cursor\n    riskInstances {\n      risk {\n        riskId\n        severity\n        category\n        shortName\n        riskDetail\n        potentialImpact\n        impactArea\n        correctiveAction { url displayName }\n        cves { id cvssScore description summary lastUpdated }\n      }\n      system { serialNumber hostName }\n      systemRiskDetail\n      riskTriggeredDate riskLastTriggeredDate\n      fixedVersions { displayName url }\n      riskAcknowledgementInfo { acknowledgedBy acknowledgementDate justification comments acknowledgementExpiryDate }\n    }\n  }\n}",
       "schema_check": "validated against the public schema reference"
     },

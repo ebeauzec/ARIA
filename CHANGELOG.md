@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.708 (2026-11-21)
+
+### Added
+- Findings name the affected objects and link the related System Manager page when Active IQ gives them (run time only; the earlier risk query is used if the extra fields are refused)
+
 ## 5.6.707 (2026-11-21)
 
 ### Fixed

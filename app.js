@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.707";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.708";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.708",
+    date: "2026-11-21",
+    title: "Affected objects in plans",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Findings name the affected objects and link the related System Manager page when Active IQ gives them (run time only; the earlier risk query is used if the extra fields are refused)",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.707",
     date: "2026-11-21",
@@ -32259,6 +32274,8 @@ function enrichSystemTelemetry(s) {
       refs:           (r.refs && typeof r.refs === 'object') ? r.refs : null,   // shelves a directly read finding names (dark-site cabling)
       guidance:       (Array.isArray(r.correctiveAction) ? r.correctiveAction : []).filter(x => x && x.displayName).map(x => ({ url: x.url || '', displayName: String(x.displayName) })).slice(0, 4),
       remediationPlan: r.remediationPlan || null,
+      affectedObjects: (Array.isArray(r.affectedObjects) ? r.affectedObjects : []).map(String).filter(Boolean),   // the volumes, aggregates, ports the finding names (Active IQ, this system)
+      systemManagerURL: /^https?:\/\//i.test(String(r.systemManagerURL || '')) ? String(r.systemManagerURL) : '',
       // Native CVE data from Active IQ's Risk.cves — authoritative per-risk CVE
       // linkage (id, CVSS score, description) straight from NetApp, distinct from
       // the broader OS-version-matched securityBulletins enrichment elsewhere.
@@ -33352,6 +33369,13 @@ function _rvCtx(risk, sys) {
 const _GENERIC_BULLETIN_ROOT_RX = /\/(Support|Customer)_Bulletins\/?$/i;   // the bulletin index page, not an article: no use as a reference
 const _GATED_FIX_RX = new RegExp('my' + 'support' + String.fromCharCode(92) + '.netapp' + String.fromCharCode(92) + '.com|Support_' + 'Bulletins|Customer_' + 'Bulletins|Internal_' + 'Bulletins', 'i');
 const _SIGNIN_FIX_LEAD = 'Official NetApp fix (log in with your NetApp Support account to read it): ';
+// What Active IQ names for this system (run time only, never stored in shared files): the objects the finding is about and the System Manager page that helps fix it.
+function _affectedSteps(risk, nextNo) {
+  const out = [], objs = (risk && Array.isArray(risk.affectedObjects)) ? risk.affectedObjects : [];
+  if (objs.length) out.push(`${nextNo + out.length}. Affected objects named by Active IQ (${objs.length}): ${objs.join(', ')}`);
+  if (risk && risk.systemManagerURL) out.push(`${nextNo + out.length}. Open the related page in System Manager: ${risk.systemManagerURL}`);
+  return out;
+}
 function _signInFixSteps(risk, nextNo) {
   const urls = [...new Set((Array.isArray(risk && risk.guidance) ? risk.guidance : []).map(x => x && x.url).filter(u => u && _GATED_FIX_RX.test(String(u))))].slice(0, 3);
   return urls.map((u, i) => `${nextNo + i}. ${_SIGNIN_FIX_LEAD}${u}`);
@@ -33364,7 +33388,7 @@ function _applyRemedPlaybook(risk, sysLike) {
     if (!Object.prototype.hasOwnProperty.call(risk, '_baseSteps')) Object.defineProperty(risk, '_baseSteps', { value: (risk.remediationPlan && risk.remediationPlan.steps) || [], writable: true, configurable: true, enumerable: false });   // the plan before a procedure: kept so the procedure can be applied again once the upgrade targets are known
     const links = (risk._baseSteps || []).filter(x => /https?:\/\//.test(String(x)) && !pb.steps.some(y => String(y).includes(String(x).replace(/^\d+\.\s*/, '').split(' — ').pop())));
     risk.remediationPlan = { ...(risk.remediationPlan || {}), cause: pb.cause, impact: pb.impact, options: pb.options, thirdParty: pb.thirdParty || (risk.remediationPlan && risk.remediationPlan.thirdParty) || '', groupKey: pb.groupKey || '', advisoryRef: pb.advisoryRef || '', ticket: pb.ticket || null, security: !!pb.security, playbookId: pb.playbookId || '',
-      steps: (pb.compact || pb.steps).concat(links.length ? ['Active IQ guidance for this finding:'].concat(links) : []).concat(_signInFixSteps(risk, (pb.compact || pb.steps).length + 1)), fullSteps: pb.compact ? pb.steps.concat(_signInFixSteps(risk, pb.steps.length + 1)) : null };
+      steps: (pb.compact || pb.steps).concat(links.length ? ['Active IQ guidance for this finding:'].concat(links) : []).concat(_signInFixSteps(risk, (pb.compact || pb.steps).length + 1)).concat(_affectedSteps(risk, (pb.compact || pb.steps).length + 1 + _signInFixSteps(risk, 0).length + (links.length ? links.length + 1 : 0))), fullSteps: pb.compact ? pb.steps.concat(_signInFixSteps(risk, pb.steps.length + 1)) : null };
     risk.hasPlaybook = true;
     return true;
   } catch (e) { return false; /* the general plan stays */ }
