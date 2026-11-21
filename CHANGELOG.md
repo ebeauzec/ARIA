@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.738 (2026-11-21)
+
+### Fixed
+- Systems with the same adapters now share one table block
+
 ## 5.6.737 (2026-11-21)
 
 ### Fixed
