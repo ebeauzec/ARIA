@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.717 (2026-11-21)
+
+### Added
+- Capture reads the account in a few pages when a count check shows it holds what the watchlists hold
+- Second pass reads only where systems of the other product types exist
+
 ## 5.6.716 (2026-11-21)
 
 ### Added

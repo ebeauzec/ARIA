@@ -733,14 +733,59 @@ class Capture:
     def _mark_done(self, plan, unit):
         self.db.execute("INSERT OR IGNORE INTO aiq_raw_progress (account_id, plan, unit, done_at) VALUES (?,?,?,?)", (self.acct, plan, unit, _utcnow().isoformat() + "Z"))
 
+    def _count(self, wl, ptypes):
+        """How many systems a scope holds (one call, no data): totalCount of the systems query for this watchlist (None: no watchlist) and product types. None when it cannot be told."""
+        args = "pageSize: 1, includeStorageGridNodes: true" + (", productTypes: [%s]" % ptypes if ptypes else "") + (', watchlistId: "%s"' % wl if wl else "")
+        self.ctx = "count of systems in %s" % (("watchlist " + wl) if wl else "the whole account")
+        st, resp = self._call("{ systems(%s) { totalCount } }" % args)
+        data = ((resp or {}).get("data") or {}).get("systems") if isinstance(resp, dict) else None
+        n = (data or {}).get("totalCount") if st == 200 else None
+        return n if isinstance(n, int) else None
+
+    def plan_scope(self):
+        """Where each pass reads its systems. Per watchlist is 88 calls for every part of every sweep; one account-wide read is a few pages. The account-wide read is used only when a
+        check shows it holds at least 95% of what the watchlists hold (the first capture once got an empty answer from an unscoped call), and the second pass (the other product types)
+        reads only where systems exist at all. Returns {None: [watchlists or None], OTHER_PRODUCT_TYPES: [...]} (an empty list: nothing to read)."""
+        scope = {None: list(self.wls), OTHER_PRODUCT_TYPES: list(self.wls)}
+        real = [w for w in self.wls if w]
+        if not real:
+            return scope
+        try:
+            cached = json.loads(_state_get(self.db, self.acct, "scope") or "null")
+        except Exception:
+            cached = None
+        if cached and cached.get("n") == len(real) and time.time() - cached.get("t", 0) < 12 * 3600:
+            counts = cached
+        else:
+            counts = {"n": len(real), "t": time.time(), "A": {w: self._count(w, None) for w in real}, "B": {w: self._count(w, OTHER_PRODUCT_TYPES) for w in real},
+                      "unA": self._count(None, None), "unB": self._count(None, OTHER_PRODUCT_TYPES)}
+            _state_set(self.db, self.acct, "scope", json.dumps(counts))
+        unscoped_ok = os.environ.get("ARIA_RAW_UNSCOPED", "1") != "0"
+        for key, ptypes, un in (("A", None, "unA"), ("B", OTHER_PRODUCT_TYPES, "unB")):
+            per = counts[key]
+            known = all(v is not None for v in per.values())
+            total = sum(v for v in per.values() if v)
+            whole = counts.get(un)
+            if unscoped_ok and known and whole is not None and whole >= 0.95 * total and (whole > 0 or (total == 0 and key == "B")):
+                scope[ptypes] = [None] if whole > 0 else []
+                self.log("pass %s: %d systems read account-wide in a few pages (%d across the %d watchlists)" % (key, whole, total, len(real)) if whole else "pass %s: no systems of these product types" % key)
+            elif key == "B":
+                scope[ptypes] = [w for w in real if per.get(w) is None or per.get(w) > 0]
+                self.log("pass B: systems of the other product types are in %d of %d watchlists" % (len(scope[ptypes]), len(real)))
+            else:
+                self.log("pass A: read per watchlist (account-wide read gave %s systems against %d in the watchlists)" % (whole, total))
+        self.stats["scope"] = {"A": "account" if scope[None] == [None] else "%d watchlists" % len(scope[None]), "B": "account" if scope[OTHER_PRODUCT_TYPES] == [None] else "%d watchlists" % len(scope[OTHER_PRODUCT_TYPES])}
+        return scope
+
     def run_sweeps(self, packs):
         pairs = 0
         cap = self.learn_alias_cap(packs)
+        scope = self.plan_scope()
         plan_sweeps = sweeps(packs, cap)
         plan = hashlib.sha1(json.dumps([[[p["type"], p["fields"], p.get("chunk", 0)] for p in s] for s in plan_sweeps] + [cap, self.pub]).encode()).hexdigest()[:16]
         self.db.execute("DELETE FROM aiq_raw_progress WHERE account_id=? AND plan<>? AND plan NOT LIKE 'roots|%'", (self.acct, plan))   # another plan (new schema or alias limit): start over
         done = self._done_units(plan)
-        total = len(plan_sweeps) * len(self.wls) * 2
+        total = len(plan_sweeps) * (len(scope[None]) + len(scope[OTHER_PRODUCT_TYPES]))
         if done:
             self.log("resuming: %d of %d steps were finished by an earlier run" % (len(done), total))
         self.resumed = bool(done)
@@ -750,10 +795,12 @@ class Capture:
                     self.stats["stopped"] = "time budget reached before sweep %d" % (k + 1)
                     return
                 label = "+".join(sorted({p["type"] for p in sweep}))[:60] + " #%d" % (k + 1) + (" (other product types)" if ptypes else "")
-                for wl in self.wls:
+                for wl in scope[ptypes]:
                     unit = "%s|%d|%s" % ("B" if ptypes else "A", k, wl or "-")
                     if unit in done:
                         continue
+                    if wl is None and self.wls != [None] and all("%s|%d|%s" % ("B" if ptypes else "A", k, w) in done for w in self.wls if w):
+                        continue                    # this sweep was finished watchlist by watchlist before the account-wide read was used
                     self.ctx, self.got = label + (" [watchlist %s]" % wl if wl else ""), 0
                     self.ptypes = ptypes
                     sig = hashlib.sha1(json.dumps([[p["type"], p["fields"], p.get("chunk", 0)] for p in sweep]).encode()).hexdigest()[:10]
@@ -766,7 +813,7 @@ class Capture:
                             self.stats["packsFailed"].append(label)
                         self.db.commit()
                         continue
-                    ok = self._sweep(sweep, wl, 25 if any(p["heavy"] for p in sweep) else 100, label)
+                    ok = self._sweep(sweep, wl, (25 if wl else 50) if any(p["heavy"] for p in sweep) else 100, label)
                     if not ok and self.height_hit:
                         if len(sweep) > 1:
                             self.split_sigs.add(sig)       # too many fields for one operation (HTTP 400 "Maximum height"): its packs are read one query each from now on
@@ -804,7 +851,7 @@ class Capture:
             if sig in self.too_big:
                 continue
             self.ctx, self.got = "%s part %d [watchlist %s]" % (label, i + 1, wl), 0
-            if self._sweep([pk], wl, 25 if pk["heavy"] else 100, label):
+            if self._sweep([pk], wl, (25 if wl else 50) if pk["heavy"] else 100, label):
                 if not self.stats["stopped"] and not self.incomplete:
                     self._mark_done(plan, sub)
                 self.stats["packsDone"] += 1

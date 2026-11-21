@@ -188,7 +188,7 @@ class RawCaptureTests(unittest.TestCase):
         c = R.Capture(db, "a", empty, self.schema, None, ["W%d" % i for i in range(20)], sleep=lambda s: None, log=lines.append)
         status, st = c.run()
         self.assertEqual(status, "error")
-        self.assertLessEqual(st["calls"], 80)               # the account queries (run first) and the eight empty sweeps, not the whole plan
+        self.assertLessEqual(st["calls"], 140)              # the account queries, the 42 count calls and the eight empty sweeps, not the whole plan
         self.assertTrue(any("without returning one system" in l for l in lines), lines)
 
     def test_the_alias_limit_is_learned_and_the_scalars_are_kept_whole(self):
@@ -473,6 +473,59 @@ class FocusedCaptureTests(unittest.TestCase):
             db.execute("DELETE FROM aiq_raw_state WHERE k=?", (k,))
         db.commit()
         self.assertEqual(self._run(db, SDL, [])["mode"], "focused")
+
+
+class ScopeTests(unittest.TestCase):
+    """Per watchlist is a call for every watchlist; the account-wide read is used only when a count check shows it holds what the watchlists hold."""
+
+    def setUp(self):
+        self._harvest_roots = R.HARVEST_ROOTS
+        R.HARVEST_ROOTS = set()
+        self.addCleanup(setattr, R, "HARVEST_ROOTS", self._harvest_roots)
+
+    def _gql(self, calls, account_wide=True, other_in=()):
+        def gql(text):
+            calls.append(text)
+            wl = text.split('watchlistId: "')[1].split('"')[0] if 'watchlistId: "' in text else None
+            other = "productTypes" in text
+            n = (1 if (not other or wl in other_in) else 0) if wl else ((3 if not other else len(other_in)) if account_wide else 0)
+            if "{ totalCount } }" in text:
+                return 200, {"data": {"systems": {"totalCount": n}}}
+            rows = [{"serialNumber": "S%s" % (wl or "X"), "systemId": "i", "__typename": "ONTAPSystem"}] if n else []
+            return 200, {"data": {"systems": {"totalCount": n, "cursor": None, "systems": rows}}}
+        return gql
+
+    def _run(self, calls, **kw):
+        db = sqlite3.connect(":memory:")
+        R.init_db(db)
+        lines = []
+        c = R.Capture(db, "a", self._gql(calls, **kw), build_schema(SDL), None, ["W1", "W2", "W3"], sleep=lambda s: None, log=lines.append)
+        c.learn_alias_cap = lambda packs: None
+        c.run_sweeps(R.build_packs(c.schema))
+        return c, lines
+
+    def test_the_account_wide_read_is_used_when_it_holds_what_the_watchlists_hold(self):
+        calls = []
+        c, lines = self._run(calls, other_in=())
+        sweeps = [q for q in calls if "{ totalCount } }" not in q]
+        self.assertTrue(sweeps and not any("watchlistId" in q for q in sweeps), "no sweep names a watchlist")
+        self.assertEqual(c.stats["scope"]["A"], "account")
+        self.assertTrue(any("account-wide" in l for l in lines), lines)
+        self.assertFalse(any("productTypes" in q for q in sweeps), "the second pass has nothing to read")
+
+    def test_an_account_wide_answer_that_is_empty_is_not_trusted(self):
+        calls = []
+        c, lines = self._run(calls, account_wide=False)
+        sweeps = [q for q in calls if "{ totalCount } }" not in q and "productTypes" not in q]
+        self.assertTrue(sweeps and all("watchlistId" in q for q in sweeps))
+        self.assertEqual(c.stats["scope"]["A"], "3 watchlists")
+
+    def test_the_second_pass_reads_only_the_watchlists_that_have_such_systems(self):
+        calls = []
+        c, lines = self._run(calls, account_wide=False, other_in=("W2",))
+        b = [q for q in calls if "productTypes" in q and "{ totalCount } }" not in q]
+        self.assertTrue(b and all('watchlistId: "W2"' in q for q in b))
+        self.assertEqual(c.stats["scope"]["B"], "1 watchlists")
 
 
 class WithoutFieldsTests(unittest.TestCase):
