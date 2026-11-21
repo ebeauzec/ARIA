@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.711";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.712";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.712",
+    date: "2026-11-21",
+    title: "capture field removal",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The raw capture removes an object field that Active IQ answers with null together with its whole selection, so the later sweeps are no longer refused (a leftover selection made every sweep after the first removal fail)",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.711",
     date: "2026-11-21",

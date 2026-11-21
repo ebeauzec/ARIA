@@ -502,11 +502,58 @@ def _non_nullable(resp):
     return out
 
 
+def _drop_block(text, start):
+    """text with the selection set that begins at the first '{' at or after `start` removed (balanced braces); text unchanged when there is none."""
+    i = text.find("{", start)
+    if i < 0:
+        return text
+    depth = 0
+    for j in range(i, len(text)):
+        if text[j] == "{":
+            depth += 1
+        elif text[j] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[:start] + text[j + 1:]
+    return text
+
+
 def _without_fields(text, names):
-    """The query text without these field names (and the alias in front of one at the top of a pack)."""
+    """The query text without these fields: the name, its arguments and, when it is an object, its whole selection set (a selection left behind would attach to the field before it and
+    Active IQ answers HTTP 400 'must not have a selection'). An alias left with nothing after it, and an object left with an empty selection, go too."""
     for n in names:
-        text = re.sub(r"(?<![A-Za-z0-9_])" + re.escape(n) + r"(?![A-Za-z0-9_])", "", text)
-    return re.sub(r"[A-Za-z0-9]+__[A-Za-z0-9_]+:\s*(?=[A-Za-z0-9]+__[A-Za-z0-9_]+:|\}|$)", "", text)      # an alias left with nothing after it
+        rx = re.compile(r"(?<![A-Za-z0-9_])" + re.escape(n) + r"(?![A-Za-z0-9_])")
+        while True:
+            m = rx.search(text)
+            if not m:
+                break
+            end = m.end()
+            k = end
+            while k < len(text) and text[k] in " \t\r\n":
+                k += 1
+            if k < len(text) and text[k] == "(":
+                depth, j = 0, k
+                while j < len(text):
+                    if text[j] == "(":
+                        depth += 1
+                    elif text[j] == ")":
+                        depth -= 1
+                        if depth == 0:
+                            break
+                    j += 1
+                k = j + 1
+                while k < len(text) and text[k] in " \t\r\n":
+                    k += 1
+            if k < len(text) and text[k] == "{":
+                text = _drop_block(text, m.start())
+            else:
+                text = text[:m.start()] + text[k:]
+    prev = None
+    while prev != text:
+        prev = text
+        text = re.sub(r"[A-Za-z0-9]+__[A-Za-z0-9_]+:\s*(?=[A-Za-z0-9]+__[A-Za-z0-9_]+:|\}|$)", "", text)      # an alias left with nothing after it
+        text = re.sub(r"(?:[A-Za-z0-9]+__[A-Za-z0-9_]+:\s*)?[A-Za-z0-9_]+\s*(?:\([^()]*\))?\s*\{\s*\}", "", text)   # an object left with an empty selection
+    return text
 
 
 class Blocked(Exception):

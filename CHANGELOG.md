@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.712 (2026-11-21)
+
+### Fixed
+- The raw capture removes an object field that Active IQ answers with null together with its whole selection, so the later sweeps are no longer refused (a leftover selection made every sweep after the first removal fail)
+
 ## 5.6.711 (2026-11-21)
 
 ### Added

@@ -397,5 +397,22 @@ class RawCaptureTests(unittest.TestCase):
         self.assertEqual(c.stats["rootsFailed"], ["forecast"])
 
 
+class WithoutFieldsTests(unittest.TestCase):
+    """5.6.709 left the selection set of a removed object field behind, which Active IQ refused (HTTP 400 'must not have a selection') for every later sweep."""
+
+    def test_an_object_field_goes_with_its_whole_selection(self):
+        q = "{ a__x: ONTAPSystem { Customer__name: name Customer__quarterlyStats: quarterlyStats { calculatedAt quarter } Customer__id: id } }"
+        out = R._without_fields(q, ["quarterlyStats"])
+        self.assertEqual(out, "{ a__x: ONTAPSystem { Customer__name: name Customer__id: id } }")
+
+    def test_scalar_with_arguments_and_emptied_parent(self):
+        q = "{ a__x: ONTAPSystem { b__y: parent { c__z: only(first: 2) } d__k: keep } }"
+        out = R._without_fields(q, ["only"])
+        self.assertNotIn("only", out)
+        self.assertNotIn("parent", out)         # nothing left to select inside it
+        self.assertIn("keep", out)
+        self.assertEqual(out.count("{"), out.count("}"))
+
+
 if __name__ == "__main__":
     unittest.main()

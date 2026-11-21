@@ -1,8 +1,8 @@
 {
-  "version": "5.6.711",
+  "version": "5.6.712",
   "major": 5,
   "minor": 6,
-  "patch": 711,
+  "patch": 712,
   "date": "2026-11-21",
-  "notes": "Documentation sitemap feed, Management Software tab, interface facts"
+  "notes": "Capture query repair"
 }
