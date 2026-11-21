@@ -1,8 +1,8 @@
 {
-  "version": "5.6.709",
+  "version": "5.6.710",
   "major": 5,
   "minor": 6,
-  "patch": 709,
+  "patch": 710,
   "date": "2026-11-21",
-  "notes": "Capture field handling"
+  "notes": "Workload Analysis tab in the Action Planner"
 }

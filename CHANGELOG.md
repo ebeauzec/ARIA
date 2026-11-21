@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.710 (2026-11-21)
+
+### Added
+- Workload Analysis tab in the Action Planner (TAM view): what the storage is used for, cold data with no tiering, production volumes without snapshots or ARP, idle and busy volumes, cloud readiness and housekeeping, from the volume list the harvest already reads
+
 ## 5.6.709 (2026-11-21)
 
 ### Fixed

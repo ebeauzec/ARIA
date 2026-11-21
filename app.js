@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.709";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.710";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.710",
+    date: "2026-11-21",
+    title: "workload analysis",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Workload Analysis tab in the Action Planner (TAM view): what the storage is used for, cold data with no tiering, production volumes without snapshots or ARP, idle and busy volumes, cloud readiness and housekeeping, from the volume list the harvest already reads",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.709",
     date: "2026-11-21",
@@ -43980,6 +43995,100 @@ function _caseSummaryHtml() {
   }
   return o + '</div>';
 }
+// ── Workload Analysis (TAM view) ────────────────────────────────────────────────────────────────────────
+// Built from the per-volume reduction the harvest keeps on each ONTAP system (lunVolumeSummary.workload, server.py _workload_summary). Shown in the Action Planner only:
+// the cloud recommendations are NetApp's own suggestions for the TAM, and the production rule (a tagged workload that is not test, backup, archive or a generic NAS/SAN tag, on a
+// read-write volume) decides which missing snapshots and ARP gaps are findings. Every name is listed; nothing is cut to the first few.
+function _workloadFleet(systems) {
+  const ont = (systems || []).filter(s => s && s.lunVolumeSummary && s.lunVolumeSummary.workload && s.lunVolumeSummary.workload.wlFetched);
+  const TiB = k => (k || 0) / (1024 * 1024 * 1024);
+  const f = { systems: ont, vols: 0, tagged: 0, usedKiB: 0, coldVols: 0, coldKiB: 0, prodVols: 0, prodNoSnap: 0, prodArpOff: 0, cloudVols: 0, cloudReady: 0, tieredKiB: 0, idle: 0, measured: 0, thick: 0, offline: 0,
+              byWorkload: {}, cloud: {}, byCustomer: {} };
+  ont.forEach(s => {
+    const w = s.lunVolumeSummary.workload;
+    f.vols += w.vols; f.tagged += w.tagged; f.usedKiB += w.usedKiB; f.coldVols += w.coldUntiered.vols; f.coldKiB += w.coldUntiered.kiB; f.prodVols += w.prodVols;
+    f.prodNoSnap += (w.prodNoSnapshots || []).length; f.prodArpOff += (w.prodArpOff || []).length; f.cloudVols += w.cloudVols; f.cloudReady += w.cloudReadyVols; f.tieredKiB += w.tieredKiB;
+    f.idle += w.idleVols; f.measured += w.iopsMeasured; f.thick += w.thick; f.offline += w.offline;
+    Object.keys(w.byWorkload || {}).forEach(n => { const o = f.byWorkload[n] = f.byWorkload[n] || { vols: 0, usedKiB: 0, coldKiB: 0 }; o.vols += w.byWorkload[n].vols; o.usedKiB += w.byWorkload[n].usedKiB; o.coldKiB += w.byWorkload[n].coldUntieredKiB; });
+    Object.keys(w.cloud || {}).forEach(d => { f.cloud[d] = (f.cloud[d] || 0) + w.cloud[d]; });
+    const cust = s.customerName || '(no customer)';
+    const c = f.byCustomer[cust] = f.byCustomer[cust] || {};
+    Object.keys(w.svm || {}).forEach(v => { const o = c[v] = c[v] || { vols: 0, usedKiB: 0 }; o.vols += w.svm[v].vols; o.usedKiB += w.svm[v].usedKiB; });
+  });
+  f.TiB = TiB;
+  return f;
+}
+function _renderWorkloadAnalysisSection(systems) {
+  const ontAll = (systems || []).filter(s => s && _platformFamily(s) === 'ontap');
+  const f = _workloadFleet(systems), T = f.TiB, n = x => (x || 0).toLocaleString();
+  const h4 = t => `<h4 style="color:var(--accent-cyan);margin:22px 0 8px;font-size:0.95rem;">${t}</h4>`;
+  const note = t => `<p style="font-size:0.78rem;color:var(--text-muted);margin:0 0 10px;">${t}</p>`;
+  const nameList = (title, names) => names.length ? `<details style="margin:4px 0 8px;"><summary style="cursor:pointer;font-size:0.8rem;color:var(--text-secondary);">${title} (${names.length})</summary><div style="font-size:0.75rem;color:var(--text-muted);padding:4px 0;">${names.map(_esc).join(', ')}</div></details>` : '';
+  let html = note('Source: Active IQ volume list (workload tags, capacity, inactive data, tiering policy, snapshots, ARP, IOPS, QoS and NetApp\'s cloud recommendations), reduced per system at harvest. Capacity is used capacity in TiB before efficiency. For the TAM; not in customer documents.');
+  if (!f.systems.length) {
+    return html + note('No workload data in this harvest yet. The next full Active IQ sync fetches it. Systems read directly (dark site) are not covered by this section.');
+  }
+  const cov = `${f.systems.length} of ${ontAll.length || f.systems.length} ONTAP systems`;
+  html += note(`Coverage: ${cov}. ${f.vols.toLocaleString()} volumes; Active IQ tags ${_shPct(f.tagged, f.vols, 0)} of them to a workload. Production here means a tagged workload other than test, backup, archive, generic NAS or SAN, on a read-write volume (${n(f.prodVols)} volumes).`);
+  html += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px;">
+    ${_shTile(n(Math.round(T(f.coldKiB))) + ' TiB', 'Cold data, no tiering', `${n(f.coldVols)} volumes more than half inactive`, '#f59e0b')}
+    ${_shTile(n(f.prodNoSnap), 'Production volumes, no snapshots', `of ${n(f.prodVols)} production volumes`, '#ef4444')}
+    ${_shTile(n(f.prodArpOff), 'Production volumes, ARP off', 'Autonomous Ransomware Protection', '#f59e0b')}
+    ${_shTile(n(Math.round(T(f.tieredKiB))) + ' TiB', 'Measured on the capacity tier', 'FabricPool data reported by Active IQ', '#10b981')}
+    ${_shTile(n(f.idle), 'Idle volumes', `under 0.1 IOPS, of ${n(f.measured)} measured`, '#6b7280')}
+    ${_shTile(n(f.cloudVols), 'Volumes with a cloud recommendation', `${n(f.cloudReady)} cloud ready`, '#3b82f6')}
+  </div>`;
+
+  // 1. what the storage is used for (total last)
+  const wl = Object.keys(f.byWorkload).map(k => [k, f.byWorkload[k]]).sort((a, b) => b[1].usedKiB - a[1].usedKiB);
+  html += h4('What the storage is used for');
+  html += _shTable(['Workload', 'Volumes', 'Used (TiB)', 'Share of used', 'Cold, no tiering (TiB)'],
+    wl.map(([k, o]) => [_esc(k), n(o.vols), n(Math.round(T(o.usedKiB))), _shPct(o.usedKiB, f.usedKiB, 1), n(Math.round(T(o.coldKiB)))]).concat([['Total', n(f.vols), n(Math.round(T(f.usedKiB))), '100%', n(Math.round(T(f.coldKiB)))]]), 1);
+
+  // 2. cold data by system
+  const cold = f.systems.filter(s => s.lunVolumeSummary.workload.coldUntiered.vols > 0).sort((a, b) => b.lunVolumeSummary.workload.coldUntiered.kiB - a.lunVolumeSummary.workload.coldUntiered.kiB);
+  html += h4(`Cold data on volumes with no tiering policy (${cold.length} systems)`);
+  html += cold.length ? _shTable(['System', 'Volumes', 'Cold data (TiB)', 'Measured on capacity tier (TiB)', 'Inactive data reporting on'],
+    cold.map(s => { const w = s.lunVolumeSummary.workload; return [_esc(s.systemName || s.serialNumber), n(w.coldUntiered.vols), n(Math.round(T(w.coldUntiered.kiB))), n(Math.round(T(w.tieredKiB))), `${w.aggsInactiveReporting} of ${w.aggs} aggregates`]; }), 1)
+    : note('No volume is more than half inactive without a tiering policy.');
+  html += note('Cold data is what Active IQ reports as inactive. It is only reported where inactive data reporting is on for the aggregate.');
+
+  // 3. production protection gaps
+  const gaps = f.systems.filter(s => s.lunVolumeSummary.workload.prodNoSnapshots.length || s.lunVolumeSummary.workload.prodArpOff.length)
+    .sort((a, b) => b.lunVolumeSummary.workload.prodNoSnapshots.length - a.lunVolumeSummary.workload.prodNoSnapshots.length);
+  html += h4(`Protection gaps on production volumes (${gaps.length} systems)`);
+  html += gaps.length ? _shTable(['System', 'Production volumes', 'No snapshots', 'ARP off'],
+    gaps.map(s => { const w = s.lunVolumeSummary.workload; return [_esc(s.systemName || s.serialNumber), n(w.prodVols), n(w.prodNoSnapshots.length), n(w.prodArpOff.length)]; }), 1)
+    : note('Every production volume has snapshots and ARP on.');
+  html += gaps.map(s => { const w = s.lunVolumeSummary.workload; return nameList(`${_esc(s.systemName || s.serialNumber)}: production volumes with no snapshots`, w.prodNoSnapshots) + nameList(`${_esc(s.systemName || s.serialNumber)}: production volumes with ARP off`, w.prodArpOff); }).join('');
+  html += note('A flag that Active IQ does not report is not counted as off. Recommendation: protect SAP, database and datastore volumes first; see the snapshot and ARP procedures.');
+
+  // 4. idle and busy
+  const busy = f.systems.filter(s => s.lunVolumeSummary.workload.busyNoQos.length);
+  html += h4('Idle and busy volumes');
+  html += note(`${n(f.idle)} of ${n(f.measured)} volumes with an IOPS reading are under 0.1 IOPS: candidates to tier, archive or consolidate. ${busy.length ? 'Volumes at 1,000 IOPS or more with no QoS policy are listed below.' : 'No volume at 1,000 IOPS or more is without a QoS policy.'}`);
+  html += busy.map(s => nameList(`${_esc(s.systemName || s.serialNumber)}: busy volumes with no QoS policy`, s.lunVolumeSummary.workload.busyNoQos)).join('');
+
+  // 5. cloud readiness (NetApp's own suggestions)
+  const dest = Object.keys(f.cloud).map(k => [k, f.cloud[k]]).sort((a, b) => b[1] - a[1]);
+  html += h4('Cloud readiness (NetApp\'s recommendations, TAM view)');
+  html += dest.length ? _shTable(['Destination', 'Recommendations'], dest.map(([k, v]) => [_esc(k.replace(/_/g, ' ')), n(v)]).concat([['Volumes with at least one', n(f.cloudVols)]]), 1) : note('Active IQ made no cloud recommendations for these volumes.');
+
+  // 6. housekeeping
+  const hk = f.systems.filter(s => s.lunVolumeSummary.workload.over90.length || s.lunVolumeSummary.workload.inode90.length);
+  html += h4('Housekeeping');
+  html += note(`${n(f.thick)} thick-provisioned read-write volumes; ${n(f.offline)} volumes not online.`);
+  html += hk.map(s => { const w = s.lunVolumeSummary.workload; return nameList(`${_esc(s.systemName || s.serialNumber)}: volumes 90% full or more`, w.over90) + nameList(`${_esc(s.systemName || s.serialNumber)}: volumes above 90% of their inodes`, w.inode90); }).join('');
+
+  // 7. per customer and SVM (service providers)
+  const custs = Object.keys(f.byCustomer).sort();
+  html += h4('Per customer and SVM');
+  const rows = [];
+  custs.forEach(c => Object.keys(f.byCustomer[c]).sort().forEach(v => rows.push([_esc(c), _esc(v || '(no SVM)'), n(f.byCustomer[c][v].vols), n(Math.round(T(f.byCustomer[c][v].usedKiB)))])));
+  html += _shTable(['Customer', 'SVM', 'Volumes', 'Used (TiB)'], rows, 2);
+  return html;
+}
+
 function _renderServiceHistorySection(systems) {
   const ont = (systems || []).filter(s => _platformFamily(s) === 'ontap');
   const h4 = t => `<h4 style="color:var(--accent-cyan);margin:22px 0 8px;font-size:0.95rem;">${t}</h4>`;
@@ -48013,6 +48122,19 @@ function generateActionPlan() {
   planBody.appendChild(sec32);
   try { _renderCablingSection(sec32.querySelector('#cablingHost'), targetSystems); } catch (e) { console.warn('[cabling] section failed', e); sec32.querySelector('#cablingHost').innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">The cabling view could not be built.</p>'; }
 
+  const sec34 = document.createElement('div');
+  sec34.className = 'plan-section';
+  sec34.setAttribute('data-section-index', '34');
+  sec34.style.display = 'none';
+  sec34.style.marginTop = '32px';
+  sec34.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent-cyan); padding-bottom: 8px; margin-bottom: 16px;">
+      <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">Workload Analysis</h2>
+    </div>
+    <div id="workloadHost"></div>`;
+  planBody.appendChild(sec34);
+  try { sec34.querySelector('#workloadHost').innerHTML = _renderWorkloadAnalysisSection(targetSystems); } catch (e) { console.warn('[workload] section failed', e); sec34.querySelector('#workloadHost').innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">The workload view could not be built.</p>'; }
+
   const sec33 = document.createElement('div');
   sec33.className = 'plan-section';
   sec33.setAttribute('data-section-index', '33');
@@ -48115,6 +48237,7 @@ function generateActionPlan() {
           <button class="plan-tab-btn" data-tab-index="31" onclick="switchPlanTab(31)" title="Everything NetApp support asks for when a case is opened, for one system: pick the system and the symptom, download as Word or text.">Support Case Pack</button>
           <button class="plan-tab-btn" data-tab-index="32" onclick="switchPlanTab(32)" title="Cabling per ONTAP node as Active IQ reports it: controller ports, shelf module ports and the path every drive uses, drawn per stack, with single-path shelves, missing secondary paths and modules with no connected cable flagged.">Cabling &amp; Shelves</button>
           <button class="plan-tab-btn" data-tab-index="33" onclick="switchPlanTab(33)" title="Compare the systems in scope as they are now with an earlier day: risks, capacity, health, versions, lifecycle, firmware, licenses and what changed on each cluster, with a Word report.">Time Machine</button>
+          <button class="plan-tab-btn" data-tab-index="34" onclick="switchPlanTab(34)" title="What the storage is used for, from Active IQ's volume list: workloads, cold data with no tiering, production volumes without snapshots or ARP, idle and busy volumes, cloud readiness and housekeeping. TAM view.">Workload Analysis</button>
           <button class="plan-tab-btn" data-tab-index="30" onclick="switchPlanTab(30)" title="Adopted Success Plans: what is late or due, which systems moved, which plans need attention and what to fix next.">Plan Tracking</button>
           <button class="plan-tab-btn" data-tab-index="18" onclick="switchPlanTab(18)" title="Firmware currency report — system, disk, shelf, and motherboard firmware versions compared against NetApp recommended baselines.">🔧 Firmware Currency</button>
           <button class="plan-tab-btn" data-tab-index="25" onclick="switchPlanTab(25)" title="LUN (SAN) and NAS volume inventory — counts, capacity, thin-provisioning and efficiency, with best-practice findings. Does not cover igroup-to-LUN mapping or multipathing (not available from Active IQ's API).">💾 SAN &amp; NAS Storage</button>

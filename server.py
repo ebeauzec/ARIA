@@ -2900,6 +2900,77 @@ def _http(method, url, headers=None, body=None, _retry=True, _attempt=0):
         return 0, str(e).encode("utf-8")
 
 
+# Workloads that are not production for the findings that matter only there (a missing snapshot on a test or backup volume is not a gap). Untagged volumes are not assumed to be production.
+_NON_PRODUCTION_WORKLOADS = {"TEST", "BACKUP", "ARCHIVE", "OTHERS", "NAS", "SAN", "NVME", "OS_BOOT"}
+
+
+def _workload_summary(vols):
+    """One system's volume list (the rich LUN_VOLUME_FIELDS_WL fields) reduced to what the workload analysis needs. Names are listed in full; the volume's first workload is its
+    primary one, so capacity adds up. Production = a tagged workload that is not in _NON_PRODUCTION_WORKLOADS, on a read-write volume that is not a root volume."""
+    out = {"wlFetched": True, "vols": 0, "tagged": 0, "usedKiB": 0, "sizeKiB": 0, "inactiveKiB": 0, "byWorkload": {}, "svm": {},
+           "coldUntiered": {"vols": 0, "kiB": 0}, "iopsMeasured": 0, "idleVols": 0, "busyNoQos": [], "prodVols": 0, "prodNoSnapshots": [], "prodArpOff": [],
+           "thick": 0, "offline": 0, "over90": [], "inode90": [], "cloud": {}, "cloudVols": 0, "cloudReadyVols": 0, "tieredKiB": 0, "aggs": 0, "aggsInactiveReporting": 0}
+    seen_aggs = {}
+    for v in vols or []:
+        if v.get("isRoot"):
+            continue
+        cap = v.get("capacity") or {}
+        used, size, inact = cap.get("usedKB") or 0, cap.get("sizeKB") or 0, cap.get("inactiveKB") or 0
+        names = [w.get("name") for w in (v.get("workloads") or []) if isinstance(w, dict) and w.get("name")]
+        primary = names[0] if names else "(untagged)"
+        prov = v.get("provisioning") or {}
+        rw = str(prov.get("type") or "").upper() == "RW"
+        out["vols"] += 1
+        out["tagged"] += 1 if names else 0
+        out["usedKiB"] += used; out["sizeKiB"] += size; out["inactiveKiB"] += inact
+        w = out["byWorkload"].setdefault(primary, {"vols": 0, "usedKiB": 0, "coldUntieredKiB": 0})
+        w["vols"] += 1; w["usedKiB"] += used
+        sv = out["svm"].setdefault(str((v.get("vserver") or {}).get("name") or ""), {"vols": 0, "usedKiB": 0})
+        sv["vols"] += 1; sv["usedKiB"] += used
+        nm = v.get("name") or ""
+        if used > 0 and inact / used > 0.5 and str(v.get("tieringPolicy") or "NONE").upper() == "NONE":
+            out["coldUntiered"]["vols"] += 1; out["coldUntiered"]["kiB"] += inact; w["coldUntieredKiB"] += inact
+        iops = (v.get("performanceSummary") or {}).get("iops")
+        if iops is not None:
+            out["iopsMeasured"] += 1
+            if iops < 0.1:
+                out["idleVols"] += 1
+            if iops >= 1000 and not v.get("qosPolicyGroup"):
+                out["busyNoQos"].append(nm)
+        production = rw and bool(names) and primary not in _NON_PRODUCTION_WORKLOADS
+        if production:
+            out["prodVols"] += 1
+            if v.get("snapshotCount") == 0:
+                out["prodNoSnapshots"].append(nm)
+            if v.get("isARPEnabled") is False:
+                out["prodArpOff"].append(nm)
+        if rw and prov.get("isThinProvisioned") is False:
+            out["thick"] += 1
+        if str(v.get("state") or "online").lower() != "online":
+            out["offline"] += 1
+        if (v.get("usedCapacityPercentage") or 0) >= 90:
+            out["over90"].append(nm)
+        f = v.get("files") or {}
+        if f.get("total") and (f.get("used") or 0) / f["total"] > 0.9:
+            out["inode90"].append(nm)
+        recs = v.get("volumeRecommendations") or []
+        if recs:
+            out["cloudVols"] += 1
+            if any(r.get("isCloudReady") for r in recs):
+                out["cloudReadyVols"] += 1
+            for r in recs:
+                d = str(r.get("destination") or "")
+                out["cloud"][d] = out["cloud"].get(d, 0) + 1
+        a = v.get("aggregate") or {}
+        if a.get("name") and a["name"] not in seen_aggs:
+            seen_aggs[a["name"]] = a
+    for a in seen_aggs.values():
+        out["aggs"] += 1
+        out["tieredKiB"] += a.get("tieredKB") or 0
+        out["aggsInactiveReporting"] += 1 if a.get("isInactiveDataReportingEnabled") else 0
+    return out
+
+
 def _ship_date_of(s):
     """Original ship date: the field the system list carries, else Active IQ's own shipment date from the platform extras (every ONTAP system has one; the list field is empty)."""
     d = (s.get("originalShipDate") or "")
@@ -3611,6 +3682,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         # real volume) -- meaning snapshots have overflowed the reserved space and are
         # now consuming active/user data capacity, a real and urgent condition.
         LUN_VOLUME_FIELDS = _frag("LUN_VOLUME_FIELDS")
+        LUN_VOLUME_FIELDS_WL = _frag("LUN_VOLUME_FIELDS_WL")
 
         # Shelf module firmware currency (currentVersion/recommendedVersion) lives on a
         # field the main TAM/Efficiency systems query never requested (shelves { } has no
@@ -4268,18 +4340,28 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             # different, incomplete source (4 watchlists / 27 systems here) than
             # what the main harvest's own unfiltered path actually covers (165).
             _lv_scopes = list(watchlist_ids) if watchlist_ids else [None]
+            _lv_rich = [True]     # the workload fields too; one refusal (field count) and every later call asks for the plain fields
+
+            def _lv_fetch(_scope):
+                if _lv_rich[0]:
+                    _rr, _bb = _fetch_systems_for_scope(LUN_VOLUME_FIELDS_WL, _scope)
+                    if _rr or _bb:
+                        return _rr, _bb
+                    _lv_rich[0] = False
+                    print("  [HARVEST] Volume list: the workload fields were refused or came back empty; asking for the plain fields", flush=True)
+                return _fetch_systems_for_scope(LUN_VOLUME_FIELDS, _scope)
             if watchlist_ids:
                 _lv_all_rows = []
                 for _lv_scope in list(watchlist_ids):
-                    _rows, _ = _fetch_systems_for_scope(LUN_VOLUME_FIELDS, _lv_scope)
+                    _rows, _ = _lv_fetch(_lv_scope)
                     _lv_all_rows.extend(_rows)
             else:
-                _lv_all_rows, _lv_blocked = _fetch_systems_for_scope(LUN_VOLUME_FIELDS, None)
+                _lv_all_rows, _lv_blocked = _lv_fetch(None)
                 if _lv_blocked or not _lv_all_rows:
                     _lv_all_rows = []
                     _lv_scopes = list(_early_watchlists or [])
                     for _lv_scope in _lv_scopes:
-                        _rows, _ = _fetch_systems_for_scope(LUN_VOLUME_FIELDS, _lv_scope)
+                        _rows, _ = _lv_fetch(_lv_scope)
                         _lv_all_rows.extend(_rows)
             # A system can have thousands of LUNs (one had 2,671); the nested page size is honoured, so the first page
             # is not the whole list. Fetch further pages (nested `after` is an offset) until every list is complete,
@@ -4293,7 +4375,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             _lv_offset, _lv_pass = 100000, 0   # follow-up pages (only reached by a system with more than 100,000 of either)
             while _lv_pass < 100 and any(_lv_incomplete(_r) for _r in _lv_all_rows):
                 _lv_pass += 1
-                _lv_page_fields = _frag("LUN_VOLUME_FIELDS", nested_after=_A("nested_after", _lv_offset))
+                _lv_page_fields = _frag("LUN_VOLUME_FIELDS_WL" if _lv_rich[0] else "LUN_VOLUME_FIELDS", nested_after=_A("nested_after", _lv_offset))
                 _added = 0
                 for _sc in _lv_scopes:
                     _more, _ = _fetch_systems_for_scope(_lv_page_fields, _sc)
@@ -4393,6 +4475,8 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                         "volumeSnapLockCount": _vp_snaplock, "volumeOver90PctFullCount": _vp_full, "volumeProtectionFetched": True,
                         "volumeFetchTruncated": _vol_total > len(_vols),
                     }
+                    if _lv_rich[0]:
+                        _lv_by_serial[_r.get("serialNumber")]["workload"] = _workload_summary(_vols)
             _lv_hits = 0
             for _s in all_systems:
                 _lv = _lv_by_serial.get(_s.get("serialNumber"))
