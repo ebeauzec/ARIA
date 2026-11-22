@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.745 (2026-11-22)
+
+### Fixed
+- Estate Insights data basis states the capacity unit
+
 ## 5.6.744 (2026-11-22)
 
 ### Fixed

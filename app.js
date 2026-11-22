@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.744";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.745";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.745",
+    date: "2026-11-22",
+    title: "Capacity unit note",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Estate Insights data basis states the capacity unit",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.744",
     date: "2026-11-22",
@@ -44889,7 +44904,8 @@ function _insModel(systems) {
     ['Capacity in use', tierAware ? 'AIQ performance-tier figure, else derived (usable x utilisation)' : 'Derived (usable capacity x AIQ utilisation)', `${units.length - noCap} of ${units.length} clusters, grids and arrays`, noCap ? `${noCap} report no capacity and are left out of free space` : 'All report capacity'],
     ['Service processor and BMC firmware', 'AIQ, else AIQ adapters, else derived from the release', ontap.length ? (() => { const c = src('motherboardFirmware'), d = src('systemFirmware'); return `AIQ ${d.aiq + c.aiq} (adapters ${d.adapter + c.adapter}), derived ${d.derived + c.derived}`; })() : 'no ONTAP system', 'Derived values are labelled derived wherever they are shown'],
     ['Drives (roles, age, firmware)', 'AIQ, direct', _dfPlural(_driveInventory(sy).length, 'cluster'), 'Role is the drive mode (Active IQ) or container type (direct)'],
-    ['Disaster recovery partner', 'AIQ (MetroCluster partner name)', _dfPlural(sy.filter(s => s.mcDrClusterName).length, 'system'), 'Hardware of the partner is shown only when that cluster is in scope']
+    ['Disaster recovery partner', 'AIQ (MetroCluster partner name)', _dfPlural(sy.filter(s => s.mcDrClusterName).length, 'system'), 'Hardware of the partner is shown only when that cluster is in scope'],
+    ['Capacity units', 'AIQ KiB fields, direct byte counts', 'Every capacity figure', 'TB here means 1,024^4 bytes (TiB), the unit of Active IQ\'s KiB fields; Active IQ\'s decimal KB fields give figures about 9% higher']
   ];
   // 2: runway with dates
   const _perfTrend = s => { const h = (s.perfTierHistory || []).slice(-12); if (h.length < 3) return null; const T = k => k / (1024 ** 3), y = h.map(x => T(x.perfUsedKiB)), n = y.length, xm = (n - 1) / 2, ym = y.reduce((a, b) => a + b, 0) / n;
