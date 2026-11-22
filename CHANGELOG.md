@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.744 (2026-11-22)
+
+### Fixed
+- Reference data refreshed by the library sweep
+
 ## 5.6.743 (2026-11-22)
 
 ### Fixed
