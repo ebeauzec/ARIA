@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.752";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.753";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.753",
+    date: "2026-11-22",
+    title: "Cluster network drawing",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Cluster network drawing: the node is named, each link shows its node port, switch port and state, and a legend explains the colours.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.752",
     date: "2026-11-22",
@@ -31399,7 +31414,7 @@ function _cabAnalyse(sys, partnerSys, nNodes) {
     if (!roles.length && hw && hw.e && hw.e.slots && p.slot != null && +p.slot > 0 && hw.e.slots[String(p.slot)]) { const r = (hw.e.slots[String(p.slot)].roles || []); if (r.length) { roles.push(r.join(', ') + ' (documented for slot ' + p.slot + ')'); documented = true; } }
     return { n: p.n, role: roles.join('; '), partner: partner.join('; '), documented };
   });
-  return { haNote, portRows, topology, topologyText, nodes: nodesN, partner: partnerSys ? pName : '', hasData, aiq, obs, evidence, hitAdapters: hitAd, hitShelves, sasFlag: aiqSas.length > 0, switches: sw, mcc, ports: c.ports || [], portBy, shelves, stacks, issues: issuesAiq, noData: shelves.filter(s => !(s.paths || []).length), chains, neighbors: c.neighbors || [], sasPorts: c.sasPorts || [], haveCables, source: c.source || 'activeiq' };
+  return { sysName: (sys && (sys.systemName || sys.clusterName)) || '', haNote, portRows, topology, topologyText, nodes: nodesN, partner: partnerSys ? pName : '', hasData, aiq, obs, evidence, hitAdapters: hitAd, hitShelves, sasFlag: aiqSas.length > 0, switches: sw, mcc, ports: c.ports || [], portBy, shelves, stacks, issues: issuesAiq, noData: shelves.filter(s => !(s.paths || []).length), chains, neighbors: c.neighbors || [], sasPorts: c.sasPorts || [], haveCables, source: c.source || 'activeiq' };
 }
 
 function _cabStackSvg(st, an, label) {
@@ -31507,21 +31522,35 @@ function _cabClusterSvg(an) {
   const devs = []; sw.forEach(x => { const k = x.type + '|' + (x.device || x.model); if (!devs.find(d => d.k === k)) devs.push({ k, type: x.type, name: x.device || x.model || 'switch', status: x.status }); });
   const cl = an.aiq.filter(a => a.cls === 'cluster'), clusterDevs = devs.filter(d => /cluster/i.test(d.type));
   const missing = cl.some(a => /redundant cluster switch|single cluster switch|cabled for redundancy|only one/i.test(a.name + ' ' + a.detail)) && clusterDevs.length === 1 && an.nodes >= 2;   // a second switch is missing only where there is one
-  const W = 680, rowH = 44, n = sw.length, H = Math.max(140, 40 + Math.max(n * 32, (devs.length + (missing ? 1 : 0)) * (rowH + 18)) + 20);
-  let g = T(40, 10, 'Node ports and the switch ports they connect to', { a: 'start', s: 14, w: 500, c: 'var(--text-primary)' });
-  g += `<rect x="30" y="34" width="130" height="${n * 32 + 30}" rx="8" fill="none" stroke="${GREY}" stroke-width="1"/>` + T(95, 48, 'This node', { w: 500, c: 'var(--text-primary)' });
-  const dy = {}; devs.forEach((d, i) => { dy[d.k] = 56 + i * (rowH + 18); });
+  // Left: one box per node that has a recorded link (the system itself when Active IQ names no node), each with a dot per link; right: one box per switch; between them one line per link,
+  // labelled with the node port and the switch port when Active IQ gives them (and said so when it does not), coloured by the port state. A legend closes the drawing.
+  const W = 740, LX = 20, LW = 190, RX = 520, RW = 200, GAPN = 22, GAPS = 22, SX = 410;
+  const nodeName = clip(an.sysName || 'This node', 30);
+  const nL = sw.length, nodeH = Math.max(70, 34 + nL * 30), swH = 42, swTotal = devs.length + (missing ? 1 : 0), rightH = swTotal * swH + (swTotal - 1) * GAPS, bodyH = Math.max(nodeH, rightH), top = 44;
+  const H = top + bodyH + 54;
+  let g = T(LX, 12, 'Node ports and the switch ports they connect to', { a: 'start', s: 14, w: 500, c: 'var(--text-primary)' });
+  const nodeY = top + (bodyH - nodeH) / 2, swY0 = top + (bodyH - rightH) / 2;
+  g += `<rect x="${LX}" y="${nodeY}" width="${LW}" height="${nodeH}" rx="8" fill="none" stroke="${GREY}" stroke-width="1.2"/>` + T(LX + LW / 2, nodeY + 14, nodeName, { s: 12, w: 600, c: 'var(--text-primary)' }) + T(LX + LW / 2, nodeY + 29, 'node', { s: 10 });
+  const dy = {}; devs.forEach((d, i) => { dy[d.k] = swY0 + i * (swH + GAPS); });
   devs.forEach(d => {
-    const y = dy[d.k], bad = /warn|degrad|fail|error/i.test(d.status || '') && false;
-    g += `<rect x="470" y="${y}" width="190" height="38" rx="6" fill="none" stroke="${bad ? BAD : GREY}" stroke-width="1.2"/>` + T(565, y + 12, clip(d.name, 26), { s: 12, w: 500, c: 'var(--text-primary)' }) + T(565, y + 27, clip(d.type, 26), { s: 11 });
+    const y = dy[d.k];
+    g += `<rect x="${RX}" y="${y}" width="${RW}" height="${swH}" rx="6" fill="none" stroke="${GREY}" stroke-width="1.2"/>` + T(RX + RW / 2, y + 14, clip(d.name, 26), { s: 12, w: 500, c: 'var(--text-primary)' }) + T(RX + RW / 2, y + 30, clip(d.type, 26), { s: 10 });
   });
-  if (missing) { const y = 56 + devs.length * (rowH + 18); g += `<rect x="470" y="${y}" width="190" height="38" rx="6" fill="none" stroke="${BAD}" stroke-width="1.5" stroke-dasharray="4 4"/>` + T(565, y + 19, 'second cluster switch: not connected', { s: 11, c: BAD }); }
+  if (missing) { const y = swY0 + devs.length * (swH + GAPS); g += `<rect x="${RX}" y="${y}" width="${RW}" height="${swH}" rx="6" fill="none" stroke="${BAD}" stroke-width="1.5" stroke-dasharray="4 4"/>` + T(RX + RW / 2, y + swH / 2, 'second cluster switch: not connected', { s: 11, c: BAD }); }
+  const perDev = {}; sw.forEach(x => { const d = devs.find(v => v.k === x.type + '|' + (x.device || x.model)); perDev[d.k] = (perDev[d.k] || 0) + 1; });
+  const seenDev = {};
   sw.forEach((x, i) => {
-    const d = devs.find(v => v.k === x.type + '|' + (x.device || x.model)), y1 = 72 + i * 32, y2 = dy[d.k] + 19, st = String(x.state || '');
+    const d = devs.find(v => v.k === x.type + '|' + (x.device || x.model)), k = seenDev[d.k] = (seenDev[d.k] || 0) + 1;
+    const y1 = nodeY + 46 + (nL > 1 ? i * (nodeH - 62) / (nL - 1) : 0), y2 = dy[d.k] + swH / 2 + (perDev[d.k] > 1 ? (k - (perDev[d.k] + 1) / 2) * 8 : 0), st = String(x.state || '');
     const down = st && !/^(up|online|normal|ok|connected|true)$/i.test(st), named = x.port && cl.some(a => a.detail.indexOf(String(x.port)) >= 0), col = down || named ? BAD : (st ? GOOD : GREY);
-    g += `<line x1="160" y1="${y1}" x2="470" y2="${y2}" stroke="${col}" stroke-width="${named || down ? 2.2 : 1.5}"${st || !x.port ? '' : ' stroke-dasharray="3 3"'}/>`;
-    g += T(172, y1 - 10, clip((x.node || '?') + '  →  ' + (x.port || '?') + (x.speed ? '  ' + x.speed : '') + (st ? '  ' + st : ''), 40), { a: 'start', s: 10, c: col === GREY ? 'var(--text-muted)' : col });
+    g += `<line x1="${LX + LW}" y1="${y1.toFixed(1)}" x2="${SX}" y2="${y1.toFixed(1)}" stroke="${col}" stroke-width="${named || down ? 2.4 : 1.6}"${st || !x.port ? '' : ' stroke-dasharray="3 3"'}/><line x1="${SX}" y1="${y1.toFixed(1)}" x2="${RX}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="${named || down ? 2.4 : 1.6}"${st || !x.port ? '' : ' stroke-dasharray="3 3"'}/>`;
+    g += `<circle cx="${LX + LW}" cy="${y1.toFixed(1)}" r="3.5" fill="${col}"/><circle cx="${RX}" cy="${y2.toFixed(1)}" r="3.5" fill="${col}"/>`;
+    const ports = x.node || x.port ? (x.node || 'port not reported') + '  →  ' + (x.port || 'switch port not reported') : 'ports not reported by Active IQ';
+    const lx = LX + LW + 12, tc = col === GREY ? 'var(--text-muted)' : col;
+    g += T(lx, y1 - 8, clip(ports + (x.speed ? '   ' + x.speed : ''), 40), { a: 'start', s: 10, c: tc }) + T(lx, y1 + 9, st ? 'state: ' + st : 'state not reported', { a: 'start', s: 10, c: tc });
   });
+  const ly0 = H - 22, leg = (x, c, t, dash) => `<line x1="${x}" y1="${ly0}" x2="${x + 22}" y2="${ly0}" stroke="${c}" stroke-width="2"${dash ? ' stroke-dasharray="3 3"' : ''}/>` + T(x + 28, ly0, t, { a: 'start', s: 10 });
+  g += leg(LX, GOOD, 'port up') + leg(LX + 110, BAD, 'down, or named by an Active IQ finding') + leg(LX + 400, GREY, 'state not reported', true);
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Cluster and switch cabling" style="max-width:${W}px;display:block;margin:0 auto;"><title>Cluster and switch cabling</title>${g}</svg>`;
 }
 

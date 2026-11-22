@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.753 (2026-11-22)
+
+### Fixed
+- Cluster network drawing: the node is named, each link shows its node port, switch port and state, and a legend explains the colours.
+
 ## 5.6.752 (2026-11-22)
 
 ### Fixed
