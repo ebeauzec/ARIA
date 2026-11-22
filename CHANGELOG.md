@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.742 (2026-11-22)
+
+### Fixed
+- Site carbon factor: the harvest also asks for the site id and country, and falls back to the stored full read of the site
+
 ## 5.6.741 (2026-11-22)
 
 ### Fixed

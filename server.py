@@ -4213,8 +4213,11 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                                                      ("perfTierHistory", ONTAP_PERF_HISTORY_FIELDS, _perf_history, "Performance-tier capacity history"),
                                                      ("siteCarbon", SITE_CARBON_FIELDS, _site_carbon, "Site carbon factor")):
                     try:
-                        _by, _n = {}, 0
+                        _by, _n, _rows_n, _site_n = {}, 0, 0, 0
                         for _r in _fetch_rows_all_scopes(_flds, give_up_after=3):
+                            _rows_n += 1
+                            if isinstance(_r.get("site"), dict):
+                                _site_n += 1
                             _v = _reduce(_r)
                             if _v:
                                 _by[_r.get("serialNumber")] = _v
@@ -4222,9 +4225,30 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                         for _s in all_systems:
                             if _s.get("serialNumber") in _by:
                                 _s[_key] = _by[_s["serialNumber"]]
-                        print(f"  [HARVEST] {_label} read for {_n} ONTAP system(s)", flush=True)
+                        print(f"  [HARVEST] {_label} read for {_n} ONTAP system(s)" + (f" (Active IQ answered {_rows_n} records, {_site_n} with a site object, none with the values)" if _rows_n and not _n and _key == "siteCarbon" else ""), flush=True)
                     except Exception as _e5:
                         print(f"  [HARVEST] {_label} not read: {_e5}", flush=True)
+                # The site's carbon factor: where the pass above returned nothing, use what the raw capture last stored for the system's site (the capture asks for the whole site object).
+                try:
+                    _missing = {_s.get("serialNumber") for _s in all_systems if not _s.get("siteCarbon") and _s.get("serialNumber")}
+                    if _missing:
+                        import zlib
+                        _cdb = _init_db(); _cn = 0
+                        try:
+                            for _ser, _z in _cdb.execute("SELECT serial_number, data_z FROM aiq_raw WHERE field='site' AND is_latest=1"):
+                                if _ser in _missing:
+                                    _sc = _site_carbon({"site": json.loads(zlib.decompress(_z).decode("utf-8"))})
+                                    if _sc:
+                                        _missing.discard(_ser)
+                                        for _s in all_systems:
+                                            if _s.get("serialNumber") == _ser and not _s.get("siteCarbon"):
+                                                _s["siteCarbon"] = _sc; _cn += 1
+                        finally:
+                            _cdb.close()
+                        if _cn:
+                            print(f"  [HARVEST] Site carbon factor taken from the raw capture for {_cn} system(s)", flush=True)
+                except Exception as _e6:
+                    print(f"  [HARVEST] Site carbon factor from the raw capture not read: {_e6}", flush=True)
                 for _s in all_systems:
                     _px2 = _pextra_by_serial.get(_s.get("serialNumber"))
                     if _px2:
