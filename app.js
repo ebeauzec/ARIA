@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.747";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.748";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.748",
+    date: "2026-11-22",
+    title: "Data confidence",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Data confidence: each family of figures is rated High, Medium or Low from coverage and source, as a line under the data basis of every document and a table in Estate Insights.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.747",
     date: "2026-11-22",
@@ -45000,6 +45015,30 @@ function _renderRiskBurnDown(systems) {
   return h;
 }
 
+// ── Data Confidence
+// How far each family of figures can be trusted for the scope: share of systems that carry the value, where it came from (reported, adapter, derived, reference table) and how old it is.
+// The rule is one and the same for every measure: High at 90% coverage of reported values, Medium at 60%, else Low; derived or reference-table values are held at Medium at best.
+function _confLevel(pct, derived) { const l = pct >= 90 ? 'High' : pct >= 60 ? 'Medium' : 'Low'; return derived && l === 'High' ? 'Medium' : l; }
+function _confModel(systems) {
+  const sy = (systems || []).filter(s => s && typeof s === 'object'); if (!sy.length) return [];
+  const now = Date.now(), pc = (n, d) => d ? Math.round(n / d * 100) : 0, rows = [];
+  const add = (measure, n, d, source, derived, note) => { const p = pc(n, d); rows.push({ measure, level: d ? _confLevel(p, derived) : 'Low', pct: p, covers: `${n} of ${d}`, source, note: note || '' }); };
+  add('Release and platform', sy.filter(s => s.osVersion || s.ontapVersion || s.model || s.platform).length, sy.length, 'Reported by the system', false);
+  const fresh = sy.filter(s => { const t = Date.parse(s.latestAsupDate); return t && now - t <= 30 * 86400000; }).length, withAsup = sy.filter(s => s.latestAsupDate).length;
+  add('Findings and risks (AutoSupport freshness)', fresh, sy.length, 'Active IQ, from the latest AutoSupport', false, sy.length - fresh ? `${sy.length - fresh} system(s) sent no AutoSupport in 30 days (${sy.length - withAsup} never reported)` : 'Every system reported within 30 days');
+  const units = []; { const seen = new Set(); sy.forEach(s => { const k = _unitOf(s).key; if (!seen.has(k)) { seen.add(k); units.push(s); } }); }
+  const capOk = units.filter(s => s.efficiency && (s.efficiency.rawCapacityTB || s.efficiency.availableCapacityTB)).length, tier = units.filter(s => s.clusterPerfTierUsedTB != null).length;
+  add('Capacity in use', capOk, units.length, tier >= capOk * 0.8 && tier ? 'Active IQ performance-tier figure' : 'Derived: usable capacity x reported utilisation', !(tier >= capOk * 0.8 && tier), `${tier} of ${units.length} units carry the measured performance-tier figure`);
+  const ont = sy.filter(s => _platformFamily(s) === 'ontap');
+  if (ont.length) { const ok = ont.filter(s => { const x = s.systemFirmware || s.motherboardFirmware; return x && (x.currentVersion || x.version) && !/derived/i.test(String(x._source || '')); }).length; add('Service processor and BMC firmware', ok, ont.length, 'Active IQ or its adapters; else derived from the release', false, ont.length - ok ? `${ont.length - ok} system(s) use a value derived from the release` : ''); }
+  const hw = units.filter(s => s.hwEndOfSupport || (s.lifecycle && s.lifecycle.eosDate)).length; add('Hardware end of support', hw, units.length, 'Active IQ, else NetApp reference table', true);
+  const ct = units.filter(s => s.contractEndDate || s.warrantyEndDate).length, dr = units.filter(s => s._direct && !s._directFilled).length;
+  add('Contracts and warranty', ct, units.length, 'Active IQ only', false, dr ? `${dr} direct-only unit(s) have no contract data` : '');
+  const tr = units.filter(s => (s.perfTierHistory || []).length >= 3 || (s.monthlyCapacity || []).length >= 3 || (s.projections && s.projections.daysToLimit != null)).length; add('Capacity runway', tr, units.length, 'Derived: trend of the reported history', true);
+  return rows;
+}
+function _confSummary(systems) { const r = _confModel(systems); if (!r.length) return ''; const g = l => r.filter(x => x.level === l).map(x => x.measure.toLowerCase()); const parts = ['High', 'Medium', 'Low'].map(l => g(l).length ? `${l}: ${g(l).join(', ')}` : '').filter(Boolean); return 'Data confidence for this scope. ' + parts.join('. ') + '. Each rating is coverage of the scope (High from 90%, Medium from 60%), held at Medium when the figure is derived; the table in Estate Insights gives the counts.'; }
+function _confMd(systems, h) { const r = _confModel(systems); if (!r.length) return ''; return `${h} Data Confidence\n\n` + _wdTable(['Measure', 'Confidence', 'Covers', 'Source', 'Note'], r.map(x => [x.measure, x.level, `${x.covers} (${x.pct}%)`, x.source, x.note || '-'])); }
 function _insPrice() { try { const v = parseFloat(localStorage.getItem('autotam_price_tb_year')); return v > 0 ? v : null; } catch (e) { return null; } }
 function _insSetPrice(v) { try { const n = parseFloat(v); if (n > 0) localStorage.setItem('autotam_price_tb_year', String(n)); else localStorage.removeItem('autotam_price_tb_year'); } catch (e) {} const h = document.getElementById('insightsHost'); if (h) h.innerHTML = _renderEstateInsights(_insLastScope || []); }
 let _insLastScope = [];
@@ -45078,6 +45117,7 @@ function _insMd(systems, heading, num) {   // heading '##' gives Markdown; headi
     o.push(H('Data Checks') + `Every system, whichever source supplied it, is checked against the same rules before it is shown: ${c.checked} checked${fx ? '; corrected: ' + fx : ''}; ${c.issues.length ? c.issues.length + ' could not be corrected and are listed.' : 'nothing is outside the rules.'}\n\n` + (c.issues.length ? T(['System', 'Field', 'Problem', 'Source'], c.issues.map(i => [i.system, i.field, i.problem, i.source])) : '')); }
   if (m.gaps.length) o.push(H('Not Available From A Direct Read') + `These systems are read directly and appear in every table with the Active IQ systems. For the measures below only Active IQ reports a value, so each system's cell says so.\n\n` + T(['System', 'Customer', 'Not available from a direct read'], m.gaps));
   o.push(H('Where The Figures Come From') + (src.direct || src.both ? `Of ${_dfPlural(src.systems, 'system')}, ${src.aiqOnly} are read from Active IQ only, ${src.both} from both Active IQ and a direct read (the direct read fills only what Active IQ leaves empty) and ${src.direct} from a direct read only.\n\n` : 'Every figure comes from Active IQ unless the table says otherwise.\n\n') + T(['Measure', 'Source', 'Covers', 'Note'], m.basis));
+  try { const cm = _confModel(sy); if (cm.length) o.push(H('Data Confidence') + T(['Measure', 'Confidence', 'Covers', 'Source', 'Note'], cm.map(x => [x.measure, x.level, x.covers + ' (' + x.pct + '%)', x.source, x.note || '-']))); } catch (e) {}
   return lines ? { text: o.join(''), count: o.length } : o.join('');
 }
 function _renderEstateInsights(systems) {
@@ -52816,15 +52856,17 @@ function _dfUnbrand(text, isData) {   // isData: a data file (a CSV): dates stay
 function _dfAddBasis(text) {
   const t = String(text == null ? '' : text);
   if (!t.trim() || t.includes('is an interpretation of the data collected from NetApp Active IQ') || t.includes('**Basis:** read directly from')) return t;   // a direct-collection report states its own basis (direct_docs.js)
+  let _cs = ''; try { _cs = _confSummary(typeof getFilteredSystems === 'function' ? getFilteredSystems() : ((typeof state !== 'undefined' && state.systems) || [])); } catch (e) {}
+  const _basis = _DF_BASIS + (_cs ? ' ' + _cs : '');
   if (/^#\s/.test(t.trimStart())) {
     const lead = t.length - t.trimStart().length, nl = t.indexOf('\n', lead);
     if (nl < 0) return t;
-    return t.slice(0, nl + 1) + '\n*' + _DF_BASIS + '*\n' + t.slice(nl + 1);
+    return t.slice(0, nl + 1) + '\n*' + _basis + '*\n' + t.slice(nl + 1);
   }
   const lines = t.split('\n'); let i = 0; while (i < lines.length && !lines[i].trim()) i++;
   let j = i + 1; while (j < lines.length && lines[j].trim() && !/^[=\u2500\u2550-]{5,}\s*$/.test(lines[j].trim())) j++;
   if (j < lines.length && /^[=\u2550]{5,}\s*$/.test(lines[i].trim())) { j = i + 1; while (j < lines.length && !/^[=\u2550]{5,}\s*$/.test(lines[j].trim())) j++; j++; while (j < lines.length && lines[j].trim()) j++; }   // a banner title: after the block under it
-  lines.splice(j, 0, '', _DF_BASIS);
+  lines.splice(j, 0, '', _basis);
   return lines.join('\n');
 }
 function triggerFileDownload(filename, text, opts) {

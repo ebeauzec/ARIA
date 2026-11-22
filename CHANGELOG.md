@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.748 (2026-11-22)
+
+### Added
+- Data confidence: each family of figures is rated High, Medium or Low from coverage and source, as a line under the data basis of every document and a table in Estate Insights.
+
 ## 5.6.747 (2026-11-22)
 
 ### Added

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.747",
+  "version": "5.6.748",
   "major": 5,
   "minor": 6,
-  "patch": 747,
+  "patch": 748,
   "date": "2026-11-22",
-  "notes": "New Risk Burn-Down tab and document"
+  "notes": "Data confidence ratings"
 }
