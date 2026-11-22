@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.740";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.741";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.741",
+    date: "2026-11-22",
+    title: "Estate checks and layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Headings no longer stranded at a page foot above a chart and table",
+          "The estate rules also run on the server",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.740",
     date: "2026-11-21",
@@ -44567,6 +44584,8 @@ function _renderLicenseComplianceSection(systems) {
       </tr>`;
     });
     html += `</tbody></table></div>`;
+    { const _dn = [...new Set(systems.filter(s => s._direct && !(s.contractEndDate || s.contractExpiry)).map(s => _unitOf(s).name).filter(Boolean))].sort();   // measure-level gap note: contracts come only from Active IQ
+      if (_dn.length) html += `<div style="font-size:0.78rem;color:var(--text-muted);margin:6px 0 0;">Not listed, contract and warranty are not available from a direct read: ${_dn.map(_esc).join(', ')}.</div>`; }
   }
 
   // ── Licensed Feature Adoption (real Active IQ license data) ──────────────────
@@ -51866,11 +51885,11 @@ function _dxChartFor(rows) {
   return null;
 }
 // the paragraph that holds an image (the image is stored as a part of the .docx)
-function _dxImageP(ch) {
+function _dxImageP(ch, noKeep) {
   if (!ch || !ch.img) return '';
   const n = _dxImages.length + 1, cx = Math.round(ch.img.w * 9525), cy = Math.round(ch.img.h * 9525), t = _xe(ch.title || 'Chart');
   _dxImages.push({ name: 'chart' + n + '.png', bytes: ch.img.bytes });
-  return `<w:p><w:pPr><w:keepNext/><w:spacing w:before="60" w:after="60"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${900 + n}" name="Chart ${n}" descr="${t}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${900 + n}" name="chart${n}.png" descr="${t}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+  return `<w:p><w:pPr>${noKeep ? '' : '<w:keepNext/>'}<w:spacing w:before="60" w:after="60"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${900 + n}" name="Chart ${n}" descr="${t}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${900 + n}" name="chart${n}.png" descr="${t}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
 }
 function _dxRender(doc) {
   const B = doc.blocks; let x = '';
@@ -51963,7 +51982,7 @@ function _dxRender(doc) {
         if (b.lvl === 1) { _h1Seen++; _prevLen = _secLen.get(b) || 0; if (doc._toc && _h1All.length >= 5) x += `<w:p><w:pPr><w:pStyle w:val="BackLink"/><w:keepNext/></w:pPr><w:hyperlink w:anchor="_Contents" w:history="1">${_dxRun('Back to contents', { color: _DX.GREY, sz: 16 })}</w:hyperlink></w:p>`; }
         break;
       case 'cabimg': { const im = _cabImgs[b.n]; if (im) x += _dxImageP(im); break; }
-      case 'table': { const ch = _dxChartFor(b.rows); x += _dxImageP(ch) + (ch && ch.also ? _dxImageP(ch.also) : '') + (ch && ch.only ? '' : _docxTable(b.rows, b)); break; }
+      case 'table': { const ch = _dxChartFor(b.rows); x += _dxImageP(ch, true) + (ch && ch.also ? _dxImageP(ch.also, true) : '') + (ch && ch.only ? '' : _docxTable(b.rows, b)); break; }
       case 'fix': {   // one card per corrective action: a navy title bar, then a label / detail row per field
         if (!(b.rows || []).length) {   // a one-line item has no fields to put under a banner: a numbered paragraph, severity first
           x += _dxP('NumItem', _dxRun((b.n || '') + '.', { b: 1, color: _DX.ACC }) + '<w:r><w:tab/></w:r>' + (b.sev ? _dxRun(b.sev + '\u00a0\u00a0', { b: 1, color: _DX.NAVY, sz: 17 }) : '') + _docxRuns((b.label ? b.label + '  \u00b7  ' : '') + b.title));

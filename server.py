@@ -3199,7 +3199,7 @@ def _sp_adapter_firmware(r):
         for a in (slot.get("adapters") or []):
             t = (a or {}).get("__typename")
             v = str((a or {}).get("firmwareRevision") or "").strip()
-            if t in ("ServiceProcessorAdapter", "BaseboardManagementControllerAdapter") and v:
+            if t in ("ServiceProcessorAdapter", "BaseboardManagementControllerAdapter") and v and v.lower() not in ("null", "none", "n/a", "unknown", "-"):
                 return {"type": "SP" if t == "ServiceProcessorAdapter" else "BMC", "version": v}
     return None
 
@@ -7160,6 +7160,17 @@ def _raw_only_sync(max_age_hours=4):
         db.close()
 
 
+def _estate_checked(result):
+    """Run the estate rules (tools/estate_check.py) over the systems of a cached harvest: safe corrections in place, the rest listed under `estateCheck`. Never stops a read."""
+    try:
+        if isinstance(result, dict) and isinstance(result.get("systems"), list):
+            import estate_check
+            result["estateCheck"] = estate_check.normalise(result["systems"])
+    except Exception as e:
+        print(f"  [ESTATE] check skipped: {e}", flush=True)
+    return result
+
+
 def _get_merged_harvest(db, account_id=None):
     """Read cached harvest data for the dashboard. With no account_id, merges
     every currently-configured account's cached result into one unified fleet
@@ -7175,7 +7186,7 @@ def _get_merged_harvest(db, account_id=None):
     """
     if account_id:
         result, meta = _load_cached_account(db, account_id)
-        return result, [meta] if meta else []
+        return _estate_checked(result), [meta] if meta else []
     all_cached = _load_all_accounts_cached(db)
     configured_ids = {a["id"] for a in _get_accounts()} | {"default"}
     all_cached = [(acct_id, result, meta) for acct_id, result, meta in all_cached if acct_id in configured_ids]
@@ -7186,7 +7197,7 @@ def _get_merged_harvest(db, account_id=None):
         return result, [meta] if meta else []
     merged = _merge_account_results([(acct_id, result, meta) for acct_id, result, meta in all_cached])
     metas = [meta for _acct_id, _result, meta in all_cached]
-    return merged, metas
+    return _estate_checked(merged), metas
 
 
 def _enrich_all_versions(harvest_result):

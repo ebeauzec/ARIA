@@ -1,37 +1,30 @@
-import json, shutil, subprocess, tempfile, unittest
-from pathlib import Path
-ROOT = Path(__file__).resolve().parent.parent
-NODE = shutil.which("node")
-H = r"""
-const fs = require('fs'), vm = require('vm');
-const src = fs.readFileSync(process.argv[2], 'utf8');
-const a = src.indexOf('// ── One estate, one set of rules'), b = src.indexOf('// ── Estate Insights (TAM view');
-const ctx = { console, String, Set, Map, Number, Date, Object, Array, JSON, isFinite, _platformFamily: s => 'ontap' };
-vm.createContext(ctx);
-vm.runInContext(src.slice(a, b) + '\nthis.__r = _normaliseEstate(__sys);', Object.assign(ctx, { __sys: JSON.parse(process.argv[3]) }));
-console.log(JSON.stringify({ r: ctx.__r, sys: ctx.__sys }));
-"""
+import os, sys, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import estate_check
 
 
-@unittest.skipUnless(NODE, "node not installed")
 class EstateCheck(unittest.TestCase):
-    def test_same_rules_for_both_sources(self):
-        sys_ = [{"systemName": " a ", "serialNumber": "1", "systemState": "online", "capacityUsedKB": "100", "hwEndOfSupport": "2027-03-01T00:00:00Z", "osVersion": "9.14.1P3"},
-                {"systemName": "b", "serialNumber": "2", "_direct": True, "clusterCapacityUtilPct": 140, "hwEndOfAvailability": "March 5, 2027", "hwEndOfSupport": "2027-03-01", "osVersion": "weird"},
-                {"systemName": "c", "serialNumber": "1"}]
-        with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / "h.js"; p.write_text(H, encoding="utf-8")
-            r = subprocess.run([NODE, str(p), str(ROOT / "app.js"), json.dumps(sys_)], capture_output=True, text=True, timeout=60)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        o = json.loads(r.stdout); c = o["r"]; s = o["sys"]
-        self.assertEqual(c["checked"], 3)
-        self.assertEqual(s[0]["systemName"], "a"); self.assertEqual(s[0]["systemState"], "ONLINE"); self.assertEqual(s[0]["capacityUsedKB"], 100)
-        self.assertTrue(s[1]["hwEndOfAvailability"].startswith("2027-03-0"))
-        fields = {(i["system"], i["field"]) for i in c["issues"]}
-        self.assertIn(("b", "clusterCapacityUtilPct"), fields)
-        self.assertIn(("b", "osVersion"), fields)
-        self.assertIn(("c", "serialNumber"), fields)       # listed twice
-        self.assertEqual(c["bySource"]["direct"], 1)
+    def test_safe_corrections_and_issues(self):
+        a = {"systemName": " c1-01 ", "serialNumber": "S1", "systemState": "ok", "capacityUsedKB": "1024", "clusterCapacityUtilPct": 140,
+             "hwEndOfSupport": "2020-01-01", "hwEndOfAvailability": "2021-01-01", "osVersion": "9.15.1P3", "latestAsupDate": "01 Nov 2026"}
+        b = {"systemName": "c1-02", "serialNumber": "S1", "efficiencyRatio": "abc", "osVersion": "weird", "platform": "AFF"}
+        r = estate_check.normalise([a, b])
+        self.assertEqual(r["checked"], 2)
+        self.assertEqual((a["systemName"], a["systemState"], a["capacityUsedKB"]), ("c1-01", "OK", 1024))
+        self.assertTrue(a["latestAsupDate"].startswith("2026-11-01"))
+        probs = {(i["serial"], i["field"]) for i in r["issues"]}
+        self.assertIn(("S1", "clusterCapacityUtilPct"), probs)
+        self.assertIn(("S1", "hwEndOfSupport"), probs)
+        self.assertIn(("S1", "efficiencyRatio"), probs)
+        self.assertIn(("S1", "osVersion"), probs)
+        self.assertIn(("S1", "serialNumber"), probs)
+
+    def test_storagegrid_release_not_flagged_and_clean_record_is_quiet(self):
+        s = {"systemName": "g1", "serialNumber": "G1", "platform": "StorageGRID", "osVersion": "11.8.0"}
+        o = {"systemName": "n", "serialNumber": "N1", "osVersion": "9.16.1P4", "systemState": "OK"}
+        r = estate_check.normalise([s, o, None])
+        self.assertEqual(r["issues"], [])
+        self.assertEqual(r["fixed"], {})
 
 
 if __name__ == "__main__":

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.741 (2026-11-22)
+
+### Fixed
+- Headings no longer stranded at a page foot above a chart and table
+- The estate rules also run on the server
+- Content checks
+
 ## 5.6.740 (2026-11-21)
 
 ### Fixed
