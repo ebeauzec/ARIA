@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.749";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.750";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.750",
+    date: "2026-11-22",
+    title: "Interface style",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "One look for every field and drop-down; flat graphite surfaces, squarer corners, an accent bar on the active item and uppercase card labels.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.749",
     date: "2026-11-22",

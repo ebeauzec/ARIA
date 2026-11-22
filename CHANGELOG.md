@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.750 (2026-11-22)
+
+### Fixed
+- One look for every field and drop-down; flat graphite surfaces, squarer corners, an accent bar on the active item and uppercase card labels.
+
 ## 5.6.749 (2026-11-22)
 
 ### Fixed
