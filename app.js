@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.756";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.757";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.757",
+    date: "2026-11-22",
+    title: "table rows",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Table rows keep their columns when model codes are renamed",
+          "Cabling figure caption worded to the adapters and shelves actually flagged",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.756",
     date: "2026-11-22",
@@ -31740,7 +31756,7 @@ function compileCablingWordMd(systems, scopeTitle) {
       if (hitStacks.length) o += `**Stacks that contain the affected shelves.**\n\n` + _wdTable(['Stack', 'Controller adapters', 'Shelves'], hitStacks.map(st => ['Stack ' + (an.stacks.indexOf(st) + 1), [...st.adapters].sort().join(', '), st.shelves.map(x => x.id + (x.hit ? ' (affected)' : '')).join(', ')]));
       if (an.chains.length) o += `**Shelf chains.** Level 1 is the shelf module cabled to the controller port; each next level is daisy-chained behind it.\n\n` + _wdTable(['Controller port', 'State', 'Chain (shelf and module)'], an.chains.map(c => [c.channel, c.state || 'not reported', c.levels.map(l => (l.shelf !== '' && l.shelf != null ? 'Shelf ' + l.shelf : 'serial ' + l.serial) + ' module ' + l.slot).join(' > ')]));
     }
-    _cabFigures(an).slice(0, 3).forEach(fg => { if (_cabImgs.length >= 30) return; const im = _cabSvgPng(fg.svg, 620); if (!im) return; _cabImgs.push({ img: im, title: fg.title }); o += `**${fg.title}.** Red marks what Active IQ flags.\n\n{{cabimg:${_cabImgs.length - 1}}}\n\n`; });
+    _cabFigures(an).slice(0, 3).forEach(fg => { if (_cabImgs.length >= 30) return; const im = _cabSvgPng(fg.svg, 620); if (!im) return; _cabImgs.push({ img: im, title: fg.title }); o += `**${fg.title}.** ${fg.issue && fg.issue.refs && (((fg.issue.refs.adapters || {}).size || 0) + ((fg.issue.refs.shelves || {}).size || 0)) ? 'Red marks what Active IQ flags.' : 'Active IQ names no shelf or port for this finding, so nothing is marked; the drawing shows the cabling as collected.'}\n\n{{cabimg:${_cabImgs.length - 1}}}\n\n`; });
     if (r.all.some(i => i.cls === 'cluster') && an.switches.length) o += `**Cluster and switch connections reported by Active IQ.**\n\n` + _wdTable(['Type', 'Switch', 'Node port', 'Switch port', 'Port state', 'Speed', 'Switch status'], an.switches.map(x => [x.type, x.device, x.node, x.port, x.state || 'not reported', x.speed, x.status]));
     if (r.all.some(i => i.cls === 'mcc') && an.mcc && an.mcc.links.length) o += `**MetroCluster interconnects.**\n\n` + _wdTable(['Adapter', 'Reaches', 'Type', 'State', 'Mirroring', 'Addresses'], an.mcc.links.map(l => [l.adapter, String(l.partner || '').toUpperCase(), l.type, l.state, l.mirror == null ? '' : (l.mirror ? 'enabled' : 'disabled'), (l.addr || []).join(', ')]));
   });
@@ -40903,7 +40919,8 @@ function _dfTalkingTable(talkRows) {
   return { head: head.filter((h, i) => keep[i]), rows: rows.map(r => r.filter((c, i) => keep[i])) };
 }
 function _dfTable(headers, rows) {
-  const cells = rows.map(r => r.map(v => String(v == null ? '' : v)));
+  // later rewrites (model codes to product names) lengthen cells; do them now so the column widths already hold the final text
+  const cells = rows.map(r => r.map(v => _dfMarketingNames(String(v == null ? '' : v))));
   const widths = headers.map((h, i) => Math.max(String(h).length, ...cells.map(r => r[i].length), 3) + 2);
   const padRow = r => r.map((c, i) => String(c).padEnd(widths[i])).join(' ').replace(/\s+$/, '');
   const rule = widths.map(w => '─'.repeat(w)).join(' ');

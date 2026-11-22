@@ -1,8 +1,8 @@
 {
-  "version": "5.6.756",
+  "version": "5.6.757",
   "major": 5,
   "minor": 6,
-  "patch": 756,
+  "patch": 757,
   "date": "2026-11-22",
-  "notes": "Procedures"
+  "notes": "Table rows and caption wording"
 }

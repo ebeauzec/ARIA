@@ -612,7 +612,7 @@ function deckBuild_cabling(systems, scopeTitle) {
   // where each flagged issue is: the drawing of the system (the same drawing as the tab), for the first few flagged systems
   flagged.slice(0, 4).forEach(r => {
     const fg = _cabFigures(r.an)[0], im = fg && _cabSvgPng(fg.svg, 900); if (!im) return;
-    _dkSlideBase(spec, { type: 'diagram', title: _dkClip(r.name + ': where the issue is', 70), lead: _dkClip((fg.issue || r.all[0]).name.replace(/[.\s]+$/, '') + '. Red marks what Active IQ flags.', 140), image: { data: _cabPngB64(im.bytes), w: im.w, h: im.h },
+    _dkSlideBase(spec, { type: 'diagram', title: _dkClip(r.name + ': where the issue is', 70), lead: _dkClip((fg.issue || r.all[0]).name.replace(/[.\s]+$/, '') + (((fg.issue || r.all[0]).refs && ((fg.issue || r.all[0]).refs.adapters || {}).size + ((fg.issue || r.all[0]).refs.shelves || {}).size) ? '. Red marks what Active IQ flags.' : '. Active IQ names no shelf or port for this finding, so nothing is marked; the drawing shows the cabling as collected.'), 230), image: { data: _cabPngB64(im.bytes), w: im.w, h: im.h },
       notes: 'The drawing comes from the cabling data collected for the system. Only what Active IQ flags is marked in red.' });
   });
   const d = [];

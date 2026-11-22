@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.757 (2026-11-22)
+
+### Added
+- Table rows keep their columns when model codes are renamed
+- Cabling figure caption worded to the adapters and shelves actually flagged
+
 ## 5.6.756 (2026-11-22)
 
 ### Fixed
