@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.751 (2026-11-22)
+
+### Fixed
+- Risk burn-down: security advisory fixes are named by their advisory id instead of the words before the colon.
+
 ## 5.6.750 (2026-11-22)
 
 ### Fixed

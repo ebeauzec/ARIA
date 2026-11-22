@@ -53,13 +53,13 @@ SYSTEMS = [
 ]
 
 
-def run(rate=None):
+def run(rate=None, systems=None):
     if not NODE:
         raise unittest.SkipTest("node not found")
     with tempfile.TemporaryDirectory() as d:
         h = Path(d) / "h.js"
         h.write_text(HARNESS, encoding="utf-8")
-        out = subprocess.run([NODE, str(h), str(ROOT / "app.js"), json.dumps({"systems": SYSTEMS, "rate": rate})], capture_output=True, text=True, timeout=60)
+        out = subprocess.run([NODE, str(h), str(ROOT / "app.js"), json.dumps({"systems": systems or SYSTEMS, "rate": rate})], capture_output=True, text=True, timeout=60)
         if out.returncode != 0:
             raise AssertionError(out.stderr)
         return json.loads(out.stdout)
@@ -96,6 +96,14 @@ class BurnDown(unittest.TestCase):
         self.assertEqual(r["model"]["clustersToChange"], 2)
         self.assertIn("Done by", r["md"])
         self.assertIn("2 clusters changed per month", r["md"])
+
+
+
+    def test_advisory_risks_are_named_by_their_advisory_id(self):
+        d = "AIQUM has been determined to have a version or configuration exposed to a vulnerability. Advisory ID: NTAP-2025-0001."
+        sy = [{"systemName": "c1-01", "clusterName": "c1", "serialNumber": "S1", "risks": [{"severity": "MEDIUM", "description": d, "id": "a"}], "monthlyStats": {"risks": []}}]
+        keys = [x["key"] for x in run(systems=sy)["model"]["steps"]]
+        self.assertEqual(keys, ["Security advisory NTAP-2025-0001"])
 
 
 if __name__ == "__main__":

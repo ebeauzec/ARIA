@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.750";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.751";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.751",
+    date: "2026-11-22",
+    title: "Burn-down fix names",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Risk burn-down: security advisory fixes are named by their advisory id instead of the words before the colon.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.750",
     date: "2026-11-22",
@@ -44969,6 +44984,7 @@ function _burnModel(systems) {
       open[sk]++; open.all++; unitsWithRisk.add(u.name);
       let key = r.hasPlaybook && r.remediationPlan && r.remediationPlan.groupKey || '', kind = 'fix';
       if (key && /^(ONTAP|SANtricity|StorageGRID) upgrade to /.test(key)) { key = best.get(u.name + '|' + key.split(' ')[0]) || key; kind = 'upgrade'; }
+      if (!key) { const _adv = /Advisory ID:\s*([A-Z0-9][A-Z0-9-]+)/i.exec(String(r.description || r.shortName || '')); if (_adv) key = 'Security advisory ' + _adv[1].toUpperCase().replace(/[.]+$/, ''); }   // "Advisory ID: NTAP-..." is one fix per advisory, named by its id, not the bare words before the colon
       if (!key) { key = String(r.description || r.shortName || r.category || 'Other finding').replace(/\s+/g, ' ').trim(); names.forEach(n => { key = key.split(n).join('{system}'); }); key = key.replace(/^\{system\}[:\s-]*/, '').replace(/^\d+\s+/, '').split(/: | — |\. /)[0].replace(/[.:\s]+$/, '') || 'Other finding'; key = key.charAt(0).toUpperCase() + key.slice(1); if (key.length > 120) key = key.slice(0, 117).replace(/\s+\S*$/, '') + '...'; kind = 'other'; }   // a finding with no procedure is grouped by its title, without the counts and names that differ per system
       let g = groups.get(key); if (!g) { g = { key, kind, units: new Set(), n: { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, OTHER: 0 }, total: 0 }; groups.set(key, g); }
       g.units.add(u.name); g.n[sk]++; g.total++;
