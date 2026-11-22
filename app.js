@@ -45,9 +45,39 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.753";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.755";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.755",
+    date: "2026-11-22",
+    title: "Table rows and severity order",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Per-system sustainability table sized to its longest name so no row falls outside it; the folded findings table lists critical findings first.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "5.6.754",
+    date: "2026-11-22",
+    title: "Adapter firmware text",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Service processor and BMC adapter firmware text such as (null) is ignored.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.753",
     date: "2026-11-22",
@@ -40132,10 +40162,12 @@ function compileSustainabilityReport(targetSystems, allRisks, expiringContracts,
       if (drRatio < 2) optimizationRecs.push(`    • ${_unitOf(s).name}: Data reduction ${drRatio}:1 below fleet avg → review compaction`);
     }
   });
+  const _psRows = [];
   _psu.forEach(e => {
     const sc = e.scored ? Math.round(e.score / e.scored) : null, tr = e.scored ? Math.round(e.trend / e.scored * 10) / 10 : 0;
-    perSystemLines += `    ${(e.name + (e.nodes > 1 ? ` (${e.nodes} nodes)` : '')).padEnd(27)} ${sc != null ? sc.toString().padEnd(6) : 'N/A'.padEnd(6)} ${((tr > 0 ? '+' + tr : tr) + '%').padEnd(6)} ${e.drRatio.toString().padEnd(8)} ${(Math.round(e.saved * 10) / 10).toString().padEnd(8)}\n`;
+    _psRows.push([e.name + (e.nodes > 1 ? ` (${e.nodes} nodes)` : ''), sc != null ? String(sc) : 'N/A', (tr > 0 ? '+' + tr : tr) + '%', String(e.drRatio), String(Math.round(e.saved * 10) / 10)]);
   });
+  perSystemLines = _psRows.length ? _dfTable(['System', 'Score', 'Trend', 'DR Ratio', 'Saved TB'], _psRows).split('\n').map(l => '    ' + l).join('\n') + '\n' : '';   // widths follow the longest name, so no row overruns its column and falls out of the table
   if (targetSystems.some(s => s._direct) && ![..._psu.values()].some(e => e.scored)) perSystemLines = '';   // systems read directly carry no Active IQ score: say so once instead of a row of N/A for each
 
   // When NO system in scope has a per-system score, this used to default to
@@ -40180,8 +40212,6 @@ ${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn) return ''; 
 
   3. PER-SYSTEM SUSTAINABILITY SCORES
   ────────────────────────────────────────────────────────────────────────────
-    System                      Score  Trend  DR Ratio  Saved TB
-    ─────────────────────────── ────── ────── ──────── ────────
 ${perSystemLines ? perSystemLines.trimRight() : '    No data available'}
 
 ${(() => { const v = _dfPlatformInsights(targetSystems); if (!v.energyRows.length) return ''; return `  3a. POWER, HEAT & ENERGY (Active IQ telemetry, all platforms)
@@ -52421,7 +52451,8 @@ function _dfFoldCards(doc, name) {
   const drop = new Set(), put = new Map();
   chapters.forEach(c => {
     if (c.idx.length < 4 || _DF_FOLD_KEEP.test(c.head)) return;
-    const cards = c.idx.map(i => B[i]), cve = cards.filter(x => /^CVE-\d/.test(String(x.title))).length > cards.length / 2;
+    const _sevRank = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3, 'BEST PRACTICE': 4 };
+    const cards = c.idx.map(i => B[i]).map((x, k) => [x, k]).sort((p, q) => ((_sevRank[String(p[0].sev || '').toUpperCase()] ?? 5) - (_sevRank[String(q[0].sev || '').toUpperCase()] ?? 5)) || (p[1] - q[1])).map(p => p[0]), cve = cards.filter(x => /^CVE-\d/.test(String(x.title))).length > cards.length / 2;
     const where = x => { const r = (x.rows || []).find(q => /^(Systems|Affected|Exposure)/.test(q[0])); return r ? [].concat(r[1]).join(', ').replace(/\s{2,}/g, ' ') : ''; };
     const rows = [[cards[0].sev ? 'Severity' : 'Priority', 'Finding', cve ? 'Systems' : 'Systems and nodes']].concat(cards.map(x => [String(x.sev || x.label), String(x.title), where(x)]));
     put.set(c.idx[0], [{ t: 'table', header: true, rows, gap: true }, { t: 'p', text: `The steps, commands and the full detail of each finding are in the ${cve ? 'Security Advisories' : 'Technical Risks'} document.`, ind: 0, gap: true }]);

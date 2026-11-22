@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.6.755 (2026-11-22)
+
+### Fixed
+- Per-system sustainability table sized to its longest name so no row falls outside it; the folded findings table lists critical findings first.
+
+## 5.6.754 (2026-11-22)
+
+### Fixed
+- Service processor and BMC adapter firmware text such as (null) is ignored.
+
 ## 5.6.753 (2026-11-22)
 
 ### Fixed

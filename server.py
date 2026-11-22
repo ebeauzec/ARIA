@@ -3199,7 +3199,7 @@ def _sp_adapter_firmware(r):
         for a in (slot.get("adapters") or []):
             t = (a or {}).get("__typename")
             v = str((a or {}).get("firmwareRevision") or "").strip()
-            if t in ("ServiceProcessorAdapter", "BaseboardManagementControllerAdapter") and v and v.lower() not in ("null", "none", "n/a", "unknown", "-"):
+            if t in ("ServiceProcessorAdapter", "BaseboardManagementControllerAdapter") and v and v.strip("() ").lower() not in ("null", "none", "n/a", "unknown", "-", ""):
                 return {"type": "SP" if t == "ServiceProcessorAdapter" else "BMC", "version": v}
     return None
 
