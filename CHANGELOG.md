@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.746 (2026-11-22)
+
+### Fixed
+- Parity table lists the new per-system detail and where a direct read cannot match
+
 ## 5.6.745 (2026-11-22)
 
 ### Fixed

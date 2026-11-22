@@ -28,6 +28,11 @@ Rule (owner, 2026-11-13): a figure is shown only where Active IQ reports it or t
 | Drive detail (roles, power-on age, firmware, drives with one path) | Read per drive from the cluster (`/api/storage/disks`: container type, `stats.power_on_hours`, firmware, paths), reduced to the same shape (`driveDetail`) | Same fields. The role is the container type (REST has no separate drive mode), so role names can differ from Active IQ's `mode`. Drives are kept per shelf: Active IQ's `Shelf.isInternal` and ONTAP's `storage/shelves` `internal` separate the controller's own bay from external shelves; a disk's `shelf.uid` is matched to the shelf list. Counts are made once per cluster by shelf serial, and "one path only" counts external drives only |
 | Disaster recovery partner | The MetroCluster partner cluster name read from the cluster | Active IQ's `drPartner` equals the HA partner on every system; the DR side is the MetroCluster partner cluster (`mcDrClusterName`), whose hardware is found by that name when the cluster is in scope |
 | Cabling, switches, bridges, MetroCluster | Read from the cluster | Same fields; richer than Active IQ for these |
+| Shelf module type and identifiers | Read from the cluster (`module_type`, uid, serial) | Same fields |
+| LIF failover settings (failover group, auto-revert) | Not read yet | Gap: Active IQ only until wired |
+| Performance-tier capacity history (monthly) | Not readable (no history on the system); the local daily snapshots give a trend after a few weeks | Gap: runway from history is Active IQ only; direct uses the daily snapshots |
+| Site carbon factor | Not readable | Not available (Active IQ only) |
+| Capacity units | Bytes divided by 1,024^4 (labelled TB, binary) | Same unit as Active IQ's KiB fields |
 | Release lifecycle (end of limited support, recommended release) | Shipped reference: NetApp's published support dates by release line; newest release on the system's own line | Same fields, labelled reference; Active IQ's value stays when it lists the system. End of full support is not in the shipped table, so it stays empty |
 | Hardware end of availability and support | Shipped reference table by model | Same fields, labelled reference table |
 | Findings | `direct-` documented-rule findings | Same finding shape; source `direct` |
