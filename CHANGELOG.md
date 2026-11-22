@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.749 (2026-11-22)
+
+### Fixed
+- Download buttons on the Estate Insights and Risk Burn-Down Plan tabs now produce the document.
+
 ## 5.6.748 (2026-11-22)
 
 ### Added

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.748";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.749";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.749",
+    date: "2026-11-22",
+    title: "Download buttons",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Download buttons on the Estate Insights and Risk Burn-Down Plan tabs now produce the document.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.748",
     date: "2026-11-22",
@@ -50121,6 +50136,7 @@ function downloadPlanSection(index) {
   if (String(index) === '31') return;   // the Support Case Pack is a one-system tool with its own buttons: never part of a section loop or Download All
   if (!window.__dlFmtOverride) return _askFormat(() => downloadPlanSection(index));
   if (String(index) === '30' && window.__dlFmtOverride !== 'docx') { const _sc = _planScopeSystems(); triggerFileDownload(_dlFilename('Success Plan Progress Report', _sc.title.replace(/_/g, ' '), 'txt'), compileSuccessPlanProgressReport(_sc.systems, _sc.title)); return; }
+  if (String(index) === '36' || String(index) === '37') { const _sc = _planScopeSystems(), _t = String(index) === '36' ? ['Estate Insights', compileEstateInsightsMd] : ['Risk Burn-Down Plan', compileRiskBurnDownMd]; if (window.__dlFmtOverride === 'docx') return downloadPlanSectionWord(index); window.__dlScope = _sc.title.replace(/_/g, ' '); triggerFileDownload(_dlFilename(_t[0], _sc.title.replace(/_/g, ' '), 'md'), _t[1](_sc.systems, _sc.title)); return; }
   if (String(index) === '33') { const _sc = _planScopeSystems(); if (window.__dlFmtOverride === 'docx') return downloadPlanSectionWord(index); triggerFileDownload(_dlFilename('Time Machine Report', _sc.title.replace(/_/g, ' '), 'md'), compileTimeMachineMd(_sc.systems, _sc.title)); return; }
   if (window.__dlFmtOverride === 'docx' && ['1', '2', '3', '4', '5', '6', '7', '8', '12', '29', '30', '32'].includes(String(index)) && document.querySelector(`#generatedPlanBody .plan-section[data-section-index="${index}"]`)) return downloadPlanSectionWord(index);
   const selectValue = document.getElementById("planTargetSelect").value;
