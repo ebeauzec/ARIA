@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.742";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.743";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.743",
+    date: "2026-11-22",
+    title: "Contract gap notes",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Contract sections name the directly read systems that have no contract data",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.742",
     date: "2026-11-22",
@@ -27617,11 +27632,12 @@ function _dfEndedText(e, word) {
 // carry contracts that still have time left; lapsed ones are a different conversation.
 function _dfLapsedText(expiringContracts, indent) {
   const lapsed = (expiringContracts && expiringContracts._expired) || [];
-  if (!lapsed.length) return '';
-  const pad = indent || '';
+  const pad = indent || '', _dn = (expiringContracts && expiringContracts._direct) || [];
+  const _gap = _dn.length ? `\n${pad}Contract and warranty dates come only from Active IQ, so these directly read systems are not covered above: ${_dn.join(', ')}.\n` : '';   // measure-level gap note
+  if (!lapsed.length) return _gap;
   // one table row per contract (a bullet per contract made pages of one-line items); a system known only by its serial number has no separate serial column value
   const tbl = _dfTable(['System', 'Serial number', 'Contract'], lapsed.map(e => [e.systemName, e.serialNumber && e.serialNumber !== e.systemName ? e.serialNumber : '-', _dfEndedText(e, 'expired')])).split('\n').map(l => pad + '  ' + l).join('\n');
-  return `\n${pad}LAPSED SUPPORT CONTRACTS (${lapsed.length}) -- already expired, no active support entitlement:\n\n` + tbl + '\n';
+  return `\n${pad}LAPSED SUPPORT CONTRACTS (${lapsed.length}) -- already expired, no active support entitlement:\n\n` + tbl + '\n' + _gap;
 }
 
 // ARP is tri-state: enabled, confirmed disabled, or never reported by Active IQ.
@@ -42054,6 +42070,7 @@ function compileExtendedDeliverables(targetSystems, allRisks, allUpgrades, expir
   expiringContracts = _contractFacts.expiring90;
   expiringContracts._exp180 = _contractFacts.expiring180;
   expiringContracts._expired = _contractFacts.expired;
+  expiringContracts._direct = [...new Set(targetSystems.filter(s => s._direct && !(s.contractEndDate || s.contractExpiry || s.contractActive != null)).map(s => _unitOf(s).name).filter(Boolean))].sort();
 
   // Counts from ALL risks (for summary header)
   const sevRank = { critical: 0, high: 1, medium: 2, low: 3 };

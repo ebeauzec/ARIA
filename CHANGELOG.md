@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.743 (2026-11-22)
+
+### Fixed
+- Contract sections name the directly read systems that have no contract data
+
 ## 5.6.742 (2026-11-22)
 
 ### Fixed
