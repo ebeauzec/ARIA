@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.746";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.747";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.747",
+    date: "2026-11-22",
+    title: "Risk burn-down plan",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Risk Burn-Down tab and document: open risks, the pace at which Active IQ has seen them close, and every fix in order with what is still open after it and a date from the clusters you can change per month",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.746",
     date: "2026-11-22",
@@ -41664,6 +41679,7 @@ const _DF_ABOUT = {
   'MSP Service Delivery Report': ['service delivery managers', 'to report the service position', 'health, service levels, incidents, capacity, support contracts and renewals', 'at the service review, to show what was delivered and what needs attention'],
   'Account Handover and Transition Brief': ['the incoming Technical Account Manager or account lead', 'to hand over the account without losing knowledge', 'the account profile, the team, the inventory, the risks, the contracts and the open work', 'when taking over the account. Work through the open items first'],
   'Time Machine Report': ['account teams, storage administrators and managers', 'to show what changed on a customer, subgroup or fleet between an earlier day and today, and whether each measure is better or worse', 'the measures with their direction, capacity by cluster, software releases in use, the changes on each cluster, risks raised and resolved, and systems added or removed', 'to review progress, explain a change to the customer, and decide what to follow up. Both days are totalled over the same systems'],
+  'Risk Burn-Down Plan': ['account teams, delivery leads and managers', 'to agree the order of the fixes and a date for the critical and high risks', 'the open risks by severity, the monthly pace at which Active IQ has seen risks close, and every fix in order with what is still open after it', 'to plan change windows. Dates use the clusters per month entered in AutoTAM, so check that figure before quoting a date'],
   'Estate Insights': ['account teams, managers and finance leads', 'to date and price the decisions that capacity, hardware age and sustainability call for', 'the capacity runway with dates, the value of capacity saved and growing, the refresh timeline by site, the sustainability position and the source of every figure', 'to plan budgets and refresh dates. The money lines use the price per terabyte entered in AutoTAM, so check it before quoting a figure'],
   'Cabling and Shelves': ['storage administrators and data centre teams', 'to show how controllers, shelves and drives are cabled and where a path, cable or drive needs attention', 'the issues to check first, then per system the shelf chains, drive paths, failed drives and any MetroCluster interconnects', 'as a checklist for cabling checks. Confirm each item on the system and with Config Advisor before recabling'],
   'Configuration Review': ['storage and network administrators', 'to show what is misconfigured or wrongly placed', 'the findings by cluster, in the order to fix them, with the setting to change', 'as a checklist for configuration clean-up. Confirm each item on the system before changing it'],
@@ -43585,6 +43601,7 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     configurationReview: compileConfigReviewMd(targetSystems, scopeTitle),
     cablingShelves: compileCablingWordMd(targetSystems, scopeTitle),
     estateInsights: compileEstateInsightsMd(targetSystems, scopeTitle),
+    riskBurnDown: compileRiskBurnDownMd(targetSystems, scopeTitle),
     sustainabilityReport,
     // Headings deliberately say "90-Day Trend", not "Since Last Check-In/Review" --
     // this is a trend over harvest-sync history (system_snapshots, captured
@@ -44887,6 +44904,102 @@ function _normaliseEstate(systems) {
 // Six views built from data the harvest, the raw capture and the direct reads already hold; nothing is invented, a view with no data says so or is left out of the documents.
 //  1 data basis (where each figure comes from)   2 capacity runway with dates (tier aware)   3 savings in money (needs a price per TB per year, set here)
 //  4 refresh timeline per site   5 sustainability (Active IQ's scores and forecast power and carbon)   6 one view across Active IQ and directly read systems
+// ── Risk Burn-Down Plan (TAM view, Word document) ──────────────────────────────────────────────────────
+// Three questions answered from what Active IQ already reports: how many risks are open, how fast they have been closing (Active IQ's monthly found and resolved counts, summed over
+// the systems in scope), and in which order the fixes should be made so the critical and high risks fall first. A fix is one change a person makes on a cluster (an upgrade to one
+// release, one configuration change); the plan lists the fixes in that order and shows what is still open after each. Dates need a pace: the clusters you can change per month, entered
+// once and kept in this browser; without it the plan shows the order and the counts only.
+function _burnRate() { try { const v = parseFloat(localStorage.getItem('autotam_clusters_per_month')); return v > 0 ? v : null; } catch (e) { return null; } }
+function _burnSetRate(v) { try { const n = parseFloat(v); if (n > 0) localStorage.setItem('autotam_clusters_per_month', String(n)); else localStorage.removeItem('autotam_clusters_per_month'); } catch (e) {} const h = document.getElementById('burnHost'); if (h) h.innerHTML = _renderRiskBurnDown(_burnLastScope || []); }
+let _burnLastScope = [];
+function _burnModel(systems) {
+  const sy = (systems || []).filter(Boolean), SEV = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'], best = (typeof _pbBestUpgrade === 'function') ? _pbBestUpgrade(sy) : new Map();
+  const open = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, OTHER: 0, all: 0 }, groups = new Map(), seen = new Set(), unitsAll = new Set(), unitsWithRisk = new Set();
+  sy.forEach(sys => {
+    const u = _unitOf(sys); unitsAll.add(u.name);
+    const names = [sys.systemName, sys.serialNumber, u.name, sys.clusterName].filter(x => x && String(x).length >= 4);
+    (sys.risks || []).forEach(r => {
+      const id = (sys.serialNumber || sys.systemName || '') + '|' + (r.id || r.riskId || r.description || r.shortName || ''); if (seen.has(id)) return; seen.add(id);
+      const sev = String(r.severity || '').toUpperCase(), sk = SEV.includes(sev) ? sev : 'OTHER';
+      open[sk]++; open.all++; unitsWithRisk.add(u.name);
+      let key = r.hasPlaybook && r.remediationPlan && r.remediationPlan.groupKey || '', kind = 'fix';
+      if (key && /^(ONTAP|SANtricity|StorageGRID) upgrade to /.test(key)) { key = best.get(u.name + '|' + key.split(' ')[0]) || key; kind = 'upgrade'; }
+      if (!key) { key = String(r.description || r.shortName || r.category || 'Other finding').replace(/\s+/g, ' ').trim(); names.forEach(n => { key = key.split(n).join('{system}'); }); key = key.replace(/^\{system\}[:\s-]*/, '').replace(/^\d+\s+/, '').split(/: | — |\. /)[0].replace(/[.:\s]+$/, '') || 'Other finding'; key = key.charAt(0).toUpperCase() + key.slice(1); if (key.length > 120) key = key.slice(0, 117).replace(/\s+\S*$/, '') + '...'; kind = 'other'; }   // a finding with no procedure is grouped by its title, without the counts and names that differ per system
+      let g = groups.get(key); if (!g) { g = { key, kind, units: new Set(), n: { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, OTHER: 0 }, total: 0 }; groups.set(key, g); }
+      g.units.add(u.name); g.n[sk]++; g.total++;
+    });
+  });
+  // the order: critical first, then high, then the fix that clears the most, then the fewest clusters to change
+  const order = [...groups.values()].sort((a, b) => (b.n.CRITICAL - a.n.CRITICAL) || (b.n.HIGH - a.n.HIGH) || (b.total - a.total) || (a.units.size - b.units.size) || a.key.localeCompare(b.key));
+  const rate = _burnRate(), rem = { ...open }, touched = new Set(), today = Date.now(), steps = [];
+  order.forEach((g, i) => {
+    SEV.concat('OTHER').forEach(k => { rem[k] -= g.n[k]; }); rem.all -= g.total; g.units.forEach(x => touched.add(x));
+    const months = rate ? touched.size / rate : null;
+    steps.push({ no: i + 1, key: g.key, kind: g.kind, units: [...g.units].sort((x, y) => x.localeCompare(y, undefined, { numeric: true })), n: g.n, total: g.total, left: { ...rem }, touched: touched.size, by: months == null ? null : new Date(today + months * 30.44 * 86400000).toISOString().split('T')[0] });
+  });
+  // history: Active IQ's monthly counts, summed over the systems in scope
+  const M = {}; let withHist = 0;
+  sy.forEach(s => { const a = s.monthlyStats && s.monthlyStats.risks; if (!Array.isArray(a) || !a.length) return; withHist++; a.forEach(x => { if (!x || !x.month) return; const m = M[x.month] = M[x.month] || { found: 0, resolved: 0, cf: 0, cr: 0 }; m.found += x.totalRisksFoundCount || 0; m.resolved += x.totalRisksResolvedCount || 0; m.cf += x.criticalRisksFoundCount || 0; m.cr += x.criticalRisksResolvedCount || 0; }); });
+  const _first = Object.keys(M).sort().findIndex(k => M[k].found || M[k].resolved);   // months before Active IQ's first count are left out
+  const months = (_first < 0 ? [] : Object.keys(M).sort().slice(_first)).slice(-12).map(k => ({ month: k, ...M[k], net: M[k].resolved - M[k].found }));
+  const live = months.filter(x => x.found || x.resolved).slice(-3), avg = f => live.length ? live.reduce((n, x) => n + x[f], 0) / live.length : null;
+  const pace = live.length ? { months: live.length, found: avg('found'), resolved: avg('resolved'), cf: avg('cf'), cr: avg('cr') } : null;
+  const crit = open.CRITICAL, chigh = open.CRITICAL + open.HIGH;
+  const clear = (n, res, fnd) => (pace && n > 0 && res - fnd > 0) ? n / (res - fnd) : (n === 0 ? 0 : null);
+  const proj = pace ? { all: clear(open.all, pace.resolved, pace.found), critical: clear(crit, pace.cr, pace.cf) } : null;
+  return { open, units: unitsAll.size, unitsWithRisk: unitsWithRisk.size, steps, months, withHist, pace, proj, rate, clustersToChange: touched.size };
+}
+function _burnDate(monthsAhead) { return monthsAhead == null ? null : new Date(Date.now() + monthsAhead * 30.44 * 86400000).toISOString().split('T')[0]; }
+function _burnMd(systems, heading) {
+  const m = _burnModel(systems); if (!m.open.all) return '';
+  const h = heading || '##', n = x => Number(x).toLocaleString('en-US'), r1 = x => (Math.round(x * 10) / 10), pl = (c, w) => `${n(c)} ${w}${c === 1 ? '' : 's'}`;
+  let o = `${h} 1. Where the Backlog Stands\n\n${pl(m.open.all, 'risk')} are open on ${n(m.unitsWithRisk)} of the ${n(m.units)} clusters, grids and arrays in scope.\n\n` + _wdTable(['Severity', 'Open risks'], ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'OTHER'].filter(k => m.open[k]).map(k => [k.charAt(0) + k.slice(1).toLowerCase(), n(m.open[k])]));
+  o += `${h} 2. How Fast Risks Have Been Closing\n\n`;
+  if (m.months.length && m.withHist) {
+    o += `Active IQ's monthly counts, added up over ${pl(m.withHist, 'system')} that report them.\n\n` + _wdTable(['Month', 'Found', 'Resolved', 'Net change', 'Critical found', 'Critical resolved'], m.months.map(x => [x.month, n(x.found), n(x.resolved), (x.net > 0 ? '+' : '') + n(x.net), n(x.cf), n(x.cr)]));
+    if (m.pace) {
+      o += `Over the last ${pl(m.pace.months, 'month')} with activity, ${n(Math.round(m.pace.found))} risks were found and ${n(Math.round(m.pace.resolved))} resolved per month on average (critical: ${n(r1(m.pace.cf))} found, ${n(r1(m.pace.cr))} resolved).\n\n`;
+      const pc = m.proj.critical, pa = m.proj.all;
+      o += pa === 0 ? 'Nothing is open.\n\n' : (pa != null ? `At this pace the whole backlog clears in about ${n(Math.ceil(pa))} months (${_burnDate(pa)}). ` : 'At this pace the whole backlog does not shrink: new risks arrive as fast as they are closed or faster. ')
+        + (m.open.CRITICAL ? (pc != null ? `The critical risks clear in about ${n(Math.ceil(pc))} months (${_burnDate(pc)}).` : 'The critical risks are not shrinking at this pace.') : '') + '\n\n';
+    }
+  } else o += 'Active IQ reports no monthly risk counts for the systems in scope, so no pace can be measured.\n\n';
+  o += `${h} 3. The Order of the Fixes\n\n${n(m.steps.length)} fix${m.steps.length === 1 ? '' : 'es'} would close the ${n(m.open.all)} open risks, in this order: critical risks first, then high, then the fix that clears the most, then the fewest clusters to change. A cluster that appears in several fixes can take them in one change window.\n\n`;
+  if (m.rate) o += `Dates assume ${n(m.rate)} cluster${m.rate === 1 ? '' : 's'} changed per month, counting each cluster once, the first time a fix touches it. ${n(m.clustersToChange)} clusters are changed in all.\n\n`;
+  else o += 'Dates are not shown: they need the number of clusters that can be changed per month.\n\n';
+  o += _wdTable(['Step', 'Fix', 'Clusters', 'Closes (critical / high / other)', 'Open after: all', 'Open after: critical + high'].concat(m.rate ? ['Done by'] : []), m.steps.map(s => [String(s.no), s.key, `${s.units.length}: ${s.units.join(', ')}`, `${n(s.n.CRITICAL)} / ${n(s.n.HIGH)} / ${n(s.total - s.n.CRITICAL - s.n.HIGH)}`, n(s.left.all), n(s.left.CRITICAL + s.left.HIGH)].concat(m.rate ? [s.by || ''] : [])));
+  return o;
+}
+function compileRiskBurnDownMd(systems, scopeTitle) {
+  const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], body = _burnMd(systems, '##');
+  return `# ${cust} -- Risk Burn-Down Plan\n\nPrepared ${today} for ${_dfScopeCountText(systems)}. It shows how many risks are open, how fast Active IQ has seen them close, and the order of the fixes that brings the critical and high risks down first.\n\n` + (body || 'No open risks are reported for the systems in scope.\n');
+}
+function _renderRiskBurnDown(systems) {
+  _burnLastScope = systems || [];
+  const m = _burnModel(systems), n = x => Number(x).toLocaleString('en-US'), esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const box = (t, b) => `<div style="border:1px solid var(--border-color,#334155);border-radius:8px;padding:12px 14px;margin-bottom:14px;"><h3 style="margin:0 0 8px;font-size:0.95rem;">${t}</h3>${b}</div>`;
+  const tbl = (head, rows) => rows.length ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.78rem;"><thead><tr>${head.map(h => `<th style="text-align:left;padding:4px 8px;border-bottom:1px solid var(--border-color,#334155);">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td style="padding:4px 8px;border-bottom:1px solid var(--wa-40,#2a3342);vertical-align:top;">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
+  const p = t => `<p style="font-size:0.8rem;margin:0 0 8px;">${t}</p>`;
+  if (!m.open.all) return '<p style="font-size:0.85rem;color:var(--text-muted);">No open risks are reported for the systems in scope.</p>';
+  let h = box('1. Where the backlog stands', p(`${n(m.open.all)} risks are open on ${n(m.unitsWithRisk)} of the ${n(m.units)} clusters, grids and arrays in scope.`) + tbl(['Severity', 'Open risks'], ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'OTHER'].filter(k => m.open[k]).map(k => [k.charAt(0) + k.slice(1).toLowerCase(), n(m.open[k])])));
+  let hist;
+  if (m.months.length && m.withHist) {
+    const r1 = x => Math.round(x * 10) / 10;
+    hist = p(`Active IQ's monthly counts, added up over ${n(m.withHist)} systems.`) + tbl(['Month', 'Found', 'Resolved', 'Net change', 'Critical found', 'Critical resolved'], m.months.map(x => [x.month, n(x.found), n(x.resolved), (x.net > 0 ? '+' : '') + n(x.net), n(x.cf), n(x.cr)]));
+    if (m.pace) hist += p(`Last ${m.pace.months} month${m.pace.months === 1 ? '' : 's'} with activity: ${n(Math.round(m.pace.found))} found and ${n(Math.round(m.pace.resolved))} resolved per month (critical ${n(r1(m.pace.cf))} found, ${n(r1(m.pace.cr))} resolved). `
+      + (m.proj.all != null ? `At this pace the backlog clears in about ${n(Math.ceil(m.proj.all))} months (${_burnDate(m.proj.all)}).` : 'At this pace the backlog does not shrink.') + (m.open.CRITICAL ? (m.proj.critical != null ? ` Critical risks: about ${n(Math.ceil(m.proj.critical))} months (${_burnDate(m.proj.critical)}).` : ' Critical risks are not shrinking at this pace.') : ''));
+  } else hist = p('Active IQ reports no monthly risk counts for the systems in scope, so no pace can be measured.');
+  h += box('2. How fast risks have been closing', hist);
+  const W = 640, H = 110, pts = [{ all: m.open.all, ch: m.open.CRITICAL + m.open.HIGH }].concat(m.steps.map(s => ({ all: s.left.all, ch: s.left.CRITICAL + s.left.HIGH }))), mx = Math.max(1, m.open.all), X = i => 10 + (W - 20) * (pts.length > 1 ? i / (pts.length - 1) : 0), Y = v => H - 10 - (H - 20) * v / mx;
+  const line = (f, col) => `<polyline fill="none" stroke="${col}" stroke-width="2" points="${pts.map((q, i) => X(i).toFixed(1) + ',' + Y(q[f]).toFixed(1)).join(' ')}"/>`;
+  const svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block;margin:6px 0 10px;" role="img" aria-label="Open risks after each fix">${line('all', '#6b7280')}${line('ch', '#E24B4A')}</svg><div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px;"><span style="color:#E24B4A;">&#9632;</span> critical and high &nbsp; <span style="color:#6b7280;">&#9632;</span> all open risks, after each fix in the order below</div>`;
+  const rate = m.rate;
+  h += box('3. The order of the fixes', p(`${n(m.steps.length)} fixes close the ${n(m.open.all)} open risks: critical first, then high, then the fix that clears the most, then the fewest clusters to change. A cluster in several fixes can take them in one change window.`)
+    + `<p style="font-size:0.8rem;margin:0 0 8px;">Clusters you can change per month (your own figure, kept in this browser only): <input id="burnRate" type="number" min="0" step="1" value="${rate || ''}" style="width:70px;" onchange="_burnSetRate(this.value)"> ${rate ? `${n(m.clustersToChange)} clusters are changed in all, each counted the first time a fix touches it.` : 'Enter it to add dates.'}</p>`
+    + svg + tbl(['Step', 'Fix', 'Clusters', 'Closes (critical / high / other)', 'Open after: all', 'Open after: critical + high'].concat(rate ? ['Done by'] : []), m.steps.map(s => [String(s.no), esc(s.key), `${s.units.length}: ${esc(s.units.join(', '))}`, `${n(s.n.CRITICAL)} / ${n(s.n.HIGH)} / ${n(s.total - s.n.CRITICAL - s.n.HIGH)}`, n(s.left.all), n(s.left.CRITICAL + s.left.HIGH)].concat(rate ? [s.by || ''] : []))));
+  return h;
+}
+
 function _insPrice() { try { const v = parseFloat(localStorage.getItem('autotam_price_tb_year')); return v > 0 ? v : null; } catch (e) { return null; } }
 function _insSetPrice(v) { try { const n = parseFloat(v); if (n > 0) localStorage.setItem('autotam_price_tb_year', String(n)); else localStorage.removeItem('autotam_price_tb_year'); } catch (e) {} const h = document.getElementById('insightsHost'); if (h) h.innerHTML = _renderEstateInsights(_insLastScope || []); }
 let _insLastScope = [];
@@ -48909,6 +49022,15 @@ function generateActionPlan() {
 
       <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">O. Risk Burn-Down Plan</h4>
+          <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('RISK_BURNDOWN')">Download Risk Burn-Down Plan</button>
+        </div>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">How many risks are open, how fast Active IQ has seen them close, and the order of the fixes that brings the critical and high risks down first.</p>
+        <textarea style="width: 100%; height: 160px; background: var(--bk-250); border: 1px solid var(--border-color); color: var(--text-primary); font-family: monospace; font-size: 0.8rem; padding: 10px; border-radius: var(--radius-sm); resize: vertical;" readonly>${docs.riskBurnDown}</textarea>
+      </div>
+
+      <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
           <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">N. Estate Insights</h4>
           <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('ESTATE_INSIGHTS')">Download Estate Insights</button>
         </div>
@@ -49121,6 +49243,20 @@ function generateActionPlan() {
   planBody.appendChild(sec36);
   try { sec36.querySelector('#insightsHost').innerHTML = _renderEstateInsights(targetSystems); } catch (e) { console.warn('[insights] section failed', e); sec36.querySelector('#insightsHost').innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">The estate insights could not be built.</p>'; }
 
+  const sec37 = document.createElement('div');
+  sec37.className = 'plan-section';
+  sec37.setAttribute('data-section-index', '37');
+  sec37.style.display = 'none';
+  sec37.style.marginTop = '32px';
+  sec37.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent-cyan); padding-bottom: 8px; margin-bottom: 16px;">
+      <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">Risk Burn-Down Plan</h2>
+      <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadPlanSection(37)">Download Risk Burn-Down Plan</button>
+    </div>
+    <div id="burnHost"></div>`;
+  planBody.appendChild(sec37);
+  try { sec37.querySelector('#burnHost').innerHTML = _renderRiskBurnDown(targetSystems); } catch (e) { console.warn('[burn-down] section failed', e); sec37.querySelector('#burnHost').innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">The risk burn-down could not be built for this scope.</p>'; }
+
   const sec35 = document.createElement('div');
   sec35.className = 'plan-section';
   sec35.setAttribute('data-section-index', '35');
@@ -49252,6 +49388,7 @@ function generateActionPlan() {
           <button class="plan-tab-btn" data-tab-index="34" onclick="switchPlanTab(34)" title="What the storage is used for, from Active IQ's volume list: workloads, cold data with no tiering, production volumes without snapshots or ARP, idle and busy volumes, cloud readiness and housekeeping. TAM view.">Workload Analysis</button>
           <button class="plan-tab-btn" data-tab-index="35" onclick="switchPlanTab(35)" title="Unified Manager, NetApp Console agent and Data Infrastructure Insights units each cluster reports to Active IQ: product, version, address and last check-in, with the registrations that stopped reporting and the clusters that report none. TAM view.">Management Software</button>
           <button class="plan-tab-btn" data-tab-index="36" onclick="switchPlanTab(36)" title="Where each figure comes from, capacity runway with dates, what capacity is worth in money (your own price), hardware refresh by site, sustainability, and one view across Active IQ and directly read systems. TAM view.">Estate Insights</button>
+          <button class="plan-tab-btn" data-tab-index="37" onclick="switchPlanTab(37)" title="How many risks are open, how fast Active IQ has seen them close, and the order of the fixes that brings the critical and high risks down first, with dates from the clusters you can change per month. TAM view.">Risk Burn-Down</button>
           <button class="plan-tab-btn" data-tab-index="30" onclick="switchPlanTab(30)" title="Adopted Success Plans: what is late or due, which systems moved, which plans need attention and what to fix next.">Plan Tracking</button>
           <button class="plan-tab-btn" data-tab-index="18" onclick="switchPlanTab(18)" title="Firmware currency report — system, disk, shelf, and motherboard firmware versions compared against NetApp recommended baselines.">🔧 Firmware Currency</button>
           <button class="plan-tab-btn" data-tab-index="25" onclick="switchPlanTab(25)" title="LUN (SAN) and NAS volume inventory — counts, capacity, thin-provisioning and efficiency, with best-practice findings. Does not cover igroup-to-LUN mapping or multipathing (not available from Active IQ's API).">💾 SAN &amp; NAS Storage</button>
@@ -49867,7 +50004,7 @@ function downloadPlanSectionWord(index) {
   const sec = body && body.querySelector(`.plan-section[data-section-index="${index}"]`);
   if (!sec) { alert('Generate an action plan first.'); return; }
   const { title: scopeTitle, systems: _scopeSys } = _planScopeSystems();
-  { const _apDoc = { '1': ['Executive Summary', compileExecutiveSummaryMd], '6': ['Network Switch and Fabric Validation', compileSwitchesMd], '8': ['Operational Guidelines and Next Steps', compileNextStepsMd], '7': ['Site Logistics, Contacts and Customer Health', compileLogisticsMd], '29': ['Configuration Review', compileConfigReviewMd], '30': ['Success Plan Progress Report', compileSuccessPlanProgressReport, 'txt'], '32': ['Cabling and Shelves', compileCablingWordMd], '36': ['Estate Insights', compileEstateInsightsMd], '33': ['Time Machine Report', compileTimeMachineMd] }[String(index)];
+  { const _apDoc = { '1': ['Executive Summary', compileExecutiveSummaryMd], '6': ['Network Switch and Fabric Validation', compileSwitchesMd], '8': ['Operational Guidelines and Next Steps', compileNextStepsMd], '7': ['Site Logistics, Contacts and Customer Health', compileLogisticsMd], '29': ['Configuration Review', compileConfigReviewMd], '30': ['Success Plan Progress Report', compileSuccessPlanProgressReport, 'txt'], '32': ['Cabling and Shelves', compileCablingWordMd], '36': ['Estate Insights', compileEstateInsightsMd], '37': ['Risk Burn-Down Plan', compileRiskBurnDownMd], '33': ['Time Machine Report', compileTimeMachineMd] }[String(index)];
     if (_apDoc) { window.__dlScope = scopeTitle.replace(/_/g, ' '); triggerFileDownload(_dlFilename(_apDoc[0], scopeTitle.replace(/_/g, ' '), _apDoc[2] || 'md'), _apDoc[1](_scopeSys, scopeTitle), { format: 'docx' }); return; } }
   if (String(index) === '18') {
     window.__dlScope = scopeTitle.replace(/_/g, ' ');
@@ -50436,7 +50573,7 @@ ${sepThin}\n`;
 const _DELIVERABLE_CATEGORIES = {
   RISK: ['TICKET', 'IMPLEMENTATION', 'CONFIGURATION_REVIEW', 'CABLING_SHELVES'],
   SALES: ['EMAIL', 'SOLUTION_PROPOSAL', 'SALES_PROPOSAL', 'RISK_REMEDIATION_BRIEF', 'SECURITY_BRIEF', 'SUSTAINABILITY_REPORT'],
-  TAM: ['MANAGEMENT_SUMMARY', 'SUCCESS_PLAN', 'PROGRESS_REPORT', 'MSP_REPORT', 'HANDOVER_BRIEF', 'ESTATE_INSIGHTS'],
+  TAM: ['MANAGEMENT_SUMMARY', 'SUCCESS_PLAN', 'PROGRESS_REPORT', 'MSP_REPORT', 'HANDOVER_BRIEF', 'ESTATE_INSIGHTS', 'RISK_BURNDOWN'],
 };
 // The monthly call decks (decks.js), downloaded with the documents
 const _DECK_DOWNLOADS = ['summary', 'exec', 'ops', 'security', 'capacity', 'progress', 'cabling'];
@@ -50588,6 +50725,8 @@ function downloadDeliverable(type) {
     triggerFileDownload(_dlFilename('Risk and Remediation Brief', scopeLabel, 'txt'), docs.riskRemediationBrief || compileRiskRemediationBrief(targetSystems, allRisks, expiringContracts, allSupportCases, scopeTitle.replace(/_/g, ' ')));
   } else if (type === 'CONFIGURATION_REVIEW') {
     triggerFileDownload(_dlFilename('Configuration Review', scopeLabel, 'md'), docs.configurationReview || compileConfigReviewMd(targetSystems, scopeTitle.replace(/_/g, ' ')));
+  } else if (type === 'RISK_BURNDOWN') {
+    triggerFileDownload(_dlFilename('Risk Burn-Down Plan', scopeLabel, 'md'), docs.riskBurnDown || compileRiskBurnDownMd(targetSystems, scopeTitle.replace(/_/g, ' ')));
   } else if (type === 'ESTATE_INSIGHTS') {
     triggerFileDownload(_dlFilename('Estate Insights', scopeLabel, 'md'), docs.estateInsights || compileEstateInsightsMd(targetSystems, scopeTitle.replace(/_/g, ' ')));
   } else if (type === 'CABLING_SHELVES') {

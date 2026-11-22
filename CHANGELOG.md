@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.747 (2026-11-22)
+
+### Added
+- Risk Burn-Down tab and document: open risks, the pace at which Active IQ has seen them close, and every fix in order with what is still open after it and a date from the clusters you can change per month
+
 ## 5.6.746 (2026-11-22)
 
 ### Fixed

@@ -33,6 +33,7 @@ Rule (owner, 2026-11-13): a figure is shown only where Active IQ reports it or t
 | Performance-tier capacity history (monthly) | Not readable (no history on the system); the local daily snapshots give a trend after a few weeks | Gap: runway from history is Active IQ only; direct uses the daily snapshots |
 | Site carbon factor | Not readable | Not available (Active IQ only) |
 | Capacity units | Bytes divided by 1,024^4 (labelled TB, binary) | Same unit as Active IQ's KiB fields |
+| Risk burn-down (open risks, pace, ordered fixes) | Open risks and the order of the fixes come from the findings the direct read raises; there is no monthly found and resolved history | Order and counts match; the pace and the projected clear date are Active IQ only |
 | Release lifecycle (end of limited support, recommended release) | Shipped reference: NetApp's published support dates by release line; newest release on the system's own line | Same fields, labelled reference; Active IQ's value stays when it lists the system. End of full support is not in the shipped table, so it stays empty |
 | Hardware end of availability and support | Shipped reference table by model | Same fields, labelled reference table |
 | Findings | `direct-` documented-rule findings | Same finding shape; source `direct` |
