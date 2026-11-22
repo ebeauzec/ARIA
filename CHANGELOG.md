@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.756 (2026-11-22)
+
+### Fixed
+- Remediation procedures: the 282 approved procedures, including every one written locally since October, now ship in the reference data.
+
 ## 5.6.755 (2026-11-22)
 
 ### Fixed
