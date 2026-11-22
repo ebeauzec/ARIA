@@ -1,8 +1,8 @@
 {
-  "version": "5.6.751",
+  "version": "5.6.752",
   "major": 5,
   "minor": 6,
-  "patch": 751,
+  "patch": 752,
   "date": "2026-11-22",
-  "notes": "Fix naming"
+  "notes": "Readability"
 }

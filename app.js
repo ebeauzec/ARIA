@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.751";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.752";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.752",
+    date: "2026-11-22",
+    title: "Chart and system lists",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Burn-down chart now has axes, clusters-changed scale, milestones and per-fix tooltips; decision system lists sit on their own smaller line instead of inside the paragraph.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.751",
     date: "2026-11-22",
@@ -45035,6 +45050,23 @@ function compileRiskBurnDownMd(systems, scopeTitle) {
   const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], body = _burnMd(systems, '##');
   return `# ${cust} -- Risk Burn-Down Plan\n\nPrepared ${today} for ${_dfScopeCountText(systems)}. It shows how many risks are open, how fast Active IQ has seen them close, and the order of the fixes that brings the critical and high risks down first.\n\n` + (body || 'No open risks are reported for the systems in scope.\n');
 }
+function _burnChart(m) {
+  // x: clusters changed so far (the effort; with a pace entered, the date each count is reached); y: risks still open, split into critical + high (red) and the rest (grey).
+  const n = x => Number(x).toLocaleString('en-US'), W = 680, H = 250, L = 46, R = 14, T = 22, B = 44, tot = Math.max(1, m.clustersToChange || (m.steps.length ? m.steps[m.steps.length - 1].touched : 1)), mx = Math.max(1, m.open.all);
+  const X = c => L + (W - L - R) * c / tot, Y = v => T + (H - T - B) * (1 - v / mx);
+  const pts = [{ c: 0, all: m.open.all, ch: m.open.CRITICAL + m.open.HIGH, crit: m.open.CRITICAL }].concat(m.steps.map(s => ({ c: s.touched, all: s.left.all, ch: s.left.CRITICAL + s.left.HIGH, crit: s.left.CRITICAL, s })));
+  const path = f => 'M' + X(pts[0].c).toFixed(1) + ',' + Y(pts[0][f]).toFixed(1) + pts.slice(1).map((q, i) => 'L' + X(q.c).toFixed(1) + ',' + Y(pts[i][f]).toFixed(1) + 'L' + X(q.c).toFixed(1) + ',' + Y(q[f]).toFixed(1)).join('');
+  const area = f => path(f) + 'L' + X(pts[pts.length - 1].c).toFixed(1) + ',' + Y(0).toFixed(1) + 'L' + X(0).toFixed(1) + ',' + Y(0).toFixed(1) + 'Z';
+  const grid = [0, 0.25, 0.5, 0.75, 1].map(f => { const v = Math.round(mx * f), y = Y(v); return `<line x1="${L}" x2="${W - R}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="${f ? 0.12 : 0.35}"/><text x="${L - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="currentColor" fill-opacity="0.75">${n(v)}</text>`; }).join('');
+  const dateAt = c => { if (!m.rate) return ''; const d = new Date(Date.now() + c / m.rate * 30.44 * 86400000); return d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }); };
+  const xt = [0, 0.25, 0.5, 0.75, 1].map(f => { const c = Math.round(tot * f), x = X(c); return `<text x="${x.toFixed(1)}" y="${H - B + 14}" text-anchor="${f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}" font-size="10" fill="currentColor" fill-opacity="0.75">${n(c)}${c === 1 ? ' cluster' : ' clusters'}</text>` + (dateAt(c) ? `<text x="${x.toFixed(1)}" y="${H - B + 27}" text-anchor="${f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}" font-size="10" fill="currentColor" fill-opacity="0.55">${dateAt(c)}</text>` : ''); }).join('');
+  // milestones: the first point where the critical and then the high risks reach zero, and where the backlog is half gone
+  const first = (f, lim) => pts.find((q, i) => i && q[f] <= lim), mark = (q, label, col, dy) => q ? `<line x1="${X(q.c).toFixed(1)}" x2="${X(q.c).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="${col}" stroke-dasharray="3 3" stroke-opacity="0.8"/><text x="${(X(q.c) + (X(q.c) > W * 0.6 ? -4 : 4)).toFixed(1)}" y="${T + dy}" text-anchor="${X(q.c) > W * 0.6 ? 'end' : 'start'}" font-size="10" fill="${col}">${label}</text>` : '';
+  const cc = m.open.CRITICAL ? first('crit', 0) : null, hh = (m.open.CRITICAL + m.open.HIGH) ? first('ch', 0) : null, half = first('all', m.open.all / 2);
+  const marks = mark(cc, 'critical cleared: ' + n(cc && cc.c) + ' clusters', '#E24B4A', 10) + (hh && hh !== cc ? mark(hh, 'critical + high cleared: ' + n(hh.c) + ' clusters', '#E24B4A', 24) : '') + mark(half, 'half the backlog gone: ' + n(half && half.c) + ' clusters', '#94a3b8', 38);
+  const dots = pts.slice(1).filter(q => q.s).map(q => `<circle cx="${X(q.c).toFixed(1)}" cy="${Y(q.all).toFixed(1)}" r="2.2" fill="#94a3b8"><title>Step ${q.s.no}: ${String(q.s.key).replace(/&/g, '&amp;').replace(/</g, '&lt;')}\n${n(q.all)} open after it (${n(q.ch)} critical or high), ${n(q.c)} clusters changed so far</title></circle>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block;margin:8px 0 6px;color:var(--text-secondary,#94a3b8);" role="img" aria-label="Open risks against clusters changed">${grid}<path d="${area('all')}" fill="#6b7280" fill-opacity="0.35"/><path d="${path('all')}" fill="none" stroke="#9ca3af" stroke-width="1.6"/><path d="${area('ch')}" fill="#E24B4A" fill-opacity="0.45"/><path d="${path('ch')}" fill="none" stroke="#E24B4A" stroke-width="1.6"/>${marks}${dots}${xt}<text x="${L}" y="${T - 7}" font-size="10" fill="currentColor" fill-opacity="0.75">open risks</text><text x="${(L + W - R) / 2}" y="${H - 2}" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.75">clusters changed${m.rate ? ' (dates at your pace)' : ''}</text></svg><div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px;"><span style="color:#E24B4A;">&#9632;</span> critical and high still open &nbsp; <span style="color:#9ca3af;">&#9632;</span> all open risks &nbsp; Each dot is one fix in the order of the table below; hover for its name.</div>`;
+}
 function _renderRiskBurnDown(systems) {
   _burnLastScope = systems || [];
   const m = _burnModel(systems), n = x => Number(x).toLocaleString('en-US'), esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -45051,9 +45083,7 @@ function _renderRiskBurnDown(systems) {
       + (m.proj.all != null ? `At this pace the backlog clears in about ${n(Math.ceil(m.proj.all))} months (${_burnDate(m.proj.all)}).` : 'At this pace the backlog does not shrink.') + (m.open.CRITICAL ? (m.proj.critical != null ? ` Critical risks: about ${n(Math.ceil(m.proj.critical))} months (${_burnDate(m.proj.critical)}).` : ' Critical risks are not shrinking at this pace.') : ''));
   } else hist = p('Active IQ reports no monthly risk counts for the systems in scope, so no pace can be measured.');
   h += box('2. How fast risks have been closing', hist);
-  const W = 640, H = 110, pts = [{ all: m.open.all, ch: m.open.CRITICAL + m.open.HIGH }].concat(m.steps.map(s => ({ all: s.left.all, ch: s.left.CRITICAL + s.left.HIGH }))), mx = Math.max(1, m.open.all), X = i => 10 + (W - 20) * (pts.length > 1 ? i / (pts.length - 1) : 0), Y = v => H - 10 - (H - 20) * v / mx;
-  const line = (f, col) => `<polyline fill="none" stroke="${col}" stroke-width="2" points="${pts.map((q, i) => X(i).toFixed(1) + ',' + Y(q[f]).toFixed(1)).join(' ')}"/>`;
-  const svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block;margin:6px 0 10px;" role="img" aria-label="Open risks after each fix">${line('all', '#6b7280')}${line('ch', '#E24B4A')}</svg><div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px;"><span style="color:#E24B4A;">&#9632;</span> critical and high &nbsp; <span style="color:#6b7280;">&#9632;</span> all open risks, after each fix in the order below</div>`;
+  const svg = _burnChart(m);
   const rate = m.rate;
   h += box('3. The order of the fixes', p(`${n(m.steps.length)} fixes close the ${n(m.open.all)} open risks: critical first, then high, then the fix that clears the most, then the fewest clusters to change. A cluster in several fixes can take them in one change window.`)
     + `<p style="font-size:0.8rem;margin:0 0 8px;">Clusters you can change per month (your own figure, kept in this browser only): <input id="burnRate" type="number" min="0" step="1" value="${rate || ''}" style="width:70px;" onchange="_burnSetRate(this.value)"> ${rate ? `${n(m.clustersToChange)} clusters are changed in all, each counted the first time a fix touches it.` : 'Enter it to add dates.'}</p>`
@@ -49975,7 +50005,7 @@ function compileExecutiveSummaryMd(systems, scopeTitle) {
   if (!plan.length) o += `None: no corrective action is required at this time.\n\n`;
   else {
     o += _wdTable(['#', 'Decision', 'Scope', 'When', 'Owner'], plan.map((p, i) => [i + 1, p.action, p.scope || '', p.when || '', p.owner || '']));
-    plan.forEach((p, i) => { o += `**${i + 1}. ${p.action}.** ${p.why}${p.type ? ` *Disruption:* ${p.type}.` : ''}${p.systems && p.systems.length ? ` *Systems:* ${_apNames(p.systems, 8, _apWhere(p.action))}.` : ''}\n\n`; });
+    plan.forEach((p, i) => { o += `**${i + 1}. ${p.action}.** ${p.why}${p.type ? ` *Disruption:* ${p.type}.` : ''}\n\n${p.systems && p.systems.length ? `      *Systems (${p.systems.length}):* ${_apNames(p.systems, 8, _apWhere(p.action))}\n\n` : ''}`; });
   }
   // 4. risk
   o += `## 4. Risk and security\n\n` + _wdTable(['Critical', 'High', 'Medium', 'Low', 'Best practice'], [[sev.critical || 0, sev.high || 0, sev.medium || 0, sev.low || 0, sev.best_practice || 0]]);
@@ -50002,7 +50032,7 @@ function compileNextStepsMd(systems, scopeTitle) {
     { const cls = p => /^non-disruptive/i.test(p.type || '') ? 'Non-disruptive' : /project|design/i.test(p.type || '') ? 'Project or design work' : 'Disruptive', cc = {}; plan.forEach(p => { cc[cls(p)] = (cc[cls(p)] || 0) + 1; });
       o += _wdTable(['Horizon', 'Actions'], groups.map(([l, f]) => [l, plan.filter(f).length]).filter(r => r[1] > 0)) + _wdTable(['Disruption', 'Actions'], Object.entries(cc)); }
     groups.forEach(([label, f]) => { const g = plan.filter(f); if (g.length) { o += `### ${label}\n\n` + _wdTable(['#', 'Action', 'Scope', 'When', 'Owner', 'Disruption'], g.map(p => { ordered.push(p); return [++n, p.action, p.scope || '', p.when || '', p.owner || '', p.type || '']; })); } });
-    o += `Why each matters:\n\n` + ordered.map((p, i) => `${i + 1}. **${p.action}.** ${p.why}${p.systems && p.systems.length ? ` Systems: ${_apNames(p.systems, 8, _apWhere(p.action))}.` : ''}`).join('\n') + '\n\n';
+    o += `Why each matters:\n\n` + ordered.map((p, i) => `${i + 1}. **${p.action}.** ${p.why}${p.systems && p.systems.length ? `\n\n      *Systems (${p.systems.length}):* ${_apNames(p.systems, 8, _apWhere(p.action))}` : ''}`).join('\n\n') + '\n\n';
   }
   // 2. upgrade order
   const wl = [...waves.wave1.map(c => ({ ...c, wave: 'First' })), ...waves.wave2.map(c => ({ ...c, wave: 'Then' }))];
@@ -52202,6 +52232,12 @@ function _dxRender(doc) {
     if (B[i].t !== 'bullet' || B[i].lvl) continue;
     let j = i; while (j < B.length && B[j].t === 'bullet' && !B[j].lvl && String(B[j].text || '').length <= 42 && !/ — |: /.test(String(B[j].text || ''))) j++;
     if (j - i >= 12) { const names = B.slice(i, j).map(b => String(b.text).trim()); B.splice(i, j - i, { t: 'p', text: names.join(', '), ind: 0 }); }
+  }
+  // A paragraph that ends in a long inline "Systems: a, b, c ..." list is split: the sentence stays as it is and the names go to their own smaller, indented paragraph, so the list is not a wall inside the prose.
+  for (let i = 0; i < B.length; i++) {
+    if (B[i].t !== 'p' || B[i].ind >= 6) continue;
+    const mm = /^([\s\S]{20,}?[.!?)])\s+(\*{0,2}_?(?:Affected )?[Ss]ystems(?: \(\d+\))?:\*{0,2}_?\s[\s\S]+)$/.exec(String(B[i].text || ''));
+    if (mm && (mm[2].match(/,/g) || []).length >= 5) B.splice(i, 1, Object.assign({}, B[i], { text: mm[1] }), { t: 'p', text: mm[2], ind: 6 });
   }
   x += _dxP('Title', _dxRun(doc.title || 'Report'));
   x += _dxP('Subtitle', _dxRun((doc.customer ? doc.customer + '   \u00b7   ' : '') + doc.date));
