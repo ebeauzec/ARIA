@@ -1,8 +1,8 @@
 {
-  "version": "5.6.772",
+  "version": "5.6.773",
   "major": 5,
   "minor": 6,
-  "patch": 772,
+  "patch": 773,
   "date": "2026-11-23",
-  "notes": "Download All follows the platforms in scope"
+  "notes": "Table layout checks and health measures."
 }

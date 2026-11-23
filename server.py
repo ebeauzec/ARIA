@@ -3838,6 +3838,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         SHELF_DATES_FIELDS = _frag("SHELF_DATES_FIELDS")
         REPLACEMENT_FIELDS = _frag("REPLACEMENT_FIELDS")
         MONTHLY_STATS_FIELDS = _frag("MONTHLY_STATS_FIELDS")
+        SG_HEALTH_FIELDS = _frag("SG_HEALTH_FIELDS")
         DR_PARTNER_FIELDS = _frag("DR_PARTNER_FIELDS")
 
         # ── Early watchlist auto-discovery ──────────────────────────────────────
@@ -4428,6 +4429,29 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             print(f"  [HARVEST] Automatic-update status merged for {_au_n} systems", flush=True)
         except Exception as _e:
             print(f"  [HARVEST] WARNING: automatic-update status fetch failed: {_e}", flush=True)
+
+        # ── StorageGRID grids and the E-Series controllers of StorageGRID appliances: health score with its parts, downtime, lifecycle events,
+        # monthly uptime, auto-resolved cases, AutoSupport set-up and the hardware model's support dates (Active IQ publishes them for these types too) ──
+        try:
+            _sgh_n = 0
+            _sgh_by_serial = {}
+            for _r in _fetch_rows_all_scopes(SG_HEALTH_FIELDS):
+                _sgh_by_serial[_r.get("serialNumber")] = _r
+            for _s in all_systems:
+                _rr = _sgh_by_serial.get(_s.get("serialNumber"))
+                if not _rr:
+                    continue
+                _h = {k: _rr.get(k) for k in ("healthScore", "downtimeEvents", "lifecycleEvents", "autoSupportConfig", "latestAsup", "hardwareModel") if _rr.get(k)}
+                for _k, _v in (("uptime", "monthlyUptimeStats"), ("risks", "monthlyResolvedRisksStats"), ("cases", "monthlyAutoResolvedCases")):
+                    _rows = [dict(m, month=str(m.get("month") or "")[:7]) for m in (_rr.get(_v) or [])]
+                    if _rows:
+                        _h.setdefault("monthly", {})[_k] = _rows
+                if _h:
+                    _s["sgHealth"] = _h
+                    _sgh_n += 1
+            print(f"  [HARVEST] StorageGRID and appliance health (score, downtime, lifecycle, uptime) merged for {_sgh_n} systems", flush=True)
+        except Exception as _e:
+            print(f"  [HARVEST] WARNING: StorageGRID health fetch failed: {_e}", flush=True)
 
         # ── Monthly history per system (uptime, ARP coverage, risks found/resolved, carbon, auto-resolved cases) ──
         try:
@@ -6537,6 +6561,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 "eseriesCapacity": _eseries_capacity,
                 "storagegridCapacity": _storagegrid_capacity,
                 "storagegridTopology": s.get("gTopology") or None,
+                "sgHealth": s.get("sgHealth") or None,
                 "platformExtras": s.get("pExtras") or None,
                 "capacityAllocatedKB": 0,
                 "capacityUsedKB": round(_used_kib),

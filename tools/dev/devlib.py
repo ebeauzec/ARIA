@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 OUT = os.path.join(ROOT, 'data', 'dev')
 PORT = int(os.environ.get('ARIA_DEV_PORT', 8091))
 URL = f'http://127.0.0.1:{PORT}/'
-PIDFILE = os.path.join(OUT, 'server.pid')
+PIDFILE = os.path.join(OUT, 'server.pid' if PORT == 8091 else 'server_%d.pid' % PORT)   # one pid file per port, so a second server never overwrites the first one's
 
 
 def version():

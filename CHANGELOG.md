@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.773 (2026-11-23)
+
+### Fixed
+- Table layout: every record of a table stays in its table in the Word documents
+- Regression test for table records
+- Health measures for grid systems
+
 ## 5.6.772 (2026-11-23)
 
 ### Added

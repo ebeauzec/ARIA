@@ -145,7 +145,7 @@ def run_pass(pg, label, expect_direct):
     import docx as _docx
     path = docs[('MANAGEMENT_SUMMARY', 'docx')]
     d = _docx.Document(path)
-    cover = [x.text for x in d.paragraphs[:16] if x.text.startswith('Data basis')]
+    cover = [x.text for x in d.paragraphs[:16] if x.text.startswith('Data basis')] + [r.cells[-1].text for t in d.tables[:1] for r in t.rows if r.cells[0].text.strip() == 'Data basis' and 'read directly' in r.cells[-1].text]   # a paragraph, or the row of the Document control table that carries it
     zf = zipfile.ZipFile(path)
     foot, head = zf.read('word/footer1.xml').decode('utf8'), zf.read('word/header1.xml').decode('utf8')
     check(bool(cover) == expect_direct, 'Word cover: Data basis line %s' % ('present' if cover else 'absent'))

@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.772";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.773";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.773",
+    date: "2026-11-23",
+    title: "table layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Table layout: every record of a table stays in its table in the Word documents",
+          "Regression test for table records",
+          "Health measures for grid systems",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.772",
     date: "2026-11-23",
@@ -18456,6 +18473,9 @@ function _demoHydrateSystem(s, ctx) {
         .concat(Array.from({ length: nSt }, (_, i) => ({ hostName: pfx + '-ST0' + (i + 1), serialNumber: '', storageNodeType: 'Storage', applianceType: 'Storage Appliance', applianceModel: 'SG5760', raidMode: 'DDP16', driveType: 'NL-SAS HDD', driveSizeGB: 7866, osVersion: ver })));
       const sites = twoSite ? [{ name: 'DC-A', nodes: mkNodes('G' + gridN + 'A') }, { name: 'DC-B', nodes: mkNodes('G' + gridN + 'B').slice(1) }] : [{ name: 'DC-A', nodes: mkNodes('G' + gridN + 'A') }];
       const pool = n => ({ name: n, sitesAndGrades: [{ siteName: n === 'All Sites' ? 'DC-A' : n, grades: ['Storage'] }].concat(n === 'All Sites' && twoSite ? [{ siteName: 'DC-B', grades: ['Storage'] }] : []) });
+      out.sgHealth = { healthScore: { overallHealthScore: 72 + (gridN % 4) * 7, calculatedAt: _demoIso(now - _demoDay), kpis: { asup: { gainedPercentage: 100 }, osFreshness: { gainedPercentage: 60 + (gridN % 3) * 15 }, firmware: { gainedPercentage: 100 }, criticalHighRisks: { gainedPercentage: 70 + (gridN % 4) * 8 }, uptime: { gainedPercentage: 100 }, eos: { gainedPercentage: 100 }, techRefresh: { gainedPercentage: 100 } } },
+        downtimeEvents: { totalCount: gridN % 3 === 0 ? 1 : 0, events: gridN % 3 === 0 ? [{ category: 'Unplanned', code: 'DEMO', emsDate: _demoIso(now - 40 * _demoDay), summary: 'Demo event', outageSeconds: 900 }] : [] },
+        lifecycleEvents: [], autoSupportConfig: { autoSupportStatus: 'ON' }, monthly: { uptime: [{ month: _demoIso(now - 30 * _demoDay).slice(0, 7), totalSeconds: 2592000, plannedDowntimeSeconds: 0, unplannedDowntimeSeconds: gridN % 3 === 0 ? 900 : 0 }] } };
       out.storagegridTopology = {
         gridId: String(120000 + gridN), gridName: s.clusterName || s.systemName || ('Demo Grid ' + gridN), primaryAdminNodeName: 'G' + gridN + 'A-ADM01', primaryAdminNodeSiteName: 'DC-A',
         licenseType: 'SG-WHITEBOX-TB', licenseCapacity: String(Math.round(total * 1.05)), softwareSupportTermEndDate: _demoIso(now + 400 * _demoDay), installedNodeCount: sites.reduce((a, x) => a + x.nodes.length, 0),
@@ -27939,6 +27959,16 @@ function _platformFamily(s) {
   return 'ontap';
 }
 
+// An E-Series system is either a standalone array or the storage controller of a StorageGRID appliance (SG5712, SG5760, SG6060, SG6160, SGF6024...). Active IQ files the appliance
+// controller as E-Series; it belongs to a grid when Active IQ gives a parent grid, its model is an SG model (or the grid's node list gave it one), or its name carries StorageGRID.
+function _eseriesRole(s) {
+  if (!s || _platformFamily(s) !== 'eseries') return { kind: '' };
+  const pg = s.platformExtras && s.platformExtras.parentGrid, nm = String(s.systemName || s.hostName || ''), mdl = String(s.model || s.platform || '');
+  if (pg) return { kind: 'appliance', grid: pg, source: 'Active IQ parent grid' };
+  if (/^sgf?\d/i.test(mdl) || s.controllerModel) return { kind: 'appliance', grid: '', source: 'appliance model' };
+  if (/^storagegrid[-_]|(^|[-_])sg[-_]/i.test(nm)) return { kind: 'appliance', grid: '', source: 'system name' };
+  return { kind: 'standalone', grid: '', source: '' };
+}
 // Post-change verification and rollback guidance for non-ONTAP systems. The
 // change tickets / implementation plans emitted ONTAP CLI ('storage failover
 // show', 'cluster ping-cluster', 'system node image modify') for every system,
@@ -28843,6 +28873,10 @@ const _SG_RECS = [
   ['Appliance nodes nearing hardware end of support', 'Budget and schedule a refresh of the affected appliance nodes before support ends.', ['Include the nodes in the next hardware refresh plan.']],
   ['Nodes missing from the grid inventory', 'Confirm every installed node is online and visible in Grid Manager (Nodes page), and that the admin node AutoSupport is current so Active IQ receives the full topology.', ['Grid Manager > Nodes: check each node for connection errors.', 'Send an AutoSupport from the primary admin node.']],
   ['Single admin node', 'Deploy a non-primary admin node for management and audit-log redundancy.', ['Plan a non-primary admin node (appliance SG100/SG1000 or VM) and add it through the Expansion procedure.']],
+  ['Health score below', 'Open the system in Active IQ, read the lowest parts of the health score and work them first (AutoSupport, software currency, firmware, critical and high risks, uptime, end of support).', ['Active IQ > the system > Health: open the parts that are below 100%.', 'Fix the listed items; the score is recalculated daily.']],
+  ['Unplanned downtime', 'Review each downtime event with the node and site it concerns; check Grid Manager > Alerts and the node logs for the cause, and confirm the grid had no loss of access.', ['Grid Manager > Alerts > History: read the alerts raised around the event.', 'Grid Manager > Nodes > the node: check its state and connection history.', 'Open a support case when the cause is not clear.']],
+  ['Uptime below 99.9%', 'Find the nodes with the downtime and remove the cause; plan upgrades and maintenance one node or site at a time.', ['Review the downtime events in Active IQ for the system.']],
+  ['AutoSupport not enabled', 'Turn AutoSupport on for the grid and for the appliance controllers, so Active IQ can raise risks and health findings for them.', ['Grid Manager > Support > Tools > AutoSupport: enable weekly and event-triggered AutoSupport.']],
   ['Single gateway node', 'Add a second gateway node and configure a high-availability group for S3 client access.', ['Grid Manager > Configuration > High availability groups: create an HA group across two gateways.', 'Point clients at the HA virtual IP or load balancer.']],
 ];
 function _dfSgRec(title) {
@@ -29685,6 +29719,33 @@ function _dfStorageGridView(systems) {
     if (g.nodes.length >= 3 && gws.length === 1) add('medium', 'Single gateway node', 'Only one gateway node serves S3/Swift clients; add a second gateway (or use admin-node load balancing) in a high-availability group.');
     const vStorage = g.nodes.filter(n => /storage/i.test(String(n.storageNodeType || '')) && _dfSgForm(n).kind === 'Virtual').length;
     if (vStorage) add('info', 'Virtual storage nodes', `${vStorage} storage node${vStorage !== 1 ? 's run' : ' runs'} as VMware VMs; their capacity, drive and appliance health is not reported by Active IQ.`);
+    // Health, downtime and lifecycle Active IQ keeps for the grid's systems and for the E-Series controllers of its appliances (harvest key sgHealth)
+    { const KPI = { asup: 'AutoSupport', osFreshness: 'Software currency', firmware: 'Firmware', criticalHighRisks: 'Critical and high risks', uptime: 'Uptime', eos: 'End of support', techRefresh: 'Tech refresh' };
+      const seenH = new Set(), hs = []; [g.system, ...g.nodes.map(n => n.sys)].forEach(x => { if (x && x.sgHealth && !seenH.has(x.serialNumber)) { seenH.add(x.serialNumber); hs.push(x); } });
+      const since = Date.now() - 365 * 86400000;
+      g.healthRows = hs.map(x => {
+        const h = x.sgHealth, sc = h.healthScore || {}, k = sc.kpis || {};
+        const weak = Object.keys(KPI).filter(n => k[n] && k[n].gainedPercentage < 80).sort((a, b) => k[a].gainedPercentage - k[b].gainedPercentage).map(n => `${KPI[n]} ${k[n].gainedPercentage}%`);
+        const dev = ((h.downtimeEvents && h.downtimeEvents.events) || []).filter(e => { const t = Date.parse(e.emsDate); return !isNaN(t) && t >= since; });
+        const mo = ((h.monthly && h.monthly.uptime) || []).slice(-12), tot = mo.reduce((a, m) => a + (m.totalSeconds || 0), 0), un = mo.reduce((a, m) => a + (m.unplannedDowntimeSeconds || 0), 0);
+        const lc = (h.lifecycleEvents || []).filter(e => e && e.daysToEvent != null && e.daysToEvent <= 365).sort((a, b) => a.daysToEvent - b.daysToEvent);
+        const nd = g.nodes.find(n => n.sys === x);
+        return { sys: x, name: x.systemName || x.hostName || x.serialNumber, role: nd ? (nd.storageNodeType || 'Node') : (x === g.system ? 'Grid' : 'Appliance controller'), score: sc.overallHealthScore != null ? sc.overallHealthScore : null, weak, downtime: dev,
+          downSeconds: dev.reduce((a, e) => a + (e.outageSeconds || 0), 0), uptimePct: tot > 0 ? +(100 * (1 - un / tot)).toFixed(3) : null, lifecycle: lc,
+          asup: h.autoSupportConfig && h.autoSupportConfig.autoSupportStatus ? h.autoSupportConfig.autoSupportStatus : '' };
+      });
+      const nm = a => a.map(r => r.name).join(', ');
+      const low = g.healthRows.filter(r => r.score != null && r.score < 80);
+      if (low.length) add(low.some(r => r.score < 60) ? 'high' : 'medium', 'Health score below 80', `Active IQ's health score is below 80 for ${low.map(r => `${r.name} (${r.score}${r.weak.length ? ': ' + r.weak.join(', ') : ''})`).join('; ')}.`);
+      const dn = g.healthRows.filter(r => r.downtime.length);
+      if (dn.length) add('medium', 'Unplanned downtime in the last 12 months', `${dn.map(r => `${r.name}: ${r.downtime.length} event${r.downtime.length !== 1 ? 's' : ''}${r.downSeconds ? ', ' + Math.round(r.downSeconds / 60) + ' minutes' : ''}`).join('; ')}.`);
+      const up = g.healthRows.filter(r => r.uptimePct != null && r.uptimePct < 99.9);
+      if (up.length) add('medium', 'Uptime below 99.9% over 12 months', `${up.map(r => `${r.name} ${r.uptimePct}%`).join('; ')} (unplanned downtime only).`);
+      const noAs = g.healthRows.filter(r => r.asup && r.asup !== 'ON');
+      if (noAs.length) add('high', 'AutoSupport not enabled', `AutoSupport is not on for ${nm(noAs)} (status ${[...new Set(noAs.map(r => r.asup))].join(', ')}).`);
+    }
+    // The E-Series systems that are appliance controllers of this grid, from the grid's own node list
+    g.applianceRows = g.nodes.filter(n => n.sys && _platformFamily(n.sys) === 'eseries').map(n => ({ node: n.hostName || '—', role: n.storageNodeType || '—', appliance: n.applianceModel || '—', controller: n.sys.controllerModel || n.sys.model || '—', santricity: n.sys.santricityVersion || '—' }));
     const emptyTen = g.tenants.filter(t => !(t.buckets || []).length).length;
     if (emptyTen) add('info', 'Tenants with no buckets', `${emptyTen} of ${g.tenants.length} tenant account${g.tenants.length !== 1 ? 's have' : ' has'} no buckets.`);
   });
@@ -29731,6 +29792,7 @@ function _dfModelLabel(s) {
   const fam = _platformFamily(s), pt = String(s.platformType || '');
   if (fam === 'eseries' && /^\d+$/.test(m)) return _marketingModel(m);
   if (fam === 'eseries' && /^SG\d/i.test(m)) return `${m} (E-Series array of a StorageGRID appliance)`;
+  if (fam === 'eseries' && _eseriesRole(s).kind === 'appliance') return `${/^\d+$/.test(m) ? _marketingModel(m) : m} (E-Series array of a StorageGRID appliance)`;
   if (/cloud volumes ontap/i.test(pt)) return /^cvo$/i.test(m) ? 'Cloud Volumes ONTAP' : `Cloud Volumes ONTAP (${m})`;
   if (/ontap.?select/i.test(pt)) return `ONTAP Select (${m})`;
   return _marketingModel(m, pt);
@@ -29770,6 +29832,12 @@ function _dfStorageGridText(v, opts) {
   if (roleRows.length) o += `\n  Nodes by Role and Form Factor (admin, gateway, storage, archive; physical vs virtual)\n` + _dfTable(['Grid', 'Role', 'Form Factor', 'Nodes'], roleRows) + '\n';
   const nodeRows = []; v.grids.forEach(g => g.nodes.forEach(n => nodeRows.push([g.gridName, n.site, n.hostName || '—', n.storageNodeType || '—', _dfSgForm(n).label, n.reporting ? 'Yes' : 'No', n.health ? `${n.health.crit}/${n.health.high}` : '—', n.health && n.health.asupDays != null ? n.health.asupDays + 'd' : '—', n.raidMode || '—', n.driveType ? `${n.driveType}${n.driveSizeGB ? ' ' + n.driveSizeGB + ' GB' : ''}` : '—', n.osVersion || '—'])));
   if (nodeRows.length) o += `\n  Node Roster (site, role, appliance)\n` + _dfTable(['Grid', 'Site', 'Node', 'Role', 'Appliance', 'Reports to Active IQ', 'Crit/High Risks', 'Last ASUP', 'RAID', 'Drives', 'Version'], nodeRows.slice(0, lim)) + (nodeRows.length > lim ? `\n  +${nodeRows.length - lim} more nodes; the complete roster is in the StorageGRID tab of the Action Planner` : '') + '\n';
+  const hRows = []; v.grids.forEach(g => (g.healthRows || []).forEach(r => hRows.push([g.gridName, r.name, r.role, r.score != null ? r.score : '—', r.weak.length ? r.weak.join(', ') : 'none below 80%', r.downtime.length ? r.downtime.length + (r.downSeconds ? ` (${Math.round(r.downSeconds / 60)} min)` : '') : '0', r.uptimePct != null ? r.uptimePct + '%' : '—', r.asup || '—'])));
+  if (hRows.length) o += `\n  Health, Downtime and Uptime (Active IQ health score, downtime events and unplanned-downtime uptime over the last 12 months)\n` + _dfTable(['Grid', 'System', 'Role', 'Health Score', 'Parts Below 80%', 'Downtime Events', 'Uptime', 'AutoSupport'], hRows) + '\n';
+  const lcRows = []; v.grids.forEach(g => (g.healthRows || []).forEach(r => r.lifecycle.forEach(e => lcRows.push([g.gridName, r.name, e.typeName || e.workflowCategory || '—', e.daysToEvent != null ? e.daysToEvent : '—', e.criticalityCode || '—']))));
+  if (lcRows.length) o += `\n  Lifecycle Events Within 12 Months (Active IQ)\n` + _dfTable(['Grid', 'System', 'Event', 'Days', 'Criticality'], lcRows) + '\n';
+  const apRows = []; v.grids.forEach(g => (g.applianceRows || []).forEach(r => apRows.push([g.gridName, r.node, r.role, r.appliance, r.controller, r.santricity])));
+  if (apRows.length) o += `\n  Appliance Storage Controllers (E-Series arrays inside the grid)\n` + _dfTable(['Grid', 'Node', 'Role', 'Appliance', 'Controller Model', 'SANtricity'], apRows) + '\n';
   const scRows = []; v.grids.forEach(g => g.siteCap.forEach(sc => scRows.push([g.gridName, sc.site, sc.totalTB, sc.usedTB, sc.usableLeftTB, sc.usedPct != null ? sc.usedPct : '—', sc.reportedOn || '—'])));
   if (scRows.length) o += `\n  Site Capacity (TB)\n` + _dfTable(['Grid', 'Site', 'Total', 'Used', 'Usable Left', 'Used %', 'Reported'], scRows) + '\n';
   const ruleRows = []; v.grids.forEach(g => g.rules.forEach(r => ruleRows.push([g.gridName, r.ruleName, r.isDefaultRule ? 'Yes' : 'No', r._p.text, r.referenceTime || '—', r.ingestBehavior || '—', r.filter ? (r.filter) : 'All objects'])));
@@ -34553,6 +34621,7 @@ function enrichSystemTelemetry(s) {
     storagegridCapacity: s.storagegridCapacity || null,
     // ── StorageGRID topology: sites/nodes, tenants/buckets, ILM rules (StorageGrid.gridSites/tenants/ILMDetails) ──
     storagegridTopology: s.storagegridTopology || null,
+    sgHealth: s.sgHealth || null,
     // ── Platform extras: power/heat, drives+firmware, upgrade history, hw limits, NVSRAM, per-site grid capacity ──
     platformExtras: s.platformExtras || null,
     // ── As-Built: Extended Capacity & Efficiency Metrics ──
@@ -39854,8 +39923,7 @@ ${_dfPlatformInsightsText(v, ['drives', 'headroom', 'findings'], { limit: 10, su
     Tech Refresh Flagged:     ${refreshFlagged} system${refreshFlagged !== 1 ? 's' : ''}
     Platform Age > 5 Years:   ${ageOver5} system${ageOver5 !== 1 ? 's' : ''}
     EOA Hardware:             ${eoaSystems.length} system${eoaSystems.length !== 1 ? 's' : ''}${eoaSystems.length > 0 ? '\n' + eoaLines : ''}
-${targetSystems.some(s => _platformFamily(s) === 'ontap') ? `    ONTAP Differentiators:    Unified SAN/NAS/S3, ARP,
-                              NDU upgrades, SnapLock, native DR
+${targetSystems.some(s => _platformFamily(s) === 'ontap') ? `    ONTAP Differentiators:    Unified SAN/NAS/S3, ARP, NDU upgrades, SnapLock, native DR
 ` : ''}`;
 }
 
@@ -41306,7 +41374,7 @@ function _dfTalkingTable(talkRows) {
 }
 function _dfTable(headers, rows) {
   // later rewrites (model codes to product names, the tool's name taken out of a sentence) change cell lengths; do them now so the column widths already hold the final text
-  const _fin = v => { let t = _dfMarketingNames(String(v == null ? '' : v)).replace(/\bARIA\b/g, 'AutoTAM'); if (/AutoTAM|AIQ Advisor|\b(?:this|the) tool\b/.test(t)) _DF_UNBRAND.forEach(([re, to]) => { t = t.replace(re, to); }); return t; };   // the same rewrites _dfUnbrand makes (they shorten or lengthen a cell)
+  const _fin = v => { let t = _dfMarketingNames(String(v == null ? '' : v).replace(/[\u00a0\u2000-\u200b\u202f\u2060\ufeff]/g, ' ').replace(/\s+/g, ' ').trim()).replace(/\bARIA\b/g, 'AutoTAM'); if (/AutoTAM|AIQ Advisor|\b(?:this|the) tool\b/.test(t)) _DF_UNBRAND.forEach(([re, to]) => { t = t.replace(re, to); }); return t; };   // the same rewrites _dfUnbrand makes (they shorten or lengthen a cell)
   const cells = rows.map(r => r.map(_fin));
   const widths = headers.map((h, i) => Math.max(String(h).length, ...cells.map(r => r[i].length), 3) + 2);
   const padRow = r => r.map((c, i) => String(c).padEnd(widths[i])).join(' ').replace(/\s+$/, '');
@@ -43026,10 +43094,11 @@ These contracts have already expired: the systems have no active support entitle
     problemStatements += `EXPIRING SUPPORT CONTRACTS (${expiringContracts.length})
 --------------------------------------------------------------------------------
 `;
-    expiringContracts.forEach((e, i) => {
+    problemStatements += _dfTable(['#', 'System', 'Serial', 'Service Level', 'Expires', 'Days Left'], expiringContracts.map((e, i) => {
       const sys = _sysByName(targetSystems, e.systemName, e.serialNumber);
       const modelStr = sys && sys.platform && sys.platform !== sys.systemName && !sys.systemName?.includes(sys.platform) ? ` (${sys.platform})` : '';
-      problemStatements += `${i + 1}. ${e.systemName}${modelStr} (${e.serialNumber || 'N/A'}) | ${e.supportLevel && e.supportLevel !== 'N/A' ? e.supportLevel + ' | ' : ''}Expires: ${(e.endDate || '').split('T')[0]}${e.daysRemaining != null ? ` (${e.daysRemaining}d)` : ''}\n`;    });
+      return [i + 1, `${e.systemName}${modelStr}`, e.serialNumber || 'N/A', e.supportLevel && e.supportLevel !== 'N/A' ? e.supportLevel : '—', (e.endDate || '').split('T')[0] || '—', e.daysRemaining != null ? e.daysRemaining : '—'];
+    }));
     problemStatements += '\n';
   }
 
@@ -43083,11 +43152,11 @@ ${asupIssues.length > 0 ? 'AUTOSUPPORT ISSUES:\n' + asupIssues.map(a => `  • $
 
 ${(() => { const open = allSupportCases.filter(c => c._isActive); return open.length > 0 ? 'OPEN CASES:\n' + open.map(c => `  • Case ${c.id} [${c.severity}]${c.systemName ? ' ' + c.systemName + ':' : ''} ${String(c.title || '').replace(/\s+/g, ' ').replace(/\s*S\/N \[[^\]]*\]/g, '')}`).join('\n') : 'No open support cases.'; })()}
 
-${exp90.length > 0 ? 'SUPPORT CONTRACTS EXPIRING WITHIN 90 DAYS:\n' + exp90.map(e => {
+${exp90.length > 0 ? 'SUPPORT CONTRACTS EXPIRING WITHIN 90 DAYS:\n' + _dfTable(['System', 'Service Level', 'Expires', 'Days Left'], exp90.map(e => {
     const sys = _sysByName(targetSystems, e.systemName, e.serialNumber);
     const modelStr = sys && sys.platform && sys.platform !== sys.systemName && !sys.systemName?.includes(sys.platform) ? ` (${sys.platform})` : '';
-    return `    ${e.systemName}${modelStr} - ${e.supportLevel && e.supportLevel !== 'N/A' ? e.supportLevel + ' - ' : ''}Expires: ${(e.endDate || '').split('T')[0]}${e.daysRemaining != null ? ` (${e.daysRemaining}d)` : ''}`;
-  }).join('\n') : ''}
+    return [`${e.systemName}${modelStr}`, e.supportLevel && e.supportLevel !== 'N/A' ? e.supportLevel : '—', (e.endDate || '').split('T')[0] || '—', e.daysRemaining != null ? e.daysRemaining : '—'];
+  })) : ''}
 ${_dfLapsedText(expiringContracts, '    ')}${sustLatest.scorePercentage ? `\nSUSTAINABILITY:\n  Sustainability Score (Active IQ): ${sustLatest.scorePercentage}%` : ''}
 
 Please advise on your preferred CAB window for remediation. Detailed runbooks are attached.
@@ -51871,9 +51940,20 @@ function _dxSpecialCard(L, i) {
 }
 
 // advisory / Active IQ text sometimes carries raw HTML ("<br><br>", "&nbsp;"); a whitelist of real tags is removed so CLI placeholders such as <svm> or <vol> survive
+// An HTML table inside Active IQ's text (a finding's detail) becomes a real text table; stripping the tags alone ran the cells together ("Disk ModelDownrev Disks").
+function _dxHtmlTables(s) {
+  return String(s).replace(/<table[\s\S]*?<\/table>/gi, m => {
+    try {
+      const cellText = h => h.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
+      const rows = [...m.matchAll(/<tr[\s\S]*?<\/tr>/gi)].map(r => [...r[0].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/gi)].map(c => cellText(c[1]))).filter(r => r.length);
+      if (rows.length < 2 || typeof _dfTable !== 'function') return m;
+      const w = Math.max(...rows.map(r => r.length)); rows.forEach(r => { while (r.length < w) r.push(''); });
+      return '\n\n' + _dfTable(rows[0].map(h => h || '-'), rows.slice(1)) + '\n\n';
+    } catch (e) { return m; }
+  });
+}
 function _dxStripHtml(s) {
-  return String(s)
-    .replace(/(?:\s*<br\s*\/?>\s*)+/gi, ' ')   // a <br> inside a field stays inside that field (one space), so a card row is not cut in two
+  return _dxHtmlTables(String(s).replace(/(?:\s*<br\s*\/?>\s*)+/gi, ' '))   // a <br> inside a field stays inside that field (one space), so a card row is not cut in two
     .replace(/<\/?(?:p|li|div|tr|h[1-6])(?:\s[^>]*)?\/?>/gi, '\n')
     .replace(/<\/?(?:ul|ol|b|i|u|strong|em|span|a|font|sup|sub|table|tbody|thead|td|th|code|pre)(?:\s[^>]*)?\/?>/gi, '')
     .replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#0?39;/g, "'").replace(/&amp;/gi, '&')
@@ -52003,7 +52083,7 @@ function _dxParse(text, isMd, ctx) {
         if (rows.length >= 3) { i = j - 1; push({ t: 'table', rows, header: true }); continue; }
       }
     }
-    if (segNext && (segNext.length >= 3 || (segNext.length === 2 && /^Period\s{2,}(Latency|Capacity used)/.test(t)))) {   // column table whose columns are marked by the underline segments (single-space gaps in the header are fine)
+    if (segNext && (segNext.length >= 3 || (segNext.length === 2 && (/^Period\s{2,}(Latency|Capacity used)/.test(t) || (_dxSplitCols(l).length === 2 && !!L[i + 2] && L[i + 2].trim() !== '' && !_dxIsRule(L[i + 2])))))) {   // a two-column table is read the same way when its header holds two cells and a row follows   // column table whose columns are marked by the underline segments (single-space gaps in the header are fine)
       const cut = line => segNext.map((r, ci) => (ci === segNext.length - 1 ? line.slice(r[0]) : line.slice(r[0], segNext[ci + 1][0])).trim());
       // A genuine data row (built by _dfTable's padEnd()+join(' ')) always has
       // a space character exactly at each internal column boundary; prose
@@ -52013,8 +52093,10 @@ function _dxParse(text, isMd, ctx) {
       // "Support Cases: ..."), which the old "any non-blank line" check swept
       // in as another row and sliced mid-word at the table's column offsets.
       const looksLikeRow = line => segNext.slice(1).every(seg => { const b = seg[0]; return b - 1 >= line.length || line[b - 1] === ' '; });
+      const gapCells = line => { const c = line.trim().split(/\s{2,}/); return c.length === segNext.length && c.every(x => x !== '') && !/^\s*(?:[\u2022\-*\u2192\u25aa\u25cf]|\d+\.)\s/.test(line) ? c : null; };
+      const rowCells = line => (looksLikeRow(line) ? cut(line) : gapCells(line));
       const rows = [cut(l).map(_dxClean)]; let j = i + 2;
-      while (j < L.length && L[j].trim() && !_dxIsRule(L[j]) && looksLikeRow(L[j])) { rows.push(cut(L[j]).map(_dxClean)); j++; }
+      while (j < L.length && L[j].trim() && !_dxIsRule(L[j]) && rowCells(L[j])) { rows.push(rowCells(L[j]).map(_dxClean)); j++; }
       // a closing rule line followed by one more aligned row is the table's total row (e.g. PORTFOLIO TOTAL)
       if (rows.length >= 2 && j + 1 < L.length && _dxIsRule(L[j]) && L[j + 1].trim() && !_dxIsRule(L[j + 1]) && looksLikeRow(L[j + 1])) { rows.push(cut(L[j + 1]).map(_dxClean)); j += 2; }
       if (rows.length >= 2) { i = j - 1; push({ t: 'table', header: true, rows }); continue; }
@@ -52065,7 +52147,11 @@ function _dxParse(text, isMd, ctx) {
     // aligned "Label:   value" runs -> key/value table
     const loose = x => /^\s{0,4}[A-Za-z<][A-Za-z0-9 \/&()<>%≤.\-']{1,38}:\s+\S/.test(x) && x.trim().split(':')[0].split(' ').length <= 8 && !_dxIsCli(x);
     if (_DX_KV_ALIGNED.test(l) || (loose(l) && i + 1 < L.length && _DX_KV_ALIGNED.test(L[i + 1])) || (loose(l) && loose(L[i + 1] || '') && loose(L[i + 2] || '') && !skip.has(i + 1) && !skip.has(i + 2))) {   // a run may open with a single-spaced line
-      const rows = []; let j = i; while (j < L.length && (_DX_KV_ALIGNED.test(L[j]) || loose(L[j])) && !skip.has(j)) { const mm = L[j].match(/^\s*([^:]+):\s+(.*)$/); rows.push([_dxClean(mm[1].trim()), _dxClean(mm[2].trim())]); j++; }
+      // Once a run has started, a line with the same indent and a "Label: value" shape belongs to it even when its label is long or holds a sign the strict test does not allow
+      // ("Phase 4 (Day 90+):", "Capacity added per year at the growth rate Active IQ reports:"); such a line used to fall out of the table as a loose sentence under it.
+      const _kvInd = (l.match(/^\s*/) || [''])[0].length;
+      const runLine = x => _DX_KV_ALIGNED.test(x) || loose(x) || ((x.match(/^\s*/) || [''])[0].length === _kvInd && /^\s*[A-Za-z<][^:|\n]{1,110}:\s+\S/.test(x) && !/^\s*(?:[•\-*→▪●]|\d+\.)\s/.test(x) && !/^\s*[a-z]+$/.test(x.split(':')[0]) && !/https?$/i.test(x.split(':')[0].trim()) && !_dxIsCli(x) && !_dxIsRule(x));
+      const rows = []; let j = i; while (j < L.length && runLine(L[j]) && !skip.has(j)) { const mm = L[j].match(/^\s*([^:]+):\s+(.*)$/); rows.push([_dxClean(mm[1].trim()), _dxClean(mm[2].trim())]); j++; }
       if (rows.length >= 2) { i = j - 1; push({ t: 'table', rows, header: false, keyCol: true }); continue; }
     }
     if ((m = l.match(/^(\s*)([\u2022\-*\u2192\u25aa\u25cf]|->|\u26a0|\u2713|\u25a1)\s+(.*)$/))) {
