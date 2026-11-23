@@ -261,6 +261,9 @@ def write_model_lifecycle(data_dir, systems):
         for sh in s.get('shelves') or []:
             hm = sh.get('hardwareModel') or {}
             put(shelf, str(hm.get('name') or sh.get('model') or '').strip().upper(), hm.get('endOfAvailability') or sh.get('endOfAvailability'), hm.get('endOfHwSupport') or sh.get('endOfHwSupport'))
+        for sm in s.get('shelvesSummary') or []:   # the shelf summary pass (one entry per shelf model) carries the dates of models whose shelves have none
+            hm = sm.get('hardwareModel') or {}
+            put(shelf, str(hm.get('name') or '').strip().upper(), hm.get('endOfAvailability'), hm.get('endOfHwSupport') or sm.get('endOfSupportDate'))
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as fh:
         json.dump({'platforms': plat, 'shelves': shelf, 'source': 'Active IQ, learned at harvest', 'updated': datetime.now(timezone.utc).isoformat()}, fh, indent=1, sort_keys=True)

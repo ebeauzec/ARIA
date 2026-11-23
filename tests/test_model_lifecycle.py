@@ -20,6 +20,12 @@ class ModelLifecycle(unittest.TestCase):
         self.assertEqual(t["platforms"]["A300"], {"eoa": "2021-06-30", "eos": "2026-06-30"})
         self.assertEqual(t["shelves"], {"DS2246": {"eoa": "2019-12-09", "eos": "2025-01-31"}})
 
+    def test_shelf_summary_dates_are_learned(self):
+        d = tempfile.mkdtemp()
+        dr.write_model_lifecycle(d, [{"model": "X", "shelvesSummary": [{"hardwareModel": {"name": "NS224", "endOfAvailability": "2030-01-01T00:00:00Z", "endOfHwSupport": "2035-01-01"}}]}])
+        t = json.load(open(os.path.join(d, "model_lifecycle.json")))
+        self.assertEqual(t["shelves"]["NS224"], {"eoa": "2030-01-01", "eos": "2035-01-01"})
+
 
 if __name__ == "__main__":
     unittest.main()

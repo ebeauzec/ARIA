@@ -58,6 +58,15 @@ class ShelfEoa(unittest.TestCase):
         self.assertEqual([len(x) for x in r], [1, 0])
         self.assertIn("on this cluster", r[0][0]["description"])
 
+    def test_dates_from_the_shelf_summary_add_models_the_shelves_do_not_date(self):
+        summ = [{"count": 3, "hardwareModel": {"name": "DSNEW", "endOfAvailability": "2020-01-01", "endOfHwSupport": "2024-01-01"}, "moduleHardwareModel": {"name": "IOMX"}},
+                {"count": 2, "hardwareModel": {"name": "DS2246", "endOfAvailability": "2019-12-09"}, "moduleHardwareModel": {"name": "IOM6"}}]
+        r = run([{"shelves": [shelf("DS2246", "2019-12-09", "2025-01-31")], "shelvesSummary": summ}])[0]
+        self.assertEqual(len(r), 1)
+        self.assertIn("3 shelves of model DSNEW", r[0]["remediationPlan"]["cause"])
+        self.assertIn("1 shelf of model DS2246", r[0]["remediationPlan"]["cause"])   # the shelf list wins for a model it already dates
+        self.assertIn("4 shelves", r[0]["description"])
+
     def test_single_shelf_wording(self):
         r = run([{"shelves": [shelf("DS4246", "2019-12-09", "2025-01-31")]}])[0]
         self.assertIn("1 shelf of model DS4246", r[0]["remediationPlan"]["cause"])

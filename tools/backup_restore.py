@@ -15,6 +15,7 @@ The file holds secrets (Active IQ tokens, password hashes, the session key). Kee
 Restore never overwrites while the program runs. The restore is checked (manifest, checksums, safe paths, version) and staged in restore_pending/; it is applied at
 the next start, after a safety backup of what is being replaced. `python server.py --restore FILE` applies it at once on a stopped program.
 """
+import calendar
 import hashlib
 import json
 import os
@@ -34,6 +35,10 @@ EXCLUDE_SUFFIX = (".log", ".patch", ".bak", ".tmp", ".pyc", "-wal", "-shm")
 EXCLUDE_NAMES = {"server_console.log", "server.pid"}
 BACKUP_DIR = "backups"
 PENDING_DIR = "restore_pending"
+MAGIC = b"ATBK1\n"          # an encrypted backup: AES-256-GCM in 1 MiB chunks, key from the passphrase with scrypt
+CHUNK = 1 << 20
+SCHEDULE_FILE = "backup_schedule.json"
+PASSPHRASE_ENV = "AUTOTAM_BACKUP_PASSPHRASE"   # a scheduled encrypted backup needs the passphrase without anyone present: it is read from here and never stored
 
 
 class RestoreError(Exception):
@@ -86,7 +91,161 @@ def estimate(data_root, script_dir):
     return {"files": len(items) + (1 if db.exists() else 0), "bytes": total + (db.stat().st_size if db.exists() else 0)}
 
 
-def create(data_root, script_dir, dest=None, app_version="", label=""):
+# ---- Encryption (optional): the backup holds tokens and password hashes ----
+def is_encrypted(path):
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(len(MAGIC)) == MAGIC
+    except OSError:
+        return False
+
+
+def _key(passphrase, salt):
+    from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
+    return Scrypt(salt=salt, length=32, n=2 ** 15, r=8, p=1).derive(passphrase.encode("utf-8"))
+
+
+def encrypt_file(src, dst, passphrase):
+    """Write src as an encrypted file. Each chunk is authenticated with its number and a last-chunk flag, so a cut or reordered file is refused."""
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    salt, base = os.urandom(16), os.urandom(8)
+    aes = AESGCM(_key(passphrase, salt))
+    with open(src, "rb") as fi, open(dst, "wb") as fo:
+        fo.write(MAGIC + salt + base)
+        n = 0
+        chunk = fi.read(CHUNK)
+        while True:
+            nxt = fi.read(CHUNK)
+            last = not nxt
+            ct = aes.encrypt(base + n.to_bytes(4, "big"), chunk, bytes([1 if last else 0]))
+            fo.write(len(ct).to_bytes(4, "big") + ct)
+            if last:
+                break
+            chunk, n = nxt, n + 1
+
+
+def decrypt_file(src, dst, passphrase):
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    with open(src, "rb") as fi:
+        head = fi.read(len(MAGIC) + 24)
+        if not head.startswith(MAGIC) or len(head) < len(MAGIC) + 24:
+            raise RestoreError("This is not an encrypted AutoTAM backup.")
+        salt, base = head[len(MAGIC):len(MAGIC) + 16], head[len(MAGIC) + 16:]
+        aes = AESGCM(_key(passphrase, salt))
+        n, seen_last = 0, False
+        try:
+            with open(dst, "wb") as fo:
+                while True:
+                    ln = fi.read(4)
+                    if not ln:
+                        break
+                    if len(ln) < 4:
+                        raise RestoreError("The encrypted backup is cut short.")
+                    ct = fi.read(int.from_bytes(ln, "big"))
+                    nxt = fi.read(1)
+                    last = not nxt
+                    if nxt:
+                        fi.seek(-1, 1)
+                    fo.write(aes.decrypt(base + n.to_bytes(4, "big"), ct, bytes([1 if last else 0])))
+                    n += 1
+                    seen_last = last
+        except InvalidTag:
+            raise RestoreError("The passphrase is wrong, or the encrypted backup is damaged.")
+        if not seen_last:
+            raise RestoreError("The encrypted backup is cut short.")
+
+
+def plain_copy(path, passphrase, tmpdir=None):
+    """The backup as a plain zip: the file itself, or a decrypted temporary copy (the caller removes it). Returns (path, is_temp)."""
+    if not is_encrypted(path):
+        return str(path), False
+    if not passphrase:
+        raise RestoreError("This backup is encrypted: enter its passphrase.")
+    fd, tmp = tempfile.mkstemp(prefix="autotam-plain-", suffix=".zip", dir=tmpdir)
+    os.close(fd)
+    try:
+        decrypt_file(path, tmp, passphrase)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+    return tmp, True
+
+
+# ---- Schedule and retention ----
+def schedule_load(data_root):
+    base = {"enabled": False, "everyDays": 7, "keep": 4, "encrypt": False, "last": "", "lastResult": ""}
+    try:
+        base.update(json.loads((Path(data_root) / "data" / SCHEDULE_FILE).read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        pass
+    return base
+
+
+def _schedule_write(data_root, cfg):
+    d = Path(data_root) / "data"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / SCHEDULE_FILE).write_text(json.dumps(cfg, indent=1), encoding="utf-8")
+
+
+def schedule_save(data_root, cfg):
+    cur = schedule_load(data_root)
+    for k in ("enabled", "everyDays", "keep", "encrypt"):
+        if k in cfg:
+            cur[k] = cfg[k]
+    cur["enabled"], cur["encrypt"] = bool(cur["enabled"]), bool(cur["encrypt"])
+    cur["everyDays"] = max(1, min(90, int(cur["everyDays"] or 7)))
+    cur["keep"] = max(1, min(60, int(cur["keep"] or 4)))
+    _schedule_write(data_root, cur)
+    return cur
+
+
+def prune(data_root, keep):
+    """Keep the newest `keep` scheduled backups; backups made by hand are never removed. Returns the names removed."""
+    d = Path(data_root) / BACKUP_DIR
+    mine = sorted(d.glob("autotam-backup-*-scheduled.zip*"), key=lambda p: p.stat().st_mtime, reverse=True) if d.is_dir() else []
+    gone = []
+    for p in mine[keep:]:
+        try:
+            p.unlink()
+            gone.append(p.name)
+        except OSError:
+            pass
+    return gone
+
+
+def run_if_due(data_root, script_dir, app_version="", now=None, force=False):
+    """Make a scheduled backup when one is due. Returns a short result text, or None when nothing was due."""
+    cfg = schedule_load(data_root)
+    if not (cfg["enabled"] or force):
+        return None
+    now = now or time.time()
+    try:
+        last = calendar.timegm(time.strptime(cfg["last"], "%Y-%m-%dT%H:%M:%SZ")) if cfg["last"] else 0
+    except ValueError:
+        last = 0
+    if not force and now - last < cfg["everyDays"] * 86400:
+        return None
+    pw = os.environ.get(PASSPHRASE_ENV, "") if cfg["encrypt"] else ""
+    if cfg["encrypt"] and not pw:
+        res = "not made: encryption is on but " + PASSPHRASE_ENV + " is not set"
+    else:
+        try:
+            r = create(data_root, script_dir, app_version=app_version, label="scheduled", passphrase=pw)
+            gone = prune(data_root, cfg["keep"])
+            res = "made " + r["name"] + (", removed %d old" % len(gone) if gone else "")
+        except Exception as e:
+            res = "failed: %s" % e
+    cfg["last"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
+    cfg["lastResult"] = res
+    _schedule_write(data_root, cfg)
+    return res
+
+
+def create(data_root, script_dir, dest=None, app_version="", label="", passphrase=""):
     """Write a backup. dest: a file path, or None for backups/autotam-backup-<time>.zip under the data root. Returns {path, files, bytes, name}."""
     data_root, script_dir = Path(data_root), Path(script_dir)
     stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -129,7 +288,12 @@ def create(data_root, script_dir, dest=None, app_version="", label=""):
                     continue   # a file that went away while the backup ran
             z.writestr("manifest.json", json.dumps(manifest, indent=1))
         os.replace(part, dest)
-        return {"path": str(dest), "name": dest.name, "files": len(manifest["files"]), "bytes": dest.stat().st_size, "appVersion": app_version}
+        if passphrase:
+            enc = dest.with_name(dest.name + ".enc")
+            encrypt_file(dest, enc, passphrase)
+            dest.unlink()
+            dest = enc
+        return {"path": str(dest), "name": dest.name, "encrypted": bool(passphrase), "files": len(manifest["files"]), "bytes": dest.stat().st_size, "appVersion": app_version}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -138,10 +302,10 @@ def list_backups(data_root):
     d = Path(data_root) / BACKUP_DIR
     out = []
     if d.is_dir():
-        for p in d.glob("*.zip"):
+        for p in list(d.glob("*.zip")) + list(d.glob("*.zip.enc")):
             try:
                 st = p.stat()
-                out.append({"name": p.name, "bytes": st.st_size, "modified": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(st.st_mtime))})
+                out.append({"name": p.name, "encrypted": p.name.endswith(".enc"), "bytes": st.st_size, "modified": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(st.st_mtime))})
             except OSError:
                 pass
     return sorted(out, key=lambda x: x["modified"], reverse=True)
@@ -169,8 +333,20 @@ def _safe_target(arc, data_root, script_dir):
     return None
 
 
-def verify(zip_path, app_version="", force=False):
+def verify(zip_path, app_version="", force=False, passphrase=""):
     """Check a backup without touching anything. Returns its manifest summary or raises RestoreError."""
+    plain, temp = plain_copy(zip_path, passphrase)
+    try:
+        return _verify_plain(plain, app_version, force)
+    finally:
+        if temp:
+            try:
+                os.remove(plain)
+            except OSError:
+                pass
+
+
+def _verify_plain(zip_path, app_version="", force=False):
     try:
         z = zipfile.ZipFile(zip_path)
     except Exception:
@@ -206,9 +382,13 @@ def verify(zip_path, app_version="", force=False):
             "hasDatabase": ("db/" + DB_NAME) in man.get("files", {}), "bytes": sum(int(m.get("size") or 0) for m in man.get("files", {}).values())}
 
 
-def stage(upload_path, data_root, app_version="", force=False):
-    """Verify an uploaded backup and keep it in restore_pending/ to be applied at the next start."""
-    info = verify(upload_path, app_version, force)
+def stage(upload_path, data_root, app_version="", force=False, passphrase=""):
+    """Verify an uploaded backup and keep it in restore_pending/ to be applied at the next start (an encrypted one is kept decrypted there until then)."""
+    info = verify(upload_path, app_version, force, passphrase)
+    if is_encrypted(upload_path):
+        plain, _t = plain_copy(upload_path, passphrase, tmpdir=str(data_root))
+        os.remove(upload_path)
+        upload_path = plain
     d = Path(data_root) / PENDING_DIR
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True, exist_ok=True)
@@ -231,9 +411,21 @@ def cancel_pending(data_root):
     shutil.rmtree(Path(data_root) / PENDING_DIR, ignore_errors=True)
 
 
-def apply(zip_path, data_root, script_dir, app_version="", force=False):
+def apply(zip_path, data_root, script_dir, app_version="", force=False, passphrase=""):
     """Replace the installation's state with a backup. The program must not be running. A safety backup of the current state is made first."""
     data_root, script_dir = Path(data_root), Path(script_dir)
+    zip_path, _temp = plain_copy(zip_path, passphrase)
+    try:
+        return _apply_plain(zip_path, data_root, script_dir, app_version, force)
+    finally:
+        if _temp:
+            try:
+                os.remove(zip_path)
+            except OSError:
+                pass
+
+
+def _apply_plain(zip_path, data_root, script_dir, app_version, force):
     info = verify(zip_path, app_version, force)
     safety = None
     if (data_root / DB_NAME).exists() or (script_dir / "data").exists():

@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.761";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.762";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.762",
+    date: "2026-11-23",
+    title: "backups and shelf dates",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Scheduled and encrypted backups",
+          "Shelf model and module end-of-availability dates read from Active IQ in their own harvest pass",
+          "AutoSupport message types that stopped are reported as a finding with a procedure",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.761",
     date: "2026-11-23",
@@ -33569,17 +33586,25 @@ function enrichSystemTelemetry(s) {
       const eos = hm.endOfHwSupport || sh.endOfHwSupport || mm.endOfHwSupport || '';
       const ea = _shDay(eoa);
       if (!mdl || ea == null || ea > Date.now()) return;
-      const g = _shModels.get(mdl) || { model: mdl, eoa: String(eoa).slice(0, 10), eos: eos ? String(eos).slice(0, 10) : '', ids: [] };
-      g.ids.push(sh.shelfId != null && sh.shelfId !== '' ? String(sh.shelfId) : (sh.serialNumber || ''));
+      const g = _shModels.get(mdl) || { model: mdl, eoa: String(eoa).slice(0, 10), eos: eos ? String(eos).slice(0, 10) : '', ids: [], n: 0 };
+      g.n++; g.ids.push(sh.shelfId != null && sh.shelfId !== '' ? String(sh.shelfId) : (sh.serialNumber || ''));
       _shModels.set(mdl, g);
+    });
+    // the shelf summary (one entry per shelf model, with the dates of the shelf model and of its module) adds models whose shelves carry no date of their own
+    (s.shelvesSummary || []).forEach(x => {
+      const hm = x.hardwareModel || {}, mm = x.moduleHardwareModel || {}, mdl = hm.name || '';
+      const eoa = _shDay(hm.endOfAvailability) != null ? hm.endOfAvailability : (mm.endOfAvailability || ''), eos = hm.endOfHwSupport || mm.endOfHwSupport || x.endOfSupportDate || '';
+      const ea = _shDay(eoa);
+      if (!mdl || _shModels.has(mdl) || ea == null || ea > Date.now()) return;
+      _shModels.set(mdl, { model: mdl, eoa: String(eoa).slice(0, 10), eos: eos ? String(eos).slice(0, 10) : '', ids: [], n: Number(x.count || x.shelfModuleCount) || 1 });
     });
     if (_shModels.size) {
       const groups = [..._shModels.values()];
-      const total = groups.reduce((n, g) => n + g.ids.length, 0);
+      const total = groups.reduce((n, g) => n + g.n, 0);
       const _eosMs = g => _shDay(g.eos);
       const soonest = Math.min(...groups.map(g => _eosMs(g) == null ? Infinity : _eosMs(g)));
       const sev = soonest - Date.now() > 730 * 86400000 ? 'medium' : 'high';   // same rule as the platform finding: urgent when support ends within 24 months or already has
-      const when = g => `${g.ids.length} ${_shN(g.ids.length)} of model ${g.model} (shelf ID ${g.ids.filter(Boolean).join(', ') || 'not reported'}): end of availability ${g.eoa}${g.eos ? `, end of hardware support ${g.eos}${_eosMs(g) < Date.now() ? ' (passed)' : ''}` : ''}`;
+      const when = g => `${g.n} ${_shN(g.n)} of model ${g.model} (shelf ID ${g.ids.filter(Boolean).join(', ') || 'not reported'}): end of availability ${g.eoa}${g.eos ? `, end of hardware support ${g.eos}${_eosMs(g) < Date.now() ? ' (passed)' : ''}` : ''}`;
       risks.push({
         id: 508, severity: sev, category: 'Lifecycle',
         description: `Disk shelf ${groups.length === 1 ? 'model' : 'models'} ${groups.map(g => g.model).join(', ')} reached End-of-Availability (EOA): ${total} ${total === 1 ? 'shelf' : 'shelves'} on this cluster (dates as reported by Active IQ).`,
@@ -33599,6 +33624,39 @@ function enrichSystemTelemetry(s) {
           thirdParty: 'Check the Interoperability Matrix Tool and Hardware Universe for the shelf and drive types the controller supports.'
         }
       });
+    }
+  }
+
+  // D4. AutoSupport message types that stopped while the regular message still arrives (risk 509): from Active IQ's own list of the latest message of each type.
+  // Only a type that has a date, is more than 30 days old, while the regular (weekly) message is under 15 days old: a system that sends nothing is a different finding.
+  if (!isStorageGrid && !isEseries && !risks.some(r => r.id === 509)) {
+    const _ageD = a => { const t = Date.parse((a && (a.receivedDate || a.generatedDate)) || ''); return isNaN(t) ? null : (Date.now() - t) / 86400000; };
+    const _byT = {}; (Array.isArray(s.asupByType) ? s.asupByType : []).forEach(a => { if (a && a.type) _byT[a.type] = a; });
+    const _reg = _byT['DOT-REGULAR'] ? _ageD(_byT['DOT-REGULAR']) : null;
+    if (_reg != null && _reg < 15) {
+      const _lbl = { 'DOT-PERF': 'performance', 'DOT-MGMTLOG': 'management log' };
+      const stale = Object.keys(_lbl).filter(t => _byT[t] && _ageD(_byT[t]) != null && _ageD(_byT[t]) > 30).map(t => ({ t, name: _lbl[t], days: Math.floor(_ageD(_byT[t])), last: String(_byT[t].receivedDate || _byT[t].generatedDate).slice(0, 10) }));
+      if (stale.length) {
+        risks.push({
+          id: 509, severity: 'medium', category: 'AutoSupport',
+          description: `AutoSupport ${stale.map(x => x.name).join(' and ')} messages stopped while the regular AutoSupport message still arrives: last ${stale.map(x => `${x.name} message ${x.last} (${x.days} days ago)`).join(', ')}.`,
+          recommendation: 'Check why these message types are not sent (the setting that turns performance data on, the delivery history) and send one to confirm.',
+          kbLink: 'https://docs.netapp.com/us-en/ontap-cli/system-node-autosupport-modify.html',
+          remediationPlan: {
+            cause: `Active IQ received the regular AutoSupport message ${Math.floor(_reg)} days ago, but the latest ${stale.map(x => `${x.name} message is from ${x.last}`).join(' and ')}. Messages of that type are not reaching NetApp, so Active IQ has no recent ${stale.map(x => x.name).join(' or ')} data for ${name || 'this system'}.`,
+            impact: 'Active IQ performance views and wellness checks that use this data are out of date for this system.',
+            steps: [
+              '1. Check that performance data is enabled and see the delivery state: system node autosupport show -node <node> -fields perf,state,support,transport',
+              '2. Look at what happened to the messages: system node autosupport history show -node <node>   (the Status column shows messages that failed or were skipped, with the reason).',
+              '3. If performance data is off, turn it on: system node autosupport modify -node <node> -perf true',
+              '4. Send a performance message to confirm delivery: system node autosupport invoke -node <node> -type performance',
+              '5. Check again after the next weekly message in Active IQ.'
+            ],
+            options: ['Option A: Correct the setting or the delivery problem and send one message to confirm (recommended).', 'Option B: If performance data is turned off on purpose, record the decision with the customer; the finding then stays until Active IQ stops expecting it.'],
+            thirdParty: 'Check the mail relay or proxy that carries AutoSupport messages for size limits and blocked destinations.'
+          }
+        });
+      }
     }
   }
 
@@ -61659,16 +61717,34 @@ async function backupLoad() {
   try {
     const r = await fetch('/api/backup/status'); const j = await r.json();
     if (!j.ok) { est.textContent = j.error || 'The backup status could not be read.'; return; }
+    _bkSchedFill(j);
     est.textContent = `A backup made now holds about ${j.estimate.files} files, ${_bkSize(j.estimate.bytes)} before compression (version ${j.version}).`;
     list.innerHTML = j.backups.length ? `<table class="data-table" style="width:100%;font-size:0.8rem;"><thead><tr><th style="text-align:left;">File</th><th style="text-align:left;">Made</th><th style="text-align:left;">Size</th><th></th></tr></thead><tbody>${j.backups.map(b => `<tr><td>${_esc(b.name)}</td><td>${_esc(b.modified.replace('T', ' ').replace('Z', ' UTC'))}</td><td>${_bkSize(b.bytes)}</td><td style="white-space:nowrap;"><a class="action-btn secondary" style="font-size:0.72rem;padding:3px 9px;text-decoration:none;" href="/api/backup/download?name=${encodeURIComponent(b.name)}">Download</a> <button class="action-btn secondary" style="font-size:0.72rem;padding:3px 9px;" onclick="backupDelete('${_esc(b.name)}')">Delete</button></td></tr>`).join('')}</tbody></table><div style="font-size:0.74rem;color:var(--text-muted);margin-top:6px;">Folder: ${_esc(j.folder)}</div>` : '<span style="color:var(--text-muted);">None yet.</span>';
     pend.innerHTML = j.pending ? `<div style="border:1px solid var(--accent-amber);border-radius:var(--radius-sm);padding:10px 12px;"><strong>A restore is ready.</strong> Backup made ${_esc(String(j.pending.created || '').replace('T', ' '))} by version ${_esc(j.pending.appVersion || '?')}, ${j.pending.files} files, ${_bkSize(j.pending.bytes || 0)}. It is applied when AutoTAM starts next: <strong>restart AutoTAM now to apply it.</strong> <button class="action-btn secondary" style="font-size:0.72rem;padding:3px 9px;margin-left:8px;" onclick="backupCancel()">Cancel the restore</button></div>` : '';
     if (j.lastRestore) pend.innerHTML += j.lastRestore.ok ? `<div style="color:var(--accent-green);margin-top:8px;">The last start applied a restore of ${j.lastRestore.restored} files. The state before it was saved in ${_esc(j.lastRestore.safetyBackup || 'a safety backup')}.</div>` : `<div style="color:var(--accent-red);margin-top:8px;">The last staged restore was not applied: ${_esc(j.lastRestore.error)}</div>`;
   } catch (e) { est.textContent = 'The backup status could not be read.'; }
 }
+function _bkSchedFill(j) {
+  const c = j.schedule || {}, set = (id, k, v) => { const e = document.getElementById(id); if (e) e[k] = v; };
+  set('bkSchedOn', 'checked', !!c.enabled); set('bkSchedDays', 'value', c.everyDays || 7); set('bkSchedKeep', 'value', c.keep || 4); set('bkSchedEnc', 'checked', !!c.encrypt);
+  const m = document.getElementById('bkSchedMsg');
+  if (m) m.innerHTML = (c.last ? `Last scheduled backup: ${_esc(String(c.last).replace('T', ' '))}, ${_esc(c.lastResult || '')}. ` : 'No scheduled backup has run yet. ')
+    + (c.encrypt ? (j.passphraseEnvSet ? 'Encryption passphrase found.' : `Encryption needs the passphrase in the environment variable <code>${_esc(j.passphraseEnv || 'AUTOTAM_BACKUP_PASSPHRASE')}</code> on this machine (it is never stored by AutoTAM); until it is set, scheduled backups are not made.`) : 'Scheduled backups are not encrypted.')
+    + ' Backups made by hand are never removed by the schedule.';
+}
+async function backupScheduleSave(runNow) {
+  const g = id => document.getElementById(id), m = g('bkSchedMsg');
+  try {
+    const r = await fetch('/api/backup/schedule', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: g('bkSchedOn').checked, everyDays: +g('bkSchedDays').value || 7, keep: +g('bkSchedKeep').value || 4, encrypt: g('bkSchedEnc').checked, runNow: !!runNow }) });
+    const j = await r.json(); if (!j.ok) { m.textContent = j.error || 'The schedule could not be saved.'; return; }
+    backupLoad();
+  } catch (e) { if (m) m.textContent = 'The schedule could not be saved.'; }
+}
 async function backupCreate() {
   const btn = document.getElementById('backupNowBtn'), msg = document.getElementById('backupMsg'); if (btn) btn.disabled = true; if (msg) msg.textContent = 'Backing up...';
   try {
-    const r = await fetch('/api/backup/create', { method: 'POST' }); const j = await r.json();
+    const pw = (document.getElementById('backupPass') || {}).value || '';
+    const r = await fetch('/api/backup/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ passphrase: pw }) }); const j = await r.json();
     if (!j.ok) { msg.textContent = j.error || 'The backup failed.'; return; }
     msg.textContent = `Done: ${j.name} (${_bkSize(j.bytes)}).`;
     const a = document.createElement('a'); a.href = '/api/backup/download?name=' + encodeURIComponent(j.name); a.download = j.name; document.body.appendChild(a); a.click(); a.remove();
@@ -61684,7 +61760,7 @@ async function backupStage() {
   const f = document.getElementById('backupFile'), msg = document.getElementById('restoreMsg'); if (!f || !f.files.length) { msg.textContent = 'Choose a backup file first.'; return; }
   msg.textContent = 'Uploading and checking ' + f.files[0].name + '...';
   try {
-    const r = await fetch('/api/backup/restore', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: f.files[0] }); const j = await r.json();
+    const r = await fetch('/api/backup/restore', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Backup-Passphrase': (document.getElementById('restorePass') || {}).value || '' }, body: f.files[0] }); const j = await r.json();
     if (!j.ok) { msg.innerHTML = `<span style="color:var(--accent-red);">${_esc(j.error || 'The backup could not be used.')}</span>`; return; }
     msg.innerHTML = `<span style="color:var(--accent-green);">The backup is good: ${j.info.files} files, made ${_esc(String(j.info.created || '').replace('T', ' '))} by version ${_esc(j.info.appVersion || '?')}.</span> It is applied when AutoTAM starts next: restart AutoTAM now.`;
     backupLoad();

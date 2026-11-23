@@ -505,5 +505,6 @@
       "label": "Health watchlist: <<name>>",
       "path": "/health/details/level/watchlist/id/<<id>>"
     }
-  ]
+  ],
+  "SHELF_DATES_FIELDS": "                  serialNumber\n                  ... on ONTAPSystem {\n                    shelvesSummary {\n                      count shelfModuleCount endOfSupportDate\n                      hardwareModel { name endOfAvailability endOfHwSupport }\n                      moduleHardwareModel { name endOfAvailability endOfHwSupport }\n                    }\n                  }"
 }

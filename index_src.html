@@ -40,11 +40,11 @@
   <!-- Load Inter Font from Google Fonts -->
   
   <!-- CSS Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=5.6.761-2">
+  <link rel="stylesheet" href="styles.css?v=5.6.762-2">
   
   <!-- Load Chart.js locally -->
-  <script src="chart.js?v=5.6.761-1"></script>
-  <script src="pptxgen.bundle.js?v=5.6.761-1"></script>
+  <script src="chart.js?v=5.6.762-1"></script>
+  <script src="pptxgen.bundle.js?v=5.6.762-1"></script>
 <script>
   /* theme: 'dark' (default), 'light' or 'system'; applied before the page paints */
   (function () { var m = 'dark'; try { m = localStorage.getItem('aria_theme') || 'dark'; } catch (e) {}
@@ -1600,10 +1600,21 @@
           <div class="settings-card-desc">One compressed file with everything that is not part of the program: the database (every harvest, the daily history, direct-read systems, plans, subgroups), the accounts and settings, the sign-in users and the data folder. Restore it on a new install to continue where this one left off.</div>
           <div id="backupEstimate" style="font-size:0.8rem;color:var(--text-secondary);margin:10px 0;"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="password" id="backupPass" placeholder="Passphrase (optional: encrypts the file)" autocomplete="new-password" style="font-size:0.8rem;min-width:260px;">
             <button class="action-btn" id="backupNowBtn" onclick="backupCreate()">Back up now and download</button>
             <span id="backupMsg" style="font-size:0.8rem;color:var(--text-muted);"></span>
           </div>
           <div style="font-size:0.75rem;color:var(--accent-amber);margin-top:10px;">The file holds secrets: the Active IQ tokens, the password hashes and the session key. Keep it as safely as the settings file.</div>
+          <div class="settings-card-title" style="margin-top:22px;font-size:0.9rem;">Scheduled backups</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:0.82rem;">
+            <label><input type="checkbox" id="bkSchedOn"> Back up automatically every</label>
+            <input type="number" id="bkSchedDays" min="1" max="90" value="7" style="width:64px;"> days, keep the newest
+            <input type="number" id="bkSchedKeep" min="1" max="60" value="4" style="width:64px;">
+            <label><input type="checkbox" id="bkSchedEnc"> Encrypt</label>
+            <button class="action-btn secondary" onclick="backupScheduleSave(false)">Save</button>
+            <button class="action-btn secondary" onclick="backupScheduleSave(true)">Save and back up now</button>
+          </div>
+          <div id="bkSchedMsg" style="font-size:0.78rem;color:var(--text-muted);margin-top:6px;line-height:1.6;"></div>
           <div class="settings-card-title" style="margin-top:22px;font-size:0.9rem;">Backups kept on this machine</div>
           <div id="backupList" style="font-size:0.82rem;margin-top:8px;"></div>
         </div>
@@ -1611,7 +1622,8 @@
           <div class="settings-card-title">Restore</div>
           <div class="settings-card-desc">Choose a backup file. It is checked (checksums, version, safe file names) and kept ready; it is applied the next time AutoTAM starts, after a safety backup of what it replaces. On a new install: install the program, open this page, choose the file, then restart AutoTAM. The same can be done from the command line on a stopped program: <code>python server.py --restore FILE</code>.</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;">
-            <input type="file" id="backupFile" accept=".zip" style="font-size:0.8rem;">
+            <input type="file" id="backupFile" accept=".zip,.enc" style="font-size:0.8rem;">
+            <input type="password" id="restorePass" placeholder="Passphrase (if encrypted)" autocomplete="off" style="font-size:0.8rem;">
             <button class="action-btn secondary" onclick="backupStage()">Check and prepare the restore</button>
           </div>
           <div id="restoreMsg" style="font-size:0.82rem;margin-top:10px;line-height:1.6;"></div>
@@ -1789,14 +1801,14 @@
   <input type="file" id="importFileInput" style="display: none;" accept=".json" onchange="handleJSONImport(event)">
 
   <!-- Javascript File -->
-  <script src="aria-api.js?v=5.6.761-1"></script>
-  <script src="data/reference_library.js?v=5.6.761-1"></script>
-  <script src="app.js?v=5.6.761-1" onerror="alert('❌ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
-  <script src="decks.js?v=5.6.761-1"></script>
-  <script src="direct_docs.js?v=5.6.761-1"></script>
-  <script src="direct.js?v=5.6.761-1"></script>
-  <script src="direct_adapter.js?v=5.6.761-1"></script>
-  <script src="direct_view.js?v=5.6.761-1"></script>
+  <script src="aria-api.js?v=5.6.762-1"></script>
+  <script src="data/reference_library.js?v=5.6.762-1"></script>
+  <script src="app.js?v=5.6.762-1" onerror="alert('❌ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
+  <script src="decks.js?v=5.6.762-1"></script>
+  <script src="direct_docs.js?v=5.6.762-1"></script>
+  <script src="direct.js?v=5.6.762-1"></script>
+  <script src="direct_adapter.js?v=5.6.762-1"></script>
+  <script src="direct_view.js?v=5.6.762-1"></script>
   <script>
     // Verify app.js parsed OK — if APP_VERSION is undefined, the file had a parse error
     if (typeof APP_VERSION === 'undefined') {

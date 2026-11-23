@@ -3829,6 +3829,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         # motherboardFirmware/DQP/shelves for every system. Fetched as its own small pass
         # instead, the same way E-Series/StorageGRID capacity above is.
         SHELVES_SUMMARY_FIELDS = _frag("SHELVES_SUMMARY_FIELDS")
+        SHELF_DATES_FIELDS = _frag("SHELF_DATES_FIELDS")
         REPLACEMENT_FIELDS = _frag("REPLACEMENT_FIELDS")
         MONTHLY_STATS_FIELDS = _frag("MONTHLY_STATS_FIELDS")
         DR_PARTNER_FIELDS = _frag("DR_PARTNER_FIELDS")
@@ -4718,6 +4719,36 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             print(f"  [HARVEST] Shelf firmware summary merged for {_shsum_hits} systems", flush=True)
         except Exception as _e:
             print(f"  [HARVEST] WARNING: Shelf firmware summary fetch failed: {_e}", flush=True)
+
+        # ── Shelf model and module end-of-availability / end-of-support dates (its own small pass: if Active IQ refuses it, only these dates are missing) ──
+        try:
+            _shd_by_serial = {}
+            for _r in _fetch_rows_all_scopes(SHELF_DATES_FIELDS):
+                if _r.get("shelvesSummary"):
+                    _shd_by_serial[_r.get("serialNumber")] = _r["shelvesSummary"]
+            _shd_hits = 0
+            for _s in all_systems:
+                _dd = _shd_by_serial.get(_s.get("serialNumber"))
+                if not _dd:
+                    continue
+                _have = _s.get("shelvesSummary") or []
+                _key = lambda e: ((e.get("moduleHardwareModel") or {}).get("name") or "", (e.get("hardwareModel") or {}).get("name") or "")
+                _idx = {_key(e): e for e in _have if isinstance(e, dict)}
+                for _e in _dd:
+                    if not isinstance(_e, dict):
+                        continue
+                    _t = _idx.get(_key(_e))
+                    if _t is not None:
+                        _t["hardwareModel"] = _e.get("hardwareModel")
+                        _t["moduleHardwareModel"] = {**(_t.get("moduleHardwareModel") or {}), **(_e.get("moduleHardwareModel") or {})}
+                        _t["endOfSupportDate"] = _e.get("endOfSupportDate")
+                    else:
+                        _have.append(_e)
+                _s["shelvesSummary"] = _have
+                _shd_hits += 1
+            print(f"  [HARVEST] Shelf model dates read for {_shd_hits} systems", flush=True)
+        except Exception as _e:
+            print(f"  [HARVEST] WARNING: Shelf model dates not read ({str(_e)[:120]}); the shelf finding uses the dates on the shelves", flush=True)
 
         print(f"  [HARVEST] Systems fetch complete: {len(all_systems)} total systems"
               f"{' (TAM/Efficiency tier)' if used_tam_query else ' (Minimal tier)'}", flush=True)
@@ -11983,6 +12014,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_resolve_watchlist()
         elif self.path == '/api/backup/status':
             self.handle_backup_status()
+        elif self.path == '/api/backup/schedule':
+            self.handle_backup_schedule_get()
         elif self.path.startswith('/api/backup/download'):
             self.handle_backup_download()
         elif self.path == '/api/kv':
@@ -12425,6 +12458,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_backup_restore()
         elif self.path == '/api/backup/cancel':
             self.handle_backup_cancel()
+        elif self.path == '/api/backup/schedule':
+            self.handle_backup_schedule_set()
         elif self.path == '/api/backup/delete':
             self.handle_backup_delete()
         elif self.path == '/api/kv':
@@ -12810,7 +12845,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             if not self._backup_admin_only():
                 return
             self._json_response(200, {"ok": True, "version": _app_version(), "backups": _bk.list_backups(DATA_ROOT), "estimate": _bk.estimate(DATA_ROOT, SCRIPT_DIR),
-                                      "pending": _bk.pending(DATA_ROOT), "lastRestore": _RESTORE_RESULT, "folder": str(DATA_ROOT / _bk.BACKUP_DIR)})
+                                      "pending": _bk.pending(DATA_ROOT), "lastRestore": _RESTORE_RESULT, "schedule": _bk.schedule_load(DATA_ROOT), "passphraseEnv": _bk.PASSPHRASE_ENV, "passphraseEnvSet": bool(os.environ.get(_bk.PASSPHRASE_ENV)), "folder": str(DATA_ROOT / _bk.BACKUP_DIR)})
         except Exception as e:
             self._json_response(500, {"ok": False, "error": str(e)})
 
@@ -12819,7 +12854,9 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         try:
             if not self._backup_admin_only():
                 return
-            res = _bk.create(DATA_ROOT, SCRIPT_DIR, app_version=_app_version())
+            length = int(self.headers.get('Content-Length') or 0)
+            body = json.loads(self.rfile.read(length).decode('utf-8') or '{}') if length else {}
+            res = _bk.create(DATA_ROOT, SCRIPT_DIR, app_version=_app_version(), passphrase=str(body.get('passphrase') or ''))
             self._json_response(200, {"ok": True, **res})
         except Exception as e:
             print(f"  [BACKUP] failed: {e}", flush=True)
@@ -12833,11 +12870,11 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             from urllib.parse import urlparse, parse_qs
             name = (parse_qs(urlparse(self.path).query).get('name') or [''])[0]
             p = DATA_ROOT / _bk.BACKUP_DIR / name
-            if not re.match(r'^[A-Za-z0-9._-]+\.zip$', name) or not p.is_file():
+            if not re.match(r'^[A-Za-z0-9._-]+\.zip(\.enc)?$', name) or not p.is_file():
                 self._json_response(404, {"ok": False, "error": "No such backup"})
                 return
             self.send_response(200)
-            self.send_header('Content-Type', 'application/zip')
+            self.send_header('Content-Type', 'application/octet-stream' if name.endswith('.enc') else 'application/zip')
             self.send_header('Content-Length', str(p.stat().st_size))
             self.send_header('Content-Disposition', f'attachment; filename="{name}"')
             self.send_header('Cache-Control', 'no-store')
@@ -12869,7 +12906,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     left -= len(chunk)
             if left:
                 raise _bk.RestoreError("The upload was cut short.")
-            info = _bk.stage(tmp, DATA_ROOT, _app_version(), force)
+            info = _bk.stage(tmp, DATA_ROOT, _app_version(), force, passphrase=self.headers.get('X-Backup-Passphrase') or '')
             tmp = None
             self._json_response(200, {"ok": True, "info": info, "restartNeeded": True})
         except _bk.RestoreError as e:
@@ -12883,6 +12920,27 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     os.remove(tmp)
                 except OSError:
                     pass
+
+    def handle_backup_schedule_get(self):
+        """GET /api/backup/schedule: the schedule (on or off, every N days, how many to keep, encrypted or not) and what the last run did."""
+        if not self._backup_admin_only():
+            return
+        self._json_response(200, {"ok": True, "schedule": _bk.schedule_load(DATA_ROOT), "passphraseEnv": _bk.PASSPHRASE_ENV, "passphraseEnvSet": bool(os.environ.get(_bk.PASSPHRASE_ENV))})
+
+    def handle_backup_schedule_set(self):
+        """POST /api/backup/schedule {enabled, everyDays, keep, encrypt, runNow}: save the schedule; runNow makes one scheduled backup at once."""
+        try:
+            if not self._backup_admin_only():
+                return
+            length = int(self.headers.get('Content-Length') or 0)
+            body = json.loads(self.rfile.read(length).decode('utf-8') or '{}') if length else {}
+            cfg = _bk.schedule_save(DATA_ROOT, body)
+            if body.get('runNow'):
+                _bk.run_if_due(DATA_ROOT, SCRIPT_DIR, _app_version(), force=True)
+                cfg = _bk.schedule_load(DATA_ROOT)
+            self._json_response(200, {"ok": True, "schedule": cfg})
+        except Exception as e:
+            self._json_response(500, {"ok": False, "error": str(e)})
 
     def handle_backup_cancel(self):
         """POST /api/backup/cancel: drop a staged restore."""
@@ -12899,7 +12957,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             length = int(self.headers.get('Content-Length') or 0)
             name = str((json.loads(self.rfile.read(length).decode('utf-8') or '{}')).get('name') or '')
             p = DATA_ROOT / _bk.BACKUP_DIR / name
-            if not re.match(r'^[A-Za-z0-9._-]+\.zip$', name) or not p.is_file():
+            if not re.match(r'^[A-Za-z0-9._-]+\.zip(\.enc)?$', name) or not p.is_file():
                 self._json_response(404, {"ok": False, "error": "No such backup"})
                 return
             p.unlink()
@@ -14751,7 +14809,7 @@ def _backup_command(argv):
         return False
     if a.restore:
         try:
-            res = _bk.apply(a.restore, DATA_ROOT, SCRIPT_DIR, _app_version(), a.force)
+            res = _bk.apply(a.restore, DATA_ROOT, SCRIPT_DIR, _app_version(), a.force, passphrase=os.environ.get(_bk.PASSPHRASE_ENV, ""))
         except _bk.RestoreError as e:
             raise SystemExit("Restore stopped: " + str(e))
         print(f"Restored {res['restored']} files from the backup made {res.get('created')} by version {res.get('appVersion')}.")
@@ -14759,7 +14817,7 @@ def _backup_command(argv):
             print("The state before the restore was saved in " + str(res["safetyBackup"]))
         print("Start AutoTAM to continue.")
         return True
-    res = _bk.create(DATA_ROOT, SCRIPT_DIR, a.backup or None, _app_version())
+    res = _bk.create(DATA_ROOT, SCRIPT_DIR, a.backup or None, _app_version(), passphrase=os.environ.get(_bk.PASSPHRASE_ENV, ""))
     print(f"Backup written: {res['path']} ({res['files']} files, {res['bytes'] // 1024 // 1024} MB)")
     return True
 
@@ -15011,6 +15069,16 @@ def main(block=True, port=None):
     # threading.Lock, so this is a safe drop-in swap, not a rewrite.
     # daemon_threads=True so in-flight request threads don't block process
     # shutdown on Ctrl+C.
+    def _backup_scheduler():   # a scheduled backup is checked every hour; the schedule is the owner's setting (Settings > Backup)
+        while True:
+            try:
+                res = _bk.run_if_due(DATA_ROOT, SCRIPT_DIR, _app_version())
+                if res:
+                    print(f"  [BACKUP] scheduled backup {res}", flush=True)
+            except Exception as _be:
+                print(f"  [BACKUP] scheduled backup failed: {_be}", flush=True)
+            time.sleep(3600)
+    threading.Thread(target=_backup_scheduler, daemon=True, name="autotam-backup").start()
     server = http.server.ThreadingHTTPServer((BIND_ADDRESS, PORT), ProxyHTTPRequestHandler)
     server.daemon_threads = True
     if not block:

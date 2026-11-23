@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.762 (2026-11-23)
+
+### Added
+- Scheduled and encrypted backups
+- Shelf model and module end-of-availability dates read from Active IQ in their own harvest pass
+- AutoSupport message types that stopped are reported as a finding with a procedure
+
 ## 5.6.761 (2026-11-23)
 
 ### Added
