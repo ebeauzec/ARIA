@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.769 (2026-11-23)
+
+### Added
+- Direct ONTAP reads tolerate releases that lack a property and use smaller pages for heavy lists
+
 ## 5.6.768 (2026-11-23)
 
 ### Added

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.768",
+  "version": "5.6.769",
   "major": 5,
   "minor": 6,
-  "patch": 768,
+  "patch": 769,
   "date": "2026-11-23",
-  "notes": "Capacity above usable is explained by cause where the data says so."
+  "notes": "Direct ONTAP reads retry without a property an older release lacks."
 }

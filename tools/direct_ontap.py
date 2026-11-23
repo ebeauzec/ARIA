@@ -69,6 +69,35 @@ ENDPOINTS = [
 ]
 
 
+def _drop_named(params, detail):
+    """An ONTAP release that lacks a property answers 400 and names it. Returns params without the fields the message names (and the names), or (None, []) when it names none."""
+    fields = [f for f in str((params or {}).get("fields") or "").split(",") if f]
+    text = str(detail or "")
+    bad = [f for f in fields if f and (f in text or f.split(".")[0] in text.replace('"', ' ').split())]
+    if not bad:
+        return None, []
+    keep = [f for f in fields if f not in bad]
+    if not keep:
+        return None, []
+    return dict(params, fields=",".join(keep)), bad
+
+
+def _read_adaptive(read, path, params, tries=4):
+    """read(path, params) -> (data, error). A 400 that names unknown fields is retried without them (a release older than the field), so one property
+    missing on an old ONTAP costs that property only, not the endpoint. Returns (data, error, dropped fields)."""
+    dropped = []
+    data, err = read(path, params)
+    while err and err.get("kind") == pc.K_BAD and tries > 0:
+        tries -= 1
+        p2, bad = _drop_named(params, err.get("detail"))
+        if not p2:
+            break
+        dropped += bad
+        params = p2
+        data, err = read(path, params)
+    return data, err, dropped
+
+
 def collect(source, credential, connect_timeout=8, read_timeout=45, deadline=300, retries=2, scheme="https", sleep=time.sleep, endpoints=None, max_volume_pages=40):
     started = time.time()
     out = {"ok": False, "partial": False, "error": None, "payload": None, "api_version": "", "seen_fingerprint": "", "duration_ms": 0, "kind": "ontap"}
@@ -101,11 +130,18 @@ def collect(source, credential, connect_timeout=8, read_timeout=45, deadline=300
     raw, errs = {"cluster": cl}, {}
     for key, path, params in (endpoints and [e for e in ENDPOINTS if e[0] in endpoints] or ENDPOINTS):
         if key == "cluster":
-            data, err = c.try_jget(path, params)
+            data, err, dropped = _read_adaptive(c.try_jget, path, params)
+            if err:   # the cluster answered the first read, so a failing extended read must not fail the system: keep what that read gave
+                data, err = cl, None
         elif key in ("metrocluster", "mcc_diagnostics", "mav", "autosupport"):
-            data, err = c.try_jget(path, params, default={})
+            data, err, dropped = _read_adaptive(lambda pa, pr: c.try_jget(pa, pr, default={}), path, params)
         else:
-            data, err = c.try_records(path, params, max_pages=max_volume_pages if key == "volumes" else 20)
+            mp = max_volume_pages if key == "volumes" else 20
+            if key in ("volumes", "snapmirror", "disks") and "max_records" not in params:
+                params = dict(params, max_records="250")   # heavy field lists: smaller pages, so one page answers inside the read time limit
+            data, err, dropped = _read_adaptive(lambda pa, pr: c.try_records(pa, pr, max_pages=mp), path, params)
+        if dropped:
+            errs.setdefault("_fields_not_in_release", {"kind": "info", "detail": ""})["detail"] += key + ": " + ", ".join(dropped) + "; "
         raw[key] = data
         if err:
             errs[key] = err
