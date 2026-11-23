@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.769";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.770";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.770",
+    date: "2026-11-23",
+    title: "Subgroup picker",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Subgroup picker: platform check boxes and a taller list",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.769",
     date: "2026-11-23",
@@ -54211,7 +54226,7 @@ function updateCustomSearchSuggestions(query) {
 // ── System tree picker: customer > cluster / grid / array > node, every level selectable ─────────────────────────────────────────────────
 // One widget for the subgroup editor and the Technical Audit picker. Ticking a customer or cluster ticks every node under it (a half-ticked parent
 // shows a dash); a node can be ticked alone. A search box narrows the tree to what matches and opens it. What is open survives a redraw.
-const _treeOpen = new Set(), _treeSearch = {};
+const _treeOpen = new Set(), _treeSearch = {}, _treePlatOff = {};   // _treePlatOff[id]: the platforms switched off in that picker
 function buildSystemTree(systems, selectedIn, opts) {
   opts = opts || {};
   const id = opts.id || 'tree', sel = new Set(selectedIn || []), host = document.createElement('div');
@@ -54225,6 +54240,9 @@ function buildSystemTree(systems, selectedIn, opts) {
     if (!cm.has(u.key)) cm.set(u.key, { u, nodes: [] });
     cm.get(u.key).nodes.push(sys);
   });
+  const _PLAT = { ontap: 'ONTAP', storagegrid: 'StorageGRID', eseries: 'E-Series' }, plat = {}, off = _treePlatOff[id] || (_treePlatOff[id] = new Set());
+  (systems || []).forEach(sys => { if (sys && sys.serialNumber) { let f = 'other'; try { f = _platformFamily(sys); } catch (e) {} plat[sys.serialNumber] = _PLAT[f] ? f : 'other'; } });
+  const vis = x => !off.has(plat[x]);   // a platform switched off hides its systems, and a tick on a customer or cluster takes only the systems still shown
   const parents = [];
   const refresh = () => parents.forEach(pn => {
     const n = pn.serials.filter(x => sel.has(x)).length;
@@ -54240,6 +54258,7 @@ function buildSystemTree(systems, selectedIn, opts) {
   const row = (pad, inner) => { const d = document.createElement('div'); d.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 10px 4px ' + pad + 'px;font-size:0.8rem;'; d.innerHTML = inner; return d; };
   const leaf = (pad, n, prefix) => {
     const r = row(pad, '<input type="checkbox" class="group-system-checkbox" value="' + esc(n.serialNumber) + '" style="cursor:pointer;"><label style="flex:1;cursor:pointer;">' + (prefix || '') + esc(n.systemName) + ' <span style="color:var(--text-muted);">(' + esc(n.platform || '') + ', S/N ' + esc(n.serialNumber) + ')</span></label>');
+    r.dataset.serial = n.serialNumber;
     const b = r.querySelector('input'); b.checked = sel.has(n.serialNumber);
     b.onchange = () => setMany([n.serialNumber], b.checked, b);
     r.querySelector('label').onclick = e => { e.preventDefault(); b.checked = !b.checked; b.onchange(); };
@@ -54253,6 +54272,12 @@ function buildSystemTree(systems, selectedIn, opts) {
   host.appendChild(bar);
   const body = document.createElement('div'); host.appendChild(body);
   const all = [];
+  let platBar = null;
+  if (opts.platforms) {   // check boxes that reduce the list to the platforms ticked
+    platBar = document.createElement('div');
+    platBar.style.cssText = 'display:flex;gap:14px;align-items:center;padding:4px 10px;border-bottom:1px solid var(--border-color);font-size:0.76rem;flex-wrap:wrap;';
+    bar.after(platBar);
+  }
   [...custs.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).forEach(([cn, cm]) => {
     const cSerials = [...cm.values()].flatMap(c => c.nodes.map(n => n.serialNumber)), ckey = id + '|' + cn;
     all.push(...cSerials);
@@ -54260,7 +54285,7 @@ function buildSystemTree(systems, selectedIn, opts) {
     const cs = document.createElement('summary');
     cs.style.cssText = 'cursor:pointer;display:flex;align-items:center;gap:8px;padding:5px 10px;font-size:0.82rem;font-weight:700;border-bottom:1px solid rgba(255,255,255,0.05);';
     cs.innerHTML = '<input type="checkbox" style="cursor:pointer;"><span style="flex:1;">' + esc(cn) + '</span><span data-c style="font-size:0.7rem;font-weight:400;color:var(--text-muted);"></span>';
-    const cbox = cs.querySelector('input'); cbox.onclick = e => e.stopPropagation(); cbox.onchange = () => setMany(cSerials, cbox.checked, cbox);
+    const cbox = cs.querySelector('input'); cbox.onclick = e => e.stopPropagation(); cbox.onchange = () => setMany(cSerials.filter(vis), cbox.checked, cbox);
     parents.push({ box: cbox, serials: cSerials, count: cs.querySelector('[data-c]') });
     cd.appendChild(cs); cd.addEventListener('toggle', () => { if (cd.open) _treeOpen.add(ckey); else _treeOpen.delete(ckey); });
     [...cm.values()].sort((a, b) => String(a.u.name).localeCompare(String(b.u.name), undefined, { numeric: true })).forEach(c => {
@@ -54276,7 +54301,7 @@ function buildSystemTree(systems, selectedIn, opts) {
       const ks = document.createElement('summary');
       ks.style.cssText = 'cursor:pointer;display:flex;align-items:center;gap:8px;padding:4px 10px 4px 24px;font-size:0.8rem;font-weight:600;color:var(--accent-cyan);';
       ks.innerHTML = '<input type="checkbox" style="cursor:pointer;"><span style="flex:1;">' + esc(word) + ': ' + esc(c.u.name) + '</span><span data-c style="font-size:0.7rem;font-weight:400;color:var(--text-muted);"></span>';
-      const kbox = ks.querySelector('input'); kbox.onclick = e => e.stopPropagation(); kbox.onchange = () => setMany(nSerials, kbox.checked, kbox);
+      const kbox = ks.querySelector('input'); kbox.onclick = e => e.stopPropagation(); kbox.onchange = () => setMany(nSerials.filter(vis), kbox.checked, kbox);
       parents.push({ box: kbox, serials: nSerials, count: ks.querySelector('[data-c]') });
       kd.appendChild(ks); kd.addEventListener('toggle', () => { if (kd.open) _treeOpen.add(kkey); else _treeOpen.delete(kkey); });
       nodes.forEach(n => { const r = leaf(48, n, ''); r.dataset.hay = (n.systemName + ' ' + n.serialNumber + ' ' + (n.hostName || '')).toLowerCase(); kd.appendChild(r); });
@@ -54304,12 +54329,28 @@ function buildSystemTree(systems, selectedIn, opts) {
         cd.style.display = any ? '' : 'none'; if (any) { cd.open = true; shown++; }
       });
     }
-    bar.querySelector('[data-r]').textContent = q ? shown + ' customer' + (shown !== 1 ? 's' : '') + ' match' : all.length + ' node' + (all.length !== 1 ? 's' : '');
+    let nVis = all.filter(vis).length;
+    if (off.size) {   // platform pass: hide the systems of a switched-off platform, then every cluster and customer left empty
+      body.querySelectorAll('div[data-serial]').forEach(l => { if (!vis(l.dataset.serial)) l.style.display = 'none'; });
+      const shownLeaf = e => [...e.querySelectorAll('div[data-serial]')].some(l => l.style.display !== 'none');
+      body.querySelectorAll('details').forEach(d => { if (d.style.display !== 'none' && !shownLeaf(d)) d.style.display = 'none'; });
+    }
+    bar.querySelector('[data-r]').textContent = q ? shown + ' customer' + (shown !== 1 ? 's' : '') + ' match' : nVis + ' node' + (nVis !== 1 ? 's' : '') + (off.size ? ' shown' : '');
   };
+  if (platBar) {
+    const counts = {}; all.forEach(x => { counts[plat[x]] = (counts[plat[x]] || 0) + 1; });
+    [['ontap', 'ONTAP'], ['storagegrid', 'StorageGRID'], ['eseries', 'E-Series'], ['other', 'Other platforms']].filter(([k]) => counts[k]).forEach(([k, label]) => {
+      const lb = document.createElement('label'); lb.style.cssText = 'display:inline-flex;align-items:center;gap:5px;cursor:pointer;';
+      lb.innerHTML = '<input type="checkbox" ' + (off.has(k) ? '' : 'checked') + ' style="cursor:pointer;"> ' + label + ' <span style="color:var(--text-muted);">' + counts[k] + '</span>';
+      lb.querySelector('input').onchange = e => { if (e.target.checked) off.delete(k); else off.add(k); filt(); };
+      platBar.appendChild(lb);
+    });
+    if (platBar.children.length < 2) platBar.style.display = 'none';   // one platform only: nothing to choose
+  }
   bar.querySelector('input').oninput = filt;
   bar.querySelectorAll('a').forEach(a => a.onclick = e => {
     e.preventDefault(); const k = a.dataset.a;
-    if (k === 'all') { if (!opts.guard || opts.guard(all.filter(x => !sel.has(x)).length)) { all.forEach(x => sel.add(x)); syncLeaves(); changed(); } }
+    if (k === 'all') { if (!opts.guard || opts.guard(all.filter(x => vis(x) && !sel.has(x)).length)) { all.filter(vis).forEach(x => sel.add(x)); syncLeaves(); changed(); } }
     else if (k === 'none') { sel.clear(); syncLeaves(); changed(); }
     else body.querySelectorAll('details').forEach(d => { d.open = k === 'open'; if (k === 'open') _treeOpen.add(d.dataset.key); else _treeOpen.delete(d.dataset.key); });
   });
@@ -54355,7 +54396,7 @@ function populateGroupManagerSystems() {
   if (!container) return;
   container.innerHTML = "";
 
-  window._groupTree = buildSystemTree(state.systems, [], { id: 'subgroup' });
+  window._groupTree = buildSystemTree(state.systems, [], { id: 'subgroup', platforms: true });
   container.appendChild(window._groupTree.el);
 
   // Render existing groups list in settings for deletion & edit

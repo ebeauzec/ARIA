@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.770 (2026-11-23)
+
+### Added
+- Subgroup picker: platform check boxes and a taller list
+
 ## 5.6.769 (2026-11-23)
 
 ### Added

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.769",
+  "version": "5.6.770",
   "major": 5,
   "minor": 6,
-  "patch": 769,
+  "patch": 770,
   "date": "2026-11-23",
-  "notes": "Direct ONTAP reads retry without a property an older release lacks."
+  "notes": "Platform filter check boxes and a taller list in the subgroup picker."
 }
