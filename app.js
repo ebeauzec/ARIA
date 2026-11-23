@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.757";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.758";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.758",
+    date: "2026-11-23",
+    title: "shelf lifecycle",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Disk shelves past end of availability are reported as a lifecycle finding with a procedure",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.757",
     date: "2026-11-22",
@@ -33485,6 +33501,52 @@ function enrichSystemTelemetry(s) {
           ],
           options: ['Option A: Upgrade to the newest P-release of the supported line the path allows (recommended).', 'Option B: Replace the hardware if the platform cannot run a supported line (see the platform end-of-availability finding).'],
           thirdParty: 'Check the Interoperability Matrix Tool for hypervisor, backup and host software compatibility with the target line.'
+        }
+      });
+    }
+  }
+
+  // D3. Disk shelves past end of availability (risk 508): the shelf model's own dates from Active IQ (shelves[].hardwareModel, or the module model when it carries dates).
+  // Only dates that Active IQ reports and that have passed; a shelf model with no date is not reported.
+  if (!isStorageGrid && !isEseries && !risks.some(r => r.id === 508)) {
+    const _shDay = v => { const t = Date.parse(v || ''); return isNaN(t) ? null : t; };
+    const _shN = n => n === 1 ? 'shelf' : 'shelves';
+    const _shModels = new Map();
+    (s.shelves || []).forEach(sh => {
+      const hm = sh.hardwareModel || {}, mm = sh.moduleHardwareModel || {};
+      const mdl = hm.name || sh.model || '';
+      const eoa = _shDay(hm.endOfAvailability || sh.endOfAvailability) != null ? (hm.endOfAvailability || sh.endOfAvailability) : (mm.endOfAvailability || '');
+      const eos = hm.endOfHwSupport || sh.endOfHwSupport || mm.endOfHwSupport || '';
+      const ea = _shDay(eoa);
+      if (!mdl || ea == null || ea > Date.now()) return;
+      const g = _shModels.get(mdl) || { model: mdl, eoa: String(eoa).slice(0, 10), eos: eos ? String(eos).slice(0, 10) : '', ids: [] };
+      g.ids.push(sh.shelfId != null && sh.shelfId !== '' ? String(sh.shelfId) : (sh.serialNumber || ''));
+      _shModels.set(mdl, g);
+    });
+    if (_shModels.size) {
+      const groups = [..._shModels.values()];
+      const total = groups.reduce((n, g) => n + g.ids.length, 0);
+      const _eosMs = g => _shDay(g.eos);
+      const soonest = Math.min(...groups.map(g => _eosMs(g) == null ? Infinity : _eosMs(g)));
+      const sev = soonest - Date.now() > 730 * 86400000 ? 'medium' : 'high';   // same rule as the platform finding: urgent when support ends within 24 months or already has
+      const when = g => `${g.ids.length} ${_shN(g.ids.length)} of model ${g.model} (shelf ID ${g.ids.filter(Boolean).join(', ') || 'not reported'}): end of availability ${g.eoa}${g.eos ? `, end of hardware support ${g.eos}${_eosMs(g) < Date.now() ? ' (passed)' : ''}` : ''}`;
+      risks.push({
+        id: 508, severity: sev, category: 'Lifecycle',
+        description: `Disk shelf ${groups.length === 1 ? 'model' : 'models'} ${groups.map(g => g.model).join(', ')} reached End-of-Availability (EOA): ${total} ${total === 1 ? 'shelf' : 'shelves'} on this system (dates as reported by Active IQ).`,
+        recommendation: 'Plan the replacement or retirement of these shelves: move the data to current shelves, then remove the old ones.',
+        kbLink: 'https://docs.netapp.com/us-en/ontap-systems/endofavail/',
+        remediationPlan: {
+          cause: `Active IQ lists these shelves with an end-of-availability date in the past: ${groups.map(when).join('; ')}. New shelves of these models can no longer be ordered, and hardware support ends on the date shown.`,
+          impact: groups.some(g => _eosMs(g) != null && _eosMs(g) < Date.now()) ? 'Hardware support has ended for at least one of these shelf models: failed shelf parts and drives may no longer be replaced under contract.' : 'After the end-of-hardware-support date, failed shelf parts and drives are no longer replaced under contract.',
+          steps: [
+            '1. Confirm the shelves and their dates for this system: storage shelf show -fields shelf,model,module-type,serial-number',
+            '2. Choose the target: current shelves on the same cluster (attach new shelves, then move the data) or a controller and shelf refresh (see the platform end-of-availability finding for this cluster).',
+            '3. Move the data off the old shelves with volume move (volume move start -vserver <svm> -volume <volume> -destination-aggregate <aggregate>) until no aggregate has drives on them.',
+            '4. Offline and delete the emptied aggregates (storage aggregate offline -aggregate <aggregate>, then storage aggregate delete -aggregate <aggregate>) and clear drive ownership (storage disk removeowner -disk <disk>).',
+            '5. Hot-remove the empty shelves one at a time as described on the linked hot-remove page (that page covers NS224; for a SAS shelf see the shelf documentation for the model).'
+          ],
+          options: ['Option A: Move the data to new shelves, then hot-remove the old ones (recommended).', 'Option B: Include the shelves in the controller refresh of this cluster.', 'Option C: Extend support from a contract that still covers the shelf model while the move is planned (confirm availability with NetApp; this delays the end of support, it does not remove the end of availability).'],
+          thirdParty: 'Check the Interoperability Matrix Tool and Hardware Universe for the shelf and drive types the controller supports.'
         }
       });
     }

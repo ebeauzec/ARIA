@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.758 (2026-11-23)
+
+### Added
+- Disk shelves past end of availability are reported as a lifecycle finding with a procedure
+- Content checks
+
 ## 5.6.757 (2026-11-22)
 
 ### Added

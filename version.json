@@ -1,8 +1,8 @@
 {
-  "version": "5.6.757",
+  "version": "5.6.758",
   "major": 5,
   "minor": 6,
-  "patch": 757,
-  "date": "2026-11-22",
-  "notes": "Table rows and caption wording"
+  "patch": 758,
+  "date": "2026-11-23",
+  "notes": "Shelf lifecycle finding"
 }
