@@ -1,8 +1,8 @@
 {
-  "version": "5.6.764",
+  "version": "5.6.765",
   "major": 5,
   "minor": 6,
-  "patch": 764,
+  "patch": 765,
   "date": "2026-11-23",
-  "notes": "Download All offers the finished zip in a Save panel; backup schedule errors are named; subgroups survive a settings save."
+  "notes": "Clearer message when the server is older than the page."
 }

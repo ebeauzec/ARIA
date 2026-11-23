@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.764";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.765";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.765",
+    date: "2026-11-23",
+    title: "Backup schedule message",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Backup schedule message names an outdated server",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.764",
     date: "2026-11-23",
@@ -61805,6 +61820,7 @@ async function backupScheduleSave(runNow) {
   try {
     const r = await fetch('/api/backup/schedule', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: g('bkSchedOn').checked, everyDays: +g('bkSchedDays').value || 7, keep: +g('bkSchedKeep').value || 4, encrypt: g('bkSchedEnc').checked, runNow: !!runNow }) });
     status = r.status; const j = await r.json();
+    if (r.status === 404 || r.status === 405) { say('The schedule could not be saved: the AutoTAM server answering this page is older than the page and does not know scheduled backups yet. Update AutoTAM (git pull) and restart the server.', true); return; }
     if (!j.ok) { say(`The schedule could not be saved (${r.status}): ${j.error || 'no reason given'}`, true); return; }
     say('Saved.'); backupLoad();
   } catch (e) {

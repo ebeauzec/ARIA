@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.765 (2026-11-23)
+
+### Added
+- Backup schedule message names an outdated server
+
 ## 5.6.764 (2026-11-23)
 
 ### Added
