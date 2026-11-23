@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.767 (2026-11-23)
+
+### Added
+- Table rows no longer fall out of a table when a wording clean-up shortens a cell
+
 ## 5.6.766 (2026-11-23)
 
 ### Added

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.766";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.767";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.767",
+    date: "2026-11-23",
+    title: "Table layout fix",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Table rows no longer fall out of a table when a wording clean-up shortens a cell",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.766",
     date: "2026-11-23",
@@ -41171,8 +41186,9 @@ function _dfTalkingTable(talkRows) {
   return { head: head.filter((h, i) => keep[i]), rows: rows.map(r => r.filter((c, i) => keep[i])) };
 }
 function _dfTable(headers, rows) {
-  // later rewrites (model codes to product names) lengthen cells; do them now so the column widths already hold the final text
-  const cells = rows.map(r => r.map(v => _dfMarketingNames(String(v == null ? '' : v))));
+  // later rewrites (model codes to product names, the tool's name taken out of a sentence) change cell lengths; do them now so the column widths already hold the final text
+  const _fin = v => { let t = _dfMarketingNames(String(v == null ? '' : v)).replace(/\bARIA\b/g, 'AutoTAM'); if (/AutoTAM|AIQ Advisor|\b(?:this|the) tool\b/.test(t)) _DF_UNBRAND.forEach(([re, to]) => { t = t.replace(re, to); }); return t; };   // the same rewrites _dfUnbrand makes (they shorten or lengthen a cell)
+  const cells = rows.map(r => r.map(_fin));
   const widths = headers.map((h, i) => Math.max(String(h).length, ...cells.map(r => r[i].length), 3) + 2);
   const padRow = r => r.map((c, i) => String(c).padEnd(widths[i])).join(' ').replace(/\s+$/, '');
   const rule = widths.map(w => '─'.repeat(w)).join(' ');
