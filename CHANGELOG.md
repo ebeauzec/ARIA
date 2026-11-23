@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.761 (2026-11-23)
+
+### Added
+- Download All saves every document and deck as one zip with a contents list, so no file is lost to browser download limits
+- Workload Analysis and Management Software documents added to Download All
+
 ## 5.6.760 (2026-11-23)
 
 ### Added

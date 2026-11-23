@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.760";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.761";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.761",
+    date: "2026-11-23",
+    title: "download all",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Download All saves every document and deck as one zip with a contents list, so no file is lost to browser download limits",
+          "Workload Analysis and Management Software documents added to Download All",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.760",
     date: "2026-11-23",
@@ -50887,38 +50903,59 @@ const _DECK_DOWNLOADS = ['summary', 'exec', 'ops', 'security', 'capacity', 'prog
 // the StorageGRID assessment (only when the scope has StorageGRID systems) and the As-Built sheet, which comes as an Excel workbook.
 function _allDeliverableJobs() {
   const jobs = [];   // the Support Case Pack (one system at a time, Action Planner > Operations & Health) is deliberately not in this list
-  [..._DELIVERABLE_CATEGORIES.RISK, ..._DELIVERABLE_CATEGORIES.SALES, ..._DELIVERABLE_CATEGORIES.TAM].forEach(t => jobs.push({ fmt: true, run: () => downloadDeliverable(t) }));
-  if (typeof downloadDeck === 'function') _DECK_DOWNLOADS.forEach(k => jobs.push({ fmt: false, run: () => downloadDeck(k, true) }));
+  [..._DELIVERABLE_CATEGORIES.RISK, ..._DELIVERABLE_CATEGORIES.SALES, ..._DELIVERABLE_CATEGORIES.TAM].forEach(t => jobs.push({ fmt: true, label: t, run: () => downloadDeliverable(t) }));
+  if (typeof downloadDeck === 'function') _DECK_DOWNLOADS.forEach(k => jobs.push({ fmt: false, label: 'deck ' + k, run: () => downloadDeck(k, true) }));
   if (document.getElementById('planTargetSelect')) {
-    [1, 2, 3, 4, 5, 6, 7, 8, 12].forEach(n => jobs.push({ fmt: true, run: () => downloadPlanSection(n) }));
+    [1, 2, 3, 4, 5, 6, 7, 8, 12].forEach(n => jobs.push({ fmt: true, label: 'planner section ' + n, run: () => downloadPlanSection(n) }));
+    [34, 35].filter(n => document.querySelector(`#generatedPlanBody .plan-section[data-section-index="${n}"]`)).forEach(n => jobs.push({ fmt: false, label: 'planner section ' + n + ' (Word)', run: () => downloadPlanSectionWord(n) }));   // no text report of their own: the Word export of the tab
     let hasSg = false;
     try { hasSg = _planScopeSystems().systems.some(x => _platformFamily(x) === 'storagegrid'); } catch (e) {}
-    if (hasSg) jobs.push({ fmt: false, run: () => downloadStorageGridReport() });
-    jobs.push({ fmt: false, run: () => downloadAsBuiltXlsx() });
+    if (hasSg) jobs.push({ fmt: false, label: 'StorageGRID assessment', run: () => downloadStorageGridReport() });
+    jobs.push({ fmt: false, label: 'As-Built workbook', run: () => downloadAsBuiltXlsx() });
   }
   return jobs;
 }
+// Download All collects every file and saves them as ONE zip. Dozens of separate downloads started from a page are throttled or dropped by the browser
+// (a download prompt, a limit on automatic downloads), which left some documents and decks out; one file cannot lose a member. The zip also holds
+// a note that lists what is in it and anything that could not be made.
+async function _downloadBatchZip(jobs, zipTitle) {
+  const fmt = window.__dlFmtOverride, got = [], notes = [];
+  window.__dlCollect = got;
+  try {
+    for (const j of jobs) {
+      const before = got.length;
+      window.__dlFmtOverride = fmt;
+      try { const r = j.run(); if (r && typeof r.then === 'function') await r; }
+      catch (e) { console.error('[download all]', j.label, e); notes.push(`Not made (error): ${j.label}: ${e && e.message ? e.message : e}`); }
+      await new Promise(r => setTimeout(r, 60));
+      if (got.length === before && !notes.some(n => n.includes(j.label))) notes.push(`Nothing to save for ${j.label} (no data in this scope, or the scope has none of that product).`);
+    }
+    await new Promise(r => setTimeout(r, 1500));   // a download that finishes on a timer arrives late
+  } finally { window.__dlCollect = null; window.__dlFmtOverride = null; }
+  if (!got.length) { if (typeof showToast === 'function') showToast('Nothing was generated for this scope.', 'error'); return; }
+  const used = new Set(), files = [];
+  for (const f of got) {
+    let nm = String(f.name).replace(/[\/:*?"<>|]/g, '_'), k = 1;
+    while (used.has(nm.toLowerCase())) nm = nm.replace(/(\.[^.]+)$/, ` (${++k})$1`);
+    used.add(nm.toLowerCase());
+    files.push({ name: nm, data: new Uint8Array(await f.blob.arrayBuffer()) });
+  }
+  const note = ['Files in this download (' + files.length + '):', ...files.map(f => ' - ' + f.name), '', ...(notes.length ? ['Not included:', ...notes.map(n => ' - ' + n)] : ['Every document and deck of this download was generated.'])].join(String.fromCharCode(13, 10));
+  files.push({ name: '_Contents.txt', data: new TextEncoder().encode(note) });
+  _dlBlob(zipTitle, new Blob([_zipStored(files)], { type: 'application/zip' }));
+  if (typeof showToast === 'function') showToast(`Saved ${files.length - 1} files in one zip${notes.length ? ` (${notes.length} not made: see _Contents.txt)` : ''}.`, notes.length ? 'warning' : 'success');
+}
+function _zipName(label) { let sc = 'Portfolio'; try { sc = _planScopeSystems().title.replace(/_/g, ' '); } catch (e) {} return _dlFilename(label, sc, 'zip'); }
 function downloadAllDeliverables() {
-  if (!window.__dlFmtOverride) return _askFormat(() => downloadAllDeliverables(), 'Applies to the documents in this download. The As-Built file is always an Excel workbook (.xlsx) and the decks are always PowerPoint (.pptx)', 6000);
-  const jobs = _allDeliverableJobs();
-  let delay = 0;
-  const _fmtAll = window.__dlFmtOverride;
-  jobs.forEach(j => {
-    setTimeout(() => { window.__dlFmtOverride = _fmtAll; try { j.run(); } catch (e) { console.error('[download all]', e); } finally { window.__dlFmtOverride = null; } }, delay);   // each compile takes a while, so the choice is re-applied per file
-    delay += 300;
-  });
+  if (!window.__dlFmtOverride) return _askFormat(() => downloadAllDeliverables(), 'Applies to the documents in this download. Everything is saved as one zip file. The As-Built file is always an Excel workbook (.xlsx) and the decks are always PowerPoint (.pptx)', 6000);
+  return _downloadBatchZip(_allDeliverableJobs(), _zipName('All Deliverables'));
 }
 // Download just one Deliverables Suite tab's worth (Risk/Sales/TAM).
 function downloadDeliverableCategory(cat) {
-  if (!window.__dlFmtOverride) return _askFormat(() => downloadDeliverableCategory(cat), cat === 'TAM' ? 'Applies to the documents in this tab. The decks are always PowerPoint (.pptx)' : 'Applies to every document in this tab', 6000);
-  const types = _DELIVERABLE_CATEGORIES[cat] || [];
-  let delay = 0;
-  const _fmtAll = window.__dlFmtOverride;
-  types.forEach(type => {
-    setTimeout(() => { window.__dlFmtOverride = _fmtAll; try { downloadDeliverable(type); } finally { window.__dlFmtOverride = null; } }, delay);
-    delay += 200;
-  });
-  if (cat === 'TAM' && typeof downloadDeck === 'function') _DECK_DOWNLOADS.forEach(k => { setTimeout(() => { try { downloadDeck(k, true); } catch (e) { console.error('[download all]', e); } }, delay); delay += 300; });
+  if (!window.__dlFmtOverride) return _askFormat(() => downloadDeliverableCategory(cat), cat === 'TAM' ? 'Applies to the documents in this tab. The decks are always PowerPoint (.pptx). Everything is saved as one zip file' : 'Applies to every document in this tab. Everything is saved as one zip file', 6000);
+  const jobs = (_DELIVERABLE_CATEGORIES[cat] || []).map(t => ({ label: t, run: () => downloadDeliverable(t) }));
+  if (cat === 'TAM' && typeof downloadDeck === 'function') _DECK_DOWNLOADS.forEach(k => jobs.push({ label: 'deck ' + k, run: () => downloadDeck(k, true) }));
+  return _downloadBatchZip(jobs, _zipName(({ RISK: 'Risk and Remediation Documents', SALES: 'Customer and Sales Documents', TAM: 'TAM and MSP Documents' })[cat] || 'Documents'));
 }
 
 // Download deliverables helper by type and active environment scope
@@ -51244,6 +51281,7 @@ async function generateCVRPptx(targetSystems, cleanScope) {
 // (no library), to the AutoTAM Word standard described at _DX below (title block, running
 // header/footer, styled tables, CLI blocks, real lists) so it needs no reformatting.
 function _dlBlob(filename, blob) {
+  if (window.__dlCollect) { window.__dlCollect.push({ name: filename, blob }); return; }   // Download All: collected into one zip
   const url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = filename; a.style.display = 'none';
   document.body.appendChild(a); a.click(); document.body.removeChild(a);

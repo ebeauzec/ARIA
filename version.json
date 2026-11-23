@@ -1,8 +1,8 @@
 {
-  "version": "5.6.760",
+  "version": "5.6.761",
   "major": 5,
   "minor": 6,
-  "patch": 760,
+  "patch": 761,
   "date": "2026-11-23",
-  "notes": "Shelf finding refinements"
+  "notes": "Download All as one zip"
 }
