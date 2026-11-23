@@ -326,7 +326,13 @@ def _direct_ensure_scheduler():
 
 def _MIRROR_FILES():
     """The owner-edited settings files that are also kept in the database (tools/state_store.py)."""
-    return {n: DATA_ROOT / n for n in ('aiq_config.json', 'aria_settings.json', 'aria_users.json')}
+    # every file that holds the owner's choices or records that cannot be rebuilt from Active IQ: a re-installation or a restore that misses one gets it back from the database.
+    # The keys are the file names; the ones under data/ are keyed "data/<name>" (the backup schedule sits under the data root, the local procedures and histories beside the program).
+    files = {n: DATA_ROOT / n for n in ('aiq_config.json', 'aria_settings.json', 'aria_users.json', 'direct_credentials.json')}
+    files['data/backup_schedule.json'] = DATA_ROOT / 'data' / 'backup_schedule.json'
+    for n in ('playbooks_local.json', 'retired_systems.json', 'model_lifecycle.json'):
+        files['data/' + n] = SCRIPT_DIR / 'data' / n
+    return files
 
 
 def _load_config():

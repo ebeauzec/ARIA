@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.771 (2026-11-23)
+
+### Added
+- Backup schedule, direct credentials, local procedures and histories are also kept in the database
+- Connection, price and pace settings are kept in the database
+
 ## 5.6.770 (2026-11-23)
 
 ### Added

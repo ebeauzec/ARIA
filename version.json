@@ -1,8 +1,8 @@
 {
-  "version": "5.6.770",
+  "version": "5.6.771",
   "major": 5,
   "minor": 6,
-  "patch": 770,
+  "patch": 771,
   "date": "2026-11-23",
-  "notes": "Platform filter check boxes and a taller list in the subgroup picker."
+  "notes": "More settings and records are mirrored in the database and restored after a re-installation."
 }

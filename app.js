@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.770";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.771";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.771",
+    date: "2026-11-23",
+    title: "Settings persistence",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Backup schedule, direct credentials, local procedures and histories are also kept in the database",
+          "Connection, price and pace settings are kept in the database",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.770",
     date: "2026-11-23",
@@ -18964,7 +18980,7 @@ function safeSetItem(key, value) {
 // Owner state that is also kept in the server's database, so it survives a new browser, a cleared cache and a re-installation:
 // the custom subgroups, saved filters and a few choices. The browser's localStorage stays a cache; the database is the record.
 // Tokens and the cached systems are never sent.
-const _KV_KEYS = new Set(['aiq_custom_groups', 'aiq_saved_filters', 'aiq_watchlist_ids_text', 'aiq_dl_format', 'aiq_bp_logical', 'aria_plan_autosync', 'aria_theme', 'aria_direct_vendor']);
+const _KV_KEYS = new Set(['aiq_custom_groups', 'aiq_saved_filters', 'aiq_watchlist_ids_text', 'aiq_dl_format', 'aiq_bp_logical', 'aria_plan_autosync', 'aria_theme', 'aria_direct_vendor', 'aiq_api_base_url', 'aiq_sync_interval', 'aiq_watchlist_only', 'aiq_serial_numbers', 'autotam_price_tb_year', 'autotam_clusters_per_month']);
 const _kvTimers = {};
 function _kvPush(key, value) {
   if (!_KV_KEYS.has(key) || typeof fetch !== 'function' || !/^https?:/.test(location.protocol)) return;
@@ -18978,13 +18994,14 @@ async function _kvHydrate() {
     if (!/^https?:/.test(location.protocol)) return false;
     const r = await fetch('/api/kv'); if (!r.ok) return false;
     const j = await r.json(); if (!j || !j.ok) return false;
-    const have = j.items || {}, up = {}; let groupsChanged = false;
+    const have = j.items || {}, up = {}; let groupsChanged = false, settingsChanged = false;
     _KV_KEYS.forEach(k => {
       const local = (() => { try { return localStorage.getItem(k); } catch (e) { return null; } })();
       if (have[k] != null) {
-        if (have[k] !== local) { try { localStorage.setItem(k, have[k]); } catch (e) { /* cache only */ } if (k === 'aiq_custom_groups') groupsChanged = true; }
+        if (have[k] !== local) { try { localStorage.setItem(k, have[k]); } catch (e) { /* cache only */ } if (k === 'aiq_custom_groups') groupsChanged = true; else if (/^aiq_(api_base_url|sync_interval|watchlist_only|serial_numbers)$/.test(k)) settingsChanged = true; }
       } else if (local) up[k] = local;
     });
+    if (settingsChanged && typeof loadConfig === 'function') { try { loadConfig(false); } catch (e) { /* the settings page reads them again when opened */ } }   // the connection settings came from the database: read them now
     if (Object.keys(up).length) fetch('/api/kv', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: up }) }).catch(() => {});
     if (groupsChanged) { try { const p = JSON.parse(localStorage.getItem('aiq_custom_groups') || '[]'); if (Array.isArray(p)) { state.groups = p; if (typeof refreshUIState === 'function') refreshUIState(); } } catch (e) { /* keep what is loaded */ } }
     return groupsChanged;
@@ -45431,7 +45448,7 @@ function _normaliseEstate(systems) {
 // release, one configuration change); the plan lists the fixes in that order and shows what is still open after each. Dates need a pace: the clusters you can change per month, entered
 // once and kept in this browser; without it the plan shows the order and the counts only.
 function _burnRate() { try { const v = parseFloat(localStorage.getItem('autotam_clusters_per_month')); return v > 0 ? v : null; } catch (e) { return null; } }
-function _burnSetRate(v) { try { const n = parseFloat(v); if (n > 0) localStorage.setItem('autotam_clusters_per_month', String(n)); else localStorage.removeItem('autotam_clusters_per_month'); } catch (e) {} const h = document.getElementById('burnHost'); if (h) h.innerHTML = _renderRiskBurnDown(_burnLastScope || []); }
+function _burnSetRate(v) { try { const n = parseFloat(v); if (n > 0) safeSetItem('autotam_clusters_per_month', String(n)); else { localStorage.removeItem('autotam_clusters_per_month'); _kvPush('autotam_clusters_per_month', ''); } } catch (e) {} const h = document.getElementById('burnHost'); if (h) h.innerHTML = _renderRiskBurnDown(_burnLastScope || []); }
 let _burnLastScope = [];
 function _burnModel(systems) {
   const sy = (systems || []).filter(Boolean), SEV = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'], best = (typeof _pbBestUpgrade === 'function') ? _pbBestUpgrade(sy) : new Map();
@@ -45562,7 +45579,7 @@ function _confModel(systems) {
 function _confSummary(systems) { const r = _confModel(systems); if (!r.length) return ''; const g = l => r.filter(x => x.level === l).map(x => x.measure.toLowerCase()); const parts = ['High', 'Medium', 'Low'].map(l => g(l).length ? `${l}: ${g(l).join(', ')}` : '').filter(Boolean); return 'Data confidence for this scope. ' + parts.join('. ') + '. Each rating is coverage of the scope (High from 90%, Medium from 60%), held at Medium when the figure is derived; the table in Estate Insights gives the counts.'; }
 function _confMd(systems, h) { const r = _confModel(systems); if (!r.length) return ''; return `${h} Data Confidence\n\n` + _wdTable(['Measure', 'Confidence', 'Covers', 'Source', 'Note'], r.map(x => [x.measure, x.level, `${x.covers} (${x.pct}%)`, x.source, x.note || '-'])); }
 function _insPrice() { try { const v = parseFloat(localStorage.getItem('autotam_price_tb_year')); return v > 0 ? v : null; } catch (e) { return null; } }
-function _insSetPrice(v) { try { const n = parseFloat(v); if (n > 0) localStorage.setItem('autotam_price_tb_year', String(n)); else localStorage.removeItem('autotam_price_tb_year'); } catch (e) {} const h = document.getElementById('insightsHost'); if (h) h.innerHTML = _renderEstateInsights(_insLastScope || []); }
+function _insSetPrice(v) { try { const n = parseFloat(v); if (n > 0) safeSetItem('autotam_price_tb_year', String(n)); else { localStorage.removeItem('autotam_price_tb_year'); _kvPush('autotam_price_tb_year', ''); } } catch (e) {} const h = document.getElementById('insightsHost'); if (h) h.innerHTML = _renderEstateInsights(_insLastScope || []); }
 let _insLastScope = [];
 function _insDateIn(days) { const d = new Date(Date.now() + days * 86400000); return d.toISOString().split('T')[0]; }
 // What only Active IQ reports. A system that is read directly is shown in the same tables as every other system; for these measures its cell says "not available from a direct read".
