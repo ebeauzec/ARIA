@@ -12,7 +12,7 @@ class StateStoreTests(unittest.TestCase):
         self.assertFalse(ss.kv_set(db, 'aiq_refresh_token', 'x'))
         self.assertFalse(ss.kv_set(db, 'other_key', 'x'))
         self.assertTrue(ss.kv_set(db, 'aiq_custom_groups', ''))
-        self.assertEqual(ss.kv_all(db), {})
+        self.assertEqual(ss.kv_all(db), {'aiq_custom_groups_previous': '[{"id":"g1"}]'})   # the emptied list is kept as the previous copy
 
     def test_mirror_save_edit_restore(self):
         db = sqlite3.connect(':memory:')

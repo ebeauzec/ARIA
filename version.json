@@ -1,8 +1,8 @@
 {
-  "version": "5.6.763",
+  "version": "5.6.764",
   "major": 5,
   "minor": 6,
-  "patch": 763,
+  "patch": 764,
   "date": "2026-11-23",
-  "notes": "Retired systems history"
+  "notes": "Download All offers the finished zip in a Save panel; backup schedule errors are named; subgroups survive a settings save."
 }

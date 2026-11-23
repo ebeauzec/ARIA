@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.764 (2026-11-23)
+
+### Added
+- Download All shows a Save panel so the zip saves on every browser
+- Backup schedule save reports why it failed
+- Saved subgroups are no longer cleared by saving settings
+
 ## 5.6.763 (2026-11-23)
 
 ### Added

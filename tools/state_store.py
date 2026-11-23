@@ -46,6 +46,16 @@ def kv_set(db, key, value):
     if not key_ok(key) or not isinstance(value, str) or len(value.encode('utf-8')) > KV_MAX_BYTES:
         return False
     ensure(db)
+    if key == 'aiq_custom_groups':   # a list that gets shorter keeps the longer one as 'aiq_custom_groups_previous': an emptied list once wiped the owner's subgroups with no way back
+        try:
+            row = db.execute("SELECT value FROM app_kv WHERE key = ?", (key,)).fetchone()
+            old = json.loads(row[0]) if row else []
+            new = json.loads(value) if value else []
+            if isinstance(old, list) and old and isinstance(new, list) and len(new) < len(old):
+                db.execute("INSERT INTO app_kv (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+                           ('aiq_custom_groups_previous', row[0], _now()))
+        except (ValueError, TypeError):
+            pass
     if value == '':
         db.execute("DELETE FROM app_kv WHERE key = ?", (key,))
     else:

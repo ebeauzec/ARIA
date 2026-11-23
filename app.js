@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.763";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.764";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.764",
+    date: "2026-11-23",
+    title: "Download panel, backup schedule messages, subgroup safety",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Download All shows a Save panel so the zip saves on every browser",
+          "Backup schedule save reports why it failed",
+          "Saved subgroups are no longer cleared by saving settings",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.763",
     date: "2026-11-23",
@@ -18861,6 +18878,7 @@ const _KV_KEYS = new Set(['aiq_custom_groups', 'aiq_saved_filters', 'aiq_watchli
 const _kvTimers = {};
 function _kvPush(key, value) {
   if (!_KV_KEYS.has(key) || typeof fetch !== 'function' || !/^https?:/.test(location.protocol)) return;
+  if (key === 'aiq_custom_groups' && typeof state !== 'undefined' && state.mockMode) return;   // the demo's groups are never the owner's record
   clearTimeout(_kvTimers[key]);
   _kvTimers[key] = setTimeout(() => { fetch('/api/kv', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, value: value == null ? '' : String(value) }) }).catch(() => {}); }, 400);
 }
@@ -51008,6 +51026,19 @@ function _allDeliverableJobs() {
 // Download All collects every file and saves them as ONE zip. Dozens of separate downloads started from a page are throttled or dropped by the browser
 // (a download prompt, a limit on automatic downloads), which left some documents and decks out; one file cannot lose a member. The zip also holds
 // a note that lists what is in it and anything that could not be made.
+// The zip is built after a long run, when the browser no longer counts the click that started it as a user action: Safari (Mac) then drops an automatic download.
+// So the finished file is offered in a panel with a Save link (a real click always works); other browsers also start the download by themselves.
+function _dlReadyPanel(name, blob, count, missing) {
+  const url = URL.createObjectURL(blob), safari = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
+  let box = document.getElementById('dlReadyPanel'); if (box) box.remove();
+  box = document.createElement('div'); box.id = 'dlReadyPanel';
+  box.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:99999;background:var(--bg-card,#1d2430);color:var(--text-primary,#e8ecf2);border:1px solid var(--border-color,#3a4658);border-radius:8px;padding:14px 16px;max-width:420px;box-shadow:0 6px 24px rgba(0,0,0,.4);font-size:0.85rem;line-height:1.5;';
+  const a = document.createElement('a'); a.href = url; a.download = name; a.textContent = 'Save ' + name; a.style.cssText = 'color:var(--accent-blue,#5aa9ff);word-break:break-all;font-weight:600;';
+  const t = document.createElement('div'); t.textContent = `${count} file${count === 1 ? '' : 's'} ready in one zip${missing ? ` (${missing} not made: see _Contents.txt)` : ''}.${safari ? ' Click the link to save it.' : ' If the download did not start, click the link.'}`;
+  const x = document.createElement('button'); x.textContent = 'Close'; x.className = 'action-btn secondary'; x.style.cssText = 'font-size:0.72rem;padding:3px 10px;margin-top:8px;'; x.onclick = () => { box.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+  box.append(t, a, document.createElement('br'), x); document.body.appendChild(box);
+  if (!safari) { try { const c = document.createElement('a'); c.href = url; c.download = name; c.style.display = 'none'; document.body.appendChild(c); c.click(); c.remove(); } catch (e) { /* the link in the panel still works */ } }
+}
 async function _downloadBatchZip(jobs, zipTitle) {
   const fmt = window.__dlFmtOverride, got = [], notes = [];
   window.__dlCollect = got;
@@ -51032,7 +51063,8 @@ async function _downloadBatchZip(jobs, zipTitle) {
   }
   const note = ['Files in this download (' + files.length + '):', ...files.map(f => ' - ' + f.name), '', ...(notes.length ? ['Not included:', ...notes.map(n => ' - ' + n)] : ['Every document and deck of this download was generated.'])].join(String.fromCharCode(13, 10));
   files.push({ name: '_Contents.txt', data: new TextEncoder().encode(note) });
-  _dlBlob(zipTitle, new Blob([_zipStored(files)], { type: 'application/zip' }));
+  const zipBlob = new Blob([_zipStored(files)], { type: 'application/zip' });
+  _dlReadyPanel(zipTitle, zipBlob, files.length - 1, notes.length);
   if (typeof showToast === 'function') showToast(`Saved ${files.length - 1} files in one zip${notes.length ? ` (${notes.length} not made: see _Contents.txt)` : ''}.`, notes.length ? 'warning' : 'success');
 }
 function _zipName(label) { let sc = 'Portfolio'; try { sc = _planScopeSystems().title.replace(/_/g, ' '); } catch (e) {} return _dlFilename(label, sc, 'zip'); }
@@ -54626,15 +54658,17 @@ async function saveSettings() {
   await saveAutoHarvestConfig();
 
   if (!mockToggle) {
-    // Switching to live API mode: clear all mock data from state and localStorage
-    // so stale mock systems don't persist across the mode switch
-    state.systems = [];
-    state.groups = [];
-    state.watchlists = [];
-    state.globalRisks = [];
-    saveSystems();
-    safeSetItem("aiq_custom_groups", "[]");
-    safeSetItem("aiq_watchlists_db", "[]");
+    // Switching from demo to live API mode: clear all mock data from state and localStorage so stale mock systems don't persist across the mode switch.
+    // Only on the switch: every Save of the settings in live mode used to run this, which emptied the owner's subgroups and sent the empty list to the database.
+    if (oldMockMode) {
+      state.systems = [];
+      state.groups = [];
+      state.watchlists = [];
+      state.globalRisks = [];
+      saveSystems();
+      safeSetItem("aiq_custom_groups", "[]");
+      safeSetItem("aiq_watchlists_db", "[]");
+    }
     console.log("[MODE] Cleared mock data, syncing live from API...");
     await loadProductionData(true);  // Force fresh harvest when switching from mock
     refreshUIState();
@@ -61766,12 +61800,17 @@ function _bkSchedFill(j) {
     + ' Backups made by hand are never removed by the schedule.';
 }
 async function backupScheduleSave(runNow) {
-  const g = id => document.getElementById(id), m = g('bkSchedMsg');
+  const g = id => document.getElementById(id), m = g('bkSchedMsg'); let status = 0;
+  const say = (t, bad) => { if (m) { m.textContent = t; m.style.color = bad ? 'var(--accent-red)' : ''; } };
   try {
     const r = await fetch('/api/backup/schedule', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: g('bkSchedOn').checked, everyDays: +g('bkSchedDays').value || 7, keep: +g('bkSchedKeep').value || 4, encrypt: g('bkSchedEnc').checked, runNow: !!runNow }) });
-    const j = await r.json(); if (!j.ok) { m.textContent = j.error || 'The schedule could not be saved.'; return; }
-    backupLoad();
-  } catch (e) { if (m) m.textContent = 'The schedule could not be saved.'; }
+    status = r.status; const j = await r.json();
+    if (!j.ok) { say(`The schedule could not be saved (${r.status}): ${j.error || 'no reason given'}`, true); return; }
+    say('Saved.'); backupLoad();
+  } catch (e) {
+    say(status === 404 || status === 405 ? 'The schedule could not be saved: this AutoTAM server is older than this page and does not know scheduled backups yet. Update AutoTAM (git pull) and restart it.'
+      : status === 401 || status === 403 ? `The schedule could not be saved (${status}): only a signed-in administrator can change backups.` : `The schedule could not be saved (${status ? 'HTTP ' + status : 'the server did not answer'}). ${e && e.message ? e.message : ''}`, true);
+  }
 }
 async function backupCreate() {
   const btn = document.getElementById('backupNowBtn'), msg = document.getElementById('backupMsg'); if (btn) btn.disabled = true; if (msg) msg.textContent = 'Backing up...';
