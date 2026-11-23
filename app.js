@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.771";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.772";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.772",
+    date: "2026-11-23",
+    title: "Download by platform",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Download All leaves out documents that do not apply to the platforms in scope and lists them in the zip contents note.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.771",
     date: "2026-11-23",
@@ -51159,6 +51174,18 @@ const _DELIVERABLE_CATEGORIES = {
 const _DECK_DOWNLOADS = ['summary', 'exec', 'ops', 'security', 'capacity', 'progress', 'cabling'];
 // Everything the Deliverables page offers: the 14 suite documents, the Action Planner sections that are documents in their own right (1-8 and 12),
 // the StorageGRID assessment (only when the scope has StorageGRID systems) and the As-Built sheet, which comes as an Excel workbook.
+// What the scope holds, by platform family, and the deliverables that say nothing about a scope without ONTAP systems (cabling, switch fabric, ONTAP change tickets, configuration review).
+// A scope with only StorageGRID (or only E-Series) systems does not get documents that would be empty or ONTAP-only; the zip's contents note lists what was left out and why.
+const _ONTAP_ONLY_DELIVERABLES = { CABLING_SHELVES: 'cabling and shelves of ONTAP systems', CONFIGURATION_REVIEW: 'ONTAP configuration review', TICKET: 'ONTAP change tickets', IMPLEMENTATION: 'ONTAP implementation plan', 'deck cabling': 'cabling of ONTAP systems', 'planner section 6': 'ONTAP cluster switch and fabric remediation' };
+function _scopeFamilies() {
+  const f = {}; try { _planScopeSystems().systems.forEach(x => { const k = _platformFamily(x); f[k] = (f[k] || 0) + 1; }); } catch (e) {}
+  return f;
+}
+function _skipForScope(label, fam) {
+  const fams = fam || _scopeFamilies();
+  if ((fams.ontap || 0) > 0 || !Object.keys(fams).length) return '';
+  return _ONTAP_ONLY_DELIVERABLES[label] ? 'the scope has no ONTAP systems (' + _ONTAP_ONLY_DELIVERABLES[label] + ')' : '';
+}
 function _allDeliverableJobs() {
   const jobs = [];   // the Support Case Pack (one system at a time, Action Planner > Operations & Health) is deliberately not in this list
   [..._DELIVERABLE_CATEGORIES.RISK, ..._DELIVERABLE_CATEGORIES.SALES, ..._DELIVERABLE_CATEGORIES.TAM].forEach(t => jobs.push({ fmt: true, label: t, run: () => downloadDeliverable(t) }));
@@ -51171,7 +51198,10 @@ function _allDeliverableJobs() {
     if (hasSg) jobs.push({ fmt: false, label: 'StorageGRID assessment', run: () => downloadStorageGridReport() });
     jobs.push({ fmt: false, label: 'As-Built workbook', run: () => downloadAsBuiltXlsx() });
   }
-  return jobs;
+  const fam = _scopeFamilies(), kept = [], skipped = [];
+  jobs.forEach(j => { const why = _skipForScope(j.label, fam); if (why) skipped.push(`Left out ${j.label}: ${why}.`); else kept.push(j); });
+  kept.skipNotes = skipped;
+  return kept;
 }
 // Download All collects every file and saves them as ONE zip. Dozens of separate downloads started from a page are throttled or dropped by the browser
 // (a download prompt, a limit on automatic downloads), which left some documents and decks out; one file cannot lose a member. The zip also holds
@@ -51190,7 +51220,7 @@ function _dlReadyPanel(name, blob, count, missing) {
   if (!safari) { try { const c = document.createElement('a'); c.href = url; c.download = name; c.style.display = 'none'; document.body.appendChild(c); c.click(); c.remove(); } catch (e) { /* the link in the panel still works */ } }
 }
 async function _downloadBatchZip(jobs, zipTitle) {
-  const fmt = window.__dlFmtOverride, got = [], notes = [];
+  const fmt = window.__dlFmtOverride, got = [], notes = [], skipNotes = jobs.skipNotes || [];
   window.__dlCollect = got;
   try {
     for (const j of jobs) {
@@ -51211,7 +51241,7 @@ async function _downloadBatchZip(jobs, zipTitle) {
     used.add(nm.toLowerCase());
     files.push({ name: nm, data: new Uint8Array(await f.blob.arrayBuffer()) });
   }
-  const note = ['Files in this download (' + files.length + '):', ...files.map(f => ' - ' + f.name), '', ...(notes.length ? ['Not included:', ...notes.map(n => ' - ' + n)] : ['Every document and deck of this download was generated.'])].join(String.fromCharCode(13, 10));
+  const note = ['Files in this download (' + files.length + '):', ...files.map(f => ' - ' + f.name), '', ...(skipNotes.length ? ['Left out for this scope:', ...skipNotes.map(n => ' - ' + n), ''] : []), ...(notes.length ? ['Not included:', ...notes.map(n => ' - ' + n)] : ['Every document and deck of this download was generated.'])].join(String.fromCharCode(13, 10));
   files.push({ name: '_Contents.txt', data: new TextEncoder().encode(note) });
   const zipBlob = new Blob([_zipStored(files)], { type: 'application/zip' });
   _dlReadyPanel(zipTitle, zipBlob, files.length - 1, notes.length);
@@ -51225,8 +51255,11 @@ function downloadAllDeliverables() {
 // Download just one Deliverables Suite tab's worth (Risk/Sales/TAM).
 function downloadDeliverableCategory(cat) {
   if (!window.__dlFmtOverride) return _askFormat(() => downloadDeliverableCategory(cat), cat === 'TAM' ? 'Applies to the documents in this tab. The decks are always PowerPoint (.pptx). Everything is saved as one zip file' : 'Applies to every document in this tab. Everything is saved as one zip file', 6000);
-  const jobs = (_DELIVERABLE_CATEGORIES[cat] || []).map(t => ({ label: t, run: () => downloadDeliverable(t) }));
+  let jobs = (_DELIVERABLE_CATEGORIES[cat] || []).map(t => ({ label: t, run: () => downloadDeliverable(t) }));
   if (cat === 'TAM' && typeof downloadDeck === 'function') _DECK_DOWNLOADS.forEach(k => jobs.push({ label: 'deck ' + k, run: () => downloadDeck(k, true) }));
+  const _fam = _scopeFamilies(), _skip = [];
+  jobs = jobs.filter(j => { const why = _skipForScope(j.label, _fam); if (why) _skip.push(`Left out ${j.label}: ${why}.`); return !why; });
+  jobs.skipNotes = _skip;
   return _downloadBatchZip(jobs, _zipName(({ RISK: 'Risk and Remediation Documents', SALES: 'Customer and Sales Documents', TAM: 'TAM and MSP Documents' })[cat] || 'Documents'));
 }
 

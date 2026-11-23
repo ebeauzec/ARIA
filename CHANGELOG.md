@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.772 (2026-11-23)
+
+### Added
+- Download All leaves out documents that do not apply to the platforms in scope and lists them in the zip contents note.
+
 ## 5.6.771 (2026-11-23)
 
 ### Added

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.771",
+  "version": "5.6.772",
   "major": 5,
   "minor": 6,
-  "patch": 771,
+  "patch": 772,
   "date": "2026-11-23",
-  "notes": "More settings and records are mirrored in the database and restored after a re-installation."
+  "notes": "Download All follows the platforms in scope"
 }
