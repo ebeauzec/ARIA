@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.774 (2026-11-24)
+
+### Added
+- Management Summary: object storage section for scopes with grids
+- Operational Guidelines: no ONTAP steps in a scope without ONTAP systems
+
 ## 5.6.773 (2026-11-23)
 
 ### Fixed

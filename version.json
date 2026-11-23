@@ -1,8 +1,8 @@
 {
-  "version": "5.6.773",
+  "version": "5.6.774",
   "major": 5,
   "minor": 6,
-  "patch": 773,
-  "date": "2026-11-23",
-  "notes": "Table layout checks and health measures."
+  "patch": 774,
+  "date": "2026-11-24",
+  "notes": "Grid scope document content."
 }

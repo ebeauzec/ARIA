@@ -783,17 +783,31 @@ function compileManagementSummary(systems, scopeTitle) {
     m.value.forEach(v => L.push(`- ${v.label}: ${v.value} (${v.sub}).`));
     L.push('');
   }
-  L.push(rule, `${sn(3) + rn + (m.value.length ? 2 : 1)}. DECISIONS REQUESTED`, rule);
+  let sgN = 0;
+  try {   // object storage: a scope with StorageGRID grids says how the grids stand, in a table of one row per grid
+    const v = typeof _dfStorageGridView === 'function' ? _dfStorageGridView(systems) : null;
+    if (v && v.grids.length) {
+      sgN = 1;
+      L.push(rule, `${sn(3) + rn + (m.value.length ? 2 : 1)}. OBJECT STORAGE (STORAGEGRID)`, rule);
+      L.push(`${_dfStorageGridSummaryLine(v)}.`, '');
+      L.push('  Grid | Release | Sites | Nodes | Capacity used | Lowest health score | Support ends');
+      v.grids.forEach(g => { const hs = (g.healthRows || []).map(r => r.score).filter(x => x != null); L.push(`  ${cell(g.gridName)} | ${g.version || '-'} | ${g.sites.length || '-'} | ${g.nodeTotal || '-'} | ${g.cap && g.cap.usedPct != null ? g.cap.usedPct + '%' : '-'} | ${hs.length ? Math.min(...hs) : '-'} | ${g.supportEnd || '-'}`); });
+      const top = v.findings.filter(f => f.severity === 'high' || f.severity === 'medium');
+      if (top.length) { const seen = new Set(); L.push('', '  Grid finding | Severity | Grids'); top.forEach(f => { if (seen.has(f.title)) return; seen.add(f.title); L.push(`  ${cell(f.title)} | ${f.severity.charAt(0).toUpperCase() + f.severity.slice(1)} | ${new Set(top.filter(x => x.title === f.title).map(x => x.grid)).size}`); }); }
+      L.push('');
+    }
+  } catch (e) { sgN = 0; }
+  L.push(rule, `${sn(3) + rn + (m.value.length ? 2 : 1) + sgN}. DECISIONS REQUESTED`, rule);
   if (m.decisions.length) { L.push('  Decision | What it secures | Owner | By when'); m.decisions.forEach(d => L.push(`  ${cell(d.what)} | ${cell(d.why)} | ${cell(d.who)} | ${d.when}`)); }
   else L.push('No decision is needed this month.');
   L.push('');
-  L.push(rule, `${sn(3) + rn + (m.value.length ? 3 : 2)}. THE NEXT 90 DAYS`, rule);
+  L.push(rule, `${sn(3) + rn + (m.value.length ? 3 : 2) + sgN}. THE NEXT 90 DAYS`, rule);
   L.push('  Period | Action | Area');
   const areaOf = t => /vulnerab|hardening/i.test(t) ? 'Security' : /support contract/i.test(t) ? 'Support' : /capacity/i.test(t) ? 'Capacity' : /ransomware/i.test(t) ? 'Data protection' : /upgrade|replacement|order/i.test(t) ? 'Lifecycle' : /plan|review|measures/i.test(t) ? 'Plan delivery' : 'General';
   [['Next 30 days', m.roadmap.d30], ['31 to 60 days', m.roadmap.d60], ['61 to 90 days', m.roadmap.d90]].forEach(([h, a]) => a.forEach(x => L.push(`  ${h} | ${cell(x)} | ${areaOf(x)}`)));
   L.push('');
-  let insN = 0; try { const ins = _insMd(systems, 'lines', sn(3) + rn + (m.value.length ? 4 : 3)); if (ins && ins.text) { L.push(ins.text); insN = ins.count; } } catch (e) { console.warn('[insights] summary part failed', e); }
-  L.push(rule, `${sn(3) + rn + (m.value.length ? 4 : 3) + insN}. WHERE THE DETAIL IS`, rule);
+  let insN = 0; try { const ins = _insMd(systems, 'lines', sn(3) + rn + (m.value.length ? 4 : 3) + sgN); if (ins && ins.text) { L.push(ins.text); insN = ins.count; } } catch (e) { console.warn('[insights] summary part failed', e); }
+  L.push(rule, `${sn(3) + rn + (m.value.length ? 4 : 3) + sgN + insN}. WHERE THE DETAIL IS`, rule);
   L.push('This summary is the only document leadership needs; it covers what the separate value, executive risk, quarterly review and customer health reports used to carry for management. The working detail (systems, versions, steps and owners) is in the Operations, Security and Capacity reviews and the technical reports that the storage and security teams use.');
   L.push('');
   return L.join('\n');
