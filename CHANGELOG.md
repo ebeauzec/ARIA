@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.759 (2026-11-23)
+
+### Added
+- Hardware end-of-availability dates reported by Active IQ are kept as reference for directly read systems
+- Content checks
+
 ## 5.6.758 (2026-11-23)
 
 ### Added

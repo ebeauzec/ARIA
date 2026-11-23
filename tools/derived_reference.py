@@ -227,3 +227,42 @@ def write_fleet_evidence(data_dir, systems):
     with open(tmp, 'w', encoding='utf-8') as fh:
         json.dump({'installed': sorted(inst, key=vkey), 'recommended': sorted(rec, key=vkey), 'updated': datetime.now(timezone.utc).isoformat()}, fh)
     os.replace(tmp, path)
+
+
+def _lc_key(model):
+    """Platform key in the style of eoa_database.json dates: 'AFF A300' and 'AFF-A300' are 'A300'; 'FAS8200' stays."""
+    m = re.sub(r'\s+', ' ', str(model or '').strip())
+    m = re.sub(r'^(AFF|AFX|ASA)[-_ ]+(?=[A-Z]?\d)', '', m, flags=re.I)
+    return m.upper()
+
+
+def _lc_day(v):
+    m = re.match(r'(\d{4})-(\d{2})-(\d{2})', str(v or ''))
+    return m.group(0) if m else ''
+
+
+def write_model_lifecycle(data_dir, systems):
+    """Hardware end-of-availability / end-of-support dates that Active IQ reports per platform model and per shelf model, kept locally at every harvest so a
+    system read directly (no Active IQ) can use them as reference. Local runtime data like fleet_evidence.json: never part of the shipped library or the reference pack.
+    A model keeps its dates once learned; a newer non-empty value replaces an older one."""
+    path = os.path.join(data_dir, 'model_lifecycle.json')
+    cur = _load(path) or {}
+    plat, shelf = dict(cur.get('platforms') or {}), dict(cur.get('shelves') or {})
+
+    def put(table, key, eoa, eos):
+        eoa, eos = _lc_day(eoa), _lc_day(eos)
+        if not key or not (eoa or eos):
+            return
+        old = table.get(key) or {}
+        table[key] = {'eoa': eoa or old.get('eoa', ''), 'eos': eos or old.get('eos', '')}
+
+    for s in systems or []:
+        put(plat, _lc_key(s.get('model') or s.get('platform')), s.get('hwEndOfAvailability'), s.get('hwEndOfSupport'))
+        for sh in s.get('shelves') or []:
+            hm = sh.get('hardwareModel') or {}
+            put(shelf, str(hm.get('name') or sh.get('model') or '').strip().upper(), hm.get('endOfAvailability') or sh.get('endOfAvailability'), hm.get('endOfHwSupport') or sh.get('endOfHwSupport'))
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as fh:
+        json.dump({'platforms': plat, 'shelves': shelf, 'source': 'Active IQ, learned at harvest', 'updated': datetime.now(timezone.utc).isoformat()}, fh, indent=1, sort_keys=True)
+    os.replace(tmp, path)
+    return {'platforms': len(plat), 'shelves': len(shelf)}

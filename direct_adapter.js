@@ -68,8 +68,8 @@
     let t = {};
     try { t = (typeof _getEoaDates === 'function') ? _getEoaDates() : {}; } catch (e) { t = {}; }
     const k = keyed(model, t); if (!k) return undefined;
-    const eom = ym => { const m = String(ym || '').match(/^(\d{4})-(\d{2})$/); return m ? new Date(Date.UTC(+m[1], +m[2], 0)).toISOString().slice(0, 10) : ''; };
-    return { eoa: eom(t[k].eoaDate), eos: eom(t[k].eosDate), replacement: t[k].replacement || '', source: 'reference table' };
+    const eom = ym => { const full = String(ym || '').match(/^\d{4}-\d{2}-\d{2}/); if (full) return full[0]; const m = String(ym || '').match(/^(\d{4})-(\d{2})$/); return m ? new Date(Date.UTC(+m[1], +m[2], 0)).toISOString().slice(0, 10) : ''; };
+    return { eoa: eom(t[k].eoaDate), eos: eom(t[k].eosDate), replacement: t[k].replacement || '', source: t[k].learned ? 'dates reported by Active IQ for this model' : 'reference table' };
   }
   // BIOS: no ONTAP API reports it. It is flashed from the system firmware bundled in the ONTAP image during an upgrade, so it is taken to match the installed release
   // (an assumption, stated on the record): it is current when the release is the newest on its line, behind when a newer release of that line exists.
@@ -91,8 +91,13 @@
     const tag = ' (bundled with ONTAP)';
     return { type: 'BIOS', basis: 'ONTAP image', currentVersion: cur + tag, recommendedVersion: rec ? rel(rec) + tag : '' };
   }
+  // shelf model dates Active IQ reported at an earlier harvest on this machine (data/model_lifecycle.json through /api/eoa-database)
+  function shelfDatesOf(model) {
+    const t = (typeof state !== 'undefined' && state.eoa_database && state.eoa_database.shelfDates) || {}, d = t[String(model || '').toUpperCase()];
+    return d ? { endOfAvailability: d.eoa || undefined, endOfHwSupport: d.eos || undefined } : {};
+  }
   function shelvesOf(list, drives) {
-    return (list || []).map(sh => ({ name: sh.name, hardwareModel: { name: sh.model || '' }, moduleHardwareModel: { name: String(sh.module_type || '').toUpperCase() },
+    return (list || []).map(sh => ({ name: sh.name, hardwareModel: Object.assign({ name: sh.model || '' }, shelfDatesOf(sh.model)), moduleHardwareModel: { name: String(sh.module_type || '').toUpperCase() },
       drives: { drives: [].concat.apply([], (drives || []).filter(d => d.shelf === sh.name).map(d => Array.from({ length: d.drives }, () => ({ hardwareModel: { name: d.model }, firmwareRevision: d.firmware })))) } }));
   }
   function shelfSummary(list) {

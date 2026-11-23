@@ -6916,6 +6916,8 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 _sys_de.path.insert(0, _tools_de)
             import derived_reference as _dr
             _dr.write_fleet_evidence(str(SCRIPT_DIR / 'data'), systems_out)
+            _ml = _dr.write_model_lifecycle(str(SCRIPT_DIR / 'data'), systems_out)
+            print(f"  [HARVEST] Hardware lifecycle dates kept for direct collections: {_ml['platforms']} platform model(s), {_ml['shelves']} shelf model(s)", flush=True)
         except Exception as _fe_err:
             print(f"  [HARVEST] Fleet evidence not saved: {_fe_err}", flush=True)
         try:
@@ -13372,6 +13374,17 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         try:
             with open(eoa_path, 'r', encoding='utf-8') as f:
                 data = f.read()
+            try:   # dates Active IQ reported per model at harvest (data/model_lifecycle.json, local): reference for directly collected systems
+                _d = json.loads(data)
+                _ml = json.load(open(os.path.join(os.path.dirname(__file__), 'data', 'model_lifecycle.json'), 'r', encoding='utf-8'))
+                _dates = _d.setdefault('dates', {})
+                for _k, _v in (_ml.get('platforms') or {}).items():
+                    if _k not in _dates:
+                        _dates[_k] = {'eoaDate': _v.get('eoa', ''), 'eosDate': _v.get('eos', ''), 'replacement': '', 'learned': True}
+                _d['shelfDates'] = _ml.get('shelves') or {}
+                data = json.dumps(_d)
+            except Exception:
+                pass
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             pass  # same-origin only
