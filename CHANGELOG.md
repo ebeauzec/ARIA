@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.768 (2026-11-23)
+
+### Added
+- Capacity above usable is split by cause: partner-site and decommissioned-node aggregates
+
 ## 5.6.767 (2026-11-23)
 
 ### Added
