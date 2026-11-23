@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.766 (2026-11-23)
+
+### Added
+- Harvest no longer stops on the shelf dates query
+
 ## 5.6.765 (2026-11-23)
 
 ### Added

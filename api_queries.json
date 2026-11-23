@@ -96,7 +96,8 @@
     "EFFICIENCY_EXTRA_FIELDS": "serialNumber\n                  ... on ONTAPSystem {\n                    capacity { efficiency { ratio { compactionRatio snapshotsFlexClonesRatio nasRatio sanRatio flexClonesRatio otherSavingsRatio withoutSnapshotRatio } } }\n                  }",
     "DR_PARTNER_FIELDS": "serialNumber\n                  ... on ONTAPSystem {\n                    derivedMetroClusterConfigType drPartner { serialNumber hostName }\n                    partner { serialNumber hostName }\n                  }",
     "CABLING_FIELDS": "serialNumber\n                  ... on ONTAPSystem {\n                    portInterface { onboardPorts { portAddress slotNumber portStatus operationalSpeedGbps plugType cableType configuredProtocol } adapterCards { slotNumber adapterName ports { portAddress portStatus operationalSpeedGbps plugType cableType configuredProtocol } } }\n                    shelves { shelfId devicePath isInternal hardwareModel { name } moduleHardwareModel { name } ports { ports { id moduleId isInternal location connector { type state } cable { isConnected technology lengthInMeters } } } bays { totalCount emptyCount } drives(pageSize: 1000) { drives { slot mode primaryPath primaryPort secondaryPath secondaryPort } } }\n                  }",
-    "RETIRED_SYSTEMS_FIELDS": "                  serialNumber systemId hostName systemState type platformType productType\n                  customer { name }\n                  site { name city countryCode }\n                  hardwareModel { name endOfAvailability endOfSupport }\n                  osVersion originalShipDate lastRebootTime\n                  latestAsup { receivedDate generatedDate }\n                  contract { overallContractEndDate }"
+    "RETIRED_SYSTEMS_FIELDS": "                  serialNumber systemId hostName systemState type platformType productType\n                  customer { name }\n                  site { name city countryCode }\n                  hardwareModel { name endOfAvailability endOfSupport }\n                  osVersion originalShipDate lastRebootTime\n                  latestAsup { receivedDate generatedDate }\n                  contract { overallContractEndDate }",
+    "SHELF_DATES_FIELDS": "                  serialNumber\n                  ... on ONTAPSystem {\n                    shelvesSummary {\n                      count shelfModuleCount endOfSupportDate\n                      hardwareModel { name endOfAvailability endOfHwSupport }\n                      moduleHardwareModel { name endOfAvailability endOfHwSupport }\n                    }\n                  }"
   },
   "fragment_descriptions": {
     "SYSTEMS_FIELDS_MINIMAL": "Smallest systems field list: identity, customer, site, contract, software version, end of support and AutoSupport. Last fallback when the larger lists are rejected.",
@@ -507,6 +508,5 @@
       "label": "Health watchlist: <<name>>",
       "path": "/health/details/level/watchlist/id/<<id>>"
     }
-  ],
-  "SHELF_DATES_FIELDS": "                  serialNumber\n                  ... on ONTAPSystem {\n                    shelvesSummary {\n                      count shelfModuleCount endOfSupportDate\n                      hardwareModel { name endOfAvailability endOfHwSupport }\n                      moduleHardwareModel { name endOfAvailability endOfHwSupport }\n                    }\n                  }"
+  ]
 }
