@@ -269,3 +269,32 @@ def write_model_lifecycle(data_dir, systems):
         json.dump({'platforms': plat, 'shelves': shelf, 'source': 'Active IQ, learned at harvest', 'updated': datetime.now(timezone.utc).isoformat()}, fh, indent=1, sort_keys=True)
     os.replace(tmp, path)
     return {'platforms': len(plat), 'shelves': len(shelf)}
+
+
+def read_retired_systems(data_dir):
+    d = _load(os.path.join(data_dir, 'retired_systems.json')) or {}
+    return list((d.get('systems') or {}).values())
+
+
+def write_retired_systems(data_dir, rows, account_id=''):
+    """History of systems Active IQ lists as decommissioned, inactive or obsolete. Local runtime data (data/retired_systems.json), kept apart from the live fleet:
+    a system stays in the history once seen, with the first and last time it was reported, and leaves it only when it is active again. Returns the whole history."""
+    path = os.path.join(data_dir, 'retired_systems.json')
+    cur = (_load(path) or {}).get('systems') or {}
+    now = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+    seen = set()
+    for r in rows or []:
+        sn = r.get('serialNumber')
+        if not sn:
+            continue
+        seen.add(sn)
+        old = cur.get(sn) or {}
+        rec = dict(r)
+        rec['firstSeen'] = old.get('firstSeen') or now
+        rec['lastSeen'] = now
+        cur[sn] = rec
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as fh:
+        json.dump({'systems': cur, 'updated': datetime.now(timezone.utc).isoformat()}, fh)
+    os.replace(tmp, path)
+    return list(cur.values())

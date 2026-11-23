@@ -58,7 +58,8 @@
     "all_product_types": ", productTypes: [FILER, SWApp, NON_FILER, UNKNOWN, SWITCH, AIDE_DCN]",
     "nested_after": ", after: \"<<value>>\"",
     "sustainability_call": "sustainabilityScore",
-    "sustainability_call_scoped": "sustainabilityScore(watchlistId: \"<<value>>\")"
+    "sustainability_call_scoped": "sustainabilityScore(watchlistId: \"<<value>>\")",
+    "system_states": ", systemStates: [<<value>>]"
   },
   "arguments_descriptions": {
     "after": "Paging cursor returned by the previous page.",
@@ -94,7 +95,8 @@
     "ENERGY_FORECAST_FIELDS": "serialNumber\n                  ... on ONTAPSystem {\n                    energyConsumptionMetrics { forecastedEnergyConsumptions { powerW carbonKg heatBTU forecastDate } }\n                  }\n                  ... on SantricitySystem {\n                    energyConsumptionMetrics { forecastedEnergyConsumptions { powerW carbonKg heatBTU forecastDate } }\n                  }\n                  ... on StorageGrid {\n                    energyConsumptionMetrics { forecastedEnergyConsumptions { powerW carbonKg heatBTU forecastDate } }\n                  }",
     "EFFICIENCY_EXTRA_FIELDS": "serialNumber\n                  ... on ONTAPSystem {\n                    capacity { efficiency { ratio { compactionRatio snapshotsFlexClonesRatio nasRatio sanRatio flexClonesRatio otherSavingsRatio withoutSnapshotRatio } } }\n                  }",
     "DR_PARTNER_FIELDS": "serialNumber\n                  ... on ONTAPSystem {\n                    derivedMetroClusterConfigType drPartner { serialNumber hostName }\n                    partner { serialNumber hostName }\n                  }",
-    "CABLING_FIELDS": "serialNumber\n                  ... on ONTAPSystem {\n                    portInterface { onboardPorts { portAddress slotNumber portStatus operationalSpeedGbps plugType cableType configuredProtocol } adapterCards { slotNumber adapterName ports { portAddress portStatus operationalSpeedGbps plugType cableType configuredProtocol } } }\n                    shelves { shelfId devicePath isInternal hardwareModel { name } moduleHardwareModel { name } ports { ports { id moduleId isInternal location connector { type state } cable { isConnected technology lengthInMeters } } } bays { totalCount emptyCount } drives(pageSize: 1000) { drives { slot mode primaryPath primaryPort secondaryPath secondaryPort } } }\n                  }"
+    "CABLING_FIELDS": "serialNumber\n                  ... on ONTAPSystem {\n                    portInterface { onboardPorts { portAddress slotNumber portStatus operationalSpeedGbps plugType cableType configuredProtocol } adapterCards { slotNumber adapterName ports { portAddress portStatus operationalSpeedGbps plugType cableType configuredProtocol } } }\n                    shelves { shelfId devicePath isInternal hardwareModel { name } moduleHardwareModel { name } ports { ports { id moduleId isInternal location connector { type state } cable { isConnected technology lengthInMeters } } } bays { totalCount emptyCount } drives(pageSize: 1000) { drives { slot mode primaryPath primaryPort secondaryPath secondaryPort } } }\n                  }",
+    "RETIRED_SYSTEMS_FIELDS": "                  serialNumber systemId hostName systemState type platformType productType\n                  customer { name }\n                  site { name city countryCode }\n                  hardwareModel { name endOfAvailability endOfSupport }\n                  osVersion originalShipDate lastRebootTime\n                  latestAsup { receivedDate generatedDate }\n                  contract { overallContractEndDate }"
   },
   "fragment_descriptions": {
     "SYSTEMS_FIELDS_MINIMAL": "Smallest systems field list: identity, customer, site, contract, software version, end of support and AutoSupport. Last fallback when the larger lists are rejected.",

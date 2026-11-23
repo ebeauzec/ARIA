@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.763 (2026-11-23)
+
+### Added
+- Decommissioned, inactive and obsolete systems are kept as history and listed in the Time Machine tab and report, never counted in totals
+- Content checks
+
 ## 5.6.762 (2026-11-23)
 
 ### Added

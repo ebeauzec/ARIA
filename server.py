@@ -2676,7 +2676,7 @@ def _populate_reporting_tables(db, account_id, account_label, result):
 # entry of "risks".
 _MERGE_LIST_FIELDS = [
     "systems", "clusters", "risks", "cases",
-    "tamSites", "tamRenewals", "otherProductSystems", "acknowledgedRisksNowExploited",
+    "tamSites", "tamRenewals", "otherProductSystems", "retiredSystems", "acknowledgedRisksNowExploited",
     # tamRecommendations was previously left out of this list and treated as
     # a "scalar/summary" field taken only from the largest account -- but
     # recommendations are per-account TAM insights, not account-agnostic
@@ -3908,7 +3908,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
 
         _PRIVILEGE_PHRASES = ("unfiltered_system_access", "mandatory argument", "privilege")
 
-        def _fetch_systems_for_scope(fields, scope_wl_id=None, product_types=None):
+        def _fetch_systems_for_scope(fields, scope_wl_id=None, product_types=None, states=None):
             """Fetch all systems pages for a given fields set and optional watchlist scope."""
             systems = []
             cursor = None
@@ -3916,7 +3916,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             privilege_blocked = False
             while True:
                 page += 1
-                query_text = _Q("systems_page", after=_A("after", cursor), scope=_A("scope", scope_wl_id) + _A("product_types", product_types), fields=fields)
+                query_text = _Q("systems_page", after=_A("after", cursor), scope=_A("scope", scope_wl_id) + _A("product_types", product_types) + _A("system_states", states), fields=fields)
                 if page == 1:
                     scope_label = scope_wl_id or "unfiltered"
                     print(f"  [HARVEST] Systems query (scope={scope_label}) attempt...", flush=True)
@@ -4073,7 +4073,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     print(f"  [HARVEST] Unfiltered {_QUERY_NAMES[attempt]} query succeeded: {len(all_systems)} systems", flush=True)
                     break
 
-        def _fetch_rows_all_scopes(fields, product_types=None, give_up_after=None):
+        def _fetch_rows_all_scopes(fields, product_types=None, give_up_after=None, states=None):
             """Rows for `fields` across every scope that works for this account. Configured watchlists first; if none are
             configured, try unfiltered, and on a privilege block (or zero rows) fall back to the auto-discovered watchlists --
             the same fallback the main systems query uses. Without this the extras merges silently returned nothing for
@@ -4090,19 +4090,38 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             if watchlist_ids:
                 _empty = 0
                 for wl in list(watchlist_ids):
-                    _got = _fetch_systems_for_scope(fields, wl, product_types)[0]
+                    _got = _fetch_systems_for_scope(fields, wl, product_types, states)[0]
                     _take(_got)
                     _empty = 0 if _got else _empty + 1
                     if give_up_after and not rows and _empty >= give_up_after:   # an optional pass that fails everywhere (Active IQ error on a field) is dropped, not repeated for every watchlist
                         print(f"  [HARVEST] Optional field set returned nothing for {_empty} watchlists in a row -- skipped for this harvest", flush=True)
                         break
                 return rows
-            batch, blocked = _fetch_systems_for_scope(fields, None, product_types)
+            batch, blocked = _fetch_systems_for_scope(fields, None, product_types, states)
             _take(batch)
             if (blocked or not batch) and _early_watchlists:
                 for wl in _early_watchlists:
-                    _take(_fetch_systems_for_scope(fields, wl, product_types)[0])
+                    _take(_fetch_systems_for_scope(fields, wl, product_types, states)[0])
             return rows
+
+        # ── Retired systems (decommissioned, inactive, obsolete): kept as history only. They are NOT in `systems`, so no count, total or document counts them. ──
+        retired_systems = []
+        try:
+            _active_serials = {x.get("serialNumber") for x in all_systems if x.get("serialNumber")}
+            _acct_rt = (account.get("id") if account else None) or "default"
+            _rt_rows = [r for r in _fetch_rows_all_scopes(_frag("RETIRED_SYSTEMS_FIELDS"), states="DECOMMISSIONED, INACTIVE, OBSOLETE") if r.get("serialNumber") not in _active_serials]
+            for _r in _rt_rows:
+                _r["accountId"] = _acct_rt
+            import derived_reference as _dr_rt
+            retired_systems = _dr_rt.write_retired_systems(str(SCRIPT_DIR / "data"), _rt_rows, _acct_rt)
+            print(f"  [HARVEST] Retired systems (history only): {len(_rt_rows)} reported now, {len(retired_systems)} kept in the history", flush=True)
+        except Exception as _e:
+            print(f"  [HARVEST] WARNING: retired systems not read ({str(_e)[:120]}); the history keeps what it had", flush=True)
+            try:
+                import derived_reference as _dr_rt2
+                retired_systems = _dr_rt2.read_retired_systems(str(SCRIPT_DIR / "data"))
+            except Exception:
+                retired_systems = []
 
         # ── Other Active IQ records ──
         # `systems` defaults to productTypes [FILER, SWApp]; Active IQ also tracks NON_FILER, SWITCH, UNKNOWN and AIDE_DCN records
@@ -6611,7 +6630,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                         "tamRisksCount": tam_risks_count, "tamWorkloadSummary": tam_workload_summary, "tamSgForecast": tam_sg_forecast,
                         "tamCustomerHealthScores": [], "tamCustomerRecommendations": [],
                         "tamSuccessPlans": tam_success_plans, "tamOsVersions": tam_os_versions, "tamRenewals": tam_renewals,
-                        "otherProductSystems": other_product_systems, "acknowledgedRisksNowExploited": acknowledged_risks_now_exploited,
+                        "otherProductSystems": other_product_systems, "retiredSystems": retired_systems, "acknowledgedRisksNowExploited": acknowledged_risks_now_exploited,
                         "firmwareBaselines": _ext_baselines, "accountId": _cp_id, "accountLabel": _cp_label,
                     }
                     for _f in ("systems", "clusters", "risks", "cases", "tamSites", "tamRenewals", "otherProductSystems"):
@@ -6990,6 +7009,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             "acknowledgedRisksNowExploited": acknowledged_risks_now_exploited,
             "tamRenewals": tam_renewals,
             "otherProductSystems": other_product_systems,
+            "retiredSystems": retired_systems,
             # ── External firmware baselines (ground-truth) ──
             "firmwareBaselines": _ext_baselines,
         }

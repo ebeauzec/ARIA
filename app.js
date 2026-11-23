@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.762";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.763";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.763",
+    date: "2026-11-23",
+    title: "retired systems",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Decommissioned, inactive and obsolete systems are kept as history and listed in the Time Machine tab and report, never counted in totals",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.762",
     date: "2026-11-23",
@@ -31945,10 +31961,23 @@ function _tmHeadline(M) {
   parts.push(`${t.Better} measure${t.Better !== 1 ? 's' : ''} better, ${t.Worse} worse and ${t.Unchanged} unchanged`);
   return `Between ${r.fromDate} and ${r.toDate} (${r.actualDays} days), over the ${r.systemsCompared} system record${r.systemsCompared !== 1 ? 's' : ''} present on both days: ` + parts.join('; ') + '.';
 }
+// Systems Active IQ lists as decommissioned, inactive or obsolete, for the customers in scope. History only: they are not counted anywhere else.
+function _tmRetired(scopeSystems) {
+  const custs = new Set((scopeSystems || []).map(x => x.customerName).filter(Boolean));
+  const when = v => { const t = String(v || '').slice(0, 10); return t || '-'; };
+  return (state.retiredSystems || []).filter(o => !custs.size || custs.has((o.customer || {}).name || o.customerName)).map(o => ({
+    customer: (o.customer || {}).name || o.customerName || '-', system: o.hostName || o.serialNumber, serial: o.serialNumber, state: String(o.systemState || '').toLowerCase() || '-',
+    model: ((o.hardwareModel || {}).name) || o.platformType || '-', site: [((o.site || {}).name), ((o.site || {}).countryCode)].filter(Boolean).join(', ') || '-', os: o.osVersion || '-',
+    shipped: when(o.originalShipDate), lastAsup: when((o.latestAsup || {}).receivedDate || (o.latestAsup || {}).generatedDate), firstSeen: when(o.firstSeen), lastSeen: when(o.lastSeen) }))
+    .sort((a, b) => a.customer.localeCompare(b.customer) || String(a.system).localeCompare(String(b.system)));
+}
+function _tmRetiredTable(rows) {
+  return _wdTable(['Customer', 'System', 'Serial number', 'State', 'Model', 'Site', 'ONTAP', 'Shipped', 'Last AutoSupport', 'First listed', 'Last listed'], rows.map(r => [r.customer, r.system, r.serial, r.state, r.model, r.site, r.os, r.shipped, r.lastAsup, r.firstSeen, r.lastSeen]));
+}
 function compileTimeMachineMd(systems, scopeTitle) {
   const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], last = window.__tmLast;
   let o = `# ${cust} -- Time Machine Report\n\nPrepared ${today}.\n\n`;
-  if (!last || !last.res || !last.res.available) return o + 'No comparison has been run. In the Action Planner, open Time Machine, choose a date and press Compare, then download the report.\n';
+  if (!last || !last.res || !last.res.available) { const _rt0 = _tmRetired(systems); return o + 'No comparison has been run. In the Action Planner, open Time Machine, choose a date and press Compare, then download the report.\n' + (_rt0.length ? `\n## 1. Retired Systems In Active IQ (History Only)\n\nSystems Active IQ lists as decommissioned, inactive or obsolete for the customers in scope (${_rt0.length}). They are not counted in any total, document or chart.\n\n` + _tmRetiredTable(_rt0) : ''); }
   const M = _tmModel(last.res), r = last.res, secs = [];
   secs.push(['Summary', `${_tmHeadline(M)}\n\nThe earlier state is the daily snapshot of ${r.fromDate}; the current state is that of ${r.toDate}. Both days are totalled over the same systems, so systems added or removed in between do not show as changes.\n\n`
     + _wdTable(['Better', 'Worse', 'Unchanged', 'Systems compared', 'New clusters', 'Gone clusters'], [[M.tally.Better, M.tally.Worse, M.tally.Unchanged, r.systemsCompared, M.newSystems.length, M.goneSystems.length]])]);
@@ -31970,6 +31999,7 @@ function compileTimeMachineMd(systems, scopeTitle) {
   if (M.licAdded.length || M.licRemoved.length) secs.push(['Licenses', _wdTable(['Change', 'License', 'Clusters'], [...M.licAdded.map(([k, n]) => ['Gained', k, n]), ...M.licRemoved.map(([k, n]) => ['Lost', k, n])])]);
   if (M.newSystems.length) secs.push(['New Systems', `Clusters that are in the latest snapshot and were not on ${r.fromDate}, for customers that reported on both days.\n\n` + _wdTable(['Cluster', 'Customer', 'Model', 'Nodes', 'First seen', 'Release', 'Usable (TB)', 'Critical risks', 'High risks'], M.newSystems.map(x => [x.cluster, x.customer, x.model || '-', x.nodes, x.firstSeen || '-', x.osVersion || '-', x._cap ? _tmNum(x.usableTB, 1) : '-', x.critical, x.high]))]);
   if (M.goneSystems.length) secs.push(['Decommissioned Or No Longer Reporting', `Clusters that were on ${r.fromDate} and are not in the latest snapshot, for customers that still report other systems. AutoTAM cannot tell a decommissioned system from one that stopped reporting, so the date each was last seen is shown; confirm the status with the customer.\n\n` + _wdTable(['Cluster', 'Customer', 'Model', 'Nodes', 'Last seen', 'Last release', 'Usable (TB)'], M.goneSystems.map(x => [x.cluster, x.customer, x.model || '-', x.nodes, x.lastSeen || '-', x.osVersion || '-', x._cap ? _tmNum(x.usableTB, 1) : '-']))]);
+  { const _rt = _tmRetired(systems); if (_rt.length) secs.push(['Retired Systems In Active IQ (History Only)', `Systems Active IQ lists as decommissioned, inactive or obsolete for the customers in scope (${_rt.length}). They are not counted in any total, document or chart; this list is the record that they existed.\n\n` + _tmRetiredTable(_rt)]); }
   if (M.customersAdded.length || M.customersRemoved.length) secs.push(['Customers That Came Into Or Left The Data', (M.customersAdded.length ? `Now in the data, not on ${r.fromDate}: ${M.customersAdded.join(', ')}.\n\n` : '') + (M.customersRemoved.length ? `On ${r.fromDate}, not in the data now: ${M.customersRemoved.join(', ')}.\n\n` : '') + 'This is a change in which accounts and watchlists are harvested; the systems of these customers are not counted as new or gone.\n\n']);
   if ((r.notes || []).length) secs.push(['Notes On The Data', r.notes.map(n => `- ${n}`).join('\n') + '\n\n']);
   secs.forEach((s, i) => { o += `## ${i + 1}. ${s[0]}\n\n${s[1]}`; });
@@ -32003,7 +32033,9 @@ function _renderTimeMachineSection(host, scope) {
       <button class="action-btn secondary" id="tmDl" style="font-size:0.72rem;padding:4px 10px;display:none;" onclick="downloadPlanSection(33)">Download Time Machine Report</button>
     </div>
     <div id="tmAvail" style="font-size:0.78rem;color:var(--text-muted);margin-bottom:14px;"></div>
-    <div id="tmOut"></div>`;
+    <div id="tmOut"></div>
+    <div id="tmRetired"></div>`;
+  { const rt = _tmRetired(scope || []), el = document.getElementById('tmRetired'); if (el && rt.length) el.innerHTML = `<div class="settings-card-title" style="margin-top:22px;font-size:0.9rem;">Retired systems (history only)</div><div style="font-size:0.78rem;color:var(--text-muted);margin:4px 0 8px;">Systems Active IQ lists as decommissioned, inactive or obsolete for the customers in scope. They are not counted anywhere else.</div><div style="overflow-x:auto;"><table class="data-table" style="width:100%;font-size:0.78rem;"><thead><tr>${['Customer', 'System', 'Serial number', 'State', 'Model', 'Site', 'ONTAP', 'Shipped', 'Last AutoSupport', 'First listed', 'Last listed'].map(h => `<th style="text-align:left;">${h}</th>`).join('')}</tr></thead><tbody>${rt.map(r => `<tr>${[r.customer, r.system, r.serial, r.state, r.model, r.site, r.os, r.shipped, r.lastAsup, r.firstSeen, r.lastSeen].map(v => `<td>${_esc(String(v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
   const key = serials.length + '|' + (serials[0] || '') + '|' + (serials[serials.length - 1] || '');
   if (window.__tmScopeKey !== key) { window.__tmLast = null; window.__tmScopeKey = key; }   // a result for another scope must not be shown
   window.__tmScope = serials;
@@ -55750,6 +55782,7 @@ async function loadProductionData(forceRefresh = false) {
     // Two configured accounts can both see the same system, and the server keeps one copy per account; show each only once.
     const _dedupeBy = (arr, keyFn) => { const seen = new Set(), out = []; (arr || []).forEach(x => { const k = keyFn(x); if (k == null || k === '' || !seen.has(k)) { if (k != null && k !== '') seen.add(k); out.push(x); } }); return out; };
     state.tamRenewals = _dedupeBy(result.tamRenewals, r => r.serialNumber || r.hostName);
+    { const _act = new Set((result.systems || []).map(x => x.serialNumber).filter(Boolean)); state.retiredSystems = _dedupeBy(result.retiredSystems, o => o.serialNumber).filter(o => !_act.has(o.serialNumber)); }   // decommissioned / inactive / obsolete: shown in the history only
     state.otherProductSystems = _dedupeBy(result.otherProductSystems, o => o.serialNumber || o.hostName);   // non-controller Active IQ records (SnapMirror licence entries, storage switches ...)
     // cases on those records are not attached to any controller system, so keep them separately (shown with the records)
     { const _ctrl = new Set((result.systems || []).map(s => s.serialNumber).filter(Boolean)), _oth = new Set(state.otherProductSystems.map(o => o.serialNumber).filter(Boolean));
