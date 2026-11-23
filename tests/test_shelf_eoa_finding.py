@@ -13,9 +13,9 @@ const fs = require('fs');
 const src = fs.readFileSync(process.argv[1], 'utf8');
 const a = src.indexOf('// D3. Disk shelves'), b = src.indexOf('// E. CVE/Advisory Version-Range');
 const body = src.slice(a, b);
-const run = new Function('s', 'isStorageGrid', 'isEseries', 'risks', body + '\nreturn risks;');
+const run = new Function('state', 's', 'isStorageGrid', 'isEseries', 'risks', body + '\nreturn risks;');
 const systems = JSON.parse(process.argv[2]);
-console.log(JSON.stringify(systems.map(s => run(s, false, false, []))));
+console.log(JSON.stringify(systems.map(s => run({ systems: systems }, s, false, false, []))));
 """
 
 
@@ -49,6 +49,14 @@ class ShelfEoa(unittest.TestCase):
     def test_far_support_end_is_medium(self):
         r = run([{"shelves": [shelf("DSY", "2020-01-01", "2099-01-01")]}])[0]
         self.assertEqual(r[0]["severity"], "medium")
+
+    def test_cluster_nodes_raise_it_once(self):
+        sh = [shelf("DS2246", "2019-12-09", "2025-01-31")]
+        a = {"serialNumber": "A1", "customerName": "C", "clusterName": "cl", "shelves": sh}
+        b = {"serialNumber": "B2", "customerName": "C", "clusterName": "cl", "shelves": sh}
+        r = run([a, b])
+        self.assertEqual([len(x) for x in r], [1, 0])
+        self.assertIn("on this cluster", r[0][0]["description"])
 
     def test_single_shelf_wording(self):
         r = run([{"shelves": [shelf("DS4246", "2019-12-09", "2025-01-31")]}])[0]

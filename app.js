@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.759";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.760";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.760",
+    date: "2026-11-23",
+    title: "shelf finding",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Shelf lifecycle finding raised once per cluster, classed as data-safe, with its own resolution line and hot-remove pages",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.759",
     date: "2026-11-23",
@@ -28632,7 +28648,7 @@ let RESOLUTION_RULES = {
   firmwareLabels: { SP: 'Service Processor / BMC firmware', BIOS: 'BIOS', DISK: 'disk firmware', SHELF: 'shelf module firmware', CLUSTER_SWITCH: 'cluster switch firmware', NONE: 'firmware' },
   guidanceVerbs: 'enable|disable|set|configure|upgrade|update|replace|add|remove|create|modify|verify|check|ensure|move|rebalance|apply|install|reboot|review|run|migrate|convert|change|reduce|increase|use|avoid|consider|restrict|limit|rotate|contact|discover|plan|enroll|register|schedule|rename|assign|expand|extend|resize',
   otherProductFindings: 'unified manager|\bOCUM\b|\bAIQUM\b', bugPattern: '\\b(bug|burt)\\b\\s*#?\\s*(\\d{5,})', noWorkaround: '^(none|n/a|no workaround)',
-  textRules: [{ pattern: 'reached end[- ]of[- ](availability|support|sale)|\\bEOA\\b|\\bEOS\\b|end of (availability|support)', kind: 'hardware', summary: 'Plan a hardware refresh: this platform is past end of availability, so check its end-of-support date and keep a support contract in place until it is replaced' }]
+  textRules: [{ pattern: 'disk shelf models? .*end-of-availability', kind: 'hardware', summary: 'Move the data to current shelves and remove the old ones: these shelf models are past end of availability, so check the end-of-hardware-support date and keep a support contract in place until they are gone' }, { pattern: 'reached end[- ]of[- ](availability|support|sale)|\\bEOA\\b|\\bEOS\\b|end of (availability|support)', kind: 'hardware', summary: 'Plan a hardware refresh: this platform is past end of availability, so check its end-of-support date and keep a support contract in place until it is replaced' }]
 };
 let _rrClassRx = null;
 const _rrRx = (p, f) => { try { return new RegExp(p, f || 'i'); } catch (_e) { return /(?!)/; } };
@@ -33524,7 +33540,9 @@ function enrichSystemTelemetry(s) {
 
   // D3. Disk shelves past end of availability (risk 508): the shelf model's own dates from Active IQ (shelves[].hardwareModel, or the module model when it carries dates).
   // Only dates that Active IQ reports and that have passed; a shelf model with no date is not reported.
-  if (!isStorageGrid && !isEseries && !risks.some(r => r.id === 508)) {
+  // shelves are listed on every node of a cluster: the finding is raised once, on the node with the lowest serial number
+  const _shLead = (() => { const all = (typeof state !== 'undefined' && state.systems) || [], k = x => (x.customerName || '') + '|' + (x.clusterName || ''); return !s.clusterName || !all.length || !all.some(o => o !== s && k(o) === k(s) && String(o.serialNumber || '') && String(o.serialNumber) < String(s.serialNumber || '') && (o.shelves || []).length); })();
+  if (!isStorageGrid && !isEseries && _shLead && !risks.some(r => r.id === 508)) {
     const _shDay = v => { const t = Date.parse(v || ''); return isNaN(t) ? null : t; };
     const _shN = n => n === 1 ? 'shelf' : 'shelves';
     const _shModels = new Map();
@@ -33548,7 +33566,7 @@ function enrichSystemTelemetry(s) {
       const when = g => `${g.ids.length} ${_shN(g.ids.length)} of model ${g.model} (shelf ID ${g.ids.filter(Boolean).join(', ') || 'not reported'}): end of availability ${g.eoa}${g.eos ? `, end of hardware support ${g.eos}${_eosMs(g) < Date.now() ? ' (passed)' : ''}` : ''}`;
       risks.push({
         id: 508, severity: sev, category: 'Lifecycle',
-        description: `Disk shelf ${groups.length === 1 ? 'model' : 'models'} ${groups.map(g => g.model).join(', ')} reached End-of-Availability (EOA): ${total} ${total === 1 ? 'shelf' : 'shelves'} on this system (dates as reported by Active IQ).`,
+        description: `Disk shelf ${groups.length === 1 ? 'model' : 'models'} ${groups.map(g => g.model).join(', ')} reached End-of-Availability (EOA): ${total} ${total === 1 ? 'shelf' : 'shelves'} on this cluster (dates as reported by Active IQ).`,
         recommendation: 'Plan the replacement or retirement of these shelves: move the data to current shelves, then remove the old ones.',
         kbLink: 'https://docs.netapp.com/us-en/ontap-systems/endofavail/',
         remediationPlan: {
@@ -33559,7 +33577,7 @@ function enrichSystemTelemetry(s) {
             '2. Choose the target: current shelves on the same cluster (attach new shelves, then move the data) or a controller and shelf refresh (see the platform end-of-availability finding for this cluster).',
             '3. Move the data off the old shelves with volume move (volume move start -vserver <svm> -volume <volume> -destination-aggregate <aggregate>) until no aggregate has drives on them.',
             '4. Offline and delete the emptied aggregates (storage aggregate offline -aggregate <aggregate>, then storage aggregate delete -aggregate <aggregate>) and clear drive ownership (storage disk removeowner -disk <disk>).',
-            '5. Hot-remove the empty shelves one at a time as described on the linked hot-remove page (that page covers NS224; for a SAS shelf see the shelf documentation for the model).'
+            '5. Hot-remove the empty shelves one at a time. NetApp publishes the procedure for NS224 shelves (https://docs.netapp.com/us-en/ontap-systems/ns224/hot-remove-shelf.html) and for DS212C, DS224C and DS460C shelves (https://docs.netapp.com/us-en/ontap-systems/sas3/hot-remove-shelf.html). For older shelf models (DS2246, DS4246, DS4486) NetApp publishes no hot-remove page: see the shelf documentation for the model.'
           ],
           options: ['Option A: Move the data to new shelves, then hot-remove the old ones (recommended).', 'Option B: Include the shelves in the controller refresh of this cluster.', 'Option C: Extend support from a contract that still covers the shelf model while the move is planned (confirm availability with NetApp; this delays the end of support, it does not remove the end of availability).'],
           thirdParty: 'Check the Interoperability Matrix Tool and Hardware Universe for the shelf and drive types the controller supports.'
@@ -40930,6 +40948,8 @@ function computeFleetFirmwareSummary(allSystems) {
 
 function classifyITILTier(fixOrDesc) {
   const t = (fixOrDesc || '').toLowerCase();
+  // shelf end-of-availability plans delete aggregates only after the data has been moved off: data-safe
+  if (/disk shelf models? .*end-of-availability/.test(t)) return 'DISRUPTIVE-SAFE';
   // Destructive
   if (t.includes('destroy') || t.includes('delete') || t.includes('sanitiz') || t.includes('unmap') || t.includes('wipe') || t.includes('remove lun') || t.includes('remove vol')) return 'DESTRUCTIVE';
   // Disruptive

@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.760 (2026-11-23)
+
+### Added
+- Shelf lifecycle finding raised once per cluster, classed as data-safe, with its own resolution line and hot-remove pages
+- Content checks
+
 ## 5.6.759 (2026-11-23)
 
 ### Added
