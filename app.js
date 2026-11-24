@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.783";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.784";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.784",
+    date: "2026-11-24",
+    title: "List layout and wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Long lists inside sentences, cards and numbered items are laid out as grids or short lines, every name kept",
+          "Lists no longer end with \"and N more\" in the grid report",
+          "Singular wording for one cluster, grid, array or system in summaries",
+          "Decks: no empty charts, and an empty deck says there is nothing to show",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.783",
     date: "2026-11-24",
@@ -29868,7 +29886,7 @@ function _dfStorageGridView(systems) {
     g.nodesNotReporting = g.nodes.filter(n => !n.reporting);
     g.nodesReporting = g.nodes.length - g.nodesNotReporting.length;
     const add = (severity, title, detail) => g.findings.push({ severity, title, detail });
-    if (g.unlisted.length) add('medium', 'Systems in Active IQ not listed in the grid topology', `${g.unlisted.length} StorageGRID system${g.unlisted.length !== 1 ? 's' : ''} in Active IQ resolve to this grid but are not in its node roster (${g.unlisted.slice(0, 6).map(x => x.systemName || x.serialNumber).join(', ')}${g.unlisted.length > 6 ? ', +' + (g.unlisted.length - 6) + ' more' : ''}); they are not counted as nodes.`);
+    if (g.unlisted.length) add('medium', 'Systems in Active IQ not listed in the grid topology', `${g.unlisted.length} StorageGRID system${g.unlisted.length !== 1 ? 's' : ''} in Active IQ resolve to this grid but are not in its node roster (${g.unlisted.map(x => x.systemName || x.serialNumber).join(', ')}); they are not counted as nodes.`);
     if (g.nodes.length && g.nodesNotReporting.length) {
       const names = g.nodesNotReporting.map(n => n.hostName).filter(Boolean);
       add('medium', 'Nodes not reporting to Active IQ', `${g.nodesNotReporting.length} of ${g.nodes.length} node${g.nodes.length !== 1 ? "s" : ""} ${g.nodesNotReporting.length === 1 ? "is" : "are"} not visible in Active IQ as their own systems (${names.slice(0).join(', ')}${names.length > Infinity ? ', +' + (names.length - 6) + ' more (the complete node roster is in the StorageGRID tab of the Action Planner and the StorageGRID report)' : ''}); their individual health, risks and capacity are not monitored.`);
@@ -45949,7 +45967,7 @@ function _burnDate(monthsAhead) { return monthsAhead == null ? null : new Date(D
 function _burnMd(systems, heading) {
   const m = _burnModel(systems); if (!m.open.all) return '';
   const h = heading || '##', n = x => Number(x).toLocaleString('en-US'), r1 = x => (Math.round(x * 10) / 10), pl = (c, w) => `${n(c)} ${w}${c === 1 ? '' : 's'}`;
-  let o = `${h} 1. Where the Backlog Stands\n\n${pl(m.open.all, 'risk')} are open on ${n(m.unitsWithRisk)} of the ${n(m.units)} clusters, grids and arrays in scope.\n\n` + _wdTable(['Severity', 'Open risks'], ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'OTHER'].filter(k => m.open[k]).map(k => [k.charAt(0) + k.slice(1).toLowerCase(), n(m.open[k])]));
+  let o = `${h} 1. Where the Backlog Stands\n\n${pl(m.open.all, 'risk')} are open on ${n(m.unitsWithRisk)} of the ${n(m.units)} ${m.units === 1 ? 'cluster, grid or array' : 'clusters, grids and arrays'} in scope.\n\n` + _wdTable(['Severity', 'Open risks'], ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'OTHER'].filter(k => m.open[k]).map(k => [k.charAt(0) + k.slice(1).toLowerCase(), n(m.open[k])]));
   o += `${h} 2. How Fast Risks Have Been Closing\n\n`;
   if (m.months.length && m.withHist) {
     o += `Active IQ's monthly counts, added up over ${pl(m.withHist, 'system')} that report them.\n\n` + _wdTable(['Month', 'Found', 'Resolved', 'Net change', 'Critical found', 'Critical resolved'], m.months.map(x => [x.month, n(x.found), n(x.resolved), (x.net > 0 ? '+' : '') + n(x.net), n(x.cf), n(x.cr)]));
@@ -45994,7 +46012,7 @@ function _renderRiskBurnDown(systems) {
   const tbl = (head, rows) => rows.length ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.78rem;"><thead><tr>${head.map(h => `<th style="text-align:left;padding:4px 8px;border-bottom:1px solid var(--border-color,#334155);">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td style="padding:4px 8px;border-bottom:1px solid var(--wa-40,#2a3342);vertical-align:top;">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
   const p = t => `<p style="font-size:0.8rem;margin:0 0 8px;">${t}</p>`;
   if (!m.open.all) return '<p style="font-size:0.85rem;color:var(--text-muted);">No open risks are reported for the systems in scope.</p>';
-  let h = box('1. Where the backlog stands', p(`${n(m.open.all)} risks are open on ${n(m.unitsWithRisk)} of the ${n(m.units)} clusters, grids and arrays in scope.`) + tbl(['Severity', 'Open risks'], ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'OTHER'].filter(k => m.open[k]).map(k => [k.charAt(0) + k.slice(1).toLowerCase(), n(m.open[k])])));
+  let h = box('1. Where the backlog stands', p(`${n(m.open.all)} risks are open on ${n(m.unitsWithRisk)} of the ${n(m.units)} ${m.units === 1 ? 'cluster, grid or array' : 'clusters, grids and arrays'} in scope.`) + tbl(['Severity', 'Open risks'], ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'OTHER'].filter(k => m.open[k]).map(k => [k.charAt(0) + k.slice(1).toLowerCase(), n(m.open[k])])));
   let hist;
   if (m.months.length && m.withHist) {
     const r1 = x => Math.round(x * 10) / 10;
@@ -46064,7 +46082,7 @@ function _insModel(systems) {
   const tierAware = units.filter(s => s.clusterPerfTierUsedTB != null).length;
   m.basis = [
     ['Release and platform', 'AIQ' + (direct.length ? ', direct' : ''), _dfPlural(sy.length, 'node, array or grid record'), 'Reported by the system itself'],
-    ['Capacity in use', tierAware ? 'AIQ performance-tier figure, else derived (usable x utilisation)' : 'Derived (usable capacity x AIQ utilisation)', `${units.length - noCap} of ${units.length} clusters, grids and arrays`, noCap ? `${noCap} report no capacity and are left out of free space` : 'All report capacity'],
+    ['Capacity in use', tierAware ? 'AIQ performance-tier figure, else derived (usable x utilisation)' : 'Derived (usable capacity x AIQ utilisation)', `${units.length - noCap} of ${units.length} ${units.length === 1 ? 'cluster, grid or array' : 'clusters, grids and arrays'}`, noCap ? `${noCap} report no capacity and are left out of free space` : 'All report capacity'],
     ['Service processor and BMC firmware', 'AIQ, else AIQ adapters, else derived from the release', ontap.length ? (() => { const c = src('motherboardFirmware'), d = src('systemFirmware'); return `AIQ ${d.aiq + c.aiq} (adapters ${d.adapter + c.adapter}), derived ${d.derived + c.derived}`; })() : 'no ONTAP system', 'Derived values are labelled derived wherever they are shown'],
     ['Drives (roles, age, firmware)', 'AIQ, direct', _dfPlural(_driveInventory(sy).length, 'cluster'), 'Role is the drive mode (Active IQ) or container type (direct)'],
     ['Disaster recovery partner', 'AIQ (MetroCluster partner name)', _dfPlural(sy.filter(s => s.mcDrClusterName).length, 'system'), 'Hardware of the partner is shown only when that cluster is in scope'],
@@ -46108,7 +46126,7 @@ function _insMd(systems, heading, num) {   // heading '##' gives Markdown; headi
   if (m.money.price && (m.money.savedValue || m.money.growthValue)) o.push(H('What Capacity Is Worth') + `At ${n(m.money.price)} per TB per year (the price entered in AutoTAM; not a NetApp price).\n\n` + T(['Measure', 'Terabytes', 'Value per year'], [
     ...(m.money.savedValue ? [['Capacity saved by efficiency (data reduction, snapshots, clones)', n(Math.round(m.money.savedTB)), n(m.money.savedValue)]] : []), ...(m.money.growthValue ? [['Growth expected over the next 12 months at the current rate', n(Math.round(m.money.growthTBYear)), n(m.money.growthValue)]] : [])]));
   if (m.refresh.length) o.push(H('Refresh Timeline By Site') + `Hardware reaching the end of support within five years, by site. Order and migrate dates are the planning rule used throughout AutoTAM: order one year before the end of support, finish the migration 90 days before.\n\n` + T(['Site', 'Platform', 'Systems', 'End of availability', 'End of support', 'Order by', 'Migrate by'], m.refresh.map(r => [r.site, r.model, r.n + ' (' + r.names.join(', ') + ')', r.eoa ? _insDate(String(r.eoa).slice(0, 10)) : 'not reported', _insDate(String(r.eos).slice(0, 10)), _insDate(r.orderBy), _insDate(r.migrateBy)])));
-  if (m.sustain.scoreAvg != null || m.sustain.rows.length) o.push(H('Sustainability') + (m.sustain.scoreAvg != null ? `Active IQ's sustainability score averages ${m.sustain.scoreAvg}% over ${m.sustain.scored} systems. ` : '') + (m.sustain.rows.length ? `Active IQ forecasts ${n(m.sustain.powerW)} W of power and ${n(m.sustain.carbonKg)} kg of carbon for the ${m.sustain.rows.length} units it reports on.` : '') + (m.sustain.carbonFactor ? ` Active IQ applies a grid emission factor of ${m.sustain.carbonFactor.min === m.sustain.carbonFactor.max ? m.sustain.carbonFactor.min : m.sustain.carbonFactor.min + ' to ' + m.sustain.carbonFactor.max} kg of carbon per kWh at the sites in scope.` : '') + '\n\n');
+  if (m.sustain.scoreAvg != null || m.sustain.rows.length) o.push(H('Sustainability') + (m.sustain.scoreAvg != null ? `Active IQ's sustainability score averages ${m.sustain.scoreAvg}% over ${m.sustain.scored} system${m.sustain.scored === 1 ? '' : 's'}. ` : '') + (m.sustain.rows.length ? `Active IQ forecasts ${n(m.sustain.powerW)} W of power and ${n(m.sustain.carbonKg)} kg of carbon for the ${m.sustain.rows.length} units it reports on.` : '') + (m.sustain.carbonFactor ? ` Active IQ applies a grid emission factor of ${m.sustain.carbonFactor.min === m.sustain.carbonFactor.max ? m.sustain.carbonFactor.min : m.sustain.carbonFactor.min + ' to ' + m.sustain.carbonFactor.max} kg of carbon per kWh at the sites in scope.` : '') + '\n\n');
   { const c = m.check, fx = Object.keys(c.fixed || {}).map(k => `${c.fixed[k]} ${k}`).join(', ');
     o.push(H('Data Checks') + `Every system, whichever source supplied it, is checked against the same rules before it is shown: ${c.checked} checked${fx ? '; corrected: ' + fx : ''}; ${c.issues.length ? c.issues.length + ' could not be corrected and are listed.' : 'nothing is outside the rules.'}\n\n` + (c.issues.length ? T(['System', 'Field', 'Problem', 'Source'], c.issues.map(i => [i.system, i.field, i.problem, i.source])) : '')); }
   if (m.gaps.length) o.push(H('Not Available From A Direct Read') + `These systems are read directly and appear in every table with the Active IQ systems. For the measures below only Active IQ reports a value, so each system's cell says so.\n\n` + T(['System', 'Customer', 'Not available from a direct read'], m.gaps));
@@ -46130,7 +46148,7 @@ function _renderEstateInsights(systems) {
   h += box('3. What capacity is worth', `<p style="font-size:0.8rem;margin:0 0 8px;">Price per TB per year (your own figure, kept in this browser only): <input id="insPrice" type="number" min="0" step="1" value="${pr || ''}" style="width:90px;" onchange="_insSetPrice(this.value)"></p>` +
     (pr ? tbl(['Measure', 'Terabytes', 'Value per year'], [['Capacity saved by efficiency', m.money.savedTB != null ? n(Math.round(m.money.savedTB)) : '', m.money.savedValue != null ? n(m.money.savedValue) : ''], ['Growth expected in 12 months', m.money.growthTBYear > 0 ? n(Math.round(m.money.growthTBYear)) : '', m.money.growthValue != null ? n(m.money.growthValue) : '']]) : none('Enter a price to turn the terabytes saved and the growth ahead into money. It is not a NetApp price and is never sent anywhere.')));
   h += box('4. Refresh timeline by site', m.refresh.length ? tbl(['Site', 'Platform', 'Systems', 'End of availability', 'End of support', 'Order by', 'Migrate by'], m.refresh.map(r => [r.site, r.model, r.n + ': ' + r.names.join(', '), r.eoa ? _insDate(String(r.eoa).slice(0, 10)) : 'not reported', _insDate(String(r.eos).slice(0, 10)), _insDate(r.orderBy), _insDate(r.migrateBy)])) : none('No hardware in scope reaches the end of support within five years.'));
-  h += box('5. Sustainability', (m.sustain.scoreAvg != null || m.sustain.rows.length) ? `<p style="font-size:0.8rem;margin:0 0 8px;">${m.sustain.scoreAvg != null ? 'Active IQ sustainability score averages ' + m.sustain.scoreAvg + '% over ' + m.sustain.scored + ' systems. ' : ''}${m.sustain.rows.length ? 'Forecast: ' + n(m.sustain.powerW) + ' W of power and ' + n(m.sustain.carbonKg) + ' kg of carbon.' : ''}</p>` + tbl(['System', 'Customer', 'Forecast power (W)', 'Forecast carbon (kg)'], m.sustain.rows.map(r => [r.system, r.customer, n(r.powerW), n(r.carbonKg)])) : none('Active IQ reports no sustainability score or energy forecast for these systems.'));
+  h += box('5. Sustainability', (m.sustain.scoreAvg != null || m.sustain.rows.length) ? `<p style="font-size:0.8rem;margin:0 0 8px;">${m.sustain.scoreAvg != null ? 'Active IQ sustainability score averages ' + m.sustain.scoreAvg + '% over ' + m.sustain.scored + (m.sustain.scored === 1 ? ' system. ' : ' systems. ') : ''}${m.sustain.rows.length ? 'Forecast: ' + n(m.sustain.powerW) + ' W of power and ' + n(m.sustain.carbonKg) + ' kg of carbon.' : ''}</p>` + tbl(['System', 'Customer', 'Forecast power (W)', 'Forecast carbon (kg)'], m.sustain.rows.map(r => [r.system, r.customer, n(r.powerW), n(r.carbonKg)])) : none('Active IQ reports no sustainability score or energy forecast for these systems.'));
   { const c = m.check, fx = Object.keys(c.fixed || {}).map(k => c.fixed[k] + ' ' + k).join(', ');
     h += box('Data checks', `<p style="font-size:0.8rem;margin:0 0 8px;">Every system, whichever source supplied it, is checked against the same rules before it is shown: ${c.checked} checked${fx ? '; corrected: ' + _esc(fx) : ''}; ${c.issues.length ? c.issues.length + ' could not be corrected and are listed.' : 'nothing is outside the rules.'}</p>` + tbl(['System', 'Field', 'Problem', 'Source'], c.issues.map(i => [i.system, i.field, i.problem, i.source]))); }
   if (m.gaps.length) h += box('Not available from a direct read', `<p style="font-size:0.8rem;margin:0 0 8px;">These systems appear in every table with the Active IQ systems. Only Active IQ reports these measures, so each system's cell says so.</p>` + tbl(['System', 'Customer', 'Not available from a direct read'], m.gaps));
@@ -52409,6 +52427,7 @@ function _dxExplodeRunOn(s) {
   s = String(s || ''); if (s.length < 350) return null;
   let pre = '', body = s;
   const bold = body.match(/^\*\*([^*]+)\*\*\s+(.*)$/); if (bold) { pre = bold[1].replace(/[.:]$/, ''); body = bold[2]; }
+  { const it = !pre && body.match(/^\*([^*]{1,60}?):?\*:?\s+(\S.*)$/); if (it) { pre = it[1].replace(/[:\s]+$/, '').replace(/\s*\(\d+\)$/, ''); body = it[2]; } }   // an italic label: *Systems (125):* a, b, c
   const lab = !pre && body.match(/^([A-Za-z][^:(]{0,60}):\s+(\S.*)$/); if (lab) { pre = lab[1]; body = lab[2]; }
   const urls = body.split(/\s+/); if (urls.length >= 3 && urls.every(u => /^https?:\/\/\S+$/.test(u))) return [{ t: 'label', text: (pre || 'Links') + ` (${urls.length})` }, ...urls.map(u => ({ t: 'bullet', lvl: 0, text: u }))];
   // a lead sentence ending in a colon, then the list
@@ -52430,6 +52449,41 @@ function _dxExplodeRunOn(s) {
     });
     return out;
   }
+  // a list in brackets inside a sentence: "StorageGRID appliance controllers (a, b, c, ...). Change them one at a time ..."
+  { let d = 0, st = -1;
+    for (let k = 0; k < s.length; k++) {
+      const c = s[k];
+      if (c === '(') { if (d === 0) st = k; d++; }
+      else if (c === ')' && d > 0) {
+        d--;
+        if (d === 0 && st >= 0) {
+          const li = _dxListItems(s.slice(st + 1, k));
+          if (_dxIsRunOnList(li, s)) {
+            const before = s.slice(0, st).replace(/\*\*/g, '').replace(/[:\s]+$/, '').trim(), after = s.slice(k + 1).replace(/\*\*/g, '').replace(/^[\s.;,:]+/, '').trim(), out = [];
+            if (before.length > 220) { out.push({ t: 'p', text: before }); out.push({ t: 'label', text: `Systems (${li.length})` }); } else out.push({ t: 'label', text: `${before || 'Systems'} (${li.length})` });
+            out.push(_dxListGrid(li)); if (after) out.push({ t: 'p', text: after });
+            return out;
+          }
+          st = -1;
+        }
+      }
+    }
+  }
+  // a lead sentence, a long run of findings separated by semicolons, then closing sentences: the findings become bullets
+  if (s.length >= 700) {
+    const parts = s.replace(/\*\*/g, '').split('; ');
+    let end = parts.findIndex((x, i) => i > 0 && /\.\s+[A-Z]/.test(x)); if (end < 0) end = parts.length - 1;   // the part where the findings stop and the closing sentences begin
+    if (end >= 4) {
+      const first = parts[0].match(/^(.{10,260}?[.:])\s+(\S.*)$/), lastM = parts[end].match(/^(.*?\))\.\s+([A-Z].*)$/) || parts[end].match(/^(.{0,160}?[a-z0-9])\.\s+([A-Z].*)$/);
+      const mid = parts.slice(1, end);
+      if (first && lastM && mid.every(x => x.length <= 220 && !/\.\s+[A-Z]/.test(x)) && first[2].length <= 220 && lastM[1].length <= 220) {
+        const out = [{ t: 'p', text: first[1] }];
+        [first[2], ...mid, lastM[1]].forEach(x => out.push({ t: 'bullet', lvl: 0, text: x.replace(/^-\s+/, '').replace(/\.$/, '') }));
+        out.push({ t: 'p', text: [lastM[2], ...parts.slice(end + 1)].join('; ') });
+        return out;
+      }
+    }
+  }
   return null;
 }
 function _dxSplitRunOns(blocks) {
@@ -52443,6 +52497,17 @@ function _dxSplitRunOns(blocks) {
         if (b.t === 'kv' && ((prv && prv.t === 'kv') || (nxt && nxt.t === 'kv'))) { out.push(Object.assign({}, b, { v: 'listed below' })); ex.forEach(x => pending.push(x)); return; }
         ex[0].gap = b.gap; ex.forEach(x => out.push(x)); return;
       }
+    }
+    if (b.t === 'fix' && Array.isArray(b.rows)) {   // a card line that runs on becomes a few short lines, every name kept
+      b.rows = b.rows.map(r => Array.isArray(r) && Array.isArray(r[1]) ? [r[0], r[1].flatMap(line => {
+        if (typeof line !== 'string' || line.length < 350) return [line];
+        const ex = _dxExplodeRunOn(line); if (!ex) return [line];
+        return ex.flatMap(x => x.t === 'table' ? x.rows.map((rr, ri, all) => rr.filter(Boolean).join(', ') + (ri < all.length - 1 ? ',' : '')) : [x.text]);
+      })].concat(r.slice(2)) : r);
+    }
+    if (b.t === 'num' && b.text && b.text.length >= 700) {   // a numbered item that carries its whole finding list: the item keeps its lead sentence
+      const ex = _dxExplodeRunOn(b.text);
+      if (ex && ex[0].t === 'p') { out.push(Object.assign({}, b, { text: ex[0].text })); ex.slice(1).forEach(x => out.push(x)); return; }
     }
     if (b.t === 'bullet' && b.text && b.text.length >= 600) {
       const ex = _dxExplodeRunOn(b.text);
@@ -53358,13 +53423,13 @@ function _dxRender(doc) {
   for (let i = 0; i < B.length; i++) {
     if (B[i].t !== 'bullet' || B[i].lvl) continue;
     let j = i; while (j < B.length && B[j].t === 'bullet' && !B[j].lvl && String(B[j].text || '').length <= 42 && !/ — |: /.test(String(B[j].text || ''))) j++;
-    if (j - i >= 12) { const names = B.slice(i, j).map(b => String(b.text).trim()); B.splice(i, j - i, { t: 'p', text: names.join(', '), ind: 0 }); }
+    if (j - i >= 12) { const names = B.slice(i, j).map(b => String(b.text).trim()); B.splice(i, j - i, _dxListGrid(names)); }
   }
   // A paragraph that ends in a long inline "Systems: a, b, c ..." list is split: the sentence stays as it is and the names go to their own smaller, indented paragraph, so the list is not a wall inside the prose.
   for (let i = 0; i < B.length; i++) {
     if (B[i].t !== 'p' || B[i].ind >= 6) continue;
     const mm = /^([\s\S]{20,}?[.!?)])\s+(\*{0,2}_?(?:Affected )?[Ss]ystems(?: \(\d+\))?:\*{0,2}_?\s[\s\S]+)$/.exec(String(B[i].text || ''));
-    if (mm && (mm[2].match(/,/g) || []).length >= 5) B.splice(i, 1, Object.assign({}, B[i], { text: mm[1] }), { t: 'p', text: mm[2], ind: 6 });
+    if (mm && (mm[2].match(/,/g) || []).length >= 5) { const ex = mm[2].length >= 350 ? _dxExplodeRunOn(mm[2]) : null; B.splice(i, 1, Object.assign({}, B[i], { text: mm[1] }), ...(ex || [{ t: 'p', text: mm[2], ind: 6 }])); }
   }
   x += _dxP('Title', _dxRun(doc.title || 'Report'));
   x += _dxP('Subtitle', _dxRun((doc.customer ? doc.customer + '   \u00b7   ' : '') + doc.date));

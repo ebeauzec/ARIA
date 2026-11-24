@@ -191,7 +191,11 @@ def lint(path, data=None):
         if not grouped:
             heads = [re.sub(r'^\s*[A-Z]?\d+[a-z]?\.\s+', '', tx).strip().lower() for st, tx in body if st in ('Heading 1', 'Heading 2')]
             entries = [re.sub(r'^\s*[A-Z]?\d+[a-z]?\.\s+', '', tx).strip().lower() for _, tx in toc]
-            pos = [heads.index(e) for e in entries if e in heads]
+            pos, last = [], -1   # a heading text that occurs twice (a chapter and a sub-heading of the same name) is matched to the next occurrence, not the first
+            for e in entries:
+                nxt = [i for i, h in enumerate(heads) if h == e and i > last]
+                if nxt: last = nxt[0]; pos.append(last)
+                elif e in heads: pos.append(heads.index(e))
             if pos != sorted(pos):
                 out.append((name, 'contents not in document order', entries[0][:40]))
     # page furniture

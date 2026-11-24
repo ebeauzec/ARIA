@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.784 (2026-11-24)
+
+### Fixed
+- Long lists inside sentences, cards and numbered items are laid out as grids or short lines, every name kept
+- Lists no longer end with "and N more" in the grid report
+- Singular wording for one cluster, grid, array or system in summaries
+- Decks: no empty charts, and an empty deck says there is nothing to show
+
 ## 5.6.783 (2026-11-24)
 
 ### Fixed

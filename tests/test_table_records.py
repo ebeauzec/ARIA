@@ -106,6 +106,28 @@ class TableRecordTests(unittest.TestCase):
         self.assertEqual(sum(x["n"] for x in out["entries"] if x["grid"]), 48, out["entries"])   # 4 entries x 12 hosts, one grid each
         self.assertEqual(sum(x["n"] for x in out["bracket"] if x["grid"]), 60, out["bracket"])
 
+    def test_an_italic_label_before_a_long_serial_list_becomes_a_grid(self):
+        serials = ["3725%08d" % (i * 7) for i in range(40)]
+        out = self.page.evaluate("""(s) => _dxParse(s, true, {}).blocks.map(x => ({ t: x.t, grid: !!x.grid, cells: x.rows ? x.rows.flat().filter(Boolean) : [], text: String(x.text || x.v || '').slice(0, 80) }))""",
+                                 "*Systems (40):* " + ", ".join(serials))
+        grids = [x for x in out if x["grid"]]
+        self.assertEqual(len(grids), 1, out)
+        self.assertEqual(sorted(grids[0]["cells"]), sorted(serials))
+        self.assertTrue(all(len(x["text"]) < 200 for x in out), out)
+
+    def test_a_bracket_list_inside_a_sentence_and_a_semicolon_run_are_split_and_keep_every_name(self):
+        names = ["node-%03d" % i for i in range(45)]
+        mid = "StorageGRID appliance controllers (" + ", ".join(names) + "). Change them through the grid, one node at a time."
+        finds = ["CVE-2025-%04d Kernel flaw in NetApp Products (grid-a)" % i for i in range(12)]
+        semi = "2. Remediate the critical findings. " + "; ".join(finds[:-1]) + "; " + finds[-1] + ". The findings are about site loss and node faults. Disruption: mostly non-disruptive."
+        out = self.page.evaluate("""([a, b]) => [a, b].map(s => _dxParse(s, true, {}).blocks.map(x => ({ t: x.t, grid: !!x.grid, cells: x.rows ? x.rows.flat().filter(Boolean) : [], text: String(x.text || x.v || '') })))""", [mid, semi])
+        grids = [x for x in out[0] if x["grid"]]
+        self.assertEqual(sorted(grids[0]["cells"]), names)
+        self.assertTrue(all(len(x["text"]) < 300 for x in out[0]), out[0])
+        bullets = [x["text"] for x in out[1] if x["t"] == "bullet"]
+        self.assertEqual(len(bullets), 12, out[1])
+        self.assertTrue(all(len(x["text"]) < 400 for x in out[1]), out[1])
+
     def test_a_header_row_is_styled_as_a_header_whatever_its_labels(self):
         # long column names, a "#" column and labels that start with a number or end in "*" are still a header; a row of values is not
         heads = [["System", "Used", "Performance-tier growth (TB per month)"], ["#", "Objective", "Stage", "Today"], ["Measure", "Now", "Last 30 days *", "30 to 60 days ago *"]]

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.783",
+  "version": "5.6.784",
   "major": 5,
   "minor": 6,
-  "patch": 783,
+  "patch": 784,
   "date": "2026-11-24",
-  "notes": "Deck tile and lead wording"
+  "notes": "List layout and wording"
 }

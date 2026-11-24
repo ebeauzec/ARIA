@@ -378,7 +378,7 @@ function deckBuild_ops(systems, scopeTitle) {
       notes: 'Upgrades stay on the release line the cluster runs wherever possible. Confirm the order, the change window and the pre-checks for each cluster. The upgrade tickets carry the steps.' });
   }
 
-  if (runway.length) {
+  if (runway.some(r => r.days > 0)) {
     const top = runway.slice(0, 8);
     _dkSlideBase(spec, { type: 'chart', title: 'Capacity runway, days left', kind: 'bar', horizontal: true, labels: top.map(r => _dkClip(r.name, 28)).reverse(),
       series: [{ name: 'Days of capacity left', values: top.map(r => r.days).reverse(), colors: top.map(r => r.days <= 60 ? DK.c.bad : r.days <= 180 ? DK.c.warn : DK.c.teal).reverse() }],
@@ -547,7 +547,7 @@ function deckBuild_capacity(systems, scopeTitle) {
   // the "what changed" slide is in the Executive Review and the Management Summary only: repeating it in every deck made five identical slides
 
   const byUse = rows.filter(r => r.used != null).sort((a, b) => b.used - a.used);
-  if (byUse.length) {
+  if (byUse.some(r => Math.round(r.used) > 0)) {
     const top = byUse.slice(0, 8), hi = byUse.filter(r => r.used >= 70).length;
     _dkSlideBase(spec, { type: 'chart', title: 'Capacity used by system, % of capacity', kind: 'bar', horizontal: true, labels: top.map(r => _dkClip(r.name, 28)).reverse(),
       series: [{ name: 'Percent used', values: top.map(r => Math.round(r.used)).reverse(), colors: top.map(r => r.used >= 85 ? DK.c.bad : r.used >= 70 ? DK.c.warn : DK.c.teal).reverse() }],
@@ -1290,6 +1290,7 @@ async function downloadDeck(kind, quiet) {
   if (!sc.systems.length) { alert('No active systems found in the current scope. Please adjust your Account Filters.'); return; }
   const spec = deckSpec(kind, sc.systems, sc.title), problems = deckLint(spec);
   if (kind === 'cabling' && !spec.slides.length) { if (!quiet) alert('No cabling data has been collected for the systems in scope yet. It arrives with the next full harvest.'); return; }
+  if (!spec.slides.length) { if (!quiet) alert('There is nothing to show for this deck in the current scope.'); return; }
   if (problems.length) console.warn('[deck lint]', problems);
   try { _dlBlob(_dlFilename(k.label, sc.title.replace(/_/g, ' '), 'pptx'), await deckBlob(spec)); }
   catch (e) { console.error('Deck generation failed:', e); alert('The deck could not be generated. Check the browser console.'); }
