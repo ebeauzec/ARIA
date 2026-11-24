@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.780 (2026-11-24)
+
+### Fixed
+- Priority actions: a finding on several E-Series arrays or grids is listed once with its systems named
+- StorageGRID appliance controllers no longer get a standalone allocated-capacity finding (the grid owns that capacity)
+
 ## 5.6.779 (2026-11-24)
 
 ### Added

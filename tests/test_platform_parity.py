@@ -83,6 +83,23 @@ class PlatformParityTests(unittest.TestCase):
         for name in self.r["arrays"]:
             self.assertIn(name, self.r["report"])
 
+    def test_the_same_array_finding_is_listed_once_and_appliance_capacity_is_the_grids(self):
+        r = self.page.evaluate("""() => {
+          const alone = state.systems.find(s => _platformFamily(s) === 'eseries' && _eseriesRole(s).kind === 'standalone');
+          if (!alone) return { none: true };
+          const mk = (tag, i, grid) => { const c = JSON.parse(JSON.stringify(alone)); c.systemName = c.clusterName = c.hostName = tag + i; c.serialNumber = tag + 'SN' + i; c.eseriesCapacity = null; c.clusterCapacityUtilPct = 93.6;
+            if (grid) c.platformExtras = Object.assign({}, c.platformExtras, { parentGrid: 'GRID-ONE' }); return c; };
+          const run = l => { const inp = _apDocInputs(l), plan = _dfActionPlan(l, inp.risks, inp.openCases); return { plan: plan.filter(p => /E-Series|appliance controller/.test(p.action)).map(p => p.why), titles: _dfESeriesView(l).findings.map(f => f.title) }; };
+          return { arrays: run([1, 2, 3].map(i => mk('ESARR', i, false))), appliances: run([1, 2, 3].map(i => mk('SGAPP', i, true))) };
+        }""")
+        if r.get("none"):
+            self.skipTest("no standalone E-Series array in the demo data")
+        why = " ".join(r["arrays"]["plan"])
+        self.assertEqual(why.count("Allocated capacity above 85%"), 1, why)
+        for n in ("ESARR1", "ESARR2", "ESARR3"):
+            self.assertIn(n, why)
+        self.assertNotIn("Allocated capacity above", " ".join(r["appliances"]["titles"]))
+
     def test_an_ontap_only_scope_is_unchanged(self):
         if not self.r["onlyOntap"]:
             self.skipTest("no ONTAP-only customer in the demo data")

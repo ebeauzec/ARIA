@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.779";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.780";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.780",
+    date: "2026-11-24",
+    title: "Priority action grouping",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Priority actions: a finding on several E-Series arrays or grids is listed once with its systems named",
+          "StorageGRID appliance controllers no longer get a standalone allocated-capacity finding (the grid owns that capacity)",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.779",
     date: "2026-11-24",
@@ -29911,7 +29927,8 @@ function _dfESeriesView(systems) {
     if (lapsed) add('high', 'Support contract has lapsed', `The contract ${a.contractEnd ? 'ended ' + a.contractEnd : 'is not active'}.`);
     else if (dMin != null && dMin <= 90) add('medium', 'Support contract ends within 90 days', `${dMin} day${dMin !== 1 ? 's' : ''} left (${a.contractEnd}).`);
     if (eosDays != null) { if (eosDays < 0) add('high', 'Hardware past end of support', `End of support was ${eos}.`); else if (eosDays < 365) add('medium', 'Hardware end of support within 12 months', `End of support is ${eos} (${eosDays} days).`); }
-    if (allocPct != null) { if (allocPct >= 85) add('high', 'Allocated capacity above 85%', `${allocPct}% of ${_fmtCap(cap ? cap.totalTB : 0)} is allocated.`); else if (allocPct >= 70) add('medium', 'Allocated capacity above 70%', `${allocPct}% of ${_fmtCap(cap ? cap.totalTB : 0)} is allocated.`); }
+    // a StorageGRID appliance controller allocates its pools to the grid by design: its capacity is judged per grid site (StorageGRID view), not as a standalone array's allocation
+    if (allocPct != null && !a.appliance) { if (allocPct >= 85) add('high', 'Allocated capacity above 85%', `${allocPct}% of ${_fmtCap(cap ? cap.totalTB : 0)} is allocated.`); else if (allocPct >= 70) add('medium', 'Allocated capacity above 70%', `${allocPct}% of ${_fmtCap(cap ? cap.totalTB : 0)} is allocated.`); }
     if (hw && hw.controllers) hw.controllers.forEach(c => {
       if (c.status && c.status !== 'Optimal') add('high', 'Controller not Optimal', `${c.name} reports ${c.status}.`);
       if (c.batteryStatus && c.batteryStatus !== 'Optimal') add('medium', 'Battery needs replacement', `${c.name} battery reports ${c.batteryStatus}.`);
@@ -42217,7 +42234,8 @@ function _dfActionPlan(systems, allRisks, openCases) {
       type: `Active IQ classes ${_fc.dis} of the fixes as disruptive (outage window needed), ${_fc.non} as non-disruptive and gives no class for ${_fc.unk}`, when: '0-30 days', owner: 'Customer storage team' });
   }
   { const _short = d => { const t = String(d || '').replace(/\s+/g, ' ').trim(), m = t.match(/^(.{12,170}?[.!])(?:\s|$)/); return (m ? m[1] : t.slice(0, 170) || '(no title)').replace(/[.]$/, ''); };
-    const _titles = rs => { const g = {}; rs.forEach(r => { const t = _short(r.description); (g[t] = g[t] || new Set()).add(_riskUnit(r)); }); return Object.keys(g).map(t => `${t} (${[...g[t]].join(', ')})`); };
+    // a grid's own finding is grouped under its title, not under "<grid>: <title>"
+    const _titles = rs => { const g = {}; rs.forEach(r => { const t = r.sgTitle ? String(r.sgTitle) : _short(r.description); (g[t] = g[t] || new Set()).add(_riskUnit(r)); }); return Object.keys(g).map(t => `${t} (${[...g[t]].join(', ')})`); };
     const _hiCrit = k => (allRisks || []).filter(r => _kindOf[_riskUnit(r)] === k && /^(critical|high)$/.test(_sevOf(r)));
     // StorageGRID: what Active IQ raises on the grid's systems, and the grid's own design findings (site count, ILM, immutability, capacity, node roles)
     let _sgv = null; try { _sgv = _dfStorageGridView(sys); } catch (e) { _sgv = null; }
@@ -42236,10 +42254,13 @@ function _dfActionPlan(systems, allRisks, openCases) {
     // E-Series: Active IQ risks on the arrays; the storage controllers of StorageGRID appliances are named as such because they are changed through the grid
     const _arRisks = _hiCrit('array'), _esv = (() => { try { return _dfESeriesView(sys); } catch (e) { return { findings: [] }; } })(), _esHigh = _esv.findings.filter(f => f.severity === 'high' && f.title !== 'Support contract has lapsed');   // a lapsed contract is the first item of this plan
     if (_arRisks.length || _esHigh.length) {
-      const an = [...new Set([..._arRisks.map(_riskUnit), ..._esHigh.map(f => f.array)])].filter(Boolean), t = [..._titles(_arRisks), ..._esHigh.map(f => `${f.title} (${f.array}): ${f.detail}`)];
+      const an = [...new Set([..._arRisks.map(_riskUnit), ..._esHigh.map(f => f.array)])].filter(Boolean);
+      // one entry per finding with its arrays named once (the same finding on many arrays is not repeated); the detail is added when one array has it
+      const _esByTitle = fs => { const g = {}; fs.forEach(f => { (g[f.title] = g[f.title] || { arr: new Set(), detail: f.detail }).arr.add(f.array); }); return Object.keys(g).map(k => `${k} (${[...g[k].arr].join(', ')})${g[k].arr.size === 1 && g[k].detail ? ': ' + String(g[k].detail).replace(/[.\s]+$/, '') : ''}`); };
+      const t = [...new Set([..._titles(_arRisks), ..._esByTitle(_esHigh)])];
       const app = new Set(sys.filter(x => _eseriesRole(x).kind === 'appliance').map(x => _unitOf(x).name));
-      const ap = an.filter(x => app.has(x));
-      plan.push({ sev: _arRisks.some(r => _sevOf(r) === 'critical') ? 1 : 2, action: `Remediate the ${t.length} critical and high risk${t.length !== 1 ? 's' : ''} on ${_dfPlural(an.length, 'E-Series array')} (${names(an, 4)})`,
+      const ap = an.filter(x => app.has(x)), _apOnly = an.length > 0 && ap.length === an.length;
+      plan.push({ sev: _arRisks.some(r => _sevOf(r) === 'critical') ? 1 : 2, action: `Remediate the ${t.length} critical and high risk${t.length !== 1 ? 's' : ''} on ${_dfPlural(an.length, _apOnly ? 'StorageGRID appliance controller' : 'E-Series array')} (${names(an, 4)})`,
         why: `${t.join('; ')}.${ap.length ? ` ${ap.join(', ')} ${ap.length === 1 ? 'is the storage controller of a StorageGRID appliance and is' : 'are storage controllers of StorageGRID appliances and are'} part of a grid node: follow NetApp\'s StorageGRID appliance documentation for the change.` : ''} Active IQ rates these as the findings most likely to cause an outage or data loss on the array.`,
         type: 'Depends on the fix: firmware and drive changes are done one controller at a time through SANtricity', when: '8-30 days', owner: 'Customer storage team with NetApp Support' });
     }
