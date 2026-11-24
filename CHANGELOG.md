@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.785 (2026-11-24)
+
+### Fixed
+- Action lists in tables: the action stays in its row and is the heading of its list, followed by its description and then only the systems
+- Numbered priority actions that carry long finding lists are laid out as bullets and grids
+
 ## 5.6.784 (2026-11-24)
 
 ### Fixed

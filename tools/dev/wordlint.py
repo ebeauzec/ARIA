@@ -82,7 +82,7 @@ def lint(path, data=None):
                 out.append((name, 'chapter with nothing in it', t[:80]))
             continue
         if st in ('Normal', 'Body Text') and t:
-            if 6 <= len(t) <= 90 and _is_caps(t) and not re.search(r'[.!?]$', t) and ' ' in t and ':' not in t and not re.search(r'\d{4,}', t):
+            if 6 <= len(t) <= 90 and _is_caps(t) and not re.search(r'[.!?]$', t) and ' ' in t and ':' not in t and '→' not in t and not re.search(r'\d{4,}', t):
                 out.append((name, 'title left as plain capitals', t[:80]))
             if len(re.findall(r' \| ', t)) >= 3 and not t.startswith('References:'):
                 out.append((name, 'pipe table left as text', t[:80]))

@@ -128,6 +128,18 @@ class TableRecordTests(unittest.TestCase):
         self.assertEqual(len(bullets), 12, out[1])
         self.assertTrue(all(len(x["text"]) < 400 for x in out[1]), out[1])
 
+    def test_an_action_cell_with_its_systems_keeps_the_action_as_heading_then_description_then_the_list(self):
+        names = ["clu-%03d" % i for i in range(45)]
+        md = "| # | Action | When |\n|---|---|---|\n| 1 | Upgrade the highest-risk ONTAP clusters first (45 clusters): " + ", ".join(names) + " | 8-30 days |\n| 2 | Restore AutoSupport | 8-30 days |\n"
+        out = self.page.evaluate("""(s) => _dxParse(s, true, {}).blocks.map(x => ({ t: x.t, grid: !!x.grid, rows: x.rows || null, text: String(x.text || '') }))""", md)
+        tbl = [x for x in out if x["t"] == "table" and not x["grid"]][0]
+        self.assertEqual(tbl["rows"][1][1], "Upgrade the highest-risk ONTAP clusters first (45 clusters)")   # the action stays in its row
+        i = next(k for k, x in enumerate(out) if x["t"] == "label")
+        self.assertEqual(out[i]["text"], "1 — Upgrade the highest-risk ONTAP clusters first")         # heading: the action, no "Action: Systems"
+        self.assertEqual(out[i + 1]["text"], "45 clusters.")                                              # then the description
+        self.assertTrue(out[i + 2]["grid"])                                                               # then the names, only the names
+        self.assertEqual(sorted(out[i + 2]["rows"][0] + sum(out[i + 2]["rows"][1:], [])) if False else sorted(c for r in out[i + 2]["rows"] for c in r if c), names)
+
     def test_a_header_row_is_styled_as_a_header_whatever_its_labels(self):
         # long column names, a "#" column and labels that start with a number or end in "*" are still a header; a row of values is not
         heads = [["System", "Used", "Performance-tier growth (TB per month)"], ["#", "Objective", "Stage", "Today"], ["Measure", "Now", "Last 30 days *", "30 to 60 days ago *"]]

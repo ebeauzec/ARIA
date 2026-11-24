@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.784";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.785";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.785",
+    date: "2026-11-24",
+    title: "Action list layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Action lists in tables: the action stays in its row and is the heading of its list, followed by its description and then only the systems",
+          "Numbered priority actions that carry long finding lists are laid out as bullets and grids",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.784",
     date: "2026-11-24",
@@ -52431,10 +52447,20 @@ function _dxExplodeRunOn(s) {
   const lab = !pre && body.match(/^([A-Za-z][^:(]{0,60}):\s+(\S.*)$/); if (lab) { pre = lab[1]; body = lab[2]; }
   const urls = body.split(/\s+/); if (urls.length >= 3 && urls.every(u => /^https?:\/\/\S+$/.test(u))) return [{ t: 'label', text: (pre || 'Links') + ` (${urls.length})` }, ...urls.map(u => ({ t: 'bullet', lvl: 0, text: u }))];
   // a lead sentence ending in a colon, then the list
-  let intro = ''; { const c = body.match(/^([^;,(]{0,220}?:\s+)(\S.*)$/); if (c) { intro = c[1].replace(/:\s*$/, ''); body = c[2]; } }
-  const head = [pre, intro].filter(Boolean).join(' \u2014 ');
+  // (the lead can carry a bracket: "Upgrade the highest-risk clusters first (31 clusters): a, b, c": the action is the heading, the bracket is the description, the names are the grid)
+  let intro = '', introTitle = '', introDesc = '';
+  { let d = 0; for (let k = 0; k < Math.min(body.length, 300); k++) { const c = body[k];
+    if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') d = Math.max(0, d - 1);
+    else if (d === 0 && (c === ',' || c === ';') && body[k + 1] === ' ') break;
+    else if (d === 0 && c === ':' && body[k + 1] === ' ') { intro = body.slice(0, k); body = body.slice(k + 2).trim(); break; } } }
+  if (intro) { const pm = intro.match(/^(.{6,}?)\s*\(([^()]+)\)$/); if (pm) { introTitle = pm[1]; introDesc = pm[2]; } else introTitle = intro; }
+  const head = [pre, introTitle].filter(Boolean).join(' \u2014 ');
   const items = _dxListItems(body);
-  if (_dxIsRunOnList(items, s)) return [{ t: 'label', text: `${head || 'Systems'} (${items.length})` }, _dxListGrid(items)];
+  if (_dxIsRunOnList(items, s)) {
+    const out = [{ t: 'label', text: introDesc ? head : `${head || 'Systems'} (${items.length})`, intro: !!introTitle, lead: intro }];
+    if (introDesc) out.push({ t: 'p', text: introDesc.charAt(0).toUpperCase() + introDesc.slice(1).replace(/\.$/, '') + '.' });
+    out.push(_dxListGrid(items)); return out;
+  }
   // a trailing list in brackets: "65 with no SnapMirror configured (a, b, c, ...)"
   const tr = body.match(/^(.{0,220}?)\s*\(((?:[^()]|\([^()]*\))+)\)\.?$/);
   if (tr) { const li = _dxListItems(tr[2]); if (_dxIsRunOnList(li, s)) return [{ t: 'label', text: `${[head, tr[1]].filter(Boolean).join(' \u2014 ') || 'Systems'} (${li.length})` }, _dxListGrid(li)]; }
@@ -52505,9 +52531,9 @@ function _dxSplitRunOns(blocks) {
         return ex.flatMap(x => x.t === 'table' ? x.rows.map((rr, ri, all) => rr.filter(Boolean).join(', ') + (ri < all.length - 1 ? ',' : '')) : [x.text]);
       })].concat(r.slice(2)) : r);
     }
-    if (b.t === 'num' && b.text && b.text.length >= 700) {   // a numbered item that carries its whole finding list: the item keeps its lead sentence
+    if ((b.t === 'num' || b.t === 'step') && b.text && b.text.length >= 700) {   // a numbered item that carries its whole finding list: the item keeps its lead sentence
       const ex = _dxExplodeRunOn(b.text);
-      if (ex && ex[0].t === 'p') { out.push(Object.assign({}, b, { text: ex[0].text })); ex.slice(1).forEach(x => out.push(x)); return; }
+      if (ex && (ex[0].t === 'p' || (ex[0].t === 'label' && ex[1] && ex[1].t === 'bullet'))) { out.push(Object.assign({}, b, { text: ex[0].text })); ex.slice(1).forEach(x => out.push(x)); return; }
     }
     if (b.t === 'bullet' && b.text && b.text.length >= 600) {
       const ex = _dxExplodeRunOn(b.text);
@@ -52520,9 +52546,13 @@ function _dxSplitRunOns(blocks) {
         if (s.length < 350) return;
         const ex = _dxExplodeRunOn(s); if (!ex) return;
         const rowKey = String(r[0] || '').trim(), colName = b.header && ri > 0 ? String((b.rows[0] || [])[ci] || '').trim() : '';
-        r[ci] = 'listed below';
         const where = [rowKey && ci > 0 ? rowKey : '', colName].filter(Boolean).join(' \u2014 ');
-        if (where && ex[0].t === 'label') ex[0].text = where + ': ' + ex[0].text; else if (where) extra.push({ t: 'label', text: where });
+        if (ex[0].intro && ex[0].lead) {   // the action stays in its table cell; below the table it is the heading of its list, then the description, then the names
+          r[ci] = ex[0].lead; ex[0].text = (rowKey && ci > 0 ? rowKey + ' \u2014 ' : '') + ex[0].text;
+        } else {
+          r[ci] = 'listed below';
+          if (where && ex[0].t === 'label') ex[0].text = where + ': ' + ex[0].text; else if (where) extra.push({ t: 'label', text: where });
+        }
         ex.forEach(x => extra.push(x));
       }));
       out.push(b); extra.forEach(x => out.push(x)); return;
