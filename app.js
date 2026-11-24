@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.782";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.783";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.783",
+    date: "2026-11-24",
+    title: "Deck tile wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Deck capacity tiles stay within their length limit",
+          "Deck wording: singular finding count and a shorter cabling slide lead",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.782",
     date: "2026-11-24",

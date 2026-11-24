@@ -317,7 +317,14 @@ function deckBuild_progress(systems, scopeTitle) {
 
 // the capacity headline: the cluster figure, then the fullest node's, so a full node is not hidden by an average
 function _dkCapTile(cap) { return (cap.clusterUtilPct != null ? cap.clusterUtilPct : cap.utilPct) + '%'; }
-function _dkCapTileSub(cap) { return (cap.fullestPct != null ? cap.fullestPct + '% on the fullest node (' + cap.fullestName + '); ' : '') + (cap.overTB > 0.05 ? _fmtCap(cap.overTB, 1) + ' more above usable capacity' + (cap.overFpTB > 0.05 ? ' (' + _fmtCap(cap.overFpTB, 1) + ' on FabricPool capacity tiers)' : '') + '; ' : ''); }
+function _dkCapTileSub(cap) {   // tile text stays within 60 characters: the node name is in the headline, parts are dropped from the end
+  const used = cap.totalAvailTB > 0 ? _fmtCap(cap.totalPhysTB, 1) + ' of ' + _fmtCap(cap.totalAvailTB, 1) : '';
+  const over = cap.overTB > 0.05 ? _fmtCap(cap.overTB, 1) + ' above usable' : '';
+  const full = cap.fullestPct != null ? cap.fullestPct + '% on fullest node' : '';
+  const parts = [full, over, used].filter(Boolean);
+  while (parts.join('; ').length > 60 && parts.length > 1) parts.splice(parts.length > 2 ? 1 : 0, 1);
+  return parts.join('; ');
+}
 function _dkCapHeadline(cap) {
   const c = cap.clusterUtilPct != null ? cap.clusterUtilPct : cap.utilPct;
   return cap.fullestPct != null ? c + '% by cluster, and ' + cap.fullestPct + '% on the fullest node (' + cap.fullestName + ')' : c + '%';
@@ -353,7 +360,7 @@ function deckBuild_ops(systems, scopeTitle) {
     { label: 'ONTAP upgrades due', value: String(ups.length), sub: ups.length ? (pri ? `${pri} as a priority` : 'planned, none urgent') : 'all on the recommended release', tone: pri ? 'bad' : (ups.length ? 'warn' : 'good') },
     { label: 'Capacity within 180 days', value: String(capSoon.length), sub: capSoon.length ? `nearest: ${capSoon[0].name}, ${capSoon[0].days} days` : (runway.length ? 'next runway is beyond 180 days' : 'no system near its limit'), tone: capSoon.length ? (capSoon[0].days <= 60 ? 'bad' : 'warn') : 'good' },
     { label: 'Hardware reaching end of support', value: String(refreshN), sub: refresh.length ? `earliest: ${refresh[0].model}, ${_dkDay(refresh[0].eos)}` : 'none within 36 months', tone: refresh.length ? (refresh[0].days <= 365 ? 'bad' : 'warn') : 'good' },
-    { label: 'Configuration issues open', value: String(nc.list.length), sub: nc.list.length ? `${nc.total} findings across the systems` : 'none open', tone: nc.list.length ? 'info' : 'good' }
+    { label: 'Configuration issues open', value: String(nc.list.length), sub: nc.list.length ? `${nc.total} ${nc.total === 1 ? 'finding' : 'findings'} across the systems` : 'none open', tone: nc.list.length ? 'info' : 'good' }
   ];
   if (fw) tiles.push({ label: 'Adapter firmware issues', value: String(fwHits), sub: fwHits ? 'cards on firmware with a known issue' : 'no card on affected firmware', tone: fwHits ? 'warn' : 'good' });
   _dkSlideBase(spec, { type: 'headline', title: 'Operations: what is due', verdict: parts.join('; ') + '.', verdictTone: pri || (capSoon[0] && capSoon[0].days <= 60) ? 'bad' : (ups.length || capSoon.length || refresh.length ? 'warn' : 'good'), tiles,
@@ -524,7 +531,7 @@ function deckBuild_capacity(systems, scopeTitle) {
   const usedTone = cap.utilPct >= 85 ? 'bad' : cap.utilPct >= 70 ? 'warn' : 'good';
 
   const tiles = [];
-  if (cap.totalAvailTB > 0) tiles.push({ label: 'Capacity in use', value: _dkCapTile(cap), sub: `${_dkCapTileSub(cap)}${_fmtCap(cap.totalPhysTB, 1)} of ${_fmtCap(cap.totalAvailTB, 1)}`, tone: usedTone });
+  if (cap.totalAvailTB > 0) tiles.push({ label: 'Capacity in use', value: _dkCapTile(cap), sub: _dkCapTileSub(cap), tone: usedTone });
   if (fc.totalGrowthTBMo > 0) tiles.push({ label: 'Growth per month', value: _fmtCap(fc.totalGrowthTBMo, 1), sub: fc.avgGrowthPctMo ? `${fc.avgGrowthPctMo}% of capacity a month` : 'from recent growth', tone: 'info' });
   tiles.push({ label: 'Runway under 180 days', value: String(soon.length), sub: soon.length ? `nearest: ${soon[0].name}, ${soon[0].days} days` : 'no system near its limit', tone: soon.length ? (soon[0].days <= 60 ? 'bad' : 'warn') : 'good' });
   if (fleetRatio) tiles.push({ label: 'Data reduction', value: fleetRatio.toFixed(1) + ':1', sub: cap.savedTB > 0 ? `${_fmtCap(cap.savedTB, 1)} saved` : 'logical to physical', tone: fleetRatio >= 2 ? 'good' : 'warn' });
@@ -612,7 +619,7 @@ function deckBuild_cabling(systems, scopeTitle) {
   // where each flagged issue is: the drawing of the system (the same drawing as the tab), for the first few flagged systems
   flagged.slice(0, 4).forEach(r => {
     const fg = _cabFigures(r.an)[0], im = fg && _cabSvgPng(fg.svg, 900); if (!im) return;
-    _dkSlideBase(spec, { type: 'diagram', title: _dkClip(r.name + ': where the issue is', 70), lead: _dkClip((fg.issue || r.all[0]).name.replace(/[.\s]+$/, '') + (((fg.issue || r.all[0]).refs && ((fg.issue || r.all[0]).refs.adapters || {}).size + ((fg.issue || r.all[0]).refs.shelves || {}).size) ? '. Red marks what Active IQ flags.' : '. Active IQ names no shelf or port for this finding, so nothing is marked; the drawing shows the cabling as collected.'), 230), image: { data: _cabPngB64(im.bytes), w: im.w, h: im.h },
+    _dkSlideBase(spec, { type: 'diagram', title: _dkClip(r.name + ': where the issue is', 70), lead: _dkClip(_dkClip((fg.issue || r.all[0]).name.replace(/[.\s]+$/, ''), 85) + (((fg.issue || r.all[0]).refs && ((fg.issue || r.all[0]).refs.adapters || {}).size + ((fg.issue || r.all[0]).refs.shelves || {}).size) ? '. Red marks what Active IQ flags.' : '. Active IQ names no shelf or port, so nothing is marked.'), 150), image: { data: _cabPngB64(im.bytes), w: im.w, h: im.h },
       notes: 'The drawing comes from the cabling data collected for the system. Only what Active IQ flags is marked in red.' });
   });
   const d = [];
@@ -713,7 +720,7 @@ function _dkMgmtModel(systems, scopeTitle) {
   // value
   if (cap && cap.savedTB > 0) m.value.push({ label: 'Capacity saved by data reduction', value: _fmtCap(cap.savedTB, 1), sub: 'reported by Active IQ', tone: 'good' });
   if (up) m.value.push({ label: 'Unplanned downtime', value: up.systemsWithEvents ? up.totalOutageMinutes + ' min' : 'None', sub: up.systemsWithEvents ? `${pn(up.systemsWithEvents, 'system')} affected` : 'none listed by Active IQ; not proof none occurred', tone: up.systemsWithEvents ? 'warn' : 'mute' });
-  if (cap && cap.totalAvailTB > 0) m.value.push({ label: 'Capacity in use', value: _dkCapTile(cap), sub: `${_dkCapTileSub(cap)}${_fmtCap(cap.totalPhysTB, 1)} of ${_fmtCap(cap.totalAvailTB, 1)}`, tone: cap.utilPct >= 85 ? 'bad' : (cap.utilPct >= 70 ? 'warn' : 'good') });
+  if (cap && cap.totalAvailTB > 0) m.value.push({ label: 'Capacity in use', value: _dkCapTile(cap), sub: _dkCapTileSub(cap), tone: cap.utilPct >= 85 ? 'bad' : (cap.utilPct >= 70 ? 'warn' : 'good') });
   return m;
 }
 

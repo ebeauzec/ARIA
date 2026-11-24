@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.783 (2026-11-24)
+
+### Fixed
+- Deck capacity tiles stay within their length limit
+- Deck wording: singular finding count and a shorter cabling slide lead
+
 ## 5.6.782 (2026-11-24)
 
 ### Fixed
