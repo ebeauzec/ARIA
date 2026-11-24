@@ -1,8 +1,8 @@
 {
-  "version": "5.6.774",
+  "version": "5.6.775",
   "major": 5,
   "minor": 6,
-  "patch": 774,
+  "patch": 775,
   "date": "2026-11-24",
-  "notes": "Grid scope document content."
+  "notes": "Mixed-platform document content."
 }

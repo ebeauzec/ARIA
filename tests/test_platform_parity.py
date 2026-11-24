@@ -1,0 +1,94 @@
+"""In a scope with ONTAP clusters, StorageGRID grids and E-Series arrays, no platform is left to the general tables: each has its own section in the Management Summary, its
+findings reach the priority actions, its configuration checks are in the Configuration Review, the Operational Guidelines say how to upgrade and verify it, and the
+E-Series arrays have an assessment report of their own (as the grids do). An ONTAP-only scope is unchanged. Needs Playwright (skipped without it)."""
+import os
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+os.environ.setdefault("ARIA_DEV_PORT", "8102")
+sys.path.insert(0, str(ROOT / "tools" / "dev"))
+
+try:
+    from playwright.sync_api import sync_playwright
+    import devlib
+except ImportError:
+    sync_playwright = None
+
+JS = """() => {
+  const fam = s => _platformFamily(s) === 'eseries' && _eseriesRole(s).kind === 'appliance' ? 'sg' : _platformFamily(s) === 'storagegrid' ? 'sg' : _platformFamily(s) === 'eseries' ? 'es' : _platformFamily(s) === 'ontap' ? 'on' : 'x';
+  const by = {}; state.systems.forEach(s => { const c = by[s.customerName] = by[s.customerName] || { on: 0, sg: 0, es: 0, x: 0, list: [] }; c[fam(s)]++; c.list.push(s); });
+  const mixed = Object.keys(by).filter(k => by[k].on && by[k].sg && by[k].es), onlyOn = Object.keys(by).filter(k => by[k].on && !by[k].sg && !by[k].es);
+  if (!mixed.length) return { none: true };
+  const sys = by[mixed[0]].list.filter(s => fam(s) !== 'x'), inp = _apDocInputs(sys), plan = _dfActionPlan(sys, inp.risks, inp.openCases);
+  const ev = _dfESeriesView(sys), gv = _dfStorageGridView(sys), pure = onlyOn.length ? by[onlyOn[0]].list.filter(s => fam(s) === 'on') : [];
+  return { summary: compileManagementSummary(sys, 'Mixed'), steps: compileNextStepsMd(sys, 'Mixed'), config: compileConfigReviewMd(sys, 'Mixed'), report: compileESeriesReport(sys, 'Mixed'),
+    plan: plan.map(p => p.action), arrays: ev.arrays.map(a => a.name), grids: gv.grids.map(g => g.gridName), onlyOntap: pure.length ? compileManagementSummary(pure, 'Ontap') : '' };
+}"""
+
+
+@unittest.skipIf(sync_playwright is None, "Playwright is not installed")
+class PlatformParityTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        devlib.start_server()
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+        ctx = cls.browser.new_context()
+        ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s');localStorage.setItem('aiq_mock_mode','true')}catch(e){}" % devlib.version())
+        cls.page = ctx.new_page()
+        cls.page.goto(devlib.URL)
+        cls.page.wait_for_function("window.state && state.systems && state.systems.length > 5", timeout=420000)
+        cls.page.wait_for_function("state.systems.some(s => s.storagegridTopology)", timeout=120000)
+        cls.r = cls.page.evaluate(JS)
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.browser.close()
+            cls.pw.stop()
+        finally:
+            devlib.stop_server()
+
+    def setUp(self):
+        if self.r.get("none"):
+            self.skipTest("the demo data has no customer with ONTAP, StorageGRID and E-Series")
+
+    def test_management_summary_has_a_section_for_each_platform(self):
+        for h in ("BLOCK AND FILE STORAGE (ONTAP)", "OBJECT STORAGE (STORAGEGRID)", "BLOCK STORAGE (E-SERIES)"):
+            self.assertIn(h, self.r["summary"])
+        for name in self.r["arrays"] + self.r["grids"]:
+            self.assertIn(name, self.r["summary"])
+
+    def test_priority_actions_cover_every_platform(self):
+        text = " | ".join(self.r["plan"])
+        self.assertIn("StorageGRID", text)
+        self.assertIn("E-Series", text)
+        self.assertNotIn("No corrective action is required", self.r["steps"].split("## 2.")[0])
+
+    def test_configuration_review_has_a_group_for_each_non_ontap_platform(self):
+        self.assertIn("### StorageGRID", self.r["config"])
+        self.assertIn("### E-Series", self.r["config"])
+        self.assertIn("Where to do it", self.r["config"])
+
+    def test_operational_guidelines_cover_grids_and_arrays_beside_ontap(self):
+        self.assertIn("ONTAP upgrade order", self.r["steps"])
+        self.assertIn("StorageGRID and E-Series upgrade order", self.r["steps"])
+        self.assertIn("Grid Manager", self.r["steps"])
+        self.assertIn("SANtricity", self.r["steps"])
+
+    def test_eseries_has_an_assessment_report_with_every_array(self):
+        self.assertIn("E-Series Assessment", self.r["report"])
+        for name in self.r["arrays"]:
+            self.assertIn(name, self.r["report"])
+
+    def test_an_ontap_only_scope_is_unchanged(self):
+        if not self.r["onlyOntap"]:
+            self.skipTest("no ONTAP-only customer in the demo data")
+        for h in ("BLOCK AND FILE STORAGE (ONTAP)", "OBJECT STORAGE", "BLOCK STORAGE (E-SERIES)"):
+            self.assertNotIn(h, self.r["onlyOntap"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.775 (2026-11-24)
+
+### Added
+- Priority actions: StorageGRID and E-Series findings and releases now reach the plan
+- E-Series: array view, assessment report and a Download All entry
+- Mixed scopes: Management Summary sections, Configuration Review groups and Operational Guidelines steps for ONTAP, StorageGRID and E-Series
+- Documents: an E-Series block beside every StorageGRID block
+
 ## 5.6.774 (2026-11-24)
 
 ### Added

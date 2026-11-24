@@ -783,18 +783,34 @@ function compileManagementSummary(systems, scopeTitle) {
     m.value.forEach(v => L.push(`- ${v.label}: ${v.value} (${v.sub}).`));
     L.push('');
   }
-  let sgN = 0;
-  try {   // object storage: a scope with StorageGRID grids says how the grids stand, in a table of one row per grid
-    const v = typeof _dfStorageGridView === 'function' ? _dfStorageGridView(systems) : null;
-    if (v && v.grids.length) {
-      sgN = 1;
-      L.push(rule, `${sn(3) + rn + (m.value.length ? 2 : 1)}. OBJECT STORAGE (STORAGEGRID)`, rule);
-      L.push(`${_dfStorageGridSummaryLine(v)}.`, '');
+  let sgN = 0; const platNo = () => sn(3) + rn + (m.value.length ? 2 : 1) + sgN;   // the platform sections follow the position; every later section shifts by sgN
+  try {   // a scope with more than one platform has a section for each, so none of them is left to the general tables
+    const gv = typeof _dfStorageGridView === 'function' ? _dfStorageGridView(systems) : { grids: [] }, ev = typeof _dfESeriesView === 'function' ? _dfESeriesView(systems) : { arrays: [] };
+    const cl = typeof getClusters === 'function' ? getClusters(systems).filter(u => u.kind === 'cluster') : [];
+    if (cl.length && (gv.grids.length || ev.arrays.length)) {
+      const rel = new Set(cl.map(u => u.release).filter(Boolean)), arpOn = cl.filter(u => u.nodes.some(n => n.isARPEnabled === true)).length, behind = cl.filter(u => u.nodes.some(n => n.upgrades && n.upgrades.targetVersion && n.upgrades.targetVersion !== 'Up to Date')).length;
+      L.push(rule, `${platNo()}. BLOCK AND FILE STORAGE (ONTAP)`, rule);
+      L.push(`${cl.length} ONTAP cluster${cl.length !== 1 ? 's' : ''} on ${rel.size} release${rel.size !== 1 ? 's' : ''}; ransomware protection is on for ${arpOn} of ${cl.length}; ${behind} ${behind === 1 ? 'is' : 'are'} behind the recommended release; ${cl.reduce((a, u) => a + u.counts.critical, 0)} critical and ${cl.reduce((a, u) => a + u.counts.high, 0)} high finding${cl.reduce((a, u) => a + u.counts.high, 0) !== 1 ? 's' : ''}.`, '');
+      L.push('  Cluster | Nodes | Release | Recommended | Capacity used | Ransomware protection | Critical/High | Contract ends');
+      cl.forEach(u => { const n0 = u.nodes[0], tg = u.nodes.map(n => n.upgrades && n.upgrades.targetVersion).find(x => x && x !== 'Up to Date'); L.push(`  ${cell(u.name)} | ${u.nodeCount} | ${u.release || '-'} | ${tg || 'current'} | ${n0.clusterCapacityUtilPct != null ? n0.clusterCapacityUtilPct + '%' : '-'} | ${u.nodes.every(n => n.isARPEnabled === true) ? 'on' : u.nodes.some(n => n.isARPEnabled === true) ? 'on some nodes' : u.nodes.every(n => n.isARPEnabled === false) ? 'off' : 'not reported'} | ${u.counts.critical}/${u.counts.high} | ${u.contracts && u.contracts.endDate ? String(u.contracts.endDate).slice(0, 10) : '-'}`); });
+      L.push(''); sgN++;
+    }
+    if (gv.grids.length) {   // object storage: how the grids stand, one row per grid
+      L.push(rule, `${platNo()}. OBJECT STORAGE (STORAGEGRID)`, rule);
+      L.push(`${_dfStorageGridSummaryLine(gv)}.`, '');
       L.push('  Grid | Release | Sites | Nodes | Capacity used | Lowest health score | Support ends');
-      v.grids.forEach(g => { const hs = (g.healthRows || []).map(r => r.score).filter(x => x != null); L.push(`  ${cell(g.gridName)} | ${g.version || '-'} | ${g.sites.length || '-'} | ${g.nodeTotal || '-'} | ${g.cap && g.cap.usedPct != null ? g.cap.usedPct + '%' : '-'} | ${hs.length ? Math.min(...hs) : '-'} | ${g.supportEnd || '-'}`); });
-      const top = v.findings.filter(f => f.severity === 'high' || f.severity === 'medium');
+      gv.grids.forEach(g => { const hs = (g.healthRows || []).map(r => r.score).filter(x => x != null); L.push(`  ${cell(g.gridName)} | ${g.version || '-'} | ${g.sites.length || '-'} | ${g.nodeTotal || '-'} | ${g.cap && g.cap.usedPct != null ? g.cap.usedPct + '%' : '-'} | ${hs.length ? Math.min(...hs) : '-'} | ${g.supportEnd || '-'}`); });
+      const top = gv.findings.filter(f => f.severity === 'high' || f.severity === 'medium');
       if (top.length) { const seen = new Set(); L.push('', '  Grid finding | Severity | Grids'); top.forEach(f => { if (seen.has(f.title)) return; seen.add(f.title); L.push(`  ${cell(f.title)} | ${f.severity.charAt(0).toUpperCase() + f.severity.slice(1)} | ${new Set(top.filter(x => x.title === f.title).map(x => x.grid)).size}`); }); }
-      L.push('');
+      L.push(''); sgN++;
+    }
+    if (ev.arrays.length) {   // block storage: how the arrays stand, one row per array (the controllers of StorageGRID appliances are marked)
+      L.push(rule, `${platNo()}. BLOCK STORAGE (E-SERIES)`, rule);
+      L.push(`${_dfESeriesSummaryLine(ev)}.`, '');
+      L.push('  Array | Role | Model | SANtricity OS | Recommended | Allocated | Health score | Contract ends | Support ends');
+      ev.arrays.forEach(a => L.push(`  ${cell(a.name)} | ${a.appliance ? 'Appliance controller' : 'Standalone'} | ${a.model} | ${a.rel || '-'} | ${a.tgt || 'current'} | ${a.allocPct != null ? a.allocPct + '%' : '-'} | ${a.health != null ? a.health : '-'} | ${a.contractEnd || '-'} | ${a.eos || '-'}`));
+      if (ev.findings.length) { const seen = new Set(); L.push('', '  Array finding | Severity | Arrays'); ev.findings.forEach(f => { if (seen.has(f.title)) return; seen.add(f.title); L.push(`  ${cell(f.title)} | ${f.severity.charAt(0).toUpperCase() + f.severity.slice(1)} | ${new Set(ev.findings.filter(x => x.title === f.title).map(x => x.array)).size}`); }); }
+      L.push(''); sgN++;
     }
   } catch (e) { sgN = 0; }
   L.push(rule, `${sn(3) + rn + (m.value.length ? 2 : 1) + sgN}. DECISIONS REQUESTED`, rule);

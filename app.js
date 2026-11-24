@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.774";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.775";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.775",
+    date: "2026-11-24",
+    title: "Platform parity",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Priority actions: StorageGRID and E-Series findings and releases now reach the plan",
+          "E-Series: array view, assessment report and a Download All entry",
+          "Mixed scopes: Management Summary sections, Configuration Review groups and Operational Guidelines steps for ONTAP, StorageGRID and E-Series",
+          "Documents: an E-Series block beside every StorageGRID block",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.774",
     date: "2026-11-24",
@@ -29786,6 +29804,88 @@ function _dfStorageGridView(systems) {
   return { grids, sgSystems, unresolved, nodeTotal, extraNodes: Math.max(0, nodeTotal - sgSystems), findings, totals: { sites: sum('sites'), nodes: grids.reduce((a, g) => a + g.nodeTotal, 0), tenants: sum('tenants'), buckets: sum('buckets'), rules: sum('rules') } };
 }
 
+// ══ E-Series: the counterpart of the StorageGRID view. One record per array, from what Active IQ reports for it (and the array itself when it was read directly). ══
+// An array that is the storage controller of a StorageGRID appliance is listed here too, marked with its grid: its SANtricity release, firmware, capacity and findings are the array's own.
+// Nothing is guessed: a finding is raised only from a value the data holds (release behind the recommended one, support end, contract, AutoSupport, allocation, controller and battery state).
+const _ES_RECS = [
+  ['SANtricity OS behind the recommended release', 'Move the array to the recommended SANtricity OS release, one array at a time, with its NVSRAM.', ['Download the SANtricity OS controller firmware package and the NVSRAM file for the target release from NetApp Support.', 'In SANtricity System Manager open Support > Upgrade Center > SANtricity OS Software Upgrade, upload both files and start the upgrade.', 'Afterwards confirm both controllers report Optimal and the array reports no failure in Recovery Guru.']],
+  ['NVSRAM behind recommended', 'Update the controller NVSRAM to the recommended file; it is installed together with the SANtricity OS upgrade.', ['Download the NVSRAM file for the target release from NetApp Support together with the SANtricity OS package.', 'In SANtricity System Manager open Support > Upgrade Center > SANtricity OS Software Upgrade and upload both files.']],
+  ['AutoSupport is off', 'Turn AutoSupport on for the array so Active IQ can raise risks and health findings for it.', ['Enable AutoSupport in SANtricity System Manager (see NetApp\'s SANtricity documentation for the page) and confirm the next message reaches Active IQ.']],
+  ['Support contract has lapsed', 'Renew or reinstate the support contract: without it there is no hardware replacement or fix access.', ['Contact the NetApp account team or the reseller for renewal.']],
+  ['Support contract ends within 90 days', 'Renew the support contract before it ends.', ['Contact the NetApp account team or the reseller for renewal.']],
+  ['Hardware past end of support', 'Plan replacement or migration of the array: support cannot be extended past this date.', ['Quote a current-generation array and plan the data migration.']],
+  ['Hardware end of support within 12 months', 'Budget and schedule a refresh of the array before support ends.', ['Include the array in the next hardware refresh plan.']],
+  ['Allocated capacity above 85%', 'Plan capacity expansion (drives or a shelf) or move data. Allocated space is assigned to volume groups and pools, not data written.', ['Review the allocation per volume group or pool in SANtricity System Manager and quote expansion.']],
+  ['Allocated capacity above 70%', 'Include the array in capacity planning.', ['Review the growth in the Capacity Trend and quote expansion before the high mark.']],
+  ['Controller not Optimal', 'Open Recovery Guru in SANtricity System Manager and follow its procedure for the controller.', ['Recovery Guru lists the failure and the steps to clear it; open a case with NetApp Support if it does not clear.']],
+  ['Battery needs replacement', 'Replace the controller battery as Recovery Guru instructs: the cache cannot be protected on power loss without it.', ['Order the battery named by Recovery Guru and replace it in SANtricity System Manager\'s guided procedure.']]
+];
+function _dfEsRec(title) { const m = _ES_RECS.find(r => String(title).startsWith(r[0])); return m ? { recommendation: m[1], steps: m[2] } : { recommendation: '', steps: [] }; }
+function _dfESeriesView(systems) {
+  const arrays = [], now = Date.now(), findings = [];
+  getClusters(systems || []).filter(u => u.kind === 'array').forEach(u => {
+    const n0 = u.nodes[0], nodes = u.nodes, role = nodes.map(_eseriesRole).find(r => r.kind === 'appliance') || { kind: 'standalone', grid: '' };
+    const ex = n0.platformExtras || {}, cap = n0.eseriesCapacity || null, hw = n0.eseriesHardware || null;
+    const rel = n0.santricityVersion || n0.osVersion || '', tgt = n0.upgrades && n0.upgrades.targetVersion && n0.upgrades.targetVersion !== 'Up to Date' ? n0.upgrades.targetVersion : '';
+    const drives = ex.drives || [], nDrives = drives.reduce((a, d) => a + (d.count || 0), 0), behind = drives.filter(d => d.fwCur && d.fwRec && d.fwCur !== d.fwRec).reduce((a, d) => a + (d.count || 0), 0);
+    const nv = ex.nvsram && ex.nvsram.cur ? ex.nvsram : null;
+    const allocPct = cap && cap.totalTB > 0 ? +(100 * cap.allocatedTB / cap.totalTB).toFixed(1) : (n0.clusterCapacityUtilPct != null ? Number(n0.clusterCapacityUtilPct) : null);
+    const hs = nodes.map(n => n.aiqHealthScore).filter(v => v != null && v !== '').map(Number);
+    const rk = { critical: 0, high: 0, medium: 0 }; (u.risks || []).forEach(x => { const sv = String(x.risk && x.risk.severity).toLowerCase(); if (sv in rk) rk[sv]++; });
+    const days = nodes.map(n => n.contracts && n.contracts.daysRemaining).filter(v => v != null && isFinite(v)), dMin = days.length ? Math.min(...days) : null;
+    const lapsed = nodes.some(n => n.contractActive === false || (n.contracts && n.contracts.status === 'expired')) || (dMin != null && dMin < 0);
+    const eosRaw = n0.hwEndOfSupport || (n0.lifecycle && n0.lifecycle.eosDate) || n0.eosEarliest || '', eos = eosRaw && eosRaw !== 'N/A' ? String(eosRaw).slice(0, 10) : '', eosDays = eos ? Math.round((new Date(eos) - now) / 86400000) : null;
+    const asup = n0.autosupport || null;
+    const a = { name: u.name, customer: u.customer || n0.customerName || '', site: n0.siteName || '', role: role.kind === 'appliance' ? `StorageGRID appliance controller${role.grid ? ' (grid ' + role.grid + ')' : ''}` : 'Standalone array', appliance: role.kind === 'appliance', grid: role.grid || '',
+      model: (() => { try { return _dfModelLabel(n0).replace(/ \(E-Series array of a StorageGRID appliance\)$/, ''); } catch (e) { return n0.model || n0.platform || '—'; } })(), controllers: nodes.length, rel, tgt, urgency: tgt ? (n0.upgrades.urgency || '') : '',
+      nvsram: nv ? `${nv.cur}${nv.rec && nv.rec !== nv.cur ? ' -> ' + nv.rec : ''}` : '', nvBehind: !!(nv && nv.rec && nv.rec !== nv.cur), nDrives, behind, drives,
+      totalTB: cap ? cap.totalTB : null, allocTB: cap ? cap.allocatedTB : null, freeTB: cap ? cap.freeTB : null, allocPct, health: hs.length ? Math.min(...hs) : null, risks: rk,
+      contractEnd: nodes.map(n => n.contractEndDate || (n.contracts && n.contracts.endDate)).filter(Boolean).map(x => String(x).slice(0, 10)).sort()[0] || '', lapsed, dMin, eos, eosDays,
+      asup: asup ? (asup.enabled === false ? 'off' : asup.lastReceivedDays != null ? asup.lastReceivedDays + 'd ago' : 'on') : '—', hw, findings: [], sys: n0, unit: u };
+    const add = (severity, title, detail) => a.findings.push({ severity, title, detail });
+    if (tgt) add(/critical|high|urgent/i.test(a.urgency) ? 'high' : 'medium', 'SANtricity OS behind the recommended release', `Runs ${rel || 'an unreported release'}; Active IQ recommends ${tgt}${a.urgency ? ' (' + a.urgency + ')' : ''}.`);
+    if (asup && asup.enabled === false) add('medium', 'AutoSupport is off', asup.failureReason ? String(asup.failureReason) : 'AutoSupport is not enabled, so Active IQ cannot raise risks for this array.');
+    if (lapsed) add('high', 'Support contract has lapsed', `The contract ${a.contractEnd ? 'ended ' + a.contractEnd : 'is not active'}.`);
+    else if (dMin != null && dMin <= 90) add('medium', 'Support contract ends within 90 days', `${dMin} day${dMin !== 1 ? 's' : ''} left (${a.contractEnd}).`);
+    if (eosDays != null) { if (eosDays < 0) add('high', 'Hardware past end of support', `End of support was ${eos}.`); else if (eosDays < 365) add('medium', 'Hardware end of support within 12 months', `End of support is ${eos} (${eosDays} days).`); }
+    if (allocPct != null) { if (allocPct >= 85) add('high', 'Allocated capacity above 85%', `${allocPct}% of ${_fmtCap(cap ? cap.totalTB : 0)} is allocated.`); else if (allocPct >= 70) add('medium', 'Allocated capacity above 70%', `${allocPct}% of ${_fmtCap(cap ? cap.totalTB : 0)} is allocated.`); }
+    if (hw && hw.controllers) hw.controllers.forEach(c => {
+      if (c.status && c.status !== 'Optimal') add('high', 'Controller not Optimal', `${c.name} reports ${c.status}.`);
+      if (c.batteryStatus && c.batteryStatus !== 'Optimal') add('medium', 'Battery needs replacement', `${c.name} battery reports ${c.batteryStatus}.`);
+    });
+    a.findings.forEach(f => Object.assign(f, _dfEsRec(f.title)));
+    a.findings.forEach(f => findings.push({ ...f, array: a.name, customer: a.customer, appliance: a.appliance }));
+    arrays.push(a);
+  });
+  const order = { high: 0, medium: 1, info: 2 }; findings.sort((x, y) => order[x.severity] - order[y.severity]);
+  return { arrays, findings, standalone: arrays.filter(x => !x.appliance).length, appliance: arrays.filter(x => x.appliance).length,
+    totals: { controllers: arrays.reduce((t, x) => t + x.controllers, 0), drives: arrays.reduce((t, x) => t + x.nDrives, 0), behind: arrays.reduce((t, x) => t + x.behind, 0), allocTB: arrays.reduce((t, x) => t + (x.allocTB || 0), 0), totalTB: arrays.reduce((t, x) => t + (x.totalTB || 0), 0) } };
+}
+function _dfESeriesSummaryLine(v) {
+  if (!v || !v.arrays.length) return '';
+  const hi = v.findings.filter(f => f.severity === 'high').length, md = v.findings.filter(f => f.severity === 'medium').length, t = v.totals;
+  return `${_dfPlural(v.arrays.length, 'E-Series array')} (${v.standalone} standalone, ${v.appliance} StorageGRID appliance controller${v.appliance !== 1 ? 's' : ''}); ${t.totalTB ? `${_fmtCap(t.allocTB)} allocated of ${_fmtCap(t.totalTB)}; ` : ''}${t.drives ? `${_dfPlural(t.drives, 'drive')}${t.behind ? ` (${t.behind} behind recommended firmware)` : ''}; ` : ''}${hi} high and ${md} medium finding${md !== 1 ? 's' : ''}`;
+}
+// opts.summaryIn: the summary line, the most widespread findings and a pointer to the document that has the detail (as the StorageGRID block does)
+function _dfESeriesText(v, opts) {
+  if (!v || !v.arrays.length) return '';
+  opts = opts || {};
+  if (opts.summaryIn) return _dfSummaryWithPointer(`${_dfESeriesSummaryLine(v)}.`, v.findings.map(f => ({ sev: f.severity, title: f.title, unit: f.array })), 'array', `The array inventory, release and firmware currency, capacity and findings are in ${opts.summaryIn}.`);
+  let o = `  ${_dfESeriesSummaryLine(v)}.\n\n  E-Series Array Inventory\n` +
+    _dfTable(['Array', 'Customer', 'Role', 'Model', 'SANtricity OS', 'Recommended', 'NVSRAM'],
+      v.arrays.map(a => [a.name, a.customer || '—', a.role, a.model, a.rel || '—', a.tgt || 'current', a.nvsram || '—'])) + '\n' +
+    `\n  E-Series Array Status\n` + _dfTable(['Array', 'Allocated', 'Health Score', 'Critical/High Risks', 'Contract Ends', 'Support Ends', 'AutoSupport'],
+      v.arrays.map(a => [a.name, a.allocPct != null ? a.allocPct + '%' : '—', a.health != null ? a.health : '—', `${a.risks.critical}/${a.risks.high}`, a.contractEnd || '—', a.eos || '—', a.asup])) + '\n';
+  const cap = v.arrays.filter(a => a.totalTB != null);
+  if (cap.length) o += `\n  Capacity by Array (allocated is space assigned to volume groups and pools, not data written)\n` + _dfTable(['Array', 'Total (TB)', 'Allocated (TB)', 'Free (TB)', 'Allocated %'], cap.map(a => [a.name, a.totalTB, a.allocTB, a.freeTB != null ? a.freeTB : '—', a.allocPct != null ? a.allocPct : '—'])) + '\n';
+  const dr = []; v.arrays.forEach(a => a.drives.forEach(d => dr.push([a.name, d.model, d.type || '—', d.count, d.capGB || '—', d.fwCur || '—', d.fwRec || '—', d.eos || '—'])));
+  if (dr.length) o += `\n  Drive Inventory by Array\n` + _dfTable(['Array', 'Drive Model', 'Type', 'Count', 'Cap (GB)', 'Firmware', 'Recommended', 'End of Support'], dr) + '\n';
+  const cr = []; v.arrays.forEach(a => ((a.hw && a.hw.controllers) || []).forEach(c => cr.push([a.name, c.name, c.status || '—', c.batteryStatus || '—', c.cacheGB != null ? c.cacheGB + ' GB' : '—', c.nvsram || '—'])));
+  if (cr.length) o += `\n  Controllers\n` + _dfTable(['Array', 'Controller', 'Status', 'Battery', 'Cache', 'NVSRAM'], cr) + '\n';
+  o += v.findings.length ? `\n  E-Series Findings\n` + _dfTable(['Severity', 'Array', 'Finding', 'Detail', 'Recommendation'], v.findings.map(f => [f.severity.toUpperCase(), f.array, f.title, f.detail, f.recommendation || 'see the finding in Active IQ'])) + '\n' : `\n  No E-Series findings.\n`;
+  return o;
+}
+
 // Effective system count: StorageGRID nodes counted from the grid (installed node count / topology), not just the
 // nodes that send AutoSupport, so totals reflect the real estate. Non-StorageGRID systems count one each.
 function _dfSgExtraNodes(systems) { return _dfStorageGridView(systems).extraNodes; }
@@ -30457,7 +30557,14 @@ const _CFG_CHECKS = [
     rec: 'Switch AutoSupport to HTTPS so the system data it carries is encrypted in transit.',
     cmd: ['system node autosupport show -fields transport', 'system node autosupport modify -node * -transport https'] }
 ];
-const _CFG_GROUPS = ['High availability', 'Hardware', 'Disks', 'Cluster network', 'Management'];
+const _CFG_GROUPS = ['High availability', 'Hardware', 'Disks', 'Cluster network', 'Management', 'StorageGRID', 'E-Series'];
+// Grids and arrays: the configuration findings of their own views are checks of this review. Their rows come from what Active IQ reports for the grid or array;
+// the recommendation is the one of the view, and "steps" (where to do it) stands in for the ONTAP commands, which do not exist on these platforms.
+const _CFG_SG_TITLES = ['Single-site grid', 'No default ILM rule', 'Default ILM rule keeps a single copy', 'Single-copy ILM rule', 'No ILM rule spans sites', 'No ILM rules reported', 'Buckets without versioning', 'No immutability on any bucket', 'Fewer than 3 storage nodes', 'Mixed node software versions', 'Single admin node', 'Single gateway node', 'AutoSupport not enabled'];
+const _CFG_ES_TITLES = ['SANtricity OS behind the recommended release', 'NVSRAM behind recommended', 'AutoSupport is off', 'Controller not Optimal', 'Battery needs replacement'];
+const _cfgSlug = t => String(t).replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+_CFG_SG_TITLES.forEach(t => { const r = _SG_RECS.find(x => x[0] === t); _CFG_CHECKS.push({ id: 'sg:' + _cfgSlug(t), group: 'StorageGRID', label: t, src: 'aria', steps: true, rec: r ? r[1] : 'Review the grid in Grid Manager.', cmd: r ? r[2] : [] }); });
+_CFG_ES_TITLES.forEach(t => { const r = _ES_RECS.find(x => x[0] === t); _CFG_CHECKS.push({ id: 'es:' + _cfgSlug(t), group: 'E-Series', label: t, src: 'aria', steps: true, rec: r ? r[1] : 'Review the array in SANtricity System Manager.', cmd: r ? r[2] : [] }); });
 const _cfgSrcLabel = src => src === 'aria' ? 'AutoTAM comparison' : src === 'rule' ? 'NetApp known-issue rule' : 'Active IQ';
 // Which nodes of a cluster a finding sits on: Active IQ attaches a risk to the node records it was raised for. Named only when it is fewer than all the nodes.
 function _cfgOn(r) {
@@ -30513,6 +30620,11 @@ function _cfgReview(systems) {
     const ht = nodes.filter(n => String(n.asupTransport || '').toUpperCase() === 'HTTP');
     if (ht.length) rows.push({ ...base, id: 'http', src: 'aria', severity: 'medium', sevRank: 2, evidence: `AutoSupport transport is HTTP on ${ht.map(n => n.systemName).join(', ')}${ht.length > Infinity ? ' +' + (ht.length - 4) : ''}`, nodeSpecific: ht.length < nodes.length, days: null, ack: false });
   });
+  { // grids and arrays (the group of each finding is its check; a finding with no check here stays in the grid or array document)
+    const sev = f => f.severity === 'high' ? 1 : 2, put = (kind, name, customer, nodeCount, id, f) => rows.push({ ckey: kind + '|' + name, name, kind, customer, nodeCount, id, src: 'aria', severity: f.severity, sevRank: sev(f), evidence: _spClip(String(f.detail || ''), 240), nodeSpecific: false, nodeNames: [], days: null, ack: false });
+    try { _dfStorageGridView(systems || []).grids.forEach(g => g.findings.forEach(f => { const t = _CFG_SG_TITLES.find(x => String(f.title).startsWith(x)); if (t && f.severity !== 'info') put('grid', g.gridName, g.customerName, g.nodeTotal || 1, 'sg:' + _cfgSlug(t), f); })); } catch (e) { /* no topology harvested */ }
+    try { const ev = _dfESeriesView(systems || []); ev.arrays.forEach(a => a.findings.forEach(f => { const t = _CFG_ES_TITLES.find(x => String(f.title).startsWith(x)); if (t) put('array', a.name, a.customer, a.controllers, 'es:' + _cfgSlug(t), f); }));
+      _dfPlatformInsights(systems || []).findings.filter(f => f.family === 'E-Series' && /^NVSRAM behind/.test(f.title)).forEach(f => put('array', f.un || f.system, f.customer, 1, 'es:' + _cfgSlug('NVSRAM behind recommended'), f)); } catch (e) { /* no array data */ } }
   const chk = new Map(_CFG_CHECKS.map(c => [c.id, c])), by = new Map();
   rows.forEach(r => { const e = by.get(r.id) || { check: chk.get(r.id), rows: [] }; e.rows.push(r); by.set(r.id, e); });
   const checks = [...by.values()].map(e => ({ ...e, worst: Math.min(...e.rows.map(r => r.sevRank)), customers: new Set(e.rows.map(r => r.customer).filter(Boolean)).size }))
@@ -30525,7 +30637,7 @@ function _cfgReviewHtml(v, cap) {
   const e2 = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const th = 'text-align:left;padding:5px 8px;font-size:0.66rem;color:var(--text-muted);text-transform:uppercase;border-bottom:1px solid var(--border-color);', td = 'padding:5px 8px;border-bottom:1px solid var(--wa-40);vertical-align:top;font-size:0.74rem;', sub = 'color:var(--text-muted);font-size:0.68rem;';
   return v.checks.map(c => `<details style="border:1px solid var(--border-color);border-radius:6px;margin-bottom:6px;"><summary style="cursor:pointer;padding:8px 10px;font-size:0.8rem;"><b>${e2(c.check.label)}</b> <span style="${sub}">${e2(c.check.group)} · ${c.rows.length} cluster${c.rows.length !== 1 ? 's' : ''}${c.check.src === 'aiq' ? ' · Active IQ finding' : ` · <b>${_cfgSrcLabel(c.check.src)}</b>`}</span></summary>`
-    + `<div style="padding:4px 10px 10px;"><div style="font-size:0.76rem;margin-bottom:6px;"><b>What to do:</b> ${e2(c.check.rec)}</div><div style="font-size:0.72rem;margin-bottom:6px;color:var(--text-secondary);"><b>Commands:</b> ${c.check.cmd.map(x => `<code>${e2(x)}</code>`).join(' &nbsp; ')}</div>`
+    + `<div style="padding:4px 10px 10px;"><div style="font-size:0.76rem;margin-bottom:6px;"><b>What to do:</b> ${e2(c.check.rec)}</div><div style="font-size:0.72rem;margin-bottom:6px;color:var(--text-secondary);"><b>${c.check.steps ? 'Where to do it' : 'Commands'}:</b> ${c.check.steps ? c.check.cmd.map(x => e2(x)).join(' ') : c.check.cmd.map(x => `<code>${e2(x)}</code>`).join(' &nbsp; ')}</div>`
     + `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;"><thead><tr>${['System', 'Customer', 'Severity', 'Evidence'].map(x => `<th style="${th}">${x}</th>`).join('')}</tr></thead><tbody>`
     + c.rows.slice(0, cap).map(r => `<tr><td style="${td}"><a href="#" data-ckey="${e2(r.ckey)}" onclick="selectCluster(this.dataset.ckey);return false;">${e2(r.name)}</a>${_cfgOn(r) ? `<div style="${sub}">${e2(_cfgOn(r))}</div>` : (r.nodeSpecific ? `<div style="${sub}">only on some nodes</div>` : '')}</td><td style="${td}">${e2(r.customer)}</td><td style="${td}">${e2(r.severity)}${r.days != null ? `<div style="${sub}">${r.days} days</div>` : ''}</td><td style="${td}">${e2(r.evidence)}${r.ack ? ` <span style="${sub}">(acknowledged)</span>` : ''}</td></tr>`).join('')
     + `</tbody></table></div>${c.rows.length > cap ? `<div style="${sub}margin-top:4px;">and ${c.rows.length - cap} more; the complete list is in the Configuration Review document.</div>` : ''}</div></details>`).join('');
@@ -32461,7 +32573,7 @@ function compileConfigReviewMd(systems, scopeTitle) {
   const aiq = v.rows.filter(r => r.src === 'aiq').length, own = v.rows.filter(r => r.src === 'aria').length;
   o += `## 1. Summary\n\n` + _wdTable(['Findings', 'Clusters, grids or arrays', 'Customers', 'From Active IQ', 'AutoTAM comparisons', 'With unowned drives'], [[v.rows.length, v.clusters, v.customers, aiq, own, unowned.length]]);
   o += `Findings marked **Active IQ** are raised by Active IQ itself. Those marked **AutoTAM comparison** are derived by AutoTAM from the inventory Active IQ reports (HA partners with different cards in the same slot, ports of one broadcast domain with different MTUs, AutoSupport sent over plain HTTP): Active IQ does not raise them, so confirm each on the array before acting. A card's slot is not judged against the documentation by AutoTAM, because NetApp's slot rules differ by platform; only Active IQ's own unsupported-slot finding is used.\n\n`;
-  const order = v.checks.slice().sort((a, b) => a.worst - b.worst || ['High availability', 'Cluster network', 'Hardware', 'Disks', 'Management'].indexOf(a.check.group) - ['High availability', 'Cluster network', 'Hardware', 'Disks', 'Management'].indexOf(b.check.group) || b.rows.length - a.rows.length);
+  const _gOrder = ['High availability', 'Cluster network', 'Hardware', 'Disks', 'Management', 'StorageGRID', 'E-Series'], order = v.checks.slice().sort((a, b) => a.worst - b.worst || _gOrder.indexOf(a.check.group) - _gOrder.indexOf(b.check.group) || b.rows.length - a.rows.length);
   o += `## 2. What to fix first\n\nOrdered by the most severe finding, then by area (high availability and the cluster network come before the rest: they decide whether a takeover or a network change is safe).\n\n` + _wdTable(['#', 'Check', 'Area', 'Source', 'Clusters', 'Worst severity', 'Recommendation'],
     order.map((c, i) => [i + 1, c.check.label, c.check.group, _cfgSrcLabel(c.check.src), c.rows.length, c.rows.slice().sort((a, b) => a.sevRank - b.sevRank)[0].severity, c.check.rec]));
   o += `## 3. Findings by area\n\n`;
@@ -32469,7 +32581,7 @@ function compileConfigReviewMd(systems, scopeTitle) {
     const cs = v.checks.filter(c => c.check.group === g); if (!cs.length) return;
     o += `### ${g}\n\n`;
     cs.forEach(c => {
-      o += `#### ${c.check.label} (${c.rows.length} cluster${c.rows.length !== 1 ? 's' : ''}; ${(c.check.src === 'aiq' ? 'Active IQ finding' : _cfgSrcLabel(c.check.src))})\n\n**What to do:** ${c.check.rec}\n\n**Commands:**\n\n\`\`\`\n${c.check.cmd.join('\n')}\n\`\`\`\n\n`;
+      o += `#### ${c.check.label} (${c.rows.length} ${c.check.group === 'StorageGRID' ? 'grid' : c.check.group === 'E-Series' ? 'array' : 'cluster'}${c.rows.length !== 1 ? 's' : ''}; ${(c.check.src === 'aiq' ? 'Active IQ finding' : _cfgSrcLabel(c.check.src))})\n\n**What to do:** ${c.check.rec}\n\n${c.check.steps ? (c.check.cmd.length ? '**Where to do it:**\n\n' + c.check.cmd.map(x => '- ' + x).join('\n') + '\n\n' : '') : '**Commands:**\n\n```\n' + c.check.cmd.join('\n') + '\n```\n\n'}`;
       o += _wdTable(['System', 'Customer', 'Severity', 'Open', 'Evidence'], c.rows.slice().sort((a, b) => a.sevRank - b.sevRank || (b.days || 0) - (a.days || 0)).map(r => [r.name + (r.nodeCount > 1 ? ` (${r.nodeCount} nodes${_cfgOn(r) ? ', ' + _cfgOn(r) : (r.nodeSpecific ? ', some only' : '')})` : ''), r.customer, r.severity + (r.ack ? ' (acknowledged)' : ''), r.days == null ? '' : r.days + ' days', r.evidence]));
       if (c.rows.length > Infinity) o += `and ${c.rows.length - 60} more; the Overview card lists every one, and the As-Built Configuration Document has each system's configuration.\n\n`;
     });
@@ -32481,7 +32593,7 @@ function compileConfigReviewMd(systems, scopeTitle) {
   const multi = [...by.values()].filter(e => e.n >= 2).sort((a, b) => b.n - a.n).slice(0, 15);
   if (multi.length) o += `## ${unowned.length ? 5 : 4}. Clusters with more than one finding\n\n` + _wdTable(['System', 'Customer', 'Findings', 'Which'], multi.map(e => [e.name + (e.nodeCount > 1 ? ` (${e.nodeCount} nodes)` : ''), e.customer, e.n, e.checks.join('; ')]));
   if (v.hardening && v.hardening.length) o += `## ${(unowned.length ? 5 : 4) + (multi.length ? 1 : 0)}. Security configuration gaps\n\nActive IQ raises a gap on ${v.hardening.length} of the controls in AutoTAM's hardening scorecard. They are listed here so the configuration picture is in one place; the Security Posture Brief (Hardening Scorecard) carries the systems and the references.\n\n` + _wdTable(['Area', 'Control', 'Systems with a gap'], v.hardening.map(r => [r.area, r.control, `${r.gap.length} of ${r.evaluated}`]));
-  o += `## What this review does and does not cover\n\n**Covered:** card in an unsupported slot, NS224 shelf cabling, takeover not possible, automatic giveback, two cluster LIFs on one port, a cluster network port offline, intercluster LIFs, a Service Processor with no address, AutoSupport over SMTP or HTTP, unowned drives, MetroCluster mediator and automatic switchover, card firmware with a known issue, the security configuration gaps of the hardening scorecard, and the cards of the two nodes of an HA pair compared slot by slot.\n\n**Not covered, because Active IQ does not report it:** switch and host-side configuration, multipathing and MTU on the customer's network beyond what ONTAP lists, cable-level cabling of controllers, and every setting that is not in the AutoSupport data. Run NetApp Config Advisor on each cluster for a complete cabling and configuration validation, and confirm every AutoTAM comparison on the array.\n`;
+  o += `## What this review does and does not cover\n\n**Covered for StorageGRID:** single-site grids, ILM default and placement, versioning and immutability, storage-node count, mixed node versions, single admin or gateway node and AutoSupport, from the topology Active IQ reports. **Covered for E-Series:** SANtricity OS currency, NVSRAM, AutoSupport and, when the array was read directly, controller and battery state. **Covered for ONTAP:** card in an unsupported slot, NS224 shelf cabling, takeover not possible, automatic giveback, two cluster LIFs on one port, a cluster network port offline, intercluster LIFs, a Service Processor with no address, AutoSupport over SMTP or HTTP, unowned drives, MetroCluster mediator and automatic switchover, card firmware with a known issue, the security configuration gaps of the hardening scorecard, and the cards of the two nodes of an HA pair compared slot by slot.\n\n**Not covered, because Active IQ does not report it:** switch and host-side configuration, multipathing and MTU on the customer's network beyond what ONTAP lists, cable-level cabling of controllers, and every setting that is not in the AutoSupport data. Run NetApp Config Advisor on each cluster for a complete cabling and configuration validation, and confirm every AutoTAM comparison on the array.\n`;
   return o;
 }
 // Procedures for the findings on these systems: the playbook of each finding (see _remedPlaybook), shown once with the first cluster's own names, and a
@@ -32601,7 +32713,7 @@ function _dfAppendCfg(doc, systems, kind) {
   let o = head('Configuration Review (risks and recommendations)');
   if (kind === 'cli') {
     o += `Commands that show, and fix, the configuration findings above. Run them on the cluster named; confirm the finding on the array first.\n\n`;
-    v.checks.forEach(c => { o += `${md ? '### ' : ''}${c.check.label}  (${c.rows.length} cluster${c.rows.length !== 1 ? 's' : ''}: ${c.rows.map(r => r.name).join(', ')}${c.rows.length > Infinity ? ', ...' : ''})\n${md ? '```\n' : ''}${c.check.cmd.map(x => (md ? '' : '  ') + x).join('\n')}\n${md ? '```\n' : ''}\n`; });
+    v.checks.filter(c => !c.check.steps).forEach(c => { o += `${md ? '### ' : ''}${c.check.label}  (${c.rows.length} cluster${c.rows.length !== 1 ? 's' : ''}: ${c.rows.map(r => r.name).join(', ')}${c.rows.length > Infinity ? ', ...' : ''})\n${md ? '```\n' : ''}${c.check.cmd.map(x => (md ? '' : '  ') + x).join('\n')}\n${md ? '```\n' : ''}\n`; });
     return doc.replace(/\s*$/, '\n') + o;
   }
   o += `${v.rows.length} finding${v.rows.length !== 1 ? 's' : ''} on ${v.clusters} cluster${v.clusters !== 1 ? 's' : ''}. Findings marked "Active IQ" are raised by Active IQ; "AutoTAM comparison" findings are derived by AutoTAM from the inventory Active IQ reports (Active IQ does not raise them) and should be confirmed on the array.\n\n`;
@@ -38648,6 +38760,9 @@ ${t}`; })()}
 ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) return ''; return `
 * STORAGEGRID GRID TOPOLOGY, TENANTS & ILM:
 ${_dfStorageGridText(v, { summaryIn: 'the Risk & Remediation Brief' })}`; })()}
+${(() => { const v = _dfESeriesView(targetSystems); if (!v.arrays.length) return ''; return `
+* E-SERIES ARRAYS (SANtricity, Firmware, Capacity):
+${_dfESeriesText(v, { summaryIn: 'the Risk & Remediation Brief' })}`; })()}
 ${(() => { const v = _dfPlatformInsights(targetSystems); if (!v.withExtras) return ''; return `
 * PLATFORM INSIGHTS (Power, Drives, Upgrade History, Headroom):
 ${_dfPlatformInsightsText(v, null, { limit: 10, summaryIn: 'the Account Handover and Transition Brief' })}`; })()}
@@ -38989,7 +39104,7 @@ function compileQBRPack(targetSystems, allRisks, allUpgrades, expiringContracts,
     ? `  Per-System Health Scores: ${_sysHs.coverage}/${_sysHs.total} systems reporting a score, average ${_sysHs.avg}/100. Lowest: ${_sysHs.worst.map(r => `${r.systemName} (${r.score})`).join(', ')}\n`
     : '') + (_sysRankText
     ? `  Systems Ranked by Issue Severity (worst first):\n${_sysRankText}\n`
-    : '') + (() => { const v = _dfStorageGridView(targetSystems); return v.grids.length ? `  StorageGRID (object storage):\n${_dfStorageGridText(v, { nodeLimit: Infinity })}\n` : ''; })() + (() => { const v = _dfPlatformInsights(targetSystems); return v.withExtras ? `  Platform Insights:\n${_dfPlatformInsightsText(v, ['energy', 'findings'], { limit: 8 })}\n` : ''; })();
+    : '') + (() => { const v = _dfStorageGridView(targetSystems); return v.grids.length ? `  StorageGRID (object storage):\n${_dfStorageGridText(v, { nodeLimit: Infinity })}\n` : ''; })() + (() => { const v = _dfESeriesView(targetSystems); return v.arrays.length ? `  E-Series (block storage):\n${_dfESeriesText(v)}\n` : ''; })() + (() => { const v = _dfPlatformInsights(targetSystems); return v.withExtras ? `  Platform Insights:\n${_dfPlatformInsightsText(v, ['energy', 'findings'], { limit: 8 })}\n` : ''; })();
 
   // ── Risks ──
   const critCount = allRisks.filter(r => r.severity === 'critical').length;
@@ -39641,6 +39756,10 @@ ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) ret
 --------------------------------------------------------------------------------
 ${_dfStorageGridText(v, { nodeLimit: Infinity, summaryIn: 'the Risk & Remediation Brief' })}
 --------------------------------------------------------------------------------
+`; })()}${(() => { const v = _dfESeriesView(targetSystems); if (!v.arrays.length) return ''; return `7b. E-SERIES ARRAYS [RISK EXPOSURE]
+--------------------------------------------------------------------------------
+${_dfESeriesText(v, { summaryIn: 'the Risk & Remediation Brief' })}
+--------------------------------------------------------------------------------
 `; })()}8. SVM & NETWORK HEALTH [RISK EXPOSURE]
 --------------------------------------------------------------------------------
 ${compileSvmLifSummaryText(targetSystems)}
@@ -39924,6 +40043,9 @@ ${coiText}
 ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) return ''; return `  STORAGEGRID GRID RISK (Topology, Data Protection, Tenants)
   ────────────────────────────────────────────────────────────────────────
 ${_dfStorageGridText(v, { nodeLimit: Infinity })}
+`; })()}${(() => { const v = _dfESeriesView(targetSystems); if (!v.arrays.length) return ''; return `  E-SERIES ARRAY RISK (Release, Capacity, Support)
+  ────────────────────────────────────────────────────────────────────────
+${_dfESeriesText(v)}
 `; })()}${(() => { const v = _dfPlatformInsights(targetSystems); if (!v.withExtras) return ''; return `  PLATFORM RISK (Drives, Headroom, Upgrade Cadence)
   ────────────────────────────────────────────────────────────────────────
 ${_dfPlatformInsightsText(v, ['drives', 'headroom', 'findings'], { limit: 10, summaryIn: 'the Account Handover and Transition Brief' })}
@@ -40264,6 +40386,10 @@ ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) ret
 --------------------------------------------------------------------------------
 ${_dfStorageGridText(v, { summaryIn: 'the Risk & Remediation Brief' })}
 --------------------------------------------------------------------------------
+`; })()}${(() => { const v = _dfESeriesView(targetSystems); if (!v.arrays.length) return ''; return `7f. E-SERIES ARRAYS (Release, Capacity, Support)
+--------------------------------------------------------------------------------
+${_dfESeriesText(v, { summaryIn: 'the Risk & Remediation Brief' })}
+--------------------------------------------------------------------------------
 `; })()}${(() => { const v = _dfPlatformInsights(targetSystems); if (!v.withExtras) return ''; return `7d. PLATFORM INSIGHTS (Upgrade History, Drives, Headroom)
 --------------------------------------------------------------------------------
 ${_dfPlatformInsightsText(v, ['history', 'drives', 'headroom', 'adapters', 'ci', 'talking', 'findings'], { limit: 12 })}
@@ -40557,6 +40683,9 @@ ${t.replace(/\n*$/, '\n')}  ─────────────────�
 ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) return ''; return `  6a. STORAGEGRID DATA PROTECTION & IMMUTABILITY
   ────────────────────────────────────────────────────────────────────────
 ${_dfStorageGridText(v, { nodeLimit: Infinity, summaryIn: 'the Risk & Remediation Brief' })}
+`; })()}${(() => { const v = _dfESeriesView(targetSystems); if (!v.arrays.length) return ''; return `  6d. E-SERIES SANTRICITY CURRENCY & SUPPORT
+  ────────────────────────────────────────────────────────────────────────
+${_dfESeriesText(v, { summaryIn: 'the Risk & Remediation Brief' })}
 `; })()}${(() => { const v = _dfPlatformInsights(targetSystems); if (!v.withExtras || (!v.fileRows.length && !v.findings.length)) return ''; return `  6b. PLATFORM CURRENCY (Drive Firmware, ARP/AI and Timezone Files, Upgrade Cadence)
   ────────────────────────────────────────────────────────────────────────
 ${_dfPlatformInsightsText(v, ['files', 'history', 'findings'], { limit: 10, summaryIn: 'the Account Handover and Transition Brief' })}
@@ -42014,12 +42143,51 @@ function _dfActionPlan(systems, allRisks, openCases) {
   if (waves.wave2.length) plan.push({ sev: 3, action: `Upgrade ONTAP on the remaining ${_dfPlural(waves.wave2.length, 'cluster')} not on the recommended release (${names(waves.wave2.map(c => ({ systemName: c.name })), 4)}).`, why: 'Staying on the recommended release keeps the systems on the current bug- and security-fix stream.', type: 'Non-disruptive rolling upgrade', when: '31-90 days', owner: 'Customer storage team; NetApp TAM to plan' });
   if (refresh.length) plan.push({ sev: refresh.some(r => r.days <= 365) ? 2 : 3, action: `Plan hardware refresh for ${refresh.map(r => `${r.model} (${_dfPlural(r.n, 'system')}, support ends ${_dfDate(r.eos)})`).join('; ')}.`, why: 'Support for the hardware cannot be extended past its end-of-support date; a refresh takes months to quote, order, install and migrate.', type: 'Project (new hardware and data migration)', when: 'Quote within 30 days', owner: 'NetApp account team with the customer' });
   if (near.length) plan.push({ sev: 3, action: `Plan capacity expansion or data placement for ${names(near, 4)} (projected, at the growth rate Active IQ reports, to reach the capacity threshold within 12 months).`, why: 'Running out of capacity stops writes; expansion and procurement have lead times.', type: 'Non-disruptive (expansion) or planned data move', when: '31-90 days', owner: 'Customer storage team; NetApp account team' });
-  if (crit && !w1.length) {
-    const _cr = (allRisks || []).filter(r => String(r.severity).toLowerCase() === 'critical'), _cg = {};
+  const _units = getClusters(sys), _kindOf = {}; _units.forEach(u => { _kindOf[u.name] = u.kind; });
+  const _riskUnit = r => r.unitName || r.systemName, _sevOf = r => String(r.severity).toLowerCase();
+  const _ontapCrit = (allRisks || []).filter(r => _sevOf(r) === 'critical' && !/^(grid|array)$/.test(_kindOf[_riskUnit(r)] || ''));
+  if (_ontapCrit.length && !w1.length) {
+    const _cr = _ontapCrit, _cg = {};
     _cr.forEach(r => { const t = String(r.description || '').replace(/\s+/g, ' ').trim().slice(0, 140) || '(no title)'; (_cg[t] = _cg[t] || new Set()).add(r.systemName || ''); });
     const _fc = { dis: 0, non: 0, unk: 0 }; _cr.forEach(r => { const c = String(r.fixCategory || ''); if (/^NON/i.test(c)) _fc.non++; else if (/DISRUPT/i.test(c)) _fc.dis++; else _fc.unk++; });
-    plan.push({ sev: 2, action: `Remediate the ${_dfPlural(crit, 'critical risk')} reported by Active IQ: ${Object.keys(_cg).map(t => `${t} (${[..._cg[t]].filter(Boolean).join(', ')})`).join('; ')}.`, why: 'Critical risks are the findings Active IQ considers most likely to cause data loss, downtime or a security incident.',
+    plan.push({ sev: 2, action: `Remediate the ${_dfPlural(_cr.length, 'critical risk')} reported by Active IQ: ${Object.keys(_cg).map(t => `${t} (${[..._cg[t]].filter(Boolean).join(', ')})`).join('; ')}.`, why: 'Critical risks are the findings Active IQ considers most likely to cause data loss, downtime or a security incident.',
       type: `Active IQ classes ${_fc.dis} of the fixes as disruptive (outage window needed), ${_fc.non} as non-disruptive and gives no class for ${_fc.unk}`, when: '0-30 days', owner: 'Customer storage team' });
+  }
+  { const _short = d => { const t = String(d || '').replace(/\s+/g, ' ').trim(), m = t.match(/^(.{12,170}?[.!])(?:\s|$)/); return (m ? m[1] : t.slice(0, 170) || '(no title)').replace(/[.]$/, ''); };
+    const _titles = rs => { const g = {}; rs.forEach(r => { const t = _short(r.description); (g[t] = g[t] || new Set()).add(_riskUnit(r)); }); return Object.keys(g).map(t => `${t} (${[...g[t]].join(', ')})`); };
+    const _hiCrit = k => (allRisks || []).filter(r => _kindOf[_riskUnit(r)] === k && /^(critical|high)$/.test(_sevOf(r)));
+    // StorageGRID: what Active IQ raises on the grid's systems, and the grid's own design findings (site count, ILM, immutability, capacity, node roles)
+    let _sgv = null; try { _sgv = _dfStorageGridView(sys); } catch (e) { _sgv = null; }
+    const _sgRisks = _hiCrit('grid'), _inRisks = f => _sgRisks.some(r => String(r.description || '').indexOf(f.title) >= 0), _sgHigh = _sgv ? _sgv.findings.filter(f => f.severity === 'high' && !_inRisks(f)) : [], _sgMed = _sgv ? _sgv.findings.filter(f => f.severity === 'medium' && !(_hiCrit('grid').some(r => String(r.description || '').indexOf(f.title) >= 0))) : [];
+    const _byTitle = fs => { const g = {}; fs.forEach(f => { (g[f.title] = g[f.title] || new Set()).add(f.grid); }); return Object.keys(g).map(t => `${t} (${[...g[t]].join(', ')})`); };
+    if (_sgRisks.length || _sgHigh.length) {
+      const gn = [...new Set([..._sgRisks.map(_riskUnit), ..._sgHigh.map(f => f.grid)])].filter(Boolean), n = new Set([..._titles(_sgRisks), ..._byTitle(_sgHigh)]).size;
+      plan.push({ sev: _sgRisks.some(r => _sevOf(r) === 'critical') ? 1 : 2, action: `Remediate the ${n} critical and high finding${n !== 1 ? 's' : ''} on ${_dfPlural(gn.length, 'StorageGRID grid')} (${names(gn, 4)})`,
+        why: `${[..._titles(_sgRisks), ..._byTitle(_sgHigh)].join('; ')}. The grid findings are about site and node fault tolerance, ILM placement, support term and capacity: a site loss or a failed node can lose or block access to objects. Each finding has its steps in the Grid Manager in the StorageGRID report.`,
+        type: 'Mostly non-disruptive (ILM, configuration); node and software changes follow the StorageGRID expansion and upgrade procedures', when: '8-30 days', owner: 'Customer storage team; NetApp TAM to plan' });
+    }
+    if (_sgMed.length) {
+      const gn = [...new Set(_sgMed.map(f => f.grid))].filter(Boolean), t = _byTitle(_sgMed);
+      plan.push({ sev: 3, action: `Address the ${t.length} medium-severity StorageGRID finding${t.length !== 1 ? 's' : ''} on ${_dfPlural(gn.length, 'grid')} (${names(gn, 4)})`, why: `${t.join('; ')}. These lower durability, recoverability or monitoring coverage; none is urgent alone.`, type: 'Non-disruptive configuration change', when: '31-90 days', owner: 'Customer storage team' });
+    }
+    // E-Series: Active IQ risks on the arrays; the storage controllers of StorageGRID appliances are named as such because they are changed through the grid
+    const _arRisks = _hiCrit('array'), _esv = (() => { try { return _dfESeriesView(sys); } catch (e) { return { findings: [] }; } })(), _esHigh = _esv.findings.filter(f => f.severity === 'high' && f.title !== 'Support contract has lapsed');   // a lapsed contract is the first item of this plan
+    if (_arRisks.length || _esHigh.length) {
+      const an = [...new Set([..._arRisks.map(_riskUnit), ..._esHigh.map(f => f.array)])].filter(Boolean), t = [..._titles(_arRisks), ..._esHigh.map(f => `${f.title} (${f.array}): ${f.detail}`)];
+      const app = new Set(sys.filter(x => _eseriesRole(x).kind === 'appliance').map(x => _unitOf(x).name));
+      const ap = an.filter(x => app.has(x));
+      plan.push({ sev: _arRisks.some(r => _sevOf(r) === 'critical') ? 1 : 2, action: `Remediate the ${t.length} critical and high risk${t.length !== 1 ? 's' : ''} on ${_dfPlural(an.length, 'E-Series array')} (${names(an, 4)})`,
+        why: `${t.join('; ')}.${ap.length ? ` ${ap.join(', ')} ${ap.length === 1 ? 'is the storage controller of a StorageGRID appliance and is' : 'are storage controllers of StorageGRID appliances and are'} part of a grid node: follow NetApp\'s StorageGRID appliance documentation for the change.` : ''} Active IQ rates these as the findings most likely to cause an outage or data loss on the array.`,
+        type: 'Depends on the fix: firmware and drive changes are done one controller at a time through SANtricity', when: '8-30 days', owner: 'Customer storage team with NetApp Support' });
+    }
+    // releases of the other platforms (the ONTAP waves above cover ONTAP only)
+    [['array', 'Update SANtricity OS on', 'E-Series array', 'SANtricity OS'], ['grid', 'Upgrade StorageGRID on', 'StorageGRID grid', 'StorageGRID']].forEach(([k, verb, noun, product]) => {
+      const behind = _units.filter(u => u.kind === k && u.nodes.some(n => n.upgrades && n.upgrades.targetVersion && n.upgrades.targetVersion !== 'Up to Date'));
+      if (!behind.length) return;
+      plan.push({ sev: 3, action: `${verb} ${_dfPlural(behind.length, noun)} not on the recommended release (${names(behind.map(u => ({ systemName: u.name })), 4)})`,
+        why: `${behind.map(u => { const n = u.nodes.find(x => x.upgrades && x.upgrades.targetVersion && x.upgrades.targetVersion !== 'Up to Date'); return `${u.name} to ${n.upgrades.targetVersion}`; }).join('; ')}. Staying on the recommended ${product} release keeps the system on the current fix stream; check each target in the Upgrade Advisor in Active IQ.`,
+        type: k === 'grid' ? 'Rolling upgrade, one grid site at a time' : 'Controller-by-controller update, one array at a time', when: '31-90 days', owner: 'Customer storage team; NetApp TAM to plan' });
+    });
   }
   plan.forEach(p => {
     const m = String(p.action).match(/ ?\(?\u2063([^\u2063]*)\u2063\)?/);
@@ -42052,6 +42220,11 @@ function _dfActionPlan(systems, allRisks, openCases) {
     [/^Upgrade ONTAP on the remaining (\d+ clusters?) not on the recommended release[.]?$/, m => ({ title: 'Upgrade the remaining clusters to the recommended ONTAP release', scope: m[1] })],
     [/^Plan hardware refresh for (\d+) hardware models$/, m => ({ title: 'Plan hardware refresh', scope: m[1] + ' hardware model' + (m[1] === '1' ? '' : 's') + ' (listed under Why)' })],
     [/^Plan capacity expansion or data placement for (\d+ systems?) \(projected, at the growth rate Active IQ reports, to reach the capacity threshold within 12 months\)[.]?$/, m => ({ title: 'Plan capacity expansion or data placement', scope: m[1] + ' projected, at the growth rate Active IQ reports, to reach the capacity threshold within 12 months' })],
+    [/^Remediate the \d+ critical and high findings? on (\d+ StorageGRID grids?)$/, m => ({ title: 'Remediate the critical and high StorageGRID findings', scope: m[1] })],
+    [/^Address the \d+ medium-severity StorageGRID findings? on (\d+ grids?)$/, m => ({ title: 'Address the medium-severity StorageGRID findings', scope: m[1] })],
+    [/^Remediate the \d+ critical and high risks? on (\d+ E-Series arrays?)$/, m => ({ title: 'Remediate the critical and high E-Series risks', scope: m[1] })],
+    [/^Update SANtricity OS on (\d+ E-Series arrays?) not on the recommended release$/, m => ({ title: 'Update SANtricity OS to the recommended release', scope: m[1] })],
+    [/^Upgrade StorageGRID on (\d+ StorageGRID grids?) not on the recommended release$/, m => ({ title: 'Upgrade StorageGRID to the recommended release', scope: m[1] })],
     [/^Remediate the (\d+ critical risks?) reported by Active IQ(?:: (.*?))?[.]?$/, m => ({ title: 'Remediate the critical risks reported by Active IQ', scope: m[1], systems: _critSys, why: m[2] ? m[2].replace(/\s*\([^)]*\)\.?$/, '').replace(/[.]$/, '') + '.' : '' })],
   ];
   plan.forEach(p => { for (const [re, f] of RULES) { const m = String(p.action).match(re); if (m) { const r = f(m); p.action = r.title; p.scope = r.scope; if (r.why) p.why = r.why + ' ' + p.why; if (r.systems && r.systems.length && !(p.systems && p.systems.length)) p.systems = r.systems; break; } }
@@ -42336,6 +42509,7 @@ const _DF_ABOUT = {
   'Site Logistics, Contacts and Customer Health': ['the account team and site logistics', 'to record the sites, contacts and account team, and what is missing', 'the sites, the contacts, the account team and the health of each site', 'to keep contact and site details complete before a change or visit'],
   'Consolidated Action Plan': ['the account team and the customer', 'to bring every section of the Action Planner into one document', 'the sections of the planner as generated for this scope', 'as a single record to share or file'],
   'StorageGRID Assessment Report': ['object storage administrators', 'to assess the StorageGRID systems in scope', 'the grids, their versions, health, capacity and findings', 'to plan maintenance and capacity for the grids'],
+  'E-Series Assessment Report': ['block storage administrators', 'to assess the E-Series arrays in scope', 'the arrays, their SANtricity OS release, firmware, capacity, support dates and findings', 'to plan maintenance, support renewal and capacity for the arrays'],
   'Storage Estate Summary': ['storage leads and management', 'to summarise the systems read directly from the arrays and clusters', 'the systems, their capacity, protection and findings', 'as the overview of the estate, and to decide where to look first'],
   'Capacity and Efficiency Report': ['storage leads and finance', 'to show how full the systems are and how efficiently they use space', 'capacity, growth, runway and data reduction for each system', 'to plan expansion before capacity runs out'],
   'Security Posture Brief': ['security officers and storage teams', 'to report the security posture of the systems read directly', 'the findings on access, encryption, certificates and exposure, with the fix for each', 'to prioritise hardening work'],
@@ -42663,11 +42837,21 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
       o += `_Source: Active IQ StorageGRID site, tenant and ILM data from AutoSupport; confirm live state in the Grid Manager._\n\n`;
     } }
 
-  // 7c Platform insights
+  // 7c E-Series
+  { const _ev = _dfESeriesView(targetSystems);
+    if (_ev.arrays.length) {
+      const md = (h, rows) => `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(c => String(c == null ? '' : c).replace(/\|/g, '/')).join(' | ')} |`).join('\n') + '\n\n';
+      o += `## 7c. E-Series Arrays\n\n${_dfESeriesSummaryLine(_ev)}.\n\n`;
+      o += md(['Array', 'Role', 'Model', 'SANtricity OS', 'Recommended', 'Allocated', 'Contract ends', 'Support ends'], _ev.arrays.map(a => [a.name, a.role, a.model, a.rel || 'not reported', a.tgt || 'current', a.allocPct != null ? a.allocPct + '%' : 'not reported', a.contractEnd || 'not reported', a.eos || 'not reported']));
+      o += _ev.findings.length ? `**Findings**\n\n` + md(['Severity', 'Array', 'Finding', 'Detail'], _ev.findings.map(f => [f.severity, f.array, f.title, f.detail])) : `No high or medium E-Series findings were identified.\n\n`;
+      o += `_Source: Active IQ AutoSupport data for each array; confirm live state in SANtricity System Manager._\n\n`;
+    } }
+
+  // 7d Platform insights
   { const _pi = _dfPlatformInsights(targetSystems);
     if (_pi.withExtras) {
       const md = (h, rows) => `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(c => String(c == null ? '' : c).replace(/\|/g, '/')).join(' | ')} |`).join('\n') + '\n\n';
-      o += `## 7c. Platform Insights\n\n${_dfPlatformInsightsSummaryLine(_pi)}.\n\n`;
+      o += `## 7d. Platform Insights\n\n${_dfPlatformInsightsSummaryLine(_pi)}.\n\n`;
       if (_pi.energyRows.length) o += `**Power and heat (highest first)**\n\n` + md(['System', 'Platform', 'Power (W)', 'Basis', 'Heat (BTU/h)'], _pi.energyRows.slice().sort((a, b) => b.powerW - a.powerW).map(r => [r.system, r.family, r.powerW, r.basis, r.heatBTU]));
       const _pf = _pi.findings.filter(f => f.severity !== 'info');
       o += _pf.length ? `**Findings**\n\n` + md(['Severity', 'System', 'Finding', 'Detail'], _pf.map(f => [f.severity, f.system, f.title, f.detail])) : `No drive, firmware or capacity-limit findings were identified.\n\n`;
@@ -43030,6 +43214,9 @@ ${t}
 `; })()}
 ${(() => { const v = _dfStorageGridView(targetSystems); if (!v.grids.length) return ''; return `STORAGEGRID GRID RISK (Topology, Data Protection, Tenants)
 ${_dfStorageGridText(v, { summaryIn: 'the Risk & Remediation Brief' })}
+`; })()}
+${(() => { const v = _dfESeriesView(targetSystems); if (!v.arrays.length) return ''; return `E-SERIES ARRAY RISK (Release, Capacity, Support)
+${_dfESeriesText(v, { summaryIn: 'the Risk & Remediation Brief' })}
 `; })()}
 ${(() => { const v = _dfPlatformInsights(targetSystems); if (!v.withExtras) return ''; return `PLATFORM RISK (Drive Firmware/End of Support, Capacity Headroom, Upgrade Cadence)
 ${_dfPlatformInsightsText(v, ['headroom', 'findings'], { limit: 12, summaryIn: 'the Account Handover and Transition Brief' })}
@@ -43501,9 +43688,13 @@ OPERATIONAL HEALTH BASELINE:
     _sgF.forEach((f, i) => {
       solutionProposals += `${_sgBase + i + 1}. [STORAGEGRID] ${f.grid}: ${f.title}. ${f.detail}\n\n`;
     });
+    const _esF = _dfESeriesView(targetSystems).findings;
+    _esF.forEach((f, i) => {
+      solutionProposals += `${_sgBase + _sgF.length + i + 1}. [E-SERIES] ${f.array}: ${f.title}. ${f.detail}\n\n`;
+    });
     const _pfSp = _dfPlatformInsights(targetSystems).findings.filter(f => f.severity !== 'info');
     _pfSp.forEach((f, i) => {
-      solutionProposals += `${_sgBase + _sgF.length + i + 1}. [${String(f.family).toUpperCase()} PLATFORM] ${f.system}: ${f.title}. ${f.detail}\n\n`;
+      solutionProposals += `${_sgBase + _sgF.length + _esF.length + i + 1}. [${String(f.family).toUpperCase()} PLATFORM] ${f.system}: ${f.title}. ${f.detail}\n\n`;
     });
   }
 
@@ -43906,6 +44097,18 @@ ${_sgUf.map(f => `  • ${f.grid}: ${f.title}`).join('\n')}
   → Multi-site ILM design review (copies / erasure coding across sites)
   → Object Lock / versioning policy for ransomware resilience
   → Capacity expansion and node refresh planning
+`;
+    } }
+
+  // E-Series optimization upsell (SANtricity currency, support and capacity)
+  { const _esUp = _dfESeriesView(targetSystems), _esSeen = new Set(), _esUf = _esUp.findings.filter(f => { const k = f.array + '|' + f.title; if (_esSeen.has(k)) return false; _esSeen.add(k); return true; });
+    if (_esUf.length) {
+      salesProposals += `\nE-SERIES OPTIMIZATION [STANDARDS & ADOPTION]
+--------------------------------------------------------------------------------
+${_esUf.map(f => `  • ${f.array}: ${f.title}`).join('\n')}
+  → SANtricity OS and NVSRAM currency review
+  → Support renewal and refresh planning for arrays near end of support
+  → Capacity expansion for arrays above their allocation mark
 `;
     } }
 
@@ -50587,7 +50790,7 @@ function compileNextStepsMd(systems, scopeTitle) {
   let o = `# ${cust} -- Operational Guidelines and Next Steps\n\nPrepared ${today} for ${_dfScopeCountText(systems)}. The actions come from what Active IQ reports for these systems; the checks are the ones to run before and after each change.\n\n`;
   // 1. priorities
   o += `## 1. Priority actions\n\n`;
-  if (!plan.length) o += `No corrective action is required at this time. Keep to the review cadence in section 6.\n\n`;
+  if (!plan.length) o += `No corrective action is required at this time. Keep to the review cadence in section 7.\n\n`;
   else {
     const startDay = p => { const m = String(p.when || '').match(/(\d+)\s*(?:-|to|\u2013)?\s*\d*\s*(day|week|month)?/i); if (!m) return 999; const n = +m[1], u = (m[2] || 'day').toLowerCase(); return u === 'month' ? n * 30 : u === 'week' ? n * 7 : n; };
     const groups = [['Now: within 30 days', p => startDay(p) < 30], ['Next: 30 to 90 days', p => startDay(p) >= 30 && startDay(p) < 90], ['Later: beyond 90 days', p => startDay(p) >= 90]];
@@ -50610,6 +50813,10 @@ function compileNextStepsMd(systems, scopeTitle) {
     if (wl.length > 40) o += `The first 40 of ${wl.length} clusters; the complete order, with the hops each needs, is in the OS Upgrade Roadmap.\n\n`;
   }
   }
+  if (!_onlyOther && (grids.length || arrays.length)) {
+    const _oth = units.filter(u => u.kind === 'grid' || u.kind === 'array'), _tg = u => u.nodes.map(n => n.upgrades && n.upgrades.targetVersion).find(x => x && x !== 'Up to Date');
+    o += `### StorageGRID and E-Series upgrade order\n\nUpgrade one grid or array at a time${grids.length ? ', a grid site by site' : ''}, and only when it reports no active alert or failure. Take the target from the finding or the Upgrade Advisor in Active IQ, and follow NetApp's upgrade guide for the product. An E-Series array that is the storage controller of a StorageGRID appliance is changed as part of its grid node.\n\n` + _wdTable(['System', 'Platform', 'Running', 'Recommended'], _oth.map(u => [u.name, u.kind === 'grid' ? 'StorageGRID' : 'E-Series (SANtricity OS)', u.release || 'not reported', _tg(u) || 'current']));
+  }
   // 3. before any change
   if (_onlyOther) o += `## 3. Before any change\n\nRun on every grid or array in the change, and stop if any check shows a fault that is not understood:\n\n- StorageGRID: open Grid Manager and confirm no alert is active (Alerts > Current), every node shows Connected (Nodes) and the ILM evaluation is not backlogged.\n- E-Series: confirm Recovery Guru in SANtricity System Manager shows no failure and both controllers are Optimal.\n- Confirm a recent AutoSupport, and keep the configuration or recovery package from before the change.\n\n`;
   else o += `## 3. Before any change\n\nRun on every cluster in the change, and stop if any check shows a fault that is not understood:\n\n\`\`\`\ncluster show\nsystem health alert show\nstorage failover show\nnetwork interface show -is-home false\nsnapmirror show -fields state,status,healthy\nsystem configuration backup show\nsystem node autosupport invoke -node * -type all -message "MAINT=4h"\n\`\`\`\n\nThe MAINT message suppresses automatic support cases for the hours it names (4 here), so set the hours to cover the whole change. Nothing needs to be sent afterwards: cases are created again when the hours have passed.\n\n`;
@@ -50630,9 +50837,11 @@ function compileNextStepsMd(systems, scopeTitle) {
   // 5. after
   if (_onlyOther) o += `## 5. After the change\n\n` + [...new Set(_firstNodes.flatMap(n => _nonOntapVerifyLines(n)))].map(x => '- ' + x).join('\n') + `\n\nThen: confirm the system reports the new release in Active IQ at the next AutoSupport, close the change, and refresh the data from Active IQ in this analysis.\n\n`;
   else o += `## 5. After the change\n\n\`\`\`\nsystem health alert show\nstorage failover show\nnetwork interface show -is-home false\nevent log show -severity EMERGENCY,ALERT -time >1h\ncluster ping-cluster -node *\nsnapmirror show -fields state,lag-time,healthy\n\`\`\`\n\nThen: confirm the node reports the new release in Active IQ at the next AutoSupport, close the change, and re-run the harvest in AutoTAM so the finding clears from the plan.\n\n`;
+  if (!_onlyOther && _firstNodes.length) o += `**StorageGRID and E-Series.** After a change on these systems:\n\n` + [...new Set(_firstNodes.flatMap(n => _nonOntapVerifyLines(n)))].map(x => '- ' + x).join('\n') + '\n\n';
   // 5b. rollback (NetApp's public upgrade and revert pages)
   if (_onlyOther) o += `## 6. If the change must be stopped or undone\n\n` + [...new Set(_firstNodes.flatMap(n => _nonOntapRollbackLines(n)))].map(x => '- ' + x).join('\n') + `\n\nA setting that was only changed is set back to the value recorded before the change.\n\n`;
   else o += `## 6. If the change must be stopped or undone\n\nWhat you can do depends on how far the change has gone. This follows NetApp's ONTAP upgrade and revert documentation; agree it with the customer before the window and attach it to the change.\n\n**While an automated nondisruptive upgrade is running.** Watch it, and pause it if a check fails:\n\n\`\`\`\ncluster image show-update-progress\ncluster image pause-update\n\`\`\`\n\n- The update pauses at its next predefined pause point (after validation, after the download to the boot device, after a takeover or after a giveback), which can take some time, and then shows paused-by-user. Fix the cause, then continue with \`cluster image resume-update\`.\n- \`cluster image cancel-update\` works only on an update that is paused by the user or paused on error. NetApp warns that it can leave a mixed-version cluster or a mixed-version HA pair, so do not leave the cluster there: resume and finish, or involve NetApp Support.\n\n**Reverting to the earlier release.** NetApp's documentation is clear that this is a last resort:\n\n- Reversion is disruptive: there is no client access during it, and it affects every node. Finish one HA pair completely before the next. In a mixed-version state enter no command that changes the configuration, except what the reversion needs, and do not upgrade again if only some nodes were reverted.\n- Do not revert a production cluster without help from NetApp Support, and call them if a revert fails or cannot finish. AFX systems do not support reversion.\n- Before it, finish the pre-revert checks for your release (for example end SMB sessions that are not continuously available, check SnapMirror and SnapVault requirements, prepare snapshots, and disable automatic unplanned switchover on MetroCluster), and install the target release image.\n\nFor a test or non-production cluster, with four or more nodes, NetApp's steps for each node are, in short:\n\n\`\`\`\nset -privilege advanced\nsystem image show\nnetwork interface modify {-role data} -status-admin down\nstorage failover modify -node <nodename> -enabled false\nsystem image modify -node <nodename> -image <target_image> -isdefault true\nsystem node revert-to -node <nodename> -check-only true -version <release>\nsystem node revert-to -node <nodename> -version <release>\nrun -node <nodename>\nrevert_to <release>\nsystem node upgrade-revert show -node <nodename>\nstorage failover modify -node * -enabled true\n\`\`\`\n\nRun \`-check-only\` first and fix what it names. After the nodeshell \`revert_to\`, the node reboots; check that the target release is running (\`system node image show\`) and that the revert status is complete before you start the partner. Two-node clusters have extra steps (cluster HA and epsilon), and MetroCluster needs both clusters done: follow NetApp's page for those.\n\n**Configuration only.** If only a setting was changed, set the values recorded in the pre-change step back; a lost configuration is restored with NetApp's node and cluster recovery procedure.\n\nReferences: NetApp's pages 'Revert an ONTAP cluster', 'When to call technical support for an ONTAP revert', 'ONTAP revert issues and limitations', 'Pre-revert requirements for your ONTAP version', and the command reference for \`cluster image pause-update\`, \`cluster image cancel-update\` and \`cluster image resume-update\`.\n\n`;
+  if (!_onlyOther && _firstNodes.length) o += `**StorageGRID and E-Series.** The ONTAP revert above does not apply to these systems:\n\n` + [...new Set(_firstNodes.flatMap(n => _nonOntapRollbackLines(n)))].map(x => '- ' + x).join('\n') + '\n\n';
   // 6. cadence
   o += `## 7. Review cadence\n\n| When | What |\n|---|---|\n| Weekly | Open cases, new critical findings, AutoSupport reporting, any known exploited CVE |\n| Monthly | The decisions in section 1, contract and capacity runway, change in risk trend |\n| Quarterly | Upgrade order and release targets, hardware refresh, switch firmware and RCF, the Success Plans |\n`;
   return o;
@@ -51289,6 +51498,9 @@ function _allDeliverableJobs() {
     let hasSg = false;
     try { hasSg = _planScopeSystems().systems.some(x => _platformFamily(x) === 'storagegrid'); } catch (e) {}
     if (hasSg) jobs.push({ fmt: false, label: 'StorageGRID assessment', run: () => downloadStorageGridReport() });
+    let hasEs = false;
+    try { hasEs = _planScopeSystems().systems.some(x => _platformFamily(x) === 'eseries'); } catch (e) {}
+    if (hasEs) jobs.push({ fmt: false, label: 'E-Series assessment', run: () => downloadESeriesReport() });
     jobs.push({ fmt: false, label: 'As-Built workbook', run: () => downloadAsBuiltXlsx() });
   }
   const fam = _scopeFamilies(), kept = [], skipped = [];
@@ -60713,6 +60925,50 @@ function downloadStorageGridReport() {
   const text = compileStorageGridReport(systems, title);
   window.__dlScope = title.replace(/_/g, ' ');
   triggerFileDownload(_dlFilename('StorageGRID Assessment Report', title.replace(/_/g, ' '), 'md'), text, { format: 'docx' });
+}
+function compileESeriesReport(targetSystems, scopeTitle) {
+  const v = _dfESeriesView(targetSystems), cust = String(scopeTitle || '').replace(/_/g, ' ').replace(/^(Customer|Watchlist|Group|Custom Group|System):\s*/, '') || 'Portfolio', today = new Date().toISOString().split('T')[0];
+  const cell = c => String(c == null || c === '' ? '—' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
+  const md = (h, rows) => rows.length ? `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(cell).join(' | ')} |`).join('\n') + '\n\n' : '';
+  const sevName = x => x.charAt(0).toUpperCase() + x.slice(1);
+  if (!v.arrays.length) return `# ${cust} -- E-Series Assessment\n\nPrepared ${today} from NetApp Active IQ telemetry.\n\nNo E-Series array is in scope.\n`;
+  const hi = v.findings.filter(f => f.severity === 'high').length, md2 = v.findings.filter(f => f.severity === 'medium').length, T = v.totals;
+  let o = `# ${cust} -- E-Series Assessment\n\nPrepared ${today} from NetApp Active IQ telemetry (AutoSupport data as last received from each array).\n\n## 1. Executive summary\n\n`;
+  o += `- **Estate:** ${_dfPlural(v.arrays.length, 'E-Series array')}: ${v.standalone} standalone and ${v.appliance} that ${v.appliance === 1 ? 'is' : 'are'} the storage controller${v.appliance !== 1 ? 's' : ''} of StorageGRID appliances${T.totalTB ? `; ${_fmtCap(T.allocTB)} allocated of ${_fmtCap(T.totalTB)}` : ''}.\n`;
+  o += `- **Findings:** ${hi} high and ${md2} medium. ${hi ? 'The high-severity items are listed first in section 2.' : 'No high-severity findings.'}\n`;
+  const behindRel = v.arrays.filter(a => a.tgt).length;
+  if (behindRel) o += `- **Release currency:** ${_dfPlural(behindRel, 'array')} ${behindRel === 1 ? 'is' : 'are'} behind the SANtricity OS release Active IQ recommends.\n`;
+  o += `\n` + md(['Array', 'Customer', 'Role', 'Model', 'SANtricity OS', 'Recommended', 'NVSRAM'], v.arrays.map(a => [a.name, a.customer, a.role, a.model, a.rel, a.tgt || 'current', a.nvsram]));
+  o += md(['Array', 'Allocated', 'Health score', 'Critical/high risks', 'Contract ends', 'Support ends', 'AutoSupport'], v.arrays.map(a => [a.name, a.allocPct != null ? a.allocPct + '%' : '', a.health, `${a.risks.critical}/${a.risks.high}`, a.contractEnd, a.eos, a.asup]));
+  o += `## 2. Findings and recommendations\n\n`;
+  if (v.findings.length) {
+    o += md(['Severity', 'Array', 'Finding', 'Detail'], v.findings.map(f => [sevName(f.severity), f.array, f.title, f.detail]));
+    o += `### Recommended actions\n\n`;
+    const groups = {}; v.findings.forEach(f => { const g = groups[f.title] = groups[f.title] || { sev: f.severity, rec: f.recommendation, steps: f.steps || [], arrays: new Set() }; g.arrays.add(f.array); if (f.severity === 'high') g.sev = 'high'; });
+    Object.keys(groups).sort((a, b) => (groups[a].sev === 'high' ? 0 : 1) - (groups[b].sev === 'high' ? 0 : 1)).forEach((k, i) => {
+      const g = groups[k]; o += `${i + 1}. **${k}** (${sevName(g.sev)}; ${_dfPlural(g.arrays.size, 'array')}: ${[...g.arrays].join(', ')}) -- ${g.rec || 'Review the array in SANtricity System Manager.'}\n`; (g.steps || []).forEach(st => { o += `    - ${st}\n`; });
+    });
+    o += `\n`;
+  } else o += `No high or medium findings were identified.\n\n`;
+  o += `## 3. Array detail\n\n`;
+  v.arrays.forEach((a, i) => {
+    o += `### 3.${i + 1} ${a.name}${a.customer ? ' (' + a.customer + ')' : ''}\n\n${a.role}; ${a.model}${a.site ? ' at ' + a.site : ''}. SANtricity OS ${a.rel || 'not reported'}${a.tgt ? `, recommended ${a.tgt}` : ''}${a.nvsram ? `; NVSRAM ${a.nvsram}` : ''}.\n\n`;
+    if (a.totalTB != null) o += `**Capacity (TB)**\n\n` + md(['Total', 'Allocated', 'Free', 'Allocated %'], [[a.totalTB, a.allocTB, a.freeTB, a.allocPct]]) + `_Allocated is space assigned to volume groups and pools, not data written._\n\n`;
+    if (a.drives.length) o += `**Drives**\n\n` + md(['Model', 'Type', 'Count', 'Capacity (GB)', 'Firmware', 'Recommended', 'End of support'], a.drives.map(d => [d.model, d.type, d.count, d.capGB, d.fwCur, d.fwRec, d.eos]));
+    if (a.hw && a.hw.controllers && a.hw.controllers.length) o += `**Controllers**\n\n` + md(['Controller', 'Status', 'Battery', 'Cache', 'NVSRAM'], a.hw.controllers.map(c => [c.name, c.status, c.batteryStatus, c.cacheGB != null ? c.cacheGB + ' GB' : '', c.nvsram]));
+    const rs = (a.unit && a.unit.risks || []).filter(x => /^(critical|high)$/.test(String(x.risk.severity).toLowerCase())).map(x => [sevName(String(x.risk.severity)), String(x.risk.description || '').replace(/\s+/g, ' ').trim()]);
+    if (rs.length) o += `**Critical and high risks Active IQ reports**\n\n` + md(['Severity', 'Risk'], rs);
+    o += a.findings.length ? `**Findings for this array**\n\n` + md(['Severity', 'Finding', 'Detail', 'Recommendation'], a.findings.map(f => [sevName(f.severity), f.title, f.detail, f.recommendation])) : `No high or medium findings for this array.\n\n`;
+  });
+  o += `## 4. About this report\n\nData comes from NetApp Active IQ: each array's AutoSupport reports its SANtricity OS release, NVSRAM, drives, capacity and support dates. A finding is raised only from a value the data holds. Controller and battery state appear when the array itself was read. Verify live state in SANtricity System Manager (Recovery Guru) before acting on any finding. An array that is the storage controller of a StorageGRID appliance is in this report as well as in the StorageGRID assessment.\n`;
+  return o;
+}
+function downloadESeriesReport() {
+  const { systems, title } = _planScopeSystems();
+  if (!systems.length) { alert('No systems in the current scope.'); return; }
+  const text = compileESeriesReport(systems, title);
+  window.__dlScope = title.replace(/_/g, ' ');
+  triggerFileDownload(_dlFilename('E-Series Assessment Report', title.replace(/_/g, ' '), 'md'), text, { format: 'docx' });
 }
 function renderStorageGridStatus(view) {
   const container = document.getElementById("tamStorageGridContainer");
