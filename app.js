@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.781";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.782";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.782",
+    date: "2026-11-24",
+    title: "Workload list wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Volume lists in the Workload Analysis say \"1 volume\" and \"1 system\" in the singular",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.781",
     date: "2026-11-24",
@@ -45767,7 +45782,7 @@ function _renderWorkloadAnalysisSection(systems) {
   const f = _workloadFleet(systems), T = f.TiB, n = x => (x || 0).toLocaleString();
   const h4 = t => `<h4 style="color:var(--accent-cyan);margin:22px 0 8px;font-size:0.95rem;">${t}</h4>`;
   const note = t => `<p style="font-size:0.78rem;color:var(--text-muted);margin:0 0 10px;">${t}</p>`;
-  const nameGroup = (title, key, systems) => { const rows = systems.filter(s => s.lunVolumeSummary.workload[key].length); if (!rows.length) return ''; const tot = rows.reduce((x, s) => x + s.lunVolumeSummary.workload[key].length, 0); return `<details style="margin:4px 0 8px;"><summary style="cursor:pointer;font-size:0.8rem;color:var(--text-secondary);">${title} (${tot} volumes on ${rows.length} systems)</summary>` + _shTable(['System', 'Volumes', 'Volume names'], rows.map(s => [_esc(s.systemName || s.serialNumber), String(s.lunVolumeSummary.workload[key].length), s.lunVolumeSummary.workload[key].map(_esc).join(', ')]), 1) + '</details>'; };
+  const nameGroup = (title, key, systems) => { const rows = systems.filter(s => s.lunVolumeSummary.workload[key].length); if (!rows.length) return ''; const tot = rows.reduce((x, s) => x + s.lunVolumeSummary.workload[key].length, 0); return `<details style="margin:4px 0 8px;"><summary style="cursor:pointer;font-size:0.8rem;color:var(--text-secondary);">${title} (${tot} volume${tot !== 1 ? 's' : ''} on ${rows.length} system${rows.length !== 1 ? 's' : ''})</summary>` + _shTable(['System', 'Volumes', 'Volume names'], rows.map(s => [_esc(s.systemName || s.serialNumber), String(s.lunVolumeSummary.workload[key].length), s.lunVolumeSummary.workload[key].map(_esc).join(', ')]), 1) + '</details>'; };
   const nameList = (title, names) => names.length ? `<details style="margin:4px 0 8px;"><summary style="cursor:pointer;font-size:0.8rem;color:var(--text-secondary);">${title} (${names.length})</summary><div style="font-size:0.75rem;color:var(--text-muted);padding:4px 0;">${names.map(_esc).join(', ')}</div></details>` : '';
   let html = note('Source: Active IQ volume list (workload tags, capacity, inactive data, tiering policy, snapshots, ARP, IOPS, QoS and NetApp\'s cloud recommendations), reduced per system at harvest. Capacity is used capacity in TiB before efficiency. For the TAM; not in customer documents.');
   if (!f.systems.length) {

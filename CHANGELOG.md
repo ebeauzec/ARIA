@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.782 (2026-11-24)
+
+### Fixed
+- Volume lists in the Workload Analysis say "1 volume" and "1 system" in the singular
+
 ## 5.6.781 (2026-11-24)
 
 ### Fixed

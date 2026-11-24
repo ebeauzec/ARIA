@@ -1,8 +1,8 @@
 {
-  "version": "5.6.781",
+  "version": "5.6.782",
   "major": 5,
   "minor": 6,
-  "patch": 781,
+  "patch": 782,
   "date": "2026-11-24",
-  "notes": "Appliance controllers counted apart from E-Series arrays"
+  "notes": "Singular wording in workload lists"
 }
