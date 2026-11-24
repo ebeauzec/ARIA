@@ -88,6 +88,17 @@ class TableRecordTests(unittest.TestCase):
         self.assertEqual([x["t"] for x in b], ["table"], b)
         self.assertEqual(b[0]["rows"], 6, b)
 
+    def test_a_header_row_is_styled_as_a_header_whatever_its_labels(self):
+        # long column names, a "#" column and labels that start with a number or end in "*" are still a header; a row of values is not
+        heads = [["System", "Used", "Performance-tier growth (TB per month)"], ["#", "Objective", "Stage", "Today"], ["Measure", "Now", "Last 30 days *", "30 to 60 days ago *"]]
+        for h in heads:
+            self.assertTrue(self.page.evaluate("h => _dxLooksHeader(h)", h), h)
+        for v in (["nodeA", "63.1%", "56"], ["Service: 4hr", "Warranty End: 19 August 2025", "x"], ["12", "34", "56"]):
+            self.assertFalse(self.page.evaluate("h => _dxLooksHeader(h)", v), v)
+        text = "  " + " | ".join(heads[0]) + "\n  nodeA | 63.1% | 0.3 (full in about 8225 days at that rate)\n  nodeB | 71.9% | 2.5\n"
+        hdr = self.page.evaluate("t => _dxParse(t, false, {}).blocks.filter(b => b.t === 'table').map(b => b.header)", text)
+        self.assertEqual(hdr, [True])
+
     def test_rows_with_an_optional_column_stay_in_the_table(self):
         rows = [[1, "nodeA (5700)", "111", "Premium", "2026-11-30", 7], [2, "nodeB (SG6060)", "222", "—", "2026-11-30", 7], [3, "nodeC", "333", "—", "2026-12-01", 8]]
         text = self.page.evaluate("r => _dfTable(['#', 'System', 'Serial', 'Service Level', 'Expires', 'Days Left'], r)", rows)

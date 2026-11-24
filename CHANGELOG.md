@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.777 (2026-11-24)
+
+### Fixed
+- Table headers: long, numbered and numeric-led column names are styled as headers
+- Procedures: version mismatch finding matched, new procedure for higher failure rate drives in a RAID group, cloud backup note
+- Reference sweep and review queue worked
+
 ## 5.6.776 (2026-11-24)
 
 ### Added

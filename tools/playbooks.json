@@ -5514,7 +5514,8 @@
     "5. Confirm the protected volumes appear on the Volumes overview page and the first backup completes."
    ],
    "options": [
-    "StorageGRID or ONTAP S3 keep the backups on premises."
+    "StorageGRID or ONTAP S3 keep the backups on premises.",
+    "Backups of ONTAP volumes to Azure Blob storage are also supported in Azure China (21Vianet), for on-premises ONTAP and Cloud Volumes ONTAP (NetApp Backup and Recovery release of 23 November 2026)."
    ],
    "ticket": {
     "risk": "Low",
@@ -8874,7 +8875,7 @@
   },
   {
    "id": "ontap.mixed-version-cluster",
-   "match": "not running the same version of Data ONTAP|nodes in this cluster are not running the same version",
+   "match": "ONTAP Version Mismatch|not running the same version of Data ONTAP|nodes in this cluster are not running the same version",
    "cause": "The nodes of the cluster run different major ONTAP releases (a mixed version cluster). The finding says: {detail}",
    "impact": "Mixed version clusters are supported only for a limited time: 90 days when the lowest release is ONTAP 9.8 or later, 7 days for ONTAP 9.7 or earlier. Until all nodes run the same release the cluster cannot use the features of the higher release, a takeover between HA partners on different releases may not succeed, and configuration-changing commands should be avoided.",
    "steps": [
@@ -8901,7 +8902,6 @@
    ],
    "status": "approved",
    "family": "ontap",
-   "matchOn": "description",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-20"
   },
@@ -9379,6 +9379,44 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-23"
+  },
+  {
+   "id": "ontap.hdd-high-failure-rate-raid-group",
+   "match": "higher failure rate HDDs? with six or more years|higher failure rate drive model HDD|chance of Multi-Disk panics",
+   "family": "ontap",
+   "cause": "{cluster} has hard disk drives of a model with a higher failure rate that have run for six years or more, and a RAID group holds several of them. The finding says: {detail}",
+   "impact": "A RAID group tolerates a limited number of failed drives at the same time (one for RAID4, two for RAID-DP, three for RAID-TEC). Drives of the same old model tend to fail close together, so the more of them one RAID group holds, the higher the chance that failures overlap and the aggregate goes offline until the drives are replaced.",
+   "steps": [
+    "1. Find the aggregates and RAID groups that hold the old drives of the model the finding names: storage aggregate show-status -aggregate <aggregate> ; the drive model, firmware and owner: storage disk show -fields model,firmware-revision,aggregate,container-type",
+    "2. Check the health of those drives and whether any already failed or is failing: storage disk show -broken",
+    "3. Make sure there are spare drives of a suitable type and size for the affected nodes: storage aggregate show-spare-disks",
+    "4. Reduce the exposure first: copy the oldest drives of the RAID groups with the most old drives to spares while they still work. The copy runs in the background and the data stays online: storage disk replace -disk <old-disk> -replacement <spare-disk> -action start . To follow it use storage aggregate show-status -aggregate <aggregate> ; to cancel it use storage disk replace -disk <old-disk> -action stop",
+    "5. Where there are not enough spares, add drives or a shelf, or move the volumes off the aggregate and retire it: volume move start -vserver <svm> -volume <volume> -destination-aggregate <aggregate> (add -perform-validation-only true first), then storage aggregate delete -aggregate <aggregate> once it holds no volumes",
+    "6. Check the RAID type and the RAID group size of the aggregates: storage aggregate show -aggregate <aggregate> -fields raidtype,maxraidsize . Where the group size allows it, a double or triple parity RAID type (RAID-DP, RAID-TEC) gives the most protection; see the linked RAID page before you change a setting.",
+    "7. Confirm the old drives no longer sit in the same RAID group in large numbers and no drive is broken: storage disk show -fields model,aggregate,container-type ; storage disk show -broken"
+   ],
+   "options": [
+    "Keep at least the number of spares NetApp recommends for the node until the old drives are gone, and replace a drive at the first error message rather than waiting for it to fail.",
+    "If the drives are leased or under a refresh plan, bring the replacement forward for the RAID groups that hold the most old drives."
+   ],
+   "ticket": {
+    "risk": "Medium (drive copies add disk load; volume moves run online)",
+    "window": "Planned project; run the copies outside the busiest hours",
+    "rollback": "A drive copy can be stopped with storage disk replace -disk <old-disk> -action stop; a volume move can be cut over back while the old aggregate exists"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-status.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-spare-disks.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-replace.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-move-start.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-delete.html",
+    "https://docs.netapp.com/us-en/ontap/disks-aggregates/raid-protection-levels-disks-concept.html"
+   ],
+   "status": "approved",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-24"
   }
  ]
 }

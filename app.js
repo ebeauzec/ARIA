@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.776";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.777";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.777",
+    date: "2026-11-24",
+    title: "Table headers and procedures",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Table headers: long, numbered and numeric-led column names are styled as headers",
+          "Procedures: version mismatch finding matched, new procedure for higher failure rate drives in a RAID group, cloud backup note",
+          "Reference sweep and review queue worked",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.776",
     date: "2026-11-24",
@@ -52068,7 +52085,9 @@ const _DX_KV = /^([A-Za-z<][A-Za-z0-9 /&\-.()#<>%]{1,32}?):\s+(\S.*)$/;
 const _DX_KV_CAPS = /^([A-Z][A-Z0-9 /&\-()#]{2,30}?)\s*:\s+(.*)$/;
 const _DX_KV_ALIGNED = /^\s{0,4}[A-Za-z<][A-Za-z0-9 /&()<>%\u2264.\-']{1,38}:\s{2,}\S/;
 function _dxSplitCols(line) { return line.trim().split(/\s{2,}|\s\|\s/).map(c => c.trim()).filter(c => c !== ''); }
-function _dxLooksHeader(cols) { return cols.length >= 3 && cols.every(c => /^[A-Z]/.test(c) && !c.includes(':') && !c.endsWith(':') && c.length <= 30 && !/\d{4,}/.test(c)); }
+// A row of three or more short labels that are not values: a label starts with a capital letter or "#", or is a phrase that starts with a number ("30 to 60 days ago *");
+// a long column name ("Performance-tier growth (TB per month)") is still a label, a sentence or a value is not.
+function _dxLooksHeader(cols) { return cols.length >= 3 && cols.every(c => (/^[A-Z#]/.test(c) || (/^\d/.test(c) && /[A-Za-z]{3,}/.test(c))) && !c.includes(':') && !c.endsWith(':') && c.length <= 48 && !/\d{4,}/.test(c)); }
 function _dxIsRule(l) { return /^[\s=\-\u2500\u2550_*]{6,}$/.test(l) && /[=\-\u2500\u2550_]{6,}/.test(l); }
 function _dxSegRule(line) {   // "───── ───── ─────" -> [[start, end], ...] when the rule is split into column segments
   if (!/^\s*[─═\-=]{3,}(?:\s+[─═\-=]{3,})+\s*$/.test(line)) return null;
