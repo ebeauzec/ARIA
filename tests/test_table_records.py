@@ -140,6 +140,13 @@ class TableRecordTests(unittest.TestCase):
         self.assertTrue(out[i + 2]["grid"])                                                               # then the names, only the names
         self.assertEqual(sorted(out[i + 2]["rows"][0] + sum(out[i + 2]["rows"][1:], [])) if False else sorted(c for r in out[i + 2]["rows"] for c in r if c), names)
 
+    def test_a_split_numbered_item_keeps_its_bold_lead(self):
+        finds = ["CVE-2025-%04d Kernel flaw affecting several services in NetApp Products used on this grid (grid-a)" % i for i in range(12)]
+        semi = "**2. Remediate the critical findings.** " + "; ".join(finds) + ". The findings are about site loss and node faults. Disruption: mostly non-disruptive."
+        out = self.page.evaluate("(s) => _dxParse(s, true, {}).blocks.map(x => ({ t: x.t, text: String(x.text || '') }))", semi)
+        self.assertTrue(out, out); lead = out[0]["text"]
+        self.assertTrue(lead.startswith("**2. Remediate") and lead.endswith("findings.**"), out)
+
     def test_a_header_row_is_styled_as_a_header_whatever_its_labels(self):
         # long column names, a "#" column and labels that start with a number or end in "*" are still a header; a row of values is not
         heads = [["System", "Used", "Performance-tier growth (TB per month)"], ["#", "Objective", "Stage", "Today"], ["Measure", "Now", "Last 30 days *", "30 to 60 days ago *"]]

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.785";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.786";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.786",
+    date: "2026-11-24",
+    title: "Numbered action consistency",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Numbered actions that carry long lists keep their bold lead, consistent with the other numbered actions",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.785",
     date: "2026-11-24",
@@ -52439,7 +52454,14 @@ function _dxListGrid(items) {
   return { t: 'table', header: false, rows, grid: true };
 }
 // One over-long text becomes blocks: the plain list of items, a list of entries ("a (x, y); b (z)") or a trailing list in brackets each get a grid or bullets. null when it is not a run-on.
+// A numbered item that was bold keeps its bold lead as a paragraph (like its neighbours), followed by its list; every other split is the core below.
 function _dxExplodeRunOn(s) {
+  const r = _dxExplodeRunOnCore(s); if (!r) return r;
+  const m = String(s).match(/^\*\*(\d+\.\s[^*]+?)\*\*/);
+  if (m && r[0].t === 'label' && !r[0].intro && r[1] && (r[1].grid || r[1].t === 'bullet')) return [{ t: 'p', text: '**' + m[1] + '**' }, ...r.slice(1)];
+  return r;
+}
+function _dxExplodeRunOnCore(s) {
   s = String(s || ''); if (s.length < 350) return null;
   let pre = '', body = s;
   const bold = body.match(/^\*\*([^*]+)\*\*\s+(.*)$/); if (bold) { pre = bold[1].replace(/[.:]$/, ''); body = bold[2]; }
@@ -52486,7 +52508,7 @@ function _dxExplodeRunOn(s) {
           const li = _dxListItems(s.slice(st + 1, k));
           if (_dxIsRunOnList(li, s)) {
             const before = s.slice(0, st).replace(/\*\*/g, '').replace(/[:\s]+$/, '').trim(), after = s.slice(k + 1).replace(/\*\*/g, '').replace(/^[\s.;,:]+/, '').trim(), out = [];
-            if (before.length > 220) { out.push({ t: 'p', text: before }); out.push({ t: 'label', text: `Systems (${li.length})` }); } else out.push({ t: 'label', text: `${before || 'Systems'} (${li.length})` });
+            if (before.length > 220) { out.push({ t: 'p', text: /^\*\*/.test(s) ? '**' + before + '**' : before }); out.push({ t: 'label', text: `Systems (${li.length})` }); } else out.push({ t: 'label', text: `${before || 'Systems'} (${li.length})` });
             out.push(_dxListGrid(li)); if (after) out.push({ t: 'p', text: after });
             return out;
           }
@@ -52503,7 +52525,7 @@ function _dxExplodeRunOn(s) {
       const first = parts[0].match(/^(.{10,260}?[.:])\s+(\S.*)$/), lastM = parts[end].match(/^(.*?\))\.\s+([A-Z].*)$/) || parts[end].match(/^(.{0,160}?[a-z0-9])\.\s+([A-Z].*)$/);
       const mid = parts.slice(1, end);
       if (first && lastM && mid.every(x => x.length <= 220 && !/\.\s+[A-Z]/.test(x)) && first[2].length <= 220 && lastM[1].length <= 220) {
-        const out = [{ t: 'p', text: first[1] }];
+        const out = [{ t: 'p', text: /^\*\*/.test(s) ? '**' + first[1] + '**' : first[1] }];   // the lead keeps the bold the item had, like its numbered neighbours
         [first[2], ...mid, lastM[1]].forEach(x => out.push({ t: 'bullet', lvl: 0, text: x.replace(/^-\s+/, '').replace(/\.$/, '') }));
         out.push({ t: 'p', text: [lastM[2], ...parts.slice(end + 1)].join('; ') });
         return out;
@@ -52533,7 +52555,7 @@ function _dxSplitRunOns(blocks) {
     }
     if ((b.t === 'num' || b.t === 'step') && b.text && b.text.length >= 700) {   // a numbered item that carries its whole finding list: the item keeps its lead sentence
       const ex = _dxExplodeRunOn(b.text);
-      if (ex && (ex[0].t === 'p' || (ex[0].t === 'label' && ex[1] && ex[1].t === 'bullet'))) { out.push(Object.assign({}, b, { text: ex[0].text })); ex.slice(1).forEach(x => out.push(x)); return; }
+      if (ex && (ex[0].t === 'p' || (ex[0].t === 'label' && ex[1] && ex[1].t === 'bullet'))) { out.push(Object.assign({}, b, { text: String(ex[0].text).replace(/\*\*/g, '') })); ex.slice(1).forEach(x => out.push(x)); return; }
     }
     if (b.t === 'bullet' && b.text && b.text.length >= 600) {
       const ex = _dxExplodeRunOn(b.text);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.786 (2026-11-24)
+
+### Fixed
+- Numbered actions that carry long lists keep their bold lead, consistent with the other numbered actions
+
 ## 5.6.785 (2026-11-24)
 
 ### Fixed
