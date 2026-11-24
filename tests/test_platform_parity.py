@@ -100,6 +100,37 @@ class PlatformParityTests(unittest.TestCase):
             self.assertIn(n, why)
         self.assertNotIn("Allocated capacity above", " ".join(r["appliances"]["titles"]))
 
+    def test_appliance_controllers_are_counted_apart_from_true_e_series(self):
+        r = self.page.evaluate("""() => {
+          const alone = state.systems.find(s => _platformFamily(s) === 'eseries' && _eseriesRole(s).kind === 'standalone');
+          if (!alone) return { none: true };
+          const mk = (tag, i, grid) => { const c = JSON.parse(JSON.stringify(alone)); c.systemName = c.clusterName = c.hostName = tag + i; c.serialNumber = tag + 'SN' + i;
+            if (grid) c.platformExtras = Object.assign({}, c.platformExtras, { parentGrid: 'GRID-ONE' }); return c; };
+          const l = [mk('ESARR', 1, false), mk('ESARR', 2, false), mk('SGAPP', 1, true), mk('SGAPP', 2, true), mk('SGAPP', 3, true)];
+          return { count: _dfScopeCountText(l), badge: getClusters(l).map(u => _unitBadge(u)), label: _dfModelLabel(l[2]) };
+        }""")
+        if r.get("none"):
+            self.skipTest("no standalone E-Series array in the demo data")
+        self.assertIn("2 E-Series arrays", r["count"])
+        self.assertIn("3 StorageGRID appliance controllers", r["count"])
+        self.assertEqual(r["badge"].count("StorageGRID appliance controller"), 3)
+        self.assertIn("StorageGRID appliance controller", r["label"])
+
+    def test_active_iq_platform_type_decides_the_family(self):
+        r = self.page.evaluate("""() => {
+          const base = { systemName: 'X1', serialNumber: 'S1', customerName: 'C', model: 'SG6060' };
+          return { es: _platformFamily(Object.assign({}, base, { platformType: 'E-SERIES' })), sg: _platformFamily(Object.assign({}, base, { platformType: 'STORAGEGRID' })),
+            esRole: _eseriesRole(Object.assign({}, base, { platformType: 'E-SERIES' })).kind,
+            sgSantricity: _platformFamily({ systemName: 'a-sg-st01', serialNumber: 'S2', model: '2806', platformType: 'STORAGEGRID', santricityVersion: '11.90' }),
+            sgSantricityRole: _eseriesRole({ systemName: 'a-sg-st01', serialNumber: 'S2', model: '2806', platformType: 'STORAGEGRID', santricityVersion: '11.90' }).kind,
+            plain: _eseriesRole({ systemName: 'demo-es-01', serialNumber: 'S3', model: '5700', platformType: 'E-SERIES' }).kind }; }""")
+        self.assertEqual(r["es"], "eseries")          # an SG6060 storage controller filed as E-SERIES is not a grid node
+        self.assertEqual(r["esRole"], "appliance")
+        self.assertEqual(r["sg"], "storagegrid")
+        self.assertEqual(r["sgSantricity"], "eseries")  # runs SANtricity on an E-Series model: the appliance's storage controller
+        self.assertEqual(r["sgSantricityRole"], "appliance")
+        self.assertEqual(r["plain"], "standalone")
+
     def test_an_ontap_only_scope_is_unchanged(self):
         if not self.r["onlyOntap"]:
             self.skipTest("no ONTAP-only customer in the demo data")

@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.6.781 (2026-11-24)
+
+### Fixed
+- StorageGRID appliance controllers (filed by Active IQ as E-Series) are now counted, labelled and planned apart from true E-Series arrays in every document, plan item and count
+- Priority actions and the SANtricity release item are split into true E-Series arrays and StorageGRID appliance controllers
+- Active IQ's platform type now decides whether a record is an E-Series array or a StorageGRID node (the model name SG6060 appears on both)
+- Long lists of names in Word documents are laid out as grids instead of one run-on line or cell, every name kept
+- Platform lists, unowned-drive and volume tables are shorter and easier to read
+
 ## 5.6.780 (2026-11-24)
 
 ### Fixed

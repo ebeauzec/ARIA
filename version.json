@@ -1,8 +1,8 @@
 {
-  "version": "5.6.780",
+  "version": "5.6.781",
   "major": 5,
   "minor": 6,
-  "patch": 780,
+  "patch": 781,
   "date": "2026-11-24",
-  "notes": "Document formatting."
+  "notes": "Appliance controllers counted apart from E-Series arrays"
 }

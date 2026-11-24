@@ -34,7 +34,7 @@ HOOK = r"""() => { window.__flags = []; if (window.__hooked) return; window.__ho
       const B = r.blocks || [];
       B.forEach((b, i) => {
         const prev = B[i - 1], txt = String(b.text || '');
-        if (b.t !== 'p' || !prev || prev.t !== 'table') return;
+        if (b.t !== 'p' || !prev || prev.t !== 'table' || prev.grid) return;   // a name grid is built by the splitter, not a table that lost a row
         const colLike = /\S {3,}\S[^]* {3,}\S/.test(txt), pipe = /^[^|]{1,120}\s\|\s\S/.test(txt), label = !b.gap && txt.length < 200 && /^[A-Za-z(][^:]{1,110}:\s+\S/.test(txt) && !/^(Note|Source|Reference|Advisory)\b/.test(txt);
         if (colLike || pipe || label) window.__flags.push({ text: txt.slice(0, 160), table: (prev.rows && prev.rows[0] || []).join(' | ').slice(0, 80) });
       });
@@ -87,6 +87,24 @@ class TableRecordTests(unittest.TestCase):
         b = self.blocks(text)
         self.assertEqual([x["t"] for x in b], ["table"], b)
         self.assertEqual(b[0]["rows"], 6, b)
+
+    def test_a_list_that_runs_on_becomes_a_grid_and_keeps_every_name(self):
+        names = ["system-%03d" % i for i in range(60)]
+        out = self.page.evaluate("""([a, b, c]) => { const res = {};
+          for (const md of [false, true]) { const d = _dxParse(a, md, {}).blocks; res[md ? 'md' : 'plain'] = d.map(x => ({ t: x.t, grid: !!x.grid, cells: x.rows ? x.rows.flat().filter(Boolean) : [], text: String(x.text || x.v || '').slice(0, 80) })); }
+          res.entries = _dxParse(b, true, {}).blocks.map(x => ({ t: x.t, grid: !!x.grid, n: x.rows ? x.rows.flat().filter(Boolean).length : 0, text: String(x.text || '').slice(0, 90) }));
+          res.bracket = _dxParse(c, true, {}).blocks.map(x => ({ t: x.t, grid: !!x.grid, n: x.rows ? x.rows.flat().filter(Boolean).length : 0, text: String(x.text || '').slice(0, 90) }));
+          return res; }""", ["Systems: " + ", ".join(names),
+                   "Remediate the findings. " + "; ".join("CVE-2026-%04d Kernel flaw (%s)" % (i, ", ".join("host-%d-%d" % (i, j) for j in range(12))) for i in range(4)),
+                   "Replication: 65 with no SnapMirror or MetroCluster configured (" + ", ".join(names) + ")"])
+        for mode in ("plain", "md"):
+            blocks = out[mode]
+            grids = [x for x in blocks if x["grid"]]
+            self.assertEqual(len(grids), 1, blocks)
+            self.assertEqual(sorted(grids[0]["cells"]), names)       # every name kept, in the grid
+            self.assertTrue(all(len(x["text"]) < 200 for x in blocks), blocks)
+        self.assertEqual(sum(x["n"] for x in out["entries"] if x["grid"]), 48, out["entries"])   # 4 entries x 12 hosts, one grid each
+        self.assertEqual(sum(x["n"] for x in out["bracket"] if x["grid"]), 60, out["bracket"])
 
     def test_a_header_row_is_styled_as_a_header_whatever_its_labels(self):
         # long column names, a "#" column and labels that start with a number or end in "*" are still a header; a row of values is not

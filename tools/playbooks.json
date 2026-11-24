@@ -136,7 +136,7 @@
    "steps": [
     "1. Check: cluster peer show -fields encryption-protocol-proposed,encryption-protocol,auth-status-admin,auth-status-operational",
     "2. Both clusters must run ONTAP 9.6 or later. On the destination cluster: cluster peer modify <source-cluster> -auth-status-admin use-authentication -encryption-protocol-proposed tls-psk . Enter a passphrase when prompted (or add -generate-passphrase and note the passphrase it prints; it cannot be shown again).",
-    "3. On the source cluster: cluster peer modify <destination-cluster> -auth-status-admin use-authentication -encryption-protocol-proposed tls-psk , and enter the same passphrase.",
+    "3. On the source cluster: cluster peer modify <destination-cluster> -auth-status-admin use-authentication -encryption-protocol-proposed tls-psk, and enter the same passphrase.",
     "4. Check on both clusters: cluster peer show -fields encryption-protocol,auth-status-operational ; snapmirror show -fields status"
    ],
    "options": [

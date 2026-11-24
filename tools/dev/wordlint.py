@@ -50,6 +50,12 @@ def lint(path, data=None):
         low = st.lower()
         if low.startswith('toc') or st in ('Title', 'Subtitle', 'Meta', 'Back Link', 'TOC Heading', 'Header', 'Footer'):
             continue
+        # a run-on body paragraph: one block that is too long to read, or the same clause repeated for many systems (it belongs in a table)
+        if t and not lvl and st not in ('Quote',) and not t.startswith(('http', '$ ', 'netapp')):
+            _rep = re.findall(r'([A-Z][A-Za-z0-9 %/-]{14,60}?) \(', t)
+            _worst = max((_rep.count(x) for x in set(_rep)), default=0)
+            if len(t) > (1500 if re.match(r'^\d+\.	', t) else 900) or _worst >= 4:   # a numbered procedure step may carry its command and its caveat
+                out.append((name, 'run-on paragraph', f'{len(t)} characters, a clause repeated {_worst} times: {t[:90]}'))
         for rx, what in LEAK:
             if t and re.search(rx, t):
                 out.append((name, 'leaked markup: ' + what, t[:90]))

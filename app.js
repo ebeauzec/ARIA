@@ -45,9 +45,28 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.780";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.781";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.781",
+    date: "2026-11-24",
+    title: "Appliance controllers and E-Series",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "StorageGRID appliance controllers (filed by Active IQ as E-Series) are now counted, labelled and planned apart from true E-Series arrays in every document, plan item and count",
+          "Priority actions and the SANtricity release item are split into true E-Series arrays and StorageGRID appliance controllers",
+          "Active IQ's platform type now decides whether a record is an E-Series array or a StorageGRID node (the model name SG6060 appears on both)",
+          "Long lists of names in Word documents are laid out as grids instead of one run-on line or cell, every name kept",
+          "Platform lists, unowned-drive and volume tables are shorter and easier to read",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.780",
     date: "2026-11-24",
@@ -6825,7 +6844,7 @@ const APP_CHANGELOG = [
         color: "#22c55e",
         items: [
           "TAM Success Plan: the account health score appeared as the last bullet of the list of platforms and node counts (it was a line starting with an asterisk, which the Word converter read as another list item). It is now its own sentence under the list: 'Account health score: 49/100 (Grade F), calculated from the findings, support, lifecycle and capacity data collected from Active IQ.'",
-          "Platform lists in the documents say what a model code is. Active IQ reports some models as a bare number or a code: an E-Series array as '3000', '5700' or '2806' is now 'E-Series 3000' and so on, 'CDvM200' is 'CDvM200 (Cloud Volumes ONTAP)', 'FDvM300' is 'FDvM300 (ONTAP Select)', and 'SG6060' as an E-Series record is 'SG6060 (E-Series array of a StorageGRID appliance)'.",
+          "Platform lists in the documents say what a model code is. Active IQ reports some models as a bare number or a code: an E-Series array as '3000', '5700' or '2806' is now 'E-Series 3000' and so on, 'CDvM200' is 'CDvM200 (Cloud Volumes ONTAP)', 'FDvM300' is 'FDvM300 (ONTAP Select)', and 'SG6060' as an E-Series record is 'SG6060 (StorageGRID appliance controller)'.",
           "Platform lists in the documents use the names the systems are sold under, not the product codes Active IQ reports: 'AFF-A800' is 'AFF A800', 'C190' is 'AFF C190', 'FDvM300' is 'ONTAP Select (FDvM300)', 'CDvM200' is 'Cloud Volumes ONTAP (CDvM200)', and an E-Series array reported as '5700', '3000', '6000' or '2806' is 'NetApp E5700', 'EF300', 'EF600' or 'E2800' (E-Series). The rewrite runs on every document and deliverable, so a code in a table or a sentence is named the same way.",
         ],
       },
@@ -20208,7 +20227,7 @@ function _unitOf(s) {
   const fam = _platformFamily(s), base = (s.accountId || '') + '|' + (s.customerName || '') + '|';
   if (fam === 'storagegrid' && s._direct) u = { kind: 'grid', name: s.clusterName || s.systemName, key: base + 'grid:' + (s.clusterName || s.systemName) };   // a grid read directly is its own grid
   else if (fam === 'storagegrid') { const gn = _sgGridNameOf(s); u = gn ? { kind: 'grid', name: gn, key: base + 'grid:' + gn } : { kind: 'node', name: s.systemName || s.serialNumber, key: base + 'node:' + s.serialNumber }; }
-  else if (fam === 'eseries') u = { kind: 'array', name: s.systemName || s.serialNumber, key: base + 'array:' + s.serialNumber };
+  else if (fam === 'eseries') { const _r = _eseriesRole(s); u = { kind: 'array', name: s.systemName || s.serialNumber, key: base + 'array:' + s.serialNumber }; if (_r.kind === 'appliance') { u.appliance = true; u.grid = _r.grid || ''; } }   // a StorageGRID appliance controller is filed as E-Series but is storage of a grid node
   else if (fam === 'pure') u = { kind: 'purearray', name: s.systemName || s.serialNumber, key: base + 'purearray:' + s.serialNumber };   // a Pure Storage array read directly
   else if (s.clusterName && s.clusterName !== s.serialNumber) u = { kind: 'cluster', name: s.clusterName, key: base + 'cluster:' + String(s.clusterName).toLowerCase() };   // letter case of a cluster name differs between nodes (direct read vs Active IQ)
   else u = { kind: 'cluster', name: s.systemName || s.serialNumber, key: base + 'cluster:~' + s.serialNumber };
@@ -20222,6 +20241,7 @@ function _uN(kinds, n) {
   const word = k === 'node' ? 'StorageGRID node' : k === 'purearray' ? 'array' : k;
   return `${n} ${word}${n !== 1 ? 's' : ''}`;
 }
+const _unitBadge = u => u && u.kind === 'array' && u.appliance ? 'StorageGRID appliance controller' : _UNIT_BADGE[u && u.kind];
 const _UNIT_BADGE = { grid: 'StorageGRID', array: 'E-Series', node: 'StorageGRID node', purearray: 'Pure Storage' };
 const _UNIT_WORD = { cluster: 'Cluster', grid: 'Grid', array: 'Array', node: 'StorageGRID node', purearray: 'Array' };
 // Capacity, everywhere: the figures are held in TB; from 1,000 TB up they are shown in PB (TB divided by 1,000, so a number never changes meaning from one
@@ -20312,7 +20332,7 @@ function getClusters(systems) {
 }
 function _getClustersRaw(systems) {
   const map = new Map();
-  (systems || []).forEach(x => { const k = _clusterKeyOf(x); let c = map.get(k); if (!c) { const u = _unitOf(x); c = { key: k, name: u.name, kind: u.kind, customer: x.customerName || '', nodes: [] }; map.set(k, c); } c.nodes.push(x); });
+  (systems || []).forEach(x => { const k = _clusterKeyOf(x); let c = map.get(k); if (!c) { const u = _unitOf(x); c = { key: k, name: u.name, kind: u.kind, appliance: !!u.appliance, customer: x.customerName || '', nodes: [] }; map.set(k, c); } c.nodes.push(x); });
   return [...map.values()].map(_clusterBuild);
 }
 const _clusterMatchesKpi = (c, kpi) => kpi === 'CRITICAL' ? (c.status === 'critical' || c.counts.critical > 0) : kpi === 'WARNING' ? (c.status === 'warning' || c.counts.high > 0 || c.counts.medium > 0) : kpi === 'CONTRACT' ? (c.contracts.daysRemaining != null && c.contracts.daysRemaining <= 90) : true;
@@ -20340,7 +20360,7 @@ function updateOverviewKpis() {
   const expiringContracts = clusters.filter(c => c.contracts.daysRemaining != null && c.contracts.daysRemaining <= 90).length;
 
   document.getElementById("kpiTotalSystems").innerText = totalClusters;
-  const _sub = document.querySelector('#kpiCardAll .card-subtitle'); if (_sub) { const kc = {}; clusters.forEach(c => { kc[c.kind] = (kc[c.kind] || 0) + 1; }); const parts = [['cluster', 'cluster'], ['grid', 'grid'], ['array', 'array'], ['purearray', 'Pure Storage array'], ['node', 'StorageGRID node']].filter(([k]) => kc[k]).map(([k, w]) => `${kc[k]} ${w}${kc[k] !== 1 ? 's' : ''}`); _sub.textContent = parts.length > 1 || totalNodes !== totalClusters ? `${parts.join(' · ')} · ${totalNodes} nodes` : 'Active monitored assets'; }
+  const _sub = document.querySelector('#kpiCardAll .card-subtitle'); if (_sub) { const kc = {}; clusters.forEach(c => { const k = c.kind === 'array' && c.appliance ? 'appliance' : c.kind; kc[k] = (kc[k] || 0) + 1; }); const parts = [['cluster', 'cluster'], ['grid', 'grid'], ['array', 'E-Series array'], ['appliance', 'StorageGRID appliance controller'], ['purearray', 'Pure Storage array'], ['node', 'StorageGRID node']].filter(([k]) => kc[k]).map(([k, w]) => `${kc[k]} ${w}${kc[k] !== 1 ? 's' : ''}`); _sub.textContent = parts.length > 1 || totalNodes !== totalClusters ? `${parts.join(' · ')} · ${totalNodes} nodes` : 'Active monitored assets'; }
   document.getElementById("kpiCriticalRisks").innerText = criticalRisksCount;
   document.getElementById("kpiWarningRisks").innerText = warningRisksCount;
   document.getElementById("kpiContracts").innerText = expiringContracts;
@@ -20636,7 +20656,7 @@ function _chgRiskTitles(systems) { const m = {}; (systems || []).forEach(s => (s
 // The comparison arrives from the server asynchronously, so a first generation for a scope may not have it yet (the Overview card requests it for its own scope).
 function _dfChangesText(systems, heading, days, max) {
   days = days || 30;
-  const md = /^#/.test(heading || ''), cell = c => String(c == null || c === '' ? '-' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
+  const md = /^#/.test(heading || ''), cell = c => _dfCellText(c);
   const nr = _chgNewRisks(systems, days), data = _chgData(days, (systems || []).map(s => s.serialNumber).filter(Boolean));
   let o = `\n${heading || 'WHAT CHANGED'}\n\n`;
   if (nr.total) {
@@ -21611,7 +21631,7 @@ function renderOverviewTable() {
     const risks = (c.counts.critical || c.counts.high) ? `${c.counts.critical ? `<span style="color:var(--status-critical);font-weight:600;">${c.counts.critical} critical</span>` : ''}${c.counts.critical && c.counts.high ? ' · ' : ''}${c.counts.high ? `<span style="color:var(--status-warning);">${c.counts.high} high</span>` : ''}` : '<span style="color:var(--text-muted);">none</span>';
     tr.innerHTML = `
       <td>${esc2(c.customer)}</td>
-      <td style="font-weight: 600; color: var(--accent-cyan);">${multi ? `<span style="display:inline-block;width:1em;color:var(--text-muted);">${open ? '▾' : '▸'}</span>` : ''}${esc2(c.name)}${_UNIT_BADGE[c.kind] ? ` <span style="font-size:0.64rem;font-weight:600;color:var(--text-muted);border:1px solid var(--border-color);border-radius:8px;padding:1px 6px;margin-left:4px;">${_UNIT_BADGE[c.kind]}</span>` : ''}${cases}${flag}</td>
+      <td style="font-weight: 600; color: var(--accent-cyan);">${multi ? `<span style="display:inline-block;width:1em;color:var(--text-muted);">${open ? '▾' : '▸'}</span>` : ''}${esc2(c.name)}${_unitBadge(c) ? ` <span style="font-size:0.64rem;font-weight:600;color:var(--text-muted);border:1px solid var(--border-color);border-radius:8px;padding:1px 6px;margin-left:4px;">${_unitBadge(c)}</span>` : ''}${cases}${flag}</td>
       <td>${c.nodeCount}</td>
       <td><div style="font-weight:500;">${esc2(c.platform)}</div>${c.platformType && c.platformType !== c.platform ? `<div style="font-size:0.7rem;color:var(--text-muted);margin-top:1px;">${esc2(c.platformType)}</div>` : ''}</td>
       <td style="font-size:0.78rem;">${esc2(c.release) || '-'}</td>
@@ -23998,7 +24018,7 @@ function renderTAMTab() {
     const nameOf = new Map(c.nodes.map(x => [x.serialNumber, x.systemName || x.serialNumber]));
     const first = c.nodes[0], _isSGRiskSys = c.kind === 'grid' || c.kind === 'node';
     risksBySystem[c.key] = {
-      systemName: c.name, unitKind: c.kind, nodeCount: c.nodeCount,
+      systemName: c.name, unitKind: c.kind, unitAppliance: c.appliance, nodeCount: c.nodeCount,
       platform:   c.platform || '',
       osLabel:    first.santricityVersion ? 'SANtricity OS' : _isSGRiskSys ? 'StorageGRID' : 'ONTAP',
       version:    c.releases.join(' / ') || first.ontapVersion || first.santricityVersion || '',
@@ -24101,7 +24121,7 @@ function renderTAMTab() {
           data-group="${groupId}" data-expanded="false">
           <td colspan="3" style="padding:12px 14px;">
             <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-              <span style="font-weight:700;font-size:0.92rem;color:var(--text-primary);">${grp.systemName}</span>${_UNIT_BADGE[grp.unitKind] ? ` <span style="font-size:0.64rem;font-weight:600;color:var(--text-muted);border:1px solid var(--border-color);border-radius:8px;padding:1px 6px;">${_UNIT_BADGE[grp.unitKind]}</span>` : ''}${grp.nodeCount > 1 ? ` <span style="font-size:0.72rem;color:var(--text-muted);">${grp.nodeCount} nodes</span>` : ''}
+              <span style="font-weight:700;font-size:0.92rem;color:var(--text-primary);">${grp.systemName}</span>${_unitBadge({ kind: grp.unitKind, appliance: grp.unitAppliance }) ? ` <span style="font-size:0.64rem;font-weight:600;color:var(--text-muted);border:1px solid var(--border-color);border-radius:8px;padding:1px 6px;">${_unitBadge({ kind: grp.unitKind, appliance: grp.unitAppliance })}</span>` : ''}${grp.nodeCount > 1 ? ` <span style="font-size:0.72rem;color:var(--text-muted);">${grp.nodeCount} nodes</span>` : ''}
               ${grp.platform ? `<span style="font-size:0.72rem;color:var(--text-muted);font-family:monospace;">${/^\d{3,4}$/.test(String(grp.platform)) ? _marketingModel(grp.platform) : grp.platform}</span>` : ''}
               ${grp.version  ? `<span style="font-size:0.72rem;color:var(--text-muted);">${grp.osLabel || 'ONTAP'} ${grp.version}</span>` : ''}
               <div style="display:flex;gap:5px;flex-wrap:wrap;">${pills.join('')}</div>
@@ -27489,7 +27509,7 @@ function renderNodeBreakdownTable(systems) {
     const days = withProj.length ? Math.min(...withProj.map(x => x.projections.daysToLimit)) : null;
     const growth = nodes.reduce((a, x) => a + ((x.projections || {}).growthRateGBPerDay || 0), 0);
     const worstP = withProj.length ? withProj.slice().sort((a, b) => a.projections.daysToLimit - b.projections.daysToLimit)[0].projections : null;
-    return { systemName: c.name + (c.nodeCount > 1 ? ' (' + c.nodeCount + ' nodes)' : '') + (_UNIT_BADGE[c.kind] ? ' [' + _UNIT_BADGE[c.kind] + ']' : ''), customerName: c.customer, model: c.platform, clusterRawCapacityTB: raw, clusterUsableCapacityTB: usable, clusterPhysicalUsedTB: used,
+    return { systemName: c.name + (c.nodeCount > 1 ? ' (' + c.nodeCount + ' nodes)' : '') + (_unitBadge(c) ? ' [' + _unitBadge(c) + ']' : ''), customerName: c.customer, model: c.platform, clusterRawCapacityTB: raw, clusterUsableCapacityTB: usable, clusterPhysicalUsedTB: used,
       clusterCapacityUtilPct: utilApi, _nodeCount: c.nodeCount, projections: worstP ? { growthRateGBPerDay: growth, daysToLimit: days, growthSource: worstP.growthSource } : { growthSource: 'unavailable', growthRateGBPerDay: growth } };
   }).sort((a, b) => getUsedTB(b) - getUsedTB(a));
 
@@ -28047,6 +28067,9 @@ function _platformFamily(s) {
   if (!s) return 'ontap';
   if (s._direct && /^flash/i.test(String(s.directProduct || ''))) return 'pure';   // a Pure Storage array read directly (direct_adapter.js)
   if (s.controllerModel && /e-series/i.test(String(s.platformType || '')) && (s.santricityVersion || s.eseriesCapacity)) return 'eseries';   // appliance node Active IQ files as E-Series
+  // Active IQ's platformType is the first word: an SG6060/SG5760 storage controller is filed as E-SERIES and is the array inside a StorageGRID appliance (it is not a grid node),
+  // while the appliance's compute controller and the SG100/SG1000 services nodes are filed as STORAGEGRID. The model name alone cannot tell the two apart (both read "SG6060").
+  { const _pt = String(s.platformType || '').toUpperCase(); if (/E-?SERIES/.test(_pt)) return 'eseries'; if (/STORAGEGRID/.test(_pt)) return (s.santricityVersion || s.eseriesCapacity) && /^(28|29|40|57)\d{2}$/.test(String(s.model || s.platform || '').trim()) ? 'eseries' : 'storagegrid'; }   // a record filed under StorageGRID that runs SANtricity on an E-Series model is the storage controller of an appliance
   if (_isPlatformStorageGRID(s)) return 'storagegrid';
   const p = String(s.platform || '').trim();
   const m = String(s.model || '').trim();
@@ -28080,6 +28103,7 @@ function _eseriesRole(s) {
   if (pg) return { kind: 'appliance', grid: pg, source: 'Active IQ parent grid' };
   if (/^sgf?\d/i.test(mdl) || s.controllerModel) return { kind: 'appliance', grid: '', source: 'appliance model' };
   if (/^storagegrid[-_]|(^|[-_])sg[-_]/i.test(nm)) return { kind: 'appliance', grid: '', source: 'system name' };
+  if (/STORAGEGRID/i.test(String(s.platformType || ''))) return { kind: 'appliance', grid: '', source: 'Active IQ platform type' };
   return { kind: 'standalone', grid: '', source: '' };
 }
 // Post-change verification and rollback guidance for non-ONTAP systems. The
@@ -28894,7 +28918,7 @@ function _dfSystemIssueRanking(systems) {
     const hsl = c.nodes.map(x => x.aiqHealthScore).filter(v => v != null && v !== '').map(Number), hs = hsl.length ? Math.min(...hsl) : null;
     const score = critRisks * 10 + highRisks * 4 + medRisks * 1 + critCves * 6 + highCves * 2 + openCases * 2 + (hs != null ? Math.max(0, 70 - hs) * 0.3 : 0);
     return {
-      key: c.key, kind: c.kind, nodeCount: c.nodeCount,
+      key: c.key, kind: c.kind, appliance: c.appliance, nodeCount: c.nodeCount,
       systemName: c.name, customerName: c.customer || '',
       critRisks, highRisks, medRisks, critCves, highCves, openCases, aiqHealthScore: hs, score
     };
@@ -28920,7 +28944,7 @@ function _dfSystemIssueRankingText(systems, limit) {
   const shown = rows.slice(0, lim);
   const table = _dfTable(
     ['System', 'Nodes', 'Customer', 'Crit Risks', 'High Risks', 'Crit CVEs', 'High CVEs', 'Open Cases', 'AIQ Score'],
-    shown.map(r => [r.systemName + (_UNIT_BADGE[r.kind] ? ` (${_UNIT_BADGE[r.kind]})` : ''), r.nodeCount, r.customerName || '—', r.critRisks, r.highRisks, r.critCves, r.highCves, r.openCases, r.aiqHealthScore != null ? r.aiqHealthScore : '—'])
+    shown.map(r => [r.systemName + (_unitBadge(r) ? ` (${_unitBadge(r)})` : ''), r.nodeCount, r.customerName || '—', r.critRisks, r.highRisks, r.critCves, r.highCves, r.openCases, r.aiqHealthScore != null ? r.aiqHealthScore : '—'])
   );
   return table + (rows.length > lim ? `\n  +${rows.length - lim} more ${rows.length - lim !== 1 ? 'systems (clusters, grids or arrays)' : 'system'} with at least one issue; every cluster, grid and array with its findings is in the Prioritized Technical Risks section of the Action Planner` : '');
 }
@@ -29816,7 +29840,7 @@ function _dfStorageGridView(systems) {
     if (g.unlisted.length) add('medium', 'Systems in Active IQ not listed in the grid topology', `${g.unlisted.length} StorageGRID system${g.unlisted.length !== 1 ? 's' : ''} in Active IQ resolve to this grid but are not in its node roster (${g.unlisted.slice(0, 6).map(x => x.systemName || x.serialNumber).join(', ')}${g.unlisted.length > 6 ? ', +' + (g.unlisted.length - 6) + ' more' : ''}); they are not counted as nodes.`);
     if (g.nodes.length && g.nodesNotReporting.length) {
       const names = g.nodesNotReporting.map(n => n.hostName).filter(Boolean);
-      add('medium', 'Nodes not reporting to Active IQ', `${g.nodesNotReporting.length} of ${g.nodes.length} nodes are not visible in Active IQ as their own systems (${names.slice(0).join(', ')}${names.length > Infinity ? ', +' + (names.length - 6) + ' more (the complete node roster is in the StorageGRID tab of the Action Planner and the StorageGRID report)' : ''}); their individual health, risks and capacity are not monitored.`);
+      add('medium', 'Nodes not reporting to Active IQ', `${g.nodesNotReporting.length} of ${g.nodes.length} node${g.nodes.length !== 1 ? "s" : ""} ${g.nodesNotReporting.length === 1 ? "is" : "are"} not visible in Active IQ as their own systems (${names.slice(0).join(', ')}${names.length > Infinity ? ', +' + (names.length - 6) + ' more (the complete node roster is in the StorageGRID tab of the Action Planner and the StorageGRID report)' : ''}); their individual health, risks and capacity are not monitored.`);
     }
     const stale = g.nodes.filter(n => n.health && n.health.asupDays != null && n.health.asupDays > 7);
     if (stale.length) add('medium', 'Nodes with stale AutoSupport', `${stale.length} reporting node${stale.length !== 1 ? 's have' : ' has'} not sent AutoSupport for over 7 days (${stale.slice(0, 5).map(n => `${n.hostName} ${n.health.asupDays}d`).join(', ')}${stale.length > 5 ? ', ...' : ''}).`);
@@ -29916,7 +29940,7 @@ function _dfESeriesView(systems) {
     const eosRaw = n0.hwEndOfSupport || (n0.lifecycle && n0.lifecycle.eosDate) || n0.eosEarliest || '', eos = eosRaw && eosRaw !== 'N/A' ? String(eosRaw).slice(0, 10) : '', eosDays = eos ? Math.round((new Date(eos) - now) / 86400000) : null;
     const asup = n0.autosupport || null;
     const a = { name: u.name, customer: u.customer || n0.customerName || '', site: n0.siteName || '', role: role.kind === 'appliance' ? `StorageGRID appliance controller${role.grid ? ' (grid ' + role.grid + ')' : ''}` : 'Standalone array', appliance: role.kind === 'appliance', grid: role.grid || '',
-      model: (() => { try { return _dfModelLabel(n0).replace(/ \(E-Series array of a StorageGRID appliance\)$/, ''); } catch (e) { return n0.model || n0.platform || '—'; } })(), controllers: nodes.length, rel, tgt, urgency: tgt ? (n0.upgrades.urgency || '') : '',
+      model: (() => { try { return _dfModelLabel(n0).replace(/ \(StorageGRID appliance controller\)$/, ''); } catch (e) { return n0.model || n0.platform || '—'; } })(), controllers: nodes.length, rel, tgt, urgency: tgt ? (n0.upgrades.urgency || '') : '',
       nvsram: nv ? `${nv.cur}${nv.rec && nv.rec !== nv.cur ? ' -> ' + nv.rec : ''}` : '', nvBehind: !!(nv && nv.rec && nv.rec !== nv.cur), nDrives, behind, drives,
       totalTB: cap ? cap.totalTB : null, allocTB: cap ? cap.allocatedTB : null, freeTB: cap ? cap.freeTB : null, allocPct, health: hs.length ? Math.min(...hs) : null, risks: rk,
       contractEnd: nodes.map(n => n.contractEndDate || (n.contracts && n.contracts.endDate)).filter(Boolean).map(x => String(x).slice(0, 10)).sort()[0] || '', lapsed, dMin, eos, eosDays,
@@ -29944,7 +29968,7 @@ function _dfESeriesView(systems) {
 function _dfESeriesSummaryLine(v) {
   if (!v || !v.arrays.length) return '';
   const hi = v.findings.filter(f => f.severity === 'high').length, md = v.findings.filter(f => f.severity === 'medium').length, t = v.totals;
-  return `${_dfPlural(v.arrays.length, 'E-Series array')} (${v.standalone} standalone, ${v.appliance} StorageGRID appliance controller${v.appliance !== 1 ? 's' : ''}); ${t.totalTB ? `${_fmtCap(t.allocTB)} allocated of ${_fmtCap(t.totalTB)}; ` : ''}${t.drives ? `${_dfPlural(t.drives, 'drive')}${t.behind ? ` (${t.behind} behind recommended firmware)` : ''}; ` : ''}${hi} high and ${md} medium finding${md !== 1 ? 's' : ''}`;
+  return `${[v.standalone ? _dfPlural(v.standalone, 'true E-Series array') : '', v.appliance ? _dfPlural(v.appliance, 'StorageGRID appliance controller') + ' (storage of grid nodes, not separate arrays)' : ''].filter(Boolean).join(' and ') || _dfPlural(v.arrays.length, 'E-Series array')}; ${t.totalTB ? `${_fmtCap(t.allocTB)} allocated of ${_fmtCap(t.totalTB)}; ` : ''}${t.drives ? `${_dfPlural(t.drives, 'drive')}${t.behind ? ` (${t.behind} behind recommended firmware)` : ''}; ` : ''}${hi} high and ${md} medium finding${md !== 1 ? 's' : ''}`;
 }
 // opts.summaryIn: the summary line, the most widespread findings and a pointer to the document that has the detail (as the StorageGRID block does)
 function _dfESeriesText(v, opts) {
@@ -29973,8 +29997,8 @@ function _dfSgExtraNodes(systems) { return _dfStorageGridView(systems).extraNode
 function _dfEffectiveSystemCount(systems) { return getClusters(systems).length; }   // one per cluster, grid or array
 // "977 systems: 556 clusters, 16 grids, 321 arrays and 84 StorageGRID nodes (1,808 nodes in all)"
 function _dfScopeCountText(systems) {
-  const units = getClusters(systems), kc = {}; units.forEach(c => { kc[c.kind] = (kc[c.kind] || 0) + 1; });
-  const parts = [['cluster', 'cluster'], ['grid', 'grid'], ['array', 'array'], ['purearray', 'Pure Storage array'], ['node', 'StorageGRID node']].filter(([k]) => kc[k]).map(([k, w]) => `${kc[k]} ${w}${kc[k] !== 1 ? 's' : ''}`);
+  const units = getClusters(systems), kc = {}; units.forEach(c => { const k = c.kind === 'array' && c.appliance ? 'appliance' : c.kind; kc[k] = (kc[k] || 0) + 1; });
+  const parts = [['cluster', 'cluster'], ['grid', 'grid'], ['array', 'E-Series array'], ['appliance', 'StorageGRID appliance controller'], ['purearray', 'Pure Storage array'], ['node', 'StorageGRID node']].filter(([k]) => kc[k]).map(([k, w]) => `${kc[k]} ${w}${kc[k] !== 1 ? 's' : ''}`);
   const nodes = (systems || []).length;
   let _sgx = 0; try { _sgx = _dfSgExtraNodes(systems || []); } catch (e) { _sgx = 0; }
   if (parts.length === 1 && nodes === units.length && !_sgx) return parts[0];
@@ -29987,8 +30011,8 @@ function _dfModelLabel(s) {
   const m = String(s.platform || s.model || '').trim(); if (!m) return 'Unknown';
   const fam = _platformFamily(s), pt = String(s.platformType || '');
   if (fam === 'eseries' && /^\d+$/.test(m)) return _marketingModel(m);
-  if (fam === 'eseries' && /^SG\d/i.test(m)) return `${m} (E-Series array of a StorageGRID appliance)`;
-  if (fam === 'eseries' && _eseriesRole(s).kind === 'appliance') return `${/^\d+$/.test(m) ? _marketingModel(m) : m} (E-Series array of a StorageGRID appliance)`;
+  if (fam === 'eseries' && /^SG\d/i.test(m)) return `${m} (StorageGRID appliance controller)`;
+  if (fam === 'eseries' && _eseriesRole(s).kind === 'appliance') return `${/^\d+$/.test(m) ? _marketingModel(m) : m} (StorageGRID appliance controller)`;
   if (/cloud volumes ontap/i.test(pt)) return /^cvo$/i.test(m) ? 'Cloud Volumes ONTAP' : `Cloud Volumes ONTAP (${m})`;
   if (/ontap.?select/i.test(pt)) return `ONTAP Select (${m})`;
   return _marketingModel(m, pt);
@@ -30079,7 +30103,7 @@ function _dfPlatformInsights(systems) {
   const FAM = { ontap: 'ONTAP', eseries: 'E-Series', storagegrid: 'StorageGRID', element: 'Element' };
   (systems || []).forEach(s => {
     const x = s.platformExtras; if (!x) return; withExtras++;
-    const fam = FAM[_platformFamilyShown(s)] || 'Other', name = _dfNodeTag(s), cust = s.customerName || '', _uk = _unitOf(s).key, _un = _unitOf(s).name;
+    const fam = (_platformFamily(s) === 'eseries' && _eseriesRole(s).kind === 'appliance') ? 'StorageGRID appliance' : (FAM[_platformFamily(s)] || 'Other'), name = _dfNodeTag(s), cust = s.customerName || '', _uk = _unitOf(s).key, _un = _unitOf(s).name;
     const add = (severity, title, detail) => findings.push({ uk: _uk, un: _un, severity, system: name, customer: cust, family: fam, title, detail });
     const capTB = Number(s.clusterRawCapacityTB || (s.efficiency && s.efficiency.rawCapacityTB) || 0);
     // Power & heat: prefer measured average, then projected, then NetApp's published typical figure
@@ -30455,7 +30479,7 @@ function renderKevCard() {
 }
 function _dfKevExposureText(systems, heading, brief) {
   if (!_kevCves || !_kevCves.size) return '';
-  const ex = _kevExposure(systems), cell = c => String(c == null || c === '' ? '-' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
+  const ex = _kevExposure(systems), cell = c => _dfCellText(c);
   let o = `\n${heading || '## Known Exploited Vulnerabilities (CISA KEV)'}\n\n`;
   if (!ex.rows.length) return o + `**Finding:** no system in scope carries a known exploited CVE that Active IQ has reported or that NetApp's advisory confirms for its release.\n\n`;
   o += `**Finding:** ${ex.rows.length} known exploited CVE${ex.rows.length !== 1 ? 's' : ''} on ${_uN(ex.kinds, ex.systems)}. A cluster, grid or array is listed only when Active IQ has reported the CVE on one of its nodes, or NetApp's advisory lists a fixed release for its product and a node's installed release is below the fix on its line. Where only some nodes are affected, the table says which.\n\n`;
@@ -30540,14 +30564,22 @@ function renderUnownedCard() {
   card.innerHTML = h;
   _ovFoldCard(card, `${_uN(rows.map(x => x.kind), rows.length)}${counted.length ? ', ' + total + ' drives or partitions' : ''}`);
 }
+// One table cell as a single line of plain text: Active IQ's finding text carries HTML (<br>, whole <table>s) that would cut a Markdown row in two.
+function _dfCellText(c) {
+  let s = String(c == null || c === '' ? '-' : c);
+  if (/<\/?[a-z][^>]*>/i.test(s)) s = s.replace(/<\/t[dh]>\s*<t[dh][^>]*>/gi, ': ').replace(/<\/tr>/gi, '; ').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&amp;/gi, '&').replace(/(?:;\s*){2,}/g, '; ').replace(/;\s*$/, '');
+  return s.replace(/\|/g, '/').replace(/[\r\n]+/g, ' ').replace(/\s{2,}/g, ' ').trim() || '-';
+}
 function _dfUnownedText(systems, heading) {
-  const rows = _unownedDrives(systems), cell = c => String(c == null || c === '' ? '-' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
+  const rows = _unownedDrives(systems), cell = c => _dfCellText(c);
   let o = `\n${heading || '## Unowned Drives'}\n\n`;
   if (!rows.length) return o + '**Finding:** Active IQ reports no unowned drives or partitions on the systems in scope.\n\n';
   const counted = rows.filter(x => x.count != null);
   o += `**Finding:** ${_uN(rows.map(x => x.kind), rows.length)} report${rows.length === 1 ? 's' : ''} unowned drives or partitions${counted.length ? (counted.length === rows.length ? ` (${counted.reduce((n, x) => n + x.count, 0)} drives or partitions in all)` : ` (${counted.reduce((n, x) => n + x.count, 0)} in the ${counted.length} where Active IQ gives the count)`) : ''}. Unowned drives cannot serve as spares or hold data. Active IQ does not say which drives; run \`${_UNOWNED_CMD}\` on the cluster and assign them with \`storage disk assign\`.\n\n`;
-  o += '| System | Nodes affected | Serials | Customer | Site | Model | Release | Unowned | Severity | First seen | Last seen | Open for (days) | Support | Last AutoSupport | Health | Note |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n'
-    + rows.map(x => `| ${cell(x.name)} | ${x.nodes} of ${x.nodeCount} | ${cell(x.serials.join(' '))} | ${cell(x.customer)} | ${cell(x.site)} | ${cell(x.model)} | ${cell(x.release)} | ${x.count == null ? 'not reported' : x.count} | ${cell(x.severity)} | ${cell(x.first)} | ${cell(x.last)} | ${x.days == null ? '-' : x.days} | ${cell(x.support)} | ${cell(x.asup)} | ${cell(x.health)} | ${x.ds460 ? 'DS460 ownership rule broken; ' : ''}${x.ack ? 'acknowledged' : ''} |`).join('\n') + '\n\n';
+  o += '| System | Customer | Site | Model | Release | Serials | Nodes affected | Unowned |\n|---|---|---|---|---|---|---|---|\n'
+    + rows.map(x => `| ${cell(x.name)} | ${cell(x.customer)} | ${cell(x.site)} | ${cell(x.model)} | ${cell(x.release)} | ${cell(x.serials.join(' '))} | ${x.nodes} of ${x.nodeCount} | ${x.count == null ? 'not reported' : x.count} |`).join('\n') + '\n\n'
+    + '| System | Severity | First seen | Last seen | Open for (days) | Support | Last AutoSupport | Health | Note |\n|---|---|---|---|---|---|---|---|---|\n'
+    + rows.map(x => `| ${cell(x.name)} | ${cell(x.severity)} | ${cell(x.first)} | ${cell(x.last)} | ${x.days == null ? '-' : x.days} | ${cell(x.support)} | ${cell(x.asup)} | ${cell(x.health)} | ${x.ds460 ? 'DS460 ownership rule broken; ' : ''}${x.ack ? 'acknowledged' : ''} |`).join('\n') + '\n\n';
   return o;
 }
 // Unowned drives as a risk and a recommendation in the other documents. `kind`: 'brief' (risk, recommendation and a short table), 'full' (the complete
@@ -30563,7 +30595,7 @@ function _dfAppendUnowned(doc, systems, kind) {
   const b = t => md ? `**${t}**` : t;
   const risk = `${b('Risk:')} ${units} report${rows.length === 1 ? 's' : ''} unowned drives or partitions${counted.length ? ` (${total}${counted.length === rows.length ? '' : '+'} in all)` : ''}${sev ? `; Active IQ rates the finding ${sev}` : ''}${oldest ? `, open for up to ${oldest} days` : ''}. A drive without an owner cannot serve as a spare or hold data, so spare coverage and usable capacity are lower than the installed drive count suggests, and a failed drive may have nothing to rebuild onto.`;
   const reco = `${b('Recommendation:')} on each cluster run \`${_UNOWNED_CMD}\` (Active IQ gives the count, not the drives), then assign every drive that should be in use to a node with \`storage disk assign\` (or confirm it is meant to be a spare), and check auto-assign with \`storage disk option show -fields autoassign\`. Verify with \`storage aggregate show-spare-disks\`.`;
-  const cell = c => String(c == null || c === '' ? '-' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
+  const cell = c => _dfCellText(c);
   const line = x => `${x.name}${x.nodeCount > 1 ? ` (${x.nodes} of ${x.nodeCount} nodes)` : ''}${x.customer ? ', ' + x.customer : ''}: ${x.count == null ? 'count not reported' : x.count + ' unowned'}${x.days != null ? `, open ${x.days} days` : ''}`;
   if (kind === 'full') return doc.replace(/\s*$/, '\n') + _dfUnownedText(systems, md ? '## Unowned Drives (risk and recommendation)' : 'UNOWNED DRIVES (RISK AND RECOMMENDATION)') + `${reco}\n`;
   let o = head('Unowned Drives (risk and recommendation)');
@@ -30704,7 +30736,7 @@ function _cfgReview(systems) {
     const sev = f => f.severity === 'high' ? 1 : 2, put = (kind, name, customer, nodeCount, id, f) => rows.push({ ckey: kind + '|' + name, name, kind, customer, nodeCount, id, src: 'aria', severity: f.severity, sevRank: sev(f), evidence: _spClip(String(f.detail || ''), 240), nodeSpecific: false, nodeNames: [], days: null, ack: false });
     try { _dfStorageGridView(systems || []).grids.forEach(g => g.findings.forEach(f => { const t = _CFG_SG_TITLES.find(x => String(f.title).startsWith(x)); if (t && f.severity !== 'info') put('grid', g.gridName, g.customerName, g.nodeTotal || 1, 'sg:' + _cfgSlug(t), f); })); } catch (e) { /* no topology harvested */ }
     try { const ev = _dfESeriesView(systems || []); ev.arrays.forEach(a => a.findings.forEach(f => { const t = _CFG_ES_TITLES.find(x => String(f.title).startsWith(x)); if (t) put('array', a.name, a.customer, a.controllers, 'es:' + _cfgSlug(t), f); }));
-      _dfPlatformInsights(systems || []).findings.filter(f => f.family === 'E-Series' && /^NVSRAM behind/.test(f.title)).forEach(f => put('array', f.un || f.system, f.customer, 1, 'es:' + _cfgSlug('NVSRAM behind recommended'), f)); } catch (e) { /* no array data */ } }
+      _dfPlatformInsights(systems || []).findings.filter(f => (f.family === 'E-Series' || f.family === 'StorageGRID appliance') && /^NVSRAM behind/.test(f.title)).forEach(f => put('array', f.un || f.system, f.customer, 1, 'es:' + _cfgSlug('NVSRAM behind recommended'), f)); } catch (e) { /* no array data */ } }
   const chk = new Map(_CFG_CHECKS.map(c => [c.id, c])), by = new Map();
   rows.forEach(r => { const e = by.get(r.id) || { check: chk.get(r.id), rows: [] }; e.rows.push(r); by.set(r.id, e); });
   const checks = [...by.values()].map(e => ({ ...e, worst: Math.min(...e.rows.map(r => r.sevRank)), customers: new Set(e.rows.map(r => r.customer).filter(Boolean)).size }))
@@ -32740,7 +32772,7 @@ function _dfAppendProcedures(doc, systems, kind, owner) {   // owner: this docum
   }));
   const list = [...groups.values()].filter(g => g.plan).sort(_pbSortGroups);
   if (!list.length) return doc;
-  const md = /\n#{1,3} /.test(doc), W = 78, cell = c => String(c == null || c === '' ? '-' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
+  const md = /\n#{1,3} /.test(doc), W = 78, cell = c => _dfCellText(c);
   const head = t => md ? `\n## ${t}\n\n` : `\n${'='.repeat(W)}\n${t.toUpperCase()}\n${'='.repeat(W)}\n`;
   const CAP = Infinity, shown = list.slice(0), nUnits = new Set(list.flatMap(g => [...g.units.keys()])).size;
   if (kind === 'secbrief') {   // the executive brief names the procedures and where they are; the steps and commands are in the working documents
@@ -32787,7 +32819,7 @@ function _dfAppendProcedures(doc, systems, kind, owner) {   // owner: this docum
 function _dfAppendCfg(doc, systems, kind) {
   const v = _cfgReview(systems || []);
   if (!v.rows.length || typeof doc !== 'string') return doc;
-  const md = /\n#{1,3} /.test(doc), W = 78, cell = c => String(c == null || c === '' ? '-' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
+  const md = /\n#{1,3} /.test(doc), W = 78, cell = c => _dfCellText(c);
   const head = t => md ? `\n## ${t}\n\n` : `\n${'='.repeat(W)}\n${t.toUpperCase()}\n${'='.repeat(W)}\n`;
   const checks = v.checks.filter(c => c.check.id !== 'unowned' || kind === 'cli');
   let o = head('Configuration Review (risks and recommendations)');
@@ -32840,7 +32872,7 @@ function _dfAppendPointers(doc, systems) {
   if (typeof doc !== 'string') return doc;
   const rows = _dfPointerRows(systems).filter(r => !r.re.test(doc));
   if (!rows.length) return doc;
-  const md = /\n#{1,3} /.test(doc), W = 78, cell = c => String(c == null || c === '' ? '-' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
+  const md = /\n#{1,3} /.test(doc), W = 78, cell = c => _dfCellText(c);
   let o = md ? `\n## Related Findings, and Where the Complete List Is\n\n` : `\n${'='.repeat(W)}\nRELATED FINDINGS, AND WHERE THE COMPLETE LIST IS\n${'='.repeat(W)}\n`;
   o += `These are too long to repeat here. Each is in the scope; the complete list is in the document named.\n\n`;
   o += md ? '| Topic | In this scope | The complete list is in |\n|---|---|---|\n' + rows.map(r => `| ${cell(r.topic)} | ${cell(r.here)} | ${cell(r.where)} |`).join('\n') + '\n'
@@ -32898,7 +32930,7 @@ function renderSnapMirrorCard() {
   _ovFoldCard(card, v.rows.length ? `${v.rows.length} cluster${v.rows.length !== 1 ? 's' : ''} with a replication finding${v.failing ? `, ${v.failing} with updates failing` : ''}` : `${v.withRel} clusters replicate, no finding`);
 }
 function _dfSnapMirrorText(systems, heading) {
-  const v = _snapMirrorHealth(systems), cell = c => String(c == null || c === '' ? '-' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
+  const v = _snapMirrorHealth(systems), cell = c => _dfCellText(c);
   let o = `\n${heading || '## SnapMirror Health'}\n\n`;
   if (!v.withRel && !v.rows.length) return o + '**Finding:** no cluster in scope reports SnapMirror relationships and Active IQ lists no replication finding.\n\n';
   o += `**Finding:** ${v.withRel} cluster${v.withRel !== 1 ? 's' : ''} report SnapMirror relationships (${v.totalRel.toLocaleString()} in all); ${v.noRel} report none. ${v.rows.length ? `${v.rows.length} cluster${v.rows.length !== 1 ? 's have' : ' has'} an open finding about replication${v.failing ? `, ${v.failing} with updates failing` : ''}.` : 'No replication finding is open.'} Active IQ gives the number of relationships but not their source, destination, policy or lag, so this section rests on the findings it raises; confirm the exact state with \`snapmirror show\`.\n\n`;
@@ -38805,7 +38837,10 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
 --------------------------------------------------------------------------------
 B1. FLEET HEALTH DETAIL [METRICS]
 --------------------------------------------------------------------------------
-Account health, firmware currency and the risk posture behind the scorecard in Part A. Platforms in scope: ${platformLines.replace(/\n/g, '; ').replace(/ {2}- /g, '')}.
+Account health, firmware currency and the risk posture behind the scorecard in Part A.
+
+  Platforms in scope
+${_dfTable(['Platform', 'Systems'], _dfPlatformMix(targetSystems).map(({ label, count }) => [label, `${count} ${/^StorageGRID/.test(label) ? 'node' : 'system'}${count > 1 ? 's' : ''}`]))}
 
 * FEATURE ADOPTION SCORECARD [STANDARDS & ADOPTION]
   Feature                       Enabled     Total    Coverage    CLI Command
@@ -42223,7 +42258,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
   if (waves.wave2.length) plan.push({ sev: 3, action: `Upgrade ONTAP on the remaining ${_dfPlural(waves.wave2.length, 'cluster')} not on the recommended release (${names(waves.wave2.map(c => ({ systemName: c.name })), 4)}).`, why: 'Staying on the recommended release keeps the systems on the current bug- and security-fix stream.', type: 'Non-disruptive rolling upgrade', when: '31-90 days', owner: 'Customer storage team; NetApp TAM to plan' });
   if (refresh.length) plan.push({ sev: refresh.some(r => r.days <= 365) ? 2 : 3, action: `Plan hardware refresh for ${refresh.map(r => `${r.model} (${_dfPlural(r.n, 'system')}, support ends ${_dfDate(r.eos)})`).join('; ')}.`, why: 'Support for the hardware cannot be extended past its end-of-support date; a refresh takes months to quote, order, install and migrate.', type: 'Project (new hardware and data migration)', when: 'Quote within 30 days', owner: 'NetApp account team with the customer' });
   if (near.length) plan.push({ sev: 3, action: `Plan capacity expansion or data placement for ${names(near, 4)} (projected, at the growth rate Active IQ reports, to reach the capacity threshold within 12 months).`, why: 'Running out of capacity stops writes; expansion and procurement have lead times.', type: 'Non-disruptive (expansion) or planned data move', when: '31-90 days', owner: 'Customer storage team; NetApp account team' });
-  const _units = getClusters(sys), _kindOf = {}; _units.forEach(u => { _kindOf[u.name] = u.kind; });
+  const _units = getClusters(sys), _kindOf = {}; _units.forEach(u => { _kindOf[u.name] = u.kind === 'array' && u.appliance ? 'appliance' : u.kind; });
   const _riskUnit = r => r.unitName || r.systemName, _sevOf = r => String(r.severity).toLowerCase();
   const _ontapCrit = (allRisks || []).filter(r => _sevOf(r) === 'critical' && !/^(grid|array)$/.test(_kindOf[_riskUnit(r)] || ''));
   if (_ontapCrit.length && !w1.length) {
@@ -42252,21 +42287,22 @@ function _dfActionPlan(systems, allRisks, openCases) {
       plan.push({ sev: 3, action: `Address the ${t.length} medium-severity StorageGRID finding${t.length !== 1 ? 's' : ''} on ${_dfPlural(gn.length, 'grid')} (${names(gn, 4)})`, why: `${t.join('; ')}. These lower durability, recoverability or monitoring coverage; none is urgent alone.`, type: 'Non-disruptive configuration change', when: '31-90 days', owner: 'Customer storage team' });
     }
     // E-Series: Active IQ risks on the arrays; the storage controllers of StorageGRID appliances are named as such because they are changed through the grid
-    const _arRisks = _hiCrit('array'), _esv = (() => { try { return _dfESeriesView(sys); } catch (e) { return { findings: [] }; } })(), _esHigh = _esv.findings.filter(f => f.severity === 'high' && f.title !== 'Support contract has lapsed');   // a lapsed contract is the first item of this plan
-    if (_arRisks.length || _esHigh.length) {
+    const _esv = (() => { try { return _dfESeriesView(sys); } catch (e) { return { findings: [] }; } })(), _esHighAll = _esv.findings.filter(f => f.severity === 'high' && f.title !== 'Support contract has lapsed');   // a lapsed contract is the first item of this plan
+    const _appNames = new Set(_units.filter(u => u.kind === 'array' && u.appliance).map(u => u.name));
+    [['array', 'E-Series array', false], ['appliance', 'StorageGRID appliance controller', true]].forEach(([k, noun, isApp]) => {
+      const _arRisks = _hiCrit(k), _esHigh = _esHighAll.filter(f => _appNames.has(f.array) === isApp);
+      if (!_arRisks.length && !_esHigh.length) return;
       const an = [...new Set([..._arRisks.map(_riskUnit), ..._esHigh.map(f => f.array)])].filter(Boolean);
       // one entry per finding with its arrays named once (the same finding on many arrays is not repeated); the detail is added when one array has it
-      const _esByTitle = fs => { const g = {}; fs.forEach(f => { (g[f.title] = g[f.title] || { arr: new Set(), detail: f.detail }).arr.add(f.array); }); return Object.keys(g).map(k => `${k} (${[...g[k].arr].join(', ')})${g[k].arr.size === 1 && g[k].detail ? ': ' + String(g[k].detail).replace(/[.\s]+$/, '') : ''}`); };
+      const _esByTitle = fs => { const g = {}; fs.forEach(f => { (g[f.title] = g[f.title] || { arr: new Set(), detail: f.detail }).arr.add(f.array); }); return Object.keys(g).map(x => `${x} (${[...g[x].arr].join(', ')})${g[x].arr.size === 1 && g[x].detail ? ': ' + String(g[x].detail).replace(/[.\s]+$/, '') : ''}`); };
       const t = [...new Set([..._titles(_arRisks), ..._esByTitle(_esHigh)])];
-      const app = new Set(sys.filter(x => _eseriesRole(x).kind === 'appliance').map(x => _unitOf(x).name));
-      const ap = an.filter(x => app.has(x)), _apOnly = an.length > 0 && ap.length === an.length;
-      plan.push({ sev: _arRisks.some(r => _sevOf(r) === 'critical') ? 1 : 2, action: `Remediate the ${t.length} critical and high risk${t.length !== 1 ? 's' : ''} on ${_dfPlural(an.length, _apOnly ? 'StorageGRID appliance controller' : 'E-Series array')} (${names(an, 4)})`,
-        why: `${t.join('; ')}.${ap.length ? ` ${ap.join(', ')} ${ap.length === 1 ? 'is the storage controller of a StorageGRID appliance and is' : 'are storage controllers of StorageGRID appliances and are'} part of a grid node: follow NetApp\'s StorageGRID appliance documentation for the change.` : ''} Active IQ rates these as the findings most likely to cause an outage or data loss on the array.`,
-        type: 'Depends on the fix: firmware and drive changes are done one controller at a time through SANtricity', when: '8-30 days', owner: 'Customer storage team with NetApp Support' });
-    }
+      plan.push({ sev: _arRisks.some(r => _sevOf(r) === 'critical') ? 1 : 2, action: `Remediate the ${t.length} critical and high risk${t.length !== 1 ? 's' : ''} on ${_dfPlural(an.length, noun)} (${names(an, 4)})`,
+        why: `${t.join('; ')}.${isApp ? ` ${an.length === 1 ? 'This is the storage controller of a StorageGRID appliance node and is' : 'These are storage controllers of StorageGRID appliance nodes and are'} changed through the grid: follow NetApp\'s StorageGRID appliance documentation, one node at a time.` : ''} Active IQ rates these as the findings most likely to cause an outage or data loss${isApp ? ' on the grid' : ' on the array'}.`,
+        type: isApp ? 'Depends on the fix: appliance firmware and drive changes are done one node at a time, with the grid kept healthy' : 'Depends on the fix: firmware and drive changes are done one controller at a time through SANtricity', when: '8-30 days', owner: 'Customer storage team with NetApp Support' });
+    });
     // releases of the other platforms (the ONTAP waves above cover ONTAP only)
-    [['array', 'Update SANtricity OS on', 'E-Series array', 'SANtricity OS'], ['grid', 'Upgrade StorageGRID on', 'StorageGRID grid', 'StorageGRID']].forEach(([k, verb, noun, product]) => {
-      const behind = _units.filter(u => u.kind === k && u.nodes.some(n => n.upgrades && n.upgrades.targetVersion && n.upgrades.targetVersion !== 'Up to Date'));
+    [['array', 'Update SANtricity OS on', 'E-Series array', 'SANtricity OS'], ['appliance', 'Update SANtricity OS on', 'StorageGRID appliance controller', 'SANtricity OS'], ['grid', 'Upgrade StorageGRID on', 'StorageGRID grid', 'StorageGRID']].forEach(([k, verb, noun, product]) => {
+      const behind = _units.filter(u => (u.kind === 'array' && u.appliance ? 'appliance' : u.kind) === k && u.nodes.some(n => n.upgrades && n.upgrades.targetVersion && n.upgrades.targetVersion !== 'Up to Date'));
       if (!behind.length) return;
       plan.push({ sev: 3, action: `${verb} ${_dfPlural(behind.length, noun)} not on the recommended release (${names(behind.map(u => ({ systemName: u.name })), 4)})`,
         why: `${behind.map(u => { const n = u.nodes.find(x => x.upgrades && x.upgrades.targetVersion && x.upgrades.targetVersion !== 'Up to Date'); return `${u.name} to ${n.upgrades.targetVersion}`; }).join('; ')}. Staying on the recommended ${product} release keeps the system on the current fix stream; check each target in the Upgrade Advisor in Active IQ.`,
@@ -42308,6 +42344,8 @@ function _dfActionPlan(systems, allRisks, openCases) {
     [/^Address the \d+ medium-severity StorageGRID findings? on (\d+ grids?)$/, m => ({ title: 'Address the medium-severity StorageGRID findings', scope: m[1] })],
     [/^Remediate the \d+ critical and high risks? on (\d+ E-Series arrays?)$/, m => ({ title: 'Remediate the critical and high E-Series risks', scope: m[1] })],
     [/^Update SANtricity OS on (\d+ E-Series arrays?) not on the recommended release$/, m => ({ title: 'Update SANtricity OS to the recommended release', scope: m[1] })],
+    [/^Remediate the \d+ critical and high risks? on (\d+ StorageGRID appliance controllers?)$/, m => ({ title: 'Remediate the critical and high risks on StorageGRID appliance controllers', scope: m[1] })],
+    [/^Update SANtricity OS on (\d+ StorageGRID appliance controllers?) not on the recommended release$/, m => ({ title: 'Update SANtricity OS on StorageGRID appliance controllers', scope: m[1] })],
     [/^Upgrade StorageGRID on (\d+ StorageGRID grids?) not on the recommended release$/, m => ({ title: 'Upgrade StorageGRID to the recommended release', scope: m[1] })],
     [/^Remediate the (\d+ critical risks?) reported by Active IQ(?:: (.*?))?[.]?$/, m => ({ title: 'Remediate the critical risks reported by Active IQ', scope: m[1], systems: _critSys, why: m[2] ? m[2].replace(/\s*\([^)]*\)\.?$/, '').replace(/[.]$/, '') + '.' : '' })],
   ];
@@ -42814,7 +42852,7 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
     const asupDays = ns.map(x => (x.autosupport || {}).lastReceivedDays).filter(v => v != null), asup = asupDays.length ? Math.max(...asupDays) + ' day(s) ago' : 'not reported';
     const ends = f => { const v = ns.map(f).filter(Boolean).sort(); return v.length ? fmtD(v[0]) + (v.length > 1 && v[0] !== v[v.length - 1] ? ' (earliest of ' + ns.length + ' nodes)' : '') : fmtD(''); };
     const ver = uniq(verOf).join(' / ') || 'not reported';
-    o += `| ${c.name}${c.nodeCount > 1 ? ` (${c.nodeCount} nodes)` : ''}${_UNIT_BADGE[c.kind] ? ` [${_UNIT_BADGE[c.kind]}]` : ''} | ${uniq(x => x.model || x.platform).join(' / ') || 'not reported'} | ${ver} | ${uniq(_site).join(' / ') || 'not reported'} | ${asup} | ${ends(x => x.contractEndDate || x.contractExpiry || (x.contracts && x.contracts.endDate))} | ${ends(x => x.hwEndOfSupport || (x.lifecycle && x.lifecycle.eosDate))} |\n`;
+    o += `| ${c.name}${c.nodeCount > 1 ? ` (${c.nodeCount} nodes)` : ''}${_unitBadge(c) ? ` [${_unitBadge(c)}]` : ''} | ${uniq(x => x.model || x.platform).join(' / ') || 'not reported'} | ${ver} | ${uniq(_site).join(' / ') || 'not reported'} | ${asup} | ${ends(x => x.contractEndDate || x.contractExpiry || (x.contracts && x.contracts.endDate))} | ${ends(x => x.hwEndOfSupport || (x.lifecycle && x.lifecycle.eosDate))} |\n`;
   });
 
   o += '\n';
@@ -44807,7 +44845,7 @@ function _eoslRows(systems) {
     const gs = _platformFamilyShown(s) === 'storagegrid' ? (gridOf.get('s:' + s.serialNumber) || gridOf.get('h:' + String(s.systemName || s.hostName || '').toLowerCase())) : null;
     const u = gs ? { key: 'grid|' + gs.serialNumber, name: (gs.storagegridTopology && gs.storagegridTopology.gridName) || gs.systemName } : _unitOf(s), key = u.key;
     const e = units.get(key) || { customer: s.customerName || '', name: u.name, models: new Map(), nodes: 0, eos: null, eosLatest: null, eoa: null };
-    e.nodes++; { const ml = (_dfModelLabel(s) || s.model || s.platform || '').replace(/ \(E-Series array of a StorageGRID appliance\)$/, ''); if (ml) e.models.set(ml, (e.models.get(ml) || 0) + 1); }
+    e.nodes++; { const ml = (_dfModelLabel(s) || s.model || s.platform || '').replace(/ \(StorageGRID appliance controller\)$/, ''); if (ml) e.models.set(ml, (e.models.get(ml) || 0) + 1); }
     if (eos.length) { const m = Math.min(...eos), x = Math.max(...eos); e.eos = e.eos == null ? m : Math.min(e.eos, m); e.eosLatest = e.eosLatest == null ? x : Math.max(e.eosLatest, x); }
     if (eoa.length) { const m = Math.min(...eoa); e.eoa = e.eoa == null ? m : Math.min(e.eoa, m); }
     units.set(key, e);
@@ -45729,6 +45767,7 @@ function _renderWorkloadAnalysisSection(systems) {
   const f = _workloadFleet(systems), T = f.TiB, n = x => (x || 0).toLocaleString();
   const h4 = t => `<h4 style="color:var(--accent-cyan);margin:22px 0 8px;font-size:0.95rem;">${t}</h4>`;
   const note = t => `<p style="font-size:0.78rem;color:var(--text-muted);margin:0 0 10px;">${t}</p>`;
+  const nameGroup = (title, key, systems) => { const rows = systems.filter(s => s.lunVolumeSummary.workload[key].length); if (!rows.length) return ''; const tot = rows.reduce((x, s) => x + s.lunVolumeSummary.workload[key].length, 0); return `<details style="margin:4px 0 8px;"><summary style="cursor:pointer;font-size:0.8rem;color:var(--text-secondary);">${title} (${tot} volumes on ${rows.length} systems)</summary>` + _shTable(['System', 'Volumes', 'Volume names'], rows.map(s => [_esc(s.systemName || s.serialNumber), String(s.lunVolumeSummary.workload[key].length), s.lunVolumeSummary.workload[key].map(_esc).join(', ')]), 1) + '</details>'; };
   const nameList = (title, names) => names.length ? `<details style="margin:4px 0 8px;"><summary style="cursor:pointer;font-size:0.8rem;color:var(--text-secondary);">${title} (${names.length})</summary><div style="font-size:0.75rem;color:var(--text-muted);padding:4px 0;">${names.map(_esc).join(', ')}</div></details>` : '';
   let html = note('Source: Active IQ volume list (workload tags, capacity, inactive data, tiering policy, snapshots, ARP, IOPS, QoS and NetApp\'s cloud recommendations), reduced per system at harvest. Capacity is used capacity in TiB before efficiency. For the TAM; not in customer documents.');
   if (!f.systems.length) {
@@ -45766,14 +45805,14 @@ function _renderWorkloadAnalysisSection(systems) {
   html += gaps.length ? _shTable(['System', 'Production volumes', 'No snapshots', 'ARP off'],
     gaps.map(s => { const w = s.lunVolumeSummary.workload; return [_esc(s.systemName || s.serialNumber), n(w.prodVols), n(w.prodNoSnapshots.length), n(w.prodArpOff.length)]; }), 1)
     : note('Every production volume has snapshots and ARP on.');
-  html += gaps.map(s => { const w = s.lunVolumeSummary.workload; return nameList(`${_esc(s.systemName || s.serialNumber)}: production volumes with no snapshots`, w.prodNoSnapshots) + nameList(`${_esc(s.systemName || s.serialNumber)}: production volumes with ARP off`, w.prodArpOff); }).join('');
+  html += nameGroup('Production volumes with no snapshots', 'prodNoSnapshots', gaps) + nameGroup('Production volumes with ARP off', 'prodArpOff', gaps);
   html += note('A flag that Active IQ does not report is not counted as off. Recommendation: protect SAP, database and datastore volumes first; see the snapshot and ARP procedures.');
 
   // 4. idle and busy
   const busy = f.systems.filter(s => s.lunVolumeSummary.workload.busyNoQos.length);
   html += h4('Idle and busy volumes');
   html += note(`${n(f.idle)} of ${n(f.measured)} volumes with an IOPS reading are under 0.1 IOPS: candidates to tier, archive or consolidate. ${busy.length ? 'Volumes at 1,000 IOPS or more with no QoS policy are listed below.' : 'No volume at 1,000 IOPS or more is without a QoS policy.'}`);
-  html += busy.map(s => nameList(`${_esc(s.systemName || s.serialNumber)}: busy volumes with no QoS policy`, s.lunVolumeSummary.workload.busyNoQos)).join('');
+  html += nameGroup('Busy volumes with no QoS policy', 'busyNoQos', busy);
 
   // 5. cloud readiness (NetApp's own suggestions)
   const dest = Object.keys(f.cloud).map(k => [k, f.cloud[k]]).sort((a, b) => b[1] - a[1]);
@@ -45784,7 +45823,7 @@ function _renderWorkloadAnalysisSection(systems) {
   const hk = f.systems.filter(s => s.lunVolumeSummary.workload.over90.length || s.lunVolumeSummary.workload.inode90.length);
   html += h4('Housekeeping');
   html += note(`${n(f.thick)} thick-provisioned read-write volumes; ${n(f.offline)} volumes not online.`);
-  html += hk.map(s => { const w = s.lunVolumeSummary.workload; return nameList(`${_esc(s.systemName || s.serialNumber)}: volumes 90% full or more`, w.over90) + nameList(`${_esc(s.systemName || s.serialNumber)}: volumes above 90% of their inodes`, w.inode90); }).join('');
+  html += nameGroup('Volumes 90% full or more', 'over90', hk) + nameGroup('Volumes above 90% of their inodes', 'inode90', hk);
 
   // 7. per customer and SVM (service providers)
   const custs = Object.keys(f.byCustomer).sort();
@@ -50886,7 +50925,7 @@ function compileNextStepsMd(systems, scopeTitle) {
   }
   // 2. upgrade order
   const wl = [...waves.wave1.map(c => ({ ...c, wave: 'First' })), ...waves.wave2.map(c => ({ ...c, wave: 'Then' }))];
-  if (_onlyOther) { o += `## 2. Upgrade order\n\n`; const _rel = [...grids.map(g => `${g.name} (StorageGRID ${[...new Set(g.nodes.map(n => n.osVersion).filter(Boolean))].join(' / ') || 'release not reported'})`), ...arrays.map(a => `${a.name} (E-Series)`)];
+  if (_onlyOther) { o += `## 2. Upgrade order\n\n`; const _rel = [...grids.map(g => `${g.name} (StorageGRID ${[...new Set(g.nodes.map(n => n.osVersion).filter(Boolean))].join(' / ') || 'release not reported'})`), ...arrays.map(a => `${a.name} (${a.appliance ? 'StorageGRID appliance controller' : 'E-Series'})`)];
     o += `Upgrade one grid or array at a time${grids.length ? ', a grid site by site' : ''}, and only when it reports no active alert or failure. The release each runs: ${_rel.join('; ')}. Take the target release from the finding or the Upgrade Advisor in Active IQ, and follow NetApp's upgrade guide for the product.\n\n`; }
   else {
   o += `## 2. ONTAP upgrade order\n\n`;
@@ -50899,7 +50938,7 @@ function compileNextStepsMd(systems, scopeTitle) {
   }
   if (!_onlyOther && (grids.length || arrays.length)) {
     const _oth = units.filter(u => u.kind === 'grid' || u.kind === 'array'), _tg = u => u.nodes.map(n => n.upgrades && n.upgrades.targetVersion).find(x => x && x !== 'Up to Date');
-    o += `### StorageGRID and E-Series upgrade order\n\nUpgrade one grid or array at a time${grids.length ? ', a grid site by site' : ''}, and only when it reports no active alert or failure. Take the target from the finding or the Upgrade Advisor in Active IQ, and follow NetApp's upgrade guide for the product. An E-Series array that is the storage controller of a StorageGRID appliance is changed as part of its grid node.\n\n` + _wdTable(['System', 'Platform', 'Running', 'Recommended'], _oth.map(u => [u.name, u.kind === 'grid' ? 'StorageGRID' : 'E-Series (SANtricity OS)', u.release || 'not reported', _tg(u) || 'current']));
+    o += `### StorageGRID and E-Series upgrade order\n\nUpgrade one grid or array at a time${grids.length ? ', a grid site by site' : ''}, and only when it reports no active alert or failure. Take the target from the finding or the Upgrade Advisor in Active IQ, and follow NetApp's upgrade guide for the product. An E-Series array that is the storage controller of a StorageGRID appliance is changed as part of its grid node.\n\n` + _wdTable(['System', 'Platform', 'Running', 'Recommended'], _oth.map(u => [u.name, u.kind === 'grid' ? 'StorageGRID' : u.appliance ? 'StorageGRID appliance controller (SANtricity OS)' : 'E-Series (SANtricity OS)', u.release || 'not reported', _tg(u) || 'current']));
   }
   // 3. before any change
   if (_onlyOther) o += `## 3. Before any change\n\nRun on every grid or array in the change, and stop if any check shows a fault that is not understood:\n\n- StorageGRID: open Grid Manager and confirm no alert is active (Alerts > Current), every node shows Connected (Nodes) and the ILM evaluation is not backlogged.\n- E-Series: confirm Recovery Guru in SANtricity System Manager shows no failure and both controllers are Optimal.\n- Confirm a recent AutoSupport, and keep the configuration or recovery package from before the change.\n\n`;
@@ -50909,7 +50948,8 @@ function compileNextStepsMd(systems, scopeTitle) {
   if (mcUnits.length) pre.push(`**MetroCluster (${_apNames(mcUnits, 6)}).** Upgrade one site at a time and run \`metrocluster check run\` then \`metrocluster check show\` before and after each. Do not start while a mediator or automatic switchover issue is open${cr.rows.some(r => r.id === 'takeover') ? ' (a takeover-not-possible finding is open in this scope)' : ''}.`);
   if (asa.length) pre.push(`**ASA (${_apNames(asa, 6)}).** Confirm every LUN has active paths on both controllers (\`network interface show -role data\`) and that host multipathing is healthy before a controller is taken over.`);
   if (grids.length) pre.push(`**StorageGRID (${_apNames(grids, 6)}).** Run the grid's upgrade pre-checks and order the nodes as NetApp's StorageGRID upgrade guide gives; do not start with a node or alert in error.`);
-  if (arrays.length) pre.push(`**E-Series (${_apNames(arrays, 6)}).** Confirm Recovery Guru shows no failure, check drive and controller firmware compatibility for the SANtricity release, and quiesce heavy I/O first.`);
+  if (arrays.some(u => u.appliance)) pre.push(`**StorageGRID appliance controllers (${_apNames(arrays.filter(u => u.appliance), 6)}).** Change them through the grid, one appliance node at a time: confirm the node is Connected and no alert is active in Grid Manager, then follow NetApp's StorageGRID appliance documentation for the SANtricity OS and drive firmware steps.`);
+  if (arrays.some(u => !u.appliance)) pre.push(`**E-Series (${_apNames(arrays.filter(u => !u.appliance), 6)}).** Confirm Recovery Guru shows no failure, check drive and controller firmware compatibility for the SANtricity release, and quiesce heavy I/O first.`);
   if (hasVM) pre.push(`**VMware.** Confirm the hosts use round-robin multipathing (VMW_PSP_RR, IOPS limit 1) and that the datastores are healthy; do not take a node offline until VMs have a path through its partner.`);
   if (hasK8s) pre.push(`**Kubernetes / Trident.** Coordinate any Trident upgrade with the ONTAP change; check persistent volume mounts afterwards.`);
   if (sw.n && (sw.behind.length || sw.disc + sw.conn)) pre.push(`**Switches.** ${sw.behind.length ? `${_dfPlural(sw.behind.length, 'switch', 'switches')} below the firmware baseline: upgrade one switch at a time and confirm the cluster network and interconnect are healthy (\`network port show -ipspace Cluster\`, \`network interface show -role cluster\`) before its partner. ` : ''}${sw.disc + sw.conn ? `${_dfPlural(sw.disc + sw.conn, 'switch', 'switches')} not monitored by CSHM: enable monitoring first so the health check means something.` : ''}`);
@@ -52309,6 +52349,93 @@ function _dxStripHtml(s) {
     .replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#0?39;/g, "'").replace(/&amp;/gi, '&')
     .replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, '\n\n');
 }
+// A list of names or items that runs on inside one line or one table cell (a "Systems:" line with 174 names, a volume list of 10,000 characters) cannot be read in Word. Every
+// item is kept, in the same order, and is laid out as a grid of short cells under the label. Used at the end of _dxParse, so it covers every document and planner section.
+function _dxListItems(s) {
+  const out = []; let depth = 0, cur = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '(' || c === '[') depth++; else if (c === ')' || c === ']') depth = Math.max(0, depth - 1);
+    if (depth === 0 && (c === ',' || c === ';') && s[i + 1] === ' ') { if (cur.trim()) out.push(cur.trim()); cur = ''; i++; continue; }
+    cur += c;
+  }
+  if (cur.trim()) out.push(cur.trim().replace(/\.$/, ''));
+  return out;
+}
+function _dxIsRunOnList(items, whole) {
+  if (items.length < 10 || whole.length < 350) return false;
+  const avg = items.reduce((a, x) => a + x.length, 0) / items.length;
+  if (items.some(x => /\b(?:but|while|whereas|because|which|that|should|must|instead)\b/i.test(x))) return false;   // a sentence with commas is not a list of names
+  return avg <= 70 && items.filter(x => x.split(' ').length <= 9).length >= items.length * 0.9;
+}
+function _dxListGrid(items) {
+  const avg = items.reduce((a, x) => a + x.length, 0) / items.length, cols = avg <= 16 ? 5 : avg <= 28 ? 4 : avg <= 44 ? 3 : 2, rows = [];
+  for (let i = 0; i < items.length; i += cols) { const r = items.slice(i, i + cols); while (r.length < cols) r.push(''); rows.push(r); }
+  return { t: 'table', header: false, rows, grid: true };
+}
+// One over-long text becomes blocks: the plain list of items, a list of entries ("a (x, y); b (z)") or a trailing list in brackets each get a grid or bullets. null when it is not a run-on.
+function _dxExplodeRunOn(s) {
+  s = String(s || ''); if (s.length < 350) return null;
+  let pre = '', body = s;
+  const bold = body.match(/^\*\*([^*]+)\*\*\s+(.*)$/); if (bold) { pre = bold[1].replace(/[.:]$/, ''); body = bold[2]; }
+  const lab = !pre && body.match(/^([A-Za-z][^:(]{0,60}):\s+(\S.*)$/); if (lab) { pre = lab[1]; body = lab[2]; }
+  const urls = body.split(/\s+/); if (urls.length >= 3 && urls.every(u => /^https?:\/\/\S+$/.test(u))) return [{ t: 'label', text: (pre || 'Links') + ` (${urls.length})` }, ...urls.map(u => ({ t: 'bullet', lvl: 0, text: u }))];
+  // a lead sentence ending in a colon, then the list
+  let intro = ''; { const c = body.match(/^([^;,(]{0,220}?:\s+)(\S.*)$/); if (c) { intro = c[1].replace(/:\s*$/, ''); body = c[2]; } }
+  const head = [pre, intro].filter(Boolean).join(' \u2014 ');
+  const items = _dxListItems(body);
+  if (_dxIsRunOnList(items, s)) return [{ t: 'label', text: `${head || 'Systems'} (${items.length})` }, _dxListGrid(items)];
+  // a trailing list in brackets: "65 with no SnapMirror configured (a, b, c, ...)"
+  const tr = body.match(/^(.{0,220}?)\s*\(((?:[^()]|\([^()]*\))+)\)\.?$/);
+  if (tr) { const li = _dxListItems(tr[2]); if (_dxIsRunOnList(li, s)) return [{ t: 'label', text: `${[head, tr[1]].filter(Boolean).join(' \u2014 ') || 'Systems'} (${li.length})` }, _dxListGrid(li)]; }
+  // entries separated by semicolons, each with its own list of systems: one bullet per entry, a long list under it as a grid
+  const ent = []; { let d = 0, cur = ''; for (let k = 0; k < body.length; k++) { const c = body[k]; if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') d = Math.max(0, d - 1); if (d === 0 && c === ';' && body[k + 1] === ' ') { ent.push(cur.trim()); cur = ''; k++; continue; } cur += c; } if (cur.trim()) ent.push(cur.trim().replace(/\.$/, '')); }
+  if (ent.length >= 3 && s.length > 600 && ent.filter(e => /\((?:[^()]*,){2,}[^()]*\)$/.test(e)).length >= ent.length / 2) {   // entries that each end in a list of systems, not sentences
+    const out = [];
+    if (head) out.push({ t: 'label', text: head });
+    ent.forEach(e => {
+      const m = e.match(/^(.{0,260}?)\s*\(((?:[^()]|\([^()]*\))+)\)$/), li = m ? _dxListItems(m[2]) : null;
+      if (li && li.length >= 10) { out.push({ t: 'bullet', lvl: 0, text: `${m[1]} (${li.length} systems)` }); out.push(_dxListGrid(li)); } else out.push({ t: 'bullet', lvl: 0, text: e });
+    });
+    return out;
+  }
+  return null;
+}
+function _dxSplitRunOns(blocks) {
+  const out = []; let pending = [];
+  blocks.forEach((b, bi) => {
+    if (pending.length && b.t !== 'kv') { pending.forEach(x => out.push(x)); pending = []; }   // a key/value run is one table: the lists wait until it ends
+    if ((b.t === 'kv' && b.v) || (b.t === 'p' && b.text)) {
+      const ex = _dxExplodeRunOn(b.t === 'kv' ? (b.k ? b.k + ': ' : '') + b.v : b.text);
+      if (ex) {
+        const prv = out[out.length - 1], nxt = blocks[bi + 1];
+        if (b.t === 'kv' && ((prv && prv.t === 'kv') || (nxt && nxt.t === 'kv'))) { out.push(Object.assign({}, b, { v: 'listed below' })); ex.forEach(x => pending.push(x)); return; }
+        ex[0].gap = b.gap; ex.forEach(x => out.push(x)); return;
+      }
+    }
+    if (b.t === 'bullet' && b.text && b.text.length >= 600) {
+      const ex = _dxExplodeRunOn(b.text);
+      if (ex) { ex[0].gap = b.gap; ex.forEach(x => out.push(x)); return; }
+    }
+    if (b.t === 'table' && !b.grid && Array.isArray(b.rows)) {
+      const extra = [];
+      b.rows.forEach((r, ri) => r.forEach((cell, ci) => {
+        const s = String(cell == null ? '' : cell);
+        if (s.length < 350) return;
+        const ex = _dxExplodeRunOn(s); if (!ex) return;
+        const rowKey = String(r[0] || '').trim(), colName = b.header && ri > 0 ? String((b.rows[0] || [])[ci] || '').trim() : '';
+        r[ci] = 'listed below';
+        const where = [rowKey && ci > 0 ? rowKey : '', colName].filter(Boolean).join(' \u2014 ');
+        if (where && ex[0].t === 'label') ex[0].text = where + ': ' + ex[0].text; else if (where) extra.push({ t: 'label', text: where });
+        ex.forEach(x => extra.push(x));
+      }));
+      out.push(b); extra.forEach(x => out.push(x)); return;
+    }
+    out.push(b);
+  });
+  pending.forEach(x => out.push(x));
+  return out;
+}
 function _dxParse(text, isMd, ctx) {
   const L = _dxStripHtml(String(text).replace(/\r/g, '')).split('\n');
   const doc = { title: '', customer: (ctx && ctx.customer) || '', date: '', meta: [], blocks: [] };
@@ -52352,7 +52479,7 @@ function _dxParse(text, isMd, ctx) {
       p = p.replace(/\s*One heading per slide\.?/, '').replace(/^Prepared (20\d\d-\d\d-\d\d)/, (x, d) => 'Prepared ' + _dxLongDate(d));
       if (p) push({ t: 'p', text: p, ind: 0 });
     }
-    return doc;
+    doc.blocks = _dxSplitRunOns(doc.blocks); return doc;
   }
 
   // ---- plain-text deliverable ----
@@ -52537,6 +52664,7 @@ function _dxParse(text, isMd, ctx) {
     out.push(b);
   });
   doc.blocks = out;
+  doc.blocks = _dxSplitRunOns(doc.blocks);
   return doc;
 }
 
@@ -54727,7 +54855,7 @@ function buildSystemTree(systems, selectedIn, opts) {
     cm.get(u.key).nodes.push(sys);
   });
   const _PLAT = { ontap: 'ONTAP', storagegrid: 'StorageGRID', eseries: 'E-Series' }, plat = {}, off = _treePlatOff[id] || (_treePlatOff[id] = new Set());
-  (systems || []).forEach(sys => { if (sys && sys.serialNumber) { let f = 'other'; try { f = _platformFamily(sys); } catch (e) {} plat[sys.serialNumber] = _PLAT[f] ? f : 'other'; } });
+  (systems || []).forEach(sys => { if (sys && sys.serialNumber) { let f = 'other'; try { f = _platformFamilyShown(sys); } catch (e) {} plat[sys.serialNumber] = _PLAT[f] ? f : 'other'; } });
   const vis = x => !off.has(plat[x]);   // a platform switched off hides its systems, and a tick on a customer or cluster takes only the systems still shown
   const parents = [];
   const refresh = () => parents.forEach(pn => {
@@ -59370,7 +59498,7 @@ function _sgNodeRecord(sys) {
 // node of the grid and is shown (and counted) there only. The analysis (SANtricity, E-Series findings) still uses _platformFamily.
 function _platformFamilyShown(sys) {
   const f = _platformFamily(sys);
-  return f === 'eseries' && _sgNodeRecord(sys) ? 'storagegrid' : f;
+  return f === 'eseries' && _eseriesRole(sys).kind === 'appliance' ? 'storagegrid' : f;
 }
 
 function _isPlatformStorageGRID(sys) {
@@ -60283,9 +60411,9 @@ function _dfNodeStrip(systems) {
         return;
       }
       seen.set(key, e);
-    } else if (fam === 'eseries' && pg) {
+    } else if (fam === 'eseries' && (pg || _eseriesRole(s).kind === 'appliance')) {
       e.badge = 'StorageGRID Storage (controller)'; e.label = s.systemName || s.serialNumber;
-      e.group = 'StorageGRID: ' + pg; e.order = e.group + '\u0001';
+      e.group = pg ? 'StorageGRID: ' + pg : 'StorageGRID appliance controllers (grid not named)'; e.order = e.group + '\u0001';
     } else if (fam === 'storagegrid' && s.storagegridTopology) {
       e.badge = 'StorageGRID Admin';
       e.group = 'StorageGRID: ' + (s.storagegridTopology.gridName || s.systemName); e.order = e.group + '\u0001';
@@ -61048,7 +61176,7 @@ function compileESeriesReport(targetSystems, scopeTitle) {
   if (!v.arrays.length) return `# ${cust} -- E-Series Assessment\n\nPrepared ${today} from NetApp Active IQ telemetry.\n\nNo E-Series array is in scope.\n`;
   const hi = v.findings.filter(f => f.severity === 'high').length, md2 = v.findings.filter(f => f.severity === 'medium').length, T = v.totals;
   let o = `# ${cust} -- E-Series Assessment\n\nPrepared ${today} from NetApp Active IQ telemetry (AutoSupport data as last received from each array).\n\n## 1. Executive summary\n\n`;
-  o += `- **Estate:** ${_dfPlural(v.arrays.length, 'E-Series array')}: ${v.standalone} standalone and ${v.appliance} that ${v.appliance === 1 ? 'is' : 'are'} the storage controller${v.appliance !== 1 ? 's' : ''} of StorageGRID appliances${T.totalTB ? `; ${_fmtCap(T.allocTB)} allocated of ${_fmtCap(T.totalTB)}` : ''}.\n`;
+  o += `- **Estate:** ${[v.standalone ? _dfPlural(v.standalone, 'true E-Series array') : '', v.appliance ? _dfPlural(v.appliance, 'StorageGRID appliance controller') + ' (the storage of StorageGRID appliance nodes, managed through the grid)' : ''].filter(Boolean).join(' and ')}${T.totalTB ? `; ${_fmtCap(T.allocTB)} allocated of ${_fmtCap(T.totalTB)}` : ''}.\n`;
   o += `- **Findings:** ${hi} high and ${md2} medium. ${hi ? 'The high-severity items are listed first in section 2.' : 'No high-severity findings.'}\n`;
   const behindRel = v.arrays.filter(a => a.tgt).length;
   if (behindRel) o += `- **Release currency:** ${_dfPlural(behindRel, 'array')} ${behindRel === 1 ? 'is' : 'are'} behind the SANtricity OS release Active IQ recommends.\n`;
@@ -61418,7 +61546,7 @@ function _dfHardeningRows(systems) {
 }
 function _dfHardeningText(systems, heading) {
   const h = _dfHardeningRows(systems); if (!h.evaluated) return '';
-  const cell = c => String(c == null || c === '' ? '-' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
+  const cell = c => _dfCellText(c);
   const withGap = h.rows.filter(r => r.gap.length).length;
   let o = `\n${heading || '## Hardening Scorecard'}\n\n**Finding:** of ${h.rows.length} controls that Active IQ can evidence, ${withGap} have a gap raised on at least one of the ${h.evaluated} ONTAP systems in scope and ${h.rows.length - withGap} have no gap raised. "No gap raised" means Active IQ ran its check and raised nothing; it does not confirm the setting.\n\n`;
   o += '| Area | Control | Result | Systems with a gap | Reference |\n|---|---|---|---|---|\n' + h.rows.map(r => `| ${cell(r.area)} | ${cell(r.control)} | ${r.gap.length ? `Gap on ${r.gap.length} of ${r.evaluated}` : `No gap raised on ${r.evaluated}` + (r.hasConfirm ? ` (enabled on ${r.enabled.length})` : '')}${r.unreported ? `; ${r.unreported} not reported` : ''} | ${cell(r.gap.join(', '))} | ${cell(r.ref)} |`).join('\n') + '\n\n';
