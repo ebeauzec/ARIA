@@ -296,6 +296,18 @@ def report(root=ROOT, started_note=None):
         out.extend(_d.summary(_jload(os.path.join(p['data'], 'aiq_docs_report.json'))))
     except Exception:
         pass
+    _match_work = False
+    try:   # a procedure set to match the title only whose pattern occurs only in the detail text never fires (the finding then shows as a gap)
+        import matchscan as _ms
+        _mr = _ms.check(root)
+        if _mr['never']:
+            _match_work = True
+            out.append('PROCEDURES THAT CANNOT MATCH THEIR FINDING (matchOn description, pattern only in the detail text): ' + ', '.join(x[0] for x in _mr['never'])
+                       + '. Remove matchOn or fix the pattern in tools/playbooks.json AND data/playbooks_local.json; check with python tools/dev/matchscan.py.')
+        else:
+            out.append(f"Procedure matching: {_mr['ok']} of {_mr['procedures']} match a finding in this fleet's catalogue, none is blocked by its match rule ({len(_mr['untested'])} not seen in this fleet).")
+    except Exception:
+        pass
     pc = _jload(p['portal'])
     if pc.get('removed'):
         out.append('VERIFIED LINKS NetApp no longer publishes (removed from tools/public_portal_links.json): ' + ', '.join(pc['removed'][:4])
@@ -314,7 +326,7 @@ def report(root=ROOT, started_note=None):
             out.append(f'Library entries not yet absorbed: {n} (python tools/library_manager.py --unharvested).')
     except Exception:
         pass
-    work = bool(by) or bool(plan.get('failed')) or bool((cur or {}).get('remaining')) or bool(any('release needed' in x for x in (cur or {}).get('fixed') or [])) or (not gaps.get('pct') is None and bool(gaps.get('gaps'))) or bool(pc.get('removed')) or _schema_work
+    work = bool(by) or bool(plan.get('failed')) or bool((cur or {}).get('remaining')) or bool(any('release needed' in x for x in (cur or {}).get('fixed') or [])) or (not gaps.get('pct') is None and bool(gaps.get('gaps'))) or bool(pc.get('removed')) or _schema_work or _match_work
     out.append('')
     if work:
         out.append("INSTRUCTION (the handoff notes, 'Session start'): before other work, unless the user's first message is urgent, work this queue: (1) library items and new releases/advisories: "

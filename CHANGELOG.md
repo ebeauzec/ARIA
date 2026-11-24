@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.779 (2026-11-24)
+
+### Added
+- Session-start report checks that every procedure can match its finding
+
 ## 5.6.778 (2026-11-24)
 
 ### Fixed
