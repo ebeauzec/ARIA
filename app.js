@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.775";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.776";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.776",
+    date: "2026-11-24",
+    title: "Download progress",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Download All and the tab downloads show a progress panel: the file being made, files done, elapsed time and a bar",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.775",
     date: "2026-11-24",
@@ -51524,12 +51539,37 @@ function _dlReadyPanel(name, blob, count, missing) {
   box.append(t, a, document.createElement('br'), x); document.body.appendChild(box);
   if (!safari) { try { const c = document.createElement('a'); c.href = url; c.download = name; c.style.display = 'none'; document.body.appendChild(c); c.click(); c.remove(); } catch (e) { /* the link in the panel still works */ } }
 }
+// Progress panel for a long download: which file is being made, how many are done, the time passed and a bar. Each file is made in one block of work, so the page
+// can stand still for a few seconds on a large document; the panel is updated before each file starts, and the clock keeps running between files.
+function _dlProgress(total, title) {
+  let box = document.getElementById('dlProgressPanel'); if (box) box.remove();
+  box = document.createElement('div'); box.id = 'dlProgressPanel'; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite');
+  box.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:99998;background:var(--bg-card,#1d2430);color:var(--text-primary,#e8ecf2);border:1px solid var(--border-color,#3a4658);border-radius:8px;padding:14px 16px;width:360px;max-width:calc(100vw - 36px);box-shadow:0 6px 24px rgba(0,0,0,.4);font-size:0.85rem;line-height:1.5;';
+  const head = document.createElement('div'); head.style.fontWeight = '600'; head.textContent = 'Preparing ' + (title ? String(title).replace(/\.zip$/i, '') : 'download');
+  const line = document.createElement('div'); line.style.cssText = 'margin-top:4px;word-break:break-word;'; line.textContent = 'Starting...';
+  const barWrap = document.createElement('div'); barWrap.style.cssText = 'height:6px;border-radius:3px;background:var(--border-color,#3a4658);margin-top:8px;overflow:hidden;';
+  const bar = document.createElement('div'); bar.style.cssText = 'height:100%;width:0;background:var(--accent-blue,#5aa9ff);transition:width .2s;'; barWrap.appendChild(bar);
+  const foot = document.createElement('div'); foot.style.cssText = 'margin-top:6px;font-size:0.75rem;opacity:.75;';
+  box.append(head, line, barWrap, foot); document.body.appendChild(box);
+  const t0 = Date.now(); let done = 0, tick = null;
+  const clock = () => { const s = Math.round((Date.now() - t0) / 1000); foot.textContent = `${done} of ${total} done, ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} elapsed. Keep this tab open.`; };
+  tick = setInterval(clock, 500); clock();
+  const nice = l => { const t = String(l || '').replace(/_/g, ' ').toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
+  return {
+    step(i, label) { done = i; line.textContent = `Making file ${i + 1} of ${total}: ${nice(label)}`; bar.style.width = Math.round(i / Math.max(1, total) * 95) + '%'; clock(); },
+    pack() { done = total; line.textContent = 'Packing the files into one zip...'; bar.style.width = '97%'; clock(); },
+    done() { clearInterval(tick); box.remove(); }
+  };
+}
 async function _downloadBatchZip(jobs, zipTitle) {
   const fmt = window.__dlFmtOverride, got = [], notes = [], skipNotes = jobs.skipNotes || [];
   window.__dlCollect = got;
+  const prog = _dlProgress(jobs.length, zipTitle);
   try {
+    let _ji = 0;
     for (const j of jobs) {
       const before = got.length;
+      prog.step(_ji++, j.label); await new Promise(r => setTimeout(r, 30));   // let the page paint the new line before the heavy work starts
       window.__dlFmtOverride = fmt;
       try { const r = j.run(); if (r && typeof r.then === 'function') await r; }
       catch (e) { console.error('[download all]', j.label, e); notes.push(`Not made (error): ${j.label}: ${e && e.message ? e.message : e}`); }
@@ -51537,8 +51577,10 @@ async function _downloadBatchZip(jobs, zipTitle) {
       if (got.length === before && !notes.some(n => n.includes(j.label))) notes.push(`Nothing to save for ${j.label} (no data in this scope, or the scope has none of that product).`);
     }
     await new Promise(r => setTimeout(r, 1500));   // a download that finishes on a timer arrives late
-  } finally { window.__dlCollect = null; window.__dlFmtOverride = null; }
-  if (!got.length) { if (typeof showToast === 'function') showToast('Nothing was generated for this scope.', 'error'); return; }
+  } catch (e) { prog.done(); throw e; }
+  finally { window.__dlCollect = null; window.__dlFmtOverride = null; }
+  prog.pack(); await new Promise(r => setTimeout(r, 30));
+  if (!got.length) { prog.done(); if (typeof showToast === 'function') showToast('Nothing was generated for this scope.', 'error'); return; }
   const used = new Set(), files = [];
   for (const f of got) {
     let nm = String(f.name).replace(/[\/:*?"<>|]/g, '_'), k = 1;
@@ -51549,6 +51591,7 @@ async function _downloadBatchZip(jobs, zipTitle) {
   const note = ['Files in this download (' + files.length + '):', ...files.map(f => ' - ' + f.name), '', ...(skipNotes.length ? ['Left out for this scope:', ...skipNotes.map(n => ' - ' + n), ''] : []), ...(notes.length ? ['Not included:', ...notes.map(n => ' - ' + n)] : ['Every document and deck of this download was generated.'])].join(String.fromCharCode(13, 10));
   files.push({ name: '_Contents.txt', data: new TextEncoder().encode(note) });
   const zipBlob = new Blob([_zipStored(files)], { type: 'application/zip' });
+  prog.done();
   _dlReadyPanel(zipTitle, zipBlob, files.length - 1, notes.length);
   if (typeof showToast === 'function') showToast(`Saved ${files.length - 1} files in one zip${notes.length ? ` (${notes.length} not made: see _Contents.txt)` : ''}.`, notes.length ? 'warning' : 'success');
 }

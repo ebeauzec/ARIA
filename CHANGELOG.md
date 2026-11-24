@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.776 (2026-11-24)
+
+### Added
+- Download All and the tab downloads show a progress panel: the file being made, files done, elapsed time and a bar
+
 ## 5.6.775 (2026-11-24)
 
 ### Added
