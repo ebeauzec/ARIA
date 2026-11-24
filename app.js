@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.777";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.778";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.778",
+    date: "2026-11-24",
+    title: "Procedure matching",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Procedures: two more procedures that could not match their finding now do (SSH weak MAC, E-Series Data Assurance with iSCSI)",
+          "Developer tool that tests every procedure match against the real finding catalogue",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.777",
     date: "2026-11-24",

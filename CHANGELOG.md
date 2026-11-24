@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.778 (2026-11-24)
+
+### Fixed
+- Procedures: two more procedures that could not match their finding now do (SSH weak MAC, E-Series Data Assurance with iSCSI)
+- Developer tool that tests every procedure match against the real finding catalogue
+
 ## 5.6.777 (2026-11-24)
 
 ### Fixed

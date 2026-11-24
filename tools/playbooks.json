@@ -4587,7 +4587,6 @@
    ],
    "status": "approved",
    "family": "ontap",
-   "matchOn": "description",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
   },
@@ -6422,7 +6421,6 @@
     "https://docs.netapp.com/us-en/e-series-santricity/sm-storage/data-integrity-and-data-security-for-volumes.html"
    ],
    "status": "approved",
-   "matchOn": "description",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
   },
