@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.6.791 (2026-11-25)
+
+### Fixed
+- Decks show a finding once, at its most serious rating, instead of once per rating
+
+## 5.6.790 (2026-11-25)
+
+### Fixed
+- Shelf end-of-availability finding names the shelf module whose dates it uses and rates each module separately
+
 ## 5.6.789 (2026-11-25)
 
 ### Fixed

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.789",
+  "version": "5.6.791",
   "major": 5,
   "minor": 6,
-  "patch": 789,
+  "patch": 791,
   "date": "2026-11-25",
-  "notes": "Release count fix"
+  "notes": "Layout fix"
 }

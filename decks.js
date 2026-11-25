@@ -173,15 +173,17 @@ function deckBuild_exec(systems, scopeTitle) {
     getClusters(systems).forEach(c => c.risks.forEach(x => {
       const sev = String(x.risk.severity || '').toLowerCase(); if (!(sev in sevRank)) return;
       const isCve = (typeof _spIsCve === 'function') && _spIsCve(x.risk);
-      const key = isCve ? 'CVE|' + sev : sev + '|' + String(x.risk.description || '').replace(/^\s*[A-Za-z][A-Za-z0-9 _.-]{1,28}:\s+(?=[A-Z])/, '');
+      // one row per finding text: Active IQ rates the same finding differently on different systems (for example by how full an aggregate is), and the row carries the most serious rating
+      const key = isCve ? 'CVE|' + sev : 'F|' + _dkSentence(_dkTidyDesc(String(x.risk.description || '')).replace(/^\s*[A-Za-z][A-Za-z0-9 _.-]{1,28}:\s+(?=[A-Z])/, ''), 110);   // the key is the text as shown: a count inside the text (shelves on this cluster) must not split one row into several
       let e = m.get(key); if (!e) { e = { sev, cve: isCve, desc: String(x.risk.description || ''), units: new Set(), n: 0 }; m.set(key, e); }
+      if (sevRank[sev] < sevRank[e.sev]) e.sev = sev;
       e.units.add(c.name || c.key || ''); e.n++;
     }));
     { const _ents = _dkFold([...m.values()].filter(e => !e.cve).map(e => { e.desc = _dkTidyDesc(e.desc); return e; }), e => e.desc, e => e.sev, (h, e) => { e.units.forEach(u => h.units.add(u)); h.n += e.n; });
       for (const [k, e] of [...m.entries()]) if (!e.cve && !_ents.includes(e)) m.delete(k); }
     [...m.values()].sort((a, b) => sevRank[a.sev] - sevRank[b.sev] || b.units.size - a.units.size).forEach(e => items.push({
       sev: e.sev, tone: e.sev === 'critical' ? 'bad' : 'warn',
-      text: e.cve ? `${_dkN(e.n, 'known security vulnerability', 'known security vulnerabilities')} in NetApp software` : _dkSentence(e.desc.replace(/^\s*[A-Za-z][A-Za-z0-9 _.-]{1,28}:\s+(?=[A-Z])/, ''), 110),
+      text: e.cve ? `${_dkN(e.n, e.sev + '-severity known security vulnerability', e.sev + '-severity known security vulnerabilities')} in NetApp software` : _dkSentence(e.desc.replace(/^\s*[A-Za-z][A-Za-z0-9 _.-]{1,28}:\s+(?=[A-Z])/, ''), 110),
       systems: e.units.size
     }));
     if (items.length) _dkSlideBase(spec, { type: 'findings', title: 'What needs attention first', lead: 'The most serious open findings, grouped, with the number of systems each one affects.', items,
@@ -399,7 +401,7 @@ function deckBuild_ops(systems, scopeTitle) {
   if (nc.list.length) {
     const lab = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', best_practice: 'Best practice' }, tn = { critical: 'bad', high: 'warn', medium: 'info', low: 'mute', best_practice: 'mute' };
     const merged = new Map();
-    nc.list.forEach(g => { const t = _dkSentence(_dkTidyDesc(g.desc).replace(/^\s*[A-Za-z][A-Za-z0-9 _.-]{1,28}:\s+(?=[A-Z])/, ''), 110), k = g.sev + '|' + t; const e = merged.get(k) || { sev: g.sev, text: t, units: new Set() }; g.systems.forEach(x => e.units.add(x)); merged.set(k, e); });
+    nc.list.forEach(g => { const t = _dkSentence(_dkTidyDesc(g.desc).replace(/^\s*[A-Za-z][A-Za-z0-9 _.-]{1,28}:\s+(?=[A-Z])/, ''), 110), k = t; const e = merged.get(k) || { sev: g.sev, text: t, units: new Set() }; const _rk = { critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 }; if ((_rk[g.sev] ?? 5) < (_rk[e.sev] ?? 5)) e.sev = g.sev; g.systems.forEach(x => e.units.add(x)); merged.set(k, e); });
     const mlist = _dkFold([...merged.values()], e => e.text, e => e.sev, (h, e) => e.units.forEach(u => h.units.add(u))).sort((a, b) => ({ critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 }[a.sev] ?? 5) - ({ critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 }[b.sev] ?? 5) || b.units.size - a.units.size);
     _dkSlideBase(spec, { type: 'findings', title: 'Configuration issues to work through', lead: 'Grouped, most serious and most widespread first. None of these is a published vulnerability.',
       items: mlist.map(g => ({ sev: g.sev, label: lab[g.sev] || 'Info', tone: tn[g.sev] || 'mute', text: g.text, systems: g.units.size })),

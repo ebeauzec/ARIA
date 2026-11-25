@@ -45,9 +45,39 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.789";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.791";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.791",
+    date: "2026-11-25",
+    title: "Deck finding grouping",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Decks show a finding once, at its most serious rating, instead of once per rating",
+        ],
+      },
+    ],
+  },
+  {
+    version: "5.6.790",
+    date: "2026-11-25",
+    title: "Shelf end of availability by module",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Shelf end-of-availability finding names the shelf module whose dates it uses and rates each module separately",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.789",
     date: "2026-11-25",
@@ -34233,28 +34263,32 @@ function enrichSystemTelemetry(s) {
       const eos = hm.endOfHwSupport || sh.endOfHwSupport || mm.endOfHwSupport || '';
       const ea = _shDay(eoa);
       if (!mdl || ea == null || ea > Date.now()) return;
-      const g = _shModels.get(mdl) || { model: mdl, eoa: String(eoa).slice(0, 10), eos: eos ? String(eos).slice(0, 10) : '', ids: [], n: 0 };
+      const viaMod = _shDay(hm.endOfAvailability || sh.endOfAvailability) == null && mm.name ? String(mm.name) : '';   // the dates are the module's: shelves of one model can carry different modules with different dates
+      const gk = mdl + (viaMod ? '|' + viaMod : '');
+      const g = _shModels.get(gk) || { model: mdl, module: viaMod, eoa: String(eoa).slice(0, 10), eos: eos ? String(eos).slice(0, 10) : '', ids: [], n: 0 };
       g.n++; g.ids.push(sh.shelfId != null && sh.shelfId !== '' ? String(sh.shelfId) : (sh.serialNumber || ''));
-      _shModels.set(mdl, g);
+      _shModels.set(gk, g);
     });
     // the shelf summary (one entry per shelf model, with the dates of the shelf model and of its module) adds models whose shelves carry no date of their own
     (s.shelvesSummary || []).forEach(x => {
       const hm = x.hardwareModel || {}, mm = x.moduleHardwareModel || {}, mdl = hm.name || '';
       const eoa = _shDay(hm.endOfAvailability) != null ? hm.endOfAvailability : (mm.endOfAvailability || ''), eos = hm.endOfHwSupport || mm.endOfHwSupport || x.endOfSupportDate || '';
       const ea = _shDay(eoa);
-      if (!mdl || _shModels.has(mdl) || ea == null || ea > Date.now()) return;
-      _shModels.set(mdl, { model: mdl, eoa: String(eoa).slice(0, 10), eos: eos ? String(eos).slice(0, 10) : '', ids: [], n: Number(x.count || x.shelfModuleCount) || 1 });
+      const viaMod2 = _shDay(hm.endOfAvailability) == null && mm.name ? String(mm.name) : '', gk2 = mdl + (viaMod2 ? '|' + viaMod2 : '');
+      if (!mdl || _shModels.has(gk2) || ea == null || ea > Date.now()) return;
+      _shModels.set(gk2, { model: mdl, module: viaMod2, eoa: String(eoa).slice(0, 10), eos: eos ? String(eos).slice(0, 10) : '', ids: [], n: Number(x.count || x.shelfModuleCount) || 1 });
     });
     if (_shModels.size) {
       const groups = [..._shModels.values()];
       const total = groups.reduce((n, g) => n + g.n, 0);
       const _eosMs = g => _shDay(g.eos);
       const soonest = Math.min(...groups.map(g => _eosMs(g) == null ? Infinity : _eosMs(g)));
-      const sev = soonest - Date.now() > 730 * 86400000 ? 'medium' : 'high';   // same rule as the platform finding: urgent when support ends within 24 months or already has
-      const when = g => `${g.n} ${_shN(g.n)} of model ${g.model} (shelf ID ${g.ids.filter(Boolean).join(', ') || 'not reported'}): end of availability ${g.eoa}${g.eos ? `, end of hardware support ${g.eos}${_eosMs(g) < Date.now() ? ' (passed)' : ''}` : ''}`;
+      const sev = soonest !== Infinity && soonest - Date.now() > 730 * 86400000 ? 'medium' : 'high';   // same rule as the platform finding: urgent when support ends within 24 months or already has, or when no end-of-support date is reported
+      const _shName = g => g.model + (g.module ? ` with ${g.module} module` : '');
+      const when = g => `${g.n} ${_shN(g.n)} of model ${_shName(g)} (shelf ID ${g.ids.filter(Boolean).join(', ') || 'not reported'}): end of availability ${g.eoa}${g.eos ? `, end of hardware support ${g.eos}${_eosMs(g) < Date.now() ? ' (passed)' : ''}` : ''}`;
       risks.push({
         id: 508, severity: sev, category: 'Lifecycle',
-        description: `Disk shelf ${groups.length === 1 ? 'model' : 'models'} ${groups.map(g => g.model).join(', ')} reached End-of-Availability (EOA): ${total} ${total === 1 ? 'shelf' : 'shelves'} on this cluster (dates as reported by Active IQ).`,
+        description: `Disk shelf ${groups.length === 1 ? 'model' : 'models'} ${groups.map(_shName).join(', ')} reached End-of-Availability (EOA): ${total} ${total === 1 ? 'shelf' : 'shelves'} on this cluster (dates as reported by Active IQ).`,
         recommendation: 'Plan the replacement or retirement of these shelves: move the data to current shelves, then remove the old ones.',
         kbLink: 'https://docs.netapp.com/us-en/ontap-systems/endofavail/',
         remediationPlan: {
