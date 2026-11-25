@@ -9524,6 +9524,8 @@ class EnrichmentScheduler:
                 if 'storagegrid' in all_text: fleet_signals['storagegrid'] = True
                 if 'e-series' in all_text or 'ef6' in all_text or 'ef3' in all_text or 'ef50' in all_text or 'ef80' in all_text or 'e2800' in all_text or 'e5700' in all_text:
                     fleet_signals['eseries'] = True
+                # the storage controllers of StorageGRID appliances (E-Series number models such as 2806) run SANtricity OS even when Active IQ files them under StorageGRID
+                if _re.match(r'^(28|29|40|57)\d{2}$', model_str.strip()): fleet_signals['eseries'] = True
                 if 'asa' in all_text and ('r2' in all_text or 'a20' in model_str or 'a30' in model_str or 'a50' in model_str or 'a70' in model_str or 'a90' in model_str):
                     fleet_signals['asa_r2'] = True
                 if 'afx' in all_text: fleet_signals['afx'] = True

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.789 (2026-11-25)
+
+### Fixed
+- Document enrichment detects E-Series from the storage controllers of StorageGRID appliances
+
 ## 5.6.788 (2026-11-25)
 
 ### Fixed
