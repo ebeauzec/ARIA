@@ -52,6 +52,23 @@ class TimeMachineTests(unittest.TestCase):
         self.assertEqual(sum(r["versionSpread"]["then"].values()), 2)
         self.assertEqual(sum(r["versionSpread"]["now"].values()), 2)
 
+    def test_a_sanTricity_controller_filed_under_storagegrid_is_not_counted_as_a_storagegrid_release(self):
+        db = self._db()
+        today, then = date.today(), date.today() - timedelta(days=13)
+        rc = {"critical": 0, "high": 0, "medium": 0, "low": 0}
+        def put(sn, d, plat, os_, model):
+            snap = {"systemName": sn, "customerName": "C", "osVersion": os_, "platform": plat, "riskCounts": rc, "cfg": {"cluster": sn, "model": model}}
+            db.execute("INSERT INTO system_snapshots VALUES (?,?,?,?,?,?)", (sn, d.isoformat(), 'C', sn, json.dumps(snap), 'x'))
+        put("grid-node", then, "STORAGEGRID", "12.1.0.1", "SG100"); put("grid-node", today, "STORAGEGRID", "12.1.0.1", "SG100")
+        for k, v in (("st01", "11.70.2P1"), ("st04", "11.70.4R1P1")):   # the appliance storage controllers: E-SERIES on the old day, STORAGEGRID (model 2806) on the new one
+            put(k, then, "E-SERIES", v, "2806"); put(k, today, "STORAGEGRID", v, "2806")
+        db.commit()
+        r = server._time_machine(db, then.isoformat(), None, serials=["grid-node", "st01", "st04"])
+        m = {x["key"]: x for x in r["measures"]}
+        self.assertEqual((m["releases:SANtricity OS"]["then"], m["releases:SANtricity OS"]["now"]), (2, 2))   # unchanged: the controllers are SANtricity on both days
+        self.assertEqual((m["releases:StorageGRID"]["then"], m["releases:StorageGRID"]["now"]), (1, 1))
+        self.assertEqual(r["versionSpread"]["now"], {"StorageGRID|12.1.0.1": 1, "SANtricity OS|11.70.2P1": 1, "SANtricity OS|11.70.4R1P1": 1})
+
     def test_new_and_gone_systems(self):
         db = self._db()
         today, then = date.today(), date.today() - timedelta(days=60)

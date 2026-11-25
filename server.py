@@ -2419,12 +2419,15 @@ def _system_lifecycle(db, old, new, base):
     return out
 
 
-def _release_product(platform):
-    """The software a snapshot's release belongs to: a SANtricity OS version is not an ONTAP release, so releases are counted and listed per product."""
+def _release_product(platform, model=None):
+    """The software a snapshot's release belongs to: a SANtricity OS version is not an ONTAP release, so releases are counted and listed per product.
+    Active IQ files the storage controllers of some StorageGRID appliances (E-Series number models such as 2806) under StorageGRID: their release is SANtricity OS."""
     p = str(platform or "").upper()
     if p.startswith("E-SERIES") or "SANTRICITY" in p:
         return "SANtricity OS"
     if p.startswith("STORAGEGRID") or p.startswith("SG "):
+        if re.match(r"^(28|29|40|57)\d{2}$", str(model or "").strip()):
+            return "SANtricity OS"
         return "StorageGRID"
     if "PURE" in p or "FLASHARRAY" in p or "FLASHBLADE" in p:
         return "Purity"
@@ -2508,7 +2511,7 @@ def _time_machine(db, from_date, to_date=None, customer_name=None, serials=None)
         for _, r, _c in u:
             v = str(r.get("osVersion") or "")
             if v:
-                key = _release_product(r.get("platform")) + "|" + v
+                key = _release_product(r.get("platform"), (_c or {}).get("model")) + "|" + v
                 dist[key] = dist.get(key, 0) + 1
         o["osDist"] = dist
         for prod in {k.split("|")[0] for k in dist}:

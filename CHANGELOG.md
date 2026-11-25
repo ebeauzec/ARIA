@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.787 (2026-11-25)
+
+### Fixed
+- Time Machine counts a storage controller of a StorageGRID appliance under SANtricity OS, not under StorageGRID releases
+
 ## 5.6.786 (2026-11-24)
 
 ### Fixed
