@@ -7360,9 +7360,11 @@ def _enrich_all_versions(harvest_result):
         platform = sys.get('platform') or sys.get('platformModel') or sys.get('platformType') or ''
         sys_type = sys.get('systemType') or ''
         prod_type = sys.get('productType') or ''
-        if _is_storagegrid_platform(platform, sys_type, prod_type):
+        # Active IQ files some StorageGRID appliance storage controllers (E-Series number models such as 2806) under StorageGRID: their version is SANtricity OS
+        _ctl = bool(re.match(r'^(28|29|40|57)\d{2}$', str(sys.get('model') or '').strip()))
+        if _is_storagegrid_platform(platform, sys_type, prod_type) and not _ctl:
             etype = 'sg-version'
-        elif (any(k in platform.lower() for k in ('e-series', 'ef6', 'ef3', 'e5700', 'e2800', 'ef50', 'ef80', 'e4000'))
+        elif (_ctl or any(k in platform.lower() for k in ('e-series', 'ef6', 'ef3', 'e5700', 'e2800', 'ef50', 'ef80', 'e4000'))
               or sys_type.lower() in ('eseries', 'e-series', 'e_series')
               or prod_type.lower() in ('eseries', 'e-series', 'e_series', 'santricity')):
             etype = 'santricity-version'

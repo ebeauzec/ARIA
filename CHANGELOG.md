@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.788 (2026-11-25)
+
+### Fixed
+- Version enrichment treats a storage controller of a StorageGRID appliance as SANtricity OS
+
 ## 5.6.787 (2026-11-25)
 
 ### Fixed
