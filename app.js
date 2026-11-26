@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.792";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.793";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.793",
+    date: "2026-11-26",
+    title: "Command formatting",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Commands to type in remediation and troubleshooting steps are set in bold console type in every Word document",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.792",
     date: "2026-11-26",
@@ -52326,13 +52341,44 @@ function _dxTokenColor(tok) {
   if (/^(healthy|active|compliant|protected|non-disruptive)$/.test(lc)) return _DX_SENT.good.color;
   return null;
 }
+// ONTAP (and similar CLI) commands inside running text: where they start and end, so they can be set in bold console type.
+// A command is a command-directory word (storage, volume, network...), up to four lower-case path words, then options (-name value) and <placeholders>.
+// Plain prose such as "storage system" is not a command: it needs an option, a placeholder, or a closing verb (show, modify, create...).
+const _DX_CMD_ROOT = /^(cluster|system|storage|network|event|vserver|security|snapmirror|snapvault|volume|metrocluster|qos|statistics|lun|igroup|portset|esxcli|aggr|set|debug|autosupport|export-policy|nfs|cifs|dns|ucadmin|sysconfig|reboot|halt|flexcache|fcp|iscsi|vscan|ldap|kerberos|ntp|tape|service-processor|nvme|snaplock|storage-failover)$/;
+const _DX_CMD_VERB = /^(show|modify|create|delete|start|stop|status|add|remove|rename|offline|online|move|test|takeover|giveback|prepare|download|install|validate|verify|abort|resume|pause|reset|enable|disable|launch|generate|invoke|trigger|show-[a-z-]+|[a-z]+-show|reboot-sp|removeowner)$/;
+const _DX_CMD_STOP = /^(and|or|the|to|a|an|of|in|on|is|are|was|were|be|must|can|will|would|should|then|with|for|from|that|it|its|this|these|those|because|you|your|we|all|one|any|if|when|not|no|by|as|at|into|out|comes|come|stops|stop|after|before|which|where|also|only|so|but|than|has|have|had|do|does|did|may|might|runs|use|used|using)$/;
+function _dxCmdSpans(text) {
+  const s = String(text == null ? '' : text), out = [], re = /\S+/g; let m; const toks = [];
+  while ((m = re.exec(s))) {
+    const lead = (m[0].match(/^[("'`]+/) || [''])[0], tail = (m[0].slice(lead.length).match(/[,;.:)'"`]+$/) || [''])[0];   // opening quote or bracket, closing punctuation
+    toks.push({ lead: lead !== '', w: m[0].slice(lead.length, m[0].length - tail.length), a: m.index + lead.length, b: m.index + m[0].length - tail.length, stop: tail !== '' && !/^[>\]]/.test(tail) });
+  }
+  const isOpt = w => /^-{1,2}[A-Za-z][\w-]*$/.test(w), isPh = w => /^<[^\s>]+>$|^\[[^\s\]]+\]$|^&lt;\S+&gt;$/.test(w);
+  for (let i = 0; i < toks.length; i++) {
+    if (!_DX_CMD_ROOT.test(toks[i].w)) continue;
+    let j = i, path = 1, opts = 0, last = toks[i].w;
+    while (!toks[j].stop && j + 1 < toks.length) {
+      const w = toks[j + 1].w;
+      if (toks[j + 1].lead) break;   // a new bracket or quote starts something else
+      if (isOpt(w) || isPh(w)) opts++;
+      else if (isOpt(last) && w !== '') { /* the value of the option before it */ }
+      else if (opts === 0 && path < 5 && !_DX_CMD_STOP.test(w) && !(_DX_CMD_VERB.test(last) && !_DX_CMD_VERB.test(w)) && /^[a-z][a-z0-9-]*$/.test(w)) path++;
+      else break;
+      j++; last = w;
+    }
+    if (opts > 0 || (path > 2 && _DX_CMD_VERB.test(last)) || (path === 2 && /^(show|status)$/.test(last))) { out.push([toks[i].a, toks[j].b]); i = j; }
+  }
+  return out;
+}
 function _docxRuns(text, base) {
   text = String(text == null ? '' : text).replace(/(^|[\s(])\*(?=\S)([^*\n]*?\S)\*(?=[\s).,;:]|$)/g, '$1_$2_');   // *italic* -> _italic_
   const out = []; const re = /(\*\*(.+?)\*\*)|(`([^`]+)`)|((?:^|(?<=[\s(]))_(.+?)_(?=[\s).,;:]|$))|(\[Score (\d+)%[^\]]*\])|(Active IQ score (\d+)%)|(\{\{score:(\d+)\}\})|(\u2713 Healthy)|(\u26a0 \d+ (?:down\/degraded|non-homed)(?:, \d+ (?:down\/degraded|non-homed))*)|(\b(?:MISSED|MET)\b)|(\[(?:CRITICAL|HIGH|MEDIUM|LOW)(?:\/[^\]]*)?\])|(\b\d[\d,]*(?:\.\d+)?\s+(?:critical|high-severity|high|medium|low)\b(?![-\w])|(?<![\w.)\]])(?:[\u2212-]\d+(?:\.\d+)?%?|\+\d{1,6}(?:\.\d+)?%?(?!\s?\d))(?![\w.-])|\b(?:EXPIRED|LAPSED|FAILED|OVERDUE|CRITICAL|NOT REPORTING|HEALTHY|ACTIVE|COMPLIANT|PROTECTED|UNKNOWN|PARTIAL|PENDING|NON-DISRUPTIVE|DISRUPTIVE-SAFE|DISRUPTIVE BUT DATA-SAFE|DISRUPTIVE|HIGH|MEDIUM)\b|\b(?:better|worse)\b(?=[ ).,;]|$)|\b\d{1,3}\s?\/\s?100(?![\w.])(?:\s\([A-F]\))?|\b\d[\d,]*\s+(?:lapsed|expired|unprotected|overdue|unowned|not reporting|failed|downrev)\b|\b\d[\d,]*\s+(?:active|protected|healthy|compliant)\b)/g; let last = 0, m;
   const plain = (t, extra) => t ? `<w:r><w:rPr>${extra || ''}${base || ''}</w:rPr><w:t xml:space="preserve">${_xe(t)}</w:t></w:r>` : '';
-  const run = (t, extra, code) => {   // plain text: any URL, bare NetApp/web address or e-mail in it becomes a clickable link
+  const _CMDF = '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/><w:b/>';
+  const run = (t, extra, code, noCmd) => {   // plain text: any URL, bare NetApp/web address or e-mail in it becomes a clickable link; a CLI command is set in bold Courier New
     if (!t) return '';
     if (code) return plain(t, extra);
+    if (!noCmd) { const sp = _dxCmdSpans(t); if (sp.length) { let o = '', at = 0; for (const [a, b] of sp) { o += run(t.slice(at, a), extra, false, true); o += plain(t.slice(a, b), _CMDF + (extra || '').replace(/<w:b\/>/g, '')); at = b; } return o + run(t.slice(at), extra, false, true); } }
     let o = '', at = 0, k; const rx = new RegExp(_DX_LINK_RE.source, 'gi');
     while ((k = rx.exec(t))) {
       let hit = k[0]; const trail = hit.match(/[).,;:'"\]]+$/); if (trail && !(hit.includes('(') && /\)$/.test(hit) && hit.split('(').length === hit.split(')').length)) hit = hit.slice(0, hit.length - trail[0].length);
@@ -52345,7 +52391,7 @@ function _docxRuns(text, base) {
     }
     return o + plain(t.slice(at), extra);
   };
-  while ((m = re.exec(text))) { out.push(run(text.slice(last, m.index))); if (m[2] != null) out.push(run(m[2], '<w:b/>')); else if (m[4] != null) out.push(run(m[4], '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="18"/>', true)); else if (m[7] != null) out.push(run(m[7], '<w:b/>' + _dxScoreColor(+m[8]))); else if (m[9] != null) { out.push(run('Active IQ score ')); out.push(run(m[10] + '%', '<w:b/>' + _dxScoreColor(+m[10]))); } else if (m[11] != null) out.push(run(m[12] + '%', '<w:b/>' + _dxScoreColor(+m[12]))); else if (m[13] != null) out.push(run(m[13], '<w:b/>' + '<w:color w:val="15803D"/>')); else if (m[14] != null) out.push(run(m[14], '<w:b/>' + `<w:color w:val="${/down/.test(m[14]) ? 'B91C1C' : 'B45309'}"/>`)); else if (m[15] != null) out.push(run(m[15], '<w:b/>' + `<w:color w:val="${m[15] === 'MET' ? '15803D' : 'B91C1C'}"/>`)); else if (m[17] != null && /^[+\u2212-]\d/.test(m[17])) { out.push(run((m[17][0] === '+' ? '\u25B2' : '\u25BC') + ' ', '<w:color w:val="6B7280"/>')); out.push(run(m[17].replace('\u2212', '-'))); } else if (m[17] != null) { const _c = _dxTokenColor(m[17]); out.push(_c ? run(m[17], '<w:b/>' + `<w:color w:val="${_c}"/>`) : run(m[17])); } else if (m[16] != null) out.push(run(m[16], '<w:b/>' + `<w:color w:val="${_DX_SENT[({ critical: 'critical', high: 'high', medium: 'caution', low: 'info' })[/^\[(\w+)/.exec(m[16])[1].toLowerCase()] || 'neutral'].color}"/>`)); else out.push(run(m[6], '<w:i/>')); last = m.index + m[0].length; }
+  while ((m = re.exec(text))) { out.push(run(text.slice(last, m.index))); if (m[2] != null) out.push(run(m[2], '<w:b/>')); else if (m[4] != null) out.push(run(m[4], '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/>' + (_dxCmdSpans(m[4]).length ? '<w:b/>' : '') + '<w:sz w:val="18"/>', true)); else if (m[7] != null) out.push(run(m[7], '<w:b/>' + _dxScoreColor(+m[8]))); else if (m[9] != null) { out.push(run('Active IQ score ')); out.push(run(m[10] + '%', '<w:b/>' + _dxScoreColor(+m[10]))); } else if (m[11] != null) out.push(run(m[12] + '%', '<w:b/>' + _dxScoreColor(+m[12]))); else if (m[13] != null) out.push(run(m[13], '<w:b/>' + '<w:color w:val="15803D"/>')); else if (m[14] != null) out.push(run(m[14], '<w:b/>' + `<w:color w:val="${/down/.test(m[14]) ? 'B91C1C' : 'B45309'}"/>`)); else if (m[15] != null) out.push(run(m[15], '<w:b/>' + `<w:color w:val="${m[15] === 'MET' ? '15803D' : 'B91C1C'}"/>`)); else if (m[17] != null && /^[+\u2212-]\d/.test(m[17])) { out.push(run((m[17][0] === '+' ? '\u25B2' : '\u25BC') + ' ', '<w:color w:val="6B7280"/>')); out.push(run(m[17].replace('\u2212', '-'))); } else if (m[17] != null) { const _c = _dxTokenColor(m[17]); out.push(_c ? run(m[17], '<w:b/>' + `<w:color w:val="${_c}"/>`) : run(m[17])); } else if (m[16] != null) out.push(run(m[16], '<w:b/>' + `<w:color w:val="${_DX_SENT[({ critical: 'critical', high: 'high', medium: 'caution', low: 'info' })[/^\[(\w+)/.exec(m[16])[1].toLowerCase()] || 'neutral'].color}"/>`)); else out.push(run(m[6], '<w:i/>')); last = m.index + m[0].length; }
   out.push(run(text.slice(last))); return out.join('');
 }
 
@@ -53678,7 +53724,7 @@ function _dxRender(doc) {
           `</w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="200" w:lineRule="exact"/></w:pPr></w:p>`;
         break;
       }
-      case 'code': { const g = [b]; while (B[i + 1] && B[i + 1].t === 'code') g.push(B[++i]); g.forEach((c, k) => { x += _dxP('CodeBlock', `<w:r><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/></w:rPr><w:t xml:space="preserve">${_xe(c.text)}</w:t></w:r>`, { spacing: k === g.length - 1 ? 'w:before="0" w:after="140" w:line="240" w:lineRule="auto"' : '' }); }); break; }
+      case 'code': { const g = [b]; while (B[i + 1] && B[i + 1].t === 'code') g.push(B[++i]); g.forEach((c, k) => { x += _dxP('CodeBlock', `<w:r><w:rPr><w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/><w:b/></w:rPr><w:t xml:space="preserve">${_xe(c.text)}</w:t></w:r>`, { spacing: k === g.length - 1 ? 'w:before="0" w:after="140" w:line="240" w:lineRule="auto"' : '' }); }); break; }
       case 'bullet': x += _dxP('BulletItem', _docxRuns(b.text), { num: b.lvl }); break;
       case 'num': { const nx = B[i + 1], dec = nx && nx.t === 'kv' && /^(Why|When)$/.test(nx.k); x += _dxP('NumItem', _dxRun(b.n + '.', { b: 1, color: _DX.ACC }) + '<w:r><w:tab/></w:r>' + _docxRuns(b.text, dec ? '<w:b/>' : '')); break; }
       case 'step': x += _dxP('StepItem', _dxRun(b.n + '.', { b: 1, color: _DX.ACC }) + '<w:r><w:tab/></w:r>' + _docxRuns(b.text)); break;
@@ -53711,7 +53757,7 @@ function _dxStyles() {
     st('NumItem', 'Numbered Item', '<w:tabs><w:tab w:val="left" w:pos="360"/></w:tabs><w:spacing w:before="100" w:after="40"/><w:ind w:left="360" w:hanging="360"/>', '', 'Normal') +
     st('StepItem', 'Step Item', '<w:tabs><w:tab w:val="left" w:pos="680"/></w:tabs><w:spacing w:after="40"/><w:ind w:left="680" w:hanging="340"/>', '<w:sz w:val="20"/><w:szCs w:val="20"/>', 'Normal') +
     st('BulletItem', 'Bullet Item', '<w:spacing w:after="50"/>', '', 'Normal') +
-    st('CodeBlock', 'Code Block', `<w:pBdr><w:left w:val="single" w:sz="18" w:space="6" w:color="${_DX.ACC}"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="F3F4F6"/><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:ind w:left="200" w:right="100"/>`, `${f('Consolas')}<w:color w:val="1F2937"/><w:sz w:val="17"/><w:szCs w:val="17"/>`, 'Normal') +
+    st('CodeBlock', 'Code Block', `<w:pBdr><w:left w:val="single" w:sz="18" w:space="6" w:color="${_DX.ACC}"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="F3F4F6"/><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:ind w:left="200" w:right="100"/>`, `${f('Courier New')}<w:b/><w:color w:val="1F2937"/><w:sz w:val="17"/><w:szCs w:val="17"/>`, 'Normal') +
     st('TableText', 'Table Text', '<w:spacing w:before="40" w:after="40" w:line="240" w:lineRule="auto"/>', '<w:sz w:val="18"/><w:szCs w:val="18"/>', 'Normal') +
     st('HeaderFooter', 'Header Footer', '<w:spacing w:after="0"/>', `<w:color w:val="${_DX.GREY}"/><w:sz w:val="16"/><w:szCs w:val="16"/>`, 'Normal') + '</w:styles>';
 }

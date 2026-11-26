@@ -224,6 +224,19 @@ class TableRecordTests(unittest.TestCase):
                 bad.append(f"{name}: {f['text']}   (under table: {f['table']})")
         self.assertEqual(bad, [], "\n".join(bad[:20]))
 
+    def test_cli_commands_are_set_in_bold_console_type_and_prose_is_not(self):
+        """Commands to type (remediation and troubleshooting steps) are bold Courier New in Word; ordinary words that start like a command are left alone."""
+        r = self.page.evaluate("""() => ({
+            a: _docxRuns('1. Check health: storage failover show ; then volume move start -vserver <svm> -volume <vol>.'),
+            b: _docxRuns('All findings on this system clear at 9.19.1P3; the volume must be offline and the node stops after a reboot.'),
+            c: _docxRuns('Run `cluster image show` on every node.') })""")
+        cmd = lambda x: [s for s in x.split("<w:r>") if "Courier New" in s and "<w:b/>" in s]
+        self.assertEqual(len(cmd(r["a"])), 2, r["a"])
+        self.assertIn("storage failover show", cmd(r["a"])[0])
+        self.assertIn("volume move start -vserver &lt;svm&gt; -volume &lt;vol&gt;", cmd(r["a"])[1])
+        self.assertEqual(cmd(r["b"]), [], "prose set as a command")
+        self.assertEqual(len(cmd(r["c"])), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

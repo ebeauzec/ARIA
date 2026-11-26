@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.793 (2026-11-26)
+
+### Added
+- Commands to type in remediation and troubleshooting steps are set in bold console type in every Word document
+
 ## 5.6.792 (2026-11-26)
 
 ### Fixed
