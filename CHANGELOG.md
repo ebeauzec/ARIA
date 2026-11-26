@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.798 (2026-11-27)
+
+### Added
+- Reference data update
+
 ## 5.6.797 (2026-11-27)
 
 ### Fixed
