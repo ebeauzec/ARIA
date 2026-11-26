@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.793";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.794";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.794",
+    date: "2026-11-26",
+    title: "Reference library update",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Library copy refreshed",
+          "Procedures for the eMudhra certificate advisory, StorageGRID AutoSupport and health score, appliance NVSRAM, FlexCache origin space and MetroCluster disk paths",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.793",
     date: "2026-11-26",

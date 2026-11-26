@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.794 (2026-11-26)
+
+### Added
+- Library copy refreshed
+- Procedures for the eMudhra certificate advisory, StorageGRID AutoSupport and health score, appliance NVSRAM, FlexCache origin space and MetroCluster disk paths
+
 ## 5.6.793 (2026-11-26)
 
 ### Added
