@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.791";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.792";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.792",
+    date: "2026-11-26",
+    title: "Firmware line labels",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Security brief lists each firmware currency figure on its own labelled line",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.791",
     date: "2026-11-25",
@@ -40920,8 +40935,11 @@ ${kevAckBlock}
     ARP Coverage:             ${_covTxt(arpEnabled, _ontapCountSec)} — Anti-Ransomware Protection
     OS Currency:              ${fwCurrent}/${fwKnown} on recommended version
 ${(fw || {}).ontapCount === 0 ? `    HW Firmware Attack Surface: N/A (SP/BMC, BIOS, DQP and drive-firmware tracking is ONTAP-only)` : `    HW Firmware Attack Surface: ${100 - ((fw || {}).overallFwScore || 0)}% of fleet running non-current hardware firmware
-      SP Firmware: ${(fw || {}).spPct || 0}% current | MB Firmware: ${(fw || {}).mbPct || 0}% current
-      DQP: ${(fw || {}).dqpPct || 0}% current | Shelf FW: ${(fw || {}).shelfPct || 0}% current | Drive FW: ${(fw || {}).drivePct || 0}% current`}
+      SP Firmware: ${(fw || {}).spPct || 0}% current
+      MB Firmware: ${(fw || {}).mbPct || 0}% current
+      DQP: ${(fw || {}).dqpPct || 0}% current
+      Shelf FW: ${(fw || {}).shelfPct || 0}% current
+      Drive FW: ${(fw || {}).drivePct || 0}% current`}
     CISA KEV Exposure:        ${kevExposures}
 
   2. COST OF INACTION — SECURITY

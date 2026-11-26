@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.792 (2026-11-26)
+
+### Fixed
+- Security brief lists each firmware currency figure on its own labelled line
+
 ## 5.6.791 (2026-11-25)
 
 ### Fixed
