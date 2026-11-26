@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.796";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.797";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.797",
+    date: "2026-11-27",
+    title: "Findings listed once",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Findings listed once",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.796",
     date: "2026-11-26",
@@ -36758,8 +36773,8 @@ function _dfNonCveFindings(systems) {
   const rank = { critical: 0, high: 1, medium: 2, low: 3, best_practice: 4, info: 5 }, groups = new Map();
   (systems || []).forEach(s => (s.risks || []).forEach(r => {
     if (_spIsCve(r)) return;
-    const sev = String(r.severity || 'info').toLowerCase(), sgT = r.sgTitle ? String(r.sgTitle) : '', key = sev + '|' + (r.category || '') + '|' + (sgT || r.description || '');   // a grid finding is one issue across grids (its detail is per grid)
-    let g = groups.get(key); if (!g) { g = { sev, cat: r.category || 'General', desc: sgT || String(r.description || '').replace(/\s+/g, ' ').trim(), fix: r.recommendation || '', systems: new Set(), pairs: [] }; groups.set(key, g); }
+    const sev = String(r.severity || 'info').toLowerCase(), sgT = r.sgTitle ? String(r.sgTitle) : '', key = (r.category || '') + '|' + (sgT || r.description || '');   /* one issue is one entry: Active IQ rates the same title differently per system, the entry takes the most serious rating */   // a grid finding is one issue across grids (its detail is per grid)
+    let g = groups.get(key); if (g && (rank[sev] ?? 6) < (rank[g.sev] ?? 6)) g.sev = sev; if (!g) { g = { sev, cat: r.category || 'General', desc: sgT || String(r.description || '').replace(/\s+/g, ' ').trim(), fix: r.recommendation || '', systems: new Set(), pairs: [] }; groups.set(key, g); }
     { const lb = _dfLbl(s, r); if (!g.systems.has(lb)) g.pairs.push({ sys: s, r }); g.systems.add(lb); }   // once per cluster, grid or array
     if (!g.fix && r.recommendation) g.fix = r.recommendation;
   }));

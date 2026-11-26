@@ -224,6 +224,13 @@ class TableRecordTests(unittest.TestCase):
                 bad.append(f"{name}: {f['text']}   (under table: {f['table']})")
         self.assertEqual(bad, [], "\n".join(bad[:20]))
 
+    def test_one_issue_rated_differently_is_one_finding_at_its_highest_rating(self):
+        """Active IQ rates the same title High on one system and Medium on another: the configuration findings list it once, at High, naming both systems."""
+        r = self.page.evaluate("""() => { const mk = (n, sev) => ({ systemName: n, clusterName: n, risks: [{ severity: sev, category: 'ONTAP', description: 'Elevated Cloud Latency Detected', recommendation: 'x' }] });
+            const v = _dfNonCveFindings([mk('c1', 'medium'), mk('c2', 'high')]);
+            return { n: v.list.length, sev: v.list[0].sev, sys: v.list[0].systems.size }; }""")
+        self.assertEqual(r, {"n": 1, "sev": "high", "sys": 2})
+
     def test_cli_commands_are_set_in_bold_console_type_and_prose_is_not(self):
         """Commands to type (remediation and troubleshooting steps) are bold Courier New in Word; ordinary words that start like a command are left alone."""
         r = self.page.evaluate("""() => ({

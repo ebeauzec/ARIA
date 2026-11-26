@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.797 (2026-11-27)
+
+### Fixed
+- Findings listed once
+
 ## 5.6.796 (2026-11-26)
 
 ### Added
