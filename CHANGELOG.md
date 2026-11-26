@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.796 (2026-11-26)
+
+### Added
+- Platform reference wording
+
 ## 5.6.795 (2026-11-26)
 
 ### Added

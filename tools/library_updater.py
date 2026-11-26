@@ -75,6 +75,8 @@ KEY_PAGES = [
     ('Platforms-Hardware', 'E-Series documentation', 'https://docs.netapp.com/us-en/e-series-family/'),
     ('Platforms-Hardware', 'SANtricity what\'s new', 'https://docs.netapp.com/us-en/e-series-santricity/whats-new.html'),
     ('Platforms-Hardware', 'Element software (SolidFire, HCI)', 'https://docs.netapp.com/us-en/element-software/'),
+    ('Platforms-Hardware', 'H-series storage node firmware (H410S, H610S)', 'https://docs.netapp.com/us-en/element-software/hardware/fw_storage_nodes.html'),
+    ('Platforms-Hardware', 'NetApp HCI end of availability FAQ', 'https://kb.netapp.com/Advice_and_Troubleshooting/Hybrid_Cloud_Infrastructure/NetApp_HCI/NetApp_HCI_End_Of_Availability_(EOA)'),
     ('Platforms-Hardware', 'ONTAP Select documentation', 'https://docs.netapp.com/us-en/ontap-select/'),
     ('Platforms-Hardware', 'Switches for ONTAP storage systems', 'https://docs.netapp.com/us-en/ontap-systems-switches/'),
     ('Operations-Troubleshooting', 'Active IQ Unified Manager documentation', 'https://docs.netapp.com/us-en/active-iq-unified-manager/'),
@@ -112,7 +114,7 @@ KEY_PAGES = [
 WATCH_SECTIONS = ['active-iq', 'digital-advisor-automation', 'ontap-restapi', 'ontap-automation', 'ontap-cli', 'ontap-ems', 'ontap-whatsnew', 'console-relnotes',
                   'console-setup-admin', 'console-software-updates', 'console-lifecycle-planning', 'data-services-replication', 'data-services-cloud-tiering',
                   'data-services-data-classification', 'cloud-volumes-ontap-relnotes', 'storagegrid', 'storagegrid-appliances', 'e-series-santricity', 'e-series-cli',
-                  'ontap-systems-family', 'ontap-select', 'keystone-staas', 'interoperability-matrix-tool', 'asa-r2', 'ontap-afx']
+                  'ontap-systems-family', 'element-software', 'hci', 'ontap-select', 'keystone-staas', 'interoperability-matrix-tool', 'asa-r2', 'ontap-afx']
 # A new page in one of these is queued for a look (the others are only counted in the report).
 ATTENTION_SECTIONS = {'active-iq', 'digital-advisor-automation', 'ontap-restapi', 'ontap-whatsnew', 'console-relnotes', 'cloud-volumes-ontap-relnotes', 'asa-r2', 'ontap-afx'}
 _SITEMAP_NOISE = re.compile(r'/(?:lang-dropdown|pdf-entries|sidebar|legal-notices)\.html$')

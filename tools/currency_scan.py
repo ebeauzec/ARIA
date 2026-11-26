@@ -273,6 +273,7 @@ def scan(fix=False, today=None, offline=False):
         eoa = jload('eoa_database.json') or {}
         slugs = [set(toks(k)) for k in (ph.get('platforms') or {})]
         names = [str(x) for x in (eoa.get('platforms') or [])]
+        names += [str(x) for x in (eoa.get('knownPlatforms') or [])]   # platforms the reference knows from public pages but states no lifecycle date for (for example the H610S storage node)
         for grp in (derived.get('currentPlatforms') or {}).values():
             names += [str(x) for x in grp]
         nameset = {''.join(toks(n)) for n in names}
