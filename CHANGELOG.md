@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.795 (2026-11-26)
+
+### Added
+- New procedures shipped with the reference data
+
 ## 5.6.794 (2026-11-26)
 
 ### Added

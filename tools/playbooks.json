@@ -9415,6 +9415,308 @@
    "status": "approved",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-24"
+  },
+  {
+   "id": "ontap.emudhra-ca-certificate",
+   "family": "ontap",
+   "match": "eMudhra CA Certificate Compromise",
+   "cause": "NetApp advisory NTAP-20261027-0001: the private keys of eight eMudhra intermediate CA certificates were compromised and eMudhra revoked them on 18 October 2026. It is not a software vulnerability; the CVE tracks the change in the affected NetApp products. The finding says: {detail}",
+   "impact": "A certificate chain that includes one of the revoked intermediates can be forged, so a connection that trusts such a chain can be impersonated.",
+   "steps": [
+    "1. Read the advisory (linked in the finding): for ONTAP 9 it says to uninstall the 'AAA Certificate Services' certificate with the security certificate delete command at the advanced privilege level, and that the same command removes any affected certificate a user installed.",
+    "2. See which certificates are installed and which are CA certificates: security certificate show -type server-ca",
+    "3. Before deleting, check what uses the certificate: LDAP, SMTP (AutoSupport e-mail), syslog forwarding destinations, single sign-on, and any server that is trusted through a chain that ends there. Install the replacement CA certificate first where one is needed, so no connection is lost.",
+    "4. Remove it at the advanced privilege level (the delete command needs the serial number from the show output; do the same for any other affected certificate you installed): set -privilege advanced ; security certificate delete -vserver <svm> -common-name <common-name> -ca <ca-name> -type server-ca -serial <serial> ; set -privilege admin",
+    "5. Confirm the certificate is gone and that the connections that use certificates still work: security certificate show -type server-ca ; system health status show"
+   ],
+   "options": [
+    "Option A: Remove the certificate as the advisory says (recommended).",
+    "Option B: Where a service still depends on a chain that ends at this root, plan the replacement of that chain first and remove the certificate after it."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (a service that trusts the certificate can lose its connection)",
+    "window": "Normal change window",
+    "rollback": "Install the CA certificate again with security certificate install -type server-ca"
+   },
+   "sources": [
+    "https://security.netapp.com/advisory/ntap-20261027-0001/",
+    "https://docs.netapp.com/us-en/ontap-cli/security-certificate-delete.html",
+    "https://docs.netapp.com/us-en/ontap-cli/security-certificate-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/security-certificate-install.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-status-show.html"
+   ],
+   "status": "approved",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-26"
+  },
+  {
+   "id": "eseries.emudhra-ca-certificate",
+   "family": "eseries",
+   "match": "eMudhra CA Certificate Compromise",
+   "cause": "NetApp advisory NTAP-20261027-0001: the private keys of eight eMudhra intermediate CA certificates were compromised and eMudhra revoked them on 18 October 2026. It is not a software vulnerability; the CVE tracks the change in the affected NetApp products, and the advisory lists SANtricity/E-Series among them. The finding says: {detail}",
+   "impact": "A certificate chain that includes one of the revoked intermediates can be forged, so a connection that trusts such a chain can be impersonated.",
+   "steps": [
+    "1. Read the advisory (linked in the finding) for the E-Series product and the action NetApp gives; the advisory text kept for this finding names a corrective action for ONTAP and StorageGRID and none for SANtricity, so confirm there whether a SANtricity OS release or an action is now listed.",
+    "2. See what is trusted on the array: in SANtricity System Manager select Certificates, then the Trusted tab (you need a user profile with Security admin permission). Look for the affected eMudhra certificates and for a root certificate named 'AAA Certificate Services'.",
+    "3. Pre-installed certificates cannot be deleted. A certificate that was installed by a user can be deleted from the Trusted tab. Before deleting one, check that no service relies on it: you can lose access if you delete a certificate used to authenticate the controllers and another server such as an LDAP server before a replacement certificate is imported.",
+    "4. Delete only the affected user-installed certificates, as the page 'Delete trusted certificates in SANtricity System Manager' describes, and check again that directory services and any other certificate-based connection still work.",
+    "5. If the array is managed by Unified Manager, repeat the check there (NetApp has a delete-trusted-certificates page for Unified Manager too)."
+   ],
+   "options": [
+    "Option A: Remove the affected user-installed certificates after a replacement is in place (recommended).",
+    "Option B: If NetApp lists a fixed SANtricity OS release in the advisory, plan the update (see the procedure for updating SANtricity OS)."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (an authentication path can be lost if a needed certificate is deleted)",
+    "window": "Normal change window",
+    "rollback": "Import the certificate again on the Trusted tab"
+   },
+   "sources": [
+    "https://security.netapp.com/advisory/ntap-20261027-0001/",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-settings/delete-trusted-certificates.html",
+    "https://docs.netapp.com/us-en/e-series-santricity/um-certificates/delete-trusted-certificates-unified.html"
+   ],
+   "status": "approved",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-26"
+  },
+  {
+   "id": "storagegrid.emudhra-ca-certificate",
+   "family": "storagegrid",
+   "match": "eMudhra CA Certificate Compromise",
+   "cause": "NetApp advisory NTAP-20261027-0001 and the StorageGRID Knowledge Base article it names (CSG-28116): eMudhra intermediate certificates were issued with extremely small private keys, so chains that include them can be forged. The root certificates packaged in StorageGRID that the article names are 'AAA Certificate Services' and 'emSign ECC Root CA - G3'. The finding says: {detail}",
+   "impact": "The roots are used by the operating-system trust store and, for AAA Certificate Services, in the HTTPS AutoSupport CA bundle. They also matter for a customer-uploaded chain on a load balancer endpoint, KMIP server, single sign-on, the Admin Proxy or e-mail (Alertmanager, MAV and SMTP AutoSupport on 12.1 and later).",
+   "steps": [
+    "1. Read the Knowledge Base article CSG-28116 (linked from the advisory and the finding) for what NetApp advises for your StorageGRID release; the public text gives the issue and the affected places, so follow its corrective action in full.",
+    "2. List the certificates you installed and who issued them: in Grid Manager select Configuration > Security > Certificates and look at the Global tab (management interface and S3 API certificates), the Client tab and the load balancer endpoints, and Configuration > Security > Key management server for a KMIP chain. Note any chain that goes through an eMudhra intermediate.",
+    "3. For a chain that includes an eMudhra intermediate, get a replacement certificate from your certificate authority and replace it where it is used, as the page 'Manage security certificates in StorageGRID' describes for each place.",
+    "4. Check single sign-on, e-mail (AutoSupport and alert notifications) and the KMIP connection after each change.",
+    "5. Apply the StorageGRID release or hotfix that the article lists, if it lists one, with the usual upgrade or hotfix procedure."
+   ],
+   "options": [
+    "Option A: Replace affected certificate chains and apply the fix NetApp lists (recommended)."
+   ],
+   "ticket": {
+    "risk": "Medium (a certificate replacement can interrupt clients of that endpoint)",
+    "window": "Normal change window",
+    "rollback": "Put the previous certificate back where it was used, if it is still valid"
+   },
+   "sources": [
+    "https://security.netapp.com/advisory/ntap-20261027-0001/",
+    "https://kb.netapp.com/hybrid/SGRID/Grid_Tenant_Manager_Issues/CSG-28116",
+    "https://docs.netapp.com/us-en/storagegrid/admin/using-storagegrid-security-certificates.html"
+   ],
+   "status": "approved",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-26"
+  },
+  {
+   "id": "eseries.storagegrid-appliance-nvsram",
+   "family": "eseries",
+   "match": "incorrect NVSRAM firmware|correct E-Series NVSRAM",
+   "cause": "A StorageGRID appliance storage controller runs the standard E-Series NVSRAM instead of the custom NVSRAM built for StorageGRID appliances (its file name ends in -SGX or -DGX). The finding says: {detail}",
+   "impact": "On the appliance the SANtricity System Manager tab does not load in Grid Manager, and the SANtricity OS cannot be upgraded from the Grid Manager upgrade window.",
+   "steps": [
+    "1. Read the Knowledge Base article named in the finding, and the article it points to for the correct StorageGRID custom NVSRAM for each controller firmware.",
+    "2. Find the controller's SANtricity OS version in Grid Manager: the SANtricity OS upgrade page lists each appliance with its SANtricity OS version and status (if a status is Unknown, go to Nodes > the appliance node > Hardware to investigate).",
+    "3. Download the SANtricity OS software for your appliance from NetApp Downloads: StorageGRID Appliance (and check the Interoperability Matrix Tool for the version). Do not use the standard E-Series NVSRAM download for an appliance.",
+    "4. For controllers on SANtricity OS 08.42.20.00 (11.42) or newer, upgrade from Grid Manager: the procedure upgrades the NVSRAM automatically to the version that goes with the SANtricity OS, so no separate NVSRAM file is needed. Apply the latest StorageGRID hotfix first, have the provisioning passphrase ready, and approve nodes one at a time. Controllers on an older SANtricity OS cannot be upgraded from Grid Manager: use the maintenance-mode procedure of the appliance guide.",
+    "5. Approve a node only when it can be stopped and rebooted: services on it stop at once, and the upgrade can take over 30 minutes per node plus up to 90 minutes for the reboot. Confirm Nominal status on every controller afterwards."
+   ],
+   "options": [
+    "Option A: Upgrade SANtricity OS from Grid Manager so the right NVSRAM is applied with it (recommended).",
+    "Option B: If the system cannot use Grid Manager, use the maintenance-mode procedure for the appliance model."
+   ],
+   "ticket": {
+    "risk": "Medium (each appliance node is stopped and rebooted)",
+    "window": "A planned window, one appliance at a time",
+    "rollback": "See the appliance guide; do not mix procedures"
+   },
+   "sources": [
+    "https://kb.netapp.com/hybrid/StorageGRID/Platforms/StorageGRID_appliance_is_not_running_correct_E-Series_NVSRAM_firmware",
+    "https://docs.netapp.com/us-en/storagegrid-appliances/sg6000/upgrading-santricity-os-on-storage-controllers-using-grid-manager-sg6000.html"
+   ],
+   "status": "approved",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-26"
+  },
+  {
+   "id": "ontap.flexcache-origin-over-80",
+   "family": "ontap",
+   "match": "FlexCache performance impact due to volume utilization",
+   "matchOn": "title",
+   "cause": "A FlexCache volume with write-back enabled has its origin volume more than 80% full. NetApp's Active IQ wellness risk says that then ONTAP does not grant read-write delegation, so write-back is not used and performance drops. The finding says: {detail}",
+   "impact": "Write-back caching stops helping, so writes at the cache go back to the origin at the origin's speed. At 20% free space or less the write-back caches of that origin switch to write-around.",
+   "steps": [
+    "1. Confirm the origin and its caches: volume flexcache origin show-caches -origin-volume <origin-volume> -origin-vserver <origin-svm> ; volume flexcache show",
+    "2. Check the free space of the origin volume and of its aggregate (NetApp notes that percent-used can show 0% while the aggregate cannot back the full logical size of an overprovisioned volume): volume show -vserver <origin-svm> -volume <origin-volume> -fields size,available,percent-used,autosize-mode ; storage aggregate show -fields availsize,percent-used",
+    "3. Make room: grow the origin volume if the aggregate has room (volume modify -vserver <origin-svm> -volume <origin-volume> -size +<amount>), let it grow by itself (volume autosize -vserver <origin-svm> -volume <origin-volume> -mode grow -maximum-size <size>), or free space by removing snapshots that are no longer needed (volume snapshot show -vserver <origin-svm> -volume <origin-volume> -fields size).",
+    "4. If the aggregate is the limit, move volumes to another aggregate (volume move start) or add capacity; then check the origin again until it has well over 20% free.",
+    "5. Keep the other write-back conditions on the guidelines page: files under 100 GB, a round trip to the origin not above 200 ms, SMB oplocks for writes are not supported."
+   ],
+   "options": [
+    "Option A: Grow or relieve the origin volume and its aggregate (recommended).",
+    "Option B: If write-back is not needed for the workload, disable it on the cache: set -privilege advanced ; volume flexcache config modify -volume <cache-volume> -is-writeback-enabled false"
+   ],
+   "ticket": {
+    "risk": "Low (a volume grow) to Medium (a volume move)",
+    "window": "Normal change window",
+    "rollback": "A volume move can be reversed with another volume move start"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-KBs/Identify_FlexCache_origin_volumes_over_80_utilized_Active_IQ_Wellness_Risk",
+    "https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-write-back-guidelines.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-flexcache-origin-show-caches.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-autosize.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-flexcache-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-flexcache-config-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-move-start.html"
+   ],
+   "status": "approved",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-26"
+  },
+  {
+   "id": "storagegrid.autosupport-not-enabled",
+   "family": "storagegrid",
+   "match": "AutoSupport not enabled",
+   "matchOn": "title",
+   "cause": "AutoSupport is not on for a StorageGRID system or appliance. The finding says: {detail}",
+   "impact": "Without AutoSupport the system sends no periodic or event-driven health messages to NetApp, so Digital Advisor cannot raise risks and health findings for it and NetApp support has less to work from.",
+   "steps": [
+    "1. In Grid Manager, on the primary Admin Node (changes are made only there), select Support > Tools > AutoSupport > Settings. You need the Root access permission.",
+    "2. Choose the protocol: HTTPS is the default and recommended one (port 443, needs outbound internet access from the primary Admin Node, directly or through a proxy). HTTP needs a proxy that forwards it as HTTPS, because NetApp's servers reject HTTP. SMTP needs an e-mail server configured first.",
+    "3. Make sure the Enable Weekly AutoSupport and Enable Event-Triggered AutoSupport boxes are ticked (both are on by default for software-based systems), then select Save.",
+    "4. Appliances need hardware AutoSupport configured on each appliance (the StorageGRID page says to configure it for each appliance): do this for every appliance node in the finding.",
+    "5. Check the AutoSupport > Results tab: Next Scheduled Time shows the next weekly package, and a user-triggered package can be sent to test."
+   ],
+   "options": [
+    "Option A: Enable weekly and event-triggered AutoSupport over HTTPS (recommended).",
+    "Option B: Also enable AutoSupport on Demand (needs HTTPS and weekly AutoSupport) so technical support can ask for a package during a case."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any",
+    "rollback": "Clear the check boxes on the same page"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid/monitor/configure-autosupport-grid-manager.html"
+   ],
+   "status": "approved",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-26"
+  },
+  {
+   "id": "storagegrid.health-score-low",
+   "family": "storagegrid",
+   "match": "Health score below",
+   "matchOn": "title",
+   "cause": "Digital Advisor's health score for a StorageGRID node is below the threshold. The finding says: {detail}",
+   "impact": "A low score means that parts of the system that Digital Advisor checks (software and firmware currency, AutoSupport, risks, support and entitlement, end of support) are not where NetApp recommends.",
+   "steps": [
+    "1. Open the system in Digital Advisor and read which parts are low; the finding lists them in brackets (for example firmware, software currency, end of support). Work the lowest first.",
+    "2. Software currency: plan the StorageGRID upgrade to the release Digital Advisor recommends, with NetApp's StorageGRID upgrade guide (see the linked page): read it, run the pre-upgrade checks in Grid Manager and upgrade in the order it gives.",
+    "3. Firmware: for appliances, upgrade SANtricity OS from Grid Manager as the appliance guide describes (one appliance at a time, with the provisioning passphrase), and the other appliance firmware that Digital Advisor lists.",
+    "4. AutoSupport: if it is off or not sending, fix it first in Grid Manager under Support > Tools > AutoSupport; the score is only as good as the data NetApp receives.",
+    "5. End of support and contract: plan the hardware refresh or renew the contract for the nodes that are listed; the Support & Entitlements widget of the Digital Advisor Health Check dashboard shows expired and nearing contracts and end-of-support platforms.",
+    "6. Check the score again after the next AutoSupport message."
+   ],
+   "options": [
+    "Option A: Fix the lowest parts first, one at a time, and check the score after each."
+   ],
+   "ticket": {
+    "risk": "Low (reading) to Medium (an upgrade)",
+    "window": "Planned",
+    "rollback": "Per the upgrade procedure used"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/active-iq/concept_get_started_with_health_check_dashboard.html",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/configure-autosupport-grid-manager.html",
+    "https://docs.netapp.com/us-en/storagegrid-appliances/sg6000/upgrading-santricity-os-on-storage-controllers-using-grid-manager-sg6000.html",
+    "https://docs.netapp.com/us-en/storagegrid/upgrade/index.html"
+   ],
+   "status": "approved",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-26"
+  },
+  {
+   "id": "ontap.metrocluster-disk-paths-unequal",
+   "family": "ontap",
+   "match": "MC-STOR all NetApp disks|same amount of paths",
+   "matchOn": "title",
+   "cause": "In the MetroCluster configuration of {cluster} not every disk has the same number of paths. A fabric-attached MetroCluster has a total of two or four paths to each disk, depending on the platform. The finding says: {detail}",
+   "impact": "Fewer paths than the configuration needs can cause problems in the failure cases that MetroCluster is built to protect against, such as the loss of a switch, bridge or link.",
+   "steps": [
+    "1. Read the Knowledge Base articles named in the finding: they say how many paths a MetroCluster must have and how to check that all disks have the same number.",
+    "2. Check the state of the MetroCluster and of the nodes first: metrocluster check show ; metrocluster check node show ; storage failover show",
+    "3. See the paths of the disks the finding names, with the primary and secondary path of each disk: storage disk show -port ; storage disk show -broken",
+    "4. NetApp's article gives a path-count check for MetroCluster FC on ONTAP 9.7 and later (run the command it shows; it is not in the ONTAP command reference, so copy it from the article). A node supports at most four paths to disks, so more than four (for example eight, when bridges use both FC ports and the switches use single-port zoning) is a configuration fault too.",
+    "5. Find the cause as the articles describe (a link, bridge, switch port, zoning or cabling that is down or missing) and fix it. Do not change zoning or cabling on both fabrics at the same time.",
+    "6. Run the MetroCluster check once the cause is fixed and read the result (it uses many resources, so run it once): metrocluster check run ; metrocluster check show ; system health alert show"
+   ],
+   "options": [
+    "Option A: Restore the missing path (cable, bridge port, switch port or zone) and check again (recommended).",
+    "Option B: Where a path was lost on purpose, document it and restore it before the next MetroCluster test."
+   ],
+   "ticket": {
+    "risk": "Low (checks) to Medium (a fix on the fabric)",
+    "window": "Any for the checks; fabric fixes in a planned window",
+    "rollback": "Per the fix applied"
+   },
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Protection_and_Security/MetroCluster/How_to_check_all_disks_have_the_same_amount_of_paths_in_a_MetroCluster%3F",
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Protection_and_Security/MetroCluster/How_many_paths_should_a_MetroCluster_have%3F",
+    "https://kb.netapp.com/on-prem/ontap/mc/MC-KBs/MetroCluster_is_configured_with_8_paths_to_disk_per_node_instead_of_4",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-node-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-run.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html"
+   ],
+   "status": "approved",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-26"
+  },
+  {
+   "id": "ontap.metrocluster-adapter-used-count",
+   "family": "ontap",
+   "match": "MC-STOR check adapter used count",
+   "matchOn": "title",
+   "cause": "A node of {cluster} uses a different number of backend initiator ports to reach its disks than the MetroCluster configuration needs. The finding says: {detail}",
+   "impact": "A wrong number of initiators means the disks have too few or too many paths, which can cause problems in the failure cases that MetroCluster is built to protect against.",
+   "steps": [
+    "1. Read the Knowledge Base article named in the finding (how many paths a MetroCluster should have) and the article on eight paths instead of four: a node supports at most four paths to disks.",
+    "2. Check the state first: metrocluster check show ; metrocluster check node show ; storage failover show",
+    "3. See which initiator ports reach the disks the finding names, with the primary and secondary path of each disk: storage disk show -port ; and run the path-count check that the second article shows (it is not in the ONTAP command reference, so copy it from the article).",
+    "4. Compare with the configuration the MetroCluster installation pages describe for your platform and fix the cabling, bridge ports or switch zoning that give the wrong count (the KB gives single-port zoning with bridges that use both FC ports as one cause of eight paths).",
+    "5. Run the MetroCluster check once afterwards: metrocluster check run ; metrocluster check show ; system health alert show"
+   ],
+   "options": [
+    "Option A: Correct the cabling or zoning so every disk has the number of paths the configuration calls for (recommended)."
+   ],
+   "ticket": {
+    "risk": "Medium (a change on the storage fabric)",
+    "window": "Planned window",
+    "rollback": "Restore the previous zoning or cabling"
+   },
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Protection_and_Security/MetroCluster/How_many_paths_should_a_MetroCluster_have%3F",
+    "https://kb.netapp.com/on-prem/ontap/mc/MC-KBs/MetroCluster_is_configured_with_8_paths_to_disk_per_node_instead_of_4",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-node-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-run.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html"
+   ],
+   "status": "approved",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-26"
   }
  ]
 }
