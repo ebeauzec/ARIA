@@ -1,8 +1,8 @@
 {
-  "version": "5.6.805",
+  "version": "5.6.806",
   "major": 5,
   "minor": 6,
-  "patch": 805,
+  "patch": 806,
   "date": "2026-11-27",
-  "notes": "One upgrade release per system, with a consistency audit"
+  "notes": "Documents are checked against the source data"
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.806 (2026-11-27)
+
+### Added
+- Fact check: a release, CVE or advisory id in a document that is not in Active IQ data, NetApp advisories or the procedure library is flagged before the document is sent
+
 ## 5.6.805 (2026-11-27)
 
 ### Added

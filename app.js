@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.805";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.806";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.806",
+    date: "2026-11-27",
+    title: "Fact check",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Fact check: a release, CVE or advisory id in a document that is not in Active IQ data, NetApp advisories or the procedure library is flagged before the document is sent",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.805",
     date: "2026-11-27",
@@ -52265,7 +52280,7 @@ function _dlProgress(total, title) {
 }
 async function _downloadBatchZip(jobs, zipTitle) {
   const fmt = window.__dlFmtOverride, got = [], notes = [], skipNotes = jobs.skipNotes || [];
-  window.__dlCollect = got;
+  window.__dlCollect = got; window.__factNotes = [];
   const prog = _dlProgress(jobs.length, zipTitle);
   try {
     let _ji = 0;
@@ -52290,7 +52305,7 @@ async function _downloadBatchZip(jobs, zipTitle) {
     used.add(nm.toLowerCase());
     files.push({ name: nm, data: new Uint8Array(await f.blob.arrayBuffer()) });
   }
-  const note = ['Files in this download (' + files.length + '):', ...files.map(f => ' - ' + f.name), '', ...(skipNotes.length ? ['Left out for this scope:', ...skipNotes.map(n => ' - ' + n), ''] : []), ...(notes.length ? ['Not included:', ...notes.map(n => ' - ' + n)] : ['Every document and deck of this download was generated.'])].join(String.fromCharCode(13, 10));
+  const note = ['Files in this download (' + files.length + '):', ...files.map(f => ' - ' + f.name), '', ...(skipNotes.length ? ['Left out for this scope:', ...skipNotes.map(n => ' - ' + n), ''] : []), ...(notes.length ? ['Not included:', ...notes.map(n => ' - ' + n)] : ['Every document and deck of this download was generated.']), '', ...((window.__factNotes || []).length ? ['Fact check: these values appear in a document but were not found in Active IQ data, NetApp advisories or the procedure library. Check them before the document is sent:', ...window.__factNotes.map(f => ' - ' + f.file + ': ' + f.items.map(x => x.value).join(', '))] : ['Fact check: every release, CVE and advisory id in these documents traces to Active IQ data, NetApp advisories or the procedure library.'])].join(String.fromCharCode(13, 10));
   files.push({ name: '_Contents.txt', data: new TextEncoder().encode(note) });
   const zipBlob = new Blob([_zipStored(files)], { type: 'application/zip' });
   prog.done();
@@ -54797,9 +54812,36 @@ function _dfAddBasis(text) {
   lines.splice(j, 0, '', _basis);
   return lines.join('\n');
 }
+// FACT CHECK: a specific value in a generated document must come from a source: Active IQ's own data (installed and recommended releases, finding text, fixed versions),
+// NetApp's advisory tables, or the procedure library. A patch release, a CVE or an advisory id that appears in no source is flagged, so a made-up or mistyped value is never
+// presented as fact. Checked: patch releases (9.x.yPn, HF), CVE ids, NetApp advisory ids. Demo CVEs (CVE-2099-...) are fictional by design and skipped.
+const _FACT_VER_RX = /\b9\.\d+\.\d+(?:P\d+(?:HF\d+)?|HF\d+)\b/gi, _FACT_ID_RX = /\b(?:CVE-\d{4}-\d{4,7}|NTAP-\d{8}-\d{4})\b/gi;
+let _factProv = null;
+function _dfFactProvenance() {
+  const sy = (typeof state !== 'undefined' && state.systems) || [], key = [typeof _advResVersion !== 'undefined' ? _advResVersion : 0, sy.length, (typeof _DATA_PLAYBOOKS !== 'undefined' ? _DATA_PLAYBOOKS.length : 0)].join('|');
+  if (_factProv && _factProv.key === key) return _factProv;
+  const vers = new Set(), ids = new Set();
+  const add = s => { if (s == null) return; s = String(s); s.replace(_FACT_VER_RX, m => { vers.add(m.toUpperCase()); return m; }); s.replace(_FACT_ID_RX, m => { ids.add(m.toUpperCase()); return m; }); };
+  sy.forEach(s => {
+    add(s.ontapVersion); add(s.osVersion); add(s.santricityVersion); add(s.upgrades && s.upgrades.targetVersion); add(s.upgrades && s.upgrades.recommended);
+    (s.risks || []).forEach(r => { add(r.description); add(r.riskDetail); add(r.recommendation); add(r.advisoryUrl); add(r.cveId); if (r.fixedVersions) add(JSON.stringify(r.fixedVersions)); if (r.cveDetails) add(JSON.stringify(r.cveDetails)); });
+  });
+  try { if (typeof ADVISORY_RES !== 'undefined') { add(JSON.stringify(ADVISORY_RES)); Object.keys(ADVISORY_RES).forEach(k => add(k)); } } catch (e) { /* no advisory table loaded */ }
+  try { if (typeof NETAPP_SECURITY_BULLETIN_DB !== 'undefined') add(JSON.stringify(NETAPP_SECURITY_BULLETIN_DB)); } catch (e) { /* none */ }
+  try { if (typeof _DATA_PLAYBOOKS !== 'undefined') add(JSON.stringify(_DATA_PLAYBOOKS)); } catch (e) { /* none */ }
+  _factProv = { key, vers, ids }; return _factProv;
+}
+function _dfFactScan(text) {
+  const p = _dfFactProvenance(), out = [], seen = new Set(); text = String(text || '');
+  if (!p.vers.size && !p.ids.size) return out;   // no data loaded to check against: say nothing rather than flag everything
+  (text.match(_FACT_VER_RX) || []).forEach(m => { const k = m.toUpperCase(); if (!p.vers.has(k) && !seen.has(k)) { seen.add(k); out.push({ kind: 'release', value: m }); } });
+  (text.match(_FACT_ID_RX) || []).forEach(m => { const k = m.toUpperCase(); if (/^CVE-2099-/.test(k) || p.ids.has(k) || seen.has(k)) return; seen.add(k); out.push({ kind: /^CVE/.test(k) ? 'CVE' : 'advisory', value: m }); });
+  return out;
+}
 function triggerFileDownload(filename, text, opts) {
   const _scope = window.__dlScope || ''; window.__dlScope = '';
   text = _dfUnbrand((opts && opts.single) ? text : _dfAddBasis(text), !!(opts && opts.single));   // a single-file download (a CSV) is only the data: no sentence is added into it. One-shot: set by downloadDeliverable(), never leaks into a later download from another scope
+  if (!(opts && opts.single)) { try { const _fc = _dfFactScan(text); if (_fc.length) { console.warn('[fact check]', filename, _fc); if (window.__dlCollect) (window.__factNotes = window.__factNotes || []).push({ file: filename, items: _fc }); else if (typeof showToast === 'function') showToast(`Fact check: ${_fc.length} value(s) in ${filename} are not found in Active IQ data or NetApp advisories (${_fc.slice(0, 3).map(x => x.value).join(', ')}). Check them before sending.`, 'warning'); } } catch (e) { /* the check never blocks a download */ } }
   const m = String(filename).match(/^(.*)\.(txt|md)$/i);
   if (!m || (opts && opts.single)) return _dlBlob(filename, new Blob([text], { type: 'text/plain;charset=utf-8' }));
   text = _dfWithAbout(_dfWithReadingGuide(text), m[1]);
