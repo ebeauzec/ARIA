@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.803 (2026-11-27)
+
+### Fixed
+- Every finding of a system now names the same upgrade release in its steps and plan
+
 ## 5.6.802 (2026-11-27)
 
 ### Fixed

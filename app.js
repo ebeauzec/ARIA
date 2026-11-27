@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.802";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.803";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.803",
+    date: "2026-11-27",
+    title: "One upgrade target",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Every finding of a system now names the same upgrade release in its steps and plan",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.802",
     date: "2026-11-27",
@@ -29515,6 +29530,19 @@ function _sysFixOnBranch(sys, ref, opts) {
   });
   return best;
 }
+const _fixFloorMemo = new WeakMap();
+function _dfFixFloorOnLine(sys, cv) {   // _sysFixOnBranch, once per system and state of the advisory data
+  const key = _advResVersion + '|' + (sys.risks || []).length + '|' + (cv && cv.text), m = _fixFloorMemo.get(sys);
+  if (m && m.key === key) return m.v;
+  // the highest release on the installed line that any finding of the system asks for: the lowest fix the advisories list, the release a finding's recommendation names, the release its resolution names
+  let v = _sysFixOnBranch(sys, cv);
+  const up = x => { if (x && _dfSameBranch(x, cv) && (!v || _dfVerCmp(x, v) > 0)) v = x; };
+  (sys.risks || []).forEach(r => {
+    const m = /\b(?:upgrade|update|move|migrate)\b[^.\n]{0,40}?\b(?:ONTAP\s+)?(9\.\d+\.\d+(?:P\d+)?(?:HF\d+)?)/i.exec(String(r.recommendation || '')); if (m) up(_dfVerParse(m[1]));
+    try { const b = _rrBase(sys, r); if (b && b.kind === 'upgrade' && b.fixed && b.minVersion) up(_dfVerParse(b.minVersion)); } catch (e) { /* a finding with no resolution adds nothing */ }
+  });
+  _fixFloorMemo.set(sys, { key, v }); return v;
+}
 // A system on a release line that is out of support has to leave it, and one upgrade to one release clears every finding on it. That release is the highest of the plan's target
 // and the release that clears every finding (_sysFixTarget), when it is on another line. A finding must not name a lower release on the line being left (9.11.1P10 and 9.11.1P19
 // beside 9.15.1P21 gave one system three different upgrade targets). Returns the parsed release, or null when the system stays on its own line.
@@ -35336,7 +35364,8 @@ function _dataPlaybook(risk, sys) {
     if (fam === 'ontap' && vars.target && typeof _dfVerParse === 'function' && typeof _dfSameBranch === 'function' && typeof _sysFixTarget === 'function') {
       const cv = _dfVerParse(String(c.ver || sys.ontapVersion || sys.osVersion || '')), tv0 = _dfVerParse(vars.target);
       const up = sys.upgrades && sys.upgrades.targetVersion, uv = up && up !== 'Up to Date' ? _dfVerParse(up) : null, ft = cv ? _sysFixTarget(sys) : null, fv = ft && _dfVerParse(ft.vtext);
-      const own = cv ? [uv, fv].filter(v => v && _dfSameBranch(v, cv) && _dfVerCmp(v, cv) > 0).sort((a, b) => _dfVerCmp(b, a))[0] : null;
+      const fs = cv ? _dfFixFloorOnLine(sys, cv) : null;   // the release on the installed line that clears every finding which has a fix on that line: one upgrade, one release, whatever each advisory lists as its own lowest fix
+      const own = cv ? [uv, fv, fs].filter(v => v && _dfSameBranch(v, cv) && _dfVerCmp(v, cv) > 0).sort((a, b) => _dfVerCmp(b, a))[0] : null;
       const _left = cv ? _dfLineLeftTarget(sys) : null;   // a line that is out of support is left in one upgrade: every finding of the system names that one release
       if (_left) vars.target = _left.text;
       else if (cv && tv0 && !_dfSameBranch(tv0, cv)) {

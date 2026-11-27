@@ -1,8 +1,8 @@
 {
-  "version": "5.6.802",
+  "version": "5.6.803",
   "major": 5,
   "minor": 6,
-  "patch": 802,
+  "patch": 803,
   "date": "2026-11-27",
-  "notes": "Plan target consistency"
+  "notes": "Every finding of a system names the same upgrade release"
 }
