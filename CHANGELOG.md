@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.800 (2026-11-27)
+
+### Fixed
+- Procedure match rule corrected
+
 ## 5.6.799 (2026-11-27)
 
 ### Added

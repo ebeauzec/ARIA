@@ -1531,7 +1531,7 @@
    "status": "approved",
    "family": "ontap",
    "matchOn": "description",
-   "match": "shelf modules with out-of-date firmware|DS460C shelves with IOM12",
+   "match": "shelf modules with out-of-date firmware",
    "cause": "Shelf module firmware is behind the current package.",
    "impact": "Known shelf module faults fixed in later firmware stay open.",
    "steps": [
@@ -8280,7 +8280,7 @@
    "id": "ontap.ds460c-shelf-firmware-disks-missing",
    "status": "approved",
    "family": "ontap",
-   "match": "Multiple disks missing after DSNC FW upgrade|DS460C shelf with IOM12",
+   "match": "Multiple disks missing after DS\\w* FW upgrade|DS460C shelves? with IOM12",
    "cause": "A DS460C shelf of {cluster} has IOM12 or IOM12B modules, and the finding says that updating their firmware to a version below the one it names can make disks go missing. The finding says: {detail}",
    "impact": "Disks missing from a shelf can take aggregates offline and disrupt the system.",
    "steps": [
