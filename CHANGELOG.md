@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.6.808 (2026-11-27)
+
+### Added
+- Change Plan: the findings turned into the few changes that clear them, in order, with the release each cluster moves to, shared change windows and what stays open (Download Change Plan in the OS upgrade roadmap section, and in Download All)
+- Procedures: systems of one product on one release line share one upgrade release and one procedure, with a note that it is at or above each system minimum
+
+## 5.6.807 (2026-11-27)
+
+### Added
+- Change Plan: the findings turned into the few changes that clear them, in order, with the release each cluster moves to, shared change windows and what stays open (Download Change Plan in the OS upgrade roadmap section, and in Download All)
+
 ## 5.6.806 (2026-11-27)
 
 ### Added

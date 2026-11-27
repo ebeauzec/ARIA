@@ -51,6 +51,12 @@ class LineLeftTargetTests(unittest.TestCase):
         self.assertEqual(self.r["audit"], [])
         self.assertEqual(self.r["fleet"], {"n": 2, "common": self.r["left"]})
 
+    def test_the_change_plan_has_one_upgrade_that_clears_all_four(self):
+        self.assertEqual(self.r["cp"]["target"], self.r["left"])
+        self.assertEqual(self.r["cp"]["upCount"], 4)
+        self.assertEqual(self.r["cp"]["remaining"], 0)
+        self.assertTrue(self.r["cp"]["doc"])
+
     def test_every_finding_got_a_procedure(self):
         self.assertTrue(all(row["pb"] for row in self.r["rows"]))
 

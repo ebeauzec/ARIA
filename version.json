@@ -1,8 +1,8 @@
 {
-  "version": "5.6.806",
+  "version": "5.6.808",
   "major": 5,
   "minor": 6,
-  "patch": 806,
+  "patch": 808,
   "date": "2026-11-27",
-  "notes": "Documents are checked against the source data"
+  "notes": "New change plan document; one upgrade release per release line in the procedures"
 }

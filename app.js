@@ -45,9 +45,40 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.806";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.808";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.808",
+    date: "2026-11-27",
+    title: "Change Plan",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Change Plan: the findings turned into the few changes that clear them, in order, with the release each cluster moves to, shared change windows and what stays open (Download Change Plan in the OS upgrade roadmap section, and in Download All)",
+          "Procedures: systems of one product on one release line share one upgrade release and one procedure, with a note that it is at or above each system minimum",
+        ],
+      },
+    ],
+  },
+  {
+    version: "5.6.807",
+    date: "2026-11-27",
+    title: "Change Plan",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Change Plan: the findings turned into the few changes that clear them, in order, with the release each cluster moves to, shared change windows and what stays open (Download Change Plan in the OS upgrade roadmap section, and in Download All)",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.806",
     date: "2026-11-27",
@@ -33180,6 +33211,12 @@ function _pbBestUpgrade(systems) {
     const n = _unitOf(sys).name + '|' + k.split(' ')[0], cur = best.get(n);
     if (!cur || _pbVerKey(k) > _pbVerKey(cur)) best.set(n, k);
   }));
+  // Version parity: systems of the same product on the same release line share one release, the highest any of them needs. That release also clears what a lower one would, so the
+  // systems end on the same version and the procedure is one group (9.15.1P20 for four systems and 9.15.1P21 for two became two procedures for one line).
+  const rx = /^(\S+) upgrade to (\S+)/, top = new Map(), lineOf = v => v.n.slice(0, v.major === 9 ? 3 : 2).join('.');
+  best.forEach(k => { const x = rx.exec(k), v = x && _dfVerParse(x[2]); if (!v) return; const l = x[1] + ' ' + lineOf(v); if (!top.has(l) || _dfVerCmp(v, top.get(l).v) > 0) top.set(l, { v, key: k }); });
+  const have = new Set(best.values());   // a procedure exists only for a group some system actually has: move a system to the top release only when that group exists with the same wording
+  best.forEach((k, n) => { const x = rx.exec(k), v = x && _dfVerParse(x[2]); if (!v) return; const t = top.get(x[1] + ' ' + lineOf(v)); if (!t || _dfVerCmp(t.v, v) <= 0) return; const nk = k.replace(x[2], t.v.text); if (have.has(nk)) best.set(n, nk); });
   return best;
 }
 // the plan of one advisory, rewritten for the group: a single upgrade closes all of a cluster's advisories
@@ -33249,6 +33286,7 @@ function _dfAppendProcedures(doc, systems, kind, owner) {   // owner: this docum
     o += md ? `\n### ${g.key}\n\n` : `\n${_ttl}\n${'-'.repeat(Math.max(12, Math.min(W, _ttl.length)))}\n`;
     o += `${md ? '**' : ''}Applies to${md ? '**' : ''}: ${names.length} system${names.length !== 1 ? 's' : ''}${names.length > 1 ? ' (listed below)' : ` (${first})`}. Commands below are written for ${first}.\n`;
     const _steps = pl.fullSteps || pl.steps || [], _isUp = _PB_UPGRADE.test(g.key), _prod = g.key.split(' ')[0], _ver = _isUp ? (g.key.match(/ to (.+)$/) || [])[1] : null;
+    if (_isUp && names.length > 1) o += `${md ? '**' : ''}One release for all${md ? '**' : ''}: every system below moves to ${(_ver || '').replace(/\s*\(.*$/, '')}. It is at or above each system's own minimum release, so it clears each system's findings and leaves them all on the same version.\n`;
     const _norm = x => String(x).split(first).join('<SYSTEM>').split(_ver || '<none>').join('<VER>').replace(/<SYSTEM>-[A-Za-z0-9]+/g, '<SYSTEM>-N').replace(/\d+\.\d+(?:\.\d+)?(?:P\d+)?/g, '<VER>');
     const _prev = _isUp ? _upg[_prod] : null;
     const _same = _prev && _prev.steps.length === _steps.length && _steps.every((x, k) => _norm(x) === _prev.norm[k]);
@@ -43096,6 +43134,7 @@ const _DF_ABOUT = {
   'Site Logistics, Contacts and Customer Health': ['the account team and site logistics', 'to record the sites, contacts and account team, and what is missing', 'the sites, the contacts, the account team and the health of each site', 'to keep contact and site details complete before a change or visit'],
   'Consolidated Action Plan': ['the account team and the customer', 'to bring every section of the Action Planner into one document', 'the sections of the planner as generated for this scope', 'as a single record to share or file'],
   'StorageGRID Assessment Report': ['object storage administrators', 'to assess the StorageGRID systems in scope', 'the grids, their versions, health, capacity and findings', 'to plan maintenance and capacity for the grids'],
+  'Change Plan': ['the people who schedule and approve change windows', 'to turn the findings into the few changes that clear them', 'the changes per cluster in order, the release each moves to, what each clears, the windows clusters can share and what stays open', 'to book the change windows and to show how many findings each change removes'],
   'E-Series Assessment Report': ['block storage administrators', 'to assess the E-Series arrays in scope', 'the arrays, their SANtricity OS release, firmware, capacity, support dates and findings', 'to plan maintenance, support renewal and capacity for the arrays'],
   'Storage Estate Summary': ['storage leads and management', 'to summarise the systems read directly from the arrays and clusters', 'the systems, their capacity, protection and findings', 'as the overview of the estate, and to decide where to look first'],
   'Capacity and Efficiency Report': ['storage leads and finance', 'to show how full the systems are and how efficiently they use space', 'capacity, growth, runway and data reduction for each system', 'to plan expansion before capacity runs out'],
@@ -50002,6 +50041,7 @@ function generateActionPlan() {
       <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent-cyan); padding-bottom: 8px; margin-bottom: 16px;">
         <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">Recommended OS Upgrade Roadmaps</h2>
         <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadPlanSection(5)" data-tooltip="Download Section 5 OS upgrade roadmap as a TXT file.">Download Roadmaps</button>
+        <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadChangePlan()" data-tooltip="Download the Change Plan: the few changes that clear the findings, in order, with the release each cluster moves to, the windows clusters can share and what stays open.">Download Change Plan</button>
       </div>
   `;
 
@@ -52233,6 +52273,7 @@ function _allDeliverableJobs() {
     let hasEs = false;
     try { hasEs = _planScopeSystems().systems.some(x => _platformFamily(x) === 'eseries'); } catch (e) {}
     if (hasEs) jobs.push({ fmt: false, label: 'E-Series assessment', run: () => downloadESeriesReport() });
+    jobs.push({ fmt: false, label: 'Change plan', run: () => downloadChangePlan() });
     jobs.push({ fmt: false, label: 'As-Built workbook', run: () => downloadAsBuiltXlsx() });
   }
   const fam = _scopeFamilies(), kept = [], skipped = [];
@@ -61994,6 +62035,92 @@ function compileESeriesReport(targetSystems, scopeTitle) {
   });
   o += `## 4. About this report\n\nData comes from NetApp Active IQ: each array's AutoSupport reports its SANtricity OS release, NVSRAM, drives, capacity and support dates. A finding is raised only from a value the data holds. Controller and battery state appear when the array itself was read. Verify live state in SANtricity System Manager (Recovery Guru) before acting on any finding. An array that is the storage controller of a StorageGRID appliance is in this report as well as in the StorageGRID assessment.\n`;
   return o;
+}
+// CHANGE PLAN: findings turned into the few changes that clear them. For each system the decision record gives the ONE release it moves to; every finding is then either cleared by a change
+// (firmware first, then the one upgrade, then hardware and configuration work) or stays, with the reason. Nothing is invented: a finding is "cleared by the upgrade" only when its published fix
+// is at or below the target; one with no published fix is listed as remaining.
+const _CP_ORDER = { firmware: 1, upgrade: 2, hardware: 3, config: 4, workaround: 5 };
+function _sysChangePlan(sys) {
+  const d = _sysDecision(sys), prod = d.product, tgt = d.target, groups = new Map(), remaining = []; let na = 0, ack = 0;
+  const sevOf = r => String(r.severity || '').toLowerCase(), titleOf = r => String(r.description || r.riskDetail || '').replace(/\s+/g, ' ').trim();
+  const put = (kind, key, label, r, disruptive) => { const k = kind + '|' + key; if (!groups.has(k)) groups.set(k, { kind, label, items: new Map(), disruptive: false }); const g = groups.get(k); g.items.set(titleOf(r), { title: titleOf(r), sev: sevOf(r) }); if (disruptive) g.disruptive = true; };
+  (sys.risks || []).forEach(r => {
+    let b; try { b = _rrBase(sys, r); } catch (e) { return; }
+    const dis = r.fixCategory === 'DISRUPTIVE';
+    if (!b || b.kind === 'na') { na++; return; }
+    if (b.kind === 'firmware') { const lab = (RESOLUTION_RULES.firmwareLabels || {})[r.fixActionSub] || 'firmware'; put('firmware', lab, lab === 'firmware' ? 'Other firmware updates (see each finding)' : `Update ${lab} to the current release`, r, dis); return; }
+    if (b.kind === 'upgrade') {
+      const v = b.minVersion ? _dfVerParse(b.minVersion) : null;
+      if (tgt && b.fixed && (!v || _dfVerCmp(tgt, v) >= 0)) { put('upgrade', 'os', `Upgrade ${prod} to ${tgt.text}${d.leavesLine ? ' (leaves the release line that is out of support)' : ''}`, r, dis); return; }
+      remaining.push({ title: titleOf(r), sev: sevOf(r), why: b.fixed ? `its fix (${v ? v.text : 'published'}) is above the target release` : 'NetApp publishes no fixed release for it yet; the upgrade may not clear it' }); return;
+    }
+    if (b.kind === 'hardware') { put('hardware', 'hw', 'Hardware action (replace or correct hardware)', r, dis); return; }
+    if (b.kind === 'config') { put('config', 'cfg', 'Configuration changes', r, dis); return; }
+    if (b.kind === 'workaround') { put('workaround', 'wk', 'Apply the interim workaround (no fixed release yet)', r, dis); return; }
+    if (b.kind === 'review' && b.cleared) { ack++; return; }
+    remaining.push({ title: titleOf(r), sev: sevOf(r), why: 'no specific change is published; review it with NetApp support' });
+  });
+  const steps = [...groups.values()].sort((a, b) => (_CP_ORDER[a.kind] - _CP_ORDER[b.kind]) || a.label.localeCompare(b.label)).map((g, i) => {
+    const items = [...g.items.values()], sev = { critical: 0, high: 0, medium: 0, low: 0 }; items.forEach(x => { if (x.sev in sev) sev[x.sev]++; });
+    return { n: i + 1, kind: g.kind, label: g.label, count: items.length, sev, items, disruptive: g.disruptive };
+  });
+  return { target: tgt, product: prod, current: d.current, leavesLine: d.leavesLine, outOfSupport: d.outOfSupport, steps, remaining, na, acknowledge: ack };
+}
+// One plan per cluster: the nodes of a cluster move together, so their changes merge (a finding shown on every node counts once) and the cluster takes the highest node target.
+function _fleetChangePlan(systems) {
+  const by = new Map();
+  (systems || []).forEach(s => { const k = (s.customerName || '') + '|' + (s.clusterName && s.clusterName !== s.serialNumber ? s.clusterName : (s.systemName || s.serialNumber)); if (!by.has(k)) by.set(k, { name: (s.clusterName && s.clusterName !== s.serialNumber ? s.clusterName : (s.systemName || s.serialNumber)), customer: s.customerName || '', nodes: [] }); by.get(k).nodes.push(s); });
+  const clusters = [...by.values()].map(c => {
+    const plans = c.nodes.map(_sysChangePlan); let target = null, product = plans[0].product, current = null, leaves = false, oos = false;
+    plans.forEach(p => { if (p.target && (!target || _dfVerCmp(p.target, target) > 0)) target = p.target; if (!current || (p.current && _dfVerCmp(p.current, current) < 0)) current = p.current; leaves = leaves || p.leavesLine; oos = oos || p.outOfSupport; });
+    const steps = new Map(), rem = new Map(); let na = 0;
+    plans.forEach(p => { na += p.na; p.steps.forEach(st => { const k = st.kind + '|' + (st.kind === 'upgrade' ? 'os' : st.label); if (!steps.has(k)) steps.set(k, { kind: st.kind, label: st.label, items: new Map(), disruptive: false }); const g = steps.get(k); st.items.forEach(x => g.items.set(x.title, x)); if (st.disruptive) g.disruptive = true; });
+      p.remaining.forEach(x => rem.set(x.title, x)); });
+    const list = [...steps.values()].sort((a, b) => (_CP_ORDER[a.kind] - _CP_ORDER[b.kind]) || a.label.localeCompare(b.label)).map((g, i) => {
+      const items = [...g.items.values()], label = g.kind === 'upgrade' && target ? `Upgrade ${product} to ${target.text}${leaves ? ' (leaves the release line that is out of support)' : ''}` : g.label;
+      return { n: i + 1, kind: g.kind, label, count: items.length, items, disruptive: g.disruptive };
+    });
+    return { name: c.name, customer: c.customer, nodes: c.nodes.length, product, current, target, leaves, oos, steps: list, remaining: [...rem.values()], cleared: list.reduce((a, s) => a + s.count, 0) };
+  });
+  return clusters.sort((a, b) => (b.cleared - a.cleared) || a.name.localeCompare(b.name));
+}
+function compileChangePlan(targetSystems, scopeTitle) {
+  const cust = String(scopeTitle || '').replace(/_/g, ' ').replace(/^(Customer|Watchlist|Group|Custom Group|System):\s*/, '') || 'Portfolio', today = new Date().toISOString().split('T')[0];
+  const cell = c => String(c == null || c === '' ? '—' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
+  const md = (h, rows) => rows.length ? `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(cell).join(' | ')} |`).join('\n') + '\n\n' : '';
+  const cl = _fleetChangePlan(targetSystems).filter(c => c.steps.length || c.remaining.length);
+  if (!cl.length) return `# ${cust} -- Change Plan\n\nPrepared ${today} from NetApp Active IQ telemetry.\n\nNo findings need a change in this scope.\n`;
+  const cleared = cl.reduce((a, c) => a + c.cleared, 0), left = cl.reduce((a, c) => a + c.remaining.length, 0), changes = cl.reduce((a, c) => a + c.steps.length, 0);
+  const fd = _fleetDecision(targetSystems);
+  let o = `# ${cust} -- Change Plan\n\nPrepared ${today} from NetApp Active IQ telemetry.\n\n## 1. Summary\n\n`;
+  o += `- **The plan in one line:** ${_dfPlural(changes, 'change')} across ${_dfPlural(cl.length, 'cluster', 'clusters')} and systems address ${cleared} finding${cleared === 1 ? '' : 's'}; ${left ? left + ' stay' + (left === 1 ? 's' : '') + ' open (section 3)' : 'none stay open'}.\n`;
+  const up = cl.filter(c => c.target && c.steps.some(s => s.kind === 'upgrade'));
+  if (up.length) o += `- **Releases:** each cluster moves once, to the one release that clears every finding it has a published fix for. ${fd && fd.count > 1 ? `For version parity across the ${fd.count} ONTAP systems, ${fd.common.text} is the single release that covers every system's minimum${fd.perLine.length > 1 ? `; the highest minimum on each line is ${fd.perLine.map(v => v.text).join(', ')}` : ''}.` : ''}\n`;
+  const out = cl.filter(c => c.steps.some(s => s.disruptive)).length;
+  if (out) o += `- **Outage windows:** ${_dfPlural(out, 'cluster')} ${out === 1 ? 'has' : 'have'} a change that needs an outage window.\n`;
+  o += `\n### Change windows\n\nClusters that move to the same release can share a window.\n\n`;
+  const win = new Map(); up.forEach(c => { const k = c.product + ' ' + c.target.text; if (!win.has(k)) win.set(k, []); win.get(k).push(c); });
+  o += md(['Move to', 'Clusters or systems', 'Findings addressed', 'Outage window'], [...win.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, cs]) => [k, `${cs.length}: ${cs.map(c => c.name).join(', ')}`, cs.reduce((a, c) => a + c.cleared, 0), cs.some(c => c.steps.some(s => s.disruptive)) ? 'Yes' : 'No']));
+  o += `## 2. Changes per cluster or system\n\nIn this order: firmware first, then the upgrade, then hardware and configuration work.\n\n`;
+  cl.forEach((c, i) => {
+    o += `### 2.${i + 1} ${c.name}${c.customer && cust === 'Portfolio' ? ' (' + c.customer + ')' : ''}\n\n${c.nodes > 1 ? c.nodes + ' nodes; ' : ''}${c.product} ${c.current ? c.current.text : 'release not reported'}${c.target ? ' now, target ' + c.target.text : ''}${c.oos ? '. This release line is out of support.' : '.'}\n\n`;
+    if (c.steps.length) o += md(['Step', 'Change', 'Addresses', 'Outage window'], c.steps.map(s => [s.n, s.label, `${s.count} finding${s.count === 1 ? '' : 's'}`, s.disruptive ? 'Yes' : 'No']));
+    if (c.remaining.length) o += `Stays open after these changes: ${c.remaining.length} finding${c.remaining.length === 1 ? '' : 's'} (section 3).\n\n`;
+  });
+  o += `## 3. What stays open after the changes\n\n`;
+  const rem = new Map(); cl.forEach(c => c.remaining.forEach(x => { if (!rem.has(x.title)) rem.set(x.title, { ...x, who: [] }); rem.get(x.title).who.push(c.name); }));
+  const sr = { critical: 0, high: 1, medium: 2, low: 3 };
+  if (rem.size) o += md(['Severity', 'Finding', 'Why it stays', 'Where'], [...rem.values()].sort((a, b) => (sr[a.sev] ?? 4) - (sr[b.sev] ?? 4)).map(x => [x.sev ? x.sev.charAt(0).toUpperCase() + x.sev.slice(1) : '', x.title, x.why, x.who.join(', ')]));
+  else o += `Every finding in this scope is cleared by the changes above.\n\n`;
+  o += `## 4. About this plan\n\nA finding counts as cleared by the upgrade only when its published fix is at or below the target release; a finding with no published fix is listed in section 3, not counted. Findings that do not apply to the software on a system are left out. Verify each change in NetApp's upgrade tools and the linked procedures before the window.\n`;
+  return o;
+}
+function downloadChangePlan() {
+  const { systems, title } = _planScopeSystems();
+  if (!systems.length) { alert('No systems in the current scope.'); return; }
+  const text = compileChangePlan(systems, title);
+  window.__dlScope = title.replace(/_/g, ' ');
+  triggerFileDownload(_dlFilename('Change Plan', title.replace(/_/g, ' '), 'md'), text, { format: 'docx' });
 }
 function downloadESeriesReport() {
   const { systems, title } = _planScopeSystems();
