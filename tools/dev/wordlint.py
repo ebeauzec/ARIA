@@ -40,6 +40,8 @@ def lint(path, data=None):
     d = docx.Document(io.BytesIO(data) if data is not None else path)
     name = os.path.basename(path)
     out = []
+    if re.search(r'Customer[ _]Advisory[ _]Email', name):
+        return out   # the advisory email is a bare file to paste into a mail client, not a report: it has no title block, headings, contents, header or footer by design (tests/test_customer_email.py checks it)
     paras = d.paragraphs
     body = [(p.style.name or '', p.text.strip()) for p in paras]
     bold = [bool(p.runs and p.runs[0].bold) for p in paras]

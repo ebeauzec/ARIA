@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.800";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.801";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.801",
+    date: "2026-11-27",
+    title: "Customer advisory email",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The customer advisory email is now written and saved as an email: a subject line and body ready to paste into a mail client, a short guide outside the copy area, a bare Word file, and Copy email buttons for rich text and plain text",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.800",
     date: "2026-11-27",
@@ -43337,6 +43352,228 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
   return o;
 }
 
+// ═══════════════════════════════════════════════════════════════════════
+// Customer advisory email. Unlike every other deliverable this one is not a report: it is two messages (the advisory email and the quarterly review summary) that a TAM
+// pastes into a mail client. So it is built as a short list of blocks (paragraph, heading, label/value lines, bullets, numbered items) and written three ways from the
+// same blocks: plain text, rich text (the clipboard and the preview) and a bare Word file (no title block, contents, document control, headers or page numbers).
+// The subject line sits outside the body, and a short "about this file" box sits outside the copy region, so nothing that is not part of the email gets pasted.
+// ═══════════════════════════════════════════════════════════════════════
+function _emSegs(s) {
+  const out = [];
+  String(s == null ? '' : s).split(/(\*\*[^*]+\*\*)/).forEach(p => { if (!p) return; if (/^\*\*[^*]+\*\*$/.test(p)) out.push({ t: p.slice(2, -2), b: true }); else out.push({ t: p, b: false }); });
+  return out;
+}
+function _emPlain(s) { return _emSegs(s).map(x => x.t).join(''); }
+function _emEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function _emInline(s) { return _emSegs(s).map(x => x.b ? '<b>' + _emEsc(x.t) + '</b>' : _emEsc(x.t)).join('').replace(/\n/g, '<br>'); }
+function _emBodyText(blocks) {
+  const o = [], gap = () => { if (o.length && o[o.length - 1] !== '') o.push(''); };
+  let prev = '';
+  const ind = (s, first, rest) => _emPlain(s).split('\n').map((l, i) => (i ? rest : first) + l).join('\n');
+  blocks.forEach(b => {
+    if (b.t === 'p') { if (prev !== 'h') gap(); o.push(_emPlain(b.x)); }
+    else if (b.t === 'h') { gap(); o.push(_emPlain(b.x)); }
+    else if (b.t === 'kv') { const w = Math.max(...b.rows.map(r => r[0].length)) + 1; b.rows.forEach(r => o.push('  ' + (r[0] + ':').padEnd(w + 1) + ' ' + _emPlain(r[1]))); }
+    else if (b.t === 'ul') b.items.forEach(x => o.push(ind(x, '  - ', '    ')));
+    else if (b.t === 'ol') b.items.forEach((x, i) => o.push(ind(x, '  ' + (i + 1) + '. ', '     ')));
+    if (b.t === 'p' || b.t === 'kv' || b.t === 'ul' || b.t === 'ol') o.push('');
+    prev = b.t;
+  });
+  while (o.length && o[o.length - 1] === '') o.pop();
+  return o.join('\n');
+}
+const _EM_FONT = "font-family:Calibri,Arial,Helvetica,sans-serif;font-size:11pt;color:#000000;";
+function _emBodyHtml(blocks) {
+  const o = [];
+  blocks.forEach(b => {
+    if (b.t === 'p') o.push(`<p style="margin:0 0 10px 0;${_EM_FONT}">${_emInline(b.x)}</p>`);
+    else if (b.t === 'h') o.push(`<p style="margin:14px 0 4px 0;${_EM_FONT}"><b>${_emEsc(_emPlain(b.x))}</b></p>`);
+    else if (b.t === 'kv') o.push(`<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 10px 0;${_EM_FONT}">` + b.rows.map(r => `<tr><td style="padding:1px 16px 1px 0;vertical-align:top;white-space:nowrap;${_EM_FONT}"><b>${_emEsc(r[0])}</b></td><td style="padding:1px 0;vertical-align:top;${_EM_FONT}">${_emInline(r[1])}</td></tr>`).join('') + '</table>');
+    else if (b.t === 'ul') o.push(`<ul style="margin:0 0 10px 0;padding-left:22px;${_EM_FONT}">` + b.items.map(x => `<li style="margin:0 0 3px 0;${_EM_FONT}">${_emInline(x)}</li>`).join('') + '</ul>');
+    else if (b.t === 'ol') o.push(`<ol style="margin:0 0 10px 0;padding-left:24px;${_EM_FONT}">` + b.items.map(x => `<li style="margin:0 0 6px 0;${_EM_FONT}">${_emInline(x)}</li>`).join('') + '</ol>');
+  });
+  return `<div style="${_EM_FONT}">` + o.join('') + '</div>';
+}
+function _emGuideLines(em) {
+  return [
+    ['Purpose', em.guide.purpose],
+    ['Use', em.guide.use],
+    ['Data', em.guide.data]
+  ];
+}
+// The whole file as text: the box that explains it, then each email as a subject line plus a body between two marker lines.
+function _emFileText(em) {
+  const rule = '-'.repeat(78), o = [];
+  o.push(rule, 'ABOUT THIS FILE  (not part of either email: leave it out when you paste)', rule);
+  _emGuideLines(em).forEach(([k, v]) => {
+    o.push('', k.toUpperCase());
+    (Array.isArray(v) ? v : [v]).forEach((x, i) => o.push(Array.isArray(v) ? (i + 1) + '. ' + x : x));
+  });
+  [['a', 1], ['b', 2]].forEach(([k, n]) => {
+    const m = em[k];
+    o.push('', '', rule, `EMAIL ${n} OF 2: ${m.title.toUpperCase()}`, rule, '', 'Subject (paste into the subject field):', m.subject, '', '>>>>>>>>>> COPY FROM THE NEXT LINE <<<<<<<<<<', '', m.text, '', '>>>>>>>>>> COPY UP TO THE PREVIOUS LINE <<<<<<<<<<');
+  });
+  return o.join('\n') + '\n';
+}
+// What the clipboard and the preview use: one email, the body only.
+function _emHtmlOf(em, k) { return em[k].html; }
+// A bare Word file. Only the pieces a pasted email needs; Word keeps the formatting when the text is copied into Outlook or any other mail client.
+function _emDocx(em) {
+  const enc = new TextEncoder(), W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const rp = (b, extra) => `<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>${b ? '<w:b/>' : ''}${extra || ''}<w:sz w:val="22"/></w:rPr>`;
+  const run = (t, b, extra) => `<w:r>${rp(b, extra)}<w:t xml:space="preserve">${_xe(t)}</w:t></w:r>`;
+  const runs = (s, extra) => _emSegs(s).map(x => x.t.split('\n').map((l, i) => (i ? '<w:r><w:br/></w:r>' : '') + run(l, x.b, extra)).join('')).join('');
+  const para = (inner, ppr) => `<w:p><w:pPr><w:spacing w:before="0" w:after="120"/>${ppr || ''}</w:pPr>${inner}</w:p>`;
+  const box = (inner, fill) => para(inner, `<w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="808080"/><w:left w:val="single" w:sz="4" w:space="4" w:color="808080"/><w:bottom w:val="single" w:sz="4" w:space="4" w:color="808080"/><w:right w:val="single" w:sz="4" w:space="4" w:color="808080"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>`);
+  const hang = (lead, s) => para(run(lead + '\t', false) + runs(s), '<w:tabs><w:tab w:val="left" w:pos="540"/></w:tabs><w:ind w:left="540" w:hanging="360"/>');
+  const bodyXml = blocks => blocks.map(b => {
+    if (b.t === 'p') return para(runs(b.x));
+    if (b.t === 'h') return para(run(_emPlain(b.x), true), '<w:keepNext/><w:spacing w:before="200" w:after="60"/>').replace('<w:spacing w:before="0" w:after="120"/>', '');
+    if (b.t === 'kv') return b.rows.map(r => para(run(r[0] + ':', true) + '<w:r><w:tab/></w:r>' + runs(r[1]), '<w:tabs><w:tab w:val="left" w:pos="3000"/></w:tabs><w:ind w:left="3000" w:hanging="2820"/><w:spacing w:before="0" w:after="20"/>').replace('<w:spacing w:before="0" w:after="120"/>', '')).join('') + para('');
+    if (b.t === 'ul') return b.items.map(x => hang('•', x)).join('');
+    if (b.t === 'ol') return b.items.map((x, i) => hang((i + 1) + '.', x)).join('');
+    return '';
+  }).join('');
+  const marker = t => para(run(t, true, '<w:color w:val="C00000"/>'), '<w:jc w:val="center"/>');
+  const out = [];
+  out.push(box(run('ABOUT THIS FILE (not part of either email: leave it out when you paste)', true), 'E7E6E6'));
+  _emGuideLines(em).forEach(([k, v]) => {
+    out.push(box(run(k, true), 'F2F2F2'));
+    (Array.isArray(v) ? v : [v]).forEach((x, i) => out.push(box(runs((Array.isArray(v) ? (i + 1) + '. ' : '') + x), 'F2F2F2')));
+  });
+  [['a', 1], ['b', 2]].forEach(([k, n]) => {
+    const m = em[k];
+    out.push(n === 2 ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : para(''));
+    out.push(box(run(`EMAIL ${n} OF 2: ${m.title.toUpperCase()}`, true), 'E7E6E6'));
+    out.push(box(run('Subject (paste into the subject field): ', true) + run(m.subject), 'F2F2F2'));
+    out.push(marker('>>>>>>>>>> COPY FROM THE NEXT LINE <<<<<<<<<<'));
+    out.push(bodyXml(m.blocks));
+    out.push(marker('>>>>>>>>>> COPY UP TO THE PREVIOUS LINE <<<<<<<<<<'));
+  });
+  const styles = `<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`;
+  const files = [
+    { name: '[Content_Types].xml', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>') },
+    { name: '_rels/.rels', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>') },
+    { name: 'word/_rels/document.xml.rels', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>') },
+    { name: 'word/styles.xml', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + styles) },
+    { name: 'word/document.xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${out.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`) }
+  ];
+  return new Blob([_zipStored(files)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+function _dfEmailBuild(c) {
+  const S = c.targetSystems || [], plural = (n, w, p) => n + ' ' + (n === 1 ? w : (p || w + 's'));
+  const maps = _dfDirectMaps(S); let marked = false;
+  const mk = n => { const m = maps.plain.size ? maps.flag.get(String(n || '').trim().toLowerCase()) : ''; if (m) { marked = true; return n + ' ' + m; } return n; };
+  const fix = t => _dfUnbrand(String(t == null ? '' : t));
+  const fixB = blocks => blocks.map(b => b.t === 'p' || b.t === 'h' ? { t: b.t, x: fix(b.x) } : b.t === 'kv' ? { t: 'kv', rows: b.rows.map(r => [fix(r[0]), fix(r[1])]) } : { t: b.t, items: b.items.map(fix) });
+  const sign = c.personnel.sam !== 'Not Assigned' ? c.personnel.sam + ', NetApp SAM' : c.personnel.csm !== 'Not Assigned' ? c.personnel.csm + ', NetApp TAM' : c.personnel.salesRep !== 'Not Assigned' ? c.personnel.salesRep + ', NetApp Account Team' : '[Your name], NetApp Account Team';
+  const fw = c.fw, dr = c.dr, cap = c.cap, coi = c.coi, ne = c.ontapNE;
+  const allCust = /^all (systems|customers)$/i.test(String(c.scope || '').trim()) || /^total portfolio$/i.test(String(c.scope || '').trim()), who = allCust ? '[Customer name]' : c.scope, today = c.today, dayLong = _dfLongDay(today) || today;
+  const rank = { critical: 0, high: 1, medium: 2, low: 3 }, risks = c.sortedRisks.map((g, i) => [g, i]).sort((x, y) => ((rank[String(x[0].severity).toLowerCase()] ?? 4) - (rank[String(y[0].severity).toLowerCase()] ?? 4)) || x[1] - y[1]).map(x => x[0]);
+  const riskLines = risks.map(g => {
+    const aff = g.findings ? [...new Set(g.findings.map(f => f.system || f.systemName || '').filter(Boolean))].map(mk).join(', ') : '';
+    const sev = '**[' + String(g.severity || '').toUpperCase() + ']** ';
+    return g.count === 1 ? sev + (g.findings && g.findings[0] ? g.findings[0].description : g.fix) + '\nFix: ' + g.fix : sev + g.fix + ' (resolves ' + plural(g.count, 'finding') + ')' + (aff ? '\nAffects: ' + aff : '');
+  });
+  const open = c.cases.filter(x => x._isActive);
+  const lapsed = (c.expiring && c.expiring._expired) || [];
+  const A = [];
+  A.push({ t: 'p', x: 'Dear Storage Operations Team,' });
+  A.push({ t: 'p', x: `Our Active IQ posture audit of ${who} (data as of ${dayLong}) identified ${plural(c.totalDeduped, 'finding')} across ${plural(S.length, 'system')}, consolidated into ${plural(c.sortedRisks.length, 'corrective action')}. The summary follows; please read the recommended actions first.` });
+  A.push({ t: 'h', x: 'Operational health snapshot' });
+  const rows = [
+    ['AutoSupport', `${c.pctAsup}% (${c.asupCompliant} of ${c.asupN} systems reporting within 7 days)`],
+    ['Ransomware protection (ARP)', ne > 0 ? `${c.pctArp}% (${c.arpEnabled} of ${ne} ONTAP systems with Anti-Ransomware enabled)` : 'Not applicable (ARP is an ONTAP feature; no ONTAP systems in scope)'],
+    ['Operating system currency', c.fwKnown > 0 ? `${c.pctFw}% (${c.fwCurrent} of ${c.fwKnown} on the recommended release)` : 'Not assessed (no recommended release is reported for these systems)'],
+    ['Hardware firmware', fw.ontapCount === 0 ? 'Not applicable (service processor, BIOS, qualification package and drive firmware tracking is ONTAP-only)' : `${fw.overallFwScore}% (service processor ${fw.spPct}%, motherboard ${fw.mbPct}%, qualification package ${fw.dqpPct}%, shelf ${fw.shelfPct}%, drives ${fw.drivePct}%)`],
+    ['Support contract coverage', `${c.pctContract}% (${c.contractActive} of ${c.sysCount} active per Active IQ)`]
+  ];
+  A.push({ t: 'kv', rows });
+  A.push({ t: 'h', x: 'Overall position' });
+  A.push({ t: 'kv', rows: [
+    ['Account health', `${c.healthScore}/100 (grade ${c.healthGrade})`],
+    ['Cost of inaction', `${c.coiLabel}: ${plural(coi.critRisks, 'critical risk')}, ${plural(coi.cves, 'unique CVE')} (all severities), ${plural(coi.capacityRed, 'system')} near capacity${ne > 0 ? ', ' + coi.noArp + ' with ARP confirmed disabled' : ''}`],
+    ['Data protection', dr.ontapCount > 0 ? `replication in use on ${dr.drProtectedSystems} of ${dr.ontapCount} clusters (${dr.smSystems} SnapMirror, ${dr.mcSystems} MetroCluster)` : 'Not applicable (SnapMirror and MetroCluster are ONTAP-only; none in scope)'],
+    ['Capacity', `${cap.utilPct}% fleet utilization (${cap.greenCount} green, ${cap.amberCount} amber, ${cap.redCount} red)`]
+  ] });
+  const alerts = [];
+  if (dr.mcSystems > 0 && (dr.mcMediatorIssues.length > 0 || dr.mcAusoDisabled.length > 0)) alerts.push('MetroCluster: Mediator ' + (dr.mcMediatorIssues.length > 0 ? 'unreachable' : 'reachable') + ', automatic unplanned switchover ' + (dr.mcAusoDisabled.length > 0 ? 'disabled' : 'enabled') + '.');
+  if (dr.unprotected.length > 0) alerts.push('Replication (optional): ' + dr.unprotectedText);
+  if (dr.lagWarnings.length > 0) alerts.push('Replication lag puts the recovery point at risk on: ' + dr.lagWarnings.map(w => mk(w.system)).join(', ') + '.');
+  if (cap.atRisk.length > 0) alerts.push('Systems at capacity risk: ' + [...new Set(cap.atRisk.map(a => mk(a.name) + ' (' + (a.runway === 0 ? 'at the threshold now' : a.runway + ' days of runway') + ')'))].join(', ') + '.');
+  if (alerts.length) A.push({ t: 'ul', items: alerts });
+  A.push({ t: 'h', x: 'Recommended actions' });
+  if (riskLines.length) A.push({ t: 'ol', items: riskLines }); else A.push({ t: 'p', x: 'No critical or high-severity risks identified.' });
+  if (c.asupIssues.length > 0) { A.push({ t: 'h', x: 'AutoSupport issues' }); A.push({ t: 'ul', items: c.asupIssues.map(a => mk(a.name) + ': ' + a.issue) }); }
+  if (open.length > 0) { A.push({ t: 'h', x: 'Open support cases' }); A.push({ t: 'ul', items: open.map(x => `Case ${x.id} [${x.severity}]${x.systemName ? ' ' + mk(x.systemName) + ':' : ''} ${String(x.title || '').replace(/\s+/g, ' ').replace(/\s*S\/N \[[^\]]*\]/g, '')}`) }); }
+  if (lapsed.length > 0) { A.push({ t: 'h', x: 'Support contracts that have already expired' }); A.push({ t: 'ul', items: lapsed.map(e => `${mk(e.systemName)}${e.serialNumber && e.serialNumber !== e.systemName ? ' (' + e.serialNumber + ')' : ''}: ${_dfEndedText(e, 'expired')}`) }); }
+  if (c.exp90.length > 0) {
+    A.push({ t: 'h', x: 'Support contracts expiring within 90 days' });
+    A.push({ t: 'ul', items: c.exp90.map(e => { const sys = _sysByName(S, e.systemName, e.serialNumber), model = sys && sys.platform && sys.platform !== sys.systemName && !(sys.systemName || '').includes(sys.platform) ? ' (' + sys.platform + ')' : ''; return `${mk(e.systemName)}${model}: ${e.supportLevel && e.supportLevel !== 'N/A' ? e.supportLevel + ', ' : ''}expires ${(e.endDate || '').split('T')[0] || 'on an unknown date'}${e.daysRemaining != null ? ' (' + e.daysRemaining + ' days)' : ''}`; }) });
+  }
+  if (c.expiring && c.expiring._direct && c.expiring._direct.length) A.push({ t: 'p', x: 'Contract and warranty dates come only from Active IQ, so these directly read systems are not covered above: ' + c.expiring._direct.join(', ') + '.' });
+  { const un = (typeof _unownedDrives === 'function') ? _unownedDrives(S) : []; if (un.length) { A.push({ t: 'h', x: 'Unowned drives' }); A.push({ t: 'p', x: 'Unowned drives cannot serve as spares or hold data, so spare coverage and usable capacity are lower than the drive count suggests. Please assign every drive that should be in use to a node. The runbooks give the commands.' }); A.push({ t: 'ul', items: un.map(x => `${mk(x.name)}: ${x.count == null ? 'count not reported' : x.count + ' unowned'}${x.days != null ? ', open ' + x.days + ' days' : ''}`) }); } }
+  if (c.sustScore) A.push({ t: 'p', x: `Sustainability score (Active IQ): ${c.sustScore}%.` });
+  if (c.trendLines && c.trendLines.length) { A.push({ t: 'h', x: 'Change since the last sync' }); A.push({ t: 'ul', items: c.trendLines }); }
+  A.push({ t: 'p', x: 'Please tell us your preferred change advisory board (CAB) window for the remediation. Detailed runbooks are attached.' });
+  A.push({ t: 'p', x: 'References: security.netapp.com, kb.netapp.com, activeiq.netapp.com' });
+  A.push({ t: 'p', x: 'Best regards,\n' + sign });
+  if (marked) A.push({ t: 'p', x: _DF_DIRECT_NOTE['†'] });
+
+  const B = [];
+  B.push({ t: 'p', x: 'Hello,' });
+  B.push({ t: 'p', x: `This is the storage summary for ${who} for the business review. Figures are from NetApp Active IQ as of ${dayLong}.` });
+  B.push({ t: 'kv', rows: [['Account', who], ['Systems', c.sites > 0 ? `${S.length} across ${plural(c.sites, 'site')}` : String(S.length)]] });
+  B.push({ t: 'h', x: 'Health metrics' });
+  B.push({ t: 'kv', rows: [
+    ['Account health', `${c.healthScore}/100 (${c.healthGrade}); cost of inaction ${c.coiLabel}`],
+    ['AutoSupport', `${c.pctAsup}%`],
+    ['Ransomware protection', ne > 0 ? `${c.pctArp}%` : 'Not applicable (no ONTAP systems)'],
+    ['OS currency', c.fwKnown > 0 ? `${c.pctFw}%` : 'Not assessed'],
+    ['Hardware firmware', fw.ontapCount === 0 ? 'Not applicable (ONTAP-only)' : `${fw.overallFwScore}% (service processor ${fw.spPct}%, motherboard ${fw.mbPct}%, qualification package ${fw.dqpPct}%, shelf ${fw.shelfPct}%, drives ${fw.drivePct}%)`],
+    ['Support contract coverage', `${c.pctContract}% (active per Active IQ)`],
+    ['Feature adoption', c.fm.ontapCount > 0 ? c.fm.fleetAvgScore + '% fleet average' : 'Not applicable (ONTAP feature set)'],
+    ['Replication in use', dr.ontapCount > 0 ? `${dr.drProtectedSystems} of ${dr.ontapCount} (${dr.smSystems} SnapMirror, ${dr.mcSystems} MetroCluster)` : 'Not applicable (ONTAP-only)'],
+    ['Capacity', `${cap.utilPct}% fleet (${cap.greenCount} green, ${cap.amberCount} amber, ${cap.redCount} red)`],
+    ['Support contracts', `${c.contractActive} of ${c.sysCount} active${c.sysCount - c.contractActive > 0 ? ', ' + (c.sysCount - c.contractActive) + ' lapsed' : ''}${(c.expiring || []).length > 0 ? ', ' + c.expiring.length + ' ending within 90 days' : ''}`]
+  ] });
+  B.push({ t: 'h', x: 'Risk posture' });
+  B.push({ t: 'p', x: `${plural(c.allRisks.length, 'risk')} in all (${c.crit} critical, ${c.high} high, ${c.med} medium, ${c.low} low). The ${c.totalDeduped} critical and high findings consolidate into ${plural(c.sortedRisks.length, 'corrective action')}.` });
+  B.push({ t: 'kv', rows: [['Security risks', String(c.securityRisks)], ['Open cases', String(c.caseCounts.open)], ['Closed cases', String(c.caseCounts.closed)], ['Upgrades', String(c.upgrades)]] });
+  if (c.sustScore) B.push({ t: 'p', x: `Sustainability (Active IQ score): ${c.sustScore}%.` });
+  B.push({ t: 'h', x: 'Priority actions' });
+  const pri = risks.map(g => `**[${String(g.severity || '').toUpperCase()}]** ${g.fix}${g.count > 1 ? ' (' + plural(g.count, 'finding') + ')' : ''}`);
+  if (c.asupIssues.length > 0) pri.push(`Restore AutoSupport on ${plural(c.asupIssues.length, 'system')}`);
+  if ((c.expiring || []).length > 0) pri.push(`Renew ${plural(c.expiring.length, 'expiring support contract')}`);
+  if (c.arpDisabled > 0) pri.push(`Enable ARP on ${plural(c.arpDisabled, 'ONTAP system')} with ARP confirmed disabled`);
+  if (pri.length) B.push({ t: 'ol', items: pri }); else B.push({ t: 'p', x: 'No priority actions.' });
+  if ((c.imt || []).length > 0) { B.push({ t: 'h', x: 'Interoperability (IMT check)' }); B.push({ t: 'ul', items: c.imt.map(f => f.message) }); }
+  B.push({ t: 'p', x: 'Best regards,\n' + sign });
+  if (marked) B.push({ t: 'p', x: _DF_DIRECT_NOTE['†'] });
+
+  const ba = fixB(A), bb = fixB(B);
+  const subjA = fix(`Action required: storage health and security advisory for ${who}`), subjB = fix(`Storage summary for the business review: ${who}`);
+  const em = {
+    scope: c.scope, date: today,
+    a: { title: 'Advisory email', subject: subjA, blocks: ba, text: _emBodyText(ba), html: _emBodyHtml(ba) },
+    b: { title: 'Quarterly review summary', subject: subjB, blocks: bb, text: _emBodyText(bb), html: _emBodyHtml(bb) },
+    guide: {
+      purpose: `Two messages to send to the storage operations team of ${allCust ? 'the customer' : who}. Email 1 is the advisory: what NetApp Active IQ found on their systems, the corrective actions in priority order, and the one thing you need back (a change window). Email 2 is a shorter summary of health, risk and priorities for the quarterly business review. They are written to be sent as email, not read as a report; the Word reports in the same download hold the detail.`,
+      use: [
+        'Check the figures against Active IQ. They are as of ' + dayLong + '.',
+        'Fill in anything in [square brackets] (the customer name when the scope covers several customers; your name if no TAM or SAM is assigned) and adjust the greeting to the people you write to.',
+        'Copy the text between the two marker lines of an email and paste it into the body of a new message. In Word the formatting is kept; in AutoTAM the Copy email button on the Customer & Sales tab does the same without the file.',
+        'Paste the subject line into the subject field. Attach the runbooks the advisory mentions (the Implementation Plans and CLI runbooks), or delete that sentence.',
+        'Send it from your own address. Do not paste this box.'
+      ],
+      data: fix(_dfBasisText(S, today))
+    }
+  };
+  em.guide.purpose = fix(em.guide.purpose); em.guide.use = em.guide.use.map(fix);
+  em.text = _emFileText(em);
+  return em;
+}
+
 function compileExtendedDeliverables(targetSystems, allRisks, allUpgrades, expiringContracts, allSupportCases, scopeTitle) {
   // Strip a leading "Customer: " / "Watchlist: " / "Custom Group: " / "System: "
   // scope-type prefix -- scopeTitle carries it to distinguish scope types in
@@ -43726,99 +43963,17 @@ These contracts have already expired: the systems have no active support entitle
   }
 
   // ===================== 2. CUSTOMER COMMUNICATIONS =====================
-  let emailRiskLines = '';
-  if (sortedRisks.length > 0) {
-    emailRiskLines = 'RECOMMENDED ACTIONS:\n';
-    sortedRisks.forEach((g, i) => {
-      const _affSys = g.findings ? [...new Set(g.findings.map(f => f.system || f.systemName || '').filter(Boolean))].join(', ') : '';
-      if (g.count === 1) {
-        emailRiskLines += `  ${i+1}. [${g.severity.toUpperCase()}] ${g.findings[0].description}\n     Fix: ${g.fix}\n`;
-      } else {
-        emailRiskLines += `  ${i+1}. [${g.severity.toUpperCase()}] ${g.fix} — resolves ${g.count} finding${g.count !== 1 ? 's' : ''}${_affSys ? ' (' + _affSys + ')' : ''}\n`;
-      }
-    });
-  } else {
-    emailRiskLines = 'No critical or high-severity risks identified.';
-  }
-
-  let customerComms = `================================================================================
-CUSTOMER COMMUNICATIONS
-================================================================================
-Scope: ${cleanScope}  |  Date: ${today}
-
---------------------------------------------------------------------------------
-TEMPLATE A: ADVISORY EMAIL
---------------------------------------------------------------------------------
-Subject: Action Required — Storage Health & Security Advisory for ${cleanScope}
-
-Dear Storage Operations Team,
-
-Our Active IQ posture audit identified ${totalDeduped} finding${totalDeduped !== 1 ? 's' : ''} across ${targetSystems.length} system${targetSystems.length !== 1 ? 's' : ''}, consolidated into ${sortedRisks.length} corrective action${sortedRisks.length !== 1 ? 's' : ''}.
-
-OPERATIONAL HEALTH SNAPSHOT:
-  ASUP Compliance:    ${pctAsup}% (${asupCompliant}/${_asupN} systems reporting within 7 days)
-  ARP Protection:     ${_ontapNE > 0 ? pctArp + '% (' + arpEnabledCount + '/' + _ontapNE + ' ONTAP systems with Anti-Ransomware enabled)' : 'N/A (ARP is an ONTAP feature; no ONTAP systems in scope)'}
-  OS Currency:        ${pctFw}% (${fwCurrentCount}/${fwKnownCount} on recommended OS version)
-  HW Firmware Score:  ${fw.ontapCount === 0 ? 'N/A (SP/BMC, BIOS, DQP and drive-firmware tracking is ONTAP-only)' : fw.overallFwScore + '% (SP: ' + fw.spPct + '%, MB: ' + fw.mbPct + '%, DQP: ' + fw.dqpPct + '%, Shelf: ' + fw.shelfPct + '%, Drives: ' + fw.drivePct + '%)'}
-  Support Contract Coverage: ${pctContract}% (${contractActiveCount}/${sysCount} active per Active IQ's contract data)
-
-ACCOUNT HEALTH: ${healthScore}/100 (Grade ${healthGrade})
-COST OF INACTION: ${coiLabel} — ${coi.critRisks} critical risk${coi.critRisks !== 1 ? 's' : ''}, ${coi.cves} unique CVE${coi.cves !== 1 ? "s" : ""} (all severities), ${coi.capacityRed} system${coi.capacityRed !== 1 ? 's' : ''} near capacity${_ontapNE > 0 ? ', ' + coi.noArp + ' with ARP confirmed disabled' : ''}
-
-DATA PROTECTION: ${dr.ontapCount > 0 ? 'replication in use on ' + dr.drProtectedSystems + ' of ' + dr.ontapCount + ' clusters (' + dr.smSystems + ' SnapMirror / ' + dr.mcSystems + ' MetroCluster)' : 'N/A (SnapMirror/MetroCluster are ONTAP-only; none in scope)'}${dr.mcSystems > 0 && (dr.mcMediatorIssues.length > 0 || dr.mcAusoDisabled.length > 0) ? '\n  ⚠ METROCLUSTER: Mediator ' + (dr.mcMediatorIssues.length > 0 ? 'UNREACHABLE' : 'OK') + ' | AUSO ' + (dr.mcAusoDisabled.length > 0 ? 'DISABLED' : 'ENABLED') : ''}${dr.unprotected.length > 0 ? '\n  Replication (optional): ' + dr.unprotectedText : ''}${dr.lagWarnings.length > 0 ? '\n  ⚠ RPO AT RISK: ' + dr.lagWarnings.map(w => w.system).join(', ') : ''}
-
-CAPACITY: ${cap.utilPct}% fleet utilisation (${cap.greenCount}G/${cap.amberCount}A/${cap.redCount}R)${cap.atRisk.length > 0 ? '\n  ⚠ SYSTEMS AT RISK: ' + cap.atRisk.map(a => a.name + ' (' + (a.runway === 0 ? 'at the threshold now' : a.runway + 'd runway') + ')').join(', ') : ''}
-
-${emailRiskLines}
-
-${asupIssues.length > 0 ? 'AUTOSUPPORT ISSUES:\n' + asupIssues.map(a => `  • ${a.name}: ${a.issue}`).join('\n') : 'AutoSupport: All systems reporting healthy.'}
-
-${(() => { const open = allSupportCases.filter(c => c._isActive); return open.length > 0 ? 'OPEN CASES:\n' + open.map(c => `  • Case ${c.id} [${c.severity}]${c.systemName ? ' ' + c.systemName + ':' : ''} ${String(c.title || '').replace(/\s+/g, ' ').replace(/\s*S\/N \[[^\]]*\]/g, '')}`).join('\n') : 'No open support cases.'; })()}
-
-${exp90.length > 0 ? 'SUPPORT CONTRACTS EXPIRING WITHIN 90 DAYS:\n' + _dfTable(['System', 'Service Level', 'Expires', 'Days Left'], exp90.map(e => {
-    const sys = _sysByName(targetSystems, e.systemName, e.serialNumber);
-    const modelStr = sys && sys.platform && sys.platform !== sys.systemName && !sys.systemName?.includes(sys.platform) ? ` (${sys.platform})` : '';
-    return [`${e.systemName}${modelStr}`, e.supportLevel && e.supportLevel !== 'N/A' ? e.supportLevel : '—', (e.endDate || '').split('T')[0] || '—', e.daysRemaining != null ? e.daysRemaining : '—'];
-  })) : ''}
-${_dfLapsedText(expiringContracts, '    ')}${sustLatest.scorePercentage ? `\nSUSTAINABILITY:\n  Sustainability Score (Active IQ): ${sustLatest.scorePercentage}%` : ''}
-
-Please advise on your preferred CAB window for remediation. Detailed runbooks are attached.
-
-References: security.netapp.com | kb.netapp.com | activeiq.netapp.com
-
-Best Regards,
-${personnel.sam !== 'Not Assigned' ? personnel.sam + ', NetApp SAM' : personnel.csm !== 'Not Assigned' ? personnel.csm + ', NetApp TAM' : personnel.salesRep !== 'Not Assigned' ? personnel.salesRep + ', NetApp Account Team' : '[Your Name], NetApp Account Team'}
-
---------------------------------------------------------------------------------
-TEMPLATE B: QBR EXECUTIVE SUMMARY
---------------------------------------------------------------------------------
-Account:  ${cleanScope}
-Period:   ${today}
-Systems:  ${targetSystems.length}  |  Sites: ${siteDetails.length}
-
-HEALTH METRICS:
-  Account Health:     ${healthScore}/100 (${healthGrade})  |  CoI: ${coiLabel}
-  ASUP Compliance:    ${pctAsup}% ${pctAsup < 100 ? '⚠' : '✓'}
-  ARP Coverage:       ${_ontapNE > 0 ? pctArp + '% ' + (pctArp < 100 ? '⚠' : '✓') : 'N/A (no ONTAP systems)'}
-  OS Currency:        ${pctFw}% ${pctFw < 100 ? '⚠' : '✓'}
-  HW Firmware:        ${fw.ontapCount === 0 ? 'N/A (SP/BMC, BIOS, DQP and drive-firmware tracking is ONTAP-only)' : fw.overallFwScore + '% ' + (fw.overallFwScore < 80 ? '⚠' : '✓') + ' (SP ' + fw.spPct + '% / MB ' + fw.mbPct + '% / DQP ' + fw.dqpPct + '% / Shelf ' + fw.shelfPct + '% / Drive ' + fw.drivePct + '%)'}
-  Support Contract Coverage: ${pctContract}% ${pctContract < 100 ? '⚠' : '✓'} (active per Active IQ's contract data)
-  Feature Adoption:   ${fm.ontapCount > 0 ? fm.fleetAvgScore + '% fleet average' : 'N/A (ONTAP feature set)'}
-  Replication in use: ${dr.ontapCount > 0 ? dr.drProtectedSystems + ' of ' + dr.ontapCount + ' (' + dr.smSystems + ' SM / ' + dr.mcSystems + ' MC)' : 'N/A (ONTAP-only)'}${dr.mcSystems > 0 ? ` ${(dr.mcMediatorIssues.length > 0 || dr.mcAusoDisabled.length > 0) ? '⚠' : '✓'} MC: Mediator ${dr.mcMediatorIssues.length > 0 ? 'DOWN' : 'OK'}/AUSO ${dr.mcAusoDisabled.length > 0 ? 'OFF' : 'ON'}` : ''}
-  Capacity:           ${cap.utilPct}% fleet (${cap.greenCount}G/${cap.amberCount}A/${cap.redCount}R)
-  Support contracts:  ${contractActiveCount}/${sysCount} active${sysCount - contractActiveCount > 0 ? ', ' + (sysCount - contractActiveCount) + ' lapsed' : ''}${expiringContracts.length > 0 ? ', ' + expiringContracts.length + ' ending within 90 days' : ''}
-
-RISK POSTURE:
-  Risks: ${allRisks.length} (${critCount}C / ${highCount}H / ${medCount}M / ${lowCount}L) -- the ${totalDeduped} critical/high consolidate into ${sortedRisks.length} corrective action${sortedRisks.length !== 1 ? 's' : ''}
-${(() => { const cc = _dfCaseCounts(allSupportCases); return _dfTable(['Security', 'Open Cases', 'Closed Cases', 'Upgrades'], [[allRisks.filter(r => (r.category || '').toLowerCase() === 'security').length, cc.open, cc.closed, allUpgrades.length]]); })()}
-${sustLatest.scorePercentage ? `\nSUSTAINABILITY (Active IQ score): ${sustLatest.scorePercentage}%` : ''}
-
-PRIORITY ACTIONS:
-${sortedRisks.map((g, i) => `  ${i+1}. [${g.severity.toUpperCase()}] ${g.fix}${g.count > 1 ? ` (${g.count} finding${g.count !== 1 ? 's' : ''})` : ''}`).join('\n')}${sortedRisks.length > Infinity ? `\n  ... and ${sortedRisks.length - 6} more corrective action${sortedRisks.length - 6 !== 1 ? 's' : ''}, listed in full in the advisory email (Template A).` : ''}
-${asupIssues.length > 0 ? `  ${sortedRisks.length + 1}. Restore AutoSupport on ${asupIssues.length} system(s)` : ''}
-${expiringContracts.length > 0 ? `  ${Math.min(sortedRisks.length, 6) + (asupIssues.length > 0 ? 2 : 1)}. Renew ${expiringContracts.length} expiring support contract(s)` : ''}
-${_arpFactsNE.disabled > 0 ? `  ${Math.min(sortedRisks.length, 6) + (asupIssues.length > 0 ? 1 : 0) + (expiringContracts.length > 0 ? 1 : 0) + 1}. Enable ARP on ${_arpFactsNE.disabled} ONTAP system(s) with ARP confirmed disabled` : ''}
-${imtFindings.length > 0 ? `\nINTEROPERABILITY POSTURE (IMT CHECK):\n${imtFindings.map(f => '  ' + (f.severity === 'critical' ? '‼' : f.severity === 'warning' ? '⚠' : 'ℹ') + ' ' + f.message).join('\n')}` : ''}`;
+  // Two emails, written as emails (see _dfEmailBuild); customerComms is the whole file as text, customerEmail carries the blocks, text and rich text of each message.
+  const customerEmail = _dfEmailBuild({
+    targetSystems, scope: cleanScope, today, personnel, totalDeduped, sortedRisks, fw, dr, cap, coi, ontapNE: _ontapNE,
+    pctAsup, asupCompliant, asupN: _asupN, pctArp, arpEnabled: arpEnabledCount, pctFw, fwCurrent: fwCurrentCount, fwKnown: fwKnownCount,
+    pctContract, contractActive: contractActiveCount, sysCount, healthScore, healthGrade, coiLabel, asupIssues, cases: allSupportCases, exp90, expiring: expiringContracts,
+    sustScore: sustLatest.scorePercentage || 0, sites: siteDetails.length, fm, allRisks, crit: critCount, high: highCount, med: medCount, low: lowCount,
+    securityRisks: allRisks.filter(r => (r.category || '').toLowerCase() === 'security').length, caseCounts: _dfCaseCounts(allSupportCases), upgrades: allUpgrades.length,
+    arpDisabled: _arpFactsNE.disabled, imt: imtFindings,
+    trendLines: (() => { try { const sc = _dfScorecard(_trendCustomer); return sc && sc.rows.length ? sc.wins.map((w, i) => w.short ? `${_dfPeriodLabel(w.n)}: not enough history yet` : `${_dfPeriodLabel(w.n)}: ${sc.tally[i].better} better, ${sc.tally[i].unchanged} unchanged, ${sc.tally[i].worse} worse`) : []; } catch (e) { return []; } })()
+  });
+  let customerComms = customerEmail.text;
   // ===================== 3. CHANGE TICKETS =====================
   let changeTickets = `================================================================================
 CHANGE CONTROL TICKETS
@@ -44652,7 +44807,6 @@ ${_eosOverlap.map(g => `  ${g.model}: also approaching EOS for ${g.customers.len
 
   // Unowned drives: a risk and a recommendation in the documents that carry findings, a change ticket, and the CLI steps
   problemStatements = _dfAppendUnowned(problemStatements, targetSystems, 'brief');
-  customerComms = _dfAppendUnowned(customerComms, targetSystems, 'brief');
   changeTickets = _dfAppendUnowned(changeTickets, targetSystems, 'ticket');
   solutionProposals = _dfAppendUnowned(solutionProposals, targetSystems, 'brief');
   implementationPlans = _dfAppendUnowned(implementationPlans, targetSystems, 'cli');
@@ -44741,7 +44895,6 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     changeTickets += _imtBlock;
     sustainabilityReport += `\n  INTEROPERABILITY NOTE: ${imtFindings.length} IMT finding(s) detected — see full details in Security Brief or Solution Proposal deliverables.\n`;
   }
-  if (_riskTrendText) customerComms += _riskTrendText;
 
   // Decisions needed, up front, in the documents a reader opens first.
   const _bannerInsert = (t, block) => { const L = t.split('\n'); let eq = 0; for (let i = 0; i < L.length && i < 12; i++) { if (/^={20,}$/.test(L[i].trim())) { eq++; if (eq === 2) { L.splice(i + 1, 0, '', block.trimEnd(), ''); return L.join('\n'); } } } return block + '\n' + t; };
@@ -44757,7 +44910,6 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     riskRemediationBrief = _put(riskRemediationBrief, 'remediation', 'remediation', 'remediation');
     securityBrief = _put(securityBrief, 'security', 'security', 'security');
     salesProposals = _bannerInsert(salesProposals, _ctl('sales'));
-    customerComms = _bannerInsert(customerComms, _ctl('email'));
     sustainabilityReport = _bannerInsert(sustainabilityReport, _ctl('sustainability'));
     implementationPlans = _bannerInsert(implementationPlans, _ctl('runbook'));
     changeTickets = _bannerInsert(changeTickets, _ctl('tickets')); }
@@ -44785,10 +44937,9 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     // Mediator/AUSO are only ever reported as findings: "OK" is the absence of one, not a live check
     .replace(/MC: Mediator OK\/AUSO ON/g, 'MC: no Mediator/switchover issue reported')
     .replace(/Mediator OK \| AUSO ENABLED/g, 'Mediator and switchover: no issue reported (not a live check)');
-  [problemStatements, customerComms, changeTickets, solutionProposals, implementationPlans, salesProposals, customerSuccessPlan, qbrPack, mspReport, handoverBrief, riskRemediationBrief, securityBrief, sustainabilityReport] =
-    [problemStatements, customerComms, changeTickets, solutionProposals, implementationPlans, salesProposals, customerSuccessPlan, qbrPack, mspReport, handoverBrief, riskRemediationBrief, securityBrief, sustainabilityReport].map(_fixText);
+  [problemStatements, changeTickets, solutionProposals, implementationPlans, salesProposals, customerSuccessPlan, qbrPack, mspReport, handoverBrief, riskRemediationBrief, securityBrief, sustainabilityReport] =
+    [problemStatements, changeTickets, solutionProposals, implementationPlans, salesProposals, customerSuccessPlan, qbrPack, mspReport, handoverBrief, riskRemediationBrief, securityBrief, sustainabilityReport].map(_fixText);
 
-  customerComms = _dfMarkText(customerComms, targetSystems);   // the email is pasted into a mail client from here: it carries the marks and footnote
   changeTickets = _dfMergeSystemBlocks(changeTickets, 'ticket');
   { const _n = (changeTickets.match(/^CHANGE TICKET #\d+ \u2014 /gm) || []).length;   // the merge above joins identical tickets: the summary counts what is left
     if (_n) changeTickets = changeTickets.replace(/\b\d+ change tickets? follow\b/, `${_n} change ticket${_n !== 1 ? 's' : ''} follow`); }
@@ -44847,6 +44998,7 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
   const _deliverables = {
     problemStatements,
     customerComms,
+    customerEmail,
     changeTickets,
     solutionProposals,
     implementationPlans,
@@ -50195,8 +50347,14 @@ function generateActionPlan() {
           <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin: 0;">D. Customer Advisory &amp; QBR Communications${enrBadge('customerComms')}</h4>
           <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadDeliverable('EMAIL')">Download Draft</button>
         </div>
-        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">Advisory email template with health snapshot, sustainability score, and lifecycle milestones. QBR executive summary with compliance indicators and priority actions.</p>
-        <textarea style="width: 100%; height: 160px; background: var(--bk-250); border: 1px solid var(--border-color); color: var(--text-primary); font-family: monospace; font-size: 0.8rem; padding: 10px; border-radius: var(--radius-sm); resize: vertical;" readonly>${docs.customerComms}</textarea>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;"><strong>What it is:</strong> two ready-to-send emails for the customer's storage operations team: an advisory (findings, corrective actions in priority order, the change window you need) and a shorter summary for the quarterly business review. <strong>How to use it:</strong> check the figures, fill any [bracketed] field, press Copy email and paste into a new message (the formatting is kept), then add the subject line and attach the runbooks. The downloaded file holds the same text with the subject and a short guide kept outside the copy area.</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="copyEmail('a')">Copy email 1: advisory</button>
+          <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="copyEmail('b')">Copy email 2: review summary</button>
+          <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="copyEmail('a', true)">Copy email 1 as plain text</button>
+          <span id="emailCopyNote" style="font-size:0.75rem; color:var(--text-secondary); align-self:center;"></span>
+        </div>
+        ${(() => { window.__lastEmail = docs.customerEmail; const e = docs.customerEmail; return e ? ['a', 'b'].map(k => `<div style="font-size:0.75rem;color:var(--text-secondary);margin:6px 0 2px;">Email ${k === 'a' ? 1 : 2}: ${_emEsc(e[k].title)}. Subject: <strong>${_emEsc(e[k].subject)}</strong></div><div style="background:#ffffff;color:#000000;border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:14px 18px;max-height:260px;overflow:auto;margin-bottom:8px;">${e[k].html}</div>`).join('') : ''; })()}
       </div>
 
       <div style="margin-bottom: 24px; background: var(--wa-10); border: 1px solid var(--border-color); padding: 18px; border-radius: var(--radius-sm);">
@@ -52040,6 +52198,34 @@ function _plannerSetScope() {
   const set = new Set(list), systems = state.systems.filter(s => set.has(s.serialNumber));
   return systems.length ? { systems, title } : null;
 }
+// Download of the advisory email file: Word (a bare file with no report furniture) when the download format is Word, plain text otherwise.
+function _downloadEmail(em, scopeLabel) {
+  window.__dlScope = '';
+  if (!em) return;
+  const fmt = window.__dlFmtOverride || _getDownloadFormat();
+  if (fmt === 'docx') { try { return _dlBlob(_dlFilename('Customer Advisory Email', scopeLabel, 'docx'), _emDocx(em)); } catch (e) { console.warn('[email docx] failed, writing text:', e); } }
+  return _dlBlob(_dlFilename('Customer Advisory Email', scopeLabel, 'txt'), new Blob([em.text], { type: 'text/plain;charset=utf-8' }));
+}
+// Puts one email on the clipboard: rich text and plain text together, so a mail client takes the formatting and a text field takes the words.
+function copyEmail(which, plainOnly) {
+  const em = window.__lastEmail, note = document.getElementById('emailCopyNote'), say = t => { if (note) { note.textContent = t; setTimeout(() => { if (note.textContent === t) note.textContent = ''; }, 6000); } };
+  if (!em || !em[which]) { say('Nothing to copy yet.'); return; }
+  const m = em[which], ok = () => say(`Copied the ${plainOnly ? 'plain text of ' : ''}${m.title.toLowerCase()} body. Paste it into the message; the subject is: ${m.subject}`);
+  const fallback = () => {
+    try {
+      const d = document.createElement('div'); d.contentEditable = 'true'; d.style.cssText = 'position:fixed;left:-9999px;top:0;background:#fff;color:#000;'; d.innerHTML = plainOnly ? '<pre>' + _emEsc(m.text) + '</pre>' : m.html; document.body.appendChild(d);
+      const r = document.createRange(); r.selectNodeContents(d); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      const good = document.execCommand('copy'); sel.removeAllRanges(); d.remove(); good ? ok() : say('The browser would not copy. Use Download Draft instead.');
+    } catch (e) { say('The browser would not copy. Use Download Draft instead.'); }
+  };
+  try {
+    if (navigator.clipboard && window.ClipboardItem) {
+      const items = plainOnly ? { 'text/plain': new Blob([m.text], { type: 'text/plain' }) } : { 'text/html': new Blob([m.html], { type: 'text/html' }), 'text/plain': new Blob([m.text], { type: 'text/plain' }) };
+      navigator.clipboard.write([new ClipboardItem(items)]).then(ok, fallback);
+    } else fallback();
+  } catch (e) { fallback(); }
+}
+
 function downloadDeliverable(type) {
   if (!window.__dlFmtOverride && type !== 'CSV') return _askFormat(() => downloadDeliverable(type));
   let targetSystems = [];
@@ -52099,7 +52285,8 @@ function downloadDeliverable(type) {
   const docs = compileExtendedDeliverables(targetSystems, allRisks, allUpgrades, expiringContracts, allSupportCases, scopeTitle.replace(/_/g, ' '));
 
   if (type === 'EMAIL') {
-    triggerFileDownload(_dlFilename('Customer Advisory Email', scopeLabel, 'txt'), docs.customerComms);
+    window.__lastEmail = docs.customerEmail;
+    _downloadEmail(docs.customerEmail, scopeLabel);
   } else if (type === 'PROPOSAL') {
     triggerFileDownload(_dlFilename('Upgrade Proposal', scopeLabel, 'txt'), docs.salesProposals);
   } else if (type === 'TICKET') {

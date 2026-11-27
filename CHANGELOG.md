@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.801 (2026-11-27)
+
+### Added
+- The customer advisory email is now written and saved as an email: a subject line and body ready to paste into a mail client, a short guide outside the copy area, a bare Word file, and Copy email buttons for rich text and plain text
+
 ## 5.6.800 (2026-11-27)
 
 ### Fixed
