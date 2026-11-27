@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.802 (2026-11-27)
+
+### Fixed
+- A system on a release line that is out of support is moved in one upgrade: every action in its plan now names the same release, instead of each advisory naming its own fix release
+
 ## 5.6.801 (2026-11-27)
 
 ### Added

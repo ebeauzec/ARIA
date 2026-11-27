@@ -1,8 +1,8 @@
 {
-  "version": "5.6.801",
+  "version": "5.6.802",
   "major": 5,
   "minor": 6,
-  "patch": 801,
+  "patch": 802,
   "date": "2026-11-27",
-  "notes": "Email format"
+  "notes": "Plan target consistency"
 }

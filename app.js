@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.801";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.802";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.802",
+    date: "2026-11-27",
+    title: "One upgrade target",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "A system on a release line that is out of support is moved in one upgrade: every action in its plan now names the same release, instead of each advisory naming its own fix release",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.801",
     date: "2026-11-27",
@@ -29500,6 +29515,18 @@ function _sysFixOnBranch(sys, ref, opts) {
   });
   return best;
 }
+// A system on a release line that is out of support has to leave it, and one upgrade to one release clears every finding on it. That release is the highest of the plan's target
+// and the release that clears every finding (_sysFixTarget), when it is on another line. A finding must not name a lower release on the line being left (9.11.1P10 and 9.11.1P19
+// beside 9.15.1P21 gave one system three different upgrade targets). Returns the parsed release, or null when the system stays on its own line.
+function _dfLineLeftTarget(sys) {
+  try {
+    if (!sys || _platformFamily(sys) !== 'ontap') return null;
+    const cv = _dfVerParse(String(sys.ontapVersion || sys.osVersion || '')); if (!cv || cv.major !== 9) return null;
+    if (!(cv.n[1] <= (_isCvoSystem(sys) ? ONTAP_OOS_MAX_MINOR : 11))) return null;
+    const up = sys.upgrades && sys.upgrades.targetVersion, uv = up && up !== 'Up to Date' ? _dfVerParse(up) : null, ft = _sysFixTarget(sys), fv = ft && _dfVerParse(ft.vtext);
+    return [uv, fv].filter(v => v && !_dfSameBranch(v, cv) && _dfVerCmp(v, cv) > 0).sort((a, b) => _dfVerCmp(b, a))[0] || null;
+  } catch (e) { return null; }
+}
 function _sysFixTarget(sys, opts) {
   if (!sys) return null; opts = opts || {};
   const key = (opts.sev ? opts.sev.join(',') : '') + (opts.security ? 's' : '') + '|' + _advResVersion + '|' + (sys.risks || []).length;
@@ -29594,8 +29621,9 @@ function riskResolution(sys, r) {
             : { ...out, summary: out.summary.replace(/, Active IQ's recommended release; no fixed release is published for this finding/, ` (Active IQ's recommended release); no fixed release is published for this finding`) };
   }
   if (out.kind === 'upgrade' && out.fixed && out.minVersion) {
-    const t = _sysHeadTarget(sys), mine = _dfVerParse(out.minVersion);
-    if (t && mine && _dfVerCmp(_dfVerParse(t.version), mine) > 0 && _dfSameBranch(_dfVerParse(t.vtext), mine) && /^Upgrade \S+ to at least \S+/.test(out.summary)) out = { ...out, summary: out.summary.replace(/^(Upgrade \S+ to at least )\S+/, '$1' + t.vtext), systemTarget: t.version };   // the same line: one release is named, the one the whole system moves to
+    const t = _sysHeadTarget(sys), mine = _dfVerParse(out.minVersion), left = _dfLineLeftTarget(sys);
+    if (left && mine && _dfVerCmp(left, mine) > 0 && /^Upgrade \S+ to at least \S+/.test(out.summary)) out = { ...out, summary: out.summary.replace(/^(Upgrade \S+ to at least )\S+/, '$1' + left.text).replace(/\. All findings on this system clear at .*$/, ''), systemTarget: left.text };   // the line is out of support: the one release the system moves to, not the fix on the line being left
+    else if (t && mine && _dfVerCmp(_dfVerParse(t.version), mine) > 0 && _dfSameBranch(_dfVerParse(t.vtext), mine) && /^Upgrade \S+ to at least \S+/.test(out.summary)) out = { ...out, summary: out.summary.replace(/^(Upgrade \S+ to at least )\S+/, '$1' + t.vtext), systemTarget: t.version };   // the same line: one release is named, the one the whole system moves to
     else if (t && mine && _dfVerCmp(_dfVerParse(t.version), mine) > 0) out = { ...out, summary: out.summary.replace(/(\s\(disruptive: needs an outage window\))?$/, '') + `. All findings on this system clear at ${t.vtext}` + (out.summary.includes('(disruptive') ? ' (disruptive: needs an outage window)' : ''), systemTarget: t.version };
   }
   out = { ...out, _v: _advResVersion, _n: (sys.risks || []).length }; _rrMemo.set(r, out); return out;
@@ -35309,7 +35337,9 @@ function _dataPlaybook(risk, sys) {
       const cv = _dfVerParse(String(c.ver || sys.ontapVersion || sys.osVersion || '')), tv0 = _dfVerParse(vars.target);
       const up = sys.upgrades && sys.upgrades.targetVersion, uv = up && up !== 'Up to Date' ? _dfVerParse(up) : null, ft = cv ? _sysFixTarget(sys) : null, fv = ft && _dfVerParse(ft.vtext);
       const own = cv ? [uv, fv].filter(v => v && _dfSameBranch(v, cv) && _dfVerCmp(v, cv) > 0).sort((a, b) => _dfVerCmp(b, a))[0] : null;
-      if (cv && tv0 && !_dfSameBranch(tv0, cv)) {
+      const _left = cv ? _dfLineLeftTarget(sys) : null;   // a line that is out of support is left in one upgrade: every finding of the system names that one release
+      if (_left) vars.target = _left.text;
+      else if (cv && tv0 && !_dfSameBranch(tv0, cv)) {
         if (own) vars.target = own.text;
         else if (_fromRec) _noOwn = true;
         if (!own && !_fromRec) vars.target = '';   // Active IQ's own suggestion is another release line: it is not the release that fixes this finding, so none is named
