@@ -1142,6 +1142,37 @@ def _save_harvest_account(db, account_id, account_label, result, duration_ms=0):
 _HARVEST_RESP = {'key': None, 'gz': b'', 'last_sync': ''}
 
 
+def _slim_harvest(d):
+    """Repeated bulk inside /api/harvest, sent once. A risk's CVE list (59 MB over 74,000 findings, 0.6 MB distinct) and a system's recommended drive
+    firmware table (36 MB, 15 KB distinct) repeat on thousands of records; the browser parsed all of it and ran out of memory on a fleet of 2,300 systems.
+    Each repeat becomes {"$ref": n} into d["_shared"]; the page puts the shared copy back after parsing (_expandSlim in app.js)."""
+    shared, index = [], {}
+
+    def ref(v):
+        try:
+            k = json.dumps(v, sort_keys=True, default=str)
+        except Exception:
+            return v
+        if len(k) < 200:
+            return v
+        i = index.get(k)
+        if i is None:
+            i = index[k] = len(shared)
+            shared.append(v)
+        return {"$ref": i}
+    for sysrec in d.get("systems") or []:
+        if not isinstance(sysrec, dict):
+            continue
+        v = sysrec.get("recommendedDriveFirmwares")
+        if v:
+            sysrec["recommendedDriveFirmwares"] = ref(v)
+        for r in sysrec.get("risks") or []:
+            if isinstance(r, dict) and r.get("cves"):
+                r["cves"] = ref(r["cves"])
+    d["_shared"] = shared
+    return d
+
+
 def _resync_after_seconds():
     """How old the cache may get before opening the app starts a re-sync. Auto-refresh keeps the cache current on its own timer, so a page load only
     steps in when that timer has not (it is off, or the server was asleep): after the auto-refresh interval, or an hour when auto-refresh is off."""
@@ -12394,6 +12425,13 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     _HARVEST_RESP.update({"key": _mk, "gz": gz_bytes, "last_sync": last_sync})
                     print(f"  [CACHE] Response compressed once for this cache version ({len(gz_bytes) / 1e6:.1f} MB)", flush=True)
 
+                if "slim=1" in self.path:
+                    if _HARVEST_RESP.get("slim_key") != _HARVEST_RESP.get("key") or not _HARVEST_RESP.get("slim_gz"):
+                        _sl = _slim_harvest(json.loads(gzip.decompress(gz_bytes)))
+                        _HARVEST_RESP["slim_gz"] = gzip.compress(json.dumps(_sl, default=str).encode("utf-8"), 3)
+                        _HARVEST_RESP["slim_key"] = _HARVEST_RESP.get("key")
+                        del _sl
+                    gz_bytes = _HARVEST_RESP["slim_gz"]
                 accepts_gzip = "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
                 body = gz_bytes if accepts_gzip else gzip.decompress(gz_bytes)
                 self.send_response(200)

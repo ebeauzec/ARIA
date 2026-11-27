@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.811 (2026-11-27)
+
+### Fixed
+- One release per customer and release line: every system that moves to a line goes to the highest release any of them needs, in the plan, the procedures, the change tickets and the finding text (no more 'upgrade to P20, then to P21').
+- The plan release of a system is the one the decision record names, not Active IQ's lower recommendation when the fixes are published only on a newer line.
+- Faster page load on large fleets: repeated bulk values are sent once.
+
 ## 5.6.810 (2026-11-27)
 
 ### Fixed

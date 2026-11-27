@@ -2,6 +2,7 @@ async () => {
   await _ensureDataPlaybooks();
   const base = state.systems.find(s => _platformFamily(s) === 'ontap' && !_isCvoSystem(s));
   const s = JSON.parse(JSON.stringify(base));
+  s.customerName = 'Probe Customer';   // no other system shares it: the customer's common release is this system's own
   s.ontapVersion = '9.11.1P6'; s.osVersion = '9.11.1P6'; s.swEndOfLimitedSupport = '2024-01-01';
   s.upgrades = { source: 'active-iq', targetVersion: '9.13.1P8', urgency: 'High' };
   const mk = (id, t) => ({ description: t + ' Vulnerabilities in NetApp Products', riskDetail: 'ONTAP has been determined to have a version or configuration exposed to a vulnerability. Advisory ID: ' + id, severity: 'Critical', category: 'Security', advisoryUrl: 'https://security.netapp.com/advisory/' + id.toLowerCase() + '/', serialNumber: s.serialNumber, systemName: s.systemName });

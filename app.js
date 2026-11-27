@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.810";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.811";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.811",
+    date: "2026-11-27",
+    title: "One release per line",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "One release per customer and release line: every system that moves to a line goes to the highest release any of them needs, in the plan, the procedures, the change tickets and the finding text (no more 'upgrade to P20, then to P21').",
+          "The plan release of a system is the one the decision record names, not Active IQ's lower recommendation when the fixes are published only on a newer line.",
+          "Faster page load on large fleets: repeated bulk values are sent once.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.810",
     date: "2026-11-27",
@@ -29677,7 +29694,13 @@ function _dfLineLeftTarget(sys) {
 //   planTarget the system-wide fix target (_sysHeadTarget): the highest release that clears every finding that has a published fix
 // Built once per system and state of the advisory data. Callers must not re-derive these figures: add to this record instead.
 const _decisionMemo = new WeakMap();
-function _sysDecision(sys) {
+// the system-wide fix target as the decision record states it: one release, raised to the customer's common release on the target line
+function _sysPlanTarget(sys) {
+  const t = _sysHeadTarget(sys); if (!t || !/^ONTAP/i.test(String(t.product || ''))) return t;
+  const dt = _sysDecision(sys).target, tv = _dfVerParse(t.vtext);
+  return dt && tv && _dfVerCmp(dt, tv) > 0 ? { ...t, vtext: dt.text, version: t.product + ' ' + dt.text } : t;
+}
+function _sysDecisionRaw(sys) {
   if (!sys) return { target: null, onLine: null, left: null, leavesLine: false, outOfSupport: false, planTarget: null, current: null };
   const key = _advResVersion + '|' + (sys.risks || []).length + '|' + String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || ''), m = _decisionMemo.get(sys);
   if (m && m.key === key) return m.v;
@@ -29691,6 +29714,26 @@ function _sysDecision(sys) {
   const outOfSupport = !!(ont && cv.n[1] <= (_isCvoSystem(sys) ? ONTAP_OOS_MAX_MINOR : 11));
   const v = { current: cv, product: pt ? pt.product : _famProduct(fam), planTarget: pt, onLine, left, leavesLine: !!left, outOfSupport, target: left || onLine || pv || null };
   _decisionMemo.set(sys, { key, v }); return v;
+}
+// One release per customer and target line: a system that has to move to 9.15.1 goes straight to the highest 9.15.1 release any of that customer's systems needs
+// (some need P20, others P21): P21 also clears what P20 does, so nobody is told to stop at P20 and move again. Built from the raw per-system targets.
+let _commonTargetMemo = null;
+function _commonTargets() {
+  const all = (typeof state !== 'undefined' && state.systems) || [], key = _advResVersion + '|' + all.length;
+  if (_commonTargetMemo && _commonTargetMemo.key === key) return _commonTargetMemo.map;
+  const map = new Map();
+  all.forEach(s => { if (_platformFamily(s) !== 'ontap') return; const d = _sysDecisionRaw(s); const t = d.target; if (!t || t.major !== 9) return; const k = String(s.customerName || '') + '|' + t.n.slice(0, 3).join('.'); const c = map.get(k); if (!c || _dfVerCmp(t, c) > 0) map.set(k, t); });
+  _commonTargetMemo = { key, map }; return map;
+}
+function _sysDecision(sys) {
+  const v = _sysDecisionRaw(sys);
+  if (!v || !v.target || v.target.major !== 9 || _platformFamily(sys) !== 'ontap') return v;
+  const top = _commonTargets().get(String(sys.customerName || '') + '|' + v.target.n.slice(0, 3).join('.'));
+  if (!top || _dfVerCmp(top, v.target) <= 0) return v;
+  const key = top.text + '|' + v.target.text, m = _decisionMemo.get(v);
+  if (m && m.key === key) return m.v;
+  const nv = { ...v, target: top, left: v.left ? top : v.left, onLine: !v.left && v.onLine ? top : v.onLine };
+  _decisionMemo.set(v, { key, v: nv }); return nv;
 }
 // The common release for a set of ONTAP systems (version parity): the highest of their targets. Per release line the highest target of that line is also given.
 function _fleetDecision(systems) {
@@ -29805,7 +29848,8 @@ function riskResolution(sys, r) {
   const hit = _rrMemo.get(r); if (hit && hit._v === _advResVersion && hit._n === (sys.risks || []).length) return hit;
   let out = _rrBase(sys, r);
   if (out.kind === 'upgrade' && !out.fixed) {   // an upgrade is asked for but NetApp publishes no fixed release for this finding
-    const t = _sysHeadTarget(sys), aiq = out.minVersion ? out.minVersion.replace(/^\S+(?: OS)?\s/, '') : '';
+    let t = _sysHeadTarget(sys); { const _dt = t && /^ONTAP/i.test(String(t.product || '')) ? _sysDecision(sys).target : null; if (_dt && _dfVerCmp(_dt, _dfVerParse(t.vtext) || _dt) > 0) t = { ...t, vtext: _dt.text, version: t.product + ' ' + _dt.text }; }   // the one release of the decision record
+    const aiq = out.minVersion ? out.minVersion.replace(/^\S+(?: OS)?\s/, '') : '';
     const _installed = String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || '').replace(/^(ONTAP|SANtricity OS|StorageGRID)\s+/i, '').trim();
     if (t && _installed && _installed === String(t.vtext || '').trim()) out = { ...out, summary: `${t.product} is already on ${_installed}, the newest release known for it, and NetApp publishes no fixed release for this finding yet. There is nothing to upgrade to: read NetApp's advisory for a mitigation and check again when a newer release is published` };
     else out = t ? { ...out, summary: `Upgrade ${t.product} to at least ${t.vtext}, the release that clears every finding on this system with a published fix; no fixed release is published for this finding${aiq ? `, and Active IQ's recommended release is ${aiq}` : ''}${out.summary.includes('(disruptive') ? ' (disruptive: needs an outage window)' : ''}`, systemTarget: t.version }
@@ -29860,9 +29904,10 @@ function _riskResolution(sys, r) {
       parts.push(`Upgrade ${prod} to the first fixed release of the line the system runs: ${[...perLine.values()].join(', ')}`);
     } else if (f.pick && f.already) { res.kind = 'review'; res.cleared = true; res.minVersion = `${prod} ${f.pick.text}`; parts.push(f.newer ? `The advisory lists fixes only up to ${prod} ${f.pick.text}; the installed ${cur.text} is newer, so this should no longer apply. Confirm in Active IQ, then acknowledge or close the finding` : `Installed ${prod} ${cur.text} is at or beyond the fixed release ${f.pick.text}; Active IQ still reports it, so confirm the release in Active IQ and acknowledge the finding (or raise a case if it keeps returning)`); }
     else if (f.pick) { res.kind = 'upgrade'; res.fixed = true; res.minVersion = `${prod} ${f.pick.text}`;
+      const _planTo = (pk, plain) => { const pt = sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date' ? _dfVerParse(sys.upgrades.targetVersion) : null; return pt && _dfSameBranch(pt, pk) && _dfVerCmp(pt, pk) > 0 ? pt.text : (plain ? pk.text : 'at least ' + pk.text); };
       const _pv = _dfVerParse(f.pick.text), _otherLine = !!(cur && _pv && cur.n && !_dfSameBranch(_pv, cur));   // the only fixed release NetApp lists is on another release line than the one installed
       if (_otherLine) res.otherLine = true;
-      parts.push(_otherLine ? `NetApp lists the fix only in ${prod} ${f.pick.text}, a different release line from the installed ${cur.text}; no patch of the installed line is listed. Move to ${f.pick.text} or later when the line change is planned` : `Upgrade ${prod} to at least ${f.pick.text}${cur ? ` (now ${cur.text})` : ''}`); }
+      parts.push(_otherLine ? `NetApp lists the fix only in ${prod} ${_planTo(f.pick, true)}, a different release line from the installed ${cur.text}; no patch of the installed line is listed. Move to ${_planTo(f.pick, true)} when the line change is planned` : `Upgrade ${prod} to ${_planTo(f.pick)}${cur ? ` (now ${cur.text})` : ''}`); }
   } else if (/FIRMWARE_UPGRADE/.test(r.fixAction || '')) {
     res.kind = 'firmware'; parts.push(`Update ${(RESOLUTION_RULES.firmwareLabels || {})[r.fixActionSub] || (RESOLUTION_RULES.firmwareLabels || {}).NONE || 'firmware'} to the current release`);
   } else if (r.fixAction === 'OS_UPGRADE' || (bug && !isSecurity)) {
@@ -30112,6 +30157,33 @@ function _raiseTargetsToFixes(systems) {
   if (raised) _advResVersion++;   // findings that quote the plan's target are worked out again
   return raised;
 }
+// One release per customer and target line. Systems of one customer that move to 9.15.1 are all moved to the highest 9.15.1 release any of them needs: one needs P20,
+// another P21, and P21 clears what P20 does, so nobody is told to go to P20 and then again to P21. Runs after every per-system target is known.
+function _unifyUpgradeTargets(systems) {
+  const key = (s, v) => String(s.customerName || '') + '|' + v.n.slice(0, 3).join('.'), top = new Map(), tgt = s => { const u = s && s.upgrades; return u && u.targetVersion && u.targetVersion !== 'Up to Date' ? _dfVerParse(u.targetVersion) : null; };
+  (systems || []).forEach(s => { if (!s || _platformFamily(s) !== 'ontap') return; const v = tgt(s); if (!v || v.major !== 9) return; const k = key(s, v), c = top.get(k); if (!c || _dfVerCmp(v, c) > 0) top.set(k, v); });
+  let n = 0;
+  // the plan's release is the one the decision record names (the lowest release that clears every finding, on the line the system has to move to): Active IQ's own
+  // recommendation (9.13.1P21) can sit below it when the fixes are published only on a newer line, and then it is not a plan that clears the findings
+  (systems || []).forEach(s => {
+    if (!s || _platformFamily(s) !== 'ontap' || !s.upgrades) return;
+    const d = _sysDecisionRaw(s), t = d && d.target, have = tgt(s), cur = _dfVerParse(s.ontapVersion || s.osVersion);
+    if (!t || t.major !== 9 || !cur || _dfVerCmp(t, cur) <= 0 || (have && _dfVerCmp(have, t) >= 0)) return;
+    const u = s.upgrades; u.preUnifyTarget = u.targetVersion; u.targetVersion = t.text; u.raisedToCommon = true; n++;
+    u.benefits = `${t.text} is the lowest release that clears every finding on this system with a published fix.` + (u.aiqTarget && u.aiqTarget !== 'Up to Date' ? ` Active IQ recommended ${u.aiqTarget}, which does not clear them.` : '');
+    if (!u.urgency || u.urgency === 'None') u.urgency = 'Recommended';
+  });
+  (systems || []).forEach(s => { if (!s || _platformFamily(s) !== 'ontap') return; const v = tgt(s); if (!v || v.major !== 9) return; const k = key(s, v), c = top.get(k); if (!c || _dfVerCmp(v, c) > 0) top.set(k, v); });
+  (systems || []).forEach(s => {
+    if (!s || _platformFamily(s) !== 'ontap') return;
+    const v = tgt(s), cur = _dfVerParse(s.ontapVersion || s.osVersion); if (!v || v.major !== 9 || !cur) return;
+    const t = top.get(key(s, v)); if (!t || _dfVerCmp(t, v) <= 0 || _dfVerCmp(t, cur) <= 0) return;
+    const u = s.upgrades; u.preUnifyTarget = u.targetVersion; u.targetVersion = t.text; u.raisedToCommon = true; n++;
+    u.benefits = `${t.text} is the one release for every ${t.n.slice(0, 3).join('.')} system of this customer: it clears everything ${v.text} does and what the others need.`;
+  });
+  if (n) _advResVersion++;
+  return n;
+}
 // Active IQ words a finding's recommendation for its own idea of the fix ("Upgrade to ONTAP 9.19.1P3"), which can be a new release line for the system.
 // Every document quotes that text, so where the plan holds a target on the line the system runs, the release named in the recommendation is that target
 // (the original wording stays in r.aiqRecommendation). A recommendation that already names a release on the system's line is left as it is.
@@ -30181,6 +30253,7 @@ function _applyAdvisoryApplicability(systems) {
     }
   });
   try { if (_raiseTargetsToFixes(systems)) moved++; } catch (_e) { console.warn('[UPGRADE] raising targets failed', _e); }
+  try { if (_unifyUpgradeTargets(systems)) moved++; } catch (_e) { console.warn('[UPGRADE] common targets failed', _e); }
   try { _alignRecommendationLines(systems); } catch (_e) { console.warn('[UPGRADE] recommendation lines failed', _e); }
   try { _refreshUpgradePlans(systems); } catch (_e) { console.warn('[UPGRADE] procedure targets failed', _e); }
   return moved;
@@ -30190,7 +30263,9 @@ function _applyAdvisoryApplicability(systems) {
 function _refreshUpgradePlans(systems) {
   (systems || []).forEach(sys => (sys.risks || []).forEach(r => {
     const gk = r.hasPlaybook && r.remediationPlan && r.remediationPlan.groupKey;
-    if (!gk || !/^(ONTAP|SANtricity|StorageGRID) upgrade to /.test(gk)) return;
+    if (!r.hasPlaybook || !r.remediationPlan) return;
+    const p = r.remediationPlan, carries = /^(ONTAP|SANtricity|StorageGRID) upgrade to /.test(gk || '') || (p.fullSteps || p.steps || []).some(x => /cluster image (?:validate|update) -version/.test(String(x)));   // a procedure that carries the upgrade release in its steps is written again too
+    if (!carries) return;
     _applyRemedPlaybook(r, Object.assign({}, sys, { ontapVersion: sys.ontapVersion || sys.santricityVersion || sys.sgVersion || '', clusterName: sys.clusterName || sys.systemName }));
   }));
 }
@@ -36911,7 +36986,7 @@ function _filterAndDeduplicateRisks(risks, targetSystems) {
     { const _rx = riskResolution(sys, r);
       if (_rx && _rx.cleared) { fixLabel = 'Check in Active IQ the findings the installed release already fixes: acknowledge them, or raise a support case if Active IQ keeps reporting them'; fixKey = 'verify:cleared'; }
       else if (_rx && _rx.summary && ['upgrade', 'firmware', 'workaround', 'config', 'hardware'].includes(_rx.kind)) {
-        const _t = _rx.kind === 'upgrade' && (_rx.fixed || _rx.systemTarget) && !_rx.otherLine ? _sysHeadTarget(sys) : null;   // a finding with no published fix of its own is solved by the same system upgrade: one action, not two
+        const _t = _rx.kind === 'upgrade' && (_rx.fixed || _rx.systemTarget) && !_rx.otherLine ? _sysPlanTarget(sys) : null;   // a finding with no published fix of its own is solved by the same system upgrade: one action, not two
         fixLabel = _t ? `Upgrade ${_t.product} to at least ${_t.vtext}` : _rx.summary.replace(/ \(now [^)]*\)/g, '').replace(/ from the installed [^;,]+(?=;)/, ' from the installed release').replace(/\. All findings on this system clear at .*$/, ''); fixKey = 'res:' + fixLabel; } }
     // a stock sentence that says nothing about the issue ("Apply the corrective action per NetApp advisory guidelines") is not an action: it names the finding it belongs to, and findings with different wording stay separate
     if (/^(apply (the )?corrective action|review on the system|read the associated|potential data loss)/i.test(String(fixLabel).trim()) && r.description) {
@@ -56132,6 +56207,23 @@ function _patExpiryShow(cfg) {
     if (n.text) { note.textContent = n.text; note.style.color = n.color; }
   }
 }
+// The harvest answer sends each repeated bulk value (a risk's CVE list, a system's drive firmware table) once in `_shared`; this puts the shared copy
+// back on every record that points at it (server.py _slim_harvest). The records share one object, which keeps the browser's memory small.
+function _expandSlim(d) {
+  try {
+    const sh = d && d._shared;
+    if (!Array.isArray(sh)) return d;
+    const back = v => (v && typeof v === 'object' && !Array.isArray(v) && typeof v.$ref === 'number' ? sh[v.$ref] : v);
+    (d.systems || []).forEach(s => {
+      if (!s) return;
+      if (s.recommendedDriveFirmwares) s.recommendedDriveFirmwares = back(s.recommendedDriveFirmwares);
+      (s.risks || []).forEach(r => { if (r && r.cves) r.cves = back(r.cves); });
+    });
+    delete d._shared;
+  } catch (e) { console.warn('[AIQ] shared data not restored:', e); }
+  return d;
+}
+
 async function savePatExpires(v) {
   try {
     await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ patExpires: v || '' }) });
@@ -57195,7 +57287,7 @@ async function loadProductionData(forceRefresh = false) {
     // Extracted as an async IIFE so it always resolves to the final result object.
     let _aiqSyncError = '';
     const result = await (async () => {
-      const response = await fetch(`/api/harvest?t=${Date.now()}${forceParam}`, {
+      const response = await fetch(`/api/harvest?slim=1&t=${Date.now()}${forceParam}`, {
         cache: "no-store",
         headers: { "Cache-Control": "no-cache" }
       });
@@ -57261,18 +57353,18 @@ async function loadProductionData(forceRefresh = false) {
           console.log("[AIQ] Background sync complete. Re-fetching cached data...");
           if (textLabel) textLabel.innerText = "Loading refreshed data...";
         }
-        const cacheResp = await fetch(`/api/harvest?t=${Date.now()}`, {
+        const cacheResp = await fetch(`/api/harvest?slim=1&t=${Date.now()}`, {
           cache: "no-store",
           headers: { "Cache-Control": "no-cache" }
         });
         if (!cacheResp.ok) throw new Error(`Cache re-fetch failed: HTTP ${cacheResp.status}`);
-        const cacheResult = await cacheResp.json();
+        const cacheResult = _expandSlim(await cacheResp.json());
         if (_pollTimedOut) cacheResult._stillSyncingInBackground = true;
         return cacheResult;
       }
 
       // 200: cached data served immediately
-      return response.json();
+      return _expandSlim(await response.json());
     })();
 
     console.log("[AIQ] Harvest result:", result.status,
