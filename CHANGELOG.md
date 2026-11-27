@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.810 (2026-11-27)
+
+### Fixed
+- Implementation Plans: every action is titled as an action (move to a newer release line, confirm and acknowledge, correct the issue), findings that need no change are one action, and findings with no published fix are listed as expected to be addressed by the same upgrade
+
 ## 5.6.809 (2026-11-27)
 
 ### Added

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.809";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.810";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.810",
+    date: "2026-11-27",
+    title: "Actions titled as actions",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Implementation Plans: every action is titled as an action (move to a newer release line, confirm and acknowledge, correct the issue), findings that need no change are one action, and findings with no published fix are listed as expected to be addressed by the same upgrade",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.809",
     date: "2026-11-27",
@@ -44640,14 +44655,19 @@ SYSTEM ${_ipNo}: ${sys.systemName}
       // first, then each action once with the findings it resolves and its steps.
       const _dec = _sysDecision(sys), _pn = _dec.product, _rk = { critical: 0, high: 1, medium: 2, low: 3 }, _sv = r => String(r.severity || '').toLowerCase();
       const _grp = new Map();
+      const _expected = new Set();
+      const _clip = (x, n) => x.length > n ? x.slice(0, n - 3).replace(/\s+\S*$/, '') + '...' : x;
+      const _actTitle = (b, fb) => { const t = String((b && b.summary) || '').split(/(?<=[.!?])\s|;\s/)[0].replace(/[.]+$/, '').trim(); if (/^follow netapp guidance/i.test(t) || /^installed /i.test(t)) return `Correct the issue: ${_clip(String(fb || ''), 90)}`; return t && t.length >= 8 && !/^not applicable/i.test(t) ? _clip(t, 110) : `Correct the issue: ${_clip(String(fb || ''), 90)}`; };
       sysRisks.forEach(r => {
         let b = null; try { b = _rrBase(sys, r); } catch (e) { b = null; }
-        const v = b && b.kind === 'upgrade' && b.minVersion ? _dfVerParse(b.minVersion) : null, gk = r.remediationPlan && r.remediationPlan.groupKey;
+        const v = b && b.kind === 'upgrade' && b.minVersion ? _dfVerParse(b.minVersion) : null, gk = r.remediationPlan && r.remediationPlan.groupKey, fallback = String(r.description || '');
         let key, title, ord;
-        if (b && b.kind === 'upgrade' && _dec.target && b.fixed && (!v || _dfVerCmp(_dec.target, v) >= 0)) { key = 'upgrade'; title = `Upgrade ${_pn} to ${_dec.target.text}${_dec.leavesLine ? ' (leaves the release line that is out of support)' : ''}`; ord = 1; }
+        if (b && b.kind === 'upgrade' && _dec.target && b.fixed && v && _dfVerCmp(_dec.target, v) < 0) { key = 'line|' + v.text; title = `Move to ${_pn} ${v.text} or later (NetApp lists the fix only on a newer release line)`; ord = 2; }
+        else if (b && b.kind === 'upgrade' && _dec.target) { key = 'upgrade'; title = `Upgrade ${_pn} to ${_dec.target.text}${_dec.leavesLine ? ' (leaves the release line that is out of support)' : ''}`; ord = 1; if (!b.fixed) _expected.add(r); }
         else if (b && b.kind === 'firmware') { const lab = (RESOLUTION_RULES.firmwareLabels || {})[r.fixActionSub] || 'firmware'; key = 'fw|' + lab; title = lab === 'firmware' ? 'Update firmware' : `Update ${lab}`; ord = 0; }
-        else if (gk && !/^(ONTAP|SANtricity|StorageGRID) upgrade to /.test(gk)) { key = 'g|' + gk; title = String(gk); ord = 2; }
-        else { key = 'r|' + String(r.description || ''); title = String(r.description || ''); ord = 3; }
+        else if (b && b.kind === 'review' && b.cleared) { key = 'ack'; title = 'Confirm the installed release in Active IQ and acknowledge the findings it already fixes'; ord = 5; }
+        else if (gk && !/^(ONTAP|SANtricity|StorageGRID) upgrade to /.test(gk)) { key = 'g|' + gk; title = _actTitle(b, String(gk)); ord = 3; }
+        else { key = 'r|' + fallback; title = _actTitle(b, fallback); ord = 4; }
         if (!_grp.has(key)) _grp.set(key, { title, ord, items: [] }); _grp.get(key).items.push(r);
       });
       const _cap = x => x ? x.charAt(0).toUpperCase() + x.slice(1) : '';
@@ -44663,7 +44683,9 @@ SYSTEM ${_ipNo}: ${sys.systemName}
 ACTION ${gi + 1}: [${_sv(items[0]).toUpperCase()}] [${itilTier}] ${g.title}
   Effort: ${effort}
 --------------------------------------------------------------------------------`;
-        implementationPlans += `\n  Resolves:     ${items.length} finding${multi ? 's' : ''}\n` + items.map(x => `    - ${String(x.description || '').replace(/\s+/g, ' ').trim()}`).join('\n');
+        { const _fx = items.filter(x => !_expected.has(x)), _ex = items.filter(x => _expected.has(x)), _ln = x => `    - ${String(x.description || '').replace(/\s+/g, ' ').trim()}`;
+          if (_fx.length) implementationPlans += `\n  Resolves:     ${_fx.length} finding${_fx.length === 1 ? '' : 's'}\n` + _fx.map(_ln).join('\n');
+          if (_ex.length) implementationPlans += `\n  Expected to be addressed by the same upgrade (NetApp publishes no fixed release for ${_ex.length === 1 ? 'it' : 'these'} yet): ${_ex.length}\n` + _ex.map(_ln).join('\n'); }
         { const _rt = _rrText(sys, rep); if (_rt) implementationPlans += `\n  Resolution:   ${_rt}`; }
         items.forEach(x => { const _ck = _spIsCve(x) ? _cveKey(x) : null; if (_ck && (_rbCveUnits.get(_ck) || new Set()).size >= 2) { if (!_rbCveDone.has(_ck)) _rbCveDone.set(_ck, { r: x, plan: x.remediationPlan || {}, ref: findingRef(x), itil: itilTier, effort, systems: new Set() }); _rbCveDone.get(_ck).systems.add(sys.clusterName || sys.systemName); } });
         if (!multi && _spIsCve(rep) && _rbCveDone.has(_cveKey(rep))) { implementationPlans += `\n  Details:      see ${_cveId(rep)} under SECURITY FIXES BY CVE\n`; return; }
