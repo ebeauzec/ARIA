@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.811";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.812";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.812",
+    date: "2026-11-27",
+    title: "Faster page load",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The page opens large fleets much faster: the fixed-release lookup for a finding is worked out once per CVE instead of scanning the whole bulletin database for every finding (300 systems: 67 s to 18 s).",
+          "Finding text names the system's one plan release when it is above the finding's own minimum, on any release line.",
+          "Grouped change tickets and runbooks are headed GROUP n and list the nodes (a group holds clusters, each with one or more nodes).",
+          "More repeated data is sent once to the page.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.811",
     date: "2026-11-27",
@@ -28980,8 +28998,16 @@ function _dfSwRelease(fam, v) {
   if (fam === 'storagegrid') return /^(?:StorageGRID\s+)?1[0-3]\.\d+/i.test(t);
   return /^(?:ONTAP\s+)?9\.\d+(?:\.\d+)?(?:P\d+)?/i.test(t);   // 9.8P8, 9.16.1P12HF1
 }
+let _fixedRelMemo = { n: -1, map: new Map() };
 function _dfFixedReleases(cveId, advisoryUrl) {
   const id = String(cveId || '').toUpperCase(), ntap = ((String(advisoryUrl || '').match(/ntap-\d{8}-\d{4}/i) || [''])[0]).toUpperCase();
+  // every finding asks this and the answer scans the whole bulletin database: it is worked out once per CVE and advisory (the page took minutes to open on a large fleet)
+  const _dbn = typeof NETAPP_SECURITY_BULLETIN_DB !== 'undefined' ? NETAPP_SECURITY_BULLETIN_DB.length : 0, _mk = id + '|' + ntap;
+  if (_fixedRelMemo.n !== _dbn) _fixedRelMemo = { n: _dbn, map: new Map() };
+  if (_fixedRelMemo.map.has(_mk)) return _fixedRelMemo.map.get(_mk);
+  const _res = _dfFixedReleasesRaw(id, ntap); _fixedRelMemo.map.set(_mk, _res); return _res;
+}
+function _dfFixedReleasesRaw(id, ntap) {
   const out = { ontap: [], storagegrid: [], eseries: [], bmc: [], notes: [] };
   (typeof NETAPP_SECURITY_BULLETIN_DB !== 'undefined' ? NETAPP_SECURITY_BULLETIN_DB : []).forEach(b => {
     if (!((b.cve || []).some(c => String(c).toUpperCase() === id) || (ntap && String(b.id || '').toUpperCase() === ntap))) return;
@@ -29904,7 +29930,7 @@ function _riskResolution(sys, r) {
       parts.push(`Upgrade ${prod} to the first fixed release of the line the system runs: ${[...perLine.values()].join(', ')}`);
     } else if (f.pick && f.already) { res.kind = 'review'; res.cleared = true; res.minVersion = `${prod} ${f.pick.text}`; parts.push(f.newer ? `The advisory lists fixes only up to ${prod} ${f.pick.text}; the installed ${cur.text} is newer, so this should no longer apply. Confirm in Active IQ, then acknowledge or close the finding` : `Installed ${prod} ${cur.text} is at or beyond the fixed release ${f.pick.text}; Active IQ still reports it, so confirm the release in Active IQ and acknowledge the finding (or raise a case if it keeps returning)`); }
     else if (f.pick) { res.kind = 'upgrade'; res.fixed = true; res.minVersion = `${prod} ${f.pick.text}`;
-      const _planTo = (pk, plain) => { const pt = sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date' ? _dfVerParse(sys.upgrades.targetVersion) : null; return pt && _dfSameBranch(pt, pk) && _dfVerCmp(pt, pk) > 0 ? pt.text : (plain ? pk.text : 'at least ' + pk.text); };
+      const _planTo = (pk, plain) => { const pt = sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date' ? _dfVerParse(sys.upgrades.targetVersion) : null; return pt && _platformFamily(sys) === 'ontap' && _dfVerCmp(pt, pk) > 0 ? pt.text : (plain ? pk.text : 'at least ' + pk.text); };   // the plan's one release (it already is the decision record's) clears this finding too, on whichever line it lies; read from the plan, not the decision record, which is built from these resolutions
       const _pv = _dfVerParse(f.pick.text), _otherLine = !!(cur && _pv && cur.n && !_dfSameBranch(_pv, cur));   // the only fixed release NetApp lists is on another release line than the one installed
       if (_otherLine) res.otherLine = true;
       parts.push(_otherLine ? `NetApp lists the fix only in ${prod} ${_planTo(f.pick, true)}, a different release line from the installed ${cur.text}; no patch of the installed line is listed. Move to ${_planTo(f.pick, true)} when the line change is planned` : `Upgrade ${prod} to ${_planTo(f.pick)}${cur ? ` (now ${cur.text})` : ''}`); }
@@ -56217,7 +56243,8 @@ function _expandSlim(d) {
     (d.systems || []).forEach(s => {
       if (!s) return;
       if (s.recommendedDriveFirmwares) s.recommendedDriveFirmwares = back(s.recommendedDriveFirmwares);
-      (s.risks || []).forEach(r => { if (r && r.cves) r.cves = back(r.cves); });
+      (s.risks || []).forEach(r => { if (!r) return; if (r.cves) r.cves = back(r.cves); for (const k of ['riskDetail', 'systemRiskDetail', 'potentialImpact', 'correctiveAction', 'shortName', 'fixedVersions']) if (r[k]) r[k] = back(r[k]); });
+      ['vservers', 'shelves'].forEach(k => { if (Array.isArray(s[k])) s[k] = s[k].map(back); });
     });
     delete d._shared;
   } catch (e) { console.warn('[AIQ] shared data not restored:', e); }

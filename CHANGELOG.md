@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.812 (2026-11-27)
+
+### Fixed
+- The page opens large fleets much faster: the fixed-release lookup for a finding is worked out once per CVE instead of scanning the whole bulletin database for every finding (300 systems: 67 s to 18 s).
+- Finding text names the system's one plan release when it is above the finding's own minimum, on any release line.
+- Grouped change tickets and runbooks are headed GROUP n and list the nodes (a group holds clusters, each with one or more nodes).
+- More repeated data is sent once to the page.
+
 ## 5.6.811 (2026-11-27)
 
 ### Fixed

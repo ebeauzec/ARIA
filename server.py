@@ -1142,18 +1142,21 @@ def _save_harvest_account(db, account_id, account_label, result, duration_ms=0):
 _HARVEST_RESP = {'key': None, 'gz': b'', 'last_sync': ''}
 
 
+_SLIM_RISK_FIELDS = ("riskDetail", "systemRiskDetail", "potentialImpact", "correctiveAction", "shortName", "fixedVersions")
+
+
 def _slim_harvest(d):
     """Repeated bulk inside /api/harvest, sent once. A risk's CVE list (59 MB over 74,000 findings, 0.6 MB distinct) and a system's recommended drive
     firmware table (36 MB, 15 KB distinct) repeat on thousands of records; the browser parsed all of it and ran out of memory on a fleet of 2,300 systems.
     Each repeat becomes {"$ref": n} into d["_shared"]; the page puts the shared copy back after parsing (_expandSlim in app.js)."""
     shared, index = [], {}
 
-    def ref(v):
+    def ref(v, minlen=200):
         try:
             k = json.dumps(v, sort_keys=True, default=str)
         except Exception:
             return v
-        if len(k) < 200:
+        if len(k) < minlen:
             return v
         i = index.get(k)
         if i is None:
@@ -1167,8 +1170,16 @@ def _slim_harvest(d):
         if v:
             sysrec["recommendedDriveFirmwares"] = ref(v)
         for r in sysrec.get("risks") or []:
-            if isinstance(r, dict) and r.get("cves"):
-                r["cves"] = ref(r["cves"])
+            if isinstance(r, dict):
+                if r.get("cves"):
+                    r["cves"] = ref(r["cves"])
+                for k in _SLIM_RISK_FIELDS:
+                    if r.get(k):
+                        r[k] = ref(r[k], 40)
+        for k in ("vservers", "shelves"):   # one entry per SVM or shelf: the same SVM layout repeats from system to system
+            v = sysrec.get(k)
+            if isinstance(v, list) and v:
+                sysrec[k] = [ref(x, 150) for x in v]
     d["_shared"] = shared
     return d
 
