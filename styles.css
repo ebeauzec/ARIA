@@ -2260,6 +2260,75 @@ body { font-variant-numeric: tabular-nums; }
   .ix-part { grid-template-columns: 2.4rem 1fr; }
 }
 
+/* ── Ledger shell ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   The ledger look applied to the whole shell (sidebar, top bar, cards, KPI tiles, tables, buttons, forms) in the dark and the light theme, by
+   re-pointing the colour tokens the tabs already use and restyling the shared classes. Square corners, hairline rules, condensed lettering,
+   monospace for labels and figures, one signal colour. :root:root:root beats the older light-theme rules. */
+:root {
+  --bg-primary: #14130f; --bg-sidebar: #0f0e0b; --bg-card: rgba(233, 228, 216, 0.035); --bg-input: rgba(233, 228, 216, 0.05);
+  --border-color: rgba(233, 228, 216, 0.17); --border-glow: rgba(255, 90, 54, 0.4);
+  --accent-cyan: #ff7a57; --accent-cyan-hover: #ff9b80; --accent-gradient: linear-gradient(0deg, #e8471f, #e8471f);
+  --text-primary: #ece7db; --text-secondary: #cfc9ba; --text-muted: #9a9484; --text-strong: #fffaf0;
+  --font-family: Bahnschrift, "DIN Alternate", "Avenir Next", "Segoe UI", sans-serif;
+  --shadow: none; --radius-lg: 0; --radius-md: 0; --radius-sm: 0;
+  --on-accent: #14130f;
+}
+:root[data-theme="light"] {
+  --bg-primary: #efeadd; --bg-sidebar: #e7e1d1; --bg-card: rgba(255, 252, 244, 0.7); --bg-input: #fbf8f0;
+  --border-color: rgba(29, 27, 23, 0.2); --border-glow: rgba(214, 58, 20, 0.35);
+  --accent-cyan: #c2310f; --accent-cyan-hover: #9c2609; --accent-gradient: linear-gradient(0deg, #d63a14, #d63a14);
+  --text-primary: #1d1b17; --text-secondary: #3d3a32; --text-muted: #6b665a; --text-strong: #14120e;
+  --shadow: none; --on-accent: #ffffff;
+}
+:root:root:root body { background-image: none; font-family: var(--font-family); }
+:root:root:root .sidebar { background-color: var(--bg-sidebar); border-right: 1px solid var(--ix-rule-strong); box-shadow: none; padding: 22px 18px; }
+:root:root:root .logo-container { margin-bottom: 30px; padding-bottom: 16px; border-bottom: 3px solid var(--ix-ink); }
+:root:root:root .logo-icon { background: var(--ix-ink); color: var(--bg-primary); box-shadow: none; border-radius: 0; font-family: var(--ix-mono); font-weight: 700; }
+:root:root:root .logo-text { background: none; -webkit-text-fill-color: var(--ix-ink); color: var(--ix-ink); font: 700 1.05rem var(--ix-mono); letter-spacing: 0.24em; }
+:root:root:root .nav-menu { gap: 2px; }
+:root:root:root .nav-item { border-radius: 0; border: 0; border-left: 3px solid transparent; padding: 10px 12px; font: 600 0.8rem var(--ix-head); letter-spacing: 0.09em; text-transform: uppercase; color: var(--ix-dim); transition: none; }
+:root:root:root .nav-item:hover { background: var(--ix-plate); color: var(--ix-ink); }
+:root:root:root .nav-item.active { background: var(--ix-plate); border-left-color: var(--ix-signal); color: var(--ix-ink); }
+:root:root:root .nav-footer { font-family: var(--ix-mono); font-size: 0.68rem; letter-spacing: 0.06em; border-top: 1px solid var(--ix-rule); }
+:root:root:root .sidebar-groups-section { border-top: 1px solid var(--ix-rule); }
+:root:root:root .sidebar-group-item { border-radius: 0; }
+:root:root:root .top-header { flex-shrink: 0; min-height: 64px; background-color: var(--bg-sidebar); backdrop-filter: none; box-shadow: none; border-bottom: 1px solid var(--ix-rule-strong); }
+:root:root:root .search-input, :root:root:root .form-input, :root:root:root select, :root:root:root textarea { border-radius: 0; background-color: var(--bg-input); border-color: var(--ix-rule-strong); box-shadow: none; }
+:root:root:root .search-input:focus, :root:root:root .form-input:focus, :root:root:root select:focus, :root:root:root textarea:focus { border-color: var(--ix-signal); box-shadow: none; outline: 0; }
+:root:root:root .header-status > *, :root:root:root .status-badge-header { border-radius: 0 !important; font-family: var(--ix-mono); font-size: 0.7rem; letter-spacing: 0.04em; }
+:root:root:root .top-header { flex-wrap: wrap; row-gap: 6px; padding-top: 6px; padding-bottom: 6px; }
+:root:root:root .top-header .search-box { flex: 1 1 280px; min-width: 240px; }
+:root:root:root .top-header .header-status { gap: 6px; flex-wrap: wrap; flex-shrink: 1; justify-content: flex-end; }
+:root:root:root .header-status > * { font-size: 0.64rem; letter-spacing: 0; padding: 4px 8px; }
+:root:root:root .indicator { border-radius: 0; box-shadow: none; }
+:root:root:root .tab-content { animation: ixFade 0.2s ease-out; }
+@keyframes ixFade { from { opacity: 0; } to { opacity: 1; } }
+:root:root:root .tab-content > h2:first-child, :root:root:root .tab-content > .table-header-row:first-child { border-top: 3px solid var(--ix-ink); padding-top: 12px; }
+:root:root:root h2 { font-family: var(--ix-head); font-weight: 700 !important; letter-spacing: 0.01em; color: var(--ix-ink); }
+:root:root:root .card { border-radius: 0; background-color: var(--bg-card); border: 1px solid var(--ix-rule); box-shadow: none; will-change: auto; transition: border-color 0.15s ease; }
+:root:root:root .card:hover { transform: none; box-shadow: none; border-color: var(--ix-rule-strong); }
+:root:root:root .card.kpi-card.active { background-color: var(--ix-plate); border-color: var(--ix-signal); box-shadow: inset 3px 0 0 var(--ix-signal); }
+:root:root:root .card-title { font: 600 0.68rem var(--ix-mono); letter-spacing: 0.14em; color: var(--ix-dim); }
+:root:root:root .card-value { font: 700 2.2rem/1 var(--ix-head); letter-spacing: -0.015em; color: var(--ix-ink); }
+:root:root:root .card-subtitle { color: var(--ix-dim); }
+:root:root:root .card-icon { opacity: 0.35; }
+:root:root:root .section-title { font-family: var(--ix-head); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ix-ink) !important; padding-bottom: 8px; border-bottom: 1px solid var(--ix-rule-strong); }
+:root:root:root .section-title > span:not(:first-child) { font: 400 0.68rem var(--ix-mono) !important; letter-spacing: 0.02em; text-transform: none; color: var(--ix-dim) !important; }
+:root:root:root .action-btn { border-radius: 0; box-shadow: none; font: 700 0.72rem var(--ix-mono); letter-spacing: 0.1em; text-transform: uppercase; color: #fff; transition: none; }
+:root:root:root .action-btn:hover { opacity: 1; filter: brightness(1.12); }
+:root:root:root .action-btn.secondary { background: transparent; border: 1px solid var(--ix-rule-strong); color: var(--ix-ink); }
+:root:root:root .action-btn.secondary:hover { background: var(--ix-plate); border-color: var(--ix-ink); filter: none; }
+:root:root:root .data-table-container { border-radius: 0; background: transparent; border: 1px solid var(--ix-rule); }
+:root:root:root .data-table th { background: transparent; font: 600 0.66rem var(--ix-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ix-dim); border-bottom: 2px solid var(--ix-rule-strong); }
+:root:root:root .data-table td { border-bottom: 1px solid var(--ix-rule); }
+:root:root:root .data-table tr:hover td { background: var(--ix-plate); }
+:root:root:root .badge { border-radius: 0; font-family: var(--ix-mono); font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; }
+:root:root:root .premium-tooltip-popup { border-radius: 0; text-align: left; }
+:root:root:root :focus-visible { outline: 2px solid var(--ix-signal); outline-offset: 2px; }
+:root:root:root ::-webkit-scrollbar { width: 10px; height: 10px; }
+:root:root:root ::-webkit-scrollbar-thumb { background: var(--ix-rule-strong); border-radius: 0; }
+:root:root:root ::-webkit-scrollbar-track { background: transparent; }
+
 /* ── Responsive shell ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
    Up to 900 px the sidebar is a drawer (button in the top bar), the top bar wraps, grids collapse to one or two columns and tables scroll sideways
    instead of squeezing. */

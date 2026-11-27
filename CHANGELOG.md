@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.815 (2026-11-27)
+
+### Added
+- New look for the whole interface: sidebar, top bar, cards, figures, tables, buttons and forms now share one style (square lines, condensed lettering, monospace labels, one signal colour) in the dark and the light theme.
+- The top bar keeps its height and wraps its status chips on narrower screens.
+
 ## 5.6.814 (2026-11-27)
 
 ### Added

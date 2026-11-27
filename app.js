@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.814";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.815";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.815",
+    date: "2026-11-27",
+    title: "Interface look",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "New look for the whole interface: sidebar, top bar, cards, figures, tables, buttons and forms now share one style (square lines, condensed lettering, monospace labels, one signal colour) in the dark and the light theme.",
+          "The top bar keeps its height and wraps its status chips on narrower screens.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.814",
     date: "2026-11-27",
