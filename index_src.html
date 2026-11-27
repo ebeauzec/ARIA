@@ -40,11 +40,11 @@
   <!-- Load Inter Font from Google Fonts -->
   
   <!-- CSS Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=5.6.816-1">
+  <link rel="stylesheet" href="styles.css?v=5.6.817-1">
   
   <!-- Load Chart.js locally -->
-  <script src="chart.js?v=5.6.816-1"></script>
-  <script src="pptxgen.bundle.js?v=5.6.816-1"></script>
+  <script src="chart.js?v=5.6.817-1"></script>
+  <script src="pptxgen.bundle.js?v=5.6.817-1"></script>
 <script>
   /* theme: 'dark' (default), 'light' or 'system'; applied before the page paints */
   (function () { var m = 'dark'; try { m = localStorage.getItem('aria_theme') || 'dark'; } catch (e) {}
@@ -376,16 +376,8 @@
           </div>
         </div>
         
-        <!-- Node Physical Layout & Port Mapping Graphic -->
-        <div id="tamNodeVisualCard" class="card" style="margin-bottom: 24px; padding: 24px; display: none;">
-          <div class="section-title" style="margin-bottom: 16px; color: var(--accent-cyan); display: flex; align-items: center; justify-content: space-between;">
-            <span>Controller Node Port Assignments & Link Topology</span>
-            <span style="font-size: 0.75rem; font-weight: 500; color: var(--text-muted);">Real-time Cabling & Physical Layer (L1) Audit</span>
-          </div>
-          <div id="tamNodeVisualContainer">
-            <!-- Injected dynamically by JS -->
-          </div>
-        </div>
+        <!-- Ledger opening: what the tab is for and the figures that matter -->
+        <div id="tamLedger" class="ix ix-sheet" style="display:none;border-top:0;"></div>
 
         <!-- MetroCluster Status & Health Card -->
         <div id="tamMetroClusterCard" class="card" style="margin-bottom: 24px; padding: 24px; display: none;">
@@ -513,6 +505,17 @@
                 <!-- JS dynamic bulletins -->
               </tbody>
             </table>
+          </div>
+        </div>
+
+        <!-- Node Physical Layout & Port Mapping Graphic (below the findings since 5.6.817) -->
+        <div id="tamNodeVisualCard" class="card" style="margin-top: 24px; padding: 24px; display: none;">
+          <div class="section-title" style="margin-bottom: 16px; color: var(--accent-cyan); display: flex; align-items: center; justify-content: space-between;">
+            <span>Controller Node Port Assignments & Link Topology</span>
+            <span style="font-size: 0.75rem; font-weight: 500; color: var(--text-muted);">Real-time Cabling & Physical Layer (L1) Audit</span>
+          </div>
+          <div id="tamNodeVisualContainer">
+            <!-- Injected dynamically by JS -->
           </div>
         </div>
       </div>
@@ -1804,14 +1807,14 @@
   <input type="file" id="importFileInput" style="display: none;" accept=".json" onchange="handleJSONImport(event)">
 
   <!-- Javascript File -->
-  <script src="aria-api.js?v=5.6.816-1"></script>
-  <script src="data/reference_library.js?v=5.6.816-1"></script>
-  <script src="app.js?v=5.6.816-1" onerror="alert('❌ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
-  <script src="decks.js?v=5.6.816-1"></script>
-  <script src="direct_docs.js?v=5.6.816-1"></script>
-  <script src="direct.js?v=5.6.816-1"></script>
-  <script src="direct_adapter.js?v=5.6.816-1"></script>
-  <script src="direct_view.js?v=5.6.816-1"></script>
+  <script src="aria-api.js?v=5.6.817-1"></script>
+  <script src="data/reference_library.js?v=5.6.817-1"></script>
+  <script src="app.js?v=5.6.817-1" onerror="alert('❌ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
+  <script src="decks.js?v=5.6.817-1"></script>
+  <script src="direct_docs.js?v=5.6.817-1"></script>
+  <script src="direct.js?v=5.6.817-1"></script>
+  <script src="direct_adapter.js?v=5.6.817-1"></script>
+  <script src="direct_view.js?v=5.6.817-1"></script>
   <script>
     // Verify app.js parsed OK — if APP_VERSION is undefined, the file had a parse error
     if (typeof APP_VERSION === 'undefined') {

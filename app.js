@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.816";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.817";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.817",
+    date: "2026-11-27",
+    title: "Technical Audit opening and document scope",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Technical Audit now opens with a short explanation, the three figures that matter (critical risks, high risks, clusters hit by a known exploited vulnerability), the five clusters to look at first and the upgrade release per line; the port topology moved to the bottom of the page.",
+          "Every download scope now follows the sidebar selection outside the Action Planner: the planner's own picker, left over from an earlier visit, no longer decides which customer a document is made for.",
+          "Documents made from the on-screen planner are refused, with a message, when the planner was generated for a different selection.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.816",
     date: "2026-11-27",
@@ -24386,6 +24403,30 @@ function closeRemediationModal() {
   if (modal) modal.style.display = "none";
 }
 
+// Technical Audit opening: what the tab is for, the figures that matter, the clusters to look at first, and where each part of the page is.
+function renderTAMLedger(selectedSystems) {
+  const host = document.getElementById('tamLedger'); if (!host) return;
+  if (!selectedSystems || !selectedSystems.length) { host.style.display = 'none'; return; }
+  host.style.display = 'block';
+  const esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  host.innerHTML = `<div class="ix-kicker">Technical audit</div><div class="ix-note">Working out the figures...</div>`;
+  setTimeout(() => {
+    try {
+      const units = _dfPlural(_unitCount(selectedSystems), 'cluster, grid or array', 'clusters, grids and arrays');
+      const rk = _dfSystemIssueRanking(selectedSystems), sum = f => rk.reduce((a, r) => a + (r[f] || 0), 0);
+      const kevUnits = new Set(); selectedSystems.forEach(s => { try { if (_kevCvesOfSystem(s).hits.length) kevUnits.add(_unitOf(s).key); } catch (e) { /* no KEV data */ } });
+      const top = rk.slice(0, 5).map((r, k) => `<div class="ix-row"><span class="ix-idx">${String(k + 1).padStart(2, '0')}</span><span class="ix-name">${esc(r.systemName)}${r.customerName ? `<small>${esc(r.customerName)}</small>` : ''}</span><span class="ix-tier ${r.critRisks || r.critCves ? '' : 'soon'}">${r.critRisks || r.critCves ? 'Critical' : 'High'}</span><span class="ix-why">${esc([r.critRisks ? _dfPlural(r.critRisks, 'critical risk') : '', r.highRisks ? _dfPlural(r.highRisks, 'high risk') : '', r.critCves ? _dfPlural(r.critCves, 'critical advisory', 'critical advisories') : ''].filter(Boolean).join('; '))}</span></div>`).join('');
+      let parity = ''; try { const f = _fleetDecision(selectedSystems); if (f && f.perLine && f.perLine.length) parity = `Upgrade target, one release per line: ${f.perLine.map(v => v.text).join(', ')}.`; } catch (e) { /* none */ }
+      host.innerHTML = `<div class="ix-head"><div><div class="ix-kicker">Technical audit &nbsp;/&nbsp; ${esc(units)}</div><div class="ix-title">What the systems report</div><div class="ix-sub">Risks, advisories, upgrade paths, switches and cabling for the systems you picked on the left. The figures below count each cluster once, however many nodes it has. Everything underneath is the detail behind them.</div></div>
+        <div class="ix-acts"><button class="ix-link" onclick="downloadChangePlan()">Change Plan</button><button class="ix-link" onclick="switchTab('plan')">Planner</button></div></div>
+        <div class="ix-tally"><div class="ix-first"><div class="ix-num">${sum('critRisks')}</div><div class="ix-cap">Critical risks</div><div class="ix-def">Active IQ risks rated critical, counted once per cluster. Fix these first.</div></div><div><div class="ix-num">${sum('highRisks')}</div><div class="ix-cap">High risks</div><div class="ix-def">Risks rated high: plan them into the next change window.</div></div><div><div class="ix-num">${kevUnits.size}</div><div class="ix-cap">Known exploited</div><div class="ix-def">Clusters affected by a vulnerability on CISA's known-exploited list.</div></div></div>
+        ${top || '<div class="ix-note">No cluster has a critical or high finding open.</div>'}
+        ${rk.length > 5 ? `<div class="ix-note">+ ${rk.length - 5} more with findings, all in the table below</div>` : ''}
+        ${parity ? `<div class="ix-parity">${esc(parity)} Every system on a line goes to the same release.</div>` : ''}
+        <div class="ix-steps"><span><b>1</b> Risks and the upgrade advisor</span><span><b>2</b> Network switches</span><span><b>3</b> Security bulletins</span><span><b>4</b> Port topology and cabling, at the bottom</span></div>`;
+    } catch (e) { console.warn('[tam-ledger] failed', e); host.style.display = 'none'; }
+  }, 0);
+}
 function renderTAMTab() {
   const _t0 = performance.now();
 
@@ -24449,6 +24490,7 @@ function renderTAMTab() {
     document.getElementById("tamSecurityBulletinsBody").innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">No bulletins.</td></tr>`;
     document.getElementById("tamSwitchesTableBody").innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">No switch components monitored.</td></tr>`;
     document.getElementById("tamActiveSystem").innerHTML = `<strong>No Systems Selected</strong>`;
+    renderTAMLedger([]);
     return;
   }
   
@@ -24560,6 +24602,8 @@ function renderTAMTab() {
       <div id="tamSelList" style="display:${_open ? 'block' : 'none'};max-height:110px;overflow:auto;margin-top:6px;font-size:0.78rem;color:var(--text-primary);">${names}</div>
     `;
   }
+
+  renderTAMLedger(selectedSystems);
 
   // ── Autonomous version enrichment (lazy, non-blocking) ──────────────────────
   // For single-system view: fetch release notes and inject below version header
@@ -49598,6 +49642,7 @@ function generateActionPlan() {
   const selectEl = document.getElementById("planTargetSelect");
   if (!selectEl) { planBody.innerHTML = '<div style="text-align:center;color:var(--status-critical);padding:40px;">Error: Plan target selector not found. Please reload the page.</div>'; return; }
   const selectValue = selectEl.value;
+  planBody.dataset.scopeKey = [selectValue, state.activeFilterType, state.activeFilterValue, (state.activeSearchQuery || '').trim()].join('|');
   
   let targetSystems = [];
   let scopeTitle = "";
@@ -51954,6 +51999,7 @@ function downloadPlanSectionWord(index) {
   const body = document.getElementById('generatedPlanBody');
   const sec = body && body.querySelector(`.plan-section[data-section-index="${index}"]`);
   if (!sec) { alert('Generate an action plan first.'); return; }
+  if (!_planBodyIsCurrent()) { alert('The planner was generated for a different selection. Open the Action Planner and generate it again for the current selection first.'); return; }
   const { title: scopeTitle, systems: _scopeSys } = _planScopeSystems();
   { const _apDoc = { '1': ['Executive Summary', compileExecutiveSummaryMd], '6': ['Network Switch and Fabric Validation', compileSwitchesMd], '8': ['Operational Guidelines and Next Steps', compileNextStepsMd], '7': ['Site Logistics, Contacts and Customer Health', compileLogisticsMd], '29': ['Configuration Review', compileConfigReviewMd], '30': ['Success Plan Progress Report', compileSuccessPlanProgressReport, 'txt'], '32': ['Cabling and Shelves', compileCablingWordMd], '36': ['Estate Insights', compileEstateInsightsMd], '37': ['Risk Burn-Down Plan', compileRiskBurnDownMd], '33': ['Time Machine Report', compileTimeMachineMd] }[String(index)];
     if (_apDoc) { window.__dlScope = scopeTitle.replace(/_/g, ' '); triggerFileDownload(_dlFilename(_apDoc[0], scopeTitle.replace(/_/g, ' '), _apDoc[2] || 'md'), _apDoc[1](_scopeSys, scopeTitle), { format: 'docx' }); return; } }
@@ -52034,14 +52080,14 @@ function downloadPlanSection(index) {
   if (String(index) === '30' && window.__dlFmtOverride !== 'docx') { const _sc = _planScopeSystems(); triggerFileDownload(_dlFilename('Success Plan Progress Report', _sc.title.replace(/_/g, ' '), 'txt'), compileSuccessPlanProgressReport(_sc.systems, _sc.title)); return; }
   if (String(index) === '36' || String(index) === '37') { const _sc = _planScopeSystems(), _t = String(index) === '36' ? ['Estate Insights', compileEstateInsightsMd] : ['Risk Burn-Down Plan', compileRiskBurnDownMd]; if (window.__dlFmtOverride === 'docx') return downloadPlanSectionWord(index); window.__dlScope = _sc.title.replace(/_/g, ' '); triggerFileDownload(_dlFilename(_t[0], _sc.title.replace(/_/g, ' '), 'md'), _t[1](_sc.systems, _sc.title)); return; }
   if (String(index) === '33') { const _sc = _planScopeSystems(); if (window.__dlFmtOverride === 'docx') return downloadPlanSectionWord(index); triggerFileDownload(_dlFilename('Time Machine Report', _sc.title.replace(/_/g, ' '), 'md'), compileTimeMachineMd(_sc.systems, _sc.title)); return; }
-  if (window.__dlFmtOverride === 'docx' && ['1', '2', '3', '4', '5', '6', '7', '8', '12', '29', '30', '32'].includes(String(index)) && document.querySelector(`#generatedPlanBody .plan-section[data-section-index="${index}"]`)) return downloadPlanSectionWord(index);
-  const selectValue = document.getElementById("planTargetSelect").value;
+  if (window.__dlFmtOverride === 'docx' && _planBodyIsCurrent() && ['1', '2', '3', '4', '5', '6', '7', '8', '12', '29', '30', '32'].includes(String(index)) && document.querySelector(`#generatedPlanBody .plan-section[data-section-index="${index}"]`)) return downloadPlanSectionWord(index);
+  const selectValue = _planPick();
   let targetSystems = [];
   let scopeTitle = "";
   
   if (selectValue === "ALL") {
     targetSystems = getFilteredSystems();
-    scopeTitle = "Total Portfolio";
+    scopeTitle = _planAllTitle();
   } else if (selectValue.startsWith("CUST:")) {
     const custName = selectValue.substring(5);
     targetSystems = state.systems.filter(s => s.customerName === custName);
@@ -52549,7 +52595,7 @@ function _allDeliverableJobs() {
   if (typeof downloadDeck === 'function') _DECK_DOWNLOADS.forEach(k => jobs.push({ fmt: false, label: 'deck ' + k, run: () => downloadDeck(k, true) }));
   if (document.getElementById('planTargetSelect')) {
     [1, 2, 3, 4, 5, 6, 7, 8, 12].forEach(n => jobs.push({ fmt: true, label: 'planner section ' + n, run: () => downloadPlanSection(n) }));
-    [34, 35].filter(n => document.querySelector(`#generatedPlanBody .plan-section[data-section-index="${n}"]`)).forEach(n => jobs.push({ fmt: false, label: 'planner section ' + n + ' (Word)', run: () => downloadPlanSectionWord(n) }));   // no text report of their own: the Word export of the tab
+    [34, 35].filter(n => _planBodyIsCurrent() && document.querySelector(`#generatedPlanBody .plan-section[data-section-index="${n}"]`)).forEach(n => jobs.push({ fmt: false, label: 'planner section ' + n + ' (Word)', run: () => downloadPlanSectionWord(n) }));   // no text report of their own: the Word export of the tab
     let hasSg = false;
     try { hasSg = _planScopeSystems().systems.some(x => _platformFamily(x) === 'storagegrid'); } catch (e) {}
     if (hasSg) jobs.push({ fmt: false, label: 'StorageGRID assessment', run: () => downloadStorageGridReport() });
@@ -52699,8 +52745,7 @@ function downloadDeliverableCategory(cat) {
 // the planner's choice is the scope (otherwise the document would be a roll-up of every customer).
 function _plannerCustomerScope() {
   if (state.activeFilterType !== 'ALL' || ((state.activeSearchQuery || '').trim())) return null;
-  const sel = typeof document !== 'undefined' && document.getElementById('planTargetSelect');
-  const v = sel && sel.value;
+  const v = typeof document !== 'undefined' ? _planPick() : '';
   if (!v || v.indexOf('CUST:') !== 0) return null;
   const name = v.slice(5);
   return state.systems.some(s => s.customerName === name) ? name : null;
@@ -52708,7 +52753,7 @@ function _plannerCustomerScope() {
 // The planner's own pick of a subgroup (GRP:), watchlist (WL:) or single system (SYS:) while the sidebar filter is on All: the deliverables follow it, like they follow a customer pick.
 function _plannerSetScope() {
   if (state.activeFilterType !== 'ALL' || ((state.activeSearchQuery || '').trim())) return null;
-  const sel = typeof document !== 'undefined' && document.getElementById('planTargetSelect'), v = (sel && sel.value) || '';
+  const v = (typeof document !== 'undefined' && _planPick()) || '';
   let list = null, title = '';
   if (v.indexOf('GRP:') === 0) { const g = (state.groups || []).find(x => x.id === v.slice(4)); if (g) { list = g.systemSerials; title = 'Group_' + g.name; } }
   else if (v.indexOf('WL:') === 0) { const w = (state.watchlists || []).find(x => x.id === v.slice(3)); if (w) { list = w.systemSerials; title = 'Watchlist_' + w.name; } }
@@ -54720,9 +54765,9 @@ function _buildXlsx(sheets) {   // sheets: [{name, headers, rows}]
 // one row per system/shelf/LIF/risk instead of narrative text, so a large
 // scope can be filtered/sorted/pivoted in Excel.
 function downloadAsBuiltXlsx() {
-  const selectValue = document.getElementById("planTargetSelect").value;
+  const selectValue = _planPick();
   let targetSystems = [], scopeTitle = "";
-  if (selectValue === "ALL") { targetSystems = getFilteredSystems(); scopeTitle = "Total Portfolio"; }
+  if (selectValue === "ALL") { targetSystems = getFilteredSystems(); scopeTitle = _planAllTitle(); }
   else if (selectValue.startsWith("CUST:")) { const custName = selectValue.substring(5); targetSystems = state.systems.filter(s => s.customerName === custName); scopeTitle = `Customer: ${custName}`; }
   else if (selectValue.startsWith("GRP:")) { const groupId = selectValue.substring(4); const grp = state.groups.find(g => g.id === groupId); if (grp) { targetSystems = state.systems.filter(s => grp.systemSerials.includes(s.serialNumber)); scopeTitle = `Group: ${grp.name}`; } }
   else if (selectValue.startsWith("WL:")) { const wlId = selectValue.substring(3); const wl = state.watchlists.find(w => w.id === wlId); if (wl) { targetSystems = state.systems.filter(s => wl.systemSerials.includes(s.serialNumber)); scopeTitle = `Watchlist: ${wl.name}`; } }
@@ -55410,10 +55455,10 @@ function downloadFullActionPlan() {
   if (!window.__dlFmtOverride) return _askFormat(() => downloadFullActionPlan());
   const originalBody = document.getElementById("generatedPlanBody");
   if (!originalBody || !originalBody.children.length) { alert('Generate an action plan first.'); return; }
+  if (!_planBodyIsCurrent()) { alert('The planner was generated for a different selection. Generate it again for the current selection first.'); return; }
 
-  const selectEl = document.getElementById("planTargetSelect");
-  const selectValue = selectEl ? selectEl.value : "ALL";
-  let scopeTitle = "Total Portfolio";
+  const selectValue = _planPick();
+  let scopeTitle = _planAllTitle();
   if (selectValue.startsWith("CUST:")) scopeTitle = `Customer: ${selectValue.substring(5)}`;
   else if (selectValue.startsWith("GRP:")) {
     const grp = state.groups.find(g => g.id === selectValue.substring(4));
@@ -62330,8 +62375,20 @@ function compileFirmwareWordMd(systems, scopeTitle) {
   o += `## About this report\n\nCurrent versions come from AutoSupport; recommended versions come from NetApp's firmware baselines${st.blDate ? ` (baselines updated ${String(st.blDate).slice(0, 10)})` : ''}. Active IQ reports shelf module firmware only as an outdated count, so a shelf module's installed version may show as not reported. "Not reported" means Active IQ returned no value, not that the component is current.\n`;
   return o;
 }
+// The planner's scope picker only counts while the planner is the open tab; anywhere else the sidebar selection decides (a stale pick sent Change Plan and other documents to another customer).
+function _planPick() { const el = document.getElementById("planTargetSelect"); return (el && state.currentTab === 'plan') ? el.value : 'ALL'; }
+// Title for the "everything the sidebar currently shows" scope: names the sidebar customer, group or watchlist instead of "Total Portfolio".
+function _planAllTitle() {
+  if (state.activeFilterType === 'CUSTOMER' && state.activeFilterValue) return `Customer: ${state.activeFilterValue}`;
+  if (state.activeFilterType === 'GROUP') { const g = (state.groups || []).find(x => x.id === state.activeFilterValue); if (g) return `Group: ${g.name}`; }
+  if (state.activeFilterType === 'WATCHLIST') { const w = (state.watchlists || []).find(x => x.id === state.activeFilterValue); if (w) return `Watchlist: ${w.name}`; }
+  return 'Total Portfolio';
+}
+// What the rendered planner body was generated for. A document made from that on-screen body is only right while the scope is still the same.
+function _planScopeKey() { return [_planPick(), state.activeFilterType, state.activeFilterValue, (state.activeSearchQuery || '').trim()].join('|'); }
+function _planBodyIsCurrent() { const b = document.getElementById('generatedPlanBody'); return !!(b && b.dataset.scopeKey === _planScopeKey()); }
 function _planScopeSystems() {
-  const selectEl = document.getElementById("planTargetSelect"); const v = (selectEl && state.currentTab === 'plan') ? selectEl.value : 'ALL';   // outside the planner the sidebar selection decides, never a scope left in the planner's picker
+  const v = _planPick();
   let systems = [], title = 'Total Portfolio';
   if (v === 'ALL') {
     systems = getFilteredSystems();

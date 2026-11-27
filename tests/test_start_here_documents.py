@@ -71,6 +71,22 @@ class StartHereDocumentsTests(unittest.TestCase):
         self.assertEqual(r["customers"], [r["a"]])
         self.assertIn(r["a"], r["title"])
 
+    def test_every_download_scope_follows_the_sidebar_outside_the_planner(self):
+        r = self.page.evaluate("""() => {
+          const custs = [...new Set(state.systems.map(s => s.customerName))];
+          if (custs.length < 2) return null;
+          const [a, b] = custs;
+          populateActionPlanSelector();
+          setFilter('CUSTOMER', a); switchTab('overview');
+          document.getElementById('planTargetSelect').value = 'CUST:' + b;
+          return { a, pick: _planPick(), title: _planAllTitle(), cust: _plannerCustomerScope(), set: _plannerSetScope(), current: _planBodyIsCurrent() };
+        }""")
+        self.assertIsNotNone(r)
+        self.assertEqual(r["pick"], "ALL")
+        self.assertIn(r["a"], r["title"])
+        self.assertIsNone(r["cust"])
+        self.assertIsNone(r["set"])
+
     def test_no_page_errors(self):
         self.assertEqual(self.errors, [])
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.817 (2026-11-27)
+
+### Added
+- Technical Audit now opens with a short explanation, the three figures that matter (critical risks, high risks, clusters hit by a known exploited vulnerability), the five clusters to look at first and the upgrade release per line; the port topology moved to the bottom of the page.
+- Every download scope now follows the sidebar selection outside the Action Planner: the planner's own picker, left over from an earlier visit, no longer decides which customer a document is made for.
+- Documents made from the on-screen planner are refused, with a message, when the planner was generated for a different selection.
+
 ## 5.6.816 (2026-11-27)
 
 ### Added
