@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.799 (2026-11-27)
+
+### Added
+- Procedures added and widened for findings that had none
+
 ## 5.6.798 (2026-11-27)
 
 ### Added

@@ -1531,7 +1531,7 @@
    "status": "approved",
    "family": "ontap",
    "matchOn": "description",
-   "match": "shelf modules with out-of-date firmware",
+   "match": "shelf modules with out-of-date firmware|DS460C shelves with IOM12",
    "cause": "Shelf module firmware is behind the current package.",
    "impact": "Known shelf module faults fixed in later firmware stay open.",
    "steps": [
@@ -1559,7 +1559,7 @@
    "status": "approved",
    "family": "ontap",
    "security": true,
-   "match": "cve-\\d{4}-\\d+|vulnerabilit|advisory id: ntap|ntap-\\d{8}-\\d{4}|susceptible to bug|\\bCONTAP-\\d+|passed the end of engineering",
+   "match": "cve-\\d{4}-\\d+|vulnerabilit|advisory id: ntap|ntap-\\d{8}-\\d{4}|susceptible to bug|\\bCONTAP-\\d+|passed the end of engineering|exposed to (eventual panic from )?bug",
    "groupKey": "ONTAP upgrade to {target|the fixed release} (fixes {fixes})",
    "advisoryRef": "{finding}",
    "compact": [
@@ -1721,7 +1721,7 @@
    "status": "approved",
    "family": "any",
    "security": true,
-   "match": "santricity os \\(controller firmware\\) has been determined to have a version or configuration exposed|susceptible to the issue described in su\\d+|e-series controller can become unresponsive",
+   "match": "santricity os \\(controller firmware\\) has been determined to have a version or configuration exposed|susceptible to the issue described in su\\d+|e-series controller can become unresponsive|santricity os controller software has been determined to have a version or configuration exposed",
    "groupKey": "SANtricity upgrade to {target|the fixed release} (fixes security advisories)",
    "advisoryRef": "{finding}",
    "compact": [
@@ -5435,7 +5435,7 @@
   },
   {
    "id": "ontap.bios-update",
-   "match": "BIOS updates for memory reliability|running BIOS version .* (is )?vulnerable to bug|BIOS version .* does not include",
+   "match": "BIOS updates for memory reliability|running BIOS version .* (is )?vulnerable to bug|BIOS version .* does not include|more susceptible to boot failures due to hardware identification",
    "cause": "A node of {cluster} runs a BIOS release older than the one that fixes a known problem or adds memory repair. The finding says: {detail}",
    "impact": "Memory errors can be handled less well, so DIMMs may need replacing more often, and a node may fail to boot when a correctable memory error hits during start-up.",
    "steps": [
@@ -9717,6 +9717,213 @@
    "status": "approved",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-26"
+  },
+  {
+   "id": "ontap.ls-mirror-same-node",
+   "family": "ontap",
+   "match": "LS Mirror created on the same node as the SVM root volume|LS\\) mirror .* same node as the root volume",
+   "cause": "A load-sharing mirror of an SVM root volume on {cluster} sits on the same node as the root volume it protects. The finding says: {detail}",
+   "impact": "If that node is unavailable there is a single point of failure and no second copy of the root volume, so the namespace can become unreachable for NAS clients.",
+   "steps": [
+    "1. See the load-sharing mirror relationships and where each volume lives: snapmirror show -type LS ; volume show -vserver <svm> -fields node,aggregate",
+    "2. Choose a node other than the one that holds the root volume, on a different HA pair where the cluster has more than one. NetApp's page gives the pattern: for a root volume on HA 1 node 1, create the mirror on HA 2 node 1 or node 2. Load-sharing mirrors are not suitable for a cluster of a single HA pair.",
+    "3. Create a new destination volume on that node (the same size as the root volume or larger; NetApp advises names with a suffix such as _m1): volume create -vserver <svm> -volume <svm>_root_m1 -aggregate <aggregate-on-other-node> -type DP -size <size>",
+    "4. Create the relationship and initialise the set: snapmirror create -source-path <svm>:<root-volume> -destination-path <svm>:<svm>_root_m1 -type LS ; snapmirror initialize-ls-set -source-path <svm>:<root-volume>",
+    "5. Remove the mirror that sits on the same node as the root volume once the new one is initialised: snapmirror delete -destination-path <svm>:<old-mirror> ; volume offline -vserver <svm> -volume <old-mirror> ; volume delete -vserver <svm> -volume <old-mirror>",
+    "6. Check: snapmirror show -type LS ; volume show -vserver <svm> -fields node"
+   ],
+   "options": [
+    "Option A: Move the mirror to another node or HA pair as above (recommended).",
+    "Option B: On a cluster of one HA pair, no load-sharing mirror protects the root volume; rely on the HA pair and the SVM root volume protection NetApp describes on the linked page."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any",
+    "rollback": "Recreate the previous mirror"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/data-protection/create-load-sharing-mirror-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-create.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-initialize-ls-set.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-delete.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-create.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-offline.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-delete.html"
+   ],
+   "status": "approved",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-27"
+  },
+  {
+   "id": "ontap.storage-pool-unhealthy",
+   "family": "ontap",
+   "match": "Storage pool is not healthy|Storage Pool .* is unhealthy",
+   "matchOn": "title",
+   "cause": "A Flash Pool storage pool on {cluster} reports that it is unhealthy. NetApp's article gives two causes: one of the aggregates that uses the pool is not in normal state (an SSD failed and the RAID group is rebuilding), or the pool has more disks than expected because a replaced SSD came back as a partitioned disk. The finding says: {detail}",
+   "impact": "While the pool is unhealthy, new allocation units cannot be relied on, and a failed SSD leaves the aggregates that use the pool without full protection until the rebuild finishes.",
+   "steps": [
+    "1. See the pool and the reason it gives: storage pool show -storage-pool <pool> -instance ; storage pool show-disks -storage-pool <pool>",
+    "2. When the reason is that an aggregate is not normal: check the aggregates that use the pool and any rebuild in progress: storage aggregate show -fields state,raidstatus ; storage aggregate show-status -aggregate <aggregate>. The pool returns to healthy when the reconstruction completes.",
+    "3. When the reason is that the pool has more disks than expected: this happens when a replaced SSD returns as a partitioned disk. NetApp's article says the pool stays unhealthy until that disk is physically removed or unpartitioned, and that a disk can leave the pool only when no aggregate uses it. Take extra care and contact NetApp Support before the next steps.",
+    "4. Find the disk that was replaced by the reconstruction and its owner: storage disk show -disk <disk> -fields diskpathnames,owner. NetApp's article then lists the commands that show every partition of that disk and its owner node (copy them from the page).",
+    "5. Give every partition the same owner as the disk, with the partition ownership commands NetApp's article gives (copy them from the page); afterwards the disk and all its partitions must have the same owner.",
+    "6. Unpartition the disk from the node shell of the owner node with the command NetApp's article gives (copy it from the page); the disk then returns as a spare and the pool should report healthy: storage pool show -storage-pool <pool>"
+   ],
+   "options": [
+    "Option A: Wait for the rebuild when the pool is unhealthy only because of a reconstruction (recommended).",
+    "Option B: Unpartition the returned disk with NetApp Support when the pool has more disks than expected."
+   ],
+   "ticket": {
+    "risk": "Medium (disk ownership changes)",
+    "window": "Planned window",
+    "rollback": "None once a disk is unpartitioned; confirm the disk first"
+   },
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting%2FData_Storage_Software%2FONTAP_OS%2FShared_Storage_pool_is_unhealthy",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-pool-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-pool-show-disks.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-status.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html"
+   ],
+   "status": "approved",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-27"
+  },
+  {
+   "id": "ontap.console-cable-sp-load",
+   "family": "ontap",
+   "match": "console cable attached only to the node|Unconnected or unconfigured console cable",
+   "matchOn": "title",
+   "cause": "A node of {cluster} shows signs of a console cable that is attached only to the node or left unconfigured. NetApp's article says this is most likely on newer systems whose serial console port runs at 115200 baud. The finding says: {detail}",
+   "impact": "NetApp lists these symptoms: the SP or BMC does not answer on SSH, false health alerts (fans, temperature, sensors, battery), very slow console output, unexpected node reboots after the SP heartbeat stops, and failed takeover or giveback.",
+   "steps": [
+    "1. Read NetApp's article (linked) for the symptoms and for the fix it gives: this report does not copy the solution section, so use the page for the exact action.",
+    "2. Check the symptoms on the node: system service-processor show ; system health alert show ; event log show -message-name sp.ipmi.lost.shutdown",
+    "3. In the AutoSupport files in Active IQ, NetApp's article says to look in SP-LATEST-CONSOLE-LOGS for garbage characters and in SP-LATEST-RUNTIME for a getty process with high CPU and a high SP load average.",
+    "4. Where the node has a console cable plugged in with nothing connected at the other end (or a serial session left open), the article's guidance applies: connect the cable to a console server or terminal that is configured for the port speed, or remove it. Follow the page for the exact action and for any firmware that applies.",
+    "5. Check that failover works afterwards: storage failover show"
+   ],
+   "options": [
+    "Option A: Connect the console cable to a configured console server, or remove it, as the linked article says (recommended)."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any",
+    "rollback": "Reconnect the cable as before"
+   },
+   "sources": [
+    "https://kb.netapp.com/?title=Advice_and_Troubleshooting%2FData_Storage_Systems%2FFAS_Systems%2FConsole_cable_only_attached_to_the_node_or_unconfigured_may_cause_health_alerts%252C_prevent_SP_access_and_prevent_failover",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html"
+   ],
+   "status": "approved",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-27"
+  },
+  {
+   "id": "ontap.nsm100-boot-device-fault",
+   "family": "ontap",
+   "match": "NSM\\d* Module boot device NONCRITICAL fault|boot device NONCRITICAL fault",
+   "matchOn": "title",
+   "cause": "An NS224 shelf of {cluster} has an NSM100 module that reports a boot device with a NONCRITICAL fault. NetApp's article shows the module as OK for one side and NONCRITICAL for the other, with the shelf fault warning in the event log and a health alert. The finding says: {detail}",
+   "impact": "One shelf module has a failed boot device, so the shelf runs on a single healthy module until it is repaired; a second fault would remove the path to the shelf.",
+   "steps": [
+    "1. See the fault with the node-shell fault listing that NetApp's article names (the STORAGE-FAULT section of the AutoSupport shows the same), and the shelf detail: system node run -node <node> -command <the fault command from the article> ; storage shelf show -instance (the Boot Devices table lists each module's boot SSD and its status; the faulted side shows error).",
+    "2. See the alert that was raised: system health alert show ; event log show -message-name monitor.shelf.warning",
+    "3. Check both paths to the shelf and the module state: storage shelf show -module ; storage shelf show",
+    "4. Read NetApp's article (linked) for the cause and the corrective action it gives for the module. Where the module has to be replaced, use NetApp's NSM100 replacement procedure (linked); open a NetApp support case with the shelf serial and the module position.",
+    "5. After the repair check that the fault is gone: the fault listing ; storage shelf show -instance"
+   ],
+   "options": [
+    "Option A: Follow the article and replace the NSM100 module if it says so (recommended)."
+   ],
+   "ticket": {
+    "risk": "Medium (a shelf module is serviced)",
+    "window": "Planned window",
+    "rollback": "Per the replacement procedure"
+   },
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Flash_Storage/AFF_Series/NS224_NSM100_Module_boot_device_NONCRITICAL_fault",
+    "https://docs.netapp.com/us-en/ontap-systems/ns224/service-replace-nsm100.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-run.html"
+   ],
+   "status": "approved",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-27"
+  },
+  {
+   "id": "ontap.sp-ethernet-switch-firmware",
+   "family": "ontap",
+   "match": "SP ethernet switch firmware should be upgraded|SP internal ethernet switch requires manual intervention",
+   "matchOn": "title",
+   "cause": "The service processor (SP) of a node of {cluster} has been updated, but the internal Ethernet switch of the controller needs a manual update. NetApp's article says some controller families have this switch and that its firmware is not updated automatically with the SP or BMC firmware. The finding says: {detail}",
+   "impact": "The switch keeps its old firmware, which is the condition the finding was raised for. NetApp also notes that the management LIF on e0M can be briefly unavailable during an internal switch update.",
+   "steps": [
+    "1. Read NetApp's article (linked): it lists the platforms and SP versions it applies to (for example AFF A700 and FAS9000 on SP 4.7 and 4.8; AFF A200, A300, FAS2620, FAS2650 and FAS8200 on SP 5.6P1, 5.7 and 5.8) and says to verify the switch version after any ONTAP upgrade.",
+    "2. See the SP firmware each node runs: system service-processor show ; system service-processor image show",
+    "3. Update the switch with the instructions NetApp gives for that exact model and SP version (the article says the instructions are specific to model and version; use the page and NetApp's resolution guide, not a general one). Do one node at a time and keep the HA partner serving: storage failover show",
+    "4. Plan for a short loss of the e0M management interface during the update and keep a console or SP session open to the node.",
+    "5. Check the result as the article says and that the node is healthy: system service-processor show ; storage failover show"
+   ],
+   "options": [
+    "Option A: Update the internal switch firmware for the model, one node at a time, in a maintenance window (recommended)."
+   ],
+   "ticket": {
+    "risk": "Medium (management interface drops briefly)",
+    "window": "Maintenance window",
+    "rollback": "Per NetApp's article for the model"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/How_to_update_the_SP_BMC_Internal_Ethernet_switch_firmware",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/SP__BMC_Internal_Ethernet_Switch_Resolution_Guide",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Management_interfaces_within_ONTAP_are_unreachable_during_internal_switch_SP_or_BMC_updates",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html"
+   ],
+   "status": "approved",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-27"
+  },
+  {
+   "id": "ontap.vmware-tools-compatibility",
+   "family": "ontap",
+   "match": "ESXi version is not compatible with ONTAP|OTV version is not compatible with ONTAP",
+   "matchOn": "title",
+   "cause": "A VMware component that uses {cluster} (the ESXi host, or the ONTAP tools for VMware vSphere appliance) runs a version that is not compatible with the ONTAP release of {cluster} ({version|release not reported}). The finding says: {detail}",
+   "impact": "A version pair that NetApp does not list as supported can lose datastore features or support, and an ONTAP upgrade can make the gap larger.",
+   "steps": [
+    "1. Read the knowledge base article the finding links: it names the recommended changes for the pair you run.",
+    "2. Check the pair in the NetApp Interoperability Matrix Tool (IMT), which NetApp's ONTAP tools documentation names as the place with the latest supported versions of ONTAP, vCenter Server, ESXi hosts and the plug-in. NetApp also notes the IMT may show a minor ESXi build only as its update level, so confirm the exact build (and the VMware compatibility guide) where it matters.",
+    "3. See the ONTAP release that {cluster} runs: cluster image show ; version",
+    "4. Choose which side to move: upgrade ESXi or the ONTAP tools appliance to a release the IMT lists for your ONTAP release, or plan the ONTAP upgrade to a release the IMT lists for your ESXi and tools versions. Plan it with the usual upgrade preparation."
+   ],
+   "options": [
+    "Option A: Move the VMware side to a version the IMT lists for the ONTAP release (recommended).",
+    "Option B: Move ONTAP to a release the IMT lists for the VMware side."
+   ],
+   "ticket": {
+    "risk": "Medium (an upgrade of the host or appliance)",
+    "window": "Planned window",
+    "rollback": "Per the upgrade used"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-tools-vmware-vsphere/deploy/concept_supported_storage_system_and_applications.html",
+    "https://kb.netapp.com/on-prem/ontap/da/SAN/SAN-KBs/The_Interoperability_Matrix_Tool_does_not_show_support_for_all_ESXi_build_versions",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/version.html"
+   ],
+   "status": "approved",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-27"
   }
  ]
 }
