@@ -1,8 +1,8 @@
 {
-  "version": "5.6.808",
+  "version": "5.6.809",
   "major": 5,
   "minor": 6,
-  "patch": 808,
+  "patch": 809,
   "date": "2026-11-27",
-  "notes": "New change plan document; one upgrade release per release line in the procedures"
+  "notes": "Findings and actions separated; new Estate Intelligence report"
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.809 (2026-11-27)
+
+### Added
+- Implementation Plans: findings are listed first, then the actions that resolve them, each action once with the findings it resolves and its steps (a finding is no longer its own action)
+- Estate Intelligence report: what to do first and why, version parity, planning horizon, value delivered since an earlier date, customers side by side (Download Estate Intelligence in the OS upgrade roadmap section, and in Download All)
+- A system target release no longer sits below a release one of its own findings names
+
 ## 5.6.808 (2026-11-27)
 
 ### Added

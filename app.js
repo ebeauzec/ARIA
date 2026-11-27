@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.808";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.809";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.809",
+    date: "2026-11-27",
+    title: "Findings and actions, Estate Intelligence",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Implementation Plans: findings are listed first, then the actions that resolve them, each action once with the findings it resolves and its steps (a finding is no longer its own action)",
+          "Estate Intelligence report: what to do first and why, version parity, planning horizon, value delivered since an earlier date, customers side by side (Download Estate Intelligence in the OS upgrade roadmap section, and in Download All)",
+          "A system target release no longer sits below a release one of its own findings names",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.808",
     date: "2026-11-27",
@@ -29599,8 +29616,13 @@ function _sysFixOnBranch(sys, ref, opts) {
     if (opts.sev && !opts.sev.includes(String(r.severity || '').toLowerCase())) return;
     const b = _rrBase(sys, r); if (b.kind !== 'upgrade' || !b.fixed) return;
     if (opts.security && !(b.advisoryId || _spIsCve(r) || (r.cveDetails || []).length)) return;
-    const advId = _advIdOf(r) || _advIdFromCve(_rrCveOf(r)), rec = advId ? ADVISORY_RES[advId] : null; if (!rec) return;
+    const advId = _advIdOf(r) || _advIdFromCve(_rrCveOf(r)), rec = advId ? ADVISORY_RES[advId] : null;
     let low = null;
+    if (!rec) {   // a fixed release that comes from the CVE database counts the same: the finding's steps name it, so the system target must not sit below it
+      const cve = _rrCveOf(r); if (!cve && !advId) return;
+      try { const rel = _dfFixedReleases(cve, r.advisoryUrl || advId); ((rel && rel[fam === 'storagegrid' ? 'storagegrid' : fam === 'eseries' ? 'eseries' : 'ontap']) || []).forEach(x => { const v = x && x.v && _dfVerParse(x.v.text); if (v && _dfSameBranch(v, ref) && (!low || _dfVerCmp(v, low) < 0)) low = v; }); } catch (e) { /* none */ }
+      if (low && (!best || _dfVerCmp(low, best) > 0)) best = low; return;
+    }
     (rec.fixes || []).forEach(f => { if (_advProductApplies(sys, fam, f.product) && !f.wontfix && _advClass(f.product) === 'ontap') (f.versions || []).forEach(t => { const v = _dfSwRelease(fam, t) && _dfVerParse(t); if (v && _dfSameBranch(v, ref) && (!low || _dfVerCmp(v, low) < 0)) low = v; }); });
     if (low && (!best || _dfVerCmp(low, best) > 0)) best = low;
   });
@@ -29613,6 +29635,7 @@ function _dfFixFloorOnLine(sys, cv) {   // _sysFixOnBranch, once per system and 
   // the highest release on the installed line that any finding of the system asks for: the lowest fix the advisories list, the release a finding's recommendation names, the release its resolution names
   let v = _sysFixOnBranch(sys, cv);
   const up = x => { if (x && _dfSameBranch(x, cv) && (!v || _dfVerCmp(x, v) > 0)) v = x; };
+  try { const fl = _advLineFloor(cv); if (fl && _dfVerCmp(fl.v, cv) > 0) up(fl.v); } catch (e) { /* no advisory table */ }   // the line's floor (the highest fix any ONTAP-wide high or critical advisory lists on it) is part of the system's target too
   (sys.risks || []).forEach(r => {
     const m = /\b(?:upgrade|update|move|migrate)\b[^.\n]{0,40}?\b(?:ONTAP\s+)?(9\.\d+\.\d+(?:P\d+)?(?:HF\d+)?)/i.exec(String(r.recommendation || '')); if (m) up(_dfVerParse(m[1]));
     try { const b = _rrBase(sys, r); if (b && b.kind === 'upgrade' && b.fixed && b.minVersion) up(_dfVerParse(b.minVersion)); } catch (e) { /* a finding with no resolution adds nothing */ }
@@ -43134,6 +43157,7 @@ const _DF_ABOUT = {
   'Site Logistics, Contacts and Customer Health': ['the account team and site logistics', 'to record the sites, contacts and account team, and what is missing', 'the sites, the contacts, the account team and the health of each site', 'to keep contact and site details complete before a change or visit'],
   'Consolidated Action Plan': ['the account team and the customer', 'to bring every section of the Action Planner into one document', 'the sections of the planner as generated for this scope', 'as a single record to share or file'],
   'StorageGRID Assessment Report': ['object storage administrators', 'to assess the StorageGRID systems in scope', 'the grids, their versions, health, capacity and findings', 'to plan maintenance and capacity for the grids'],
+  'Estate Intelligence': ['account managers, TAMs and service-provider leads', 'to see which clusters need action first and why, how close the estate is to one release, what is coming up, and what has improved', 'a ranked list with the reason for each item, the releases in use and the common release, dated events for the next 24 months, the change since an earlier date and, for several customers, a side-by-side table', 'to decide where to spend time and to show a customer what has been achieved'],
   'Change Plan': ['the people who schedule and approve change windows', 'to turn the findings into the few changes that clear them', 'the changes per cluster in order, the release each moves to, what each clears, the windows clusters can share and what stays open', 'to book the change windows and to show how many findings each change removes'],
   'E-Series Assessment Report': ['block storage administrators', 'to assess the E-Series arrays in scope', 'the arrays, their SANtricity OS release, firmware, capacity, support dates and findings', 'to plan maintenance, support renewal and capacity for the arrays'],
   'Storage Estate Summary': ['storage leads and management', 'to summarise the systems read directly from the arrays and clusters', 'the systems, their capacity, protection and findings', 'as the overview of the estate, and to decide where to look first'],
@@ -44612,38 +44636,52 @@ SYSTEM ${_ipNo}: ${sys.systemName}
 `;
 
     if (sysRisks.length > 0) {
-      sysRisks.forEach((r, rIdx) => {
-        const plan = r.remediationPlan || {};
-        const itilTier = classifyITILTier(r.description + ' ' + (r.recommendation || '') + ' ' + (plan.steps || []).join(' '));
-        const effort = estimateEffort(r.description + ' ' + (r.recommendation || ''));
+      // FINDINGS are what was found; ACTIONS are the changes that resolve them. Several findings usually share one action (one upgrade clears many advisories), so the findings are listed
+      // first, then each action once with the findings it resolves and its steps.
+      const _dec = _sysDecision(sys), _pn = _dec.product, _rk = { critical: 0, high: 1, medium: 2, low: 3 }, _sv = r => String(r.severity || '').toLowerCase();
+      const _grp = new Map();
+      sysRisks.forEach(r => {
+        let b = null; try { b = _rrBase(sys, r); } catch (e) { b = null; }
+        const v = b && b.kind === 'upgrade' && b.minVersion ? _dfVerParse(b.minVersion) : null, gk = r.remediationPlan && r.remediationPlan.groupKey;
+        let key, title, ord;
+        if (b && b.kind === 'upgrade' && _dec.target && b.fixed && (!v || _dfVerCmp(_dec.target, v) >= 0)) { key = 'upgrade'; title = `Upgrade ${_pn} to ${_dec.target.text}${_dec.leavesLine ? ' (leaves the release line that is out of support)' : ''}`; ord = 1; }
+        else if (b && b.kind === 'firmware') { const lab = (RESOLUTION_RULES.firmwareLabels || {})[r.fixActionSub] || 'firmware'; key = 'fw|' + lab; title = lab === 'firmware' ? 'Update firmware' : `Update ${lab}`; ord = 0; }
+        else if (gk && !/^(ONTAP|SANtricity|StorageGRID) upgrade to /.test(gk)) { key = 'g|' + gk; title = String(gk); ord = 2; }
+        else { key = 'r|' + String(r.description || ''); title = String(r.description || ''); ord = 3; }
+        if (!_grp.has(key)) _grp.set(key, { title, ord, items: [] }); _grp.get(key).items.push(r);
+      });
+      const _cap = x => x ? x.charAt(0).toUpperCase() + x.slice(1) : '';
+      implementationPlans += `\n  FINDINGS ON THIS SYSTEM (${sysRisks.length})\n\n` + _wdTable(['Severity', 'Finding'], sysRisks.map(r => [_cap(_sv(r)), String(r.description || '').replace(/\s+/g, ' ').trim()])) + `\n  ${_grp.size} action${_grp.size === 1 ? '' : 's'} resolve${_grp.size === 1 ? 's' : ''} these findings:\n`;
+      [..._grp.values()].forEach(g => g.items.sort((a, b) => (_rk[_sv(a)] ?? 4) - (_rk[_sv(b)] ?? 4)));
+      [..._grp.values()].sort((a, b) => (a.ord - b.ord) || ((_rk[_sv(a.items[0])] ?? 4) - (_rk[_sv(b.items[0])] ?? 4))).forEach((g, gi) => {
+        const items = g.items, rep = items.find(x => x.remediationPlan && x.remediationPlan.steps && x.remediationPlan.steps.length) || items[0], multi = items.length > 1;
+        let plan = rep.remediationPlan || {}; if (g.ord === 1 && plan.steps && plan.steps.length) plan = _pbUpgradeText(plan, _pn);
+        const itilTier = classifyITILTier(g.title + ' ' + (rep.recommendation || '') + ' ' + (plan.steps || []).join(' '));
+        const effort = estimateEffort(g.title + ' ' + (rep.recommendation || ''));
         implementationPlans += `
 --------------------------------------------------------------------------------
-ACTION ${rIdx + 1}: [${(r.severity||'').toUpperCase()}] [${itilTier}] ${r.description}
+ACTION ${gi + 1}: [${_sv(items[0]).toUpperCase()}] [${itilTier}] ${g.title}
   Effort: ${effort}
 --------------------------------------------------------------------------------`;
-        { const _rt = _rrText(sys, r); if (_rt) implementationPlans += `\n  Resolution:   ${_rt}`; }
-        { const _ck = _spIsCve(r) ? _cveKey(r) : null;
-          if (_ck && (_rbCveUnits.get(_ck) || new Set()).size >= 2) {
-            if (!_rbCveDone.has(_ck)) _rbCveDone.set(_ck, { r, plan, ref: findingRef(r), itil: itilTier, effort, systems: new Set() });
-            _rbCveDone.get(_ck).systems.add(sys.clusterName || sys.systemName);
-            implementationPlans += `\n  Details:      see ${_cveId(r)} under SECURITY FIXES BY CVE\n`;
-            return;
-          } }
-        if (plan.cause)    implementationPlans += `\n  Root Cause:   ${_dfCleanCause(plan.cause)}`;
+        implementationPlans += `\n  Resolves:     ${items.length} finding${multi ? 's' : ''}\n` + items.map(x => `    - ${String(x.description || '').replace(/\s+/g, ' ').trim()}`).join('\n');
+        { const _rt = _rrText(sys, rep); if (_rt) implementationPlans += `\n  Resolution:   ${_rt}`; }
+        items.forEach(x => { const _ck = _spIsCve(x) ? _cveKey(x) : null; if (_ck && (_rbCveUnits.get(_ck) || new Set()).size >= 2) { if (!_rbCveDone.has(_ck)) _rbCveDone.set(_ck, { r: x, plan: x.remediationPlan || {}, ref: findingRef(x), itil: itilTier, effort, systems: new Set() }); _rbCveDone.get(_ck).systems.add(sys.clusterName || sys.systemName); } });
+        if (!multi && _spIsCve(rep) && _rbCveDone.has(_cveKey(rep))) { implementationPlans += `\n  Details:      see ${_cveId(rep)} under SECURITY FIXES BY CVE\n`; return; }
+        if (!multi && plan.cause) implementationPlans += `\n  Root Cause:   ${_dfCleanCause(plan.cause)}`;
         if (plan.impact)   implementationPlans += `\n  Impact:       ${plan.impact}`;
         implementationPlans += '\n';
         if (plan.steps && plan.steps.length > 0) {
           implementationPlans += `  CLI Steps:\n`;
           plan.steps.forEach(s => { implementationPlans += `    ${s}\n`; });
-        } else if (r.recommendation) {
-          implementationPlans += `  Action: ${r.recommendation}\n`;
+        } else if (rep.recommendation) {
+          implementationPlans += `  Action: ${rep.recommendation}\n`;
         }
         if (plan.options && plan.options.length > 0) {
           implementationPlans += `  Remediation Options:\n`;
           plan.options.forEach(o => { implementationPlans += `    → ${o}\n`; });
         }
         if (plan.thirdParty) implementationPlans += `  Host/3rd-Party: ${plan.thirdParty}\n`;
-        const ref = findingRef(r);
+        const ref = findingRef(rep);
         if (ref) implementationPlans += `  Reference: ${ref}\n`;
       });
     } else {
@@ -50042,6 +50080,7 @@ function generateActionPlan() {
         <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">Recommended OS Upgrade Roadmaps</h2>
         <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadPlanSection(5)" data-tooltip="Download Section 5 OS upgrade roadmap as a TXT file.">Download Roadmaps</button>
         <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadChangePlan()" data-tooltip="Download the Change Plan: the few changes that clear the findings, in order, with the release each cluster moves to, the windows clusters can share and what stays open.">Download Change Plan</button>
+        <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadEstateIntelligence()" data-tooltip="Download Estate Intelligence: what to do first and why, version parity, the planning horizon, the value delivered since an earlier date and, for several customers, a side-by-side table.">Download Estate Intelligence</button>
       </div>
   `;
 
@@ -52274,6 +52313,7 @@ function _allDeliverableJobs() {
     try { hasEs = _planScopeSystems().systems.some(x => _platformFamily(x) === 'eseries'); } catch (e) {}
     if (hasEs) jobs.push({ fmt: false, label: 'E-Series assessment', run: () => downloadESeriesReport() });
     jobs.push({ fmt: false, label: 'Change plan', run: () => downloadChangePlan() });
+    jobs.push({ fmt: false, label: 'Estate intelligence', run: () => downloadEstateIntelligence() });
     jobs.push({ fmt: false, label: 'As-Built workbook', run: () => downloadAsBuiltXlsx() });
   }
   const fam = _scopeFamilies(), kept = [], skipped = [];
@@ -62121,6 +62161,116 @@ function downloadChangePlan() {
   const text = compileChangePlan(systems, title);
   window.__dlScope = title.replace(/_/g, ' ');
   triggerFileDownload(_dlFilename('Change Plan', title.replace(/_/g, ' '), 'md'), text, { format: 'docx' });
+}
+// ESTATE INTELLIGENCE REPORT: what AutoTAM adds to Active IQ's lists. Every figure comes from the data the app holds (findings, contracts, support dates, capacity projections, history); nothing is
+// estimated and no cost is invented. Sections: 1 priorities with the reason for each, 2 version parity, 3 planning horizon, 4 value delivered since an earlier date, 5 customers side by side.
+function _eiAssess(c) {
+  const nodes = c.nodes, now = Date.now(), DAY = 86400000, reasons = [], crit = new Map(), hi = new Map(), kev = new Set();
+  nodes.forEach(s => {
+    (s.risks || []).forEach(r => { const t = String(r.description || r.riskDetail || '').replace(/\s+/g, ' ').trim(), sv = String(r.severity || '').toLowerCase(); if (sv === 'critical') crit.set(t, 1); else if (sv === 'high') hi.set(t, 1); });
+    try { _kevCvesOfSystem(s).hits.forEach(h => kev.add(String(h.id || h.cve || h.name || 'kev'))); } catch (e) { /* no KEV data loaded */ }
+  });
+  let pts = 0; const add = (p, t) => { pts += p; reasons.push(t); };
+  if (kev.size) add(Math.min(60, 40 + 5 * (kev.size - 1)), `${_dfPlural(kev.size, 'known exploited vulnerability', 'known exploited vulnerabilities')} (CISA)`);
+  if (crit.size) add(Math.min(30, 3 * crit.size), `${_dfPlural(crit.size, 'critical finding')}`);
+  if (hi.size) add(Math.min(15, hi.size), `${_dfPlural(hi.size, 'high finding')}`);
+  const dec = nodes.map(_sysDecision), oos = nodes.some((s, i) => _platformFamily(s) === 'ontap' && dec[i].outOfSupport);
+  if (oos) add(25, 'release line out of support');
+  const cf = _dfContractFacts(nodes); if (cf.expired.length) add(20, 'support contract lapsed'); else if (cf.expiring90.length) add(8, 'support contract ends within 90 days');
+  if (nodes.some(s => { try { return _hwIsEoa(s); } catch (e) { return false; } })) add(10, 'hardware past end of availability');
+  const days = nodes.map(s => s.projections && s.projections.daysToLimit).filter(d => d != null && isFinite(d)).map(d => Math.max(0, d)); const mn = days.length ? Math.min(...days) : null;
+  if (mn != null && mn <= 90) add(15, `capacity full in ${mn === 0 ? 'under a day' : Math.round(mn) + ' days'}`); else if (mn != null && mn <= 180) add(8, `capacity full in ${Math.round(mn)} days`);
+  if (nodes.every(s => { const t = Date.parse(s.latestAsupDate || ''); return !isNaN(t) && now - t > 30 * DAY; })) add(10, 'no AutoSupport for over 30 days: findings may be out of date');
+  return { pts, tier: kev.size && (oos || cf.expired.length || (mn != null && mn <= 90)) ? 'Act now' : (kev.size || crit.size || cf.expiring90.length || (mn != null && mn <= 180)) ? 'Soon' : 'Plan', reasons, crit: crit.size, high: hi.size, kev: kev.size, oos, lapsed: cf.expired.length > 0 };
+}
+function _eiClusters(systems) {
+  const by = new Map(); (systems || []).forEach(s => { const u = _unitOf(s); if (!by.has(u.key)) by.set(u.key, { key: u.key, name: u.name, customer: s.customerName || '', nodes: [] }); by.get(u.key).nodes.push(s); });
+  return [...by.values()];
+}
+function compileEstateIntelligence(targetSystems, scopeTitle, tm) {
+  const cust = String(scopeTitle || '').replace(/_/g, ' ').replace(/^(Customer|Watchlist|Group|Custom Group|System):\s*/, '') || 'Portfolio', today = new Date().toISOString().split('T')[0], DAY = 86400000, now = Date.now();
+  const cell = c => String(c == null || c === '' ? '—' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
+  const md = (h, rows) => rows.length ? `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(cell).join(' | ')} |`).join('\n') + '\n\n' : '';
+  const cls = _eiClusters(targetSystems); if (!cls.length) return `# ${cust} -- Estate Intelligence\n\nPrepared ${today}.\n\nNo systems in scope.\n`;
+  cls.forEach(c => { c.a = _eiAssess(c); });
+  const plan = new Map(); try { _fleetChangePlan(targetSystems).forEach(p => plan.set(p.customer + '|' + p.name, p)); } catch (e) { /* no plan */ }
+  const order = { 'Act now': 0, Soon: 1, Plan: 2 }, multi = new Set(cls.map(c => c.customer)).size > 1;
+  const ranked = cls.filter(c => c.a.reasons.length).sort((x, y) => (order[x.a.tier] - order[y.a.tier]) || (y.a.pts - x.a.pts) || x.name.localeCompare(y.name));
+  const tiers = { 'Act now': 0, Soon: 0, Plan: 0 }; ranked.forEach(c => { tiers[c.a.tier]++; });
+  let o = `# ${cust} -- Estate Intelligence\n\nPrepared ${today} from NetApp Active IQ telemetry and its history.\n\n## 1. What to do first\n\n`;
+  o += `${_dfPlural(cls.length, 'cluster, grid or array', 'clusters, grids and arrays')} in scope: ${tiers['Act now']} to act on now, ${tiers.Soon} soon, ${tiers.Plan} to plan. Each is ranked from what is known about it, and the reason is given. **Act now** means a known exploited vulnerability together with something that blocks the normal fix path (an unsupported release, a lapsed support contract, or capacity full within 90 days). **Soon** means a known exploited vulnerability, a critical finding, a contract ending within 90 days or capacity full within 180 days. Within a priority the list is ordered by how many conditions stack up.\n\n`;
+  const fixOf = c => { const p = plan.get(c.customer + '|' + c.name); if (!p || !p.steps.length) return ''; const up = p.steps.find(s => s.kind === 'upgrade'); return up ? `${up.label} (addresses ${up.count} finding${up.count === 1 ? '' : 's'})` : p.steps[0].label; };
+  o += md(['Priority', 'Cluster', ...(multi ? ['Customer'] : []), 'Why', 'The change that helps'], ranked.filter(c => c.a.tier !== 'Plan').map(c => [c.a.tier, c.name, ...(multi ? [c.customer] : []), c.a.reasons.join('; '), fixOf(c)]));
+  if (tiers.Plan) o += `${tiers.Plan} further cluster${tiers.Plan === 1 ? ' has' : 's have'} findings that can be planned: ${ranked.filter(c => c.a.tier === 'Plan').map(c => c.name).join(', ')}.\n\n`;
+  // 2 parity
+  o += `## 2. Version parity\n\nAn estate on few releases is easier to patch, support and keep secure. The table shows the releases in use today and the release each line moves to.\n\n`;
+  const ont = cls.filter(c => _platformFamily(c.nodes[0]) === 'ontap'), lines = new Map();
+  ont.forEach(c => {
+    const rels = c.nodes.map(s => _dfVerParse(String(s.ontapVersion || s.osVersion || ''))).filter(Boolean); if (!rels.length) return;
+    const lo = rels.slice().sort(_dfVerCmp)[0], k = lo.n.slice(0, 3).join('.'); if (!lines.has(k)) lines.set(k, { line: k, clusters: [], rels: new Set(), targets: new Set() });
+    const L = lines.get(k); L.clusters.push(c); rels.forEach(v => L.rels.add(v.text));
+    const t = c.nodes.map(s => _sysDecision(s).target).filter(Boolean).sort((a, b) => _dfVerCmp(b, a))[0]; if (t) L.targets.add(t.text);
+  });
+  const fd = _fleetDecision(targetSystems);
+  if (lines.size) {
+    o += md(['Release line', 'Clusters', 'Releases in use', 'Moves to'], [...lines.values()].sort((a, b) => a.line.localeCompare(b.line, undefined, { numeric: true })).map(L => [L.line, `${L.clusters.length}: ${L.clusters.map(c => c.name).join(', ')}`, [...L.rels].sort().join(', '), [...L.targets].sort().join(', ') || 'no change needed']));
+    const nowRel = new Set(), after = new Set();
+    ont.forEach(c => c.nodes.forEach(s => { const v = _dfVerParse(String(s.ontapVersion || s.osVersion || '')); if (v) { nowRel.add(v.text); const t = _sysDecision(s).target; after.add((t && _dfVerCmp(t, v) > 0 ? t : v).text); } }));
+    o += `- **Releases in use:** ${nowRel.size} different ONTAP releases today; ${after.size} after the plan is carried out.\n`;
+    if (fd && fd.count > 1) o += `- **Common release:** ${fd.common.text} is the single release that covers every system's minimum${fd.perLine.length > 1 ? `; the highest minimum on each line is ${fd.perLine.map(v => v.text).join(', ')}` : ''}. Each system also has its own minimum, the release that clears all of its findings; moving to the common release is optional for security and gives the estate one version.\n`;
+    o += `\n`;
+  } else o += `No ONTAP cluster with a known release is in scope.\n\n`;
+  const other = {};
+  cls.forEach(c => { const f = _platformFamily(c.nodes[0]); if (f === 'ontap') return; const v = c.nodes[0].santricityVersion || c.nodes[0].osVersion || c.nodes[0].ontapVersion || ''; if (!v) return; const k = (f === 'eseries' ? 'SANtricity OS' : f === 'storagegrid' ? 'StorageGRID' : f) + ' ' + v; (other[k] = other[k] || []).push(c.name); });
+  if (Object.keys(other).length) o += md(['Release', 'Systems'], Object.keys(other).sort().map(k => [k, `${other[k].length}: ${other[k].join(', ')}`]));
+  // 3 horizon
+  o += `## 3. Planning horizon\n\nDates the data holds for the systems in scope. They show what to budget and schedule; no prices are included.\n\n`;
+  const ev = [], D = (s, f) => { const t = Date.parse(s[f] || ''); return isNaN(t) ? null : t; }, first = arr => arr.filter(t => t != null).sort((a, b) => a - b)[0];
+  cls.forEach(c => {
+    const s0 = c.nodes[0];
+    const ce = first(c.nodes.map(s => D(s, 'contractEndDate'))); if (ce != null) ev.push({ t: ce, kind: 'Support contract ends', name: c.name });
+    const se = _platformFamily(s0) === 'ontap' ? first(c.nodes.map(s => D(s, 'swEndOfLimitedSupport'))) : null; if (se != null) ev.push({ t: se, kind: 'Software release line reaches end of limited support', name: c.name });
+    const he = first(c.nodes.map(s => D(s, 'hwEndOfSupport'))); if (he != null) ev.push({ t: he, kind: 'Hardware end of support', name: c.name });
+    const dl = c.nodes.map(s => s.projections && s.projections.daysToLimit).filter(d => d != null && isFinite(d)).sort((a, b) => a - b)[0]; if (dl != null && dl < 730) ev.push({ t: now + Math.max(0, dl) * DAY, kind: 'Capacity projected full', name: c.name });
+  });
+  const buckets = [['Already passed', -Infinity, 0], ['Next 90 days', 0, 90], ['3 to 6 months', 90, 180], ['6 to 12 months', 180, 365], ['12 to 24 months', 365, 730]], rowsH = [];
+  buckets.forEach(([lab, a, b]) => {
+    const kinds = new Map();
+    ev.filter(e => { const d = (e.t - now) / DAY; return a === -Infinity ? d <= 0 : d > a && d <= b; }).forEach(e => { if (!kinds.has(e.kind)) kinds.set(e.kind, []); kinds.get(e.kind).push(e.name); });
+    kinds.forEach((names, kind) => rowsH.push([lab, kind, `${names.length}: ${names.join(', ')}`]));
+  });
+  o += rowsH.length ? md(['When', 'What', 'Clusters'], rowsH) : `No dated event in the next 24 months.\n\n`;
+  // 4 value delivered
+  o += `## 4. Value delivered\n\n`;
+  const ms = tm && tm.available && Array.isArray(tm.measures) ? tm.measures.filter(m => m.good && m.then != null && m.now != null && m.then !== m.now) : [];
+  if (ms.length) {
+    const better = ms.filter(m => (m.now - m.then) * m.good > 0), worse = ms.filter(m => (m.now - m.then) * m.good < 0), f = m => `${m.then} to ${m.now}`;
+    o += `Compared with ${tm.fromDate}, for the systems recorded on both days:\n\n`;
+    if (better.length) o += `**Improved**\n\n` + md(['Measure', 'Then to now'], better.map(m => [m.label, f(m)]));
+    if (worse.length) o += `**Got worse**\n\n` + md(['Measure', 'Then to now'], worse.map(m => [m.label, f(m)]));
+    o += `Figures are totals over the systems present on both days, so a fleet that grew is not read as a change.\n\n`;
+  } else o += `Not enough history yet to compare this scope with an earlier date. The comparison appears once AutoTAM has recorded the scope on two different days.\n\n`;
+  // 5 customers
+  const cs = [...new Set(cls.map(c => c.customer))].filter(Boolean);
+  if (cs.length > 1) {
+    o += `## 5. Customers side by side\n\n`;
+    const rows = cs.map(n => { const mine = cls.filter(c => c.customer === n); return { n, clusters: mine.length, act: mine.filter(c => c.a.tier === 'Act now').length, soon: mine.filter(c => c.a.tier === 'Soon').length, crit: mine.reduce((a, c) => a + c.a.crit, 0), kev: mine.filter(c => c.a.kev).length, oos: mine.filter(c => c.a.oos).length, lapsed: mine.filter(c => c.a.lapsed).length }; }).sort((a, b) => (b.act - a.act) || (b.soon - a.soon) || (b.crit - a.crit) || a.n.localeCompare(b.n));
+    o += md(['Customer', 'Clusters', 'Act now', 'Soon', 'Critical findings', 'With a known exploited vulnerability', 'Out of support release', 'Lapsed contract'], rows.map(r => [r.n, r.clusters, r.act, r.soon, r.crit, r.kev, r.oos, r.lapsed]));
+  }
+  o += `## About this report\n\nPriorities combine what Active IQ reports (findings, contracts, capacity projections, AutoSupport) with NetApp's advisory data and CISA's known exploited list. A reason is shown only when the data holds it. Version figures are the releases the systems report and the targets the change plan computes. History comes from the daily snapshots AutoTAM records.\n`;
+  return o;
+}
+async function downloadEstateIntelligence() {
+  const { systems, title } = _planScopeSystems();
+  if (!systems.length) { alert('No systems in the current scope.'); return; }
+  let tm = null;
+  try {
+    const d = await fetch('/api/history/dates').then(r => r.ok ? r.json() : null);
+    if (d && d.ok && d.dates && d.dates.length > 1) { const from = d.dates[0].date, r = await fetch('/api/history/timemachine', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from, serials: systems.map(s => s.serialNumber) }) }); if (r.ok) tm = await r.json(); }
+  } catch (e) { /* the history section says there is not enough */ }
+  const text = compileEstateIntelligence(systems, title, tm);
+  window.__dlScope = title.replace(/_/g, ' ');
+  triggerFileDownload(_dlFilename('Estate Intelligence', title.replace(/_/g, ' '), 'md'), text, { format: 'docx' });
 }
 function downloadESeriesReport() {
   const { systems, title } = _planScopeSystems();

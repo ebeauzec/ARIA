@@ -57,6 +57,9 @@ class LineLeftTargetTests(unittest.TestCase):
         self.assertEqual(self.r["cp"]["remaining"], 0)
         self.assertTrue(self.r["cp"]["doc"])
 
+    def test_the_estate_intelligence_report_has_its_sections(self):
+        self.assertTrue(self.r["ei"]["head"])
+
     def test_every_finding_got_a_procedure(self):
         self.assertTrue(all(row["pb"] for row in self.r["rows"]))
 

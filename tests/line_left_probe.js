@@ -15,5 +15,6 @@ async () => {
   }
   const dec = _sysDecision(s), audit = _dfEngineAudit([s]), fleet = _fleetDecision([s, JSON.parse(JSON.stringify(s))]);
   const cp = _sysChangePlan(s), cpUp = cp.steps.find(x => x.kind === 'upgrade'), cmd = compileChangePlan([s], 'Customer_T');
-  return { cp: { target: cp.target && cp.target.text, upCount: cpUp ? cpUp.count : 0, remaining: cp.remaining.length, doc: /Change Plan/.test(cmd) && /Upgrade ONTAP to /.test(cmd) }, dec: { target: dec.target && dec.target.text, leaves: dec.leavesLine, oos: dec.outOfSupport }, audit, fleet: fleet && { n: fleet.count, common: fleet.common.text }, left: left && left.text, fix: (_sysFixTarget(s) || {}).vtext, rows };
+  const ei = compileEstateIntelligence([s], 'Customer_T', null);
+  return { ei: { head: /## 1\. What to do first/.test(ei) && /## 2\. Version parity/.test(ei) && /## 3\. Planning horizon/.test(ei) && /## 4\. Value delivered/.test(ei) }, cp: { target: cp.target && cp.target.text, upCount: cpUp ? cpUp.count : 0, remaining: cp.remaining.length, doc: /Change Plan/.test(cmd) && /Upgrade ONTAP to /.test(cmd) }, dec: { target: dec.target && dec.target.text, leaves: dec.leavesLine, oos: dec.outOfSupport }, audit, fleet: fleet && { n: fleet.count, common: fleet.common.text }, left: left && left.text, fix: (_sysFixTarget(s) || {}).vtext, rows };
 }
