@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.804";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.805";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.805",
+    date: "2026-11-27",
+    title: "System decision record",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "One decision record per system holds the upgrade release every finding names, with a built-in consistency audit",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.804",
     date: "2026-11-27",
@@ -29570,6 +29585,55 @@ function _dfLineLeftTarget(sys) {
     return [uv, fv].filter(v => v && !_dfSameBranch(v, cv) && _dfVerCmp(v, cv) > 0).sort((a, b) => _dfVerCmp(b, a))[0] || null;
   } catch (e) { return null; }
 }
+// THE DECISION RECORD of a system: the one answer every procedure, resolution, document and deck reads for "which release does this system move to".
+//   target     the ONE release every upgrade finding of the system names (parsed release or null)
+//   onLine     the highest release on the installed line any finding asks for (the minimum that clears everything while staying on the line), or null
+//   left       the release on another line a system moves to when its own line is out of support, or null
+//   leavesLine true when `left` applies; outOfSupport true when the installed ONTAP line has no more fixes
+//   planTarget the system-wide fix target (_sysHeadTarget): the highest release that clears every finding that has a published fix
+// Built once per system and state of the advisory data. Callers must not re-derive these figures: add to this record instead.
+const _decisionMemo = new WeakMap();
+function _sysDecision(sys) {
+  if (!sys) return { target: null, onLine: null, left: null, leavesLine: false, outOfSupport: false, planTarget: null, current: null };
+  const key = _advResVersion + '|' + (sys.risks || []).length + '|' + String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || ''), m = _decisionMemo.get(sys);
+  if (m && m.key === key) return m.v;
+  const fam = _platformFamily(sys), cv = _dfVerParse(String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || '')) || null;
+  const up = sys.upgrades && sys.upgrades.targetVersion, uv = up && up !== 'Up to Date' ? _dfVerParse(up) : null;
+  const pt = _sysHeadTarget(sys), pv = pt && _dfVerParse(pt.vtext), ft = _sysFixTarget(sys), fv = ft && _dfVerParse(ft.vtext);
+  const ont = fam === 'ontap' && cv && cv.major === 9;
+  const left = ont ? _dfLineLeftTarget(sys) : null;
+  const fs = ont ? _dfFixFloorOnLine(sys, cv) : null;
+  const onLine = ont ? [uv, fv, fs].filter(v => v && _dfSameBranch(v, cv) && _dfVerCmp(v, cv) > 0).sort((a, b) => _dfVerCmp(b, a))[0] || null : null;
+  const outOfSupport = !!(ont && cv.n[1] <= (_isCvoSystem(sys) ? ONTAP_OOS_MAX_MINOR : 11));
+  const v = { current: cv, product: pt ? pt.product : _famProduct(fam), planTarget: pt, onLine, left, leavesLine: !!left, outOfSupport, target: left || onLine || pv || null };
+  _decisionMemo.set(sys, { key, v }); return v;
+}
+// The common release for a set of ONTAP systems (version parity): the highest of their targets. Per release line the highest target of that line is also given.
+function _fleetDecision(systems) {
+  const tg = []; (systems || []).forEach(s => { if (_platformFamily(s) !== 'ontap') return; const d = _sysDecision(s); if (d.target && d.target.major === 9) tg.push(d.target); });
+  if (!tg.length) return null;
+  const lt = new Map(); tg.forEach(v => { const k = v.n.slice(0, 3).join('.'); if (!lt.has(k) || _dfVerCmp(v, lt.get(k)) > 0) lt.set(k, v); });
+  const perLine = [...lt.values()].sort((a, b) => _dfVerCmp(a, b));
+  return { count: tg.length, common: perLine[perLine.length - 1], perLine };
+}
+// Engine audit: statements that must hold for every system, checked on the data itself. Returns a list of { system, rule, detail }; empty when all hold.
+//  1. no finding of a system names a release on the target's line that is above the target (the target would not clear it)
+//  2. a system that leaves an out-of-support line has its target on a newer line than it runs
+function _dfEngineAudit(systems) {
+  const bad = [];
+  (systems || []).forEach(s => {
+    if (_platformFamily(s) !== 'ontap') return;
+    const d = _sysDecision(s), name = s.systemName || s.serialNumber || '';
+    if (!d.target || !d.current) return;
+    if (d.leavesLine && _dfSameBranch(d.target, d.current)) bad.push({ system: name, rule: 'leaves-line', detail: `target ${d.target.text} is on the line being left (${d.current.text})` });
+    (s.risks || []).forEach(r => {
+      let b; try { b = _rrBase(s, r); } catch (e) { return; }
+      const v = b && b.kind === 'upgrade' && b.fixed && b.minVersion ? _dfVerParse(b.minVersion) : null;
+      if (v && _dfSameBranch(v, d.target) && _dfVerCmp(v, d.target) > 0) bad.push({ system: name, rule: 'target-below-finding', detail: `a finding asks for ${v.text}, above the target ${d.target.text}` });
+    });
+  });
+  return bad;
+}
 function _sysFixTarget(sys, opts) {
   if (!sys) return null; opts = opts || {};
   const key = (opts.sev ? opts.sev.join(',') : '') + (opts.security ? 's' : '') + '|' + _advResVersion + '|' + (sys.risks || []).length;
@@ -29664,7 +29728,7 @@ function riskResolution(sys, r) {
             : { ...out, summary: out.summary.replace(/, Active IQ's recommended release; no fixed release is published for this finding/, ` (Active IQ's recommended release); no fixed release is published for this finding`) };
   }
   if (out.kind === 'upgrade' && out.fixed && out.minVersion) {
-    const t = _sysHeadTarget(sys), mine = _dfVerParse(out.minVersion), left = _dfLineLeftTarget(sys);
+    const t = _sysHeadTarget(sys), mine = _dfVerParse(out.minVersion), left = _sysDecision(sys).left;
     if (left && mine && _dfVerCmp(left, mine) > 0 && /^Upgrade \S+ to at least \S+/.test(out.summary)) out = { ...out, summary: out.summary.replace(/^(Upgrade \S+ to at least )\S+/, '$1' + left.text).replace(/\. All findings on this system clear at .*$/, ''), systemTarget: left.text };   // the line is out of support: the one release the system moves to, not the fix on the line being left
     else if (t && mine && _dfVerCmp(_dfVerParse(t.version), mine) > 0 && _dfSameBranch(_dfVerParse(t.vtext), mine) && /^Upgrade \S+ to at least \S+/.test(out.summary)) out = { ...out, summary: out.summary.replace(/^(Upgrade \S+ to at least )\S+/, '$1' + t.vtext), systemTarget: t.version };   // the same line: one release is named, the one the whole system moves to
     else if (t && mine && _dfVerCmp(_dfVerParse(t.version), mine) > 0) out = { ...out, summary: out.summary.replace(/(\s\(disruptive: needs an outage window\))?$/, '') + `. All findings on this system clear at ${t.vtext}` + (out.summary.includes('(disruptive') ? ' (disruptive: needs an outage window)' : ''), systemTarget: t.version };
@@ -35378,10 +35442,9 @@ function _dataPlaybook(risk, sys) {
     let _noOwn = false;
     if (fam === 'ontap' && vars.target && typeof _dfVerParse === 'function' && typeof _dfSameBranch === 'function' && typeof _sysFixTarget === 'function') {
       const cv = _dfVerParse(String(c.ver || sys.ontapVersion || sys.osVersion || '')), tv0 = _dfVerParse(vars.target);
-      const up = sys.upgrades && sys.upgrades.targetVersion, uv = up && up !== 'Up to Date' ? _dfVerParse(up) : null, ft = cv ? _sysFixTarget(sys) : null, fv = ft && _dfVerParse(ft.vtext);
-      const fs = cv ? _dfFixFloorOnLine(sys, cv) : null;   // the release on the installed line that clears every finding which has a fix on that line: one upgrade, one release, whatever each advisory lists as its own lowest fix
-      const own = cv ? [uv, fv, fs].filter(v => v && _dfSameBranch(v, cv) && _dfVerCmp(v, cv) > 0).sort((a, b) => _dfVerCmp(b, a))[0] : null;
-      const _left = cv ? _dfLineLeftTarget(sys) : null;   // a line that is out of support is left in one upgrade: every finding of the system names that one release
+      const _dec = _sysDecision(sys);   // the system's decision record: one release for every finding
+      const own = cv ? _dec.onLine : null;   // the release on the installed line that clears every finding which has a fix on that line
+      const _left = cv ? _dec.left : null;   // a line that is out of support is left in one upgrade: every finding of the system names that one release
       if (_left) vars.target = _left.text;
       else if (cv && tv0 && !_dfSameBranch(tv0, cv)) {
         if (own) vars.target = own.text;
@@ -54144,12 +54207,11 @@ function _dfParityNote(titles) {
   });
   // the whole fleet in scope: each ONTAP system's own minimum release (the one that fixes all of its findings), and the common release for parity
   try {
-    const mins = []; (typeof getFilteredSystems === 'function' ? getFilteredSystems() : []).forEach(s => { if (_platformFamily(s) !== 'ontap') return; const t = _sysHeadTarget(s), v = t && _dfVerParse(t.vtext); if (v && v.major === 9) mins.push(v); });
-    if (mins.length > 1) {
-      const lt = new Map(); mins.forEach(v => { const k = v.n.slice(0, 3).join('.'); if (!lt.has(k) || _dfVerCmp(v, lt.get(k)) > 0) lt.set(k, v); });
-      const lo = [...lt.values()].sort((a, b) => _dfVerCmp(a, b)), common = lo[lo.length - 1];
+    const fd = _fleetDecision(typeof getFilteredSystems === 'function' ? getFilteredSystems() : []);
+    if (fd && fd.count > 1) {
+      const lo = fd.perLine, common = fd.common;
       const lines = lo.length > 1 ? ` On each line the minimum is the highest of its systems: ${lo.map(v => v.text).join(', ')}.` : '';
-      return `Upgrade planning. Each system has a minimum release that fixes all of its own findings; the releases listed above are those minimums, so a system should not move to anything lower. For the whole environment (${mins.length} ONTAP systems), plan one common release so every system ends on the same version: ${common.text} is the lowest single release that covers every system's minimum.${lines} Systems that cannot change release line yet stay on their own line's release until the line change is planned.`;
+      return `Upgrade planning. Each system has a minimum release that fixes all of its own findings; the releases listed above are those minimums, so a system should not move to anything lower. For the whole environment (${fd.count} ONTAP systems), plan one common release so every system ends on the same version: ${common.text} is the lowest single release that covers every system's minimum.${lines} Systems that cannot change release line yet stay on their own line's release until the line change is planned.`;
     }
   } catch (e) { /* fall back to the releases named in the list */ }
   if (n < 2) return '';

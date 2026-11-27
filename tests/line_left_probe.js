@@ -12,5 +12,6 @@ async () => {
     const pb = _dataPlaybook(r, s), txt = pb ? JSON.stringify(pb) : '';
     rows.push({ id: r.riskDetail.slice(-19), pb: !!pb, targets: [...new Set([...txt.matchAll(/image validate -version (\S+?)[ ;"\\]/g)].map(x => x[1]))], res: (riskResolution(s, r) || {}).summary });
   }
-  return { left: left && left.text, fix: (_sysFixTarget(s) || {}).vtext, rows };
+  const dec = _sysDecision(s), audit = _dfEngineAudit([s]), fleet = _fleetDecision([s, JSON.parse(JSON.stringify(s))]);
+  return { dec: { target: dec.target && dec.target.text, leaves: dec.leavesLine, oos: dec.outOfSupport }, audit, fleet: fleet && { n: fleet.count, common: fleet.common.text }, left: left && left.text, fix: (_sysFixTarget(s) || {}).vtext, rows };
 }

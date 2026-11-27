@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.805 (2026-11-27)
+
+### Added
+- One decision record per system holds the upgrade release every finding names, with a built-in consistency audit
+
 ## 5.6.804 (2026-11-27)
 
 ### Added

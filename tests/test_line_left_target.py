@@ -45,6 +45,12 @@ class LineLeftTargetTests(unittest.TestCase):
         targets = {t for row in self.r["rows"] for t in row["targets"]}
         self.assertEqual(targets, {self.r["left"]})
 
+    def test_the_decision_record_holds_the_one_target_and_the_audit_is_clean(self):
+        self.assertEqual(self.r["dec"]["target"], self.r["left"])
+        self.assertTrue(self.r["dec"]["leaves"] and self.r["dec"]["oos"])
+        self.assertEqual(self.r["audit"], [])
+        self.assertEqual(self.r["fleet"], {"n": 2, "common": self.r["left"]})
+
     def test_every_finding_got_a_procedure(self):
         self.assertTrue(all(row["pb"] for row in self.r["rows"]))
 
