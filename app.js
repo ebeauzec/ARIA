@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.813";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.814";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.814",
+    date: "2026-11-27",
+    title: "Responsive layout",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The page now fits narrow screens: below 900 px the sidebar becomes a menu drawer opened from the top bar, and the top bar, cards and tables wrap instead of squeezing.",
+          "The scope box on Support and Ops and Value and ROI is one line with a Show list control instead of printing every system.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.813",
     date: "2026-11-27",
@@ -21264,6 +21280,23 @@ function _cAccent2() { return _themeIsLight() ? '#7e22ce' : '#c084fc'; }
 document.addEventListener('DOMContentLoaded', () => applyTheme(false)); if (document.readyState !== 'loading') applyTheme(false);
 
 // A scope of hundreds of systems used to be written out in full in the page header (1,808 names, 33,000 characters, pushing the whole page apart): show the first few and the count.
+// Narrow screens: the sidebar is a drawer opened by the button in the top bar.
+function toggleNav(force) {
+  const open = force === undefined ? !document.body.classList.contains('nav-open') : !!force;
+  document.body.classList.toggle('nav-open', open);
+  const b = document.getElementById('navToggleBtn'); if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+document.addEventListener('click', e => { if (document.body.classList.contains('nav-open') && e.target.closest && (e.target.closest('.nav-item') || e.target.closest('.sidebar-group-item') || e.target.id === 'navBackdrop')) toggleNav(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleNav(false); });
+window.addEventListener('resize', () => { if (window.innerWidth > 900) toggleNav(false); });
+// The scope badge at the top of a tab: one line ("Selected (65 systems, 93 nodes)") with the names behind a "Show list" control, so a large scope never fills the screen.
+function _scopeBadgeHtml(systems, prefix) {
+  const names = [...new Set(systems.map(s => _unitOf(s).name))], flag = '_' + prefix + 'SelListOpen', open = !!state[flag], id = prefix + 'SelList';
+  const esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return `<strong>Selected (${_uN(_unitKinds(systems), _unitCount(systems))}${_unitCount(systems) !== systems.length ? ', ' + systems.length + ' nodes' : ''})</strong>`
+    + ` <a href="javascript:void(0)" style="font-size:0.72rem;margin-left:8px;color:var(--accent-cyan);" onclick="state.${flag}=!state.${flag};document.getElementById('${id}').style.display=state.${flag}?'block':'none';this.textContent=state.${flag}?'Hide list ▴':'Show list ▾';">${open ? 'Hide list ▴' : 'Show list ▾'}</a>`
+    + `<div id="${id}" style="display:${open ? 'block' : 'none'};max-height:110px;overflow:auto;margin-top:6px;font-size:0.78rem;color:var(--text-primary);">${esc(names.join(', '))}</div>`;
+}
 function _nameListShort(names, max) {
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   return names.map(esc).join(', ');   // every name, always (owner 2026-11-17)
@@ -25503,9 +25536,7 @@ function renderSAMTab() {
   const isMulti = targetSAMSystems.length > 1;
 
   if (isMulti) {
-    document.getElementById("samActiveSystem").innerHTML = `
-      <strong>Selected (${_uN(_unitKinds(targetSAMSystems), _unitCount(targetSAMSystems))}${_unitCount(targetSAMSystems) !== targetSAMSystems.length ? ', ' + targetSAMSystems.length + ' nodes' : ''})</strong>: <span style="font-size: 0.8rem; color: var(--text-primary);" title="${_nameListTitle([...new Set(targetSAMSystems.map(s => _unitOf(s).name))])}">${_nameListShort([...new Set(targetSAMSystems.map(s => _unitOf(s).name))], 6)}</span>
-    `;
+    document.getElementById("samActiveSystem").innerHTML = _scopeBadgeHtml(targetSAMSystems, 'sam');
 
     // 1. Contract aggregate
     // One count per cluster, grid or array (a node of a pair or a grid is not a contract of its own), classified as the documents and decks classify them.
@@ -26659,9 +26690,7 @@ function renderCSMTab() {
     `;
 
   if (isMulti) {
-    document.getElementById("csmActiveSystem").innerHTML = `
-      <strong>Selected (${_uN(_unitKinds(targetCSMSystems), _unitCount(targetCSMSystems))}${_unitCount(targetCSMSystems) !== targetCSMSystems.length ? ', ' + targetCSMSystems.length + ' nodes' : ''})</strong>: <span style="font-size: 0.8rem; color: var(--text-primary);" title="${_nameListTitle([...new Set(targetCSMSystems.map(s => _unitOf(s).name))])}">${_nameListShort([...new Set(targetCSMSystems.map(s => _unitOf(s).name))], 6)}</span>
-    `;
+    document.getElementById("csmActiveSystem").innerHTML = _scopeBadgeHtml(targetCSMSystems, 'csm');
 
     // ── Efficiency aggregates — all computed from dataReductionRatioSys (dedup+compression only,
     // excl. snapshots). Using logicalUsedTB or spaceSavedTB directly mixes two different

@@ -40,11 +40,11 @@
   <!-- Load Inter Font from Google Fonts -->
   
   <!-- CSS Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=5.6.813-5">
+  <link rel="stylesheet" href="styles.css?v=5.6.814-2">
   
   <!-- Load Chart.js locally -->
-  <script src="chart.js?v=5.6.813-1"></script>
-  <script src="pptxgen.bundle.js?v=5.6.813-1"></script>
+  <script src="chart.js?v=5.6.814-1"></script>
+  <script src="pptxgen.bundle.js?v=5.6.814-1"></script>
 <script>
   /* theme: 'dark' (default), 'light' or 'system'; applied before the page paints */
   (function () { var m = 'dark'; try { m = localStorage.getItem('aria_theme') || 'dark'; } catch (e) {}
@@ -57,7 +57,8 @@
   <div class="app-container">
     
     <!-- Sidebar Navigation -->
-    <div class="sidebar">
+    <div class="nav-backdrop" id="navBackdrop"></div>
+    <div class="sidebar" id="mainSidebar">
       <div class="logo-container" onclick="resetFilterAndGoToOverview()" style="cursor: pointer;" data-tooltip="Reset all active filters and return to the main environment overview.">
         <div class="logo-icon">AT</div>
         <div class="logo-text">AutoTAM</div>
@@ -125,6 +126,7 @@
       
       <!-- Top Header Bar -->
       <div class="top-header">
+        <button id="navToggleBtn" class="nav-toggle" onclick="toggleNav()" aria-label="Menu" aria-expanded="false" aria-controls="mainSidebar"><span></span><span></span><span></span></button>
         <div class="search-box">
           <div style="position: relative; flex: 1; display: flex; align-items: center;">
             <svg class="search-icon" style="position: absolute; left: 14px; top: 12px; color: var(--text-muted);" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
@@ -1802,14 +1804,14 @@
   <input type="file" id="importFileInput" style="display: none;" accept=".json" onchange="handleJSONImport(event)">
 
   <!-- Javascript File -->
-  <script src="aria-api.js?v=5.6.813-1"></script>
-  <script src="data/reference_library.js?v=5.6.813-1"></script>
-  <script src="app.js?v=5.6.813-1" onerror="alert('❌ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
-  <script src="decks.js?v=5.6.813-1"></script>
-  <script src="direct_docs.js?v=5.6.813-1"></script>
-  <script src="direct.js?v=5.6.813-1"></script>
-  <script src="direct_adapter.js?v=5.6.813-1"></script>
-  <script src="direct_view.js?v=5.6.813-1"></script>
+  <script src="aria-api.js?v=5.6.814-1"></script>
+  <script src="data/reference_library.js?v=5.6.814-1"></script>
+  <script src="app.js?v=5.6.814-1" onerror="alert('❌ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
+  <script src="decks.js?v=5.6.814-1"></script>
+  <script src="direct_docs.js?v=5.6.814-1"></script>
+  <script src="direct.js?v=5.6.814-1"></script>
+  <script src="direct_adapter.js?v=5.6.814-1"></script>
+  <script src="direct_view.js?v=5.6.814-1"></script>
   <script>
     // Verify app.js parsed OK — if APP_VERSION is undefined, the file had a parse error
     if (typeof APP_VERSION === 'undefined') {

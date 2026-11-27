@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.814 (2026-11-27)
+
+### Added
+- The page now fits narrow screens: below 900 px the sidebar becomes a menu drawer opened from the top bar, and the top bar, cards and tables wrap instead of squeezing.
+- The scope box on Support and Ops and Value and ROI is one line with a Show list control instead of printing every system.
+
 ## 5.6.813 (2026-11-27)
 
 ### Added

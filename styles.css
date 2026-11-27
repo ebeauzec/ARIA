@@ -2259,3 +2259,35 @@ body { font-variant-numeric: tabular-nums; }
   .ix-doc { grid-template-columns: 1.8rem 1fr auto; } .ix-doc .ix-what { grid-column: 2 / 4; }
   .ix-part { grid-template-columns: 2.4rem 1fr; }
 }
+
+/* ── Responsive shell ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Up to 900 px the sidebar is a drawer (button in the top bar), the top bar wraps, grids collapse to one or two columns and tables scroll sideways
+   instead of squeezing. */
+.nav-toggle, .nav-backdrop { display: none; }
+@media (max-width: 900px) {
+  .app-container { width: 100%; }
+  .sidebar { position: fixed; z-index: 1001; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); transform: translateX(-105%); transition: transform 0.22s ease; box-shadow: 8px 0 30px rgba(0, 0, 0, 0.45); }
+  body.nav-open .sidebar { transform: translateX(0); }
+  body.nav-open .nav-backdrop { display: block; position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.55); }
+  .main-content { width: 100%; min-width: 0; }
+  .nav-toggle { display: inline-flex; flex-direction: column; justify-content: center; gap: 4px; width: 40px; height: 40px; padding: 0 10px; flex-shrink: 0; background: none; border: 1px solid var(--border-color); border-radius: 0; cursor: pointer; }
+  .nav-toggle span { display: block; height: 2px; background: var(--text-primary); }
+  .top-header { height: auto; min-height: 56px; flex-wrap: wrap; padding: 8px 12px; gap: 8px; }
+  .top-header .search-box { flex: 1 1 200px; min-width: 0; }
+  .top-header .header-status { margin-left: 0; flex-wrap: wrap; gap: 6px; }
+  .tab-content { padding-left: 14px !important; padding-right: 14px !important; }
+  .table-header-row { flex-wrap: wrap; gap: 10px; }
+  .table-header-row > div, .table-header-row select { max-width: 100%; }
+  .table-header-row select { width: 100% !important; }
+  .kpi-row, .kpi-row.kpi-five { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .kpi-row > .card, .kpi-row.kpi-five > .card, .kpi-row.kpi-five > .card:nth-child(4), .kpi-row.kpi-five > .card:nth-child(5) { grid-column: auto !important; }
+  .charts-grid { grid-template-columns: 1fr !important; }
+  .card { padding: 16px; }
+  .table-card, .card:has(> table), .card:has(> .table-wrapper) { overflow-x: auto; }
+  h2 { font-size: 1.25rem !important; }
+}
+@media (max-width: 560px) {
+  .kpi-row, .kpi-row.kpi-five { grid-template-columns: 1fr !important; }
+  .top-header .search-box .action-btn { display: none; }
+  .header-status .status-badge-header, .header-status [id*="Chip"] { display: none; }
+}
