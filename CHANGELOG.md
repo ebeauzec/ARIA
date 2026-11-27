@@ -1,5 +1,25 @@
 # Changelog
 
+## 5.6.820 (2026-11-27)
+
+### Added
+- Interface: the emoji icons are gone from headings, buttons, dialogs and tab labels; the shape, colour and lettering are the same everywhere, dialogs included.
+- The Action Planner opens on the whole selected scope instead of one leftover system; the SVM audit card is no longer shown in the Technical Audit (it described one system among many).
+- SnapMirror relationships are listed once per cluster instead of once per node; zero counts in the Remediation Tracker are neutral instead of red or amber.
+
+## 5.6.819 (2026-11-27)
+
+### Added
+- Word documents: table header rows are a light blue-grey with dark text, so a step or column header no longer looks like the system-name heading band above it.
+- One palette across the whole interface, dialogs included: the older teal, indigo and violet accents now use the same blue as the rest, square corners and hairline rules in dialogs; red stays for conditions.
+
+## 5.6.818 (2026-11-27)
+
+### Added
+- Change Plan: a finding about the installed release itself (for example a release below the minimum recommended version) is now cleared by the upgrade instead of being listed as staying open; findings with a CVE and no published fix still stay open. The same rule applies to the cleared counts in the decks and the change tickets.
+- Change Plan: a cluster that has no upgrade step no longer states a target release as if the plan moved to it.
+- New colour scheme in both themes: NetApp-style blue on navy (dark) and cool white (light). Red is kept for conditions only.
+
 ## 5.6.817 (2026-11-27)
 
 ### Added

@@ -28,6 +28,7 @@ SCOPE = """(cust) => {
   const names = Object.keys(state.systems.reduce((a, s) => (a[s.customerName] = 1, a), {}));
   const name = names.find(c => new RegExp(cust, 'i').test(c));
   if (!name) return { error: 'no customer matches' };
+  try { switchTab('plan'); } catch (e) {}   // the planner's picker only counts while the planner is open
   const sel = document.getElementById('planTargetSelect'); const v = 'CUST:' + name;
   if (![...sel.options].some(o => o.value === v)) { const o = document.createElement('option'); o.value = v; o.textContent = name; sel.appendChild(o); } sel.value = v;
   window.__custName = name; generateActionPlan();

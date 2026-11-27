@@ -2203,14 +2203,14 @@ body { font-variant-numeric: tabular-nums; }
    Square corners, hairline rules, a numbered index instead of cards, one signal colour, condensed lettering for headings and monospace for figures.
    System fonts only (the app runs offline): Bahnschrift on Windows, DIN / Avenir Next Condensed on macOS, then Arial Narrow. */
 :root {
-  --ix-ink: #e9e4d8; --ix-dim: #9a9484; --ix-rule: rgba(233, 228, 216, 0.16); --ix-rule-strong: rgba(233, 228, 216, 0.55);
-  --ix-signal: #ff5a36; --ix-amber: #e0a526; --ix-plate: rgba(233, 228, 216, 0.04);
+  --ix-ink: #e4ecf5; --ix-dim: #8da2b8; --ix-rule: rgba(190, 212, 236, 0.16); --ix-rule-strong: rgba(190, 212, 236, 0.5);
+  --ix-signal: #4aa3f0; --ix-alert: #ef5b5b; --ix-amber: #e0a526; --ix-plate: rgba(120, 170, 225, 0.07);
   --ix-head: Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Arial Narrow", "Segoe UI", sans-serif;
   --ix-mono: "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
 }
 :root[data-theme="light"] {
-  --ix-ink: #1d1b17; --ix-dim: #6b665a; --ix-rule: rgba(29, 27, 23, 0.16); --ix-rule-strong: rgba(29, 27, 23, 0.7);
-  --ix-signal: #d63a14; --ix-amber: #a8740a; --ix-plate: rgba(29, 27, 23, 0.04);
+  --ix-ink: #0f2036; --ix-dim: #5a6b7f; --ix-rule: rgba(15, 32, 54, 0.15); --ix-rule-strong: rgba(15, 32, 54, 0.6);
+  --ix-signal: #0067c5; --ix-alert: #c62a2f; --ix-amber: #a8740a; --ix-plate: rgba(0, 103, 197, 0.06);
 }
 .ix { color: var(--ix-ink); font-family: var(--ix-head); letter-spacing: 0.01em; }
 .ix-sheet { border-top: 3px solid var(--ix-ink); padding: 14px 0 6px; margin-bottom: 26px; }
@@ -2226,14 +2226,14 @@ body { font-variant-numeric: tabular-nums; }
 .ix-tally > div + div { padding-left: 18px; }
 .ix-tally > div:last-child { border-right: 0; }
 .ix-num { font: 700 3.4rem/0.95 var(--ix-head); letter-spacing: -0.02em; }
-.ix-tally .ix-first .ix-num { color: var(--ix-signal); font-size: 4.4rem; }
+.ix-tally .ix-first .ix-num { color: var(--ix-ink); font-size: 4.4rem; }
 .ix-cap { font: 600 0.68rem var(--ix-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ix-dim); margin-top: 4px; }
 .ix-row { display: grid; grid-template-columns: 2.2rem minmax(150px, 0.8fr) 6.5rem 1fr; gap: 0 14px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--ix-rule); }
 .ix-idx { font: 500 0.72rem var(--ix-mono); color: var(--ix-dim); }
 .ix-name { font-weight: 700; font-size: 1.02rem; letter-spacing: 0.02em; }
 .ix-name small { display: block; font: 400 0.68rem var(--ix-mono); color: var(--ix-dim); letter-spacing: 0; }
 .ix-tier { font: 700 0.68rem var(--ix-mono); letter-spacing: 0.12em; text-transform: uppercase; }
-.ix-tier::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 7px; background: var(--ix-signal); }
+.ix-tier::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 7px; background: var(--ix-alert); }
 .ix-tier.soon::before { background: none; border: 2px solid var(--ix-amber); box-sizing: border-box; }
 .ix-why { font-size: 0.86rem; }
 .ix-note { font: 400 0.74rem var(--ix-mono); color: var(--ix-dim); margin-top: 10px; }
@@ -2265,21 +2265,39 @@ body { font-variant-numeric: tabular-nums; }
    re-pointing the colour tokens the tabs already use and restyling the shared classes. Square corners, hairline rules, condensed lettering,
    monospace for labels and figures, one signal colour. :root:root:root beats the older light-theme rules. */
 :root {
-  --bg-primary: #14130f; --bg-sidebar: #0f0e0b; --bg-card: rgba(233, 228, 216, 0.035); --bg-input: rgba(233, 228, 216, 0.05);
-  --border-color: rgba(233, 228, 216, 0.17); --border-glow: rgba(255, 90, 54, 0.4);
-  --accent-cyan: #ff7a57; --accent-cyan-hover: #ff9b80; --accent-gradient: linear-gradient(0deg, #e8471f, #e8471f);
-  --text-primary: #ece7db; --text-secondary: #cfc9ba; --text-muted: #9a9484; --text-strong: #fffaf0;
+  --bg-primary: #0c1a2b; --bg-sidebar: #08131f; --bg-card: rgba(120, 170, 225, 0.06); --bg-input: rgba(120, 170, 225, 0.08);
+  --border-color: rgba(190, 212, 236, 0.18); --border-glow: rgba(74, 163, 240, 0.4);
+  --accent-cyan: #5db0f5; --accent-cyan-hover: #8cc8fa; --accent-gradient: linear-gradient(0deg, #0067c5, #0067c5);
+  --text-primary: #e4ecf5; --text-secondary: #c3d1e0; --text-muted: #8da2b8; --text-strong: #ffffff;
   --font-family: Bahnschrift, "DIN Alternate", "Avenir Next", "Segoe UI", sans-serif;
   --shadow: none; --radius-lg: 0; --radius-md: 0; --radius-sm: 0;
-  --on-accent: #14130f;
+  --on-accent: #08131f;
 }
 :root[data-theme="light"] {
-  --bg-primary: #efeadd; --bg-sidebar: #e7e1d1; --bg-card: rgba(255, 252, 244, 0.7); --bg-input: #fbf8f0;
-  --border-color: rgba(29, 27, 23, 0.2); --border-glow: rgba(214, 58, 20, 0.35);
-  --accent-cyan: #c2310f; --accent-cyan-hover: #9c2609; --accent-gradient: linear-gradient(0deg, #d63a14, #d63a14);
-  --text-primary: #1d1b17; --text-secondary: #3d3a32; --text-muted: #6b665a; --text-strong: #14120e;
+  --bg-primary: #f1f5f9; --bg-sidebar: #e4ebf3; --bg-card: rgba(255, 255, 255, 0.85); --bg-input: #ffffff;
+  --border-color: rgba(15, 32, 54, 0.18); --border-glow: rgba(0, 103, 197, 0.35);
+  --accent-cyan: #0067c5; --accent-cyan-hover: #004f9a; --accent-gradient: linear-gradient(0deg, #0067c5, #0067c5);
+  --text-primary: #0f2036; --text-secondary: #34475c; --text-muted: #5a6b7f; --text-strong: #07121f;
   --shadow: none; --on-accent: #ffffff;
 }
+/* One palette everywhere: the older accent colours (teal, indigo, violet, cyan) that inline styles and dialogs use are the NetApp-style blue; status colours stay red / amber / green. */
+:root { --hx-22d3ee: #5db0f5; --hx-2dd4bf: #5db0f5; --hx-38bdf8: #5db0f5; --hx-818cf8: #5db0f5; --hx-8b5cf6: #5db0f5; --hx-a78bfa: #5db0f5; --hx-c084fc: #5db0f5; --hx-3b82f6: #5db0f5; --hx-06b6d4: #5db0f5; --hx-14b8a6: #5db0f5; --hx-0ea5e9: #5db0f5; --hx-6366f1: #5db0f5; --hx-60a5fa: #8cc8fa; --hx-93c5fd: #8cc8fa; --wn-card-bg: #0f2036; }
+:root[data-theme="light"] { --hx-22d3ee: #0067c5; --hx-2dd4bf: #0067c5; --hx-38bdf8: #0067c5; --hx-818cf8: #0067c5; --hx-8b5cf6: #0067c5; --hx-a78bfa: #0067c5; --hx-c084fc: #0067c5; --hx-3b82f6: #0067c5; --hx-06b6d4: #0067c5; --hx-14b8a6: #0067c5; --hx-0ea5e9: #0067c5; --hx-6366f1: #0067c5; --hx-60a5fa: #004f9a; --hx-93c5fd: #004f9a; --wn-card-bg: #ffffff; }
+:root:root:root .modal-overlay, :root:root:root #whatsNewModal { background-color: rgba(4, 12, 22, 0.78); backdrop-filter: none; }
+:root:root:root .modal-card, :root:root:root #whatsNewModal .wn-card, :root:root:root [id$="Modal"] > div[style*="border-radius"] { border-radius: 0 !important; box-shadow: none !important; border: 1px solid var(--ix-rule-strong) !important; border-top: 3px solid var(--ix-ink) !important; background: var(--wn-card-bg); }
+:root:root:root .modal-card { background: var(--bg-sidebar); }
+:root:root:root .modal-header { border-bottom: 1px solid var(--ix-rule-strong); }
+:root:root:root .modal-section-title { font-family: var(--ix-mono); letter-spacing: 0.14em; color: var(--ix-dim); }
+:root:root:root .modal-close:hover { color: var(--ix-ink); }
+:root:root:root .modal-footer { background: var(--ix-plate); }
+:root:root:root #whatsNewModal .wn-card > div:first-child { background: var(--ix-signal) !important; height: 0 !important; }
+:root:root:root #whatsNewModal .wn-got-it { background: var(--accent-gradient) !important; border-radius: 0 !important; color: #fff !important; font-family: var(--ix-mono); letter-spacing: 0.1em; text-transform: uppercase; }
+:root:root:root #whatsNewModal [style*="border-radius"] { border-radius: 0 !important; }
+/* Uniform shape: inline rounded corners, glows and gradients from older markup follow the ledger look. Circles (dots, avatars) keep their shape. */
+:root:root:root [style*="border-radius"]:not([style*="50%"]):not([style*="999"]):not([style*="radius: 100"]) { border-radius: 0 !important; }
+:root:root:root [style*="linear-gradient"]:not(.logo-icon):not(.action-btn):not([class*="progress"]) { background-image: none; }
+:root:root:root [style*="text-shadow"] { text-shadow: none !important; }
+:root:root:root [style*="backdrop-filter"] { backdrop-filter: none !important; }
 :root:root:root body { background-image: none; font-family: var(--font-family); }
 :root:root:root .sidebar { background-color: var(--bg-sidebar); border-right: 1px solid var(--ix-rule-strong); box-shadow: none; padding: 22px 18px; }
 :root:root:root .logo-container { margin-bottom: 30px; padding-bottom: 16px; border-bottom: 3px solid var(--ix-ink); }

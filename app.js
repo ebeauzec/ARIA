@@ -45,16 +45,66 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.817";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.820";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.820",
+    date: "2026-11-27",
+    title: "One look across the interface",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Interface: the emoji icons are gone from headings, buttons, dialogs and tab labels; the shape, colour and lettering are the same everywhere, dialogs included.",
+          "The Action Planner opens on the whole selected scope instead of one leftover system; the SVM audit card is no longer shown in the Technical Audit (it described one system among many).",
+          "SnapMirror relationships are listed once per cluster instead of once per node; zero counts in the Remediation Tracker are neutral instead of red or amber.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "5.6.819",
+    date: "2026-11-27",
+    title: "Common palette, Word table headers",
+    sections: [
+      {
+        icon: "",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Word documents: table header rows are a light blue-grey with dark text, so a step or column header no longer looks like the system-name heading band above it.",
+          "One palette across the whole interface, dialogs included: the older teal, indigo and violet accents now use the same blue as the rest, square corners and hairline rules in dialogs; red stays for conditions.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "5.6.818",
+    date: "2026-11-27",
+    title: "Change Plan release findings, blue palette",
+    sections: [
+      {
+        icon: "",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Change Plan: a finding about the installed release itself (for example a release below the minimum recommended version) is now cleared by the upgrade instead of being listed as staying open; findings with a CVE and no published fix still stay open. The same rule applies to the cleared counts in the decks and the change tickets.",
+          "Change Plan: a cluster that has no upgrade step no longer states a target release as if the plan moved to it.",
+          "New colour scheme in both themes: NetApp-style blue on navy (dark) and cool white (light). Red is kept for conditions only.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.817",
     date: "2026-11-27",
     title: "Technical Audit opening and document scope",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -71,7 +121,7 @@ const APP_CHANGELOG = [
     title: "Document scope follows the sidebar",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -87,7 +137,7 @@ const APP_CHANGELOG = [
     title: "Interface look",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -103,7 +153,7 @@ const APP_CHANGELOG = [
     title: "Responsive layout",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -119,7 +169,7 @@ const APP_CHANGELOG = [
     title: "Start here and Documents",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -136,7 +186,7 @@ const APP_CHANGELOG = [
     title: "Faster page load",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -154,7 +204,7 @@ const APP_CHANGELOG = [
     title: "One release per line",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -171,7 +221,7 @@ const APP_CHANGELOG = [
     title: "Actions titled as actions",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -186,7 +236,7 @@ const APP_CHANGELOG = [
     title: "Findings and actions, Estate Intelligence",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -203,7 +253,7 @@ const APP_CHANGELOG = [
     title: "Change Plan",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -219,7 +269,7 @@ const APP_CHANGELOG = [
     title: "Change Plan",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -234,7 +284,7 @@ const APP_CHANGELOG = [
     title: "Fact check",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -249,7 +299,7 @@ const APP_CHANGELOG = [
     title: "System decision record",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -264,7 +314,7 @@ const APP_CHANGELOG = [
     title: "Version parity note",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -279,7 +329,7 @@ const APP_CHANGELOG = [
     title: "One upgrade target",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -294,7 +344,7 @@ const APP_CHANGELOG = [
     title: "One upgrade target",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -309,7 +359,7 @@ const APP_CHANGELOG = [
     title: "Customer advisory email",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -324,7 +374,7 @@ const APP_CHANGELOG = [
     title: "Procedures",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -339,7 +389,7 @@ const APP_CHANGELOG = [
     title: "Procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -354,7 +404,7 @@ const APP_CHANGELOG = [
     title: "Reference data",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -369,7 +419,7 @@ const APP_CHANGELOG = [
     title: "Findings listed once",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -384,7 +434,7 @@ const APP_CHANGELOG = [
     title: "Reference data",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -399,7 +449,7 @@ const APP_CHANGELOG = [
     title: "Procedures shipped",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -414,7 +464,7 @@ const APP_CHANGELOG = [
     title: "Reference library update",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -430,7 +480,7 @@ const APP_CHANGELOG = [
     title: "Command formatting",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -445,7 +495,7 @@ const APP_CHANGELOG = [
     title: "Firmware line labels",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -460,7 +510,7 @@ const APP_CHANGELOG = [
     title: "Deck finding grouping",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -475,7 +525,7 @@ const APP_CHANGELOG = [
     title: "Shelf end of availability by module",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -490,7 +540,7 @@ const APP_CHANGELOG = [
     title: "Fleet signal detection",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -505,7 +555,7 @@ const APP_CHANGELOG = [
     title: "Controller version enrichment",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -520,7 +570,7 @@ const APP_CHANGELOG = [
     title: "Time Machine release counts",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -535,7 +585,7 @@ const APP_CHANGELOG = [
     title: "Numbered action consistency",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -550,7 +600,7 @@ const APP_CHANGELOG = [
     title: "Action list layout",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -566,7 +616,7 @@ const APP_CHANGELOG = [
     title: "List layout and wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -584,7 +634,7 @@ const APP_CHANGELOG = [
     title: "Deck tile wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -600,7 +650,7 @@ const APP_CHANGELOG = [
     title: "Workload list wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -615,7 +665,7 @@ const APP_CHANGELOG = [
     title: "Appliance controllers and E-Series",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -634,7 +684,7 @@ const APP_CHANGELOG = [
     title: "Priority action grouping",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -650,7 +700,7 @@ const APP_CHANGELOG = [
     title: "Procedure match check",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -665,7 +715,7 @@ const APP_CHANGELOG = [
     title: "Procedure matching",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -681,7 +731,7 @@ const APP_CHANGELOG = [
     title: "Table headers and procedures",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -698,7 +748,7 @@ const APP_CHANGELOG = [
     title: "Download progress",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -713,7 +763,7 @@ const APP_CHANGELOG = [
     title: "Platform parity",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -731,7 +781,7 @@ const APP_CHANGELOG = [
     title: "grid scope documents",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -747,7 +797,7 @@ const APP_CHANGELOG = [
     title: "table layout",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -764,7 +814,7 @@ const APP_CHANGELOG = [
     title: "Download by platform",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -779,7 +829,7 @@ const APP_CHANGELOG = [
     title: "Settings persistence",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -795,7 +845,7 @@ const APP_CHANGELOG = [
     title: "Subgroup picker",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -810,7 +860,7 @@ const APP_CHANGELOG = [
     title: "Direct read resilience",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -825,7 +875,7 @@ const APP_CHANGELOG = [
     title: "Capacity slices",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -840,7 +890,7 @@ const APP_CHANGELOG = [
     title: "Table layout fix",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -855,7 +905,7 @@ const APP_CHANGELOG = [
     title: "Harvest query fix",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -870,7 +920,7 @@ const APP_CHANGELOG = [
     title: "Backup schedule message",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -885,7 +935,7 @@ const APP_CHANGELOG = [
     title: "Download panel, backup schedule messages, subgroup safety",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -902,7 +952,7 @@ const APP_CHANGELOG = [
     title: "retired systems",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -918,7 +968,7 @@ const APP_CHANGELOG = [
     title: "backups and shelf dates",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -935,7 +985,7 @@ const APP_CHANGELOG = [
     title: "download all",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -951,7 +1001,7 @@ const APP_CHANGELOG = [
     title: "shelf finding",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -967,7 +1017,7 @@ const APP_CHANGELOG = [
     title: "model dates",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -983,7 +1033,7 @@ const APP_CHANGELOG = [
     title: "shelf lifecycle",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -999,7 +1049,7 @@ const APP_CHANGELOG = [
     title: "table rows",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1015,7 +1065,7 @@ const APP_CHANGELOG = [
     title: "Shipped procedures",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1030,7 +1080,7 @@ const APP_CHANGELOG = [
     title: "Table rows and severity order",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1045,7 +1095,7 @@ const APP_CHANGELOG = [
     title: "Adapter firmware text",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1060,7 +1110,7 @@ const APP_CHANGELOG = [
     title: "Cluster network drawing",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1075,7 +1125,7 @@ const APP_CHANGELOG = [
     title: "Chart and system lists",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1090,7 +1140,7 @@ const APP_CHANGELOG = [
     title: "Burn-down fix names",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1105,7 +1155,7 @@ const APP_CHANGELOG = [
     title: "Interface style",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1120,7 +1170,7 @@ const APP_CHANGELOG = [
     title: "Download buttons",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1135,7 +1185,7 @@ const APP_CHANGELOG = [
     title: "Data confidence",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1150,7 +1200,7 @@ const APP_CHANGELOG = [
     title: "Risk burn-down plan",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1165,7 +1215,7 @@ const APP_CHANGELOG = [
     title: "Parity table",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1180,7 +1230,7 @@ const APP_CHANGELOG = [
     title: "Capacity unit note",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1195,7 +1245,7 @@ const APP_CHANGELOG = [
     title: "Reference refresh",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1210,7 +1260,7 @@ const APP_CHANGELOG = [
     title: "Contract gap notes",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1225,7 +1275,7 @@ const APP_CHANGELOG = [
     title: "Site carbon",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1240,7 +1290,7 @@ const APP_CHANGELOG = [
     title: "Estate checks and layout",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1257,7 +1307,7 @@ const APP_CHANGELOG = [
     title: "Contents layout",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1272,7 +1322,7 @@ const APP_CHANGELOG = [
     title: "Ticket titles",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1287,7 +1337,7 @@ const APP_CHANGELOG = [
     title: "Adapter tables",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1302,7 +1352,7 @@ const APP_CHANGELOG = [
     title: "Large account layout",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1319,7 +1369,7 @@ const APP_CHANGELOG = [
     title: "Document content checks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1334,7 +1384,7 @@ const APP_CHANGELOG = [
     title: "Decision scope",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1349,7 +1399,7 @@ const APP_CHANGELOG = [
     title: "Sales proposal layout",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1364,7 +1414,7 @@ const APP_CHANGELOG = [
     title: "Layout clean-up",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1379,7 +1429,7 @@ const APP_CHANGELOG = [
     title: "Section clean-up",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1394,7 +1444,7 @@ const APP_CHANGELOG = [
     title: "Brief and table layout",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1411,7 +1461,7 @@ const APP_CHANGELOG = [
     title: "Table layout",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1426,7 +1476,7 @@ const APP_CHANGELOG = [
     title: "Drive inventory",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1443,7 +1493,7 @@ const APP_CHANGELOG = [
     title: "Capture findings",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1460,7 +1510,7 @@ const APP_CHANGELOG = [
     title: "One estate",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1477,7 +1527,7 @@ const APP_CHANGELOG = [
     title: "Estate insights",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1493,7 +1543,7 @@ const APP_CHANGELOG = [
     title: "Drive estate",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1509,7 +1559,7 @@ const APP_CHANGELOG = [
     title: "Drive detail",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1527,7 +1577,7 @@ const APP_CHANGELOG = [
     title: "Capture pieces",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1542,7 +1592,7 @@ const APP_CHANGELOG = [
     title: "Faster discovery",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1557,7 +1607,7 @@ const APP_CHANGELOG = [
     title: "Progress counter",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1572,7 +1622,7 @@ const APP_CHANGELOG = [
     title: "Reported values replace wording",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1588,7 +1638,7 @@ const APP_CHANGELOG = [
     title: "Adapter firmware",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1604,7 +1654,7 @@ const APP_CHANGELOG = [
     title: "Discovery sample",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1619,7 +1669,7 @@ const APP_CHANGELOG = [
     title: "Faster capture",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1635,7 +1685,7 @@ const APP_CHANGELOG = [
     title: "Weekly discovery sweep",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1650,7 +1700,7 @@ const APP_CHANGELOG = [
     title: "Severity definitions and error codes",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1666,7 +1716,7 @@ const APP_CHANGELOG = [
     title: "Documentation check on all pages",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1682,7 +1732,7 @@ const APP_CHANGELOG = [
     title: "Specific findings and ongoing checks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1700,7 +1750,7 @@ const APP_CHANGELOG = [
     title: "capture field removal",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1715,7 +1765,7 @@ const APP_CHANGELOG = [
     title: "documentation feed and management software",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1733,7 +1783,7 @@ const APP_CHANGELOG = [
     title: "workload analysis",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1748,7 +1798,7 @@ const APP_CHANGELOG = [
     title: "Capture skips broken fields",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1763,7 +1813,7 @@ const APP_CHANGELOG = [
     title: "Affected objects in plans",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1778,7 +1828,7 @@ const APP_CHANGELOG = [
     title: "Systems query field count",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1793,7 +1843,7 @@ const APP_CHANGELOG = [
     title: "Performance tier capacity and ship date",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1810,7 +1860,7 @@ const APP_CHANGELOG = [
     title: "Capture discovery focus",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1825,7 +1875,7 @@ const APP_CHANGELOG = [
     title: "Capture resumes account queries",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1840,7 +1890,7 @@ const APP_CHANGELOG = [
     title: "Capture progress lines",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1855,7 +1905,7 @@ const APP_CHANGELOG = [
     title: "Capture releases the database",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1870,7 +1920,7 @@ const APP_CHANGELOG = [
     title: "Harvest warning accuracy",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1885,7 +1935,7 @@ const APP_CHANGELOG = [
     title: "Release check settling",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1900,7 +1950,7 @@ const APP_CHANGELOG = [
     title: "Capture aggregates by sweep",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1915,7 +1965,7 @@ const APP_CHANGELOG = [
     title: "Capture empty answers",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1930,7 +1980,7 @@ const APP_CHANGELOG = [
     title: "Capture account queries",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1945,7 +1995,7 @@ const APP_CHANGELOG = [
     title: "Capture resume",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -1960,7 +2010,7 @@ const APP_CHANGELOG = [
     title: "Capture alias limit",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1975,7 +2025,7 @@ const APP_CHANGELOG = [
     title: "Capture request arguments",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -1990,7 +2040,7 @@ const APP_CHANGELOG = [
     title: "Capture failures are printed",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2005,7 +2055,7 @@ const APP_CHANGELOG = [
     title: "Library copy and documentation",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2021,7 +2071,7 @@ const APP_CHANGELOG = [
     title: "Reference queue closed",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2036,7 +2086,7 @@ const APP_CHANGELOG = [
     title: "Restart without a new harvest",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2051,7 +2101,7 @@ const APP_CHANGELOG = [
     title: "Packaged dependencies, capture pacing",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2069,7 +2119,7 @@ const APP_CHANGELOG = [
     title: "Active IQ schema scan",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2084,7 +2134,7 @@ const APP_CHANGELOG = [
     title: "Raw capture browser",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2099,7 +2149,7 @@ const APP_CHANGELOG = [
     title: "Direction arrows and full Active IQ capture",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2116,7 +2166,7 @@ const APP_CHANGELOG = [
     title: "Start script title",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2131,7 +2181,7 @@ const APP_CHANGELOG = [
     title: "Time Machine cluster counts",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2146,7 +2196,7 @@ const APP_CHANGELOG = [
     title: "Time Machine opens with results",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2161,7 +2211,7 @@ const APP_CHANGELOG = [
     title: "Time Machine releases per product",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2177,7 +2227,7 @@ const APP_CHANGELOG = [
     title: "Time Machine tables",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2194,7 +2244,7 @@ const APP_CHANGELOG = [
     title: "Time Machine deck slide",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2210,7 +2260,7 @@ const APP_CHANGELOG = [
     title: "Backup and restore",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2226,7 +2276,7 @@ const APP_CHANGELOG = [
     title: "Time Machine new and gone systems",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2241,7 +2291,7 @@ const APP_CHANGELOG = [
     title: "Footnote once per table",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2256,7 +2306,7 @@ const APP_CHANGELOG = [
     title: "Time Machine",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2272,7 +2322,7 @@ const APP_CHANGELOG = [
     title: "Progress periods and database copy of settings",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2289,7 +2339,7 @@ const APP_CHANGELOG = [
     title: "Progress history and document use",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2307,7 +2357,7 @@ const APP_CHANGELOG = [
     title: "Replication wording",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2323,7 +2373,7 @@ const APP_CHANGELOG = [
     title: "Replication wording and progress slide",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2340,7 +2390,7 @@ const APP_CHANGELOG = [
     title: "Reference review",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2356,7 +2406,7 @@ const APP_CHANGELOG = [
     title: "Reference data ships with each version",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2373,7 +2423,7 @@ const APP_CHANGELOG = [
     title: "Reference refresh",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2388,7 +2438,7 @@ const APP_CHANGELOG = [
     title: "Donut legend",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2403,7 +2453,7 @@ const APP_CHANGELOG = [
     title: "Document formatting",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2418,7 +2468,7 @@ const APP_CHANGELOG = [
     title: "Replaced nodes",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2433,7 +2483,7 @@ const APP_CHANGELOG = [
     title: "Capacity coverage",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2448,7 +2498,7 @@ const APP_CHANGELOG = [
     title: "Capacity check",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2464,7 +2514,7 @@ const APP_CHANGELOG = [
     title: "Capacity nodes",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2479,7 +2529,7 @@ const APP_CHANGELOG = [
     title: "Capacity tier",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2494,7 +2544,7 @@ const APP_CHANGELOG = [
     title: "Capacity pairs",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2509,7 +2559,7 @@ const APP_CHANGELOG = [
     title: "Capacity cards",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2524,7 +2574,7 @@ const APP_CHANGELOG = [
     title: "Focused documents, capacity charts",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2542,7 +2592,7 @@ const APP_CHANGELOG = [
     title: "Reference sweep",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2557,7 +2607,7 @@ const APP_CHANGELOG = [
     title: "Focused documents",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2575,7 +2625,7 @@ const APP_CHANGELOG = [
     title: "Subgroups and system picker",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2592,7 +2642,7 @@ const APP_CHANGELOG = [
     title: "Word layout",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2607,7 +2657,7 @@ const APP_CHANGELOG = [
     title: "Deck layout",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2622,7 +2672,7 @@ const APP_CHANGELOG = [
     title: "Wording clean-up",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2638,7 +2688,7 @@ const APP_CHANGELOG = [
     title: "Full lists, layout",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2655,7 +2705,7 @@ const APP_CHANGELOG = [
     title: "List wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2673,7 +2723,7 @@ const APP_CHANGELOG = [
     title: "Rollback steps",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2689,7 +2739,7 @@ const APP_CHANGELOG = [
     title: "Direct lifecycle fields and demo data",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2706,7 +2756,7 @@ const APP_CHANGELOG = [
     title: "Count and runbook wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2723,7 +2773,7 @@ const APP_CHANGELOG = [
     title: "Reference sweep",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2738,7 +2788,7 @@ const APP_CHANGELOG = [
     title: "Reference data",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2754,7 +2804,7 @@ const APP_CHANGELOG = [
     title: "Coverage wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2769,7 +2819,7 @@ const APP_CHANGELOG = [
     title: "Reference data",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2785,7 +2835,7 @@ const APP_CHANGELOG = [
     title: "Not applicable verdict and cabling wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2801,7 +2851,7 @@ const APP_CHANGELOG = [
     title: "Procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2818,7 +2868,7 @@ const APP_CHANGELOG = [
     title: "Wider systems column",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2833,7 +2883,7 @@ const APP_CHANGELOG = [
     title: "Capacity headline fullest node",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2848,7 +2898,7 @@ const APP_CHANGELOG = [
     title: "Page breaks, tab icon, capacity headline",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2865,7 +2915,7 @@ const APP_CHANGELOG = [
     title: "Direct inventory and page breaks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2882,7 +2932,7 @@ const APP_CHANGELOG = [
     title: "Harvest token renewal and one advisory rule",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -2900,7 +2950,7 @@ const APP_CHANGELOG = [
     title: "Direct system inventory",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2917,7 +2967,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2935,7 +2985,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2950,7 +3000,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2965,7 +3015,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2980,7 +3030,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -2995,7 +3045,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3010,7 +3060,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3025,7 +3075,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3040,7 +3090,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3055,7 +3105,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3070,7 +3120,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3085,7 +3135,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3100,7 +3150,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3115,7 +3165,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3130,7 +3180,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3145,7 +3195,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3160,7 +3210,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3175,7 +3225,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3190,7 +3240,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3205,7 +3255,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3220,7 +3270,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3235,7 +3285,7 @@ const APP_CHANGELOG = [
     title: "Direct read marks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3250,7 +3300,7 @@ const APP_CHANGELOG = [
     title: "Data basis wording",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3265,7 +3315,7 @@ const APP_CHANGELOG = [
     title: "Direct read fills Active IQ gaps",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3280,7 +3330,7 @@ const APP_CHANGELOG = [
     title: "Content checks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3295,7 +3345,7 @@ const APP_CHANGELOG = [
     title: "Content checks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3310,7 +3360,7 @@ const APP_CHANGELOG = [
     title: "Content checks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3325,7 +3375,7 @@ const APP_CHANGELOG = [
     title: "Content checks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3340,7 +3390,7 @@ const APP_CHANGELOG = [
     title: "Content checks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3355,7 +3405,7 @@ const APP_CHANGELOG = [
     title: "content checks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3370,7 +3420,7 @@ const APP_CHANGELOG = [
     title: "content checks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3385,7 +3435,7 @@ const APP_CHANGELOG = [
     title: "content checks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3400,7 +3450,7 @@ const APP_CHANGELOG = [
     title: "content checks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3415,7 +3465,7 @@ const APP_CHANGELOG = [
     title: "Content checks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3430,7 +3480,7 @@ const APP_CHANGELOG = [
     title: "Content checks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3445,7 +3495,7 @@ const APP_CHANGELOG = [
     title: "Content checks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3460,7 +3510,7 @@ const APP_CHANGELOG = [
     title: "Cabling diagram layout",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3475,7 +3525,7 @@ const APP_CHANGELOG = [
     title: "Cabling diagram bays",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3490,7 +3540,7 @@ const APP_CHANGELOG = [
     title: "Cabling backfill",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3505,7 +3555,7 @@ const APP_CHANGELOG = [
     title: "Cabling data stored",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3520,7 +3570,7 @@ const APP_CHANGELOG = [
     title: "Reference review",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3535,7 +3585,7 @@ const APP_CHANGELOG = [
     title: "Cabling data reaches the page",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3550,7 +3600,7 @@ const APP_CHANGELOG = [
     title: "Cabling deck layout",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3565,7 +3615,7 @@ const APP_CHANGELOG = [
     title: "Cabling and shelves documents",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3581,7 +3631,7 @@ const APP_CHANGELOG = [
     title: "MetroCluster interconnects",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3596,7 +3646,7 @@ const APP_CHANGELOG = [
     title: "Cabling from direct systems",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3612,7 +3662,7 @@ const APP_CHANGELOG = [
     title: "Cabling from AutoSupport bundles",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3627,7 +3677,7 @@ const APP_CHANGELOG = [
     title: "Cabling and Connectivity",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3642,7 +3692,7 @@ const APP_CHANGELOG = [
     title: "Content checks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3657,7 +3707,7 @@ const APP_CHANGELOG = [
     title: "Content checks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3673,7 +3723,7 @@ const APP_CHANGELOG = [
     title: "Content checks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3689,7 +3739,7 @@ const APP_CHANGELOG = [
     title: "Content checks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3705,7 +3755,7 @@ const APP_CHANGELOG = [
     title: "Content checks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3722,7 +3772,7 @@ const APP_CHANGELOG = [
     title: "API audit",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3738,7 +3788,7 @@ const APP_CHANGELOG = [
     title: "address-only direct systems",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3754,7 +3804,7 @@ const APP_CHANGELOG = [
     title: "Reference update",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3769,7 +3819,7 @@ const APP_CHANGELOG = [
     title: "Query clean-up",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3785,7 +3835,7 @@ const APP_CHANGELOG = [
     title: "Console colours",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3800,7 +3850,7 @@ const APP_CHANGELOG = [
     title: "Watchlist serial resolve",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3815,7 +3865,7 @@ const APP_CHANGELOG = [
     title: "Log wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3830,7 +3880,7 @@ const APP_CHANGELOG = [
     title: "Resumable harvest",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3846,7 +3896,7 @@ const APP_CHANGELOG = [
     title: "E-Series procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3861,7 +3911,7 @@ const APP_CHANGELOG = [
     title: "Collector API audit",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3876,7 +3926,7 @@ const APP_CHANGELOG = [
     title: "Dark-site BIOS currency",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3891,7 +3941,7 @@ const APP_CHANGELOG = [
     title: "Dark-site firmware and lifecycle",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3908,7 +3958,7 @@ const APP_CHANGELOG = [
     title: "Dark-site parity",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3925,7 +3975,7 @@ const APP_CHANGELOG = [
     title: "ASA r2 capacity: per-cluster, not per-node",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3940,7 +3990,7 @@ const APP_CHANGELOG = [
     title: "Switch, MetroCluster, mirroring and E-Series/ASA r2 capacity fixes",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3960,7 +4010,7 @@ const APP_CHANGELOG = [
     title: "Link check",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -3975,7 +4025,7 @@ const APP_CHANGELOG = [
     title: "reference data ships whole",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -3990,7 +4040,7 @@ const APP_CHANGELOG = [
     title: "procedure review",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4005,7 +4055,7 @@ const APP_CHANGELOG = [
     title: "library refresh",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4020,7 +4070,7 @@ const APP_CHANGELOG = [
     title: "token renewal",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4035,7 +4085,7 @@ const APP_CHANGELOG = [
     title: "reference review",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4050,7 +4100,7 @@ const APP_CHANGELOG = [
     title: "checkpoint save",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4066,7 +4116,7 @@ const APP_CHANGELOG = [
     title: "account cache kept",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4081,7 +4131,7 @@ const APP_CHANGELOG = [
     title: "automatic updates and efficiency",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4098,7 +4148,7 @@ const APP_CHANGELOG = [
     title: "document wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4116,7 +4166,7 @@ const APP_CHANGELOG = [
     title: "about this document",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4133,7 +4183,7 @@ const APP_CHANGELOG = [
     title: "Procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4148,7 +4198,7 @@ const APP_CHANGELOG = [
     title: "Same-name systems",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4163,7 +4213,7 @@ const APP_CHANGELOG = [
     title: "Actions repeat less, say more",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4181,7 +4231,7 @@ const APP_CHANGELOG = [
     title: "Proper names",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4197,7 +4247,7 @@ const APP_CHANGELOG = [
     title: "Feature lists",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4212,7 +4262,7 @@ const APP_CHANGELOG = [
     title: "Harvest energy pass",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4227,7 +4277,7 @@ const APP_CHANGELOG = [
     title: "Plan window error",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4242,7 +4292,7 @@ const APP_CHANGELOG = [
     title: "Safe system lookups",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4257,7 +4307,7 @@ const APP_CHANGELOG = [
     title: "Plan opens the right system",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4272,7 +4322,7 @@ const APP_CHANGELOG = [
     title: "Upgrade evidence",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4287,7 +4337,7 @@ const APP_CHANGELOG = [
     title: "Hot-fix targets",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4302,7 +4352,7 @@ const APP_CHANGELOG = [
     title: "Upgrade cards and cluster grouping",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4319,7 +4369,7 @@ const APP_CHANGELOG = [
     title: "Button contrast",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4334,7 +4384,7 @@ const APP_CHANGELOG = [
     title: "Reference data baked in, release list",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4349,7 +4399,7 @@ const APP_CHANGELOG = [
     title: "Reference data baked in",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4364,7 +4414,7 @@ const APP_CHANGELOG = [
     title: "Reference currency scan, Cloud Volumes ONTAP targets",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4380,7 +4430,7 @@ const APP_CHANGELOG = [
     title: "Upgrade targets on old lines",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4395,7 +4445,7 @@ const APP_CHANGELOG = [
     title: "Demo upgrade targets, reference refresh",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4410,7 +4460,7 @@ const APP_CHANGELOG = [
     title: "Demo upgrade targets",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4425,7 +4475,7 @@ const APP_CHANGELOG = [
     title: "Upgrade target checks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4440,7 +4490,7 @@ const APP_CHANGELOG = [
     title: "Reference refresh",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4455,7 +4505,7 @@ const APP_CHANGELOG = [
     title: "End of support grid rows",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4470,7 +4520,7 @@ const APP_CHANGELOG = [
     title: "End of support table",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4485,7 +4535,7 @@ const APP_CHANGELOG = [
     title: "Grid controllers counted once",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4500,7 +4550,7 @@ const APP_CHANGELOG = [
     title: "Reference updater queue",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4515,7 +4565,7 @@ const APP_CHANGELOG = [
     title: "Reference refresh",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4530,7 +4580,7 @@ const APP_CHANGELOG = [
     title: "Root cause wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4545,7 +4595,7 @@ const APP_CHANGELOG = [
     title: "Business risk wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4560,7 +4610,7 @@ const APP_CHANGELOG = [
     title: "Server console noise",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4575,7 +4625,7 @@ const APP_CHANGELOG = [
     title: "Upgrade target wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4590,7 +4640,7 @@ const APP_CHANGELOG = [
     title: "More readings of the history",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4605,7 +4655,7 @@ const APP_CHANGELOG = [
     title: "Readings of the history",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4620,7 +4670,7 @@ const APP_CHANGELOG = [
     title: "Capacity wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4635,7 +4685,7 @@ const APP_CHANGELOG = [
     title: "Wording restored",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4650,7 +4700,7 @@ const APP_CHANGELOG = [
     title: "Wording clean-up",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4665,7 +4715,7 @@ const APP_CHANGELOG = [
     title: "Upgrade path known issue",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4680,7 +4730,7 @@ const APP_CHANGELOG = [
     title: "BMC update known issue",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4695,7 +4745,7 @@ const APP_CHANGELOG = [
     title: "New procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4710,7 +4760,7 @@ const APP_CHANGELOG = [
     title: "Demo performance data tracked",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4725,7 +4775,7 @@ const APP_CHANGELOG = [
     title: "Support pack symptoms for more platforms",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4740,7 +4790,7 @@ const APP_CHANGELOG = [
     title: "Support pack firmware list",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4755,7 +4805,7 @@ const APP_CHANGELOG = [
     title: "Support Case Pack in the Action Planner",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4770,7 +4820,7 @@ const APP_CHANGELOG = [
     title: "Support Case Pack in the sidebar",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4786,7 +4836,7 @@ const APP_CHANGELOG = [
     title: "Support pack symptoms",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4801,7 +4851,7 @@ const APP_CHANGELOG = [
     title: "Support Case Data Pack",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4816,7 +4866,7 @@ const APP_CHANGELOG = [
     title: "StoragePerf coverage list",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4831,7 +4881,7 @@ const APP_CHANGELOG = [
     title: "Performance data needs a direct connection",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4847,7 +4897,7 @@ const APP_CHANGELOG = [
     title: "Performance trend charts",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4862,7 +4912,7 @@ const APP_CHANGELOG = [
     title: "Measured runway",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -4878,7 +4928,7 @@ const APP_CHANGELOG = [
     title: "Impact line target",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4893,7 +4943,7 @@ const APP_CHANGELOG = [
     title: "Consistent targets",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4911,7 +4961,7 @@ const APP_CHANGELOG = [
     title: "Heading consistency",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4926,7 +4976,7 @@ const APP_CHANGELOG = [
     title: "Common release",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4942,7 +4992,7 @@ const APP_CHANGELOG = [
     title: "Upgrade target checks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4957,7 +5007,7 @@ const APP_CHANGELOG = [
     title: "Upgrade target check",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4972,7 +5022,7 @@ const APP_CHANGELOG = [
     title: "Footnote under tables",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -4987,7 +5037,7 @@ const APP_CHANGELOG = [
     title: "Procedure drafter",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5002,7 +5052,7 @@ const APP_CHANGELOG = [
     title: "New procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5018,7 +5068,7 @@ const APP_CHANGELOG = [
     title: "Large fleet refresh",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5033,7 +5083,7 @@ const APP_CHANGELOG = [
     title: "Document wording clean-up",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5050,7 +5100,7 @@ const APP_CHANGELOG = [
     title: "Hot-fix releases",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5065,7 +5115,7 @@ const APP_CHANGELOG = [
     title: "Refresh full scan",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5081,7 +5131,7 @@ const APP_CHANGELOG = [
     title: "Removed accounts",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5096,7 +5146,7 @@ const APP_CHANGELOG = [
     title: "Token expiry",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5112,7 +5162,7 @@ const APP_CHANGELOG = [
     title: "Token options",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5128,7 +5178,7 @@ const APP_CHANGELOG = [
     title: "Pure rear panel",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5144,7 +5194,7 @@ const APP_CHANGELOG = [
     title: "ONTAP analysis",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5162,7 +5212,7 @@ const APP_CHANGELOG = [
     title: "Pure analysis",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5179,7 +5229,7 @@ const APP_CHANGELOG = [
     title: "Header chip",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5194,7 +5244,7 @@ const APP_CHANGELOG = [
     title: "Knowledge base coverage",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5209,7 +5259,7 @@ const APP_CHANGELOG = [
     title: "Deck wording by source",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5224,7 +5274,7 @@ const APP_CHANGELOG = [
     title: "Heading acronyms and names",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5240,7 +5290,7 @@ const APP_CHANGELOG = [
     title: "Heading capitalisation",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5255,7 +5305,7 @@ const APP_CHANGELOG = [
     title: "Deck release lines and wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5272,7 +5322,7 @@ const APP_CHANGELOG = [
     title: "Unsupported release lines",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5289,7 +5339,7 @@ const APP_CHANGELOG = [
     title: "Release line targets",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5305,7 +5355,7 @@ const APP_CHANGELOG = [
     title: "Direct merge and procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5321,7 +5371,7 @@ const APP_CHANGELOG = [
     title: "deck footer",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5336,7 +5386,7 @@ const APP_CHANGELOG = [
     title: "deck tidy",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5351,7 +5401,7 @@ const APP_CHANGELOG = [
     title: "deck badge alignment",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5366,7 +5416,7 @@ const APP_CHANGELOG = [
     title: "deck layout tidy",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5381,7 +5431,7 @@ const APP_CHANGELOG = [
     title: "deck tidy",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5396,7 +5446,7 @@ const APP_CHANGELOG = [
     title: "heading tidy",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5411,7 +5461,7 @@ const APP_CHANGELOG = [
     title: "report tidy",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5426,7 +5476,7 @@ const APP_CHANGELOG = [
     title: "heading clean-up",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5441,7 +5491,7 @@ const APP_CHANGELOG = [
     title: "heading clean-up",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5456,7 +5506,7 @@ const APP_CHANGELOG = [
     title: "Procedure headings",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5471,7 +5521,7 @@ const APP_CHANGELOG = [
     title: "Risk trend follows selection",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5486,7 +5536,7 @@ const APP_CHANGELOG = [
     title: "Risk trend scope",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5501,7 +5551,7 @@ const APP_CHANGELOG = [
     title: "Risk trend fix",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5516,7 +5566,7 @@ const APP_CHANGELOG = [
     title: "Risk trend note",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5531,7 +5581,7 @@ const APP_CHANGELOG = [
     title: "Procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5546,7 +5596,7 @@ const APP_CHANGELOG = [
     title: "Settings layout",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5561,7 +5611,7 @@ const APP_CHANGELOG = [
     title: "Documentation",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5576,7 +5626,7 @@ const APP_CHANGELOG = [
     title: "Dark site start",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5593,7 +5643,7 @@ const APP_CHANGELOG = [
     title: "Dark site greying",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5609,7 +5659,7 @@ const APP_CHANGELOG = [
     title: "Dark site switch",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5624,7 +5674,7 @@ const APP_CHANGELOG = [
     title: "Dark site start-up",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5639,7 +5689,7 @@ const APP_CHANGELOG = [
     title: "Switch",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5654,7 +5704,7 @@ const APP_CHANGELOG = [
     title: "Dark site mode",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5670,7 +5720,7 @@ const APP_CHANGELOG = [
     title: "Systems Direct visibility",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5685,7 +5735,7 @@ const APP_CHANGELOG = [
     title: "Sortable tables",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5700,7 +5750,7 @@ const APP_CHANGELOG = [
     title: "Sortable columns",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5715,7 +5765,7 @@ const APP_CHANGELOG = [
     title: "Wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5730,7 +5780,7 @@ const APP_CHANGELOG = [
     title: "Pure arrays in the main tabs",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5746,7 +5796,7 @@ const APP_CHANGELOG = [
     title: "Direct collection detail",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5763,7 +5813,7 @@ const APP_CHANGELOG = [
     title: "Demo data",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5780,7 +5830,7 @@ const APP_CHANGELOG = [
     title: "Logo",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5795,7 +5845,7 @@ const APP_CHANGELOG = [
     title: "AutoTAM",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5812,7 +5862,7 @@ const APP_CHANGELOG = [
     title: "Vendor views",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5829,7 +5879,7 @@ const APP_CHANGELOG = [
     title: "Pure1 and one-step add",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5846,7 +5896,7 @@ const APP_CHANGELOG = [
     title: "Direct collection",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5863,7 +5913,7 @@ const APP_CHANGELOG = [
     title: "More procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5878,7 +5928,7 @@ const APP_CHANGELOG = [
     title: "Controller position",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5893,7 +5943,7 @@ const APP_CHANGELOG = [
     title: "Mediator procedure update",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5908,7 +5958,7 @@ const APP_CHANGELOG = [
     title: "Official fix pointer",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5923,7 +5973,7 @@ const APP_CHANGELOG = [
     title: "New procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -5938,7 +5988,7 @@ const APP_CHANGELOG = [
     title: "Page lag after load",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5953,7 +6003,7 @@ const APP_CHANGELOG = [
     title: "Port panel without layout",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5968,7 +6018,7 @@ const APP_CHANGELOG = [
     title: "Overview card row",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5983,7 +6033,7 @@ const APP_CHANGELOG = [
     title: "Shorter upgrade procedures",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -5998,7 +6048,7 @@ const APP_CHANGELOG = [
     title: "Procedure tables",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6013,7 +6063,7 @@ const APP_CHANGELOG = [
     title: "Technical Account Plan",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6028,7 +6078,7 @@ const APP_CHANGELOG = [
     title: "Utilization bar above usable",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6043,7 +6093,7 @@ const APP_CHANGELOG = [
     title: "Progress deck units",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6058,7 +6108,7 @@ const APP_CHANGELOG = [
     title: "Changes slide footnote",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6073,7 +6123,7 @@ const APP_CHANGELOG = [
     title: "Runway with tiered capacity",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6089,7 +6139,7 @@ const APP_CHANGELOG = [
     title: "Change scorecard counts",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6105,7 +6155,7 @@ const APP_CHANGELOG = [
     title: "Utilization follows used / usable",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6120,7 +6170,7 @@ const APP_CHANGELOG = [
     title: "Capacity header and utilization note",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6136,7 +6186,7 @@ const APP_CHANGELOG = [
     title: "Runway matches chart",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6151,7 +6201,7 @@ const APP_CHANGELOG = [
     title: "Less repeated sections",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6167,7 +6217,7 @@ const APP_CHANGELOG = [
     title: "Less repeated text in reports",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6182,7 +6232,7 @@ const APP_CHANGELOG = [
     title: "Success plan common steps",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6197,7 +6247,7 @@ const APP_CHANGELOG = [
     title: "Success plan for several customers",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6212,7 +6262,7 @@ const APP_CHANGELOG = [
     title: "Recommendations for several customers",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6227,7 +6277,7 @@ const APP_CHANGELOG = [
     title: "Scorecard per system",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6242,7 +6292,7 @@ const APP_CHANGELOG = [
     title: "Dashboard card counts",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6257,7 +6307,7 @@ const APP_CHANGELOG = [
     title: "Support contract summary counts",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6272,7 +6322,7 @@ const APP_CHANGELOG = [
     title: "Reference data refresh",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6287,7 +6337,7 @@ const APP_CHANGELOG = [
     title: "Reference update file",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6302,7 +6352,7 @@ const APP_CHANGELOG = [
     title: "Reference data refresh",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6317,7 +6367,7 @@ const APP_CHANGELOG = [
     title: "Success plan write via server account",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6332,7 +6382,7 @@ const APP_CHANGELOG = [
     title: "Success plan adoption message",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6347,7 +6397,7 @@ const APP_CHANGELOG = [
     title: "Deck speaker notes layout",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6362,7 +6412,7 @@ const APP_CHANGELOG = [
     title: "Documents consolidated",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6377,7 +6427,7 @@ const APP_CHANGELOG = [
     title: "Document consolidation",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6392,7 +6442,7 @@ const APP_CHANGELOG = [
     title: "Management summary document and deck",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6407,7 +6457,7 @@ const APP_CHANGELOG = [
     title: "Reference data refresh",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6422,7 +6472,7 @@ const APP_CHANGELOG = [
     title: "Security deck vulnerability names",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6437,7 +6487,7 @@ const APP_CHANGELOG = [
     title: "Security deck vulnerability table",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6452,7 +6502,7 @@ const APP_CHANGELOG = [
     title: "Capacity deck and decks in Download All",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6467,7 +6517,7 @@ const APP_CHANGELOG = [
     title: "Operations and security decks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6482,7 +6532,7 @@ const APP_CHANGELOG = [
     title: "Monthly call decks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6497,7 +6547,7 @@ const APP_CHANGELOG = [
     title: "More procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6513,7 +6563,7 @@ const APP_CHANGELOG = [
     title: "Contents lists chapters only",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6529,7 +6579,7 @@ const APP_CHANGELOG = [
     title: "Document order and contents",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6545,7 +6595,7 @@ const APP_CHANGELOG = [
     title: "Active IQ wording and objective headings",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6561,7 +6611,7 @@ const APP_CHANGELOG = [
     title: "Word layout sweep and same-line targets",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6578,7 +6628,7 @@ const APP_CHANGELOG = [
     title: "Technical Audit lists only applicable findings",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6593,7 +6643,7 @@ const APP_CHANGELOG = [
     title: "Wording clean-up",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6608,7 +6658,7 @@ const APP_CHANGELOG = [
     title: "Word formatting consistency and SnapMirror section",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6625,7 +6675,7 @@ const APP_CHANGELOG = [
     title: "Word heading and case fixes",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6641,7 +6691,7 @@ const APP_CHANGELOG = [
     title: "Document control on the title page",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6657,7 +6707,7 @@ const APP_CHANGELOG = [
     title: "Document control and numbering for the remaining reports",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6673,7 +6723,7 @@ const APP_CHANGELOG = [
     title: "Plan tracking tab and report summaries",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6691,7 +6741,7 @@ const APP_CHANGELOG = [
     title: "Progress report and document structure",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6708,7 +6758,7 @@ const APP_CHANGELOG = [
     title: "Plan wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6723,7 +6773,7 @@ const APP_CHANGELOG = [
     title: "Success plan structure and per-system progress",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6740,7 +6790,7 @@ const APP_CHANGELOG = [
     title: "Executive wording and upgrade routes",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6755,7 +6805,7 @@ const APP_CHANGELOG = [
     title: "Document section fixes",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6772,7 +6822,7 @@ const APP_CHANGELOG = [
     title: "31 more procedures, full coverage",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6788,7 +6838,7 @@ const APP_CHANGELOG = [
     title: "StorageGRID procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6803,7 +6853,7 @@ const APP_CHANGELOG = [
     title: "18 more procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6818,7 +6868,7 @@ const APP_CHANGELOG = [
     title: "21 more procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6833,7 +6883,7 @@ const APP_CHANGELOG = [
     title: "Upkeep card reaches the server",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6848,7 +6898,7 @@ const APP_CHANGELOG = [
     title: "Automatic upkeep built in",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6864,7 +6914,7 @@ const APP_CHANGELOG = [
     title: "Weekly link check",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6879,7 +6929,7 @@ const APP_CHANGELOG = [
     title: "Verified link list",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6896,7 +6946,7 @@ const APP_CHANGELOG = [
     title: "Wording and link clean-up",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6913,7 +6963,7 @@ const APP_CHANGELOG = [
     title: "Review queue worked: 21 more procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6932,7 +6982,7 @@ const APP_CHANGELOG = [
     title: "More procedures and full platform coverage",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6950,7 +7000,7 @@ const APP_CHANGELOG = [
     title: "Readable security advisories mitigation tables",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -6966,7 +7016,7 @@ const APP_CHANGELOG = [
     title: "Charts in the remaining documents",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6983,7 +7033,7 @@ const APP_CHANGELOG = [
     title: "Before and after in every report, full chart labels",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -6999,7 +7049,7 @@ const APP_CHANGELOG = [
     title: "Before and after charts",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7017,7 +7067,7 @@ const APP_CHANGELOG = [
     title: "Contract and support end timeline",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7033,7 +7083,7 @@ const APP_CHANGELOG = [
     title: "Capacity runway charts",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7049,7 +7099,7 @@ const APP_CHANGELOG = [
     title: "More charts and colour coding in Word documents",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7066,7 +7116,7 @@ const APP_CHANGELOG = [
     title: "Word headings, navigation and charts",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7083,7 +7133,7 @@ const APP_CHANGELOG = [
     title: "Change tickets by upgrade, StorageGRID summaries",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7099,7 +7149,7 @@ const APP_CHANGELOG = [
     title: "Contents symbols, grouped systems, one command note",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7116,7 +7166,7 @@ const APP_CHANGELOG = [
     title: "Clearer actions and system lists in the documents",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7134,7 +7184,7 @@ const APP_CHANGELOG = [
     title: "Technical Risks without repeated CVEs; contents of the advisories",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7151,7 +7201,7 @@ const APP_CHANGELOG = [
     title: "Heading capitalisation",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7166,7 +7216,7 @@ const APP_CHANGELOG = [
     title: "Content checks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7182,7 +7232,7 @@ const APP_CHANGELOG = [
     title: "Fifteen more best-practice procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7199,7 +7249,7 @@ const APP_CHANGELOG = [
     title: "Certificate upgrade failure and optimisation procedures",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7216,7 +7266,7 @@ const APP_CHANGELOG = [
     title: "DBM and ILM retention procedures; new procedures are approved automatically",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7233,7 +7283,7 @@ const APP_CHANGELOG = [
     title: "SANtricity and StorageGRID procedures approved",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7248,7 +7298,7 @@ const APP_CHANGELOG = [
     title: "All procedures as data, checked against NetApp's documentation; the library ships with AutoTAM",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7268,7 +7318,7 @@ const APP_CHANGELOG = [
     title: "Playbook page watch, workstation structure and automatic upkeep",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7286,7 +7336,7 @@ const APP_CHANGELOG = [
     title: "SANtricity and StorageGRID procedures from NetApp's documentation",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7303,7 +7353,7 @@ const APP_CHANGELOG = [
     title: "Playbooks as data and a record of findings with no procedure",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7320,7 +7370,7 @@ const APP_CHANGELOG = [
     title: "Procedures for the advisories fixed by an ONTAP upgrade and the next findings",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7338,7 +7388,7 @@ const APP_CHANGELOG = [
     title: "Procedures in the change tickets and the handover brief",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7353,7 +7403,7 @@ const APP_CHANGELOG = [
     title: "Remediation procedures with commands written for each system and finding",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7370,7 +7420,7 @@ const APP_CHANGELOG = [
     title: "Marketing names on every tab; host names that contain a model are left alone",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7385,7 +7435,7 @@ const APP_CHANGELOG = [
     title: "Marketing names for E-Series models in the tables of every document",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7400,7 +7450,7 @@ const APP_CHANGELOG = [
     title: "Health score no longer a list item; model codes explained in platform lists",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7417,7 +7467,7 @@ const APP_CHANGELOG = [
     title: "Action Planner tabs corrected: cluster-level counts, no per-node repeats, honest labels",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7438,7 +7488,7 @@ const APP_CHANGELOG = [
     title: "Comparable risk trend and scorecard, capacity table reconciled, unbranded documents, headings, Site Logistics",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7457,7 +7507,7 @@ const APP_CHANGELOG = [
     title: "Full sweep: Word tables, cross-references for long lists, What changed and Better/Unchanged/Worse in the documents",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7477,7 +7527,7 @@ const APP_CHANGELOG = [
     title: "Harvest paging fix, Configuration Review tab, Executive Summary, Guidelines and Switch documents rebuilt, Word banner fix",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7496,7 +7546,7 @@ const APP_CHANGELOG = [
     title: "Unowned drives in every report; Configuration review (slots, failover, cluster network, MTU, AutoSupport)",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7514,7 +7564,7 @@ const APP_CHANGELOG = [
     title: "Documentation brought up to date; plan auto-update skips viewers",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Changed",
         color: "#22c55e",
         items: [
@@ -7530,7 +7580,7 @@ const APP_CHANGELOG = [
     title: "Success Plans update themselves after each harvest; richer manual plan form",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7547,7 +7597,7 @@ const APP_CHANGELOG = [
     title: "Success Plans drafted and written to Active IQ in full",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7565,7 +7615,7 @@ const APP_CHANGELOG = [
     title: "Reference updater built into AutoTAM",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7582,7 +7632,7 @@ const APP_CHANGELOG = [
     title: "SnapMirror health, cases and firmware per cluster, grid scope",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7599,7 +7649,7 @@ const APP_CHANGELOG = [
     title: "Consistent capacity units",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7615,7 +7665,7 @@ const APP_CHANGELOG = [
     title: "Runway sort and raw capacity correction",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7631,7 +7681,7 @@ const APP_CHANGELOG = [
     title: "Capacity runway fix",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7647,7 +7697,7 @@ const APP_CHANGELOG = [
     title: "Compact StorageGRID tenants",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7662,7 +7712,7 @@ const APP_CHANGELOG = [
     title: "Deliverables per cluster, grid and array",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7678,7 +7728,7 @@ const APP_CHANGELOG = [
     title: "Cluster level across tabs and documents",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7694,7 +7744,7 @@ const APP_CHANGELOG = [
     title: "Cluster-level Overview",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7711,7 +7761,7 @@ const APP_CHANGELOG = [
     title: "Charts follow the theme",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7726,7 +7776,7 @@ const APP_CHANGELOG = [
     title: "Unowned drives: full detail",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7741,7 +7791,7 @@ const APP_CHANGELOG = [
     title: "Unowned drives view",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7757,7 +7807,7 @@ const APP_CHANGELOG = [
     title: "Unified Manager findings kept off controllers",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7772,7 +7822,7 @@ const APP_CHANGELOG = [
     title: "Flag only what applies to the system",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7788,7 +7838,7 @@ const APP_CHANGELOG = [
     title: "KEV Check On Every NetApp-Advised CVE",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7806,7 +7856,7 @@ const APP_CHANGELOG = [
     title: "Known Exploited Vulnerabilities View",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7824,7 +7874,7 @@ const APP_CHANGELOG = [
     title: "Risk Pill Tooltip And Open Risks",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7841,7 +7891,7 @@ const APP_CHANGELOG = [
     title: "Open Case Counts",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7856,7 +7906,7 @@ const APP_CHANGELOG = [
     title: "Risk Button Error",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7871,7 +7921,7 @@ const APP_CHANGELOG = [
     title: "Risk Acknowledgement Rebuilt",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7887,7 +7937,7 @@ const APP_CHANGELOG = [
     title: "Light Theme Readability",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -7902,7 +7952,7 @@ const APP_CHANGELOG = [
     title: "Light Theme",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7918,7 +7968,7 @@ const APP_CHANGELOG = [
     title: "Rear Panel Reverse Check",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7933,7 +7983,7 @@ const APP_CHANGELOG = [
     title: "Offline Mode Page And Recovery Copy Row",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7949,7 +7999,7 @@ const APP_CHANGELOG = [
     title: "Connection Check",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7965,7 +8015,7 @@ const APP_CHANGELOG = [
     title: "Automatic Update Settings",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7980,7 +8030,7 @@ const APP_CHANGELOG = [
     title: "Security Hardening Scorecard",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -7996,7 +8046,7 @@ const APP_CHANGELOG = [
     title: "Success Plan Outcomes",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -8015,7 +8065,7 @@ const APP_CHANGELOG = [
     title: "What Changed Since An Earlier Date",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -8033,7 +8083,7 @@ const APP_CHANGELOG = [
     title: "Proxy 401 Fallback",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8048,7 +8098,7 @@ const APP_CHANGELOG = [
     title: "StorageGRID/SANtricity Upgrade-Path Crash on a Partial Reference File",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8063,7 +8113,7 @@ const APP_CHANGELOG = [
     title: "New Install Sync Failure",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8078,7 +8128,7 @@ const APP_CHANGELOG = [
     title: "First Harvest On A New Install",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8093,7 +8143,7 @@ const APP_CHANGELOG = [
     title: "Network Card Firmware Known Issues",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#3b82f6",
         items: [
@@ -8108,7 +8158,7 @@ const APP_CHANGELOG = [
     title: "Installed Cards Table Wording",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8123,7 +8173,7 @@ const APP_CHANGELOG = [
     title: "Enrichment Log Shows Dates And Content",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8138,7 +8188,7 @@ const APP_CHANGELOG = [
     title: "Token Handling, Account Failure Warnings, Installed Cards",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8156,7 +8206,7 @@ const APP_CHANGELOG = [
     title: "Opening The App No Longer Starts A Harvest",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8174,7 +8224,7 @@ const APP_CHANGELOG = [
     title: "Minimum Safe Release In Use, Firmware Known Issues, Weekly Library Harvest",
     sections: [
       {
-        icon: "🧭",
+        icon: "",
         label: "Added",
         color: "#38bdf8",
         items: [
@@ -8185,7 +8235,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8200,7 +8250,7 @@ const APP_CHANGELOG = [
     title: "Code Audit Fixes",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8220,7 +8270,7 @@ const APP_CHANGELOG = [
     title: "ONTAP Tools Version Read From NetApp",
     sections: [
       {
-        icon: "🧭",
+        icon: "",
         label: "Added",
         color: "#38bdf8",
         items: [
@@ -8235,7 +8285,7 @@ const APP_CHANGELOG = [
     title: "Wrong Upgrade Target Fixed, Reference Tables Derived",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8243,7 +8293,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🧭",
+        icon: "",
         label: "Added",
         color: "#38bdf8",
         items: [
@@ -8259,7 +8309,7 @@ const APP_CHANGELOG = [
     title: "Reference Gaps Closed",
     sections: [
       {
-        icon: "🧩",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8269,7 +8319,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🧭",
+        icon: "",
         label: "Added",
         color: "#38bdf8",
         items: [
@@ -8285,7 +8335,7 @@ const APP_CHANGELOG = [
     title: "CISA KEV Matching Fixed",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8301,7 +8351,7 @@ const APP_CHANGELOG = [
     title: "AutoTAM Builds Its Own Reference Data",
     sections: [
       {
-        icon: "🧭",
+        icon: "",
         label: "Added",
         color: "#38bdf8",
         items: [
@@ -8318,7 +8368,7 @@ const APP_CHANGELOG = [
     title: "Same-Line Targets In Every Document",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Changed",
         color: "#22c55e",
         items: [
@@ -8333,7 +8383,7 @@ const APP_CHANGELOG = [
     title: "Fixes Default To A P-Release On The Same Line",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Changed",
         color: "#22c55e",
         items: [
@@ -8348,7 +8398,7 @@ const APP_CHANGELOG = [
     title: "Upgrade Targets Stay On The Customer's Release Line",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Changed",
         color: "#22c55e",
         items: [
@@ -8363,7 +8413,7 @@ const APP_CHANGELOG = [
     title: "Word Table Polish",
     sections: [
       {
-        icon: "📊",
+        icon: "",
         label: "Changed",
         color: "#22c55e",
         items: [
@@ -8378,7 +8428,7 @@ const APP_CHANGELOG = [
     title: "SVM And LIF Summary As A Table",
     sections: [
       {
-        icon: "📊",
+        icon: "",
         label: "Changed",
         color: "#22c55e",
         items: [
@@ -8393,7 +8443,7 @@ const APP_CHANGELOG = [
     title: "Colour-Coded Scores In Word Reports",
     sections: [
       {
-        icon: "🎨",
+        icon: "",
         label: "Changed",
         color: "#22c55e",
         items: [
@@ -8408,7 +8458,7 @@ const APP_CHANGELOG = [
     title: "Advisory Data Refreshes Only When NetApp Changes It",
     sections: [
       {
-        icon: "🔄",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8423,7 +8473,7 @@ const APP_CHANGELOG = [
     title: "Open Items Closed",
     sections: [
       {
-        icon: "🧹",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8442,7 +8492,7 @@ const APP_CHANGELOG = [
     title: "Reference Data Checked Against NetApp",
     sections: [
       {
-        icon: "🛡️",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8462,7 +8512,7 @@ const APP_CHANGELOG = [
     title: "No Findings That Active IQ Did Not Raise",
     sections: [
       {
-        icon: "🧾",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8480,7 +8530,7 @@ const APP_CHANGELOG = [
     title: "Stale Findings Hidden, Advisory Naming",
     sections: [
       {
-        icon: "🧹",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8498,7 +8548,7 @@ const APP_CHANGELOG = [
     title: "Logic Audit Across All Customers",
     sections: [
       {
-        icon: "🔎",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8517,7 +8567,7 @@ const APP_CHANGELOG = [
     title: "Advisories Already Fixed On The System",
     sections: [
       {
-        icon: "🛡️",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8532,7 +8582,7 @@ const APP_CHANGELOG = [
     title: "Checklist Rows List Every Failing System",
     sections: [
       {
-        icon: "📋",
+        icon: "",
         label: "Added",
         color: "#22c55e",
         items: [
@@ -8548,7 +8598,7 @@ const APP_CHANGELOG = [
     title: "One Answer In Every Document",
     sections: [
       {
-        icon: "🧭",
+        icon: "",
         label: "Fixed -- Contradictions Between Documents",
         color: "#22c55e",
         items: [
@@ -8568,7 +8618,7 @@ const APP_CHANGELOG = [
     title: "What To Do About Every Finding",
     sections: [
       {
-        icon: "🎯",
+        icon: "",
         label: "Added",
         color: "#22c55e",
         items: [
@@ -8586,7 +8636,7 @@ const APP_CHANGELOG = [
     title: "StorageGRID Appliance Model In Every Document",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8601,7 +8651,7 @@ const APP_CHANGELOG = [
     title: "StorageGRID Model Badge",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8616,7 +8666,7 @@ const APP_CHANGELOG = [
     title: "StorageGRID Rear Panels Checked Per Model",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8633,7 +8683,7 @@ const APP_CHANGELOG = [
     title: "StorageGRID Storage Nodes Show Their Appliance",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8648,7 +8698,7 @@ const APP_CHANGELOG = [
     title: "Compact Sidebar Footer",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Changed",
         color: "#22c55e",
         items: [
@@ -8663,7 +8713,7 @@ const APP_CHANGELOG = [
     title: "Signed-in Badge Fix",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed",
         color: "#22c55e",
         items: [
@@ -8678,7 +8728,7 @@ const APP_CHANGELOG = [
     title: "More Active IQ Data, Shorter Documents, Word Reports",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Changed",
         color: "#22c55e",
         items: [
@@ -8701,7 +8751,7 @@ const APP_CHANGELOG = [
     title: "Tabbed Settings, Saved Keys and Tokens, Sign-In for the Desktop Program",
     sections: [
       {
-        icon: "⚙️",
+        icon: "",
         label: "Changed",
         color: "#22c55e",
         items: [
@@ -8722,7 +8772,7 @@ const APP_CHANGELOG = [
     title: "User Administration and a Default Administrator",
     sections: [
       {
-        icon: "👥",
+        icon: "",
         label: "Added",
         color: "#22c55e",
         items: [
@@ -8738,7 +8788,7 @@ const APP_CHANGELOG = [
     title: "Team Deployment: Docker, Kubernetes and Sign-In",
     sections: [
       {
-        icon: "🐳",
+        icon: "",
         label: "Added",
         color: "#22c55e",
         items: [
@@ -8756,7 +8806,7 @@ const APP_CHANGELOG = [
     title: "All API Calls Defined in api_queries.json",
     sections: [
       {
-        icon: "🛠️",
+        icon: "",
         label: "Changed",
         color: "#22c55e",
         items: [
@@ -8774,7 +8824,7 @@ const APP_CHANGELOG = [
     title: "Reference Data Loading and Request Handling",
     sections: [
       {
-        icon: "🛠️",
+        icon: "",
         label: "Changed",
         color: "#22c55e",
         items: [
@@ -8790,7 +8840,7 @@ const APP_CHANGELOG = [
     title: "Short Decision Titles With a Scope Line",
     sections: [
       {
-        icon: "📋",
+        icon: "",
         label: "Changed -- Every Decision Title Is Short",
         color: "#22c55e",
         items: [
@@ -8805,7 +8855,7 @@ const APP_CHANGELOG = [
     title: "Decision Titles Without System Lists",
     sections: [
       {
-        icon: "📋",
+        icon: "",
         label: "Fixed -- System Names Inside the Decision Headings",
         color: "#22c55e",
         items: [
@@ -8821,7 +8871,7 @@ const APP_CHANGELOG = [
     title: "More Headings and Table Totals Recognised in Word",
     sections: [
       {
-        icon: "🔤",
+        icon: "",
         label: "Fixed -- Titles Printed as Plain Text",
         color: "#22c55e",
         items: [
@@ -8838,7 +8888,7 @@ const APP_CHANGELOG = [
     title: "No Section Numbers in the Contents",
     sections: [
       {
-        icon: "📑",
+        icon: "",
         label: "Changed -- Contents Lists Names Only",
         color: "#3b82f6",
         items: [
@@ -8853,7 +8903,7 @@ const APP_CHANGELOG = [
     title: "Documents Reordered by Subject",
     sections: [
       {
-        icon: "📑",
+        icon: "",
         label: "Changed -- The Document Itself Follows the Contents",
         color: "#22c55e",
         items: [
@@ -8868,7 +8918,7 @@ const APP_CHANGELOG = [
     title: "Contents Note Removed",
     sections: [
       {
-        icon: "📑",
+        icon: "",
         label: "Changed -- No Note Under Contents",
         color: "#3b82f6",
         items: [
@@ -8883,7 +8933,7 @@ const APP_CHANGELOG = [
     title: "Contents Without Scrambled Section Numbers",
     sections: [
       {
-        icon: "📑",
+        icon: "",
         label: "Fixed -- Section Numbers in the Subject-Grouped Contents",
         color: "#22c55e",
         items: [
@@ -8898,7 +8948,7 @@ const APP_CHANGELOG = [
     title: "Contents Page Numbers: Update After Layout Only",
     sections: [
       {
-        icon: "📑",
+        icon: "",
         label: "Fixed -- Page Numbers Still Reading 1",
         color: "#22c55e",
         items: [
@@ -8913,7 +8963,7 @@ const APP_CHANGELOG = [
     title: "Contents Page: Real Page Numbers and Sensible Entries",
     sections: [
       {
-        icon: "📑",
+        icon: "",
         label: "Fixed -- Page Numbers and Entries in the Contents",
         color: "#22c55e",
         items: [
@@ -8930,7 +8980,7 @@ const APP_CHANGELOG = [
     title: "Contents Page Arranged by Subject",
     sections: [
       {
-        icon: "📑",
+        icon: "",
         label: "Changed -- Contents Grouped by Topic",
         color: "#3b82f6",
         items: [
@@ -8945,7 +8995,7 @@ const APP_CHANGELOG = [
     title: "No Contents List in Short Documents",
     sections: [
       {
-        icon: "📑",
+        icon: "",
         label: "Changed -- Contents List Only Where It Helps",
         color: "#3b82f6",
         items: [
@@ -8960,7 +9010,7 @@ const APP_CHANGELOG = [
     title: "Table of Contents in Every Word Document",
     sections: [
       {
-        icon: "📑",
+        icon: "",
         label: "New -- Contents Page",
         color: "#22c55e",
         items: [
@@ -8975,7 +9025,7 @@ const APP_CHANGELOG = [
     title: "Ranked Top-N Summaries Are Complete Too",
     sections: [
       {
-        icon: "📋",
+        icon: "",
         label: "Fixed -- Top-N Lists Now Show Every Entry, Still Ranked",
         color: "#22c55e",
         items: [
@@ -8990,7 +9040,7 @@ const APP_CHANGELOG = [
     title: "Deliverable Lists Are Complete",
     sections: [
       {
-        icon: "📋",
+        icon: "",
         label: "Fixed -- Lists That Stopped Part-Way With a '+N more' Note",
         color: "#22c55e",
         items: [
@@ -9006,7 +9056,7 @@ const APP_CHANGELOG = [
     title: "One List, One Style in the Word Deliverables",
     sections: [
       {
-        icon: "🔤",
+        icon: "",
         label: "Fixed -- Cards Followed by Plain Numbered Lines",
         color: "#22c55e",
         items: [
@@ -9022,7 +9072,7 @@ const APP_CHANGELOG = [
     title: "Consistent Formatting of the Findings Lists in Word",
     sections: [
       {
-        icon: "🔤",
+        icon: "",
         label: "Fixed -- Some Issues Rendered as Banners, Others as Plain Numbered Lines",
         color: "#22c55e",
         items: [
@@ -9037,7 +9087,7 @@ const APP_CHANGELOG = [
     title: "Configuration and Best-Practice Findings in the Other Deliverables",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- Deliverables Were Almost All CVEs on a Live Fleet",
         color: "#22c55e",
         items: [
@@ -9053,7 +9103,7 @@ const APP_CHANGELOG = [
     title: "Configuration and Best-Practice Findings in the TAM Success Plan Document",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- The Success Plan Word Document Was Almost All CVEs",
         color: "#22c55e",
         items: [
@@ -9069,7 +9119,7 @@ const APP_CHANGELOG = [
     title: "Success Plans Cover Configuration and Best-Practice Findings",
     sections: [
       {
-        icon: "🧭",
+        icon: "",
         label: "Fixed -- Live Fleets Only Got CVE Plans",
         color: "#22c55e",
         items: [
@@ -9086,7 +9136,7 @@ const APP_CHANGELOG = [
     title: "E-Series and StorageGRID in Firmware Currency",
     sections: [
       {
-        icon: "🧩",
+        icon: "",
         label: "New -- E-Series and StorageGRID Firmware Findings",
         color: "#22c55e",
         items: [
@@ -9103,7 +9153,7 @@ const APP_CHANGELOG = [
     title: "No Stray Rule Lines in Word Suites",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- Raw ==== Lines in the Deliverable Suites",
         color: "#22c55e",
         items: [
@@ -9119,7 +9169,7 @@ const APP_CHANGELOG = [
     title: "Fourth-Level Headings in Word",
     sections: [
       {
-        icon: "🔤",
+        icon: "",
         label: "Fixed -- Stray #### Characters in Word",
         color: "#22c55e",
         items: [
@@ -9134,7 +9184,7 @@ const APP_CHANGELOG = [
     title: "Clearer Word Documents Across the Action Planner",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- Word Exports Built From the Data, Not the Screen",
         color: "#22c55e",
         items: [
@@ -9152,7 +9202,7 @@ const APP_CHANGELOG = [
     title: "Readable TAM Recommendations Word Report",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- TAM Recommendations Word Document Was Confusing",
         color: "#22c55e",
         items: [
@@ -9168,7 +9218,7 @@ const APP_CHANGELOG = [
     title: "Correct Advice for FabricPool Latency and Certificate Findings",
     sections: [
       {
-        icon: "🛠️",
+        icon: "",
         label: "Fixed -- Wrong Remediation on FabricPool Risks",
         color: "#22c55e",
         items: [
@@ -9176,7 +9226,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🏷️",
+        icon: "",
         label: "New -- Findings and General Guidance Are Now Distinguished Everywhere",
         color: "#3b82f6",
         items: [
@@ -9192,7 +9242,7 @@ const APP_CHANGELOG = [
     title: "Switches in the TAM Success Plan",
     sections: [
       {
-        icon: "🔀",
+        icon: "",
         label: "Added -- Cluster Switch Section",
         color: "#22c55e",
         items: [
@@ -9207,7 +9257,7 @@ const APP_CHANGELOG = [
     title: "Thick vs Thin Volumes Follow NetApp Guidance",
     sections: [
       {
-        icon: "💾",
+        icon: "",
         label: "Fixed -- Thick Volumes Are Not a Defect",
         color: "#22c55e",
         items: [
@@ -9223,7 +9273,7 @@ const APP_CHANGELOG = [
     title: "Switch Firmware and RCF Version Check",
     sections: [
       {
-        icon: "🔀",
+        icon: "",
         label: "New -- Is This Switch's Firmware or RCF Out of Date?",
         color: "#22c55e",
         items: [
@@ -9233,7 +9283,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "📊",
+        icon: "",
         label: "Fixed -- Used Percentage on the SAN & NAS Tab",
         color: "#3b82f6",
         items: [
@@ -9248,7 +9298,7 @@ const APP_CHANGELOG = [
     title: "Clear LUN and Volume Capacity Terms; Volume Size Unit Fix",
     sections: [
       {
-        icon: "🧭",
+        icon: "",
         label: "Improved -- Thin Provisioning Is No Longer Confusing",
         color: "#22c55e",
         items: [
@@ -9257,7 +9307,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Volume Sizes Were 1,024 Times Too Small",
         color: "#ef4444",
         items: [
@@ -9272,7 +9322,7 @@ const APP_CHANGELOG = [
     title: "Database Lock Fix and Cross-Account Duplicates",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Database Is Locked During a Harvest",
         color: "#ef4444",
         items: [
@@ -9280,7 +9330,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🧹",
+        icon: "",
         label: "Fixed -- Duplicates and Hidden Cases",
         color: "#3b82f6",
         items: [
@@ -9295,7 +9345,7 @@ const APP_CHANGELOG = [
     title: "Complete Harvest (No Caps), Switches in Deliverables",
     sections: [
       {
-        icon: "🧮",
+        icon: "",
         label: "Fixed -- Harvest Dropped Data to Caps and Default Filters",
         color: "#ef4444",
         items: [
@@ -9304,7 +9354,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🔌",
+        icon: "",
         label: "Improved -- Cluster Switches",
         color: "#22c55e",
         items: [
@@ -9312,7 +9362,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Harvest Stopped After the First Page",
         color: "#ef4444",
         items: [
@@ -9320,7 +9370,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- Two Word Export Leftovers",
         color: "#3b82f6",
         items: [
@@ -9335,7 +9385,7 @@ const APP_CHANGELOG = [
     title: "Cluster Switch Inventory and SNMP Version",
     sections: [
       {
-        icon: "🔌",
+        icon: "",
         label: "Added -- Switch Inventory",
         color: "#22c55e",
         items: [
@@ -9359,7 +9409,7 @@ const APP_CHANGELOG = [
     title: "Action Planner Word Downloads Reworked",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- Technical Risks, Security Advisories and OS Upgrades Word Reports",
         color: "#22c55e",
         items: [
@@ -9367,7 +9417,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "✨",
+        icon: "",
         label: "Improved -- Every Other Tab Download",
         color: "#3b82f6",
         items: [
@@ -9382,7 +9432,7 @@ const APP_CHANGELOG = [
     title: "Real Headings Throughout the Word Downloads",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- Headings Showing as Plain Text in Word",
         color: "#22c55e",
         items: [
@@ -9397,7 +9447,7 @@ const APP_CHANGELOG = [
     title: "Clearer Cluster Boxes in the Node Strip",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Improved -- Cluster Outline",
         color: "#22c55e",
         items: [
@@ -9412,7 +9462,7 @@ const APP_CHANGELOG = [
     title: "Compact Selected Systems Header",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Improved -- Technical Audit Header Uses Less Screen",
         color: "#22c55e",
         items: [
@@ -9427,7 +9477,7 @@ const APP_CHANGELOG = [
     title: "Technical Audit Shows Every Node, Grouped by Cluster",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Nodes Missing From the Technical Audit",
         color: "#ef4444",
         items: [
@@ -9435,7 +9485,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "✨",
+        icon: "",
         label: "Improved -- Node Strip Grouped by Cluster",
         color: "#22c55e",
         items: [
@@ -9450,7 +9500,7 @@ const APP_CHANGELOG = [
     title: "No Invented Capacity Forecasts",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Forecast Built From Raw Capacity, Not Data",
         color: "#ef4444",
         items: [
@@ -9465,7 +9515,7 @@ const APP_CHANGELOG = [
     title: "Capacity History: Spikes and Missing Months Fixed",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Capacity Spike in the Forecast Chart",
         color: "#ef4444",
         items: [
@@ -9480,7 +9530,7 @@ const APP_CHANGELOG = [
     title: "No Invented Capacity Projections",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Projection Drawn From Zero Capacity",
         color: "#ef4444",
         items: [
@@ -9495,7 +9545,7 @@ const APP_CHANGELOG = [
     title: "Fleet Capacity No Longer Double-Counts StorageGRID Arrays",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Capacity Counted Twice Across Platforms",
         color: "#ef4444",
         items: [
@@ -9510,7 +9560,7 @@ const APP_CHANGELOG = [
     title: "Restricted-Account Data Fix, Firmware Word Report, Scoped Risk Trend",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- 'Unknown' and Missing Data on Watchlist-Scoped Accounts",
         color: "#ef4444",
         items: [
@@ -9519,7 +9569,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "📄",
+        icon: "",
         label: "Added -- Firmware Currency Word Report",
         color: "#22c55e",
         items: [
@@ -9534,7 +9584,7 @@ const APP_CHANGELOG = [
     title: "Word Exports Checked Across All Views; StorageGRID Latest-Version Fix",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Improved -- Word Exports of Every Action Planner View",
         color: "#22c55e",
         items: [
@@ -9542,7 +9592,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- StorageGRID Nodes Showed 'Latest Supported: ONTAP'",
         color: "#ef4444",
         items: [
@@ -9557,7 +9607,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Poorly Formatted Word Exports of Action Planner Views",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Word Exports of Card-Style Views",
         color: "#ef4444",
         items: [
@@ -9573,7 +9623,7 @@ const APP_CHANGELOG = [
     title: "Word Download for Every Action Planner View; Full StorageGRID Report",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "New -- Download Any View as a Formatted Word Document",
         color: "#22c55e",
         items: [
@@ -9589,7 +9639,7 @@ const APP_CHANGELOG = [
     title: "Success Plans Submitted to Active IQ Always Carry the Full System List",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Truncated Affected-Systems Lists in Success Plans",
         color: "#ef4444",
         items: [
@@ -9605,7 +9655,7 @@ const APP_CHANGELOG = [
     title: "Node Strip: Correct Node Types, No Duplicates",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Duplicate and Misclassified Nodes in the Controller Node Strip",
         color: "#22c55e",
         items: [
@@ -9621,7 +9671,7 @@ const APP_CHANGELOG = [
     title: "StorageGRID: Unlisted Systems Flagged, Not Counted as Nodes",
     sections: [
       {
-        icon: "🧱",
+        icon: "",
         label: "Fixed -- Possible Node Over-Counting",
         color: "#22c55e",
         items: [
@@ -9637,7 +9687,7 @@ const APP_CHANGELOG = [
     title: "StorageGRID Findings Moved Above the Tenants Table",
     sections: [
       {
-        icon: "🧱",
+        icon: "",
         label: "Changed -- StorageGRID Layout",
         color: "#22c55e",
         items: [
@@ -9652,7 +9702,7 @@ const APP_CHANGELOG = [
     title: "MetroCluster Card Follows the Selected Node",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- MetroCluster Card Unrelated to the Selected Node",
         color: "#ef4444",
         items: [
@@ -9667,7 +9717,7 @@ const APP_CHANGELOG = [
     title: "Fixed: MetroCluster Card Shown for Non-ONTAP Nodes",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- MetroCluster Card on E-Series / StorageGRID Nodes",
         color: "#ef4444",
         items: [
@@ -9682,7 +9732,7 @@ const APP_CHANGELOG = [
     title: "StorageGRID ILM Rules: Clear About What Active IQ Does and Does Not Say",
     sections: [
       {
-        icon: "🧱",
+        icon: "",
         label: "Clarified -- ILM Rules vs the Active Policy",
         color: "#22c55e",
         items: [
@@ -9697,7 +9747,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Success Plan Updates; StorageGRID Appliance End-of-Availability Findings",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Every Success Plan Update Was Rejected",
         color: "#ef4444",
         items: [
@@ -9705,7 +9755,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🧱",
+        icon: "",
         label: "New -- StorageGRID Appliance End-of-Availability Finding",
         color: "#22c55e",
         items: [
@@ -9719,7 +9769,7 @@ const APP_CHANGELOG = [
     title: "StorageGRID Node Health, Stronger Node Matching, Inventory Gaps",
     sections: [
       {
-        icon: "🧱",
+        icon: "",
         label: "New -- Per-Node Health for StorageGRID",
         color: "#22c55e",
         items: [
@@ -9736,7 +9786,7 @@ const APP_CHANGELOG = [
     title: "StorageGRID Risks and Recommendations in the Risk Engine; All Grids Discovered",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Most StorageGRID Grids (and Platform Data) Were Never Harvested",
         color: "#ef4444",
         items: [
@@ -9744,7 +9794,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🧱",
+        icon: "",
         label: "New -- StorageGRID Findings Are Real Risks With Recommendations",
         color: "#22c55e",
         items: [
@@ -9760,7 +9810,7 @@ const APP_CHANGELOG = [
     title: "Fixed: StorageGRID Node Counts; Roles and Physical vs Virtual Nodes",
     sections: [
       {
-        icon: "🧱",
+        icon: "",
         label: "Fixed -- Correct StorageGRID Node Counts Throughout",
         color: "#22c55e",
         items: [
@@ -9770,7 +9820,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Harvest Crash on Systems With No Hardware Model",
         color: "#ef4444",
         items: [
@@ -9785,7 +9835,7 @@ const APP_CHANGELOG = [
     title: "Fixed: StorageGRID Details Not Showing; SnapMirror Card on Non-ONTAP Systems",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- StorageGRID Topology, ILM and Tenants Missing From the GUI",
         color: "#ef4444",
         items: [
@@ -9795,7 +9845,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- SnapMirror Shown When Selecting a StorageGRID Node",
         color: "#ef4444",
         items: [
@@ -9810,7 +9860,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Success Plans Never Loaded; Plan Progress, FC Adapters, Cloud Insights Added",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Success Plans Harvest Was Silently Failing",
         color: "#ef4444",
         items: [
@@ -9818,7 +9868,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "✨",
+        icon: "",
         label: "New -- Plan Progress, Adapter/FC Inventory, Cloud Insights, Talking Points",
         color: "#22c55e",
         items: [
@@ -9836,7 +9886,7 @@ const APP_CHANGELOG = [
     title: "New: Platform Insights (Power, Drives, Upgrade History, Headroom) for All Platforms",
     sections: [
       {
-        icon: "⚡",
+        icon: "",
         label: "New -- Platform Insights Across ONTAP, E-Series and StorageGRID",
         color: "#22c55e",
         items: [
@@ -9853,7 +9903,7 @@ const APP_CHANGELOG = [
     title: "New: Full StorageGRID Awareness (Topology, Tenants, ILM)",
     sections: [
       {
-        icon: "🧱",
+        icon: "",
         label: "New -- StorageGRID Topology, Tenants & ILM",
         color: "#22c55e",
         items: [
@@ -9870,7 +9920,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Overview Tab Was Rebuilding Hundreds of Extra DOM Nodes Every Visit",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Real Performance Regression From the Last Release",
         color: "#ef4444",
         items: [
@@ -9885,11 +9935,11 @@ const APP_CHANGELOG = [
     title: "Fixed: Feature Matrix Column Headers Didn't Line Up With Their Data",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- Header/Data Alignment Mismatch",
         color: "#ef4444",
         items: [
-          "The Per-System Feature Matrix's ARP/SnapMirror/HA/AutoSupport/Score data cells are centered, but their `<th>` headers were always left-aligned (inherited from the shared `_sth()` helper's default style), so each row's ✅/❌ icon sat visibly right of its own header label -- worse for wider column labels like 'SnapMirror' and 'AutoSupport'. Headers now use the same alignment as their column's data.",
+          "The Per-System Feature Matrix's ARP/SnapMirror/HA/AutoSupport/Score data cells are centered, but their `<th>` headers were always left-aligned (inherited from the shared `_sth()` helper's default style), so each row's ✓/✗ icon sat visibly right of its own header label -- worse for wider column labels like 'SnapMirror' and 'AutoSupport'. Headers now use the same alignment as their column's data.",
         ],
       },
     ],
@@ -9900,7 +9950,7 @@ const APP_CHANGELOG = [
     title: "New Health Score/Issue-Ranking Sections Now Use Real Tables",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Changed -- Consistency With the Rest of Each Document",
         color: "#3b82f6",
         items: [
@@ -9915,7 +9965,7 @@ const APP_CHANGELOG = [
     title: "Systems Ranked by Issue Severity, Worst First",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Added -- One Combined Ranking of Every System's Issues, Across the Tool and Every Major Deliverable",
         color: "#3b82f6",
         items: [
@@ -9932,7 +9982,7 @@ const APP_CHANGELOG = [
     title: "Real Per-System Active IQ Health Scores + Two Bugs Fixed",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Added -- See Which Systems Are Dragging an Account's Score Down",
         color: "#3b82f6",
         items: [
@@ -9940,7 +9990,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Two Bugs From Last Release's MetroCluster Work",
         color: "#ef4444",
         items: [
@@ -9955,7 +10005,7 @@ const APP_CHANGELOG = [
     title: "Real MetroCluster DR Partners + Recorded Downtime Events",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Added -- Active IQ Actually Reports the MetroCluster Partner Cluster",
         color: "#3b82f6",
         items: [
@@ -9972,7 +10022,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Table Swallowing the Line Right After It in Word Exports",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- A Summary Line With No Blank Line Before It Got Sliced Into the Table Above",
         color: "#ef4444",
         items: [
@@ -9987,7 +10037,7 @@ const APP_CHANGELOG = [
     title: "Cross-Site Version Parity Recommendation for Non-CVE NetApp Issues",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Added -- One Target Version Per Customer to Clear Non-CVE Critical/High Findings",
         color: "#3b82f6",
         items: [
@@ -10002,7 +10052,7 @@ const APP_CHANGELOG = [
     title: "Critical CVEs vs. Critical NetApp Issues Now Shown Separately",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Added -- Non-CVE Critical/High Findings No Longer Folded Into a Single 'Fix Version'",
         color: "#3b82f6",
         items: [
@@ -10017,7 +10067,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Cisco Nexus/MDS Interop Findings Were Cross-Attributed",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- A System Could Show an MDS Finding With No MDS Switch Attached",
         color: "#ef4444",
         items: [
@@ -10032,7 +10082,7 @@ const APP_CHANGELOG = [
     title: "Deliverables Now Group Findings by System, Not in One Flat List",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Changed -- See Everything for One System Before the Next One Starts",
         color: "#3b82f6",
         items: [
@@ -10048,7 +10098,7 @@ const APP_CHANGELOG = [
     title: "Security Fix Floor Now Also Shown Directly on the OS Upgrade Card",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Added -- The OS Upgrades Tab Now Shows When Active IQ's Recommendation Understates What's Actually Needed",
         color: "#3b82f6",
         items: [
@@ -10063,7 +10113,7 @@ const APP_CHANGELOG = [
     title: "New: Security Fix Floor, and Customer Qualified Version Conflicts",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Added -- The Real 'Fixed In' Version for Critical/High CVEs, Cross-Checked Against CQV",
         color: "#3b82f6",
         items: [
@@ -10079,7 +10129,7 @@ const APP_CHANGELOG = [
     title: "Support Case Counts Were Never Actually 'Open' -- Fixed Fleet-Wide",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- Every 'Open Support Cases' Figure Was Really the Total (Open + Closed)",
         color: "#ef4444",
         items: [
@@ -10094,7 +10144,7 @@ const APP_CHANGELOG = [
     title: "Three More Severity-Breakdown Tables Fixed",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- More 'Prose Pretending to Be a Table' Instances",
         color: "#22c55e",
         items: [
@@ -10109,7 +10159,7 @@ const APP_CHANGELOG = [
     title: "Other-Customer Names Removed From Deliverables; IMT and Risk Summary Fixes",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- Other Real Customers Named Inside Documents Sent to a Customer",
         color: "#ef4444",
         items: [
@@ -10117,7 +10167,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- IMT Interoperability Findings Showed a Serial Number Instead of the System Name, and an Always-Wrong 'Integrations Checked' Count",
         color: "#22c55e",
         items: [
@@ -10125,7 +10175,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- Another 'Prose Pretending to Be a Table' Column Bug",
         color: "#22c55e",
         items: [
@@ -10140,7 +10190,7 @@ const APP_CHANGELOG = [
     title: "Snapshot Health, and SAN/NAS Data Woven Into Every Deliverable",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Added -- Snapshot Reserve Overflow and Count, Now in Every Document's Narrative",
         color: "#3b82f6",
         items: [
@@ -10157,7 +10207,7 @@ const APP_CHANGELOG = [
     title: "Word Documents: Fixed Every Misaligned Column Table We Could Find",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- Table Columns That Shifted and Merged Text Across Cells",
         color: "#22c55e",
         items: [
@@ -10172,7 +10222,7 @@ const APP_CHANGELOG = [
     title: "LUN/Volume Data for Privilege-Restricted Accounts, Action Plan Formatting, Lighter Palette",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- LUN/Volume and ASA r2 Data Was Silently Missing for Some Accounts",
         color: "#22c55e",
         items: [
@@ -10180,7 +10230,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "📄",
+        icon: "",
         label: "Changed -- Action Plan Download Now Matches Other Deliverables' Formatting",
         color: "#22c55e",
         items: [
@@ -10196,7 +10246,7 @@ const APP_CHANGELOG = [
     title: "Action Plan: Download Instead of Print-Only",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Changed -- Action Plan Now Downloads as Text, Markdown or Word",
         color: "#22c55e",
         items: [
@@ -10211,7 +10261,7 @@ const APP_CHANGELOG = [
     title: "Feature Adoption Score Now Includes NAS Volume Efficiency",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Added -- Thin Provisioning and Volume Efficiency Checks",
         color: "#3b82f6",
         items: [
@@ -10226,7 +10276,7 @@ const APP_CHANGELOG = [
     title: "New: SAN & NAS Storage Reporting (LUN and Volume Inventory)",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Added -- LUN and NAS Volume Capacity, Best-Practice Findings",
         color: "#3b82f6",
         items: [
@@ -10242,7 +10292,7 @@ const APP_CHANGELOG = [
     title: "ASA r2: Real Capacity From LUN/Namespace Data",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- ASA r2 Capacity Was Reported as Unavailable; Active IQ Actually Has It",
         color: "#22c55e",
         items: [
@@ -10257,7 +10307,7 @@ const APP_CHANGELOG = [
     title: "ASA: Honest Note Instead of All-Zero Capacity",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- Some ASA Systems Showed 'Ratio N/A, 0.0 TB' Instead of Reporting Anything",
         color: "#22c55e",
         items: [
@@ -10272,7 +10322,7 @@ const APP_CHANGELOG = [
     title: "Deliverable Filenames: One Standard Format",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Changed -- Downloaded Filenames Now Match Title, Customer and Date",
         color: "#22c55e",
         items: [
@@ -10287,7 +10337,7 @@ const APP_CHANGELOG = [
     title: "Decisions: Cluster Reasons Are Totals, Not Repeats",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- 'Upgrade ONTAP on N clusters first' Listed Two Different Critical Counts",
         color: "#22c55e",
         items: [
@@ -10302,7 +10352,7 @@ const APP_CHANGELOG = [
     title: "Recommendations: All-Clear Text Wins Over a Leftover Score",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- 'No systems have been set to Decline AutoSupport' Showed Score 4%",
         color: "#22c55e",
         items: [
@@ -10317,7 +10367,7 @@ const APP_CHANGELOG = [
     title: "Word Audit: Tables, Truncation and Stray Markup Fixed",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- Issues Found by Auditing Every Word Document",
         color: "#22c55e",
         items: [
@@ -10332,7 +10382,7 @@ const APP_CHANGELOG = [
     title: "Success Plan RACI Table Cleaned Up",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- Stray Line Row and Misaligned Roles in the RACI Table",
         color: "#22c55e",
         items: [
@@ -10347,7 +10397,7 @@ const APP_CHANGELOG = [
     title: "Clickable Links in Word Documents",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Added -- Every URL in a Word Deliverable Is a Clickable Link",
         color: "#22c55e",
         items: [
@@ -10362,7 +10412,7 @@ const APP_CHANGELOG = [
     title: "Word: MSP Tables, Full Customer Names, No Stray HTML",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- MSP Column Tables, Truncated Customer Names and Raw HTML in Word",
         color: "#22c55e",
         items: [
@@ -10377,7 +10427,7 @@ const APP_CHANGELOG = [
     title: "Word Cards: No More Bracket-Heavy Titles",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Fixed -- Card Titles No Longer Carry Nested Brackets",
         color: "#22c55e",
         items: [
@@ -10392,7 +10442,7 @@ const APP_CHANGELOG = [
     title: "Word Documents: Cards Wherever They Fit",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Changed -- More Sections Are Cards; Long Titles Tidied",
         color: "#22c55e",
         items: [
@@ -10407,7 +10457,7 @@ const APP_CHANGELOG = [
     title: "Word Documents: Cards, Tables and Minimum Fixed Versions",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Changed -- Word Deliverables Are Easier To Read, and the Security Brief Names the Fixed Release for Each CVE",
         color: "#22c55e",
         items: [
@@ -10422,7 +10472,7 @@ const APP_CHANGELOG = [
     title: "Corrective Actions as Fix Cards in Word",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Changed -- Prioritised Corrective Actions Are Now One Card per Fix",
         color: "#22c55e",
         items: [
@@ -10437,7 +10487,7 @@ const APP_CHANGELOG = [
     title: "Risk Trend (30/60/90 Days) as a Real Table",
     sections: [
       {
-        icon: "📈",
+        icon: "",
         label: "Fixed -- Risk Trend Section Was Loose Text in the Customer Report, Value Report and QBR",
         color: "#22c55e",
         items: [
@@ -10452,7 +10502,7 @@ const APP_CHANGELOG = [
     title: "Word Deliverables: Label/Value Blocks and Success Plan Status as Tables",
     sections: [
       {
-        icon: "🛠",
+        icon: "",
         label: "Fixed -- Handover Brief 'Capacity & Growth Outlook' and 'Success Plan Status' in Word",
         color: "#22c55e",
         items: [
@@ -10468,7 +10518,7 @@ const APP_CHANGELOG = [
     title: "Word Deliverables: Fix Garbled Column Tables",
     sections: [
       {
-        icon: "🛠",
+        icon: "",
         label: "Fixed -- Security Brief 'Feature Gap Analysis' Table Scrambled in Word",
         color: "#22c55e",
         items: [
@@ -10483,7 +10533,7 @@ const APP_CHANGELOG = [
     title: "Word Deliverables: One Professional Standard",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "Changed -- Every Word (.docx) Deliverable Now Downloads Customer-Ready",
         color: "#22c55e",
         items: [
@@ -10500,7 +10550,7 @@ const APP_CHANGELOG = [
     title: "Protocol Security Checklist: Compact Rows",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Changed -- Protocol Security Checklist Redesigned to One Line Per Row",
         color: "#22c55e",
         items: [
@@ -10515,7 +10565,7 @@ const APP_CHANGELOG = [
     title: "TAM Success Plan: Named Systems, Not Just Counts",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Changed -- The Success Plan Now Names What to Act On",
         color: "#22c55e",
         items: [
@@ -10530,7 +10580,7 @@ const APP_CHANGELOG = [
     title: "As-Built Export: Fixed Blank Risk Titles, Contract Dates, and Firmware Columns",
     sections: [
       {
-        icon: "🩹",
+        icon: "",
         label: "Fixed -- Three More Fields Reading From Fields That Never Existed",
         color: "#f87171",
         items: [
@@ -10545,7 +10595,7 @@ const APP_CHANGELOG = [
     title: "Deliverables Suite Split Into 3 Tabs, and Invisible Excel Headers Fixed",
     sections: [
       {
-        icon: "🩹",
+        icon: "",
         label: "Fixed -- Excel Header Row Was Invisible (White-on-White)",
         color: "#f87171",
         items: [
@@ -10553,7 +10603,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "✅",
+        icon: "✓",
         label: "Changed -- Deliverables Suite Split Into 3 Tabs",
         color: "#22c55e",
         items: [
@@ -10568,7 +10618,7 @@ const APP_CHANGELOG = [
     title: "Fix Excel Asking to Repair the As-Built Export",
     sections: [
       {
-        icon: "🩹",
+        icon: "",
         label: "Fixed -- Excel Repair Prompt on the As-Built .xlsx Export",
         color: "#f87171",
         items: [
@@ -10583,11 +10633,11 @@ const APP_CHANGELOG = [
     title: "As-Built Document: Excel Export",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "New -- As-Built Document Excel Export",
         color: "#22c55e",
         items: [
-          "Asked whether an Excel export made sense for the As-Built Configuration Document specifically (not the narrative deliverables, which stay txt/md/docx) -- yes, since a lot of its data is genuinely tabular and a large scope is better filtered/sorted/pivoted in a spreadsheet than read top to bottom. New '📊 Export Excel' button next to the As-Built section's existing Print/Download buttons. Built a minimal XLSX writer from scratch (_buildXlsx()/_xlsxSheetXml()/_colLetter(), same hand-rolled-OOXML-in-a-zip approach as the existing docx writer, reusing its _zipStored()/_xe() helpers -- no library) producing a real 4-sheet workbook: Systems (one row per system -- identity, software, capacity, contract/lifecycle, firmware, account team, growth projection, all sourced from the exact same fields the As-Built TXT export already uses), Shelves, SVMs & LIFs, and Risks (one row each). Frozen header row and autofilter on every sheet. Verified live: real zip structure (4 worksheet parts, valid local file headers), real data in cells (system name, serial, customer, cluster, model, site, ONTAP version) for a real customer scope.",
+          "Asked whether an Excel export made sense for the As-Built Configuration Document specifically (not the narrative deliverables, which stay txt/md/docx) -- yes, since a lot of its data is genuinely tabular and a large scope is better filtered/sorted/pivoted in a spreadsheet than read top to bottom. New 'Export Excel' button next to the As-Built section's existing Print/Download buttons. Built a minimal XLSX writer from scratch (_buildXlsx()/_xlsxSheetXml()/_colLetter(), same hand-rolled-OOXML-in-a-zip approach as the existing docx writer, reusing its _zipStored()/_xe() helpers -- no library) producing a real 4-sheet workbook: Systems (one row per system -- identity, software, capacity, contract/lifecycle, firmware, account team, growth projection, all sourced from the exact same fields the As-Built TXT export already uses), Shelves, SVMs & LIFs, and Risks (one row each). Frozen header row and autofilter on every sheet. Verified live: real zip structure (4 worksheet parts, valid local file headers), real data in cells (system name, serial, customer, cluster, model, site, ONTAP version) for a real customer scope.",
         ],
       },
     ],
@@ -10598,7 +10648,7 @@ const APP_CHANGELOG = [
     title: "Fix Header Row Sorting Into the Body on the New Portfolio Tables",
     sections: [
       {
-        icon: "🩹",
+        icon: "",
         label: "Fixed -- Header Row Dropped Into the Sorted Results",
         color: "#f87171",
         items: [
@@ -10613,7 +10663,7 @@ const APP_CHANGELOG = [
     title: "Portfolio Dashboard and Cross-Customer CVE Exposure",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "New -- Portfolio Executive Dashboard",
         color: "#22c55e",
         items: [
@@ -10621,7 +10671,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "✅",
+        icon: "✓",
         label: "New -- Cross-Customer CVE Exposure",
         color: "#22c55e",
         items: [
@@ -10636,7 +10686,7 @@ const APP_CHANGELOG = [
     title: "The Sortable-Columns Fix Actually Applied, Plus a Customer Column",
     sections: [
       {
-        icon: "🩹",
+        icon: "",
         label: "Fixed -- v5.6.154's Sort Fix Was Applied to the Wrong File",
         color: "#f87171",
         items: [
@@ -10644,7 +10694,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "✅",
+        icon: "✓",
         label: "New -- Customer Column",
         color: "#22c55e",
         items: [
@@ -10659,7 +10709,7 @@ const APP_CHANGELOG = [
     title: "Sortable Capacity Breakdown, and the Action Planner's Numbering Removed",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "New -- Sortable Capacity Breakdown by Node",
         color: "#22c55e",
         items: [
@@ -10667,7 +10717,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🩹",
+        icon: "",
         label: "Fixed -- Action Planner Tab Numbering",
         color: "#f87171",
         items: [
@@ -10682,7 +10732,7 @@ const APP_CHANGELOG = [
     title: "Fleet-Wide VMware Inventory, and a Fixed 30/60/90-Day Risk Trend",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "New -- VMware Inventory",
         color: "#22c55e",
         items: [
@@ -10690,7 +10740,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🩹",
+        icon: "",
         label: "Changed -- Risk Trend Is Now Fixed 30/60/90-Day Windows",
         color: "#f87171",
         items: [
@@ -10705,7 +10755,7 @@ const APP_CHANGELOG = [
     title: "Deliverable Suite Overhaul: Trend History and Cross-Customer Portfolio Intelligence",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "New -- Since Last Sync",
         color: "#22c55e",
         items: [
@@ -10713,7 +10763,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🔗",
+        icon: "",
         label: "New -- Interop Findings Now Reach Almost Every Deliverable",
         color: "#3b82f6",
         items: [
@@ -10721,7 +10771,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🏢",
+        icon: "",
         label: "New -- Multi-Account Portfolio Intelligence",
         color: "#8b5cf6",
         items: [
@@ -10737,7 +10787,7 @@ const APP_CHANGELOG = [
     title: "Closing the Gaps Found in the Digital Advisor Comparison",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "New",
         color: "#22c55e",
         items: [
@@ -10747,7 +10797,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🔍",
+        icon: "",
         label: "Audited",
         color: "#3b82f6",
         items: [
@@ -10762,7 +10812,7 @@ const APP_CHANGELOG = [
     title: "Demo Mode Had Zero Shelf Firmware Data -- Fixed",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Fixes",
         color: "#22c55e",
         items: [
@@ -10779,7 +10829,7 @@ const APP_CHANGELOG = [
     title: "Two More Silent Data Caps Found in the Harvester",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Critical Fixes",
         color: "#ef4444",
         items: [
@@ -10796,7 +10846,7 @@ const APP_CHANGELOG = [
     title: "Sync Timeout Was Too Short for the Now-Correct Watchlist Count",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Fixes",
         color: "#22c55e",
         items: [
@@ -10805,7 +10855,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "✨",
+        icon: "",
         label: "Improved",
         color: "#3b82f6",
         items: [
@@ -10820,7 +10870,7 @@ const APP_CHANGELOG = [
     title: "HCI Storage Nodes Get Their Own Family: Element OS, Not ONTAP",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Fixes",
         color: "#22c55e",
         items: [
@@ -10837,7 +10887,7 @@ const APP_CHANGELOG = [
     title: "Same Classification Bug Found in Three More Places",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Fixes",
         color: "#22c55e",
         items: [
@@ -10854,7 +10904,7 @@ const APP_CHANGELOG = [
     title: "E-Series Systems Silently Misclassified as ONTAP",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Critical Fix",
         color: "#ef4444",
         items: [
@@ -10870,7 +10920,7 @@ const APP_CHANGELOG = [
     title: "Astra Data Store Hits the Same Blank Rear Panel as ONTAP Select",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Fixes",
         color: "#22c55e",
         items: [
@@ -10886,7 +10936,7 @@ const APP_CHANGELOG = [
     title: "ONTAP Select Rear Panel: Fixed Blank 'Not Built In' Panel",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Fixes",
         color: "#22c55e",
         items: [
@@ -10901,7 +10951,7 @@ const APP_CHANGELOG = [
     title: "Real Watchlist Discovery Endpoint Found",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Fixes",
         color: "#22c55e",
         items: [
@@ -10916,7 +10966,7 @@ const APP_CHANGELOG = [
     title: "Root Cause Found: Data Silently Wiped After Every Sync",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Critical Fix",
         color: "#ef4444",
         items: [
@@ -10933,7 +10983,7 @@ const APP_CHANGELOG = [
     title: "Switch Reporting: Duplicates, Vendors, Support Contracts",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Fixes",
         color: "#22c55e",
         items: [
@@ -10942,7 +10992,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#38bdf8",
         items: [
@@ -10958,7 +11008,7 @@ const APP_CHANGELOG = [
     title: "As-Built Download Tooltip Fix",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Fixes",
         color: "#22c55e",
         items: [
@@ -10973,7 +11023,7 @@ const APP_CHANGELOG = [
     title: "Shelf Firmware Currency, Live",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Fixes",
         color: "#22c55e",
         items: [
@@ -10982,7 +11032,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "✨",
+        icon: "",
         label: "Added",
         color: "#38bdf8",
         items: [
@@ -10990,7 +11040,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "✨",
+        icon: "",
         label: "Improved",
         color: "#38bdf8",
         items: [
@@ -11005,7 +11055,7 @@ const APP_CHANGELOG = [
     title: "Action Planner Navigation Regrouped",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Improved",
         color: "#38bdf8",
         items: [
@@ -11425,7 +11475,7 @@ const APP_CHANGELOG = [
     title: "Rear Panel Port Selection",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Technical Audit",
         color: "#22c55e",
         items: [
@@ -11440,7 +11490,7 @@ const APP_CHANGELOG = [
     title: "Rear Panels As Scale Drawings",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Technical Audit",
         color: "#22c55e",
         items: [
@@ -11455,7 +11505,7 @@ const APP_CHANGELOG = [
     title: "Accurate Controller Rear Panels",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Technical Audit",
         color: "#22c55e",
         items: [
@@ -11470,7 +11520,7 @@ const APP_CHANGELOG = [
     title: "Plan Buttons Fixed",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Fixes",
         color: "#22c55e",
         items: [
@@ -11485,7 +11535,7 @@ const APP_CHANGELOG = [
     title: "IOM6 Upgrade-Target Check",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Deliverables",
         color: "#22c55e",
         items: [
@@ -11515,7 +11565,7 @@ const APP_CHANGELOG = [
     title: "MetroCluster Card Per Cluster",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Technical Audit",
         color: "#22c55e",
         items: [
@@ -11530,7 +11580,7 @@ const APP_CHANGELOG = [
     title: "Choose a Download Format; Structured A4 Word Files",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Deliverables",
         color: "#22c55e",
         items: [
@@ -11546,7 +11596,7 @@ const APP_CHANGELOG = [
     title: "One Download Format, Uniform Headings",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Deliverables",
         color: "#22c55e",
         items: [
@@ -11562,7 +11612,7 @@ const APP_CHANGELOG = [
     title: "Downloads in TXT, MD and DOCX",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Deliverables",
         color: "#22c55e",
         items: [
@@ -11577,7 +11627,7 @@ const APP_CHANGELOG = [
     title: "Customer Value Report as Text",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Deliverables",
         color: "#22c55e",
         items: [
@@ -11592,7 +11642,7 @@ const APP_CHANGELOG = [
     title: "Risks vs CVEs Explained",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Deliverables",
         color: "#22c55e",
         items: [
@@ -11607,7 +11657,7 @@ const APP_CHANGELOG = [
     title: "Decisions in Every Document, PowerPoint Corrected",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Deliverables",
         color: "#22c55e",
         items: [
@@ -11623,7 +11673,7 @@ const APP_CHANGELOG = [
     title: "Decisions, Upgrade Sequence, Refresh and Capacity Trend",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Deliverables",
         color: "#22c55e",
         items: [
@@ -11653,7 +11703,7 @@ const APP_CHANGELOG = [
     title: "Deliverable Cycle-Check: Second Account",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Deliverables",
         color: "#22c55e",
         items: [
@@ -11669,7 +11719,7 @@ const APP_CHANGELOG = [
     title: "Health Report Handles Large Accounts",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Deliverables",
         color: "#22c55e",
         items: [
@@ -11684,7 +11734,7 @@ const APP_CHANGELOG = [
     title: "Site Names in the Health Report",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Deliverables",
         color: "#22c55e",
         items: [
@@ -11699,7 +11749,7 @@ const APP_CHANGELOG = [
     title: "FabricPool Removed from Dashboards",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Dashboards",
         color: "#22c55e",
         items: [
@@ -11714,7 +11764,7 @@ const APP_CHANGELOG = [
     title: "FabricPool Removed from Scorecards",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Deliverables",
         color: "#22c55e",
         items: [
@@ -11729,7 +11779,7 @@ const APP_CHANGELOG = [
     title: "Pre-release ONTAP Flagged",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Risks",
         color: "#22c55e",
         items: [
@@ -11786,7 +11836,7 @@ const APP_CHANGELOG = [
     title: "KB Crawl Interval Settings UI Merged and Completed",
     sections: [
       {
-        icon: "⚙️",
+        icon: "",
         label: "New -- KB Crawl Interval Control in Settings",
         color: "#38bdf8",
         items: [
@@ -11802,7 +11852,7 @@ const APP_CHANGELOG = [
     title: "Capacity Runway and Efficiency Ratio Contradictions Between Deliverables",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Capacity Runway Was a Fake Constant in Two Deliverables",
         color: "#f87171",
         items: [
@@ -11811,7 +11861,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Storage Efficiency Ratio Disagreed Across Deliverables on Mixed-Platform Fleets",
         color: "#f87171",
         items: [
@@ -11827,7 +11877,7 @@ const APP_CHANGELOG = [
     title: "Demo Mode Uses StoragePerf's Own Demo Fleet",
     sections: [
       {
-        icon: "⚡",
+        icon: "",
         label: "Demo Mode -- One Customer, Real StoragePerf Data",
         color: "#38bdf8",
         items: [
@@ -11844,7 +11894,7 @@ const APP_CHANGELOG = [
     title: "StoragePerf Integration -- Measured Performance in Proactive Reports",
     sections: [
       {
-        icon: "⚡",
+        icon: "",
         label: "New -- Add Measured Performance From the Customer's StoragePerf",
         color: "#38bdf8",
         items: [
@@ -11862,7 +11912,7 @@ const APP_CHANGELOG = [
     title: "Demo Mode Now Shows the Full Feature Set",
     sections: [
       {
-        icon: "🎬",
+        icon: "",
         label: "Demo Mode -- Real-Shaped, Anonymized Telemetry",
         color: "#38bdf8",
         items: [
@@ -11872,7 +11922,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🛡️",
+        icon: "",
         label: "Demo Mode Never Touches the Real Database",
         color: "#22c55e",
         items: [
@@ -11887,7 +11937,7 @@ const APP_CHANGELOG = [
     title: "Summaries and Deliverables No Longer Assume ONTAP for E-Series and StorageGRID Customers",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- E-Series Arrays Were Being Assigned ONTAP CVEs",
         color: "#f87171",
         items: [
@@ -11896,7 +11946,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🎯",
+        icon: "",
         label: "Customer-Specific -- ONTAP-Only Features Are N/A, Not 0%",
         color: "#38bdf8",
         items: [
@@ -11906,7 +11956,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🚚",
+        icon: "",
         label: "Fixed -- 'Parts Logistics Hubs Normal' Was an Unverified Default",
         color: "#fbbf24",
         items: [
@@ -11921,7 +11971,7 @@ const APP_CHANGELOG = [
     title: "Value & ROI Checklist and Health Score No Longer Judge E-Series and StorageGRID by ONTAP Rules",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- E-Series Customers Were Scored (and Labelled) as ONTAP",
         color: "#f87171",
         items: [
@@ -11939,7 +11989,7 @@ const APP_CHANGELOG = [
     title: "StorageGRID Capacity Is Available From Active IQ -- And One Grid Is 96% Full",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- StorageGRID Showed \"Capacity Not Reported\" Despite Real Grid Data",
         color: "#f87171",
         items: [
@@ -11955,7 +12005,7 @@ const APP_CHANGELOG = [
     title: "E-Series Capacity Is Available From Active IQ -- The \"Not Exposed\" Message Was Wrong",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- E-Series Systems Were Shown \"Capacity Not Exposed\" Despite Real Data",
         color: "#f87171",
         items: [
@@ -11971,7 +12021,7 @@ const APP_CHANGELOG = [
     title: "Removed the Unused Ecosystem Harvest",
     sections: [
       {
-        icon: "🧹",
+        icon: "",
         label: "Removed -- A Harvest Nothing Read",
         color: "#22c55e",
         items: [
@@ -11986,7 +12036,7 @@ const APP_CHANGELOG = [
     title: "Harvest: One Bad Field No Longer Drops a Whole Account to a Thinner Data Tier",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Partial GraphQL Errors Were Treated as Total Failure",
         color: "#f87171",
         items: [
@@ -11994,7 +12044,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🧹",
+        icon: "",
         label: "Removed -- FlexPod CVD Harvest",
         color: "#22c55e",
         items: [
@@ -12009,7 +12059,7 @@ const APP_CHANGELOG = [
     title: "Removed the Third-Party Vendor Version Scrapers -- They Were Wrong, Blocked, and Silently Disabling Interop Checks",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Scraped Vendor Versions Were Corrupting the Interoperability Checks",
         color: "#f87171",
         items: [
@@ -12025,7 +12075,7 @@ const APP_CHANGELOG = [
     title: "Reference Crawl: Fixed Two Dead Doc-Set URLs and Cut Sitemap Discovery's Wait From 7 Days to 1",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Harvester Was Requesting Two docs.netapp.com Doc-Sets That No Longer Exist",
         color: "#f87171",
         items: [
@@ -12033,7 +12083,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "⚡",
+        icon: "",
         label: "Changed -- Sitemap Discovery No Longer Waits 168 Hours",
         color: "#22c55e",
         items: [
@@ -12048,7 +12098,7 @@ const APP_CHANGELOG = [
     title: "Fleet Weekly Score Trend: \"Change\" Column No Longer Contradicts the Score Column Next to It",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- \"Change\" Values Didn't Reconcile with the Adjacent Week-over-Week Scores",
         color: "#f87171",
         items: [
@@ -12064,7 +12114,7 @@ const APP_CHANGELOG = [
     title: "Section 12 (Operational Health): ARP/ASUP Tiles Were Merging \"Confirmed Off\" with \"Never Reported\"",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- \"ARP Not Enabled\" Silently Included Systems Active IQ Never Reported ARP Status For",
         color: "#f87171",
         items: [
@@ -12082,7 +12132,7 @@ const APP_CHANGELOG = [
     title: "SAM Tab: \"Integrations Overview\" KPI Tile Was Still Reading the Fake Hypervisor Field",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Top-Row \"Integrations Overview\" / \"3rd-Party Integrations\" Tile Still Showed Fake/Empty Data",
         color: "#f87171",
         items: [
@@ -12098,7 +12148,7 @@ const APP_CHANGELOG = [
     title: "SAM Tab: Replaced Fake Hypervisor/Database/Backup Detection with Real Protocol Data",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- \"Enterprise Workload Alignments & 3rd-Party Integrations\" Always Showed \"Not Reported\"",
         color: "#f87171",
         items: [
@@ -12115,7 +12165,7 @@ const APP_CHANGELOG = [
     title: "Deliverables Are Now Customer-Specific: No More MetroCluster/SnapLock/Vendor References for Fleets That Don't Have Them",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Deliverables Referenced Features and Vendors a Customer's Fleet Doesn't Actually Have",
         color: "#f87171",
         items: [
@@ -12134,7 +12184,7 @@ const APP_CHANGELOG = [
     title: "Value Insights: Show Every Recommendation, Not Just the Top 3",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Changed -- Full Recommendation List, Highest-Impact First",
         color: "#22c55e",
         items: [
@@ -12149,16 +12199,16 @@ const APP_CHANGELOG = [
     title: "Feature Matrix: Dead QoS Column Replaced, HA/SnapMirror False-Default Bug Fixed, 6 New TAM/SAM/MSP Success Plan Templates",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- QoS Was a Structurally Dead Column, HA/SnapMirror Had a Real False-Positive Bug",
         color: "#f87171",
         items: [
           "Found live: the Feature Adoption Matrix's QoS column showed '—' for every system, on every account, with no exceptions. Confirmed via live GraphQL schema introspection that Active IQ's System type has no QoS/adaptive-policy field at all -- not a harvesting gap, a genuine API limitation. Replaced QoS everywhere it was tracked (Feature Matrix, computeFeatureAdoptionScore, the CSM checklist, optimization recommendations, Success Plan templates) with AutoSupport configuration status -- a real field (AutoSupportStatus enum) populated on 483/484 systems (99.8%) in a real fleet, with genuine variance (355 ON, 123 OFF, 3 RSS, 2 DECLINE), not a dead one.",
-          "Separately found and fixed a real accuracy bug: HA and SnapMirror both defaulted to false/0 in server.py when a system wasn't part of any cluster Active IQ returned (StorageGRID, E-Series, or an ungrouped system) -- 'not reported' was indistinguishable from 'confirmed disabled', rendering a hard ❌ in the Feature Matrix for systems Active IQ never actually assessed. Both now correctly default to null/not-reported (renders as '—'), matching the tri-state design already used correctly for ARP and FabricPool. Fixed the same class of bug in three separate client-side duplicates of the SnapMirror check that had the identical 'unreported defaults to 0' pattern.",
+          "Separately found and fixed a real accuracy bug: HA and SnapMirror both defaulted to false/0 in server.py when a system wasn't part of any cluster Active IQ returned (StorageGRID, E-Series, or an ungrouped system) -- 'not reported' was indistinguishable from 'confirmed disabled', rendering a hard ✗ in the Feature Matrix for systems Active IQ never actually assessed. Both now correctly default to null/not-reported (renders as '—'), matching the tri-state design already used correctly for ARP and FabricPool. Fixed the same class of bug in three separate client-side duplicates of the SnapMirror check that had the identical 'unreported defaults to 0' pattern.",
         ],
       },
       {
-        icon: "✨",
+        icon: "",
         label: "New -- 6 More Success Plan Templates, Explicitly TAM/SAM/MSP-Focused (18 Total)",
         color: "#22c55e",
         items: [
@@ -12176,7 +12226,7 @@ const APP_CHANGELOG = [
     title: "New -- Preview a Suggested Success Plan's Full Content Before Adopting",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "New -- Expandable Preview on Every Suggested Success Plan",
         color: "#22c55e",
         items: [
@@ -12192,7 +12242,7 @@ const APP_CHANGELOG = [
     title: "New -- Auto-Refresh: Live Fleet Data Now Stays Current With No One Watching",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "New -- Independent Background Scheduler for Live Active IQ Data",
         color: "#22c55e",
         items: [
@@ -12209,7 +12259,7 @@ const APP_CHANGELOG = [
     title: "Suggested Success Plans: Fixed Cross-Customer Leak, 6 New Templates, Real Findings Pre-Filled on Adopt",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Suggested Plans Showed Every Customer's Suggestions Regardless of Selection",
         color: "#f87171",
         items: [
@@ -12217,7 +12267,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "✨",
+        icon: "",
         label: "New -- 6 More Suggestion Templates (12 Total)",
         color: "#22c55e",
         items: [
@@ -12225,7 +12275,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "✨",
+        icon: "",
         label: "New -- Adopting a Suggestion Now Pre-Fills Real, Specific Findings and Remediation Steps",
         color: "#22c55e",
         items: [
@@ -12241,7 +12291,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Official Health Score & TAM Recommendations Stuck on Customer Switch, a Switch Validation Crash, and a Tool-Wide Accuracy Audit",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Official Health Score KPI Never Changed When Switching Customers",
         color: "#f87171",
         items: [
@@ -12249,7 +12299,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- TAM Recommendations Score % Was Account-Wide, Not Per-Customer (Same Root Cause, Different Screen)",
         color: "#f87171",
         items: [
@@ -12257,7 +12307,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Switch Validation Could Crash the Entire Action Planner",
         color: "#f87171",
         items: [
@@ -12265,7 +12315,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🔍",
+        icon: "",
         label: "Tool-Wide MSP/SAM/TAM Accuracy Audit (4 Parallel Research Passes)",
         color: "#f87171",
         items: [
@@ -12282,7 +12332,7 @@ const APP_CHANGELOG = [
     title: "New Active IQ Data, Deliverable Audit Fixes, and Suggested Success Plans",
     sections: [
       {
-        icon: "🔍",
+        icon: "",
         label: "New -- Two More Real, Verified Active IQ Data Sources",
         color: "#22c55e",
         items: [
@@ -12292,7 +12342,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Deliverable Audit: Fabricated Score, Mislabeled Metric, Missing Success Plan Alignment",
         color: "#f87171",
         items: [
@@ -12302,7 +12352,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "✨",
+        icon: "",
         label: "New -- Suggested Success Plans, Adopt Any Number, Real Progress Tracking",
         color: "#22c55e",
         items: [
@@ -12319,7 +12369,7 @@ const APP_CHANGELOG = [
     title: "EOA/EOS Now Uses the Real Live Active IQ Field, Not Just the Stale Snapshot",
     sections: [
       {
-        icon: "🔍",
+        icon: "",
         label: "Discovered -- Real Per-System EOA/EOS Data Was Already in the API, Unused by This Finding",
         color: "#f87171",
         items: [
@@ -12329,7 +12379,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "✨",
+        icon: "",
         label: "Fixed -- EOA Finding Now Prefers the Real Date",
         color: "#22c55e",
         items: [
@@ -12344,7 +12394,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Switch Firmware Nonsense, SVM Section Deduplicated, Action Planner Reorganized",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Switch Cards Showing \"Latest Supported: ONTAP 9.19.1\"",
         color: "#f87171",
         items: [
@@ -12353,7 +12403,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- \"Feature Adoption Score\" Wasn't Scoring Features",
         color: "#f87171",
         items: [
@@ -12371,7 +12421,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "📋",
+        icon: "",
         label: "Changed -- Action Planner Regrouped Into a Logical Order",
         color: "#22c55e",
         items: [
@@ -12386,7 +12436,7 @@ const APP_CHANGELOG = [
     title: "Deliverables Cleanup: Concise, No Duplicate Content, No Fabricated Numbers",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Real Bugs Found Reading Every Deliverable End-to-End",
         color: "#f87171",
         items: [
@@ -12417,7 +12467,7 @@ const APP_CHANGELOG = [
     title: "Success Plans Now Read/Write Real Active IQ Data, Not a Local Workflow Object",
     sections: [
       {
-        icon: "🔍",
+        icon: "",
         label: "Discovered: Active IQ Has a Real, Writable Success Plans API",
         color: "#f87171",
         items: [
@@ -12426,7 +12476,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "✨",
+        icon: "",
         label: "Changed -- Success Plans Now Read and Write Real Active IQ Data",
         color: "#22c55e",
         items: [
@@ -12444,7 +12494,7 @@ const APP_CHANGELOG = [
     title: "Fixed: CVE-Product Misclassification, Support Contract Data Restored, Deliverable Accuracy Audit",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed -- Security Advisory Product Classification",
         color: "#f87171",
         items: [
@@ -12454,7 +12504,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "✨",
+        icon: "",
         label: "Changed -- Support Contract Data Restored",
         color: "#22c55e",
         items: [
@@ -12463,7 +12513,7 @@ const APP_CHANGELOG = [
         ],
       },
       {
-        icon: "🔍",
+        icon: "",
         label: "Fixed -- Deliverable Accuracy Audit",
         color: "#f87171",
         items: [
@@ -12481,7 +12531,7 @@ const APP_CHANGELOG = [
     title: "Added: Success Plans (CSP) Tracker, Matching NetApp Digital Advisor's Success Plans List",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "New",
         color: "#22c55e",
         items: [
@@ -12498,7 +12548,7 @@ const APP_CHANGELOG = [
     title: "Added: Value Insights Card Now Visually Matches NetApp Digital Advisor One-to-One",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Rebuilt the Value & ROI Tab's Top Card to Mirror Digital Advisor's Own Layout",
         color: "#22c55e",
         items: [
@@ -12519,7 +12569,7 @@ const APP_CHANGELOG = [
     title: "Fixed: A Whole Watchlist's Systems Could Silently Vanish From the Harvest",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Per-Watchlist Tier Fallback Was Account-Wide, Not Per-Watchlist",
         color: "#f87171",
         items: [
@@ -12537,7 +12587,7 @@ const APP_CHANGELOG = [
     title: "Disclosed: EOA Platform Data Is a Frozen Snapshot, Not a Live Feed",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Investigated the EOA Harvester Bug Further — Found the Real Data Source Is Gone",
         color: "#f87171",
         items: [
@@ -12555,7 +12605,7 @@ const APP_CHANGELOG = [
     title: "Fixed: NetApp Security Advisory Scraper Was Silently Broken for 44 Days",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: PSIRT Advisory Scraper Returned Zero Results Since NetApp's Site Redesign",
         color: "#f87171",
         items: [
@@ -12567,7 +12617,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "✨",
+        icon: "",
         label: "Relabeled: 'Contract Coverage' Renamed to 'Warranty Coverage' Everywhere",
         color: "#22c55e",
         items: [
@@ -12583,7 +12633,7 @@ const APP_CHANGELOG = [
     title: "Clarified: Why Recommendation Scores Repeat Across Customers Sharing an Active IQ Account",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added: 'Same Active IQ Account' Notice on Section 12",
         color: "#22c55e",
         items: [
@@ -12600,7 +12650,7 @@ const APP_CHANGELOG = [
     title: "Fixed: TAM Recommendations Extrapolated Too Many Checks That Have Real Per-Customer Data",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: 6 More Recommendation Checks Now Measured Per-Customer Instead of Estimated",
         color: "#f87171",
         items: [
@@ -12619,7 +12669,7 @@ const APP_CHANGELOG = [
     title: "Added: Customer Value Report PPTX Export (Value Insights, Phase 4)",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added: 'N. Customer Value Report (PPTX)' Deliverable",
         color: "#22c55e",
         items: [
@@ -12637,7 +12687,7 @@ const APP_CHANGELOG = [
     title: "Reorganized: Account Snapshot Regrouped as 'Value Insights' (Value Insights, Phase 3)",
     sections: [
       {
-        icon: "🔄",
+        icon: "",
         label: "Reorganized: 4-Bucket Value Insights Framing on the Value & ROI Tab",
         color: "#22c55e",
         items: [
@@ -12655,7 +12705,7 @@ const APP_CHANGELOG = [
     title: "Added: Editable Cost-per-TiB Setting (Value Insights, Phase 2)",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added: 'Value Reporting' Settings Card",
         color: "#22c55e",
         items: [
@@ -12673,7 +12723,7 @@ const APP_CHANGELOG = [
     title: "Added: Fleet-Level Storage Uptime & Downtime Rollup (Value Insights, Phase 1)",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added: Storage Uptime & Downtime Card on the Value & ROI Tab",
         color: "#22c55e",
         items: [
@@ -12691,7 +12741,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Tracker Detail Text Still Blew Out Row Height on Multi-Step Findings",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: CSS Line-Clamp Was Silently Failing Inside a Table Cell",
         color: "#f87171",
         items: [
@@ -12709,7 +12759,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Remediation Tracker Table Still Overflowed at Normal Desktop Widths",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Tracker Table Needed ~1076-1269px, Wider Than Common Laptop Screens",
         color: "#f87171",
         items: [
@@ -12726,7 +12776,7 @@ const APP_CHANGELOG = [
     title: "Fixed: One More Watchlist Still Showed a Random Name + Tracker Text Overflow",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Watchlist Naming Required Unanimous Agreement, Too Strict for Real Data",
         color: "#f87171",
         items: [
@@ -12736,7 +12786,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Remediation Tracker Table Text Overflow",
         color: "#f87171",
         items: [
@@ -12753,7 +12803,7 @@ const APP_CHANGELOG = [
     title: "Changed: Warranty End Date Replaces Broken Support Contract Data Throughout the Tool",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Every 'Support Contract' Date Was Reading From a Field Active IQ Never Populates",
         color: "#f87171",
         items: [
@@ -12766,7 +12816,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "✨",
+        icon: "",
         label: "Added: Watchlist Auto-Naming from Customer Identity",
         color: "#22c55e",
         items: [
@@ -12776,7 +12826,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🔧",
+        icon: "",
         label: "Changed: Customer Portfolio Repositioned",
         color: "#3b82f6",
         items: [
@@ -12791,7 +12841,7 @@ const APP_CHANGELOG = [
     title: "Added: Click a Tracked Finding to Jump to It and See Remediation Steps + Security Bulletin Link",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added: Click-Through Navigation from Tracker to the Real Finding",
         color: "#22c55e",
         items: [
@@ -12810,7 +12860,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Import Was Scoped to One Customer, Making the Tracker Look Broken When Switching — Plus Sortable Columns",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Import Findings Was Scoped, Making Customer Switching Look Broken",
         color: "#f87171",
         items: [
@@ -12820,7 +12870,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "✨",
+        icon: "",
         label: "Added: Sortable Tracker Columns",
         color: "#22c55e",
         items: [
@@ -12837,7 +12887,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Remediation Tracker Didn't Follow the Sidebar Customer Filter",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Tracker Ignored Sidebar Customer/Group/Watchlist Changes",
         color: "#f87171",
         items: [
@@ -12857,7 +12907,7 @@ const APP_CHANGELOG = [
     title: "Added: Recent Activity Digest — an Always-On Version of the Quarterly Action Review",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added: Recent Activity Card on the Remediation Tracker",
         color: "#22c55e",
         items: [
@@ -12876,7 +12926,7 @@ const APP_CHANGELOG = [
     title: "Added: Webhook Notifications for New Critical Risks",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added: Outbound Webhook Notifications",
         color: "#22c55e",
         items: [
@@ -12897,7 +12947,7 @@ const APP_CHANGELOG = [
     title: "Added: Fleet/Customer Risk Trend Chart",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added: Risk Trend Chart on the Overview Dashboard",
         color: "#22c55e",
         items: [
@@ -12916,7 +12966,7 @@ const APP_CHANGELOG = [
     title: "Added: DR Failover Test Verification Tracking",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added: DR/Failover Test Tracking in the Remediation Tracker",
         color: "#22c55e",
         items: [
@@ -12935,7 +12985,7 @@ const APP_CHANGELOG = [
     title: "Added: Customer Portfolio — Cross-Account Rollup for MSPs & Partners",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added: Customer Portfolio View on the Overview Dashboard",
         color: "#22c55e",
         items: [
@@ -12955,7 +13005,7 @@ const APP_CHANGELOG = [
     title: "Added: Remediation SLA Policy — Overdue Now Means Something Even Before You Touch an Item",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added: Configurable SLA Policy for the Remediation Tracker",
         color: "#22c55e",
         items: [
@@ -12975,7 +13025,7 @@ const APP_CHANGELOG = [
     title: "Added: Remediation Tracker — Persistent Cross-Sync Status Tracking",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Added: Remediation Tracker Tab",
         color: "#22c55e",
         items: [
@@ -12995,7 +13045,7 @@ const APP_CHANGELOG = [
     title: "Removed MEDDPICC Sales-Framework Terminology — Reframed for Fleet Operations",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Changed: MEDDPICC Terminology Replaced with Operational Labels",
         color: "#3b82f6",
         items: [
@@ -13015,7 +13065,7 @@ const APP_CHANGELOG = [
     title: "Fixed: 5 More Fabricated-Value Bugs Found in a Full 30,000-Line Sweep",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Fabricated/Hardcoded Values Displayed as Real Measurements",
         color: "#f87171",
         items: [
@@ -13037,7 +13087,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Fabricated Per-Customer Counts in TAM Recommendations (e.g. \"1 of 6 systems\")",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Extrapolated Fleet-Wide Rates Displayed as Real Per-Customer Measurements",
         color: "#f87171",
         items: [
@@ -13057,7 +13107,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Active IQ's 'No RCF Version' Placeholder Shown as a Real Firmware Target",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: False 'Target: No RCF version found.' and Contradictory RCF Mismatch Warning",
         color: "#f87171",
         items: [
@@ -13075,7 +13125,7 @@ const APP_CHANGELOG = [
     title: "MetroCluster Health Now in Every Deliverable That Reports DR Coverage",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Changed: Real Mediator/AUSO Status Added to Every Remaining Deliverable",
         color: "#2dd4bf",
         items: [
@@ -13094,7 +13144,7 @@ const APP_CHANGELOG = [
     title: "MetroCluster Health Extended to the Action Planner and Deliverables",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Changed: MetroCluster Section No Longer Hides When the Fleet Is Healthy",
         color: "#2dd4bf",
         items: [
@@ -13104,7 +13154,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "✨",
+        icon: "",
         label: "New: MetroCluster Health Line in QBR Pack and Security Brief Deliverables",
         color: "#2dd4bf",
         items: [
@@ -13121,7 +13171,7 @@ const APP_CHANGELOG = [
     title: "MetroCluster Systems Now Visually Distinguished + Dedicated Health Card",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "New: MetroCluster Badges and a Real Status Card in Technical Audit",
         color: "#2dd4bf",
         items: [
@@ -13139,7 +13189,7 @@ const APP_CHANGELOG = [
     title: "Overview Dashboard: Needs Attention Moved Below the Charts",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Changed: Needs Attention Card Now Sits Below the Capacity/Efficiency Charts",
         color: "#2dd4bf",
         items: [
@@ -13155,7 +13205,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Missing Contract Data Showed as False Alarms; Case Health Always Showed Perfect",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: No Contract Data Displayed as 'Invalid Date' and False 0-Day Expiry Alarms",
         color: "#f87171",
         items: [
@@ -13166,7 +13216,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Case Health Score Always Read 10/Excellent, Even With Real Open Cases",
         color: "#f87171",
         items: [
@@ -13182,7 +13232,7 @@ const APP_CHANGELOG = [
     title: "Docs: Corrected the Read-Only Design Claim",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Changed: Top-of-File Comment No Longer Contradicts Reality",
         color: "#2dd4bf",
         items: [
@@ -13198,7 +13248,7 @@ const APP_CHANGELOG = [
     title: "Fixed: OS Upgrade Advisor Could Recommend Downgrading",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: 'Upgrade' Target Could Be a Lower Version Than What's Already Installed",
         color: "#f87171",
         items: [
@@ -13215,7 +13265,7 @@ const APP_CHANGELOG = [
     title: "Multiple Watchlists Per Account",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "New: Add Several Watchlist IDs to a Single Account",
         color: "#2dd4bf",
         items: [
@@ -13232,7 +13282,7 @@ const APP_CHANGELOG = [
     title: "Data Fidelity Audit: Two More Fields That Were Always Wrong, Every Report",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Tech Refresh Roadmap Always Said 'No Candidates', Regardless of Reality",
         color: "#f87171",
         items: [
@@ -13242,7 +13292,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Security Brief's OS Currency Always Read 0, Even When Every System Was Current",
         color: "#f87171",
         items: [
@@ -13258,7 +13308,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Recommendations Account-Scoping Fix Was Silently No-Op'ing the Whole Time",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: enrichSystemTelemetry() Was Dropping accountId on Every Single System",
         color: "#f87171",
         items: [
@@ -13275,7 +13325,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Contracts Tile Undercounted Expiring Systems + Report Version Stamp",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: 'Expiring < 90 Days' Tile Showed 0 While the Table Below It Showed Dozens",
         color: "#f87171",
         items: [
@@ -13284,7 +13334,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "✨",
+        icon: "",
         label: "New: TAM Recommendations TXT Export Now Shows Its Own App Version",
         color: "#2dd4bf",
         items: [
@@ -13299,7 +13349,7 @@ const APP_CHANGELOG = [
     title: "Deliverables Cleanup: Real Findings Instead of Generic Boilerplate",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Changed: SVM/LIF Section Is Now a Per-System Summary, Not an Exhaustive LIF Dump",
         color: "#2dd4bf",
         items: [
@@ -13308,7 +13358,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Security Brief's 'NIST CSF Alignment' Table Was 100% Generic Boilerplate",
         color: "#f87171",
         items: [
@@ -13326,7 +13376,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Same Fabricated System Count Shown Across Unrelated Checks",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Best Practices Checks All Showed the Same Wrong Fail Count",
         color: "#f87171",
         items: [
@@ -13344,7 +13394,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Recommendations Report Showed an Unrelated Account's Fleet as the Customer's Own",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Every Customer Report Silently Included Every Configured Account's Recommendations",
         color: "#f87171",
         items: [
@@ -13362,7 +13412,7 @@ const APP_CHANGELOG = [
     title: "TAM Recommendations: Actual System Counts Instead of Percentages",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Changed: Recommendation Text Now Shows Real Counts, Not Just Percentages",
         color: "#2dd4bf",
         items: [
@@ -13379,7 +13429,7 @@ const APP_CHANGELOG = [
     title: "Overview Table: Customer Account Moved to First Column",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Changed: Customer Account Now the Leading Column",
         color: "#2dd4bf",
         items: [
@@ -13395,7 +13445,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Privilege-Restricted Accounts Silently Missing Risks, Cases, Sites, Recommendations & More",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: 7 More Queries Broken for Watchlist-Restricted Accounts",
         color: "#f87171",
         items: [
@@ -13404,7 +13454,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Leftover Legacy Watchlist Setting Cross-Contaminated Every Account",
         color: "#f87171",
         items: [
@@ -13413,7 +13463,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Settings Watchlist Resolver Always Used the Wrong Account",
         color: "#f87171",
         items: [
@@ -13429,7 +13479,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Multi-Account Harvest Silently Broken by a Synchronised Folder + Technical Audit Scope Label",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Folder Sync Could Silently Break Multi-Account Harvest",
         color: "#f87171",
         items: [
@@ -13439,7 +13489,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "✨",
+        icon: "",
         label: "New: Selected Customer/Group/Watchlist Now Shown in Technical Audit Header",
         color: "#2dd4bf",
         items: [
@@ -13454,7 +13504,7 @@ const APP_CHANGELOG = [
     title: "Audit: QBR Pack Had the Same Recommendation-Score Bug",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: QBR Pack Also Printed the Raw Uncorrected Score",
         color: "#f87171",
         items: [
@@ -13471,7 +13521,7 @@ const APP_CHANGELOG = [
     title: "Fixed: TAM Recommendation Score Wrong in TXT Export",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Raw Problem-Rate Shown Instead of Corrected Health Score",
         color: "#f87171",
         items: [
@@ -13488,7 +13538,7 @@ const APP_CHANGELOG = [
     title: "What's New Modal: Trimmed Previous Releases List",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Changed: Previous Releases Now Shows Only the Last 2 Entries",
         color: "#2dd4bf",
         items: [
@@ -13503,7 +13553,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Duplicate TAM Recommendations + Added TXT Export",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Same Recommendation Listed Twice in Multi-Account Merge",
         color: "#f87171",
         items: [
@@ -13512,7 +13562,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "✨",
+        icon: "",
         label: "New: Download TAM Recommendations as TXT",
         color: "#2dd4bf",
         items: [
@@ -13527,7 +13577,7 @@ const APP_CHANGELOG = [
     title: "Fixed: TAM Recommendations Disappearing in Multi-Account Setups",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Recommendations Silently Discarded for Non-Largest Accounts",
         color: "#f87171",
         items: [
@@ -13544,7 +13594,7 @@ const APP_CHANGELOG = [
     title: "Critical Fix: Found the Real Root Cause of the Header Bug",
     sections: [
       {
-        icon: "🎯",
+        icon: "",
         label: "Fixed: Longstanding Duplicate </div> in index_src.html",
         color: "#f87171",
         items: [
@@ -13562,7 +13612,7 @@ const APP_CHANGELOG = [
     title: "Critical Fix: UX Audit Changes Were Editing the Wrong File",
     sections: [
       {
-        icon: "🚨",
+        icon: "",
         label: "Fixed: Every HTML Fix From 5.5.0–5.6.0 Was Invisible Locally",
         color: "#f87171",
         items: [
@@ -13579,7 +13629,7 @@ const APP_CHANGELOG = [
     title: "UX Audit Round 4 (Final): Settings Sub-Nav + Import/Export Menu",
     sections: [
       {
-        icon: "🧭",
+        icon: "",
         label: "New: Settings Sub-Nav",
         color: "#2dd4bf",
         items: [
@@ -13587,7 +13637,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "📥",
+        icon: "",
         label: "Consolidated: Import/Export Menu",
         color: "#2dd4bf",
         items: [
@@ -13596,7 +13646,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🏁",
+        icon: "",
         label: "Closing Out the UX Audit",
         color: "#94a3b8",
         items: [
@@ -13613,7 +13663,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Refresh Button Jumping Behind Settings Page Content",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Header Buttons Jumping to the Left Edge on Settings Tab",
         color: "#f87171",
         items: [
@@ -13630,7 +13680,7 @@ const APP_CHANGELOG = [
     title: "UX Audit Round 3: Search Now Covers Risks, CVEs, and Cases",
     sections: [
       {
-        icon: "🔍",
+        icon: "",
         label: "Expanded: Global Search Scope",
         color: "#2dd4bf",
         items: [
@@ -13647,7 +13697,7 @@ const APP_CHANGELOG = [
     title: "UX Audit Round 2: Deliverables Grouping + Needs Attention",
     sections: [
       {
-        icon: "🏷️",
+        icon: "",
         label: "Grouped: Action Planner's 19-Tab Row",
         color: "#2dd4bf",
         items: [
@@ -13656,7 +13706,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🎯",
+        icon: "",
         label: "New: 'Needs Attention' Card on Overview",
         color: "#2dd4bf",
         items: [
@@ -13672,7 +13722,7 @@ const APP_CHANGELOG = [
     title: "UX Audit Round 1: Cross-Tab System Focus + Nav Clarity",
     sections: [
       {
-        icon: "🔗",
+        icon: "",
         label: "New: Picking a System Now Carries Across Tabs",
         color: "#2dd4bf",
         items: [
@@ -13681,7 +13731,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🧭",
+        icon: "",
         label: "Improved: Sidebar Navigation Clarity",
         color: "#2dd4bf",
         items: [
@@ -13698,7 +13748,7 @@ const APP_CHANGELOG = [
     title: "Removed 50-System Render Cap + Fixed Metadata Editor Data Loss",
     sections: [
       {
-        icon: "🔢",
+        icon: "",
         label: "Removed: TAM Tab's 50-System Render Cap",
         color: "#2dd4bf",
         items: [
@@ -13707,7 +13757,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: System Metadata Editor Losing Data on Every Sync",
         color: "#f87171",
         items: [
@@ -13724,7 +13774,7 @@ const APP_CHANGELOG = [
     title: "DB Performance Fixes + Found the Real Bottleneck",
     sections: [
       {
-        icon: "⚡",
+        icon: "",
         label: "Fixed: Two Real DB Inefficiencies",
         color: "#2dd4bf",
         items: [
@@ -13733,7 +13783,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🔍",
+        icon: "",
         label: "Found: The Actual Remaining Bottleneck Is the Folder Sync Path",
         color: "#f59e0b",
         items: [
@@ -13750,7 +13800,7 @@ const APP_CHANGELOG = [
     title: "Server: Upgraded to Multithreaded HTTP Server",
     sections: [
       {
-        icon: "⚡",
+        icon: "",
         label: "Fixed: Server No Longer Blocks During Harvests/Slow Operations",
         color: "#2dd4bf",
         items: [
@@ -13767,7 +13817,7 @@ const APP_CHANGELOG = [
     title: "New: SQL Reporting Tables for Direct DB Queries",
     sections: [
       {
-        icon: "🗄️",
+        icon: "",
         label: "New: Normalized reporting_* tables in aiq_cache.db",
         color: "#2dd4bf",
         items: [
@@ -13785,7 +13835,7 @@ const APP_CHANGELOG = [
     title: "QBR Trend Section: Added 30-Day View Alongside 90-Day",
     sections: [
       {
-        icon: "📈",
+        icon: "",
         label: "QBR Historical Trend Now Shows Both 30-Day and 90-Day Windows",
         color: "#2dd4bf",
         items: [
@@ -13801,7 +13851,7 @@ const APP_CHANGELOG = [
     title: "Fixed 3 Data Bugs From Follow-Up Deliverable Audit",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Unlabeled Fleet-Wide Sustainability Score + Field Name Bugs",
         color: "#f87171",
         items: [
@@ -13818,7 +13868,7 @@ const APP_CHANGELOG = [
     title: "New: QBR Trend Section (vs. Last Quarter)",
     sections: [
       {
-        icon: "📊",
+        icon: "",
         label: "New: QBR Pack Trend vs. Last Quarter",
         color: "#2dd4bf",
         items: [
@@ -13835,7 +13885,7 @@ const APP_CHANGELOG = [
     title: "Added Tooltips to Adoption Checklist",
     sections: [
       {
-        icon: "💬",
+        icon: "",
         label: "New: Explanatory Tooltips on All 24 Checklist Items",
         color: "#2dd4bf",
         items: [
@@ -13851,7 +13901,7 @@ const APP_CHANGELOG = [
     title: "Fixed Fabricated Version Numbers + CSM → TAM Terminology",
     sections: [
       {
-        icon: "🔢",
+        icon: "",
         label: "Fixed: Nonsense Version Numbers in Deliverables",
         color: "#f87171",
         items: [
@@ -13861,7 +13911,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🏷️",
+        icon: "",
         label: "Terminology: CSM → TAM",
         color: "#2dd4bf",
         items: [
@@ -13877,7 +13927,7 @@ const APP_CHANGELOG = [
     title: "Fixed Snapshot Capture Crash + More Unlabeled-Finding Fixes",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Historical Trend Snapshots Weren't Actually Saving",
         color: "#f87171",
         items: [
@@ -13886,7 +13936,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🏷️",
+        icon: "",
         label: "Fixed: More Unlabeled Fleet-Wide Findings",
         color: "#f87171",
         items: [
@@ -13902,7 +13952,7 @@ const APP_CHANGELOG = [
     title: "New: Historical Trend Tracking",
     sections: [
       {
-        icon: "📈",
+        icon: "",
         label: "New: Point-in-Time Snapshots Every Harvest",
         color: "#2dd4bf",
         items: [
@@ -13919,7 +13969,7 @@ const APP_CHANGELOG = [
     title: "Reliable Freshness Wiring + Two Live-Bug Fixes",
     sections: [
       {
-        icon: "🔄",
+        icon: "",
         label: "Freshness Wiring: Platform/Switch/Firmware Never Goes Stale",
         color: "#2dd4bf",
         items: [
@@ -13929,7 +13979,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Two Live JavaScript Crashes",
         color: "#f87171",
         items: [
@@ -13945,7 +13995,7 @@ const APP_CHANGELOG = [
     title: "Adopted 4 Practices from NetAppModeler + First Test Suite",
     sections: [
       {
-        icon: "📄",
+        icon: "",
         label: "ASUP Parser Strengthened",
         color: "#2dd4bf",
         items: [
@@ -13954,7 +14004,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "✅",
+        icon: "✓",
         label: "New: Automated Test Suite",
         color: "#2dd4bf",
         items: [
@@ -13963,7 +14013,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "📋",
+        icon: "",
         label: "New: Platform Data Traceability Doc + MTU Check",
         color: "#34d399",
         items: [
@@ -13979,7 +14029,7 @@ const APP_CHANGELOG = [
     title: "Major: Multi-Customer / Multi-Account Support",
     sections: [
       {
-        icon: "🏢",
+        icon: "",
         label: "New: Sync Multiple Separate Active IQ Accounts",
         color: "#34d399",
         items: [
@@ -13990,7 +14040,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🔧",
+        icon: "",
         label: "Under the Hood",
         color: "#2dd4bf",
         items: [
@@ -14007,7 +14057,7 @@ const APP_CHANGELOG = [
     title: "Clarified: \"Firmware Currency\" → \"OS Currency\" in Deliverables",
     sections: [
       {
-        icon: "💬",
+        icon: "",
         label: "Nitpick Fixed: Ambiguous Label",
         color: "#f59e0b",
         items: [
@@ -14023,7 +14073,7 @@ const APP_CHANGELOG = [
     title: "FAS8300/8700/9000 Slot Counts + RCF Compliance + E-Series Clarity",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "More Platforms Confirmed",
         color: "#2dd4bf",
         items: [
@@ -14033,7 +14083,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🔑",
+        icon: "",
         label: "New: RCF Compliance Badge",
         color: "#2dd4bf",
         items: [
@@ -14041,7 +14091,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "💬",
+        icon: "",
         label: "Clarified: E-Series Port Telemetry",
         color: "#f59e0b",
         items: [
@@ -14056,7 +14106,7 @@ const APP_CHANGELOG = [
     title: "Backplate Slot Counts Corrected Against NetApp's Own Specs",
     sections: [
       {
-        icon: "✅",
+        icon: "✓",
         label: "Corrected: Real PCIe Slot Counts, Confirmed by NetApp Docs",
         color: "#2dd4bf",
         items: [
@@ -14066,7 +14116,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: A900 Misclassified Due to Substring Match",
         color: "#f87171",
         items: [
@@ -14081,7 +14131,7 @@ const APP_CHANGELOG = [
     title: "Backplate/Switch/MetroCluster Follow-Up Work Completed",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Backplate: AFX + More Platforms",
         color: "#2dd4bf",
         items: [
@@ -14090,7 +14140,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🔗",
+        icon: "",
         label: "Switch Baselines: Two Data Stores Reconciled",
         color: "#2dd4bf",
         items: [
@@ -14099,7 +14149,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: MetroCluster Signal Was Permanently Off",
         color: "#f87171",
         items: [
@@ -14115,7 +14165,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Fabricated Backplate Ports + Invented Switch CVEs",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Rear-Panel Backplate Fabricated Every Port",
         color: "#f87171",
         items: [
@@ -14124,7 +14174,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Switch Validation Invented Specific CVEs",
         color: "#f87171",
         items: [
@@ -14141,7 +14191,7 @@ const APP_CHANGELOG = [
     title: "Documentation Accuracy Pass + Enterprise Fleet-Management Positioning",
     sections: [
       {
-        icon: "🏢",
+        icon: "",
         label: "Enterprise End-Customer Use Cases Added",
         color: "#2dd4bf",
         items: [
@@ -14150,7 +14200,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "📝",
+        icon: "",
         label: "Documentation Accuracy + Licensing Update",
         color: "#f59e0b",
         items: [
@@ -14166,7 +14216,7 @@ const APP_CHANGELOG = [
     title: "Real License Data: Licensed vs Enabled Feature Tracking",
     sections: [
       {
-        icon: "🔑",
+        icon: "",
         label: "New: Licensed Feature Adoption",
         color: "#2dd4bf",
         items: [
@@ -14183,7 +14233,7 @@ const APP_CHANGELOG = [
     title: "ARP + 8 Fields Fixed: Wrong Query Tier Was Dropping Them",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: ARP and 8 Other Fields Always Blank/Unknown",
         color: "#f87171",
         items: [
@@ -14194,7 +14244,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🔍",
+        icon: "",
         label: "Found, Deferred to Follow-Up",
         color: "#2dd4bf",
         items: [
@@ -14209,7 +14259,7 @@ const APP_CHANGELOG = [
     title: "As-Built Dates: Strip Raw Timestamps",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Timestamps Shown Instead of Dates",
         color: "#f87171",
         items: [
@@ -14225,7 +14275,7 @@ const APP_CHANGELOG = [
     title: "As-Built Risk Register Fixes + Monthly Capacity Data-Gap Clarity",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Risk & Advisory Register",
         color: "#f87171",
         items: [
@@ -14234,7 +14284,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🔍",
+        icon: "",
         label: "Investigated: Monthly Used-Capacity Gap",
         color: "#2dd4bf",
         items: [
@@ -14251,7 +14301,7 @@ const APP_CHANGELOG = [
     title: "Auto-Discovery Enrichment + Fixed Fabricated Integration Data",
     sections: [
       {
-        icon: "🔭",
+        icon: "",
         label: "New: Intelligent Auto-Discovery",
         color: "#2dd4bf",
         items: [
@@ -14260,7 +14310,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Fabricated 3rd-Party Integration Data",
         color: "#f87171",
         items: [
@@ -14276,7 +14326,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Harvest Crash on Low-Data Accounts",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Server-Side Harvest",
         color: "#f87171",
         items: [
@@ -14293,7 +14343,7 @@ const APP_CHANGELOG = [
     title: "Operational Guidelines Usability Improvements",
     sections: [
       {
-        icon: "✨",
+        icon: "",
         label: "Section 8: Operational Guidelines",
         color: "#2dd4bf",
         items: [
@@ -14310,7 +14360,7 @@ const APP_CHANGELOG = [
     title: "Enrichment Expansion + Capacity Enrichment Fix",
     sections: [
       {
-        icon: "🛡️",
+        icon: "",
         label: "New: Acknowledged-Risk vs. Active Exploitation Alert",
         color: "#fbbf24",
         items: [
@@ -14320,7 +14370,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Fixed: Capacity Enrichment Gap",
         color: "#f87171",
         items: [
@@ -14336,7 +14386,7 @@ const APP_CHANGELOG = [
     title: "Fixed: NVD API Key Sent via Wrong Transport",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "Server-Side Enrichment",
         color: "#818cf8",
         items: [
@@ -14352,7 +14402,7 @@ const APP_CHANGELOG = [
     title: "Fixed: Fleet Silently Reported as Fully Upgraded",
     sections: [
       {
-        icon: "🐛",
+        icon: "",
         label: "Stale Upgrade Cache Bug",
         color: "#f87171",
         items: [
@@ -14379,7 +14429,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🐞",
+        icon: "",
         label: "Deliverables Suite Fixes",
         color: "#2dd4bf",
         items: [
@@ -14392,7 +14442,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "What's New Modal — Self-Inflicted Bug",
         color: "#f87171",
         items: [
@@ -14401,7 +14451,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "⚡",
+        icon: "",
         label: "Enrichment Scheduler Performance",
         color: "#818cf8",
         items: [
@@ -14417,7 +14467,7 @@ const APP_CHANGELOG = [
     title: "E-Series / SANtricity Platform Detection Fix",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "E-Series Detection Engine",
         color: "#2dd4bf",
         items: [
@@ -14427,7 +14477,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🖥️",
+        icon: "",
         label: "Server-Side Enrichment",
         color: "#818cf8",
         items: [
@@ -14444,7 +14494,7 @@ const APP_CHANGELOG = [
     title: "Support Case Health — Real Data Replaces Fake CSAT",
     sections: [
       {
-        icon: "📊",
+        icon: "",
         label: "Support Case Health Engine",
         color: "#2dd4bf",
         items: [
@@ -14454,7 +14504,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🔄",
+        icon: "",
         label: "Health Score & UI Integration",
         color: "#818cf8",
         items: [
@@ -14464,7 +14514,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🏥",
+        icon: "",
         label: "Normalization Pipeline",
         color: "#f59e0b",
         items: [
@@ -14481,7 +14531,7 @@ const APP_CHANGELOG = [
     title: "HW Firmware Scoring, IMT Vendor Expansion & Deliverable Enrichment",
     sections: [
       {
-        icon: "🔧",
+        icon: "",
         label: "HW Firmware Currency Engine",
         color: "#2dd4bf",
         items: [
@@ -14491,7 +14541,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "📋",
+        icon: "",
         label: "7 Deliverable Templates Enriched",
         color: "#818cf8",
         items: [
@@ -14501,7 +14551,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🔌",
+        icon: "",
         label: "9 New IMT Vendor Integrations",
         color: "#f59e0b",
         items: [
@@ -14518,17 +14568,17 @@ const APP_CHANGELOG = [
     title: "Firmware Currency — Section 18 with Drive/Shelf/Switch Auditing & Recommended FW Comparison",
     sections: [
       {
-        icon: "🔩",
+        icon: "",
         label: "Section 18 — Firmware Currency",
         color: "#2dd4bf",
         items: [
           "New Action Planner tab: per-system firmware cards showing ONTAP version, system firmware, motherboard firmware, DQP version, shelf module firmware, and drive firmware",
-          "Drive firmware table with model, current FW, recommended FW, status badge (✅ Current / ⚠️ Update Available), vendor, and count",
+          "Drive firmware table with model, current FW, recommended FW, status badge (✓ Current / ⚠️ Update Available), vendor, and count",
           "Fleet-wide firmware currency summary with current/behind/unknown drive counts and shelf module baseline checks"
         ]
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Drive Firmware Fix",
         color: "#f59e0b",
         items: [
@@ -14537,7 +14587,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🔄",
+        icon: "",
         label: "Multi-Source Firmware Harvester",
         color: "#818cf8",
         items: [
@@ -14554,7 +14604,7 @@ const APP_CHANGELOG = [
     title: "Data Integrity Cleanup — Unreportable Feature Fields Removed, ARP Denominator Fixed, Tri-State Rendering",
     sections: [
       {
-        icon: "🧹",
+        icon: "",
         label: "Removed Unreportable Fields",
         color: "#f87171",
         items: [
@@ -14564,7 +14614,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🔧",
+        icon: "",
         label: "ARP Denominator Fix",
         color: "#2dd4bf",
         items: [
@@ -14573,11 +14623,11 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🔀",
+        icon: "",
         label: "Tri-State Feature Rendering",
         color: "#818cf8",
         items: [
-          "Feature Adoption table now distinguishes three states: ✅ enabled, ❌ disabled, — unknown/not reported",
+          "Feature Adoption table now distinguishes three states: ✓ enabled, ✗ disabled, — unknown/not reported",
           "Prevents false negatives where API returns null (unknown) — no longer counted as 'disabled'"
         ]
       }
@@ -14589,7 +14639,7 @@ const APP_CHANGELOG = [
     title: "Version/branding unified to AutoTAM across all files.",
     sections: [
       {
-        icon: "🚀",
+        icon: "",
         label: "v4.0.0 Updates",
         color: "#14b8a6",
         items: [
@@ -14604,7 +14654,7 @@ const APP_CHANGELOG = [
     title: "Version Database Refresh + TAM Performance Optimization",
     sections: [
       {
-        icon: "🔄",
+        icon: "",
         label: "Version Database Updates",
         color: "#14b8a6",
         items: [
@@ -14615,7 +14665,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "⚡",
+        icon: "",
         label: "TAM Tab Performance",
         color: "#f59e0b",
         items: [
@@ -14632,7 +14682,7 @@ const APP_CHANGELOG = [
     title: "Enhanced Enrichment Engine — 7-Source Intelligence Pipeline + Version Auto-Detection",
     sections: [
       {
-        icon: "📚",
+        icon: "",
         label: "KB Articles & Remediation",
         color: "#14b8a6",
         items: [
@@ -14642,7 +14692,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "⬆️",
+        icon: "",
         label: "Upgrade Path Advisor",
         color: "#06b6d4",
         items: [
@@ -14652,7 +14702,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "📖",
+        icon: "",
         label: "Best Practice Guides",
         color: "#818cf8",
         items: [
@@ -14662,7 +14712,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🔄",
+        icon: "",
         label: "Version Catalog Auto-Detection",
         color: "#22c55e",
         items: [
@@ -14679,7 +14729,7 @@ const APP_CHANGELOG = [
     title: "Platform Detection Fix — StorageGRID/E-Series raw API codes + AFX 2K NX-OS confirmation",
     sections: [
       {
-        icon: "🔌",
+        icon: "",
         label: "Fix: StorageGRID & E-Series Platform Detection",
         color: "#a855f7",
         items: [
@@ -14690,7 +14740,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "✅",
+        icon: "✓",
         label: "AFX 2K: NX-OS Requirement Primary-Source Confirmed",
         color: "#34d399",
         items: [
@@ -14708,7 +14758,7 @@ const APP_CHANGELOG = [
     title: "Reference Library Sync — AFX 2K/Nexus 9808 NX-OS requirement + Nutanix AHV platform subset both upgraded to primary-source-confirmed",
     sections: [
       {
-        icon: "🤖",
+        icon: "",
         label: "New: DataPelago / AIDE",
         color: "#a78bfa",
         items: [
@@ -14718,7 +14768,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "📅",
+        icon: "",
         label: "AFX Official Scale Limit (9.19.1RC1)",
         color: "#34d399",
         items: [
@@ -14730,7 +14780,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "📦",
+        icon: "",
         label: "Software Versions",
         color: "#60a5fa",
         items: [
@@ -14741,7 +14791,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🔍",
+        icon: "",
         label: "Reference Library Sync",
         color: "#818cf8",
         items: [
@@ -14760,7 +14810,7 @@ const APP_CHANGELOG = [
     title: "TAM Pipeline Render + Syntax Fix + Branding",
     sections: [
       {
-        icon: "🛡️",
+        icon: "",
         label: "Security Advisories",
         color: "#f87171",
         items: [
@@ -14768,7 +14818,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "📦",
+        icon: "",
         label: "Software & Firmware Versions",
         color: "#34d399",
         items: [
@@ -14781,7 +14831,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🖥️",
+        icon: "",
         label: "Platform & Hardware",
         color: "#818cf8",
         items: [
@@ -14792,7 +14842,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🔗",
+        icon: "",
         label: "Integrations & Naming",
         color: "#fbbf24",
         items: [
@@ -14802,7 +14852,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🐛",
+        icon: "",
         label: "Bug Fixes",
         color: "#94a3b8",
         items: [
@@ -14811,7 +14861,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "⚡",
+        icon: "",
         label: "Performance",
         color: "#fbbf24",
         items: [
@@ -14820,7 +14870,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🏷️",
+        icon: "",
         label: "Branding",
         color: "#818cf8",
         items: [
@@ -14836,7 +14886,7 @@ const APP_CHANGELOG = [
     title: "Switch CSHM Badges + Refresh Scheduler",
     sections: [
       {
-        icon: "🔄",
+        icon: "",
         label: "UI Enhancements",
         color: "#38bdf8",
         items: [
@@ -14846,7 +14896,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🔒",
+        icon: "",
         label: "Security",
         color: "#f87171",
         items: [
@@ -14862,7 +14912,7 @@ const APP_CHANGELOG = [
     title: "AFX / ASA r2 Platform Support + Security Enrichment",
     sections: [
       {
-        icon: "🖥️",
+        icon: "",
         label: "Platform Support",
         color: "#818cf8",
         items: [
@@ -14872,7 +14922,7 @@ const APP_CHANGELOG = [
         ]
       },
       {
-        icon: "🛡️",
+        icon: "",
         label: "Security",
         color: "#f87171",
         items: [
@@ -18525,7 +18575,7 @@ function renderCSMPerfCard(targetSystems) {
   const single = targetSystems.length === 1;
   const rows = sc.entries.slice(0, single ? 1 : 8);
   el.style.display = '';
-  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;"><h3 style="margin:0;font-size:1rem;">&#9889; Performance &mdash; measured on site by StoragePerf</h3>
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;"><h3 style="margin:0;font-size:1rem;">Performance &mdash; measured on site by StoragePerf</h3>
     <span style="font-size:0.72rem;color:var(--text-muted);">${sc.snapshots.map(s => _esc(s.customerName) + ' ' + _pfAgeText(s)).join(' &middot; ')}${sc.snapshots.some(_pfStale) ? ' <span style="color:var(--hx-f59e0b);">&#9888; stale</span>' : ''}</span></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(${single ? 320 : 250}px,1fr));gap:12px;">
     ${rows.map(e => {
@@ -18628,7 +18678,7 @@ async function renderPerfSettings() {
   const inp = 'class="form-input" style="width:100%;"';
   const rows = state.perf.sources.map(s => `<tr>
       <td style="padding:6px 8px;"><strong>${_esc(s.customerName)}</strong><div style="font-size:0.7rem;color:var(--text-muted);">${_esc(s.label || '')}</div></td>
-      <td style="padding:6px 8px;font-family:var(--font-mono);font-size:0.72rem;">${_esc(s.baseUrl)}${s.hasToken ? ' &#128273;' : ''}</td>
+      <td style="padding:6px 8px;font-family:var(--font-mono);font-size:0.72rem;">${_esc(s.baseUrl)}${s.hasToken ? ' ' : ''}</td>
       <td style="padding:6px 8px;font-size:0.75rem;">${s.intervalHours ? 'every ' + s.intervalHours + 'h' : 'manual'}${s.enabled ? '' : ' (off)'}</td>
       <td style="padding:6px 8px;font-size:0.75rem;">${s.lastPullAt ? new Date(s.lastPullAt).toLocaleString() : 'never'}<div style="color:${s.lastStatus === 'ok' ? '#22c55e' : '#ef4444'};">${s.lastStatus === 'ok' ? 'ok' : _esc(s.lastError || '')}</div></td>
       <td style="padding:6px 8px;white-space:nowrap;"><button class="action-btn secondary" style="font-size:0.7rem;padding:3px 8px;" onclick="perfPull(${s.id})">Pull now</button>
@@ -20585,7 +20635,7 @@ function renderCharts() {
   if (snapNoteEl) {
     if (snapshotSavings > 0.5) {
       snapNoteEl.style.display = 'block';
-      snapNoteEl.innerHTML = `📸 <strong style="color:var(--accent-cyan);">${fmtTB(snapshotSavings)}</strong> additional savings from <strong>Snapshot space sharing</strong> (not shown in chart — snapshots inflate the efficiency ratio and are not a true measure of data reduction)`;
+      snapNoteEl.innerHTML = `<strong style="color:var(--accent-cyan);">${fmtTB(snapshotSavings)}</strong> additional savings from <strong>Snapshot space sharing</strong> (not shown in chart — snapshots inflate the efficiency ratio and are not a true measure of data reduction)`;
     } else {
       snapNoteEl.style.display = 'none';
     }
@@ -21845,7 +21895,7 @@ const enrichmentEngine = {
       return `<span style="background:${col}22; color:${col}; border:1px solid ${col}44; border-radius:3px; padding:1px 5px; font-size:0.65rem; font-weight:700; margin-left:4px;">${score != null ? score + ' ' : ''}${sev || ''}</span>`;
     };
 
-    let html = `<div style="margin-top:12px; padding:10px 12px; border-radius:8px; background:rgba(45,212,191,0.05); border:1px solid rgba(45,212,191,0.18); font-size:0.72rem; line-height:1.55;">`;
+    let html = `<div style="margin-top:12px; padding:10px 12px; border-radius:8px; background:rgba(93,176,245,0.05); border:1px solid rgba(93,176,245,0.18); font-size:0.72rem; line-height:1.55;">`;
 
     // ── Header ───────────────────────────────────────────────────────────────
     html += `<div style="font-weight:700; color:var(--hx-2dd4bf); margin-bottom:6px; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">`;
@@ -21885,7 +21935,7 @@ const enrichmentEngine = {
 
     // ── NVD CVEs ──────────────────────────────────────────────────────────────
     if (cves.length > 0) {
-      html += `<div style="color:var(--hx-ef4444); font-weight:600; margin-bottom:3px; border-top:1px solid var(--wa-70); padding-top:6px; margin-top:2px;">🔴 ${cves.length} CVE${cves.length>1?'s':''} from NVD:</div>`;
+      html += `<div style="color:var(--hx-ef4444); font-weight:600; margin-bottom:3px; border-top:1px solid var(--wa-70); padding-top:6px; margin-top:2px;">${cves.length} CVE${cves.length>1?'s':''} from NVD:</div>`;
       html += cves.map(c => {
         const score = c.cvss != null ? parseFloat(c.cvss) : null;
         return `<div style="display:flex; align-items:flex-start; gap:6px; margin-bottom:5px; padding:4px 6px; background:rgba(239,68,68,0.06); border-radius:4px;">
@@ -21899,7 +21949,7 @@ const enrichmentEngine = {
 
     // ── PSIRT Advisories ──────────────────────────────────────────────────────
     if (advisories.length > 0) {
-      html += `<div style="color:var(--hx-f97316); font-weight:600; margin-bottom:3px; border-top:1px solid var(--wa-70); padding-top:6px; margin-top:2px;">🔒 ${advisories.length} PSIRT Advisory/Advisories:</div>`;
+      html += `<div style="color:var(--hx-f97316); font-weight:600; margin-bottom:3px; border-top:1px solid var(--wa-70); padding-top:6px; margin-top:2px;">${advisories.length} PSIRT Advisory/Advisories:</div>`;
       html += advisories.map(a =>
         `<div style="margin-bottom:4px; padding:4px 6px; background:rgba(249,115,22,0.06); border-radius:4px;">
           <a href="${a.link||'#'}" target="_blank" style="color:var(--hx-f97316); font-weight:600; font-size:0.7rem; text-decoration:none;">${a.id}</a>
@@ -21910,7 +21960,7 @@ const enrichmentEngine = {
 
     // ── Bugs Online ───────────────────────────────────────────────────────────
     if (bugs.length > 0) {
-      html += `<div style="color:var(--hx-a78bfa); font-weight:600; margin-bottom:3px; border-top:1px solid var(--wa-70); padding-top:6px; margin-top:2px;">🐛 ${bugs.length} Bug${bugs.length>1?'s':''} (Bugs Online):</div>`;
+      html += `<div style="color:var(--hx-a78bfa); font-weight:600; margin-bottom:3px; border-top:1px solid var(--wa-70); padding-top:6px; margin-top:2px;">${bugs.length} Bug${bugs.length>1?'s':''} (Bugs Online):</div>`;
       html += bugs.map(b =>
         `<div style="margin-bottom:4px; padding:4px 6px; background:rgba(167,139,250,0.06); border-radius:4px;">
           <a href="${b.link||'#'}" target="_blank" style="color:var(--hx-a78bfa); font-weight:600; font-size:0.7rem; text-decoration:none;">${b.id}</a>
@@ -21921,12 +21971,12 @@ const enrichmentEngine = {
 
     // ── KB Articles & Remediation ──────────────────────────────────────────────
     if (kbArticles.length > 0) {
-      html += `<div style="color:var(--hx-14b8a6); font-weight:600; margin-bottom:3px; border-top:1px solid var(--wa-70); padding-top:6px; margin-top:2px;">📚 ${kbArticles.length} KB Article${kbArticles.length>1?'s':''} & Remediation:</div>`;
+      html += `<div style="color:var(--hx-14b8a6); font-weight:600; margin-bottom:3px; border-top:1px solid var(--wa-70); padding-top:6px; margin-top:2px;">${kbArticles.length} KB Article${kbArticles.length>1?'s':''} & Remediation:</div>`;
       html += kbArticles.map(kb =>
         `<div style="margin-bottom:5px; padding:5px 8px; background:rgba(20,184,166,0.06); border-radius:4px; border-left:2px solid #14b8a644;">
           <a href="${kb.url||'#'}" target="_blank" style="color:var(--hx-14b8a6); font-weight:600; font-size:0.7rem; text-decoration:none;">${kb.id || 'KB'}</a>
           <span style="color:var(--text-primary); margin-left:6px; font-weight:500;">${(kb.title||'').substring(0,100)}</span>
-          ${kb.remediation && kb.remediation !== 'See article for details.' ? `<div style="color:var(--text-secondary); margin-top:3px; padding-left:8px; border-left:1px solid rgba(20,184,166,0.2); font-size:0.68rem;">💊 ${kb.remediation.substring(0,180)}${kb.remediation.length>180?'…':''}</div>` : ''}
+          ${kb.remediation && kb.remediation !== 'See article for details.' ? `<div style="color:var(--text-secondary); margin-top:3px; padding-left:8px; border-left:1px solid rgba(20,184,166,0.2); font-size:0.68rem;">${kb.remediation.substring(0,180)}${kb.remediation.length>180?'…':''}</div>` : ''}
           ${kb.summary && kb.summary !== 'Found matching KB article' ? `<div style="color:var(--text-muted); font-size:0.66rem; margin-top:2px;">${kb.summary.substring(0,120)}</div>` : ''}
         </div>`
       ).join('');
@@ -21939,7 +21989,7 @@ const enrichmentEngine = {
         ? `<span style="background:rgba(34,197,94,0.15); color:var(--hx-22c55e); border:1px solid #22c55e44; border-radius:3px; padding:1px 6px; font-size:0.65rem; font-weight:700; margin-left:6px;">✓ Direct Upgrade</span>`
         : `<span style="background:rgba(245,158,11,0.15); color:var(--hx-f59e0b); border:1px solid #f59e0b44; border-radius:3px; padding:1px 6px; font-size:0.65rem; font-weight:700; margin-left:6px;">⚠ Multi-Hop Required</span>`;
       html += `<div style="border-top:1px solid var(--wa-70); padding-top:6px; margin-top:2px;">`;
-      html += `<div style="color:var(--hx-06b6d4); font-weight:600; margin-bottom:4px; display:flex; align-items:center;">⬆️ Upgrade Path${directBadge}</div>`;
+      html += `<div style="color:var(--hx-06b6d4); font-weight:600; margin-bottom:4px; display:flex; align-items:center;">Upgrade Path${directBadge}</div>`;
       html += `<div style="padding:6px 10px; background:rgba(6,182,212,0.06); border-radius:5px; border:1px solid rgba(6,182,212,0.12);">`;
       html += `<div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">`;
       html += `<span style="color:var(--text-muted); font-size:0.68rem;">Current:</span>`;
@@ -21954,16 +22004,16 @@ const enrichmentEngine = {
         html += `<div style="color:var(--text-muted); font-size:0.66rem; margin-top:2px; font-style:italic;">${upgradePath.notes[0].substring(0,150)}</div>`;
       }
       if (upgradePath.upgradeGuideUrl) {
-        html += `<a href="${upgradePath.upgradeGuideUrl}" target="_blank" style="color:var(--hx-06b6d4); font-size:0.66rem; text-decoration:none; margin-top:3px; display:inline-block;">📖 View Upgrade Guide →</a>`;
+        html += `<a href="${upgradePath.upgradeGuideUrl}" target="_blank" style="color:var(--hx-06b6d4); font-size:0.66rem; text-decoration:none; margin-top:3px; display:inline-block;">View Upgrade Guide →</a>`;
       }
       html += `</div></div>`;
     }
 
     // ── Best Practice Guides ──────────────────────────────────────────────────
     if (bestPractices.length > 0) {
-      html += `<div style="color:var(--hx-818cf8); font-weight:600; margin-bottom:3px; border-top:1px solid var(--wa-70); padding-top:6px; margin-top:2px;">📖 ${bestPractices.length} Best Practice Guide${bestPractices.length>1?'s':''}:</div>`;
+      html += `<div style="color:var(--hx-818cf8); font-weight:600; margin-bottom:3px; border-top:1px solid var(--wa-70); padding-top:6px; margin-top:2px;">${bestPractices.length} Best Practice Guide${bestPractices.length>1?'s':''}:</div>`;
       html += bestPractices.map(bp =>
-        `<div style="margin-bottom:4px; padding:4px 6px; background:rgba(129,140,248,0.06); border-radius:4px; display:flex; align-items:flex-start; gap:6px;">
+        `<div style="margin-bottom:4px; padding:4px 6px; background:rgba(93,176,245,0.06); border-radius:4px; display:flex; align-items:flex-start; gap:6px;">
           <span style="color:var(--hx-818cf8); font-weight:700; font-size:0.7rem; white-space:nowrap;">${bp.trNumber || 'Guide'}</span>
           <a href="${bp.url||'#'}" target="_blank" style="color:var(--text-secondary); text-decoration:none; flex:1;">${(bp.title||'').substring(0,120)}</a>
           ${bp.relevantFeatures && bp.relevantFeatures.length ? `<span style="color:var(--text-muted); font-size:0.6rem;">${bp.relevantFeatures.slice(0,3).join(', ')}</span>` : ''}
@@ -21978,7 +22028,7 @@ const enrichmentEngine = {
 
     // ── Upgrade motivation summary ────────────────────────────────────────────
     if (motivation) {
-      html += `<div style="color:var(--text-secondary); border-top:1px solid var(--wa-60); padding-top:5px; margin-top:6px;">💡 ${motivation}</div>`;
+      html += `<div style="color:var(--text-secondary); border-top:1px solid var(--wa-60); padding-top:5px; margin-top:6px;">${motivation}</div>`;
     }
 
     html += `</div>`;
@@ -22140,7 +22190,7 @@ function showEnrichLog() {
     const _esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const _cut = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n) + '…' : s; };
     let detail = '';
-    const cacheStr = e.cached ? '📦 cached' : '🌐 live';
+    const cacheStr = e.cached ? 'cached' : 'live';
     let summary = '';
     if (e.type.includes('version') && e.data) {
       const ki  = (e.data.knownIssues      || []).length;
@@ -22188,7 +22238,7 @@ function showEnrichLog() {
   modal.innerHTML = `
     <div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius);padding:24px;max-width:1100px;width:95%;max-height:80vh;overflow:auto;position:relative;">
       <button onclick="this.closest('[style*=fixed]').remove()" style="position:absolute;top:12px;right:14px;background:none;border:none;color:var(--text-secondary);font-size:1.2rem;cursor:pointer;">✕</button>
-      <div style="font-size:1rem;font-weight:700;color:var(--hx-2dd4bf);margin-bottom:4px;">🔍 Enrichment Log</div>
+      <div style="font-size:1rem;font-weight:700;color:var(--hx-2dd4bf);margin-bottom:4px;">Enrichment Log</div>
       <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:16px;">Public data AutoTAM holds for the versions and CVEs in your fleet (NVD, docs.netapp.com, security.netapp.com), with the date it was fetched. Cached entries were fetched on an earlier day and reused. No customer data was transmitted.</div>
       <table style="width:100%;border-collapse:collapse;">
         <thead>
@@ -22240,7 +22290,7 @@ function renderOverviewTable() {
     tr.setAttribute('data-ckey', c.key);
     tr.onclick = () => multi ? toggleClusterOpen(tr.getAttribute('data-ckey')) : selectCluster(tr.getAttribute('data-ckey'));
     const openN = _openCaseCount(c.supportCases);
-    const cases = openN > 0 ? ` <span class="badge warning" style="font-size: 0.65rem; padding: 2px 4px; vertical-align: middle; margin-left: 4px; background-color: var(--status-info); color: var(--on-info); border-color: rgba(0, 230, 118, 0.2); cursor: pointer;" data-ckey="${esc2(c.key)}" onclick="navigateToSupportCases('CLUSTER', this.dataset.ckey, event)" data-tooltip="Click to view the open support cases for this cluster">✉ ${openN} Open</span>` : '';
+    const cases = openN > 0 ? ` <span class="badge warning" style="font-size: 0.65rem; padding: 2px 4px; vertical-align: middle; margin-left: 4px; background-color: var(--status-info); color: var(--on-info); border-color: rgba(0, 230, 118, 0.2); cursor: pointer;" data-ckey="${esc2(c.key)}" onclick="navigateToSupportCases('CLUSTER', this.dataset.ckey, event)" data-tooltip="Click to view the open support cases for this cluster">${openN} Open</span>` : '';
     const flag = c.nodeIssues.length ? ` <span style="color:var(--hx-fbbf24);cursor:help;white-space:nowrap;font-size:0.72rem;" title="${esc2(c.nodeIssues.map(x => x.text).join('\n'))}">⚑ node-specific</span>` : '';
     const risks = (c.counts.critical || c.counts.high) ? `${c.counts.critical ? `<span style="color:var(--status-critical);font-weight:600;">${c.counts.critical} critical</span>` : ''}${c.counts.critical && c.counts.high ? ' · ' : ''}${c.counts.high ? `<span style="color:var(--status-warning);">${c.counts.high} high</span>` : ''}` : '<span style="color:var(--text-muted);">none</span>';
     tr.innerHTML = `
@@ -22842,7 +22892,7 @@ function _updateBulletinDbIndicator() {
 
   let src, color;
   if (m.source === 'server') {
-    src   = '✅ live database';
+    src   = '✓ live database';
     color = 'var(--accent-cyan)';
   } else if (m.source === 'unavailable') {
     src   = '⚠️ server offline — no advisories loaded';
@@ -22857,7 +22907,7 @@ function _updateBulletinDbIndicator() {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // refreshSecurityAdvisoryDB()
-// Wired to the "🛡️ Refresh Security Advisory DB" button in the Sync panel.
+// Wired to the "Refresh Security Advisory DB" button in the Sync panel.
 // Calls GET /api/bulletins/scan on the server, which:
 //   1. Scrapes security.netapp.com for all NTAP advisory IDs
 //   2. Fetches detail + NVD CVSS for any IDs not already in the DB
@@ -22880,7 +22930,7 @@ async function refreshSecurityAdvisoryDB() {
   const timer = setInterval(() => {
     elapsed++;
     if (statusEl) {
-      statusEl.innerHTML = `<span style="color:var(--accent-cyan)">🔄 Scanning PSIRT + NVD…</span> · ${elapsed}s elapsed`;
+      statusEl.innerHTML = `<span style="color:var(--accent-cyan)">Scanning PSIRT + NVD…</span> · ${elapsed}s elapsed`;
     }
     if (textEl) { textEl.textContent = `Scanning… (${elapsed}s)`; }
   }, 1000);
@@ -22906,8 +22956,8 @@ async function refreshSecurityAdvisoryDB() {
 
     // ── Show result toast ─────────────────────────────────────────────────
     const msg = result.added > 0
-      ? `✅ ${result.added} new advisor${result.added === 1 ? 'y' : 'ies'} added (${result.total} total · ${result.scanned} scanned)`
-      : `✅ Already up to date — ${result.total} advisories, ${result.scanned} scanned, no new entries`;
+      ? `✓ ${result.added} new advisor${result.added === 1 ? 'y' : 'ies'} added (${result.total} total · ${result.scanned} scanned)`
+      : `✓ Already up to date — ${result.total} advisories, ${result.scanned} scanned, no new entries`;
 
     console.log(`[AIQ Security] Scan complete: +${result.added} new, ${result.scanned} scanned, ${result.total} total`);
     showToast(msg, result.added > 0 ? 'success' : 'info');
@@ -22926,7 +22976,7 @@ async function refreshSecurityAdvisoryDB() {
   } finally {
     // ── Restore button ────────────────────────────────────────────────────
     if (btn)    { btn.disabled = false; btn.style.opacity = ''; btn.style.cursor = ''; }
-    if (iconEl) { iconEl.textContent = '🛡️'; }
+    if (iconEl) { iconEl.textContent = ''; }
     if (textEl) { textEl.textContent = 'Refresh Security Advisory DB'; }
   }
 }
@@ -23724,7 +23774,7 @@ function _renderUpgradeDetail(idx) {
     // same release line: a patch (P or hot-fix) update, no intermediate release needed
     var _tv = String(item.targetVersion).replace(/^ontap\s+/i, '').trim();
     hopHtml =
-      '<div style="margin-top:10px;padding:12px;background:rgba(45,212,191,0.04);border-left:3px solid var(--status-normal);border-radius:var(--radius-sm);">'
+      '<div style="margin-top:10px;padding:12px;background:rgba(93,176,245,0.04);border-left:3px solid var(--status-normal);border-radius:var(--radius-sm);">'
       + '<div style="font-weight:700;font-size:0.8rem;color:var(--status-normal);margin-bottom:8px;">Patch Update on the Same Release Line: ' + String(item.currentVersion).replace(/^ontap\s+/i, '') + ' &rarr; ' + _tv + '</div>'
       + '<div style="font-size:0.74rem;color:var(--text-secondary);line-height:1.45;">No intermediate release is needed. Run the non-disruptive update: '
       + '<code>cluster image validate -version ' + _tv + '</code>, then <code>cluster image update -version ' + _tv + '</code>. '
@@ -23744,7 +23794,7 @@ function _renderUpgradeDetail(idx) {
     // === DIRECT UPGRADE — single step, no intermediate stops ===
     var hop = hops[0];
     hopHtml =
-      '<div style="margin-top:10px;padding:12px;background:rgba(45,212,191,0.04);border-left:3px solid var(--status-normal);border-radius:var(--radius-sm);">'
+      '<div style="margin-top:10px;padding:12px;background:rgba(93,176,245,0.04);border-left:3px solid var(--status-normal);border-radius:var(--radius-sm);">'
       + '<div style="font-weight:700;font-size:0.8rem;color:var(--status-normal);margin-bottom:8px;display:flex;align-items:center;gap:6px;">'
       + '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">'
       + '<polyline points="20 6 9 17 4 12"></polyline></svg>'
@@ -23787,7 +23837,7 @@ function _renderUpgradeDetail(idx) {
         + '<span style="display:flex;align-items:center;gap:6px;">'
         + '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>'
         + 'Hop ' + (i + 1) + ' of ' + hops.length + ': ' + (hop.from || '') + ' &rarr; ' + (hop.to || '') + '</span>'
-        + (isLastHop ? '<span style="font-size:0.65rem;padding:1px 7px;border-radius:10px;background:rgba(45,212,191,0.12);border:1px solid rgba(45,212,191,0.3);color:var(--accent-cyan);">Final target</span>' : '')
+        + (isLastHop ? '<span style="font-size:0.65rem;padding:1px 7px;border-radius:10px;background:rgba(93,176,245,0.12);border:1px solid rgba(93,176,245,0.3);color:var(--accent-cyan);">Final target</span>' : '')
         + '</div>'
         + '<div style="font-size:0.74rem;color:var(--text-secondary);line-height:1.45;">'
         + '<div style="margin-bottom:4px;"><strong style="color:var(--text-primary);">Procedure:</strong></div>'
@@ -24296,65 +24346,65 @@ function openRemediationModal(riskId, regIdx) {
     const links = [];
 
     // Always add KB search
-    links.push({ label: '🔍 NetApp KB Search', url: buildKBSearchURL(risk.description, risk.category) });
+    links.push({ label: 'NetApp KB Search', url: buildKBSearchURL(risk.description, risk.category) });
 
     // CVE / Security
     const cveMatch = (risk.description || '').match(/CVE-\d{4}-\d+/);
     if (cveMatch) {
-      links.push({ label: `🛡 PSIRT: ${cveMatch[0]}`, url: `https://security.netapp.com/advisory/?q=${cveMatch[0]}` });
-      links.push({ label: '📋 NVD Entry', url: `https://nvd.nist.gov/vuln/detail/${cveMatch[0]}` });
+      links.push({ label: `PSIRT: ${cveMatch[0]}`, url: `https://security.netapp.com/advisory/?q=${cveMatch[0]}` });
+      links.push({ label: 'NVD Entry', url: `https://nvd.nist.gov/vuln/detail/${cveMatch[0]}` });
     } else if (cat.includes('security') || desc.includes('vulnerability')) {
-      links.push({ label: '🛡 NetApp PSIRT Advisories', url: 'https://security.netapp.com/advisory/' });
-      links.push({ label: '📄 ONTAP Security Hardening TR-4569', url: 'https://www.netapp.com/pdf.html?item=/media/10674-tr4569pdf.pdf' });
+      links.push({ label: 'NetApp PSIRT Advisories', url: 'https://security.netapp.com/advisory/' });
+      links.push({ label: 'ONTAP Security Hardening TR-4569', url: 'https://www.netapp.com/pdf.html?item=/media/10674-tr4569pdf.pdf' });
     }
 
     // Software / Firmware upgrade
     if (cat.includes('software') || cat.includes('firmware') || desc.includes('upgrade') || desc.includes('version')) {
-      links.push({ label: '⬇ NetApp Software Downloads', url: 'https://mysupport.netapp.com/site/downloads' });
-      links.push({ label: '✅ IMT Compatibility Matrix', url: 'https://imt.netapp.com/matrix/' });
-      links.push({ label: '📖 ONTAP Upgrade Guide', url: 'https://docs.netapp.com/us-en/ontap/upgrade/index.html' });
+      links.push({ label: 'NetApp Software Downloads', url: 'https://mysupport.netapp.com/site/downloads' });
+      links.push({ label: '✓ IMT Compatibility Matrix', url: 'https://imt.netapp.com/matrix/' });
+      links.push({ label: 'ONTAP Upgrade Guide', url: 'https://docs.netapp.com/us-en/ontap/upgrade/index.html' });
     }
 
     // Shelf / IOM / NSM firmware
     if (desc.includes('iom') || desc.includes('nsm') || desc.includes('shelf')) {
-      links.push({ label: '📖 Shelf Firmware Upgrade Docs', url: 'https://docs.netapp.com/us-en/ontap-cli/storage-shelf-firmware-update.html' });
+      links.push({ label: 'Shelf Firmware Upgrade Docs', url: 'https://docs.netapp.com/us-en/ontap-cli/storage-shelf-firmware-update.html' });
     }
 
     // Disk / DQP
     if (desc.includes('dqp') || desc.includes('disk qualif') || desc.includes('disk firmware')) {
-      links.push({ label: '📖 Disk firmware update', url: 'https://docs.netapp.com/us-en/ontap-cli/storage-disk-firmware-update.html' });
+      links.push({ label: 'Disk firmware update', url: 'https://docs.netapp.com/us-en/ontap-cli/storage-disk-firmware-update.html' });
     }
 
     // Switch firmware
     if (cat.includes('switch') || desc.includes('nx-os') || desc.includes('fos') || desc.includes('efos')) {
       const swLink = getSwitchFirmwareLink(risk.description);
-      links.push({ label: `⬇ ${swLink.label}`, url: swLink.url });
-      links.push({ label: '✅ Switch IMT', url: 'https://imt.netapp.com/matrix/' });
+      links.push({ label: `${swLink.label}`, url: swLink.url });
+      links.push({ label: '✓ Switch IMT', url: 'https://imt.netapp.com/matrix/' });
     }
 
     // Hardware / FRU
     if (cat.includes('hardware') || desc.includes('fru') || desc.includes('path') || desc.includes('cable')) {
-      links.push({ label: '📖 ONTAP hardware systems', url: 'https://docs.netapp.com/us-en/ontap-systems/' });
+      links.push({ label: 'ONTAP hardware systems', url: 'https://docs.netapp.com/us-en/ontap-systems/' });
     }
 
     // MetroCluster
     if (desc.includes('metrocluster') || desc.includes('mcc') || desc.includes('isl')) {
-      links.push({ label: '📖 MetroCluster Docs', url: 'https://docs.netapp.com/us-en/ontap-metrocluster/' });
+      links.push({ label: 'MetroCluster Docs', url: 'https://docs.netapp.com/us-en/ontap-metrocluster/' });
       // TR number kept generic (not a specific TR-45xx citation) — MetroCluster
       // technical reports get superseded/renumbered across ONTAP releases and this
       // tool cannot verify which TR is current without live web access; the search
       // link always resolves to whatever NetApp currently publishes for the topic.
-      links.push({ label: '📄 MetroCluster Technical Reports', url: 'https://www.netapp.com/search/#q=MetroCluster%20Technical%20Report&t=Resources' });
+      links.push({ label: 'MetroCluster Technical Reports', url: 'https://www.netapp.com/search/#q=MetroCluster%20Technical%20Report&t=Resources' });
     }
 
     // StorageGRID
     if (cat.includes('storagegrid') || desc.includes('storagegrid')) {
-      links.push({ label: '📖 StorageGRID Upgrade Docs', url: 'https://docs.netapp.com/us-en/storagegrid/upgrade/index.html' });
+      links.push({ label: 'StorageGRID Upgrade Docs', url: 'https://docs.netapp.com/us-en/storagegrid/upgrade/index.html' });
     }
 
     // SANtricity / E-Series
     if (cat.includes('santricity') || cat.includes('e-series') || desc.includes('santricity')) {
-      links.push({ label: '📖 SANtricity Upgrade Docs', url: 'https://docs.netapp.com/us-en/e-series/upgrade-santricity.html' });
+      links.push({ label: 'SANtricity Upgrade Docs', url: 'https://docs.netapp.com/us-en/e-series/upgrade-santricity.html' });
     }
 
     if (links.length > 0) {
@@ -24560,13 +24610,7 @@ function renderTAMTab() {
     // and live API platform strings ('SG6160', 'SG6060X', 'SG100', etc.)
     const isSGNode = activeSys && _isPlatformStorageGRID(activeSys);
     if (svmCard) {
-      const svms = !isSGNode ? getSystemSvms(activeSys) : null;
-      if (!isSGNode && svms && svms.length > 0) {
-        svmCard.style.display = "block";
-        renderSvmSecurityAudit(activeSys);
-      } else {
-        svmCard.style.display = "none";
-      }
+      svmCard.style.display = "none";   // the SVM audit describes one system; the Technical Audit covers many, so it is not shown here
     }
   } else {
     if (visualCard) visualCard.style.display = "none";
@@ -24747,10 +24791,10 @@ function renderTAMTab() {
 
       // Severity pill mini-summary
       const pills = [];
-      if (counts.critical) pills.push(`<span style="background:rgba(248,113,113,0.18);color:var(--hx-f87171);border:1px solid rgba(248,113,113,0.35);border-radius:8px;padding:1px 7px;font-size:0.68rem;font-weight:700;">🔴 ${counts.critical} Crit</span>`);
-      if (counts.high)     pills.push(`<span style="background:rgba(251,146,60,0.18);color:var(--hx-fb923c);border:1px solid rgba(251,146,60,0.35);border-radius:8px;padding:1px 7px;font-size:0.68rem;font-weight:700;">🟠 ${counts.high} High</span>`);
-      if (counts.medium)   pills.push(`<span style="background:rgba(251,191,36,0.15);color:var(--hx-fbbf24);border:1px solid rgba(251,191,36,0.3);border-radius:8px;padding:1px 7px;font-size:0.68rem;font-weight:700;">🟡 ${counts.medium} Med</span>`);
-      if (counts.low)      pills.push(`<span style="background:rgba(96,165,250,0.15);color:var(--hx-60a5fa);border:1px solid rgba(96,165,250,0.3);border-radius:8px;padding:1px 7px;font-size:0.68rem;font-weight:700;">🔵 ${counts.low} Low</span>`);
+      if (counts.critical) pills.push(`<span style="background:rgba(248,113,113,0.18);color:var(--hx-f87171);border:1px solid rgba(248,113,113,0.35);border-radius:8px;padding:1px 7px;font-size:0.68rem;font-weight:700;">${counts.critical} Crit</span>`);
+      if (counts.high)     pills.push(`<span style="background:rgba(251,146,60,0.18);color:var(--hx-fb923c);border:1px solid rgba(251,146,60,0.35);border-radius:8px;padding:1px 7px;font-size:0.68rem;font-weight:700;">${counts.high} High</span>`);
+      if (counts.medium)   pills.push(`<span style="background:rgba(251,191,36,0.15);color:var(--hx-fbbf24);border:1px solid rgba(251,191,36,0.3);border-radius:8px;padding:1px 7px;font-size:0.68rem;font-weight:700;">${counts.medium} Med</span>`);
+      if (counts.low)      pills.push(`<span style="background:rgba(96,165,250,0.15);color:var(--hx-60a5fa);border:1px solid rgba(96,165,250,0.3);border-radius:8px;padding:1px 7px;font-size:0.68rem;font-weight:700;">${counts.low} Low</span>`);
 
       // Left accent colour by worst severity
       const accentColor = worst === 0 ? '#f87171' : worst === 1 ? '#fb923c' : worst === 2 ? '#fbbf24' : '#60a5fa';
@@ -24888,8 +24932,8 @@ function renderTAMTab() {
         const vPills = stops.map((stop, i) => {
           const isLast  = (i === stops.length - 1);
           const bgStyle = isLast
-            ? 'background:rgba(45,212,191,0.18);border:1px solid rgba(45,212,191,0.4);'
-            : 'background:rgba(45,212,191,0.1);border:1px solid rgba(45,212,191,0.25);';
+            ? 'background:rgba(93,176,245,0.18);border:1px solid rgba(93,176,245,0.4);'
+            : 'background:rgba(93,176,245,0.1);border:1px solid rgba(93,176,245,0.25);';
           return '<span style="padding:1px 7px;border-radius:10px;font-size:0.7rem;font-weight:600;' +
                    bgStyle + 'color:var(--accent-cyan);">' + stop + '</span>';
         }).join(arrow);
@@ -24997,12 +25041,12 @@ function renderTAMTab() {
       let actionText = `Switch matches validated baseline. <a href="${imtLink}" target="_blank" style="color:var(--accent-cyan);text-decoration:underline;" onclick="window.open(this.href,'_blank');return false;">Verify in IMT ↗</a>`;
       if (sw.status === "Warning") {
         actionText = `${(() => { const _b = _dfSwBaseline(sw.model, sw.vendor, sw.firmware); return _b.recommended ? 'Compare with the recommended firmware baseline <strong style="color:var(--accent-cyan);">' + _b.recommended + '</strong> and plan an update if the switch is below it.' : 'Check the switch against the firmware recommended for your ONTAP version.'; })()} &nbsp;
-          <a href="${fwLink.url}" target="_blank" style="color:var(--accent-cyan);text-decoration:underline;font-weight:600;" onclick="window.open(this.href,'_blank');return false;">⬇ ${fwLink.label} ↗</a> &nbsp;
-          <a href="${imtLink}" target="_blank" style="color:var(--accent-cyan);text-decoration:underline;" onclick="window.open(this.href,'_blank');return false;">✅ IMT ↗</a>`;
+          <a href="${fwLink.url}" target="_blank" style="color:var(--accent-cyan);text-decoration:underline;font-weight:600;" onclick="window.open(this.href,'_blank');return false;">${fwLink.label} ↗</a> &nbsp;
+          <a href="${imtLink}" target="_blank" style="color:var(--accent-cyan);text-decoration:underline;" onclick="window.open(this.href,'_blank');return false;">✓ IMT ↗</a>`;
       } else if (sw.status === "Critical") {
         actionText = `<strong style="color:var(--status-critical);">⚠ Immediate action:</strong> ${(() => { const _b = _dfSwBaseline(sw.model, sw.vendor, sw.firmware); return _b.recommended ? 'update to the recommended firmware <strong>' + _b.recommended + '</strong> or later' : 'update to the firmware NetApp recommends for your ONTAP version'; })()} to resolve the reported bug or vulnerability. &nbsp;
-          <a href="${fwLink.url}" target="_blank" style="color:var(--status-critical);text-decoration:underline;font-weight:600;" onclick="window.open(this.href,'_blank');return false;">⬇ ${fwLink.label} ↗</a> &nbsp;
-          <a href="${imtLink}" target="_blank" style="color:var(--accent-cyan);text-decoration:underline;" onclick="window.open(this.href,'_blank');return false;">✅ IMT ↗</a>`;
+          <a href="${fwLink.url}" target="_blank" style="color:var(--status-critical);text-decoration:underline;font-weight:600;" onclick="window.open(this.href,'_blank');return false;">${fwLink.label} ↗</a> &nbsp;
+          <a href="${imtLink}" target="_blank" style="color:var(--accent-cyan);text-decoration:underline;" onclick="window.open(this.href,'_blank');return false;">✓ IMT ↗</a>`;
       }
 
       // mcContext: real harvested isMetroCluster flag on this switch's parent system
@@ -25033,7 +25077,7 @@ function renderTAMTab() {
         const daysLeft = isNaN(endMs) ? null : Math.round((endMs - Date.now()) / 86400000);
         const color = daysLeft == null ? 'var(--text-muted)' : daysLeft < 0 ? 'var(--status-critical)' : daysLeft <= 90 ? 'var(--status-warning)' : 'var(--status-normal)';
         const label = daysLeft == null ? '' : daysLeft < 0 ? ` (expired ${Math.abs(daysLeft)}d ago)` : daysLeft <= 90 ? ` (${daysLeft}d left)` : '';
-        supportBadge = `<div style="margin-top:4px;"><span style="font-size:0.68rem;color:${color};" title="${sw.supportContractDesc || 'Switch support contract'}">🛡 Support ends ${sw.supportContractEnd.substring(0, 10)}${label}</span></div>`;
+        supportBadge = `<div style="margin-top:4px;"><span style="font-size:0.68rem;color:${color};" title="${sw.supportContractDesc || 'Switch support contract'}">Support ends ${sw.supportContractEnd.substring(0, 10)}${label}</span></div>`;
       }
 
       // Local port-cabling detail (which of this system's ports this switch is
@@ -25057,7 +25101,7 @@ function renderTAMTab() {
             <div style="margin-top:4px;">
               <a href="${fwLink.url}" target="_blank"
                  style="font-size:0.68rem;color:var(--accent-cyan);text-decoration:underline;"
-                 onclick="window.open(this.href,'_blank');return false;">⬇ ${fwLink.label}</a>
+                 onclick="window.open(this.href,'_blank');return false;">${fwLink.label}</a>
             </div>
             ${rcfBadge}
             ${supportBadge}
@@ -25123,7 +25167,7 @@ function renderTAMTab() {
       ? `<div style="font-size:0.7rem;color:var(--status-normal);margin-top:4px;">Fixed in: <strong>${b.fixedIn}</strong> &nbsp;
            <a href="https://mysupport.netapp.com/site/downloads" target="_blank"
               style="color:var(--status-normal);text-decoration:underline;font-size:0.65rem;"
-              onclick="window.open(this.href,'_blank');return false;">⬇ Download</a>
+              onclick="window.open(this.href,'_blank');return false;">Download</a>
          </div>`
       : '';
 
@@ -26228,8 +26272,8 @@ function renderSAMTab() {
       <div style="border-left: 1px solid var(--border-color); padding-left: 20px;">
         <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; display: block; margin-bottom: 8px;">Primary Site Contact</span>
         <div style="font-weight: 600; font-size: 0.9rem; margin-bottom: 4px;">${contacts.name}</div>
-        <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 2px;">📞 ${contacts.phone}</div>
-        <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 8px;">✉️ <a href="mailto:${contacts.email}" style="color: var(--accent-cyan); text-decoration: none;">${contacts.email}</a></div>
+        <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 2px;">${contacts.phone}</div>
+        <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 8px;"><a href="mailto:${contacts.email}" style="color: var(--accent-cyan); text-decoration: none;">${contacts.email}</a></div>
         <div style="font-size: 0.75rem; color: var(--text-muted); padding-top: 6px; border-top: 1px dashed var(--border-color);">
           NSS Account ID: <code style="color: var(--text-primary); font-size: 0.75rem;">${contacts.nssUsername}</code>
         </div>
@@ -26273,7 +26317,7 @@ function renderSAMTab() {
           <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Upcoming Refresh Window</span>
           <div style="font-size: 0.85rem; color: var(--status-warning); font-weight: 700; margin-top: 4px;">${convertToNetAppFiscal(health.refreshWindow)}</div>
         </div>
-        <div style="background-color: rgba(0, 229, 255, 0.04); border: 1px solid rgba(0, 229, 255, 0.15); padding: 10px; border-radius: var(--radius-sm);">
+        <div style="background-color: rgba(93, 176, 245, 0.04); border: 1px solid rgba(93, 176, 245, 0.15); padding: 10px; border-radius: var(--radius-sm);">
           <div style="font-size: 0.72rem; color: var(--accent-cyan); font-weight: 700; text-transform: uppercase; margin-bottom: 2px;">TAM Upsell Pipeline Opportunity</div>
           <div style="font-size: 0.8rem; color: var(--text-primary); font-weight: 500; line-height: 1.3;">${health.upsellPotential}</div>
         </div>
@@ -26831,10 +26875,12 @@ function renderCSMTab() {
     // 3. SnapMirror aggregate
     let smEnabledCount = 0;
     let relationshipsHTML = "";
+    const _smSeen = new Set(), _smClusters = new Set();   // a relationship belongs to the cluster, so the nodes of one cluster list it once
     _aggOntap.forEach(s => {
       if (s.snapmirror && s.snapmirror.enabled) {
-        smEnabledCount++;
+        const _cn = (s.customerName || '') + '|' + (s.clusterName || s.systemName); if (!_smClusters.has(_cn)) { _smClusters.add(_cn); smEnabledCount++; }
         s.snapmirror.relationships.forEach(rel => {
+          const _k = _cn + '|' + (rel.destination || rel.destinationCluster || '') + '|' + (rel.type || '') + '|' + (rel.lagTime || ''); if (_smSeen.has(_k)) return; _smSeen.add(_k);
           relationshipsHTML += `
             <div style="margin-top: 8px; font-size: 0.78rem; border-top: 1px solid var(--border-color); padding-top: 6px; display: flex; justify-content: space-between;">
               <span><strong>${s.clusterName || s.systemName}</strong> → <strong>${rel.destination || rel.destinationCluster || 'Remote Target'}</strong></span>
@@ -27214,7 +27260,7 @@ function renderCSMTab() {
         const _scored = rendered.filter(r => r.status !== 'info').length;
         const badgeText = failCount > 0 ? `${failCount} need${failCount === 1 ? 's' : ''} attention` : (!_scored ? 'Info' : naCount === _scored ? 'N/A' : `${passCount}/${_scored} ✓`);
         return `
-          <details${open ? ' open' : ''} style="border-top:1px solid rgba(129,140,248,0.12); margin-top:2px;">
+          <details${open ? ' open' : ''} style="border-top:1px solid rgba(93,176,245,0.12); margin-top:2px;">
             <summary style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; padding:8px 10px 3px; list-style:none;">
               <span style="font-size:0.62rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);opacity:0.7;">${g.cat || ' '}</span>
               <span style="font-size:0.68rem; font-weight:600; color:${badgeColor};">${badgeText}</span>
@@ -27771,7 +27817,7 @@ function renderCSMTab() {
     let html = '';
     checks.forEach(item => {
       if (item.cat) {
-        html += `<div style="font-size:0.62rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);padding:8px 10px 3px;border-top:1px solid rgba(129,140,248,0.12);margin-top:2px;opacity:0.7;">${item.cat}</div>`;
+        html += `<div style="font-size:0.62rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);padding:8px 10px 3px;border-top:1px solid rgba(93,176,245,0.12);margin-top:2px;opacity:0.7;">${item.cat}</div>`;
       }
       if (item.na) {
         html += `
@@ -28275,8 +28321,8 @@ function populateActionPlanSelector() {
     select.value = `GRP:${state.activeFilterValue}`;
   } else if (state.activeFilterType === "WATCHLIST") {
     select.value = `WL:${state.activeFilterValue}`;
-  } else if (state.selectedSystem && state.selectedSystem.serialNumber &&
-             [...select.options].some(o => o.value === `SYS:${state.selectedSystem.serialNumber}`)) {
+  } else if (state.selectedSystem && state.selectedSystem.serialNumber && (state.selectedTAMSerials || []).length === 1 && state.selectedTAMSerials[0] === state.selectedSystem.serialNumber &&
+             [...select.options].some(o => o.value === `SYS:${state.selectedSystem.serialNumber}`)) {   // only a system the user focused on purpose, never the default first system
     select.value = `SYS:${state.selectedSystem.serialNumber}`;
   } else {
     select.value = "ALL";
@@ -29097,7 +29143,7 @@ function _dfOutlook(systems, opts) {
     if (opts.noCve && isCve) return;
     now[k]++;
     const so = c.nodes.find(nd => nd.serialNumber === x.serials[0]) || c.nodes[0], bs = _rrBase(so, r);
-    if (bs && bs.kind === 'upgrade' && bs.fixed) fixed[k]++;
+    if (bs && bs.kind === 'upgrade' && (bs.fixed || _rrCurrencyFinding(r))) fixed[k]++;
   }));
   if (!Object.values(fixed).some(n => n > 0)) return null;
   return { now, fixed, after: Object.fromEntries(Object.keys(now).map(k => [k, Math.max(0, now[k] - fixed[k])])) };
@@ -30026,6 +30072,13 @@ function _rrSystemOf(r) {
   }
   return _rrSysIdx.serial.get(String(r.serialNumber)) || _rrSysIdx.name.get(String(r.systemName)) || null;
 }
+// A release-currency finding (Active IQ asks for an OS upgrade, no CVE, advisory or bug is behind it, e.g. "release below the minimum recommended version"): there is no advisory fix to look up, the upgrade to the recommended release IS the fix.
+function _rrCurrencyFinding(r) {
+  if (!r || r.fixAction !== 'OS_UPGRADE') return false;
+  const t = String(r.description || '') + ' ' + String(r.riskDetail || '');
+  if (_spIsCve(r) || (r.cveDetails || []).length || r.advisoryUrl || /NTAP-\d|CVE-\d{4}-\d+/i.test(t)) return false;
+  return !String(t).match(_rrRx(RESOLUTION_RULES.bugPattern));
+}
 function riskResolution(sys, r) {
   if (!r) return null;
   if (!sys || !Object.keys(sys).length) sys = _rrSystemOf(r) || {};
@@ -30036,7 +30089,8 @@ function riskResolution(sys, r) {
     const aiq = out.minVersion ? out.minVersion.replace(/^\S+(?: OS)?\s/, '') : '';
     const _installed = String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || '').replace(/^(ONTAP|SANtricity OS|StorageGRID)\s+/i, '').trim();
     if (t && _installed && _installed === String(t.vtext || '').trim()) out = { ...out, summary: `${t.product} is already on ${_installed}, the newest release known for it, and NetApp publishes no fixed release for this finding yet. There is nothing to upgrade to: read NetApp's advisory for a mitigation and check again when a newer release is published` };
-    else out = t ? { ...out, summary: `Upgrade ${t.product} to at least ${t.vtext}, the release that clears every finding on this system with a published fix; no fixed release is published for this finding${aiq ? `, and Active IQ's recommended release is ${aiq}` : ''}${out.summary.includes('(disruptive') ? ' (disruptive: needs an outage window)' : ''}`, systemTarget: t.version }
+    else out = t && _rrCurrencyFinding(r) ? { ...out, summary: `Upgrade ${t.product} to at least ${t.vtext}, the release that clears every finding on this system; this finding concerns the installed release itself, so the upgrade clears it${aiq ? ` (Active IQ's recommended release is ${aiq})` : ''}${out.summary.includes('(disruptive') ? ' (disruptive: needs an outage window)' : ''}`, systemTarget: t.version }
+            : t ? { ...out, summary: `Upgrade ${t.product} to at least ${t.vtext}, the release that clears every finding on this system with a published fix; no fixed release is published for this finding${aiq ? `, and Active IQ's recommended release is ${aiq}` : ''}${out.summary.includes('(disruptive') ? ' (disruptive: needs an outage window)' : ''}`, systemTarget: t.version }
             : { ...out, summary: out.summary.replace(/, Active IQ's recommended release; no fixed release is published for this finding/, ` (Active IQ's recommended release); no fixed release is published for this finding`) };
   }
   if (out.kind === 'upgrade' && out.fixed && out.minVersion) {
@@ -30098,12 +30152,12 @@ function _riskResolution(sys, r) {
     res.kind = 'upgrade';
     const _strip = v => String(v || '').replace(/^(ONTAP|SANtricity OS|StorageGRID)\s+/i, '').trim();
     if (target && cur && !bug && _strip(cur.text) === _strip(target)) { parts.push(`${prod} is already on ${_strip(target)}, the release asked for, and NetApp publishes no fixed release for this finding yet. There is nothing to upgrade to: read NetApp's advisory for a mitigation, restrict access as it says, and check again when a newer release is published`); }
-    else if (target) { res.minVersion = `${prod} ${target}`; parts.push(`Upgrade ${prod} to ${target}${cur ? ` (now ${cur.text})` : ''}, ${sys.upgrades && sys.upgrades.crossLine ? 'the newest release AutoTAM knows on the line this system runs (a P-release, not a new release line)' : "Active IQ's recommended release"}${bug ? `; check that it contains the fix for bug ${bug[2]}` : '; no fixed release is published for this finding'}`); }
+    else if (target) { res.minVersion = `${prod} ${target}`; parts.push(`Upgrade ${prod} to ${target}${cur ? ` (now ${cur.text})` : ''}, ${sys.upgrades && sys.upgrades.crossLine ? 'the newest release AutoTAM knows on the line this system runs (a P-release, not a new release line)' : "Active IQ's recommended release"}${bug ? `; check that it contains the fix for bug ${bug[2]}` : (isSecurity ? '; no fixed release is published for this finding' : '; this finding concerns the installed release, so the upgrade clears it')}`); }
     else {
       // no target in the plan and no fixed release published: name the newest release AutoTAM knows for the platform instead of an empty "a release that contains the fix"
       const _lat = String(getLatestSupportedVersion(sys.platform || sys.model || '') || '').replace(/^(ONTAP|SANtricity OS|StorageGRID)\s+/i, '').trim();
       if (_lat && !bug && cur && String(cur.text).replace(/^(ONTAP|SANtricity OS|StorageGRID)\s+/i, '').trim() === _lat) { parts.push(`${prod} is already on ${_lat}, the newest release AutoTAM knows of, and NetApp publishes no fixed release for this finding yet. There is nothing to upgrade to: read NetApp's advisory for a mitigation, restrict access as it says, and check again when a newer release is published`); }
-      else if (_lat && !bug) { res.minVersion = `${prod} ${_lat}`; parts.push(`Upgrade ${prod} to ${_lat}${cur ? ` (now ${cur.text})` : ''}, the newest release AutoTAM knows of; no fixed release is published for this finding`); }
+      else if (_lat && !bug) { res.minVersion = `${prod} ${_lat}`; parts.push(`Upgrade ${prod} to ${_lat}${cur ? ` (now ${cur.text})` : ''}, the newest release AutoTAM knows of${isSecurity ? '; no fixed release is published for this finding' : '; this finding concerns the installed release, so the upgrade clears it'}`); }
       else parts.push(`Upgrade ${prod} to a release that contains the fix${bug ? ' for bug ' + bug[2] : ''}`);
     }
   }
@@ -44594,11 +44648,11 @@ ${_platformFamily(sys) !== 'ontap' ? _nonOntapVerifyLines(sys).map(l => '  ' + l
         const lead = rs.find(r => r.remediationPlan && r.remediationPlan.groupKey === en.group) || top, plan = lead.remediationPlan || {};
         const itilTier = classifyITILTier(top.description + ' ' + (top.recommendation || '') + ' ' + (plan.steps || []).join(' '));
         // only a finding that NetApp publishes a fixed release for is said to be closed; the others move to a newer release without that being stated
-        const _tkFixed = rs.filter(r => { const bs = _rrBase(sys, r); return bs && bs.kind === 'upgrade' && bs.fixed; }), _tkOpen = rs.filter(r => !_tkFixed.includes(r));
+        const _tkFixed = rs.filter(r => { const bs = _rrBase(sys, r); return bs && bs.kind === 'upgrade' && (bs.fixed || _rrCurrencyFinding(r)); }), _tkOpen = rs.filter(r => !_tkFixed.includes(r));
         changeTickets += `  [${eIdx + 1}] [${String(top.severity || '').toUpperCase()}] [${itilTier}] ${en.group}: closes ${_tkFixed.length} finding${_tkFixed.length !== 1 ? 's' : ''}${_tkOpen.length ? ` (${_tkOpen.length} more with no published fixed release)` : ''}\n`;
         changeTickets += `      Effort:     ${estimateEffort(top.description + ' ' + (top.recommendation || ''))}\n`;
         const _tkLine = r => `        - [${String(r.severity || '').toUpperCase()}] ${String(r.description || '').replace(/\s+/g, ' ').slice(0, 150)}\n`;
-        if (_tkFixed.length) { changeTickets += `      Findings closed by this upgrade (NetApp publishes a fixed release):\n`; _tkFixed.slice(0).forEach(r => { changeTickets += _tkLine(r); }); if (_tkFixed.length > Infinity) changeTickets += `        - and ${_tkFixed.length - 25} more\n`; }
+        if (_tkFixed.length) { changeTickets += `      Findings closed by this upgrade (NetApp publishes a fixed release, or the finding concerns the installed release itself):\n`; _tkFixed.slice(0).forEach(r => { changeTickets += _tkLine(r); }); if (_tkFixed.length > Infinity) changeTickets += `        - and ${_tkFixed.length - 25} more\n`; }
         if (_tkOpen.length) { changeTickets += `      Findings with no published fixed release (the upgrade moves the system to a newer release; NetApp does not state that it fixes these):\n`; _tkOpen.slice(0).forEach(r => { changeTickets += _tkLine(r); }); if (_tkOpen.length > Infinity) changeTickets += `        - and ${_tkOpen.length - 25} more\n`; }
         changeTickets += `      Root Cause: The installed ${product} release (${sys.ontapVersion || sys.osVersion || sys.santricityVersion || 'current'}) contains the vulnerabilities and bugs above; a newer release fixes them.\n`;
         changeTickets += `      Impact:     Until the system is upgraded these findings stay open; a bug that is hit can affect data access or cause unexpected downtime.\n`;
@@ -44944,7 +44998,7 @@ ACTION ${gi + 1}: [${_sv(items[0]).toUpperCase()}] [${itilTier}] ${g.title}
 --------------------------------------------------------------------------------`;
         { const _fx = items.filter(x => !_expected.has(x)), _ex = items.filter(x => _expected.has(x)), _ln = x => `    - ${String(x.description || '').replace(/\s+/g, ' ').trim()}`;
           if (_fx.length) implementationPlans += `\n  Resolves:     ${_fx.length} finding${_fx.length === 1 ? '' : 's'}\n` + _fx.map(_ln).join('\n');
-          if (_ex.length) implementationPlans += `\n  Expected to be addressed by the same upgrade (NetApp publishes no fixed release for ${_ex.length === 1 ? 'it' : 'these'} yet): ${_ex.length}\n` + _ex.map(_ln).join('\n'); }
+          if (_ex.length) implementationPlans += `\n  Expected to be addressed by the same upgrade (no separate fixed release is listed for ${_ex.length === 1 ? 'it' : 'these'}): ${_ex.length}\n` + _ex.map(_ln).join('\n'); }
         { const _rt = _rrText(sys, rep); if (_rt) implementationPlans += `\n  Resolution:   ${_rt}`; }
         items.forEach(x => { const _ck = _spIsCve(x) ? _cveKey(x) : null; if (_ck && (_rbCveUnits.get(_ck) || new Set()).size >= 2) { if (!_rbCveDone.has(_ck)) _rbCveDone.set(_ck, { r: x, plan: x.remediationPlan || {}, ref: findingRef(x), itil: itilTier, effort, systems: new Set() }); _rbCveDone.get(_ck).systems.add(sys.clusterName || sys.systemName); } });
         if (!multi && _spIsCve(rep) && _rbCveDone.has(_cveKey(rep))) { implementationPlans += `\n  Details:      see ${_cveId(rep)} under SECURITY FIXES BY CVE\n`; return; }
@@ -45901,7 +45955,7 @@ function _renderSustainabilitySection(systems) {
 
   // ── Per-customer scorecard ────────────────────────────────────────────────────
   if (!fallbackMode) {
-    html += `<h4 style="color:var(--accent-cyan);margin:0 0 10px;font-size:0.95rem;">📊 Per-Customer Efficiency Breakdown</h4>`;
+    html += `<h4 style="color:var(--accent-cyan);margin:0 0 10px;font-size:0.95rem;">Per-Customer Efficiency Breakdown</h4>`;
 
     // Banner when API score is fleet-level
     if (scoresAreIdentical) {
@@ -45945,7 +45999,7 @@ function _renderSustainabilitySection(systems) {
               <span style="margin-left:10px;font-size:0.72rem;color:var(--text-secondary);">${row.systemCount} system${row.systemCount !== 1 ? 's' : ''} selected</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
-              ${row.avgRed ? `<span style="font-size:0.75rem;color:var(--accent-cyan);background:rgba(0,229,255,0.08);border:1px solid rgba(0,229,255,0.2);padding:2px 8px;border-radius:8px;" title="Avg data reduction ratio">${row.avgRed}:1 reduction</span>` : ''}
+              ${row.avgRed ? `<span style="font-size:0.75rem;color:var(--accent-cyan);background:rgba(93,176,245,0.08);border:1px solid rgba(93,176,245,0.2);padding:2px 8px;border-radius:8px;" title="Avg data reduction ratio">${row.avgRed}:1 reduction</span>` : ''}
               ${row.carbonKg > 0 ? `<span style="font-size:0.75rem;color:var(--hx-8b5cf6);background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.2);padding:2px 8px;border-radius:8px;" title="CO₂ from latest available month">${row.carbonKg.toFixed(2)} t CO₂</span>` : ''}
               ${!scoresAreIdentical && scFormatted ? `<span style="font-size:1.1rem;font-weight:800;color:${barCol};min-width:46px;text-align:right;">${scFormatted}%</span>` : ''}
             </div>
@@ -45981,7 +46035,7 @@ function _renderSustainabilitySection(systems) {
         <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:600;">Historical Weeks</div>
         <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px;">Weeks of trend data available</div>
       </div>
-      <div style="background:rgba(0,229,255,0.08);border:1px solid rgba(0,229,255,0.3);border-radius:var(--radius-sm);padding:18px;text-align:center;cursor:help;" title="Average data reduction ratio across the selected systems. Combines deduplication, compression, and compaction.">
+      <div style="background:rgba(93,176,245,0.08);border:1px solid rgba(93,176,245,0.3);border-radius:var(--radius-sm);padding:18px;text-align:center;cursor:help;" title="Average data reduction ratio across the selected systems. Combines deduplication, compression, and compaction.">
         <div style="font-size:2.2rem;font-weight:700;color:var(--accent-cyan);">${avgReduction}:1</div>
         <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:600;">Avg Data Reduction</div>
         <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px;">Dedup + compression (selected scope)</div>
@@ -46320,7 +46374,7 @@ function _renderRecommendationsSection(targetSystems, opts) {
     byCategory[cat].push(r);
   });
 
-  const catIcons  = {'VERSION':'🔄','AUTO_SUPPORT':'📡','BEST_PRACTICES':'✅','CONFIG':'⚙️','SUPPORT_AND_ENTITLEMENTS':'🛡️'};
+  const catIcons  = {'VERSION':'','AUTO_SUPPORT':'','BEST_PRACTICES':'✓','CONFIG':'','SUPPORT_AND_ENTITLEMENTS':''};
   const catColors = {'VERSION':'#3b82f6','AUTO_SUPPORT':'#8b5cf6','BEST_PRACTICES':'#10b981','CONFIG':'#f59e0b','SUPPORT_AND_ENTITLEMENTS':'#ef4444'};
 
   const siblingCustomers = usingRealCustomerRecs ? [] : _siblingCustomersOnSameAccount(targetSystems);
@@ -46337,7 +46391,7 @@ function _renderRecommendationsSection(targetSystems, opts) {
 
   Object.keys(byCategory).forEach(cat => {
     const items = byCategory[cat];
-    const icon  = catIcons[cat]  || '📋';
+    const icon  = catIcons[cat]  || '';
     const color = catColors[cat] || '#94a3b8';
     html += `<div style="margin-bottom:24px;">
       <h4 style="color:${color};margin:12px 0 10px;font-size:0.95rem;font-weight:700;letter-spacing:0.3px;border-bottom:1px solid var(--wa-60);padding-bottom:8px;">${icon} ${cat.replace(/_/g,' ')} (${items.length})</h4>`;
@@ -46556,7 +46610,7 @@ function _renderLicenseComplianceSection(systems) {
     html += `<h4 style="color:var(--accent-cyan);margin:16px 0 8px;font-size:0.95rem;">Service Tier Distribution</h4>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">`;
     tiers.forEach(([tier, count]) => {
-      html += `<div style="background:rgba(0,229,255,0.06);border:1px solid rgba(0,229,255,0.2);border-radius:var(--radius-sm);padding:8px 14px;">
+      html += `<div style="background:rgba(93,176,245,0.06);border:1px solid rgba(93,176,245,0.2);border-radius:var(--radius-sm);padding:8px 14px;">
         <span style="font-weight:600;color:var(--accent-cyan);">${tier}</span>
         <span style="color:var(--text-secondary);margin-left:8px;">${count} cluster${count !== 1 ? 's, grids or arrays' : ', grid or array'}</span>
       </div>`;
@@ -47829,7 +47883,7 @@ function _renderSanNasStorageSection(systems) {
 
   const findingsHtml = summary.findings.length
     ? `<div style="margin-top:16px;">${summary.findings.map(f => `<div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:8px;font-size:0.82rem;">⚠ ${f}</div>`).join('')}</div>`
-    : `<div style="margin-top:16px;color:var(--status-normal);font-size:0.85rem;">✅ No SAN/NAS best-practice concerns found in this scope.</div>`;
+    : `<div style="margin-top:16px;color:var(--status-normal);font-size:0.85rem;">✓ No SAN/NAS best-practice concerns found in this scope.</div>`;
 
   const rows = summary.bySystem.slice(0, 50).map(r => `
     <tr>
@@ -47933,7 +47987,7 @@ function _dfNonOntapFirmware(systems) {
 function _dfNonOntapFirmwareHtml(v) {
   if (!v.any) return '';
   const tile = (label, t, desc) => { const tot = t.current + t.behind + t.unknown, col = t.behind ? '#f59e0b' : '#10b981'; return `<div style="background:${t.behind ? 'rgba(245,158,11,0.08)' : 'rgba(16,185,129,0.08)'};border:1px solid ${t.behind ? 'rgba(245,158,11,0.3)' : 'rgba(16,185,129,0.3)'};border-radius:var(--radius-sm);padding:12px;text-align:center;cursor:help;" title="${desc}"><div style="font-size:1.4rem;font-weight:700;color:${col};">${t.current}<span style="font-size:0.85rem;color:var(--text-muted);font-weight:400;">/${tot}</span></div><div style="font-size:0.72rem;color:var(--text-secondary);font-weight:600;">${label}</div>${t.behind ? `<div style="font-size:0.65rem;color:var(--hx-f59e0b);margin-top:3px;">${t.behind} need update</div>` : ''}${t.unknown ? `<div style="font-size:0.6rem;color:var(--text-muted);margin-top:2px;">${t.unknown} not reported</div>` : ''}</div>`; };
-  const badge = m => m === true ? '<span style="color:var(--hx-10b981);font-weight:600;">✅ Current</span>' : m === false ? '<span style="color:var(--hx-f59e0b);font-weight:600;">⚠️ Update</span>' : '<span style="color:var(--text-muted);">—</span>';
+  const badge = m => m === true ? '<span style="color:var(--hx-10b981);font-weight:600;">✓ Current</span>' : m === false ? '<span style="color:var(--hx-f59e0b);font-weight:600;">⚠️ Update</span>' : '<span style="color:var(--text-muted);">—</span>';
   const th = 'text-align:left;padding:6px 8px;border-bottom:2px solid var(--border-color);color:var(--accent-cyan);font-size:0.7rem;text-transform:uppercase;', td = 'padding:5px 8px;border-bottom:1px solid var(--wa-40);font-size:0.78rem;';
   const e = (typeof esc === 'function') ? esc : (x => String(x == null ? '' : x).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])));
   let h = '';
@@ -48015,7 +48069,7 @@ function _renderFirmwareCurrencySection(systems, opts) {
     return true; // all segments equal
   };
   const _badge = (isCurrent) => {
-    if (isCurrent === true)  return '<span style="color:var(--hx-10b981);font-weight:600;" title="Current">✅ Current</span>';
+    if (isCurrent === true)  return '<span style="color:var(--hx-10b981);font-weight:600;" title="Current">✓ Current</span>';
     if (isCurrent === false) return '<span style="color:var(--hx-f59e0b);font-weight:600;" title="Update available">⚠️ Update</span>';
     return '<span style="color:var(--text-muted);" title="Not reported by Active IQ">—</span>';
   };
@@ -48160,7 +48214,7 @@ function _renderFirmwareCurrencySection(systems, opts) {
           <span title="Disk Qualification Package">DQP: ${_badge(dqpMatch)}</span>
           <span title="Drive Firmware (${sysDrvCurrent} current, ${sysDrvBehind} behind)">Drv: ${_badge(drvMatch)}</span>
           <span title="Shelf Module Firmware (${sysShelfCurrent} current, ${sysShelfBehind} behind, ${sysShelfUnknown} unknown)">Shelf: ${_badge(shelfMatch)}</span>
-          <span style="color:var(--text-muted);">📦 ${shelfCount} shelf${shelfCount !== 1 ? 's' : ''} · ${driveCount} drive${driveCount !== 1 ? 's' : ''}</span>
+          <span style="color:var(--text-muted);">${shelfCount} shelf${shelfCount !== 1 ? 's' : ''} · ${driveCount} drive${driveCount !== 1 ? 's' : ''}</span>
         </span>
       </div>
       <div id="${cardId}" style="display:none;padding:12px 14px;background:var(--navy-300);">`;
@@ -48300,14 +48354,14 @@ function _renderFirmwareCurrencySection(systems, opts) {
   };
 
   let html = `<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:20px;">
-    ${_kpiTile('SP/BMC Current', spCurrent, spBehind, spUnknown, '🔧', 'Service Processor / BMC firmware — manages remote console, power cycling, and out-of-band management. Updated automatically with ONTAP patches or manually via system service-processor image update.')}
-    ${_kpiTile('Motherboard Current', mbCurrent, mbBehind, mbUnknown, '🖥️', 'Motherboard BIOS firmware — controls hardware initialization, PCIe enumeration, and boot sequence. Updated per the BIOS update procedure for the platform (see the linked page).')}
-    ${_kpiTile('DQP Current', dqpCurrent, dqpBehind, dqpUnknown, '💿', 'Disk Qualification Package — determines which drive models are supported. Outdated DQP may prevent new drives from being recognized. Updated by downloading a new package with storage firmware download.')}
-    ${_kpiTile('Shelf FW Current', shelfFwCurrent, shelfFwBehind, shelfFwUnknown, '📦', 'Shelf I/O module firmware (e.g. IOM12/IOM12B) — compares each shelf module\'s installed firmware (Active IQ\'s shelvesSummary field, reported per module type rather than per physical shelf) against the recommended version. "Unknown" means Active IQ didn\'t report a current version for that system this sync, or no baseline exists for that module.')}
-    ${_kpiTile('Drive FW Current', driveFwCurrent, driveFwBehind, driveFwUnknown, '💾', 'Drive firmware currency — compares each drive\'s installed firmware revision against the recommended version bundled with the latest ONTAP release. Drives below recommended may lack bug fixes or performance improvements.')}
+    ${_kpiTile('SP/BMC Current', spCurrent, spBehind, spUnknown, '', 'Service Processor / BMC firmware — manages remote console, power cycling, and out-of-band management. Updated automatically with ONTAP patches or manually via system service-processor image update.')}
+    ${_kpiTile('Motherboard Current', mbCurrent, mbBehind, mbUnknown, '', 'Motherboard BIOS firmware — controls hardware initialization, PCIe enumeration, and boot sequence. Updated per the BIOS update procedure for the platform (see the linked page).')}
+    ${_kpiTile('DQP Current', dqpCurrent, dqpBehind, dqpUnknown, '', 'Disk Qualification Package — determines which drive models are supported. Outdated DQP may prevent new drives from being recognized. Updated by downloading a new package with storage firmware download.')}
+    ${_kpiTile('Shelf FW Current', shelfFwCurrent, shelfFwBehind, shelfFwUnknown, '', 'Shelf I/O module firmware (e.g. IOM12/IOM12B) — compares each shelf module\'s installed firmware (Active IQ\'s shelvesSummary field, reported per module type rather than per physical shelf) against the recommended version. "Unknown" means Active IQ didn\'t report a current version for that system this sync, or no baseline exists for that module.')}
+    ${_kpiTile('Drive FW Current', driveFwCurrent, driveFwBehind, driveFwUnknown, '', 'Drive firmware currency — compares each drive\'s installed firmware revision against the recommended version bundled with the latest ONTAP release. Drives below recommended may lack bug fixes or performance improvements.')}
     <div style="background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.3);border-radius:var(--radius-sm);padding:14px;text-align:center;cursor:help;" title="Total shelves and drives across all systems from Active IQ inventory.">
-      <div style="font-size:0.85rem;margin-bottom:4px;">📦</div>
-      <div style="font-size:1.6rem;font-weight:700;color:#6366f1;">${totalShelves}<span style="font-size:0.9rem;color:var(--text-muted);font-weight:400;"> / ${totalDrives}</span></div>
+      <div style="font-size:0.85rem;margin-bottom:4px;"></div>
+      <div style="font-size:1.6rem;font-weight:700;color:var(--hx-6366f1);">${totalShelves}<span style="font-size:0.9rem;color:var(--text-muted);font-weight:400;"> / ${totalDrives}</span></div>
       <div style="font-size:0.72rem;color:var(--text-secondary);font-weight:600;">Shelves / Drives</div>
     </div>
   </div>`;
@@ -48315,7 +48369,7 @@ function _renderFirmwareCurrencySection(systems, opts) {
   // Add baselines source attribution
   const blDate = ((typeof state !== 'undefined' && state.firmwareBaselines) || {})._lastUpdated || '';
   if (blDate) {
-    html += `<div style="font-size:0.6rem;color:var(--text-muted);text-align:right;margin-bottom:6px;" title="Firmware baselines sourced from NetApp KB articles, support site firmware matrices, and docs.netapp.com. Last updated: ${blDate}">📋 External baselines: ${blDate}</div>`;
+    html += `<div style="font-size:0.6rem;color:var(--text-muted);text-align:right;margin-bottom:6px;" title="Firmware baselines sourced from NetApp KB articles, support site firmware matrices, and docs.netapp.com. Last updated: ${blDate}">External baselines: ${blDate}</div>`;
   }
 
   // Reference data freshness indicators
@@ -48369,10 +48423,10 @@ function _renderFeatureAdoptionSection(systems) {
   const _smCountKnown = (s) => (s.snapmirrorCount != null) || (s.snapMirrorCount != null) || !!(s.snapmirror && s.snapmirror.totalCount != null);
   const _smCount = (s) => s.snapmirrorCount || s.snapMirrorCount || (s.snapmirror && s.snapmirror.totalCount) || 0;
 
-  // Tri-state icon renderer: ✅ = confirmed on, ❌ = confirmed off, — = unknown/not reported
+  // Tri-state icon renderer: ✓ = confirmed on, ✗ = confirmed off, — = unknown/not reported
   const _icon = (val) => {
-    if (val === true) return '<span title="Confirmed enabled">✅</span>';
-    if (val === false) return '<span title="Confirmed disabled">❌</span>';
+    if (val === true) return '<span title="Confirmed enabled">✓</span>';
+    if (val === false) return '<span title="Confirmed disabled">✗</span>';
     return '<span title="Not reported by Active IQ API — verify on cluster" style="color:var(--text-muted);font-size:1rem;">—</span>';
   };
 
@@ -48485,7 +48539,7 @@ function _renderFeatureAdoptionSection(systems) {
     </div>
 
     <h3 style="font-size: 0.9rem; color: var(--text-primary); margin: 24px 0 8px 0;">Per-Node Feature Matrix <span style="font-weight:400;color:var(--text-muted);font-size:0.75rem;">(ARP, SnapMirror and HA are cluster settings, so the nodes of a cluster show the same; AutoSupport is sent by each node)</span></h3>
-    <div style="font-size: 0.7rem; color: var(--text-muted); margin-bottom: 8px;">✅ = Confirmed enabled &nbsp;&nbsp; ❌ = Confirmed disabled &nbsp;&nbsp; — = Not reported by API (verify on-cluster)</div>
+    <div style="font-size: 0.7rem; color: var(--text-muted); margin-bottom: 8px;">✓ = Confirmed enabled &nbsp;&nbsp; ✗ = Confirmed disabled &nbsp;&nbsp; — = Not reported by API (verify on-cluster)</div>
     <div class="tam-table-wrapper" style="overflow-x:auto; background:var(--bk-200); border:1px solid var(--wa-100); border-radius:var(--radius-md); padding:16px;">
       <table style="${tblStyle}">
         <thead>
@@ -48506,7 +48560,7 @@ function _renderFeatureAdoptionSection(systems) {
 
     ${recs.length > 0 ? `
     <h3 style="font-size: 0.9rem; color: var(--text-primary); margin: 24px 0 8px 0;">Optimization Recommendations</h3>
-    <div style="background: rgba(59, 130, 246, 0.1); border-left: 3px solid #3b82f6; padding: 12px; font-size: 0.85rem;">
+    <div style="background: rgba(59, 130, 246, 0.1); border-left: 3px solid var(--hx-3b82f6); padding: 12px; font-size: 0.85rem;">
       <ul style="margin: 0; padding-left: 20px;">
         ${recs.join('')}
       </ul>
@@ -48608,7 +48662,7 @@ function _renderAsBuiltSection(systems) {
     let html = `
     <div style="margin-bottom:24px; padding:24px; background:linear-gradient(135deg, rgba(6,182,212,0.08), rgba(99,102,241,0.06)); border:1px solid rgba(6,182,212,0.2); border-radius:var(--radius-lg);">
         <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
-            <div style="font-size:1.8rem;">📋</div>
+            <div style="font-size:1.8rem;"></div>
             <div>
                 <h1 style="margin:0; font-size:1.4rem; color:var(--text-primary);">As-Built Configuration Document</h1>
                 <div style="color:var(--text-secondary); font-size:0.85rem; margin-top:2px;">NetApp Infrastructure Configuration Reference</div>
@@ -49807,7 +49861,7 @@ function generateActionPlan() {
     });
 
     if (issues.length === 0) {
-      return `<div style="color: var(--status-normal); font-weight: 600;">✓ All ${systems.length} systems in scope have healthy, active AutoSupport connections.</div>`;
+      return `<div style="color: var(--status-normal); font-weight: 600;">✓ ${systems.length === 1 ? 'The system' : 'All ' + systems.length + ' systems'} in scope ${systems.length === 1 ? 'has a' : 'have'} healthy, active AutoSupport ${systems.length === 1 ? 'connection' : 'connections'}.</div>`;
     }
 
     let html = `
@@ -49865,7 +49919,7 @@ function generateActionPlan() {
   // ── KB Intelligence Summary Panel (rendered above deliverable cards) ──
   const kbSummaryHtml = totalEnrich > 0 ? `
       <div style="margin-bottom:28px;background:linear-gradient(135deg,rgba(56,189,248,0.04),rgba(139,92,246,0.04));border:1px solid rgba(56,189,248,0.2);border-radius:var(--radius-sm);padding:18px 20px;position:relative;overflow:hidden;">
-        <div style="position:absolute;top:0;left:0;width:100%;height:2px;background:linear-gradient(90deg,#38bdf8,#8b5cf6,#38bdf8);"></div>
+        <div style="position:absolute;top:0;left:0;width:100%;height:2px;background:linear-gradient(90deg,var(--hx-38bdf8),var(--hx-8b5cf6),var(--hx-38bdf8));"></div>
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;">
           <div>
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
@@ -49994,7 +50048,7 @@ function generateActionPlan() {
         ` : ''}
 
         <!-- AutoSupport Telemetry Status Sub-Section -->
-        <div style="background: rgba(0, 229, 255, 0.02); border: 1px dashed var(--accent-cyan); padding: 16px; border-radius: var(--radius-sm); margin-top: 20px;">
+        <div style="background: rgba(93, 176, 245, 0.02); border: 1px dashed var(--accent-cyan); padding: 16px; border-radius: var(--radius-sm); margin-top: 20px;">
           <h3 style="font-size: 0.95rem; margin: 0 0 10px 0; color: var(--accent-cyan); display: flex; align-items: center; gap: 8px;">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
             Telemetry & AutoSupport (ASUP) Health Verification
@@ -50274,7 +50328,7 @@ function generateActionPlan() {
 
     html += `
       <div style="display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap;">
-        <div style="background: rgba(0,229,255,0.08); border: 1px solid rgba(0,229,255,0.3); padding: 10px 16px; border-radius: var(--radius-sm); text-align: center; min-width: 100px;">
+        <div style="background: rgba(93,176,245,0.08); border: 1px solid rgba(93,176,245,0.3); padding: 10px 16px; border-radius: var(--radius-sm); text-align: center; min-width: 100px;">
           <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">Active</div>
           <div style="font-size: 1.3rem; font-weight: 700; color: ${activeCases.length > 0 ? 'var(--accent-cyan)' : 'var(--status-normal)'};"> ${activeCases.length}</div>
         </div>
@@ -50409,7 +50463,7 @@ function generateActionPlan() {
           <!-- Node 2: Min Required -->
           <div style="display:flex; flex-direction:column; align-items:center; min-width:130px;">
             <div style="font-size:0.68rem; font-weight:700; letter-spacing:0.06em; color:var(--accent-cyan); text-transform:uppercase; margin-bottom:4px;">Min. Required (To Fix)</div>
-            <div style="background:rgba(45,212,191,0.08); border:1px solid rgba(45,212,191,0.4); border-radius:6px; padding:6px 14px; font-size:0.88rem; font-weight:700; color:var(--hx-2dd4bf); font-family:monospace; white-space:nowrap;">${minVer}</div>
+            <div style="background:rgba(93,176,245,0.08); border:1px solid rgba(93,176,245,0.4); border-radius:6px; padding:6px 14px; font-size:0.88rem; font-weight:700; color:var(--hx-2dd4bf); font-family:monospace; white-space:nowrap;">${minVer}</div>
           </div>
           <!-- Arrow 2 -->
           <div style="flex:1; min-width:28px; display:flex; flex-direction:column; align-items:center; padding:0 4px; padding-top:18px;">
@@ -50605,8 +50659,8 @@ function generateActionPlan() {
           <div style="font-size: 0.85rem; color: var(--text-primary); margin-bottom: 8px;">
             Switch S/N: <code style="color: var(--accent-cyan);">${sw.serialNumber}</code> | IP: <code>${sw.ipAddress || '—'}</code>
             &nbsp;
-            <span style="font-size: 0.72rem; background: ${sw.isMonitored ? 'rgba(0,230,118,0.12)' : 'rgba(255,170,0,0.1)'}; color: ${sw.isMonitored ? 'var(--status-normal)' : 'var(--status-warning)'}; border: 1px solid ${sw.isMonitored ? 'rgba(0,230,118,0.25)' : 'rgba(255,170,0,0.25)'}; border-radius: 4px; padding: 1px 6px; font-weight: 600;">${sw.isMonitored ? '📡 CSHM Monitored' : '⚠ Not Monitored'}</span>
-            ${sw.isDiscovered ? `<span style="font-size: 0.72rem; background: rgba(0,200,255,0.08); color: var(--accent-cyan); border: 1px solid rgba(0,200,255,0.2); border-radius: 4px; padding: 1px 6px; margin-left: 4px; font-weight: 600;">🔍 Discovered</span>` : ''}
+            <span style="font-size: 0.72rem; background: ${sw.isMonitored ? 'rgba(0,230,118,0.12)' : 'rgba(255,170,0,0.1)'}; color: ${sw.isMonitored ? 'var(--status-normal)' : 'var(--status-warning)'}; border: 1px solid ${sw.isMonitored ? 'rgba(0,230,118,0.25)' : 'rgba(255,170,0,0.25)'}; border-radius: 4px; padding: 1px 6px; font-weight: 600;">${sw.isMonitored ? 'CSHM Monitored' : '⚠ Not Monitored'}</span>
+            ${sw.isDiscovered ? `<span style="font-size: 0.72rem; background: rgba(0,200,255,0.08); color: var(--accent-cyan); border: 1px solid rgba(0,200,255,0.2); border-radius: 4px; padding: 1px 6px; margin-left: 4px; font-weight: 600;">Discovered</span>` : ''}
           </div>
           <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px; line-height: 1.4;">
             Current Firmware: <code style="color: var(--text-muted);">${sw.firmware}</code> | Firmware baseline: <strong style="color: var(--accent-cyan);">${(() => { const _b = _dfSwBaseline(sw.model, sw.vendor, sw.firmware); return _b.recommended || 'none kept for this model'; })()}</strong> | RCF applied: <strong style="color: var(--text-muted);">${sw.rcfVersion || 'not reported'}</strong> | Latest Supported: <strong style="color: var(--status-normal);">${getSwitchLatestSupportedVersion(sw)}</strong>
@@ -50845,7 +50899,7 @@ function generateActionPlan() {
     <div class="plan-section" data-section-index="23" style="display: none; margin-top: 32px;">
       <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent-cyan); padding-bottom: 8px; margin-bottom: 16px;">
         <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">Customer &amp; Sales Deliverables</h2>
-        <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px; border-color: rgba(255,215,0,0.3); color: var(--hx-ffd700);" onclick="downloadDeliverableCategory('SALES')" data-tooltip="Download all 6 deliverables in this tab as individual files in the format chosen on the left.">⬇ Download All (6)</button>
+        <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px; border-color: rgba(255,215,0,0.3); color: var(--hx-ffd700);" onclick="downloadDeliverableCategory('SALES')" data-tooltip="Download all 6 deliverables in this tab as individual files in the format chosen on the left.">Download All (6)</button>
       </div>
       <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0 0 20px; line-height: 1.5; max-width: 700px;">Part of the ★ Executable Account Deliverables Suite (14 total, split by audience across three tabs) -- customer communications, technical and sales proposals, and the risk/security briefs a sales cycle needs.</p>
 
@@ -50921,7 +50975,7 @@ function generateActionPlan() {
     <div class="plan-section" data-section-index="24" style="display: none; margin-top: 32px;">
       <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent-cyan); padding-bottom: 8px; margin-bottom: 16px;">
         <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">TAM / MSP Operations Deliverables</h2>
-        <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px; border-color: rgba(255,215,0,0.3); color: var(--hx-ffd700);" onclick="downloadDeliverableCategory('TAM')" data-tooltip="Download all 6 deliverables in this tab as individual files in the format chosen on the left.">⬇ Download All (6)</button>
+        <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px; border-color: rgba(255,215,0,0.3); color: var(--hx-ffd700);" onclick="downloadDeliverableCategory('TAM')" data-tooltip="Download all 6 deliverables in this tab as individual files in the format chosen on the left.">Download All (6)</button>
       </div>
       <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0 0 20px; line-height: 1.5; max-width: 700px;">Part of the ★ Executable Account Deliverables Suite (14 total, split by audience across three tabs) -- account plans, QBR/handover material, and customer-facing lifecycle reporting.</p>
 
@@ -51135,7 +51189,7 @@ function generateActionPlan() {
   sec26.innerHTML = `
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent-cyan); padding-bottom: 8px; margin-bottom: 16px;">
       <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">StorageGRID</h2>
-      ${_dfStorageGridView(targetSystems).grids.length ? `<button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadStorageGridReport()" data-tooltip="Download the full StorageGRID assessment (grids, nodes, ILM rules, tenants, findings and recommendations) as a formatted Word document.">&#11015; Download Word report</button>` : ''}
+      ${_dfStorageGridView(targetSystems).grids.length ? `<button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadStorageGridReport()" data-tooltip="Download the full StorageGRID assessment (grids, nodes, ILM rules, tenants, findings and recommendations) as a formatted Word document.">Download Word report</button>` : ''}
     </div>
     ${_renderStorageGridSection(targetSystems)}`;
   planBody.appendChild(sec26);
@@ -51288,9 +51342,9 @@ function generateActionPlan() {
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent-cyan); padding-bottom: 8px; margin-bottom: 16px;">
       <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">As-Built Configuration Document</h2>
       <div style="display:flex; gap:8px;">
-        <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="printAsBuiltSection()" data-tooltip="Open As-Built Document in a print-ready window for PDF export.">🖨 Print / PDF</button>
-        <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadPlanSection(19)" data-tooltip="Download the As-Built Configuration Document -- choose Text, Markdown or Word (.docx), same as every other deliverable.">⬇ Download</button>
-        <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadAsBuiltXlsx()" data-tooltip="Download as an Excel workbook -- one row per system (Systems sheet) plus Shelves, SVMs &amp; LIFs, and Risks sheets, so a large scope can be filtered/sorted/pivoted instead of read top to bottom.">📊 Export Excel</button>
+        <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="printAsBuiltSection()" data-tooltip="Open As-Built Document in a print-ready window for PDF export.">Print / PDF</button>
+        <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadPlanSection(19)" data-tooltip="Download the As-Built Configuration Document -- choose Text, Markdown or Word (.docx), same as every other deliverable.">Download</button>
+        <button class="action-btn secondary" style="font-size: 0.72rem; padding: 4px 10px;" onclick="downloadAsBuiltXlsx()" data-tooltip="Download as an Excel workbook -- one row per system (Systems sheet) plus Shelves, SVMs &amp; LIFs, and Risks sheets, so a large scope can be filtered/sorted/pivoted instead of read top to bottom.">Export Excel</button>
       </div>
     </div>
     ${_renderAsBuiltSection(targetSystems)}`;
@@ -51343,7 +51397,7 @@ function generateActionPlan() {
         <div class="plan-tab-group-desc">Where every reviewer should start — the one-page rollup of everything below.</div>
         <div class="plan-tab-group-row">
           <button class="plan-tab-btn active" data-tab-index="1" onclick="switchPlanTab(1)" title="Executive overview of the entire fleet — system count, risk summary, capacity snapshot, and key action items at a glance.">Summary</button>
-          <button class="plan-tab-btn" data-tab-index="22" onclick="switchPlanTab(22)" title="Book-of-business rollup across every managed customer, independent of the scope selector above -- accounts ranked by urgency, fleet-wide risk trend, CVEs and hardware refresh windows shared by 2+ customers. Needs at least 2 customers' worth of systems to show anything.">📊 Portfolio Dashboard</button>
+          <button class="plan-tab-btn" data-tab-index="22" onclick="switchPlanTab(22)" title="Book-of-business rollup across every managed customer, independent of the scope selector above -- accounts ranked by urgency, fleet-wide risk trend, CVEs and hardware refresh windows shared by 2+ customers. Needs at least 2 customers' worth of systems to show anything.">Portfolio Dashboard</button>
         </div>
       </div>
       <div class="plan-tab-group">
@@ -51363,8 +51417,8 @@ function generateActionPlan() {
         <div class="plan-tab-group-row">
           <button class="plan-tab-btn" data-tab-index="4" onclick="switchPlanTab(4)" title="Open and recent NetApp support cases across all systems. Shows case priority, age, status, and escalation indicators.">Support Cases ${allSupportCases.length > 0 ? `(${allSupportCases.length})` : ''}</button>
           <button class="plan-tab-btn" data-tab-index="15" onclick="switchPlanTab(15)" title="Operational hygiene checks -- AutoSupport recency, Anti-Ransomware Protection status, firmware currency, and reboot history. Uptime %/downtime-event trend data lives in the Operational Health &amp; Uptime panel of the As-Built Document instead.">Operational Health</button>
-          <button class="plan-tab-btn" data-tab-index="16" onclick="switchPlanTab(16)" title="Data protection audit — SnapMirror relationship inventory and RPO/RTO lag-time risk, HA pair configuration, and SnapMirror/MetroCluster/SyncMirror coverage. MetroCluster Mediator/AUSO health detail is in Section 1's Executive Summary, not here.">🔄 DR &amp; Replication Health</button>
-          <button class="plan-tab-btn" data-tab-index="17" onclick="switchPlanTab(17)" title="ONTAP feature adoption analysis — tracks which advanced features (ARP, SnapMirror, HA, encryption, etc.) are enabled or missing per system.">✅ Feature Adoption</button>
+          <button class="plan-tab-btn" data-tab-index="16" onclick="switchPlanTab(16)" title="Data protection audit — SnapMirror relationship inventory and RPO/RTO lag-time risk, HA pair configuration, and SnapMirror/MetroCluster/SyncMirror coverage. MetroCluster Mediator/AUSO health detail is in Section 1's Executive Summary, not here.">DR &amp; Replication Health</button>
+          <button class="plan-tab-btn" data-tab-index="17" onclick="switchPlanTab(17)" title="ONTAP feature adoption analysis — tracks which advanced features (ARP, SnapMirror, HA, encryption, etc.) are enabled or missing per system.">Feature Adoption</button>
           <button class="plan-tab-btn" data-tab-index="31" onclick="switchPlanTab(31)" title="Everything NetApp support asks for when a case is opened, for one system: pick the system and the symptom, download as Word or text.">Support Case Pack</button>
           <button class="plan-tab-btn" data-tab-index="32" onclick="switchPlanTab(32)" title="Cabling per ONTAP node as Active IQ reports it: controller ports, shelf module ports and the path every drive uses, drawn per stack, with single-path shelves, missing secondary paths and modules with no connected cable flagged.">Cabling &amp; Shelves</button>
           <button class="plan-tab-btn" data-tab-index="33" onclick="switchPlanTab(33)" title="Compare the systems in scope as they are now with an earlier day: risks, capacity, health, versions, lifecycle, firmware, licenses and what changed on each cluster, with a Word report.">Time Machine</button>
@@ -51373,13 +51427,13 @@ function generateActionPlan() {
           <button class="plan-tab-btn" data-tab-index="36" onclick="switchPlanTab(36)" title="Where each figure comes from, capacity runway with dates, what capacity is worth in money (your own price), hardware refresh by site, sustainability, and one view across Active IQ and directly read systems. TAM view.">Estate Insights</button>
           <button class="plan-tab-btn" data-tab-index="37" onclick="switchPlanTab(37)" title="How many risks are open, how fast Active IQ has seen them close, and the order of the fixes that brings the critical and high risks down first, with dates from the clusters you can change per month. TAM view.">Risk Burn-Down</button>
           <button class="plan-tab-btn" data-tab-index="30" onclick="switchPlanTab(30)" title="Adopted Success Plans: what is late or due, which systems moved, which plans need attention and what to fix next.">Plan Tracking</button>
-          <button class="plan-tab-btn" data-tab-index="18" onclick="switchPlanTab(18)" title="Firmware currency report — system, disk, shelf, and motherboard firmware versions compared against NetApp recommended baselines.">🔧 Firmware Currency</button>
-          <button class="plan-tab-btn" data-tab-index="25" onclick="switchPlanTab(25)" title="LUN (SAN) and NAS volume inventory — counts, capacity, thin-provisioning and efficiency, with best-practice findings. Does not cover igroup-to-LUN mapping or multipathing (not available from Active IQ's API).">💾 SAN &amp; NAS Storage</button>
+          <button class="plan-tab-btn" data-tab-index="18" onclick="switchPlanTab(18)" title="Firmware currency report — system, disk, shelf, and motherboard firmware versions compared against NetApp recommended baselines.">Firmware Currency</button>
+          <button class="plan-tab-btn" data-tab-index="25" onclick="switchPlanTab(25)" title="LUN (SAN) and NAS volume inventory — counts, capacity, thin-provisioning and efficiency, with best-practice findings. Does not cover igroup-to-LUN mapping or multipathing (not available from Active IQ's API).">SAN &amp; NAS Storage</button>
           ${targetSystems.some(s => _platformFamily(s) === 'storagegrid') ? `<button class="plan-tab-btn" data-tab-index="26" onclick="switchPlanTab(26)" title="StorageGRID grid topology (sites, node roles, appliances), tenants and buckets (versioning, object lock), and ILM data-protection rules, with findings.">&#9638; StorageGRID</button>` : ''}
-          <button class="plan-tab-btn" data-tab-index="27" onclick="switchPlanTab(27)" title="Cross-platform telemetry for ONTAP, E-Series and StorageGRID: power and heat, drive inventory and firmware currency, ONTAP upgrade history, hardware expansion headroom, E-Series NVSRAM, ARP/AI and timezone files.">&#9889; Platform Insights</button>
-          <button class="plan-tab-btn" data-tab-index="28" onclick="switchPlanTab(28)" title="Active IQ's monthly uptime, risks found and resolved, ARP coverage and auto-resolved cases; volume protection gaps; aggregate capacity forecast; and what it takes to fix the open risks.">&#128200; Service History</button>
-          <button class="plan-tab-btn" data-tab-index="20" onclick="switchPlanTab(20)" title="Measured performance from the customer's own StoragePerf: latency, CPU, capacity runway, and whether a slowdown is the array or the network path in front of it. Complements Active IQ's AutoSupport-based view.">⚡ Performance</button>
-          <button class="plan-tab-btn" data-tab-index="21" onclick="switchPlanTab(21)" title="Fleet-wide VMware/vSphere inventory -- every registered vCenter, its version, attached systems and customers, cross-referenced against the NetApp IMT for compatibility findings. Previously vcenters only rendered per-system in the As-Built Document.">🖥 VMware Inventory</button>
+          <button class="plan-tab-btn" data-tab-index="27" onclick="switchPlanTab(27)" title="Cross-platform telemetry for ONTAP, E-Series and StorageGRID: power and heat, drive inventory and firmware currency, ONTAP upgrade history, hardware expansion headroom, E-Series NVSRAM, ARP/AI and timezone files.">Platform Insights</button>
+          <button class="plan-tab-btn" data-tab-index="28" onclick="switchPlanTab(28)" title="Active IQ's monthly uptime, risks found and resolved, ARP coverage and auto-resolved cases; volume protection gaps; aggregate capacity forecast; and what it takes to fix the open risks.">Service History</button>
+          <button class="plan-tab-btn" data-tab-index="20" onclick="switchPlanTab(20)" title="Measured performance from the customer's own StoragePerf: latency, CPU, capacity runway, and whether a slowdown is the array or the network path in front of it. Complements Active IQ's AutoSupport-based view.">Performance</button>
+          <button class="plan-tab-btn" data-tab-index="21" onclick="switchPlanTab(21)" title="Fleet-wide VMware/vSphere inventory -- every registered vCenter, its version, attached systems and customers, cross-referenced against the NetApp IMT for compatibility findings. Previously vcenters only rendered per-system in the As-Built Document.">VMware Inventory</button>
         </div>
       </div>
       <div class="plan-tab-group">
@@ -51396,12 +51450,12 @@ function generateActionPlan() {
         </div>
       </div>
       <div class="plan-tab-group featured-group">
-        <div class="plan-tab-group-header"><span class="plan-tab-group-label">★ Customer Deliverables</span></div>
+        <div class="plan-tab-group-header"><span class="plan-tab-group-label">Customer Deliverables</span></div>
         <div class="plan-tab-group-desc">Every document and deck for the selected customer or group, listed by who reads it. Each downloads as Text, Markdown or Word (decks as PowerPoint). Download All adds the planner reports and the As-Built sheet (Excel). Also usable for an enterprise's own fleet: scope to a business unit, data center or environment.</div>
         <div class="plan-tab-group-row">
           <button class="plan-tab-btn featured" data-tab-index="38" onclick="switchPlanTab(38)" title="Every document and deck, grouped by who reads it: leadership, the customer and account team, operations and change owners, managed service and TAM.">Documents</button>
           <button class="plan-tab-btn featured" data-tab-index="19" onclick="switchPlanTab(19)" title="Complete as-built configuration document — every parameter and setting needed to audit or rebuild each system from scratch.">As-Built Document</button>
-          <button class="plan-tab-btn featured" style="margin-left:auto;" onclick="downloadAllDeliverables()" title="Download every document on the Deliverables page (the 14 suite deliverables, the Action Planner reports, the monthly call decks as PowerPoint and the As-Built sheet as an Excel workbook) as individual files, in the format you choose when you click.">⬇ Download All (${_allDeliverableJobs().length})</button>
+          <button class="plan-tab-btn featured" style="margin-left:auto;" onclick="downloadAllDeliverables()" title="Download every document on the Deliverables page (the 14 suite deliverables, the Action Planner reports, the monthly call decks as PowerPoint and the As-Built sheet as an Excel workbook) as individual files, in the format you choose when you click.">Download All (${_allDeliverableJobs().length})</button>
         </div>
       </div>
     `;
@@ -51438,7 +51492,7 @@ function _ensurePlanWordButton(sec) {
   const btn = document.createElement('button');
   btn.className = 'action-btn secondary plan-word-btn'; btn.style.cssText = 'font-size:0.72rem;padding:4px 10px;margin-left:8px;';
   btn.setAttribute('data-tooltip', 'Download this view as a formatted Word document.');
-  btn.innerHTML = '&#11015; Download Word';
+  btn.innerHTML = 'Download Word';
   btn.onclick = () => downloadPlanSectionWord(idx);
   const parent = h.parentElement;
   if (parent && getComputedStyle(parent).display === 'flex') parent.appendChild(btn);
@@ -53132,7 +53186,7 @@ function _mdToPlain(t) { return t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/(^|[\
 // the heading text and the solid-fill "boxes" (table header rows, card title
 // bars, both white-text-on-NAVY) too dark. Still dark enough for readable white
 // text on the fills; just not near-black.
-const _DX = { NAVY: '2A4D82', ACC: '3D6BB3', GREY: '5B6577', RULE: 'C9D3E3', BAND: 'F4F7FB', KV: 'EAF0F8', W: 9638 };   // W: A4 portrait, 2 cm margins -> usable width in twips
+const _DX = { NAVY: '2A4D82', ACC: '3D6BB3', GREY: '5B6577', RULE: 'C9D3E3', BAND: 'F4F7FB', KV: 'EAF0F8', HEAD: 'D3DEEC', W: 9638 };   // W: A4 portrait, 2 cm margins -> usable width in twips
 const _DX_ACRONYMS = new Set(['ontap', 'cve', 'cves', 'arp', 'qbr', 'msp', 'tam', 'csp', 'esg', 'cli', 'dr', 'ha', 'svm', 'svms', 'lif', 'lifs', 'cisa', 'kev', 'nas', 'san', 'sla', 'os', 'fw', 'sp', 'bmc', 'raid', 'nist', 'sans', 'itil', 'cab', 'cvss', 'ems', 'dqp', 'hw', 'aff', 'fas', 'iq', 'raci', 'sam', 'asup', 'eosa', 'fru', 'csm', 'ntap', 'api', 'nfs', 'smb', 'cifs', 'iscsi', 'fc', 'ip', 'dns', 'ntp', 'ssh', 'tls', 'ssl', 'ai', 'it', 'coi', 'rbac', 'mfa', 'sso', 'imt', 'eoa', 'eos', 'ilm', 'nic', 'crc', 'cpu', 'vm', 'fips', 'ldap', 'snmp', 'saml', 'http', 'https', 'smtp', 'ipmi', 'nvme', 'sata', 'sas', 'ntfs', 'vlan', 'lacp', 'bgp', 'ospf', 'ipsec', 'kmip', 'nvram', 'dimm', 'pcie', 'sfp', 'wafl', 'ocsp', 'hsm', 'tcp', 'udp', 'icmp', 'rest', 'jbod', 'bios', 'roi', 'tco', 'kpi', 'kpis', 'iops', 'ssd', 'hdd', 'qos', 'ecc', 'usb', 'pdf', 'url', 'asa', 'afx', 'ui', 'cmdb', 'sdn', 'wan', 'lan', 'vpn']);
 const _DX_SPECIAL = { autosupport: 'AutoSupport', storagegrid: 'StorageGRID', netapp: 'NetApp', 'e-series': 'E-Series', snapmirror: 'SnapMirror', metrocluster: 'MetroCluster', snapshot: 'Snapshot', santricity: 'SANtricity', flexgroup: 'FlexGroup', storageperf: 'StoragePerf' };
 const _DX_SMALL = new Set(['and', 'of', 'the', 'to', 'in', 'for', 'on', 'a', 'an', 'or', 'vs', 'with', 'by', 'at', 'as', 'is', 'be', 'if', 'from', 'into', 'via', 'per', '&']);
@@ -53915,8 +53969,8 @@ function _docxTable(rows, opts) {
   const cell = (t, ri, ci) => {
     const isH = hdr && ri === 0, isK = !hdr && opts.keyCol && ci === 0, di = ri - (hdr ? 1 : 0);
     const sent = !isH && !isK ? _dxSentiment(t, hdr ? (rows[0] || [])[ci] : '') : null;
-    const fill = isH ? _DX.NAVY : isK ? _DX.KV : sent ? sent.fill : (di % 2 === 1 ? _DX.BAND : '');
-    const base = (isH ? `<w:color w:val="FFFFFF"/>` : '') + (sent ? `<w:b/><w:color w:val="${sent.color}"/>` : '');
+    const fill = isH ? _DX.HEAD : isK ? _DX.KV : sent ? sent.fill : (di % 2 === 1 ? _DX.BAND : '');
+    const base = (isH ? `<w:color w:val="1F3350"/>` : '') + (sent ? `<w:b/><w:color w:val="${sent.color}"/>` : '');
     return `<w:tc><w:tcPr><w:tcW w:w="${widths[ci]}" w:type="dxa"/>${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}${isH ? '<w:vAlign w:val="center"/>' : ''}</w:tcPr><w:p><w:pPr><w:pStyle w:val="TableText"/>${(rows.length > 1 && ri === 0) || (rows.length <= 8 && ri < rows.length - 1) ? '<w:keepNext/>' : ''}</w:pPr>${_docxRuns(String(t == null ? '' : t), base + (isH || isK ? '<w:b/>' : ''))}</w:p></w:tc>`;
   };
   // A row stays whole on one page unless it is taller than about half a page (a long list of systems in one cell): such a row may split, otherwise Word
@@ -55704,7 +55758,7 @@ function renderSidebarGroups() {
       const badge = _riskPillHtml(custSystems, 'CUSTOMER', cust);
       
       const caseCount = custSystems.reduce((acc, s) => acc + _openCaseCount(s.supportCases), 0);
-      const caseBadge = caseCount > 0 ? `<span class="tree-badge info" style="background: var(--status-info); cursor: pointer;" data-v="${_ae(cust)}" onclick="navigateToSupportCases('CUSTOMER', this.dataset.v, event)" data-tooltip="Click to view all ${caseCount} open support cases">✉ ${caseCount}</span>` : '';
+      const caseBadge = caseCount > 0 ? `<span class="tree-badge info" style="background: var(--status-info); cursor: pointer;" data-v="${_ae(cust)}" onclick="navigateToSupportCases('CUSTOMER', this.dataset.v, event)" data-tooltip="Click to view all ${caseCount} open support cases">${caseCount}</span>` : '';
 
       item.innerHTML = `
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
@@ -55741,7 +55795,7 @@ function renderSidebarGroups() {
       const badge = _riskPillHtml(groupSystems, 'GROUP', grp.id);
 
       const caseCount = groupSystems.reduce((acc, s) => acc + _openCaseCount(s.supportCases), 0);
-      const caseBadge = caseCount > 0 ? `<span class="tree-badge info" style="background: var(--status-info); cursor: pointer;" data-v="${_ae(grp.id)}" onclick="navigateToSupportCases('GROUP', this.dataset.v, event)" data-tooltip="Click to view all ${caseCount} open support cases">✉ ${caseCount}</span>` : '';
+      const caseBadge = caseCount > 0 ? `<span class="tree-badge info" style="background: var(--status-info); cursor: pointer;" data-v="${_ae(grp.id)}" onclick="navigateToSupportCases('GROUP', this.dataset.v, event)" data-tooltip="Click to view all ${caseCount} open support cases">${caseCount}</span>` : '';
 
       item.innerHTML = `
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
@@ -56245,7 +56299,7 @@ function populateGroupManagerSystems() {
         <strong>${grp.name}</strong> (${grp.systemSerials.length} systems)
       </div>
       <div style="display: flex; gap: 8px;">
-        <button class="action-btn" style="font-size: 0.7rem; padding: 4px 8px; border-color: rgba(0,229,255,0.2);" onclick="editCustomGroup('${grp.id}')" title="Edit this subgroup's name and system assignments.">Edit</button>
+        <button class="action-btn" style="font-size: 0.7rem; padding: 4px 8px; border-color: rgba(93,176,245,0.2);" onclick="editCustomGroup('${grp.id}')" title="Edit this subgroup's name and system assignments.">Edit</button>
         <button class="action-btn secondary" style="font-size: 0.7rem; padding: 4px 8px; color: var(--status-critical); border-color: rgba(255,51,102,0.2);" onclick="deleteCustomGroup('${grp.id}')" title="Delete this subgroup completely (does not delete member systems).">Delete</button>
       </div>
     `;
@@ -56397,7 +56451,7 @@ function showDiagnosticsModal(results) {
   modal.innerHTML = `
     <div style="background:#0f1729;border:1px solid #334155;border-radius:12px;padding:24px;max-width:900px;width:95%;max-height:85vh;overflow-y:auto">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-        <h3 style="color:var(--hx-7ee8fa);margin:0;font-size:16px">🔬 API Diagnostics Report</h3>
+        <h3 style="color:var(--hx-7ee8fa);margin:0;font-size:16px">API Diagnostics Report</h3>
         <button onclick="document.getElementById('diagModal').remove()" style="background:#1e3a5f;color:var(--hx-7ee8fa);border:none;border-radius:6px;padding:6px 14px;cursor:pointer">Close</button>
       </div>
       <p style="color:var(--hx-94a3b8);font-size:12px;margin-bottom:16px">
@@ -57123,20 +57177,20 @@ async function resolveAndImportWatchlists() {
     renderSidebarGroups();
 
     const summary = successful.map(w => `${w.name} (${w.systemSerials.length})`).join(", ");
-    let msg = `✅ Imported <strong>${successful.length}</strong> watchlist(s): ${summary}`;
+    let msg = `✓ Imported <strong>${successful.length}</strong> watchlist(s): ${summary}`;
     if (failed.length > 0) {
       msg += `<br><span style="color: var(--accent-amber);">⚠ ${failed.length} watchlist(s) had 0 systems (invalid ID?): ${failed.map(w => w.name).join(", ")}</span>`;
     }
-    msg += `<br><span style="color: var(--accent-blue);">🔄 Syncing fleet data for new watchlist(s)…</span>`;
+    msg += `<br><span style="color: var(--accent-blue);">Syncing fleet data for new watchlist(s)…</span>`;
     if (status) status.innerHTML = msg;
 
     // Trigger a fresh harvest so the new watchlist's systems appear in the customer list
     await loadProductionData(true);
 
     const postSummary = state.watchlists.map(w => `${w.name} (${w.systemSerials.length})`).join(", ");
-    if (status) status.innerHTML = `✅ Sync complete — ${state.watchlists.length} watchlist(s) active: ${postSummary}`;
+    if (status) status.innerHTML = `✓ Sync complete — ${state.watchlists.length} watchlist(s) active: ${postSummary}`;
   } else {
-    if (status) status.innerHTML = '<span style="color: var(--accent-red);">❌ No watchlists resolved successfully. Check your IDs and try again.</span>';
+    if (status) status.innerHTML = '<span style="color: var(--accent-red);">✗ No watchlists resolved successfully. Check your IDs and try again.</span>';
   }
 }
 
@@ -57167,7 +57221,7 @@ function initWatchlistScope() {
         const status = document.getElementById("watchlistScopeStatus");
         if (status) {
           const summary = parsed.map(w => `${w.name} (${w.systemSerials.length})`).join(", ");
-          status.innerHTML = `📋 Active watchlists: ${summary}`;
+          status.innerHTML = `Active watchlists: ${summary}`;
         }
       }
     } catch (e) { /* ignore */ }
@@ -57441,7 +57495,7 @@ function _showSetupBanner(message) {
       display: flex; align-items: center; gap: 16px;
       font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 500;
       box-shadow: 0 4px 20px rgba(0,0,0,0.4);">
-      <span style="font-size: 22px;">⚙️</span>
+      <span style="font-size: 22px;"></span>
       <div style="flex: 1;">
         <strong style="font-size: 15px;">Setup Required — Active IQ Credentials Not Configured</strong><br>
         <span style="opacity: 0.85;">${message}</span>
@@ -57657,7 +57711,7 @@ async function loadProductionData(forceRefresh = false) {
       const scopeStatus = document.getElementById("watchlistScopeStatus");
       if (scopeStatus) {
         const summary = state.watchlists.map(w => `${w.name} (${w.systemSerials.length})`).join(", ");
-        scopeStatus.innerHTML = `📋 Active watchlists (auto-synced): ${summary}`;
+        scopeStatus.innerHTML = `Active watchlists (auto-synced): ${summary}`;
       }
     }
 
@@ -60048,7 +60102,7 @@ function _trackerExpandAndHighlightRisk(item, attempt) {
     const prevTransition = target.style.transition;
     target.style.transition = 'background-color 0.3s ease';
     const prevBg = target.style.backgroundColor;
-    target.style.backgroundColor = 'rgba(0,229,255,0.18)';
+    target.style.backgroundColor = 'rgba(93,176,245,0.18)';
     setTimeout(() => {
       target.style.backgroundColor = prevBg;
       setTimeout(() => { target.style.transition = prevTransition; }, 300);
@@ -60081,7 +60135,7 @@ function showTrackerRemediationModal(item) {
         <button onclick="document.getElementById('trackerRemediationModal').remove()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1.3rem;line-height:1;">✕</button>
       </div>
       <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:14px;">${item.customerName || ''}${item.systemName ? ' · ' + item.systemName : ''}</div>
-      ${item.advisoryUrl ? `<a href="${item.advisoryUrl}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;color:var(--accent-cyan);text-decoration:none;margin-bottom:16px;border:1px solid rgba(0,229,255,0.3);border-radius:6px;padding:6px 12px;background:rgba(0,229,255,0.06);">📄 View Security Bulletin ↗</a>` : ''}
+      ${item.advisoryUrl ? `<a href="${item.advisoryUrl}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;color:var(--accent-cyan);text-decoration:none;margin-bottom:16px;border:1px solid rgba(93,176,245,0.3);border-radius:6px;padding:6px 12px;background:rgba(93,176,245,0.06);">View Security Bulletin ↗</a>` : ''}
       <div style="font-weight:600;font-size:0.85rem;margin-bottom:6px;">Remediation Steps</div>
       <div style="font-size:0.85rem;line-height:1.6;color:var(--text-primary);white-space:pre-line;">${item.detail || 'No remediation guidance was captured for this finding at import time. Re-run "Import Findings Into Tracker" to refresh it, or check the finding directly in Technical Audit.'}</div>
       <div id="trackerModalMatchNote" style="display:none;margin-top:12px;font-size:0.76rem;color:var(--text-muted);background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:6px;padding:8px 10px;">This exact finding may have changed or been resolved since it was tracked -- jumped to this system's current risk list in Technical Audit instead of the specific row.</div>
@@ -60203,11 +60257,11 @@ function renderTrackerTab() {
   const slaColor = slaCompliancePct >= 90 ? '#22c55e' : slaCompliancePct >= 70 ? '#f59e0b' : '#ef4444';
   if (kpiRow) {
     kpiRow.innerHTML = `
-      <div class="card kpi-card"><div class="card-title">Open</div><div class="card-value" style="color:${TRACKER_STATUS_COLORS.open};">${openCount}</div></div>
-      <div class="card kpi-card"><div class="card-title">In Progress</div><div class="card-value" style="color:${TRACKER_STATUS_COLORS.in_progress};">${inProgCount}</div></div>
-      <div class="card kpi-card" data-tooltip="Active items past their due date (manually set, or the SLA policy default for their severity if none was set)."><div class="card-title">SLA Breached</div><div class="card-value" style="color:var(--hx-ef4444);">${overdueCount}</div></div>
+      <div class="card kpi-card"><div class="card-title">Open</div><div class="card-value" style="color:${openCount ? TRACKER_STATUS_COLORS.open : 'var(--text-muted)'};">${openCount}</div></div>
+      <div class="card kpi-card"><div class="card-title">In Progress</div><div class="card-value" style="color:${inProgCount ? TRACKER_STATUS_COLORS.in_progress : 'var(--text-muted)'};">${inProgCount}</div></div>
+      <div class="card kpi-card" data-tooltip="Active items past their due date (manually set, or the SLA policy default for their severity if none was set)."><div class="card-title">SLA Breached</div><div class="card-value" style="color:${overdueCount ? 'var(--hx-ef4444)' : 'var(--text-muted)'};">${overdueCount}</div></div>
       <div class="card kpi-card" data-tooltip="Percentage of open/in-progress items still within their due date or SLA policy default."><div class="card-title">SLA Compliance</div><div class="card-value" style="color:${slaColor};">${slaCompliancePct}%</div></div>
-      <div class="card kpi-card"><div class="card-title">Resolved</div><div class="card-value" style="color:${TRACKER_STATUS_COLORS.resolved};">${resolvedCount}</div></div>
+      <div class="card kpi-card"><div class="card-title">Resolved</div><div class="card-value" style="color:${resolvedCount ? TRACKER_STATUS_COLORS.resolved : 'var(--text-muted)'};">${resolvedCount}</div></div>
       <div class="card kpi-card"><div class="card-title">Total Tracked</div><div class="card-value">${scopedItems.length}</div></div>
       ${_goneCount ? `<div class="card kpi-card" data-tooltip="Open items nobody has touched (no owner, no notes) for findings Active IQ no longer reports. They are left out of the list and the figures."><div class="card-title">No Longer Reported</div><div class="card-value" style="color:var(--text-muted);">${_goneCount}</div></div>` : ''}
     `;
@@ -61008,8 +61062,8 @@ function _buildControllerBackplate(sys, ports, _plat, isEseries, isCloud, isStor
   const _connectorIcon = (connType, size) => {
     const s = size || 10;
     if (connType === 'rj45') return `<div style="width:${s}px;height:${s-2}px;background:#334155;border:1px solid #475569;border-radius:1px;"></div>`;
-    if (connType === 'sfp28' || connType === 'sfp+') return `<div style="width:${s}px;height:${s-4}px;background:#1e3a5f;border:1px solid #3b82f6;border-radius:1px;"></div>`;
-    if (connType === 'qsfp28' || connType === 'qsfp56') return `<div style="width:${s+4}px;height:${s-2}px;background:#1e3a5f;border:1px solid #6366f1;border-radius:2px;"></div>`;
+    if (connType === 'sfp28' || connType === 'sfp+') return `<div style="width:${s}px;height:${s-4}px;background:#1e3a5f;border:1px solid var(--hx-3b82f6);border-radius:1px;"></div>`;
+    if (connType === 'qsfp28' || connType === 'qsfp56') return `<div style="width:${s+4}px;height:${s-2}px;background:#1e3a5f;border:1px solid var(--hx-6366f1);border-radius:2px;"></div>`;
     if (connType === 'sas') return `<div style="width:${s+2}px;height:${s-2}px;background:#312e81;border:1px solid #a855f7;border-radius:1px;"></div>`;
     if (connType === 'usb') return `<div style="width:${s-2}px;height:${s-4}px;background:#1e293b;border:1px solid #64748b;border-radius:1px;"></div>`;
     return `<div style="width:${s}px;height:${s-2}px;background:#1e293b;border:1px solid #475569;border-radius:1px;"></div>`;
@@ -61305,7 +61359,7 @@ function _buildControllerBackplate(sys, ports, _plat, isEseries, isCloud, isStor
     <div style="overflow-x:auto;padding:4px 0;">${inner2}</div>
     ${note2 || ''}
     ${legend2 || `<div style="margin-top:6px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
-      <span style="font-size:0.48rem;color:#6b7280;display:flex;align-items:center;gap:3px;"><span style="width:6px;height:6px;border-radius:50%;background:#3b82f6;"></span>Cluster/HA</span>
+      <span style="font-size:0.48rem;color:#6b7280;display:flex;align-items:center;gap:3px;"><span style="width:6px;height:6px;border-radius:50%;background:var(--hx-3b82f6);"></span>Cluster/HA</span>
       <span style="font-size:0.48rem;color:#6b7280;display:flex;align-items:center;gap:3px;"><span style="width:6px;height:6px;border-radius:50%;background:#f59e0b;"></span>Data/Host</span>
       <span style="font-size:0.48rem;color:#6b7280;display:flex;align-items:center;gap:3px;"><span style="width:6px;height:6px;border-radius:50%;background:#a855f7;"></span>Storage (SAS)</span>
       <span style="font-size:0.48rem;color:#6b7280;display:flex;align-items:center;gap:3px;"><span style="width:6px;height:6px;border-radius:50%;background:#10b981;"></span>Management</span>
@@ -61752,14 +61806,14 @@ function renderNodeVisualLayout(selectedSystems, sys) {
       .forEach(e => { if (!_groups.has(e.group)) _groups.set(e.group, []); _groups.get(e.group).push(e); });
     [..._groups.entries()].forEach(([gName, gNodes]) => {
     const _gp = gNodes.length && gNodes[0].pure;
-    tabsHtml += `<div style="border:2px solid ${_gp ? 'rgba(249,115,22,0.6)' : 'rgba(0,229,255,0.4)'};border-radius:var(--radius-sm);padding:6px 8px;background:${_gp ? 'rgba(249,115,22,0.06)' : 'rgba(0,229,255,0.04)'};"><div style="font-size:0.62rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:${_gp ? '#fb923c' : 'var(--text-muted)'};margin-bottom:5px;">${gName} <span style="font-weight:500;">(${gNodes.length} node${gNodes.length !== 1 ? 's' : ''})</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;">`;
+    tabsHtml += `<div style="border:2px solid ${_gp ? 'rgba(249,115,22,0.6)' : 'rgba(93,176,245,0.4)'};border-radius:var(--radius-sm);padding:6px 8px;background:${_gp ? 'rgba(249,115,22,0.06)' : 'rgba(93,176,245,0.04)'};"><div style="font-size:0.62rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:${_gp ? '#fb923c' : 'var(--text-muted)'};margin-bottom:5px;">${gName} <span style="font-weight:500;">(${gNodes.length} node${gNodes.length !== 1 ? 's' : ''})</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;">`;
     gNodes.forEach(e => {
       const s = e.s;
       const isActive = s.serialNumber === sys.serialNumber;
       const btnStyle = e.pure
         ? (isActive ? "background: #f97316; color: #0b0f19; border-color: #f97316; font-weight: 600; box-shadow: 0 0 8px rgba(249,115,22,0.35);" : "background: rgba(249,115,22,0.15); color: #fdba74; border-color: rgba(249,115,22,0.6);")
         : isActive
-        ? "background: var(--accent-cyan); color: #0b0f19; border-color: var(--accent-cyan); font-weight: 600; box-shadow: 0 0 8px rgba(0, 229, 255, 0.35);"
+        ? "background: var(--accent-cyan); color: #0b0f19; border-color: var(--accent-cyan); font-weight: 600; box-shadow: 0 0 8px rgba(93, 176, 245, 0.35);"
         : "background: var(--wa-40); color: var(--text-secondary); border-color: var(--border-color);" + (e.unverified ? " border-style: dashed;" : "");
       tabsHtml += `
         <button class="action-btn" style="${btnStyle} padding: 5px 12px; font-size: 0.72rem; border-radius: var(--radius-sm); transition: background-color 0.2s ease, color 0.2s ease;"
@@ -61803,7 +61857,7 @@ function renderNodeVisualLayout(selectedSystems, sys) {
            onmouseenter="hoverCablingPort('${port.name}')" 
            onmouseleave="unhoverCablingPort('${port.name}')">
         <div style="font-size: 0.65rem; color: var(--text-strong); margin-bottom: 2px; text-align: center; font-weight: 600;">${port.name}</div>
-        <div style="width: 16px; height: 16px; background: rgba(0, 229, 255, 0.1); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 2px; display: flex; align-items: center; justify-content: center; margin: 0 auto; position: relative;">
+        <div style="width: 16px; height: 16px; background: rgba(93, 176, 245, 0.1); border: 1px solid rgba(93, 176, 245, 0.3); border-radius: 2px; display: flex; align-items: center; justify-content: center; margin: 0 auto; position: relative;">
           <div style="width: 4px; height: 4px; border-radius: 50%; background: ${statusLedColor}; box-shadow: ${statusLedShadow}; position: absolute; top: 1px; right: 1px;"></div>
           <div style="width: 8px; height: 6px; background: #fff; opacity: 0.1;"></div>
         </div>
@@ -62061,13 +62115,7 @@ function selectVisualNode(serial) {
     const isSGNodeCtx = activeSys && _isPlatformStorageGRID(activeSys);
     const svmCard = document.getElementById("tamSvmCard");
     if (svmCard) {
-      const svms = !isSGNodeCtx ? getSystemSvms(activeSys) : null;
-      if (!isSGNodeCtx && svms && svms.length > 0) {
-        svmCard.style.display = "block";
-        renderSvmSecurityAudit(activeSys);
-      } else {
-        svmCard.style.display = "none";
-      }
+      svmCard.style.display = "none";   // the SVM audit describes one system; the Technical Audit covers many, so it is not shown here
     }
   }
 }
@@ -62212,7 +62260,7 @@ function _bpRefresh() {
   });
   document.querySelectorAll('.bp-lif-row').forEach(r => {
     const on = r === _bpLifPinnedRow || r === _bpLifHoverRow;
-    r.style.background = on ? 'rgba(0,229,255,0.12)' : ''; r.style.borderLeftColor = on ? 'var(--accent-cyan)' : 'transparent';
+    r.style.background = on ? 'rgba(93,176,245,0.12)' : ''; r.style.borderLeftColor = on ? 'var(--accent-cyan)' : 'transparent';
   });
 }
 function hoverCablingPort(portName) { _bpHoverPort = portName; _bpRefresh(); }
@@ -62461,7 +62509,9 @@ function _sysChangePlan(sys) {
     if (b.kind === 'firmware') { const lab = (RESOLUTION_RULES.firmwareLabels || {})[r.fixActionSub] || 'firmware'; put('firmware', lab, lab === 'firmware' ? 'Other firmware updates (see each finding)' : `Update ${lab} to the current release`, r, dis); return; }
     if (b.kind === 'upgrade') {
       const v = b.minVersion ? _dfVerParse(b.minVersion) : null;
-      if (tgt && b.fixed && (!v || _dfVerCmp(tgt, v) >= 0)) { put('upgrade', 'os', `Upgrade ${prod} to ${tgt.text}${d.leavesLine ? ' (leaves the release line that is out of support)' : ''}`, r, dis); return; }
+      // A release-currency finding (below the minimum or recommended release, line out of support) has no advisory fix: the upgrade IS the fix, so it clears once the target reaches Active IQ's minimum.
+      const _relFinding = !b.fixed && (_rrCurrencyFinding(r) || /below the minimum|below (the )?recommended|older than (the )?recommended|release .{0,30}out of support/i.test(titleOf(r)));
+      if (tgt && (b.fixed || _relFinding) && (!v || _dfVerCmp(tgt, v) >= 0)) { put('upgrade', 'os', `Upgrade ${prod} to ${tgt.text}${d.leavesLine ? ' (leaves the release line that is out of support)' : ''}`, r, dis); return; }
       remaining.push({ title: titleOf(r), sev: sevOf(r), why: b.fixed ? `its fix (${v ? v.text : 'published'}) is above the target release` : 'NetApp publishes no fixed release for it yet; the upgrade may not clear it' }); return;
     }
     if (b.kind === 'hardware') { put('hardware', 'hw', 'Hardware action (replace or correct hardware)', r, dis); return; }
@@ -62513,7 +62563,7 @@ function compileChangePlan(targetSystems, scopeTitle) {
   o += md(['Move to', 'Clusters or systems', 'Findings addressed', 'Outage window'], [...win.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, cs]) => [k, `${cs.length}: ${cs.map(c => c.name).join(', ')}`, cs.reduce((a, c) => a + c.cleared, 0), cs.some(c => c.steps.some(s => s.disruptive)) ? 'Yes' : 'No']));
   o += `## 2. Changes per cluster or system\n\nIn this order: firmware first, then the upgrade, then hardware and configuration work.\n\n`;
   cl.forEach((c, i) => {
-    o += `### 2.${i + 1} ${c.name}${c.customer && cust === 'Portfolio' ? ' (' + c.customer + ')' : ''}\n\n${c.nodes > 1 ? c.nodes + ' nodes; ' : ''}${c.product} ${c.current ? c.current.text : 'release not reported'}${c.target ? ' now, target ' + c.target.text : ''}${c.oos ? '. This release line is out of support.' : '.'}\n\n`;
+    o += `### 2.${i + 1} ${c.name}${c.customer && cust === 'Portfolio' ? ' (' + c.customer + ')' : ''}\n\n${c.nodes > 1 ? c.nodes + ' nodes; ' : ''}${c.product} ${c.current ? c.current.text : 'release not reported'}${c.target ? (c.steps.some(s => s.kind === 'upgrade') ? ' now, target ' + c.target.text : ' now; no change below moves the release (the release this system is planned for is ' + c.target.text + ')') : ''}${c.oos ? '. This release line is out of support.' : '.'}\n\n`;
     if (c.steps.length) o += md(['Step', 'Change', 'Addresses', 'Outage window'], c.steps.map(s => [s.n, s.label, `${s.count} finding${s.count === 1 ? '' : 's'}`, s.disruptive ? 'Yes' : 'No']));
     if (c.remaining.length) o += `Stays open after these changes: ${c.remaining.length} finding${c.remaining.length === 1 ? '' : 's'} (section 3).\n\n`;
   });
@@ -62868,7 +62918,7 @@ function renderEseriesHardwareAudit(sys) {
       disksHtml += `
         <div class="eseries-disk-slot" data-tooltip="${tooltip}"
              style="background: var(--wa-40); border: 1px solid var(--border-color); border-radius: 3px; padding: 8px 4px; text-align: center; cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease;"
-             onmouseenter="this.style.borderColor='var(--accent-cyan)'; this.style.background='rgba(0, 229, 255, 0.05)';"
+             onmouseenter="this.style.borderColor='var(--accent-cyan)'; this.style.background='rgba(93, 176, 245, 0.05)';"
              onmouseleave="this.style.borderColor=''; this.style.background='';">
           <div style="font-size: 0.65rem; color: var(--text-secondary); font-weight: 600; margin-bottom: 4px;">Bay ${disk.bay}</div>
           <div style="width: 8px; height: 8px; border-radius: 50%; background: ${color}; margin: 4px auto;"></div>
@@ -63243,20 +63293,20 @@ function showWhatsNewModal() {
       '#whatsNewModal .wn-got-it:hover{filter:brightness(1.1)}' +
       '#whatsNewModal .wn-x:hover{color:var(--text-primary)!important}' +
     '</style>' +
-    '<div class="wn-card" style="background:var(--wn-card-bg);border:1px solid rgba(45,212,191,0.25);border-radius:16px;width:560px;max-width:95vw;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 24px 80px rgba(0,0,0,0.6);position:relative;overflow:hidden;">' +
-      '<div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#2dd4bf,#818cf8,transparent);border-radius:16px 16px 0 0;"></div>' +
+    '<div class="wn-card" style="background:var(--wn-card-bg);border:1px solid rgba(93,176,245,0.25);border-radius:16px;width:560px;max-width:95vw;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 24px 80px rgba(0,0,0,0.6);position:relative;overflow:hidden;">' +
+      '<div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--hx-2dd4bf),var(--hx-818cf8),transparent);border-radius:16px 16px 0 0;"></div>' +
       '<div style="padding:24px 24px 0;">' +
         '<div style="display:flex;align-items:flex-start;justify-content:space-between;">' +
           '<div>' +
             '<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">' +
-              '<div style="width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#2dd4bf22,#818cf822);border:1px solid rgba(45,212,191,0.3);display:flex;align-items:center;justify-content:center;font-size:1.1rem;">\uD83D\uDE80</div>' +
+              '<div style="width:32px;height:32px;border-radius:8px;background:var(--ix-ink);color:var(--bg-primary);display:flex;align-items:center;justify-content:center;font:700 0.72rem var(--ix-mono);letter-spacing:0.06em;">AT</div>' +
               '<div>' +
                 '<div style="font-size:0.65rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--hx-2dd4bf);margin-bottom:1px;">What\'s New</div>' +
                 '<div style="font-size:1.05rem;font-weight:700;color:var(--text-primary);line-height:1.2;">' + latest.title + '</div>' +
               '</div>' +
             '</div>' +
             '<div style="display:flex;align-items:center;gap:8px;margin-top:8px;">' +
-              '<span style="display:inline-flex;align-items:center;padding:3px 10px;background:rgba(45,212,191,0.12);border:1px solid rgba(45,212,191,0.25);border-radius:20px;font-size:0.68rem;font-weight:700;color:var(--hx-2dd4bf);letter-spacing:0.05em;">v' + latest.version + '</span>' +
+              '<span style="display:inline-flex;align-items:center;padding:3px 10px;background:rgba(93,176,245,0.12);border:1px solid rgba(93,176,245,0.25);border-radius:20px;font-size:0.68rem;font-weight:700;color:var(--hx-2dd4bf);letter-spacing:0.05em;">v' + latest.version + '</span>' +
               '<span style="font-size:0.72rem;color:var(--text-muted);">' + latest.date + '</span>' +
             '</div>' +
           '</div>' +
@@ -63269,10 +63319,10 @@ function showWhatsNewModal() {
       '</div>' +
       '<div style="padding:16px 24px 20px;border-top:1px solid var(--wa-70);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;">' +
         '<label style="display:flex;align-items:center;gap:7px;font-size:0.78rem;color:var(--text-secondary);cursor:pointer;user-select:none;">' +
-          '<input type="checkbox" id="wnDontShowAgain" checked style="width:15px;height:15px;accent-color:#2dd4bf;cursor:pointer;">' +
+          '<input type="checkbox" id="wnDontShowAgain" checked style="width:15px;height:15px;accent-color:var(--hx-2dd4bf);cursor:pointer;">' +
           'Don\'t show this again until the next update' +
         '</label>' +
-        '<button class="wn-got-it" onclick="_wnDismiss();" style="padding:8px 20px;background:linear-gradient(135deg,#2dd4bf,#818cf8);border:none;border-radius:8px;color:#0f1629;font-size:0.8rem;font-weight:700;cursor:pointer;transition:filter 0.15s;">Close</button>' +
+        '<button class="wn-got-it" onclick="_wnDismiss();" style="padding:8px 20px;background:linear-gradient(135deg,var(--hx-2dd4bf),var(--hx-818cf8));border:none;border-radius:8px;color:#0f1629;font-size:0.8rem;font-weight:700;cursor:pointer;transition:filter 0.15s;">Close</button>' +
       '</div>' +
     '</div>';
 
@@ -63320,7 +63370,7 @@ function openAsupImportModal() {
   _el('asupDropZoneFile').textContent = 'No file selected';
   _el('asupImportSubmitBtn').disabled = true;
   _el('asupImportBtnText').textContent = 'Select a file to import';
-  _el('asupImportBtnIcon').textContent = '📦';
+  _el('asupImportBtnIcon').textContent = '';
   _el('asupImportProgress').style.display = 'none';
   _el('asupProgressBar').style.width = '0%';
   _el('asupCoverageReport').style.display = 'none';
@@ -63350,7 +63400,7 @@ function resetAsupImportForm() {
   _el('asupDropZoneFile').textContent     = 'No file selected';
   _el('asupImportSubmitBtn').disabled     = true;
   _el('asupImportBtnText').textContent    = 'Select a file to import';
-  _el('asupImportBtnIcon').textContent    = '📦';
+  _el('asupImportBtnIcon').textContent    = '';
   _el('asupImportProgress').style.display = 'none';
   _el('asupProgressBar').style.width      = '0%';
   _el('asupCoverageReport').style.display = 'none';
@@ -63403,7 +63453,7 @@ function _asupSetFile(file) {
   _el('asupDropZoneFile').textContent = `${file.name}  (${sizeMB} MB)`;
   _el('asupImportSubmitBtn').disabled = false;
   _el('asupImportBtnText').textContent = `Import  "${file.name}"`;
-  _el('asupImportBtnIcon').textContent = '⬆️';
+  _el('asupImportBtnIcon').textContent = '';
   _el('asupImportProgress').style.display = 'none';
   _el('asupCoverageReport').style.display  = 'none';
   _el('asupMatchBanner').style.display     = 'none';
@@ -63451,13 +63501,13 @@ async function submitAsupImport() {
     bar.style.width = '100%';
 
     if (!result.ok) {
-      label.textContent = '❌ Import failed: ' + (result.error || 'Unknown error');
+      label.textContent = '✗ Import failed: ' + (result.error || 'Unknown error');
       label.style.color = 'var(--status-critical)';
       btn.disabled = false;
       return;
     }
 
-    label.textContent = '✅ Bundle parsed successfully';
+    label.textContent = '✓ Bundle parsed successfully';
     label.style.color = 'var(--status-ok)';
 
     // Store serial for association step
@@ -63476,7 +63526,7 @@ async function submitAsupImport() {
     loadAsupImportsList();
 
   } catch (err) {
-    label.textContent = '❌ Error: ' + err.message;
+    label.textContent = '✗ Error: ' + err.message;
     label.style.color = 'var(--status-critical)';
     btn.disabled = false;
   }
@@ -63497,7 +63547,7 @@ function _handleAsupMatchResult(matchInfo, system) {
     bannerHtml = `
       <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.35);border-radius:8px;padding:14px 16px;">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-          <span style="font-size:1.1rem;">🔎</span>
+          <span style="font-size:1.1rem;"></span>
           <span style="font-weight:700;color:var(--hx-10b981);font-size:0.9rem;">Matched to existing AIQ-synced system</span>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.8rem;">
@@ -63507,14 +63557,14 @@ function _handleAsupMatchResult(matchInfo, system) {
           <div><span style="color:var(--text-secondary);">ONTAP:</span> ${_esc(es.osVersion || '—')}</div>
         </div>
         <div style="margin-top:8px;font-size:0.78rem;color:var(--hx-6ee7b7);">
-          ✅ ASUP data will fill any null fields in the AIQ record and be persisted alongside it.
+          ✓ ASUP data will fill any null fields in the AIQ record and be persisted alongside it.
         </div>
       </div>`;
   } else if (type === 'asup_import') {
     bannerHtml = `
       <div style="background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);border-radius:8px;padding:14px 16px;">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-          <span style="font-size:1.1rem;">🔄</span>
+          <span style="font-size:1.1rem;"></span>
           <span style="font-weight:700;color:var(--hx-60a5fa);font-size:0.9rem;">Matched to a previous ASUP import</span>
         </div>
         <div style="font-size:0.8rem;color:var(--text-secondary);">
@@ -63545,7 +63595,7 @@ function _handleAsupMatchResult(matchInfo, system) {
   _el('asupAssocNotes').value       = existingNotes;
 
   // Reset save button
-  _el('asupAssocSaveBtnIcon').textContent = '💾';
+  _el('asupAssocSaveBtnIcon').textContent = '';
   _el('asupAssocSaveBtnText').textContent = type === 'new' ? 'Create & Associate' : 'Update Association';
   _el('asupAssocResult').style.display    = 'none';
 
@@ -63660,24 +63710,24 @@ async function saveAsupAssociation() {
     if (typeof renderSidebarGroups     === 'function') renderSidebarGroups();
     if (typeof populateFilterDropdowns === 'function') populateFilterDropdowns();
 
-    _el('asupAssocSaveBtnIcon').textContent = '✅';
+    _el('asupAssocSaveBtnIcon').textContent = '✓';
     _el('asupAssocSaveBtnText').textContent = 'Association Saved';
     resultEl.style.display = 'block';
     resultEl.style.color   = 'var(--status-ok)';
     resultEl.textContent   = data.merged
-      ? `✅ Associated with "${customerName}" and merged into the AIQ-synced record.`
-      : `✅ Associated with "${customerName}" and saved.`;
+      ? `✓ Associated with "${customerName}" and merged into the AIQ-synced record.`
+      : `✓ Associated with "${customerName}" and saved.`;
 
     // Refresh dropdowns & list
     loadAsupCustomers();
     loadAsupImportsList();
 
   } catch (err) {
-    _el('asupAssocSaveBtnIcon').textContent = '❌';
+    _el('asupAssocSaveBtnIcon').textContent = '✗';
     _el('asupAssocSaveBtnText').textContent = 'Save Failed';
     resultEl.style.display = 'block';
     resultEl.style.color   = 'var(--status-critical)';
-    resultEl.textContent   = '❌ ' + err.message;
+    resultEl.textContent   = '✗ ' + err.message;
   } finally {
     setTimeout(() => { saveBtn.disabled = false; }, 1500);
   }
@@ -63690,7 +63740,7 @@ function _renderAsupCoverage(cov) {
   if (sectionsEl && cov.sections) {
     sectionsEl.innerHTML = (cov.sections || []).map(s => `
       <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--wa-50);font-size:0.82rem;">
-        <span>${s.found ? '✅' : '❌'}</span>
+        <span>${s.found ? '✓' : '✗'}</span>
         <span style="color:${s.found ? 'var(--text-primary)' : 'var(--text-secondary)'};">${s.label}</span>
         ${s.note ? `<span style="color:var(--text-secondary);font-size:0.75rem;margin-left:auto;">${s.note}</span>` : ''}
       </div>`).join('');
@@ -63699,7 +63749,7 @@ function _renderAsupCoverage(cov) {
   if (computedEl && cov.computed) {
     computedEl.innerHTML = (cov.computed || []).map(s => `
       <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--wa-50);font-size:0.82rem;">
-        <span>⚡</span>
+        <span></span>
         <span style="color:var(--accent-cyan);">${s.label}</span>
         <span style="color:var(--text-secondary);font-size:0.75rem;margin-left:auto;">${s.note || ''}</span>
       </div>`).join('');
@@ -63708,7 +63758,7 @@ function _renderAsupCoverage(cov) {
   if (unavailEl && cov.unavailable) {
     unavailEl.innerHTML = (cov.unavailable || []).map(s => `
       <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--wa-50);font-size:0.82rem;">
-        <span>🔒</span>
+        <span></span>
         <span style="color:var(--text-secondary);">${s.label}</span>
         <span style="color:var(--text-secondary);font-size:0.75rem;margin-left:auto;opacity:0.6;">${s.reason || ''}</span>
       </div>`).join('');
@@ -63752,7 +63802,7 @@ async function loadAsupImportsList() {
           <div style="display:flex;align-items:flex-start;gap:10px;">
             <div style="flex:1;min-width:0;">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
-                <span style="font-weight:700;color:var(--hx-c084fc);">🔌 ${_esc(imp.customerName || imp.serialNumber)}</span>
+                <span style="font-weight:700;color:var(--hx-c084fc);">${_esc(imp.customerName || imp.serialNumber)}</span>
                 ${_matchBadge[imp.matchType] || _matchBadge.new}
               </div>
               <div style="color:var(--text-secondary);font-size:0.76rem;">
@@ -63760,7 +63810,7 @@ async function loadAsupImportsList() {
                 ${imp.system?.osVersion ? ' · ' + _esc(imp.system.osVersion) : ''}
                 ${imp.system?.platform  ? ' · ' + _esc(imp.system.platform)  : ''}
               </div>
-              ${imp.siteName ? `<div style="color:var(--text-secondary);font-size:0.76rem;">📍 ${_esc(imp.siteName)}</div>` : ''}
+              ${imp.siteName ? `<div style="color:var(--text-secondary);font-size:0.76rem;">${_esc(imp.siteName)}</div>` : ''}
               ${imp.notes    ? `<div style="color:var(--text-secondary);font-size:0.75rem;font-style:italic;opacity:0.8;">${_esc(imp.notes)}</div>` : ''}
               <div style="color:var(--text-secondary);font-size:0.72rem;opacity:0.6;margin-top:2px;">Imported ${new Date(imp.importedAt).toLocaleString()} · ${_esc(imp.filename)}</div>
             </div>
@@ -63771,7 +63821,7 @@ async function loadAsupImportsList() {
               </button>
               <button onclick="deleteAsupImport('${_esc(imp.serialNumber)}')"
                 style="background:rgba(255,51,102,0.08);border:1px solid rgba(255,51,102,0.2);color:var(--status-critical);border-radius:4px;padding:4px 8px;font-size:0.75rem;cursor:pointer;white-space:nowrap;">
-                🗑 Remove
+                Remove
               </button>
             </div>
           </div>
@@ -63787,7 +63837,7 @@ function asupEditAssociation(serial, customer, site, notes) {
   _el('asupAssocCustomerNew').value = customer || '';
   _el('asupAssocSiteNew').value     = site     || '';
   _el('asupAssocNotes').value       = notes    || '';
-  _el('asupAssocSaveBtnIcon').textContent = '💾';
+  _el('asupAssocSaveBtnIcon').textContent = '';
   _el('asupAssocSaveBtnText').textContent = 'Update Association';
   _el('asupAssocResult').style.display    = 'none';
   _el('asupAssocPanel').style.display     = 'block';

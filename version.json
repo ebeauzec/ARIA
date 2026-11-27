@@ -1,8 +1,8 @@
 {
-  "version": "5.6.817",
+  "version": "5.6.820",
   "major": 5,
   "minor": 6,
-  "patch": 817,
+  "patch": 820,
   "date": "2026-11-27",
-  "notes": "Technical Audit opening; scope fix for all downloads."
+  "notes": "Interface wording and layout"
 }

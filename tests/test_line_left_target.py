@@ -53,8 +53,10 @@ class LineLeftTargetTests(unittest.TestCase):
 
     def test_the_change_plan_has_one_upgrade_that_clears_all_four(self):
         self.assertEqual(self.r["cp"]["target"], self.r["left"])
-        self.assertEqual(self.r["cp"]["upCount"], 4)
-        self.assertEqual(self.r["cp"]["remaining"], 0)
+        self.assertEqual(self.r["cp"]["upCount"], 5)
+        # a release-currency finding (OS upgrade asked for, no advisory) is cleared by the upgrade; a CVE with no published fix stays open
+        self.assertTrue(self.r["rrk"]["cur"]); self.assertFalse(self.r["rrk"]["sec"])
+        self.assertEqual(self.r["cp"]["remaining"], 1)
         self.assertTrue(self.r["cp"]["doc"])
 
     def test_the_estate_intelligence_report_has_its_sections(self):
