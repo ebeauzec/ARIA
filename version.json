@@ -1,8 +1,8 @@
 {
-  "version": "5.6.815",
+  "version": "5.6.816",
   "major": 5,
   "minor": 6,
-  "patch": 815,
+  "patch": 816,
   "date": "2026-11-27",
-  "notes": "One style across the interface."
+  "notes": "Scope fix for downloads."
 }

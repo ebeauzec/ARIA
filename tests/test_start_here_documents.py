@@ -55,6 +55,22 @@ class StartHereDocumentsTests(unittest.TestCase):
         self.assertEqual(html.count('class="ix-part"'), 4)
         self.assertGreaterEqual(html.count("ix-doc"), 24)
 
+    def test_change_plan_follows_the_sidebar_customer_not_a_stale_planner_pick(self):
+        r = self.page.evaluate("""() => {
+          const custs = [...new Set(state.systems.map(s => s.customerName))];
+          if (custs.length < 2) return null;
+          const [a, b] = custs;
+          populateActionPlanSelector();
+          document.getElementById('planTargetSelect').value = 'CUST:' + b;
+          setFilter('CUSTOMER', a); switchTab('overview');
+          document.getElementById('planTargetSelect').value = 'CUST:' + b;   // a stale pick, as left by an earlier visit to the planner
+          const sc = _planScopeSystems();
+          return { a, title: sc.title, customers: [...new Set(sc.systems.map(s => s.customerName))] };
+        }""")
+        self.assertIsNotNone(r)
+        self.assertEqual(r["customers"], [r["a"]])
+        self.assertIn(r["a"], r["title"])
+
     def test_no_page_errors(self):
         self.assertEqual(self.errors, [])
 

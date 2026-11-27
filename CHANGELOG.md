@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.816 (2026-11-27)
+
+### Added
+- Change Plan and the other documents opened from the home page or any tab outside the planner now always use the customer selected in the sidebar; a customer left in the planner's own picker can no longer decide which one is downloaded.
+- Choosing or clearing a sidebar filter resets the planner's scope picker to follow it.
+
 ## 5.6.815 (2026-11-27)
 
 ### Added

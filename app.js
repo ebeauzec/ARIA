@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.815";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.816";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.816",
+    date: "2026-11-27",
+    title: "Document scope follows the sidebar",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Change Plan and the other documents opened from the home page or any tab outside the planner now always use the customer selected in the sidebar; a customer left in the planner's own picker can no longer decide which one is downloaded.",
+          "Choosing or clearing a sidebar filter resets the planner's scope picker to follow it.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.815",
     date: "2026-11-27",
@@ -55776,6 +55792,8 @@ function showToast(message, type = 'success') {
 function setFilter(type, value) {
   state.activeFilterType = type;
   state.activeFilterValue = value;
+  // The planner's own scope picker must follow the sidebar: a stale customer or system left in it made Change Plan and the other documents download for a different customer.
+  { const _ps = document.getElementById("planTargetSelect"); if (_ps) _ps.value = 'ALL'; }
   state.selectedSAMSystemSerial = "ALL";
   state.selectedCSMSystemSerial = "ALL";
   
@@ -55844,6 +55862,7 @@ function navigateToSupportCases(type, value, event) {
 
 function resetFilter() {
   state.activeFilterType = "ALL";
+  { const _ps = document.getElementById("planTargetSelect"); if (_ps) _ps.value = 'ALL'; }
   state.activeFilterValue = "";
   state.activeSearchQuery = "";
   state.activeKpiFilter = "NONE";
@@ -55865,6 +55884,7 @@ function resetFilter() {
 
 function resetFilterAndGoToOverview() {
   state.activeFilterType = "ALL";
+  { const _ps = document.getElementById("planTargetSelect"); if (_ps) _ps.value = 'ALL'; }
   state.activeFilterValue = "";
   state.activeSearchQuery = "";
   state.activeKpiFilter = "NONE";
@@ -62311,9 +62331,14 @@ function compileFirmwareWordMd(systems, scopeTitle) {
   return o;
 }
 function _planScopeSystems() {
-  const selectEl = document.getElementById("planTargetSelect"); const v = selectEl ? selectEl.value : 'ALL';
+  const selectEl = document.getElementById("planTargetSelect"); const v = (selectEl && state.currentTab === 'plan') ? selectEl.value : 'ALL';   // outside the planner the sidebar selection decides, never a scope left in the planner's picker
   let systems = [], title = 'Total Portfolio';
-  if (v === 'ALL') { systems = getFilteredSystems(); }
+  if (v === 'ALL') {
+    systems = getFilteredSystems();
+    if (state.activeFilterType === 'CUSTOMER' && state.activeFilterValue) title = `Customer: ${state.activeFilterValue}`;
+    else if (state.activeFilterType === 'GROUP') { const g = (state.groups || []).find(x => x.id === state.activeFilterValue); if (g) title = `Group: ${g.name}`; }
+    else if (state.activeFilterType === 'WATCHLIST') { const w = (state.watchlists || []).find(x => x.id === state.activeFilterValue); if (w) title = `Watchlist: ${w.name}`; }
+  }
   else if (v.startsWith('CUST:')) { const c = v.substring(5); systems = state.systems.filter(s => s.customerName === c); title = `Customer: ${c}`; }
   else if (v.startsWith('GRP:')) { const g = state.groups.find(x => x.id === v.substring(4)); if (g) { systems = state.systems.filter(s => g.systemSerials.includes(s.serialNumber)); title = `Group: ${g.name}`; } }
   else if (v.startsWith('WL:')) { const w = state.watchlists.find(x => x.id === v.substring(3)); if (w) { systems = state.systems.filter(s => w.systemSerials.includes(s.serialNumber)); title = `Watchlist: ${w.name}`; } }
