@@ -2198,3 +2198,64 @@ body { font-variant-numeric: tabular-nums; }
 :root[data-theme="light"] .action-btn.secondary { background: #fff; color: var(--text-primary); }
 .top-header { backdrop-filter: none; -webkit-backdrop-filter: none; }
 .top-header { background-color: var(--bg-sidebar); }
+
+/* ── Ledger style (used by Start here and Documents; the house look for new views) ─────────────────────────────────────────────────────────────────────
+   Square corners, hairline rules, a numbered index instead of cards, one signal colour, condensed lettering for headings and monospace for figures.
+   System fonts only (the app runs offline): Bahnschrift on Windows, DIN / Avenir Next Condensed on macOS, then Arial Narrow. */
+:root {
+  --ix-ink: #e9e4d8; --ix-dim: #9a9484; --ix-rule: rgba(233, 228, 216, 0.16); --ix-rule-strong: rgba(233, 228, 216, 0.55);
+  --ix-signal: #ff5a36; --ix-amber: #e0a526; --ix-plate: rgba(233, 228, 216, 0.04);
+  --ix-head: Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Arial Narrow", "Segoe UI", sans-serif;
+  --ix-mono: "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
+}
+:root[data-theme="light"] {
+  --ix-ink: #1d1b17; --ix-dim: #6b665a; --ix-rule: rgba(29, 27, 23, 0.16); --ix-rule-strong: rgba(29, 27, 23, 0.7);
+  --ix-signal: #d63a14; --ix-amber: #a8740a; --ix-plate: rgba(29, 27, 23, 0.04);
+}
+.ix { color: var(--ix-ink); font-family: var(--ix-head); letter-spacing: 0.01em; }
+.ix-sheet { border-top: 3px solid var(--ix-ink); padding: 14px 0 6px; margin-bottom: 26px; }
+.ix-kicker { font: 600 0.68rem var(--ix-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ix-dim); }
+.ix-title { font-size: 1.7rem; font-weight: 700; line-height: 1.05; margin: 4px 0 2px; text-transform: uppercase; letter-spacing: 0.03em; }
+.ix-sub { font-size: 0.86rem; color: var(--ix-dim); max-width: 62ch; }
+.ix-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.ix-acts { display: flex; gap: 18px; flex-wrap: wrap; }
+.ix-link { background: none; border: 0; border-bottom: 1px solid var(--ix-rule-strong); color: var(--ix-ink); font: 600 0.74rem var(--ix-mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 0; cursor: pointer; }
+.ix-link:hover { color: var(--ix-signal); border-color: var(--ix-signal); }
+.ix-tally { display: grid; grid-template-columns: 1.4fr 1fr 1fr; border-top: 1px solid var(--ix-rule-strong); border-bottom: 1px solid var(--ix-rule-strong); margin-bottom: 4px; }
+.ix-tally > div { padding: 12px 18px 10px 0; border-right: 1px solid var(--ix-rule); }
+.ix-tally > div + div { padding-left: 18px; }
+.ix-tally > div:last-child { border-right: 0; }
+.ix-num { font: 700 3.4rem/0.95 var(--ix-head); letter-spacing: -0.02em; }
+.ix-tally .ix-first .ix-num { color: var(--ix-signal); font-size: 4.4rem; }
+.ix-cap { font: 600 0.68rem var(--ix-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ix-dim); margin-top: 4px; }
+.ix-row { display: grid; grid-template-columns: 2.2rem minmax(150px, 0.8fr) 6.5rem 1fr; gap: 0 14px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--ix-rule); }
+.ix-idx { font: 500 0.72rem var(--ix-mono); color: var(--ix-dim); }
+.ix-name { font-weight: 700; font-size: 1.02rem; letter-spacing: 0.02em; }
+.ix-name small { display: block; font: 400 0.68rem var(--ix-mono); color: var(--ix-dim); letter-spacing: 0; }
+.ix-tier { font: 700 0.68rem var(--ix-mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.ix-tier::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 7px; background: var(--ix-signal); }
+.ix-tier.soon::before { background: none; border: 2px solid var(--ix-amber); box-sizing: border-box; }
+.ix-why { font-size: 0.86rem; }
+.ix-note { font: 400 0.74rem var(--ix-mono); color: var(--ix-dim); margin-top: 10px; }
+.ix-parity { margin-top: 12px; padding: 8px 0 0 12px; border-left: 3px solid var(--ix-signal); font-size: 0.86rem; }
+.ix-part { margin: 26px 0 0; display: grid; grid-template-columns: 4.2rem 1fr; gap: 0 14px; align-items: baseline; border-top: 1px solid var(--ix-rule-strong); padding-top: 10px; }
+.ix-part .ix-roman { font: 700 1.9rem/1 var(--ix-head); color: var(--ix-signal); }
+.ix-part h3 { margin: 0; font: 700 1.15rem var(--ix-head); text-transform: uppercase; letter-spacing: 0.05em; }
+.ix-part p { margin: 2px 0 8px; font-size: 0.82rem; color: var(--ix-dim); grid-column: 2; }
+.ix-doc { display: grid; grid-template-columns: 2.2rem minmax(170px, 0.7fr) 1fr auto; gap: 0 14px; align-items: baseline; padding: 8px 0; border-bottom: 1px dotted var(--ix-rule-strong); margin-left: calc(4.2rem + 14px); }
+.ix-doc .ix-name { font-size: 0.95rem; }
+.ix-doc .ix-what { font-size: 0.82rem; color: var(--ix-dim); }
+.ix-doc.off { opacity: 0.45; }
+@media (max-width: 900px) { .ix-row, .ix-doc { grid-template-columns: 2rem 1fr; } .ix-doc { margin-left: 0; } .ix-part { grid-template-columns: 3rem 1fr; } .ix-tally { grid-template-columns: 1fr; } }
+
+.ix-def { font-size: 0.74rem; color: var(--ix-dim); margin-top: 6px; max-width: 34ch; line-height: 1.35; }
+.ix-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px 22px; margin: 14px 0 4px; padding: 9px 0; border-top: 1px dotted var(--ix-rule-strong); border-bottom: 1px dotted var(--ix-rule-strong); font-size: 0.8rem; color: var(--ix-dim); }
+.ix-steps b { font: 700 0.78rem var(--ix-mono); color: var(--ix-signal); margin-right: 6px; }
+.ix-why { overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .ix-title { font-size: 1.3rem; } .ix-num, .ix-tally .ix-first .ix-num { font-size: 2.6rem; }
+  .ix-row { grid-template-columns: 1.8rem 1fr; } .ix-row .ix-tier, .ix-row .ix-why { grid-column: 2; }
+  .ix-tally > div, .ix-tally > div + div { border-right: 0; border-bottom: 1px solid var(--ix-rule); padding-left: 0; }
+  .ix-doc { grid-template-columns: 1.8rem 1fr auto; } .ix-doc .ix-what { grid-column: 2 / 4; }
+  .ix-part { grid-template-columns: 2.4rem 1fr; }
+}

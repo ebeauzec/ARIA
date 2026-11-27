@@ -1,8 +1,8 @@
 {
-  "version": "5.6.812",
+  "version": "5.6.813",
   "major": 5,
   "minor": 6,
-  "patch": 812,
+  "patch": 813,
   "date": "2026-11-27",
-  "notes": "Faster opening on large fleets; one release in finding text; grouped headings"
+  "notes": "Start here home card; documents by reader"
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.813 (2026-11-27)
+
+### Added
+- New home page opening: Start here ranks every cluster as act now, soon or plan, explains each tier and shows the one release per line.
+- New Documents page in the Action Planner: every document and deck listed by who reads it (leadership, customer, operations, managed service), with the suggested order.
+- A new ledger look for these pages: square lines, a numbered index, one signal colour, condensed lettering; it adjusts to narrow screens and to the light theme.
+
 ## 5.6.812 (2026-11-27)
 
 ### Fixed

@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.812";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.813";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.813",
+    date: "2026-11-27",
+    title: "Start here and Documents",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "New home page opening: Start here ranks every cluster as act now, soon or plan, explains each tier and shows the one release per line.",
+          "New Documents page in the Action Planner: every document and deck listed by who reads it (leadership, customer, operations, managed service), with the suggested order.",
+          "A new ledger look for these pages: square lines, a numbered index, one signal colour, condensed lettering; it adjusts to narrow screens and to the light theme.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.812",
     date: "2026-11-27",
@@ -21253,6 +21270,42 @@ function _nameListShort(names, max) {
 }
 function _nameListTitle(names) { return String(names.join(', ')).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 
+// "Start here": the first thing on the home page. Where Estate Intelligence puts every cluster (act now / soon / plan), what to do about the first ones and the one release per line.
+// Worked out when the page is idle (a large fleet takes a second or two) and remembered for the same scope and data.
+let _startHereMemo = null;
+function renderStartHere() {
+  const card = document.getElementById('overviewStartHereCard'); if (!card) return;
+  const systems = getFilteredSystems(true) || [];
+  if (!systems.length) { card.style.display = 'none'; return; }
+  const key = systems.length + '|' + _advResVersion + '|' + (systems[0] && systems[0].serialNumber) + '|' + (systems[systems.length - 1] && systems[systems.length - 1].serialNumber);
+  card.style.display = 'block';
+  const esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const draw = r => {
+    const rows = r.top.map((c, k) => `<div class="ix-row"><span class="ix-idx">${String(k + 1).padStart(2, '0')}</span><span class="ix-name">${esc(c.name)}${r.multi ? `<small>${esc(c.customer)}</small>` : ''}</span><span class="ix-tier ${c.tier === 'Act now' ? '' : 'soon'}">${esc(c.tier)}</span><span class="ix-why">${esc(c.why)}</span></div>`).join('');
+    card.className = 'ix ix-sheet'; card.style.background = 'none'; card.style.border = ''; card.style.boxShadow = 'none'; card.style.padding = '14px 0 6px';
+    card.innerHTML = `<div class="ix-head"><div><div class="ix-kicker">Start here &nbsp;/&nbsp; ${esc(r.units)}</div><div class="ix-title">What comes first</div><div class="ix-sub">Every cluster ranked by what is known about it: exploited vulnerabilities, line out of support, contract, capacity. The view follows the filters on the left, so pick a customer there to narrow it.</div></div>
+      <div class="ix-acts"><button class="ix-link" onclick="downloadEstateIntelligence()">Estate Intelligence</button><button class="ix-link" onclick="downloadChangePlan()">Change Plan</button><button class="ix-link" onclick="switchTab('plan')">Planner</button></div></div>
+      <div class="ix-tally"><div class="ix-first"><div class="ix-num">${r.n['Act now']}</div><div class="ix-cap">Act now</div><div class="ix-def">A known exploited vulnerability, and also a release line out of support, a lapsed contract or capacity full within 90 days.</div></div><div><div class="ix-num">${r.n.Soon}</div><div class="ix-cap">Soon</div><div class="ix-def">An exploited or critical finding, a contract ending within 90 days, or capacity full within 180 days.</div></div><div><div class="ix-num">${r.n.Plan}</div><div class="ix-cap">Plan</div><div class="ix-def">Findings that can wait for a planned change window.</div></div></div>
+      ${rows || '<div class="ix-note">Nothing needs to be done now.</div>'}
+      ${r.more ? `<div class="ix-note">+ ${r.more} more, all listed in the Estate Intelligence document</div>` : ''}
+      ${r.parity ? `<div class="ix-parity"><b>One release per line.</b> ${esc(r.parity)}</div>` : ''}
+      <div class="ix-steps"><span><b>1</b> Read this list</span><span><b>2</b> Open the Change Plan: the ordered changes per cluster</span><span><b>3</b> Hand the tickets and runbook to the change owners</span><span><b>4</b> Come back: Estate Intelligence shows what the work delivered</span></div>`;
+  };
+  if (_startHereMemo && _startHereMemo.key === key) { draw(_startHereMemo.r); return; }
+  card.innerHTML = '<div class="card-title" style="margin:0;">Start here</div><div style="font-size:0.8rem;color:var(--text-muted);margin-top:6px;">Working out what comes first...</div>';
+  setTimeout(() => {
+    try {
+      const cls = _eiClusters(systems); cls.forEach(c => { c.a = _eiAssess(c); });
+      const order = { 'Act now': 0, Soon: 1, Plan: 2 }, n = { 'Act now': 0, Soon: 0, Plan: 0 };
+      const ranked = cls.filter(c => c.a.reasons.length).sort((x, y) => (order[x.a.tier] - order[y.a.tier]) || (y.a.pts - x.a.pts) || x.name.localeCompare(y.name));
+      ranked.forEach(c => { n[c.a.tier]++; });
+      const urgent = ranked.filter(c => c.a.tier !== 'Plan'), top = urgent.slice(0, 6).map(c => ({ name: c.name, customer: c.customer, tier: c.a.tier, why: c.a.reasons.slice(0, 3).join('; ') }));
+      let parity = ''; try { const f = _fleetDecision(systems); if (f && f.perLine && f.perLine.length) parity = `Releases to move to, one per line: ${f.perLine.map(v => v.text).join(', ')}. Every system on a line goes to the same release, so each cluster is touched once.`; } catch (e) { /* no parity */ }
+      _startHereMemo = { key, r: { units: _dfPlural(cls.length, 'cluster, grid or array', 'clusters, grids and arrays'), n, top, more: Math.max(0, urgent.length - top.length), multi: new Set(cls.map(c => c.customer)).size > 1, parity } };
+      draw(_startHereMemo.r);
+    } catch (e) { console.warn('[start-here] failed', e); card.style.display = 'none'; }
+  }, 0);
+}
 function renderNeedsAttention() {
   const card = document.getElementById("overviewNeedsAttentionCard");
   if (!card) return;
@@ -51070,6 +51123,15 @@ function generateActionPlan() {
     </div>
     <div id="burnHost"></div>`;
   planBody.appendChild(sec37);
+
+  const sec38 = document.createElement('div');
+  sec38.className = 'plan-section';
+  sec38.setAttribute('data-section-index', '38');
+  sec38.style.display = 'none';
+  sec38.style.marginTop = '32px';
+  sec38.innerHTML = `<div id="documentsHost"></div>`;
+  planBody.appendChild(sec38);
+  try { sec38.querySelector('#documentsHost').innerHTML = _renderDocumentsByReader(); } catch (e) { console.warn('[documents] section failed', e); }
   try { sec37.querySelector('#burnHost').innerHTML = _renderRiskBurnDown(targetSystems); } catch (e) { console.warn('[burn-down] section failed', e); sec37.querySelector('#burnHost').innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">The risk burn-down could not be built for this scope.</p>'; }
 
   const sec35 = document.createElement('div');
@@ -51229,11 +51291,9 @@ function generateActionPlan() {
       </div>
       <div class="plan-tab-group featured-group">
         <div class="plan-tab-group-header"><span class="plan-tab-group-label">★ Customer Deliverables</span></div>
-        <div class="plan-tab-group-desc">Ready to export and present, built from the analysis above. Fifteen documents for the selected customer or group (Risk &amp; Remediation, Customer &amp; Sales, TAM / MSP), each downloadable as Text, Markdown or Word. Download All adds the Action Planner reports and the As-Built sheet (Excel). Equally usable for an enterprise's own fleet: scope to a business unit, data center or environment.</div>
+        <div class="plan-tab-group-desc">Every document and deck for the selected customer or group, listed by who reads it. Each downloads as Text, Markdown or Word (decks as PowerPoint). Download All adds the planner reports and the As-Built sheet (Excel). Also usable for an enterprise's own fleet: scope to a business unit, data center or environment.</div>
         <div class="plan-tab-group-row">
-          <button class="plan-tab-btn featured" data-tab-index="9" onclick="switchPlanTab(9)" title="Risk &amp; Remediation deliverables (B-C): ITIL Change Control Tickets, CLI Runbooks &amp; Upgrade Plans.">Risk &amp; Remediation</button>
-          <button class="plan-tab-btn featured" data-tab-index="23" onclick="switchPlanTab(23)" title="Customer &amp; Sales deliverables (D-I): Customer Advisory/QBR Comms, Solution &amp; Sales Proposals, Risk &amp; Security Briefs, Sustainability Report.">Customer &amp; Sales</button>
-          <button class="plan-tab-btn featured" data-tab-index="24" onclick="switchPlanTab(24)" title="TAM / MSP Operations deliverables (J-M): Management Summary, TAM Success Plan, Progress Report, MSP Service Report, Handover Brief.">TAM / MSP</button>
+          <button class="plan-tab-btn featured" data-tab-index="38" onclick="switchPlanTab(38)" title="Every document and deck, grouped by who reads it: leadership, the customer and account team, operations and change owners, managed service and TAM.">Documents</button>
           <button class="plan-tab-btn featured" data-tab-index="19" onclick="switchPlanTab(19)" title="Complete as-built configuration document — every parameter and setting needed to audit or rebuild each system from scratch.">As-Built Document</button>
           <button class="plan-tab-btn featured" style="margin-left:auto;" onclick="downloadAllDeliverables()" title="Download every document on the Deliverables page (the 14 suite deliverables, the Action Planner reports, the monthly call decks as PowerPoint and the As-Built sheet as an Excel workbook) as individual files, in the format you choose when you click.">⬇ Download All (${_allDeliverableJobs().length})</button>
         </div>
@@ -51262,7 +51322,7 @@ function generateActionPlan() {
 // Markdown conventions _buildDocx understands, so tables, headings, lists and findings arrive as real Word structure.
 // Deliverable-suite tabs and the As-Built document have their own downloads and are skipped; StorageGRID uses the fuller
 // dedicated report (compileStorageGridReport).
-const _PLAN_WORD_SKIP = new Set(['9', '19', '23', '24', '31', '33']);
+const _PLAN_WORD_SKIP = new Set(['9', '19', '23', '24', '31', '33', '38']);
 function _ensurePlanWordButton(sec) {
   if (!sec || sec.querySelector('.plan-word-btn')) return;
   const idx = sec.getAttribute('data-section-index');
@@ -51888,7 +51948,7 @@ function switchPlanTab(index) {
     if (secIdx === index) {
       sec.style.display = "block";
       sec.classList.add("active");
-      try { _ensurePlanWordButton(sec); } catch (_e) { /* non-fatal */ }
+      if (secIdx !== 38) { try { _ensurePlanWordButton(sec); } catch (_e) { /* non-fatal */ } }
       if (secIdx === 33) { try { _tmAutoRun(); } catch (_e) { /* non-fatal */ } }
     } else {
       sec.style.display = "none";
@@ -52517,6 +52577,47 @@ async function _downloadBatchZip(jobs, zipTitle) {
   if (typeof showToast === 'function') showToast(`Saved ${files.length - 1} files in one zip${notes.length ? ` (${notes.length} not made: see _Contents.txt)` : ''}.`, notes.length ? 'warning' : 'success');
 }
 function _zipName(label) { let sc = 'Portfolio'; try { sc = _planScopeSystems().title.replace(/_/g, ' '); } catch (e) {} return _dlFilename(label, sc, 'zip'); }
+// The Documents page: every document and deck by who reads it, one place to download them. The same downloads as the three suite tabs, reorganised around the reader.
+const _DOC_READERS = [
+  ['Leadership', 'Decisions and position, a page or two, or slides.', [
+    ['Management Summary', 'The position in six areas, what changed, the decisions requested and the next 90 days.', "downloadDeliverable('MANAGEMENT_SUMMARY')", 'MANAGEMENT_SUMMARY'],
+    ['Management Summary (slides)', 'The same, as a deck for the call.', "downloadDeck('summary')", 'deck summary'],
+    ['Executive Review (slides)', 'The risks that need a decision, in priority order.', "downloadDeck('exec')", 'deck exec'],
+    ['Estate Intelligence', 'Every cluster ranked: act now, soon, plan. One release per line and what the work has already delivered.', 'downloadEstateIntelligence()', 'Estate intelligence'],
+    ['Success Plan Progress (slides)', 'How the plans are progressing and what moved.', "downloadDeck('progress')", 'deck progress']]],
+  ['Customer and account team', 'What the customer reads and what the account team uses with them.', [
+    ['Security Brief', 'Security posture: exposure, fixes and the order to apply them.', "downloadDeliverable('SECURITY_BRIEF')", 'SECURITY_BRIEF'],
+    ['Customer Advisory Email', 'Ready-to-send advisory and quarterly summary emails.', "downloadDeliverable('EMAIL')", 'EMAIL'],
+    ['Solution Proposal', 'The technical changes proposed, phased, with compatibility checks.', "downloadDeliverable('SOLUTION_PROPOSAL')", 'SOLUTION_PROPOSAL'],
+    ['Sales Proposal', 'Renewal, refresh and expansion opportunities that follow from the data.', "downloadDeliverable('SALES_PROPOSAL')", 'SALES_PROPOSAL'],
+    ['Sustainability Report', 'Efficiency, power and carbon figures and the optimisations.', "downloadDeliverable('SUSTAINABILITY_REPORT')", 'SUSTAINABILITY_REPORT'],
+    ['Success Plan', 'The success plan for the customer.', "downloadDeliverable('SUCCESS_PLAN')", 'SUCCESS_PLAN']]],
+  ['Operations and change owners', 'What is done on the systems: the one upgrade, the tickets, the commands.', [
+    ['Change Plan', 'Per cluster, the ordered changes, which can share a window, and what stays open.', 'downloadChangePlan()', 'Change plan'],
+    ['Change Tickets', 'One change ticket per cluster or group: scope, risk, window, verification, rollback.', "downloadDeliverable('TICKET')", 'TICKET'],
+    ['CLI Runbook', 'The commands and checks for each action, system by system.', "downloadDeliverable('IMPLEMENTATION')", 'IMPLEMENTATION'],
+    ['Risk and Remediation Brief', 'Each finding with its corrective action, grouped for change windows.', "downloadDeliverable('RISK_REMEDIATION_BRIEF')", 'RISK_REMEDIATION_BRIEF'],
+    ['Configuration Review', 'What is misconfigured or wrongly placed, and what to fix first.', "downloadDeliverable('CONFIGURATION_REVIEW')", 'CONFIGURATION_REVIEW'],
+    ['Cabling and Shelves', 'Cabling and shelf layout of the systems.', "downloadDeliverable('CABLING_SHELVES')", 'CABLING_SHELVES'],
+    ['Operations Review (slides)', 'Lifecycle and operations for the call.', "downloadDeck('ops')", 'deck ops'],
+    ['Security Review (slides)', 'Security and compliance for the call.', "downloadDeck('security')", 'deck security'],
+    ['Capacity Review (slides)', 'Capacity and efficiency for the call.', "downloadDeck('capacity')", 'deck capacity']]],
+  ['Managed service and TAM', 'Running the account over time.', [
+    ['MSP Service Report', 'Service position by customer: health, SLA, incidents, capacity, contracts.', "downloadDeliverable('MSP_REPORT')", 'MSP_REPORT'],
+    ['Handover Brief', 'What an incoming TAM needs: profile, team, inventory, risks, contracts, open work.', "downloadDeliverable('HANDOVER_BRIEF')", 'HANDOVER_BRIEF'],
+    ['Progress Report', 'Progress against the plans, document form.', "downloadDeliverable('PROGRESS_REPORT')", 'PROGRESS_REPORT'],
+    ['Estate Insights', 'Estate-wide figures and where they differ.', "downloadDeliverable('ESTATE_INSIGHTS')", 'ESTATE_INSIGHTS'],
+    ['Risk Burn-Down', 'How fast risks close and the order of the fixes.', "downloadDeliverable('RISK_BURNDOWN')", 'RISK_BURNDOWN']]]
+];
+function _renderDocumentsByReader() {
+  const fam = typeof _scopeFamilies === 'function' ? _scopeFamilies() : null, esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), roman = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+  let n = 0;
+  return `<div class="ix"><div class="ix-head"><div><div class="ix-kicker">Documents &nbsp;/&nbsp; by reader</div><div class="ix-title">Who reads it</div><div class="ix-sub">Every document and deck for the selected scope, filed under the person who uses it. Each one is made from the same data, so the figures agree from one to the next. Downloads ask for the format: Word, Markdown or text (decks are PowerPoint).</div></div><div class="ix-acts"><button class="ix-link" onclick="downloadAllDeliverables()">Everything, as one download</button></div></div>`
+    + `<div class="ix-steps"><span><b>1</b> Estate Intelligence: where to start</span><span><b>2</b> Change Plan: what to change, in what order</span><span><b>3</b> Tickets and Runbook: how to do it</span><span><b>4</b> Management Summary: what it achieved</span></div>`
+    + _DOC_READERS.map(([who, line, docs], pi) => `<div class="ix-part"><span class="ix-roman">${roman[pi]}</span><h3>${esc(who)}</h3><p>${esc(line)}</p></div>`
+      + docs.map(([name, what, run, job]) => { let why = ''; try { why = fam && typeof _skipForScope === 'function' ? _skipForScope(job, fam) : ''; } catch (e) { why = ''; } n++;
+        return `<div class="ix-doc${why ? ' off' : ''}"><span class="ix-idx">${String(n).padStart(2, '0')}</span><span class="ix-name">${esc(name)}</span><span class="ix-what">${esc(why ? 'Not for this scope: ' + why : what)}</span>${why ? '<span></span>' : `<button class="ix-link" onclick="${esc(run)}">Get</button>`}</div>`; }).join('')).join('') + '</div>';
+}
 function downloadAllDeliverables() {
   if (!window.__dlFmtOverride) return _askFormat(() => downloadAllDeliverables(), 'Applies to the documents in this download. Everything is saved as one zip file. The As-Built file is always an Excel workbook (.xlsx) and the decks are always PowerPoint (.pptx)', 6000);
   return _downloadBatchZip(_allDeliverableJobs(), _zipName('All Deliverables'));
@@ -60075,6 +60176,7 @@ function switchTab(tabId) {
   // Render specific tab scopes
   if (tabId === "overview") {
     updateOverviewKpis();
+    try { renderStartHere(); } catch (e) { console.warn('[start-here] failed', e); }
     renderNeedsAttention();
     renderChangesCard();
     renderKevCard();
