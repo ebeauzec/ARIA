@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.804 (2026-11-27)
+
+### Added
+- Upgrade lists carry a plain note on each system minimum release and one common release for the whole environment
+
 ## 5.6.803 (2026-11-27)
 
 ### Fixed

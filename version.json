@@ -1,8 +1,8 @@
 {
-  "version": "5.6.803",
+  "version": "5.6.804",
   "major": 5,
   "minor": 6,
-  "patch": 803,
+  "patch": 804,
   "date": "2026-11-27",
-  "notes": "Every finding of a system names the same upgrade release"
+  "notes": "Upgrade lists explain minimum and common releases"
 }

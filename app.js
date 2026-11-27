@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.803";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.804";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.804",
+    date: "2026-11-27",
+    title: "Version parity note",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Upgrade lists carry a plain note on each system minimum release and one common release for the whole environment",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.803",
     date: "2026-11-27",
@@ -54116,6 +54131,33 @@ function _dxStyles() {
 // One finding is written in full in one place (Technical Risks, the Risk and Remediation Brief, the Security Advisories); the other documents list the findings in a table and say where the detail is.
 // A run of four or more finding cards in a chapter becomes a table (severity, finding, where) with a line that names the document. The chapters that carry decisions and actions keep their cards.
 const _DF_FOLD_DOCS = /handover|service delivery|technical account plan|tam success|security posture/i, _DF_FOLD_KEEP = /decision|priority item|action|roadmap|objective|next step|plan\b/i;
+// A list of upgrade findings names several releases (one per finding and release line). One plain note says how to read them: each system has a minimum release that fixes all of its
+// own findings, and for upgrade planning one common release across the environment (the highest release named for each line) gives version parity and also covers every minimum.
+function _dfParityNote(titles) {
+  const top = new Map(); let n = 0;
+  (titles || []).forEach(t => {
+    if (!/\b(upgrade|fix|move to|at least)\b/i.test(t)) return;
+    (String(t).match(/\b9\.\d+\.\d+(?:P\d+)?(?:HF\d+)?\b/g) || []).forEach(s => {
+      const v = _dfVerParse(s); if (!v) return; n++;
+      const k = v.n.slice(0, 3).join('.'); if (!top.has(k) || _dfVerCmp(v, top.get(k)) > 0) top.set(k, v);
+    });
+  });
+  // the whole fleet in scope: each ONTAP system's own minimum release (the one that fixes all of its findings), and the common release for parity
+  try {
+    const mins = []; (typeof getFilteredSystems === 'function' ? getFilteredSystems() : []).forEach(s => { if (_platformFamily(s) !== 'ontap') return; const t = _sysHeadTarget(s), v = t && _dfVerParse(t.vtext); if (v && v.major === 9) mins.push(v); });
+    if (mins.length > 1) {
+      const lt = new Map(); mins.forEach(v => { const k = v.n.slice(0, 3).join('.'); if (!lt.has(k) || _dfVerCmp(v, lt.get(k)) > 0) lt.set(k, v); });
+      const lo = [...lt.values()].sort((a, b) => _dfVerCmp(a, b)), common = lo[lo.length - 1];
+      const lines = lo.length > 1 ? ` On each line the minimum is the highest of its systems: ${lo.map(v => v.text).join(', ')}.` : '';
+      return `Upgrade planning. Each system has a minimum release that fixes all of its own findings; the releases listed above are those minimums, so a system should not move to anything lower. For the whole environment (${mins.length} ONTAP systems), plan one common release so every system ends on the same version: ${common.text} is the lowest single release that covers every system's minimum.${lines} Systems that cannot change release line yet stay on their own line's release until the line change is planned.`;
+    }
+  } catch (e) { /* fall back to the releases named in the list */ }
+  if (n < 2) return '';
+  const tops = [...top.values()].sort((a, b) => _dfVerCmp(a, b)), uniq = new Set(); (titles || []).forEach(t => (String(t).match(/\b9\.\d+\.\d+(?:P\d+)?(?:HF\d+)?\b/g) || []).forEach(s => uniq.add(s)));
+  if (uniq.size < 2) return '';
+  const perLine = tops.map(v => v.text).join(', ');
+  return `How to read the releases above: each system has a minimum release that fixes all of its own findings, and the highest release named for its line is that minimum. For upgrade planning, move every system to one common release across the environment (${tops.length > 1 ? `the highest per line is ${perLine}; use the newest line where the systems can move to it` : `${tops[0].text}`}), so versions are the same everywhere. That common release must itself fix everything, so it is never lower than any system's minimum.`;
+}
 function _dfFoldCards(doc, name) {
   if (!doc || !_DF_FOLD_DOCS.test(String(doc.title || name || ''))) return;
   // Cards fold per list: when text, a table or another list sits between two cards the later ones are a different list (for example the "Phase 1 items" of the plan) and get their own table, so they are never swallowed by an earlier list's table.
@@ -54135,7 +54177,8 @@ function _dfFoldCards(doc, name) {
     const cards = c.idx.map(i => B[i]).map((x, k) => [x, k]).sort((p, q) => ((_sevRank[String(p[0].sev || '').toUpperCase()] ?? 5) - (_sevRank[String(q[0].sev || '').toUpperCase()] ?? 5)) || (p[1] - q[1])).map(p => p[0]), cve = cards.filter(x => /^CVE-\d/.test(String(x.title))).length > cards.length / 2;
     const where = x => { const r = (x.rows || []).find(q => /^(Systems|Affected|Exposure)/.test(q[0])); return r ? [].concat(r[1]).join(', ').replace(/\s{2,}/g, ' ') : ''; };
     const rows = [[cards[0].sev ? 'Severity' : 'Priority', 'Finding', cve ? 'Systems' : 'Systems and nodes']].concat(cards.map(x => [String(x.sev || x.label), String(x.title), where(x)]));
-    put.set(c.idx[0], [{ t: 'table', header: true, rows, gap: true }, { t: 'p', text: `The steps, commands and the full detail of each finding are in the ${cve ? 'Security Advisories' : 'Technical Risks'} document.`, ind: 0, gap: true }]);
+    const _par = _dfParityNote(cards.map(x => String(x.title || '')));
+    put.set(c.idx[0], [{ t: 'table', header: true, rows, gap: true }].concat(_par ? [{ t: 'p', text: _par, ind: 0, gap: true }] : [], [{ t: 'p', text: `The steps, commands and the full detail of each finding are in the ${cve ? 'Security Advisories' : 'Technical Risks'} document.`, ind: 0, gap: true }]));
     c.idx.slice(1).forEach(i => drop.add(i));
   });
   if (!put.size) return;
