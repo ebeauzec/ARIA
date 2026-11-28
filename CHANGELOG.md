@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.821 (2026-11-28)
+
+### Added
+- Interface second pass: folded cards on the Overview have the arrow beside the title; the violet and pink accents are steel blue; the Customer Deliverables group, Settings cards, icons and save buttons use the same blue as the rest.
+- Recommended OS Upgrades: the badge that repeated on every row is gone, 'direct' now reads 'one step' (or the number of steps), the latest release is no longer shown in green.
+- Support & Ops: the contract count is no longer red when most contracts are fine; Value & ROI: long system lists sit behind 'Show the systems behind this figure'; Remediation Tracker: SLA compliance shows a dash when nothing is tracked.
+
 ## 5.6.820 (2026-11-27)
 
 ### Added

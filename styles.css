@@ -2378,3 +2378,21 @@ body { font-variant-numeric: tabular-nums; }
   .top-header .search-box .action-btn { display: none; }
   .header-status .status-badge-header, .header-status [id*="Chip"] { display: none; }
 }
+
+/* Second pass: no violet or pink accents; they read as a separate status colour. Steel blue instead, both themes. */
+:root:root:root { --hx-a78bfa: #8fb8e0; --hx-c084fc: #8fb8e0; --hx-f0abfc: #8fb8e0; --hx-f472b6: #8fb8e0; }
+:root[data-theme="light"]:root:root { --hx-a78bfa: #3a5f8a; --hx-c084fc: #3a5f8a; --hx-f0abfc: #3a5f8a; --hx-f472b6: #3a5f8a; }
+:root:root:root select.form-input, :root:root:root .table-header-row select { padding-right: 34px !important; text-overflow: ellipsis; }
+/* Customer Deliverables group: same blue plate as every other group, no gold, no pulsing glow */
+:root:root:root .plan-tab-group.featured-group { background: var(--ix-plate, var(--bg-card)); border-color: var(--border-color); }
+:root:root:root .plan-tab-group.featured-group .plan-tab-group-label { color: var(--accent-cyan); }
+:root:root:root .plan-tab-btn.featured { background: transparent; border: 1px solid var(--accent-cyan); border-left-width: 1px; color: var(--accent-cyan); animation: none; box-shadow: none; transform: none; }
+:root:root:root .plan-tab-btn.featured:hover { background: var(--accent-cyan); color: #fff; box-shadow: none; transform: none; }
+:root:root:root .plan-tab-btn.featured.active { background: var(--accent-cyan); color: #fff; box-shadow: none; transform: none; }
+/* Settings: every card, icon and save button uses the one blue; no green, violet, teal or amber card edges */
+:root:root:root .settings-card[style*="border-top"] { border-top: 2px solid var(--accent-cyan) !important; }
+:root:root:root .settings-card-icon { background: var(--ix-plate) !important; }
+:root:root:root .settings-card-icon svg { stroke: var(--accent-cyan) !important; color: var(--accent-cyan) !important; }
+:root:root:root .settings-save-btn { background: var(--accent-cyan) !important; border: 1px solid var(--accent-cyan) !important; color: #fff !important; box-shadow: none !important; }
+:root:root:root .action-btn[style*="gradient"] { background: var(--ix-plate) !important; border-color: var(--accent-cyan) !important; }
+:root:root:root .settings-card-title { color: var(--accent-cyan) !important; }

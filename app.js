@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.820";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.821";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.821",
+    date: "2026-11-28",
+    title: "Interface second pass",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Interface second pass: folded cards on the Overview have the arrow beside the title; the violet and pink accents are steel blue; the Customer Deliverables group, Settings cards, icons and save buttons use the same blue as the rest.",
+          "Recommended OS Upgrades: the badge that repeated on every row is gone, 'direct' now reads 'one step' (or the number of steps), the latest release is no longer shown in green.",
+          "Support & Ops: the contract count is no longer red when most contracts are fine; Value & ROI: long system lists sit behind 'Show the systems behind this figure'; Remediation Tracker: SLA compliance shows a dash when nothing is tracked.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.820",
     date: "2026-11-27",
@@ -21297,7 +21314,7 @@ function _ovFoldCard(card, summary) {
   if (!card || !card.firstElementChild) return;
   const head = card.firstElementChild, open = _ovOpenGet(card.id);
   head.style.cursor = 'pointer';
-  head.insertAdjacentHTML('afterbegin', `<span class="ov-chev" style="display:inline-block;width:1.1em;color:var(--text-muted);margin-right:2px;">${open ? '▾' : '▸'}</span>`);
+  (head.querySelector('.section-title') || head).insertAdjacentHTML('afterbegin', `<span class="ov-chev" style="display:inline-block;width:1.1em;color:var(--text-muted);margin-right:2px;">${open ? '▾' : '▸'}</span>`);
   head.onclick = ev => { if (!ev.target.closest('a,button,select,input')) _ovToggle(card.id); };
   const sum = document.createElement('div'); sum.className = 'ov-sum'; sum.style.cssText = 'font-size:0.78rem;color:var(--text-secondary);margin-top:6px;cursor:pointer;'; sum.textContent = summary || ''; sum.onclick = () => _ovToggle(card.id);
   head.after(sum);
@@ -24969,7 +24986,7 @@ function renderTAMTab() {
               '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
                 '<strong style="color:var(--text-primary);font-size:0.88rem;white-space:nowrap;">' + item.systemName + '</strong>' +
                 '<span style="font-size:0.72rem;color:var(--text-muted);white-space:nowrap;">(' + item.platform + ')</span>' +
-                '<span class="badge warning" style="font-size:0.65rem;padding:1px 7px;">' + item.urgency + '</span>' +
+                (item.urgency && item.urgency !== 'Recommended' ? '<span class="badge warning" style="font-size:0.65rem;padding:1px 7px;">' + item.urgency + '</span>' : '') +
               '</div>' +
               '<div style="font-size:0.75rem;color:var(--text-secondary);margin-top:3px;">' +
                 '<span style="color:var(--text-muted);">' + item.currentVersion + '</span>' +
@@ -24977,7 +24994,7 @@ function renderTAMTab() {
                 '<span style="color:var(--accent-cyan);font-weight:600;">' + item.targetVersion + '</span>' +
                 '<span style="color:var(--text-muted);margin:0 5px;">|</span>' +
                 '<span style="color:var(--text-muted);">Latest: </span>' +
-                '<span style="color:var(--status-normal);font-weight:600;">' + latestVer + '</span>' +
+                '<span style="color:var(--text-secondary);font-weight:600;">' + latestVer + '</span>' +
               '</div>' +
               (item.nodeNote ? '<div style="font-size:0.7rem;color:var(--text-muted);margin-top:3px;">' + item.nodeNote + '</div>' : '') +
               hopPillsHtml +
@@ -24989,8 +25006,8 @@ function renderTAMTab() {
           // hops.length > 1       → (hops.length - 1) intermediate stop(s)
           '<div style="flex-shrink:0;margin-left:12px;font-size:0.7rem;color:var(--text-muted);">' +
             (isDirect
-              ? 'direct'
-              : hopStops + ' hop' + (hopStops > 1 ? 's' : '')) +
+              ? 'one step'
+              : (hopStops + 1) + ' steps') +
           '</div>' +
         '</div>' +
 
@@ -25677,7 +25694,7 @@ function renderSAMTab() {
         <h4 style="font-size: 0.9rem; color: var(--text-secondary);">Support Contract Summary</h4>
         ${cBadge}
       </div>
-      <div style="font-size: 1.3rem; font-weight: 700; margin-bottom: 6px; color: ${cColor};">
+      <div style="font-size: 1.3rem; font-weight: 700; margin-bottom: 6px; color: var(--text-primary);">
         ${_unitCount(targetSAMSystems)} Monitored Support Contracts
       </div>
       <div style="font-size: 0.8rem; color: var(--text-muted); display: flex; gap: 8px;">
@@ -27228,7 +27245,7 @@ function renderCSMTab() {
               <span style="font-size: 0.78rem;${item.tip ? ' cursor: help; border-bottom: 1px dotted var(--text-muted);' : ''}">${item.name}</span>
               <span style="font-size: 0.78rem; font-weight: 600; color: ${_col}; white-space: nowrap; margin-left: 8px;">${item.completedCount}/${_tot}${_tot < n ? ' <span style="font-weight:400;color:var(--text-muted);font-size:0.68rem;" title="Applies only to the systems this check is relevant to (ONTAP-only checks exclude E-Series/StorageGRID)">(applicable)</span>' : ''}</span>
             </div>
-            ${item.detail ? `<div style="font-size: 0.68rem; color: var(--text-muted); margin-bottom: 3px;">${item.detail}</div>` : ''}
+            ${item.detail ? (String(item.detail).length > 160 ? `<details style="margin-bottom:3px;" onclick="event.stopPropagation()"><summary style="font-size:0.68rem;color:var(--accent-cyan);cursor:pointer;">Show the systems behind this figure</summary><div style="font-size: 0.68rem; color: var(--text-muted);margin-top:4px;">${item.detail}</div></details>` : `<div style="font-size: 0.68rem; color: var(--text-muted); margin-bottom: 3px;">${item.detail}</div>`) : ''}
             <div style="height: 3px; background: var(--wa-60); border-radius: 2px; overflow: hidden;">
               <div style="height: 100%; width: ${_pct}%; background: ${_col}; border-radius: 2px;"></div>
             </div>
@@ -60260,7 +60277,7 @@ function renderTrackerTab() {
       <div class="card kpi-card"><div class="card-title">Open</div><div class="card-value" style="color:${openCount ? TRACKER_STATUS_COLORS.open : 'var(--text-muted)'};">${openCount}</div></div>
       <div class="card kpi-card"><div class="card-title">In Progress</div><div class="card-value" style="color:${inProgCount ? TRACKER_STATUS_COLORS.in_progress : 'var(--text-muted)'};">${inProgCount}</div></div>
       <div class="card kpi-card" data-tooltip="Active items past their due date (manually set, or the SLA policy default for their severity if none was set)."><div class="card-title">SLA Breached</div><div class="card-value" style="color:${overdueCount ? 'var(--hx-ef4444)' : 'var(--text-muted)'};">${overdueCount}</div></div>
-      <div class="card kpi-card" data-tooltip="Percentage of open/in-progress items still within their due date or SLA policy default."><div class="card-title">SLA Compliance</div><div class="card-value" style="color:${slaColor};">${slaCompliancePct}%</div></div>
+      <div class="card kpi-card" data-tooltip="Percentage of open/in-progress items still within their due date or SLA policy default."><div class="card-title">SLA Compliance</div><div class="card-value" style="color:${activeItems.length ? slaColor : 'var(--text-muted)'};">${activeItems.length ? slaCompliancePct + '%' : '—'}</div></div>
       <div class="card kpi-card"><div class="card-title">Resolved</div><div class="card-value" style="color:${resolvedCount ? TRACKER_STATUS_COLORS.resolved : 'var(--text-muted)'};">${resolvedCount}</div></div>
       <div class="card kpi-card"><div class="card-title">Total Tracked</div><div class="card-value">${scopedItems.length}</div></div>
       ${_goneCount ? `<div class="card kpi-card" data-tooltip="Open items nobody has touched (no owner, no notes) for findings Active IQ no longer reports. They are left out of the list and the figures."><div class="card-title">No Longer Reported</div><div class="card-value" style="color:var(--text-muted);">${_goneCount}</div></div>` : ''}
