@@ -88,7 +88,7 @@ class RunTests(unittest.TestCase):
     def sweep(self, body):
         pages = {k[2]: page('<p>Unrelated key page.</p>' + FILLER) for k in lu.KEY_PAGES}   # every other key page reads fine and never changes
         pages[self.url] = page(body)
-        return lu.run_update(self.base, {}, fetch=Fetcher(pages), budget=0, log=self.quiet, sleep=lambda s: None)
+        return lu.run_update(self.base, {'libraryAutoTriage': False}, fetch=Fetcher(pages), budget=0, log=self.quiet, sleep=lambda s: None)
 
     def test_first_read_is_a_baseline_then_a_new_release_is_queued(self):
         r1 = self.sweep('<h1>Releases</h1><p>ONTAP 9.18.1 is the newest release.</p>' + FILLER)
@@ -136,7 +136,7 @@ class RunTests(unittest.TestCase):
             if not done:
                 done.append(lu.ack(data, [qid]))
             return inner(u)
-        lu.run_update(self.base, {}, fetch=fetch, budget=0, log=self.quiet, sleep=lambda s: None)
+        lu.run_update(self.base, {'libraryAutoTriage': False}, fetch=fetch, budget=0, log=self.quiet, sleep=lambda s: None)
         self.assertEqual(done, [1])
         self.assertEqual(lu.status(self.base)['openItems'], 0)
 

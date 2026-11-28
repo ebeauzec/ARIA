@@ -438,6 +438,33 @@ def _real_lines(text):
     return [l for l in text.split('\n') if l.strip() and not _NOISE.match(l.strip())]
 
 
+_MONTHS = r'\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b'
+_CMD_HINT = re.compile(r'(?:^|\s)(?:-{1,2}[a-z][\w-]+|[a-z-]+::>|(?:storage|volume|network|cluster|vserver|system|security|snapmirror|metrocluster|lun|aggregate)\s+[a-z-]+(?:\s+[a-z-]+)?\s+-)', re.I)
+_WARN_HINT = re.compile(r'\b(?:caution|warning|do not|must not|must be|required|prerequisite|deprecated|no longer|removed|not supported|unsupported)\b', re.I)
+
+
+def _norm_line(l):
+    l = re.sub(_MONTHS, '', l.lower())
+    return re.sub(r'[^a-z#]+', ' ', re.sub(r'\d+', '#', l)).strip()
+
+
+def classify_change(added, removed):
+    """What a page change touches: 'trivial' (the same lines with other dates or numbers, or only dates), 'command' (CLI options or syntax), 'warning' (a caution,
+    prerequisite or removal), else 'text'. A trivial change needs no person; the rest are ranked so the review starts with the ones that can change a step."""
+    a = sorted(x for x in (_norm_line(l) for l in added) if x)
+    r = sorted(x for x in (_norm_line(l) for l in removed) if x)
+    if a == r or (not a and not r):
+        return 'trivial'
+    if all(re.fullmatch(r'(?:#\s*)*(?:last (?:updated|modified)|updated|published|released)?\s*(?:#\s*)*', x) for x in a + r):
+        return 'trivial'
+    body = ' \n'.join(added + removed)
+    if _CMD_HINT.search(body):
+        return 'command'
+    if _WARN_HINT.search(body):
+        return 'warning'
+    return 'text'
+
+
 def compare(prev_text, new_text, prev_facts, new_facts):
     """Events between two reads of one page."""
     ev = []
@@ -456,7 +483,7 @@ def compare(prev_text, new_text, prev_facts, new_facts):
         add = [l[1:].strip() for l in d if l.startswith('+') and not l.startswith('+++')]
         rem = [l[1:].strip() for l in d if l.startswith('-') and not l.startswith('---')]
         if len(add) + len(rem) >= 2:
-            ev.append({'kind': 'changed', 'added': [x[:170] for x in add[:6]], 'removed': [x[:170] for x in rem[:3]], 'addedCount': len(add), 'removedCount': len(rem)})
+            ev.append({'kind': 'changed', 'added': [x[:170] for x in add[:6]], 'removed': [x[:170] for x in rem[:3]], 'addedCount': len(add), 'removedCount': len(rem), 'cls': classify_change(add, rem)})
     return ev
 
 
@@ -663,6 +690,45 @@ def save_json(path, obj):
     os.replace(tmp, path)
 
 
+_KB_AUTO_PREFIX = ('CFBMC', 'CFSP', 'CFDIAGS', 'CFNSM', 'CFIOM', 'CFHWD')   # the stub URL pattern is known to be right for these
+
+
+def _auto_kb(data_dir, item, fetch, sleep, today, log=print):
+    """Read each named article once. A body that is not public (no page, or a page with no text) is recorded in kb_reviewed.json as a title only and the item
+    is closed by the updater; an article that can be read stays open for a person (it may hold a rule)."""
+    stubs = [s for s in (item.get('stubs') or []) if s['id'].split('-')[0] in _KB_AUTO_PREFIX]
+    if not stubs or len(stubs) != len(item.get('stubs') or []):
+        return False
+    for n, s in enumerate(stubs):
+        if n:
+            sleep(RATE_SECONDS)
+        page, err = fetch(s['url'])
+        if page and not err and len(html_to_text(page)[1]) >= 400:
+            return False
+    path = os.path.join(data_dir, 'kb_reviewed.json')
+    kb = _jload(path)
+    rows = kb.setdefault('reviewed', [])
+    have = {r.get('id') for r in rows}
+    for s in stubs:
+        if s['id'] not in have:
+            rows.append({'id': s['id'], 'says': 'Named on the public KB index; the article body is not public. No symptom text, cause or steps to read.', 'aria': 'Recorded; no rule written (closed by the reference updater).', 'url': s['url']})
+    kb['reviewedAt'] = today
+    save_json(path, kb)
+    item['status'] = 'acknowledged'
+    item['auto'] = True
+    item['note'] = 'auto: article body not public (' + ', '.join(s['id'] for s in stubs) + '); titles recorded in kb_reviewed.json'
+    item['ackedAt'] = datetime.now(timezone.utc).isoformat()
+    log('  [LIBRARY] ' + item['note'])
+    return True
+
+
+def _auto_close_trivial(item, ev, today):
+    item['status'] = 'acknowledged'
+    item['auto'] = True
+    item['note'] = 'auto: only dates or numbers changed on the page; no step affected'
+    item['ackedAt'] = datetime.now(timezone.utc).isoformat()
+
+
 def run_update(base_dir, cfg=None, fetch=http_get, budget=30, log=print, sleep=time.sleep, library_manager=None):
     """One sweep. Returns the report (also written to data/library_update_report.json)."""
     cfg = cfg or {}
@@ -743,11 +809,14 @@ def run_update(base_dir, cfg=None, fetch=http_get, budget=30, log=print, sleep=t
             if e['kind'] == 'changed' and url in pbmap:
                 ids = pbmap[url]
                 iid = _item_id('pbsrc', url, digest[:8])
+                _fresh = iid not in queue
                 queue.setdefault(iid, {'id': iid, 'kind': 'playbook-source-changed', 'category': 'Procedures',
                                        'title': 'Re-read playbook' + ('s ' if len(ids) != 1 else ' ') + ', '.join(ids[:4]) + (', ...' if len(ids) > 4 else '') + ': its NetApp source page changed',
                                        'detail': f'{e["addedCount"]} line(s) added, {e["removedCount"]} removed on the page the procedure was written from. Added: ' + ' | '.join(e['added'][:4]) + ('. Removed: ' + ' | '.join(e['removed'][:2]) if e['removed'] else '') +
                                                  '. Compare the page with the steps of the playbook (docs/PLAYBOOKS.md); if a command, menu path or prerequisite changed, correct the entry (a copy with the same id in data/playbooks_local.json overrides the shipped one), then close this item.',
-                                       'url': url, 'status': 'open', 'firstSeen': today, 'playbooks': ids})
+                                       'url': url, 'status': 'open', 'firstSeen': today, 'playbooks': ids, 'cls': e.get('cls', 'text')})
+                if _fresh and e.get('cls') == 'trivial' and cfg.get('libraryAutoTriage', True):
+                    _auto_close_trivial(queue[iid], e, today)
             e.update({'url': url, 'title': src['title'], 'category': src['category']})
             events.append(e)
             if e['kind'] == 'new-version':
@@ -761,11 +830,20 @@ def run_update(base_dir, cfg=None, fetch=http_get, budget=30, log=print, sleep=t
                 e['covered'] = not miss
                 if miss:
                     iid = _item_id('ids', url, ','.join(miss))
+                    _fresh = iid not in queue
                     queue.setdefault(iid, {'id': iid, 'kind': 'new-id', 'title': f'{len(miss)} new {e["idKind"].upper()} id{"s" if len(miss) != 1 else ""}: ' + ', '.join(miss[:6]), 'detail': f'Named on "{src["title"]}" and not in AutoTAM\'s data.', 'url': url, 'category': src['category'], 'firstSeen': today, 'status': 'open',
                                            'stubs': [kb_stub(i, src['title'], url, today) for i in miss if e['idKind'] == 'kb'][:8]})
+                    if _fresh and e['idKind'] == 'kb' and cfg.get('libraryAutoTriage', True):
+                        try:
+                            _auto_kb(data_dir, queue[iid], fetch, sleep, today, log)
+                        except Exception as _e:
+                            log(f'  [LIBRARY] automatic KB check skipped ({type(_e).__name__})')
             elif e['kind'] == 'changed' and src['key'] and not any(x['kind'] in ('new-version', 'new-id') for x in ev):   # a change a new release or id already explains is not queued twice
                 iid = _item_id('changed', url, digest[:8])
-                queue.setdefault(iid, {'id': iid, 'kind': 'page-changed', 'title': f'{src["title"]} changed', 'detail': f'{e["addedCount"]} line(s) added, {e["removedCount"]} removed. Added: ' + ' | '.join(e['added'][:4]), 'url': url, 'category': src['category'], 'firstSeen': today, 'status': 'open'})
+                _fresh = iid not in queue
+                queue.setdefault(iid, {'id': iid, 'kind': 'page-changed', 'title': f'{src["title"]} changed', 'detail': f'{e["addedCount"]} line(s) added, {e["removedCount"]} removed. Added: ' + ' | '.join(e['added'][:4]), 'url': url, 'category': src['category'], 'firstSeen': today, 'status': 'open', 'cls': e.get('cls', 'text')})
+                if _fresh and e.get('cls') == 'trivial' and cfg.get('libraryAutoTriage', True):
+                    _auto_close_trivial(queue[iid], e, today)
     state['pages'] = pages
     state['lastRun'] = started.isoformat()
     lib = crosscheck_library(base_dir, lib_root, lm) if lib_root else {'entries': [], 'items': []}

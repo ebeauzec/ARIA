@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.827";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.828";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.828",
+    date: "2026-11-28",
+    title: "Reference updater triage",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference updater: a page change that is only dates or numbers is closed automatically, other changes are classed (command, warning, text) so the review starts with the ones that can change a step; a known-issue article whose body is not public is recorded as a title and closed automatically (library, content checks).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.827",
     date: "2026-11-28",

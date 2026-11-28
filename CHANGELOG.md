@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.828 (2026-11-28)
+
+### Added
+- Reference updater: a page change that is only dates or numbers is closed automatically, other changes are classed (command, warning, text) so the review starts with the ones that can change a step; a known-issue article whose body is not public is recorded as a title and closed automatically (library, content checks).
+
 ## 5.6.827 (2026-11-28)
 
 ### Added
