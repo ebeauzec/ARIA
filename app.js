@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.828";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.829";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.829",
+    date: "2026-11-28",
+    title: "Reference page finder",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference updater: a page finder ranks public documentation pages for a finding from the section sitemaps and refuses a page that is not about the finding or has no steps (content checks).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.828",
     date: "2026-11-28",

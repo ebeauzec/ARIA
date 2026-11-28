@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.829 (2026-11-28)
+
+### Added
+- Reference updater: a page finder ranks public documentation pages for a finding from the section sitemaps and refuses a page that is not about the finding or has no steps (content checks).
+
 ## 5.6.828 (2026-11-28)
 
 ### Added
