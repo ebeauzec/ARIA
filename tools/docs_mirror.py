@@ -150,6 +150,19 @@ def _stay_awake(on):
         pass
 
 
+def _another_crawl_running(base_dir, max_age_s=180):
+    """True when a crawl wrote its status within the last few minutes with running set: two crawls at once would double the request rate the site accepts."""
+    try:
+        with open(os.path.join(base_dir, 'data', 'docs_mirror_status.json'), encoding='utf-8') as fh:
+            st = json.load(fh)
+        at = datetime.fromisoformat(str(st.get('at')).replace('Z', '+00:00'))
+        if at.tzinfo is None:
+            at = at.replace(tzinfo=timezone.utc)
+        return bool(st.get('running')) and (datetime.now(timezone.utc) - at).total_seconds() < max_age_s
+    except Exception:
+        return False
+
+
 def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=time.sleep, log=print, workers=2, gap=None, ramp=False, ramp_every=100):
     """Read due pages until the page budget or the time budget is used. Safe to stop at any time: every page is committed as it is read.
     A few workers read at once but a new request starts at most every REQUEST_GAP seconds in all, so the site sees a slow steady trickle."""
@@ -159,6 +172,8 @@ def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=ti
     wait_min = cooldown_left(base_dir)
     if wait_min > 0:
         return {'at': _now(), 'read': 0, 'errors': 0, 'left': None, 'blocked': True, 'cooldownMinutes': wait_min}
+    if _another_crawl_running(base_dir):
+        return {'at': _now(), 'read': 0, 'errors': 0, 'left': None, 'skipped': 'another crawl is running'}
     con = connect(base_dir)
     everything = due(con, sections_in_scope(base_dir, set(only) if only else None))
     work = everything[:max_pages]

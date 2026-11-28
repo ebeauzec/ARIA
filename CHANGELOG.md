@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.836 (2026-11-28)
+
+### Added
+- Reference updater: daily content update job and a guard against two crawls at once.
+
 ## 5.6.835 (2026-11-28)
 
 ### Added

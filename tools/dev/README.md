@@ -28,3 +28,4 @@ Conventions that are easy to get wrong:
 * Do not put real customer names, hostnames or serials in a script, a test or a note; the guard will refuse the commit.
 * `python tests/run_tests.py` is the suite; the tests that need node skip without it.
 | `pagecheck.py` | Opens each .docx of a folder in Word (COM) and reports page-break defects: a table header row on another page than the row after it, a heading apart from its next paragraph or table, a short table row spanning pages. Tables over 60 rows are checked at the header only. `python tools/dev/pagecheck.py <dir> [file fragment]`; run the large documents one at a time. |
+- `daily_upkeep.py` — nightly crawl/library/procedures/seed pack job and data-only release (docs/DAILY_UPKEEP.md)

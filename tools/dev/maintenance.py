@@ -297,6 +297,12 @@ def report(root=ROOT, started_note=None):
             out.append(_dm.summary(_dm.status(p['root'] if 'root' in p else os.path.dirname(p['data']))))
         except Exception:
             pass
+    dly = _jload(os.path.join(p['data'], 'daily_upkeep_report.json'))
+    if dly:
+        bad = [s['step'] for s in dly.get('steps', []) if not s.get('ok')]
+        out.append(f"Daily upkeep ({_age(dly.get('finishedAt') or dly.get('startedAt'))}): {len(dly.get('steps', []))} step(s)" + (f"; FAILED: {', '.join(bad)}" if bad else '') + f"; release: {dly.get('release')}")
+    else:
+        out.append('Daily upkeep: no report yet (scheduled task "AutoTAM Daily Upkeep", python tools/dev/daily_upkeep.py; docs/DAILY_UPKEEP.md)')
     dem = _jload(os.path.join(p['data'], 'library_demand.json'))
     if dem:
         for r in (dem.get('rows') or [])[:6]:
