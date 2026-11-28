@@ -74,6 +74,11 @@ KEY_PAGES = [
     ('Platforms-Hardware', 'ONTAP hardware systems index', 'https://docs.netapp.com/us-en/ontap-systems/index.html'),
     ('Platforms-Hardware', 'E-Series documentation', 'https://docs.netapp.com/us-en/e-series-family/'),
     ('Platforms-Hardware', 'SANtricity what\'s new', 'https://docs.netapp.com/us-en/e-series-santricity/whats-new.html'),
+    # the programming interfaces AutoTAM's direct (dark-site) collection reads; facts in docs/STORAGE_API_FACTS.md
+    ('Platforms-Hardware', 'StorageGRID Grid Management API operations (section list)', 'https://docs.netapp.com/us-en/storagegrid/admin/grid-management-api-operations.html'),
+    ('Platforms-Hardware', 'StorageGRID using the Grid Management API', 'https://docs.netapp.com/us-en/storagegrid/admin/using-grid-management-api.html'),
+    ('Platforms-Hardware', 'E-Series Web Services API concepts', 'https://docs.netapp.com/us-en/e-series/web-services-proxy/overview-api-concept.html'),
+    ('Platforms-Hardware', 'ONTAP REST: automatic update configurations', 'https://docs.netapp.com/us-en/ontap-restapi/get-support-auto-update-configurations-.html'),
     ('Platforms-Hardware', 'Element software (SolidFire, HCI)', 'https://docs.netapp.com/us-en/element-software/'),
     ('Platforms-Hardware', 'H-series storage node firmware (H410S, H610S)', 'https://docs.netapp.com/us-en/element-software/hardware/fw_storage_nodes.html'),
     ('Platforms-Hardware', 'NetApp HCI end of availability FAQ', 'https://kb.netapp.com/Advice_and_Troubleshooting/Hybrid_Cloud_Infrastructure/NetApp_HCI/NetApp_HCI_End_Of_Availability_(EOA)'),

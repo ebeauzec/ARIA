@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.825 (2026-11-28)
+
+### Added
+- Direct (dark-site) reads: E-Series arrays now report AutoSupport state, last reboot, controller, battery and NVSRAM detail and unconfigured capacity; ONTAP systems report adapters per node and automatic update settings.
+- Reference library: the StorageGRID, E-Series and ONTAP interface pages are now watched and the facts are kept in docs/STORAGE_API_FACTS.md.
+
 ## 5.6.824 (2026-11-28)
 
 ### Added

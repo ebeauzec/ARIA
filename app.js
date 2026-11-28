@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.824";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.825";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.825",
+    date: "2026-11-28",
+    title: "Direct read coverage",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Direct (dark-site) reads: E-Series arrays now report AutoSupport state, last reboot, controller, battery and NVSRAM detail and unconfigured capacity; ONTAP systems report adapters per node and automatic update settings.",
+          "Reference library: the StorageGRID, E-Series and ONTAP interface pages are now watched and the facts are kept in docs/STORAGE_API_FACTS.md.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.824",
     date: "2026-11-28",

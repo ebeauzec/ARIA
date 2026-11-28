@@ -1,8 +1,8 @@
 {
-  "version": "5.6.824",
+  "version": "5.6.825",
   "major": 5,
   "minor": 6,
-  "patch": 824,
+  "patch": 825,
   "date": "2026-11-28",
-  "notes": "Colour clean-up"
+  "notes": "Direct read coverage, library sources"
 }

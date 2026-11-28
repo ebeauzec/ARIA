@@ -287,7 +287,7 @@ def _eseries_data(seed):
               "usedSpace": str(int(100 * TB * (0.92 if i == seed % 2 else 0.6))), "state": "complete"} for i in range(2)]
     drives = [{"driveRef": f"d{i}", "status": "optimal" if i != 5 else "failed", "driveMediaType": "ssd", "productID": "X371", "firmwareVersion": "NA01" if i % 4 else "NA02", "physicalLocation": {"slot": i, "trayRef": "t1"}} for i in range(24)]
     return {
-        "/devmgr/v2/storage-systems/1": {"id": "1", "name": f"eseries-sim-{seed:02d}", "status": "optimal", "model": "2824", "fwVersion": "08.90.00.00", "chassisSerialNumber": f"SX{seed:06d}"},
+        "/devmgr/v2/storage-systems/1": {"id": "1", "name": f"eseries-sim-{seed:02d}", "status": "optimal", "model": "2824", "fwVersion": "08.90.00.00", "nvsramVersion": "N2824-890834-D01", "bootTime": "2026-10-01T06:30:00.000Z", "unconfiguredSpace": str(2 * TB), "chassisSerialNumber": f"SX{seed:06d}"},
         "/devmgr/v2/storage-systems/1/controllers": [{"controllerRef": "c1", "label": "A", "status": "optimal", "modelName": "2824", "appVersion": "08.90.00.00", "bootVersion": "08.90.00.10", "nvsramVersion": "N2824-890834-D01"},
                                                       {"controllerRef": "c2", "label": "B", "status": "optimal" if seed % 2 else "offline", "modelName": "2824"}],
         "/devmgr/v2/storage-systems/1/drives": drives, "/devmgr/v2/storage-systems/1/storage-pools": pools,
@@ -295,6 +295,7 @@ def _eseries_data(seed):
         "/devmgr/v2/storage-systems/1/hosts": [{"label": f"host{i}"} for i in range(4)],
         "/devmgr/v2/storage-systems/1/failures": [{"failureType": "failedDrive", "objectType": "drive", "failureText": "Drive in slot 5 failed"}],
         "/devmgr/v2/storage-systems/1/hardware-inventory": {"trays": [{"trayRef": "t1"}]},
+        "/devmgr/v2/device-asup": {"asupCapable": True, "asupEnabled": True, "onDemandEnabled": True, "remoteDiagsEnabled": False, "destinationAddress": "https://support.example.invalid"},
     }
 
 

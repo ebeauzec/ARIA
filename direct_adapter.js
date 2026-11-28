@@ -100,6 +100,22 @@
     return (list || []).map(sh => ({ name: sh.name, hardwareModel: Object.assign({ name: sh.model || '' }, shelfDatesOf(sh.model)), moduleHardwareModel: { name: String(sh.module_type || '').toUpperCase() },
       drives: { drives: [].concat.apply([], (drives || []).filter(d => d.shelf === sh.name).map(d => Array.from({ length: d.drives }, () => ({ hardwareModel: { name: d.model }, firmwareRevision: d.firmware })))) } }));
   }
+  // Adapters per node from the FC ports the cluster lists (name "1a" = slot 1, port a): slot, type, port count and port state. Part number, serial and firmware are not in the REST port list, so they stay empty.
+  function adaptersOf(rows, node) {
+    const by = {};
+    (rows || []).filter(r => r && r.node === node && r.name).forEach(r => { const slot = String(r.name).replace(/[a-z]+$/i, '') || String(r.name); const a = by[slot] = by[slot] || { slot: slot, name: r.description || 'Fibre Channel adapter', type: 'FC', pn: null, serial: null, fw: null, ports: 0, fc: [] }; a.ports++; a.fc.push({ state: upper(r.state) }); });
+    const out = Object.keys(by).sort().map(k => by[k]);
+    return out.length ? out : undefined;
+  }
+  // Automatic update settings in the shape Active IQ gives them (storageFirmware, spbmc, systemFile), from the cluster's own configuration rows. The category text is matched by its public meaning
+  // (storage firmware = disk and shelf, SP/BMC firmware, system files); the action is passed through as the cluster states it. A category that matches none of these is not reported.
+  function autoUpdateOf(au) {
+    if (!au || !Array.isArray(au.categories)) return undefined;
+    const out = {};
+    au.categories.forEach(c => { const k = String(c.category || '').toLowerCase(), v = c.action == null ? undefined : String(c.action).toLowerCase(); if (v === undefined) return;
+      if (/disk|shelf|storage|^fw|firmware/.test(k) && !/sp|bmc/.test(k)) out.storageFirmware = v; else if (/sp|bmc/.test(k)) out.spbmc = v; else if (/sys|file|dqp|qual/.test(k)) out.systemFile = v; });
+    return Object.keys(out).length ? out : undefined;
+  }
   function shelfSummary(list) {
     const by = {};
     (list || []).forEach(sh => { const k = String(sh.module_type || '').toUpperCase(); if (!k) return; const g = by[k] = by[k] || { shelfModuleName: k, shelfModuleCount: 0, fws: {} }; g.shelfModuleCount += sh.modules || 1; (sh.firmware || []).forEach(v => { g.fws[v] = (g.fws[v] || 0) + 1; }); });
@@ -210,8 +226,8 @@
       .map(h => ({ from: rel(h.from) || h.from || '', to: rel(h.to) || h.to, date: String(h.end || h.start || '').slice(0, 10) }));
     return rows.length ? rows : undefined;
   }
-  function platformExtrasOf(f) {
-    const px = stripUndef({ drives: drivesOf(f.inventory || {}), upgradeHistory: upgradeHistoryOf(f.extra) });
+  function platformExtrasOf(f, n) {
+    const px = stripUndef({ drives: drivesOf(f.inventory || {}), upgradeHistory: upgradeHistoryOf(f.extra), adapters: n ? adaptersOf((f.analysis || {}).fc_ports, n.name) : undefined });
     return Object.keys(px).length ? px : undefined;
   }
   function inventoryExtras(f, n) {
@@ -238,7 +254,7 @@
     const lc = eolDates(n.model);
     return stripUndef(Object.assign(inventoryExtras(f, n), efficiencyOf(f.inventory || {}), {
       osVersion: n.version || (f.identity || {}).os_version || undefined, softwareVersionFull: n.version || undefined,
-      clusterCapacityUtilPct: cap.used_pct != null ? cap.used_pct : undefined, platformExtras: platformExtrasOf(f),
+      clusterCapacityUtilPct: cap.used_pct != null ? cap.used_pct : undefined, platformExtras: platformExtrasOf(f, n),
       clusterPerfTierUsedTB: first && cap.used_tb != null ? cap.used_tb : undefined, clusterOutsidePerfTierTB: first && cap.cloud_tier_tb ? cap.cloud_tier_tb : undefined,   // block_storage.used is the local (performance) tier; cloud_storage.used sits outside it: the same basis as Active IQ's usedPerformanceTierKiB
       lastRebootTime: n.uptime_days != null ? new Date(read - n.uptime_days * 86400000).toISOString() : undefined,
       isARPEnabled: sm.arp_enabled != null ? !!sm.arp_enabled : undefined,
@@ -254,6 +270,7 @@
       swEndOfLimitedSupport: limitedEndOf(n.version || (f.identity || {}).os_version), recommendedOSVersion: lineLatestOf(n.version || (f.identity || {}).os_version),
       hwDatesSource: lc ? lc.source : undefined, hwReplacement: lc ? lc.replacement || undefined : undefined,
       autoUpdateEnabled: ex.auto_update ? ex.auto_update.enabled : undefined,
+      autoUpdateSettings: autoUpdateOf(ex.auto_update),
       systemState: n.state ? String(n.state).toUpperCase() : undefined,
       shelves: first ? shelvesOf(ex.shelves, (f.analysis || {}).drive_by_shelf) : undefined,
       shelvesSummary: first ? shelfSummary(ex.shelves) : undefined,
@@ -270,6 +287,13 @@
 
   // An E-Series array as Active IQ files it (product type Filer, system type EFILER), with the capacity the array reports for its disk pools and the firmware it lists. Allocated is the space
   // the pools hold data in, free the rest of the pool, total the pool capacity: drives outside any pool are not read, so no unconfigured figure is given.
+  // Controllers and drive trays from the array's own hardware inventory (SANtricity Web Services: controllers, batteries, drives), in the shape the hardware view reads.
+  function eseriesHardwareOf(hw) {
+    if (!hw || !(hw.controllers || []).length) return undefined;
+    const gb = v => v == null ? undefined : v;
+    return { controllers: hw.controllers.map(c => ({ name: c.name, status: c.status || 'Unknown', batteryStatus: c.battery || 'Unknown', cacheGB: gb(c.cache_gb), nvsram: c.nvsram || '' })),
+      shelves: (hw.trays || []).map((t, i) => ({ id: i, name: 'Tray ' + t.id, model: '', disks: (t.drives || []).map(d => ({ bay: d.bay, type: d.type || '', size: d.size_bytes ? Math.round(d.size_bytes / 1e10) / 100 + 'TB' : '', status: d.status || 'Unknown' })) })) };
+  }
   function eseriesExtras(f, collected) {
     const id = f.identity || {}, cap = f.capacity || {}, ex = f.extra || {}, ctrls = ex.controllers || [];
     const pools = (cap.pools || []).filter(x => x && +x.total_tb > 0), r2 = x => Math.round(x * 100) / 100;
@@ -280,7 +304,10 @@
       productType: 'FILER', systemType: 'EFILER', softwareVersionFull: id.os_version || undefined, systemState: id.status ? String(id.status).toUpperCase() : undefined,
       haConfigured: ctrls.length ? ctrls.length > 1 : undefined, isHAConfigured: ctrls.length ? ctrls.length > 1 : undefined,
       clusterCapacityUtilPct: cap.used_pct != null ? cap.used_pct : undefined,
-      eseriesCapacity: total ? { totalTB: r2(total), allocatedTB: r2(used), freeTB: r2(Math.max(0, total - used)), unconfiguredTB: null, usableTB: r2(total), updatedOn: collected || undefined } : undefined,
+      asupStatus: f.asup && f.asup.enabled != null ? (f.asup.enabled ? 'enabled' : 'disabled') : undefined,
+      lastRebootTime: id.boot_time ? new Date(id.boot_time).toISOString() : undefined,
+      eseriesHardware: eseriesHardwareOf(f.hardware),
+      eseriesCapacity: total ? { totalTB: r2(total), allocatedTB: r2(used), freeTB: r2(Math.max(0, total - used)), unconfiguredTB: cap.unconfigured_tb != null ? cap.unconfigured_tb : null, usableTB: r2(total), updatedOn: collected || undefined } : undefined,
       platformExtras: Object.keys(px).length ? px : undefined
     });
   }

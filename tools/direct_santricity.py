@@ -13,7 +13,8 @@ from direct_pure import g, num
 TB = float(1024 ** 4)
 BASE = "/devmgr/v2/storage-systems/1"
 ENDPOINTS = [("system", BASE), ("controllers", BASE + "/controllers"), ("drives", BASE + "/drives"), ("pools", BASE + "/storage-pools"),
-             ("volumes", BASE + "/volumes"), ("hosts", BASE + "/hosts"), ("failures", BASE + "/failures"), ("hardware", BASE + "/hardware-inventory")]
+             ("volumes", BASE + "/volumes"), ("hosts", BASE + "/hosts"), ("failures", BASE + "/failures"), ("hardware", BASE + "/hardware-inventory"),
+             ("asup", "/devmgr/v2/device-asup")]   # AutoSupport settings are array-independent in Web Services; fail-soft, field names read defensively (unverified live)
 
 
 def collect(source, credential, connect_timeout=8, read_timeout=45, deadline=240, retries=2, scheme="https", sleep=time.sleep, endpoints=None):
@@ -61,7 +62,7 @@ def normalise(raw, now=None):
     sysd = raw.get("system") if isinstance(raw.get("system"), dict) else {}
     ctl, drives, pools, vols, fails = (_listed(raw, k) for k in ("controllers", "drives", "pools", "volumes", "failures"))
     ident = {"vendor": "NetApp", "product": "E-Series", "name": sysd.get("name") or sysd.get("label") or "", "model": sysd.get("model") or (ctl[0].get("modelName") if ctl else "") or "",
-             "os_version": sysd.get("fwVersion") or sysd.get("firmwareVersion") or (ctl[0].get("appVersion") if ctl else "") or "", "serial": sysd.get("chassisSerialNumber") or "", "status": sysd.get("status"),
+             "os_version": sysd.get("fwVersion") or sysd.get("firmwareVersion") or (ctl[0].get("appVersion") if ctl else "") or "", "serial": sysd.get("chassisSerialNumber") or "", "status": sysd.get("status"), "boot_time": sysd.get("bootTime") or None, "nvsram": sysd.get("nvsramVersion") or None,
              "kind": "santricity", "wwn": sysd.get("wwn") or ""}
     _addrs = []
     try:
@@ -78,7 +79,7 @@ def normalise(raw, now=None):
         tot, used = tot + t_, used + u_
         pool_rows.append({"name": p.get("label") or p.get("name"), "raid": p.get("raidLevel"), "total_tb": round(t_ / TB, 2), "used_tb": round(u_ / TB, 2), "used_pct": round(100 * u_ / t_, 1) if t_ else None,
                           "status": p.get("state") or p.get("status")})
-    cap = {"pools": pool_rows, "total_tb": round(tot / TB, 2) if tot else None, "used_tb": round(used / TB, 2) if tot else None, "used_pct": round(100 * used / tot, 1) if tot else None}
+    cap = {"unconfigured_tb": round(num(sysd.get("unconfiguredSpace")) / TB, 2) if sysd.get("unconfiguredSpace") is not None else None, "pools": pool_rows, "total_tb": round(tot / TB, 2) if tot else None, "used_tb": round(used / TB, 2) if tot else None, "used_pct": round(100 * used / tot, 1) if tot else None}
 
     def not_ok(x):
         return str(x.get("status", "optimal")).lower() not in ("optimal", "ok", "normal", "")
@@ -89,13 +90,28 @@ def normalise(raw, now=None):
               "failures": [{"type": f.get("failureType"), "object": f.get("objectType"), "detail": str(f.get("objectRef") or "")[:200]} for f in fails][:50]}
     inv = {"volumes": len(vols), "hosts": len(_listed(raw, "hosts")),
            "volumes_largest": [{"name": v.get("label") or v.get("name"), "tb": round(num(v.get("capacity")) / TB, 2)} for v in sorted(vols, key=lambda v: -num(v.get("capacity")))[:10]]}
+    asup = raw.get("asup") if isinstance(raw.get("asup"), dict) else {}
+    asup_on = next((asup[k] for k in ("asupEnabled", "enabled", "asupEnable") if isinstance(asup.get(k), bool)), None)
+    hwi = raw.get("hardware") if isinstance(raw.get("hardware"), dict) else {}
+    batts = [x for x in (hwi.get("batteries") or []) if isinstance(x, dict)]
+    ctl_rows = []
+    for i, c in enumerate(ctl):
+        cache = num(c.get("cacheMemorySize"))
+        ctl_rows.append({"name": g(c, "physicalLocation.label") or c.get("label") or "Controller " + "AB"[i % 2], "status": str(c.get("status") or "").title() or None,
+                         "battery": str(next((b.get("status") for b in batts if g(b, "physicalLocation.slot") == g(c, "physicalLocation.slot") and g(b, "physicalLocation.trayRef") == g(c, "physicalLocation.trayRef")), batts[i].get("status") if i < len(batts) else "") or "").title() or None, "cache_gb": round(cache / 1024, 1) if cache else None,
+                         "nvsram": hwi.get("nvsramVersion") or sysd.get("nvsramVersion") or None, "boot_time": c.get("bootTime") or None, "model": c.get("modelName"), "firmware": c.get("appVersion")})
+    by_tray = {}
+    for d in drives:
+        tray = g(d, "physicalLocation.trayRef") or "0"
+        by_tray.setdefault(tray, []).append({"bay": g(d, "physicalLocation.slot"), "type": d.get("driveMediaType"), "size_bytes": num(d.get("rawCapacity")), "status": str(d.get("status") or "").title() or None})
+    hardware = {"controllers": ctl_rows, "trays": [{"id": k, "drives": v} for k, v in sorted(by_tray.items())]}
     findings = derive_findings(cap, health)
     try:
         import direct_extra as dx
         extra, _more = dx.normalise_eseries(raw)
     except Exception:
         extra = {}
-    return {"identity": ident, "capacity": cap, "health": health, "inventory": inv, "findings": findings, **({"extra": extra} if extra else {}),
+    return {"identity": ident, "capacity": cap, "health": health, "inventory": inv, "findings": findings, "asup": {"enabled": asup_on, "destination": asup.get("destinationAddress") or None}, "hardware": hardware, **({"extra": extra} if extra else {}),
             "summary": {"used_tb": cap["used_tb"], "capacity_tb": cap["total_tb"], "used_pct": cap["used_pct"], "failures": len(fails), "drives_not_optimal": len(bad_dr)},
             "collected": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
 
