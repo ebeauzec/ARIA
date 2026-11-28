@@ -193,9 +193,18 @@ def release(rep, step):
         if not owned:
             return 'nothing changed in the reference files'
         return 'changed: ' + ', '.join(owned[:6])
+    def pages_gate():
+        import playbook_pages as pp
+        rep_ = pp.run(ROOT)
+        rev = [e['id'] for e in rep_['entries'] if e['status'] == 'review']
+        box['review'] = rev
+        return f"{rep_['counts']}" + (f"; to read before any release: {', '.join(rev[:8])}" if rev else '')
+    step('procedures against their cited pages', pages_gate)
     step('release: what changed', prepare)
     if box.get('other') or not box.get('owned'):
         return rep['steps'][-1]['note']
+    if box.get('review'):
+        return 'not releasing: procedures with claims their cited pages do not support (' + ', '.join(box['review'][:6]) + '); a person reads the page and corrects them'
     items = os.path.join(ROOT, 'data', 'dev', 'daily_items.json')
     json.dump(release_items(box['owned']), open(items, 'w', encoding='utf-8'))
     checks = []

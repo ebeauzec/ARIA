@@ -100,3 +100,9 @@ Entries are also checked when they are loaded (`tools/playbooks.py`, shown in th
 ## Tests
 
 `tests/test_playbooks_data.py` covers loading, approval, validation, the gap record and the data engine; `tests/test_playbooks.py` covers the procedures written in code. Both run under `python tests/run_tests.py` (the engine tests need node).
+
+## Checking a procedure against its pages (`tools/playbook_pages.py`)
+
+`playbook_verify` proves each command and option exists in the ONTAP command reference. `playbook_pages` checks the other half: that the procedure took its commands, options and numbers from the pages it cites (read from the documentation mirror, no network). Per procedure it reports `supported`, `unconfirmed` (a cited page is not in the mirror yet, or a claim might come from it), `unchecked` (no cited page in the mirror) or `review` (a command, option or figure that none of the cited pages contain: a person reads the page and corrects the procedure; nothing is edited automatically). The nightly job runs it and does not release procedure changes while a procedure is in `review`. It cannot judge conditions and order in prose: those are read by hand against the page (owner rule: a procedure must be correct).
+
+Customer objects: a name taken from the finding (`vars`) is filled in only when the finding names exactly one such object; with several, the command keeps its `<placeholder>` and a note lists the values. A volume, node or other object that is not in the finding stays an `<angle>` placeholder: never a fixed name such as `vol0` (the node root volume is found with `vol status`, as NetApp's page does).

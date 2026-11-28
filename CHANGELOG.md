@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.838 (2026-11-28)
+
+### Added
+- Procedures: checked against their cited pages; object names from a finding are filled in only when the finding names one.
+
 ## 5.6.837 (2026-11-28)
 
 ### Added

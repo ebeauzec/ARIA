@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.837";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.838";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.838",
+    date: "2026-11-28",
+    title: "Procedure checks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Procedures: checked against their cited pages; object names from a finding are filled in only when the finding names one.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.837",
     date: "2026-11-28",
@@ -36180,10 +36195,13 @@ function _dataPlaybook(risk, sys) {
     const curLine = (String(c.ver).match(/^(\d+\.\d+\.\d+)/) || [])[1] || '', tLine =(String(vars.target).match(/^(\d+\.\d+\.\d+)/) || [])[1] || '', sameLine = curLine && tLine && curLine === tLine;
     vars.sameLineNote = sameLine ? ' (a patch on the release line it runs)' : '';
     vars.lineNote = sameLine ? ' This is a patch on the same release line, which is the smallest change.' : (curLine && tLine && typeof _dfVerParse === 'function' && (() => { const cv2 = _dfVerParse(String(c.ver || '')), eos2 = Date.parse(sys.swEndOfLimitedSupport || ''); return (cv2 && cv2.major === 9 && cv2.n[1] <= 12) || (!isNaN(eos2) && eos2 < Date.now()); })() ? ` ${curLine} is out of NetApp support and gets no more patches, so the fix is on a newer release line: follow the upgrade path Upgrade Advisor gives (some moves need intermediate releases).` : curLine && tLine && _noOwn ? ` That is a different release line from ${curLine}: NetApp lists no patch of ${curLine} that contains the fix, so it needs the line change; follow the upgrade path Upgrade Advisor gives (some moves need intermediate releases), or use the workaround the advisory gives until then.` : curLine && tLine ? ` That is a different release line from ${curLine}: if a patch of ${curLine} that contains the fix exists (the advisory's fixed-versions table lists them), prefer it and stay on your line; otherwise follow the upgrade path Upgrade Advisor gives (some moves need intermediate releases).` : '');
-    Object.entries(e.vars || {}).forEach(([k, r2]) => { try { const m = td.match(new RegExp(r2, 'i')); if (m && m[1]) vars[k] = String(m[1]).trim().replace(/[,;\s]+$/, '').replace(/(?<!\.)\.$/, ''); } catch (x) { /* a bad pattern leaves the placeholder */ } });
+    // a name taken from the finding is filled in only when the finding names exactly one such object; with several, the commands keep the placeholder and a note lists them
+    const _multi = {};
+    Object.entries(e.vars || {}).forEach(([k, r2]) => { try { const vals = [...new Set([...td.matchAll(new RegExp(r2, 'gi'))].map(m => m[1] ? String(m[1]).trim().replace(/[,;\s]+$/, '').replace(/(?<!\.)\.$/, '') : '').filter(Boolean))]; if (vals.length === 1) vars[k] = vals[0]; else if (vals.length > 1) { delete vars[k]; _multi[k] = vals; } } catch (x) { /* a bad pattern leaves the placeholder */ } });
     let body = e;
     if (e.minVersion && fam === 'ontap' && e.belowMin) { const mv = String(e.minVersion).split('.').map(Number); if (!_rvAtLeast(sys, mv[0], mv[1], mv[2] || 0)) body = Object.assign({}, e, e.belowMin); }
     const steps = (body.steps || []).map(x => _dpFill(x, vars));
+    Object.entries(_multi).forEach(([k, vals]) => { if (JSON.stringify(body.steps || []).indexOf('{' + k) >= 0) steps.push(`Note: this finding names ${vals.length} different values for <${k}> (${vals.join(', ')}). The commands above show <${k}> as a placeholder: run them once for each, with the value in place.`); });
     if (!e.noVerify) steps.push(`${steps.length + 1}. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day).`);
     const vr = e._verified, vdate = vr && vr.at ? String(vr.at).slice(0, 10) : '', vok = !!(vr && vr.ok && vr.counts && !vr.counts.unchecked);
     const note = e.note || (vok ? (fam === 'ontap' ? `Every command in these steps was checked against NetApp's ONTAP command reference on ${vdate} (the command and each option exist); the options available depend on the release, so confirm them with the command's built-in help (type the command followed by a question mark) for ${c.ver || 'this release'}, and run changes under change control.`

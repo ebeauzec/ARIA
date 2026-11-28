@@ -34,19 +34,21 @@
    "status": "approved",
    "family": "ontap",
    "match": "ntp servers are not redundant",
-   "cause": "Fewer than two external NTP servers are configured.",
-   "impact": "Cluster time can drift, which breaks Kerberos/AD authentication, certificates, log correlation and SnapMirror schedules.",
+   "cause": "The cluster has too few external NTP servers for redundancy; NetApp advises at least three.",
+   "impact": "Inaccurate cluster time can cause problems; NetApp notes that synchronising the time prevents CIFS and Kerberos failures.",
    "steps": [
     "1. Check: cluster time-service ntp server show ; cluster time-service ntp status show",
-    "2. Add at least a second, independent source: cluster time-service ntp server create -server <ntp-server-2>",
-    "3. Use three or more servers where possible so a faulty source can be outvoted; prefer internal stratum 2-3 servers.",
-    "4. Check: cluster time-service ntp status show ; date"
+    "2. Associate another external NTP server, by IPv4 or IPv6 address or fully qualified host name (if DNS is not configured for the cluster, use the IP address): cluster time-service ntp server create -server <ntp-server>. NetApp advises at least three external NTP servers; up to 10 can be associated.",
+    "3. Check: cluster time-service ntp server show ; cluster time-service ntp status show ; cluster date show"
    ],
    "options": [
-    "Option A: Three NTP servers, two internal and one external (recommended)."
+    "Option A: Associate at least three external NTP servers with the cluster (NetApp's advice for redundancy and quality of time service; up to 10 can be associated)."
    ],
    "sources": [
-    "https://docs.netapp.com/us-en/ontap/system-admin/commands-manage-system-time-reference.html"
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-time-service-ntp-status-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-ping.html",
+    "https://docs.netapp.com/us-en/ontap/system-admin/manage-cluster-time-concept.html",
+    "https://docs.netapp.com/us-en/ontap/software_setup/task_synchronize_the_system_time_across_the_cluster.html"
    ]
   },
   {
@@ -55,18 +57,20 @@
    "family": "ontap",
    "match": "one or more ntp servers are not responding",
    "cause": "An NTP server configured on the cluster does not answer.",
-   "impact": "Cluster time can drift, which breaks Kerberos/AD authentication, certificates, log correlation and SnapMirror schedules.",
+   "impact": "Inaccurate cluster time can cause problems; NetApp notes that synchronising the time prevents CIFS and Kerberos failures.",
    "steps": [
     "1. Check: cluster time-service ntp server show ; cluster time-service ntp status show",
-    "2. Test reachability from the cluster network (UDP 123): network ping -lif <mgmt-lif> -vserver {cluster} -destination <ntp-server>; remove a dead server: cluster time-service ntp server delete -server <dead-ntp>",
-    "3. Use three or more servers where possible so a faulty source can be outvoted; prefer internal stratum 2-3 servers.",
-    "4. Check: cluster time-service ntp status show ; date"
+    "2. Test reachability from the cluster network: network ping -lif <mgmt-lif> -vserver {cluster} -destination <ntp-server>. To dissociate a server that is no longer in use: cluster time-service ntp server delete -server <dead-ntp>. NetApp advises at least three external NTP servers, so add a replacement first when that would leave fewer: cluster time-service ntp server create -server <ntp-server>.",
+    "3. Check: cluster time-service ntp status show ; cluster date show"
    ],
    "options": [
-    "Option A: Three NTP servers, two internal and one external (recommended)."
+    "Option A: Associate at least three external NTP servers with the cluster (NetApp's advice for redundancy and quality of time service; up to 10 can be associated)."
    ],
    "sources": [
-    "https://docs.netapp.com/us-en/ontap/system-admin/commands-manage-system-time-reference.html"
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-time-service-ntp-status-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-ping.html",
+    "https://docs.netapp.com/us-en/ontap/system-admin/manage-cluster-time-concept.html",
+    "https://docs.netapp.com/us-en/ontap/software_setup/task_synchronize_the_system_time_across_the_cluster.html"
    ]
   },
   {
@@ -2324,11 +2328,11 @@
    "cause": "Aggregate-level (cross-volume) deduplication is not enabled on volumes of {cluster}: {vols}.",
    "impact": "Duplicate blocks across the volumes of one aggregate are not removed, so storage efficiency is lower than the system can deliver.",
    "steps": [
-    "1. Check the volume: volume efficiency show -vserver {svm} -volume {vvol} -fields cross-volume-inline-dedupe,cross-volume-background-dedupe  (if you do not know the SVM: volume show -volume {vvol} -fields vserver).",
-    "2. Aggregate-level deduplication is for AFF systems (background from ONTAP 9.3, the scanner for existing data from 9.4); it is on by default for new volumes and for upgraded volumes that have volume deduplication on. Enable the background form: volume efficiency modify -vserver {svm} -volume {vvol} -cross-volume-background-dedupe true",
+    "1. Check the volume: volume efficiency show -vserver {svm} -volume {vvol} -fields cross-volume-inline-dedupe,cross-volume-background-dedupe, and the aggregate: storage aggregate efficiency cross-volume-dedupe show. If you do not know the SVM: volume show -volume {vvol} -fields vserver.",
+    "2. Aggregate-level deduplication is for AFF systems (background from ONTAP 9.3, the scanner for existing data from 9.4); it is enabled by default for newly created volumes and for upgraded volumes that have volume deduplication turned on. Enable the background form: volume efficiency modify -vserver {svm} -volume {vvol} -cross-volume-background-dedupe true",
     "3. Enable the inline form (only volumes whose space guarantee is none can take part, which is the AFF default): volume efficiency modify -vserver {svm} -volume {vvol} -cross-volume-inline-dedupe true",
-    "4. Deduplicate the data that is already there, in off-peak hours because the scan takes long: storage aggregate efficiency cross-volume-dedupe start -aggregate <aggr> -scan-old-data true  (it asks for confirmation).",
-    "5. Check progress and the result: storage aggregate efficiency cross-volume-dedupe show ; volume efficiency show -vserver {svm} -volume {vvol}",
+    "4. Deduplicate the data that is already there: storage aggregate efficiency cross-volume-dedupe start -aggregate <aggr> -scan-old-data true. The scan can take a long time; NetApp suggests running it in off-peak hours.",
+    "5. Check progress and the result: storage aggregate efficiency cross-volume-dedupe show ; volume efficiency show -vserver {svm} -volume {vvol} -fields cross-volume-inline-dedupe,cross-volume-background-dedupe",
     "6. Repeat for the other volumes in the finding."
    ],
    "options": [
@@ -2342,7 +2346,11 @@
    },
    "sources": [
     "https://docs.netapp.com/us-en/ontap/volumes/enable-disable-background-deduplication-aff-task.html",
-    "https://docs.netapp.com/us-en/ontap/volumes/manage-aggregate-level-deduplication-aff-task.html"
+    "https://docs.netapp.com/us-en/ontap/volumes/manage-aggregate-level-deduplication-aff-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-efficiency-cross-volume-dedupe-start.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-efficiency-cross-volume-dedupe-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-17"
@@ -2495,8 +2503,8 @@
    "cause": "A CIFS share or qtree on SVM {svm} has oplocks disabled. The finding says: {detail}",
    "impact": "Oplocks let clients lock files and cache content locally. Without them there are more operations to the storage, which can degrade performance.",
    "steps": [
-    "1. See the settings. Share: vserver cifs share show -vserver {svm} -fields share-properties  (oplocks is among the properties when enabled). Qtree: volume qtree show -vserver {svm} -fields oplock-mode",
-    "2. Decide whether disabling was deliberate (some applications need it). If it was not, enable it.",
+    "1. See the settings. Share: vserver cifs share properties show -vserver {svm} (oplocks is listed among a share's properties when it is enabled). Qtree: volume qtree show -vserver {svm} -fields oplock-mode",
+    "2. Decide whether disabling was deliberate: NetApp notes that under some circumstances you might want oplocks disabled on a share. If it was not deliberate, enable it.",
     "3. Share: vserver cifs share properties add -vserver {svm} -share-name <share> -share-properties oplocks. Disabling oplocks on a share takes precedence over the volume setting and turns off opportunistic and lease oplocks, so a share that lacks the property has no oplocks even when its volume has them.",
     "4. Qtree{?qtree} {qtree}{/?}: volume qtree oplocks -vserver {svm} -volume <volume> -qtree <qtree> -oplock-mode enable  (oplocks are enabled on volumes by default; a qtree takes the volume's setting unless one was set on it).",
     "5. Check again with the commands of step 1."
@@ -2512,7 +2520,10 @@
    },
    "sources": [
     "https://docs.netapp.com/us-en/ontap/smb-admin/enable-disable-oplocks-existing-shares-task.html",
-    "https://docs.netapp.com/us-en/ontap/smb-admin/commands-oplocks-volumes-qtrees-reference.html"
+    "https://docs.netapp.com/us-en/ontap/smb-admin/commands-oplocks-volumes-qtrees-reference.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-share-properties-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-qtree-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-qtree-oplocks.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-17"
@@ -4729,12 +4740,12 @@
    "cause": "The root volume (vol0) of a node of {cluster} is smaller than the minimum for its platform. The finding says: {detail}",
    "impact": "The root volume must hold system files, logs and core files; if it is too small they cannot be saved.",
    "steps": [
-    "1. See the size and what is free: volume show -vserver <node> -volume vol0 -fields size,available,percent-used",
+    "1. Find the name of the node's root volume first, as NetApp's page does: system node run -node <node> -command \"vol status\" (the root volume has the word root in the Options column; NetApp's example shows vol0, but do not assume the name). See the size and what is free: volume show -vserver <node> -volume {rootvol|<root-volume>} -fields size,available,percent-used",
     "2. Find the minimum size for the platform in NetApp's Hardware Universe (it depends on the model).",
     "3. Free space first. Core files: system node coredump show ; system node coredump delete -node <node> -corename <core file>. Packet traces and root volume snapshots are removed in the nodeshell at its advanced privilege level, as NetApp's page shows: system node run -node <node> ; priv set advanced ; ls /etc ; rm /etc/log/packet_traces/<file>.trc ; vol status (the root volume has 'root' in its Options column) ; snap list <root volume> ; snap delete <root volume> <snapshot> ; exit",
-    "4. NetApp's rule is not to change the configuration or content of the root volume unless technical support tells you to, so agree any resize with NetApp Support. The change itself, if they agree: volume modify -vserver <node> -volume vol0 -size <size>, with room in the root aggregate. The documented alternative for a root volume on the wrong disks is to relocate the root aggregate: set -privilege advanced ; system node migrate-root -node <node> -disklist <disks> -raid-type <type> (the node restarts; storage failover must be enabled).",
+    "4. NetApp's rule is not to change the configuration or content of the root volume unless technical support tells you to, so agree any resize with NetApp Support. The change itself, if they agree: volume modify -vserver <node> -volume {rootvol|<root-volume>} -size <size>, with room in the root aggregate. The documented alternative for a root volume on the wrong disks is to relocate the root aggregate: set -privilege advanced ; system node migrate-root -node <node> -disklist <disks> -raid-type <type> (the node restarts; storage failover must be enabled).",
     "5. If the cluster runs ONTAP 9.7 before 9.7P10 and the root volume keeps growing, read the linked article for that release.",
-    "6. Confirm: volume show -vserver <node> -volume vol0 -fields size,available"
+    "6. Confirm: volume show -vserver <node> -volume {rootvol|<root-volume>} -fields size,available"
    ],
    "options": [
     "A root volume sized for an older platform is common after a controller swap."
@@ -4756,7 +4767,10 @@
    "family": "ontap",
    "matchOn": "description",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
-   "approvedAt": "2026-11-11"
+   "approvedAt": "2026-11-11",
+   "vars": {
+    "rootvol": "[Rr]oot volume\\s+((?!is\\b)[A-Za-z0-9_.-]+)\\s+is\\s+[0-9-]+%"
+   }
   },
   {
    "id": "ontap.connection-group-threshold",
@@ -7008,7 +7022,7 @@
    "cause": "The root volume of node {node} is nearly full. The finding says: {detail}",
    "impact": "A full node root volume (vol0) can stop the node from logging, saving configuration and core files, and can cause the node to stop serving or fail to boot.",
    "steps": [
-    "1. See the size and use of the root volume: volume show -volume vol0 -fields size,used,available,percent-used (the node root volume belongs to the node's own Vserver; confirm in the output). Set the privilege level for the commands marked advanced below: set -privilege advanced",
+    "1. Find the name of the node's root volume first, as NetApp's page does: system node run -node {node} -command \"vol status\" (the root volume has the word root in the Options column; NetApp's example shows vol0, but do not assume the name). See the size and use of the root volume: volume show -volume {rootvol|<root-volume>} -fields size,used,available,percent-used (the node root volume belongs to the node's own Vserver; confirm in the output). Set the privilege level for the commands marked advanced below: set -privilege advanced",
     "2. See what holds the space. Core files: system node coredump show -node {node}. Configuration backups (advanced): system configuration backup show -node {node}. Packet traces and root volume snapshots are read in the nodeshell as the NetApp page describes: system node run -node {node} -command \"vol status\" names the root volume; then run, with the same command form, \"priv set advanced; ls /etc\" and \"snap list <root volume name>\".",
     "3. Upload what support needs, then delete core files you do not need: system node coredump delete -node {node} -corename <core-file>",
     "4. Delete configuration backups that are not needed (copy them off the node first; advanced privilege): system configuration backup delete -node {node} -backup <backup-name>. NetApp has seen many backup files fill vol0 when they were not cleared.",
@@ -7033,7 +7047,8 @@
     "rollback": "Not applicable; deleted copies cannot be restored, copy any backup off the node first"
    },
    "vars": {
-    "node": "(?:node|Node)\\s+([A-Za-z0-9_.-]+)"
+    "node": "(?:node|Node)\\s+([A-Za-z0-9_.-]+)",
+    "rootvol": "[Rr]oot volume\\s+((?!is\\b)[A-Za-z0-9_.-]+)\\s+is\\s+[0-9-]+%"
    },
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
