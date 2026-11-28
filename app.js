@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.821";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.822";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.822",
+    date: "2026-11-28",
+    title: "Top bar, titles, empty states",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Top bar: while a refresh runs, the status line no longer spills over the page below; the bar grows to fit and stays opaque.",
+          "Page titles match the sidebar (Support & Ops, Value & ROI, Action Planner, Settings & Config); the planner button reads Build Plan; the duplicate Refresh on the Settings page is gone.",
+          "Support & Ops: the Site Logistics card lists the sites and shows manager names in normal type; Success Plans shows one line instead of four zero tiles when there are no plans.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.821",
     date: "2026-11-28",
@@ -21310,6 +21327,7 @@ function _ovToggle(id) {
   const ch = card.querySelector('.ov-chev'); if (ch) ch.textContent = open ? '▾' : '▸';
   try { localStorage.setItem('aria_ov_' + id, open ? '1' : '0'); } catch (e) { /* the choice just does not persist */ }
 }
+function _nameCase(s) { s = String(s || ''); return s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s(,-])([a-z])/g, (m, a, b) => a + b.toUpperCase()) : s; }
 function _ovFoldCard(card, summary) {
   if (!card || !card.firstElementChild) return;
   const head = card.firstElementChild, open = _ovOpenGet(card.id);
@@ -25852,6 +25870,7 @@ function renderSAMTab() {
         <div>
           <div style="margin-bottom: 8px;">Unique Sites: <strong>${uniqueAddrs.size} addresses</strong></div>
           <div style="margin-bottom: 8px;" title="Transit alerts entered manually per system. Active IQ has no parts-depot or shipping-status feed, so 0 means none recorded, not verified healthy.">Recorded transit alerts: <strong style="color: ${aggAlertsCount > 0 ? "var(--status-critical)" : "var(--text-muted)"};">${aggAlertsCount}</strong> <span style="font-size:0.7rem;color:var(--text-muted);">(manual entry)</span></div>
+          <div style="margin-bottom: 8px;">Sites: ${[...uniqueAddrs].map(a => `<div style="font-size:0.78rem;color:var(--text-secondary);">${_esc(a)}</div>`).join('') || '<span style="color:var(--text-muted);">none recorded</span>'}</div>
         </div>
         <div style="border-left: 1px solid var(--border-color); padding-left: 20px;">
           <div>Key Contacts: <strong>${totalContacts.size} unique users</strong></div>
@@ -25890,11 +25909,11 @@ function renderSAMTab() {
             </div>
           </div>
           <div style="font-size: 0.8rem;">
-            Managers: <strong>${[...ams].join(", ") || "Under Review"}</strong>
+            Managers: ${[...ams].map(_nameCase).join(", ") || "under review"}
           </div>
         </div>
         <div style="border-left: 1px solid var(--border-color); padding-left: 20px;">
-          <div>Support TAMs: <strong>${[...tams].join(", ") || "Under Review"}</strong></div>
+          <div>Support TAMs: ${[...tams].map(_nameCase).join(", ") || "none named"}</div>
         </div>
       </div>
     `;
@@ -59624,13 +59643,16 @@ function renderSuccessPlansTab() {
   const unlinkedCount = plans.length - linkedCount;
   const ownerCount = new Set(plans.map(p => p.tamOwnerEmail).filter(Boolean)).size;
   const healthScore = state.systems.length ? computeAccountHealthScore(state.systems) : null;
-  if (kpiRow) {
-    kpiRow.innerHTML = `
-      <div class="card kpi-card"><div class="card-title">Health Score</div><div class="card-value">${healthScore != null ? healthScore : '—'}</div></div>
+  const _spTiles = plans.length ? `
       ${(() => { const r = _cspProgressRollup(plans); return `<div class="card kpi-card" data-tooltip="Real plan execution from Active IQ: ${r.complete} of ${r.milestones} milestones complete, ${r.actionsDone} of ${r.actions} actions done, ${r.blocked} blocked, ${r.overdue + r.actionsOverdue} overdue. NetApp's own outcomes-lift index is not exposed by the API."><div class="card-title">Milestone Progress</div><div class="card-value"${r.pct == null ? ' style="font-size:0.95rem;color:var(--text-muted);"' : ''}>${r.pct == null ? 'No milestones' : r.pct + '%'}</div></div>`; })()}
       <div class="card kpi-card"><div class="card-title">Linked CSPs</div><div class="card-value">${linkedCount}</div></div>
       <div class="card kpi-card"><div class="card-title">Unlinked CSPs</div><div class="card-value">${unlinkedCount}</div></div>
       <div class="card kpi-card"><div class="card-title">TAM Owners</div><div class="card-value">${ownerCount}</div></div>
+  ` : `<div class="card kpi-card" style="grid-column: span 4;"><div class="card-title">Success plans</div><div style="font-size:0.85rem;color:var(--text-secondary);margin-top:6px;">None yet in this scope. Adopt one of the suggestions below or create your own.</div></div>`;
+  if (kpiRow) {
+    kpiRow.innerHTML = `
+      <div class="card kpi-card"><div class="card-title">Health Score</div><div class="card-value">${healthScore != null ? healthScore : '—'}</div></div>
+      ${_spTiles}
     `;
   }
 

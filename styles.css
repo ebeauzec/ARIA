@@ -2396,3 +2396,8 @@ body { font-variant-numeric: tabular-nums; }
 :root:root:root .settings-save-btn { background: var(--accent-cyan) !important; border: 1px solid var(--accent-cyan) !important; color: #fff !important; box-shadow: none !important; }
 :root:root:root .action-btn[style*="gradient"] { background: var(--ix-plate) !important; border-color: var(--accent-cyan) !important; }
 :root:root:root .settings-card-title { color: var(--accent-cyan) !important; }
+
+/* Top bar grows with its content (the refresh status line wraps); it was a fixed 70 px, so wrapped items spilled over the page below */
+:root:root:root .top-header { height: auto !important; min-height: 64px; align-items: center; background-color: var(--bg-sidebar) !important; }
+:root:root:root .top-header .header-status { max-width: 100%; }
+:root:root:root .top-header .header-status > * { max-width: 100%; }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.822 (2026-11-28)
+
+### Added
+- Top bar: while a refresh runs, the status line no longer spills over the page below; the bar grows to fit and stays opaque.
+- Page titles match the sidebar (Support & Ops, Value & ROI, Action Planner, Settings & Config); the planner button reads Build Plan; the duplicate Refresh on the Settings page is gone.
+- Support & Ops: the Site Logistics card lists the sites and shows manager names in normal type; Success Plans shows one line instead of four zero tiles when there are no plans.
+
 ## 5.6.821 (2026-11-28)
 
 ### Added

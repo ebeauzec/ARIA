@@ -1,8 +1,8 @@
 {
-  "version": "5.6.821",
+  "version": "5.6.822",
   "major": 5,
   "minor": 6,
-  "patch": 821,
+  "patch": 822,
   "date": "2026-11-28",
-  "notes": "Consistency and clarity changes across the tabs"
+  "notes": "Layout and wording fixes"
 }
