@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.826";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.827";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.827",
+    date: "2026-11-28",
+    title: "Staged load, range readers",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Load: with a customer, group or watchlist chosen, the customers on screen are prepared first and the rest follow in idle slices, so the page responds at once; documents and scope changes finish the rest first.",
+          "Reference data: compatibility ranges for newer releases are read from the vendor's own pages and added with their source (ONTAP tools 10.6, Veeam 13.1); releases whose vendor publishes no range stay on the previous recommendation and are listed quietly.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.826",
     date: "2026-11-28",
@@ -30452,10 +30468,10 @@ function _rrOwnRejected(s, r, hasAiqEol) {
 // and customers rarely take it, while P-releases on the line they run carry the fixes NetApp ships there. So the upgrade target stays on the installed line
 // whenever AutoTAM knows a newer release on it (from the releases named in NetApp advisories, Active IQ's own figures and what the fleet runs);
 // Active IQ's recommendation is kept as u.aiqTarget and printed as an option, never as the minimum.
-function _applyUpgradeLineTargets(systems) {
+function _applyUpgradeLineTargets(systems, universe) {
   const key = v => v.n.slice(0, v.major === 9 ? 3 : 2).join('.'), best = new Map();
   const see = txt => { const v = _dfVerParse(txt); if (!v || v.major !== 9) return; const k = key(v), b = best.get(k); if (!b || _dfVerCmp(v, b.v) > 0) best.set(k, { v, why: '' }); };
-  (systems || []).forEach(s => { if (s && _platformFamily(s) === 'ontap') { see(s.ontapVersion || s.osVersion); see(s.upgrades && s.upgrades.aiqTarget); see(s.recommendedOSVersion); } });
+  (universe || systems || []).forEach(s => { if (s && _platformFamily(s) === 'ontap') { see(s.ontapVersion || s.osVersion); see(s.upgrades && s.upgrades.aiqTarget); see(s.recommendedOSVersion); } });
   Object.values(ADVISORY_RES || {}).forEach(rec => (rec.fixes || []).forEach(f => { if (_advClass(f.product) === 'ontap' && !f.wontfix) (f.versions || []).forEach(see); }));
   (systems || []).forEach(s => {
     const u = s && s.upgrades; if (!u || (u.source !== 'active-iq' && u.source !== 'not-reported') || _platformFamily(s) !== 'ontap') return;
@@ -30561,9 +30577,9 @@ function _alignRecommendationLines(systems) {
     });
   });
 }
-function _applyAdvisoryApplicability(systems) {
+function _applyAdvisoryApplicability(systems, universe) {
   let moved = 0;
-  try { _applyUpgradeLineTargets(systems); } catch (_e) { console.warn('[UPGRADE] line targets failed', _e); }
+  try { _applyUpgradeLineTargets(systems, universe); } catch (_e) { console.warn('[UPGRADE] line targets failed', _e); }
   (systems || []).forEach(s => {
     if (!s) return;
     const all = (s.risks || []).concat(s.risksNotApplicable || [], s.risksStale || [], s.risksUnverified || []);
@@ -30612,6 +30628,45 @@ function _applyAdvisoryApplicability(systems) {
 }
 // A procedure is written when the finding is read in, before the plan's targets exist, so an upgrade procedure could name the release Active IQ recommends on another release
 // line. Once the targets are known the upgrade procedures are written again, so every document names the same release for a cluster.
+// Staged advisory pass. With a customer, group or watchlist chosen in the sidebar, the customers on screen are worked out first and the rest follow in short slices
+// (one customer at a time, scope customers first, between frames), so the page is usable while the fleet is prepared. The result is the same as one pass over
+// everything: the work is per system and per customer, and the newest release of each line is taken from the whole fleet. Without a chosen scope the pass is one piece.
+let _stageRun = 0, _stagePending = 0, _stageSt = null;
+function _applyAdvisoryStaged(systems) {
+  const run = ++_stageRun;
+  const scoped = systems === state.systems && systems.length > 150 && ['CUSTOMER', 'GROUP', 'WATCHLIST'].includes(state.activeFilterType) && !(window.__noStaging);
+  _stageSt = null;
+  if (!scoped) { _stagePending = 0; return _applyAdvisoryApplicability(systems); }
+  const byCust = new Map();
+  systems.forEach(s => { const k = (s && s.customerName) || ''; (byCust.get(k) || byCust.set(k, []).get(k)).push(s); });
+  const first = new Set(getFilteredSystems(true).map(s => (s && s.customerName) || ''));
+  const st = _stageSt = { run, systems, byCust, pending: [...byCust.keys()].filter(k => !first.has(k)), moved: 0 };
+  st.moved = _applyAdvisoryApplicability([].concat(...[...first].map(k => byCust.get(k) || [])), systems) || 0;
+  _stagePending = st.pending.length;
+  const done = () => { if (st.moved) { try { switchTab(state.currentTab); } catch (_e) { /* view refreshes on next navigation */ } } window.dispatchEvent(new Event('aria-fleet-ready')); };
+  const slice = () => {
+    if (st.run !== _stageRun) return;   // a newer pass took over
+    const t0 = performance.now(), live = new Set(getFilteredSystems(true).map(s => (s && s.customerName) || ''));
+    st.pending.sort((a, b) => (live.has(b) ? 1 : 0) - (live.has(a) ? 1 : 0));   // a scope chosen meanwhile goes first
+    let did = 0;
+    while (st.pending.length && (performance.now() - t0 < 40 || !did)) { const k = st.pending.shift(); st.moved += _applyAdvisoryApplicability(byCust.get(k) || [], systems) || 0; did++; }
+    _stagePending = st.pending.length;
+    if (st.pending.length) { (window.requestIdleCallback || (f => setTimeout(f, 16)))(slice, { timeout: 200 }); return; }
+    done();
+  };
+  (window.requestIdleCallback || (f => setTimeout(f, 16)))(slice, { timeout: 200 });
+  return st.moved;
+}
+// Finish the staged pass now for the customers of a scope (null = all): a document or a newly chosen scope must never show systems that are not prepared yet.
+function _stageEnsure(customers) {
+  const st = _stageSt; if (!st || !st.pending.length || st.run !== _stageRun) return;
+  const want = customers ? new Set(customers) : null, take = want ? st.pending.filter(k => want.has(k)) : st.pending.slice();
+  if (!take.length) return;
+  st.pending = st.pending.filter(k => !take.includes(k));
+  take.forEach(k => { st.moved += _applyAdvisoryApplicability(st.byCust.get(k) || [], st.systems) || 0; });
+  _stagePending = st.pending.length;
+  if (!st.pending.length) window.dispatchEvent(new Event('aria-fleet-ready'));
+}
 function _refreshUpgradePlans(systems) {
   (systems || []).forEach(sys => (sys.risks || []).forEach(r => {
     const gk = r.hasPlaybook && r.remediationPlan && r.remediationPlan.groupKey;
@@ -30647,7 +30702,7 @@ async function loadAdvisoryResolutions(systems) {
       }
       if (d.rules && d.rules.productClasses) { RESOLUTION_RULES = { ...RESOLUTION_RULES, ...d.rules }; _rrClassRx = null; }
       ADVISORY_RES = d.resolutions || {}; ADVISORY_NOT_FOUND = new Set((d.notFound || []).map(x => String(x).toLowerCase())); ADVISORY_BY_CVE = d.byCve || {}; ADVISORY_INDEX_READY = !!d.indexReady; _advResVersion++;
-      const moved = _applyAdvisoryApplicability(state.systems); _applied = true;
+      const moved = _applyAdvisoryStaged(state.systems); _applied = true;
       if ((!d.pending && (d.indexReady || !cves.size)) || i === 59) { if (moved || i > 0) { try { switchTab(state.currentTab); } catch (_e) { /* view refreshes on next navigation */ } } break; }
       await new Promise(res => setTimeout(res, 4000));
     }
@@ -30679,7 +30734,7 @@ function applyStorageGridRisks(systems) {
   }
   const list = systems || state.systems || [];
   try { _sgApplyApplianceModels(list); } catch (_e) { console.warn('[SG] appliance model labelling failed', _e); }
-  try { _applyAdvisoryApplicability(list); setTimeout(() => loadAdvisoryResolutions(list), 0); } catch (_e) { console.warn('[ADVISORY] applicability failed', _e); }
+  try { _applyAdvisoryStaged(list); setTimeout(() => loadAdvisoryResolutions(list), 0); } catch (_e) { console.warn('[ADVISORY] applicability failed', _e); }
   let added = 0;
   _dfStorageGridView(list).grids.forEach(g => {
     const sys = g.system; sys.risks = Array.isArray(sys.risks) ? sys.risks : [];
@@ -52894,11 +52949,13 @@ function _renderDocumentsByReader() {
         return `<div class="ix-doc${why ? ' off' : ''}"><span class="ix-idx">${String(n).padStart(2, '0')}</span><span class="ix-name">${esc(name)}</span><span class="ix-what">${esc(why ? 'Not for this scope: ' + why : what)}</span>${why ? '<span></span>' : `<button class="ix-link" onclick="${esc(run)}">Get</button>`}</div>`; }).join('')).join('') + '</div>';
 }
 function downloadAllDeliverables() {
+  try { _stageEnsure(null); } catch (_e) { /* staging is an optimisation only */ }
   if (!window.__dlFmtOverride) return _askFormat(() => downloadAllDeliverables(), 'Applies to the documents in this download. Everything is saved as one zip file. The As-Built file is always an Excel workbook (.xlsx) and the decks are always PowerPoint (.pptx)', 6000);
   return _downloadBatchZip(_allDeliverableJobs(), _zipName('All Deliverables'));
 }
 // Download just one Deliverables Suite tab's worth (Risk/Sales/TAM).
 function downloadDeliverableCategory(cat) {
+  try { _stageEnsure(null); } catch (_e) { /* staging is an optimisation only */ }
   if (!window.__dlFmtOverride) return _askFormat(() => downloadDeliverableCategory(cat), cat === 'TAM' ? 'Applies to the documents in this tab. The decks are always PowerPoint (.pptx). Everything is saved as one zip file' : 'Applies to every document in this tab. Everything is saved as one zip file', 6000);
   let jobs = (_DELIVERABLE_CATEGORIES[cat] || []).map(t => ({ label: t, run: () => downloadDeliverable(t) }));
   if (cat === 'TAM' && typeof downloadDeck === 'function') _DECK_DOWNLOADS.forEach(k => jobs.push({ label: 'deck ' + k, run: () => downloadDeck(k, true) }));
@@ -52958,6 +53015,7 @@ function copyEmail(which, plainOnly) {
 }
 
 function downloadDeliverable(type) {
+  try { _stageEnsure(null); } catch (_e) { /* staging is an optimisation only */ }
   if (!window.__dlFmtOverride && type !== 'CSV') return _askFormat(() => downloadDeliverable(type));
   let targetSystems = [];
   let scopeTitle = "";
@@ -56009,6 +56067,7 @@ function setFilter(type, value) {
   { const _ps = document.getElementById("planTargetSelect"); if (_ps) _ps.value = 'ALL'; }
   state.selectedSAMSystemSerial = "ALL";
   state.selectedCSMSystemSerial = "ALL";
+  try { _stageEnsure(getFilteredSystems(true).map(s => (s && s.customerName) || '')); } catch (_e) { /* staging is an optimisation only */ }
   
   // Context-aware update: stay on the current tab but refresh system list scope
   switchTab(state.currentTab);
@@ -62553,6 +62612,7 @@ function _planAllTitle() {
 function _planScopeKey() { return [_planPick(), state.activeFilterType, state.activeFilterValue, (state.activeSearchQuery || '').trim()].join('|'); }
 function _planBodyIsCurrent() { const b = document.getElementById('generatedPlanBody'); return !!(b && b.dataset.scopeKey === _planScopeKey()); }
 function _planScopeSystems() {
+  try { _stageEnsure(null); } catch (_e) { /* staging is an optimisation only */ }
   const v = _planPick();
   let systems = [], title = 'Total Portfolio';
   if (v === 'ALL') {

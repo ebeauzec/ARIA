@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.827 (2026-11-28)
+
+### Added
+- Load: with a customer, group or watchlist chosen, the customers on screen are prepared first and the rest follow in idle slices, so the page responds at once; documents and scope changes finish the rest first.
+- Reference data: compatibility ranges for newer releases are read from the vendor's own pages and added with their source (ONTAP tools 10.6, Veeam 13.1); releases whose vendor publishes no range stay on the previous recommendation and are listed quietly.
+
 ## 5.6.826 (2026-11-28)
 
 ### Added

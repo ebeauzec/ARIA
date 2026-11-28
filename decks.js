@@ -1194,7 +1194,8 @@ async function deckBlob(spec) {
 
 // ── entry points ─────────────────────────────────────────────────────────────────────────────────────────
 const DECK_KINDS = { exec: { build: deckBuild_exec, label: 'Executive Review' }, ops: { build: deckBuild_ops, label: 'Operations and Lifecycle Review' }, security: { build: deckBuild_security, label: 'Security and Compliance Review' }, summary: { build: deckBuild_summary, label: 'Management Summary' }, capacity: { build: deckBuild_capacity, label: 'Capacity and Efficiency Review' }, progress: { build: deckBuild_progress, label: 'Success Plan Progress' }, cabling: { build: deckBuild_cabling, label: 'Cabling and Shelves Review' } };
-function _deckScope() {   // the scope the Deliverables page is on, as downloadDeliverable() reads it
+function _deckScope() {
+  try { if (typeof _stageEnsure === 'function') _stageEnsure(null); } catch (_e) { /* staging is an optimisation only */ }   // the scope the Deliverables page is on, as downloadDeliverable() reads it
   let systems = [], title = 'All_Systems';
   const _pc = typeof _plannerCustomerScope === 'function' ? _plannerCustomerScope() : null;
   const _ps = typeof _plannerSetScope === 'function' ? _plannerSetScope() : null;

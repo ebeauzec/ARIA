@@ -82,7 +82,13 @@ def harvest(data_dir, fetch):
     with open(tmp, 'w', encoding='utf-8') as fh:
         json.dump(db, fh, indent=2, ensure_ascii=False)
     os.replace(tmp, path)
-    return {'changed': changed, 'failed': failed}
+    ranges = {}
+    try:   # the compatibility range of a newer release, where the vendor's own page states it (tools/imt_ranges.py)
+        import imt_ranges
+        ranges = imt_ranges.apply(data_dir, fetch)
+    except Exception as e:
+        ranges = {'error': str(e)[:120]}
+    return {'changed': changed, 'failed': failed, 'ranges': ranges}
 
 
 def newer_than_table(data_dir):
