@@ -32,7 +32,7 @@ REQUEST_GAP = 0.5                  # seconds between two request starts, over al
 COOLDOWN_MINUTES = 90               # after the site answers 403 or 429 the crawl does not start again for this long
 MAX_FAILS_IN_A_ROW = 6             # stop the run: the site or the network is not answering
 SKIP_PAGE = re.compile(r'^(?:index|sidebar|lang-dropdown|pdf-entries|legal-notices)\b|(?:^|/)(?:test|demo)/', re.I)
-VERSIONED = re.compile(r'^(?:ontap-cli|ontap-ems)-\d+$|-(?:\d{3,4})$|^snapcenter-60$|^active-iq-unified-manager-\d+$|^astra-.*-\d{4}$')
+VERSIONED = re.compile(r'^(?:ontap-cli|ontap-ems)-\d+$|-(?:\d{3,4})$|-\d{2,4}-relnotes$|^hci\d+$|^snapcenter-60$|^active-iq-unified-manager-\d+$|^astra-.*-\d{4}$')
 FIRST = ['ontap-metrocluster', 'ontap-systems', 'ontap-systems-switches', 'ontap-systems-upgrade', 'ontap', 'asa-r2', 'e-series-santricity', 'storagegrid', 'storagegrid-appliances',
          'ontap-restapi', 'ontap-automation', 'digital-advisor-automation', 'active-iq', 'e-series', 'e-series-cli', 'element-software', 'storagegrid-enable', 'snapcenter-cmdlets',
          'workflow-automation', 'trident',   # the API and automation references
@@ -68,6 +68,52 @@ def reindex(con, url=None):
     return len(rows)
 
 
+MIRROR_SECTIONS = 'docs_mirror_sections.json'
+
+
+def discover_sections(base_dir, fetch=None, sleep=time.sleep, log=print, max_age_h=20, now=None):
+    """Every section of docs.netapp.com/us-en, not only the ones the reference updater watches. The updater tracks about 80 of the 270 sections (ONTAP, StorageGRID, E-Series
+    and the cloud services); the rest (Astra, the NetApp Solutions guides for AI, databases, SAP and containers, FlexPod, BeeGFS, the console services, the release notes of each
+    Cloud Volumes ONTAP version, the older versions of a product) is listed here from the site's own sitemaps, one section a second, and kept a day in
+    data/docs_mirror_sections.json. A section the updater already keeps is not read twice."""
+    fetch = fetch or (lambda u: lu.http_get(u, max_bytes=lu.SITEMAP_MAX_BYTES))
+    path = os.path.join(base_dir, 'data', MIRROR_SECTIONS)
+    cur = {}
+    try:
+        with open(path, encoding='utf-8') as fh:
+            cur = json.load(fh)
+    except (OSError, ValueError):
+        pass
+    now = now or datetime.now(timezone.utc)
+    try:
+        age = (now - datetime.fromisoformat(cur.get('checkedAt', '2000-01-01T00:00:00+00:00'))).total_seconds() / 3600
+    except ValueError:
+        age = 10 ** 6
+    if cur.get('sections') and age < max_age_h:
+        return cur['sections']
+    idx, err = fetch('https://docs.netapp.com/sitemap.xml')
+    if not idx:
+        return cur.get('sections') or {}
+    slugs = sorted(set(re.findall(r'https://docs\.netapp\.com/us-en/([a-z0-9][a-z0-9_-]*)/sitemap\.xml', idx)))
+    try:
+        with open(os.path.join(base_dir, 'data', 'library_sitemap_state.json'), encoding='utf-8') as fh:
+            kept = set((json.load(fh).get('sections') or {}))
+    except (OSError, ValueError):
+        kept = set()
+    secs = dict(cur.get('sections') or {})
+    for slug in [s for s in slugs if s not in kept]:
+        sleep(1.0)
+        text, e = fetch(f'https://docs.netapp.com/us-en/{slug}/sitemap.xml')
+        if e or not text:
+            continue           # the old list of this section stays
+        secs[slug] = {k.split('/us-en/' + slug + '/', 1)[-1]: v for k, v in lu._sitemap_urls(text).items()}
+    secs = {k: v for k, v in secs.items() if k in slugs and k not in kept}
+    with open(path, 'w', encoding='utf-8') as fh:
+        json.dump({'checkedAt': now.isoformat(timespec='seconds'), 'slugs': slugs, 'sections': secs}, fh)
+    log(f'  [MIRROR] {len(secs)} further documentation section(s) listed ({sum(len(v) for v in secs.values())} pages)')
+    return secs
+
+
 def sections_in_scope(base_dir, only=None, versions=True):
     """{section: {page: lastmod}} for the current-release sections and, after them, the archived versions of a section (or the named ones)."""
     try:
@@ -75,6 +121,12 @@ def sections_in_scope(base_dir, only=None, versions=True):
             secs = json.load(fh).get('sections') or {}
     except (OSError, ValueError):
         return {}
+    try:
+        with open(os.path.join(base_dir, 'data', MIRROR_SECTIONS), encoding='utf-8') as fh:
+            extra = json.load(fh).get('sections') or {}
+    except (OSError, ValueError):
+        extra = {}
+    secs = {**extra, **secs}                         # the updater's own list wins for a section both have
     keep = {k: v for k, v in secs.items() if (k in only if only else (versions or not VERSIONED.search(k)))}
     # the current release of every section first (the sections findings and procedures draw on at the very front), the archived versions of a section after all of them
     return dict(sorted(keep.items(), key=lambda kv: (bool(VERSIONED.search(kv[0])), FIRST.index(kv[0]) if kv[0] in FIRST else len(FIRST), kv[0])))
@@ -135,11 +187,191 @@ def kb_pages(base_dir, fetch=None, now=None):
     return urls or cur.get('urls') or {}
 
 
+ADV_HOST = 'security.netapp.com'
+ADV_LIST = 'https://security.netapp.com/adv_api/advisory/?limit=10000'
+ADV_ONE = 'https://security.netapp.com/adv_api/advisory/%s/'
+ADV_STATE = 'advisory_mirror.json'
+
+
+def advisory_pages(base_dir, fetch=None, now=None):
+    """{advisory id: modified date} of NetApp's published security advisories. security.netapp.com is a script-driven page with no text in its HTML; the site shows an
+    advisory by calling its own public JSON feed (the list and one advisory), and that feed is what is read here. The list is kept a day in data/advisory_mirror.json."""
+    fetch = fetch or _big_get
+    path = os.path.join(base_dir, 'data', ADV_STATE)
+    cur = {}
+    try:
+        with open(path, encoding='utf-8') as fh:
+            cur = json.load(fh)
+    except (OSError, ValueError):
+        pass
+    now = now or datetime.now(timezone.utc)
+    try:
+        age = (now - datetime.fromisoformat(cur.get('fetchedAt', '2000-01-01T00:00:00+00:00'))).total_seconds() / 3600
+    except ValueError:
+        age = 10 ** 6
+    if cur.get('ids') and age < KB_MAX_AGE_H:
+        return cur['ids']
+    text, err = fetch(ADV_LIST)
+    ids = {}
+    try:
+        for a in (json.loads(text).get('advisories') if text else None) or []:
+            aid = str(a.get('adv_id') or a.get('ntap_advisory_id') or '').lower()
+            if aid:
+                ids[aid] = str(a.get('modified_date') or a.get('updated_date') or a.get('published_date') or '')[:10]
+    except ValueError:
+        ids = {}
+    if ids:
+        with open(path, 'w', encoding='utf-8') as fh:
+            json.dump({'fetchedAt': now.isoformat(timespec='seconds'), 'ids': ids}, fh)
+        return ids
+    return cur.get('ids') or {}
+
+
+def advisory_extract(raw):
+    """(title, text, status, record) of one advisory from the feed. The internal notes, acknowledgements and the support-portal links of the feed are left out."""
+    a = (json.loads(raw).get('advisory') or {}) if raw else {}
+    aid = str(a.get('adv_id') or a.get('ntap_advisory_id') or '').lower()
+    title = str(a.get('kb_title') or aid)
+    calc = a.get('kb_scoring_calc') or []
+    cves = [str(c) for c in a.get('kb_cve') or []]
+    lines = [f'{title}', f"Advisory {a.get('ntap_advisory_id') or aid}", f"Status: {a.get('kb_status') or ''}".strip(),
+             'Published: ' + str(a.get('published_date') or '')[:10] + ('; updated ' + str(a.get('updated_date') or '')[:10] if a.get('updated_date') else ''),
+             'CVE: ' + ', '.join(cves) if cves else '', 'Exploitation: ' + str(a.get('kb_exploitation') or '') if a.get('kb_exploitation') else '',
+             'Severity: ' + ', '.join(f"{c.get('cve_id')} {str(c.get('range') or '').title()} {c.get('score')}" for c in calc) if calc else '',
+             '', 'Summary', str(a.get('kb_summary') or ''), '', 'Impact', str(a.get('kb_impact') or '')]
+    if a.get('kb_affected_list'):
+        lines += ['', 'Affected products'] + [str(x) for x in a['kb_affected_list']]
+    if a.get('kb_fixes'):
+        lines += ['', 'Fixes']
+        for f in a['kb_fixes']:
+            fx = ', '.join(str(v) for v in (f.get('fixes') or []))
+            lines.append(f"{f.get('product')}: " + ('no fix planned' if f.get('wontfix') else (fx or 'see the advisory')) + (f". {f['instructions']}" if f.get('instructions') else ''))
+    if a.get('kb_workarounds'):
+        lines += ['', 'Workarounds', str(a['kb_workarounds'])]
+    if a.get('kb_investigating_list'):
+        lines += ['', 'Under investigation'] + [str(x) for x in a['kb_investigating_list']]
+    if a.get('kb_unaffected_list'):
+        lines += ['', 'Products not affected'] + [str(x) for x in a['kb_unaffected_list']]
+    if a.get('kb_rev_history'):
+        lines += ['', 'Revision history'] + [f"{r.get('date')} v{r.get('version')}: {r.get('comment')}" for r in a['kb_rev_history']]
+    text = '\n'.join(x for x in lines if x is not None)
+    text = re.sub(r'\n{3,}', '\n\n', text).strip()
+    rec = {'kind': 'advisory', 'id': aid, 'cve': cves, 'severity': [str(c.get('range') or '').lower() for c in calc], 'modified': str(a.get('updated_date') or '')[:10],
+           'published': str(a.get('published_date') or '')[:10], 'stepCount': 0, 'sections': [], 'commands': []}
+    return title, text, ('ok' if len(text) > 80 else 'gated'), rec
+
+
 def kb_cached(base_dir):
     """The kept knowledge base address list, with no request (a status check never reads the site)."""
     try:
         with open(os.path.join(base_dir, 'data', KB_STATE), encoding='utf-8') as fh:
             return json.load(fh).get('urls') or {}
+    except (OSError, ValueError):
+        return {}
+
+
+PDF_HOST = 'www.netapp.com'
+PDF_SITEMAP = 'https://www.netapp.com/pdfsitemap.xml'
+PDF_STATE = 'pdf_sitemap.json'
+PDF_MAX_BYTES = 60_000_000
+PDF_MAX_CHARS = 1_500_000
+HOST_GAP = {'www.netapp.com': 2.0}      # the site's robots.txt asks for a crawl delay of 2 seconds
+
+
+def pdf_pages(base_dir, fetch=None, now=None):
+    """{page address: lastmod} of the PDF documents NetApp lists in its own PDF sitemap (technical reports, white papers, data sheets, guides). The site's robots.txt
+    names that sitemap and allows general crawlers; the two-second crawl delay it asks for is kept. Technical reports are read first. The list is kept a day."""
+    fetch = fetch or (lambda u: lu.http_get(u, max_bytes=lu.SITEMAP_MAX_BYTES))
+    path = os.path.join(base_dir, 'data', PDF_STATE)
+    cur = {}
+    try:
+        with open(path, encoding='utf-8') as fh:
+            cur = json.load(fh)
+    except (OSError, ValueError):
+        pass
+    now = now or datetime.now(timezone.utc)
+    try:
+        age = (now - datetime.fromisoformat(cur.get('fetchedAt', '2000-01-01T00:00:00+00:00'))).total_seconds() / 3600
+    except ValueError:
+        age = 10 ** 6
+    if cur.get('urls') and age < KB_MAX_AGE_H:
+        return cur['urls']
+    text, err = fetch(PDF_SITEMAP)
+    urls = {}
+    for m in re.finditer(r'<loc>([^<]+)</loc>(?:\s*<lastmod>([^<]*)</lastmod>)?', text or ''):
+        u = m.group(1).strip().replace('&amp;', '&')
+        if urllib.parse.urlsplit(u).netloc.lower() == PDF_HOST and 'item=' in u and u.lower().endswith('.pdf'):
+            urls[u] = m.group(2) or ''
+    if urls:
+        # technical reports and guides before marketing material
+        tr = {u: v for u, v in urls.items() if re.search(r'(?:^|[/-])tr-?\d{3,4}|technical|best-practice|guide|deployment|implementation|configuration|install', u, re.I)}
+        urls = {**tr, **{u: v for u, v in urls.items() if u not in tr}}
+        with open(path, 'w', encoding='utf-8') as fh:
+            json.dump({'fetchedAt': now.isoformat(timespec='seconds'), 'urls': urls}, fh)
+        return urls
+    return cur.get('urls') or {}
+
+
+def pdf_cached(base_dir):
+    try:
+        with open(os.path.join(base_dir, 'data', PDF_STATE), encoding='utf-8') as fh:
+            return json.load(fh).get('urls') or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def pdf_fetch(page_url, timeout=60):
+    """(bytes, error): the viewer page lists the address of the document on NetApp's asset host; the document is read from there. Both are public files."""
+    import urllib.request
+    html, err = lu.http_get(page_url, max_bytes=3_000_000)
+    if not html:
+        return None, err or 'no answer'
+    m = re.search(r'pdf-proxy\?url=([^"\'&\s]+)', html)
+    if not m:
+        return None, 'no document address on the viewer page'
+    asset = urllib.parse.unquote(m.group(1))
+    if urllib.parse.urlsplit(asset).netloc.lower() != 'assets.netapp.com':
+        return None, 'document is not on the NetApp asset host'
+    try:
+        rq = urllib.request.Request(asset, headers={'User-Agent': lu.UA, 'Accept': 'application/pdf,*/*;q=0.5'})
+        with urllib.request.urlopen(rq, timeout=timeout) as r:
+            raw = r.read(PDF_MAX_BYTES + 1)
+        if len(raw) > PDF_MAX_BYTES:
+            return None, 'document larger than %d MB' % (PDF_MAX_BYTES // 1_000_000)
+        return raw, None
+    except Exception as e:
+        return None, f'{type(e).__name__}: {str(e)[:80]}'
+
+
+def pdf_extract(raw, page_url=''):
+    """(title, text, status, record) of a PDF: its text, page count and title. A scanned document with no text layer is kept as 'gated' (nothing to search)."""
+    try:
+        import pymupdf as fitz
+    except ImportError:
+        try:
+            import fitz
+        except ImportError:
+            return '', '', 'gated', {'kind': 'pdf', 'stepCount': 0, 'error': 'no PDF reader installed'}
+    doc = fitz.open(stream=raw, filetype='pdf')
+    parts, n = [], 0
+    for pg in doc:
+        s = pg.get_text()
+        parts.append(s)
+        n += len(s)
+        if n > PDF_MAX_CHARS:
+            break
+    text = re.sub(r'\n{3,}', '\n\n', '\n'.join(parts)).strip()
+    meta = doc.metadata or {}
+    first = next((l.strip() for l in text.splitlines() if len(l.strip()) > 8), '')
+    title = (meta.get('title') or first or urllib.parse.unquote(page_url.rsplit('/', 1)[-1]))[:200]
+    rec = {'kind': 'pdf', 'pages': doc.page_count, 'stepCount': 0, 'sections': [], 'commands': [], 'truncated': n > PDF_MAX_CHARS}
+    return title, text, ('ok' if len(text) >= 200 else 'gated'), rec
+
+
+def advisory_cached(base_dir):
+    try:
+        with open(os.path.join(base_dir, 'data', ADV_STATE), encoding='utf-8') as fh:
+            return json.load(fh).get('ids') or {}
     except (OSError, ValueError):
         return {}
 
@@ -182,7 +414,7 @@ def kb_extract(html):
     return title, text, ('summary' if gated else 'ok'), rec
 
 
-def due(con, secs, kb=None):
+def due(con, secs, kb=None, adv=None, pdf=None):
     """Pages to read, in order: never read first, then those whose sitemap date is newer than the stored one."""
     have = {u: (lm, st, sc) for u, lm, st, sc in con.execute('select url, lastmod, status, struct is not null from pages')}
     new, stale = [], []
@@ -194,6 +426,23 @@ def due(con, secs, kb=None):
             stale.append(('kb', url.split('/', 3)[3], url, lm))
     kb_new, kb_stale = new, stale
     new, stale = [], []
+    for aid, lm in sorted((adv or {}).items()):
+        url = f'https://security.netapp.com/advisory/{aid}/'
+        h = have.get(url)
+        if h is None:
+            new.append(('advisory', aid, url, lm))
+        elif str(lm or '') > str(h[0] or '') and h[1] != 'gated':
+            stale.append(('advisory', aid, url, lm))
+    adv_new, adv_stale = new, stale
+    new, stale = [], []
+    for url, lm in (pdf or {}).items():
+        h = have.get(url)
+        if h is None:
+            new.append(('pdf', url.rsplit('/', 1)[-1], url, lm))
+        elif str(lm or '') > str(h[0] or '') and h[1] != 'gated':
+            stale.append(('pdf', url.rsplit('/', 1)[-1], url, lm))
+    pdf_new, pdf_stale = new, stale
+    new, stale = [], []
     for sec, pages in secs.items():
         for page, lm in pages.items():
             if not page.endswith('.html') or SKIP_PAGE.search(page):
@@ -204,7 +453,7 @@ def due(con, secs, kb=None):
                 new.append((sec, page, url, lm))
             elif (str(lm or '') > str(h[0] or '') or (h[1] == 'ok' and not h[2])) and h[1] != 'gated':
                 stale.append((sec, page, url, lm))
-    return new + stale + kb_new + kb_stale      # the documentation first, then the knowledge base
+    return adv_new + adv_stale + pdf_new + pdf_stale + new + stale + kb_new + kb_stale      # the security advisories (a small, high-value set) first, then the documentation, then the knowledge base
 
 
 _conn = __import__('threading').local()
@@ -218,7 +467,7 @@ def keepalive_get(url, timeout=25, max_bytes=lu.MAX_BYTES):
     import io
     import ssl
     p = urllib.parse.urlsplit(url)
-    if p.scheme != 'https' or p.netloc.lower() not in ('docs.netapp.com', KB_HOST):
+    if p.scheme != 'https' or p.netloc.lower() not in ('docs.netapp.com', KB_HOST, ADV_HOST):
         return lu.http_get(url)
     host = p.netloc.lower()
     pool = getattr(_conn, 'pool', None)
@@ -302,6 +551,22 @@ def _another_crawl_running(base_dir, max_age_s=180):
         return False
 
 
+def _interleave(items):
+    """The work list with the hosts taken in turn (advisory feed, documentation, knowledge base), each host keeping its own order: readers then work on different hosts at once."""
+    streams = {}
+    for it in items:
+        streams.setdefault(it[0] if it[0] in ('advisory', 'kb', 'pdf') else 'docs', []).append(it)
+    order = [streams[k] for k in ('advisory', 'pdf', 'docs', 'kb') if k in streams]
+    out, i = [], 0
+    while any(order):
+        for s in order:
+            if i < len(s):
+                out.append(s[i])
+        i += 1
+        order = [s for s in order if i < len(s)]
+    return out
+
+
 def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=time.sleep, log=print, workers=2, gap=None, ramp=False, ramp_every=100, kb=None):
     """Read due pages until the page budget or the time budget is used. Safe to stop at any time: every page is committed as it is read.
     A few workers read at once but a new request starts at most every REQUEST_GAP seconds in all, so the site sees a slow steady trickle."""
@@ -315,11 +580,22 @@ def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=ti
     if _another_crawl_running(base_dir):
         return {'at': _now(), 'read': 0, 'errors': 0, 'left': None, 'skipped': 'another crawl is running'}
     con = connect(base_dir)
+    if kb and not only:
+        try:
+            discover_sections(base_dir, log=log)
+        except Exception as e:      # the listing is optional: the crawl goes on with the sections it knows
+            log(f'  [MIRROR] further sections not listed ({type(e).__name__})')
     kb_urls = kb_pages(base_dir) if kb and (not only or 'kb' in only) else {}
-    everything = due(con, sections_in_scope(base_dir, set(only) if only else None) if not only or only - {'kb'} else {}, kb_urls)
-    work = everything[:max_pages]
+    adv_ids = advisory_pages(base_dir) if kb and (not only or 'advisory' in only) else {}
+    pdf_urls = pdf_pages(base_dir) if kb and (not only or 'pdf' in only) else {}
+    everything = due(con, sections_in_scope(base_dir, set(only) if only else None) if not only or only - {'kb', 'advisory', 'pdf'} else {}, kb_urls, adv_ids, pdf_urls)
+    work = _interleave(everything)[:max_pages]
     t0, done, errors, bad_row, blocked = time.time(), 0, 0, [0], []
-    gate, last = threading.Lock(), [0.0]
+    gates, lasts = {}, {}
+    gates_lock = threading.Lock()
+    # the hosts are paced one by one: two readers on two hosts send twice the requests, and each host still sees one every `gap` seconds
+    def _host_of(item):
+        return {'advisory': 'security.netapp.com', 'kb': 'kb.netapp.com', 'pdf': 'www.netapp.com'}.get(item[0], 'docs.netapp.com')
 
     limit = [min(workers, 2) if ramp else workers]     # readers allowed at once: starts at 2 and rises one at a time while the site answers cleanly
     active, cv = [0], threading.Condition()
@@ -337,14 +613,18 @@ def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=ti
                 cv.notify_all()
 
     def _get(item):
-        with gate:                                   # pace the starts of requests
-            wait = last[0] + (REQUEST_GAP if gap is None else gap) - time.time()
+        h = _host_of(item)
+        with gates_lock:
+            gate = gates.setdefault(h, threading.Lock())
+        with gate:                                   # pace the starts of requests to this host
+            wait = lasts.get(h, 0.0) + max(HOST_GAP.get(h, 0), REQUEST_GAP if gap is None else gap) - time.time()
             if wait > 0:
                 sleep(wait)
-            last[0] = time.time()
+            lasts[h] = time.time()
         if bad_row[0] >= MAX_FAILS_IN_A_ROW or (minutes and time.time() - t0 > minutes * 60):
             return item, None, 'skipped'
-        html, err = fetch(urllib.parse.quote(item[2], safe=':/?&=%#'))
+        furl = ADV_ONE % item[1] if item[0] == 'advisory' else item[2]
+        html, err = pdf_fetch(item[2]) if (item[0] == 'pdf' and fetch is keepalive_get) else fetch(urllib.parse.quote(furl, safe=':/?&=%#'))
         if err and (str(err).startswith('HTTP 403') or str(err).startswith('HTTP 429')):
             bad_row[0] = 10 ** 6      # the site is refusing us: stop at once, do not try other ways
             blocked.append(str(err))
@@ -365,7 +645,19 @@ def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=ti
                     con.execute('insert into pages(url, section, page, lastmod, fetched_at, status, fails) values (?,?,?,?,?,?,1) on conflict(url) do update set fails = fails + 1, fetched_at = excluded.fetched_at, status = ?',
                                 (url, sec, page, '', _now(), 'error: ' + str(err)[:60], 'error: ' + str(err)[:60]))
                 else:
-                    if sec == 'kb':
+                    if sec == 'pdf':
+                        try:
+                            title, text, status, rec = pdf_extract(html, url)
+                        except Exception as e:      # a damaged document: nothing to keep
+                            title, text, status, rec = '', '', 'gated', {'kind': 'pdf', 'stepCount': 0, 'error': type(e).__name__}
+                        struct = zlib.compress(json.dumps(rec, ensure_ascii=False).encode('utf-8'), 6)
+                    elif sec == 'advisory':
+                        try:
+                            title, text, status, rec = advisory_extract(html)
+                        except ValueError:
+                            title, text, status, rec = '', '', 'gated', {'kind': 'advisory', 'stepCount': 0}
+                        struct = zlib.compress(json.dumps(rec, ensure_ascii=False).encode('utf-8'), 6)
+                    elif sec == 'kb':
                         title, text, status, rec = kb_extract(html)
                         struct = zlib.compress(json.dumps(rec, ensure_ascii=False).encode('utf-8'), 6)
                     else:
@@ -425,10 +717,14 @@ def status(base_dir):
     con = connect(base_dir)
     secs = sections_in_scope(base_dir)
     kb = kb_cached(base_dir)
-    total = sum(1 for s, p in ((s, p) for s, ps in secs.items() for p in ps) if p.endswith('.html') and not SKIP_PAGE.search(p)) + len(kb)
+    total = len(advisory_cached(base_dir)) + len(pdf_cached(base_dir)) + sum(1 for s, p in ((s, p) for s, ps in secs.items() for p in ps) if p.endswith('.html') and not SKIP_PAGE.search(p)) + len(kb)
     row = con.execute("select count(*), sum(case when status='ok' then 1 else 0 end), sum(case when status='gated' then 1 else 0 end), sum(case when status like 'error%' then 1 else 0 end), "
                       "coalesce(sum(bytes),0), coalesce(sum(length(body)),0) from pages where section != 'aiq-graphql'").fetchone()
-    left = len(due(con, secs, kb))
+    adv = advisory_cached(base_dir)
+    pdfs = pdf_cached(base_dir)
+    left = len(due(con, secs, kb, adv, pdfs))
+    pdfn = con.execute("select count(*) from pages where section = 'pdf' and status = 'ok'").fetchone()[0]
+    advn = con.execute("select count(*) from pages where section = 'advisory' and status = 'ok'").fetchone()[0]
     kbn = con.execute("select count(*), sum(case when status = 'ok' then 1 else 0 end) from pages where section = 'kb'").fetchone()
     api = con.execute("select count(*) from pages where section = 'aiq-graphql'").fetchone()[0]
     con.close()
@@ -438,7 +734,7 @@ def status(base_dir):
             last = json.load(fh)
     except (OSError, ValueError):
         pass
-    return {'inScope': total, 'mirrored': row[1] or 0, 'gated': row[2] or 0, 'errors': row[3] or 0, 'due': left, 'textMB': round(row[4] / 1e6, 1), 'storedMB': round(row[5] / 1e6, 1), 'lastRun': last, 'activeIqApiPages': api, 'kbArticles': kbn[0] or 0, 'kbInFull': kbn[1] or 0, 'kbListed': len(kb)}
+    return {'inScope': total, 'mirrored': row[1] or 0, 'gated': row[2] or 0, 'errors': row[3] or 0, 'due': left, 'textMB': round(row[4] / 1e6, 1), 'storedMB': round(row[5] / 1e6, 1), 'lastRun': last, 'activeIqApiPages': api, 'kbArticles': kbn[0] or 0, 'kbInFull': kbn[1] or 0, 'kbListed': len(kb), 'advisories': advn, 'advisoriesListed': len(adv), 'pdfs': pdfn, 'pdfsListed': len(pdfs)}
 
 
 def cooldown_left(base_dir):
@@ -462,7 +758,7 @@ def _write_status(base_dir, rep):
 
 def summary(st):
     return (f"Documentation mirror: {st['mirrored']} of {st['inScope']} pages read, documentation, archived versions and knowledge base ({st['storedMB']} MB stored), {st['due']} due"
-            + (f", {st['gated']} not public" if st['gated'] else '') + (f", {st['errors']} unreadable" if st['errors'] else '') + (f"; {st['activeIqApiPages']} Active IQ API pages from the Apollo schema" if st.get('activeIqApiPages') else '') + (f"; {st['kbArticles']} knowledge base articles read ({st['kbInFull']} in full, the rest public summary only) of {st['kbListed']} listed" if st.get('kbListed') else '') + '.')
+            + (f", {st['gated']} not public" if st['gated'] else '') + (f", {st['errors']} unreadable" if st['errors'] else '') + (f"; {st['activeIqApiPages']} Active IQ API pages from the Apollo schema" if st.get('activeIqApiPages') else '') + (f"; {st['advisories']} of {st['advisoriesListed']} security advisories (from the advisory feed)" if st.get('advisoriesListed') else '') + (f"; {st['pdfs']} of {st['pdfsListed']} PDF documents (technical reports, guides, white papers)" if st.get('pdfsListed') else '') + (f"; {st['kbArticles']} knowledge base articles read ({st['kbInFull']} in full, the rest public summary only) of {st['kbListed']} listed" if st.get('kbListed') else '') + '.')
 
 
 def main(argv=None):

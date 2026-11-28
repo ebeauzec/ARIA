@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.840 (2026-11-28)
+
+### Added
+- Reference updater: documentation mirror also reads the advisory feed, further published sections and technical-report documents, with four readers.
+
 ## 5.6.839 (2026-11-28)
 
 ### Added

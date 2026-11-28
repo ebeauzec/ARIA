@@ -52,6 +52,48 @@ class T(unittest.TestCase):
                 con.close()
             self.assertEqual([w[0] for w in work], ['ontap', 'kb'])
 
+    def test_an_advisory_from_the_feed_omits_internal_notes_and_portal_links(self):
+        raw = json.dumps({'advisory': {'adv_id': 'ntap-20240105-0001', 'ntap_advisory_id': 'NTAP-20240105-0001', 'kb_title': 'CVE-2023-1 Test', 'kb_cve': ['CVE-2023-1'],
+                          'kb_summary': 'A product incorporates a library with a flaw that can be exploited remotely and lead to denial of service.', 'kb_impact': 'DoS',
+                          'kb_affected_list': ['Product A'], 'kb_fixes': [{'product': 'Product A', 'fixes': ['9.1P2'], 'wontfix': False, 'eos_link': 'https://mysupport.example/x'}],
+                          'kb_workarounds': 'None.', 'kb_internal_notes': [{'jira': 'PSIRT-1', 'burt': 'B1'}], 'updated_date': '2025-05-29T00:00:00',
+                          'kb_scoring_calc': [{'cve_id': 'CVE-2023-1', 'range': 'MEDIUM', 'score': 4.7}]}})
+        title, text, status, rec = dm.advisory_extract(raw)
+        self.assertEqual(status, 'ok')
+        self.assertIn('Product A: 9.1P2', text)
+        self.assertNotIn('PSIRT', text)
+        self.assertNotIn('mysupport', text)
+        self.assertEqual(rec['cve'], ['CVE-2023-1'])
+
+    def test_hosts_are_taken_in_turn_so_readers_work_on_different_hosts(self):
+        items = [('advisory', 'a1', 'u', ''), ('advisory', 'a2', 'u', ''), ('ontap', 'p1', 'u', ''), ('ontap', 'p2', 'u', ''), ('kb', 'k1', 'u', ''), ('kb', 'k2', 'u', '')]
+        self.assertEqual([i[1] for i in dm._interleave(items)], ['a1', 'p1', 'k1', 'a2', 'p2', 'k2'])
+
+
+    def test_pdf_list_keeps_only_pdf_viewer_addresses_and_reads_technical_reports_first(self):
+        xml = ('<urlset><url><loc>https://www.netapp.com/pdf.html?item=/media/1-datasheet.pdf</loc><lastmod>2026-01-01</lastmod></url>'
+               '<url><loc>https://www.netapp.com/pdf.html?item=/media/17174-tr4733.pdf</loc><lastmod>2026-02-01</lastmod></url>'
+               '<url><loc>https://www.netapp.com/other/page/</loc></url></urlset>')
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, 'data'))
+            urls = dm.pdf_pages(d, fetch=lambda u: (xml, None))
+            self.assertEqual(len(urls), 2)
+            self.assertIn('tr4733', list(urls)[0])
+            con = dm.connect(d)
+            try:
+                work = dm.due(con, {}, None, None, urls)
+            finally:
+                con.close()
+            self.assertEqual([w[0] for w in work], ['pdf', 'pdf'])
+
+    def test_a_pdf_without_a_text_layer_is_not_kept_as_text(self):
+        import pymupdf
+        doc = pymupdf.open()
+        doc.new_page()
+        title, text, status, rec = dm.pdf_extract(doc.tobytes(), 'x/blank.pdf')
+        self.assertEqual(status, 'gated')
+        self.assertEqual(rec['kind'], 'pdf')
+
 
 if __name__ == '__main__':
     unittest.main()
