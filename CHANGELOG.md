@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.831 (2026-11-28)
+
+### Added
+- Reference updater: a local mirror of the current public documentation pages is built politely in the background and kept current from the sitemap dates, so searching and parsing can work offline (content checks).
+
 ## 5.6.830 (2026-11-28)
 
 ### Added

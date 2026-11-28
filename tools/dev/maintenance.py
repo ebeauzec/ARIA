@@ -186,6 +186,14 @@ def background(root=ROOT):
         import library_demand as ld
         return ld.summary(ld.report(root))
 
+    def mirror():
+        sys.path.insert(0, os.path.join(root, 'tools'))
+        import docs_mirror as dm
+        if not os.path.exists(os.path.join(p['data'], 'library_sitemap_state.json')):
+            return 'skipped: no sitemap state yet'
+        dm.crawl(root, max_pages=400, minutes=15, log=lambda *a: None)
+        return dm.summary(dm.status(root))
+
     def plan_check():
         import importlib.util
         if not importlib.util.find_spec('playwright'):
@@ -212,6 +220,7 @@ def background(root=ROOT):
     step('verify playbook commands against the NetApp command reference', verify)
     step('currency scan of the reference data (versions, release lines, platforms), corrected from the evidence', currency)
     step('library demand (what the fleet runs that the library does not cover)', demand)
+    step('documentation mirror (pages whose sitemap date changed, at most 15 minutes)', mirror)
     step('procedure coverage record (headless)', record)
     step('upgrade plan check on the whole fleet (after the reference data is refreshed)', plan_check)
     step('verified links still published by NetApp (weekly)', lambda: portal_check(root))
@@ -277,6 +286,12 @@ def report(root=ROOT, started_note=None):
             out.append('  corrected: ' + t)
         for t in (cur.get('remaining') or [])[:6]:
             out.append('  OPEN: ' + t)
+    if os.path.exists(os.path.join(p['data'], 'docs_mirror.db')):
+        try:
+            import docs_mirror as _dm
+            out.append(_dm.summary(_dm.status(p['root'] if 'root' in p else os.path.dirname(p['data']))))
+        except Exception:
+            pass
     dem = _jload(os.path.join(p['data'], 'library_demand.json'))
     if dem:
         for r in (dem.get('rows') or [])[:6]:
