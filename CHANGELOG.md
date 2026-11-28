@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.837 (2026-11-28)
+
+### Added
+- Procedures: five procedures re-read against their public source pages and amended.
+
 ## 5.6.836 (2026-11-28)
 
 ### Added
