@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.841 (2026-11-28)
+
+### Added
+- Reference updater: faster storing of mirrored pages.
+
 ## 5.6.840 (2026-11-28)
 
 ### Added

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.840",
+  "version": "5.6.841",
   "major": 5,
   "minor": 6,
-  "patch": 840,
+  "patch": 841,
   "date": "2026-11-28",
-  "notes": "Reference updater: more published sources."
+  "notes": "Reference updater: faster storing."
 }

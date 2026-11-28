@@ -244,7 +244,13 @@ def advisory_extract(raw):
     if a.get('kb_fixes'):
         lines += ['', 'Fixes']
         for f in a['kb_fixes']:
-            fx = ', '.join(str(v) for v in (f.get('fixes') or []))
+            # the feed gives each fixed release as a download link; the release is the last part of the link, and the link itself (a support-portal address) is not kept
+            rel = []
+            for v in (f.get('fixes') or []):
+                tail = str((v or {}).get('link') or '').rstrip('/').rsplit('/', 1)[-1] if isinstance(v, dict) else str(v)
+                if re.match(r'^\d', tail) and tail not in rel:
+                    rel.append(tail)
+            fx = ', '.join(rel)
             lines.append(f"{f.get('product')}: " + ('no fix planned' if f.get('wontfix') else (fx or 'see the advisory')) + (f". {f['instructions']}" if f.get('instructions') else ''))
     if a.get('kb_workarounds'):
         lines += ['', 'Workarounds', str(a['kb_workarounds'])]
@@ -275,7 +281,7 @@ PDF_SITEMAP = 'https://www.netapp.com/pdfsitemap.xml'
 PDF_STATE = 'pdf_sitemap.json'
 PDF_MAX_BYTES = 60_000_000
 PDF_MAX_CHARS = 1_500_000
-HOST_GAP = {'www.netapp.com': 2.0}      # the site's robots.txt asks for a crawl delay of 2 seconds
+HOST_GAP = {'www.netapp.com': 2.0, 'kb.netapp.com': 0.7, 'security.netapp.com': 0.7}      # seconds between requests to a host: the PDF site's robots.txt asks for 2; the documentation host keeps the crawl's own gap (it blocked faster reading)
 
 
 def pdf_pages(base_dir, fetch=None, now=None):
@@ -335,7 +341,18 @@ def pdf_fetch(page_url, timeout=60):
     try:
         rq = urllib.request.Request(asset, headers={'User-Agent': lu.UA, 'Accept': 'application/pdf,*/*;q=0.5'})
         with urllib.request.urlopen(rq, timeout=timeout) as r:
-            raw = r.read(PDF_MAX_BYTES + 1)
+            chunks, got, t_end = [], 0, time.time() + 180      # a total time limit: a slow trickle must not hold a reader for ever
+            while True:
+                b = r.read(262144)
+                if not b:
+                    break
+                chunks.append(b)
+                got += len(b)
+                if got > PDF_MAX_BYTES or time.time() > t_end:
+                    break
+            raw = b''.join(chunks)
+            if time.time() > t_end:
+                return None, 'download took longer than 3 minutes'
         if len(raw) > PDF_MAX_BYTES:
             return None, 'document larger than %d MB' % (PDF_MAX_BYTES // 1_000_000)
         return raw, None
@@ -567,6 +584,23 @@ def _interleave(items):
     return out
 
 
+def _window(ex, fn, items, n):
+    """Results as they finish, with at most n requests in flight: one slow page at the head of the list must not hold back the storing of the others (ex.map does)."""
+    from concurrent.futures import wait, FIRST_COMPLETED
+    it, pending = iter(items), set()
+    while True:
+        while len(pending) < n:
+            try:
+                pending.add(ex.submit(fn, next(it)))
+            except StopIteration:
+                break
+        if not pending:
+            return
+        done, pending = wait(pending, return_when=FIRST_COMPLETED)
+        for f in done:
+            yield f.result()
+
+
 def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=time.sleep, log=print, workers=2, gap=None, ramp=False, ramp_every=100, kb=None):
     """Read due pages until the page budget or the time budget is used. Safe to stop at any time: every page is committed as it is read.
     A few workers read at once but a new request starts at most every REQUEST_GAP seconds in all, so the site sees a slow steady trickle."""
@@ -617,7 +651,7 @@ def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=ti
         with gates_lock:
             gate = gates.setdefault(h, threading.Lock())
         with gate:                                   # pace the starts of requests to this host
-            wait = lasts.get(h, 0.0) + max(HOST_GAP.get(h, 0), REQUEST_GAP if gap is None else gap) - time.time()
+            wait = lasts.get(h, 0.0) + HOST_GAP.get(h, REQUEST_GAP if gap is None else gap) - time.time()
             if wait > 0:
                 sleep(wait)
             lasts[h] = time.time()
@@ -637,7 +671,7 @@ def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=ti
     _stay_awake(True)
     ex = ThreadPoolExecutor(max_workers=workers)
     try:
-        for (sec, page, url, lm), html, err in ex.map(get, work):
+        for (sec, page, url, lm), html, err in _window(ex, get, work, workers * 2):
                 if err == 'skipped':
                     continue
                 if err or not html:
@@ -668,10 +702,12 @@ def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=ti
                         except Exception:   # a page the parser cannot read keeps its text; it is not a procedure
                             struct = zlib.compress(b'{"stepCount": 0, "sections": [], "commands": [], "error": true}')
                     keep = status in ('ok', 'summary')
+                    had_text = con.execute('select 1 from pages where url = ? and body is not null', (url,)).fetchone() is not None   # the search index is scanned to delete a row: only when there is one
                     con.execute('insert or replace into pages(url, section, page, lastmod, fetched_at, title, bytes, status, fails, body, struct) values (?,?,?,?,?,?,?,?,0,?,?)',
                                 (url, sec, page, lm, _now(), (title or '')[:200], len(text), status, zlib.compress(text.encode('utf-8'), 6) if keep else None, struct))
                     if keep:
-                        con.execute('delete from pages_fts where url = ?', (url,))
+                        if had_text:
+                            con.execute('delete from pages_fts where url = ?', (url,))
                         con.execute('insert into pages_fts(title, text, url, section) values (?,?,?,?)', ((title or '')[:200], text, url, sec))
                 done += 1
                 if ramp and done % ramp_every == 0 and limit[0] < workers and not blocked and bad_row[0] == 0:
