@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.839 (2026-11-28)
+
+### Added
+- Reference updater: documentation mirror also covers archived versions and the public part of knowledge base articles.
+
 ## 5.6.838 (2026-11-28)
 
 ### Added

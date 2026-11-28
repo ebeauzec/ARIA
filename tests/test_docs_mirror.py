@@ -25,17 +25,18 @@ class Mirror(unittest.TestCase):
     def write(self, secs):
         json.dump({'sections': secs}, open(os.path.join(self.d, 'data', 'library_sitemap_state.json'), 'w'))
 
-    def test_crawl_reads_current_pages_only_and_is_resumable(self):
+    def test_crawl_reads_current_pages_first_then_archived_versions_and_is_resumable(self):
         calls = []
 
         def fetch(u):
             calls.append(u)
             return BODY, None
         r = dm.crawl(self.d, fetch=fetch, max_pages=1, sleep=lambda s: None, log=lambda *a: None)
-        self.assertEqual((r['read'], r['left']), (1, 1))
+        self.assertEqual((r['read'], r['left']), (1, 3))
         r = dm.crawl(self.d, fetch=fetch, max_pages=5, sleep=lambda s: None, log=lambda *a: None)
-        self.assertEqual((r['read'], r['left']), (1, 0))
-        self.assertEqual(len(calls), 2)                                      # the versioned archives and index pages are not read
+        self.assertEqual((r['read'], r['left']), (3, 0))
+        self.assertEqual(len(calls), 4)                                      # index pages are not read
+        self.assertTrue(all('ontap-metrocluster' in c for c in calls[:2]))   # the current sections come before the archived versions
         self.assertIn('Connect the cable', dm.text_of(self.d, 'https://docs.netapp.com/us-en/ontap-metrocluster/a/one.html'))
         self.assertEqual(dm.status(self.d)['due'], 0)
 
@@ -51,9 +52,9 @@ class Mirror(unittest.TestCase):
         dm.crawl(self.d, fetch=lambda u: (BODY, None), sleep=lambda s: None, log=lambda *a: None)
         con = dm.connect(self.d)
         hits = con.execute("select url from pages_fts where pages_fts match 'cabling OR cable' order by rank").fetchall()
-        self.assertEqual(len(hits), 2)
+        self.assertEqual(len(hits), 4)
         con.execute('delete from pages_fts')
-        self.assertEqual(dm.reindex(con), 2)
+        self.assertEqual(dm.reindex(con), 4)
         con.close()
 
     def test_a_403_stops_the_crawl_and_starts_a_cooldown(self):

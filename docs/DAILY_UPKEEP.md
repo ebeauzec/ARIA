@@ -7,3 +7,11 @@ Steps: git fast-forward, documentation crawl (2 readers, 1 request/s, stops on 4
 The release happens only when: the only tracked changes are the reference files the job owns (`tools/playbooks.json`, `tools/library_sources.json`, `reference/`), the seed pack was rebuilt, `node --check app.js`, the full test suite and the sensitive-data guard pass. Then `release.py` (generic wording), commit without any assistant credit, push without force. Otherwise nothing is committed; the report says why and the next run tries again.
 
 Report: `data/daily_upkeep_report.json` (shown in the session-start report). Run by hand: `python tools/dev/daily_upkeep.py [--no-release]`. Stop: `Disable-ScheduledTask 'AutoTAM Daily Upkeep'`. Only this PC crawls; other installs get the derived content through the seed pack.
+
+## What the crawl mirrors (data/docs_mirror.db, private, git-ignored, never quoted in a deliverable)
+
+- docs.netapp.com: every current section, then the archived versions of the sections (ONTAP CLI/EMS per release, older StorageGRID, SnapCenter and others), read after all current pages.
+- kb.netapp.com: every article listed in the site's own sitemaps (about 50,000), after the documentation. An article the site shows in full is kept in full; for an article the site shows only in part, the part shown to anyone (applies to, description, dates) is kept as a summary. Only what the site shows to anyone is read.
+- The Active IQ GraphQL API reference from the Apollo schema (read offline).
+- Not mirrored: security.netapp.com (a script-driven page with no text in its HTML; advisories come from the advisory feeds instead), the support portal, the Interoperability Matrix and Hardware Universe (interactive or script driven), PDFs.
+Pace: two readers, one request a second, a stop on any 403 or 429 and a 90-minute wait. At that pace the whole scope takes about two days of crawling; the daily job and the long-running crawl share one lock, so only one runs at a time.
