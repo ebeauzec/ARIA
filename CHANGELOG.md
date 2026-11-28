@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.823 (2026-11-28)
+
+### Added
+- The Technical Audit page heading matches the sidebar name.
+- Action plan: a finding that affects every system in an action is marked 'all N' instead of repeating the names.
+
 ## 5.6.822 (2026-11-28)
 
 ### Added

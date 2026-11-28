@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.822";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.823";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.823",
+    date: "2026-11-28",
+    title: "Heading, action lists",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The Technical Audit page heading matches the sidebar name.",
+          "Action plan: a finding that affects every system in an action is marked 'all N' instead of repeating the names.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.822",
     date: "2026-11-28",
@@ -43160,7 +43176,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
   }
   { const _short = d => { const t = String(d || '').replace(/\s+/g, ' ').trim(), m = t.match(/^(.{12,170}?[.!])(?:\s|$)/); return (m ? m[1] : t.slice(0, 170) || '(no title)').replace(/[.]$/, ''); };
     // a grid's own finding is grouped under its title, not under "<grid>: <title>"
-    const _titles = rs => { const g = {}; rs.forEach(r => { const t = r.sgTitle ? String(r.sgTitle) : _short(r.description); (g[t] = g[t] || new Set()).add(_riskUnit(r)); }); return Object.keys(g).map(t => `${t} (${[...g[t]].join(', ')})`); };
+    const _titles = (rs, allN) => { const g = {}; rs.forEach(r => { const t = r.sgTitle ? String(r.sgTitle) : _short(r.description); (g[t] = g[t] || new Set()).add(_riskUnit(r)); }); return Object.keys(g).map(t => allN > 3 && g[t].size >= allN ? `${t} (all ${allN})` : `${t} (${[...g[t]].join(', ')})`); };
     const _hiCrit = k => (allRisks || []).filter(r => _kindOf[_riskUnit(r)] === k && /^(critical|high)$/.test(_sevOf(r)));
     // StorageGRID: what Active IQ raises on the grid's systems, and the grid's own design findings (site count, ILM, immutability, capacity, node roles)
     let _sgv = null; try { _sgv = _dfStorageGridView(sys); } catch (e) { _sgv = null; }
@@ -43184,8 +43200,8 @@ function _dfActionPlan(systems, allRisks, openCases) {
       if (!_arRisks.length && !_esHigh.length) return;
       const an = [...new Set([..._arRisks.map(_riskUnit), ..._esHigh.map(f => f.array)])].filter(Boolean);
       // one entry per finding with its arrays named once (the same finding on many arrays is not repeated); the detail is added when one array has it
-      const _esByTitle = fs => { const g = {}; fs.forEach(f => { (g[f.title] = g[f.title] || { arr: new Set(), detail: f.detail }).arr.add(f.array); }); return Object.keys(g).map(x => `${x} (${[...g[x].arr].join(', ')})${g[x].arr.size === 1 && g[x].detail ? ': ' + String(g[x].detail).replace(/[.\s]+$/, '') : ''}`); };
-      const t = [...new Set([..._titles(_arRisks), ..._esByTitle(_esHigh)])];
+      const _esByTitle = fs => { const g = {}; fs.forEach(f => { (g[f.title] = g[f.title] || { arr: new Set(), detail: f.detail }).arr.add(f.array); }); return Object.keys(g).map(x => `${x} (${an.length > 3 && g[x].arr.size >= an.length ? 'all ' + an.length : [...g[x].arr].join(', ')})${g[x].arr.size === 1 && g[x].detail ? ': ' + String(g[x].detail).replace(/[.\s]+$/, '') : ''}`); };
+      const t = [...new Set([..._titles(_arRisks, an.length), ..._esByTitle(_esHigh)])];
       plan.push({ sev: _arRisks.some(r => _sevOf(r) === 'critical') ? 1 : 2, action: `Remediate the ${t.length} critical and high risk${t.length !== 1 ? 's' : ''} on ${_dfPlural(an.length, noun)} (${names(an, 4)})`,
         why: `${t.join('; ')}.${isApp ? ` ${an.length === 1 ? 'This is the storage controller of a StorageGRID appliance node and is' : 'These are storage controllers of StorageGRID appliance nodes and are'} changed through the grid: follow NetApp\'s StorageGRID appliance documentation, one node at a time.` : ''} Active IQ rates these as the findings most likely to cause an outage or data loss${isApp ? ' on the grid' : ' on the array'}.`,
         type: isApp ? 'Depends on the fix: appliance firmware and drive changes are done one node at a time, with the grid kept healthy' : 'Depends on the fix: firmware and drive changes are done one controller at a time through SANtricity', when: '8-30 days', owner: 'Customer storage team with NetApp Support' });
@@ -50047,8 +50063,8 @@ function generateActionPlan() {
 
         ${mcConfiguredSystems.length > 0 ? `
         <!-- MetroCluster Health Section -->
-        <div style="background: linear-gradient(135deg, rgba(255, 152, 0, 0.06), rgba(255, 87, 34, 0.04)); border: 1px solid rgba(255, 152, 0, 0.3); padding: 20px; border-radius: var(--radius-sm); margin-top: 20px;">
-          <h3 style="font-size: 0.95rem; margin: 0 0 12px 0; color: var(--hx-ff9800); display: flex; align-items: center; gap: 8px;">
+        <div style="background: var(--bg-card, transparent); border: 1px solid var(--ix-rule, var(--border-color)); padding: 20px; border-radius: var(--radius-sm); margin-top: 20px;">
+          <h3 style="font-size: 0.95rem; margin: 0 0 12px 0; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
             MetroCluster Infrastructure Health
           </h3>
@@ -50056,29 +50072,29 @@ function generateActionPlan() {
             MetroCluster provides continuous data availability through synchronous replication across geographically separated sites.
             <strong>${mcConfiguredSystems.length}</strong> MetroCluster system(s) in scope${mcSystems.length > 0 ? `, <strong>${mcSystems.length}</strong> with findings requiring attention` : ' — no MetroCluster-specific findings detected'}.
           </p>
-          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px;">
-            <div style="background: var(--bk-200); padding: 10px; border-radius: var(--radius-sm); text-align: center; border-left: 3px solid ${mcRisks.length > 0 ? '#ff9800' : 'var(--status-normal)'}">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 14px;">
+            <div style="background: var(--bk-200); padding: 10px; border-radius: var(--radius-sm); text-align: center; border-left: 3px solid ${mcRisks.length > 0 ? 'var(--status-warning)' : 'var(--status-normal)'}">
               <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">MC Findings</div>
-              <div style="font-size: 1.2rem; font-weight: 700; color: var(--hx-ff9800);">${mcRisks.length}${mcConfiguredSystems.length > 1 ? ` <span style="font-size:0.6rem; font-weight:400; color:var(--text-muted);">(${mcConfiguredSystems.length} nodes)</span>` : ''}</div>
+              <div style="font-size: 1.2rem; font-weight: 700; color: var(--text-primary);">${mcRisks.length}${mcConfiguredSystems.length > 1 ? ` <span style="font-size:0.6rem; font-weight:400; color:var(--text-muted);">(${mcConfiguredSystems.length} nodes)</span>` : ''}</div>
             </div>
             <div style="background: var(--bk-200); padding: 10px; border-radius: var(--radius-sm); text-align: center; border-left: 3px solid ${hasMediatorIssue ? 'var(--status-critical)' : 'var(--status-normal)'}" title="${hasMediatorIssue ? _esc(mcMediatorSystems.join(', ')) : ''}">
               <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">Mediator</div>
               <div style="font-size: 0.85rem; font-weight: 700; color: ${hasMediatorIssue ? 'var(--status-critical)' : 'var(--status-normal)'};">${hasMediatorIssue ? '⚠ UNREACHABLE' : '✓ OK'}</div>
-              ${hasMediatorIssue ? `<div style="font-size:0.62rem; color:var(--text-muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_esc(mcMediatorSystems.join(', '))}</div>` : ''}
+              ${hasMediatorIssue ? `<div style="font-size:0.62rem; color:var(--text-muted); margin-top:4px; overflow-wrap:anywhere; text-align:left; font-weight:400; line-height:1.4;">${_esc(mcMediatorSystems.join(', '))}</div>` : ''}
             </div>
             <div style="background: var(--bk-200); padding: 10px; border-radius: var(--radius-sm); text-align: center; border-left: 3px solid ${hasMausoDisabled ? 'var(--status-critical)' : 'var(--status-normal)'}" title="${hasMausoDisabled ? _esc(mcMausoSystems.join(', ')) : ''}">
               <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">MAUSO</div>
               <div style="font-size: 0.85rem; font-weight: 700; color: ${hasMausoDisabled ? 'var(--status-critical)' : 'var(--status-normal)'};">${hasMausoDisabled ? '⚠ DISABLED' : '✓ ENABLED'}</div>
-              ${hasMausoDisabled ? `<div style="font-size:0.62rem; color:var(--text-muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_esc(mcMausoSystems.join(', '))}</div>` : ''}
+              ${hasMausoDisabled ? `<div style="font-size:0.62rem; color:var(--text-muted); margin-top:4px; overflow-wrap:anywhere; text-align:left; font-weight:400; line-height:1.4;">${_esc(mcMausoSystems.join(', '))}</div>` : ''}
             </div>
             <div style="background: var(--bk-200); padding: 10px; border-radius: var(--radius-sm); text-align: center; border-left: 3px solid ${hasMcBug ? 'var(--status-warning)' : 'var(--status-normal)'}" title="${hasMcBug ? _esc(mcBugSystems.join(', ')) : ''}">
               <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">Known Bugs</div>
               <div style="font-size: 0.85rem; font-weight: 700; color: ${hasMcBug ? 'var(--status-warning)' : 'var(--status-normal)'};">${hasMcBug ? '⚠ ACTIVE' : '✓ CLEAR'}</div>
-              ${hasMcBug ? `<div style="font-size:0.62rem; color:var(--text-muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_esc(mcBugSystems.join(', '))}</div>` : ''}
+              ${hasMcBug ? `<div style="font-size:0.62rem; color:var(--text-muted); margin-top:4px; overflow-wrap:anywhere; text-align:left; font-weight:400; line-height:1.4;">${_esc(mcBugSystems.join(', '))}</div>` : ''}
             </div>
           </div>
           <div style="font-size: 0.78rem; color: var(--text-muted);">
-            MetroCluster systems in scope: <strong>${mcConfiguredSystems.join(', ') || 'N/A'}</strong>${mcSystems.length > 0 ? `<br>Affected by findings: <strong style="color:var(--hx-ff9800);">${mcSystems.join(', ')}</strong>` : ''}
+            MetroCluster systems in scope: <span style="color:var(--text-secondary);">${mcConfiguredSystems.join(', ') || 'N/A'}</span>${mcSystems.length > 0 ? `<br>Affected by findings: <span style="color:var(--text-secondary);">${mcSystems.join(', ')}</span>` : ''}
           </div>
         </div>
         ` : ''}
