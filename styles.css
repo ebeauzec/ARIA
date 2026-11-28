@@ -2401,3 +2401,7 @@ body { font-variant-numeric: tabular-nums; }
 :root:root:root .top-header { height: auto !important; min-height: 64px; align-items: center; background-color: var(--bg-sidebar) !important; }
 :root:root:root .top-header .header-status { max-width: 100%; }
 :root:root:root .top-header .header-status > * { max-width: 100%; }
+
+/* Sweep: inline-styled boxes and chips follow the square ledger corners; circles (dots, avatars, spinners) stay round */
+:root:root:root [style*="border-radius"]:not([style*="50%"]):not([style*="border-radius: 100"]):not([style*="border-radius:100"]):not([style*="border-radius: 99"]):not([style*="border-radius:99"]):not([style*="border-radius: 1px"]):not([style*="border-radius:1px"]) { border-radius: var(--radius-sm, 0) !important; }
+:root:root:root .settings-toggle-row, :root:root:root .settings-pane .card, :root:root:root .form-input { border-radius: var(--radius-sm, 0) !important; }

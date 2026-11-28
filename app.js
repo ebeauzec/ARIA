@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.825";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.826";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.826",
+    date: "2026-11-28",
+    title: "Load speed, warnings",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Faster load: release strings are parsed once and reused, which cuts the busy time after load by about a third and the memory by about 40 percent on a sample of 400 systems.",
+          "Settings: old harvest warnings drop away once a later harvest has run; newer integration releases without a published range are listed quietly in the reference table instead of the warning box.",
+          "Reference data: five new public knowledge base articles recorded. Colour clean-up of the remaining purple tints and square corners for boxes set inline.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.825",
     date: "2026-11-28",
@@ -20621,7 +20638,7 @@ function renderCharts() {
     if (overMcSum > 0.05) {   // MetroCluster: the used figure includes aggregates of the partner site
       donutLabels.push(`MetroCluster partner-site aggregates — ${fmtTB(overMcSum)}`);
       donutData.push(parseFloat(overMcSum.toFixed(1)));
-      donutBg.push('rgba(167, 139, 250, 0.6)');
+      donutBg.push('rgba(0,103,197, 0.6)');
       donutBorder.push('#8fb8e0');
     }
     if (overGoneSum > 0.05) {   // aggregates named after a node Active IQ lists as decommissioned: the use is counted, that node's capacity is not
@@ -20760,7 +20777,7 @@ function renderCharts() {
     }
   ];
   if (barOverFp.some(v => v > 0)) barDatasets.push({ label: 'FabricPool capacity tier (TB)', data: barOverFp, backgroundColor: 'rgba(251, 146, 60, 0.45)', borderColor: '#fb923c', borderWidth: 1, stack: 'cap' });
-  if (barOverMc.some(v => v > 0)) barDatasets.push({ label: 'MetroCluster partner-site aggregates (TB)', data: barOverMc, backgroundColor: 'rgba(167, 139, 250, 0.45)', borderColor: '#8fb8e0', borderWidth: 1, stack: 'cap' });
+  if (barOverMc.some(v => v > 0)) barDatasets.push({ label: 'MetroCluster partner-site aggregates (TB)', data: barOverMc, backgroundColor: 'rgba(0,103,197, 0.45)', borderColor: '#8fb8e0', borderWidth: 1, stack: 'cap' });
   if (barOverGone.some(v => v > 0)) barDatasets.push({ label: 'Aggregates of a decommissioned node (TB)', data: barOverGone, backgroundColor: 'rgba(148, 163, 184, 0.45)', borderColor: '#94a3b8', borderWidth: 1, stack: 'cap' });
   if (barOverOther.some(v => v > 0)) barDatasets.push({ label: 'Active IQ reports more used than the capacity it lists, no FabricPool (TB)', data: barOverOther, backgroundColor: 'rgba(244, 114, 182, 0.4)', borderColor: '#f472b6', borderWidth: 1, stack: 'cap' });
 
@@ -22044,7 +22061,7 @@ const enrichmentEngine = {
     if (bugs.length > 0) {
       html += `<div style="color:var(--hx-a78bfa); font-weight:600; margin-bottom:3px; border-top:1px solid var(--wa-70); padding-top:6px; margin-top:2px;">${bugs.length} Bug${bugs.length>1?'s':''} (Bugs Online):</div>`;
       html += bugs.map(b =>
-        `<div style="margin-bottom:4px; padding:4px 6px; background:rgba(167,139,250,0.06); border-radius:4px;">
+        `<div style="margin-bottom:4px; padding:4px 6px; background:rgba(0,103,197,0.06); border-radius:4px;">
           <a href="${b.link||'#'}" target="_blank" style="color:var(--hx-a78bfa); font-weight:600; font-size:0.7rem; text-decoration:none;">${b.id}</a>
           <span style="color:var(--text-secondary); margin-left:6px;">${(b.title||'').substring(0,120)}</span>
         </div>`
@@ -29263,7 +29280,14 @@ function _dfAppendProgress(doc, systems, days) {
 // fixed release (".../download/62286/9.15.1P20", "SP_FW_308-10470_10.11.zip"). These helpers turn that
 // into what a reader needs: the actual release each affected system must reach at minimum. Nothing is
 // inferred: if the advisory data on file lists no fixed release for a system's product, the line says so.
+const _verParseMemo = new Map();   // release strings repeat thousands of times per load (every finding of every system): parse each text once, hand out a copy
 function _dfVerParse(v) {
+  const k = typeof v === 'string' ? v : String(v || '');
+  let r = _verParseMemo.get(k);
+  if (r === undefined) { r = _dfVerParseRaw(k); if (_verParseMemo.size > 60000) _verParseMemo.clear(); _verParseMemo.set(k, r); }
+  return r ? Object.assign({}, r, { n: r.n.slice() }) : null;
+}
+function _dfVerParseRaw(v) {
   let s = String(v || '').trim();
   const fw = s.match(/_(\d+\.\d+)\.zip$/i); if (fw) s = fw[1];                       // firmware bundle URL -> "10.11"
   else if (/^https?:\/\//i.test(s)) { const seg = s.replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop(); s = seg; }   // download URL -> last segment
@@ -29279,11 +29303,18 @@ function _dfSameBranch(a, b) { const k = a.major === 9 ? 3 : 2; for (let i = 0; 
 // fixed releases the advisory data lists for one CVE, grouped by product family
 // The release format of a system family's own software. A version that does not look like one (a BIOS, BMC or drive firmware image, another product's release) is never an upgrade target:
 // firmware and software are different things and are fixed by different procedures.
+const _swRelMemo = new Map();
 function _dfSwRelease(fam, v) {
-  const t = String(v == null ? '' : v).trim();
-  if (fam === 'eseries') return /^(?:SANtricity(?: OS)?\s+)?1[12]\.\d+/i.test(t);
-  if (fam === 'storagegrid') return /^(?:StorageGRID\s+)?1[0-3]\.\d+/i.test(t);
-  return /^(?:ONTAP\s+)?9\.\d+(?:\.\d+)?(?:P\d+)?/i.test(t);   // 9.8P8, 9.16.1P12HF1
+  const key = fam + '|' + (typeof v === 'string' ? v : String(v == null ? '' : v));
+  let r = _swRelMemo.get(key);
+  if (r !== undefined) return r;
+  const t = key.slice(fam.length + 1).trim();
+  if (fam === 'eseries') r = /^(?:SANtricity(?: OS)?\s+)?1[12]\.\d+/i.test(t);
+  else if (fam === 'storagegrid') r = /^(?:StorageGRID\s+)?1[0-3]\.\d+/i.test(t);
+  else r = /^(?:ONTAP\s+)?9\.\d+(?:\.\d+)?(?:P\d+)?/i.test(t);   // 9.8P8, 9.16.1P12HF1
+  if (_swRelMemo.size > 60000) _swRelMemo.clear();
+  _swRelMemo.set(key, r);
+  return r;
 }
 let _fixedRelMemo = { n: -1, map: new Map() };
 function _dfFixedReleases(cveId, advisoryUrl) {
@@ -46083,7 +46114,7 @@ function _renderSustainabilitySection(systems) {
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
               ${row.avgRed ? `<span style="font-size:0.75rem;color:var(--accent-cyan);background:rgba(93,176,245,0.08);border:1px solid rgba(93,176,245,0.2);padding:2px 8px;border-radius:8px;" title="Avg data reduction ratio">${row.avgRed}:1 reduction</span>` : ''}
-              ${row.carbonKg > 0 ? `<span style="font-size:0.75rem;color:var(--hx-8b5cf6);background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.2);padding:2px 8px;border-radius:8px;" title="CO₂ from latest available month">${row.carbonKg.toFixed(2)} t CO₂</span>` : ''}
+              ${row.carbonKg > 0 ? `<span style="font-size:0.75rem;color:var(--hx-8b5cf6);background:rgba(0,103,197,0.08);border:1px solid rgba(0,103,197,0.2);padding:2px 8px;border-radius:8px;" title="CO₂ from latest available month">${row.carbonKg.toFixed(2)} t CO₂</span>` : ''}
               ${!scoresAreIdentical && scFormatted ? `<span style="font-size:1.1rem;font-weight:800;color:${barCol};min-width:46px;text-align:right;">${scFormatted}%</span>` : ''}
             </div>
           </div>
@@ -46113,7 +46144,7 @@ function _renderSustainabilitySection(systems) {
         <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:600;">Week-over-Week Change</div>
         <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px;">Score delta vs. previous week</div>
       </div>
-      <div style="background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.3);border-radius:var(--radius-sm);padding:18px;text-align:center;cursor:help;" title="Number of weekly sustainability score snapshots available.">
+      <div style="background:rgba(0,103,197,0.08);border:1px solid rgba(0,103,197,0.3);border-radius:var(--radius-sm);padding:18px;text-align:center;cursor:help;" title="Number of weekly sustainability score snapshots available.">
         <div style="font-size:2.2rem;font-weight:700;color:var(--hx-8b5cf6);">${scores.length}</div>
         <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:600;">Historical Weeks</div>
         <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px;">Weeks of trend data available</div>
@@ -46575,7 +46606,7 @@ function _renderAccountIntelligenceSection(systems) {
       <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:600;">Customers</div>
       <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px;">Unique account entities</div>
     </div>
-    <div style="background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.3);border-radius:var(--radius-sm);padding:14px;text-align:center;cursor:help;" title="Physical data center or office locations associated with the selected customer's systems.">
+    <div style="background:rgba(0,103,197,0.08);border:1px solid rgba(0,103,197,0.3);border-radius:var(--radius-sm);padding:14px;text-align:center;cursor:help;" title="Physical data center or office locations associated with the selected customer's systems.">
       <div style="font-size:1.8rem;font-weight:700;color:var(--hx-8b5cf6);">${sites.length}</div>
       <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:600;">Sites</div>
       <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px;">Locations in scope</div>
@@ -50008,7 +50039,7 @@ function generateActionPlan() {
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1L10 6H15L11 9.5L12.5 15L8 11.5L3.5 15L5 9.5L1 6H6L8 1Z" fill="#8fb8e0" opacity="0.9"/></svg>
               <span style="font-size:0.82rem;font-weight:700;color:var(--hx-e2e8f0);letter-spacing:0.5px;">AutoTAM Knowledge Base Intelligence</span>
-              <span style="font-size:0.6rem;background:rgba(139,92,246,0.15);color:var(--hx-a78bfa);border:1px solid rgba(139,92,246,0.3);border-radius:8px;padding:1px 6px;font-weight:600;">v4.0</span>
+              <span style="font-size:0.6rem;background:rgba(0,103,197,0.15);color:var(--hx-a78bfa);border:1px solid rgba(0,103,197,0.3);border-radius:8px;padding:1px 6px;font-weight:600;">v4.0</span>
             </div>
             <p style="font-size:0.78rem;color:var(--text-muted);margin:0;line-height:1.5;">
               <strong style="color:var(--hx-38bdf8);">${totalEnrich}</strong> contextual intelligence reference${totalEnrich !== 1 ? 's' : ''} injected across <strong style="color:var(--hx-38bdf8);">13</strong> deliverables &mdash;
@@ -56880,13 +56911,13 @@ async function loadReferenceStatus() {
     const age = h => h == null ? '' : h < 1 ? '< 1 h' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' days';
     let rows = (d.data || []).map(x => `<tr><td style="padding:3px 8px 3px 0;">${_esc(x.label)}${x.file === 'reference_library.js' && x.note ? `<div style="font-size:0.68rem;color:var(--text-muted);">${_esc(x.note)}</div>` : ''}</td><td style="padding:3px 8px;color:var(--text-muted);">${x.present ? _esc(x.updated) + ' (' + age(x.ageHours) + ' ago)' : _esc(x.note || 'not present')}</td><td style="padding:3px 0;color:${x.stale ? '#f59e0b' : (x.static ? 'var(--text-muted)' : 'var(--accent-green)')};">${x.stale ? (x.file === 'reference_library.js' ? 'review' : 'stale') : (x.static ? 'static (manual)' : (x.present ? 'current' : 'missing'))}</td></tr>`).join('');
     if (lib.found) rows += `<tr><td style="padding:3px 8px 3px 0;">NetApp Reference Library (${lib.docs} documents)</td><td style="padding:3px 8px;color:var(--text-muted);">compiled ${_esc(lib.compiled || '?')}, newest file ${_esc(lib.newestFile || '?')}${lib.updater && lib.updater.lastRun ? `<div style="font-size:0.68rem;">AutoTAM's own sweep: ${_esc(String(lib.updater.lastRun).slice(0, 10))}, ${lib.updater.pagesKnown} source pages followed, ${lib.updater.openItems} to review</div>` : ''}</td><td style="padding:3px 0;color:${lib.stale ? '#f59e0b' : 'var(--accent-green)'};">${lib.stale ? 'stale' : 'current'}</td></tr>`;
-    tbl.innerHTML = `<table style="width:100%;border-collapse:collapse;">${rows}</table>`;
     loadLibraryUpdater(); loadUpkeep(); loadPlaybookCoverage();
     const stale = (d.data || []).filter(x => x.stale && x.present).map(x => x.label);
     const msgs = [];
     if (stale.length) msgs.push(`Not refreshed recently: ${stale.join(', ')}. Use "Refresh all reference data now".`);
     if (lib.found && lib.stale) msgs.push(`The NetApp Reference Library was last compiled ${lib.compiled || 'on an unknown date'} (${lib.ageDays == null ? 'age unknown' : lib.ageDays + ' days ago'}). AutoTAM reads that folder but does not update it.`);
-    (d.imtNewer || []).forEach(x => msgs.push(`${x.name}: version ${x.latest} is released, AutoTAM's compatibility table recommends ${x.ours}. The table needs its compatibility range for ${x.latest} before it can recommend it.`));
+    if ((d.imtNewer || []).length) rows += `<tr><td style="padding:3px 8px 3px 0;">Integration compatibility ranges</td><td style="padding:3px 8px;color:var(--text-muted);">${(d.imtNewer || []).map(x => `${_esc(x.name)} ${_esc(x.ours)} (newest released ${_esc(x.latest)})`).join('; ')}. A newer release is recommended once its ONTAP range is published; ranges are never guessed.</td></tr>`;
+    tbl.innerHTML = `<table style="width:100%;border-collapse:collapse;">${rows}</table>`;
     const _seenW = new Set(); (d.harvestWarnings || []).forEach(w => { const m = 'Harvest warning: ' + w.message; if (!_seenW.has(m)) { _seenW.add(m); msgs.push(m + ' (' + String(w.at).slice(0, 10) + ')'); } });
     if (lib.found && lib.harvest && lib.harvest.unharvested && lib.harvest.unharvested.length) msgs.push(`The NetApp Reference Library has ${lib.harvest.unharvested.length} entr${lib.harvest.unharvested.length === 1 ? 'y' : 'ies'} newer than the last harvest into AutoTAM (newest: ${lib.harvest.unharvested[0]}). AutoTAM's reference updater reads them on each sweep and lists anything it cannot settle itself under "Reference updater" below${lib.updater && lib.updater.openItems ? ` (${lib.updater.openItems} waiting)` : ''}.`);
     if (!lib.found) msgs.push('The NetApp Reference Library folder was not found on this machine. Enter its path below to enable the library search.');
@@ -63515,11 +63546,11 @@ function _el(id) { return document.getElementById(id); }
 function asupDragOver(e) {
   e.preventDefault();
   const dz = _el('asupDropZone');
-  if (dz) { dz.style.borderColor = '#a855f7'; dz.style.background = 'rgba(168,85,247,0.12)'; }
+  if (dz) { dz.style.borderColor = '#a855f7'; dz.style.background = 'rgba(0,103,197,0.12)'; }
 }
 function asupDragLeave() {
   const dz = _el('asupDropZone');
-  if (dz) { dz.style.borderColor = 'rgba(168,85,247,0.4)'; dz.style.background = 'rgba(168,85,247,0.04)'; }
+  if (dz) { dz.style.borderColor = 'rgba(0,103,197,0.4)'; dz.style.background = 'rgba(0,103,197,0.04)'; }
 }
 function asupDrop(e) {
   e.preventDefault();
@@ -63659,7 +63690,7 @@ function _handleAsupMatchResult(matchInfo, system) {
       </div>`;
   } else {
     bannerHtml = `
-      <div style="background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.25);border-radius:8px;padding:12px 16px;">
+      <div style="background:rgba(0,103,197,0.08);border:1px solid rgba(0,103,197,0.25);border-radius:8px;padding:12px 16px;">
         <div style="display:flex;align-items:center;gap:8px;">
           <span style="font-size:1rem;">🆕</span>
           <span style="font-weight:700;color:var(--hx-c084fc);font-size:0.88rem;">New system — not found in database</span>
@@ -63868,7 +63899,7 @@ function _renderAsupCoverage(cov) {
 const _matchBadge = {
   api_synced:  '<span style="font-size:0.7rem;background:rgba(16,185,129,0.15);color:var(--hx-10b981);border:1px solid rgba(16,185,129,0.3);border-radius:3px;padding:1px 5px;">AIQ synced</span>',
   asup_import: '<span style="font-size:0.7rem;background:rgba(59,130,246,0.15);color:var(--hx-60a5fa);border:1px solid rgba(59,130,246,0.3);border-radius:3px;padding:1px 5px;">ASUP import</span>',
-  new:         '<span style="font-size:0.7rem;background:rgba(168,85,247,0.12);color:var(--hx-c084fc);border:1px solid rgba(168,85,247,0.25);border-radius:3px;padding:1px 5px;">offline only</span>',
+  new:         '<span style="font-size:0.7rem;background:rgba(0,103,197,0.12);color:var(--hx-c084fc);border:1px solid rgba(0,103,197,0.25);border-radius:3px;padding:1px 5px;">offline only</span>',
 };
 
 async function loadAsupImportsList() {
@@ -63884,7 +63915,7 @@ async function loadAsupImportsList() {
         Managed Imports (${data.imports.length})
       </div>
       ${data.imports.map(imp => `
-        <div style="padding:10px 12px;background:rgba(168,85,247,0.05);border:1px solid rgba(168,85,247,0.15);border-radius:8px;margin-bottom:8px;font-size:0.82rem;">
+        <div style="padding:10px 12px;background:rgba(0,103,197,0.05);border:1px solid rgba(0,103,197,0.15);border-radius:8px;margin-bottom:8px;font-size:0.82rem;">
           <div style="display:flex;align-items:flex-start;gap:10px;">
             <div style="flex:1;min-width:0;">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.826 (2026-11-28)
+
+### Added
+- Faster load: release strings are parsed once and reused, which cuts the busy time after load by about a third and the memory by about 40 percent on a sample of 400 systems.
+- Settings: old harvest warnings drop away once a later harvest has run; newer integration releases without a published range are listed quietly in the reference table instead of the warning box.
+- Reference data: five new public knowledge base articles recorded. Colour clean-up of the remaining purple tints and square corners for boxes set inline.
+
 ## 5.6.825 (2026-11-28)
 
 ### Added

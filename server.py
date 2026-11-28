@@ -1746,7 +1746,17 @@ def _recent_harvest_warnings(db, days=14):
         cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
         rows = db.execute("SELECT account_id, created_at, message FROM harvest_warnings WHERE created_at > ? ORDER BY created_at DESC LIMIT 60", (cutoff,)).fetchall()
         ids = {a["id"] for a in _get_accounts()} | {"default"}
-        return [{'account': r[0], 'at': r[1], 'message': r[2]} for r in rows if r[0] in ids][:20]
+        rows = [r for r in rows if r[0] in ids]
+        def _t(x):
+            try:
+                return datetime.fromisoformat(str(x).replace("Z", "+00:00"))
+            except Exception:
+                return datetime.min.replace(tzinfo=timezone.utc)
+        latest = {}   # a warning belongs to one harvest; once a later harvest of the account has run, the older ones are history (the harvest kept the earlier data)
+        for r in rows:
+            latest[r[0]] = max(latest.get(r[0], datetime.min.replace(tzinfo=timezone.utc)), _t(r[1]) if _t(r[1]).tzinfo else _t(r[1]).replace(tzinfo=timezone.utc))
+        rows = [r for r in rows if (_t(r[1]) if _t(r[1]).tzinfo else _t(r[1]).replace(tzinfo=timezone.utc)) >= latest[r[0]] - timedelta(minutes=45)]
+        return [{'account': r[0], 'at': r[1], 'message': r[2]} for r in rows][:20]
     except Exception:
         return []
 
