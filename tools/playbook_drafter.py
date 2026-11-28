@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import playbooks as pb  # noqa: E402
 import playbook_verify as pv  # noqa: E402
 import library_updater as lu  # noqa: E402
+import source_finder as sf  # noqa: E402
 
 STATE_NAME = 'playbook_drafter.json'
 RETRY_DAYS = 7
@@ -107,6 +108,35 @@ def build(gap, ems):
     }, ''
 
 
+MAX_CANDIDATE_READS = 12   # pages read per run to check candidate sources
+
+
+def candidate_pages(index, gap, fetch, budget):
+    """Public documentation pages that may hold the fix for a gap the EMS route cannot draft: the finder ranks them from the sitemap file names, then each one is read
+    and kept only when its title covers the finding's words and it has steps. Returns (list of {url, pageTitle, overlap, ok}, reads used). Nothing is drafted from these:
+    they go on the review item so a reviewer starts from a page, not from a blank search."""
+    fam = (gap.get('families') or ['ontap'])[0]
+    title = gap['key'].split('|')[-1].strip()
+    out, used = [], 0
+    for c in index.find(title, fam, 3):
+        if used >= budget:
+            break
+        used += 1
+        v = sf.verify(title, c['url'], fetch)
+        if v.get('ok'):
+            out.append({'url': c['url'], 'pageTitle': v['pageTitle'], 'overlap': v['overlap']})
+    return out, used
+
+
+def _attach_candidates(data_dir, key, cands):
+    """The review item of the gap lists the verified pages (the item keeps its own text; only the 'candidates' field is set)."""
+    q = lu.load_queue(data_dir)
+    qid = pb._gap_id(key)
+    if qid in q and q[qid].get('status') == 'open':
+        q[qid]['candidates'] = cands
+        lu.save_queue(data_dir, q)
+
+
 def run(base_dir, fetch=None, now=None, log=print, limit=MAX_PER_RUN):
     """Draft for the largest open ONTAP gaps that link an EMS page. Returns {'drafted': [ids], 'left': {key: reason}}."""
     fetch = fetch or lu.http_get
@@ -121,13 +151,18 @@ def run(base_dir, fetch=None, now=None, log=print, limit=MAX_PER_RUN):
     have = {e.get('id') for e in doc['playbooks']}
     out = {'drafted': [], 'left': {}}
     todo = sorted(gaps.values(), key=lambda g: (-g.get('count', 0), g.get('key', '')))
+    index, reads = None, MAX_CANDIDATE_READS
     for g in todo:
-        if len(out['drafted']) >= limit:
-            break
-        if 'ontap' not in (g.get('families') or []):
-            continue
         prev = state.get(g['key']) or {}
         if prev.get('at') and now - prev['at'] < RETRY_DAYS * 86400:
+            continue
+        if 'ontap' not in (g.get('families') or []) or len(out['drafted']) >= limit:
+            if reads > 0 and prev.get('candidates') is None:
+                index = index or sf.Index(base_dir)
+                cands, used = candidate_pages(index, g, fetch, reads)
+                reads -= used
+                state[g['key']] = dict(prev, candidates=cands, candidatesAt=now)
+                _attach_candidates(data, g['key'], cands)
             continue
         reason = 'no EMS event page linked by the finding'
         entry = None
@@ -142,6 +177,12 @@ def run(base_dir, fetch=None, now=None, log=print, limit=MAX_PER_RUN):
         state[g['key']] = {'at': now, 'result': 'drafted' if entry else reason}
         if not entry:
             out['left'][g['key']] = reason
+            if reads > 0:   # no EMS steps: look for a public page a reviewer can start from
+                index = index or sf.Index(base_dir)
+                cands, used = candidate_pages(index, g, fetch, reads)
+                reads -= used
+                state[g['key']]['candidates'] = cands
+                _attach_candidates(data, g['key'], cands)
             continue
         if entry['id'] in have:
             out['left'][g['key']] = 'a procedure with that id exists'

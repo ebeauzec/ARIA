@@ -86,6 +86,22 @@ class DrafterTests(unittest.TestCase):
         again = pd.run(self.d, fetch=Fetcher({}), log=lambda *a: None, now=2000)
         self.assertEqual(again['left'], {})
 
+    def test_a_gap_without_an_event_page_gets_verified_candidate_pages_on_its_review_item(self):
+        key = 'ontap | Service Processor | The service processor network is offline'
+        g = gap(key=key, urls=['https://kb.netapp.com/x'])
+        self.put(g)
+        with open(os.path.join(self.d, 'data', 'library_sitemap_state.json'), 'w') as fh:
+            json.dump({'sections': {'ontap': {'system-admin/configure-service-processor-network-task.html': '2026-01-01', 'a/unrelated-backup-task.html': '2026-01-01'}}}, fh)
+        qid = pb._gap_id(key)
+        with open(os.path.join(self.d, 'data', 'library_update_queue.json'), 'w') as fh:
+            json.dump({'items': {qid: {'id': qid, 'kind': 'playbook-gap', 'status': 'open'}}}, fh)
+        url = 'https://docs.netapp.com/us-en/ontap/system-admin/configure-service-processor-network-task.html'
+        good = '<html><head><title>Configure the service processor network</title></head><body><main><h2>Steps</h2><ol><li>Run the command first.</li><li>Check it.</li></ol></main></body></html>'
+        res = pd.run(self.d, fetch=Fetcher({url: good}), log=lambda *a: None)
+        self.assertEqual(res['drafted'], [])
+        q = json.load(open(os.path.join(self.d, 'data', 'library_update_queue.json')))['items'][qid]
+        self.assertEqual([c['url'] for c in q['candidates']], [url])
+
     def test_only_ontap_findings_and_an_older_release_page_is_read_as_current(self):
         self.assertEqual(pd._ems_url('https://docs.netapp.com/us-en/ontap-ems-9121/ic-hainterconnectlinkdown-events.html'), EMS_URL)
         self.put(gap(key='eseries | Security | Some long finding title here', families=['eseries']))

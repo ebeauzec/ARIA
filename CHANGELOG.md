@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.830 (2026-11-28)
+
+### Added
+- Reference updater: gaps that cannot be drafted from an event page now list verified public documentation pages as starting points on their review item (content checks).
+- Reference data: a demand report lists the release lines and patches the fleet runs that the library does not cover; it runs with the daily maintenance and shows at session start (content checks).
+
 ## 5.6.829 (2026-11-28)
 
 ### Added

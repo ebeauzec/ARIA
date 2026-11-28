@@ -181,6 +181,11 @@ def background(root=ROOT):
         r = subprocess.run([sys.executable, os.path.join(root, 'tools', 'currency_scan.py'), '--fix'], cwd=root, capture_output=True, text=True, timeout=300)
         return (r.stdout or r.stderr or '').strip().splitlines()[0][:240] if (r.stdout or r.stderr) else 'no output'
 
+    def demand():
+        sys.path.insert(0, os.path.join(root, 'tools'))
+        import library_demand as ld
+        return ld.summary(ld.report(root))
+
     def plan_check():
         import importlib.util
         if not importlib.util.find_spec('playwright'):
@@ -206,6 +211,7 @@ def background(root=ROOT):
     step('approve the drafts that pass the checks', promote)
     step('verify playbook commands against the NetApp command reference', verify)
     step('currency scan of the reference data (versions, release lines, platforms), corrected from the evidence', currency)
+    step('library demand (what the fleet runs that the library does not cover)', demand)
     step('procedure coverage record (headless)', record)
     step('upgrade plan check on the whole fleet (after the reference data is refreshed)', plan_check)
     step('verified links still published by NetApp (weekly)', lambda: portal_check(root))
@@ -271,6 +277,10 @@ def report(root=ROOT, started_note=None):
             out.append('  corrected: ' + t)
         for t in (cur.get('remaining') or [])[:6]:
             out.append('  OPEN: ' + t)
+    dem = _jload(os.path.join(p['data'], 'library_demand.json'))
+    if dem:
+        for r in (dem.get('rows') or [])[:6]:
+            out.append(f"Library demand: {r['what']} ({r['systems']} systems) is not covered by the reference library; look in: {r['where']}")
     plan = _jload(os.path.join(p['data'], 'plan_check.json'))
     if plan:
         sm = plan.get('summary') or {}
