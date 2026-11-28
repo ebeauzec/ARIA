@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.833";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.834";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.834",
+    date: "2026-11-28",
+    title: "Active IQ API pages",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference data: the Active IQ API reference from Apollo GraphOS Studio (every type, field, argument and enum value with its description) is rebuilt into the searchable documentation mirror from the schema already kept on the machine (content checks).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.833",
     date: "2026-11-28",

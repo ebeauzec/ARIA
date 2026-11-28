@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.834 (2026-11-28)
+
+### Added
+- Reference data: the Active IQ API reference from Apollo GraphOS Studio (every type, field, argument and enum value with its description) is rebuilt into the searchable documentation mirror from the schema already kept on the machine (content checks).
+
 ## 5.6.833 (2026-11-28)
 
 ### Added

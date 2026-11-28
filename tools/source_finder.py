@@ -21,6 +21,7 @@ SECTIONS = {
     'ontap': ['ontap', 'ontap-metrocluster', 'ontap-systems', 'ontap-systems-switches', 'ontap-systems-upgrade', 'ontap-sanhost', 'ontap-apps-dbs', 'ontap-mediator', 'ontap-fli', 'asa-r2', 'ontap-select', 'ontap-tools-vmware-vsphere-10', 'snapcenter', 'trident'],
     'eseries': ['e-series', 'e-series-santricity', 'e-series-cli'],
     'storagegrid': ['storagegrid', 'storagegrid-appliances'],
+    'aiqapi': ['aiq-graphql'],   # the Active IQ API reference from Apollo GraphOS Studio (tools/schema_docs.py)
 }
 STOP = set('a an and or the of for to in on at is are was be by with from this that these those it its not no may can has have had been being when while if then than as into out up down off over under '
            'node nodes system systems cluster clusters detected alert alerts warning warnings error errors issue issues problem problems failed failure unavailable offline online one more all '

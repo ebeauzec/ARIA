@@ -202,8 +202,9 @@ def status(base_dir):
     secs = sections_in_scope(base_dir)
     total = sum(1 for s, p in ((s, p) for s, ps in secs.items() for p in ps) if p.endswith('.html') and not SKIP_PAGE.search(p))
     row = con.execute("select count(*), sum(case when status='ok' then 1 else 0 end), sum(case when status='gated' then 1 else 0 end), sum(case when status like 'error%' then 1 else 0 end), "
-                      "coalesce(sum(bytes),0), coalesce(sum(length(body)),0) from pages").fetchone()
+                      "coalesce(sum(bytes),0), coalesce(sum(length(body)),0) from pages where section != 'aiq-graphql'").fetchone()
     left = len(due(con, secs))
+    api = con.execute("select count(*) from pages where section = 'aiq-graphql'").fetchone()[0]
     con.close()
     last = {}
     try:
@@ -211,7 +212,7 @@ def status(base_dir):
             last = json.load(fh)
     except (OSError, ValueError):
         pass
-    return {'inScope': total, 'mirrored': row[1] or 0, 'gated': row[2] or 0, 'errors': row[3] or 0, 'due': left, 'textMB': round(row[4] / 1e6, 1), 'storedMB': round(row[5] / 1e6, 1), 'lastRun': last}
+    return {'inScope': total, 'mirrored': row[1] or 0, 'gated': row[2] or 0, 'errors': row[3] or 0, 'due': left, 'textMB': round(row[4] / 1e6, 1), 'storedMB': round(row[5] / 1e6, 1), 'lastRun': last, 'activeIqApiPages': api}
 
 
 def cooldown_left(base_dir):
@@ -235,7 +236,7 @@ def _write_status(base_dir, rep):
 
 def summary(st):
     return (f"Documentation mirror: {st['mirrored']} of {st['inScope']} current pages read ({st['storedMB']} MB stored), {st['due']} due"
-            + (f", {st['gated']} not public" if st['gated'] else '') + (f", {st['errors']} unreadable" if st['errors'] else '') + '.')
+            + (f", {st['gated']} not public" if st['gated'] else '') + (f", {st['errors']} unreadable" if st['errors'] else '') + (f"; {st['activeIqApiPages']} Active IQ API pages from the Apollo schema" if st.get('activeIqApiPages') else '') + '.')
 
 
 def main(argv=None):

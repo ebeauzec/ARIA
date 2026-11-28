@@ -43,6 +43,7 @@ class StartHereDocumentsTests(unittest.TestCase):
     def test_the_home_page_starts_with_the_ranked_clusters(self):
         self.page.evaluate("() => switchTab('overview')")
         self.page.wait_for_function("document.querySelector('#overviewStartHereCard .ix-tally')", timeout=30000)
+        self.page.wait_for_function("document.querySelectorAll('#overviewStartHereCard .ix-row').length >= 1", timeout=60000)   # the ranked rows are filled in after the first paint while the rest of the fleet is prepared
         text = self.page.inner_text("#overviewStartHereCard")
         for word in ("What comes first", "Act now", "Soon", "Plan", "known exploited vulnerability", "One release per line"):
             self.assertIn(word.lower(), text.replace("\n", " ").lower())

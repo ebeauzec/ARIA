@@ -191,6 +191,11 @@ def background(root=ROOT):
         import docs_mirror as dm
         if not os.path.exists(os.path.join(p['data'], 'library_sitemap_state.json')):
             return 'skipped: no sitemap state yet'
+        try:   # the Active IQ API reference (the Apollo schema kept on this machine): no request, rebuilt each time
+            import schema_docs as sd
+            sd.build(root)
+        except Exception as e:
+            print(f'  [MIRROR] Active IQ API pages not rebuilt ({type(e).__name__})')
         dm.crawl(root, max_pages=400, minutes=15, log=lambda *a: None)
         return dm.summary(dm.status(root))
 
