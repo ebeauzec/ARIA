@@ -88,6 +88,45 @@ class Index:
         return [{'url': u, 'section': sec, 'score': round(s, 3), 'matched': h} for s, u, sec, h, _ in best[:k] if s >= 0.35]
 
 
+class MirrorIndex:
+    """The same job over the local documentation mirror (tools/docs_mirror.py): full-text ranking (title weighted over body), no live request, and the page's parsed
+    procedure at hand, so a candidate is checked for steps and commands without reading it again."""
+
+    def __init__(self, base_dir=ROOT):
+        import docs_mirror as dm
+        self.dm, self.base = dm, base_dir
+        self.con = dm.connect(base_dir)
+
+    def available(self):
+        return self.con.execute("select count(*) from pages where status = 'ok'").fetchone()[0] > 500
+
+    def find(self, title, family='ontap', k=3):
+        words = list(dict.fromkeys(tokens(title)))
+        if not words:
+            return []
+        secs = SECTIONS.get(family, SECTIONS['ontap'])
+        q = ' OR '.join('"%s"' % w.replace('"', '') for w in words)
+        rows = self.con.execute('select url, title, section, bm25(pages_fts, 6.0, 1.0) from pages_fts where pages_fts match ? and section in (%s) order by bm25(pages_fts, 6.0, 1.0) limit 25'
+                                % ','.join('?' * len(secs)), [q] + list(secs)).fetchall()
+        out = []
+        for url, pt, sec, rank in rows:
+            head = set(tokens(pt))
+            ov = len(set(words) & head) / max(1, len(words))
+            out.append({'url': url, 'section': sec, 'pageTitle': pt, 'score': round(ov, 3), 'rank': rank, 'matched': sorted(set(words) & head)})
+        out.sort(key=lambda r: (-r['score'], r['rank']))
+        return out[:k]
+
+    def verify(self, title, url, min_overlap=0.6, min_steps=3):
+        st = self.dm.struct_of(self.base, url)
+        pt = (self.con.execute('select title from pages where url = ?', (url,)).fetchone() or [''])[0]
+        q = set(tokens(title))
+        heads = set(tokens(pt)) | {w for s in (st or {}).get('sections', []) for w in tokens(s.get('heading'))}
+        ov = len(q & heads) / max(1, len(q))
+        n = (st or {}).get('stepCount', 0)
+        why = 'the page is about something else' if ov < min_overlap else 'the page has too few numbered steps' if n < min_steps else 'too few distinctive words in the finding' if len(q) < 3 else ''
+        return {'ok': not why, 'overlap': round(ov, 2), 'steps': n >= min_steps, 'stepCount': n, 'pageTitle': pt[:90], 'why': why, 'struct': st}
+
+
 def verify(title, url, fetch, min_overlap=0.6):
     """Read a candidate and decide whether it is about the finding: the page title and opening text must hold at least `min_overlap` of the finding's distinctive
     words and the page must have numbered steps. Returns {'ok': bool, 'overlap', 'steps', 'pageTitle', 'why'}. Filename matching alone is not enough (a finding

@@ -14,7 +14,7 @@ import upkeep  # noqa: E402
 def steps(calls, removed=None):
     def mk(name, note):
         return lambda: calls.append(name) or note
-    return {'sweep': mk('sweep', '3 page(s) read'), 'draft': mk('draft', 'nothing to draft'), 'promote': mk('promote', 'no draft to approve'), 'verify': mk('verify', 'all verified'),
+    return {'sweep': mk('sweep', '3 page(s) read'), 'draft': mk('draft', 'nothing to draft'), 'refresh': mk('refresh', 'no drafted procedure has a changed source page'), 'promote': mk('promote', 'no draft to approve'), 'verify': mk('verify', 'all verified'),
             'links': (lambda: calls.append('links') or 'ok') if removed is None else None}
 
 
@@ -31,11 +31,11 @@ class UpkeepTests(unittest.TestCase):
         s = steps(calls)
         s['promote'] = lambda: 1 / 0
         st = upkeep.run(self.d.name, steps=s, log=lambda *_a: None)
-        self.assertEqual(calls, ['sweep', 'draft', 'verify', 'links'])
-        self.assertEqual([x['ok'] for x in st['steps']], [True, True, False, True, True])
-        self.assertIn('ZeroDivisionError', st['steps'][2]['note'])
+        self.assertEqual(calls, ['sweep', 'draft', 'refresh', 'verify', 'links'])
+        self.assertEqual([x['ok'] for x in st['steps']], [True, True, True, False, True, True])
+        self.assertIn('ZeroDivisionError', st['steps'][3]['note'])
         saved = upkeep.status(self.d.name)
-        self.assertEqual(len(saved['steps']), 5)
+        self.assertEqual(len(saved['steps']), 6)
         self.assertTrue(saved['finishedAt'])
 
     def test_due_is_weekly_and_a_new_installation_is_due(self):

@@ -45,9 +45,39 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.831";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.833";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.833",
+    date: "2026-11-28",
+    title: "Gentle crawl",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference updater: the documentation crawl stops at once when the site refuses it (403 or 429) and waits 90 minutes before trying again; it reads at a gentler pace by default (content checks).",
+        ],
+      },
+    ],
+  },
+  {
+    version: "5.6.832",
+    date: "2026-11-28",
+    title: "Page parser and mirror finder",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference updater: documentation pages are read as procedures (steps, commands, cautions); the finder ranks pages by title and text from the local mirror; a procedure drafted from a public task page is rewritten when that page changes its steps (content checks).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.831",
     date: "2026-11-28",

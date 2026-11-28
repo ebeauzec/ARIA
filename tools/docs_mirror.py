@@ -17,20 +17,25 @@ import re
 import sqlite3
 import sys
 import time
+import urllib.parse
 import zlib
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import library_updater as lu  # noqa: E402
+import page_parser as pp  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 DB_NAME = 'docs_mirror.db'
 STATUS_NAME = 'docs_mirror_status.json'
-RATE_SECONDS = 1.0                 # between two page requests
+REQUEST_GAP = 0.5                  # seconds between two request starts, over all workers (about 2.5 pages a second)
+COOLDOWN_MINUTES = 90               # after the site answers 403 or 429 the crawl does not start again for this long
 MAX_FAILS_IN_A_ROW = 6             # stop the run: the site or the network is not answering
 SKIP_PAGE = re.compile(r'^(?:index|sidebar|lang-dropdown|pdf-entries|legal-notices)\b|(?:^|/)(?:test|demo)/', re.I)
 VERSIONED = re.compile(r'^(?:ontap-cli|ontap-ems)-\d+$|-(?:\d{3,4})$|^snapcenter-60$|^active-iq-unified-manager-\d+$|^astra-.*-\d{4}$')
 FIRST = ['ontap-metrocluster', 'ontap-systems', 'ontap-systems-switches', 'ontap-systems-upgrade', 'ontap', 'asa-r2', 'e-series-santricity', 'storagegrid', 'storagegrid-appliances',
+         'ontap-restapi', 'ontap-automation', 'digital-advisor-automation', 'active-iq', 'e-series', 'e-series-cli', 'element-software', 'storagegrid-enable', 'snapcenter-cmdlets',
+         'workflow-automation', 'trident',   # the API and automation references
          'ontap-sanhost', 'ontap-apps-dbs', 'ontap-mediator', 'ontap-select', 'ontap-afx']   # the sections the findings and procedures draw on come first
 
 
@@ -39,11 +44,28 @@ def _now():
 
 
 def connect(base_dir):
-    con = sqlite3.connect(os.path.join(base_dir, 'data', DB_NAME))
+    con = sqlite3.connect(os.path.join(base_dir, 'data', DB_NAME), timeout=120)   # a status check or a test reading the file must not stop a running crawl
+    con.execute('pragma journal_mode=wal')
     con.execute('create table if not exists pages (url text primary key, section text, page text, lastmod text, fetched_at text, title text, bytes integer, '
                 'status text, fails integer default 0, body blob)')
     con.execute('create index if not exists pages_section on pages(section)')
+    if 'struct' not in [r[1] for r in con.execute('pragma table_info(pages)')]:
+        con.execute('alter table pages add column struct blob')   # the parsed procedure (tools/page_parser.py), zlib JSON
+    con.execute('create virtual table if not exists pages_fts using fts5(title, text, url unindexed, section unindexed, tokenize="porter unicode61")')
     return con
+
+
+def reindex(con, url=None):
+    """(Re)build the full-text rows from the stored pages: one page, or every page that has none."""
+    if url:
+        con.execute('delete from pages_fts where url = ?', (url,))
+        rows = con.execute("select url, title, section, body from pages where url = ? and status = 'ok'", (url,)).fetchall()
+    else:
+        rows = con.execute("select url, title, section, body from pages where status = 'ok' and url not in (select url from pages_fts)").fetchall()
+    for u, ti, sec, body in rows:
+        con.execute('insert into pages_fts(title, text, url, section) values (?,?,?,?)', (ti or '', zlib.decompress(body).decode('utf-8'), u, sec))
+    con.commit()
+    return len(rows)
 
 
 def sections_in_scope(base_dir, only=None):
@@ -59,7 +81,7 @@ def sections_in_scope(base_dir, only=None):
 
 def due(con, secs):
     """Pages to read, in order: never read first, then those whose sitemap date is newer than the stored one."""
-    have = {u: (lm, st) for u, lm, st in con.execute('select url, lastmod, status from pages')}
+    have = {u: (lm, st, sc) for u, lm, st, sc in con.execute('select url, lastmod, status, struct is not null from pages')}
     new, stale = [], []
     for sec, pages in secs.items():
         for page, lm in pages.items():
@@ -69,45 +91,101 @@ def due(con, secs):
             h = have.get(url)
             if h is None:
                 new.append((sec, page, url, lm))
-            elif str(lm or '') > str(h[0] or '') and h[1] != 'gated':
+            elif (str(lm or '') > str(h[0] or '') or (h[1] == 'ok' and not h[2])) and h[1] != 'gated':
                 stale.append((sec, page, url, lm))
     return new + stale
 
 
-def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=time.sleep, log=print):
-    """Read due pages until the page budget or the time budget is used. Safe to stop at any time: every page is committed as it is read."""
+def _stay_awake(on):
+    """While a crawl runs, ask Windows not to idle-sleep (ES_CONTINUOUS | ES_SYSTEM_REQUIRED); released when the run ends. Other systems: nothing to do here."""
+    if sys.platform != 'win32':
+        return
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x00000001 if on else 0))
+    except Exception:
+        pass
+
+
+def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=time.sleep, log=print, workers=2, gap=None):
+    """Read due pages until the page budget or the time budget is used. Safe to stop at any time: every page is committed as it is read.
+    A few workers read at once but a new request starts at most every REQUEST_GAP seconds in all, so the site sees a slow steady trickle."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
     fetch = fetch or lu.http_get
+    wait_min = cooldown_left(base_dir)
+    if wait_min > 0:
+        return {'at': _now(), 'read': 0, 'errors': 0, 'left': None, 'blocked': True, 'cooldownMinutes': wait_min}
     con = connect(base_dir)
-    work = due(con, sections_in_scope(base_dir, set(only) if only else None))
-    t0, done, failed_row, errors = time.time(), 0, 0, 0
-    for sec, page, url, lm in work:
-        if done >= max_pages or (minutes and time.time() - t0 > minutes * 60) or failed_row >= MAX_FAILS_IN_A_ROW:
-            break
-        if done or failed_row:
-            sleep(RATE_SECONDS)
-        html, err = fetch(url)
-        if err or not html:
-            failed_row += 1
-            errors += 1
-            con.execute('insert into pages(url, section, page, lastmod, fetched_at, status, fails) values (?,?,?,?,?,?,1) on conflict(url) do update set fails = fails + 1, fetched_at = excluded.fetched_at, status = ?',
-                        (url, sec, page, '', _now(), 'error: ' + str(err)[:60], 'error: ' + str(err)[:60]))
-            con.commit()
-            done += 1
-            continue
-        failed_row = 0
-        title, text = lu.html_to_text(html)
-        status = 'ok' if len(text) >= 200 else 'gated'
-        con.execute('insert or replace into pages(url, section, page, lastmod, fetched_at, title, bytes, status, fails, body) values (?,?,?,?,?,?,?,?,0,?)',
-                    (url, sec, page, lm, _now(), (title or '')[:200], len(text), status, zlib.compress(text.encode('utf-8'), 6) if status == 'ok' else None))
-        done += 1
-        if done % 25 == 0:
-            con.commit()
-            log(f'  [MIRROR] {done} page(s) read, {len(work) - done} left')
+    everything = due(con, sections_in_scope(base_dir, set(only) if only else None))
+    work = everything[:max_pages]
+    t0, done, errors, bad_row, blocked = time.time(), 0, 0, [0], []
+    gate, last = threading.Lock(), [0.0]
+
+    def get(item):
+        with gate:                                   # pace the starts of requests
+            wait = last[0] + (REQUEST_GAP if gap is None else gap) - time.time()
+            if wait > 0:
+                sleep(wait)
+            last[0] = time.time()
+        if bad_row[0] >= MAX_FAILS_IN_A_ROW or (minutes and time.time() - t0 > minutes * 60):
+            return item, None, 'skipped'
+        html, err = fetch(urllib.parse.quote(item[2], safe=':/?&=%#'))
+        if err and (str(err).startswith('HTTP 403') or str(err).startswith('HTTP 429')):
+            bad_row[0] = 10 ** 6      # the site is refusing us: stop at once, do not try other ways
+            blocked.append(str(err))
+        else:
+            bad_row[0] = bad_row[0] + 1 if (err or not html) else 0
+        return item, html, err
+
+    _stay_awake(True)
+    ex = ThreadPoolExecutor(max_workers=workers)
+    try:
+        for (sec, page, url, lm), html, err in ex.map(get, work):
+                if err == 'skipped':
+                    continue
+                if err or not html:
+                    errors += 1
+                    con.execute('insert into pages(url, section, page, lastmod, fetched_at, status, fails) values (?,?,?,?,?,?,1) on conflict(url) do update set fails = fails + 1, fetched_at = excluded.fetched_at, status = ?',
+                                (url, sec, page, '', _now(), 'error: ' + str(err)[:60], 'error: ' + str(err)[:60]))
+                else:
+                    title, text = lu.html_to_text(html)
+                    status = 'ok' if len(text) >= 200 else 'gated'
+                    try:
+                        struct = zlib.compress(json.dumps(pp.parse(html), ensure_ascii=False).encode('utf-8'), 6) if status == 'ok' else None
+                    except Exception:   # a page the parser cannot read keeps its text; it is not a procedure
+                        struct = zlib.compress(b'{"stepCount": 0, "sections": [], "commands": [], "error": true}')
+                    con.execute('insert or replace into pages(url, section, page, lastmod, fetched_at, title, bytes, status, fails, body, struct) values (?,?,?,?,?,?,?,?,0,?,?)',
+                                (url, sec, page, lm, _now(), (title or '')[:200], len(text), status, zlib.compress(text.encode('utf-8'), 6) if status == 'ok' else None, struct))
+                    if status == 'ok':
+                        con.execute('delete from pages_fts where url = ?', (url,))
+                        con.execute('insert into pages_fts(title, text, url, section) values (?,?,?,?)', ((title or '')[:200], text, url, sec))
+                done += 1
+                if done % 25 == 0:
+                    con.commit()
+                    _write_status(base_dir, {'at': _now(), 'read': done, 'errors': errors, 'left': len(everything) - done, 'running': True})
+                    if done % 250 == 0:
+                        log(f'  [MIRROR] {done} page(s) read, {len(work) - done} left')
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)   # an error while storing must not leave the pool reading the whole site for nothing
+    _stay_awake(False)
     con.commit()
-    rep = {'at': _now(), 'read': done, 'errors': errors, 'left': max(0, len(work) - done), 'stoppedEarly': failed_row >= MAX_FAILS_IN_A_ROW}
+    rep = {'at': _now(), 'read': done, 'errors': errors, 'left': max(0, len(everything) - done), 'stoppedEarly': bad_row[0] >= MAX_FAILS_IN_A_ROW}
+    if blocked:
+        rep.update({'blocked': True, 'blockedAt': _now(), 'why': blocked[0]})
     con.close()
     _write_status(base_dir, rep)
     return rep
+
+
+def struct_of(base_dir, url):
+    """The parsed procedure of a mirrored page, or None."""
+    con = connect(base_dir)
+    try:
+        r = con.execute('select struct from pages where url = ?', (url,)).fetchone()
+    finally:
+        con.close()
+    return json.loads(zlib.decompress(r[0]).decode('utf-8')) if r and r[0] else None
 
 
 def text_of(base_dir, url):
@@ -134,6 +212,18 @@ def status(base_dir):
     except (OSError, ValueError):
         pass
     return {'inScope': total, 'mirrored': row[1] or 0, 'gated': row[2] or 0, 'errors': row[3] or 0, 'due': left, 'textMB': round(row[4] / 1e6, 1), 'storedMB': round(row[5] / 1e6, 1), 'lastRun': last}
+
+
+def cooldown_left(base_dir):
+    """Minutes still to wait after the site refused us (403 or 429); 0 when the crawl may run."""
+    try:
+        with open(os.path.join(base_dir, 'data', STATUS_NAME), encoding='utf-8') as fh:
+            st = json.load(fh)
+        at = datetime.fromisoformat(st.get('blockedAt') or '')
+    except (OSError, ValueError, TypeError):
+        return 0
+    left = COOLDOWN_MINUTES - (datetime.now(timezone.utc) - at).total_seconds() / 60
+    return max(0, int(left) + 1) if left > 0 else 0
 
 
 def _write_status(base_dir, rep):
@@ -163,7 +253,7 @@ def main(argv=None):
         return 0
     if cmd == 'crawl':
         only = opt('--sections')
-        r = crawl(ROOT, max_pages=int(opt('--max', 200)), minutes=float(opt('--minutes')) if opt('--minutes') else None, only=only.split(',') if only else None)
+        r = crawl(ROOT, max_pages=int(opt('--max', 200)), workers=int(opt('--workers', 2)), gap=float(opt('--gap')) if opt('--gap') else None, minutes=float(opt('--minutes')) if opt('--minutes') else None, only=only.split(',') if only else None)
         print(r)
         print(summary(status(ROOT)))
         return 0

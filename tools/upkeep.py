@@ -126,6 +126,11 @@ def run(base_dir, cfg=None, fetch=None, log=print, steps=None, busy=None, force_
         r = pd.run(base_dir, fetch=fetch, log=lambda *_a, **_k: None)
         return ('drafted: ' + ', '.join(r['drafted']) if r['drafted'] else 'nothing to draft') + (f"; {len(r['left'])} need a person" if r['left'] else '')
 
+    def refresh():
+        import playbook_drafter as pd
+        r = pd.refresh_auto(base_dir, log=lambda *_a, **_k: None)
+        return ('rewritten from changed pages: ' + ', '.join(r)) if r else 'no drafted procedure has a changed source page'
+
     def promote():
         import playbook_verify as pv
         ok, kept = pv.promote(base_dir, fetch=fetch)
@@ -158,6 +163,7 @@ def run(base_dir, cfg=None, fetch=None, log=print, steps=None, busy=None, force_
 
     step('full sweep of the reference sources', 'sweep', sweep)
     step('draft procedures from the NetApp pages the findings link', 'draft', draft)
+    step('rewrite drafted procedures whose NetApp page changed', 'refresh', refresh)
     step('approve the drafts that pass the checks', 'promote', promote)
     step('verify procedures against NetApp\'s documentation', 'verify', verify)
     step('verified links still published (weekly)', 'links', links)

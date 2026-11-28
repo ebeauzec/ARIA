@@ -102,6 +102,24 @@ class DrafterTests(unittest.TestCase):
         q = json.load(open(os.path.join(self.d, 'data', 'library_update_queue.json')))['items'][qid]
         self.assertEqual([c['url'] for c in q['candidates']], [url])
 
+    def test_a_procedure_drafted_from_a_task_page_is_rewritten_when_the_page_steps_change(self):
+        import docs_mirror as dm
+        url = 'https://docs.netapp.com/us-en/ontap/a/fix-widget-task.html'
+        def page(cmd):
+            return ('<html><head><title>Repair the broken widget</title></head><body><article><h1>Repair the broken widget</h1><div class="paragraph"><p>' + 'You can repair a broken widget here. ' * 8 + '</p></div>'
+                    '<div class="sect1"><h2>Repair it</h2><div class="olist arabic"><div class="title">Steps</div><ol>' + '<li><p>Run <code>%s</code> now.</p></li>' % cmd * 3 + '</ol></div></div></article></body></html>')
+        json.dump({'sections': {'ontap': {'a/fix-widget-task.html': '2026-01-01'}}}, open(os.path.join(self.d, 'data', 'library_sitemap_state.json'), 'w'))
+        dm.crawl(self.d, fetch=lambda u: (page('system widget repair'), None), sleep=lambda s: None, log=lambda *a: None)
+        entry, why = pd.build_from_task({'key': 'ontap | X | Repair of the broken widget', 'families': ['ontap'], 'detail': 'd'}, url, dm.struct_of(self.d, url))
+        self.assertTrue(entry, why)
+        json.dump({'playbooks': [entry]}, open(os.path.join(self.d, 'data', pb.LOCAL_NAME), 'w'))
+        self.assertEqual(pd.refresh_auto(self.d, log=lambda *a: None), [])      # the page has not changed
+        json.dump({'sections': {'ontap': {'a/fix-widget-task.html': '2026-06-01'}}}, open(os.path.join(self.d, 'data', 'library_sitemap_state.json'), 'w'))
+        dm.crawl(self.d, fetch=lambda u: (page('system widget fix'), None), sleep=lambda s: None, log=lambda *a: None)
+        self.assertEqual(pd.refresh_auto(self.d, log=lambda *a: None), [entry['id']])
+        new = json.load(open(os.path.join(self.d, 'data', pb.LOCAL_NAME)))['playbooks'][0]
+        self.assertIn('system widget fix', new['steps'][0])
+
     def test_only_ontap_findings_and_an_older_release_page_is_read_as_current(self):
         self.assertEqual(pd._ems_url('https://docs.netapp.com/us-en/ontap-ems-9121/ic-hainterconnectlinkdown-events.html'), EMS_URL)
         self.put(gap(key='eseries | Security | Some long finding title here', families=['eseries']))

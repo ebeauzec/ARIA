@@ -47,9 +47,31 @@ class Mirror(unittest.TestCase):
         st = dm.status(self.d)
         self.assertEqual((st['gated'], st['due']), (1, 0))
 
+    def test_pages_are_searchable_as_they_are_read(self):
+        dm.crawl(self.d, fetch=lambda u: (BODY, None), sleep=lambda s: None, log=lambda *a: None)
+        con = dm.connect(self.d)
+        hits = con.execute("select url from pages_fts where pages_fts match 'cabling OR cable' order by rank").fetchall()
+        self.assertEqual(len(hits), 2)
+        con.execute('delete from pages_fts')
+        self.assertEqual(dm.reindex(con), 2)
+        con.close()
+
+    def test_a_403_stops_the_crawl_and_starts_a_cooldown(self):
+        n = []
+
+        def refuse(u):
+            n.append(u)
+            return None, 'HTTP 403'
+        r = dm.crawl(self.d, fetch=refuse, sleep=lambda s: None, log=lambda *a: None, workers=1)
+        self.assertTrue(r['blocked'])
+        self.assertLessEqual(len(n), 2)
+        r2 = dm.crawl(self.d, fetch=refuse, sleep=lambda s: None, log=lambda *a: None)
+        self.assertTrue(r2['blocked'] and r2['cooldownMinutes'] > 0)
+        self.assertEqual(len(n), len(n))
+
     def test_repeated_failures_stop_the_run(self):
         self.write({'ontap-metrocluster': {f'a/{i}.html': '2026-01-01' for i in range(20)}})
-        r = dm.crawl(self.d, fetch=lambda u: (None, 'HTTP 503'), sleep=lambda s: None, log=lambda *a: None)
+        r = dm.crawl(self.d, fetch=lambda u: (None, 'HTTP 503'), sleep=lambda s: None, log=lambda *a: None, workers=1)
         self.assertTrue(r['stoppedEarly'])
         self.assertEqual(r['read'], dm.MAX_FAILS_IN_A_ROW)
 

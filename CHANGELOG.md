@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.6.833 (2026-11-28)
+
+### Added
+- Reference updater: the documentation crawl stops at once when the site refuses it (403 or 429) and waits 90 minutes before trying again; it reads at a gentler pace by default (content checks).
+
+## 5.6.832 (2026-11-28)
+
+### Added
+- Reference updater: documentation pages are read as procedures (steps, commands, cautions); the finder ranks pages by title and text from the local mirror; a procedure drafted from a public task page is rewritten when that page changes its steps (content checks).
+
 ## 5.6.831 (2026-11-28)
 
 ### Added
