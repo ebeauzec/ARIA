@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.823";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.824";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.824",
+    date: "2026-11-28",
+    title: "Card colours",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Decorative tinted card backgrounds and leftover orange and purple accents now use the common colours; orange stays only for warnings.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.823",
     date: "2026-11-28",
@@ -10823,7 +10838,7 @@ const APP_CHANGELOG = [
       {
         icon: "",
         label: "New -- Multi-Account Portfolio Intelligence",
-        color: "#8b5cf6",
+        color: "#8fb8e0",
         items: [
           "MSP Service Delivery Report: a new Portfolio Benchmark section compares this customer's ASUP/ARP/contract-coverage compliance against the same rates computed across every OTHER managed customer in the fleet -- a comparison only possible because AutoTAM sees a TAM/MSP's whole book of business in one place, not one customer's dashboard at a time. Gated on at least 20 other systems existing to benchmark against, so it never fabricates a comparison from a handful of unrelated systems.",
           "Sales Refresh & Renewal Proposals: a new Portfolio Refresh Overlap section flags when a hardware model approaching end-of-support in this account is ALSO approaching EOS for other managed customers in the same window -- a bundled-pricing/coordinated-refresh angle invisible to a single-tenant view. Verified live: found a real 5-customer overlap on AFF-A300 EOS timing.",
@@ -14810,7 +14825,7 @@ const APP_CHANGELOG = [
       {
         icon: "",
         label: "New: DataPelago / AIDE",
-        color: "#a78bfa",
+        color: "#8fb8e0",
         items: [
           "NetApp acquired DataPelago (2026-07-16) — GPU-accelerated data processing (Nucleus engine) embedded at storage layer; zero-copy activation, CPU+GPU heterogeneous compute",
           "Tied to existing AI Data Engine (AIDE) and AFX portfolio — confirms NetApp AI-at-the-storage-layer strategy",
@@ -20591,7 +20606,7 @@ function renderCharts() {
       donutLabels.push(`MetroCluster partner-site aggregates — ${fmtTB(overMcSum)}`);
       donutData.push(parseFloat(overMcSum.toFixed(1)));
       donutBg.push('rgba(167, 139, 250, 0.6)');
-      donutBorder.push('#a78bfa');
+      donutBorder.push('#8fb8e0');
     }
     if (overGoneSum > 0.05) {   // aggregates named after a node Active IQ lists as decommissioned: the use is counted, that node's capacity is not
       donutLabels.push(`Aggregates of a decommissioned node — ${fmtTB(overGoneSum)}`);
@@ -20729,7 +20744,7 @@ function renderCharts() {
     }
   ];
   if (barOverFp.some(v => v > 0)) barDatasets.push({ label: 'FabricPool capacity tier (TB)', data: barOverFp, backgroundColor: 'rgba(251, 146, 60, 0.45)', borderColor: '#fb923c', borderWidth: 1, stack: 'cap' });
-  if (barOverMc.some(v => v > 0)) barDatasets.push({ label: 'MetroCluster partner-site aggregates (TB)', data: barOverMc, backgroundColor: 'rgba(167, 139, 250, 0.45)', borderColor: '#a78bfa', borderWidth: 1, stack: 'cap' });
+  if (barOverMc.some(v => v > 0)) barDatasets.push({ label: 'MetroCluster partner-site aggregates (TB)', data: barOverMc, backgroundColor: 'rgba(167, 139, 250, 0.45)', borderColor: '#8fb8e0', borderWidth: 1, stack: 'cap' });
   if (barOverGone.some(v => v > 0)) barDatasets.push({ label: 'Aggregates of a decommissioned node (TB)', data: barOverGone, backgroundColor: 'rgba(148, 163, 184, 0.45)', borderColor: '#94a3b8', borderWidth: 1, stack: 'cap' });
   if (barOverOther.some(v => v > 0)) barDatasets.push({ label: 'Active IQ reports more used than the capacity it lists, no FabricPool (TB)', data: barOverOther, backgroundColor: 'rgba(244, 114, 182, 0.4)', borderColor: '#f472b6', borderWidth: 1, stack: 'cap' });
 
@@ -22041,7 +22056,7 @@ const enrichmentEngine = {
         : `<span style="background:rgba(245,158,11,0.15); color:var(--hx-f59e0b); border:1px solid #f59e0b44; border-radius:3px; padding:1px 6px; font-size:0.65rem; font-weight:700; margin-left:6px;">⚠ Multi-Hop Required</span>`;
       html += `<div style="border-top:1px solid var(--wa-70); padding-top:6px; margin-top:2px;">`;
       html += `<div style="color:var(--hx-06b6d4); font-weight:600; margin-bottom:4px; display:flex; align-items:center;">Upgrade Path${directBadge}</div>`;
-      html += `<div style="padding:6px 10px; background:rgba(6,182,212,0.06); border-radius:5px; border:1px solid rgba(6,182,212,0.12);">`;
+      html += `<div style="padding:6px 10px; background:rgba(6,182,212,0.06); border-radius:5px; border:1px solid var(--ix-rule, var(--border-color));">`;
       html += `<div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">`;
       html += `<span style="color:var(--text-muted); font-size:0.68rem;">Current:</span>`;
       html += `<span style="color:var(--hx-f59e0b); font-weight:600;">${upgradePath.currentVersion || data.version || '?'}</span>`;
@@ -24205,7 +24220,7 @@ function _ackBadgeHtml(a) {
   if (!a) return '';
   const when = a.date ? String(a.date).slice(0, 10) : '', exp = a.expiry ? `, expires ${String(a.expiry).slice(0, 10)}` : '';
   const tip = `${_esc(a.by || 'unknown')}${when ? ' on ' + when : ''}: ${_esc(_ackLabel(a.justification))}${a.comments ? ' - ' + _esc(a.comments) : ''}${exp}`;
-  return `<span title="${tip}" style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:0.68rem;font-weight:700;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);color:var(--accent-cyan);">Acknowledged${when ? ' ' + when : ''}</span>`;
+  return `<span title="${tip}" style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:0.68rem;font-weight:700;background:rgba(56,189,248,0.12);border:1px solid var(--ix-rule, var(--border-color));color:var(--accent-cyan);">Acknowledged${when ? ' ' + when : ''}</span>`;
 }
 // Risk titles can hold any character (a double quote, a newline), so they travel in data- attributes, never inside the text of an onclick handler.
 function _ae(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
@@ -24844,7 +24859,7 @@ function renderTAMTab() {
       const pills = [];
       if (counts.critical) pills.push(`<span style="background:rgba(248,113,113,0.18);color:var(--hx-f87171);border:1px solid rgba(248,113,113,0.35);border-radius:8px;padding:1px 7px;font-size:0.68rem;font-weight:700;">${counts.critical} Crit</span>`);
       if (counts.high)     pills.push(`<span style="background:rgba(251,146,60,0.18);color:var(--hx-fb923c);border:1px solid rgba(251,146,60,0.35);border-radius:8px;padding:1px 7px;font-size:0.68rem;font-weight:700;">${counts.high} High</span>`);
-      if (counts.medium)   pills.push(`<span style="background:rgba(251,191,36,0.15);color:var(--hx-fbbf24);border:1px solid rgba(251,191,36,0.3);border-radius:8px;padding:1px 7px;font-size:0.68rem;font-weight:700;">${counts.medium} Med</span>`);
+      if (counts.medium)   pills.push(`<span style="background:rgba(251,191,36,0.15);color:var(--hx-fbbf24);border:1px solid var(--ix-rule, var(--border-color));border-radius:8px;padding:1px 7px;font-size:0.68rem;font-weight:700;">${counts.medium} Med</span>`);
       if (counts.low)      pills.push(`<span style="background:rgba(96,165,250,0.15);color:var(--hx-60a5fa);border:1px solid rgba(96,165,250,0.3);border-radius:8px;padding:1px 7px;font-size:0.68rem;font-weight:700;">${counts.low} Low</span>`);
 
       // Left accent colour by worst severity
@@ -24992,7 +25007,7 @@ function renderTAMTab() {
           '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;">' +
           '<span style="display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:10px;' +
             'font-size:0.68rem;font-weight:700;background:rgba(251,191,36,0.12);' +
-            'border:1px solid rgba(251,191,36,0.3);color:var(--status-warning);">' +
+            'border:1px solid var(--ix-rule, var(--border-color));color:var(--status-warning);">' +
             '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">' +
             '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>' +
             '<line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>' +
@@ -28144,7 +28159,7 @@ function renderNodeCapacityChart(systems) {
   }
 
   // Palette for per-node lines
-  const palette = ['#0ea5e9','#22d3ee','#6366f1','#a78bfa','#f59e0b','#34d399','#f87171','#fb923c','#e879f9','#94a3b8','#10b981','#fbbf24'];
+  const palette = ['#0ea5e9','#22d3ee','#6366f1','#8fb8e0','#f59e0b','#34d399','#f87171','#fb923c','#e879f9','#94a3b8','#10b981','#fbbf24'];
 
   const datasets = systems.map((s, idx) => {
     const p = s.projections || {};
@@ -46427,7 +46442,7 @@ function _renderRecommendationsSection(targetSystems, opts) {
   });
 
   const catIcons  = {'VERSION':'','AUTO_SUPPORT':'','BEST_PRACTICES':'✓','CONFIG':'','SUPPORT_AND_ENTITLEMENTS':''};
-  const catColors = {'VERSION':'#3b82f6','AUTO_SUPPORT':'#8b5cf6','BEST_PRACTICES':'#10b981','CONFIG':'#f59e0b','SUPPORT_AND_ENTITLEMENTS':'#ef4444'};
+  const catColors = {'VERSION':'#3b82f6','AUTO_SUPPORT':'#8fb8e0','BEST_PRACTICES':'#10b981','CONFIG':'#f59e0b','SUPPORT_AND_ENTITLEMENTS':'#ef4444'};
 
   const siblingCustomers = usingRealCustomerRecs ? [] : _siblingCustomersOnSameAccount(targetSystems);
 
@@ -48712,7 +48727,7 @@ function _renderAsBuiltSection(systems) {
     const customerStr = customers.size > 0 ? Array.from(customers).join(', ') : 'Unknown Customer';
 
     let html = `
-    <div style="margin-bottom:24px; padding:24px; background:linear-gradient(135deg, rgba(6,182,212,0.08), rgba(99,102,241,0.06)); border:1px solid rgba(6,182,212,0.2); border-radius:var(--radius-lg);">
+    <div style="margin-bottom:24px; padding:24px; background:var(--bg-card, transparent); border:1px solid var(--ix-rule, var(--border-color)); border-radius:var(--radius-lg);">
         <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
             <div style="font-size:1.8rem;"></div>
             <div>
@@ -49965,17 +49980,17 @@ function generateActionPlan() {
   function enrBadge(key) {
     const n = ec[key] || 0;
     if (n === 0) return '';
-    return `<span style="display:inline-flex;align-items:center;gap:3px;background:linear-gradient(135deg,rgba(56,189,248,0.12),rgba(139,92,246,0.12));border:1px solid rgba(56,189,248,0.3);border-radius:10px;padding:1px 8px;font-size:0.65rem;font-weight:600;color:var(--hx-38bdf8);margin-left:8px;white-space:nowrap;letter-spacing:0.3px;" title="${n} KB intelligence article${n > 1 ? 's' : ''} enriching this deliverable with actionable context, CLI commands, and vendor documentation references"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;"><path d="M8 1L10 6H15L11 9.5L12.5 15L8 11.5L3.5 15L5 9.5L1 6H6L8 1Z" fill="#38bdf8" opacity="0.9"/></svg> ${n} KB ref${n > 1 ? 's' : ''}</span>`;
+    return `<span style="display:inline-flex;align-items:center;gap:3px;background:var(--bg-card, transparent);border:1px solid var(--ix-rule, var(--border-color));border-radius:10px;padding:1px 8px;font-size:0.65rem;font-weight:600;color:var(--hx-38bdf8);margin-left:8px;white-space:nowrap;letter-spacing:0.3px;" title="${n} KB intelligence article${n > 1 ? 's' : ''} enriching this deliverable with actionable context, CLI commands, and vendor documentation references"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;"><path d="M8 1L10 6H15L11 9.5L12.5 15L8 11.5L3.5 15L5 9.5L1 6H6L8 1Z" fill="#38bdf8" opacity="0.9"/></svg> ${n} KB ref${n > 1 ? 's' : ''}</span>`;
   }
 
   // ── KB Intelligence Summary Panel (rendered above deliverable cards) ──
   const kbSummaryHtml = totalEnrich > 0 ? `
-      <div style="margin-bottom:28px;background:linear-gradient(135deg,rgba(56,189,248,0.04),rgba(139,92,246,0.04));border:1px solid rgba(56,189,248,0.2);border-radius:var(--radius-sm);padding:18px 20px;position:relative;overflow:hidden;">
+      <div style="margin-bottom:28px;background:var(--bg-card, transparent);border:1px solid var(--ix-rule, var(--border-color));border-radius:var(--radius-sm);padding:18px 20px;position:relative;overflow:hidden;">
         <div style="position:absolute;top:0;left:0;width:100%;height:2px;background:linear-gradient(90deg,var(--hx-38bdf8),var(--hx-8b5cf6),var(--hx-38bdf8));"></div>
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;">
           <div>
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1L10 6H15L11 9.5L12.5 15L8 11.5L3.5 15L5 9.5L1 6H6L8 1Z" fill="#8b5cf6" opacity="0.9"/></svg>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1L10 6H15L11 9.5L12.5 15L8 11.5L3.5 15L5 9.5L1 6H6L8 1Z" fill="#8fb8e0" opacity="0.9"/></svg>
               <span style="font-size:0.82rem;font-weight:700;color:var(--hx-e2e8f0);letter-spacing:0.5px;">AutoTAM Knowledge Base Intelligence</span>
               <span style="font-size:0.6rem;background:rgba(139,92,246,0.15);color:var(--hx-a78bfa);border:1px solid rgba(139,92,246,0.3);border-radius:8px;padding:1px 6px;font-weight:600;">v4.0</span>
             </div>
@@ -49997,7 +50012,7 @@ function generateActionPlan() {
           <span style="color:var(--hx-8b5cf6);font-weight:600;">Fleet Profile:</span> ${fleetProfile}
         </div>` : ''}
         ${docs._imtFindingsCount > 0 ? `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;font-size:0.72rem;">
-          <span style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(251,191,36,0.12),rgba(245,158,11,0.08));border:1px solid rgba(251,191,36,0.3);border-radius:10px;padding:2px 10px;font-weight:600;color:var(--hx-fbbf24);white-space:nowrap;">
+          <span style="display:inline-flex;align-items:center;gap:4px;background:var(--bg-card, transparent);border:1px solid var(--ix-rule, var(--border-color));border-radius:10px;padding:2px 10px;font-weight:600;color:var(--hx-fbbf24);white-space:nowrap;">
             <svg width="10" height="10" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;"><path d="M2 2h12v12H2V2zm2 2v8h8V4H4zm2 2h4v1H6V6zm0 2h4v1H6V8z" fill="#fbbf24" opacity="0.9"/></svg>
             IMT: ${docs._imtFindingsCount} finding${docs._imtFindingsCount !== 1 ? 's' : ''}
           </span>
@@ -50386,7 +50401,7 @@ function generateActionPlan() {
         </div>
         <div style="background: rgba(255,152,0,0.06); border: 1px solid rgba(255,152,0,0.2); padding: 10px 16px; border-radius: var(--radius-sm); text-align: center; min-width: 100px;">
           <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">Processing</div>
-          <div style="font-size: 1.3rem; font-weight: 700; color: ${inactiveCases.length > 0 ? '#ff9800' : 'var(--status-normal)'};"> ${inactiveCases.length}</div>
+          <div style="font-size: 1.3rem; font-weight: 700; color: ${inactiveCases.length > 0 ? 'var(--status-warning)' : 'var(--status-normal)'};"> ${inactiveCases.length}</div>
         </div>
         <div style="background: var(--wa-20); border: 1px solid var(--border-color); padding: 10px 16px; border-radius: var(--radius-sm); text-align: center; min-width: 100px;">
           <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">Closed</div>
@@ -50420,7 +50435,7 @@ function generateActionPlan() {
 
       const borderColor = isActive ? 'var(--accent-cyan)' : (isClosed ? 'var(--border-color)' : 'rgba(255,152,0,0.4)');
       const opacity = isClosed ? '0.6' : '1';
-      const statusColor = isActive ? 'var(--accent-cyan)' : (isClosed ? 'var(--text-muted)' : '#ff9800');
+      const statusColor = isActive ? 'var(--accent-cyan)' : (isClosed ? 'var(--text-muted)' : 'var(--status-warning)');
       const statusLabel = isActive ? '\u25cf ACTIVE' : (isClosed ? '\u25cb CLOSED' : '\u25d0 PROCESSING');
 
       const resLine = c.resolution ? `<div style="font-size: 0.82rem; color: var(--status-normal); margin-top: 6px; padding: 4px 8px; background: rgba(0,230,118,0.05); border-left: 2px solid var(--status-normal); border-radius: 4px;"><strong>Resolution:</strong> ${c.resolution}</div>` : '';
@@ -50534,7 +50549,7 @@ function generateActionPlan() {
       if (!isDirect && hops.length > 1) {
         const hopItems = hops.map((hop, i) => `
           <div style="display:flex; align-items:flex-start; gap:10px; margin-bottom:${i < hops.length-1 ? '10px' : '0'};">
-            <div style="flex-shrink:0; width:22px; height:22px; border-radius:50%; background:rgba(251,191,36,0.15); border:1px solid rgba(251,191,36,0.4); display:flex; align-items:center; justify-content:center; font-size:0.7rem; font-weight:700; color:var(--hx-fbbf24); margin-top:1px;">${i+1}</div>
+            <div style="flex-shrink:0; width:22px; height:22px; border-radius:50%; background:rgba(251,191,36,0.15); border:1px solid var(--ix-rule, var(--border-color)); display:flex; align-items:center; justify-content:center; font-size:0.7rem; font-weight:700; color:var(--hx-fbbf24); margin-top:1px;">${i+1}</div>
             <div style="flex:1;">
               <div style="font-size:0.82rem; color:var(--hx-e2e8f0); margin-bottom:3px;">
                 <code style="color:var(--hx-94a3b8); font-size:0.78rem;">${hop.from}</code>
@@ -50547,7 +50562,7 @@ function generateActionPlan() {
           ${i < hops.length-1 ? '<div style="margin-left:11px; width:1px; height:8px; background:rgba(251,191,36,0.25); margin-bottom:0;"></div>' : ''}`
         ).join('');
         hopChainHtml = `
-          <div style="margin-top:10px; padding:12px 14px; background:rgba(251,191,36,0.04); border:1px solid rgba(251,191,36,0.15); border-radius:6px;">
+          <div style="margin-top:10px; padding:12px 14px; background:rgba(251,191,36,0.04); border:1px solid var(--ix-rule, var(--border-color)); border-radius:6px;">
             <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--hx-fbbf24); margin-bottom:10px; display:flex; align-items:center; gap:6px;">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>
               ${hops.length}-Hop Upgrade Path Required
@@ -50884,7 +50899,7 @@ function generateActionPlan() {
         }
         if (actions.length === 0) actions.push({ priority: 'P4', text: '<strong>Continue routine monitoring</strong> \u2014 no critical actions outstanding. Schedule a follow-up Active IQ review in 30 days.' });
 
-        const _prioStyle = { P1: 'background:rgba(248,113,113,0.18);color:var(--hx-f87171);border:1px solid rgba(248,113,113,0.35);', P2: 'background:rgba(251,146,60,0.18);color:var(--hx-fb923c);border:1px solid rgba(251,146,60,0.35);', P3: 'background:rgba(251,191,36,0.15);color:var(--hx-fbbf24);border:1px solid rgba(251,191,36,0.3);', P4: 'background:rgba(96,165,250,0.15);color:var(--hx-60a5fa);border:1px solid rgba(96,165,250,0.3);' };
+        const _prioStyle = { P1: 'background:rgba(248,113,113,0.18);color:var(--hx-f87171);border:1px solid rgba(248,113,113,0.35);', P2: 'background:rgba(251,146,60,0.18);color:var(--hx-fb923c);border:1px solid rgba(251,146,60,0.35);', P3: 'background:rgba(251,191,36,0.15);color:var(--hx-fbbf24);border:1px solid var(--ix-rule, var(--border-color));', P4: 'background:rgba(96,165,250,0.15);color:var(--hx-60a5fa);border:1px solid rgba(96,165,250,0.3);' };
         const sortedActions = actions.slice().sort((a, b) => a.priority.localeCompare(b.priority));
         const secC = '<div><h4 style="font-size:0.95rem;color:var(--accent-cyan);margin-bottom:6px;">' + label + '. Priority Action Items for ' + custLabel + '</h4><ol style="margin-left:20px;font-size:0.85rem;color:var(--text-secondary);line-height:1.6;margin-top:6px;">' + sortedActions.map(a => '<li><span style="display:inline-block;' + _prioStyle[a.priority] + 'border-radius:8px;padding:0px 7px;font-size:0.65rem;font-weight:700;margin-right:6px;vertical-align:2px;">' + a.priority + '</span>' + a.text + '</li>').join('') + '</ol></div>';
         return secA + secB + secC;
@@ -62868,11 +62883,11 @@ function renderMetroClusterStatus(mcSystems) {
   const riskFor = c => allMcRisks.filter(r => byCluster[c].some(x => x.systemName === r.systemName));
   const stat = (label, val, color, sub) => `<div style="background:var(--bk-200);padding:10px;border-radius:var(--radius-sm);text-align:center;border-left:3px solid ${color};"><div style="font-size:0.65rem;color:var(--text-muted);text-transform:uppercase;">${label}</div><div style="font-size:1.1rem;font-weight:700;color:${color};">${val}</div>${sub ? `<div style="font-size:0.62rem;color:var(--text-muted);margin-top:2px;">${sub}</div>` : ''}</div>`;
   let html = `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px;">` +
-    stat('MetroCluster configurations', pairs.length + (unpaired.length ? ' + ' + unpaired.length + ' unpaired' : ''), '#ff9800', pairs.length ? `${realCount} confirmed by Active IQ${pairs.length - realCount ? `, ${pairs.length - realCount} inferred` : ''}` : 'pairs inferred from cluster names') +
-    stat('Clusters / nodes', clusterNames.length + ' / ' + mcSystems.length, '#ff9800', _mcExtraN ? `includes ${_mcExtraN} node${_mcExtraN !== 1 ? 's' : ''} outside the current selection` : '') +
+    stat('MetroCluster configurations', pairs.length + (unpaired.length ? ' + ' + unpaired.length + ' unpaired' : ''), 'var(--status-warning)', pairs.length ? `${realCount} confirmed by Active IQ${pairs.length - realCount ? `, ${pairs.length - realCount} inferred` : ''}` : 'pairs inferred from cluster names') +
+    stat('Clusters / nodes', clusterNames.length + ' / ' + mcSystems.length, 'var(--status-warning)', _mcExtraN ? `includes ${_mcExtraN} node${_mcExtraN !== 1 ? 's' : ''} outside the current selection` : '') +
     stat('Mediator', hasMediatorIssue ? '⚠ UNREACHABLE' : 'No issue reported', hasMediatorIssue ? 'var(--status-critical)' : 'var(--status-normal)', hasMediatorIssue ? 'from an Active IQ finding' : 'absence of a finding, not a live check') +
     stat('Auto switchover (AUSO)', hasMausoDisabled ? '⚠ DISABLED' : 'No issue reported', hasMausoDisabled ? 'var(--status-warning)' : 'var(--status-normal)', hasMausoDisabled ? 'from an Active IQ finding' : 'absence of a finding, not a live check') +
-    stat('MC findings', allMcRisks.length, allMcRisks.length > 0 ? '#ff9800' : 'var(--status-normal)') + `</div>`;
+    stat('MC findings', allMcRisks.length, allMcRisks.length > 0 ? 'var(--status-warning)' : 'var(--status-normal)') + `</div>`;
 
   const th = 'text-align:left;padding:6px 8px;font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;border-bottom:1px solid var(--border-color);', td = 'padding:6px 8px;font-size:0.78rem;border-bottom:1px solid var(--wa-50);';
   const partnerOf = c => { const p = pairs.find(x => x[0] === c || x[1] === c); return p ? { name: p[0] === c ? p[1] : p[0], real: p[2] } : null; };
@@ -62880,13 +62895,13 @@ function renderMetroClusterStatus(mcSystems) {
     clusterNames.map(c => { const ns = byCluster[c], f = riskFor(c).length; const vers = [...new Set(ns.map(x => x.ontapVersion || x.osVersion).filter(Boolean))].join(', '), models = [...new Set(ns.map(x => x.model || x.platform).filter(Boolean))].join(', '), site = [...new Set(ns.map(x => x.siteCity).filter(Boolean))].join(', ');
       const p = partnerOf(c);
       const partnerCell = p ? `${p.name}${p.real ? ' <span style="color:var(--status-normal);font-size:0.68rem;" title="Reported directly by Active IQ (ONTAPSystem.drCluster)">✓ confirmed</span>' : ' <span style="color:var(--text-muted);font-size:0.68rem;">(inferred from name)</span>'}` : '<span style="color:var(--text-muted);">not identifiable</span>';
-      return `<tr><td style="${td}font-weight:600;">${c}</td><td style="${td}">${partnerCell}</td><td style="${td}">${ns.length}<div style="font-size:0.68rem;color:var(--text-muted);">${ns.map(x => x.systemName || x.serialNumber).join(', ')}</div></td><td style="${td}">${models || '—'}</td><td style="${td}">${vers || '—'}</td><td style="${td}">${site || '—'}</td><td style="${td}color:${f ? '#ff9800' : 'var(--status-normal)'};">${f ? f : '0'}</td></tr>`; }).join('') + `</tbody></table></div>`;
+      return `<tr><td style="${td}font-weight:600;">${c}</td><td style="${td}">${partnerCell}</td><td style="${td}">${ns.length}<div style="font-size:0.68rem;color:var(--text-muted);">${ns.map(x => x.systemName || x.serialNumber).join(', ')}</div></td><td style="${td}">${models || '—'}</td><td style="${td}">${vers || '—'}</td><td style="${td}">${site || '—'}</td><td style="${td}color:${f ? 'var(--status-warning)' : 'var(--status-normal)'};">${f ? f : '0'}</td></tr>`; }).join('') + `</tbody></table></div>`;
   html += `<div style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:14px;">MetroCluster provides zero-RPO disaster recovery through synchronous replication across two sites. ${realCount ? 'DR partner clusters marked ✓ confirmed are reported directly by Active IQ; ' : ''}Active IQ does not report the live state of the Mediator and switchover; verify each pair on-cluster with <code>metrocluster check run</code> and <code>metrocluster show</code>.</div>`;
 
   if (allMcRisks.length > 0) {
     html += `<div style="display:flex;flex-direction:column;gap:8px;">`;
     allMcRisks.forEach(r => {
-      const sevColor = { critical: 'var(--status-critical)', high: '#ff9800', medium: 'var(--status-warning)' }[r.severity] || 'var(--text-muted)';
+      const sevColor = { critical: 'var(--status-critical)', high: 'var(--status-warning)', medium: 'var(--status-warning)' }[r.severity] || 'var(--text-muted)';
       html += `<div style="background:var(--wa-30);border:1px solid var(--wa-100);border-left:3px solid ${sevColor};border-radius:var(--radius-sm);padding:10px 12px;">
         <div style="font-size:0.78rem;font-weight:600;color:var(--text-strong);">${r.systemName}: ${r.description || r.shortName || 'MetroCluster finding'}</div>
         <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;text-transform:uppercase;">${r.severity || ''}</div>

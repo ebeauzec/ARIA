@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.824 (2026-11-28)
+
+### Added
+- Decorative tinted card backgrounds and leftover orange and purple accents now use the common colours; orange stays only for warnings.
+
 ## 5.6.823 (2026-11-28)
 
 ### Added
