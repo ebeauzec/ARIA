@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.834";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.835";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.835",
+    date: "2026-11-28",
+    title: "Crawl connections",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference updater: the documentation crawl reuses one connection per reader and keeps to about one request a second, which the site accepts; readers can be added gradually with a ceiling (content checks).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.834",
     date: "2026-11-28",

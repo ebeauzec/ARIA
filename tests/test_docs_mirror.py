@@ -69,6 +69,24 @@ class Mirror(unittest.TestCase):
         self.assertTrue(r2['blocked'] and r2['cooldownMinutes'] > 0)
         self.assertEqual(len(n), len(n))
 
+    def test_readers_ramp_up_gradually_and_never_exceed_the_ceiling(self):
+        import threading
+        import time
+        self.write({'ontap-metrocluster': {f'a/{i}.html': '2026-01-01' for i in range(60)}})
+        seen, live, lock = [], [0], threading.Lock()
+
+        def fetch(u):
+            with lock:
+                live[0] += 1
+                seen.append(live[0])
+            time.sleep(0.01)
+            with lock:
+                live[0] -= 1
+            return BODY, None
+        dm.crawl(self.d, fetch=fetch, sleep=lambda s: None, log=lambda *a: None, workers=5, ramp=True, ramp_every=10, gap=0)
+        self.assertLessEqual(max(seen), 5)
+        self.assertEqual(dm.status(self.d)['due'], 0)
+
     def test_repeated_failures_stop_the_run(self):
         self.write({'ontap-metrocluster': {f'a/{i}.html': '2026-01-01' for i in range(20)}})
         r = dm.crawl(self.d, fetch=lambda u: (None, 'HTTP 503'), sleep=lambda s: None, log=lambda *a: None, workers=1)

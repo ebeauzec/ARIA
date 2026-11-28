@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.835 (2026-11-28)
+
+### Added
+- Reference updater: the documentation crawl reuses one connection per reader and keeps to about one request a second, which the site accepts; readers can be added gradually with a ceiling (content checks).
+
 ## 5.6.834 (2026-11-28)
 
 ### Added

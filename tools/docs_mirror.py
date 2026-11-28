@@ -96,6 +96,49 @@ def due(con, secs):
     return new + stale
 
 
+_conn = __import__('threading').local()
+
+
+def keepalive_get(url, timeout=25, max_bytes=lu.MAX_BYTES):
+    """(text, error) like library_updater.http_get, but each worker keeps one connection to docs.netapp.com open and sends its requests down it. A new connection
+    costs a TLS handshake (most of the 0.7 s a page took), and the site slows or refuses many new connections at once; one connection per worker avoids both."""
+    import gzip
+    import http.client
+    import io
+    import ssl
+    p = urllib.parse.urlsplit(url)
+    if p.scheme != 'https' or p.netloc.lower() != 'docs.netapp.com':
+        return lu.http_get(url)
+    for attempt in (0, 1):
+        c = getattr(_conn, 'c', None)
+        try:
+            if c is None:
+                c = _conn.c = http.client.HTTPSConnection(p.netloc, timeout=timeout, context=ssl.create_default_context())
+            c.request('GET', p.path + ('?' + p.query if p.query else ''), headers={'User-Agent': lu.UA, 'Accept': 'text/html,application/xhtml+xml', 'Accept-Encoding': 'gzip', 'Connection': 'keep-alive'})
+            r = c.getresponse()
+            raw = r.read(max_bytes + 1)
+            if r.status != 200:
+                if r.getheader('Connection', '').lower() == 'close':
+                    c.close()
+                    _conn.c = None
+                return None, f'HTTP {r.status}'
+            if r.getheader('Content-Encoding') == 'gzip':
+                raw = gzip.GzipFile(fileobj=io.BytesIO(raw)).read(max_bytes + 1)
+            if len(raw) > max_bytes:
+                return None, 'page larger than %.1f MB' % (max_bytes / 1e6)
+            return raw.decode(r.headers.get_content_charset() or 'utf-8', errors='replace'), None
+        except Exception as e:   # the server closed an idle connection, or a network error: reconnect once, then report
+            try:
+                if c is not None:
+                    c.close()
+            except Exception:
+                pass
+            _conn.c = None
+            if attempt:
+                return None, f'{type(e).__name__}: {str(e)[:80]}'
+    return None, 'no answer'
+
+
 def _stay_awake(on):
     """While a crawl runs, ask Windows not to idle-sleep (ES_CONTINUOUS | ES_SYSTEM_REQUIRED); released when the run ends. Other systems: nothing to do here."""
     if sys.platform != 'win32':
@@ -107,12 +150,12 @@ def _stay_awake(on):
         pass
 
 
-def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=time.sleep, log=print, workers=2, gap=None):
+def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=time.sleep, log=print, workers=2, gap=None, ramp=False, ramp_every=100):
     """Read due pages until the page budget or the time budget is used. Safe to stop at any time: every page is committed as it is read.
     A few workers read at once but a new request starts at most every REQUEST_GAP seconds in all, so the site sees a slow steady trickle."""
     import threading
     from concurrent.futures import ThreadPoolExecutor
-    fetch = fetch or lu.http_get
+    fetch = fetch or keepalive_get
     wait_min = cooldown_left(base_dir)
     if wait_min > 0:
         return {'at': _now(), 'read': 0, 'errors': 0, 'left': None, 'blocked': True, 'cooldownMinutes': wait_min}
@@ -122,7 +165,22 @@ def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=ti
     t0, done, errors, bad_row, blocked = time.time(), 0, 0, [0], []
     gate, last = threading.Lock(), [0.0]
 
+    limit = [min(workers, 2) if ramp else workers]     # readers allowed at once: starts at 2 and rises one at a time while the site answers cleanly
+    active, cv = [0], threading.Condition()
+
     def get(item):
+        with cv:
+            while active[0] >= limit[0]:
+                cv.wait(1.0)
+            active[0] += 1
+        try:
+            return _get(item)
+        finally:
+            with cv:
+                active[0] -= 1
+                cv.notify_all()
+
+    def _get(item):
         with gate:                                   # pace the starts of requests
             wait = last[0] + (REQUEST_GAP if gap is None else gap) - time.time()
             if wait > 0:
@@ -136,6 +194,8 @@ def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=ti
             blocked.append(str(err))
         else:
             bad_row[0] = bad_row[0] + 1 if (err or not html) else 0
+            if err and limit[0] > 1:
+                limit[0] -= 1          # a slow or failing answer: one reader fewer
         return item, html, err
 
     _stay_awake(True)
@@ -161,9 +221,12 @@ def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=ti
                         con.execute('delete from pages_fts where url = ?', (url,))
                         con.execute('insert into pages_fts(title, text, url, section) values (?,?,?,?)', ((title or '')[:200], text, url, sec))
                 done += 1
+                if ramp and done % ramp_every == 0 and limit[0] < workers and not blocked and bad_row[0] == 0:
+                    limit[0] += 1
+                    log(f'  [MIRROR] {limit[0]} reader(s)')
                 if done % 25 == 0:
                     con.commit()
-                    _write_status(base_dir, {'at': _now(), 'read': done, 'errors': errors, 'left': len(everything) - done, 'running': True})
+                    _write_status(base_dir, {'at': _now(), 'read': done, 'errors': errors, 'left': len(everything) - done, 'running': True, 'readers': limit[0]})
                     if done % 250 == 0:
                         log(f'  [MIRROR] {done} page(s) read, {len(work) - done} left')
     finally:
@@ -254,7 +317,7 @@ def main(argv=None):
         return 0
     if cmd == 'crawl':
         only = opt('--sections')
-        r = crawl(ROOT, max_pages=int(opt('--max', 200)), workers=int(opt('--workers', 2)), gap=float(opt('--gap')) if opt('--gap') else None, minutes=float(opt('--minutes')) if opt('--minutes') else None, only=only.split(',') if only else None)
+        r = crawl(ROOT, max_pages=int(opt('--max', 200)), workers=int(opt('--workers', 2)), ramp='--ramp' in a, ramp_every=int(opt('--ramp-every', 100)), gap=float(opt('--gap')) if opt('--gap') else None, minutes=float(opt('--minutes')) if opt('--minutes') else None, only=only.split(',') if only else None)
         print(r)
         print(summary(status(ROOT)))
         return 0
