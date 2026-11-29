@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.854";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.855";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.855",
+    date: "2026-11-29",
+    title: "Upgrade check order",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Upgrade plan checks are listed in order: release-specific checks to make before the upgrade come before the upgrade steps and those to make after it come after the verify step; a multi-hop note no longer repeats a step number. The NFSv4.2 check names the command as the command reference gives it, a SnapMirror S3 line is worded as the page words it, and the derived release-notes lines are no longer added to plans. Command parameter names with a dot are read whole.",,
+          "Procedure steps are left out for a release only when a person has read and approved that step; the automatic rule that left out a step for one option it names is off, so every step shows again."
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.854",
     date: "2026-11-29",
@@ -36374,8 +36390,8 @@ function _affectedSteps(risk, nextNo) {
   return out;
 }
 // Checks to make for an upgrade from the system's release to the plan's target release: first the release-bound checks written from NetApp's upgrade pages (data/upgrade_checks.json,
-// each names its page), then the behaviour changes of every release passed on the way (the derived caveat table). The old lookup took the table entry of the exact target text, so a
-// target such as 9.15.1P21 never found the entry of 9.15.1.
+// each names its page). Only checks read and verified by hand are listed; the derived What's-new table is not shown in plans (its lines are cut from release notes by a rule,
+// not read one by one). The old lookup took the table entry of the exact target text, so a target such as 9.15.1P21 never found the entry of 9.15.1 and it showed almost nothing.
 function _upgradeCheckLines(sys, targetVer) {
   const T = _dfVerParse(targetVer), C = _dfVerParse((sys && (sys.ontapVersion || sys.osVersion)) || '');
   if (!T || !C || T.n[0] !== 9 || C.n[0] !== 9) return [];
@@ -36387,12 +36403,9 @@ function _upgradeCheckLines(sys, targetVer) {
     if (c.toMin && !(_dfVerCmp(T, P(c.toMin)) >= 0)) return;
     if (c.fromRanges && !c.fromRanges.some(r => inR(C, r))) return;
     if (c.toRanges) { if (!c.toRanges.some(r => inR(T, r))) return; if (c.fromNotInToRanges && c.toRanges.some(r => inR(C, r))) return; }
-    out.push(`${c.when ? 'If ' + c.when + ': ' : ''}${c.action}${c.source ? ' (' + c.source.title + ': ' + c.source.url + ')' : ''}`);
+    out.push({ phase: c.phase === 'after' ? 'after' : 'before', text: `${c.when ? 'If ' + c.when + ': ' : ''}${c.action}${c.source ? ' (' + c.source.title + ': ' + c.source.url + ')' : ''}` });
   });
-  const tbl = REFERENCE_LIBRARY_UPGRADE_CAVEATS || {};
-  Object.keys(tbl).filter(r => { const R = P(r); return R && R.n[0] === 9 && _dfVerCmp(R, C) > 0 && _dfVerCmp(R, T) <= 0; })
-    .sort((a, b) => _dfVerCmp(P(a), P(b))).forEach(r => (tbl[r] || []).forEach(l => out.push(`ONTAP ${r}: ${l}`)));
-  return out;
+  return out;   // [{ phase: 'before' | 'after', text }] in the order of the data file
 }
 function _signInFixSteps(risk, nextNo) {
   const urls = [...new Set((Array.isArray(risk && risk.guidance) ? risk.guidance : []).map(x => x && x.url).filter(u => u && _GATED_FIX_RX.test(String(u))))].slice(0, 3);
@@ -37580,7 +37593,7 @@ function generateDynamicRemediationPlan(risk, sys) {
   // ════════════════════════════════════════════════════════════════════════════
   if (catLower.includes("software") || catLower.includes("firmware") || desc.includes("version") || desc.includes("upgrade") || desc.includes("outdated")) {
     const targetVer = (sys.upgrades && sys.upgrades.targetVersion) ? sys.upgrades.targetVersion : (sys.recommendedVersion || "current recommended");
-    const caveatList = _upgradeCheckLines(sys, targetVer);
+    const _chk = _upgradeCheckLines(sys, targetVer), chkBefore = _chk.filter(x => x.phase === 'before').map(x => `   ⚠ ${x.text}`), chkAfter = _chk.filter(x => x.phase === 'after').map(x => `   ⚠ ${x.text}`);
     const isMultiHop = sys.upgrades && sys.upgrades.hops && sys.upgrades.hops.length > 1;
 
     cause  = `${clusterName} is running ONTAP ${ontapVer || "an outdated version"}, which is below the recommended baseline${targetVer ? " (" + targetVer + ")" : ""}.`;
@@ -37599,9 +37612,11 @@ function generateDynamicRemediationPlan(risk, sys) {
       "7. Generate config backup: 'set -privilege advanced ; system configuration backup create -node <node> -backup-name pre_upgrade_" + ontapVer.replace(/\./g, "_") + " -backup-type cluster'",
       "8. For SnapMirror active sync/SMBC: upgrade ONTAP Mediator FIRST. https://docs.netapp.com/us-en/ontap/mediator/index.html",
       "",
+      // Release-specific checks that apply to this upgrade, to be done before it starts
+      ...(chkBefore.length > 0 ? ["RELEASE-SPECIFIC CHECKS BEFORE THE UPGRADE (" + (ontapVer || "current release") + " to " + targetVer + "):", ...chkBefore, ""] : []),
       // Upgrade execution
       "UPGRADE EXECUTION:",
-      isMultiHop ? `9. This is a MULTI-HOP UPGRADE (${sys.upgrades.hops.length} hops required): complete each intermediate hop fully before proceeding to the next.` : "",
+      ...(isMultiHop ? [`Note: this is a MULTI-HOP UPGRADE (${sys.upgrades.hops.length} hops required): complete each intermediate hop fully before proceeding to the next.`] : []),
       `9. Download ONTAP ${targetVer} image from NetApp Downloads: https://mysupport.netapp.com/site/products/all/details/ontap9/downloads-tab`,
       `10. Review Upgrade Advisor recommendations: https://activeiq.netapp.com (sign in with NSS credentials)`,
       `11. Validate upgrade: 'cluster image validate -version ${targetVer}' — fix any blocking items before proceeding.`,
@@ -37609,10 +37624,7 @@ function generateDynamicRemediationPlan(risk, sys) {
       "13. Monitor upgrade progress: 'cluster image show-update-progress'",
       "14. Verify post-upgrade: 'version' and 'cluster show'",
       "",
-      // Version-specific caveats
-      ...(caveatList.length > 0 ? ["VERSION-SPECIFIC CAVEATS FOR " + targetVer + ":"] : []),
-      ...caveatList.map((c, i) => `   ⚠ ${c}`),
-      "",
+      ...(chkAfter.length > 0 ? ["RELEASE-SPECIFIC CHECKS AFTER THE UPGRADE:", ...chkAfter, ""] : []),
       `Full ONTAP upgrade guide: https://docs.netapp.com/us-en/ontap/upgrade/index.html`
     ].filter(s => s !== undefined);
 

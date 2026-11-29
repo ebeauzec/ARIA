@@ -65,6 +65,29 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual(g['steps'], {'1': ['9.15.1', '9.16.1']})
         self.assertEqual(g['belowMin'], {'0': ['9.15.1']})
 
+    def test_only_steps_approved_by_hand_are_ever_left_out(self):
+        e = {'id': 'x.y', 'steps': ['1. Check: volume show', '2. Change: volume modify -vserver {svm} -volume {volume} -is-dir-index-transfer-enabled true', '3. Confirm.']}
+        self.assertEqual(cm.reviewed_gates(e, MX, {'reviewed': []}), {})                                              # nothing approved: nothing left out
+        self.assertEqual(cm.reviewed_gates(e, MX, {'reviewed': [{'id': 'x.y', 'kind': 'steps', 'index': 1, 'releases': ['9.16.1']}]}), {'steps': {'1': ['9.16.1']}})
+        self.assertEqual(cm.reviewed_gates(e, MX, {'reviewed': [{'id': 'x.y', 'kind': 'steps', 'index': 1, 'releases': ['9.17.1']}]}), {})   # approved for a release the step works on: not left out
+        self.assertEqual(cm.reviewed_gates(e, MX, {'reviewed': [{'id': 'other', 'kind': 'steps', 'index': 1, 'releases': ['9.16.1']}]}), {})
+
+    def test_the_shipped_review_list_never_removes_a_remediation_step(self):
+        import json
+        import playbooks as pbk
+        mx = ROOT / 'data' / 'command_matrix.json'
+        if not mx.exists():
+            self.skipTest('command matrix not built')
+        matrix = json.loads(mx.read_text(encoding='utf-8'))
+        reviewed = cm.load_reviewed(str(ROOT))
+        for e in pbk.load(str(ROOT / 'data'))['playbooks']:
+            g = cm.reviewed_gates(e, matrix, reviewed)
+            if e['id'] == 'ontap.max-directory-size':
+                self.assertEqual(g, {}, 'the step that raises the limit must stay on every release')
+            for kind, d in g.items():
+                for i in d:
+                    self.assertTrue(any(r.get('id') == e['id'] and str(r.get('index')) == i and r.get('why') for r in reviewed['reviewed']), (e['id'], kind, i))   # every entry says why
+
 
 JS = r"""() => {
   const sys0 = Object.assign({}, state.systems.find(s => typeof _platformFamily === 'function' && _platformFamily(s) === 'ontap'));

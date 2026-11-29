@@ -41,9 +41,10 @@ MAX_AGE_DAYS = 30
 ROOTS = ('vserver', 'storage', 'network', 'system', 'security', 'cluster', 'volume', 'snapmirror', 'event', 'snaplock', 'statistics', 'metrocluster', 'job', 'lun', 'qos',
          'dashboard', 'snapshot', 'set', 'autosupport', 'node', 'disk', 'aggr', 'vol', 'options', 'run', 'license', 'timezone', 'date')
 _WORD = r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*'
+_PWORD = r'[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*'   # a parameter name may hold a dot (-v4.2-xattrs)
 _VAL = r'(?:"[^"]*"|<[^>]*>|\{[^}]*\}|[^\s;,)]+)'
 # a command: a root, subcommand words, then -parameters with optional values. It must follow the start of a step, a colon, a semicolon, "then" or a bracket.
-_CMD = re.compile(r'(?:(?<=^)|(?<=[:;(])|(?<=\sthen)|(?<=\sor)|(?<=\sand))\s*((?:%s)(?:\s+%s)*)((?:\s+-%s(?:\s+%s)?)*)' % ('|'.join(ROOTS), _WORD, _WORD, _VAL))
+_CMD = re.compile(r'(?:(?<=^)|(?<=[:;(])|(?<=\sthen)|(?<=\sor)|(?<=\sand))\s*((?:%s)(?:\s+%s)*)((?:\s+-%s(?:\s+%s)?)*)' % ('|'.join(ROOTS), _WORD, _PWORD, _VAL))
 _STOP = {'for', 'the', 'to', 'of', 'and', 'or', 'with', 'in', 'on', 'from', 'is', 'a', 'an', 'before', 'after', 'until', 'then', 'when', 'so', 'that', 'which', 'may', 'can', 'will', 'if', 'by', 'as', 'at', 'it', 'on', 'help', 'must', 'should', 'are'}
 _STEPNUM = re.compile(r'^\s*\d+\.\s*')
 _PATH = re.compile(r'((?:[A-Z][A-Za-z0-9 /()-]*?)(?: > [A-Za-z0-9][A-Za-z0-9 /()-]*?){1,5})(?=[\s.,;:)]|$)')
@@ -61,7 +62,7 @@ def commands_in(text):
     # commands sit after a label ("Check:", "Enable:") or a separator; make the start of the text count as a separator too
     for m in _CMD.finditer(' ; ' + t):
         words = m.group(1).split()
-        params = re.findall(r'(?<!\S)-(%s)' % _WORD, m.group(2) or '')
+        params = re.findall(r'(?<!\S)-(%s)' % _PWORD, m.group(2) or '')
         # "set volume snapshot ..." is prose ("set the ..."): the set command is `set -privilege ...`
         if words[0] == 'set' and not (len(words) == 1 and params[:1] == ['privilege']):
             words = words[1:]

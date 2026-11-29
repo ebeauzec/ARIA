@@ -1,0 +1,4 @@
+{
+ "_comment": "Procedure steps that may be left out for systems on a release whose command reference lacks a command or option the step names (tools/command_matrix.py gates_for). A step is listed here only after it was read in full together with the steps before and after it: leaving it out must not remove the remediation itself and must not leave a later step pointing at something never described. Each entry: id, kind (steps | belowMin), index (0-based), releases (the releases to leave it out on, a subset of what the matrix reports), why. Automatic gating was removed in 5.6.855: it left out the whole of a step for one optional extra it mentioned (the remediation step of ontap.max-directory-size), left a later step checking a setting that was never described, and left out a command the release does have.",
+ "reviewed": []
+}

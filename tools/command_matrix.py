@@ -21,7 +21,7 @@ import docs_mirror as dm  # noqa: E402
 ROOT = os.path.abspath(os.path.join(HERE, '..'))
 OUT = 'command_matrix.json'
 _TITLE = re.compile(r'^[a-z][a-z0-9-]*(?: [a-z][a-z0-9-]*)*$')
-_PARAM = re.compile(r'^[\s{|]*\[?\s*-([a-z][a-z0-9-]*)\b')
+_PARAM = re.compile(r'^[\s{|]*\[?\s*-([a-z][a-z0-9.-]*[a-z0-9])\b')
 
 
 def parse_page(text):
@@ -142,6 +142,30 @@ def gates_for(entry, matrix):
             if bad:
                 out.setdefault(kind, {})[str(i)] = sorted(bad, key=lambda v: tuple(int(x) for x in v.split('.')))
     return out
+
+
+def reviewed_gates(entry, matrix, reviewed):
+    """gates_for restricted to the steps a person has read in full and approved (tools/command_gates_reviewed.json), and to the releases approved for each.
+    Nothing else is ever left out of a procedure: a step that names a missing option may still hold the remediation."""
+    allowed = {}
+    for r in (reviewed or {}).get('reviewed') or []:
+        if r.get('id') == entry.get('id'):
+            allowed[(r.get('kind'), str(r.get('index')))] = set(r.get('releases') or [])
+    out = {}
+    for kind, d in gates_for(entry, matrix).items():
+        for i, rels in d.items():
+            ok = [x for x in rels if x in allowed.get((kind, i), ())]
+            if ok:
+                out.setdefault(kind, {})[i] = ok
+    return out
+
+
+def load_reviewed(root=ROOT):
+    try:
+        with open(os.path.join(root, 'tools', 'command_gates_reviewed.json'), encoding='utf-8') as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {'reviewed': []}
 
 
 def main(argv=None):

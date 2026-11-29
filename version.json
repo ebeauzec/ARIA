@@ -1,8 +1,8 @@
 {
-  "version": "5.6.854",
+  "version": "5.6.855",
   "major": 5,
   "minor": 6,
-  "patch": 854,
+  "patch": 855,
   "date": "2026-11-29",
-  "notes": "Release-specific upgrade checks"
+  "notes": "Upgrade checks ordered and verified"
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.855 (2026-11-29)
+
+### Fixed
+- Upgrade plan checks are listed in order: release-specific checks to make before the upgrade come before the upgrade steps and those to make after it come after the verify step; a multi-hop note no longer repeats a step number. The NFSv4.2 check names the command as the command reference gives it, a SnapMirror S3 line is worded as the page words it, and the derived release-notes lines are no longer added to plans. Command parameter names with a dot are read whole.
+- Procedure steps are left out for a release only when a person has read and approved that step; the automatic rule that left out a step for one option it names is off, so every step shows again.
+
 ## 5.6.854 (2026-11-29)
 
 ### Added

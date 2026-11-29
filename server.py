@@ -13923,9 +13923,9 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                         e['_verified'] = {'ok': bool(v.get('ok')), 'at': v.get('at'), 'counts': v.get('counts')}
                     if _mx and e.get('family') in (None, 'ontap', 'any'):
                         try:
-                            g = _cm.gates_for(e, _mx)
+                            g = _cm.reviewed_gates(e, _mx, _cm.load_reviewed(str(SCRIPT_DIR)))
                             if g:
-                                e['_notOn'] = g        # steps that name a command or parameter missing on some ONTAP release (tools/command_matrix.py)
+                                e['_notOn'] = g        # only steps approved by hand in tools/command_gates_reviewed.json, for the releases approved
                         except Exception:
                             pass
                 self._send_json(200, {'playbooks': ld['playbooks'], 'counts': ld['counts']})
