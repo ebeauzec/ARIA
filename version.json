@@ -1,8 +1,8 @@
 {
-  "version": "5.6.860",
+  "version": "5.6.862",
   "major": 5,
   "minor": 6,
-  "patch": 860,
+  "patch": 862,
   "date": "2026-11-29",
-  "notes": "Advisory release names with GA are read"
+  "notes": "Change Plan explanation laid out as a table"
 }

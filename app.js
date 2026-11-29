@@ -45,9 +45,39 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.860";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.862";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.862",
+    date: "2026-11-29",
+    title: "Change Plan layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Change Plan: the explanation of a move to a newer release line is a short paragraph, the interim release, and a table of the findings it leaves open sorted by severity, instead of one run-on paragraph.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "5.6.861",
+    date: "2026-11-29",
+    title: "Why a finding stays open",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Change Plan: the reason a finding stays open is the one its own resolution gives (an advisory with no fixed release for the product, NetApp guidance, a finding raised by AutoTAM) and notes when a runbook procedure exists, instead of one sentence for all.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.860",
     date: "2026-11-29",
@@ -63321,7 +63351,9 @@ function _sysChangePlan(sys) {
     if (b.kind === 'config') { put('config', 'cfg', 'Configuration changes', r, dis); return; }
     if (b.kind === 'workaround') { put('workaround', 'wk', 'Apply the interim workaround (no fixed release yet)', r, dis); return; }
     if (b.kind === 'review' && b.cleared) { ack++; return; }
-    remaining.push({ title: titleOf(r), sev: sevOf(r), why: 'no specific change is published; review it with NetApp support' });
+    // the reason is the one the finding's own resolution gives (an advisory with no fixed release for this product, NetApp's guidance article, a finding AutoTAM raised itself), not one sentence for all of them
+    const _why = b.summary && !/^No specific change is published/i.test(b.summary) ? String(b.summary).replace(/\s+/g, ' ').trim() : 'no specific change is published; review it with NetApp support';
+    remaining.push({ title: titleOf(r), sev: sevOf(r), why: _why + (r.hasPlaybook ? ' (a procedure for it is in the runbooks)' : '') });
   });
   const steps = [...groups.values()].sort((a, b) => (_CP_ORDER[a.kind] - _CP_ORDER[b.kind]) || a.label.localeCompare(b.label)).map((g, i) => {
     const items = [...g.items.values()], sev = { critical: 0, high: 0, medium: 0, low: 0 }; items.forEach(x => { if (x.sev in sev) sev[x.sev]++; });
@@ -63367,7 +63399,11 @@ function compileChangePlan(targetSystems, scopeTitle) {
   o += `## 2. Changes per cluster or system\n\nIn this order: firmware first, then the upgrade, then hardware and configuration work.\n\n`;
   cl.forEach((c, i) => {
     o += `### 2.${i + 1} ${c.name}${c.customer && cust === 'Portfolio' ? ' (' + c.customer + ')' : ''}\n\n${c.nodes > 1 ? c.nodes + ' nodes; ' : ''}${c.product} ${c.current ? c.current.text : 'release not reported'}${c.target ? (c.steps.some(s => s.kind === 'upgrade') ? ' now, target ' + c.target.text : ' now; no change below moves the release (the release this system is planned for is ' + c.target.text + ')') : ''}${c.oos ? '. This release line is out of support.' : '.'}\n\n`;
-    if (c.leaves && !c.oos && c.target) o += `**Why ${c.target.text}:** ${_dfPlural(c.openOnInterim.length, 'finding is', 'findings are')} fixed only on that newer release line, so a release on ${c.current ? c.current.text.split('.').slice(0, 2).join('.') + '.x' : 'the current line'} cannot clear them. ${c.interim ? 'If a move to the newer line cannot happen yet, ' + c.interim.text + ' is the best release on the current line; it leaves these open: ' + c.openOnInterim.map(x => (x.sev ? x.sev + ': ' : '') + x.title).join('; ') + '.' : ''}\n\n`;
+    if (c.leaves && !c.oos && c.target) {
+      const _ln = c.current ? c.current.text.split('.').slice(0, 2).join('.') + '.x' : 'the current line', _sr = { critical: 0, high: 1, medium: 2, low: 3 }, _cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+      o += `**Why ${c.target.text}**\n\n${_dfPlural(c.openOnInterim.length, 'finding is', 'findings are')} fixed only on that newer release line, so a release on ${_ln} cannot clear ${c.openOnInterim.length === 1 ? 'it' : 'them'}.\n\n`;
+      if (c.interim) o += `**If the move cannot happen yet:** ${c.interim.text} is the best release on the current line. It leaves ${_dfPlural(c.openOnInterim.length, 'finding')} open:\n\n` + md(['Severity', 'Finding'], c.openOnInterim.slice().sort((a, b) => ((_sr[a.sev] ?? 4) - (_sr[b.sev] ?? 4)) || a.title.localeCompare(b.title)).map(x => [_cap(x.sev), x.title]));
+    }
     if (c.steps.length) o += md(['Step', 'Change', 'Addresses', 'Outage window'], c.steps.map(s => [s.n, s.label, `${s.count} finding${s.count === 1 ? '' : 's'}`, s.disruptive ? 'Yes' : 'No']));
     if (c.remaining.length) o += `Stays open after these changes: ${c.remaining.length} finding${c.remaining.length === 1 ? '' : 's'} (section 3).\n\n`;
   });

@@ -58,7 +58,7 @@ class LineCannotClearTests(unittest.TestCase):
 
     def test_the_change_plan_says_why_and_names_the_interim(self):
         doc = self.r["a"]["doc"]
-        self.assertIn("**Why 9.15.1P6:**", doc)
+        self.assertIn("**Why 9.15.1P6**", doc)
         self.assertIn("9.13.1P21HF1 is the best release on the current line", doc)
         self.assertIn("a newer release line", self.r["a"]["cpNote"])
 

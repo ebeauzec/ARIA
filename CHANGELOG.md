@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.6.862 (2026-11-29)
+
+### Fixed
+- Change Plan: the explanation of a move to a newer release line is a short paragraph, the interim release, and a table of the findings it leaves open sorted by severity, instead of one run-on paragraph.
+
+## 5.6.861 (2026-11-29)
+
+### Fixed
+- Change Plan: the reason a finding stays open is the one its own resolution gives (an advisory with no fixed release for the product, NetApp guidance, a finding raised by AutoTAM) and notes when a runbook procedure exists, instead of one sentence for all.
+
 ## 5.6.860 (2026-11-29)
 
 ### Fixed
