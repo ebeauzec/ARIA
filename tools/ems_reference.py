@@ -4,7 +4,7 @@
     python tools/ems_reference.py --check    build and print a summary only
 
 A record holds facts, not NetApp's wording (the mirror is never quoted): the event name, its severity, the commands the corrective action tells the operator to run,
-whether the corrective action says to contact NetApp technical support or says no action is needed, and the page that documents it. A finding that names the event
+whether the corrective action says to contact NetApp technical support or says no action is needed, and the page that documents it. The reference is written per ONTAP release; docVersion is the release the table was built from, and a finding uses the commands only for a system on that release. A finding that names the event
 uses the page as the source and says "see the linked page" for the rest.
 """
 import json
@@ -73,7 +73,13 @@ def build(base_dir=ROOT):
         for name, sev, action in parse_page(text):
             if name not in events:      # the first page that documents an event wins
                 events[name] = record(name, sev, action, url)
-    out = {'_comment': 'ONTAP EMS events from the public EMS reference (docs.netapp.com/us-en/ontap-ems): severity, commands named by the corrective action, a pointer to the documenting page. NetApp wording is not copied.',
+    ver = ''
+    for url, body in rows[:50]:
+        m = re.search(r'\nVersion\s*\n+(\d+\.\d+(?:\.\d+)?)', zlib.decompress(body).decode('utf-8'))
+        if m:
+            ver = m.group(1)
+            break
+    out = {'docVersion': ver, '_comment': 'ONTAP EMS events from the public EMS reference (docs.netapp.com/us-en/ontap-ems): severity, commands named by the corrective action, a pointer to the documenting page. NetApp wording is not copied.',
            '_lastUpdated': dm._now()[:10], 'pages': len(rows), 'events': dict(sorted(events.items()))}
     return out
 
@@ -82,7 +88,7 @@ def main(argv=None):
     a = list(argv if argv is not None else sys.argv[1:])
     t = build(ROOT)
     ev = t['events']
-    print(f"{len(ev)} EMS events from {t['pages']} pages: {sum(1 for e in ev.values() if e.get('commands'))} name commands, "
+    print(f"{len(ev)} EMS events (reference for ONTAP {t.get('docVersion')}) from {t['pages']} pages: {sum(1 for e in ev.values() if e.get('commands'))} name commands, "
           f"{sum(1 for e in ev.values() if e.get('contactSupport'))} say to contact support, {sum(1 for e in ev.values() if e.get('noAction'))} need no action")
     if '--check' not in a:
         with open(os.path.join(ROOT, 'data', OUT), 'w', encoding='utf-8') as fh:

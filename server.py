@@ -7903,13 +7903,39 @@ def _adv_res_worker(adv_id):
         else:   # not found or unreachable: remember (an ID NetApp does not publish is retried after a week, an unreachable one after a day)
             rec = {'id': adv_id, 'error': (res or {}).get('error') or 'unreachable', 'fetched': datetime.now(timezone.utc).isoformat()[:19]}
         with _ADV_RES_LOCK:
-            store[adv_id] = rec
+            old = store.get(adv_id)
+            if rec.get('error') and old and not old.get('error'):
+                pass       # the live fetch failed: keep the record already held (a dark site keeps the seed)
+            else:
+                store[adv_id] = rec
     finally:
         with _ADV_RES_LOCK:
             _ADV_RES_INFLIGHT.discard(adv_id)
             left = len(_ADV_RES_INFLIGHT)
         if left % 25 == 0:
             _adv_res_save()
+
+
+ADV_SEED_PATH = SCRIPT_DIR / "data" / "advisory_seed.json"
+_ADV_SEED = None
+
+
+def _adv_seed_get(adv_id):
+    """The seed record of an advisory (tools/advisory_seed.py: the fix lists of every advisory in NetApp's feed, shipped in the reference pack), or None.
+    Used when the live fetch has not happened or cannot happen (a dark site)."""
+    global _ADV_SEED
+    if _ADV_SEED is None:
+        try:
+            _ADV_SEED = (json.loads(ADV_SEED_PATH.read_text(encoding='utf-8')).get('advisories') or {}) if ADV_SEED_PATH.exists() else {}
+        except Exception:
+            _ADV_SEED = {}
+    rec = _ADV_SEED.get(adv_id)
+    if not rec:
+        return None
+    rec = dict(rec)
+    if len(str(rec.get('modified') or '')) == 10:
+        rec['modified'] = rec['modified'] + 'T00:00:00'       # the feed's own form, so the index comparison below sees it as current
+    return rec
 
 
 def adv_res_request(ids):
@@ -7924,6 +7950,10 @@ def adv_res_request(ids):
             rec = store.get(adv_id)
             if adv_id in _ADV_RES_INFLIGHT:
                 continue
+            if not rec or rec.get('error'):
+                _sd = _adv_seed_get(adv_id)
+                if _sd:
+                    store[adv_id] = rec = _sd
             if rec and not rec.get('error') and 'score' in rec and 'modified' in rec:
                 _m = ((_ADV_INDEX or {}).get('mod') or {}).get(adv_id)
                 if not _m or _m == rec.get('modified'):

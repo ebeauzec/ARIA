@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.845 (2026-11-29)
+
+### Added
+- Reference data: advisory fix lists added; event table limited to the release it covers.
+
 ## 5.6.844 (2026-11-29)
 
 ### Added

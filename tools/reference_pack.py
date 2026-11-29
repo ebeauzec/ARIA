@@ -29,7 +29,7 @@ ENRICH_SEED = 'enrich_cache_seed.json'   # the version and CVE enrichment from p
 DATA_FILES = [
     'security_bulletins.json', 'advisory_index.json', 'advisory_resolutions.json', 'cisa_kev.json', 'knowledge_base.json', 'version_catalog.json',
     'discovered_products.json', 'eoa_database.json', 'platform_hardware.json', 'ontap_release_notes.json', 'derived_reference.json',
-    'firmware_baselines.json', 'imt_interop.json', 'ems_events.json', 'kb_reviewed.json', 'playbook_verification.json',
+    'firmware_baselines.json', 'imt_interop.json', 'ems_events.json', 'advisory_seed.json', 'kb_reviewed.json', 'playbook_verification.json',
     'reference_library.js', 'library_update_state.json', ENRICH_SEED,
 ]
 ROOT_FILES = ['resolution_rules.json', 'tools/playbooks.json']

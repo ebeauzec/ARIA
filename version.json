@@ -1,8 +1,8 @@
 {
-  "version": "5.6.844",
+  "version": "5.6.845",
   "major": 5,
   "minor": 6,
-  "patch": 844,
+  "patch": 845,
   "date": "2026-11-29",
-  "notes": "Reference data: ONTAP event table added."
+  "notes": "Reference data: advisory fix lists added; event table limited to the release it covers."
 }

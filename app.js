@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.844";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.845";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.845",
+    date: "2026-11-29",
+    title: "advisory lists",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference data: advisory fix lists added; event table limited to the release it covers.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.844",
     date: "2026-11-29",
@@ -36371,17 +36386,22 @@ function _riskTimeline(risk) {
 }
 // ONTAP EMS events a finding names (for example nvram.battery.chargeFET.off), looked up in the table built from NetApp's public EMS reference: severity, the commands the
 // corrective action names, and the page that documents it. NetApp's own wording is not copied; the step points to the page for the rest.
-function _emsNotes(text) {
+function _emsNotes(text, sys) {
+  // The EMS reference is written per ONTAP release, and the table is built from one release (state.ems_docVersion). A step is given only for a system on that release:
+  // for any other release the event or its corrective action may differ, and a step that might not work there is not written.
   const ev = (typeof state !== 'undefined' && state.ems_events) || null;
   if (!ev) return [];
+  const doc = String((typeof state !== 'undefined' && state.ems_docVersion) || ''),
+    run = String((sys && (sys.ontapVersion || sys.osVersion)) || '').match(/\b(9\.\d+(?:\.\d+)?)/);
+  if (!doc || !run || run[1] !== doc) return [];
   const seen = [], out = [];
   String(text || '').replace(/\b([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)\b/g, (m, n) => { if (ev[n] && seen.indexOf(n) < 0) seen.push(n); return m; });
   seen.slice(0, 3).forEach(n => {
     const e = ev[n], cmds = (e.commands || []).map(c => '`' + c + '`');
-    out.push(`ONTAP documents the event ${n} (severity ${String(e.severity || '').toLowerCase() || 'not stated'}). ` +
+    out.push(`The ONTAP ${doc} EMS reference documents the event ${n} (severity ${String(e.severity || '').toLowerCase() || 'not stated'}). ` +
       (cmds.length ? `Its corrective action names ${cmds.length === 1 ? 'this command' : 'these commands'}: ${cmds.join('; ')}. ` : '') +
       (e.contactSupport ? 'It also says to contact NetApp technical support. ' : '') + (e.noAction ? 'It says no action is needed. ' : '') +
-      `Read the full corrective action on the EMS reference page: ${e.url}`);
+      `Read the full corrective action on the page: ${e.url}`);
   });
   return out;
 }
@@ -36428,7 +36448,7 @@ function _specificFallback(risk, sys) {
   const steps = [`On ${where}: ${title}${detail ? '. ' + detail : ''}.${time ? ' ' + time : ''}`];
   if (rec) steps.push(`Active IQ's recommended action: ${rec}`);
   if (sum) steps.push(sum);
-  _emsNotes(title + ' ' + detail).forEach(x => steps.push(x));
+  _emsNotes(title + ' ' + detail, sys).forEach(x => steps.push(x));
   if (g) steps.push(`NetApp guidance Active IQ links to this finding: "${g}" (the link is in the finding's guidance list).`);
   steps.push(`If it cannot be corrected on ${name}, open a support case for serial ${sys && sys.serialNumber ? sys.serialNumber : '(not reported)'}${sys && sys.clusterName ? ' (cluster ' + sys.clusterName + ')' : ''} quoting "${title.slice(0, 120)}"${risk.firstSeen ? ' and the date it was first raised (' + String(risk.firstSeen).slice(0, 10) + ')' : ''}, with the latest AutoSupport attached.`);
   return {
@@ -58335,7 +58355,7 @@ async function loadProductionData(forceRefresh = false) {
       ]);
       if (eoa_resp) state.eoa_database = eoa_resp;
       if (imt_resp) state.imt_interop = imt_resp;
-      if (ems_resp && ems_resp.events) state.ems_events = ems_resp.events;
+      if (ems_resp && ems_resp.events) { state.ems_events = ems_resp.events; state.ems_docVersion = ems_resp.docVersion || ''; }
     } catch (_e) { /* fallback to hardcoded */ }
     // Per-customer sustainability scores (sustainabilityScorePercentage.overall)
     state.customers = result.customers || [];

@@ -127,6 +127,14 @@ def main(argv=None):
             return f'{sd.build(ROOT)} Active IQ API page(s)'
         step('Active IQ API pages from the Apollo schema', api_pages)
 
+        def advisory_seed():
+            import advisory_seed as asd
+            t = asd.build(ROOT)
+            with open(os.path.join(ROOT, 'data', asd.OUT), 'w', encoding='utf-8') as fh:
+                json.dump(t, fh, ensure_ascii=False, separators=(',', ':'))
+            return f"{len(t['advisories'])} advisory fix list(s)"
+        step('advisory fix lists from the advisory feed', advisory_seed)
+
         def ems_table():
             import ems_reference as er
             t = er.build(ROOT)

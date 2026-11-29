@@ -88,3 +88,8 @@
 192.168.32.334
 192.168.42.21
 192.168.42.22
+# Public StorageGRID release numbers (fixed releases named in security advisories) that read like private addresses. They are versions, not hosts.
+10.2.2.3
+10.3.0.4
+10.4.0.2
+10.4.0.8
