@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.859";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.860";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.860",
+    date: "2026-11-29",
+    title: "GA release names",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Fixed releases an advisory writes with a GA suffix (11.70.1.GA, 11.80GA) are read as that release, so E-Series findings with such a fix now show the upgrade that clears them instead of staying open with no specific change.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.859",
     date: "2026-11-29",
@@ -29800,11 +29815,12 @@ function _dfVerParse(v) {
   if (r === undefined) { r = _dfVerParseRaw(k); if (_verParseMemo.size > 60000) _verParseMemo.clear(); _verParseMemo.set(k, r); }
   return r ? Object.assign({}, r, { n: r.n.slice() }) : null;
 }
+// an advisory writes the general-availability release as 11.70.1.GA or 11.80GA: the same release without the suffix
 function _dfVerParseRaw(v) {
   let s = String(v || '').trim();
   const fw = s.match(/_(\d+\.\d+)\.zip$/i); if (fw) s = fw[1];                       // firmware bundle URL -> "10.11"
   else if (/^https?:\/\//i.test(s)) { const seg = s.replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop(); s = seg; }   // download URL -> last segment
-  const m = s.replace(/^(netapp release|ontap|storagegrid|santricity os)\s*/i, '').match(/^v?(\d+(?:\.\d+){1,3})(?:([PR])(\d+))?(?:HF(\d+))?(?:RC(\d+))?$/i);   // 9.15.1P20HF1: a hot fix on a P-release is the same release plus one more step
+  const m = s.replace(/^(netapp release|ontap|storagegrid|santricity os)\s*/i, '').replace(/(?<=\d)[.\s]?GA$/i, '').match(/^v?(\d+(?:\.\d+){1,3})(?:([PR])(\d+))?(?:HF(\d+))?(?:RC(\d+))?$/i);   // 9.15.1P20HF1: a hot fix on a P-release is the same release plus one more step
   if (!m) return null;
   const n = m[1].split('.').map(Number); while (n.length < 4) n.push(0);
   return { n, p: m[5] ? -1 : m[3] ? +m[3] : 0, hf: m[4] ? +m[4] : 0, rc: m[5] ? +m[5] : 0, text: m[1] + (m[3] ? m[2].toUpperCase() + m[3] : '') + (m[4] ? 'HF' + m[4] : '') + (m[5] ? 'RC' + m[5] : ''), major: n[0] };   // a release candidate (9.17.1RC1) sorts below the GA release of its line

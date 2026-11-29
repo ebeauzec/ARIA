@@ -69,6 +69,10 @@ class LineCannotClearTests(unittest.TestCase):
         self.assertIsNone(b["reason"])
         self.assertNotIn("**Why ", b["doc"])
 
+    def test_an_advisory_release_written_with_ga_is_read_as_that_release(self):
+        # CVE-2021-26995 lists its fix as 11.70.1.GA; unread, the finding showed as "no specific change is published" (customer screenshot, 2026-11-29)
+        self.assertEqual(self.r["ga"], ["11.70.1", "11.80.1", "11.80", "11.70R3", None])
+
 
 if __name__ == "__main__":
     unittest.main()

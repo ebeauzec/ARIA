@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.860 (2026-11-29)
+
+### Fixed
+- Fixed releases an advisory writes with a GA suffix (11.70.1.GA, 11.80GA) are read as that release, so E-Series findings with such a fix now show the upgrade that clears them instead of staying open with no specific change.
+
 ## 5.6.859 (2026-11-29)
 
 ### Fixed

@@ -15,5 +15,6 @@ async () => {
   const pick = (s) => { const d = _sysDecision(s), cp = _sysChangePlan(s), doc = compileChangePlan([s], 'Customer_T'); return { target: d.target && d.target.text, interim: d.interim && d.interim.text, reason: d.reason, open: d.openOnInterim.length, leaves: d.leavesLine, oos: d.outOfSupport, cpTarget: cp.target && cp.target.text, cpNote: cp.leaveNote, doc, audit: _dfEngineAudit([s]), fleet: _fleetDecision([s]).common.text }; };
   const a = pick(mkSys('Probe A', ['9.15.1P6']));            // one finding is fixed only on the newer line
   const b = pick(mkSys('Probe B', ['9.13.1P8', '9.15.1P6'])); // the current line clears both
-  return { a, b };
+  const ga = ['11.70.1.GA', '11.80.1GA', '11.80GA', '11.70R3', '11.30.0X00.0022'].map(x => { const v = _dfVerParse(x); return v ? v.text : null; });
+  return { a, b, ga };
 }
