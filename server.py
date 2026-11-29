@@ -12146,6 +12146,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_eoa_database_get()
         elif self.path == '/api/imt-interop':
             self.handle_imt_interop_get()
+        elif self.path == '/api/ems-events':
+            self.handle_ems_events_get()
         elif self.path == '/api/reference-library/status':
             self.handle_reference_status_get()
         elif self.path == '/api/knowledge-base':
@@ -13577,6 +13579,19 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             pass  # same-origin only
             self.end_headers()
             self.wfile.write(json.dumps({'error': str(e)}).encode('utf-8'))
+
+    def handle_ems_events_get(self):
+        """GET /api/ems-events — the ONTAP EMS event table (severity, commands named, documenting page) built from the public EMS reference by tools/ems_reference.py."""
+        path = os.path.join(os.path.dirname(__file__), 'data', 'ems_events.json')
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                data = f.read()
+        except OSError:
+            data = '{"events":{}}'
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.end_headers()
+        self.wfile.write(data.encode('utf-8'))
 
     def handle_imt_interop_get(self):
         """GET /api/imt-interop — Return the IMT interoperability matrix."""

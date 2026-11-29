@@ -1,8 +1,8 @@
 {
-  "version": "5.6.843",
+  "version": "5.6.844",
   "major": 5,
   "minor": 6,
-  "patch": 843,
+  "patch": 844,
   "date": "2026-11-29",
-  "notes": "Reference updater: review queue cleared; mirror can skip one source."
+  "notes": "Reference data: ONTAP event table added."
 }

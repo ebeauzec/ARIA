@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.843";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.844";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.844",
+    date: "2026-11-29",
+    title: "event table",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference data: ONTAP event table added.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.843",
     date: "2026-11-29",
@@ -36354,6 +36369,22 @@ function _riskTimeline(risk) {
   const f = d(risk && risk.firstSeen), l = d(risk && risk.lastSeen);
   return f ? `Active IQ first raised it on ${f}${l && l !== f ? ' and last saw it on ' + l : ''}.` : '';
 }
+// ONTAP EMS events a finding names (for example nvram.battery.chargeFET.off), looked up in the table built from NetApp's public EMS reference: severity, the commands the
+// corrective action names, and the page that documents it. NetApp's own wording is not copied; the step points to the page for the rest.
+function _emsNotes(text) {
+  const ev = (typeof state !== 'undefined' && state.ems_events) || null;
+  if (!ev) return [];
+  const seen = [], out = [];
+  String(text || '').replace(/\b([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)\b/g, (m, n) => { if (ev[n] && seen.indexOf(n) < 0) seen.push(n); return m; });
+  seen.slice(0, 3).forEach(n => {
+    const e = ev[n], cmds = (e.commands || []).map(c => '`' + c + '`');
+    out.push(`ONTAP documents the event ${n} (severity ${String(e.severity || '').toLowerCase() || 'not stated'}). ` +
+      (cmds.length ? `Its corrective action names ${cmds.length === 1 ? 'this command' : 'these commands'}: ${cmds.join('; ')}. ` : '') +
+      (e.contactSupport ? 'It also says to contact NetApp technical support. ' : '') + (e.noAction ? 'It says no action is needed. ' : '') +
+      `Read the full corrective action on the EMS reference page: ${e.url}`);
+  });
+  return out;
+}
 function _specificFallback(risk, sys) {
   const where = _riskWhere(sys), title = String(risk.description || '').replace(/\s+/g, ' ').trim();
   const detail = risk.riskDetail && String(risk.riskDetail).trim() !== title ? String(risk.riskDetail).trim() : '';
@@ -36397,6 +36428,7 @@ function _specificFallback(risk, sys) {
   const steps = [`On ${where}: ${title}${detail ? '. ' + detail : ''}.${time ? ' ' + time : ''}`];
   if (rec) steps.push(`Active IQ's recommended action: ${rec}`);
   if (sum) steps.push(sum);
+  _emsNotes(title + ' ' + detail).forEach(x => steps.push(x));
   if (g) steps.push(`NetApp guidance Active IQ links to this finding: "${g}" (the link is in the finding's guidance list).`);
   steps.push(`If it cannot be corrected on ${name}, open a support case for serial ${sys && sys.serialNumber ? sys.serialNumber : '(not reported)'}${sys && sys.clusterName ? ' (cluster ' + sys.clusterName + ')' : ''} quoting "${title.slice(0, 120)}"${risk.firstSeen ? ' and the date it was first raised (' + String(risk.firstSeen).slice(0, 10) + ')' : ''}, with the latest AutoSupport attached.`);
   return {
@@ -58296,12 +58328,14 @@ async function loadProductionData(forceRefresh = false) {
 
     // ── Load dynamic reference data (EOA, IMT) from server ──
     try {
-      const [eoa_resp, imt_resp] = await Promise.all([
+      const [eoa_resp, imt_resp, ems_resp] = await Promise.all([
         fetch('/api/eoa-database').then(r => r.ok ? r.json() : null).catch(() => null),
-        fetch('/api/imt-interop').then(r => r.ok ? r.json() : null).catch(() => null)
+        fetch('/api/imt-interop').then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch('/api/ems-events').then(r => r.ok ? r.json() : null).catch(() => null)
       ]);
       if (eoa_resp) state.eoa_database = eoa_resp;
       if (imt_resp) state.imt_interop = imt_resp;
+      if (ems_resp && ems_resp.events) state.ems_events = ems_resp.events;
     } catch (_e) { /* fallback to hardcoded */ }
     // Per-customer sustainability scores (sustainabilityScorePercentage.overall)
     state.customers = result.customers || [];

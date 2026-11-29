@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.844 (2026-11-29)
+
+### Added
+- Reference data: ONTAP event table added.
+
 ## 5.6.843 (2026-11-29)
 
 ### Added

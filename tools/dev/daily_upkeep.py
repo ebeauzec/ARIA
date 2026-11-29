@@ -127,6 +127,14 @@ def main(argv=None):
             return f'{sd.build(ROOT)} Active IQ API page(s)'
         step('Active IQ API pages from the Apollo schema', api_pages)
 
+        def ems_table():
+            import ems_reference as er
+            t = er.build(ROOT)
+            with open(os.path.join(ROOT, 'data', er.OUT), 'w', encoding='utf-8') as fh:
+                json.dump(t, fh, ensure_ascii=False, indent=0, separators=(',', ':'))
+            return f"{len(t['events'])} EMS event(s)"
+        step('ONTAP EMS event table from the public EMS reference', ems_table)
+
         def maintenance():
             import maintenance as mt
             mt.background(ROOT)
