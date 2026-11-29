@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.857 (2026-11-29)
+
+### Fixed
+- Procedure review, second pass: steps were corrected against the pages they cite (wording that the pages do not give was removed or restated as the pages state it, a cluster-wide command that was not part of the fix was dropped, platform conditions were added, and a node-shell command the pages do not list was taken out).
+
 ## 5.6.856 (2026-11-29)
 
 ### Fixed

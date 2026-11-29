@@ -109,7 +109,7 @@
     "1. Check: storage aggregate object-store config show -fields server,is-ssl-enabled,is-certificate-validation-enabled (validation applies only where is-ssl-enabled is true).",
     "2. Install the CA that signed the object store certificate: security certificate install -type server-ca -vserver {cluster} . The FQDN you enter must match the common name of that CA certificate. NetApp recommends certificates from a third-party CA over self-signed ones.",
     "3. Turn validation on: storage aggregate object-store config modify -object-store-name <object-store> -is-certificate-validation-enabled true",
-    "4. Check the tiering still works: storage aggregate object-store show-space ; volume show -fields tiering-policy . If the store becomes unreachable after the change, the CA is wrong or incomplete; fix the CA or revert as the ticket says."
+    "4. Check the tiering still works: storage aggregate object-store show-space ; volume show -fields tiering-policy . If the store becomes unreachable after the change, check that the CA you installed is the one that signed the object store certificate (see the linked pages) before changing the validation setting again."
    ],
    "options": [
     "Option A: Install the CA and enable validation (recommended)."
@@ -684,7 +684,7 @@
    "impact": "Less effective capacity than the system can provide; earlier than necessary capacity purchase.",
    "steps": [
     "1. Check: volume efficiency show -vserver {svm} -fields state,compression,inline-compression,data-compaction",
-    "2. Compaction is on by default on AFF and ASA systems and has to be enabled by hand on FAS systems. If efficiency is not enabled on the volume: volume efficiency on -vserver {svm} -volume <volume>",
+    "2. Compaction is on by default for all volumes on AFF systems; on FAS systems with Flash Pool or HDD aggregates it is off by default and has to be enabled by hand. If efficiency is not enabled on the volume: volume efficiency on -vserver {svm} -volume <volume>",
     "3. Enable: volume efficiency modify -vserver {svm} -volume <volume> -data-compaction true . On systems with dedicated offload processor storage efficiency, compression and compaction need the space guarantee of the volume set to none (see the linked page).",
     "4. To apply it to existing data in the background (it asks for confirmation unless -force is used): set -privilege advanced ; volume efficiency start -vserver {svm} -volume <volume> -scan-old-data true -compaction true ; set -privilege admin",
     "5. Check savings after the scan: volume efficiency show -vserver {svm} -volume <volume> -fields progress ; volume show -vserver {svm} -volume <volume> -fields sis-space-saved"
@@ -992,7 +992,7 @@
     "2. Check what ONTAP sees: network port reachability show -detail -node {node} -port <port>. Read the reachability-status: ok with unexpected ports (consider merging broadcast domains) or unreachable ports (consider splitting one), misconfigured-reachability or no-reachability (repair).",
     "3. For misconfigured-reachability or no-reachability, after you have verified that the reachable broadcast domain is what your physical network expects, repair one port at a time: network port reachability repair -node {node} -port <port>. NetApp warns: this moves the port to the detected broadcast domain (a new one for no-reachability), moves LIFs on the port to another port of their domain where possible and removes VLANs that cannot reach their domain; on an interface group where all members show no-reachability, repairing each member removes the ifgrp.",
     "4. For ports on different VLANs, use one broadcast domain per VLAN: network port broadcast-domain create -broadcast-domain <name> -mtu 1500 -ports {node}:<port>",
-    "5. Check failover works: network interface show -failover ; network interface revert -vserver * -lif *"
+    "5. Check the failover rules of the LIFs after the change: network interface show -failover"
    ],
    "options": [
     "Option A: Repair with ONTAP reachability, then verify failover (recommended)."
@@ -1440,7 +1440,7 @@
    "impact": "At 100% the volume stops accepting writes; clients see \"no space\" errors.",
    "steps": [
     "1. See the volume: volume show -vserver {svm} -fields size,used,percent-used,autosize-mode,snapshot-reserve-available",
-    "2. Let it grow by itself: volume autosize -vserver {svm} -volume <volume> -mode grow -maximum-size <size> -grow-threshold-percent 85. Autosize is off by default on new FlexVol volumes and, when not set, the maximum size is 120% of the volume size, so set a maximum the aggregate can honour.",
+    "2. Let it grow by itself: volume autosize -vserver {svm} -volume <volume> -mode grow -maximum-size <size> -grow-threshold-percent 85. When the maximum size is not set, it defaults to 120% of the volume size, so set a maximum the aggregate can honour.",
     "3. Or grow it now: volume modify -vserver {svm} -volume <volume> -size +<amount>  (check the aggregate has room: storage aggregate show -fields availsize)",
     "4. Free space: snapshots first, volume snapshot show -vserver {svm} -volume <volume> -fields size ; volume snapshot delete ... (only if retention allows), and set volume snapshot autodelete modify -vserver {svm} -volume <volume> -enabled true -trigger volume",
     "5. For a FlexGroup, a constituent filling means imbalance: volume show -vserver {svm} -is-constituent true -fields used. From ONTAP 9.12.1 (all nodes on 9.12.1 or later) the capacity can be rebalanced: volume rebalance start -vserver {svm} -volume <volume>. Read NetApp's rebalance page first: it enables granular data (no revert to 9.11.1 or earlier afterwards unless the volume is deleted or restored from an older snapshot) and moving many files costs performance."
@@ -2433,7 +2433,7 @@
     "1. Find the SVM and the state of the volume: volume show -volume {vol1|<volume>} -fields vserver,state,junction-path,junction-active",
     "2. Make sure nothing legitimate uses the volume over NFS or SMB: check its export policy and SMB shares with the application owner. Unmounting removes the volume and the volumes mounted below its junction from the namespace. NetApp notes that an unmount alone does not always stop NFS client access (client-side file handle caches, mainly NFSv3), so clients may need a remount or other steps.",
     "3. Unmount it: volume unmount -vserver {svm} -volume {vol1|<volume>}",
-    "4. Do NOT take the volume offline to finish the job: taking a volume offline makes all the LUNs and NVMe namespaces in it unavailable. Unmounting is enough here because SAN hosts do not use the junction path.",
+    "4. Do NOT take the volume offline to finish the job: the volume offline command checks for existing LUNs and NVMe namespaces in the volume (it has a parameter, -disable-block-storage-check, to skip that check), so leave that check on. The step here is the unmount, which takes the volume out of the NAS namespace.",
     "5. Check: volume show -vserver {svm} -volume {vol1|<volume>} -fields state,junction-path,junction-active ; lun show -vserver {svm} -volume {vol1|<volume>} -fields state,mapped",
     "6. Repeat for the other volumes in the finding."
    ],
@@ -2834,7 +2834,7 @@
    "steps": [
     "1. List them: storage disk show -container-type unassigned ; and for partitioned drives: storage disk show -partition-ownership",
     "2. Check each one is meant for this cluster, and for a drive with a foreign system ID that it is not owned by another system, before you assign it. A drive can only be assigned to a node whose shelf is cabled to it, and a drive that is part of a local tier (aggregate) cannot be reassigned.",
-    "3. Assign it to the node that should own it: storage disk assign -disk <disk> -owner <node>. A wildcard (for example -disk 1.*) assigns several at once. A spare that another node owns also needs -force true. To let ONTAP assign every eligible unowned drive a node sees, NetApp's command reference prefers: storage disk assign -auto true -node <node> (over -all true, which assigns every unowned drive the node sees).",
+    "3. Assign it to the node that should own it: storage disk assign -disk <disk> -owner <node>. A wildcard (for example -disk 1.*) assigns several at once. A spare that another node owns also needs -force true. To let ONTAP assign every eligible unowned drive a node sees, storage disk assign -auto true -node <node> assigns every unowned drive the node sees that is eligible for automatic assignment (only unowned drives on loops or stacks owned wholly by that system); -all true assigns every visible unowned drive.",
     "4. For a partitioned drive, NetApp's pages use advanced privilege (set -privilege advanced) and assign the container disk with -owner, then the partitions with -root true, -data true (root-data) or -data1 true / -data2 true (root-data-data), adding -force true when the entity is already owned: see the linked partitioned-disk page.",
     "5. If automatic assignment should do this, check the setting and policy: storage disk option show -fields autoassign,autoassign-policy (autoassign is on by default).",
     "6. Confirm none is left, and that the drives show as spare: storage disk show -container-type unassigned ; storage aggregate show-spare-disks"
@@ -2987,7 +2987,7 @@
    "steps": [
     "1. List the alerts, with the subsystem and the corrective action ONTAP gives: system health alert show -instance (the Probable Cause, Possible Effect and Corrective Actions fields)",
     "2. Look at the state of each subsystem: system health status show ; system health subsystem show",
-    "3. Deal with the cause the alert names (its Corrective Actions field). Alerts clear by themselves when the condition is gone.",
+    "3. Deal with the cause the alert names (its Corrective Actions field).",
     "4. If an alert has been dealt with by hand, mark it acknowledged: system health alert modify -node <node> -monitor <monitor> -alert-id <id> -alerting-resource <resource> -acknowledge true. Use -suppress true only if the alert is to be suppressed.",
     "5. Confirm: system health alert show"
    ],
@@ -5006,10 +5006,10 @@
    "cause": "The shelves of a stack on {cluster} are all reached over one SAS path. The finding says: {detail}",
    "impact": "With one path to the stack, a failed cable or module cuts off all its shelves.",
    "steps": [
-    "1. See the paths: storage path show ; storage shelf show. Read the cabling configuration the node reports: system node run -node <node> -command sysconfig (the System Storage Configuration field, for example Multi-Path HA).",
-    "2. The cabling rule: ports A and C of a controller go to the first shelf of a stack and ports B and D to the last shelf, so each controller reaches the stack from both ends; shelf-to-shelf connections are made through each module (IOM A and IOM B).",
+    "1. See the paths: storage path show ; storage shelf show.",
+    "2. The cabling rule: ports A and C of a controller go to the first shelf of a stack and, on platforms without internal storage, ports B and D to the last shelf, so each controller reaches the stack from both ends; shelf-to-shelf connections are made through each module (IOM A and IOM B).",
     "3. Download and run Active IQ Config Advisor to see the SAS cabling errors it reports, then recable the stack with NetApp's cabling rules and worksheet for the shelf type (the linked pages), one connection at a time, checking the paths after each: storage path show. Keep at least one working path to the stack at every moment.",
-    "4. Confirm every disk has two paths: storage path show ; sysconfig shows the multipath configuration ; system health subsystem show. Run Config Advisor again: it should report no SAS cabling errors."
+    "4. Confirm every disk has two paths: storage path show ; system health subsystem show. Run Config Advisor again: it should report no SAS cabling errors."
    ],
    "options": [
     "Do it with the shelf hot-add procedure when a shelf is added.",
@@ -6956,7 +6956,7 @@
     "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the affected release, hardware or firmware and the action NetApp asks for.",
     "2. Find the drives: storage disk show -owner {node} -fields model,firmware-revision,serial-number, and note those the finding names.",
     "3. Check the RAID state before touching them: storage aggregate show-status -node {node}, and storage disk show -broken. Background update skips drives whose RAID group is not in a normal state.",
-    "4. Load the firmware package the finding names (advanced privilege): set -privilege advanced ; storage firmware download -node {node} -package-url <url> . With storage disk option show -fields bkg-firmware-update on (default) the drives update one at a time in the background. A manual storage disk firmware update -node {node} is disruptive (disks inaccessible up to five minutes): use it only in a maintenance window, one node at a time, with the HA pair healthy.",
+    "4. Load the firmware package the finding names (advanced privilege): set -privilege advanced ; storage firmware download -node {node} -package-url <url> . With storage disk option show -fields bkg-firmware-update on (default) the drives update one at a time in the background. A manual storage disk firmware update -node {node} is disruptive (disks inaccessible up to five minutes): use it only in a maintenance window, one node at a time, with the HA pair healthy. Return to admin level when done: set -privilege admin",
     "5. Confirm the new revision: storage disk show -fields model,firmware-revision",
     "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
    ],
