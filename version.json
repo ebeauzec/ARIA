@@ -1,8 +1,8 @@
 {
-  "version": "5.6.847",
+  "version": "5.6.848",
   "major": 5,
   "minor": 6,
-  "patch": 847,
+  "patch": 848,
   "date": "2026-11-29",
-  "notes": "Settings: card layout flows into balanced columns."
+  "notes": "Ships its own Python on Windows"
 }

@@ -59,6 +59,8 @@ PATTERNS = [
 ]
 EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)\b")
 FORBIDDEN_PATHS = re.compile(r"(^|/)(aiq_config\.json|aiq_cache\.db(?:-\w+)?|aria_users\.json|aria_session\.key|\.aria_guard_terms\.json|\.env|CLAUD[E]\.md)$|^data/(?!README\.md$|demo_storageperf\.json$)|^dist/|^\.cl[a]ude/|\.(?:db|sqlite3?|pem|key|pfx|p12)$")
+# Third-party code shipped unchanged (the bundled Windows Python and its packages, tools/dev/build_runtime.py): author e-mail addresses in its headers are not ours to remove
+THIRD_PARTY_PREFIXES = ("runtime/",)
 BINARY_EXT = (".png", ".jpg", ".jpeg", ".gif", ".ico", ".zip", ".7z", ".exe", ".dll", ".pyd", ".woff", ".woff2", ".ttf", ".pdf", ".docx", ".xlsx", ".pptx")
 
 
@@ -310,7 +312,7 @@ def scan_blobs(pairs, matcher):
     done = set()
     for label, path, spec in pairs:
         out.extend(scan_path(path))
-        if path.lower().endswith(BINARY_EXT):
+        if path.lower().endswith(BINARY_EXT) or path.replace('\\', '/').startswith(THIRD_PARTY_PREFIXES):
             continue
         key = spec
         if key in done:

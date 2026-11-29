@@ -47,8 +47,9 @@ echo.
 :: 3. Clean previous build artefacts
 :: -------------------------------------------------------------------
 echo [2/4] Cleaning previous build output...
-if exist "build\"  rmdir /s /q "build"
-if exist "dist\"   rmdir /s /q "dist"
+cd /d "%~dp0.."
+if exist "build\work" rmdir /s /q "build\work"
+if exist "dist\AutoTAM" rmdir /s /q "dist\AutoTAM"
 echo [OK] Cleaned.
 echo.
 
@@ -58,7 +59,7 @@ echo.
 echo [3/4] Building Windows executable with PyInstaller...
 echo.
 cd /d "%~dp0.."
-pyinstaller build\AutoTAM.spec --noconfirm
+pyinstaller build\AutoTAM.spec --noconfirm --workpath build\work --distpath dist
 if errorlevel 1 (
     echo.
     echo [ERROR] PyInstaller build failed. See output above for details.

@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.847";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.848";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.848",
+    date: "2026-11-29",
+    title: "Windows runtime",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Windows start-up: the Python interpreter and the compiled packages now ship in the folder runtime/win-x64, so a fresh copy runs with nothing installed; the launcher falls back to a Python on the PC (installed with winget when missing) and a private .venv.",
+          "The desktop build script no longer removes its own folder; the desktop executable was rebuilt.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.847",
     date: "2026-11-29",

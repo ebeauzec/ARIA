@@ -1,6 +1,6 @@
 # AutoTAM — Active IQ Risk Intelligence Advisor
 
-[![Version](https://img.shields.io/badge/version-5.6.847-0066cc)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-5.6.848-0066cc)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Proprietary-red)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.8+-3776AB?logo=python&logoColor=white)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)]()
@@ -374,11 +374,11 @@ Settings has a **Direct collection** pane for reading systems through their own 
 
 | Requirement | Minimum | Notes |
 |---|---|---|
-| **Python** | 3.8+ to run (3.9+ for development) | Check with `python --version` |
+| **Python** | Ships with AutoTAM on Windows (`runtime/win-x64`); 3.9+ elsewhere | Nothing to install on Windows; on macOS/Linux `./start_dashboard.command` uses `python3` |
 | **Active IQ Refresh Token** | — | Generated from the Active IQ portal |
 | **Network access** | — | To `gql.aiq.netapp.com` and `api.activeiq.netapp.com` for initial sync |
 
-> **Nothing to install for the dashboard.** A fresh clone runs as it is: the pure-Python package (graphql-core) ships in `vendor/`, and the reference data, procedures and library ship in `reference/seed/seed_pack.zip` and `reference/netapp-library/` (taken in on the first start). Packages with compiled code (`cryptography` for the Pure1 source, `py7zr` for .7z AutoSupport bundles, `pywebview` for the desktop window) are listed in `requirements.txt`; on macOS and Linux `./start_dashboard.command` creates a private `.venv`, installs them and starts the server.
+> **Nothing to install on Windows.** A fresh clone runs as it is: double-click `start_dashboard.bat`. The folder `runtime/win-x64` holds the official embeddable Python 3.12 with the compiled packages (`cryptography` for the Pure1 source, `py7zr` for .7z AutoSupport bundles) already unpacked, so no Python, pip or internet is needed. If that folder is removed, the launcher uses a Python 3.9+ already on the PC, or installs one with winget, and keeps the packages in a private `.venv`. The pure-Python package (graphql-core) ships in `vendor/`, and the reference data, procedures and library ship in `reference/seed/seed_pack.zip` and `reference/netapp-library/` (taken in on the first start). On macOS and Linux `./start_dashboard.command` creates a private `.venv`, installs the packages in `requirements.txt` and starts the server. `python tools/dev/build_runtime.py` rebuilds the bundled runtime when `requirements.txt` or the Python version changes.
 
 > **No pip packages required** for the standalone desktop app installer. Run `python build/Install_AutoTAM.py` to create a desktop shortcut and auto-launch.
 
@@ -939,7 +939,7 @@ The desktop program runs the same server as `python server.py`, in a window of i
 |---|---|---|
 | **Port 8080 in use** | Old server process running | Use `start_dashboard.bat` — auto-kills old processes. Or: `netstat -ano \| findstr :8080` → `taskkill /F /PID <pid>` |
 | **Dashboard outdated / tabs missing** | Browser cached old `index.html` | Hard refresh: **Ctrl+Shift+R** |
-| **Server won't start** | Python not in PATH | Check: `python --version` (must be 3.8+) |
+| **Server won't start** | No usable Python (only when `runtime/win-x64` was deleted) | Restore the folder (`git checkout runtime`) or install Python 3.9+; `start_dashboard.bat` tries winget itself |
 | **No data after sync** | Invalid or expired token | Regenerate at Active IQ → Quick Links → API Services |
 | **CORS errors in console** | HTML opened as file:// not via server | Always use `http://localhost:8080` |
 | **Action Planner tabs missing** | Report not generated yet | Click **Action Planner** → click **Generate** |

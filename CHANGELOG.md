@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.848 (2026-11-29)
+
+### Added
+- Windows start-up: the Python interpreter and the compiled packages now ship in the folder runtime/win-x64, so a fresh copy runs with nothing installed; the launcher falls back to a Python on the PC (installed with winget when missing) and a private .venv.
+- The desktop build script no longer removes its own folder; the desktop executable was rebuilt.
+
 ## 5.6.847 (2026-11-29)
 
 ### Added
