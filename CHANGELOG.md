@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.863 (2026-11-29)
+
+### Fixed
+- Content checks: the page check also reads linked knowledge-base articles and finds them under their current address; one procedure step reworded after re-reading its source.
+
 ## 5.6.862 (2026-11-29)
 
 ### Fixed

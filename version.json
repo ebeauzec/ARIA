@@ -1,8 +1,8 @@
 {
-  "version": "5.6.862",
+  "version": "5.6.863",
   "major": 5,
   "minor": 6,
-  "patch": 862,
+  "patch": 863,
   "date": "2026-11-29",
-  "notes": "Change Plan explanation laid out as a table"
+  "notes": "Content checks."
 }

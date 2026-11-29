@@ -56,10 +56,44 @@ def _norm(s):
     return re.sub(r'\s+', ' ', re.sub(r'[`*]', '', s)).lower()
 
 
+def _is_summary(base_dir, u):
+    """A knowledge-base article the mirror holds only as the public summary: what is on it is real, but a step that is not on it is not proof of anything."""
+    con = dm.connect(base_dir)
+    try:
+        r = con.execute('select status from pages where url = ?', (_kb_alias(base_dir, u) or u.split('#')[0],)).fetchone()
+        if r is None:
+            r = con.execute('select status from pages where url = ?', (u.split('#')[0],)).fetchone()
+    finally:
+        con.close()
+    return bool(r and r[0] == 'summary')
+
+
+_KB_BY_NAME = {}
+
+
+def _kb_alias(base_dir, u):
+    """A knowledge-base article is cited by an older address (kb.netapp.com/Advice_and_Troubleshooting/...) than the one the mirror holds (kb.netapp.com/on-prem/...): the article's file name is the same."""
+    if 'kb.netapp.com' not in u:
+        return None
+    if not _KB_BY_NAME.get(base_dir):
+        con = dm.connect(base_dir)
+        try:
+            m = {}
+            for (x,) in con.execute("select url from pages where url like 'https://kb.netapp.com/%' and status in ('ok', 'summary')"):
+                m.setdefault(x.rstrip('/').split('/')[-1].lower(), x)
+        finally:
+            con.close()
+        _KB_BY_NAME[base_dir] = m
+    return _KB_BY_NAME[base_dir].get(u.split('#')[0].rstrip('/').split('/')[-1].lower())
+
+
 def _page_texts(base_dir, urls):
     got, missing = [], []
     for u in urls:
         t = dm.text_of(base_dir, u.split('#')[0]) or dm.text_of(base_dir, u)
+        if not t:
+            a = _kb_alias(base_dir, u)
+            t = dm.text_of(base_dir, a) if a else ''
         (got if t else missing).append(_norm(t) if t else u)
     return got, missing
 
@@ -71,15 +105,16 @@ def _claim_text(step):
 
 
 def check_entry(base_dir, e):
-    urls = [u for u in e.get('sources') or [] if 'docs.netapp.com' in u]
+    urls = [u for u in e.get('sources') or [] if re.match(r'https?://(docs|kb|security)\.netapp\.com/', u)]   # public NetApp pages the mirror can hold
     pages, missing = _page_texts(base_dir, urls)
-    others = [u for u in e.get('sources') or [] if 'docs.netapp.com' not in u]
-    res = {'id': e['id'], 'pages': len(pages), 'sourceNotRead': missing + others, 'issues': []}
+    others = [u for u in e.get('sources') or [] if u not in urls]
+    partial = [u for u in urls if u not in missing and _is_summary(base_dir, u)]   # only the public summary of the article was available
+    res = {'id': e['id'], 'pages': len(pages), 'sourceNotRead': missing + others + partial, 'issues': []}
     if not pages:
         res['status'] = 'unchecked'
         return res
     blob = ' '.join(pages)
-    complete = not missing and not others
+    complete = not missing and not others and not partial
     steps = [str(s) for s in e.get('steps') or []] + [str(s) for s in (e.get('belowMin') or {}).get('steps') or []]
     for st in steps:
         for words, params in pv.commands_in(st):
