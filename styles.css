@@ -1457,11 +1457,13 @@ body.perf-mode-win .partner-device-box {
 .settings-tab.active { color: var(--accent-cyan, #38bdf8); border-bottom-color: var(--accent-cyan, #38bdf8); }
 .settings-pane { display: none; }
 .settings-pane.active { display: block; }
-.settings-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 12px; align-items: start; }
-.settings-cols > *, .settings-contents > * { min-width: 0; }
-.settings-cols > .card, .settings-cols .settings-span > .card, .settings-contents > .card { margin-bottom: 0 !important; }
+/* Cards flow down the columns (masonry), so a short card never leaves a hole beside a tall one; a card marked settings-span crosses all columns. */
+.settings-cols { display: block; column-width: 440px; column-count: 3; column-gap: 12px; }       /* as many 440 px columns as fit, never more than three */
+.settings-cols > *, .settings-contents > * { min-width: 0; break-inside: avoid; }
+.settings-cols > .card, .settings-contents > .card { margin-bottom: 12px !important; }
+.settings-cols .settings-span > .card { margin-bottom: 0 !important; }
 .settings-contents { display: contents; }
-.settings-span { grid-column: 1 / -1; }
+.settings-span { column-span: all; margin-bottom: 12px; }
 
 /* File pickers: match the dark theme instead of the browser's grey default button */
 input[type="file"] { color: var(--text-secondary, #94a3b8); font-family: inherit; font-size: 0.8rem; max-width: 100%; }

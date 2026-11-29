@@ -1,8 +1,8 @@
 {
-  "version": "5.6.846",
+  "version": "5.6.847",
   "major": 5,
   "minor": 6,
-  "patch": 846,
+  "patch": 847,
   "date": "2026-11-29",
-  "notes": "Reference updater: reading order follows the releases in use."
+  "notes": "Settings: card layout flows into balanced columns."
 }

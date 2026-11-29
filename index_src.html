@@ -40,11 +40,11 @@
   <!-- Load Inter Font from Google Fonts -->
   
   <!-- CSS Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=5.6.846-1">
+  <link rel="stylesheet" href="styles.css?v=5.6.847-1">
   
   <!-- Load Chart.js locally -->
-  <script src="chart.js?v=5.6.846-1"></script>
-  <script defer src="pptxgen.bundle.js?v=5.6.846-1"></script>
+  <script src="chart.js?v=5.6.847-1"></script>
+  <script defer src="pptxgen.bundle.js?v=5.6.847-1"></script>
 <script>
   /* theme: 'dark' (default), 'light' or 'system'; applied before the page paints */
   (function () { var m = 'dark'; try { m = localStorage.getItem('aria_theme') || 'dark'; } catch (e) {}
@@ -1302,7 +1302,7 @@
           </div>
         </div>
 
-        <div class="card settings-card" style="border-top: 2px solid var(--hx-38bdf8); margin-bottom: 16px; grid-column: 1 / -1;" id="referenceDataCard">
+        <div class="card settings-card" style="border-top: 2px solid var(--hx-38bdf8); margin-bottom: 16px; grid-column: 1 / -1; column-span: all;" id="referenceDataCard">
           <div class="settings-card-header">
             <div class="settings-card-icon" style="background: rgba(56,189,248,0.12);">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.5"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
@@ -1401,7 +1401,7 @@
         </div>
         <div class="settings-pane" id="settingsPane-policy">
         <div class="settings-cols">
-          <div class="settings-span">
+          <div>
         <!-- CARD: Remediation SLA Policy -->
         <div class="card settings-card" style="border-top: 2px solid #f59e0b; margin-bottom: 16px;">
           <div class="settings-card-header">
@@ -1520,7 +1520,7 @@
                 </div>
                 <div class="form-group">
                   <label class="form-label">Select Systems</label>
-                  <div id="groupManagerSystemsList" style="height: 62vh; min-height: 320px; max-height: 80vh; resize: vertical; overflow-y: auto; background: var(--bk-150); padding: 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); display: flex; flex-direction: column;"></div>
+                  <div id="groupManagerSystemsList" style="height: auto; min-height: 120px; max-height: 55vh; resize: vertical; overflow-y: auto; background: var(--bk-150); padding: 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); display: flex; flex-direction: column;"></div>
                 </div>
                 <div style="display: flex; gap: 10px;">
                   <button id="saveSubgroupBtn" class="action-btn" style="flex: 1; font-size: 0.8rem;" onclick="handleCreateGroup()">Create Subgroup</button>
@@ -1798,14 +1798,14 @@
   <input type="file" id="importFileInput" style="display: none;" accept=".json" onchange="handleJSONImport(event)">
 
   <!-- Javascript File -->
-  <script src="aria-api.js?v=5.6.846-1"></script>
-  <script src="data/reference_library.js?v=5.6.846-1"></script>
-  <script src="app.js?v=5.6.846-1" onerror="alert('✗ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
-  <script src="decks.js?v=5.6.846-1"></script>
-  <script src="direct_docs.js?v=5.6.846-1"></script>
-  <script src="direct.js?v=5.6.846-1"></script>
-  <script src="direct_adapter.js?v=5.6.846-1"></script>
-  <script src="direct_view.js?v=5.6.846-1"></script>
+  <script src="aria-api.js?v=5.6.847-1"></script>
+  <script src="data/reference_library.js?v=5.6.847-1"></script>
+  <script src="app.js?v=5.6.847-1" onerror="alert('✗ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
+  <script src="decks.js?v=5.6.847-1"></script>
+  <script src="direct_docs.js?v=5.6.847-1"></script>
+  <script src="direct.js?v=5.6.847-1"></script>
+  <script src="direct_adapter.js?v=5.6.847-1"></script>
+  <script src="direct_view.js?v=5.6.847-1"></script>
   <script>
     // Verify app.js parsed OK — if APP_VERSION is undefined, the file had a parse error
     if (typeof APP_VERSION === 'undefined') {

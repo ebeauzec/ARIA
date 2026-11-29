@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.847 (2026-11-29)
+
+### Added
+- Settings: card layout flows into balanced columns.
+
 ## 5.6.846 (2026-11-29)
 
 ### Added
