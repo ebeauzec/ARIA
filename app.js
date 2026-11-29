@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.850";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.851";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.851",
+    date: "2026-11-29",
+    title: "Release-checked steps",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Procedure steps are checked against the command reference of each ONTAP release: a step that names a command or option the release does not have is left out for systems on that release, and the remaining steps are renumbered.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.850",
     date: "2026-11-29",
@@ -30555,7 +30570,7 @@ function _rrSystemOf(r) {
 function _rrCurrencyFinding(r) {
   if (!r || r.fixAction !== 'OS_UPGRADE') return false;
   const t = String(r.description || '') + ' ' + String(r.riskDetail || '');
-  if (_spIsCve(r) || (r.cveDetails || []).length || r.advisoryUrl || /NTAP-\d|CVE-\d{4}-\d+/i.test(t)) return false;
+  if (_spIsCve(r) || (r.cveDetails || []).length || r.advisoryUrl || /\bNTAP-\d|\bCVE-\d{4}-\d+/i.test(t)) return false;
   return !String(t).match(_rrRx(RESOLUTION_RULES.bugPattern));
 }
 function riskResolution(sys, r) {
@@ -36385,7 +36400,13 @@ function _dataPlaybook(risk, sys) {
     Object.entries(e.vars || {}).forEach(([k, r2]) => { try { const vals = [...new Set([...td.matchAll(new RegExp(r2, 'gi'))].map(m => m[1] ? String(m[1]).trim().replace(/[,;\s]+$/, '').replace(/(?<!\.)\.$/, '') : '').filter(Boolean))]; if (vals.length === 1) vars[k] = vals[0]; else if (vals.length > 1) { delete vars[k]; _multi[k] = vals; } } catch (x) { /* a bad pattern leaves the placeholder */ } });
     let body = e;
     if (e.minVersion && fam === 'ontap' && e.belowMin) { const mv = String(e.minVersion).split('.').map(Number); if (!_rvAtLeast(sys, mv[0], mv[1], mv[2] || 0)) body = Object.assign({}, e, e.belowMin); }
-    const steps = (body.steps || []).map(x => _dpFill(x, vars));
+    // a step that names a command or parameter the system's ONTAP release does not have (_notOn, from tools/command_matrix.py: the command reference of each release) is left out
+    // and the remaining numbered steps are renumbered; nothing is said about the omission (a step that cannot work on this release is not written, not even as a pointer)
+    const _relRun = (String(c.ver || sys.ontapVersion || sys.osVersion || '').match(/\b(9\.\d+\.\d+)/) || [])[1] || '';
+    const _gate = (fam === 'ontap' && _relRun && e._notOn) ? ((body === e ? e._notOn.steps : e._notOn.belowMin) || {}) : {};
+    let _srcSteps = (body.steps || []).filter((x, i) => !(_gate[i] && _gate[i].indexOf(_relRun) >= 0));
+    if (_srcSteps.length !== (body.steps || []).length) { let n = 0; _srcSteps = _srcSteps.map(x => /^\d+\.\s/.test(String(x)) ? `${++n}. ` + String(x).replace(/^\d+\.\s/, '') : x); }
+    const steps = _srcSteps.map(x => _dpFill(x, vars));
     Object.entries(_multi).forEach(([k, vals]) => { if (JSON.stringify(body.steps || []).indexOf('{' + k) >= 0) steps.push(`Note: this finding names ${vals.length} different values for <${k}> (${vals.join(', ')}). The commands above show <${k}> as a placeholder: run them once for each, with the value in place.`); });
     if (!e.noVerify) steps.push(`${steps.length + 1}. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day).`);
     const vr = e._verified, vdate = vr && vr.at ? String(vr.at).slice(0, 10) : '', vok = !!(vr && vr.ok && vr.counts && !vr.counts.unchecked);

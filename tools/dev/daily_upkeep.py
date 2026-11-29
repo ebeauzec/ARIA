@@ -151,6 +151,14 @@ def main(argv=None):
             return f"{len(t['kb'])} knowledge-base id(s), {len(t['tr'])} technical-report id(s)"
         step('Exact-id page links (knowledge base, technical reports)', page_links)
 
+        def command_matrix():
+            import command_matrix as cmx
+            t = cmx.build(ROOT)
+            with open(os.path.join(ROOT, 'data', cmx.OUT), 'w', encoding='utf-8') as fh:
+                json.dump(t, fh, ensure_ascii=False, separators=(',', ':'))
+            return f"{len(t['commands'])} command(s) over {len(t['releases'])} release(s)"
+        step('ONTAP command matrix from the public command reference', command_matrix)
+
         def maintenance():
             import maintenance as mt
             mt.background(ROOT)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.851 (2026-11-29)
+
+### Added
+- Procedure steps are checked against the command reference of each ONTAP release: a step that names a command or option the release does not have is left out for systems on that release, and the remaining steps are renumbered.
+
 ## 5.6.850 (2026-11-29)
 
 ### Fixed

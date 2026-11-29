@@ -13855,10 +13855,22 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     rec = _pv.load_record(str(SCRIPT_DIR / 'data')).get('entries') or {}
                 except Exception:
                     rec = {}
+                try:
+                    import command_matrix as _cm
+                    _mx = _cm.load_matrix(str(SCRIPT_DIR / 'data'))
+                except Exception:
+                    _cm, _mx = None, None
                 for e in ld['playbooks']:
                     v = rec.get(e['id'])
                     if v:
                         e['_verified'] = {'ok': bool(v.get('ok')), 'at': v.get('at'), 'counts': v.get('counts')}
+                    if _mx and e.get('family') in (None, 'ontap', 'any'):
+                        try:
+                            g = _cm.gates_for(e, _mx)
+                            if g:
+                                e['_notOn'] = g        # steps that name a command or parameter missing on some ONTAP release (tools/command_matrix.py)
+                        except Exception:
+                            pass
                 self._send_json(200, {'playbooks': ld['playbooks'], 'counts': ld['counts']})
             elif method == 'GET' and route == '/api/library/playbooks/status':
                 import playbooks as _pb
