@@ -12260,6 +12260,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_ems_events_get()
         elif self.path == '/api/page-links':
             self.handle_page_links_get()
+        elif self.path == '/api/upgrade-checks':
+            self.handle_upgrade_checks_get()
         elif self.path == '/api/reference-library/status':
             self.handle_reference_status_get()
         elif self.path == '/api/knowledge-base':
@@ -13692,6 +13694,19 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             pass  # same-origin only
             self.end_headers()
             self.wfile.write(json.dumps({'error': str(e)}).encode('utf-8'))
+
+    def handle_upgrade_checks_get(self):
+        """GET /api/upgrade-checks: release-bound pre- and post-upgrade checks written from the public ONTAP upgrade pages (data/upgrade_checks.json)."""
+        path = os.path.join(os.path.dirname(__file__), 'data', 'upgrade_checks.json')
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                data = f.read()
+        except OSError:
+            data = '{"checks":[]}'
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.end_headers()
+        self.wfile.write(data.encode('utf-8'))
 
     def handle_page_links_get(self):
         """GET /api/page-links: exact-id links (knowledge-base and technical-report ids) to the public NetApp page that carries the id, built by tools/page_links.py."""

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.853";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.854";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.854",
+    date: "2026-11-29",
+    title: "Upgrade checks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Upgrade plans list the checks that apply to the system's own upgrade: release-specific checks written from the public upgrade pages (ARP warnings, SnapMirror S3 licences, NFSv4.2 extended attributes, long-term retention snapshots on cascades, SSH host keys, Service Processor roles, EMS LIFs, key restore time) and the behaviour changes of every release passed on the way. The version caveat lookup now matches a patch release target such as 9.15.1P21 to its release.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.853",
     date: "2026-11-29",
@@ -36358,6 +36373,27 @@ function _affectedSteps(risk, nextNo) {
   if (risk && risk.systemManagerURL) out.push(`${nextNo + out.length}. Open the related page in System Manager: ${risk.systemManagerURL}`);
   return out;
 }
+// Checks to make for an upgrade from the system's release to the plan's target release: first the release-bound checks written from NetApp's upgrade pages (data/upgrade_checks.json,
+// each names its page), then the behaviour changes of every release passed on the way (the derived caveat table). The old lookup took the table entry of the exact target text, so a
+// target such as 9.15.1P21 never found the entry of 9.15.1.
+function _upgradeCheckLines(sys, targetVer) {
+  const T = _dfVerParse(targetVer), C = _dfVerParse((sys && (sys.ontapVersion || sys.osVersion)) || '');
+  if (!T || !C || T.n[0] !== 9 || C.n[0] !== 9) return [];
+  if (_dfVerCmp(T, C) <= 0) return [];   // not an upgrade
+  const P = x => _dfVerParse(x), le = (a, b) => _dfVerCmp(a, b) <= 0, inR = (v, r) => le(P(r[0]), v) && le(v, P(r[1]));
+  const out = [];
+  ((typeof state !== 'undefined' && state.upgrade_checks) || []).forEach(c => {
+    if (c.fromBelow && !(_dfVerCmp(C, P(c.fromBelow)) < 0)) return;
+    if (c.toMin && !(_dfVerCmp(T, P(c.toMin)) >= 0)) return;
+    if (c.fromRanges && !c.fromRanges.some(r => inR(C, r))) return;
+    if (c.toRanges) { if (!c.toRanges.some(r => inR(T, r))) return; if (c.fromNotInToRanges && c.toRanges.some(r => inR(C, r))) return; }
+    out.push(`${c.when ? 'If ' + c.when + ': ' : ''}${c.action}${c.source ? ' (' + c.source.title + ': ' + c.source.url + ')' : ''}`);
+  });
+  const tbl = REFERENCE_LIBRARY_UPGRADE_CAVEATS || {};
+  Object.keys(tbl).filter(r => { const R = P(r); return R && R.n[0] === 9 && _dfVerCmp(R, C) > 0 && _dfVerCmp(R, T) <= 0; })
+    .sort((a, b) => _dfVerCmp(P(a), P(b))).forEach(r => (tbl[r] || []).forEach(l => out.push(`ONTAP ${r}: ${l}`)));
+  return out;
+}
 function _signInFixSteps(risk, nextNo) {
   const urls = [...new Set((Array.isArray(risk && risk.guidance) ? risk.guidance : []).map(x => x && x.url).filter(u => u && _GATED_FIX_RX.test(String(u))))].slice(0, 3);
   return urls.map((u, i) => `${nextNo + i}. ${_SIGNIN_FIX_LEAD}${u}`);
@@ -37544,7 +37580,7 @@ function generateDynamicRemediationPlan(risk, sys) {
   // ════════════════════════════════════════════════════════════════════════════
   if (catLower.includes("software") || catLower.includes("firmware") || desc.includes("version") || desc.includes("upgrade") || desc.includes("outdated")) {
     const targetVer = (sys.upgrades && sys.upgrades.targetVersion) ? sys.upgrades.targetVersion : (sys.recommendedVersion || "current recommended");
-    const caveatList = versionCaveats[targetVer] || [];
+    const caveatList = _upgradeCheckLines(sys, targetVer);
     const isMultiHop = sys.upgrades && sys.upgrades.hops && sys.upgrades.hops.length > 1;
 
     cause  = `${clusterName} is running ONTAP ${ontapVer || "an outdated version"}, which is below the recommended baseline${targetVer ? " (" + targetVer + ")" : ""}.`;
@@ -58520,12 +58556,14 @@ async function loadProductionData(forceRefresh = false) {
 
     // ── Load dynamic reference data (EOA, IMT) from server ──
     try {
-      const [eoa_resp, imt_resp, ems_resp, links_resp] = await Promise.all([
+      const [eoa_resp, imt_resp, ems_resp, links_resp, uchk_resp] = await Promise.all([
         fetch('/api/eoa-database').then(r => r.ok ? r.json() : null).catch(() => null),
         fetch('/api/imt-interop').then(r => r.ok ? r.json() : null).catch(() => null),
         fetch('/api/ems-events').then(r => r.ok ? r.json() : null).catch(() => null),
-        fetch('/api/page-links').then(r => r.ok ? r.json() : null).catch(() => null)
+        fetch('/api/page-links').then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch('/api/upgrade-checks').then(r => r.ok ? r.json() : null).catch(() => null)
       ]);
+      if (uchk_resp && Array.isArray(uchk_resp.checks)) state.upgrade_checks = uchk_resp.checks;
       if (links_resp && links_resp.kb) state.page_links = links_resp;
       if (eoa_resp) state.eoa_database = eoa_resp;
       if (imt_resp) state.imt_interop = imt_resp;

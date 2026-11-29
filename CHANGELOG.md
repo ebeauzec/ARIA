@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.854 (2026-11-29)
+
+### Added
+- Upgrade plans list the checks that apply to the system's own upgrade: release-specific checks written from the public upgrade pages (ARP warnings, SnapMirror S3 licences, NFSv4.2 extended attributes, long-term retention snapshots on cascades, SSH host keys, Service Processor roles, EMS LIFs, key restore time) and the behaviour changes of every release passed on the way. The version caveat lookup now matches a patch release target such as 9.15.1P21 to its release.
+
 ## 5.6.853 (2026-11-29)
 
 ### Added
