@@ -1,8 +1,8 @@
 {
-  "version": "5.6.842",
+  "version": "5.6.843",
   "major": 5,
   "minor": 6,
-  "patch": 842,
+  "patch": 843,
   "date": "2026-11-29",
-  "notes": "Reference updater: advisory check and wording clean-up."
+  "notes": "Reference updater: review queue cleared; mirror can skip one source."
 }

@@ -601,7 +601,7 @@ def _window(ex, fn, items, n):
             yield f.result()
 
 
-def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=time.sleep, log=print, workers=2, gap=None, ramp=False, ramp_every=100, kb=None):
+def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=time.sleep, log=print, workers=2, gap=None, ramp=False, ramp_every=100, kb=None, skip_kb=False):
     """Read due pages until the page budget or the time budget is used. Safe to stop at any time: every page is committed as it is read.
     A few workers read at once but a new request starts at most every REQUEST_GAP seconds in all, so the site sees a slow steady trickle."""
     import threading
@@ -619,7 +619,7 @@ def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=ti
             discover_sections(base_dir, log=log)
         except Exception as e:      # the listing is optional: the crawl goes on with the sections it knows
             log(f'  [MIRROR] further sections not listed ({type(e).__name__})')
-    kb_urls = kb_pages(base_dir) if kb and (not only or 'kb' in only) else {}
+    kb_urls = kb_pages(base_dir) if kb and not skip_kb and (not only or 'kb' in only) else {}
     adv_ids = advisory_pages(base_dir) if kb and (not only or 'advisory' in only) else {}
     pdf_urls = pdf_pages(base_dir) if kb and (not only or 'pdf' in only) else {}
     everything = due(con, sections_in_scope(base_dir, set(only) if only else None) if not only or only - {'kb', 'advisory', 'pdf'} else {}, kb_urls, adv_ids, pdf_urls)
@@ -812,7 +812,7 @@ def main(argv=None):
         return 0
     if cmd == 'crawl':
         only = opt('--sections')
-        r = crawl(ROOT, max_pages=int(opt('--max', 200)), workers=int(opt('--workers', 2)), ramp='--ramp' in a, ramp_every=int(opt('--ramp-every', 100)), gap=float(opt('--gap')) if opt('--gap') else None, minutes=float(opt('--minutes')) if opt('--minutes') else None, only=only.split(',') if only else None)
+        r = crawl(ROOT, max_pages=int(opt('--max', 200)), workers=int(opt('--workers', 2)), ramp='--ramp' in a, ramp_every=int(opt('--ramp-every', 100)), gap=float(opt('--gap')) if opt('--gap') else None, minutes=float(opt('--minutes')) if opt('--minutes') else None, only=only.split(',') if only else None, skip_kb='--no-kb' in a)
         print(r)
         print(summary(status(ROOT)))
         return 0

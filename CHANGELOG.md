@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.843 (2026-11-29)
+
+### Added
+- Reference updater: review queue cleared; mirror can skip one source.
+
 ## 5.6.842 (2026-11-29)
 
 ### Added
