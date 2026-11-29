@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.855";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.856";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.856",
+    date: "2026-11-29",
+    title: "Procedure review",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Procedure review: three steps were corrected against the pages they cite (a certificate check no longer states a figure the page does not give, one option note and one polling interval are worded as the pages word them). The page check reads \"5 percent\" and \"5%\" as the same figure.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.855",
     date: "2026-11-29",

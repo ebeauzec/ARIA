@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.856 (2026-11-29)
+
+### Fixed
+- Procedure review: three steps were corrected against the pages they cite (a certificate check no longer states a figure the page does not give, one option note and one polling interval are worded as the pages word them). The page check reads "5 percent" and "5%" as the same figure.
+
 ## 5.6.855 (2026-11-29)
 
 ### Fixed

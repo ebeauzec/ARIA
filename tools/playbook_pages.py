@@ -52,7 +52,8 @@ def load_entries(base_dir):
 
 
 def _norm(s):
-    return re.sub(r'\s+', ' ', re.sub(r'[`*]', '', str(s))).lower()
+    s = re.sub(r'(\d)\s*percent\b', r'\1%', str(s))   # "5 percent" and "5%" are the same figure
+    return re.sub(r'\s+', ' ', re.sub(r'[`*]', '', s)).lower()
 
 
 def _page_texts(base_dir, urls):

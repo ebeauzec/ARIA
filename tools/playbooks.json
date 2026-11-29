@@ -652,7 +652,7 @@
    "impact": "If the one listed address or its node is down, replication to this cluster can stop; the availability of a peer is Available only when all local nodes can reach all remote nodes (cluster peer show page).",
    "steps": [
     "1. Check: cluster peer show -instance ; cluster peer show -fields peer-addrs,availability",
-    "2. On the remote cluster list every node's intercluster LIF: network interface show -service-policy default-intercluster -fields address,home-node (on ONTAP 9.5 and earlier: -role intercluster)",
+    "2. On the remote cluster list every node's intercluster LIF: network interface show -service-policy default-intercluster -fields address,home-node (the older -role intercluster option is deprecated, per the network interface show page)",
     "3. Set the full list, one address per remote node: cluster peer modify -cluster <peer-cluster> -peer-addrs <ip-node1>,<ip-node2>,<ip-node3>,<ip-node4>. The list you give replaces the existing one, and every address must answer, be an intercluster address and belong to the remote cluster, or the change is refused.",
     "4. Check: cluster peer show -fields peer-addrs,availability ; cluster peer health show"
    ],
@@ -953,14 +953,14 @@
    "cause": "One or more certificates on the cluster have expired or are about to.",
    "impact": "TLS clients, management tools and replication peers reject an expired certificate; the failure is sudden.",
    "steps": [
-    "1. Find them: security certificate show -vserver * -fields common-name,type,expiration,serial and compare the expiration dates with today plus 60 days. Certificates you installed for other CAs are listed with type server-ca or client-ca; security certificate show-truststore ; it lists the CA certificates that come with ONTAP.",
+    "1. Find them: security certificate show -vserver * -fields common-name,type,expiration,serial and compare the expiration dates with today's date. Certificates you installed for other CAs are listed with type server-ca or client-ca; security certificate show-truststore ; it lists the CA certificates that come with ONTAP.",
     "2. Create a request: security certificate generate-csr -common-name <fqdn> -security-strength 128 -hash-function SHA256 (128 gives a 3072-bit RSA key; -size is deprecated and stops at 2048); the command prints the request and the private key; have your CA sign the request.",
     "3. Install: security certificate install -type server -vserver {scope} (paste the signed certificate and chain). The common name must match.",
     "4. Use it: security ssl modify -vserver {scope} -common-name <fqdn> -server-enabled true -serial <new-serial> -ca <ca-name>",
     "5. Remove the expired one once nothing references it: security certificate delete -vserver {scope} -common-name <fqdn> -ca <ca> -type server -serial <old-serial>"
    ],
    "options": [
-    "Option A: Replace with CA-signed certificates and set a calendar reminder 60 days before expiry (recommended)."
+    "Option A: Replace with CA-signed certificates and set a calendar reminder ahead of each expiry date (recommended)."
    ],
    "ticket": {
     "risk": "Medium",
@@ -7210,7 +7210,7 @@
     "2. Make sure the cluster can reach each switch with SNMP. For SNMPv3 (recommended where the switch supports it) NetApp's page for the BES-53248 shows the SNMPv3 user on the switch and the matching ONTAP-side user: security login create -user-or-group-name <user> -application snmp -authentication-method usm -remote-switch-ipaddress <switch-ip>; then point the monitor at it: system switch ethernet modify -device <switch-name> -snmp-version SNMPv3 -community-or-username <user>.",
     "3. Add a switch that is missing (for SNMPv2c): system switch ethernet create -device <switch-name> -address <switch-ip> -snmp-version SNMPv2c -community-or-username <community> -model OTHER -type cluster-network. OTHER is the value NetApp gives for the BES-53248.",
     "4. Configure log collection too (system switch ethernet log setup-password; system switch ethernet log modify -device <switch-name> -periodic-enabled true): NetApp says it is needed before the monitor can use a switch.",
-    "5. Check the monitor has data for the switch (Is Monitored true, Reason For Not Monitoring none) after the polling interval (default 5 minutes): system switch ethernet show -status, and system health alert show.",
+    "5. Check the monitor has data for the switch (Is Monitored true, Reason For Not Monitoring none) after the polling interval (see it with system switch ethernet polling-interval show): system switch ethernet show -status, and system health alert show.",
     "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
    ],
    "options": [

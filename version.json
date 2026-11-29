@@ -1,8 +1,8 @@
 {
-  "version": "5.6.855",
+  "version": "5.6.856",
   "major": 5,
   "minor": 6,
-  "patch": 855,
+  "patch": 856,
   "date": "2026-11-29",
-  "notes": "Upgrade checks ordered and verified"
+  "notes": "Procedure wording checked against the cited pages"
 }
