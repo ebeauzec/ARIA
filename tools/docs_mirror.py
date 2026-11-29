@@ -114,6 +114,35 @@ def discover_sections(base_dir, fetch=None, sleep=time.sleep, log=print, max_age
     return secs
 
 
+PRIORITY_VERSIONED = re.compile(r'^(?:ontap-cli|ontap-ems|ontap-restapi)-(9\d{2,3})$')
+
+
+def fleet_release_lines(base_dir):
+    """{'9.16.1', ...}: the ONTAP release lines the customer fleet runs, from the installed releases the harvest recorded (data/fleet_evidence.json)."""
+    try:
+        with open(os.path.join(base_dir, 'data', 'fleet_evidence.json'), encoding='utf-8') as fh:
+            inst = json.load(fh).get('installed') or []
+    except (OSError, ValueError):
+        return set()
+    return {m.group(1) for m in (re.match(r'(9\.\d+\.\d+)', str(v)) for v in inst) if m}
+
+
+def _section_line(digits):
+    return '9.%s.%s' % (digits[1:-1], digits[-1])        # 9181 -> 9.18.1, 991 -> 9.9.1
+
+
+def _version_rank(name, lines=None):
+    """Among the archived versions, the command, event and REST references of the ONTAP release lines the fleet runs come first, newest line first: the checks that a step is
+    correct for a release need them most. `lines` is the fleet's set of lines (fleet_release_lines); without it the releases 9.10 to 9.18 count."""
+    m = PRIORITY_VERSIONED.match(name)
+    if not m:
+        return (1, 0)
+    line = _section_line(m.group(1))
+    minor = int(line.split('.')[1])
+    ok = (line in lines) if lines else (10 <= minor <= 18)
+    return (0, -minor) if ok else (1, 0)
+
+
 def sections_in_scope(base_dir, only=None, versions=True):
     """{section: {page: lastmod}} for the current-release sections and, after them, the archived versions of a section (or the named ones)."""
     try:
@@ -128,8 +157,9 @@ def sections_in_scope(base_dir, only=None, versions=True):
         extra = {}
     secs = {**extra, **secs}                         # the updater's own list wins for a section both have
     keep = {k: v for k, v in secs.items() if (k in only if only else (versions or not VERSIONED.search(k)))}
+    lines = fleet_release_lines(base_dir)
     # the current release of every section first (the sections findings and procedures draw on at the very front), the archived versions of a section after all of them
-    return dict(sorted(keep.items(), key=lambda kv: (bool(VERSIONED.search(kv[0])), FIRST.index(kv[0]) if kv[0] in FIRST else len(FIRST), kv[0])))
+    return dict(sorted(keep.items(), key=lambda kv: (bool(VERSIONED.search(kv[0])), _version_rank(kv[0], lines) if VERSIONED.search(kv[0]) else (0, 0), FIRST.index(kv[0]) if kv[0] in FIRST else len(FIRST), kv[0])))
 
 
 KB_HOST = 'kb.netapp.com'

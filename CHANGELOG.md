@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.846 (2026-11-29)
+
+### Added
+- Reference updater: reading order follows the releases in use.
+
 ## 5.6.845 (2026-11-29)
 
 ### Added

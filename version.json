@@ -1,8 +1,8 @@
 {
-  "version": "5.6.845",
+  "version": "5.6.846",
   "major": 5,
   "minor": 6,
-  "patch": 845,
+  "patch": 846,
   "date": "2026-11-29",
-  "notes": "Reference data: advisory fix lists added; event table limited to the release it covers."
+  "notes": "Reference updater: reading order follows the releases in use."
 }
