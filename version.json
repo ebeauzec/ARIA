@@ -1,8 +1,8 @@
 {
-  "version": "5.6.848",
+  "version": "5.6.849",
   "major": 5,
   "minor": 6,
-  "patch": 848,
+  "patch": 849,
   "date": "2026-11-29",
-  "notes": "Ships its own Python on Windows"
+  "notes": "Per-release event table, exact-id page links, one record per customer across accounts"
 }

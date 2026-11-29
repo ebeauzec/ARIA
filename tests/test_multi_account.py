@@ -81,6 +81,26 @@ class TestMergeAccountResults(unittest.TestCase):
         merged = server._merge_account_results([("a", ra, {}), ("a", ra, {})])
         self.assertEqual(len(merged["systems"]), 2)
 
+    def test_a_customer_seen_by_two_accounts_is_not_counted_twice(self):
+        # The same systems, cases and risk types come back from two accounts that can both see a customer: one record each, naming the other account.
+        ra = _fake_result("a", "Account A", 2, extra={"cases": [{"caseId": "1", "accountId": "a"}], "risks": [{"riskId": "7", "accountId": "a"}]})
+        rb = _fake_result("b", "Account B", 3, extra={"cases": [{"caseId": "1", "accountId": "b"}, {"caseId": "2", "accountId": "b"}], "risks": [{"riskId": "7", "accountId": "b"}]})
+        shared = ra["systems"][0]["serialNumber"]
+        for s in rb["systems"]:
+            if s["serialNumber"] != shared:
+                continue
+        rb["systems"][0]["serialNumber"] = shared
+        rb["systems"][0]["accountLabel"] = "Account B"
+        ra["systems"][0]["accountLabel"] = "Account A"
+        merged = server._merge_account_results([("a", ra, {}), ("b", rb, {})])
+        serials = [s["serialNumber"] for s in merged["systems"]]
+        self.assertEqual(len(serials), len(set(serials)))
+        self.assertEqual(len(merged["systems"]), 4)
+        self.assertEqual(sorted(c["caseId"] for c in merged["cases"]), ["1", "2"])
+        self.assertEqual(len(merged["risks"]), 1)
+        kept = [s for s in merged["systems"] if s["serialNumber"] == shared][0]
+        self.assertEqual(kept.get("alsoInAccounts"), ["Account B"] if kept["accountId"] == "a" else ["Account A"])
+
 
 class TestGetAccounts(unittest.TestCase):
     def test_legacy_single_token_synthesizes_default_account(self):

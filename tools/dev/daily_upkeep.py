@@ -143,6 +143,14 @@ def main(argv=None):
             return f"{len(t['events'])} EMS event(s)"
         step('ONTAP EMS event table from the public EMS reference', ems_table)
 
+        def page_links():
+            import page_links as pl
+            t = pl.build(ROOT)
+            with open(os.path.join(ROOT, 'data', pl.OUT), 'w', encoding='utf-8') as fh:
+                json.dump(t, fh, ensure_ascii=False, separators=(',', ':'))
+            return f"{len(t['kb'])} knowledge-base id(s), {len(t['tr'])} technical-report id(s)"
+        step('Exact-id page links (knowledge base, technical reports)', page_links)
+
         def maintenance():
             import maintenance as mt
             mt.background(ROOT)

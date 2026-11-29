@@ -2735,6 +2735,8 @@ def _populate_reporting_tables(db, account_id, account_label, result):
 # harvest result stores it as an integer count (len(all_risk_instances)),
 # not the actual list; the real per-risk-instance data lives inside each
 # entry of "risks".
+# the field that identifies a record across accounts, where it is not serialNumber or id
+_MERGE_KEY = {"cases": "caseId", "risks": "riskId"}
 _MERGE_LIST_FIELDS = [
     "systems", "clusters", "risks", "cases",
     "tamSites", "tamRenewals", "otherProductSystems", "retiredSystems", "acknowledgedRisksNowExploited",
@@ -2789,6 +2791,7 @@ def _merge_account_results(account_results):
     for field in _MERGE_LIST_FIELDS:
         combined = []
         seen_keys = set()
+        seen_items = {}
         for _acct_id, result, _meta in account_results:
             for item in (result.get(field) or []):
                 if not isinstance(item, dict):
@@ -2810,15 +2813,20 @@ def _merge_account_results(account_results):
                         item.get("subCategory"), item.get("rank"), item.get("score"),
                     )
                 else:
-                    # Dedupe by serialNumber/id where present (NetApp serials are
-                    # globally unique, so this only guards against the same account
-                    # appearing twice, not against real cross-customer collisions).
-                    key = item.get("serialNumber") or item.get("id")
-                    dedupe_key = (item.get("accountId"), key) if key else None
+                    # The same system, cluster, case or risk type can come back from two accounts that can both see the same customer. NetApp serials, cluster
+                    # ids, case numbers and risk ids are global, so the key carries no account: the first account (the largest) keeps it, and the record
+                    # says which other accounts also report it. A field with no such key is kept as it comes.
+                    key = item.get(_MERGE_KEY.get(field, "id")) or item.get("serialNumber") or item.get("id")
+                    dedupe_key = (field, key) if key else None
                 if dedupe_key and dedupe_key in seen_keys:
+                    first = seen_items.get(dedupe_key)
+                    lab = item.get("accountLabel") or item.get("accountId")
+                    if field != "tamRecommendations" and isinstance(first, dict) and lab and lab != first.get("accountLabel") and lab not in (first.get("alsoInAccounts") or []):
+                        first["alsoInAccounts"] = list(first.get("alsoInAccounts") or []) + [lab]
                     continue
                 if dedupe_key:
                     seen_keys.add(dedupe_key)
+                    seen_items[dedupe_key] = item
                 combined.append(item)
         merged[field] = combined
 
@@ -12178,6 +12186,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_imt_interop_get()
         elif self.path == '/api/ems-events':
             self.handle_ems_events_get()
+        elif self.path == '/api/page-links':
+            self.handle_page_links_get()
         elif self.path == '/api/reference-library/status':
             self.handle_reference_status_get()
         elif self.path == '/api/knowledge-base':
@@ -13609,6 +13619,19 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             pass  # same-origin only
             self.end_headers()
             self.wfile.write(json.dumps({'error': str(e)}).encode('utf-8'))
+
+    def handle_page_links_get(self):
+        """GET /api/page-links: exact-id links (knowledge-base and technical-report ids) to the public NetApp page that carries the id, built by tools/page_links.py."""
+        path = os.path.join(os.path.dirname(__file__), 'data', 'page_links.json')
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                data = f.read()
+        except OSError:
+            data = '{"kb":{},"tr":{}}'
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.end_headers()
+        self.wfile.write(data.encode('utf-8'))
 
     def handle_ems_events_get(self):
         """GET /api/ems-events — the ONTAP EMS event table (severity, commands named, documenting page) built from the public EMS reference by tools/ems_reference.py."""

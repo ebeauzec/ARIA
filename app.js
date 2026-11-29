@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.848";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.849";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.849",
+    date: "2026-11-29",
+    title: "Event messages per release",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Event messages: the table now covers every ONTAP release whose reference was read in full (9.16.1 to 9.19.1), so a finding that names an event gets steps for the release the system runs; a release only partly read gives none.",
+          "Findings that name a knowledge-base article or technical report by its id now point to that page.",
+          "Accounts that can see the same customer no longer list its systems, cases and risk types twice; the record names the other account.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.848",
     date: "2026-11-29",
@@ -36282,6 +36299,8 @@ function _applyRemedPlaybook(risk, sysLike) {
     const links = (risk._baseSteps || []).filter(x => /https?:\/\//.test(String(x)) && !pb.steps.some(y => String(y).includes(String(x).replace(/^\d+\.\s*/, '').split(' — ').pop())));
     risk.remediationPlan = { ...(risk.remediationPlan || {}), cause: pb.cause, impact: pb.impact, options: pb.options, thirdParty: pb.thirdParty || (risk.remediationPlan && risk.remediationPlan.thirdParty) || '', groupKey: pb.groupKey || '', advisoryRef: pb.advisoryRef || '', ticket: pb.ticket || null, security: !!pb.security, playbookId: pb.playbookId || '',
       steps: (pb.compact || pb.steps).concat(links.length ? ['Active IQ guidance for this finding:'].concat(links) : []).concat(_signInFixSteps(risk, (pb.compact || pb.steps).length + 1)).concat(_affectedSteps(risk, (pb.compact || pb.steps).length + 1 + _signInFixSteps(risk, 0).length + (links.length ? links.length + 1 : 0))), fullSteps: pb.compact ? pb.steps.concat(_signInFixSteps(risk, pb.steps.length + 1)) : null };
+    const _pl = _pageLinkSteps(risk, risk.remediationPlan.steps.length + 1);
+    if (_pl.length) risk.remediationPlan.steps = risk.remediationPlan.steps.concat(_pl);
     risk.hasPlaybook = true;
     return true;
   } catch (e) { return false; /* the general plan stays */ }
@@ -36432,19 +36451,47 @@ function _riskTimeline(risk) {
 }
 // ONTAP EMS events a finding names (for example nvram.battery.chargeFET.off), looked up in the table built from NetApp's public EMS reference: severity, the commands the
 // corrective action names, and the page that documents it. NetApp's own wording is not copied; the step points to the page for the rest.
+// A finding that names a NetApp knowledge-base article or technical report by its id gets a pointer to that public page (table from tools/page_links.py). The match is the id
+// itself; a similar title is not enough. The pointer says what the page is called and where it is; it does not describe what the page says.
+function _pageLinkSteps(risk, nextNo) {
+  const L = (typeof state !== 'undefined' && state.page_links) || null;
+  if (!L || !risk) return [];
+  const text = [risk.description, risk.riskDetail, risk.recommendation].filter(Boolean).join(' ');
+  const out = [], seen = {};
+  const add = (kind, key, rec) => { if (!rec || seen[key]) return; seen[key] = 1; out.push(`${kind} ${key}, "${rec.t}": ${rec.u}`); };
+  (text.match(/\b[A-Z]{2,10}[-_ ]\d{3,8}\b/g) || []).forEach(m => { const k = m.replace(/[_ ]/, '-'); add('NetApp knowledge-base article', k, L.kb && L.kb[k]); });
+  (text.match(/\bTR[-\s]?\d{4}\b/gi) || []).forEach(m => { const k = 'TR-' + m.replace(/\D/g, ''); add('NetApp technical report', k, L.tr && L.tr[k]); });
+  return out.slice(0, 4).map((x, i) => (nextNo ? `${nextNo + i}. ` : '') + x);
+}
+// The EMS table holds the current release (state.ems_events, state.ems_docVersion) and, for each older release that was read in full, what it changes or does not document
+// (state.ems_releases). It answers for the release the system runs; for any other release it answers nothing (see _emsFor).
+function _emsFor(sys) {
+  if (typeof state === 'undefined' || !state.ems_events) return null;
+  const run = String((sys && (sys.ontapVersion || sys.osVersion)) || '').match(/\b(9\.\d+\.\d+)/);
+  if (!run) return null;
+  const rel = run[1], doc = String(state.ems_docVersion || '');
+  if (rel === doc) return { rel, lookup: n => state.ems_events[n] || null };
+  const r = state.ems_releases && state.ems_releases[rel];
+  if (!r) return null;
+  const absent = r.absent || [];
+  return { rel, lookup: n => {
+    if (r.changed && r.changed[n]) return Object.assign({ url: String((state.ems_events[n] || {}).url || '').replace('/ontap-ems/', '/' + r.urlBase + '/') }, r.changed[n]);
+    const e = state.ems_events[n];
+    if (!e || absent.indexOf(n) >= 0) return null;
+    return Object.assign({}, e, { url: String(e.url || '').replace('/ontap-ems/', '/' + r.urlBase + '/') });
+  } };
+}
+// ONTAP EMS events a finding names (for example nvram.battery.chargeFET.off), looked up in the table built from NetApp's public EMS reference for the release the system runs:
+// severity, the commands the corrective action names, and the page that documents it. A step is given only for a release the table covers in full; for any other release
+// the event or its corrective action may differ, and a step that might not work there is not written. NetApp's own wording is not copied.
 function _emsNotes(text, sys) {
-  // The EMS reference is written per ONTAP release, and the table is built from one release (state.ems_docVersion). A step is given only for a system on that release:
-  // for any other release the event or its corrective action may differ, and a step that might not work there is not written.
-  const ev = (typeof state !== 'undefined' && state.ems_events) || null;
-  if (!ev) return [];
-  const doc = String((typeof state !== 'undefined' && state.ems_docVersion) || ''),
-    run = String((sys && (sys.ontapVersion || sys.osVersion)) || '').match(/\b(9\.\d+(?:\.\d+)?)/);
-  if (!doc || !run || run[1] !== doc) return [];
+  const f = _emsFor(sys);
+  if (!f) return [];
   const seen = [], out = [];
-  String(text || '').replace(/\b([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)\b/g, (m, n) => { if (ev[n] && seen.indexOf(n) < 0) seen.push(n); return m; });
+  String(text || '').replace(/\b([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)\b/g, (m, n) => { if (f.lookup(n) && seen.indexOf(n) < 0) seen.push(n); return m; });
   seen.slice(0, 3).forEach(n => {
-    const e = ev[n], cmds = (e.commands || []).map(c => '`' + c + '`');
-    out.push(`The ONTAP ${doc} EMS reference documents the event ${n} (severity ${String(e.severity || '').toLowerCase() || 'not stated'}). ` +
+    const e = f.lookup(n), cmds = (e.commands || []).map(c => '`' + c + '`');
+    out.push(`The ONTAP ${f.rel} EMS reference documents the event ${n} (severity ${String(e.severity || '').toLowerCase() || 'not stated'}). ` +
       (cmds.length ? `Its corrective action names ${cmds.length === 1 ? 'this command' : 'these commands'}: ${cmds.join('; ')}. ` : '') +
       (e.contactSupport ? 'It also says to contact NetApp technical support. ' : '') + (e.noAction ? 'It says no action is needed. ' : '') +
       `Read the full corrective action on the page: ${e.url}`);
@@ -36495,6 +36542,7 @@ function _specificFallback(risk, sys) {
   if (rec) steps.push(`Active IQ's recommended action: ${rec}`);
   if (sum) steps.push(sum);
   _emsNotes(title + ' ' + detail, sys).forEach(x => steps.push(x));
+  _pageLinkSteps(risk, 0).forEach(x => steps.push(x));
   if (g) steps.push(`NetApp guidance Active IQ links to this finding: "${g}" (the link is in the finding's guidance list).`);
   steps.push(`If it cannot be corrected on ${name}, open a support case for serial ${sys && sys.serialNumber ? sys.serialNumber : '(not reported)'}${sys && sys.clusterName ? ' (cluster ' + sys.clusterName + ')' : ''} quoting "${title.slice(0, 120)}"${risk.firstSeen ? ' and the date it was first raised (' + String(risk.firstSeen).slice(0, 10) + ')' : ''}, with the latest AutoSupport attached.`);
   return {
@@ -58394,14 +58442,16 @@ async function loadProductionData(forceRefresh = false) {
 
     // ── Load dynamic reference data (EOA, IMT) from server ──
     try {
-      const [eoa_resp, imt_resp, ems_resp] = await Promise.all([
+      const [eoa_resp, imt_resp, ems_resp, links_resp] = await Promise.all([
         fetch('/api/eoa-database').then(r => r.ok ? r.json() : null).catch(() => null),
         fetch('/api/imt-interop').then(r => r.ok ? r.json() : null).catch(() => null),
-        fetch('/api/ems-events').then(r => r.ok ? r.json() : null).catch(() => null)
+        fetch('/api/ems-events').then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch('/api/page-links').then(r => r.ok ? r.json() : null).catch(() => null)
       ]);
+      if (links_resp && links_resp.kb) state.page_links = links_resp;
       if (eoa_resp) state.eoa_database = eoa_resp;
       if (imt_resp) state.imt_interop = imt_resp;
-      if (ems_resp && ems_resp.events) { state.ems_events = ems_resp.events; state.ems_docVersion = ems_resp.docVersion || ''; }
+      if (ems_resp && ems_resp.events) { state.ems_events = ems_resp.events; state.ems_docVersion = ems_resp.docVersion || ''; state.ems_releases = ems_resp.releases || {}; }
     } catch (_e) { /* fallback to hardcoded */ }
     // Per-customer sustainability scores (sustainabilityScorePercentage.overall)
     state.customers = result.customers || [];

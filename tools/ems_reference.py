@@ -61,26 +61,66 @@ def record(name, sev, action, url):
     return rec
 
 
-def build(base_dir=ROOT):
-    con = dm.connect(base_dir)
-    try:
-        rows = con.execute("select url, body from pages where section = 'ontap-ems' and status = 'ok' and body is not null").fetchall()
-    finally:
-        con.close()
-    events = {}
-    for url, body in rows:
-        text = zlib.decompress(body).decode('utf-8')
-        for name, sev, action in parse_page(text):
-            if name not in events:      # the first page that documents an event wins
-                events[name] = record(name, sev, action, url)
-    ver = ''
+def _version_of(rows):
     for url, body in rows[:50]:
         m = re.search(r'\nVersion\s*\n+(\d+\.\d+(?:\.\d+)?)', zlib.decompress(body).decode('utf-8'))
         if m:
-            ver = m.group(1)
-            break
-    out = {'docVersion': ver, '_comment': 'ONTAP EMS events from the public EMS reference (docs.netapp.com/us-en/ontap-ems): severity, commands named by the corrective action, a pointer to the documenting page. NetApp wording is not copied.',
-           '_lastUpdated': dm._now()[:10], 'pages': len(rows), 'events': dict(sorted(events.items()))}
+            return m.group(1)
+    return ''
+
+
+def _events_of(rows):
+    events = {}
+    for url, body in rows:
+        for name, sev, action in parse_page(zlib.decompress(body).decode('utf-8')):
+            if name not in events:      # the first page that documents an event wins
+                events[name] = record(name, sev, action, url)
+    return events
+
+
+def _same(a, b):
+    """Two records say the same thing (the page address differs per release by design)."""
+    return {k: v for k, v in a.items() if k != 'url'} == {k: v for k, v in b.items() if k != 'url'}
+
+
+def compress(latest, events):
+    """What an older release changes against the latest one: {'changed': {name: record without url}, 'absent': [names the release does not document]}.
+    The page address of an event in an archived release is the latest one with the section name swapped (urlBase)."""
+    changed = {n: {k: v for k, v in r.items() if k != 'url'} for n, r in events.items() if n not in latest or not _same(latest[n], r)}
+    absent = sorted(n for n in latest if n not in events)
+    return {'changed': dict(sorted(changed.items())), 'absent': absent}
+
+
+def build(base_dir=ROOT):
+    """The table of the current release plus, for every archived release whose EMS section is fully mirrored, what that release changes. A release read only in part
+    is left out: a step is never written from a half-read reference (it would take an unread event's record from another release)."""
+    con = dm.connect(base_dir)
+    try:
+        secs = {r[0] for r in con.execute("select distinct section from pages where section = 'ontap-ems' or section glob 'ontap-ems-[0-9]*'")}
+        by = {}
+        have = {}
+        for s in secs:
+            by[s] = con.execute("select url, body from pages where section = ? and status = 'ok' and body is not null", (s,)).fetchall()
+            have[s] = {r[0] for r in con.execute('select url from pages where section = ?', (s,))}
+    finally:
+        con.close()
+    listed = dm.sections_in_scope(base_dir, only=set(secs))
+    rows = by.get('ontap-ems', [])
+    latest_ver = _version_of(rows)
+    latest = _events_of(rows)
+    releases = {}
+    skipped = []
+    for s in sorted(secs - {'ontap-ems'}):
+        ver = dm._section_line(s.rsplit('-', 1)[-1])
+        want = {f'https://docs.netapp.com/us-en/{s}/{p}' for p in (listed.get(s) or {}) if p.endswith('.html') and not dm.SKIP_PAGE.search(p)}
+        if not want or want - have[s] or _version_of(by[s]) != ver:
+            skipped.append(ver)
+            continue
+        releases[ver] = dict(urlBase=s, **compress(latest, _events_of(by[s])))
+    out = {'docVersion': latest_ver, '_comment': 'ONTAP EMS events from the public EMS reference (docs.netapp.com/us-en/ontap-ems): severity, commands named by the corrective action, a pointer to the documenting page. NetApp wording is not copied. events = the current release; releases = for each archived release read in full, the events it changes or does not document.',
+           '_lastUpdated': dm._now()[:10], 'pages': len(rows), 'events': dict(sorted(latest.items())), 'releases': dict(sorted(releases.items()))}
+    if skipped:
+        out['_notYetComplete'] = sorted(skipped)
     return out
 
 
@@ -88,6 +128,7 @@ def main(argv=None):
     a = list(argv if argv is not None else sys.argv[1:])
     t = build(ROOT)
     ev = t['events']
+    print('releases (changed, absent):', {v: (len(r['changed']), len(r['absent'])) for v, r in t['releases'].items()}, 'not complete yet:', t.get('_notYetComplete', []))
     print(f"{len(ev)} EMS events (reference for ONTAP {t.get('docVersion')}) from {t['pages']} pages: {sum(1 for e in ev.values() if e.get('commands'))} name commands, "
           f"{sum(1 for e in ev.values() if e.get('contactSupport'))} say to contact support, {sum(1 for e in ev.values() if e.get('noAction'))} need no action")
     if '--check' not in a:

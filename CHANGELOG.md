@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.849 (2026-11-29)
+
+### Added
+- Event messages: the table now covers every ONTAP release whose reference was read in full (9.16.1 to 9.19.1), so a finding that names an event gets steps for the release the system runs; a release only partly read gives none.
+- Findings that name a knowledge-base article or technical report by its id now point to that page.
+- Accounts that can see the same customer no longer list its systems, cases and risk types twice; the record names the other account.
+
 ## 5.6.848 (2026-11-29)
 
 ### Added
