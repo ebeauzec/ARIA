@@ -25,8 +25,8 @@ def mirror_fixes(text):
         return out
     block = re.split(r'\n(?:Workarounds|Under investigation|Products not affected|Revision history)\n', text.split('\nFixes\n', 1)[1])[0]
     for line in block.replace('\r', '').split('\n'):
-        m = re.match(r'(.+?): (no fix planned|see the advisory|\d[\w.]*(?:, \d[\w.]*)*)(?:\. .*)?$', line)
-        if m:
+        m = re.match(r'(.+?): (no fix planned|see the advisory|\d[\w.-]*(?:, \d[\w.-]*)*)(?:\. .*)?$', line)
+        if m and not re.match(r'(?i)first fixed|fixed in|note|see ', m.group(1)):      # a line of an instruction text, not a product
             v = m.group(2)
             out[m.group(1).strip()] = 'wontfix' if v == 'no fix planned' else ('' if v.startswith('see the advisory') else v.replace(', ', ','))
     return out

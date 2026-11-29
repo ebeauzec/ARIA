@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.842 (2026-11-29)
+
+### Added
+- Reference updater: advisory check and wording clean-up.
+
 ## 5.6.841 (2026-11-28)
 
 ### Added

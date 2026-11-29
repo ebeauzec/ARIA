@@ -281,7 +281,7 @@ PDF_SITEMAP = 'https://www.netapp.com/pdfsitemap.xml'
 PDF_STATE = 'pdf_sitemap.json'
 PDF_MAX_BYTES = 60_000_000
 PDF_MAX_CHARS = 1_500_000
-HOST_GAP = {'www.netapp.com': 2.0, 'kb.netapp.com': 0.7, 'security.netapp.com': 0.7}      # seconds between requests to a host: the PDF site's robots.txt asks for 2; the documentation host keeps the crawl's own gap (it blocked faster reading)
+HOST_GAP = {'www.netapp.com': 2.0, 'kb.netapp.com': 0.7, 'security.netapp.com': 1.5}      # seconds between requests to a host: the PDF site's robots.txt asks for 2; the documentation host keeps the crawl's own gap (it blocked faster reading)
 
 
 def pdf_pages(base_dir, fetch=None, now=None):
