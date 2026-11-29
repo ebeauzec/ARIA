@@ -1,3 +1,4 @@
+import os
 """
 test_multi_account.py - Regression suite for server.py's multi-account
 (multi-customer) merge/config logic added this session.
@@ -100,6 +101,42 @@ class TestMergeAccountResults(unittest.TestCase):
         self.assertEqual(len(merged["risks"]), 1)
         kept = [s for s in merged["systems"] if s["serialNumber"] == shared][0]
         self.assertEqual(kept.get("alsoInAccounts"), ["Account B"] if kept["accountId"] == "a" else ["Account A"])
+
+
+class TestAccountsWithoutCache(unittest.TestCase):
+    def test_an_account_never_harvested_is_named_even_when_the_other_cache_is_fresh(self):
+        import sqlite3
+        import tempfile
+        path = os.path.join(tempfile.mkdtemp(), "t.db")
+        db = sqlite3.connect(path)
+        db.execute("CREATE TABLE harvest_cache_meta (account_id TEXT)")
+        db.execute("INSERT INTO harvest_cache_meta VALUES ('a')")
+        db.commit()
+        keep = (server._get_accounts, server._init_db)
+        try:
+            server._get_accounts = lambda cfg=None: [{"id": "a", "label": "Account A"}, {"id": "b", "label": "Account B"}]
+            server._init_db = lambda: sqlite3.connect(path)
+            self.assertEqual(server._accounts_without_cache(), ["Account B"])
+            db.execute("INSERT INTO harvest_cache_meta VALUES ('b')")
+            db.commit()
+            self.assertEqual(server._accounts_without_cache(), [])
+        finally:
+            server._get_accounts, server._init_db = keep
+
+
+class TestSecondSyncLoop(unittest.TestCase):
+    def test_a_second_loop_steps_aside_and_leaves_the_progress_alone(self):
+        server._harvest_progress.clear()
+        server._harvest_progress.update({"account": "Account A", "accountIndex": 1, "accountTotal": 2})
+        self.assertTrue(server._sync_all_guard.acquire(blocking=False))
+        try:
+            r = server._sync_all_accounts()
+        finally:
+            server._sync_all_guard.release()
+            progress = dict(server._harvest_progress)
+            server._harvest_progress.clear()
+        self.assertEqual(r, {"succeeded": [], "failed": {}})
+        self.assertEqual(progress.get("account"), "Account A")
 
 
 class TestGetAccounts(unittest.TestCase):

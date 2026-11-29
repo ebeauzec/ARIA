@@ -380,6 +380,21 @@ def _get_accounts(cfg=None):
         }]
     return []
 
+def _accounts_without_cache():
+    """Enabled accounts that have never been harvested (no cached result yet), by label. A fresh cache of the other accounts must not hide them: an account added
+    after the last sync would otherwise wait for the next scheduled harvest."""
+    try:
+        wanted = {a["id"]: a["label"] for a in _get_accounts() if a["id"] != "default"}
+        db = _init_db()
+        try:
+            have = {r[0] for r in db.execute("SELECT account_id FROM harvest_cache_meta")}
+        finally:
+            db.close()
+        return sorted(lab for aid, lab in wanted.items() if aid not in have)
+    except Exception:
+        return []
+
+
 # Enrichment scanner state
 _enrichment_scheduler = None  # Set during server startup
 _library_updater = None       # tools/library_updater.py Scheduler: the weekly library routine, built in
@@ -7217,6 +7232,9 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             _is_syncing = False
 
 
+_sync_all_guard = threading.Lock()
+
+
 def _sync_all_accounts(extra_watchlist_ids=None):
     """Harvest every configured account, one at a time.
 
@@ -7229,6 +7247,18 @@ def _sync_all_accounts(extra_watchlist_ids=None):
 
     Returns {"succeeded": [account_id, ...], "failed": {account_id: error_str}}.
     """
+    # One loop at a time. A second loop used to start while the first was between accounts, wipe the progress display and fail every account at once with
+    # "Sync already in progress" (the screen then named the wrong account); it now steps aside without touching anything.
+    if not _sync_all_guard.acquire(blocking=False):
+        print("  [MULTI-ACCOUNT] A sync of all accounts is already running: nothing started", flush=True)
+        return {"succeeded": [], "failed": {}}
+    try:
+        return _sync_all_accounts_run(extra_watchlist_ids)
+    finally:
+        _sync_all_guard.release()
+
+
+def _sync_all_accounts_run(extra_watchlist_ids=None):
     accounts = _get_accounts()
     if not accounts:
         raise Exception("setup_required: No Active IQ accounts configured — open Settings & Config to add at least one")
@@ -12510,12 +12540,13 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 # Re-sync in the background only when the cache is older than the auto-refresh interval. Every page load used to start a full harvest
                 # (about 19 minutes and 140 MB per account), so opening or reloading the app kept the server harvesting.
                 age = _cache_age_seconds(last_sync)
-                if age <= _resync_after_seconds():
+                _new_accts = _accounts_without_cache()
+                if age <= _resync_after_seconds() and not _new_accts:
                     print(f"  [CACHE] Cache is {age / 60:.0f} min old: no re-sync needed", flush=True)
                 elif not _is_syncing:
                     t = threading.Thread(target=_background_sync, daemon=True)
                     t.start()
-                    print(f"  [CACHE] Cache is {age / 3600:.1f} h old: background re-sync thread started", flush=True)
+                    print(f"  [CACHE] " + (f"No harvest yet for account(s) {', '.join(_new_accts)}" if _new_accts and age <= _resync_after_seconds() else f"Cache is {age / 3600:.1f} h old") + ": background re-sync thread started", flush=True)
                 else:
                     print("  [CACHE] Sync already in progress, skipping background sync", flush=True)
 

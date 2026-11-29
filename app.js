@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.849";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.850";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.850",
+    date: "2026-11-29",
+    title: "New accounts sync at once",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "A newly added account is harvested at the next page load or sync instead of waiting for the next scheduled harvest: a fresh cache of the other accounts no longer hides an account that has never been harvested.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.849",
     date: "2026-11-29",
