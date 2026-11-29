@@ -1,8 +1,8 @@
 {
-  "version": "5.6.857",
+  "version": "5.6.858",
   "major": 5,
   "minor": 6,
-  "patch": 857,
+  "patch": 858,
   "date": "2026-11-29",
-  "notes": "Procedure wording checked against the cited pages"
+  "notes": "Upgrade target follows what clears every finding"
 }

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.857";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.858";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.858",
+    date: "2026-11-29",
+    title: "One release per system",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "One release per system, on the line that clears every finding: when a high or critical finding is fixed only on a newer release line, the system is told to move to the release on that line that clears everything, with the reason; the best release on the current line is shown as the interim, with the findings it leaves open. Start Here, the Change Plan, the Technical Audit, decks and procedure headings now read the same release (deck waves and procedure headings no longer name a different release than the steps).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.857",
     date: "2026-11-29",
@@ -22014,7 +22029,7 @@ function renderStartHere() {
       const ranked = cls.filter(c => c.a.reasons.length).sort((x, y) => (order[x.a.tier] - order[y.a.tier]) || (y.a.pts - x.a.pts) || x.name.localeCompare(y.name));
       ranked.forEach(c => { n[c.a.tier]++; });
       const urgent = ranked.filter(c => c.a.tier !== 'Plan'), top = urgent.slice(0, 6).map(c => ({ name: c.name, customer: c.customer, tier: c.a.tier, why: c.a.reasons.slice(0, 3).join('; ') }));
-      let parity = ''; try { const f = _fleetDecision(systems); if (f && f.perLine && f.perLine.length) parity = `Releases to move to, one per line: ${f.perLine.map(v => v.text).join(', ')}. Every system on a line goes to the same release, so each cluster is touched once.`; } catch (e) { /* no parity */ }
+      let parity = ''; try { const f = _fleetDecision(systems); if (f && f.perLine && f.perLine.length) parity = `Releases to move to, one per line: ${f.perLine.map(v => v.text).join(', ')}. Every system on a line goes to the same release, so each cluster is touched once.`; const mv = (systems || []).filter(s => _platformFamily(s) === 'ontap').map(_sysDecision).filter(d => d.reason === 'findings'); if (mv.length) { const open = mv.reduce((a, d) => a + d.openOnInterim.length, 0); parity += ` ${_dfPlural(mv.length, 'system moves', 'systems move')} to a newer release line than it runs, because ${open === 1 ? 'a finding is' : 'findings are'} fixed only there; the best release on the current line would leave ${_dfPlural(open, 'finding')} open.`; } } catch (e) { /* no parity */ }
       _startHereMemo = { key, r: { units: _dfPlural(cls.length, 'cluster, grid or array', 'clusters, grids and arrays'), n, top, more: Math.max(0, urgent.length - top.length), multi: new Set(cls.map(c => c.customer)).size > 1, parity } };
       draw(_startHereMemo.r);
     } catch (e) { console.warn('[start-here] failed', e); card.style.display = 'none'; }
@@ -30508,8 +30523,13 @@ function _dfLineLeftTarget(sys) {
   try {
     if (!sys || _platformFamily(sys) !== 'ontap') return null;
     const cv = _dfVerParse(String(sys.ontapVersion || sys.osVersion || '')); if (!cv || cv.major !== 9) return null;
-    if (!(cv.n[1] <= (_isCvoSystem(sys) ? ONTAP_OOS_MAX_MINOR : 11))) return null;
     const up = sys.upgrades && sys.upgrades.targetVersion, uv = up && up !== 'Up to Date' ? _dfVerParse(up) : null, ft = _sysFixTarget(sys), fv = ft && _dfVerParse(ft.vtext);
+    if (!(cv.n[1] <= (_isCvoSystem(sys) ? ONTAP_OOS_MAX_MINOR : 11))) {
+      // RULE (owner, 2026-11-29): a supported line is kept only when it can clear every finding that has a published fix. When a high or critical finding is fixed only on a newer line,
+      // the target is the release on that line that clears everything (_sysFixTarget), and the interim release on the current line is shown beside it with what it leaves open.
+      if (!fv || _dfSameBranch(fv, cv) || _dfVerCmp(fv, cv) <= 0) return null;
+      return uv && _dfSameBranch(uv, fv) && _dfVerCmp(uv, fv) > 0 ? uv : fv;
+    }
     return [uv, fv].filter(v => v && !_dfSameBranch(v, cv) && _dfVerCmp(v, cv) > 0).sort((a, b) => _dfVerCmp(b, a))[0] || null;
   } catch (e) { return null; }
 }
@@ -30527,8 +30547,14 @@ function _sysPlanTarget(sys) {
   const dt = _sysDecision(sys).target, tv = _dfVerParse(t.vtext);
   return dt && tv && _dfVerCmp(dt, tv) > 0 ? { ...t, vtext: dt.text, version: t.product + ' ' + dt.text } : t;
 }
+// The words that explain why a system moves to another release line (after "Upgrade X to Y").
+function _dfLeaveNote(d) {
+  if (!d || !d.leavesLine) return '';
+  if (d.reason === 'findings') { const n = (d.openOnInterim || []).length; return ` (a newer release line: ${n ? _dfPlural(n, 'finding is', 'findings are') : 'some findings are'} fixed only there${d.interim ? '; ' + d.interim.text + ' on the current line would leave ' + (n === 1 ? 'it' : 'them') + ' open' : ''})`; }
+  return ' (leaves the release line that is out of support)';
+}
 function _sysDecisionRaw(sys) {
-  if (!sys) return { target: null, onLine: null, left: null, leavesLine: false, outOfSupport: false, planTarget: null, current: null };
+  if (!sys) return { target: null, onLine: null, interim: null, left: null, leavesLine: false, reason: null, openOnInterim: [], outOfSupport: false, planTarget: null, current: null };
   const key = _advResVersion + '|' + (sys.risks || []).length + '|' + String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || ''), m = _decisionMemo.get(sys);
   if (m && m.key === key) return m.v;
   const fam = _platformFamily(sys), cv = _dfVerParse(String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || '')) || null;
@@ -30539,7 +30565,15 @@ function _sysDecisionRaw(sys) {
   const fs = ont ? _dfFixFloorOnLine(sys, cv) : null;
   const onLine = ont ? [uv, fv, fs].filter(v => v && _dfSameBranch(v, cv) && _dfVerCmp(v, cv) > 0).sort((a, b) => _dfVerCmp(b, a))[0] || null : null;
   const outOfSupport = !!(ont && cv.n[1] <= (_isCvoSystem(sys) ? ONTAP_OOS_MAX_MINOR : 11));
-  const v = { current: cv, product: pt ? pt.product : _famProduct(fam), planTarget: pt, onLine, left, leavesLine: !!left, outOfSupport, target: left || onLine || pv || null };
+  const reason = left ? (outOfSupport ? 'out-of-support' : 'findings') : null;
+  const openOnInterim = [];   // findings whose published fix is only on another line: the release on the installed line leaves them open
+  if (reason === 'findings') (sys.risks || []).forEach(r => { let b; try { b = _rrBase(sys, r); } catch (e) { return; } if (b && b.kind === 'upgrade' && b.fixed && b.otherLine) openOnInterim.push({ title: String(r.description || r.riskDetail || '').replace(/\s+/g, ' ').trim(), sev: String(r.severity || '').toLowerCase() }); });
+  const v = { current: cv, product: pt ? pt.product : _famProduct(fam), planTarget: pt, onLine, interim: left ? onLine : null, left, leavesLine: !!left, reason, openOnInterim, outOfSupport, target: left || onLine || pv || null };
+  // a finding's own Active IQ procedure group names a release ("ONTAP upgrade to 9.19.1P4"): the one target must not sit below it on the target's line, or that finding is not cleared
+  if (ont && v.target) {
+    let g = null; (sys.risks || []).forEach(r => { const k = r.hasPlaybook && r.remediationPlan && r.remediationPlan.groupKey, m = /^ONTAP upgrade to (9\.\d+\.\d+(?:P\d+)?(?:HF\d+)?)/.exec(k || ''), x = m && _dfVerParse(m[1]); if (x && _dfSameBranch(x, v.target) && _dfVerCmp(x, v.target) > 0 && (!g || _dfVerCmp(x, g) > 0)) g = x; });
+    if (g) { v.target = g; if (v.left) v.left = g; else if (v.onLine) v.onLine = g; }
+  }
   _decisionMemo.set(sys, { key, v }); return v;
 }
 // One release per customer and target line: a system that has to move to 9.15.1 goes straight to the highest 9.15.1 release any of that customer's systems needs
@@ -30559,7 +30593,7 @@ function _sysDecision(sys) {
   if (!top || _dfVerCmp(top, v.target) <= 0) return v;
   const key = top.text + '|' + v.target.text, m = _decisionMemo.get(v);
   if (m && m.key === key) return m.v;
-  const nv = { ...v, target: top, left: v.left ? top : v.left, onLine: !v.left && v.onLine ? top : v.onLine };
+  const nv = { ...v, target: top, left: v.left ? top : v.left, onLine: !v.left && v.onLine ? top : v.onLine };   // interim stays the highest release the system's own line needs
   _decisionMemo.set(v, { key, v: nv }); return nv;
 }
 // The common release for a set of ONTAP systems (version parity): the highest of their targets. Per release line the highest target of that line is also given.
@@ -34191,19 +34225,20 @@ function compileConfigReviewMd(systems, scopeTitle) {
 function _pbVerKey(k) { const m = String(k).match(/(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[PR](\d+))?/); return m ? (((+m[1] * 1000 + +m[2]) * 1000 + (+m[3] || 0)) * 1000 + (+m[4] || 0)) * 1000 + (+m[5] || 0) : 0; }
 const _PB_UPGRADE = /^(ONTAP|SANtricity|StorageGRID) upgrade/;
 function _pbBestUpgrade(systems) {
-  const best = new Map();
+  const best = new Map(), custOf = new Map();
   (systems || []).forEach(sys => (sys.risks || []).forEach(r => {
     const k = r.hasPlaybook && r.remediationPlan && r.remediationPlan.groupKey;
     if (!k || !/^(ONTAP|SANtricity|StorageGRID) upgrade to /.test(k)) return;
     const n = _unitOf(sys).name + '|' + k.split(' ')[0], cur = best.get(n);
+    custOf.set(n, String(sys.customerName || ''));
     if (!cur || _pbVerKey(k) > _pbVerKey(cur)) best.set(n, k);
   }));
   // Version parity: systems of the same product on the same release line share one release, the highest any of them needs. That release also clears what a lower one would, so the
   // systems end on the same version and the procedure is one group (9.15.1P20 for four systems and 9.15.1P21 for two became two procedures for one line).
   const rx = /^(\S+) upgrade to (\S+)/, top = new Map(), lineOf = v => v.n.slice(0, v.major === 9 ? 3 : 2).join('.');
-  best.forEach(k => { const x = rx.exec(k), v = x && _dfVerParse(x[2]); if (!v) return; const l = x[1] + ' ' + lineOf(v); if (!top.has(l) || _dfVerCmp(v, top.get(l).v) > 0) top.set(l, { v, key: k }); });
+  best.forEach((k, n) => { const x = rx.exec(k), v = x && _dfVerParse(x[2]); if (!v) return; const l = (custOf.get(n) || '') + '|' + x[1] + ' ' + lineOf(v); if (!top.has(l) || _dfVerCmp(v, top.get(l).v) > 0) top.set(l, { v, key: k }); });
   const have = new Set(best.values());   // a procedure exists only for a group some system actually has: move a system to the top release only when that group exists with the same wording
-  best.forEach((k, n) => { const x = rx.exec(k), v = x && _dfVerParse(x[2]); if (!v) return; const t = top.get(x[1] + ' ' + lineOf(v)); if (!t || _dfVerCmp(t.v, v) <= 0) return; const nk = k.replace(x[2], t.v.text); if (have.has(nk)) best.set(n, nk); });
+  best.forEach((k, n) => { const x = rx.exec(k), v = x && _dfVerParse(x[2]); if (!v) return; const t = top.get((custOf.get(n) || '') + '|' + x[1] + ' ' + lineOf(v)); if (!t || _dfVerCmp(t.v, v) <= 0) return; const nk = k.replace(x[2], t.v.text); if (have.has(nk)) best.set(n, nk); });
   return best;
 }
 // the plan of one advisory, rewritten for the group: a single upgrade closes all of a cluster's advisories
@@ -43256,7 +43291,8 @@ function _dfUpgradeWaves(systems) {
     // a plan target that was raised to clear a finding whose fix is only on another line (a High CVE with no patch of the installed line) is the target, whatever its line;
     // across the nodes of one cluster the highest wins, so one cluster is one upgrade
     const _planFix = s.upgrades && s.upgrades.raisedToFix && _cands[0] && _cands[0] === s.upgrades.targetVersion ? _cands[0] : '';
-    const _pick = _planFix || _cands.find(v => { const t = _dfVerParse(v); return t && _cv && _dfSameBranch(t, _cv); }) || (_old ? _cands[0] : '') || '';
+    const _dtgt = _platformFamily(s) === 'ontap' ? (() => { try { const d = _sysDecision(s); return d.target && d.target.major === 9 && versionLt(_cur, d.target.text) ? d.target.text : ''; } catch (e) { return ''; } })() : '';   // the one release the decision record gives (one release per customer and line)
+    const _pick = _dtgt || _planFix || _cands.find(v => { const t = _dfVerParse(v); return t && _cv && _dfSameBranch(t, _cv); }) || (_old ? _cands[0] : '') || '';
     if (_pick && (!c.target || versionLt(c.target, _pick))) c.target = _pick;
     if (s.isMetroCluster) c.mc = true;
     if (_dfIom6Blocks(s, c.target)) c.iom6 = true;
@@ -45691,7 +45727,7 @@ SYSTEM ${_ipNo}: ${sys.systemName}
         const v = b && b.kind === 'upgrade' && b.minVersion ? _dfVerParse(b.minVersion) : null, gk = r.remediationPlan && r.remediationPlan.groupKey, fallback = String(r.description || '');
         let key, title, ord;
         if (b && b.kind === 'upgrade' && _dec.target && b.fixed && v && _dfVerCmp(_dec.target, v) < 0) { key = 'line|' + v.text; title = `Move to ${_pn} ${v.text} or later (NetApp lists the fix only on a newer release line)`; ord = 2; }
-        else if (b && b.kind === 'upgrade' && _dec.target) { key = 'upgrade'; title = `Upgrade ${_pn} to ${_dec.target.text}${_dec.leavesLine ? ' (leaves the release line that is out of support)' : ''}`; ord = 1; if (!b.fixed) _expected.add(r); }
+        else if (b && b.kind === 'upgrade' && _dec.target) { key = 'upgrade'; title = `Upgrade ${_pn} to ${_dec.target.text}${_dfLeaveNote(_dec)}`; ord = 1; if (!b.fixed) _expected.add(r); }
         else if (b && b.kind === 'firmware') { const lab = (RESOLUTION_RULES.firmwareLabels || {})[r.fixActionSub] || 'firmware'; key = 'fw|' + lab; title = lab === 'firmware' ? 'Update firmware' : `Update ${lab}`; ord = 0; }
         else if (b && b.kind === 'review' && b.cleared) { key = 'ack'; title = 'Confirm the installed release in Active IQ and acknowledge the findings it already fixes'; ord = 5; }
         else if (gk && !/^(ONTAP|SANtricity|StorageGRID) upgrade to /.test(gk)) { key = 'g|' + gk; title = _actTitle(b, String(gk)); ord = 3; }
@@ -63240,7 +63276,7 @@ function _sysChangePlan(sys) {
       const v = b.minVersion ? _dfVerParse(b.minVersion) : null;
       // A release-currency finding (below the minimum or recommended release, line out of support) has no advisory fix: the upgrade IS the fix, so it clears once the target reaches Active IQ's minimum.
       const _relFinding = !b.fixed && (_rrCurrencyFinding(r) || /below the minimum|below (the )?recommended|older than (the )?recommended|release .{0,30}out of support/i.test(titleOf(r)));
-      if (tgt && (b.fixed || _relFinding) && (!v || _dfVerCmp(tgt, v) >= 0)) { put('upgrade', 'os', `Upgrade ${prod} to ${tgt.text}${d.leavesLine ? ' (leaves the release line that is out of support)' : ''}`, r, dis); return; }
+      if (tgt && (b.fixed || _relFinding) && (!v || _dfVerCmp(tgt, v) >= 0)) { put('upgrade', 'os', `Upgrade ${prod} to ${tgt.text}${_dfLeaveNote(d)}`, r, dis); return; }
       remaining.push({ title: titleOf(r), sev: sevOf(r), why: b.fixed ? `its fix (${v ? v.text : 'published'}) is above the target release` : 'NetApp publishes no fixed release for it yet; the upgrade may not clear it' }); return;
     }
     if (b.kind === 'hardware') { put('hardware', 'hw', 'Hardware action (replace or correct hardware)', r, dis); return; }
@@ -63253,23 +63289,23 @@ function _sysChangePlan(sys) {
     const items = [...g.items.values()], sev = { critical: 0, high: 0, medium: 0, low: 0 }; items.forEach(x => { if (x.sev in sev) sev[x.sev]++; });
     return { n: i + 1, kind: g.kind, label: g.label, count: items.length, sev, items, disruptive: g.disruptive };
   });
-  return { target: tgt, product: prod, current: d.current, leavesLine: d.leavesLine, outOfSupport: d.outOfSupport, steps, remaining, na, acknowledge: ack };
+  return { target: tgt, product: prod, current: d.current, leavesLine: d.leavesLine, leaveNote: _dfLeaveNote(d), interim: d.interim, openOnInterim: d.openOnInterim, outOfSupport: d.outOfSupport, steps, remaining, na, acknowledge: ack };
 }
 // One plan per cluster: the nodes of a cluster move together, so their changes merge (a finding shown on every node counts once) and the cluster takes the highest node target.
 function _fleetChangePlan(systems) {
   const by = new Map();
   (systems || []).forEach(s => { const k = (s.customerName || '') + '|' + (s.clusterName && s.clusterName !== s.serialNumber ? s.clusterName : (s.systemName || s.serialNumber)); if (!by.has(k)) by.set(k, { name: (s.clusterName && s.clusterName !== s.serialNumber ? s.clusterName : (s.systemName || s.serialNumber)), customer: s.customerName || '', nodes: [] }); by.get(k).nodes.push(s); });
   const clusters = [...by.values()].map(c => {
-    const plans = c.nodes.map(_sysChangePlan); let target = null, product = plans[0].product, current = null, leaves = false, oos = false;
-    plans.forEach(p => { if (p.target && (!target || _dfVerCmp(p.target, target) > 0)) target = p.target; if (!current || (p.current && _dfVerCmp(p.current, current) < 0)) current = p.current; leaves = leaves || p.leavesLine; oos = oos || p.outOfSupport; });
+    const plans = c.nodes.map(_sysChangePlan); let target = null, product = plans[0].product, current = null, leaves = false, leaveNote = '', oos = false, interim = null; const openI = new Map();
+    plans.forEach(p => { if (p.target && (!target || _dfVerCmp(p.target, target) > 0)) target = p.target; if (!current || (p.current && _dfVerCmp(p.current, current) < 0)) current = p.current; leaves = leaves || p.leavesLine; if (p.leavesLine && !leaveNote) leaveNote = p.leaveNote; if (p.leavesLine && p.interim && (!interim || _dfVerCmp(p.interim, interim) > 0)) interim = p.interim; (p.openOnInterim || []).forEach(x => openI.set(x.title, x)); oos = oos || p.outOfSupport; });
     const steps = new Map(), rem = new Map(); let na = 0;
     plans.forEach(p => { na += p.na; p.steps.forEach(st => { const k = st.kind + '|' + (st.kind === 'upgrade' ? 'os' : st.label); if (!steps.has(k)) steps.set(k, { kind: st.kind, label: st.label, items: new Map(), disruptive: false }); const g = steps.get(k); st.items.forEach(x => g.items.set(x.title, x)); if (st.disruptive) g.disruptive = true; });
       p.remaining.forEach(x => rem.set(x.title, x)); });
     const list = [...steps.values()].sort((a, b) => (_CP_ORDER[a.kind] - _CP_ORDER[b.kind]) || a.label.localeCompare(b.label)).map((g, i) => {
-      const items = [...g.items.values()], label = g.kind === 'upgrade' && target ? `Upgrade ${product} to ${target.text}${leaves ? ' (leaves the release line that is out of support)' : ''}` : g.label;
+      const items = [...g.items.values()], label = g.kind === 'upgrade' && target ? `Upgrade ${product} to ${target.text}${leaves ? leaveNote : ''}` : g.label;
       return { n: i + 1, kind: g.kind, label, count: items.length, items, disruptive: g.disruptive };
     });
-    return { name: c.name, customer: c.customer, nodes: c.nodes.length, product, current, target, leaves, oos, steps: list, remaining: [...rem.values()], cleared: list.reduce((a, s) => a + s.count, 0) };
+    return { name: c.name, customer: c.customer, nodes: c.nodes.length, product, current, target, leaves, leaveNote, interim, openOnInterim: [...openI.values()], oos, steps: list, remaining: [...rem.values()], cleared: list.reduce((a, s) => a + s.count, 0) };
   });
   return clusters.sort((a, b) => (b.cleared - a.cleared) || a.name.localeCompare(b.name));
 }
@@ -63293,6 +63329,7 @@ function compileChangePlan(targetSystems, scopeTitle) {
   o += `## 2. Changes per cluster or system\n\nIn this order: firmware first, then the upgrade, then hardware and configuration work.\n\n`;
   cl.forEach((c, i) => {
     o += `### 2.${i + 1} ${c.name}${c.customer && cust === 'Portfolio' ? ' (' + c.customer + ')' : ''}\n\n${c.nodes > 1 ? c.nodes + ' nodes; ' : ''}${c.product} ${c.current ? c.current.text : 'release not reported'}${c.target ? (c.steps.some(s => s.kind === 'upgrade') ? ' now, target ' + c.target.text : ' now; no change below moves the release (the release this system is planned for is ' + c.target.text + ')') : ''}${c.oos ? '. This release line is out of support.' : '.'}\n\n`;
+    if (c.leaves && !c.oos && c.target) o += `**Why ${c.target.text}:** ${_dfPlural(c.openOnInterim.length, 'finding is', 'findings are')} fixed only on that newer release line, so a release on ${c.current ? c.current.text.split('.').slice(0, 2).join('.') + '.x' : 'the current line'} cannot clear them. ${c.interim ? 'If a move to the newer line cannot happen yet, ' + c.interim.text + ' is the best release on the current line; it leaves these open: ' + c.openOnInterim.map(x => (x.sev ? x.sev + ': ' : '') + x.title).join('; ') + '.' : ''}\n\n`;
     if (c.steps.length) o += md(['Step', 'Change', 'Addresses', 'Outage window'], c.steps.map(s => [s.n, s.label, `${s.count} finding${s.count === 1 ? '' : 's'}`, s.disruptive ? 'Yes' : 'No']));
     if (c.remaining.length) o += `Stays open after these changes: ${c.remaining.length} finding${c.remaining.length === 1 ? '' : 's'} (section 3).\n\n`;
   });

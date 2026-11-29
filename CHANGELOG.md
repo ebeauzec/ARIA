@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.858 (2026-11-29)
+
+### Fixed
+- One release per system, on the line that clears every finding: when a high or critical finding is fixed only on a newer release line, the system is told to move to the release on that line that clears everything, with the reason; the best release on the current line is shown as the interim, with the findings it leaves open. Start Here, the Change Plan, the Technical Audit, decks and procedure headings now read the same release (deck waves and procedure headings no longer name a different release than the steps).
+
 ## 5.6.857 (2026-11-29)
 
 ### Fixed
