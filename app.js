@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.858";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.859";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.859",
+    date: "2026-11-29",
+    title: "Out of support by date",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Out of support follows the date: a release line counts as out of support only when its end of limited support has passed (Active IQ date, else the published date for the line), so Start Here, the decision record and the decks agree. Cloud Volumes ONTAP keeps its own boundary.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.858",
     date: "2026-11-29",
@@ -30481,6 +30496,13 @@ function _ontapLimitedEnded(sys, ver) {
   if (+m[1] < 8) return true;
   const e = ONTAP_LIMITED_END[+m[1]]; return !!e && Date.parse(e) < Date.now();
 }
+// RULE (owner, 2026-11-29): a release line is out of support when its end of limited support has passed (Active IQ's date, else NetApp's published date for the line: _ontapLimitedEnded).
+// Cloud Volumes ONTAP keeps the Console hot-fix boundary (ONTAP_OOS_MAX_MINOR): NetApp's hot-fix list there starts at 9.14.1. Used by the decision record and the line-leaving rule.
+function _dfLineOutOfSupport(sys, cv) {
+  if (!cv || cv.major !== 9) return false;
+  if (_isCvoSystem(sys)) return cv.n[1] <= ONTAP_OOS_MAX_MINOR;
+  return _ontapLimitedEnded(sys, cv.text);
+}
 // Cloud Volumes ONTAP: upgraded from the NetApp Console, and NetApp's hot-fix list for it starts at 9.14.1 (a 9.12.1 hot fix is not offered there).
 function _isCvoSystem(s) { return /cloud volumes|\bcvo\b|CDvM|CDvS/i.test(String((s && (s.platform || s.model)) || '') + ' ' + String((s && s.hardwareModel) || '')); }
 function _sysFixOnBranch(sys, ref, opts) {
@@ -30524,7 +30546,7 @@ function _dfLineLeftTarget(sys) {
     if (!sys || _platformFamily(sys) !== 'ontap') return null;
     const cv = _dfVerParse(String(sys.ontapVersion || sys.osVersion || '')); if (!cv || cv.major !== 9) return null;
     const up = sys.upgrades && sys.upgrades.targetVersion, uv = up && up !== 'Up to Date' ? _dfVerParse(up) : null, ft = _sysFixTarget(sys), fv = ft && _dfVerParse(ft.vtext);
-    if (!(cv.n[1] <= (_isCvoSystem(sys) ? ONTAP_OOS_MAX_MINOR : 11))) {
+    if (!_dfLineOutOfSupport(sys, cv)) {
       // RULE (owner, 2026-11-29): a supported line is kept only when it can clear every finding that has a published fix. When a high or critical finding is fixed only on a newer line,
       // the target is the release on that line that clears everything (_sysFixTarget), and the interim release on the current line is shown beside it with what it leaves open.
       if (!fv || _dfSameBranch(fv, cv) || _dfVerCmp(fv, cv) <= 0) return null;
@@ -30564,7 +30586,7 @@ function _sysDecisionRaw(sys) {
   const left = ont ? _dfLineLeftTarget(sys) : null;
   const fs = ont ? _dfFixFloorOnLine(sys, cv) : null;
   const onLine = ont ? [uv, fv, fs].filter(v => v && _dfSameBranch(v, cv) && _dfVerCmp(v, cv) > 0).sort((a, b) => _dfVerCmp(b, a))[0] || null : null;
-  const outOfSupport = !!(ont && cv.n[1] <= (_isCvoSystem(sys) ? ONTAP_OOS_MAX_MINOR : 11));
+  const outOfSupport = !!(ont && _dfLineOutOfSupport(sys, cv));
   const reason = left ? (outOfSupport ? 'out-of-support' : 'findings') : null;
   const openOnInterim = [];   // findings whose published fix is only on another line: the release on the installed line leaves them open
   if (reason === 'findings') (sys.risks || []).forEach(r => { let b; try { b = _rrBase(sys, r); } catch (e) { return; } if (b && b.kind === 'upgrade' && b.fixed && b.otherLine) openOnInterim.push({ title: String(r.description || r.riskDetail || '').replace(/\s+/g, ' ').trim(), sev: String(r.severity || '').toLowerCase() }); });

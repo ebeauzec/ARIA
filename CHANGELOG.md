@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.859 (2026-11-29)
+
+### Fixed
+- Out of support follows the date: a release line counts as out of support only when its end of limited support has passed (Active IQ date, else the published date for the line), so Start Here, the decision record and the decks agree. Cloud Volumes ONTAP keeps its own boundary.
+
 ## 5.6.858 (2026-11-29)
 
 ### Fixed
