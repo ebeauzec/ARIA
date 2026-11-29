@@ -45,9 +45,39 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.851";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.853";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.853",
+    date: "2026-11-29",
+    title: "Capacity chart slice",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The capacity chart shows a system whose used capacity is more than ten times the usable capacity Active IQ lists as its own slice, named in the tooltip, instead of as use above usable capacity.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "5.6.852",
+    date: "2026-11-29",
+    title: "Chart tooltip",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The capacity chart tooltip wraps a long list of system names over several lines instead of cutting it off.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.851",
     date: "2026-11-29",
@@ -20866,7 +20896,10 @@ function _capOverKind(x) {
 // The part of a unit's excess that no FabricPool tier explains, by cause: { fp, mc, gone, other }
 function _capOverParts(p) {
   const fp = p.tier > 0 ? Math.min(p.over, p.tier) : p.fp ? p.over : 0, rest = Math.max(0, p.over - fp), k = (p.nodes || []).map(_capOverKind).find(Boolean) || '';
-  return { fp, mc: k === 'mc' ? rest : 0, gone: k === 'gone' ? rest : 0, other: k ? 0 : rest };
+  // An excess more than ten times the usable capacity Active IQ lists is not a capacity condition: the listed usable figure covers only part of the aggregates (one aggregate on a many-shelf
+  // system, for example), so the two figures cannot both be right. It is shown apart, named, instead of as use above usable capacity.
+  const inc = (!k && rest > 0 && p.total > 0 && rest > 10 * p.total) ? rest : 0;
+  return { fp, mc: k === 'mc' ? rest : 0, gone: k === 'gone' ? rest : 0, inc, other: k ? 0 : rest - inc };
 }
 function _capHasFabricPool(x) { const a = x && x.aggregateDetail; return !!(x && (x.isFabricPool === true || (a && a.aggregateCount > 0 && a.aggregateCount > (a.aggregatesWithoutFabricPool || 0)))); }
 // Capacity reconciliation: checks the capacity Active IQ reports against itself and that the figures AutoTAM adds up tally. Two kinds of result.
@@ -20951,9 +20984,9 @@ function renderCharts() {
   const _pairs        = _capUnits(_capSys);
   const physicalSum   = _pairs.reduce((a, p) => a + p.used, 0);   // used on local capacity
   const overSum       = _pairs.reduce((a, p) => a + p.over, 0);   // reported used beyond local capacity
-  const _parts = _pairs.map(_capOverParts), overMcSum = _parts.reduce((a, q) => a + q.mc, 0), overGoneSum = _parts.reduce((a, q) => a + q.gone, 0), overOtherSum = _parts.reduce((a, q) => a + q.other, 0);
+  const _parts = _pairs.map(_capOverParts), overMcSum = _parts.reduce((a, q) => a + q.mc, 0), overGoneSum = _parts.reduce((a, q) => a + q.gone, 0), overOtherSum = _parts.reduce((a, q) => a + q.other, 0), overIncSum = _parts.reduce((a, q) => a + q.inc, 0);
   const _names = k => _pairs.filter((p, i) => _parts[i][k] > 0.05).flatMap(p => p.nodes.map(n => n.systemName || n.hostName)).filter(Boolean);
-  const overOtherNames = _names('other'), overMcNames = _names('mc'), overGoneNames = _names('gone');   // systems whose excess no FabricPool tier explains
+  const overOtherNames = _names('other'), overMcNames = _names('mc'), overGoneNames = _names('gone'), overIncNames = _names('inc');   // systems whose excess no FabricPool tier explains
   const overFpSum     = _pairs.reduce((a, p) => a + (p.tier > 0 ? Math.min(p.over, p.tier) : p.fp ? p.over : 0), 0);   // the part on a FabricPool capacity tier: the measured tiered size where Active IQ gives one, else all of it on systems with FabricPool aggregates
   const availableSum  = _pairs.reduce((a, p) => a + (p.total != null ? Math.max(0, p.total - p.used) : 0), 0);   // free space where the total is known
 
@@ -21027,6 +21060,12 @@ function renderCharts() {
       donutBg.push('rgba(148, 163, 184, 0.6)');
       donutBorder.push('#94a3b8');
     }
+    if (overIncSum > 0.05) {   // Active IQ's used and usable figures contradict each other by more than tenfold
+      donutLabels.push(`Inconsistent in Active IQ — ${fmtTB(overIncSum)}`);
+      donutData.push(parseFloat(overIncSum.toFixed(1)));
+      donutBg.push('rgba(148, 163, 184, 0.6)');
+      donutBorder.push('#94a3b8');
+    }
     if (overOtherSum > 0.05) {   // no FabricPool: a figure Active IQ reports above the usable capacity (logical or snapshot figures, for example)
       donutLabels.push(`Over usable, no FabricPool — ${fmtTB(overOtherSum)}`);
       donutData.push(parseFloat(overOtherSum.toFixed(1)));
@@ -21072,7 +21111,10 @@ function renderCharts() {
             label: ctx => {
               const tb  = fmtTB(ctx.raw);
               const pct = donutTotal > 0 ? ((parseFloat(ctx.raw) / donutTotal) * 100).toFixed(0) : 0;
-              return `${ctx.label} (${pct}%)${/^Over usable, no FabricPool/.test(ctx.label) ? ': Active IQ reports more used than the capacity it lists' + (overOtherNames.length ? ' — ' + overOtherNames.join(', ') : '') : ''}${/^MetroCluster partner-site/.test(ctx.label) ? ': the used figure includes aggregates of the partner site, which this cluster\'s capacity does not list' + (overMcNames.length ? ' — ' + overMcNames.join(', ') : '') : ''}${/^Aggregates of a decommissioned node/.test(ctx.label) ? ': aggregates still carry the name of a node Active IQ lists as decommissioned; the use is counted, that node\'s capacity is not' + (overGoneNames.length ? ' — ' + overGoneNames.join(', ') : '') : ''}${/^Free .*\*$/.test(ctx.label) ? ': free space of the systems that report a capacity' : ''}${/^FabricPool tier/.test(ctx.label) ? ': used above usable capacity on systems with FabricPool aggregates (data on the capacity tier)' : ''}`;
+              const _txt = `${ctx.label} (${pct}%)${/^Inconsistent in Active IQ/.test(ctx.label) ? ': Active IQ lists far less usable capacity than the used capacity it reports (more than ten times), so the usable figure probably covers only part of the aggregates; check the usable capacity in System Manager' + (overIncNames.length ? ' — ' + overIncNames.join(', ') : '') : ''}${/^Over usable, no FabricPool/.test(ctx.label) ? ': Active IQ reports more used than the capacity it lists' + (overOtherNames.length ? ' — ' + overOtherNames.join(', ') : '') : ''}${/^MetroCluster partner-site/.test(ctx.label) ? ': the used figure includes aggregates of the partner site, which this cluster\'s capacity does not list' + (overMcNames.length ? ' — ' + overMcNames.join(', ') : '') : ''}${/^Aggregates of a decommissioned node/.test(ctx.label) ? ': aggregates still carry the name of a node Active IQ lists as decommissioned; the use is counted, that node\'s capacity is not' + (overGoneNames.length ? ' — ' + overGoneNames.join(', ') : '') : ''}${/^Free .*\*$/.test(ctx.label) ? ': free space of the systems that report a capacity' : ''}${/^FabricPool tier/.test(ctx.label) ? ': used above usable capacity on systems with FabricPool aggregates (data on the capacity tier)' : ''}`;
+              // a long name list is wrapped over several tooltip lines; one line is cut off at the edge of the chart
+              const _ln = []; let _cur = ''; String(_txt).split(', ').forEach((w, k, arr) => { const piece = w + (k < arr.length - 1 ? ',' : ''); if (_cur && (_cur + ' ' + piece).length > 64) { _ln.push(_cur); _cur = piece; } else _cur = _cur ? _cur + ' ' + piece : piece; }); if (_cur) _ln.push(_cur);
+              return _ln;
             }
           }
         }

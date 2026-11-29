@@ -7195,7 +7195,10 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             _capture_snapshots(db, result)
             _populate_reporting_tables(db, _acct_id or "default", _acct_label or "default", result)
             _maybe_send_webhook_alert(db, result, _acct_label or "default")
-            _raw_capture(db, token, _acct_id or "default", list(watchlist_ids or _early_watchlists or []), _phase)
+            if _raw_defer is not None:   # several accounts in one sync: the capture (up to three hours) waits until every account has been harvested
+                _raw_defer.append((account, list(watchlist_ids or _early_watchlists or [])))
+            else:
+                _raw_capture(db, token, _acct_id or "default", list(watchlist_ids or _early_watchlists or []), _phase)
         finally:
             db.close()
 
@@ -7235,7 +7238,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
 _sync_all_guard = threading.Lock()
 
 
-def _sync_all_accounts(extra_watchlist_ids=None):
+def _sync_all_accounts(extra_watchlist_ids=None, only_labels=None):
     """Harvest every configured account, one at a time.
 
     Sequential (not parallel/threaded) on purpose: each account is a separate
@@ -7253,17 +7256,53 @@ def _sync_all_accounts(extra_watchlist_ids=None):
         print("  [MULTI-ACCOUNT] A sync of all accounts is already running: nothing started", flush=True)
         return {"succeeded": [], "failed": {}}
     try:
-        return _sync_all_accounts_run(extra_watchlist_ids)
+        return _sync_all_accounts_run(extra_watchlist_ids, only_labels)
     finally:
         _sync_all_guard.release()
 
 
-def _sync_all_accounts_run(extra_watchlist_ids=None):
+_raw_defer = None   # list while a multi-account sync runs: the accounts whose raw capture is left until all are harvested
+
+
+def _deferred_raw_captures(items):
+    """Run the raw capture for accounts whose harvest has finished (a fresh access token each: the first harvest may have taken most of an hour). Never raises."""
+    db = _init_db()
+    try:
+        for acct, wls in items:
+            try:
+                rt = _clean_token((acct or {}).get("refreshToken"))
+                if not rt:
+                    continue
+                st, raw = _rest("access_token", refresh_token=rt)
+                tok = json.loads(raw.decode("utf-8", errors="replace")).get("access_token") if st == 200 else None
+                if not tok:
+                    print(f"  [RAW] Token exchange failed for '{acct.get('label') or acct.get('id')}'; capture skipped", flush=True)
+                    continue
+                _auth_begin(rt, tok)
+                _harvest_progress.clear()
+                _harvest_progress.update({"account": acct.get("label") or acct.get("id"), "accountIndex": 1, "accountTotal": 1, "accountStartedAt": time.time()})
+                _raw_capture(db, tok, acct.get("id") or "default", wls, lambda label: _harvest_progress.update({"phase": str(label)[:60], "phaseStartedAt": time.time()}))
+            except Exception as e:
+                print(f"  [RAW] Deferred capture failed: {e}", flush=True)
+            finally:
+                try:
+                    _auth_end()
+                except Exception:
+                    pass
+    finally:
+        db.close()
+
+
+def _sync_all_accounts_run(extra_watchlist_ids=None, only_labels=None):
+    global _raw_defer
     accounts = _get_accounts()
+    if only_labels:   # an account added after the last sync: the accounts with a fresh cache are not harvested again
+        accounts = [a for a in accounts if (a.get("label") or a.get("id")) in only_labels or a.get("id") in only_labels] or accounts
     if not accounts:
         raise Exception("setup_required: No Active IQ accounts configured — open Settings & Config to add at least one")
 
     succeeded, failed = [], {}
+    _raw_defer = [] if len(accounts) > 1 else None
     for _i, acct in enumerate(accounts):
         acct_label = acct.get("label") or acct.get("id")
         _harvest_progress.clear()
@@ -7279,7 +7318,10 @@ def _sync_all_accounts_run(extra_watchlist_ids=None):
                 _record_account_failure(acct.get("id"), acct_label, e)
             import traceback as _tb; _tb.print_exc()
             failed[acct.get("id")] = str(e)
+    _pending, _raw_defer = (_raw_defer or []), None
     print(f"  [MULTI-ACCOUNT] Done: {len(succeeded)} succeeded, {len(failed)} failed", flush=True)
+    if _pending:
+        _deferred_raw_captures(_pending)
     return {"succeeded": succeeded, "failed": failed}
 
 
@@ -7526,7 +7568,7 @@ def _enrich_all_versions(harvest_result):
         db.close()
 
 
-def _background_sync():
+def _background_sync(only_labels=None):
     """Run a full harvest in the background. Errors are logged, not raised."""
     if _dark_on():
         return          # dark site mode: Active IQ is not used
@@ -7562,7 +7604,7 @@ def _background_sync():
         scope_msg = f" ({len(wl_ids)} watchlist(s))" if wl_ids else " (all systems)"
         accounts = _get_accounts()
         print(f"  [BACKGROUND] Starting background re-sync{scope_msg} across {len(accounts)} account(s)...", flush=True)
-        _sync_all_accounts(extra_watchlist_ids=wl_ids)
+        _sync_all_accounts(extra_watchlist_ids=wl_ids, only_labels=only_labels)
         global _resync_pending
         _again = 0
         while _resync_pending and _again < 2:   # a Refresh was pressed during this run: scan again so nothing added meanwhile is missed
@@ -12544,7 +12586,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 if age <= _resync_after_seconds() and not _new_accts:
                     print(f"  [CACHE] Cache is {age / 60:.0f} min old: no re-sync needed", flush=True)
                 elif not _is_syncing:
-                    t = threading.Thread(target=_background_sync, daemon=True)
+                    t = threading.Thread(target=_background_sync, kwargs={"only_labels": (_new_accts if age <= _resync_after_seconds() else None)}, daemon=True)
                     t.start()
                     print(f"  [CACHE] " + (f"No harvest yet for account(s) {', '.join(_new_accts)}" if _new_accts and age <= _resync_after_seconds() else f"Cache is {age / 3600:.1f} h old") + ": background re-sync thread started", flush=True)
                 else:

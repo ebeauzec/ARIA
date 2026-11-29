@@ -139,6 +139,40 @@ class TestSecondSyncLoop(unittest.TestCase):
         self.assertEqual(progress.get("account"), "Account A")
 
 
+class TestRawCaptureWaits(unittest.TestCase):
+    def test_the_second_account_is_harvested_before_any_raw_capture_starts(self):
+        order = []
+        keep = (server._get_accounts, server._do_full_harvest, server._deferred_raw_captures)
+        try:
+            server._get_accounts = lambda cfg=None: [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+
+            def fake_harvest(watchlist_ids=None, account=None):
+                order.append("harvest " + account["id"])
+                if server._raw_defer is not None:      # what _do_full_harvest does at its end
+                    server._raw_defer.append((account, []))
+                else:
+                    order.append("capture " + account["id"])
+
+            server._do_full_harvest = fake_harvest
+            server._deferred_raw_captures = lambda items: order.extend("capture " + a["id"] for a, _w in items)
+            server._sync_all_accounts_run()
+        finally:
+            server._get_accounts, server._do_full_harvest, server._deferred_raw_captures = keep
+        self.assertEqual(order, ["harvest a", "harvest b", "capture a", "capture b"])
+        self.assertIsNone(server._raw_defer)
+
+    def test_a_new_account_alone_is_harvested_when_the_others_are_fresh(self):
+        seen = []
+        keep = (server._get_accounts, server._do_full_harvest)
+        try:
+            server._get_accounts = lambda cfg=None: [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
+            server._do_full_harvest = lambda watchlist_ids=None, account=None: seen.append(account["id"])
+            server._sync_all_accounts_run(None, ["B"])
+        finally:
+            server._get_accounts, server._do_full_harvest = keep
+        self.assertEqual(seen, ["b"])
+
+
 class TestGetAccounts(unittest.TestCase):
     def test_legacy_single_token_synthesizes_default_account(self):
         cfg = {"refreshToken": "tok123", "watchlistId": "wl1", "tamName": "Jane TAM"}

@@ -65,6 +65,9 @@ def stop_server():
     except Exception:
         pass
     os.remove(PIDFILE)
+    t0 = time.time()
+    while port_open() and time.time() - t0 < 20:   # the next start must not find the dying server still answering on the port (it then loads half a page)
+        time.sleep(0.3)
     return True
 
 

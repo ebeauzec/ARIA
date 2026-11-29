@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.6.853 (2026-11-29)
+
+### Added
+- The capacity chart shows a system whose used capacity is more than ten times the usable capacity Active IQ lists as its own slice, named in the tooltip, instead of as use above usable capacity.
+
+## 5.6.852 (2026-11-29)
+
+### Fixed
+- The capacity chart tooltip wraps a long list of system names over several lines instead of cutting it off.
+
 ## 5.6.851 (2026-11-29)
 
 ### Added
