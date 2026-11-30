@@ -6797,6 +6797,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                         "aggregatesOver90Within12Months": sum(1 for x in _fc if x["monthsTo90"] is not None and x["monthsTo90"] <= 12),
                         "aggregateCount": len(_data_aggs),
                         "aggregatesWithoutFabricPool": sum(1 for a in _data_aggs if a.get("isFabricPoolEnabled") is False),
+                        "aggregatesWithFabricPool": sum(1 for a in _data_aggs if a.get("isFabricPoolEnabled") is True),
                         "aggregatesWithSisDisabledVolumes": sum(1 for a in _data_aggs if (a.get("sisDisabledVolumesCount") or 0) > 0),
                         "avgEfficiencyRatioWithoutSnapshot": round(sum(_ratios) / len(_ratios), 2) if _ratios else None,
                         "raidTypes": {t: sum(1 for a in _data_aggs if a.get("raidType") == t) for t in sorted({a.get("raidType") for a in _data_aggs if a.get("raidType")})},

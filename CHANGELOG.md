@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.865 (2026-11-30)
+
+### Fixed
+- Capacity: a FabricPool tier is shown from the measured tier size Active IQ reports, and an aggregate counts as FabricPool only when Active IQ says so.
+- Change Plan: a pre-release (release candidate) finding is cleared by the upgrade, and the reason for findings with no published fix reads consistently with Active IQ's action.
+- Reference updater: index-only page changes close automatically.
+
 ## 5.6.864 (2026-11-30)
 
 ### Fixed

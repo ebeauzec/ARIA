@@ -457,6 +457,9 @@ def classify_change(added, removed):
         return 'trivial'
     if all(re.fullmatch(r'(?:#\s*)*(?:last (?:updated|modified)|updated|published|released)?\s*(?:#\s*)*', x) for x in a + r):
         return 'trivial'
+    # a list of article titles (the KB index: "ID: title, date") changes whenever an article is added or dated; the ids that matter are queued on their own as new-id items
+    if all(re.match(r'^[-\s]*[A-Z]{2,8}-\d{1,7}:', x) for x in added + removed if x.strip()):
+        return 'index'
     body = ' \n'.join(added + removed)
     if _CMD_HINT.search(body):
         return 'command'
@@ -725,7 +728,7 @@ def _auto_kb(data_dir, item, fetch, sleep, today, log=print):
 def _auto_close_trivial(item, ev, today):
     item['status'] = 'acknowledged'
     item['auto'] = True
-    item['note'] = 'auto: only dates or numbers changed on the page; no step affected'
+    item['note'] = 'auto: only article titles in an index changed; new ids are queued on their own' if ev.get('cls') == 'index' else 'auto: only dates or numbers changed on the page; no step affected'
     item['ackedAt'] = datetime.now(timezone.utc).isoformat()
 
 
@@ -815,7 +818,7 @@ def run_update(base_dir, cfg=None, fetch=http_get, budget=30, log=print, sleep=t
                                        'detail': f'{e["addedCount"]} line(s) added, {e["removedCount"]} removed on the page the procedure was written from. Added: ' + ' | '.join(e['added'][:4]) + ('. Removed: ' + ' | '.join(e['removed'][:2]) if e['removed'] else '') +
                                                  '. Compare the page with the steps of the playbook (docs/PLAYBOOKS.md); if a command, menu path or prerequisite changed, correct the entry (a copy with the same id in data/playbooks_local.json overrides the shipped one), then close this item.',
                                        'url': url, 'status': 'open', 'firstSeen': today, 'playbooks': ids, 'cls': e.get('cls', 'text')})
-                if _fresh and e.get('cls') == 'trivial' and cfg.get('libraryAutoTriage', True):
+                if _fresh and e.get('cls') in ('trivial', 'index') and cfg.get('libraryAutoTriage', True):
                     _auto_close_trivial(queue[iid], e, today)
             e.update({'url': url, 'title': src['title'], 'category': src['category']})
             events.append(e)
@@ -842,7 +845,7 @@ def run_update(base_dir, cfg=None, fetch=http_get, budget=30, log=print, sleep=t
                 iid = _item_id('changed', url, digest[:8])
                 _fresh = iid not in queue
                 queue.setdefault(iid, {'id': iid, 'kind': 'page-changed', 'title': f'{src["title"]} changed', 'detail': f'{e["addedCount"]} line(s) added, {e["removedCount"]} removed. Added: ' + ' | '.join(e['added'][:4]), 'url': url, 'category': src['category'], 'firstSeen': today, 'status': 'open', 'cls': e.get('cls', 'text')})
-                if _fresh and e.get('cls') == 'trivial' and cfg.get('libraryAutoTriage', True):
+                if _fresh and e.get('cls') in ('trivial', 'index') and cfg.get('libraryAutoTriage', True):
                     _auto_close_trivial(queue[iid], e, today)
     state['pages'] = pages
     state['lastRun'] = started.isoformat()

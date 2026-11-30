@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.864";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.865";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.865",
+    date: "2026-11-30",
+    title: "capacity and plan wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Capacity: a FabricPool tier is shown from the measured tier size Active IQ reports, and an aggregate counts as FabricPool only when Active IQ says so.",
+          "Change Plan: a pre-release (release candidate) finding is cleared by the upgrade, and the reason for findings with no published fix reads consistently with Active IQ's action.",
+          "Reference updater: index-only page changes close automatically.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.864",
     date: "2026-11-30",
@@ -21033,10 +21050,10 @@ function _capUnits(systems, basis) {
     const us = g.map(x => x.efficiency.physicalUsedTB || 0);
     const syn = { efficiency: { physicalUsedTB: us.reduce((a, v) => a + v, 0) / us.length, usableCapacityTB: g.reduce((a, x) => a + x.efficiency.usableCapacityTB, 0), rawCapacityTB: g.reduce((a, x) => a + (x.efficiency.rawCapacityTB || 0), 0), availableCapacityTB: g.reduce((a, x) => a + (x.efficiency.availableCapacityTB || 0), 0) },
       clusterCapacityUtilPct: pcts.length ? pcts.reduce((a, p) => a + p, 0) / pcts.length : null };
-    out.push(Object.assign(_capPair(syn, basis), { raw: syn.efficiency.rawCapacityTB || syn.efficiency.availableCapacityTB || 0, reported: syn.efficiency.physicalUsedTB, fp: g.some(_capHasFabricPool), tier: g.reduce((a, x) => a + (x.efficiency.fabricPoolTieredTB || 0), 0), nodes: g }));
+    out.push(Object.assign(_capPair(syn, basis), { raw: syn.efficiency.rawCapacityTB || syn.efficiency.availableCapacityTB || 0, reported: syn.efficiency.physicalUsedTB, fp: g.some(_capHasFabricPool), tier: g.reduce((a, x) => a + (x.efficiency.fabricPoolTieredTB || x.clusterTieredMeasuredTB || 0), 0), nodes: g }));
   });
   (systems || []).forEach(x => { if (grouped.has(x)) return; const e = x.efficiency || {};
-    out.push(Object.assign(_capPair(x, basis), { raw: e.rawCapacityTB || e.availableCapacityTB || 0, reported: e.physicalUsedTB || 0, fp: _capHasFabricPool(x), tier: e.fabricPoolTieredTB || 0, nodes: [x] })); });
+    out.push(Object.assign(_capPair(x, basis), { raw: e.rawCapacityTB || e.availableCapacityTB || 0, reported: e.physicalUsedTB || 0, fp: _capHasFabricPool(x), tier: e.fabricPoolTieredTB || x.clusterTieredMeasuredTB || 0, nodes: [x] })); });
   return out;
 }
 // Where the used figure above usable capacity comes from, when Active IQ's own fields say so (nothing is guessed):
@@ -21067,7 +21084,7 @@ function _capOverParts(p) {
   const inc = (!k && rest > 0 && p.total > 0 && rest > 10 * p.total) ? rest : 0;
   return { fp, mc: k === 'mc' ? rest : 0, gone: k === 'gone' ? rest : 0, inc, other: k ? 0 : rest - inc };
 }
-function _capHasFabricPool(x) { const a = x && x.aggregateDetail; return !!(x && (x.isFabricPool === true || (a && a.aggregateCount > 0 && a.aggregateCount > (a.aggregatesWithoutFabricPool || 0)))); }
+function _capHasFabricPool(x) { const a = x && x.aggregateDetail; return !!(x && (x.isFabricPool === true || x.clusterTieredMeasuredTB > 0 || (a && (a.aggregatesWithFabricPool != null ? a.aggregatesWithFabricPool > 0 : a.aggregateCount > 0 && a.aggregateCount > (a.aggregatesWithoutFabricPool || 0))))); }
 // Capacity reconciliation: checks the capacity Active IQ reports against itself and that the figures AutoTAM adds up tally. Two kinds of result.
 //  issues: a system whose own reported figures cannot all be true (more used than raw capacity with no FabricPool tier to hold it, usable above raw, logical not equal to physical plus saved).
 //  tally: the unit accounting always balances (local used + used above usable = what Active IQ reported, per unit), and the fleet summary's totals equal the sum of the units.
@@ -63373,9 +63390,9 @@ function _sysChangePlan(sys) {
     if (b.kind === 'upgrade') {
       const v = b.minVersion ? _dfVerParse(b.minVersion) : null;
       // A release-currency finding (below the minimum or recommended release, line out of support) has no advisory fix: the upgrade IS the fix, so it clears once the target reaches Active IQ's minimum.
-      const _relFinding = !b.fixed && (_rrCurrencyFinding(r) || /below the minimum|below (the )?recommended|older than (the )?recommended|release .{0,30}out of support/i.test(titleOf(r)));
+      const _relFinding = !b.fixed && (_rrCurrencyFinding(r) || /below the minimum|below (the )?recommended|older than (the )?recommended|release .{0,30}out of support|pre-release ONTAP release|release candidate/i.test(titleOf(r)));
       if (tgt && (b.fixed || _relFinding) && (!v || _dfVerCmp(tgt, v) >= 0)) { put('upgrade', 'os', `Upgrade ${prod} to ${tgt.text}${_dfLeaveNote(d)}`, r, dis); return; }
-      remaining.push({ title: titleOf(r), sev: sevOf(r), why: b.fixed ? `its fix (${v ? v.text : 'published'}) is above the target release` : 'NetApp publishes no fixed release for it yet; the upgrade may not clear it' }); return;
+      remaining.push({ title: titleOf(r), sev: sevOf(r), why: b.fixed ? `its fix (${v ? v.text : 'published'}) is above the target release` : (r.fixAction === 'OS_UPGRADE' ? "Active IQ's action is an ONTAP upgrade, but NetApp names no fixed release, so it may remain after the upgrade" : 'NetApp publishes no fixed release for it yet; the upgrade may not clear it') }); return;
     }
     if (b.kind === 'hardware') { put('hardware', 'hw', 'Hardware action (replace or correct hardware)', r, dis); return; }
     if (b.kind === 'config') { put('config', 'cfg', 'Configuration changes', r, dis); return; }
