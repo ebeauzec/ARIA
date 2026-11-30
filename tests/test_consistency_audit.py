@@ -67,7 +67,7 @@ class ConsistencyAuditTests(unittest.TestCase):
         src = (ROOT / "app.js").read_text(encoding="utf-8")
         body = src[src.index("function _dfConsistencyAudit"):src.index("function _dfEngineAudit")]
         for rule in ("plan-names-other-release", "finding-in-two-places", "cleared-above-target", "reason-contradicts-resolution", "release-finding-left-open",
-                     "unparsed-fix-release", "cluster-nodes-differ", "fabricpool-unevidenced"):
+                     "unparsed-fix-release", "cluster-nodes-differ", "fabricpool-unevidenced", "html-in-text", "other-product-in-text", "other-product-source"):
             self.assertIn("'" + rule + "'", body, rule)
 
     def test_the_rollback_text_keeps_a_sentence_on_one_line(self):

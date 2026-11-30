@@ -19,11 +19,16 @@ import docs_mirror as dm  # noqa: E402
 ROOT = os.path.abspath(os.path.join(HERE, '..'))
 OUT = 'page_links.json'
 KB_ID = re.compile(r'^\s*([A-Z]{2,10})[-_ ](\d{2,8})(?!\d)')
+CVE_ID = re.compile(r'^\s*(CVE-\d{4}-\d{3,7})(?!\d)', re.I)
 TR_ID = re.compile(r'^\s*TR[-\s]?(\d{4})\b', re.I)
 
 
 def kb_key(title, url):
     """CONTAP-399814 from the title ('CONTAP-399814: ...') or the address (.../CONTAP_399814__...); '' when the page carries no id."""
+    for s in (title or '', (url or '').rstrip('/').rsplit('/', 1)[-1].replace('_', '-')):
+        c = CVE_ID.match(s)
+        if c:
+            return c.group(1).upper()      # a CVE article is keyed by the whole id: 'CVE-2026' alone would match every CVE of that year
     m = KB_ID.match(title or '')
     if not m:
         m = KB_ID.match((url or '').rstrip('/').rsplit('/', 1)[-1])

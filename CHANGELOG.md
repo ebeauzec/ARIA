@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.869 (2026-11-30)
+
+### Fixed
+- Advisory workaround text is shown only for the product the system runs, as plain text
+- Knowledge-base pointers match whole ids
+- Source pages are listed only for the product a system runs
+- Content checks
+
 ## 5.6.868 (2026-11-30)
 
 ### Fixed

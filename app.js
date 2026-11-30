@@ -45,9 +45,27 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.868";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.869";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.869",
+    date: "2026-11-30",
+    title: "Finding text checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Advisory workaround text is shown only for the product the system runs, as plain text",
+          "Knowledge-base pointers match whole ids",
+          "Source pages are listed only for the product a system runs",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.868",
     date: "2026-11-30",
@@ -30502,8 +30520,8 @@ let _advResVersion = 0;             // bumped when ADVISORY_RES or the rules cha
 let _advResLoading = false;
 let RESOLUTION_RULES = {
   productClasses: [
-    { class: 'aiqum', pattern: 'unified manager|aiqum' }, { class: 'bmc', pattern: 'baseboard management|service processor|\\bBMC\\b' },
-    { class: 'bios', pattern: '\\bBIOS\\b' }, { class: 'santricity', pattern: 'santricity|e-series|ef-series' }, { class: 'storagegrid', pattern: 'storagegrid' },
+    { class: 'aiqum', pattern: 'unified manager|aiqum' }, { class: 'santricity', pattern: 'santricity|e-series|ef-series' }, { class: 'storagegrid', pattern: 'storagegrid' },
+    { class: 'bmc', pattern: 'baseboard management|service processor|\\bBMC\\b' }, { class: 'bios', pattern: '\\bBIOS\\b' },
     { class: 'other', pattern: 'ontap (tools|select|mediator|metrocluster|deploy)|snap|trident|cloud|bluexp|hci|element|brocade|cisco|broadcom|vsc|virtual storage|oncommand|workflow|data classification|keystone|astra' },
     { class: 'ontap', pattern: 'ontap' }],
   appliesTo: { ontap: ['ontap', 'bmc', 'bios'], eseries: ['santricity'], storagegrid: ['storagegrid'] },
@@ -30560,7 +30578,8 @@ function _advShortProducts(products) {
 const _rrClip = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.slice(0, n - 3).trimEnd() + '...' : t; };
 // the part of an advisory's workaround text that concerns this system's product ("SANtricity OS: leave SSH disabled" ...)
 function _advWorkaroundSummary(text, fam) {
-  let t = String(text || '').replace(/\r/g, '').trim();
+  // advisory text carries HTML (<br>, <a href>): turn it into lines and link text first, so a "Product: <br> <a ...>" block splits into its header and its body and the product filter below can apply
+  let t = String(text || '').replace(/\r/g, '').replace(/<br\s*\/?>/gi, '\n').replace(/<a\s[^>]*>([\s\S]*?)<\/a>/gi, '$1').replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').trim();
   if (!t || _rrRx(RESOLUTION_RULES.noWorkaround).test(t) || (/no workarounds?\b/i.test(t) && t.length < 80)) return '';
   const lines = t.split(/\n+/).map(x => x.replace(/^[-*•]\s*/, '').trim()).filter(Boolean);
   const heads = lines.map((l, i) => (/:\s*$/.test(l) && l.length < 120) ? i : -1).filter(i => i >= 0);
@@ -30823,6 +30842,19 @@ function _dfConsistencyAudit(systems) {
   try { _capUnits((systems || []).filter(s => s && s.efficiency && !s.storagegridCapacity && !s.eseriesCapacity)).forEach(u => {
     if (u.fp && !u.tier && u.over > 1 && !u.nodes.some(x => x.isFabricPool === true || (x.aggregateDetail && x.aggregateDetail.aggregatesWithFabricPool > 0))) add(u.nodes[0], 'fabricpool-unevidenced', `${u.over.toFixed(0)} TB above usable is called FabricPool with no tier size and no aggregate marked FabricPool`);
   }); } catch (e) { /* no capacity units */ }
+  // 8. finding text: no raw HTML anywhere, nothing about another product in a resolution, no documentation page of another product among the sources
+  (systems || []).forEach(s => {
+    const fam = _platformFamily(s), appliance = fam === 'eseries' && _eseriesRole(s).kind === 'appliance';
+    const foreign = fam === 'ontap' ? /StorageGRID|SANtricity|E-Series/ : (fam === 'eseries' && !appliance ? /StorageGRID|\bONTAP\b/ : null);
+    (s.risks || []).forEach(r => {
+      let res, pb; try { res = riskResolution(s, r); pb = _dataPlaybook(r, s); } catch (e) { return; }
+      const title = String(r.description || '').slice(0, 60);
+      const texts = { summary: res && res.summary, workaround: res && res.workaround, cause: pb && pb.cause, impact: pb && pb.impact, steps: pb && (pb.steps || []).join(' | '), options: pb && (pb.options || []).join(' | ') };
+      Object.entries(texts).forEach(([k, v]) => { const m = String(v || '').match(/<\/?(?:br|a|p|ul|ol|li|b|i|strong|em|div|span|table|tr|td|th|h[1-6]|code|pre|img|font|hr)\b[^>]{0,80}>|&nbsp;|&amp;|&lt;|&gt;/i); if (m) add(s, 'html-in-text', `"${title}" ${k}: ${m[0].slice(0, 30)}`); });
+      if (foreign && res && res.kind !== 'na') ['summary', 'workaround'].forEach(k => { const m = String(texts[k] || '').match(foreign); if (m) add(s, 'other-product-in-text', `"${title}" ${k} names ${m[0]} on a ${fam} system`); });
+      (pb && pb.steps || []).forEach(st => { const m = /^Source: (\S+)/.exec(st); if (m && !_dpSourcesFor(s, fam, [m[1]]).length) add(s, 'other-product-source', `"${title}" cites ${m[1].slice(0, 90)} on a ${fam} system`); });
+    });
+  });
   return bad;
 }
 function _dfEngineAudit(systems) {
@@ -36724,6 +36756,15 @@ async function _ensureDataPlaybooks() {
 // a value the finding does not give reads as words in a sentence, never as a <placeholder>; only the names a user fills in a command (<svm>, <policy>, <node>) stay
 const _DP_PROSE = { finding: 'this finding', fixes: 'the findings in the group', detail: 'the finding text', target: 'the release the finding names', recommended: 'the release Active IQ recommends', version: 'the installed release', model: 'this platform', advisory: 'the advisory', cve: 'the vulnerability', bug: 'the bug' };
 function _dpFill(text, vars, blank) { return String(text == null ? '' : text).replace(/\{\?([a-zA-Z_][a-zA-Z0-9_]*)\}([\s\S]*?)(?:\{:\}([\s\S]*?))?\{\/\?\}/g, (m, k, yes, no) => (vars[k] ? yes : (no || ''))).replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)(?:\|([^}]*))?\}/g, (m, k, dflt) => (vars[k] ? vars[k] : (dflt != null ? dflt : (blank || /Note$/.test(k) ? '' : (_DP_PROSE[k] != null ? _DP_PROSE[k] : `<${k}>`))))); }
+// The documentation a procedure cites is listed only when it is about the software the system runs: a procedure shared by several products (a security advisory fixed in ONTAP,
+// SANtricity and StorageGRID) cites each product's pages, and an ONTAP cluster or a standalone E-Series array must not be pointed at StorageGRID appliance pages. Pages that name no
+// product family (knowledge-base articles, security advisories, general pages) always stay. A StorageGRID appliance's controller runs SANtricity, so it keeps both of those.
+function _dpSourcesFor(sys, fam, sources) {
+  const kind = u => /docs\.netapp\.com\/us-en\/storagegrid|kb\.netapp\.com\/hybrid\/(sgrid|storagegrid)/i.test(u) ? 'sg' : /docs\.netapp\.com\/us-en\/e-series/i.test(u) ? 'es' : /docs\.netapp\.com\/us-en\/ontap/i.test(u) ? 'on' : '';
+  const appliance = fam === 'eseries' && typeof _eseriesRole === 'function' && _eseriesRole(sys).kind === 'appliance';
+  const ok = fam === 'ontap' ? ['on'] : fam === 'storagegrid' ? ['sg', 'es'] : fam === 'eseries' ? (appliance ? ['es', 'sg'] : ['es']) : ['on', 'sg', 'es'];
+  return (sources || []).filter(u => { const k = kind(String(u)); return !k || ok.includes(k); });
+}
 function _dataPlaybook(risk, sys) {
   if (!_DATA_PLAYBOOKS.length || !risk || !sys) return null;
   const fam = _platformFamily(sys), t = String(risk.description || risk.title || ''), td = t + ' ' + String(risk.riskDetail || '');
@@ -36789,7 +36830,7 @@ function _dataPlaybook(risk, sys) {
       : `Menu paths and commands follow NetApp's documentation for ${fam === 'eseries' ? 'SANtricity' : 'StorageGRID'}${c.ver ? ' ' + c.ver : ''}; confirm them against the documentation for the version in use, and run changes under change control.`);
     steps.push(note);
     if (risk.advisoryUrl) steps.push(`Reference: ${risk.advisoryUrl}`);
-    (e.sources || []).forEach(u => steps.push(`Source: ${u}`));
+    _dpSourcesFor(sys, fam, e.sources).forEach(u => steps.push(`Source: ${u}`));
     // a procedure one upgrade closes for many findings is shown once per cluster: groupKey names the group, compact is the one-line form used in each finding's own plan
     return { cause: _dpFill(body.cause || e.cause, vars), impact: _dpFill(body.impact || e.impact, vars), steps, options: (body.options || e.options || []).map(x => _dpFill(x, vars)), thirdParty: _dpFill(e.thirdParty || '', vars),
       ticket: e.ticket || null, security: !!e.security, playbookId: e.id, groupKey: e.groupKey ? _dpFill(e.groupKey, vars) : '', advisoryRef: e.advisoryRef ? _dpFill(e.advisoryRef, vars, true) : '', compact: e.compact ? e.compact.map(x => _dpFill(x, vars)) : null };
@@ -36869,7 +36910,7 @@ function _pageLinkSteps(risk, nextNo) {
   const text = [risk.description, risk.riskDetail, risk.recommendation].filter(Boolean).join(' ');
   const out = [], seen = {};
   const add = (kind, key, rec) => { if (!rec || seen[key]) return; seen[key] = 1; out.push(`${kind} ${key}, "${rec.t}": ${rec.u}`); };
-  (text.match(/\b[A-Z]{2,10}[-_ ]\d{3,8}\b/g) || []).forEach(m => { const k = m.replace(/[_ ]/, '-'); add('NetApp knowledge-base article', k, L.kb && L.kb[k]); });
+  (text.match(/\bCVE-\d{4}-\d{3,7}\b|\b[A-Z]{2,10}[-_ ]\d{3,8}\b/g) || []).forEach(m => { const k = m.replace(/[_ ]/, '-'); add('NetApp knowledge-base article', k, L.kb && L.kb[k]); });
   (text.match(/\bTR[-\s]?\d{4}\b/gi) || []).forEach(m => { const k = 'TR-' + m.replace(/\D/g, ''); add('NetApp technical report', k, L.tr && L.tr[k]); });
   return out.slice(0, 4).map((x, i) => (nextNo ? `${nextNo + i}. ` : '') + x);
 }

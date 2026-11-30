@@ -6,20 +6,20 @@
       "pattern": "unified manager|aiqum|web services proxy|storage plugin|plug-?in|vcenter"
     },
     {
-      "class": "bmc",
-      "pattern": "baseboard management|service processor|\\bBMC\\b"
-    },
-    {
-      "class": "bios",
-      "pattern": "\\bBIOS\\b"
-    },
-    {
       "class": "santricity",
       "pattern": "santricity|e-series|ef-series"
     },
     {
       "class": "storagegrid",
       "pattern": "storagegrid"
+    },
+    {
+      "class": "bmc",
+      "pattern": "baseboard management|service processor|\\bBMC\\b"
+    },
+    {
+      "class": "bios",
+      "pattern": "\\bBIOS\\b"
     },
     {
       "class": "other",
