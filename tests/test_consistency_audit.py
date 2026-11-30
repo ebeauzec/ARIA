@@ -22,9 +22,12 @@ JS_DEMO = "async () => { await _ensureDataPlaybooks(); if (typeof _stageEnsure =
 JS_CLUSTER = """async () => { await _ensureDataPlaybooks(); if (typeof _stageEnsure === 'function') await _stageEnsure(null);
   const base = state.systems.find(s => _platformFamily(s) === 'ontap'); if (!base) return null;
   const mk = (name, ver) => Object.assign(JSON.parse(JSON.stringify(base)), { systemName: name, serialNumber: name, ontapVersion: ver, osVersion: ver, customerName: 'ConsistencyTest', clusterName: 'ctest-cluster', cluster: 'ctest-cluster' });
-  const a = mk('ctest-01', '9.11.1P7'), b = mk('ctest-02', '9.12.1P6');
-  state.systems.push(a, b);
-  try { const da = _sysDecision(a), db = _sysDecision(b); return { a: da.target && da.target.text, b: db.target && db.target.text, same: _unitOf(a).name === _unitOf(b).name }; } finally { state.systems.pop(); state.systems.pop(); }
+  const read = () => { const a = mk('ctest-01', '9.11.1P7'), b = mk('ctest-02', '9.12.1P6'); state.systems.push(a, b);
+    try { const da = _sysDecision(a), db = _sysDecision(b); return { a: da.target && da.target.text, b: db.target && db.target.text, same: _unitOf(a).name === _unitOf(b).name }; } finally { state.systems.pop(); state.systems.pop(); } };
+  // the advisory data finishes loading in idle slices: on a busy machine the first read can come before it, so read again until both nodes have a target (at most 60 s)
+  let r = read();
+  for (let i = 0; i < 120 && !(r.a && r.b); i++) { await new Promise(res => setTimeout(res, 500)); r = read(); }
+  return r;
 }"""
 
 
