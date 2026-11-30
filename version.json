@@ -1,8 +1,8 @@
 {
-  "version": "5.6.865",
+  "version": "5.6.866",
   "major": 5,
   "minor": 6,
-  "patch": 865,
+  "patch": 866,
   "date": "2026-11-30",
-  "notes": "Capacity and plan wording."
+  "notes": "Consistency audit."
 }

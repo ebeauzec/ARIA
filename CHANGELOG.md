@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.866 (2026-11-30)
+
+### Fixed
+- Consistency audit: a check of the statements made about each system against their evidence and against each other, run on the live fleet before release.
+- The nodes of one cluster now name the same release in every view.
+- Rollback text: the configuration recovery command names its backup option, and a sentence is no longer cut in two.
+
 ## 5.6.865 (2026-11-30)
 
 ### Fixed

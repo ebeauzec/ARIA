@@ -45,9 +45,26 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.865";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.866";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.866",
+    date: "2026-11-30",
+    title: "consistency audit",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Consistency audit: a check of the statements made about each system against their evidence and against each other, run on the live fleet before release.",
+          "The nodes of one cluster now name the same release in every view.",
+          "Rollback text: the configuration recovery command names its backup option, and a sentence is no longer cut in two.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.865",
     date: "2026-11-30",
@@ -21050,10 +21067,10 @@ function _capUnits(systems, basis) {
     const us = g.map(x => x.efficiency.physicalUsedTB || 0);
     const syn = { efficiency: { physicalUsedTB: us.reduce((a, v) => a + v, 0) / us.length, usableCapacityTB: g.reduce((a, x) => a + x.efficiency.usableCapacityTB, 0), rawCapacityTB: g.reduce((a, x) => a + (x.efficiency.rawCapacityTB || 0), 0), availableCapacityTB: g.reduce((a, x) => a + (x.efficiency.availableCapacityTB || 0), 0) },
       clusterCapacityUtilPct: pcts.length ? pcts.reduce((a, p) => a + p, 0) / pcts.length : null };
-    out.push(Object.assign(_capPair(syn, basis), { raw: syn.efficiency.rawCapacityTB || syn.efficiency.availableCapacityTB || 0, reported: syn.efficiency.physicalUsedTB, fp: g.some(_capHasFabricPool), tier: g.reduce((a, x) => a + (x.efficiency.fabricPoolTieredTB || x.clusterTieredMeasuredTB || 0), 0), nodes: g }));
+    out.push(Object.assign(_capPair(syn, basis), { raw: syn.efficiency.rawCapacityTB || syn.efficiency.availableCapacityTB || 0, reported: syn.efficiency.physicalUsedTB, fp: g.some(_capHasFabricPool), tier: g.reduce((a, x) => a + (x.efficiency.fabricPoolTieredTB || _tieredMeasuredTB(x) || 0), 0), nodes: g }));
   });
   (systems || []).forEach(x => { if (grouped.has(x)) return; const e = x.efficiency || {};
-    out.push(Object.assign(_capPair(x, basis), { raw: e.rawCapacityTB || e.availableCapacityTB || 0, reported: e.physicalUsedTB || 0, fp: _capHasFabricPool(x), tier: e.fabricPoolTieredTB || x.clusterTieredMeasuredTB || 0, nodes: [x] })); });
+    out.push(Object.assign(_capPair(x, basis), { raw: e.rawCapacityTB || e.availableCapacityTB || 0, reported: e.physicalUsedTB || 0, fp: _capHasFabricPool(x), tier: e.fabricPoolTieredTB || _tieredMeasuredTB(x) || 0, nodes: [x] })); });
   return out;
 }
 // Where the used figure above usable capacity comes from, when Active IQ's own fields say so (nothing is guessed):
@@ -21084,7 +21101,8 @@ function _capOverParts(p) {
   const inc = (!k && rest > 0 && p.total > 0 && rest > 10 * p.total) ? rest : 0;
   return { fp, mc: k === 'mc' ? rest : 0, gone: k === 'gone' ? rest : 0, inc, other: k ? 0 : rest - inc };
 }
-function _capHasFabricPool(x) { const a = x && x.aggregateDetail; return !!(x && (x.isFabricPool === true || x.clusterTieredMeasuredTB > 0 || (a && (a.aggregatesWithFabricPool != null ? a.aggregatesWithFabricPool > 0 : a.aggregateCount > 0 && a.aggregateCount > (a.aggregatesWithoutFabricPool || 0))))); }
+function _tieredMeasuredTB(x) { if (!x) return 0; if (x.clusterTieredMeasuredTB > 0) return x.clusterTieredMeasuredTB; const k = x.lunVolumeSummary && x.lunVolumeSummary.workload && x.lunVolumeSummary.workload.tieredKiB; return k > 0 ? k / (1024 ** 3) : 0; }   // Active IQ's measured size of the data tiered to an object store (Aggregate.tieredKB)
+function _capHasFabricPool(x) { const a = x && x.aggregateDetail; return !!(x && (x.isFabricPool === true || _tieredMeasuredTB(x) > 0 || (a && (a.aggregatesWithFabricPool != null ? a.aggregatesWithFabricPool > 0 : a.aggregateCount > 0 && a.aggregateCount > (a.aggregatesWithoutFabricPool || 0))))); }
 // Capacity reconciliation: checks the capacity Active IQ reports against itself and that the figures AutoTAM adds up tally. Two kinds of result.
 //  issues: a system whose own reported figures cannot all be true (more used than raw capacity with no FabricPool tier to hold it, usable above raw, logical not equal to physical plus saved).
 //  tally: the unit accounting always balances (local used + used above usable = what Active IQ reported, per unit), and the fleet summary's totals equal the sum of the units.
@@ -30666,6 +30684,7 @@ function _sysPlanTarget(sys) {
 function _dfLeaveNote(d) {
   if (!d || !d.leavesLine) return '';
   if (d.reason === 'findings') { const n = (d.openOnInterim || []).length; return ` (a newer release line: ${n ? _dfPlural(n, 'finding is', 'findings are') : 'some findings are'} fixed only there${d.interim ? '; ' + d.interim.text + ' on the current line would leave ' + (n === 1 ? 'it' : 'them') + ' open' : ''})`; }
+  if (d.reason === 'cluster') return ' (moves with the other nodes of its cluster)';
   return ' (leaves the release line that is out of support)';
 }
 function _sysDecisionRaw(sys) {
@@ -30699,16 +30718,22 @@ function _commonTargets() {
   if (_commonTargetMemo && _commonTargetMemo.key === key) return _commonTargetMemo.map;
   const map = new Map();
   all.forEach(s => { if (_platformFamily(s) !== 'ontap') return; const d = _sysDecisionRaw(s); const t = d.target; if (!t || t.major !== 9) return; const k = String(s.customerName || '') + '|' + t.n.slice(0, 3).join('.'); const c = map.get(k); if (!c || _dfVerCmp(t, c) > 0) map.set(k, t); });
-  _commonTargetMemo = { key, map }; return map;
+  // one cluster ends on one release: the nodes of a cluster take the highest target any of them has (a node still on a line being left pulls its partner along)
+  const cluster = new Map();
+  all.forEach(s => { if (_platformFamily(s) !== 'ontap') return; const d = _sysDecisionRaw(s), t = d.target; if (!t || t.major !== 9) return; const top = map.get(String(s.customerName || '') + '|' + t.n.slice(0, 3).join('.')), tt = top && _dfVerCmp(top, t) > 0 ? top : t, k = String(s.customerName || '') + '|' + _unitOf(s).name, c = cluster.get(k); if (!c || _dfVerCmp(tt, c) > 0) cluster.set(k, tt); });
+  _commonTargetMemo = { key, map, cluster }; return map;
 }
+function _clusterTarget(sys) { _commonTargets(); const m = _commonTargetMemo && _commonTargetMemo.cluster; return m ? m.get(String(sys.customerName || '') + '|' + _unitOf(sys).name) || null : null; }
 function _sysDecision(sys) {
   const v = _sysDecisionRaw(sys);
   if (!v || !v.target || v.target.major !== 9 || _platformFamily(sys) !== 'ontap') return v;
-  const top = _commonTargets().get(String(sys.customerName || '') + '|' + v.target.n.slice(0, 3).join('.'));
+  let top = _commonTargets().get(String(sys.customerName || '') + '|' + v.target.n.slice(0, 3).join('.'));
+  const ct = _clusterTarget(sys); if (ct && _dfVerCmp(ct, top && _dfVerCmp(top, v.target) > 0 ? top : v.target) > 0) top = ct;
   if (!top || _dfVerCmp(top, v.target) <= 0) return v;
   const key = top.text + '|' + v.target.text, m = _decisionMemo.get(v);
   if (m && m.key === key) return m.v;
-  const nv = { ...v, target: top, left: v.left ? top : v.left, onLine: !v.left && v.onLine ? top : v.onLine };   // interim stays the highest release the system's own line needs
+  const toNewLine = !!v.current && !_dfSameBranch(top, v.current);
+  const nv = { ...v, target: top, left: v.left ? top : (toNewLine ? top : v.left), leavesLine: v.leavesLine || toNewLine, reason: v.reason || (toNewLine ? 'cluster' : null), onLine: !v.left && v.onLine ? top : v.onLine };   // interim stays the highest release the system's own line needs; a node moves with its cluster
   _decisionMemo.set(v, { key, v: nv }); return nv;
 }
 // The common release for a set of ONTAP systems (version parity): the highest of their targets. Per release line the highest target of that line is also given.
@@ -30722,6 +30747,53 @@ function _fleetDecision(systems) {
 // Engine audit: statements that must hold for every system, checked on the data itself. Returns a list of { system, rule, detail }; empty when all hold.
 //  1. no finding of a system names a release on the target's line that is above the target (the target would not clear it)
 //  2. a system that leaves an out-of-support line has its target on a newer line than it runs
+// CONSISTENCY AUDIT: checks the statements AutoTAM makes about a system against the evidence behind them and against each other. Run on the live fleet by tools/dev/consistency_check.py
+// and on the demo data by tests/test_consistency_audit.py. A violation is a statement a customer could challenge; the rule name says which kind. Returns [{ system, rule, detail }].
+function _dfConsistencyAudit(systems) {
+  const bad = [], add = (s, rule, detail) => bad.push({ system: (s && (s.systemName || s.serialNumber)) || '', rule, detail });
+  const tOf = r => String(r.description || r.riskDetail || '').replace(/\s+/g, ' ').trim();
+  const clusterTargets = new Map();
+  (systems || []).forEach(s => {
+    if (_platformFamily(s) !== 'ontap') return;
+    let d, cp; try { d = _sysDecision(s); cp = _sysChangePlan(s); } catch (e) { add(s, 'engine-error', String(e).slice(0, 120)); return; }
+    const byTitle = new Map(); (s.risks || []).forEach(r => { if (!byTitle.has(tOf(r))) byTitle.set(tOf(r), r); });
+    // 1. one release: the upgrade step of the change plan names the decision's release
+    if (d.target && d.current && _dfVerCmp(d.target, d.current) > 0) {
+      const up = (cp.steps || []).find(x => x.kind === 'upgrade');
+      if (up && up.label.indexOf(d.target.text) < 0) add(s, 'plan-names-other-release', `decision ${d.target.text}, change plan step "${up.label}"`);
+    }
+    // 2. a finding is in one place only: cleared by one change, or staying open, never both
+    const where = new Map();
+    (cp.steps || []).forEach(st => (st.items || []).forEach(it => { where.set(it.title, (where.get(it.title) || []).concat(st.kind)); }));
+    (cp.remaining || []).forEach(it => { where.set(it.title, (where.get(it.title) || []).concat('remaining')); });
+    const acts = new Map(); (s.risks || []).forEach(r => { const t = tOf(r); acts.set(t, (acts.get(t) || new Set()).add(r.fixAction)); });
+    where.forEach((k, title) => { if (k.length > 1 && new Set(k).size > 1 && (acts.get(title) || new Set([1])).size < 2) add(s, 'finding-in-two-places', `"${title.slice(0, 70)}" is listed as ${k.join(' and ')}`); });
+    // 3. "cleared by the upgrade" only when the published fix is at or below the target
+    (cp.steps || []).filter(x => x.kind === 'upgrade').forEach(st => (st.items || []).forEach(it => {
+      const r = byTitle.get(it.title); if (!r) return; let b; try { b = _rrBase(s, r); } catch (e) { return; }
+      const v = b && b.fixed && b.minVersion ? _dfVerParse(b.minVersion) : null;
+      if (v && d.target && _dfVerCmp(v, d.target) > 0) add(s, 'cleared-above-target', `"${it.title.slice(0, 60)}" needs ${v.text}, the plan target is ${d.target.text}`);
+    }));
+    // 4. a reason for staying open must not contradict the finding's own resolution
+    (cp.remaining || []).forEach(it => {
+      const r = byTitle.get(it.title); if (!r) return; let b; try { b = _rrBase(s, r); } catch (e) { return; }
+      const sum = String(b.summary || '');
+      if (/^NetApp publishes no fixed release|may not clear it/.test(it.why) && /the upgrade clears it|upgrade clears (it|them)/i.test(sum)) add(s, 'reason-contradicts-resolution', `"${it.title.slice(0, 60)}": plan says "${it.why.slice(0, 70)}", the finding says the upgrade clears it`);
+      if (/pre-release|release candidate|below the minimum|below (the )?recommended/i.test(it.title) && d.target && _dfVerCmp(d.target, d.current) > 0) add(s, 'release-finding-left-open', `"${it.title.slice(0, 70)}" is about the installed release, and the planned upgrade replaces it`);
+    });
+    // 5. advisory fix releases that look like releases but do not parse (the finding would read "no fix")
+    (s.risks || []).forEach(r => { const adv = _advIdOf(r) || _advIdFromCve(_rrCveOf(r)), rec = adv ? ADVISORY_RES[adv] : null; if (!rec) return;
+      (rec.fixes || []).forEach(f => { if (!/ONTAP/i.test(f.product || '')) return; (f.versions || []).forEach(v => { if (/^\s*9\.\d/.test(String(v)) && !_dfVerParse(v)) add(s, 'unparsed-fix-release', `${adv}: "${v}"`); }); }); });
+    // 6. the nodes of one cluster get one release
+    const u = _unitOf(s).name; if (d.target) { const m = clusterTargets.get(u) || new Map(); m.set(d.target.text, (m.get(d.target.text) || []).concat(s.systemName || '')); clusterTargets.set(u, m); }
+  });
+  clusterTargets.forEach((m, u) => { if (m.size > 1) bad.push({ system: u, rule: 'cluster-nodes-differ', detail: [...m.keys()].join(' vs ') }); });
+  // 7. capacity: a FabricPool tier is claimed only with a measured tier size or an aggregate Active IQ marks as FabricPool
+  try { _capUnits((systems || []).filter(s => s && s.efficiency && !s.storagegridCapacity && !s.eseriesCapacity)).forEach(u => {
+    if (u.fp && !u.tier && u.over > 1 && !u.nodes.some(x => x.isFabricPool === true || (x.aggregateDetail && x.aggregateDetail.aggregatesWithFabricPool > 0))) add(u.nodes[0], 'fabricpool-unevidenced', `${u.over.toFixed(0)} TB above usable is called FabricPool with no tier size and no aggregate marked FabricPool`);
+  }); } catch (e) { /* no capacity units */ }
+  return bad;
+}
 function _dfEngineAudit(systems) {
   const bad = [];
   (systems || []).forEach(s => {
@@ -45573,12 +45645,9 @@ ${_nonOntapRollbackLines(sys).map(l => '  ' + l).join('\n')}
 --- ROLLBACK CRITERIA ---
   If health alerts increase or the failover state degrades, stop and undo the change that was made:
   - Configuration change: set the values recorded in the pre-change step back.
-  - Software update: changing the default boot image is not a rollback. An ONTAP release is reverted only with NetApp's supported revert procedure
-    (for this system: now ${sys.ontapVersion || sys.osVersion || 'release not reported'}${(() => { const h = (sys.upgradeHistory || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; return h ? ', last upgraded from ' + h.from + ' to ' + h.to + ' on ' + h.date : ', no upgrade history reported'; })()}); open a support case before the change window. Reversion is disruptive (no client access) and NetApp says not to revert a production
-    cluster without technical support.
-  - During an automated update: cluster image pause-update (stops at the next pause point), then cluster image resume-update; cluster image cancel-update works only on a paused update
-    and can leave a mixed-version cluster or HA pair, so involve NetApp Support before using it.
-  Restore configuration from a backup: follow NetApp's node and cluster recovery procedure ('system configuration recovery cluster recreate -from backup' and 'system configuration recovery cluster rejoin', advanced privilege; see the linked page)
+  - Software update: changing the default boot image is not a rollback. An ONTAP release is reverted only with NetApp's supported revert procedure (for this system: now ${sys.ontapVersion || sys.osVersion || 'release not reported'}${(() => { const h = (sys.upgradeHistory || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; return h ? ', last upgraded from ' + h.from + ' to ' + h.to + ' on ' + h.date : ', no upgrade history reported'; })()}); open a support case before the change window. Reversion is disruptive (no client access) and NetApp says not to revert a production cluster without technical support.
+  - During an automated update: cluster image pause-update (stops at the next pause point), then cluster image resume-update; cluster image cancel-update works only on a paused update and can leave a mixed-version cluster or HA pair, so involve NetApp Support before using it.
+  Restore configuration from a backup: follow NetApp's node and cluster recovery procedure ('system configuration recovery cluster recreate -from backup -backup <backup-name>', after listing the backups with 'system configuration backup show', and then 'system configuration recovery cluster rejoin -node <node>' for each node; both are advanced privilege commands; see the linked page)
 
 `;
   });

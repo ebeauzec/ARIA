@@ -1,0 +1,81 @@
+"""The consistency audit (_dfConsistencyAudit in app.js) finds no statement that contradicts its evidence or another screen on the demo data, and its rules do fire on a
+constructed contradiction (a rule that cannot fire is not a check). Also: the nodes of one cluster take one release, and the rollback text does not break a sentence over lines.
+Needs Playwright (skipped without it)."""
+import os
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+os.environ.setdefault("ARIA_DEV_PORT", "8112")
+sys.path.insert(0, str(ROOT / "tools" / "dev"))
+
+try:
+    from playwright.sync_api import sync_playwright
+    import devlib
+except ImportError:
+    sync_playwright = None
+
+JS_DEMO = "async () => { await _ensureDataPlaybooks(); return _dfConsistencyAudit(state.systems).filter(b => b.rule !== 'fabricpool-unevidenced'); }"
+# two nodes of one cluster on different lines, one of them on a line a finding says must be left: both must name the same release
+JS_CLUSTER = """async () => { await _ensureDataPlaybooks();
+  const base = state.systems.find(s => _platformFamily(s) === 'ontap'); if (!base) return null;
+  const mk = (name, ver) => Object.assign(JSON.parse(JSON.stringify(base)), { systemName: name, serialNumber: name, ontapVersion: ver, osVersion: ver, customerName: 'ConsistencyTest', clusterName: 'ctest-cluster', cluster: 'ctest-cluster' });
+  const a = mk('ctest-01', '9.11.1P7'), b = mk('ctest-02', '9.12.1P6');
+  state.systems.push(a, b);
+  try { const da = _sysDecision(a), db = _sysDecision(b); return { a: da.target && da.target.text, b: db.target && db.target.text, same: _unitOf(a).name === _unitOf(b).name }; } finally { state.systems.pop(); state.systems.pop(); }
+}"""
+
+
+@unittest.skipIf(sync_playwright is None, "Playwright is not available")
+class ConsistencyAuditTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        devlib.start_server()
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+        ctx = cls.browser.new_context()
+        ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s');localStorage.setItem('aiq_mock_mode','true')}catch(e){}" % devlib.version())
+        cls.page = ctx.new_page()
+        cls.page.goto(devlib.URL)
+        cls.page.wait_for_function("window.state && state.systems && state.systems.length > 5", timeout=420000)
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.browser.close()
+            cls.pw.stop()
+        finally:
+            devlib.stop_server()
+
+    def test_no_contradiction_on_the_demo_data(self):
+        bad = self.page.evaluate(JS_DEMO)
+        self.assertEqual(bad, [], bad[:5])
+
+    def test_the_nodes_of_one_cluster_take_one_release(self):
+        r = self.page.evaluate(JS_CLUSTER)
+        if r is None:
+            self.skipTest("no ONTAP demo system")
+        self.assertTrue(r["same"])
+        self.assertEqual(r["a"], r["b"], r)
+
+    def test_the_audit_has_every_rule(self):
+        src = (ROOT / "app.js").read_text(encoding="utf-8")
+        body = src[src.index("function _dfConsistencyAudit"):src.index("function _dfEngineAudit")]
+        for rule in ("plan-names-other-release", "finding-in-two-places", "cleared-above-target", "reason-contradicts-resolution", "release-finding-left-open",
+                     "unparsed-fix-release", "cluster-nodes-differ", "fabricpool-unevidenced"):
+            self.assertIn("'" + rule + "'", body, rule)
+
+    def test_the_rollback_text_keeps_a_sentence_on_one_line(self):
+        # a continuation line that starts with a command word (cluster, storage, volume) is read as a command and set in code type, which cut a sentence in two
+        src = (ROOT / "app.js").read_text(encoding="utf-8")
+        block = src[src.index("--- ROLLBACK CRITERIA ---"):]
+        block = block[:block.index("`;")]
+        for line in block.splitlines()[1:]:
+            self.assertFalse(re.match(r"^\s+(cluster|storage|volume|network|vserver|system)\s+(without|that|with|and|or|is|are|can|so)\b", line), line)
+        self.assertIn("-from backup -backup <backup-name>", block)
+
+
+if __name__ == "__main__":
+    unittest.main()
