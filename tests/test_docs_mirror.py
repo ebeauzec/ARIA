@@ -94,6 +94,20 @@ class Mirror(unittest.TestCase):
         self.assertTrue(r['stoppedEarly'])
         self.assertEqual(r['read'], dm.MAX_FAILS_IN_A_ROW)
 
+    def test_knowledge_base_articles_cited_by_approved_procedures_are_read_first_even_when_the_sitemap_lacks_them(self):
+        os.makedirs(os.path.join(self.d, 'tools'))
+        json.dump({'a': {'id': 'a', 'status': 'approved', 'sources': ['https://kb.netapp.com/on-prem/x/Cited_one#frag', 'https://docs.netapp.com/us-en/ontap/p.html']},
+                   'b': {'id': 'b', 'status': 'draft', 'sources': ['https://kb.netapp.com/on-prem/x/Draft_only']}}, open(os.path.join(self.d, 'tools', 'playbooks.json'), 'w'))
+        cited = dm.cited_kb_pages(self.d)
+        self.assertEqual(list(cited), ['https://kb.netapp.com/on-prem/x/Cited_one'])           # approved only, fragment dropped, docs pages are not KB
+        con = dm.connect(self.d)
+        kb = {'https://kb.netapp.com/on-prem/x/Other': '2026-01-01', **cited}
+        order = [it[2] for it in dm.due(con, {}, kb, None, None, set(cited))]
+        self.assertEqual(order[0], 'https://kb.netapp.com/on-prem/x/Cited_one')
+        con.execute("insert into pages(url, section, page, status) values (?,?,?,?)", ('https://kb.netapp.com/other/path/Cited_one', 'kb', 'x', 'ok'))
+        self.assertNotIn('https://kb.netapp.com/on-prem/x/Cited_one', [it[2] for it in dm.due(con, {}, kb, None, None, set(cited))])   # already held under another address form
+
+
 
 if __name__ == '__main__':
     unittest.main()

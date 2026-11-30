@@ -461,17 +461,45 @@ def kb_extract(html):
     return title, text, ('summary' if gated else 'ok'), rec
 
 
-def due(con, secs, kb=None, adv=None, pdf=None):
+def cited_kb_pages(base_dir, known=None):
+    """{url: ''} of the knowledge base articles the approved procedures cite. They are read whether or not the sitemap lists them (44 of 95 cited ones it did not) and before the
+    documentation, because a procedure can only be checked against an article that is in the mirror. `known` (the sitemap list) gives the address form to use when it has the article."""
+    out = {}
+    for f in (os.path.join(base_dir, 'tools', 'playbooks.json'), os.path.join(base_dir, 'data', 'playbooks_local.json')):
+        try:
+            with open(f, encoding='utf-8') as fh:
+                d = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        items = d.get('playbooks', d) if isinstance(d, dict) else d
+        for e in (items.values() if isinstance(items, dict) else items):
+            if not isinstance(e, dict) or e.get('status') != 'approved':
+                continue
+            for u in e.get('sources') or []:
+                if isinstance(u, str) and u.startswith('https://kb.netapp.com/'):
+                    u = u.split('#')[0].rstrip('/')
+                    out[u + '/' if known and (u + '/') in known and u not in known else u] = ''
+    return out
+
+
+def due(con, secs, kb=None, adv=None, pdf=None, cited=None):
     """Pages to read, in order: never read first, then those whose sitemap date is newer than the stored one."""
     have = {u: (lm, st, sc) for u, lm, st, sc in con.execute('select url, lastmod, status, struct is not null from pages')}
+    kb_tails = {u.rstrip('/').rsplit('/', 1)[-1] for u in have if u.startswith('https://kb.netapp.com/')} if kb else set()
     new, stale = [], []
     for url, lm in sorted((kb or {}).items(), key=lambda kv: kv[0]):
         h = have.get(url)
+        if h is None and not lm and url.rstrip('/').rsplit('/', 1)[-1] in kb_tails:      # a cited article held under another address form
+            continue
         if h is None:
             new.append(('kb', url.split('/', 3)[3], url, lm))
         elif str(lm or '') > str(h[0] or '') and h[1] not in ('gated',):
             stale.append(('kb', url.split('/', 3)[3], url, lm))
+    cited = cited or set()
+    new.sort(key=lambda it: it[2] not in cited)       # cited articles first within the knowledge base
     kb_new, kb_stale = new, stale
+    cited_new = [it for it in kb_new if it[2] in cited]
+    kb_new = [it for it in kb_new if it[2] not in cited]
     new, stale = [], []
     for aid, lm in sorted((adv or {}).items()):
         url = f'https://security.netapp.com/advisory/{aid}/'
@@ -500,7 +528,7 @@ def due(con, secs, kb=None, adv=None, pdf=None):
                 new.append((sec, page, url, lm))
             elif (str(lm or '') > str(h[0] or '') or (h[1] == 'ok' and not h[2])) and h[1] != 'gated':
                 stale.append((sec, page, url, lm))
-    return adv_new + adv_stale + pdf_new + pdf_stale + new + stale + kb_new + kb_stale      # the security advisories (a small, high-value set) first, then the documentation, then the knowledge base
+    return adv_new + adv_stale + cited_new + pdf_new + pdf_stale + new + stale + kb_new + kb_stale      # the security advisories (a small, high-value set) first, then the documentation, then the knowledge base
 
 
 _conn = __import__('threading').local()
@@ -650,9 +678,12 @@ def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=ti
         except Exception as e:      # the listing is optional: the crawl goes on with the sections it knows
             log(f'  [MIRROR] further sections not listed ({type(e).__name__})')
     kb_urls = kb_pages(base_dir) if kb and not skip_kb and (not only or 'kb' in only) else {}
+    cited = cited_kb_pages(base_dir, kb_urls) if kb and (not only or 'kb' in only) else {}   # read even with --no-kb: a procedure is checked against them
+    for u in cited:
+        kb_urls.setdefault(u, '')
     adv_ids = advisory_pages(base_dir) if kb and (not only or 'advisory' in only) else {}
     pdf_urls = pdf_pages(base_dir) if kb and (not only or 'pdf' in only) else {}
-    everything = due(con, sections_in_scope(base_dir, set(only) if only else None) if not only or only - {'kb', 'advisory', 'pdf'} else {}, kb_urls, adv_ids, pdf_urls)
+    everything = due(con, sections_in_scope(base_dir, set(only) if only else None) if not only or only - {'kb', 'advisory', 'pdf'} else {}, kb_urls, adv_ids, pdf_urls, set(cited))
     work = _interleave(everything)[:max_pages]
     t0, done, errors, bad_row, blocked = time.time(), 0, 0, [0], []
     gates, lasts = {}, {}
