@@ -17,9 +17,9 @@ try:
 except ImportError:
     sync_playwright = None
 
-JS_DEMO = "async () => { await _ensureDataPlaybooks(); return _dfConsistencyAudit(state.systems).filter(b => b.rule !== 'fabricpool-unevidenced'); }"
+JS_DEMO = "async () => { await _ensureDataPlaybooks(); if (typeof _stageEnsure === 'function') await _stageEnsure(null); return _dfConsistencyAudit(state.systems).filter(b => b.rule !== 'fabricpool-unevidenced'); }"
 # two nodes of one cluster on different lines, one of them on a line a finding says must be left: both must name the same release
-JS_CLUSTER = """async () => { await _ensureDataPlaybooks();
+JS_CLUSTER = """async () => { await _ensureDataPlaybooks(); if (typeof _stageEnsure === 'function') await _stageEnsure(null);
   const base = state.systems.find(s => _platformFamily(s) === 'ontap'); if (!base) return null;
   const mk = (name, ver) => Object.assign(JSON.parse(JSON.stringify(base)), { systemName: name, serialNumber: name, ontapVersion: ver, osVersion: ver, customerName: 'ConsistencyTest', clusterName: 'ctest-cluster', cluster: 'ctest-cluster' });
   const a = mk('ctest-01', '9.11.1P7'), b = mk('ctest-02', '9.12.1P6');

@@ -119,7 +119,9 @@
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-object-store-config-modify.html",
     "https://docs.netapp.com/us-en/ontap/fabricpool/install-ca-certificate-ontap-s3-task.html",
     "https://docs.netapp.com/us-en/ontap-cli/security-certificate-install.html",
-    "https://docs.netapp.com/us-en/ontap/fabricpool/tiering-policies-concept.html"
+    "https://docs.netapp.com/us-en/ontap/fabricpool/tiering-policies-concept.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-object-store-show-space.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
    ],
    "ticket": {
     "risk": "Medium (a wrong or missing CA stops tiering reads and writes to the object store)",
@@ -151,7 +153,8 @@
     "https://docs.netapp.com/us-en/ontap/peering/enable-cluster-peering-encryption-existing-task.html",
     "https://docs.netapp.com/us-en/ontap/peering/remove-snapmirror-encryption-existing-relationship-task.html",
     "https://docs.netapp.com/us-en/ontap-cli/cluster-peer-modify.html",
-    "https://docs.netapp.com/us-en/ontap-cli/cluster-peer-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-peer-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-show.html"
    ],
    "ticket": {
     "risk": "Medium",
@@ -183,7 +186,9 @@
     "https://docs.netapp.com/us-en/ontap/system-admin/download-nlf-task.html",
     "https://docs.netapp.com/us-en/ontap/system-admin/install-license-task.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-license-add.html",
-    "https://docs.netapp.com/us-en/ontap-cli/system-license-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/system-license-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-license-show-status.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-show.html"
    ],
    "ticket": {
     "risk": "Low",
@@ -264,7 +269,9 @@
     "https://docs.netapp.com/us-en/ontap-cli/system-configuration-backup-settings-set-password.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-configuration-backup-settings-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-configuration-backup-create.html",
-    "https://docs.netapp.com/us-en/ontap/system-admin/node-cluster-config-backed-up-automatically-concept.html"
+    "https://docs.netapp.com/us-en/ontap/system-admin/node-cluster-config-backed-up-automatically-concept.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-configuration-backup-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -295,7 +302,8 @@
     "https://docs.netapp.com/us-en/ontap/system-admin/forward-command-history-log-file-destination-task.html",
     "https://docs.netapp.com/us-en/ontap-technical-reports/ontap-security-hardening/system-auditing.html",
     "https://docs.netapp.com/us-en/ontap-cli/security-certificate-install.html",
-    "https://docs.netapp.com/us-en/ontap-cli/security-audit-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/security-audit-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-audit-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -341,7 +349,14 @@
     "https://docs.netapp.com/us-en/ontap/snaplock/initialize-complianceclock-task.html",
     "https://docs.netapp.com/us-en/ontap-technical-reports/ontap-security-hardening/snapshot-copy-locking.html",
     "https://docs.netapp.com/us-en/ontap-cli/snaplock-compliance-clock-initialize.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-create.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-create.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snaplock-compliance-clock-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snaplock-compliance-clock-ntp-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-policy-create.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-policy-add-rule.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -450,7 +465,11 @@
     "https://docs.netapp.com/us-en/ontap/encryption-at-rest/unencrypt-volume-data-task.html",
     "https://docs.netapp.com/us-en/ontap-cli/security-key-manager-external-enable.html",
     "https://docs.netapp.com/us-en/ontap-cli/security-key-manager-onboard-enable.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-encryption-conversion-start.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-encryption-conversion-start.html",
+    "https://docs.netapp.com/us-en/ontap-cli/security-key-manager-onboard-show-backup.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-move-start.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/security-key-manager-key-query.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -698,7 +717,9 @@
     "https://docs.netapp.com/us-en/ontap/concepts/builtin-storage-efficiency-concept.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-start.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -727,7 +748,9 @@
     "https://docs.netapp.com/us-en/ontap/concepts/builtin-storage-efficiency-concept.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-start.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -789,7 +812,8 @@
    "sources": [
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-move-start.html",
-    "https://docs.netapp.com/us-en/ontap/volumes/move-volume-concept.html"
+    "https://docs.netapp.com/us-en/ontap/volumes/move-volume-concept.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -1007,7 +1031,9 @@
     "https://docs.netapp.com/us-en/ontap-cli/network-port-reachability-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-port-reachability-repair.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-port-broadcast-domain-create.html",
-    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-broadcast-domain-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -1035,7 +1061,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-on.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-start.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -1059,7 +1086,8 @@
    ],
    "sources": [
     "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-share-properties-remove.html",
-    "https://docs.netapp.com/us-en/ontap/smb-hyper-v-sql/configure-solutions-concept.html"
+    "https://docs.netapp.com/us-en/ontap/smb-hyper-v-sql/configure-solutions-concept.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-share-show.html"
    ],
    "ticket": {
     "risk": "Low to Medium (clients that opened files with persistent handles reconnect)",
@@ -1092,7 +1120,8 @@
    "sources": [
     "https://docs.netapp.com/us-en/ontap/fabricpool/determine-data-inactive-reporting-task.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-modify.html",
-    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -1189,7 +1218,9 @@
     "https://docs.netapp.com/us-en/ontap/system-admin/manage-licenses-concept.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-clone-create.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-clone-split-start.html",
-    "https://docs.netapp.com/us-en/ontap-cli/system-license-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/system-license-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-clone-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -1214,7 +1245,8 @@
    "sources": [
     "https://docs.netapp.com/us-en/ontap/upgrade/concept_when_you_need_to_update_the_disk_qualification_package.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-firmware-download.html",
-    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -1340,7 +1372,9 @@
    "sources": [
     "https://docs.netapp.com/us-en/ontap/flexgroup/enable-64-bit-nfsv3-identifiers-svm-task.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-nfs-modify.html",
-    "https://docs.netapp.com/us-en/ontap-technical-reports/high-file-count-workloads/high-file-count-workloads-10-maxfiles-limits.html"
+    "https://docs.netapp.com/us-en/ontap-technical-reports/high-file-count-workloads/high-file-count-workloads-10-maxfiles-limits.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-nfs-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -1365,7 +1399,8 @@
    "sources": [
     "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-modify.html",
-    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-cshm/config-overview.html"
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-cshm/config-overview.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -1392,7 +1427,9 @@
     "https://docs.netapp.com/us-en/ontap-cli/system-node-halt.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-failover-giveback.html",
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/What_are_the_commands_available_from_the_LOADER_prompt",
-    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/How_can_you_avoid_an_ONTAP_environmental_shutdown"
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/How_can_you_avoid_an_ONTAP_environmental_shutdown",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-show.html"
    ],
    "ticket": {
     "risk": "Medium (a node is halted and rebooted; the partner serves its data)",
@@ -1457,7 +1494,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-delete.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-rebalance-start.html",
     "https://docs.netapp.com/us-en/ontap/flexgroup/manage-flexgroup-rebalance-task.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-move-start.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-move-start.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html"
    ],
    "ticket": {
     "risk": "Low to Medium (growing a volume is online; deleted snapshots cannot be restored)",
@@ -1490,7 +1528,11 @@
     "https://docs.netapp.com/us-en/ontap-cli/storage-firmware-download.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-disk-firmware-update.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-disk-option-show.html",
-    "https://docs.netapp.com/us-en/ontap/upgrade/concept_when_you_need_to_update_the_disk_qualification_package.html"
+    "https://docs.netapp.com/us-en/ontap/upgrade/concept_when_you_need_to_update_the_disk_qualification_package.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-option-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -1553,7 +1595,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-firmware-update.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
     "https://docs.netapp.com/us-en/ontap/update/enable-automatic-updates-task.html",
-    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Does_the_automatic_shelf_firmware_update_of_the_shelf_affect_the_service"
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Does_the_automatic_shelf_firmware_update_of_the_shelf_affect_the_service",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -1633,7 +1676,9 @@
     "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-update-progress-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-modify.html",
-    "https://docs.netapp.com/us-en/ontap/upgrade/reboot-sp-bmc.html"
+    "https://docs.netapp.com/us-en/ontap/upgrade/reboot-sp-bmc.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-reboot-sp.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -2310,7 +2355,10 @@
    },
    "sources": [
     "https://docs.netapp.com/us-en/ontap/volumes/configure-volume-provision-options-task.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-autosize.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-17"
@@ -2350,7 +2398,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-efficiency-cross-volume-dedupe-start.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-efficiency-cross-volume-dedupe-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-efficiency-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-17"
@@ -2412,7 +2461,9 @@
    "sources": [
     "https://docs.netapp.com/us-en/ontap-cli/vserver-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html",
-    "https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-KBs/Can_the_volume_language_be_changed_after_creation_in_ONTAP"
+    "https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-KBs/Can_the_volume_language_be_changed_after_creation_in_ONTAP",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -2450,7 +2501,9 @@
     "https://docs.netapp.com/us-en/ontap/nfs-admin/mount-unmount-existing-volumes-nas-namespace-task.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-unmount.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-mount.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-offline.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-offline.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/lun-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -2622,7 +2675,8 @@
     "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/ONTAP_OS/FAQ_-_ONTAP_maximum_number_of_inodes_(maxfiles)",
     "https://docs.netapp.com/us-en/ontap/volumes/change-maximum-number-files-allowed-concept.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -2726,7 +2780,11 @@
     "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-disable.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-enable.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-policy-delete.html",
-    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-policy-external-engine-delete.html"
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-policy-external-engine-delete.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-policy-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-policy-external-engine-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/statistics-start.html",
+    "https://docs.netapp.com/us-en/ontap-cli/statistics-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -2852,7 +2910,9 @@
     "https://docs.netapp.com/us-en/ontap/disks-aggregates/manual-assign-disks-ownership-prep-task.html",
     "https://docs.netapp.com/us-en/ontap/disks-aggregates/manual-assign-ownership-partitioned-disks-task.html",
     "https://docs.netapp.com/us-en/ontap/disks-aggregates/disk-autoassignment-policy-concept.html",
-    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-firmware-update.html"
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-firmware-update.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-spare-disks.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -2882,7 +2942,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-interface-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-interface-migrate.html",
-    "https://docs.netapp.com/us-en/ontap-cli/network-port-reachability-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-reachability-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -2998,7 +3059,9 @@
    },
    "sources": [
     "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-modify.html"
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-status-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-subsystem-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -3190,7 +3253,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/storage-disk-option-modify.html",
     "https://docs.netapp.com/us-en/ontap/update/enable-automatic-updates-task.html",
     "https://docs.netapp.com/us-en/ontap/update/firmware-task.html",
-    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -3395,7 +3459,11 @@
     "https://docs.netapp.com/us-en/ontap-cli/network-interface-failover-groups-create.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-interface-delete.html",
     "https://docs.netapp.com/us-en/ontap-cli/cluster-peer-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/cluster-peer-health-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-peer-health-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-service-policy-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -3497,7 +3565,11 @@
     "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-node-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-run.html",
-    "https://docs.netapp.com/us-en/ontap-cli/cluster-peer-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-peer-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-aggregate-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-config-replication-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-connection-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -3530,7 +3602,10 @@
     "https://docs.netapp.com/us-en/ontap/smb-admin/configure-default-user-task.html",
     "https://docs.netapp.com/us-en/ontap/smb-admin/configure-default-unix-user-task.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-name-mapping-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/vserver-nfs-modify.html"
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-nfs-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-options-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-nfs-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-options-modify.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -3730,7 +3805,11 @@
     "https://docs.netapp.com/us-en/ontap/networking/migrate_a_lif.html",
     "https://docs.netapp.com/us-en/ontap/networking/lif_compatibility_with_port_types.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-interface-modify.html",
-    "https://docs.netapp.com/us-en/ontap-cli/network-interface-migrate.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-migrate.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-revert.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-ping-cluster.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -3801,7 +3880,9 @@
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-object-store-config-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/security-certificate-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/security-certificate-install.html",
-    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-object-store-profiler-start.html"
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-object-store-profiler-start.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-object-store-config-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -3907,7 +3988,11 @@
     "https://docs.netapp.com/us-en/ontap-systems/eoa-hardware.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-interface-modify.html",
-    "https://docs.netapp.com/us-en/ontap-cli/cluster-ping-cluster.html"
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-ping-cluster.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-autosupport-invoke.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -4006,7 +4091,11 @@
     "https://docs.netapp.com/us-en/ontap/nfs-config/create-ldap-client-config-task.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-services-name-service-ldap-client-create.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-services-name-service-ldap-client-modify.html",
-    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-security-modify.html"
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-security-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-services-name-service-ldap-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-services-name-service-ldap-client-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-security-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -4202,7 +4291,8 @@
     "https://docs.netapp.com/us-en/ontap-systems/sas3/install-hot-add-shelf.html",
     "https://docs.netapp.com/us-en/ontap-systems/sas3/hot-remove-shelf.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/system-health-subsystem-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-subsystem-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-path-show.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -4315,8 +4405,8 @@
    "impact": "A small send buffer, a long abort timeout or unneeded events add latency for users when the collector is slow, and a policy left on during upgrades or large migrations can throttle clients.",
    "steps": [
     "1. See the engine and policy: vserver fpolicy policy external-engine show -vserver <svm> -instance ; vserver fpolicy policy show -vserver <svm>. The engine parameters below need advanced privilege: set -privilege advanced",
-    "2. Set the send buffer to the value in the article: vserver fpolicy policy external-engine modify -vserver <svm> -engine-name <engine> -send-buffer-size 7895160. Disable the policy before changing an engine (vserver fpolicy disable) and enable it again afterwards.",
-    "3. Lower the request abort timeout (the article gives 5 seconds; the default is 40 seconds) so a slow collector does not hold clients: vserver fpolicy policy external-engine modify -vserver <svm> -engine-name <engine> -reqs-abort-timeout 5s",
+    "2. Set the send buffer to the value in the article: vserver fpolicy policy external-engine modify -vserver <svm> -engine-name <engine> -send-buffer-size 7895160. Disable the policy before changing an engine (vserver fpolicy disable -vserver <svm> -policy-name <policy>) and enable it again afterwards.",
+    "3. Lower the request abort timeout (the article gives 5 seconds; the default is 40s) so a slow collector does not hold clients: vserver fpolicy policy external-engine modify -vserver <svm> -engine-name <engine> -reqs-abort-timeout 5s",
     "4. Filter the events so that only the first read and first write of a session are sent. The article's CIFS example is: vserver fpolicy policy event modify -vserver <svm> -event-name <event> -protocol cifs -file-operations create,create_dir,delete,delete_dir,open,read,write,rename,rename_dir,setattr -filters first-read,first-write,open-with-delete-intent. When -filters is changed, -protocol and -file-operations must be given with it.",
     "5. Disable FPolicy during large data migrations, ONTAP upgrades and Varonis upgrades (re-enable it afterwards), keep Varonis on a current release (the article suggests 8.6.22 or later; confirm with Varonis), and run an ONTAP release with the fixes for FPolicy throttling.",
     "6. Confirm the engine is connected: vserver fpolicy show-engine -vserver <svm> ; then set -privilege admin"
@@ -4334,7 +4424,11 @@
     "https://docs.netapp.com/us-en/ontap/nas-audit/requirements-best-practices-fpolicy-concept.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-policy-external-engine-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-policy-event-modify.html",
-    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-show-engine.html"
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-show-engine.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-policy-external-engine-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-policy-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-disable.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -4494,7 +4588,9 @@
     "https://docs.netapp.com/us-en/ontap/system-admin/methods-manage-sp-bmc-firmware-updates-concept.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-node-autosupport-modify.html",
-    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-option-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-option-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-autosupport-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-autosupport-check-show.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -4726,7 +4822,9 @@
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-add-disks.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-delete.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-move-start.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-move-start.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-status.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -4927,7 +5025,9 @@
     "https://docs.netapp.com/us-en/ontap-ems-9151/wafl-maxdirsize-events.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-file-show-inode.html",
-    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -5059,7 +5159,9 @@
     "https://docs.netapp.com/us-en/ontap/networking/lif_compatibility_with_port_types.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-interface-revert.html",
-    "https://docs.netapp.com/us-en/ontap-cli/cluster-ping-cluster.html"
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-ping-cluster.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -5571,7 +5673,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-port-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/cluster-ping-cluster.html",
-    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -5803,7 +5906,8 @@
     "https://docs.netapp.com/us-en/ontap/update/enable-automatic-updates-task.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-firmware-show-update-status.html",
-    "https://docs.netapp.com/us-en/ontap-systems/sas3/service-hot-swap-iom.html"
+    "https://docs.netapp.com/us-en/ontap-systems/sas3/service-hot-swap-iom.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -5999,7 +6103,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-policy-external-engine-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-disable.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-enable.html",
-    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-show-engine.html"
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-fpolicy-show-engine.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -6106,7 +6211,9 @@
     "https://docs.netapp.com/us-en/ontap-cli/volume-flexcache-config-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-flexcache-config-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-flexcache-delete.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-offline.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-offline.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -6310,7 +6417,9 @@
     "https://docs.netapp.com/us-en/ontap/high-availability/ha_manual_giveback.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-failover-giveback.html",
-    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show-giveback.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -6749,7 +6858,9 @@
     "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-run.html",
     "https://docs.netapp.com/us-en/ontap-mediator/install/prepare-install.html",
     "https://docs.netapp.com/us-en/ontap-mediator/administer/host-maintenance-task.html",
-    "https://docs.netapp.com/us-en/ontap-metrocluster/install-ip/task_configuring_the_ontap_mediator_service_from_a_metrocluster_ip_configuration.html"
+    "https://docs.netapp.com/us-en/ontap-metrocluster/install-ip/task_configuring_the_ontap_mediator_service_from_a_metrocluster_ip_configuration.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-ping.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-show.html"
    ],
    "ticket": {
     "risk": "Low",
@@ -6935,7 +7046,9 @@
     "https://docs.netapp.com/us-en/ontap-cli/storage-disk-firmware-show-update-status.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-disk-option-modify.html",
     "https://docs.netapp.com/us-en/ontap/update/enable-automatic-updates-task.html",
-    "https://docs.netapp.com/us-en/ontap/update/firmware-task.html"
+    "https://docs.netapp.com/us-en/ontap/update/firmware-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-option-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "ticket": {
     "risk": "Medium (a manual update can make drives inaccessible for up to five minutes; the background update keeps I/O going)",
@@ -6969,7 +7082,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-status.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-disk-firmware-update.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-firmware-download.html",
-    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-option-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-option-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "ticket": {
     "risk": "Medium (background update: I/O continues; manual update: disks briefly inaccessible)",
@@ -7221,7 +7335,12 @@
     "https://docs.netapp.com/us-en/ontap-systems-switches/switch-bes-53248/CSHM_snmpv3.html",
     "https://docs.netapp.com/us-en/ontap-systems-switches/switch-cshm/config-overview.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-create.html"
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-create.html",
+    "https://docs.netapp.com/us-en/ontap-cli/security-login-create.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-log-setup-password.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-log-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html"
    ],
    "ticket": {
     "risk": "Low",
@@ -7355,7 +7474,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-firmware-update.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-firmware-download.html",
-    "https://docs.netapp.com/us-en/ontap/update/enable-automatic-updates-task.html"
+    "https://docs.netapp.com/us-en/ontap/update/enable-automatic-updates-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "ticket": {
     "risk": "Medium (a short I/O pause on the shelf)",
@@ -7579,7 +7699,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/system-node-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-node-image-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/cluster-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html"
    ],
    "ticket": {
     "risk": "Medium (an ONTAP upgrade)",
@@ -7643,7 +7764,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/network-device-discovery-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-show.html"
    ],
    "ticket": {
     "risk": "Medium (cluster network cabling; one link at a time)",
@@ -7713,7 +7835,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/vserver-show.html",
     "https://docs.netapp.com/us-en/ontap-ems/clam-disable-events.html",
     "https://docs.netapp.com/us-en/ontap-ems/clam-reenable-events.html",
-    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/What_is_Connectivity_Liveness_Availability_Monitor_CLAM"
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/What_is_Connectivity_Liveness_Availability_Monitor_CLAM",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
    ],
    "ticket": {
     "risk": "Low to Medium",
@@ -7814,7 +7937,9 @@
     "https://docs.netapp.com/us-en/ontap-cli/network-port-ifgrp-remove-port.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-port-ifgrp-delete.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-interface-migrate.html",
-    "https://docs.netapp.com/us-en/ontap-cli/network-interface-modify.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-revert.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
    ],
    "ticket": {
     "risk": "Medium (client connections on the group are interrupted while it is re-created)",
@@ -7893,7 +8018,10 @@
    },
    "sources": [
     "https://docs.netapp.com/us-en/ontap/high-availability/ha_manual_giveback.html",
-    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show-giveback.html"
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show-giveback.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-giveback.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -7998,7 +8126,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-create.html",
-    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-cshm/config-overview.html"
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-cshm/config-overview.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -8179,7 +8308,9 @@
     "https://docs.netapp.com/us-en/ontap-cli/cluster-ha-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/cluster-ha-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-failover-modify.html",
-    "https://docs.netapp.com/us-en/ontap/high-availability/ha_commands_for_enabling_and_disabling_storage_failover.html"
+    "https://docs.netapp.com/us-en/ontap/high-availability/ha_commands_for_enabling_and_disabling_storage_failover.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -8322,7 +8453,9 @@
     "https://docs.netapp.com/us-en/ontap-cli/storage-firmware-download.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
-    "https://docs.netapp.com/us-en/ontap/update/firmware-task.html"
+    "https://docs.netapp.com/us-en/ontap/update/firmware-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-reboot-sp.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -8570,7 +8703,9 @@
     "https://docs.netapp.com/us-en/ontap/system-admin/configure-sp-bmc-network-manually-task.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-network-auto-configuration-enable.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-network-modify.html",
-    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-network-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-network-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-network-auto-configuration-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -9209,7 +9344,9 @@
    },
    "sources": [
     "https://docs.netapp.com/us-en/ontap-ems-9151/zapi-retired-events.html",
-    "https://kb.netapp.com/on-prem/ontap/DM/REST-API/REST_API_KBs/Deferral_of_ONTAPI_ZAPI_End_of_Availability"
+    "https://kb.netapp.com/on-prem/ontap/DM/REST-API/REST_API_KBs/Deferral_of_ONTAPI_ZAPI_End_of_Availability",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-services-web-ontapi-modify.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-13"
@@ -9282,7 +9419,10 @@
     "https://docs.netapp.com/us-en/ontap-cli/cluster-time-service-ntp-server-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/cluster-time-service-ntp-server-delete.html",
     "https://docs.netapp.com/us-en/ontap-cli/cluster-date-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/cluster-date-modify.html"
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-date-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html",
+    "https://docs.netapp.com/us-en/ontap-cli/job-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/job-history-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-17"
@@ -9458,7 +9598,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/security-certificate-delete.html",
     "https://docs.netapp.com/us-en/ontap-cli/security-certificate-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/security-certificate-install.html",
-    "https://docs.netapp.com/us-en/ontap-cli/system-health-status-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-status-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "status": "approved",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",

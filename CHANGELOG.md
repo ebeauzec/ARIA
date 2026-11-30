@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.868 (2026-11-30)
+
+### Fixed
+- Procedure sources and wording checks
+- Content checks
+
 ## 5.6.867 (2026-11-30)
 
 ### Added
