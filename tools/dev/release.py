@@ -6,6 +6,9 @@ items.json is a list of strings: the entries of the in-app changelog and of CHAN
 defaults to the next patch number. It edits, keeping each file's line endings:
   version.json (version, patch, notes), app.js (APP_VERSION and a new APP_CHANGELOG entry), CHANGELOG.md, index_src.html (the ?v= stamps), README.md (badge).
 
+First it runs tools/dev/consistency_check.py on the live cache of this machine (skipped with --root, --dry-run or --skip-consistency); any contradiction
+blocks the release before a file is touched. A machine with no live cache has nothing to check: use --skip-consistency there.
+
 It does NOT run the tests, the guard, commit or push. The rest of the routine, in order:
   node --check app.js ; python tests/run_tests.py ; python tools/guard_sensitive.py --tree HEAD   (the commit and push hooks run the guard again)
   (the seed pack reference/seed/seed_pack.zip is rebuilt by this script when procedures, rules, reference data or the library copy changed; tests/test_seed_pack_current.py checks it)
@@ -17,6 +20,7 @@ import datetime
 import json
 import os
 import re
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -40,9 +44,17 @@ def main(argv=None):
     ap.add_argument('--date', default=datetime.date.today().isoformat())
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--root', help='another tree (for the tests)')
+    ap.add_argument('--skip-consistency', action='store_true', help='do not run the consistency check on the live cache first (a release that cannot touch decisions, plans, capacity or procedures)')
     a = ap.parse_args(argv)
     if a.root:
         set_root(a.root)
+    elif not a.dry_run and not a.skip_consistency:
+        # gate: a statement AutoTAM makes that its own evidence or another screen contradicts blocks the release, before anything is bumped
+        here = os.path.dirname(os.path.abspath(__file__))
+        print('consistency check on the live cache (a few minutes) ...')
+        rc = subprocess.run([sys.executable, os.path.join(here, 'consistency_check.py')], cwd=os.path.dirname(os.path.dirname(here))).returncode
+        if rc:
+            raise SystemExit('RELEASE BLOCKED: the consistency check found contradictions (listed above). Fix them, or add a rule if the check is wrong. Nothing was changed.')
 
     with open(_path('version.json'), encoding='utf-8') as fh:
         vj = json.load(fh)

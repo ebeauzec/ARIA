@@ -245,7 +245,7 @@ def release(rep, step):
         rc, out = run(cmd, timeout)
         checks.append((name, rc, out[-300:]))
         return rc == 0
-    rc, out = run([sys.executable, 'tools/dev/release.py', '--title', 'Daily content update', '--notes', 'Content checks', '--items', items], 300)
+    rc, out = run([sys.executable, 'tools/dev/release.py', '--title', 'Daily content update', '--notes', 'Content checks', '--items', items], 1500)   # includes the consistency check on the live cache
     if rc:
         step('release: version bump', lambda: (_ for _ in ()).throw(RuntimeError(out[-200:])))
         return 'version bump failed'
