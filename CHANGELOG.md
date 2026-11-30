@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.864 (2026-11-30)
+
+### Fixed
+- Reference tables: event and command tables rebuilt from the latest reference pages, now covering every release line from 9.9.1.
+
 ## 5.6.863 (2026-11-29)
 
 ### Fixed
