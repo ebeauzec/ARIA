@@ -491,7 +491,7 @@ def due(con, secs, kb=None, adv=None, pdf=None, cited=None):
         h = have.get(url)
         if h is None and not lm and url.rstrip('/').rsplit('/', 1)[-1] in kb_tails:      # a cited article held under another address form
             continue
-        if h is None:
+        if h is None or (not lm and str(h[1]).startswith('error')):      # a cited article that failed is tried again on the next start
             new.append(('kb', url.split('/', 3)[3], url, lm))
         elif str(lm or '') > str(h[0] or '') and h[1] not in ('gated',):
             stale.append(('kb', url.split('/', 3)[3], url, lm))
@@ -720,6 +720,8 @@ def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=ti
             return item, None, 'skipped'
         furl = ADV_ONE % item[1] if item[0] == 'advisory' else item[2]
         html, err = pdf_fetch(item[2]) if (item[0] == 'pdf' and fetch is keepalive_get) else fetch(urllib.parse.quote(furl, safe=':/?&=%#'))
+        if err and item[0] == 'kb' and str(err).startswith('HTTP 30') and fetch is keepalive_get:      # an old-style article address redirects to the current one: follow it
+            html, err = lu.http_get(urllib.parse.quote(furl, safe=':/?&=%#'))
         if err and (str(err).startswith('HTTP 403') or str(err).startswith('HTTP 429')):
             bad_row[0] = 10 ** 6      # the site is refusing us: stop at once, do not try other ways
             blocked.append(str(err))

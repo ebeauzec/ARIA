@@ -106,6 +106,11 @@ class Mirror(unittest.TestCase):
         self.assertEqual(order[0], 'https://kb.netapp.com/on-prem/x/Cited_one')
         con.execute("insert into pages(url, section, page, status) values (?,?,?,?)", ('https://kb.netapp.com/other/path/Cited_one', 'kb', 'x', 'ok'))
         self.assertNotIn('https://kb.netapp.com/on-prem/x/Cited_one', [it[2] for it in dm.due(con, {}, kb, None, None, set(cited))])   # already held under another address form
+        con.execute("insert into pages(url, section, page, lastmod, status) values (?,?,?,?,?)", ('https://kb.netapp.com/on-prem/x/Other', 'kb', 'x', '2026-01-01', 'error: HTTP 302'))
+        con.execute("delete from pages where url = 'https://kb.netapp.com/other/path/Cited_one'")
+        con.execute("insert into pages(url, section, page, status) values (?,?,?,?)", ('https://kb.netapp.com/on-prem/x/Cited_one', 'kb', 'x', 'error: HTTP 302'))
+        self.assertIn('https://kb.netapp.com/on-prem/x/Cited_one', [it[2] for it in dm.due(con, {}, kb, None, None, set(cited))])   # a failed cited article is read again
+        self.assertNotIn('https://kb.netapp.com/on-prem/x/Other', [it[2] for it in dm.due(con, {}, kb, None, None, set(cited))])   # a failed sitemap article is not
 
 
 
