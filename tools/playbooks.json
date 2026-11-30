@@ -9939,6 +9939,197 @@
    "status": "approved",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-27"
+  },
+  {
+   "id": "ontap.tpm-not-active",
+   "status": "approved",
+   "family": "ontap",
+   "match": "not utilizing Trusted Platform Module|Trusted Platform Module \\(TPM\\) for encryption",
+   "cause": "{cluster} uses onboard key management with at least one of the data encryption methods (NVE, NAE or NSE) and has a Trusted Platform Module (TPM) that is not active. The finding says: {detail}",
+   "impact": "NetApp's article calls it a best practice to activate the TPM on a system that has onboard key management, uses NVE, NAE or NSE and has a TPM module, to give the encryption keys another level of protection.",
+   "steps": [
+    "1. Show the state of the TPM device on each node: security tpm show . Is TPM Available? yes means the device is mounted and available; Is TPM Active? no together with Is TPM Available? yes means the device is mounted but is not responding to TPM commands.",
+    "2. Check that the TPM licence is installed (TPM is one of the licence packages ONTAP lists): system license show -package TPM",
+    "3. The pages linked here describe how to read the state of the TPM, not how to activate a TPM that is available but not active. Read the corrective action in the finding and in the linked article, and open a NetApp support case that names the node and gives the output of step 1.",
+    "4. After the change run security tpm show again: Is TPM Active? must read yes on every node that has a TPM."
+   ],
+   "options": [],
+   "ticket": {
+    "risk": "Low (the checks only read)",
+    "window": "Any time for the checks; the activation as NetApp support directs",
+    "rollback": "The checks change nothing"
+   },
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/ONTAP_OS/System_not_utilizing_Trusted_Platform_Module_(TPM)_for_encryption_-_Active_IQ_Wellness_Risk",
+    "https://docs.netapp.com/us-en/ontap-cli/security-tpm-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-license-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-license-show-status.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-30"
+  },
+  {
+   "id": "ontap.snapmirror-out-of-sync-alert",
+   "status": "approved",
+   "family": "ontap",
+   "match": "[Ss]nap[Mm]irror (relationship |destination )?(is )?out of sync",
+   "cause": "{cluster} sent SnapMirror out-of-sync call-home (AutoSupport) messages. NetApp's AutoSupport article describes the message as a SnapMirror destination volume that has been out of sync for more than 15 minutes; the event is callhome.snapmirror.oos.pers. The finding says: {detail}",
+   "impact": "NetApp's EMS page rates callhome.snapmirror.oos.pers as an ALERT and describes it as a sync-granular consistency group relationship that went from in-sync to out-of-sync and stayed out of sync for longer than expected.",
+   "steps": [
+    "1. Check the state of the relationship on the destination cluster: snapmirror show -instance -destination-path <destination-path>",
+    "2. Check that the source and destination volumes are online: volume show -vserver <svm> -volume <volume>",
+    "3. Check the free space of the destination aggregate and of the destination volume: storage aggregate show -aggregate <aggregate> -fields size,availsize,percent-used ; volume show -vserver <svm> -volume <volume> -fields size,available,percent-used",
+    "4. On the source node of the relationship look in the EMS log for the sm.syncmirror.out.of.sync event for this relationship; per NetApp's EMS page it gives the reason the relationship went out of sync: event log show -message-name sm.syncmirror.out.of.sync",
+    "5. Verify the network connections between the primary cluster and the secondary cluster, and check the error information in the output of snapmirror show for the relationship (step 1).",
+    "6. If the condition cannot be addressed immediately, NetApp's EMS page says to quiesce the relationship: snapmirror quiesce -destination-path <destination-path> . The command disables future transfers; with no transfer running the relationship becomes Quiesced.",
+    "7. NetApp's AutoSupport article says no further action is needed when steps 1 to 3 show no problem, and that you should contact NetApp Technical Support when the alert came outside a maintenance window and the problem continues. The article also names a second article on suppressing automatic case creation during scheduled maintenance windows."
+   ],
+   "options": [],
+   "ticket": {
+    "risk": "Low for the checks; Medium for step 6 (transfers stop)",
+    "window": "Any time for the checks",
+    "rollback": "The checks change nothing; step 6 disables future transfers of the relationship, see the linked snapmirror quiesce page"
+   },
+   "sources": [
+    "https://kb.netapp.com/onprem/ontap/dp/SnapMirror/SnapMirror_is_out_of_sync_more_than_15_minutes",
+    "https://docs.netapp.com/us-en/ontap-ems/callhome-snapmirror-events.html",
+    "https://docs.netapp.com/us-en/ontap-ems/sm-syncmirror-events.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-quiesce.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-30"
+  },
+  {
+   "id": "ontap.bes-53248-efos-memory-leak",
+   "status": "approved",
+   "family": "ontap",
+   "match": "unexpected reboot due to memory leak",
+   "cause": "{cluster} has a Broadcom BES-53248 cluster switch that the finding says can reboot unexpectedly. NetApp's article lists the BES-53248 running EFOS 3.11.1.2 as affected: the free memory of the switch falls over 6 to 7 months until it reboots with no power disruption. The finding says: {detail}",
+   "impact": "NetApp's article reports, when the switch reboots: ISL-down alerts (ClusterIfIslDownWarn_Alert) from the partner switch, link-down messages on the cluster ports of the nodes, a failover monitor message that takeover of the partner is disabled, and an AutoSupport message with CLUSTER NETWORK DEGRADED and the reason Takeover not Possible. The ISL links come up when the switch is back online and the alerts clear.",
+   "steps": [
+    "1. List the cluster switches with their model and EFOS version: system switch ethernet show -fields model,sw-version . The article names the BES-53248 running EFOS 3.11.1.2 as affected.",
+    "2. The public part of NetApp's article ends before its resolution. Read the corrective action in the finding for the EFOS release or other action it names; see the linked pages before you plan the change.",
+    "3. If the corrective action is an EFOS upgrade, follow NetApp's EFOS upgrade page for the BES-53248. It recommends completing any ONTAP upgrade first and then upgrading the switches, one switch at a time. Read its table of current and new EFOS versions first: changing between EFOS 3.4.x.x and 3.7.x.x or later, or between a non-FIPS and a FIPS compliant version, resets the switch to factory defaults.",
+    "4. For an upgrade between versions the table sends to Method 1 on that page: disable auto-revert on the cluster LIFs: network interface modify -vserver Cluster -lif * -auto-revert false . On the switch copy the image to the backup image (copy sftp://<user>@<server>//<path>/<EFOS-image>.stk backup), check show bootvar, run boot system backup, check show bootvar again, save with write memory, run reload, and confirm the version with show version. Repeat on the second switch.",
+    "5. After each switch check the cluster network: network port show -ipspace Cluster (Link up, Health Status healthy) ; network interface show -vserver Cluster (Is Home true, Status up/up) ; cluster show (Health true).",
+    "6. When both switches are done enable auto-revert again: network interface modify -vserver Cluster -lif * -auto-revert true ; network interface show -vserver Cluster"
+   ],
+   "options": [
+    "Upgrade one switch at a time, as the page requires, and start the second only after the cluster network checks of the first are clean."
+   ],
+   "ticket": {
+    "risk": "Medium (one cluster network path is down while each switch reloads)",
+    "window": "Maintenance window",
+    "rollback": "The page's table also covers a downgrade between versions with the same method; see the linked page"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/Switches/Broadcom-KBs/BES-53248_unexpected_reboot_due_to_memory_leak",
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-bes-53248/upgrade-efos-software.html",
+    "https://docs.netapp.com/us-en/ontap-systems-switches/switch-bes-53248/replace-verify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-30"
+  },
+  {
+   "id": "ontap.drive-stuck-maintenance-testing",
+   "status": "approved",
+   "family": "ontap",
+   "match": "stuck in the testing state in the maintenance center|not been released from the maintenance center",
+   "cause": "{cluster} has a drive that is in the Maintenance Center and has not left maintenance testing, so it may be stuck. NetApp's article describes a drive that ONTAP started testing and put in the maintenance pool, where the test does not finish and the drive shows no progress. The finding says: {detail}",
+   "impact": "In NetApp's article the AutoSupport listing of the RAID configuration shows the drive in the maintenance pool with the status testing, and the listing of all drives shows it as failed. NetApp's EMS pages say a drive that completes maintenance testing is made available as a spare (raid.disk.maint.done), and that for a drive that fails a test ONTAP takes recovery actions described in further logged events (raid.disk.maint.failed).",
+   "steps": [
+    "1. Find the drives in the Maintenance Center: storage disk show -container-type maintenance",
+    "2. Show the details of each drive: storage disk show -disk <disk> -instance",
+    "3. Read the maintenance test events of the drive in the event log: event log show -message-name raid.disk.maint.start ; event log show -message-name raid.disk.maint.done ; event log show -message-name raid.disk.maint.failed . A drive that stays in the Maintenance Center long after its start event, with no progress, is the condition NetApp's article describes.",
+    "4. The public part of NetApp's article ends after the symptoms and gives no resolution. Read the corrective action in the finding and open a NetApp support case with the drive name and the output of steps 1 to 3.",
+    "5. Afterwards check the drive again: storage disk show -disk <disk> -fields container-type . A drive that completed testing is made available as a spare."
+   ],
+   "options": [],
+   "ticket": {
+    "risk": "Low (the checks only read)",
+    "window": "Any time",
+    "rollback": "The checks change nothing"
+   },
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting%2FData_Storage_Systems%2FFAS_Systems%2FDisk_remains_testing_status_in_sysconfig_-r",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-ems/raid-disk-events.html",
+    "https://docs.netapp.com/us-en/ontap-ems/disk-maint-events.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-30"
+  },
+  {
+   "id": "ontap.scheduled-snapshots-offline-volume",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Scheduled snapshots failing",
+   "cause": "The finding says that {cluster} has an offline volume with an enabled snapshot policy, which makes it vulnerable to a defect that makes scheduled snapshots fail: {detail}",
+   "impact": "Scheduled snapshots fail (the title of the finding), so the volumes of the affected SVM may have fewer recent snapshots than their schedule intends.",
+   "steps": [
+    "1. Find the offline volumes that have a snapshot policy: volume show -state offline -fields snapshot-policy",
+    "2. Check when the last snapshots were created on the volumes of the same SVM: volume snapshot show -vserver <svm> -volume <volume> -fields create-time",
+    "3. NetApp gives the fix and any workaround for the defect in the corrective action of the finding. Read it and use the official NetApp fix link that Active IQ gives with the finding.",
+    "4. After the fix is applied, check again that scheduled snapshots are created on time: volume snapshot show -vserver <svm> -volume <volume> -fields create-time"
+   ],
+   "options": [],
+   "ticket": {
+    "risk": "Low (steps 1, 2 and 4 only read)",
+    "window": "Any time for the checks; the fix as the finding directs",
+    "rollback": "The checks change nothing"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-30"
+  },
+  {
+   "id": "ontap.no-kernel-core-saved",
+   "status": "approved",
+   "family": "ontap",
+   "match": "No kernel core saved",
+   "cause": "Active IQ reports that no kernel core is saved on {cluster}. The finding says: {detail}",
+   "impact": "When a node panics, ONTAP creates a core dump file that technical support can use to troubleshoot the problem (NetApp's core dump page). The finding says NetApp can analyze these core files to diagnose the reason for a panic.",
+   "steps": [
+    "1. List the kernel core dumps of every node and whether each is saved: system node coredump show -type kernel . The Saved column reads true when the core is saved as a file. In NetApp's example an empty table means the nodes hold no core dump.",
+    "2. See whether a core is being saved now: system node coredump status -node <node> . While a core dump is being saved the command shows its name, the blocks to save and the blocks already saved.",
+    "3. Check the core dump configuration of the node: system node coredump config show -node <node> . It shows, among others, the minimum free bytes that must be left on the root file system after saving a core, the maximum attempts to save a core, and whether cores are saved automatically when a node restarts.",
+    "4. Save a core dump that is not saved: system node coredump save -node <node> -corename <core-name> . If the node already tried to save it as many times as the save attempts allow, the command asks before it continues. ONTAP does not start saving a core dump during a takeover, an aggregate relocation or a giveback.",
+    "5. Send a saved core to NetApp only when technical support asks: system node autosupport invoke-core-upload -node <node> -core-filename <core-name> . It needs AutoSupport enabled and set to send to technical support over HTTPS; the SMTP transport is not supported for large files such as core dumps. The older system node coredump upload command is deprecated.",
+    "6. Check the result: system node coredump show -type kernel . Saved must read true for the core."
+   ],
+   "options": [],
+   "ticket": {
+    "risk": "Low (saving a core dump uses disk space on the root volume; see the minimum free bytes in step 3)",
+    "window": "Not during a takeover, aggregate relocation or giveback",
+    "rollback": "A saved core dump can be deleted with system node coredump delete once support no longer needs it; see the linked command page"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/system-admin/manage-core-dumps-concept.html",
+    "https://docs.netapp.com/us-en/ontap/system-admin/upload-core-dump-files-task.html",
+    "https://kb.netapp.com/on-prem/ontap/DM/FlexGroup/FlexGroup-KBs/What_are_the_examples_of_executing_the_system_node_coredump_show_command_when_core_files_are_created_and_when_they_are_not",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-coredump-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-coredump-status.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-coredump-config-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-coredump-save.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-coredump-delete.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-autosupport-invoke-core-upload.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-coredump-upload.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-30"
   }
  ]
 }

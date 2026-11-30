@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.867 (2026-11-30)
+
+### Added
+- Procedures: six new runbook procedures (TPM not active, SnapMirror out of sync alert, BES-53248 EFOS memory leak, drive stuck in maintenance testing, scheduled snapshots failing with an offline volume, no kernel core saved).
+
 ## 5.6.866 (2026-11-30)
 
 ### Fixed

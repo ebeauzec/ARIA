@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.866";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.867";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.867",
+    date: "2026-11-30",
+    title: "procedures",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Procedures: six new runbook procedures (TPM not active, SnapMirror out of sync alert, BES-53248 EFOS memory leak, drive stuck in maintenance testing, scheduled snapshots failing with an offline volume, no kernel core saved).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.866",
     date: "2026-11-30",
