@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.872 (2026-12-01)
+
+### Added
+- E-Series upgrade targets follow the decision record
+- Content checks
+
 ## 5.6.871 (2026-12-01)
 
 ### Added

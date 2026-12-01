@@ -1,8 +1,8 @@
 {
-  "version": "5.6.871",
+  "version": "5.6.872",
   "major": 5,
   "minor": 6,
-  "patch": 871,
+  "patch": 872,
   "date": "2026-12-01",
-  "notes": "Change tickets and runbook trimmed"
+  "notes": "E-Series upgrade targets unified"
 }

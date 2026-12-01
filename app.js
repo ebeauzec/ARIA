@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.871";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.872";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.872",
+    date: "2026-12-01",
+    title: "E-Series target",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "E-Series upgrade targets follow the decision record",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.871",
     date: "2026-12-01",
@@ -30835,6 +30851,15 @@ function _dfConsistencyAudit(systems) {
   const bad = [], add = (s, rule, detail) => bad.push({ system: (s && (s.systemName || s.serialNumber)) || '', rule, detail });
   const tOf = r => String(r.description || r.riskDetail || '').replace(/\s+/g, ' ').trim();
   const clusterTargets = new Map();
+  // E-Series: the plan, every procedure and the decision record name one SANtricity OS release
+  (systems || []).forEach(s => {
+    if (_platformFamily(s) !== 'eseries') return;
+    let d; try { d = _sysDecision(s); } catch (e) { add(s, 'engine-error', String(e).slice(0, 120)); return; }
+    const cur = _dfVerParse(String(s.santricityVersion || s.osVersion || '')), pt = s.upgrades && s.upgrades.targetVersion;
+    if (!d.target || !cur || _dfVerCmp(d.target, cur) <= 0) return;
+    if (pt && pt !== 'Up to Date' && pt !== d.target.text) add(s, 'eseries-plan-other-release', `decision ${d.target.text}, upgrade plan ${pt}`);
+    (s.risks || []).forEach(r => { const m = /^SANtricity upgrade to (\S+)/.exec((r.hasPlaybook && r.remediationPlan && r.remediationPlan.groupKey) || ''); if (m && m[1] !== d.target.text) add(s, 'eseries-procedure-other-release', `decision ${d.target.text}, procedure ${m[1]}`); });
+  });
   (systems || []).forEach(s => {
     if (_platformFamily(s) !== 'ontap') return;
     let d, cp; try { d = _sysDecision(s); cp = _sysChangePlan(s); } catch (e) { add(s, 'engine-error', String(e).slice(0, 120)); return; }
@@ -31331,6 +31356,15 @@ function _unifyUpgradeTargets(systems) {
     const t = top.get(key(s, v)); if (!t || _dfVerCmp(t, v) <= 0 || _dfVerCmp(t, cur) <= 0) return;
     const u = s.upgrades; u.preUnifyTarget = u.targetVersion; u.targetVersion = t.text; u.raisedToCommon = true; n++;
     u.benefits = `${t.text} is the one release for every ${t.n.slice(0, 3).join('.')} system of this customer: it clears everything ${v.text} does and what the others need.`;
+  });
+  // E-Series: the plan's release is the one the decision record names (the lowest release that clears every finding that has a published fix), not Active IQ's own
+  // recommendation, which can sit above or below it; every document and procedure then names the same SANtricity OS release
+  (systems || []).forEach(s => {
+    if (!s || _platformFamily(s) !== 'eseries' || !s.upgrades) return;
+    const d = _sysDecisionRaw(s), t = d && d.target, have = tgt(s), cur = _dfVerParse(s.santricityVersion || s.osVersion);
+    if (!t || (cur && _dfVerCmp(t, cur) <= 0) || (have && _dfVerCmp(have, t) === 0)) return;
+    const u = s.upgrades; u.preUnifyTarget = u.targetVersion; u.targetVersion = t.text; n++;
+    u.benefits = `${t.text} is the lowest release that clears every finding on this array with a published fix.` + (u.aiqTarget && u.aiqTarget !== 'Up to Date' && u.aiqTarget !== t.text ? ` Active IQ recommended ${u.aiqTarget}.` : '');
   });
   if (n) _advResVersion++;
   return n;
@@ -36843,6 +36877,7 @@ function _dataPlaybook(risk, sys) {
         if (!own && !_fromRec) vars.target = '';   // Active IQ's own suggestion is another release line: it is not the release that fixes this finding, so none is named
       } else if (cv && tv0 && own && _dfVerCmp(tv0, own) < 0) vars.target = own.text;   // one upgrade clears every finding of the cluster: no finding names a release below the plan's
     }
+    if (fam === 'eseries' && typeof _sysDecision === 'function' && typeof _dfVerParse === 'function' && typeof _dfVerCmp === 'function') { const _de = _sysDecision(sys), _cv = _dfVerParse(String(c.ver || sys.santricityVersion || sys.osVersion || '')); if (_de && _de.target && (!_cv || _dfVerCmp(_de.target, _cv) > 0)) vars.target = _de.target.text; }   // an array's procedure names the decision record's release, like every other statement about it
     if (vars.target && /\b(?:upgrade|update) to\b/i.test(rec)) vars.recommendation = rec.replace(/((?:upgrade|update) to (?:ONTAP |SANtricity |StorageGRID )?)(\d[0-9A-Za-z.]*)/i, (m0, pre, v0) => /^\d+\.\d+/.test(v0) ? pre + vars.target : m0);   // the impact line repeats the finding's recommendation: it names the same release as the steps
     const curLine = (String(c.ver).match(/^(\d+\.\d+\.\d+)/) || [])[1] || '', tLine =(String(vars.target).match(/^(\d+\.\d+\.\d+)/) || [])[1] || '', sameLine = curLine && tLine && curLine === tLine;
     vars.sameLineNote = sameLine ? ' (a patch on the release line it runs)' : '';
