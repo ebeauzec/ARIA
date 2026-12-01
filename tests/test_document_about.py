@@ -27,7 +27,7 @@ class DocumentAbout(unittest.TestCase):
             self.assertIn("  " + k + ":", block)
 
     def test_inserted_at_download(self):
-        self.assertIn("_dfWithAbout(_dfWithReadingGuide(text), m[1])", APP)
+        self.assertIn("_dfWithAbout(text, m[1])", APP)
 
 
 if __name__ == "__main__":

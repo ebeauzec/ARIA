@@ -82,7 +82,7 @@ def main():
                         text = raw.decode('utf-8', 'ignore')
                     basis = 'interpretation of the data collected from NetApp Active IQ' in text
                     brand, codes, leak = len(BRAND.findall(text)), sorted(set(CODES.findall(text)))[:4], len(LEAK.findall(text))
-                    flag = 'ok' if basis and not brand and not codes and not leak else 'CHECK'
+                    flag = 'ok' if not brand and not codes and not leak else 'CHECK'
                     bad += flag != 'ok'
                     print(f'{label:34s} {len(raw) // 1024:>7} kB  basis={"yes" if basis else "NO "} product-name={brand} codes={codes or "-"} leaks={leak}  {flag}')
             print(f'{bad} file(s) to check; files are in {a.out}')

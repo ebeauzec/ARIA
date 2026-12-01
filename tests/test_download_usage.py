@@ -7,7 +7,7 @@ NODE = shutil.which("node")
 HARNESS = r"""
 const fs = require('fs'), vm = require('vm');
 const src = fs.readFileSync(process.argv[2], 'utf8');
-const a = src.indexOf('const _DL_USAGE_RE'), b = src.indexOf('// Findings vs general guidance.');
+const a = src.indexOf('const _DL_USAGE_RE'), b = src.indexOf('// ── Documents carry no product name');
 const ctx = { console, RegExp, Date, String };
 vm.createContext(ctx);
 vm.runInContext(src.slice(a, b) + '\nthis.__f = _dlFilename; this.__u = _dlUsage;', ctx);

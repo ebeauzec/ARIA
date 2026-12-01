@@ -6808,8 +6808,7 @@
     "2. Ask the Active Directory administrator what the domain controllers now require for LDAP (signing or sealing), and confirm the date the October 2026 domain controller updates reach the controllers the SVM uses.",
     "3. Set the session security the domain controllers accept: vserver cifs security modify -vserver {svm} -session-security-for-ad-ldap sign. Use seal instead of sign if the domain requires LDAP channel encryption.",
     "4. Confirm the SVM finds and uses its domain controllers: vserver cifs domain discovered-servers show -vserver {svm}",
-    "5. Confirm CIFS and name lookups work: vserver cifs show -vserver {svm}, then test a user lookup and a client connection from a Windows host.",
-    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+    "5. Confirm CIFS and name lookups work: vserver cifs show -vserver {svm}, then test a user lookup and a client connection from a Windows host."
    ],
    "options": [
     "Option A: Set sign (or seal if the domain demands it) before the domain controller update date (recommended).",
@@ -6844,8 +6843,7 @@
     "2. See how the MetroCluster sees the Mediator: metrocluster configuration-settings mediator show",
     "3. Check the network path from the cluster to the Mediator host {ip}: network ping -vserver {svm} -lif {lif} -destination {ip}, from each node's node-management LIF (the Mediator documentation lists the node and cluster management LIFs as the sources), and check that no firewall blocks 31784/tcp (REST/HTTPS) and, for an iSCSI Mediator, 3260/tcp.",
     "4. On the Mediator host, verify that the ONTAP Mediator service is running and that the host was not left offline after maintenance (the Mediator resumes by itself after a host reboot); see the ONTAP Mediator documentation linked below.",
-    "5. After the service is reachable, confirm the MetroCluster state: metrocluster show, then metrocluster check run and metrocluster check show.",
-    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+    "5. After the service is reachable, confirm the MetroCluster state: metrocluster show, then metrocluster check run and metrocluster check show."
    ],
    "options": [
     "Option A: Restore the Mediator service or the network path (recommended).",
@@ -6887,8 +6885,7 @@
     "2. Find the LIFs that carry the NTP client service: network interface service-policy show, and network interface show -fields service-policy,address. NetApp's article says management-ntp-client on an intercluster LIF is not recommended; a custom service policy on the management LIFs must contain it, or adding an NTP server fails with 'Network is unreachable'.",
     "3. From each of those LIFs, test the path to every NTP server: network ping -vserver {svm} -lif {lif} -destination <ntp-server>",
     "4. If a server is unreachable from those LIFs, either allow the NTP traffic from the LIF addresses on the firewall or router, or point the cluster at a server that is reachable: cluster time-service ntp server create -server <reachable-server>. If a LIF should not carry the service, or the management service policy lacks it, correct the service policy as the LIF service policy pages describe (a change to a LIF's service policy can briefly interrupt it).",
-    "5. Confirm the cluster time is in sync: cluster time-service ntp status show (advanced), then cluster date show",
-    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+    "5. Confirm the cluster time is in sync: cluster time-service ntp status show (advanced), then cluster date show"
    ],
    "options": [
     "Option A: Open the network path from the LIFs to the NTP servers (recommended).",
@@ -6926,8 +6923,7 @@
     "2. See the BMC firmware each node runs: system service-processor show -node {node} -fields fw-version,autoupdate-enabled",
     "3. See the firmware images the node has and whether automatic update is on: system service-processor image show -node {node}",
     "4. Update through the ONTAP update path NetApp documents for the node's model, not by hand. Take the ONTAP release the finding or Upgrade Advisor names; the BMC firmware is delivered with it (the update runs automatically during the upgrade when the bundled firmware is newer). To update on the current release from a downloaded package: system service-processor image update -node {node} -package <package-file>, using the package NetApp's firmware page lists for the model; or -baseline true for the firmware bundled with the running ONTAP release (not together with -package). Follow progress with: system service-processor image update-progress show. Any open connection to the SP/BMC is dropped during the update.",
-    "5. Confirm the new version: system service-processor show -node {node} -fields fw-version",
-    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+    "5. Confirm the new version: system service-processor show -node {node} -fields fw-version"
    ],
    "options": [
     "Option A: Update the BMC firmware in the next planned window (recommended).",
@@ -7032,8 +7028,7 @@
     "3. See whether background drive firmware update is on (the default is on): storage disk option show -fields bkg-firmware-update. To turn it on for every node: storage disk option modify -node * -bkg-firmware-update on. NetApp calls the background update the recommended way: it updates drives one at a time and skips a drive whose raid group is not in a normal state.",
     "4. Get the firmware package the finding names (take only that version). From ONTAP 9.10.1, System Manager can download and install storage firmware by itself when automatic updates are enabled (Cluster > Settings; needs AutoSupport over HTTPS), and it can install a package you supply (see \"Manually update ONTAP firmware\"). On the command line (advanced privilege): set -privilege advanced ; storage firmware download -node <node> -package-url <url> ; watch it with storage disk firmware show-update-status",
     "5. Only when a drive must be updated by hand: storage disk firmware update -node <node> (advanced privilege). NetApp warns this can make the disks inaccessible for up to five minutes, so end the network sessions that use the node first. In an HA pair update one node, wait until it finishes, then the other, and make sure neither node is in takeover or giveback. Then: set -privilege admin",
-    "6. Confirm every drive shows the new revision: storage disk show -fields model,firmware-revision",
-    "7. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+    "6. Confirm every drive shows the new revision: storage disk show -fields model,firmware-revision"
    ],
    "options": [
     "Option A: Update the drive firmware in the next window with the background update (recommended).",
@@ -7070,8 +7065,7 @@
     "2. Find the drives: storage disk show -owner {node} -fields model,firmware-revision,serial-number, and note those the finding names.",
     "3. Check the RAID state before touching them: storage aggregate show-status -node {node}, and storage disk show -broken. Background update skips drives whose RAID group is not in a normal state.",
     "4. Load the firmware package the finding names (advanced privilege): set -privilege advanced ; storage firmware download -node {node} -package-url <url> . With storage disk option show -fields bkg-firmware-update on (default) the drives update one at a time in the background. A manual storage disk firmware update -node {node} is disruptive (disks inaccessible up to five minutes): use it only in a maintenance window, one node at a time, with the HA pair healthy. Return to admin level when done: set -privilege admin",
-    "5. Confirm the new revision: storage disk show -fields model,firmware-revision",
-    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+    "5. Confirm the new revision: storage disk show -fields model,firmware-revision"
    ],
    "options": [
     "Option A: Update the firmware in the next window (recommended).",
@@ -7105,8 +7099,7 @@
     "2. See the node's DIMMs and recent panics: system controller memory dimm show -node {node} ; system node coredump show -node {node}",
     "3. Check the event log for memory events: event log show -node {node} -message-name wafl.memory* and event log show -node {node} -message-name platform.insufficientMemory (wafl.memory.statusVeryLowMemory is an ALERT; platform.insufficientMemory means failed, wrong or missing DIMMs and its corrective action is to replace them).",
     "4. Apply the action in the finding, which is normally an ONTAP release that fixes the memory use; plan it with Upgrade Advisor.",
-    "5. Until then, avoid new workload on the node and check EMS for errors: event log show -node {node} -severity ERROR",
-    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+    "5. Until then, avoid new workload on the node and check EMS for errors: event log show -node {node} -severity ERROR"
    ],
    "options": [
     "Option A: Upgrade to the ONTAP release the finding names (recommended).",
@@ -7221,8 +7214,7 @@
     "2. See the intercluster LIFs and their state: network interface show -fields address,service-policy,status-oper (intercluster LIFs use a service policy that includes intercluster-core, for example default-intercluster; the -role parameter is deprecated). Compare with network interface service-policy show.",
     "3. Test the path between the sites from each intercluster LIF: network ping -vserver {svm} -lif {lif} -destination <peer-intercluster-address>",
     "4. See the MetroCluster state and the CRS result: metrocluster show ; metrocluster check run ; metrocluster check show ; metrocluster check config-replication show",
-    "5. Fix the link or LIF problem found (a down port, a firewall, a wrong address), then confirm: cluster peer show must list the peer as Available, and cluster peer health show must be healthy.",
-    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+    "5. Fix the link or LIF problem found (a down port, a firewall, a wrong address), then confirm: cluster peer show must list the peer as Available, and cluster peer health show must be healthy."
    ],
    "options": [
     "Option A: Restore the intercluster network path (recommended).",
@@ -7289,8 +7281,7 @@
     "1. See where it is on: storage aggregate show -fields free-space-realloc",
     "2. Check whether NetApp Support asked for it on a particular aggregate. If so, keep it and record the case number.",
     "3. If nobody asked for it, turn it off: storage aggregate modify -aggregate {aggregate} -free-space-realloc off",
-    "4. Confirm: storage aggregate show -aggregate {aggregate} -fields free-space-realloc",
-    "5. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+    "4. Confirm: storage aggregate show -aggregate {aggregate} -fields free-space-realloc"
    ],
    "options": [
     "Option A: Turn it off on all-SSD and AFF aggregates (recommended).",
@@ -7324,8 +7315,7 @@
     "2. Make sure the cluster can reach each switch with SNMP. For SNMPv3 (recommended where the switch supports it) NetApp's page for the BES-53248 shows the SNMPv3 user on the switch and the matching ONTAP-side user: security login create -user-or-group-name <user> -application snmp -authentication-method usm -remote-switch-ipaddress <switch-ip>; then point the monitor at it: system switch ethernet modify -device <switch-name> -snmp-version SNMPv3 -community-or-username <user>.",
     "3. Add a switch that is missing (for SNMPv2c): system switch ethernet create -device <switch-name> -address <switch-ip> -snmp-version SNMPv2c -community-or-username <community> -model OTHER -type cluster-network. OTHER is the value NetApp gives for the BES-53248.",
     "4. Configure log collection too (system switch ethernet log setup-password; system switch ethernet log modify -device <switch-name> -periodic-enabled true): NetApp says it is needed before the monitor can use a switch.",
-    "5. Check the monitor has data for the switch (Is Monitored true, Reason For Not Monitoring none) after the polling interval (see it with system switch ethernet polling-interval show): system switch ethernet show -status, and system health alert show.",
-    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+    "5. Check the monitor has data for the switch (Is Monitored true, Reason For Not Monitoring none) after the polling interval (see it with system switch ethernet polling-interval show): system switch ethernet show -status, and system health alert show."
    ],
    "options": [
     "Option A: Configure SNMPv3 for the monitor (recommended where the switch supports it).",
@@ -7397,8 +7387,7 @@
     "1. See the volume types: volume show -fields type, and note the volumes of type TMP.",
     "2. NetApp's article on the TMP type says it marks a volume that is not yet in production, for example a volume move (SnapMirror in the background) before cutover; at cutover the type changes from TMP to RW. Check whether a move is running: volume move show.",
     "3. Check the transition state of those volumes: snapmirror show -destination-path {svm}:{volume}, and make sure the transition (7-Mode Transition Tool) finished and the relationship was broken or completed.",
-    "4. If no move or transition is running and the type stays TMP, do not change the type by hand: use the corrective action in the finding, or open a NetApp Support case with the output of volume show -vserver {svm} -volume {volume} -instance. NetApp's article on the TMP type after a 7-Mode transition needs cookies and a sign-in in the browser; read it there for the resolution.",
-    "5. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+    "4. If no move or transition is running and the type stays TMP, do not change the type by hand: use the corrective action in the finding, or open a NetApp Support case with the output of volume show -vserver {svm} -volume {volume} -instance. NetApp's article on the TMP type after a 7-Mode transition needs cookies and a sign-in in the browser; read it there for the resolution."
    ],
    "options": [
     "Option A: Complete or clean up the transition, then check the type (recommended)."
@@ -7559,8 +7548,7 @@
     "1. See the SP state of each node: system service-processor show -node {node} ; system service-processor network show -node {node}",
     "2. Choose an address on the management network for the SP and check it is free, or decide to use DHCP (Option B).",
     "3. Configure the network of the SP with a static address: system service-processor network modify -node {node} -address-family IPv4 -enable true -ip-address <ip> -netmask <netmask> -gateway <gateway>. With DHCP instead: system service-processor network modify -node {node} -address-family IPv4 -enable true -dhcp v4. If SP automatic network configuration is on, the command only lets you enable or disable the interface.",
-    "4. Check the SP is reachable: system service-processor network show -node {node}, then ping the address from the management network, and log in over SSH with the SP account.",
-    "5. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+    "4. Check the SP is reachable: system service-processor network show -node {node}, then ping the address from the management network, and log in over SSH with the SP account."
    ],
    "options": [
     "Option A: Configure the SP with a static address (recommended).",
@@ -7656,8 +7644,7 @@
     "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the affected release, hardware or firmware and the action NetApp asks for. The commands are model-specific and NetApp gives them with the finding; do not reuse commands from another platform. NetApp's public article on the SP/BMC internal Ethernet switch says the switch firmware is not updated with the SP/BMC firmware and must be checked after every ONTAP upgrade.",
     "2. See the BMC state of each node: system service-processor show -node {node}",
     "3. Apply the commands the finding names at the BMC prompt of each node, one node at a time, after the partner is healthy. See the BMC image first: system service-processor image show -node {node}",
-    "4. Confirm the node is healthy afterwards: system health subsystem show ; storage failover show",
-    "5. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+    "4. Confirm the node is healthy afterwards: system health subsystem show ; storage failover show"
    ],
    "options": [
     "Option A: Run the commands the finding names, one node at a time (recommended)."
@@ -8110,8 +8097,7 @@
     "2. If monitoring was switched off for maintenance, switch it on again: system switch ethernet modify -device <switch-name> -is-monitoring-enabled-admin true",
     "3. If the reason is a wrong SNMP setting, correct it: system switch ethernet modify -device <switch-name> -snmp-version SNMPv2c -community-or-username <community> (the switch must be configured with the same community or, for SNMPv3, the same user).",
     "4. Add a switch that is missing: system switch ethernet create -device <switch-name> -address <switch-ip> -snmp-version SNMPv2c -community-or-username <community> -model <NX3132V|NX3232C|OTHER> -type cluster-network (or storage-network for a storage switch). Use OTHER for a model that needs an Ethernet switch health monitor configuration file.",
-    "5. Check the monitor now has data for the switch: system switch ethernet show -device <switch-name> -status, and system health alert show.",
-    "6. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+    "5. Check the monitor now has data for the switch: system switch ethernet show -device <switch-name> -status, and system health alert show."
    ],
    "options": [
     "Option A: Use SNMPv3 for the monitor where the switch supports it (recommended).",
@@ -8435,8 +8421,7 @@
     "3. Check the aggregates and disks first, so a later change is clear: storage aggregate show -state !online ; storage disk show -broken",
     "4. If a shelf must be updated, use the shelf firmware package the finding names, not an older one. System Manager can install it (Cluster > Overview > More > ONTAP Update > Firmware Update; in 9.16.1 and later Software updates > All other updates), and NetApp advises rebooting the service processor first: system service-processor reboot-sp -node <node>. On the command line load the package on each node in turn (advanced privilege): set -privilege advanced ; storage firmware download -node <node> -package-url <url-of-the-.SFW-package>",
     "5. Update one shelf at a time, in a quiet period (advanced privilege): storage shelf firmware update -shelf <shelf> ; or all shelves of one module type with -module-type <type>. Then: set -privilege admin",
-    "6. After each shelf, check that every disk is back and every aggregate is online before the next: storage shelf show -module ; storage aggregate show -state !online ; storage disk show -broken. If disks are missing, stop and open a support case before touching the next shelf.",
-    "7. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day)."
+    "6. After each shelf, check that every disk is back and every aggregate is online before the next: storage shelf show -module ; storage aggregate show -state !online ; storage disk show -broken. If disks are missing, stop and open a support case before touching the next shelf."
    ],
    "options": [
     "Option A: Update to the firmware the finding names, one shelf at a time in a quiet period (recommended).",
@@ -8832,8 +8817,7 @@
     "3. See the firmware image the node has and whether the automatic update is on: system service-processor image show -node {node}",
     "4. Update the BMC firmware as NetApp's documentation describes (the firmware is delivered with the ONTAP release, or from a downloaded package): system service-processor image update -node {node} -package <package-file>. Use the package NetApp's firmware page lists for the model.",
     "5. Follow the update: system service-processor image update-progress show",
-    "6. Confirm the new version: system service-processor show -node {node} -fields firmware-version",
-    "7. Confirm the finding clears in Active IQ after the next AutoSupport."
+    "6. Confirm the new version: system service-processor show -node {node} -fields firmware-version"
    ],
    "options": [
     "Update the BMC firmware in the next planned window (recommended).",

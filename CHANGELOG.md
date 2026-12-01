@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.870 (2026-12-01)
+
+### Added
+- Generic filler removed from documents and procedures
+- Content checks
+
 ## 5.6.869 (2026-11-30)
 
 ### Fixed

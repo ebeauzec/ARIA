@@ -54,7 +54,7 @@ class DataFileTests(unittest.TestCase):
         self.assertIn("function _dfPolish(text, isData)", src)
         self.assertIn("(isData || /\\S {2,}\\S/.test(l)", src)
         self.assertIn("function _dfUnbrand(text, isData)", src)
-        self.assertIn("_dfAddBasis(text), !!(opts && opts.single))", src)
+        self.assertIn("_dfUnbrand(text, !!(opts && opts.single))", src)
 
 
 @unittest.skipUnless(os.environ.get("ARIA_WORD_TESTS") == "1", "set ARIA_WORD_TESTS=1 to download and read back the exports in the browser")

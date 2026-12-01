@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.869";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.870";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.870",
+    date: "2026-12-01",
+    title: "Content trim",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Generic filler removed from documents and procedures",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.869",
     date: "2026-11-30",
@@ -36823,7 +36839,6 @@ function _dataPlaybook(risk, sys) {
     if (_srcSteps.length !== (body.steps || []).length) { let n = 0; _srcSteps = _srcSteps.map(x => /^\d+\.\s/.test(String(x)) ? `${++n}. ` + String(x).replace(/^\d+\.\s/, '') : x); }
     const steps = _srcSteps.map(x => _dpFill(x, vars));
     Object.entries(_multi).forEach(([k, vals]) => { if (JSON.stringify(body.steps || []).indexOf('{' + k) >= 0) steps.push(`Note: this finding names ${vals.length} different values for <${k}> (${vals.join(', ')}). The commands above show <${k}> as a placeholder: run them once for each, with the value in place.`); });
-    if (!e.noVerify) steps.push(`${steps.length + 1}. Confirm the finding clears in Active IQ after the next AutoSupport (within about a day).`);
     const vr = e._verified, vdate = vr && vr.at ? String(vr.at).slice(0, 10) : '', vok = !!(vr && vr.ok && vr.counts && !vr.counts.unchecked);
     const note = e.note || (vok ? (fam === 'ontap' ? `Every command in these steps was checked against NetApp's ONTAP command reference on ${vdate} (the command and each option exist); the options available depend on the release, so confirm them with the command's built-in help (type the command followed by a question mark) for ${c.ver || 'this release'}, and run changes under change control.`
       : `Every menu path in these steps was checked against the NetApp pages listed below on ${vdate}; menus differ between versions, so confirm them for ${c.ver || 'the version in use'}, and run changes under change control.`) : fam === 'ontap' ? `Syntax is from the ONTAP 9 command reference; confirm option names for ${c.ver || 'this release'} with the command's help (<command> ?) before running, and run changes under change control.`
@@ -37061,8 +37076,6 @@ function generateDynamicRemediationPlan(risk, sys) {
     else if (_rec) _st.push(_rec);
     if (_tgt && _tgt.version && (!_res || !_res.minVersion || _tgt.vtext !== String(_res.minVersion).replace(/^\S+\s+/, ''))) _st.push(`The upgrade plan for ${sys.systemName || 'this system'} targets ${_tgt.version}, which also covers this finding.`);
     if (_res && _res.workaround && !/^(Interim )?workaround/i.test(_res.summary || '')) _st.push(`Until then: ${_res.workaround}`);
-    _st.push(`Schedule the upgrade under change control (rolling, one cluster at a time) and validate cluster health before and after.`);
-    _st.push(`Confirm the finding clears in Active IQ after the next AutoSupport from ${sys.systemName || 'the system'}.`);
     return {
       cause: _cd.summary || `NetApp advisory ${_res && _res.advisoryId ? _res.advisoryId : ''} affects the software installed on ${sys.systemName || 'this system'}${_res && _res.current ? ' (' + _res.current + ')' : ''}.`.replace(/\s+/g, ' '),
       impact: _cd.description || `${_ids.length ? _ids.join(', ') : 'The advisory'} ${_ids.length > 1 ? 'are' : 'is'} rated ${String(risk.severity || 'unrated').toLowerCase()} by Active IQ${_cd.cvssScore ? ' (CVSS ' + _cd.cvssScore + ')' : ''} for ${_res && _res.current ? _res.current : 'the installed release'}; the advisory text on the page above gives the exposure.`,
@@ -40986,15 +40999,6 @@ ${platformAgeLines}
 ${_ontapN === 0 ? '  Recommended Refresh:   current-generation E-Series / StorageGRID hardware (confirm sizing with NetApp)' : `  ONTAP Differentiators: Unified SAN/NAS/S3, ARP, NDU, SnapLock, native DR
   Recommended Refresh:   AFF A-Series/C-Series for EOS/EOA candidates`}
 
---------------------------------------------------------------------------------
-B5. ITIL CHANGE MANAGEMENT GOVERNANCE & RUNBOOK GUIDELINES [REMEDIATION PLAN]
---------------------------------------------------------------------------------
-All operations under this plan must comply with standard ITIL Change Control procedures:
-1. PRE-CHANGE VERIFICATION: ${_ontapN === 0 ? 'Confirm array/grid health in SANtricity System Manager or Grid Manager (no open failures/alerts; controllers Optimal / nodes Connected).' : "Execute 'cluster show', 'system health alert show', and 'storage failover show' to verify cluster quorum, node health, and SFO state."}
-2. SAFETY CLASSIFICATION: Verify command safety tiers (Non-Disruptive, Disruptive but Data-Safe, Destructive/Irreversible) before execution. For destructive operations, ensure a valid snapshot/backup exists.
-3. MAINTENANCE WINDOWS: Schedule hardware spares replacement and disruptive operations during off-peak hours.
-4. CHANGE ROLLBACK PLAN: ${_ontapN === 0 ? 'Document the rollback approach for every upgrade and engage NetApp Support before any SANtricity/StorageGRID rollback (no self-service downgrade path should be assumed).' : "Document rollback CLI commands for all upgrades (e.g., set the previous boot image as default (advanced privilege): 'system node image modify -node * -image image1 -isdefault true')."}
-5. POST-CHANGE VERIFICATION: ${_ontapN === 0 ? 'Re-check array/grid health in SANtricity System Manager or Grid Manager after every change.' : "Run 'system health alert show', 'storage failover show' and 'network interface show' after every change."}
 ================================================================================`;
 }
 
@@ -45532,9 +45536,6 @@ These contracts have already expired: the systems have no active support entitle
 CHANGE CONTROL TICKETS
 ================================================================================
 Scope: ${cleanScope}  |  Date: ${today}
-
-All changes must follow ITIL Change Control procedures. Obtain CAB approval, document
-rollback plan, and confirm cluster health before initiating any corrective action.
 
 `;
   changeTickets += '@@CHANGE_SUMMARY@@\n';
@@ -55957,28 +55958,10 @@ function _dlFilename(title, scope, ext) {
   const clean = s => String(s || '').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
   return [_dlUsage(title, ext), clean(title), clean(scope), dateStr].filter(Boolean).join(' - ') + '.' + ext;
 }
-// Findings vs general guidance. Every deliverable says which statements describe THIS customer's systems and which are general NetApp advice.
-const _DF_GUIDE_TITLE = 'How to read this document';
-const _DF_GUIDE_TEXT = 'Findings are conditions detected on this customer\'s systems and name the system, risk or measured figure. Guidance is general NetApp advice for any system with the same condition: verify it against the system and NetApp\'s documentation before acting.';
-function _dfWithReadingGuide(text) {
-  const t = String(text == null ? '' : text);
-  if (!t.trim() || t.includes(_DF_GUIDE_TITLE)) return t;
-  if (!/general guidance|guidance:/i.test(t)) return t;   // a document with no guidance in it needs no note about guidance
-  if (/^#\s/.test(t.trimStart())) {   // Markdown: after the title line and its intro paragraph
-    const lead = t.length - t.trimStart().length, nl = t.indexOf('\n', lead);
-    if (nl < 0) return t;
-    return t.slice(0, nl + 1) + '\n**' + _DF_GUIDE_TITLE + '.** ' + _DF_GUIDE_TEXT + '\n' + t.slice(nl + 1);
-  }
-  const lines = t.split('\n'); let i = 0; while (i < lines.length && !lines[i].trim()) i++;
-  let j = i + 1; while (j < lines.length && lines[j].trim()) j++;   // end of the title block (up to the first blank line)
-  lines.splice(j, 0, '', _DF_GUIDE_TITLE + ': ' + _DF_GUIDE_TEXT);
-  return lines.join('\n');
-}
 // ── Documents carry no product name ─────────────────────────────────────────────────────────────────────────────────────────
 // A document and a deliverable are an interpretation of the data collected from NetApp Active IQ, and say so; they do not name the tool that produced them.
 // Every download passes through _dfUnbrand, which rewrites the product name where it appears in the wording ("AutoTAM keeps no baseline for X" reads "no baseline is
 // held for X"); the preview of each deliverable on screen is rewritten the same way.
-const _DF_BASIS = 'This document is an interpretation of the data collected from NetApp Active IQ for the systems in scope. Figures that Active IQ itself reports are labelled as Active IQ\'s; anything derived from them is marked as derived.';
 const _DF_UNBRAND = [
   [/Generated By: AIQ Advisor v[\d.]+/g, 'Source: an interpretation of the data collected from NetApp Active IQ'],
   [/Compiled from Active IQ telemetry via AutoTAM[^\n'"]*/g, 'Compiled from NetApp Active IQ telemetry'],
@@ -56270,23 +56253,6 @@ function _dfUnbrand(text, isData) {   // isData: a data file (a CSV): dates stay
   if (/AutoTAM|AIQ Advisor|\b(?:this|the) tool\b/.test(t)) _DF_UNBRAND.forEach(([re, to]) => { t = t.replace(re, to); });
   return _dfPolish(t, isData);
 }
-// one basis line under the title of every document
-function _dfAddBasis(text) {
-  const t = String(text == null ? '' : text);
-  if (!t.trim() || t.includes('is an interpretation of the data collected from NetApp Active IQ') || t.includes('**Basis:** read directly from')) return t;   // a direct-collection report states its own basis (direct_docs.js)
-  let _cs = ''; try { _cs = _confSummary(typeof getFilteredSystems === 'function' ? getFilteredSystems() : ((typeof state !== 'undefined' && state.systems) || [])); } catch (e) {}
-  const _basis = _DF_BASIS + (_cs ? ' ' + _cs : '');
-  if (/^#\s/.test(t.trimStart())) {
-    const lead = t.length - t.trimStart().length, nl = t.indexOf('\n', lead);
-    if (nl < 0) return t;
-    return t.slice(0, nl + 1) + '\n*' + _basis + '*\n' + t.slice(nl + 1);
-  }
-  const lines = t.split('\n'); let i = 0; while (i < lines.length && !lines[i].trim()) i++;
-  let j = i + 1; while (j < lines.length && lines[j].trim() && !/^[=\u2500\u2550-]{5,}\s*$/.test(lines[j].trim())) j++;
-  if (j < lines.length && /^[=\u2550]{5,}\s*$/.test(lines[i].trim())) { j = i + 1; while (j < lines.length && !/^[=\u2550]{5,}\s*$/.test(lines[j].trim())) j++; j++; while (j < lines.length && lines[j].trim()) j++; }   // a banner title: after the block under it
-  lines.splice(j, 0, '', _basis);
-  return lines.join('\n');
-}
 // FACT CHECK: a specific value in a generated document must come from a source: Active IQ's own data (installed and recommended releases, finding text, fixed versions),
 // NetApp's advisory tables, or the procedure library. A patch release, a CVE or an advisory id that appears in no source is flagged, so a made-up or mistyped value is never
 // presented as fact. Checked: patch releases (9.x.yPn, HF), CVE ids, NetApp advisory ids. Demo CVEs (CVE-2099-...) are fictional by design and skipped.
@@ -56315,11 +56281,11 @@ function _dfFactScan(text) {
 }
 function triggerFileDownload(filename, text, opts) {
   const _scope = window.__dlScope || ''; window.__dlScope = '';
-  text = _dfUnbrand((opts && opts.single) ? text : _dfAddBasis(text), !!(opts && opts.single));   // a single-file download (a CSV) is only the data: no sentence is added into it. One-shot: set by downloadDeliverable(), never leaks into a later download from another scope
+  text = _dfUnbrand(text, !!(opts && opts.single));   // a single-file download (a CSV) is only the data: no sentence is added into it. One-shot: set by downloadDeliverable(), never leaks into a later download from another scope
   if (!(opts && opts.single)) { try { const _fc = _dfFactScan(text); if (_fc.length) { console.warn('[fact check]', filename, _fc); if (window.__dlCollect) (window.__factNotes = window.__factNotes || []).push({ file: filename, items: _fc }); else if (typeof showToast === 'function') showToast(`Fact check: ${_fc.length} value(s) in ${filename} are not found in Active IQ data or NetApp advisories (${_fc.slice(0, 3).map(x => x.value).join(', ')}). Check them before sending.`, 'warning'); } } catch (e) { /* the check never blocks a download */ } }
   const m = String(filename).match(/^(.*)\.(txt|md)$/i);
   if (!m || (opts && opts.single)) return _dlBlob(filename, new Blob([text], { type: 'text/plain;charset=utf-8' }));
-  text = _dfWithAbout(_dfWithReadingGuide(text), m[1]);
+  text = _dfWithAbout(text, m[1]);
   const base = m[1], isMd = /^#\s/.test(String(text).trimStart()), fmt = (opts && opts.format) || window.__dlFmtOverride || _getDownloadFormat();
   if (fmt === 'docx') { try { return _dlBlob(base + '.docx', _buildDocx(base, text, { customer: _scope })); } catch (e) { console.warn('[docx] build failed, falling back to text:', e); } }
   if (fmt !== 'docx') text = _dfMarkText(text, (typeof state !== 'undefined' && state.systems) || []);

@@ -916,7 +916,6 @@ function _dkTitleSlide(pptx, spec) {
   }
   if (spec.basis) s.addText(_dkTxt('Data basis: ' + spec.basis + (spec.legend ? '. ' + spec.legend : '')), { x: DK.M, y: 7.02, w: 9.3, h: 0.42, fontFace: DK.font, fontSize: 9, color: '7F93A8', margin: 0, valign: 'top', fit: 'shrink' });
   s.addText('Prepared for the monthly review  ·  Confidential', { x: DK.M, y: 6.75, w: 9, h: 0.3, fontFace: DK.font, fontSize: 11, color: '7F93A8', margin: 0 });
-  s.addNotes('Welcome and agenda. State the aim: agree the priorities and the decisions needed this month.');
 }
 
 function _dkDrawTiles(slide, tiles, y, h) {
