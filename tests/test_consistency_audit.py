@@ -89,6 +89,16 @@ class ConsistencyAuditTests(unittest.TestCase):
           return { pb: _DATA_PLAYBOOKS.length ? !!_dataPlaybook(rk, s) : null }; }""")
         self.assertIn(r2["pb"], (False, None))
 
+    def test_an_appliance_controller_keeps_no_findings_of_its_own(self):
+        r = self.page.evaluate("""() => {
+          const s = { systemName: 'sg-demo-s1', model: 'SG6060', platformType: 'E-SERIES', santricityVersion: '11.70.2', customerName: 'X', platformExtras: { parentGrid: 'GRID1' },
+            risks: [{ description: 'SANtricity OS vulnerability', severity: 'high' }, { description: 'Drive firmware behind', severity: 'medium' }], securityBulletins: [] };
+          _applyAdvisoryApplicability([s]); _applyAdvisoryApplicability([s]);
+          return { n: s.risks.length, held: (s.risksGridManaged || []).length };
+        }""")
+        self.assertEqual(r["n"], 0)
+        self.assertEqual(r["held"], 2)
+
     def test_the_rollback_text_keeps_a_sentence_on_one_line(self):
         # a continuation line that starts with a command word (cluster, storage, volume) is read as a command and set in code type, which cut a sentence in two
         src = (ROOT / "app.js").read_text(encoding="utf-8")

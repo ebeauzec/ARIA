@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.877";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.878";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.878",
+    date: "2026-12-01",
+    title: "Appliance findings",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "StorageGRID appliance controllers carry no findings of their own",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.877",
     date: "2026-12-01",
@@ -31520,6 +31536,16 @@ function _applyAdvisoryApplicability(systems, universe) {
   try { _applyUpgradeLineTargets(systems, universe); } catch (_e) { console.warn('[UPGRADE] line targets failed', _e); }
   (systems || []).forEach(s => {
     if (!s) return;
+    // a StorageGRID appliance's controller has no findings of its own: its SANtricity OS, NVSRAM and firmware are patched by the StorageGRID upgrade. They are kept aside (risksGridManaged) for the note in the StorageGRID report.
+    if (_gridManagedSan(s)) {
+      const held = [...new Set((s.risksGridManaged || []).concat(s.risks || [], s.risksNotApplicable || [], s.risksStale || [], s.risksUnverified || []))], hb = [...new Set((s.bulletinsGridManaged || []).concat(s.securityBulletins || [], s._bulletinsDropped || []))];
+      if ((s.risks || []).length || (s.risksNotApplicable || []).length || (s.risksStale || []).length || (s.risksUnverified || []).length || (s.securityBulletins || []).length || (s._bulletinsDropped || []).length) {
+        s.risksGridManaged = held; s.bulletinsGridManaged = hb;
+        s.risks = []; s.risksNotApplicable = []; s.risksStale = []; s.risksUnverified = []; s.securityBulletins = []; s._bulletinsDropped = []; s.bulletinsCleared = []; s.bulletinsUnverified = [];
+        moved++; _recomputeStatusFromRisks(s);
+      }
+      return;
+    }
     const all = (s.risks || []).concat(s.risksNotApplicable || [], s.risksStale || [], s.risksUnverified || []);
     all.forEach(r => _rrOwner.set(r, s));
     const keep = [], na = [], stale = [], unv = [];
@@ -31828,6 +31854,8 @@ function _dfStorageGridView(systems) {
     }
     // The E-Series systems that are appliance controllers of this grid, from the grid's own node list
     g.applianceRows = g.nodes.filter(n => n.sys && _platformFamily(n.sys) === 'eseries').map(n => ({ node: n.hostName || '—', role: n.storageNodeType || '—', appliance: n.applianceModel || '—', controller: n.sys.controllerModel || n.sys.model || '—', santricity: n.sys.santricityVersion || '—' }));
+    { const _byT = new Map(); g.nodes.forEach(n => { if (!n.sys || _platformFamily(n.sys) !== 'eseries') return; (n.sys.risksGridManaged || []).forEach(r => { const t = String(r.description || r.title || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); if (t) (_byT.get(t) || _byT.set(t, new Set()).get(t)).add(n.hostName || n.sys.systemName || ''); }); });
+      g.gridManaged = [..._byT.entries()].map(([t, ns]) => ({ title: t, nodes: [...ns].filter(Boolean) })); }
     const emptyTen = g.tenants.filter(t => !(t.buckets || []).length).length;
     if (emptyTen) add('info', 'Tenants with no buckets', `${emptyTen} of ${g.tenants.length} tenant account${g.tenants.length !== 1 ? 's have' : ' has'} no buckets.`);
   });
@@ -31902,6 +31930,7 @@ function _dfESeriesView(systems) {
       if (c.status && c.status !== 'Optimal') add('high', 'Controller not Optimal', `${c.name} reports ${c.status}.`);
       if (c.batteryStatus && c.batteryStatus !== 'Optimal') add('medium', 'Battery needs replacement', `${c.name} battery reports ${c.batteryStatus}.`);
     });
+    if (a.appliance) a.findings = [];   // the grid's upgrade patches the appliance controller
     a.findings.forEach(f => Object.assign(f, _dfEsRec(f.title)));
     a.findings.forEach(f => findings.push({ ...f, array: a.name, customer: a.customer, appliance: a.appliance }));
     arrays.push(a);
@@ -32003,6 +32032,11 @@ function _dfStorageGridText(v, opts) {
   if (lcRows.length) o += `\n  Lifecycle Events Within 12 Months (Active IQ)\n` + _dfTable(['Grid', 'System', 'Event', 'Days', 'Criticality'], lcRows) + '\n';
   const apRows = []; v.grids.forEach(g => (g.applianceRows || []).forEach(r => apRows.push([g.gridName, r.node, r.role, r.appliance, r.controller, r.santricity])));
   if (apRows.length) o += `\n  Appliance Storage Controllers (E-Series arrays inside the grid)\n` + _dfTable(['Grid', 'Node', 'Role', 'Appliance', 'Controller Model', 'SANtricity'], apRows) + '\n';
+  v.grids.forEach(g => { if ((g.gridManaged || []).length) o += `
+  Remediated by the StorageGRID upgrade (${g.gridName})
+  The storage controllers of the appliance nodes carry the findings below. They are patched as part of the StorageGRID upgrade and need no separate change.
+` + g.gridManaged.map(x => `  - ${x.title}${x.nodes.length ? ' (' + x.nodes.join(', ') + ')' : ''}
+`).join(''); });
   const scRows = []; v.grids.forEach(g => g.siteCap.forEach(sc => scRows.push([g.gridName, sc.site, sc.totalTB, sc.usedTB, sc.usableLeftTB, sc.usedPct != null ? sc.usedPct : '—', sc.reportedOn || '—'])));
   if (scRows.length) o += `\n  Site Capacity (TB)\n` + _dfTable(['Grid', 'Site', 'Total', 'Used', 'Usable Left', 'Used %', 'Reported'], scRows) + '\n';
   const ruleRows = []; v.grids.forEach(g => g.rules.forEach(r => ruleRows.push([g.gridName, r.ruleName, r.isDefaultRule ? 'Yes' : 'No', r._p.text, r.referenceTime || '—', r.ingestBehavior || '—', r.filter ? (r.filter) : 'All objects'])));
@@ -32049,7 +32083,7 @@ function _dfPlatformInsights(systems) {
   (systems || []).forEach(s => {
     const x = s.platformExtras; if (!x) return; withExtras++;
     const fam = (_platformFamily(s) === 'eseries' && _eseriesRole(s).kind === 'appliance') ? 'StorageGRID appliance' : (FAM[_platformFamily(s)] || 'Other'), name = _dfNodeTag(s), cust = s.customerName || '', _uk = _unitOf(s).key, _un = _unitOf(s).name;
-    const add = (severity, title, detail) => findings.push({ uk: _uk, un: _un, severity, system: name, customer: cust, family: fam, title, detail });
+    const add = (severity, title, detail) => { if (fam === 'StorageGRID appliance') return; findings.push({ uk: _uk, un: _un, severity, system: name, customer: cust, family: fam, title, detail }); };
     const capTB = Number(s.clusterRawCapacityTB || (s.efficiency && s.efficiency.rawCapacityTB) || 0);
     // Power & heat: prefer measured average, then projected, then NetApp's published typical figure
     const e = x.energy;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.878 (2026-12-01)
+
+### Added
+- StorageGRID appliance controllers carry no findings of their own
+- Content checks
+
 ## 5.6.877 (2026-12-01)
 
 ### Added
