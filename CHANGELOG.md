@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.885 (2026-12-01)
+
+### Added
+- Upgrade path wording
+- Content checks
+
 ## 5.6.884 (2026-12-01)
 
 ### Added

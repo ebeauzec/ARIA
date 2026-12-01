@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.884";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.885";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.885",
+    date: "2026-12-01",
+    title: "Upgrade path wording",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Upgrade path wording",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.884",
     date: "2026-12-01",
@@ -31541,13 +31557,13 @@ function _raiseTargetsToFixes(systems) {
     const cur = _dfVerParse(s.ontapVersion || s.osVersion); if (!cur) return;
     { const hv = u.targetVersion && u.targetVersion !== 'Up to Date' ? _dfVerParse(u.targetVersion) : null;   // a plan on another line (a line out of support is left for Active IQ's target) still has to clear the findings on that line
       const fb = hv && !_dfSameBranch(hv, cur) ? _sysFixOnBranch(s, hv) : null;
-      if (fb && _dfVerCmp(fb, hv) > 0) { u.preFixTarget = u.targetVersion; u.targetVersion = fb.text; u.raisedToFix = true; raised++; u.benefits = `${fb.text} is the lowest release of that line that clears every finding on this system with a published fix.` + (u.aiqTarget && u.aiqTarget !== 'Up to Date' ? ` Active IQ recommended ${u.aiqTarget}, which is older than that.` : ''); return; } }
+      if (fb && _dfVerCmp(fb, hv) > 0) { u.preFixTarget = u.targetVersion; u.targetVersion = fb.text; u.raisedToFix = true; raised++; u.benefits = `${fb.text} is the lowest release of that line that clears every finding on this system with a published fix.` + (u.aiqTarget && u.aiqTarget !== 'Up to Date' ? ` Active IQ recommended ${u.aiqTarget}, which is ${(() => { const a = _dfVerParse(u.aiqTarget), b = _dfVerParse(fb.text); return a && b ? (_dfVerCmp(a, b) > 0 ? 'later than that' : _dfVerCmp(a, b) < 0 ? 'older than that' : 'the same release') : 'a different release'; })()}.` : ''); return; } }
     const t = _sysFixTarget(s), tv = t && _dfVerParse(t.vtext); if (!tv || _dfVerCmp(tv, cur) <= 0) return;
     const have = u.targetVersion && u.targetVersion !== 'Up to Date' ? _dfVerParse(u.targetVersion) : null;
     if (have && _dfVerCmp(have, tv) >= 0) return;
     u.preFixTarget = u.targetVersion; u.targetVersion = t.vtext; u.raisedToFix = true; raised++;
     if (!u.urgency || u.urgency === 'None') u.urgency = 'Recommended';
-    u.benefits = `${t.vtext} is the lowest release that clears every finding on this system with a published fix.` + (u.aiqTarget && u.aiqTarget !== 'Up to Date' ? ` Active IQ recommended ${u.aiqTarget}, which is older than that.` : '');
+    u.benefits = `${t.vtext} is the lowest release that clears every finding on this system with a published fix.` + (u.aiqTarget && u.aiqTarget !== 'Up to Date' ? ` Active IQ recommended ${u.aiqTarget}, which is ${(() => { const a = _dfVerParse(u.aiqTarget), b = _dfVerParse(t.vtext); return a && b ? (_dfVerCmp(a, b) > 0 ? 'later than that' : _dfVerCmp(a, b) < 0 ? 'older than that' : 'the same release') : 'a different release'; })()}.` : '');
   });
   if (raised) _advResVersion++;   // findings that quote the plan's target are worked out again
   return raised;
@@ -54487,7 +54503,7 @@ function _mdToPlain(t) { return t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/(^|[\
 // bars, both white-text-on-NAVY) too dark. Still dark enough for readable white
 // text on the fills; just not near-black.
 const _DX = { NAVY: '2A4D82', ACC: '3D6BB3', GREY: '5B6577', RULE: 'C9D3E3', BAND: 'F4F7FB', KV: 'EAF0F8', HEAD: 'D3DEEC', W: 9638 };   // W: A4 portrait, 2 cm margins -> usable width in twips
-const _DX_ACRONYMS = new Set(['ontap', 'cve', 'cves', 'arp', 'qbr', 'msp', 'tam', 'csp', 'esg', 'cli', 'dr', 'ha', 'svm', 'svms', 'lif', 'lifs', 'cisa', 'kev', 'nas', 'san', 'sla', 'os', 'fw', 'sp', 'bmc', 'raid', 'nist', 'sans', 'itil', 'cab', 'cvss', 'ems', 'dqp', 'hw', 'aff', 'fas', 'iq', 'raci', 'sam', 'asup', 'eosa', 'fru', 'csm', 'ntap', 'api', 'nfs', 'smb', 'cifs', 'iscsi', 'fc', 'ip', 'dns', 'ntp', 'ssh', 'tls', 'ssl', 'ai', 'it', 'coi', 'rbac', 'mfa', 'sso', 'imt', 'eoa', 'eos', 'ilm', 'nic', 'crc', 'cpu', 'vm', 'fips', 'ldap', 'snmp', 'saml', 'http', 'https', 'smtp', 'ipmi', 'nvme', 'sata', 'sas', 'ntfs', 'vlan', 'lacp', 'bgp', 'ospf', 'ipsec', 'kmip', 'nvram', 'dimm', 'pcie', 'sfp', 'wafl', 'ocsp', 'hsm', 'tcp', 'udp', 'icmp', 'rest', 'jbod', 'bios', 'roi', 'tco', 'kpi', 'kpis', 'iops', 'ssd', 'hdd', 'qos', 'ecc', 'usb', 'pdf', 'url', 'asa', 'afx', 'ui', 'cmdb', 'sdn', 'wan', 'lan', 'vpn']);
+const _DX_ACRONYMS = new Set(['ontap', 'cve', 'cves', 'arp', 'qbr', 'msp', 'tam', 'csp', 'esg', 'cli', 'dr', 'ha', 'svm', 'svms', 'lif', 'lifs', 'cisa', 'kev', 'nas', 'san', 'sla', 'os', 'fw', 'sp', 'bmc', 'raid', 'nist', 'sans', 'itil', 'cab', 'cvss', 'ems', 'dqp', 'hw', 'aff', 'fas', 'iq', 'raci', 'sam', 'asup', 'eosa', 'fru', 'csm', 'ntap', 'api', 'nfs', 'smb', 'cifs', 'iscsi', 'fc', 'ip', 'dns', 'ntp', 'ssh', 'tls', 'ssl', 'ai', 'it', 'coi', 'rbac', 'mfa', 'sso', 'imt', 'eoa', 'eos', 'ilm', 'nic', 'crc', 'cpu', 'vm', 'fips', 'ldap', 'snmp', 'saml', 'http', 'https', 'smtp', 'ipmi', 'nvme', 'sata', 'sas', 'ntfs', 'vlan', 'lacp', 'bgp', 'ospf', 'ipsec', 'kmip', 'nvram', 'dimm', 'pcie', 'sfp', 'wafl', 'ocsp', 'hsm', 'tcp', 'udp', 'icmp', 'rest', 'jbod', 'bios', 'roi', 'tco', 'kpi', 'kpis', 'iops', 'ssd', 'hdd', 'qos', 'ecc', 'usb', 'pdf', 'url', 'asa', 'afx', 'ui', 'cmdb', 'sdn', 'wan', 'lan', 'vpn', 'cvo']);
 const _DX_SPECIAL = { autosupport: 'AutoSupport', storagegrid: 'StorageGRID', netapp: 'NetApp', 'e-series': 'E-Series', snapmirror: 'SnapMirror', metrocluster: 'MetroCluster', snapshot: 'Snapshot', santricity: 'SANtricity', flexgroup: 'FlexGroup', storageperf: 'StoragePerf' };
 const _DX_SMALL = new Set(['and', 'of', 'the', 'to', 'in', 'for', 'on', 'a', 'an', 'or', 'vs', 'with', 'by', 'at', 'as', 'is', 'be', 'if', 'from', 'into', 'via', 'per', '&']);
 function _dxAllCaps(s) { const l = String(s).replace(/[^A-Za-z]/g, ''); return l.length >= 3 && l === l.toUpperCase(); }
