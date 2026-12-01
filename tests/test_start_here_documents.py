@@ -88,6 +88,22 @@ class StartHereDocumentsTests(unittest.TestCase):
         self.assertIsNone(r["cust"])
         self.assertIsNone(r["set"])
 
+    def test_a_stale_planner_pick_on_the_planner_tab_does_not_override_the_sidebar(self):
+        r = self.page.evaluate("""() => {
+          const custs = [...new Set(state.systems.map(s => s.customerName))];
+          if (custs.length < 2) return null;
+          const [a, b] = custs;
+          populateActionPlanSelector();
+          switchTab('plan');
+          state.activeFilterType = 'CUSTOMER'; state.activeFilterValue = a;   // a sidebar change that did not reset the picker
+          document.getElementById('planTargetSelect').value = 'CUST:' + b;
+          const sc = _planScopeSystems();
+          return { a, customers: [...new Set(sc.systems.map(s => s.customerName))], shown: document.getElementById('planTargetSelect').value };
+        }""")
+        self.assertIsNotNone(r)
+        self.assertEqual(r["customers"], [r["a"]])
+        self.assertEqual(r["shown"], "ALL")
+
     def test_no_page_errors(self):
         self.assertEqual(self.errors, [])
 

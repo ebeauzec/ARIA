@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.6.876 (2026-12-01)
+
+### Added
+- Download scope follows the sidebar on the planner tab
+- Content checks
+
+## 5.6.875 (2026-12-01)
+
+### Added
+- StorageGRID appliance controllers are upgraded with the grid
+- Content checks
+
 ## 5.6.874 (2026-12-01)
 
 ### Added

@@ -45,9 +45,41 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.874";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.876";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.876",
+    date: "2026-12-01",
+    title: "Download scope",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Download scope follows the sidebar on the planner tab",
+          "Content checks",
+        ],
+      },
+    ],
+  },
+  {
+    version: "5.6.875",
+    date: "2026-12-01",
+    title: "Appliance controllers",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "StorageGRID appliance controllers are upgraded with the grid",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.874",
     date: "2026-12-01",
@@ -21990,6 +22022,7 @@ async function renderRiskTrendChart() {
 function focusOnCustomer(customerName) {
   state.activeFilterType = "CUSTOMER";
   state.activeFilterValue = customerName;
+  { const _ps = document.getElementById("planTargetSelect"); if (_ps) _ps.value = 'ALL'; }
   state.activeSearchQuery = "";
   state.activeKpiFilter = null;
   renderSidebarGroups();
@@ -29632,6 +29665,8 @@ function _platformFamily(s) {
 
 // An E-Series system is either a standalone array or the storage controller of a StorageGRID appliance (SG5712, SG5760, SG6060, SG6160, SGF6024...). Active IQ files the appliance
 // controller as E-Series; it belongs to a grid when Active IQ gives a parent grid, its model is an SG model (or the grid's node list gave it one), or its name carries StorageGRID.
+// A StorageGRID appliance's storage controller is filed as an E-Series record, but its SANtricity OS is upgraded only as part of the StorageGRID upgrade, never on its own.
+function _gridManagedSan(s) { try { return !!s && _platformFamily(s) === 'eseries' && _eseriesRole(s).kind === 'appliance'; } catch (e) { return false; } }
 function _eseriesRole(s) {
   if (!s || _platformFamily(s) !== 'eseries') return { kind: '' };
   const pg = s.platformExtras && s.platformExtras.parentGrid, nm = String(s.systemName || s.hostName || ''), mdl = String(s.model || s.platform || '');
@@ -30819,6 +30854,7 @@ function _dfLeaveNote(d) {
 }
 function _sysDecisionRaw(sys) {
   if (!sys) return { target: null, onLine: null, interim: null, left: null, leavesLine: false, reason: null, openOnInterim: [], outOfSupport: false, planTarget: null, current: null };
+  if (_gridManagedSan(sys)) return { target: null, onLine: null, interim: null, left: null, leavesLine: false, reason: null, openOnInterim: [], outOfSupport: false, planTarget: null, current: _dfVerParse(String(sys.santricityVersion || sys.osVersion || '')) || null, gridManaged: true };
   const key = _advResVersion + '|' + (sys.risks || []).length + '|' + String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || ''), m = _decisionMemo.get(sys);
   if (m && m.key === key) return m.v;
   const fam = _platformFamily(sys), cv = _dfVerParse(String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || '')) || null;
@@ -30886,6 +30922,11 @@ function _dfConsistencyAudit(systems) {
   // E-Series: the plan, every procedure and the decision record name one SANtricity OS release
   (systems || []).forEach(s => {
     if (_platformFamily(s) !== 'eseries') return;
+    if (_gridManagedSan(s)) {   // the appliance's SANtricity OS goes with the StorageGRID upgrade: no plan, decision or procedure of its own
+      const pt = s.upgrades && s.upgrades.targetVersion; if (pt && pt !== 'Up to Date') add(s, 'appliance-own-santricity-plan', `appliance controller has its own SANtricity target ${pt}`);
+      (s.risks || []).forEach(r => { if (r.remediationPlan && /^SANtricity upgrade to/i.test(String(r.remediationPlan.groupKey || ''))) add(s, 'appliance-own-santricity-procedure', tOf(r).slice(0, 80)); });
+      return;
+    }
     let d; try { d = _sysDecision(s); } catch (e) { add(s, 'engine-error', String(e).slice(0, 120)); return; }
     const cur = _dfVerParse(String(s.santricityVersion || s.osVersion || '')), pt = s.upgrades && s.upgrades.targetVersion;
     if (!d.target || !cur || _dfVerCmp(d.target, cur) <= 0) return;
@@ -31080,6 +31121,14 @@ function riskResolution(sys, r) {
   out = { ...out, _v: _advResVersion, _n: (sys.risks || []).length }; _rrMemo.set(r, out); return out;
 }
 function _riskResolution(sys, r) {
+  const out = _riskResolutionCore(sys, r);
+  if (out && out.kind === 'upgrade' && _gridManagedSan(sys)) {
+    const fx = out.minVersion ? ` NetApp lists the fix in ${out.minVersion}; choose a StorageGRID release whose release notes include that SANtricity OS release or later.` : '';
+    return { ...out, kind: 'review', fixed: false, minVersion: '', gridManaged: true, summary: `This is the storage controller of a StorageGRID appliance node. Its SANtricity OS is upgraded only as part of the StorageGRID upgrade of the grid, never on its own.${fx}` };
+  }
+  return out;
+}
+function _riskResolutionCore(sys, r) {
   const fam = _platformFamily(sys), advId = _advIdOf(r) || _advIdFromCve(_rrCveOf(r)), rec = advId ? ADVISORY_RES[advId] : null;
   const cur = _rrCurrentVersion(sys, fam), prod = _famProduct(fam), desc = String(r.description || '').replace(/\s+/g, ' ').trim();
   const res = { kind: 'review', summary: '', minVersion: '', fixed: false, cleared: false, product: prod, current: cur ? cur.text : '', workaround: '', applies: null, advisoryId: advId ? advId.toUpperCase() : '', link: r.advisoryUrl || '' };
@@ -31397,10 +31446,17 @@ function _unifyUpgradeTargets(systems) {
     const u = s.upgrades; u.preUnifyTarget = u.targetVersion; u.targetVersion = t.text; u.raisedToCommon = true; n++;
     u.benefits = `${t.text} is the one release for every ${t.n.slice(0, 3).join('.')} system of this customer: it clears everything ${v.text} does and what the others need.`;
   });
+  // a StorageGRID appliance's controller has no SANtricity upgrade of its own: the grid's StorageGRID upgrade carries it
+  (systems || []).forEach(s => {
+    if (!s || !s.upgrades || !_gridManagedSan(s)) return;
+    const u = s.upgrades; if (u.aiqTarget === undefined) { u.aiqTarget = u.targetVersion; u.aiqBenefits = u.benefits; u.aiqUrgency = u.urgency; }
+    if (u.targetVersion === 'Up to Date' && u.gridManaged) return;
+    u.targetVersion = 'Up to Date'; u.urgency = 'None'; u.gridManaged = true; u.benefits = 'The SANtricity OS of a StorageGRID appliance is upgraded as part of the StorageGRID upgrade, not separately.'; n++;
+  });
   // E-Series: the plan's release is the one the decision record names (the lowest release that clears every finding that has a published fix), not Active IQ's own
   // recommendation, which can sit above or below it; every document and procedure then names the same SANtricity OS release
   (systems || []).forEach(s => {
-    if (!s || _platformFamily(s) !== 'eseries' || !s.upgrades) return;
+    if (!s || _platformFamily(s) !== 'eseries' || !s.upgrades || _gridManagedSan(s)) return;
     const d = _sysDecisionRaw(s), t = d && d.target, have = tgt(s), cur = _dfVerParse(s.santricityVersion || s.osVersion);
     if (!t || (cur && _dfVerCmp(t, cur) <= 0) || (have && _dfVerCmp(have, t) === 0)) return;
     const u = s.upgrades; u.preUnifyTarget = u.targetVersion; u.targetVersion = t.text; n++;
@@ -36893,6 +36949,7 @@ function _dataPlaybook(risk, sys) {
     let rx; try { rx = e._rx || (e._rx = new RegExp(e.match, 'i')); } catch (x) { continue; }
     if (!rx.test(e.matchOn === 'description' ? t : td)) continue;
     // the generic "upgrade ONTAP" procedure is not written for a finding whose resolution is a firmware update (the advisory lists the system's BMC, not an ONTAP release): its cause and steps would contradict the resolution
+    if (e.id === 'eseries.santricity-upgrade' && typeof _gridManagedSan === 'function' && _gridManagedSan(sys)) continue;
     if (e.id === 'ontap.upgrade-for-advisory-or-bug') { let _fb = null; try { _fb = _rrBase(sys, risk); } catch (x) { _fb = null; } if (_fb && _fb.kind === 'firmware') continue; }
     const c = _rvCtx(risk, sys), rec = String(risk.recommendation || ''), tdr = td + ' ' + rec;
     const vars = { cluster: c.cluster, node: c.node, version: c.ver, model: c.model, svm: c.svm === '<svm>' ? '' : c.svm, policy: c.policy === '<policy>' ? '' : c.policy, ref: risk.advisoryUrl || '',
@@ -50783,7 +50840,7 @@ function generateActionPlan() {
   try {
   const selectEl = document.getElementById("planTargetSelect");
   if (!selectEl) { planBody.innerHTML = '<div style="text-align:center;color:var(--status-critical);padding:40px;">Error: Plan target selector not found. Please reload the page.</div>'; return; }
-  const selectValue = selectEl.value;
+  _planPick(); const selectValue = selectEl.value;
   planBody.dataset.scopeKey = [selectValue, state.activeFilterType, state.activeFilterValue, (state.activeSearchQuery || '').trim()].join('|');
   
   let targetSystems = [];
@@ -53818,7 +53875,8 @@ async function _downloadBatchZip(jobs, zipTitle) {
     used.add(nm.toLowerCase());
     files.push({ name: nm, data: new Uint8Array(await f.blob.arrayBuffer()) });
   }
-  const note = ['Files in this download (' + files.length + '):', ...files.map(f => ' - ' + f.name), '', ...(skipNotes.length ? ['Left out for this scope:', ...skipNotes.map(n => ' - ' + n), ''] : []), ...(notes.length ? ['Not included:', ...notes.map(n => ' - ' + n)] : ['Every document and deck of this download was generated.']), '', ...((window.__factNotes || []).length ? ['Fact check: these values appear in a document but were not found in Active IQ data, NetApp advisories or the procedure library. Check them before the document is sent:', ...window.__factNotes.map(f => ' - ' + f.file + ': ' + f.items.map(x => x.value).join(', '))] : ['Fact check: every release, CVE and advisory id in these documents traces to Active IQ data, NetApp advisories or the procedure library.'])].join(String.fromCharCode(13, 10));
+  let _scopeLine = ''; try { const sc = _planScopeSystems(); _scopeLine = `Scope: ${sc.title.replace(/_/g, ' ')}: ${sc.systems.length} systems of ${[...new Set(sc.systems.map(x => x.customerName))].join(', ')}`; } catch (e) {}
+  const note = [...(_scopeLine ? [_scopeLine, ''] : []), 'Files in this download (' + files.length + '):', ...files.map(f => ' - ' + f.name), '', ...(skipNotes.length ? ['Left out for this scope:', ...skipNotes.map(n => ' - ' + n), ''] : []), ...(notes.length ? ['Not included:', ...notes.map(n => ' - ' + n)] : ['Every document and deck of this download was generated.']), '', ...((window.__factNotes || []).length ? ['Fact check: these values appear in a document but were not found in Active IQ data, NetApp advisories or the procedure library. Check them before the document is sent:', ...window.__factNotes.map(f => ' - ' + f.file + ': ' + f.items.map(x => x.value).join(', '))] : ['Fact check: every release, CVE and advisory id in these documents traces to Active IQ data, NetApp advisories or the procedure library.'])].join(String.fromCharCode(13, 10));
   files.push({ name: '_Contents.txt', data: new TextEncoder().encode(note) });
   const zipBlob = new Blob([_zipStored(files)], { type: 'application/zip' });
   prog.done();
@@ -59063,6 +59121,7 @@ function executeSearchGo() {
   if (matchedCustomer) {
     state.activeFilterType = "CUSTOMER";
     state.activeFilterValue = matchedCustomer.customerName;
+  { const _ps = document.getElementById("planTargetSelect"); if (_ps) _ps.value = 'ALL'; }
     state.activeSearchQuery = "";
     state.selectedSAMSystemSerial = "ALL";
     state.selectedCSMSystemSerial = "ALL";
@@ -61118,6 +61177,7 @@ function trackerGoToFinding(id) {
   if (item.customerName) {
     state.activeFilterType = 'CUSTOMER';
     state.activeFilterValue = item.customerName;
+  { const _ps = document.getElementById("planTargetSelect"); if (_ps) _ps.value = 'ALL'; }
     renderSidebarGroups();
   }
 
@@ -63491,7 +63551,13 @@ function compileFirmwareWordMd(systems, scopeTitle) {
   return o;
 }
 // The planner's scope picker only counts while the planner is the open tab; anywhere else the sidebar selection decides (a stale pick sent Change Plan and other documents to another customer).
-function _planPick() { const el = document.getElementById("planTargetSelect"); return (el && state.currentTab === 'plan') ? el.value : 'ALL'; }
+// The planner's picker counts only while the sidebar shows everything: with a customer, group or watchlist chosen in the sidebar (or a search typed) the sidebar is the scope,
+// which is how downloadDeliverable has always read it. A stale picker value is put back to ALL, so a document never covers a customer the sidebar does not show.
+function _planPick() {
+  const el = document.getElementById("planTargetSelect"); if (!el || state.currentTab !== 'plan') return 'ALL';
+  if (state.activeFilterType !== 'ALL' || (state.activeSearchQuery || '').trim()) { if (el.value !== 'ALL') el.value = 'ALL'; return 'ALL'; }
+  return el.value;
+}
 // Title for the "everything the sidebar currently shows" scope: names the sidebar customer, group or watchlist instead of "Total Portfolio".
 function _planAllTitle() {
   if (state.activeFilterType === 'CUSTOMER' && state.activeFilterValue) return `Customer: ${state.activeFilterValue}`;

@@ -66,9 +66,24 @@ class ConsistencyAuditTests(unittest.TestCase):
     def test_the_audit_has_every_rule(self):
         src = (ROOT / "app.js").read_text(encoding="utf-8")
         body = src[src.index("function _dfConsistencyAudit"):src.index("function _dfEngineAudit")]
-        for rule in ("plan-names-other-release", "eseries-plan-other-release", "eseries-procedure-other-release", "storagegrid-plan-other-release", "storagegrid-procedure-other-release", "finding-in-two-places", "cleared-above-target", "reason-contradicts-resolution", "release-finding-left-open",
+        for rule in ("plan-names-other-release", "eseries-plan-other-release", "eseries-procedure-other-release", "storagegrid-plan-other-release", "storagegrid-procedure-other-release", "appliance-own-santricity-plan", "appliance-own-santricity-procedure", "finding-in-two-places", "cleared-above-target", "reason-contradicts-resolution", "release-finding-left-open",
                      "unparsed-fix-release", "cluster-nodes-differ", "fabricpool-unevidenced", "html-in-text", "other-product-in-text", "other-product-source"):
             self.assertIn("'" + rule + "'", body, rule)
+
+    def test_an_appliance_controller_gets_no_santricity_upgrade_of_its_own(self):
+        r = self.page.evaluate("""() => {
+          const s = { systemName: 'sg-demo-s1', model: 'SG6060', platformType: 'E-SERIES', santricityVersion: '11.70.2', osVersion: '11.70.2', customerName: 'X', risks: [], upgrades: { targetVersion: '11.90R7', urgency: 'High' } };
+          s.platformExtras = { parentGrid: 'GRID1' };
+          _unifyUpgradeTargets([s]);
+          const rk = { description: 'SANtricity OS has a vulnerability', fixAction: 'OS_UPGRADE', severity: 'high', fixedVersions: [{ displayName: '11.90R7' }] };
+          const res = _riskResolution(s, rk), d = _sysDecisionRaw(s);
+          return { gm: _gridManagedSan(s), tv: s.upgrades.targetVersion, kind: res.kind, sum: res.summary, dt: d.target };
+        }""")
+        self.assertTrue(r["gm"])
+        self.assertEqual(r["tv"], "Up to Date")
+        self.assertNotEqual(r["kind"], "upgrade")
+        self.assertIn("StorageGRID upgrade", r["sum"])
+        self.assertIsNone(r["dt"])
 
     def test_the_rollback_text_keeps_a_sentence_on_one_line(self):
         # a continuation line that starts with a command word (cluster, storage, volume) is read as a command and set in code type, which cut a sentence in two
