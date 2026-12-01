@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.881";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.882";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.882",
+    date: "2026-12-01",
+    title: "Decision and upgrade path wording",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Decision and upgrade path wording",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.881",
     date: "2026-12-01",
@@ -44446,7 +44462,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
   // a title longer than about 110 characters keeps its first clause; the rest moves to Why
   plan.forEach(p => {
     const r = String(p.action).match(/^Plan hardware refresh for (.+?)[.]?$/);
-    if (r && /; /.test(r[1])) { const k = r[1].split('; ').length; p.action = 'Plan hardware refresh for ' + k + ' hardware models'; p.why = r[1] + '. ' + p.why; return; }
+    if (r && /; /.test(r[1])) { const k = r[1].split('; ').length; p.action = 'Plan hardware refresh for ' + k + ' hardware models'; p.whyItems = r[1].split('; '); p.whyTail = p.why; p.why = r[1] + '. ' + p.why; return; }
     if (p.action.length > 110) { const i = p.action.indexOf('; '); if (i >= 25) { p.why = p.action.slice(i + 2).replace(/[.]$/, '') + '. ' + p.why; p.action = p.action.slice(0, i) + '.'; } }
   });
   // Short decision titles. The count or other detail that used to sit in the title becomes a Scope row; when system names are known they are listed too.
@@ -44868,7 +44884,7 @@ function _dfDecisionsText(plan, indent, kind) {
   const top = allowed ? plan.filter(p => { const k = (_DF_DECISION_KIND.find(([, re]) => re.test(String(p.action))) || ['other'])[0]; return allowed.includes(k) || k === 'other'; }) : plan;
   if (allowed && !top.length && plan.length) return '';
   if (!top.length) return `${pad}DECISIONS NEEDED: none -- no corrective action is required at this time.\n`;
-  return `${pad}DECISIONS NEEDED (${top.length} priority item${top.length !== 1 ? 's' : ''}):\n` + top.map((p, i) => `${pad}  ${i + 1}. ${p.action}${p.scope ? `\n${pad}     Scope: ${p.scope}` : ''}\n${pad}     Why: ${p.why}\n${pad}     When: ${p.when}  |  Owner: ${p.owner}${p.systems && p.systems.length ? `\n${pad}     Systems: ${p.systems.join(', ')}` : ''}`).join('\n') + '\n';
+  return `${pad}DECISIONS NEEDED (${top.length} priority item${top.length !== 1 ? 's' : ''}):\n` + top.map((p, i) => `${pad}  ${i + 1}. ${p.action}${p.scope ? `\n${pad}     Scope: ${p.scope}` : ''}\n${pad}     Why: ${p.whyItems ? 'Hardware models and the date their support ends:' + p.whyItems.map(x => `\n${pad}       - ${x}`).join('') + `\n${pad}     ` + p.whyTail : p.why}\n${pad}     When: ${p.when}  |  Owner: ${p.owner}${p.systems && p.systems.length ? `\n${pad}     Systems: ${p.systems.join(', ')}` : ''}`).join('\n') + '\n';
 }
 // The same decisions as a front page for a Markdown document: layer one of two (what needs attention, in a table), then a marker for layer two (the evidence).
 // Only what Active IQ or the systems themselves report is in it; the absence of an optional feature (replication) never is.
@@ -52899,8 +52915,16 @@ function compileUpgradesWordMd(systems, scopeTitle) {
   o += `## 3. Upgrade paths\n\nSystems that follow the same path are listed together. Targets stay on the release line each system runs (a P-release); Active IQ's own recommendation, where it is a different line, is noted as optional. For a bug with no published fixed release, confirm the fixed-in release with NetApp.\n\n`;
   [...paths.values()].sort((x, y) => (y.r.hops.length - x.r.hops.length) || (y.systems.length - x.systems.length)).forEach(g => {
     const r = g.r;
-    o += `### ${r.cur} to ${r.min}${r.u.platform ? ` (${[...new Set(rows.filter(x => g.systems.includes(x.u.systemName)).map(x => x.u.platform))].join(', ')})` : ''}\n\n`;
-    o += `**Systems (${g.systems.length}):** ${g.systems.slice().sort((x, y) => String(x).localeCompare(String(y), undefined, { numeric: true })).join(', ')}\n\n`;
+    // the heading says which product and which kind of system: "SANtricity OS 11.90R5 to 12.10 (E-Series array, model 4000)"
+    const _fam = (() => { try { return _platformFamily(r.sys); } catch (e) { return ''; } })();
+    const _prod = _fam === 'ontap' ? 'ONTAP' : _fam === 'eseries' ? 'SANtricity OS' : _fam === 'storagegrid' ? 'StorageGRID' : '';
+    const _kind = x => { let f = '', a = false; try { f = _platformFamily(x.sys); a = f === 'eseries' && _eseriesRole(x.sys).kind === 'appliance'; } catch (e) { /* keep plain */ } const m = String(x.u.platform || x.sys.model || '').trim(), num = /^\d{3,4}$/.test(m);
+      return f === 'eseries' ? (a ? `StorageGRID appliance storage controller${m ? ', model ' + m : ''}` : `E-Series array${m ? ', model ' + m : ''}`) : f === 'storagegrid' ? 'StorageGRID grid' : (m ? (num ? 'model ' + m : m) : ''); };
+    const _kinds = [...new Set(rows.filter(x => g.systems.includes(x.u.systemName)).map(_kind).filter(Boolean))];
+    const _fromTo = (/^unknown$/i.test(String(r.cur)) ? `Current release not reported, to ${r.min}` : `${r.cur} to ${r.min}`);
+    o += `### ${_prod ? _prod + ' ' : ''}${_fromTo}${_kinds.length ? ` (${_kinds.join('; ')})` : ''}\n\n`;
+    const _nm = n => /^\d{8,}$/.test(String(n)) ? 'serial ' + n : String(n);   // a system known only by its serial number says so
+    o += `**Systems (${g.systems.length}):** ${g.systems.slice().sort((x, y) => String(x).localeCompare(String(y), undefined, { numeric: true })).map(_nm).join(', ')}\n\n`;
     if (r.hops.length > 1) {
       o += `**${r.hops.length}-hop upgrade path** -- complete each hop before starting the next.\n\n`;
       const stepTxt = s => one(s).replace(/<\/?code>/g, '`').replace(/^\d+\.\s*/, '');
