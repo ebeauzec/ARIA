@@ -80,12 +80,13 @@ def build(base_dir=ROOT, schema_path=None):
     con = dm.connect(base_dir)
     n = 0
     now = dm._now()
+    con.execute('delete from fts_rowid where url in (select url from pages where section = ?)', (SECTION,))
     con.execute('delete from pages_fts where section = ?', (SECTION,))   # one pass: the address column is not indexed, a delete per page would read the whole table each time
     for name, title, text, rec in pages(schema_path):
         url = f'{STUDIO}/{name}'
         con.execute('insert or replace into pages(url, section, page, lastmod, fetched_at, title, bytes, status, fails, body, struct) values (?,?,?,?,?,?,?,?,0,?,?)',
                     (url, SECTION, name, now[:10], now, title + ' (Active IQ GraphQL API)', len(text), 'ok', zlib.compress(text.encode('utf-8'), 6), zlib.compress(json.dumps(rec, ensure_ascii=False).encode('utf-8'), 6)))
-        con.execute('insert into pages_fts(title, text, url, section) values (?,?,?,?)', (title + ' Active IQ GraphQL API', text, url, SECTION))
+        dm.fts_insert(con, title + ' Active IQ GraphQL API', text, url, SECTION)
         n += 1
     con.commit()
     con.close()

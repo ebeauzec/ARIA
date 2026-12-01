@@ -25,6 +25,17 @@ class Mirror(unittest.TestCase):
     def write(self, secs):
         json.dump({'sections': secs}, open(os.path.join(self.d, 'data', 'library_sitemap_state.json'), 'w'))
 
+    def test_a_page_read_again_replaces_its_search_row_without_scanning_the_index(self):
+        con = dm.connect(self.d)
+        dm.fts_insert(con, 'T', 'first text about aggregates', 'https://x/a', 'ontap')
+        dm.fts_insert(con, 'U', 'other page', 'https://x/b', 'ontap')
+        dm.fts_delete(con, 'https://x/a')
+        dm.fts_insert(con, 'T', 'second text about volumes', 'https://x/a', 'ontap')
+        rows = con.execute("select url, text from pages_fts where pages_fts match 'aggregates'").fetchall()
+        self.assertEqual(rows, [])
+        self.assertEqual(len(con.execute("select url from pages_fts where url = 'https://x/a'").fetchall()), 1)
+        self.assertEqual(len(con.execute("select url from pages_fts where url = 'https://x/b'").fetchall()), 1)
+
     def test_crawl_reads_current_pages_first_then_archived_versions_and_is_resumable(self):
         calls = []
 

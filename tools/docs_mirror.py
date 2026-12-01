@@ -52,18 +52,35 @@ def connect(base_dir):
     if 'struct' not in [r[1] for r in con.execute('pragma table_info(pages)')]:
         con.execute('alter table pages add column struct blob')   # the parsed procedure (tools/page_parser.py), zlib JSON
     con.execute('create virtual table if not exists pages_fts using fts5(title, text, url unindexed, section unindexed, tokenize="porter unicode61")')
+    # the address column of the search index is not indexed: a delete by address read the whole index (47 s on 130,000 pages). This table gives the row number of a page's search row.
+    con.execute('create table if not exists fts_rowid(url text primary key, rid integer)')
+    if (con.execute('select count(*) from fts_rowid').fetchone()[0] or 0) < (con.execute("select count(*) from pages where status in ('ok','summary')").fetchone()[0] or 0) * 0.9:
+        con.execute('insert or replace into fts_rowid(url, rid) select url, rowid from pages_fts')
+        con.commit()
     return con
+
+
+def fts_delete(con, url):
+    row = con.execute('select rid from fts_rowid where url = ?', (url,)).fetchone()
+    if row:
+        con.execute('delete from pages_fts where rowid = ?', (row[0],))
+        con.execute('delete from fts_rowid where url = ?', (url,))
+
+
+def fts_insert(con, title, text, url, section):
+    cur = con.execute('insert into pages_fts(title, text, url, section) values (?,?,?,?)', (title, text, url, section))
+    con.execute('insert or replace into fts_rowid(url, rid) values (?,?)', (url, cur.lastrowid))
 
 
 def reindex(con, url=None):
     """(Re)build the full-text rows from the stored pages: one page, or every page that has none."""
     if url:
-        con.execute('delete from pages_fts where url = ?', (url,))
+        fts_delete(con, url)
         rows = con.execute("select url, title, section, body from pages where url = ? and status = 'ok'", (url,)).fetchall()
     else:
         rows = con.execute("select url, title, section, body from pages where status = 'ok' and url not in (select url from pages_fts)").fetchall()
     for u, ti, sec, body in rows:
-        con.execute('insert into pages_fts(title, text, url, section) values (?,?,?,?)', (ti or '', zlib.decompress(body).decode('utf-8'), u, sec))
+        fts_insert(con, ti or '', zlib.decompress(body).decode('utf-8'), u, sec)
     con.commit()
     return len(rows)
 
@@ -770,8 +787,8 @@ def crawl(base_dir, fetch=None, max_pages=200, minutes=None, only=None, sleep=ti
                                 (url, sec, page, lm, _now(), (title or '')[:200], len(text), status, zlib.compress(text.encode('utf-8'), 6) if keep else None, struct))
                     if keep:
                         if had_text:
-                            con.execute('delete from pages_fts where url = ?', (url,))
-                        con.execute('insert into pages_fts(title, text, url, section) values (?,?,?,?)', ((title or '')[:200], text, url, sec))
+                            fts_delete(con, url)
+                        fts_insert(con, (title or '')[:200], text, url, sec)
                 done += 1
                 if ramp and done % ramp_every == 0 and limit[0] < workers and not blocked and bad_row[0] == 0:
                     limit[0] += 1
