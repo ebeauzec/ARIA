@@ -1,8 +1,8 @@
 {
-  "version": "5.6.873",
+  "version": "5.6.874",
   "major": 5,
   "minor": 6,
-  "patch": 873,
+  "patch": 874,
   "date": "2026-12-01",
-  "notes": "StorageGRID upgrade targets unified"
+  "notes": "Decision table reasons shortened"
 }

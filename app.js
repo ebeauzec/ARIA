@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.873";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.874";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.874",
+    date: "2026-12-01",
+    title: "Decision reasons",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Decision table reason lists each finding once",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.873",
     date: "2026-12-01",
@@ -44249,9 +44265,11 @@ function _dfActionPlan(systems, allRisks, openCases) {
       const an = [...new Set([..._arRisks.map(_riskUnit), ..._esHigh.map(f => f.array)])].filter(Boolean);
       // one entry per finding with its arrays named once (the same finding on many arrays is not repeated); the detail is added when one array has it
       const _esByTitle = fs => { const g = {}; fs.forEach(f => { (g[f.title] = g[f.title] || { arr: new Set(), detail: f.detail }).arr.add(f.array); }); return Object.keys(g).map(x => `${x} (${an.length > 3 && g[x].arr.size >= an.length ? 'all ' + an.length : [...g[x].arr].join(', ')})${g[x].arr.size === 1 && g[x].detail ? ': ' + String(g[x].detail).replace(/[.\s]+$/, '') : ''}`); };
-      const t = [...new Set([..._titles(_arRisks, an.length), ..._esByTitle(_esHigh)])];
+      // the Systems row of the table already names the arrays, so the reason lists each finding once, without repeating the array names after every one
+      const _bare = x => String(x).replace(/ \((?:all \d+|[^()]*)\)(?=$|:)/, '').replace(/ in NetApp Products/i, '');
+      const t = [...new Set([..._titles(_arRisks, an.length), ..._esByTitle(_esHigh)].map(_bare))];
       plan.push({ sev: _arRisks.some(r => _sevOf(r) === 'critical') ? 1 : 2, action: `Remediate the ${t.length} critical and high risk${t.length !== 1 ? 's' : ''} on ${_dfPlural(an.length, noun)} (${names(an, 4)})`,
-        why: `${t.join('; ')}.${isApp ? ` ${an.length === 1 ? 'This is the storage controller of a StorageGRID appliance node and is' : 'These are storage controllers of StorageGRID appliance nodes and are'} changed through the grid: follow NetApp\'s StorageGRID appliance documentation, one node at a time.` : ''} Active IQ rates these as the findings most likely to cause an outage or data loss${isApp ? ' on the grid' : ' on the array'}.`,
+        why: `${t.length > 2 ? t.length + ' findings: ' : ''}${t.join('; ')}.${isApp ? ` ${an.length === 1 ? 'This is the storage controller of a StorageGRID appliance node and is' : 'These are storage controllers of StorageGRID appliance nodes and are'} changed through the grid: follow NetApp\'s StorageGRID appliance documentation, one node at a time.` : ''} Active IQ rates these as the findings most likely to cause an outage or data loss${isApp ? ' on the grid' : ' on the array'}.`,
         type: isApp ? 'Depends on the fix: appliance firmware and drive changes are done one node at a time, with the grid kept healthy' : 'Depends on the fix: firmware and drive changes are done one controller at a time through SANtricity', when: '8-30 days', owner: 'Customer storage team with NetApp Support' });
     });
     // releases of the other platforms (the ONTAP waves above cover ONTAP only)

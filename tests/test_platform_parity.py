@@ -97,7 +97,7 @@ class PlatformParityTests(unittest.TestCase):
         why = " ".join(r["arrays"]["plan"])
         self.assertEqual(why.count("Allocated capacity above 85%"), 1, why)
         for n in ("ESARR1", "ESARR2", "ESARR3"):
-            self.assertIn(n, why)
+            self.assertNotIn(n, why)   # the Systems row of the decision table names the arrays; the reason does not repeat them after every finding
         self.assertNotIn("Allocated capacity above", " ".join(r["appliances"]["titles"]))
 
     def test_appliance_controllers_are_counted_apart_from_true_e_series(self):

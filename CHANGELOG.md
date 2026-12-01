@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.874 (2026-12-01)
+
+### Added
+- Decision table reason lists each finding once
+- Content checks
+
 ## 5.6.873 (2026-12-01)
 
 ### Added
