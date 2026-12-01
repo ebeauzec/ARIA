@@ -147,7 +147,7 @@ class EngineTests(unittest.TestCase):
     def test_family_and_status_are_respected(self):
         self.assertIsNone(self.run_one(entry(family='eseries'), {'description': 'Example finding'}, self.tp.sysr()))
         out = self.run_one(entry(family='eseries', steps=['1. a', '2. b', '3. c']), {'description': 'Example finding'}, self.tp.sysr(platform='2806'))
-        self.assertIn('SANtricity', '\n'.join(out['steps']))
+        self.assertEqual(out['steps'][:3], ['1. a', '2. b', '3. c'])   # no stock closing sentence is added
         self.assertNotIn('ONTAP 9 command reference', '\n'.join(out['steps']))
 
     def test_release_gate_uses_below_min(self):

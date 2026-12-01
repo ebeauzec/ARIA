@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.871 (2026-12-01)
+
+### Added
+- Change tickets and runbook trimmed to what is specific to each finding
+- Content checks
+
 ## 5.6.870 (2026-12-01)
 
 ### Added

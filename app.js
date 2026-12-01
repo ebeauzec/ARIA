@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.870";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.871";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.871",
+    date: "2026-12-01",
+    title: "Tickets and runbook trim",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Change tickets and runbook trimmed to what is specific to each finding",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.870",
     date: "2026-12-01",
@@ -34508,10 +34524,12 @@ function _pbBestUpgrade(systems) {
   return best;
 }
 // the plan of one advisory, rewritten for the group: a single upgrade closes all of a cluster's advisories
+// the stock interoperability reminder is in the Interoperability pre-flight of the runbook, not in every ticket
+function _tpStock(t) { return /^Check the NetApp Interoperability Matrix for host, backup and hypervisor integrations on the target release/.test(String(t || '')); }
 function _pbUpgradeText(plan, product) {
   const st = (plan.fullSteps || plan.steps || []).slice();
   if (st.length) st[0] = '1. Read the advisories this upgrade fixes (listed per system below; each is at https://security.netapp.com/advisory/): note the affected and fixed releases and any mitigation NetApp lists.';
-  return { ...plan, impact: `The installed ${product || 'ONTAP'} release contains vulnerabilities and bugs that a newer release fixes; until the system is upgraded the advisories listed per system stay open.`, fullSteps: st, steps: st };
+  return { ...plan, impact: '', fullSteps: st, steps: st };
 }
 function _pbSortGroups(a, b) { const ua = _PB_UPGRADE.test(a.key) ? 0 : 1, ub = _PB_UPGRADE.test(b.key) ? 0 : 1; return ua - ub || b.units.size - a.units.size || a.key.localeCompare(b.key); }
 function _dfAppendProcedureTickets(doc, systems) {
@@ -36738,6 +36756,7 @@ function _upgradeCheckLines(sys, targetVer) {
   });
   return out;   // [{ phase: 'before' | 'after', text }] in the order of the data file
 }
+const _numberedCount = a => (a || []).filter(x => /^\d+\.\s/.test(String(x))).length;   // the next step number counts the numbered steps only, not the Reference/Source lines
 function _signInFixSteps(risk, nextNo) {
   const urls = [...new Set((Array.isArray(risk && risk.guidance) ? risk.guidance : []).map(x => x && x.url).filter(u => u && _GATED_FIX_RX.test(String(u))))].slice(0, 3);
   return urls.map((u, i) => `${nextNo + i}. ${_SIGNIN_FIX_LEAD}${u}`);
@@ -36750,8 +36769,8 @@ function _applyRemedPlaybook(risk, sysLike) {
     if (!Object.prototype.hasOwnProperty.call(risk, '_baseSteps')) Object.defineProperty(risk, '_baseSteps', { value: (risk.remediationPlan && risk.remediationPlan.steps) || [], writable: true, configurable: true, enumerable: false });   // the plan before a procedure: kept so the procedure can be applied again once the upgrade targets are known
     const links = (risk._baseSteps || []).filter(x => /https?:\/\//.test(String(x)) && !pb.steps.some(y => String(y).includes(String(x).replace(/^\d+\.\s*/, '').split(' — ').pop())));
     risk.remediationPlan = { ...(risk.remediationPlan || {}), cause: pb.cause, impact: pb.impact, options: pb.options, thirdParty: pb.thirdParty || (risk.remediationPlan && risk.remediationPlan.thirdParty) || '', groupKey: pb.groupKey || '', advisoryRef: pb.advisoryRef || '', ticket: pb.ticket || null, security: !!pb.security, playbookId: pb.playbookId || '',
-      steps: (pb.compact || pb.steps).concat(links.length ? ['Active IQ guidance for this finding:'].concat(links) : []).concat(_signInFixSteps(risk, (pb.compact || pb.steps).length + 1)).concat(_affectedSteps(risk, (pb.compact || pb.steps).length + 1 + _signInFixSteps(risk, 0).length + (links.length ? links.length + 1 : 0))), fullSteps: pb.compact ? pb.steps.concat(_signInFixSteps(risk, pb.steps.length + 1)) : null };
-    const _pl = _pageLinkSteps(risk, risk.remediationPlan.steps.length + 1);
+      steps: (pb.compact || pb.steps).concat(links.length ? ['Active IQ guidance for this finding:'].concat(links) : []).concat(_signInFixSteps(risk, _numberedCount(pb.compact || pb.steps) + 1)).concat(_affectedSteps(risk, _numberedCount(pb.compact || pb.steps) + 1 + _signInFixSteps(risk, 0).length + (links.length ? links.length + 1 : 0))), fullSteps: pb.compact ? pb.steps.concat(_signInFixSteps(risk, _numberedCount(pb.steps) + 1)) : null };
+    const _pl = _pageLinkSteps(risk, _numberedCount(risk.remediationPlan.steps) + 1);
     if (_pl.length) risk.remediationPlan.steps = risk.remediationPlan.steps.concat(_pl);
     risk.hasPlaybook = true;
     return true;
@@ -36790,6 +36809,8 @@ function _dataPlaybook(risk, sys) {
     if (e.family && e.family !== 'any' && e.family !== fam && e.family !== rfam) continue;
     let rx; try { rx = e._rx || (e._rx = new RegExp(e.match, 'i')); } catch (x) { continue; }
     if (!rx.test(e.matchOn === 'description' ? t : td)) continue;
+    // the generic "upgrade ONTAP" procedure is not written for a finding whose resolution is a firmware update (the advisory lists the system's BMC, not an ONTAP release): its cause and steps would contradict the resolution
+    if (e.id === 'ontap.upgrade-for-advisory-or-bug') { let _fb = null; try { _fb = _rrBase(sys, risk); } catch (x) { _fb = null; } if (_fb && _fb.kind === 'firmware') continue; }
     const c = _rvCtx(risk, sys), rec = String(risk.recommendation || ''), tdr = td + ' ' + rec;
     const vars = { cluster: c.cluster, node: c.node, version: c.ver, model: c.model, svm: c.svm === '<svm>' ? '' : c.svm, policy: c.policy === '<policy>' ? '' : c.policy, ref: risk.advisoryUrl || '',
       recommended: String(sys.recommendedOSVersion || ''), detail: String(risk.riskDetail || risk.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220), advisory: (td.match(/NTAP-\d{8}-\d{4}/i) || [''])[0], cve: (td.match(/CVE-\d{4}-\d+/i) || [''])[0] };
@@ -36839,12 +36860,8 @@ function _dataPlaybook(risk, sys) {
     if (_srcSteps.length !== (body.steps || []).length) { let n = 0; _srcSteps = _srcSteps.map(x => /^\d+\.\s/.test(String(x)) ? `${++n}. ` + String(x).replace(/^\d+\.\s/, '') : x); }
     const steps = _srcSteps.map(x => _dpFill(x, vars));
     Object.entries(_multi).forEach(([k, vals]) => { if (JSON.stringify(body.steps || []).indexOf('{' + k) >= 0) steps.push(`Note: this finding names ${vals.length} different values for <${k}> (${vals.join(', ')}). The commands above show <${k}> as a placeholder: run them once for each, with the value in place.`); });
-    const vr = e._verified, vdate = vr && vr.at ? String(vr.at).slice(0, 10) : '', vok = !!(vr && vr.ok && vr.counts && !vr.counts.unchecked);
-    const note = e.note || (vok ? (fam === 'ontap' ? `Every command in these steps was checked against NetApp's ONTAP command reference on ${vdate} (the command and each option exist); the options available depend on the release, so confirm them with the command's built-in help (type the command followed by a question mark) for ${c.ver || 'this release'}, and run changes under change control.`
-      : `Every menu path in these steps was checked against the NetApp pages listed below on ${vdate}; menus differ between versions, so confirm them for ${c.ver || 'the version in use'}, and run changes under change control.`) : fam === 'ontap' ? `Syntax is from the ONTAP 9 command reference; confirm option names for ${c.ver || 'this release'} with the command's help (<command> ?) before running, and run changes under change control.`
-      : `Menu paths and commands follow NetApp's documentation for ${fam === 'eseries' ? 'SANtricity' : 'StorageGRID'}${c.ver ? ' ' + c.ver : ''}; confirm them against the documentation for the version in use, and run changes under change control.`);
-    steps.push(note);
-    if (risk.advisoryUrl) steps.push(`Reference: ${risk.advisoryUrl}`);
+    if (e.note) steps.push(e.note);   // a note written for this procedure; the stock "checked against NetApp's pages, confirm for your version, use change control" sentence is not added
+    if (String(risk.advisoryUrl || '').trim()) steps.push(`Reference: ${String(risk.advisoryUrl).trim()}`);
     _dpSourcesFor(sys, fam, e.sources).forEach(u => steps.push(`Source: ${u}`));
     // a procedure one upgrade closes for many findings is shown once per cluster: groupKey names the group, compact is the one-line form used in each finding's own plan
     return { cause: _dpFill(body.cause || e.cause, vars), impact: _dpFill(body.impact || e.impact, vars), steps, options: (body.options || e.options || []).map(x => _dpFill(x, vars)), thirdParty: _dpFill(e.thirdParty || '', vars),
@@ -45539,6 +45556,31 @@ Scope: ${cleanScope}  |  Date: ${today}
 
 `;
   changeTickets += '@@CHANGE_SUMMARY@@\n';
+  if (targetSystems.some(x => _platformFamily(x) === 'ontap')) changeTickets += `COMMON TO EVERY ONTAP TICKET
+--------------------------------------------------------------------------------
+Before the change:
+  cluster show
+  system health alert show
+  storage failover show
+  storage aggregate show -state online
+  network interface show -status-oper down
+  set -privilege advanced ; system configuration backup create -node <node> -backup-name <name> -backup-type cluster
+  event log show -severity EMERGENCY,ALERT -time >1h
+
+After the change:
+  system health alert show
+  storage failover show
+  network interface show
+  event log show -severity EMERGENCY,ALERT -time >1h
+  set -privilege advanced ; cluster ping-cluster -node <node>
+
+Rollback: if health alerts increase or the failover state degrades, stop and undo the change that was made.
+  - Configuration change: set the values recorded before the change back.
+  - Software update: changing the default boot image is not a rollback. An ONTAP release is reverted only with NetApp's supported revert procedure; open a support case before the change window. Reversion is disruptive (no client access) and NetApp says not to revert a production cluster without technical support.
+  - During an automated update: cluster image pause-update (stops at the next pause point), then cluster image resume-update; cluster image cancel-update works only on a paused update and can leave a mixed-version cluster or HA pair, so involve NetApp Support before using it.
+  - Restore configuration from a backup: follow NetApp's node and cluster recovery procedure ('system configuration recovery cluster recreate -from backup -backup <backup-name>', after listing the backups with 'system configuration backup show', and then 'system configuration recovery cluster rejoin -node <node>' for each node; both are advanced privilege commands; see the linked page).
+
+`;
   const _ctStats = [];
 
   let _ctNo = 0;
@@ -45599,25 +45641,11 @@ CHANGE TICKET #${_ctNo} — ${sys.systemName}
   Tasks:    ${_ctEntries.length} corrective action${_ctEntries.length !== 1 ? 's' : ''}${sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date' ? ' + 1 OS upgrade' : ''}
   Est. Change Window: ~${estTotalEffort >= 60 ? Math.round(estTotalEffort / 60) + ' hr' + (Math.round(estTotalEffort / 60) !== 1 ? 's' : '') : estTotalEffort + ' min'}
 
-  SYSTEM INTELLIGENCE:
-    Warranty:          ${sysWarranty}
-    Capacity:          ${sysCapRAG.toUpperCase()} (runway: ${_dfRunwayText(sys.projections && sys.projections.daysToLimit)})
-${_platformFamily(sys) === 'ontap' ? `    Best Practice:     ${sysFAScore.passed}/${sysFAScore.total} (${sysFAScore.pct}%)\n` : ''}    Replication:       ${_platformFamily(sys) !== 'ontap' ? 'N/A (SnapMirror/MetroCluster/HA pairs are ONTAP features)' : (sysSmCount > 0 ? sysSmCount + ' SnapMirror rel.' : 'none configured (optional)') + (sysHasHA ? ' | HA configured' : '')}
-    Contract:          ${sys.contractActive === true ? 'Active' : sys.contractActive === false ? 'EXPIRED' : 'Unknown'}
-    HW Firmware:       ${(() => { const m = fw.perSystem.find(f => f.name === sys.systemName); return m ? m.status + ' (' + m.score + '%)' : 'N/A'; })()}
-    Disk Shelves:      ${(sys.diskShelves || sys.shelves || []).length > 0 ? (sys.diskShelves || sys.shelves || []).length + ' shelf(s)' : 'None reported'}
-    SVMs:              ${_platformFamily(sys) !== 'ontap' ? 'N/A (ONTAP construct)' : `${_ctSvms.length} (${_ctSvms.length > 0 ? [...new Set(_ctSvms.flatMap(s => s.protocols || []))].filter(Boolean).join(', ') || 'No protocols' : 'None'})`}
+${_platformFamily(sys) !== 'ontap' ? `--- PRE-CHANGE HEALTH VALIDATION ---
+${_nonOntapVerifyLines(sys).map(l => '  ' + l).join('\n')}
+  Export/back up the current configuration before starting
 
---- PRE-CHANGE HEALTH VALIDATION ---
-${_platformFamily(sys) !== 'ontap' ? _nonOntapVerifyLines(sys).map(l => '  ' + l).join('\n') + '\n  Export/back up the current configuration before starting' : `  cluster show
-  system health alert show
-  storage failover show
-  storage aggregate show -state online
-  network interface show -status-oper down
-  set -privilege advanced ; system configuration backup create -node <node> -backup-name <name> -backup-type cluster
-  event log show -severity EMERGENCY,ALERT -time >1h`}
-
-`;
+` : ''}`;
 
     if (sysRisks.length > 0) {
       changeTickets += `--- CORRECTIVE ACTIONS (${_ctEntries.length}) ---\n\n`;
@@ -45648,7 +45676,7 @@ ${_platformFamily(sys) !== 'ontap' ? _nonOntapVerifyLines(sys).map(l => '  ' + l
           } else if (r.recommendation) {
             changeTickets += `      Action:     ${r.recommendation}\n`;
           }
-          if (plan.thirdParty) changeTickets += `      Host/3rd-Party: ${plan.thirdParty}\n`;
+          if (plan.thirdParty && !_tpStock(plan.thirdParty)) changeTickets += `      Host/3rd-Party: ${plan.thirdParty}\n`;
           const ref = findingRef(r);
           if (ref) changeTickets += `      Reference:  ${ref}\n`;
           changeTickets += '\n';
@@ -45663,13 +45691,11 @@ ${_platformFamily(sys) !== 'ontap' ? _nonOntapVerifyLines(sys).map(l => '  ' + l
         changeTickets += `  [${eIdx + 1}] [${String(top.severity || '').toUpperCase()}] [${itilTier}] ${en.group}: closes ${_tkFixed.length} finding${_tkFixed.length !== 1 ? 's' : ''}${_tkOpen.length ? ` (${_tkOpen.length} more with no published fixed release)` : ''}\n`;
         changeTickets += `      Effort:     ${estimateEffort(top.description + ' ' + (top.recommendation || ''))}\n`;
         const _tkLine = r => `        - [${String(r.severity || '').toUpperCase()}] ${String(r.description || '').replace(/\s+/g, ' ').slice(0, 150)}\n`;
-        if (_tkFixed.length) { changeTickets += `      Findings closed by this upgrade (NetApp publishes a fixed release, or the finding concerns the installed release itself):\n`; _tkFixed.slice(0).forEach(r => { changeTickets += _tkLine(r); }); if (_tkFixed.length > Infinity) changeTickets += `        - and ${_tkFixed.length - 25} more\n`; }
-        if (_tkOpen.length) { changeTickets += `      Findings with no published fixed release (the upgrade moves the system to a newer release; NetApp does not state that it fixes these):\n`; _tkOpen.slice(0).forEach(r => { changeTickets += _tkLine(r); }); if (_tkOpen.length > Infinity) changeTickets += `        - and ${_tkOpen.length - 25} more\n`; }
-        changeTickets += `      Root Cause: The installed ${product} release (${sys.ontapVersion || sys.osVersion || sys.santricityVersion || 'current'}) contains the vulnerabilities and bugs above; a newer release fixes them.\n`;
-        changeTickets += `      Impact:     Until the system is upgraded these findings stay open; a bug that is hit can affect data access or cause unexpected downtime.\n`;
+        if (_tkFixed.length) { changeTickets += `      Findings closed by this upgrade:\n`; _tkFixed.slice(0).forEach(r => { changeTickets += _tkLine(r); }); if (_tkFixed.length > Infinity) changeTickets += `        - and ${_tkFixed.length - 25} more\n`; }
+        if (_tkOpen.length) { changeTickets += `      Findings with no published fixed release (NetApp does not state that the upgrade fixes these):\n`; _tkOpen.slice(0).forEach(r => { changeTickets += _tkLine(r); }); if (_tkOpen.length > Infinity) changeTickets += `        - and ${_tkOpen.length - 25} more\n`; }
         const steps = (plan.steps || []).filter(st => /^\d+\./.test(String(st)));
         if (steps.length) { changeTickets += `      CLI Steps:\n`; steps.forEach(st => { changeTickets += `        ${st}\n`; }); }
-        if (plan.thirdParty) changeTickets += `      Host/3rd-Party: ${plan.thirdParty}\n`;
+        if (plan.thirdParty && !_tpStock(plan.thirdParty)) changeTickets += `      Host/3rd-Party: ${plan.thirdParty}\n`;
         const refs = [...new Set(rs.map(r => findingRef(r)).filter(Boolean))];
         if (refs.length) { changeTickets += `      References:\n`; refs.slice(0).forEach(u => { changeTickets += `        ${u}\n`; }); if (refs.length > Infinity) changeTickets += `        and ${refs.length - 8} more\n`; }
         changeTickets += '\n';
@@ -45679,7 +45705,10 @@ ${_platformFamily(sys) !== 'ontap' ? _nonOntapVerifyLines(sys).map(l => '  ' + l
     if (sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date') {
       const origVer = sys.santricityVersion || sys.ontapVersion || 'current';
       const hops = calculateUpgradePath(sys.platform, origVer, sys.upgrades.targetVersion);
-      changeTickets += `--- OS UPGRADE ---\n  ${origVer} -> ${sys.upgrades.targetVersion}\n`;
+      const _osPre = changeTickets, _osHead = `--- OS UPGRADE ---
+  ${origVer} -> ${sys.upgrades.targetVersion}
+`;
+      changeTickets += _osHead;
       if (hops.length > 1) {
         changeTickets += `  Multi-hop sequence required:\n`;
         hops.forEach((h, hIdx) => {
@@ -45699,28 +45728,15 @@ ${_platformFamily(sys) !== 'ontap' ? _nonOntapVerifyLines(sys).map(l => '  ' + l
           h.steps.forEach(s => { changeTickets += `    • ${s.replace(/<\/?(?:a|b|i|u|em|strong|span|code|pre|div|p|br|li|ul|ol|table|thead|tbody|tr|td|th|h[1-6]|sup|sub|small|font|img)(?:\s[^>]*)?\/?>/gi, '')}\n`; });
         }
       }
-      changeTickets += '\n';
+      if (changeTickets === _osPre + _osHead) changeTickets = _osPre;   // a heading with no step, caveat or link under it only repeats the upgrade action above
+      else changeTickets += '\n';
     }
 
-    changeTickets += _platformFamily(sys) !== 'ontap' ? `--- POST-CHANGE VERIFICATION ---
+    if (_platformFamily(sys) !== 'ontap') changeTickets += `--- POST-CHANGE VERIFICATION ---
 ${_nonOntapVerifyLines(sys).map(l => '  ' + l).join('\n')}
 
 --- ROLLBACK CRITERIA ---
 ${_nonOntapRollbackLines(sys).map(l => '  ' + l).join('\n')}
-
-` : `--- POST-CHANGE VERIFICATION ---
-  system health alert show
-  storage failover show
-  network interface show
-  event log show -severity EMERGENCY,ALERT -time >1h
-  set -privilege advanced ; cluster ping-cluster -node <node>
-
---- ROLLBACK CRITERIA ---
-  If health alerts increase or the failover state degrades, stop and undo the change that was made:
-  - Configuration change: set the values recorded in the pre-change step back.
-  - Software update: changing the default boot image is not a rollback. An ONTAP release is reverted only with NetApp's supported revert procedure (for this system: now ${sys.ontapVersion || sys.osVersion || 'release not reported'}${(() => { const h = (sys.upgradeHistory || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; return h ? ', last upgraded from ' + h.from + ' to ' + h.to + ' on ' + h.date : ', no upgrade history reported'; })()}); open a support case before the change window. Reversion is disruptive (no client access) and NetApp says not to revert a production cluster without technical support.
-  - During an automated update: cluster image pause-update (stops at the next pause point), then cluster image resume-update; cluster image cancel-update works only on a paused update and can leave a mixed-version cluster or HA pair, so involve NetApp Support before using it.
-  Restore configuration from a backup: follow NetApp's node and cluster recovery procedure ('system configuration recovery cluster recreate -from backup -backup <backup-name>', after listing the backups with 'system configuration backup show', and then 'system configuration recovery cluster rejoin -node <node>' for each node; both are advanced privilege commands; see the linked page)
 
 `;
   });
@@ -45729,7 +45745,7 @@ ${_nonOntapRollbackLines(sys).map(l => '  ' + l).join('\n')}
     const pc = {}, tc = {};
     _ctStats.forEach(x => { pc[x.priority] = (pc[x.priority] || 0) + 1; x.tiers.forEach(t => { tc[t] = (tc[t] || 0) + 1; }); });
     const prLabel = { CRITICAL: 'Critical', HIGH: 'High', STANDARD: 'Standard' }, tierLabel = { 'NON-DISRUPTIVE': 'Non-disruptive', 'DISRUPTIVE-SAFE': 'Disruptive but data-safe', DISRUPTIVE: 'Disruptive', DESTRUCTIVE: 'Destructive' };
-    const sum = _ctStats.length ? `## Change summary\n\n${_dfPlural(_ctStats.length, 'change ticket')} follow. The tables below count what they contain.\n\n`
+    const sum = _ctStats.length ? `## Change summary\n\n${_dfPlural(_ctStats.length, 'change ticket')} follow.\n\n`
       + _wdTable(['Priority', 'Tickets'], ['CRITICAL', 'HIGH', 'STANDARD'].filter(k => pc[k]).map(k => [prLabel[k], pc[k]]))
       + _wdTable(['Disruption', 'Corrective actions'], Object.keys(tc).sort((a, b) => ['NON-DISRUPTIVE', 'DISRUPTIVE-SAFE', 'DISRUPTIVE', 'DESTRUCTIVE'].indexOf(a) - ['NON-DISRUPTIVE', 'DISRUPTIVE-SAFE', 'DISRUPTIVE', 'DESTRUCTIVE'].indexOf(b)).map(k => [tierLabel[k] || k, tc[k]]))
       + (_ctStats.length >= 3 ? _wdTable(['System', 'Est. change window (hours)'], _ctStats.slice().sort((a, b) => b.minutes - a.minutes).map(x => [x.name, Math.round(x.minutes / 6) / 10])) : '') : '';
@@ -45882,9 +45898,7 @@ CLI RUNBOOK — CORRECTIVE ACTION PLAYBOOK
 Scope:    ${cleanScope}
 Date:     ${today}
 Prepared: ${personnel.sam !== 'Not Assigned' ? personnel.sam : personnel.csm !== 'Not Assigned' ? personnel.csm : personnel.salesRep}
-Note:     Critical/High severity items only. Best-practice items excluded.
-          ${_ontapNE > 0 ? 'All commands must be run in the context of the correct cluster/vserver.' : 'Use each platform\'s own management console (SANtricity System Manager / Grid Manager); no ONTAP CLI applies.'}
-          Obtain CAB approval before executing Disruptive or Destructive commands.
+Note:     Critical/High severity items only. Best-practice items excluded.${_ontapNE > 0 ? '' : '\n          Use each platform\'s own management console (SANtricity System Manager / Grid Manager); no ONTAP CLI applies.'}
 
 GLOBAL PRE-FLIGHT CHECKS (run before any system):${_ontapNE === 0 ? `
   No ONTAP systems in scope: use the per-system checks below (SANtricity System Manager / Grid Manager).` : `${_ontapNE < targetSystems.length ? `
@@ -45962,13 +45976,6 @@ SYSTEM ${_ipNo}: ${sys.systemName}
   Platform: ${sys.platform || 'N/A'}
   OS:       ${sys.ontapVersion || sys.osVersion || 'N/A'}
   Site:     ${(sys.siteCity && sys.siteCity.length <= 30 ? sys.siteCity : '') || (sys.siteName && sys.siteName.length <= 45 ? sys.siteName : '') || 'Not recorded'}
-  Contract: ${sys.contractActive === true ? 'Active' : sys.contractActive === false ? 'EXPIRED' : 'Unknown'}
-  HW Firmware: ${(() => { const m = fw.perSystem.find(f => f.name === sys.systemName); return m ? m.status + ' (' + m.score + '%)' : 'N/A'; })()}
-  Disk Shelves: ${(sys.diskShelves || sys.shelves || []).length > 0 ? (sys.diskShelves || sys.shelves || []).length + ' shelf(s)' : 'None reported'}
-  Capacity: ${rbCapRAG.toUpperCase()} (runway: ${_dfRunwayText(sys.projections && sys.projections.daysToLimit)})
-  Best Practice Score: ${rbFAScore.passed}/${rbFAScore.total} (${rbFAScore.pct}%)
-  Replication: ${_platformFamily(sys) !== 'ontap' ? 'N/A \u2014 SnapMirror/MetroCluster are ONTAP features' : rbSmCount > 0 ? rbSmCount + ' SnapMirror relationships' : 'no SnapMirror or MetroCluster configured (optional)'}
-  SVMs:     ${_platformFamily(sys) !== 'ontap' ? 'N/A (ONTAP construct)' : `${(() => { const _svms = typeof getSystemSvms === 'function' ? (getSystemSvms(sys) || []) : (sys.vservers || []); return _svms.length + ' (' + (_svms.length > 0 ? [...new Set(_svms.flatMap(s => s.protocols || []))].filter(Boolean).join(', ') || 'No protocols' : 'None') + ')'; })()}`}
 `;
 
     if (sysRisks.length > 0) {
@@ -46023,21 +46030,21 @@ ACTION ${gi + 1}: [${_sv(items[0]).toUpperCase()}] [${itilTier}] ${g.title}
           implementationPlans += `  Remediation Options:\n`;
           plan.options.forEach(o => { implementationPlans += `    → ${o}\n`; });
         }
-        if (plan.thirdParty) implementationPlans += `  Host/3rd-Party: ${plan.thirdParty}\n`;
+        if (plan.thirdParty && !_tpStock(plan.thirdParty)) implementationPlans += `  Host/3rd-Party: ${plan.thirdParty}\n`;
         const ref = findingRef(rep);
-        if (ref) implementationPlans += `  Reference: ${ref}\n`;
+        if (ref && !(plan.steps || []).some(x => String(x).includes(ref))) implementationPlans += `  Reference: ${ref}\n`;
       });
-    } else {
-      implementationPlans += '\n  ✓ No critical/high severity risks identified for this system.\n';
     }
 
     if (sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date') {
       const origVer = sys.santricityVersion || sys.ontapVersion || 'current';
       const hops = calculateUpgradePath(sys.platform, origVer, sys.upgrades.targetVersion);
-      implementationPlans += `
+      const _ipPre = implementationPlans;
+      const _ipHead = `
 --------------------------------------------------------------------------------
 ${_platformFamily(sys) === 'eseries' ? 'SANtricity' : _platformFamily(sys) === 'storagegrid' ? 'StorageGRID' : _platformFamily(sys) === 'element' ? 'Element OS' : 'ONTAP/OS'} UPGRADE: ${origVer} -> ${sys.upgrades.targetVersion}
 --------------------------------------------------------------------------------\n`;
+      implementationPlans += _ipHead;
       if (hops.length > 1) {
         implementationPlans += `  Multi-hop upgrade required — do NOT skip intermediate versions.\n`;
         hops.forEach((h, hIdx) => {
@@ -46062,22 +46069,11 @@ ${_platformFamily(sys) === 'eseries' ? 'SANtricity' : _platformFamily(sys) === '
           implementationPlans += `  Caveats:\n` + _hopOwn(h).map(c => `    - ${c.replace(/<[^>]*>/g,'')}\n`).join('');
         }
         if (_hopDocShown(h)) implementationPlans += `  Doc: ${h.docLink}\n`;
-      } else {
-        implementationPlans += `  Download the upgrade package from NetApp Downloads: https://mysupport.netapp.com/site/downloads\n`;
-        if (_platformFamily(sys) === 'ontap') implementationPlans += `  Follow: https://docs.netapp.com/us-en/ontap/upgrade/index.html\n`;
       }
+      if (implementationPlans === _ipPre + _ipHead) implementationPlans = _ipPre;   // a heading with nothing under it only repeats the upgrade action above
     }
 
     // Platform-specific additional checks
-    if ((sys.platform || '').toUpperCase().includes('ASA')) {
-      implementationPlans += `
-  [ASA SAN-SPECIFIC CHECKS]
-    lun show -fields space-allocation,enabled
-    igroup show -fields ostype,protocol
-    esxcli storage nmp device list  (from each VMware ESXi host)
-    storage disk show -port
-`;
-    }
     if ((sys.platform || '').toLowerCase().includes('metrocluster')) {
       implementationPlans += `
   [METROCLUSTER-SPECIFIC PRE-CHECKS]
@@ -46390,7 +46386,6 @@ ${_eosOverlap.map(g => `  ${g.model}: also approaching EOS for ${g.customers.len
   // The rest of the configuration review (cards, failover, cluster network, MTU, AutoSupport transport), after the unowned drives
   problemStatements = _dfAppendCfg(problemStatements, targetSystems, 'brief');
   solutionProposals = _dfAppendCfg(solutionProposals, targetSystems, 'brief');
-  implementationPlans = _dfAppendCfg(implementationPlans, targetSystems, 'cli');
   customerSuccessPlan = _dfAppendCfg(customerSuccessPlan, targetSystems, 'brief');
   qbrPack = _dfAppendCfg(qbrPack, targetSystems, 'brief');
   mspReport = _dfAppendCfg(mspReport, targetSystems, 'brief');
@@ -46399,7 +46394,6 @@ ${_eosOverlap.map(g => `  ${g.model}: also approaching EOS for ${g.customers.len
   securityBrief = _dfAppendCfg(securityBrief, targetSystems, 'brief');
   // the procedures for the findings on these systems, with the commands for each cluster
   riskRemediationBrief = _dfAppendProcedures(riskRemediationBrief, targetSystems, 'full', true);
-  implementationPlans = _dfAppendProcedures(implementationPlans, targetSystems, 'full');
   changeTickets = _dfAppendProcedureTickets(changeTickets, targetSystems);
   handoverBrief = _dfAppendProcedures(handoverBrief, targetSystems, 'full');
   securityBrief = _dfAppendProcedures(securityBrief, targetSystems, 'secbrief');
@@ -46431,8 +46425,7 @@ ${_eosOverlap.map(g => `  ${g.model}: also approaching EOS for ${g.customers.len
   // Vendor knowledge-base reference lists belong in the documents an engineer works from (change tickets, implementation plans, security and risk briefs);
   // the customer, sales, QBR, handover and service-report documents do not repeat them.
   const enrichSections = getFleetEnrichmentSections(targetSystems);
-  if (enrichSections.changeTickets)       changeTickets       += enrichSections.changeTickets;
-  if (enrichSections.implementationPlans) implementationPlans += enrichSections.implementationPlans;
+  // the change tickets and the runbook carry no generic list of vendor reference pages: each finding already names the NetApp page its steps come from
   if (enrichSections.riskRemediationBrief) riskRemediationBrief += enrichSections.riskRemediationBrief;
   if (enrichSections.securityBrief)       securityBrief       += enrichSections.securityBrief;
 
@@ -56139,6 +56132,7 @@ function _dfLabelsOnce(t) {
 }
 function _dfPolish(text, isData) {
   let t = _dfLabelsOnce(String(text));
+  if (!isData) t = t.replace(/^[ \t]*(?:Reference|Source|Details):[ \t]*\r?\n/gm, '');   // a label whose link was removed (a gated page is never quoted) leaves no empty line behind
   t = t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1 ($2)');   // a Markdown link that reached a Word table cell is written out
   _DF_US_WORDS.forEach(([re, to]) => { t = t.replace(re, to); });
   _DF_NAME_FIX.forEach(([re, to]) => { t = t.replace(re, to); });

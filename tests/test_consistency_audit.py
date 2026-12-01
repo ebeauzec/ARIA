@@ -73,7 +73,7 @@ class ConsistencyAuditTests(unittest.TestCase):
     def test_the_rollback_text_keeps_a_sentence_on_one_line(self):
         # a continuation line that starts with a command word (cluster, storage, volume) is read as a command and set in code type, which cut a sentence in two
         src = (ROOT / "app.js").read_text(encoding="utf-8")
-        block = src[src.index("--- ROLLBACK CRITERIA ---"):]
+        block = src[src.index("Rollback: if health alerts increase"):]
         block = block[:block.index("`;")]
         for line in block.splitlines()[1:]:
             self.assertFalse(re.match(r"^\s+(cluster|storage|volume|network|vserver|system)\s+(without|that|with|and|or|is|are|can|so)\b", line), line)
