@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.884 (2026-12-01)
+
+### Added
+- Procedure review
+- Content checks
+
 ## 5.6.883 (2026-12-01)
 
 ### Added

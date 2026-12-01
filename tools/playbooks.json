@@ -221,7 +221,7 @@
     "cause": "Multi-admin verification needs ONTAP 9.11.1 or later; {cluster} runs {version}.",
     "impact": "A single compromised or mistaken administrator can delete volumes, snapshots or the cluster configuration with no second approval.",
     "steps": [
-     "1. Plan the upgrade of {cluster} to a release that supports multi-admin verification (9.11.1 or later, 9.12.1 or later recommended).",
+     "1. Plan the upgrade of {cluster} to a release that supports multi-admin verification (9.11.1 or later; NetApp's ONTAP 9.11.1 release notes introduce it).",
      "2. Enable it once the cluster is upgraded (steps below)."
     ]
    },
@@ -239,7 +239,8 @@
     "https://docs.netapp.com/us-en/ontap/multi-admin-verify/index.html",
     "https://docs.netapp.com/us-en/ontap/multi-admin-verify/manage-groups-task.html",
     "https://docs.netapp.com/us-en/ontap/multi-admin-verify/enable-disable-task.html",
-    "https://docs.netapp.com/us-en/ontap/multi-admin-verify/manage-rules-task.html"
+    "https://docs.netapp.com/us-en/ontap/multi-admin-verify/manage-rules-task.html",
+    "https://docs.netapp.com/us-en/ontap/release-notes/whats-new-9111.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -899,7 +900,7 @@
     "Option A: Discover with a read-only account (recommended)."
    ],
    "sources": [
-    "https://docs.netapp.com/us-en/bluexp-ontap-onprem/task-discovering-ontap.html"
+    "https://docs.netapp.com/us-en/storage-management-ontap-onprem/task-discovering-ontap.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -1755,7 +1756,7 @@
    ],
    "sources": [
     "https://docs.netapp.com/us-en/e-series-santricity/sm-hardware/allow-remote-login.html",
-    "https://kb.netapp.com/on-prem/E-Series/Hardware-KBs/How_to_enable_or_disable_remote_login_on_E-Series_Storage_Systems"
+    "https://kb.netapp.com/on-prem/E-Series/Management-Apps-KBs/How_to_enable_or_disable_remote_login_on_E-Series_Storage_Systems"
    ],
    "ticket": {
     "risk": "Low",
@@ -3000,7 +3001,7 @@
     "rollback": "snapmirror quiesce -destination-path <destination-svm>:<destination-volume> (stops further transfers; a completed resync cannot be undone)"
    },
    "sources": [
-    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Protection_and_Security/SnapMirror/SnapMirror_Update_Failures_Resolution_Guide",
+    "https://kb.netapp.com/on-prem/ontap/DP/SnapMirror/SnapMirror-KBs/SnapMirror_Update_Failures_Resolution_Guide",
     "https://docs.netapp.com/us-en/ontap-cli/snapmirror-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/snapmirror-resync.html"
    ],
@@ -5374,7 +5375,7 @@
     "https://docs.netapp.com/us-en/storagegrid/ilm/what-ilm-rule-is.html",
     "https://docs.netapp.com/us-en/storagegrid/monitor/monitoring-storage-capacity.html",
     "https://docs.netapp.com/us-en/storagegrid/monitor/viewing-dashboard.html",
-    "https://kb.netapp.com/hybrid/StorageGRID/Object_Mgmt/Uneven_storage_usage_between_StorageGRID_sites"
+    "https://kb.netapp.com/hybrid/SGRID/Object_Mgmt/Object_Mgmt_KBs/Uneven_storage_usage_between_StorageGRID_sites"
    ],
    "status": "approved",
    "family": "storagegrid",
@@ -6274,7 +6275,7 @@
     "rollback": "storage failover giveback -ofnode <node>"
    },
    "sources": [
-    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/ONTAP_OS/How_to_troubleshoot_correctable_memory_errors_on_FAS_and_AFF_systems",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/How_to_troubleshoot_correctable_memory_errors_on_FAS_and_AFF_systems",
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Correctable_memory_errors_reporting_in_ONTAP_versions_with_dynamic_thresholds",
     "https://docs.netapp.com/us-en/ontap-systems/a800/dimm-replace.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html",
@@ -6379,7 +6380,7 @@
     "https://docs.netapp.com/us-en/ontap-ems/ic-hainterconnectdown-events.html",
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Takeover_not_possible_due_to_storage_failover_interconnect_error",
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/A400_HA_Interconnect_ports_down",
-    "https://kb.netapp.com/onprem/ontap/hardware/Takeover_disabled_due_to_interconnect_down",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Takeover_disabled_due_to_interconnect_down",
     "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/How_to_collect_logs_for_HA_IC_interconnect_Link_Down_or_RDMA_down_issues",
     "https://docs.netapp.com/us-en/ontap-cli/system-ha-interconnect-status-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-ha-interconnect-link-off.html",
@@ -6633,7 +6634,7 @@
     "rollback": "Not applicable; the repair replaces a failing part"
    },
    "sources": [
-    "https://kb.netapp.com/Advice_and_Troubleshooting/Hybrid_Cloud_Infrastructure/StorageGRID/StorageGRID_reports_Appliance_Fibre_Channel_HBA_port_Failure",
+    "https://kb.netapp.com/hybrid/SGRID/Alerts/Alerts_KBs/StorageGRID_reports_Appliance_Fibre_Channel_HBA_port_Failure",
     "https://docs.netapp.com/us-en/storagegrid/monitor/alerts-reference.html",
     "https://docs.netapp.com/us-en/storagegrid-appliances/installconfig/accessing-and-configuring-santricity-system-manager.html"
    ],
@@ -7493,7 +7494,7 @@
     "Option B: Keep spare drives available until the upgrade."
    ],
    "sources": [
-    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Systems/FAS_Systems/Incorrect_HDD_IO_latency_calculation_leads_to_disk_failure",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Incorrect_HDD_IO_latency_calculation_leads_to_disk_failure",
     "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-status.html",
     "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
@@ -7781,7 +7782,7 @@
     "Option A: Repair the cable, transceiver or switch port on the missing link (recommended)."
    ],
    "sources": [
-    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/ONTAP_OS/How_to_setup_and_configure_the_Cluster_Network_Switch",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/How_to_setup_and_configure_the_Cluster_Network_Switch",
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/One_or_more_nodes_are_not_connected_to_both_cluster_switches_due_to_missing_CDP_info",
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Health_Monitor_Reports_Redundant_configuration_is_missing_for_cluster_switches",
     "https://docs.netapp.com/us-en/ontap/networking/network_cabling_guidelines.html",
@@ -8899,7 +8900,7 @@
     "rollback": "Not applicable; a replaced module is returned to NetApp as NetApp Support instructs"
    },
    "sources": [
-    "https://kb.netapp.com/onprem/ontap/hardware/Module_NSM100_from_NS224_not_available",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Module_NSM100_from_NS224_not_available",
     "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html"
    ],
@@ -8929,7 +8930,7 @@
     "rollback": "Restore from the backup taken before a volume change"
    },
    "sources": [
-    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Systems/E-Series_Storage_Array/Performance_Degradation_with_Data_Assurance_enabled_Volumes_and_iSCSI",
+    "https://kb.netapp.com/on-prem/E-Series/SANtricity-OS-KBs/Performance_Degradation_with_Data_Assurance_enabled_Volumes_and_iSCSI",
     "https://docs.netapp.com/us-en/e-series-santricity/sm-storage/data-integrity-and-data-security-for-volumes.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
@@ -9673,7 +9674,7 @@
     "rollback": "See the appliance guide; do not mix procedures"
    },
    "sources": [
-    "https://kb.netapp.com/hybrid/StorageGRID/Platforms/StorageGRID_appliance_is_not_running_correct_E-Series_NVSRAM_firmware",
+    "https://kb.netapp.com/hybrid/SGRID/Platforms/Platforms_KBs/StorageGRID_appliance_is_not_running_correct_E-Series_NVSRAM_firmware",
     "https://docs.netapp.com/us-en/storagegrid-appliances/sg6000/upgrading-santricity-os-on-storage-controllers-using-grid-manager-sg6000.html"
    ],
    "status": "approved",
@@ -9988,7 +9989,7 @@
     "rollback": "Per the replacement procedure"
    },
    "sources": [
-    "https://kb.netapp.com/Advice_and_Troubleshooting/Flash_Storage/AFF_Series/NS224_NSM100_Module_boot_device_NONCRITICAL_fault",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/NS224_NSM100_Module_boot_device_NONCRITICAL_fault",
     "https://docs.netapp.com/us-en/ontap-systems/ns224/service-replace-nsm100.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html",
@@ -10116,7 +10117,7 @@
     "rollback": "The checks change nothing; step 6 disables future transfers of the relationship, see the linked snapmirror quiesce page"
    },
    "sources": [
-    "https://kb.netapp.com/onprem/ontap/dp/SnapMirror/SnapMirror_is_out_of_sync_more_than_15_minutes",
+    "https://kb.netapp.com/on-prem/ontap/DP/SnapMirror/SnapMirror-KBs/SnapMirror_is_out_of_sync_more_than_15_minutes",
     "https://docs.netapp.com/us-en/ontap-ems/callhome-snapmirror-events.html",
     "https://docs.netapp.com/us-en/ontap-ems/sm-syncmirror-events.html",
     "https://docs.netapp.com/us-en/ontap-cli/snapmirror-show.html",
