@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.880";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.881";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.881",
+    date: "2026-12-01",
+    title: "Decision table wording",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Decision table wording",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.880",
     date: "2026-12-01",
@@ -44380,15 +44396,17 @@ function _dfActionPlan(systems, allRisks, openCases) {
     let _sgv = null; try { _sgv = _dfStorageGridView(sys); } catch (e) { _sgv = null; }
     const _sgRisks = _hiCrit('grid'), _inRisks = f => _sgRisks.some(r => String(r.description || '').indexOf(f.title) >= 0), _sgHigh = _sgv ? _sgv.findings.filter(f => f.severity === 'high' && !_inRisks(f)) : [], _sgMed = _sgv ? _sgv.findings.filter(f => f.severity === 'medium' && !(_hiCrit('grid').some(r => String(r.description || '').indexOf(f.title) >= 0))) : [];
     const _byTitle = fs => { const g = {}; fs.forEach(f => { (g[f.title] = g[f.title] || new Set()).add(f.grid); }); return Object.keys(g).map(t => `${t} (${[...g[t]].join(', ')})`); };
+    // the Systems row names the grids, so with one grid the reason lists each finding once, without the grid name after it; a leading dash and "in NetApp Products" are dropped
+    const _sgClean = (list, nGrids) => [...new Set(list.map(x => { let t = String(x).replace(/^[\s\-–—]+/, '').replace(/ in NetApp Products/i, ''); if (nGrids === 1) t = t.replace(/ \([^()]*\)(?=$|:)/, ''); return t.trim(); }).filter(Boolean))];
     if (_sgRisks.length || _sgHigh.length) {
       const gn = [...new Set([..._sgRisks.map(_riskUnit), ..._sgHigh.map(f => f.grid)])].filter(Boolean), n = new Set([..._titles(_sgRisks), ..._byTitle(_sgHigh)]).size;
       plan.push({ sev: _sgRisks.some(r => _sevOf(r) === 'critical') ? 1 : 2, action: `Remediate the ${n} critical and high finding${n !== 1 ? 's' : ''} on ${_dfPlural(gn.length, 'StorageGRID grid')} (${names(gn, 4)})`,
-        why: `${[..._titles(_sgRisks), ..._byTitle(_sgHigh)].join('; ')}. The grid findings are about site and node fault tolerance, ILM placement, support term and capacity: a site loss or a failed node can lose or block access to objects. Each finding has its steps in the Grid Manager in the StorageGRID report.`,
+        why: `${(() => { const _l = _sgClean([..._titles(_sgRisks), ..._byTitle(_sgHigh)], gn.length); return (_l.length > 2 ? _l.length + ' findings: ' : '') + _l.join('; '); })()}. The grid findings are about site and node fault tolerance, ILM placement, support term and capacity: a site loss or a failed node can lose or block access to objects. Each finding has its steps in the Grid Manager in the StorageGRID report.`,
         type: 'Mostly non-disruptive (ILM, configuration); node and software changes follow the StorageGRID expansion and upgrade procedures', when: '8-30 days', owner: 'Customer storage team; NetApp TAM to plan' });
     }
     if (_sgMed.length) {
       const gn = [...new Set(_sgMed.map(f => f.grid))].filter(Boolean), t = _byTitle(_sgMed);
-      plan.push({ sev: 3, action: `Address the ${t.length} medium-severity StorageGRID finding${t.length !== 1 ? 's' : ''} on ${_dfPlural(gn.length, 'grid')} (${names(gn, 4)})`, why: `${t.join('; ')}. These lower durability, recoverability or monitoring coverage; none is urgent alone.`, type: 'Non-disruptive configuration change', when: '31-90 days', owner: 'Customer storage team' });
+      plan.push({ sev: 3, action: `Address the ${t.length} medium-severity StorageGRID finding${t.length !== 1 ? 's' : ''} on ${_dfPlural(gn.length, 'grid')} (${names(gn, 4)})`, why: `${(() => { const _l = _sgClean(t, gn.length); return (_l.length > 2 ? _l.length + ' findings: ' : '') + _l.join('; '); })()}. These lower durability, recoverability or monitoring coverage; none is urgent alone.`, type: 'Non-disruptive configuration change', when: '31-90 days', owner: 'Customer storage team' });
     }
     // E-Series: Active IQ risks on the arrays; the storage controllers of StorageGRID appliances are named as such because they are changed through the grid
     const _esv = (() => { try { return _dfESeriesView(sys); } catch (e) { return { findings: [] }; } })(), _esHighAll = _esv.findings.filter(f => f.severity === 'high' && f.title !== 'Support contract has lapsed');   // a lapsed contract is the first item of this plan

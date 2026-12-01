@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.881 (2026-12-01)
+
+### Added
+- Decision table wording
+- Content checks
+
 ## 5.6.880 (2026-12-01)
 
 ### Added
