@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.873 (2026-12-01)
+
+### Added
+- StorageGRID upgrade targets follow the decision record
+- Content checks
+
 ## 5.6.872 (2026-12-01)
 
 ### Added

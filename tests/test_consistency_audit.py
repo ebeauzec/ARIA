@@ -66,7 +66,7 @@ class ConsistencyAuditTests(unittest.TestCase):
     def test_the_audit_has_every_rule(self):
         src = (ROOT / "app.js").read_text(encoding="utf-8")
         body = src[src.index("function _dfConsistencyAudit"):src.index("function _dfEngineAudit")]
-        for rule in ("plan-names-other-release", "eseries-plan-other-release", "eseries-procedure-other-release", "finding-in-two-places", "cleared-above-target", "reason-contradicts-resolution", "release-finding-left-open",
+        for rule in ("plan-names-other-release", "eseries-plan-other-release", "eseries-procedure-other-release", "storagegrid-plan-other-release", "storagegrid-procedure-other-release", "finding-in-two-places", "cleared-above-target", "reason-contradicts-resolution", "release-finding-left-open",
                      "unparsed-fix-release", "cluster-nodes-differ", "fabricpool-unevidenced", "html-in-text", "other-product-in-text", "other-product-source"):
             self.assertIn("'" + rule + "'", body, rule)
 
