@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.876";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.877";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.877",
+    date: "2026-12-01",
+    title: "Appliance NVSRAM",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "No NVSRAM procedure for StorageGRID appliance controllers",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.876",
     date: "2026-12-01",
@@ -32068,7 +32084,7 @@ function _dfPlatformInsights(systems) {
       // the finding is raised below, once per cluster: Active IQ's maximum is the same figure on every node of a cluster (a pair or platform limit), so one node's raw capacity is not what it is compared with
     }
     // E-Series NVSRAM
-    if (x.nvsram && x.nvsram.cur && x.nvsram.rec && x.nvsram.cur !== x.nvsram.rec) add('medium', 'NVSRAM behind recommended', `${x.nvsram.cur} -> ${x.nvsram.rec} recommended.`);
+    if (x.nvsram && x.nvsram.cur && x.nvsram.rec && x.nvsram.cur !== x.nvsram.rec && !_gridManagedSan(s)) add('medium', 'NVSRAM behind recommended', `${x.nvsram.cur} -> ${x.nvsram.rec} recommended.`);
     // ARP/AI + timezone files
     [].concat(x.securityFiles || [], x.systemFiles || []).forEach(f => { if (f.cur && f.rec && f.cur !== f.rec) fileRows.push({ uk: _uk, un: _un, system: name, customer: cust, type: f.type, cur: f.cur, rec: f.rec, auto: f.auto }); });
   });
@@ -36949,7 +36965,7 @@ function _dataPlaybook(risk, sys) {
     let rx; try { rx = e._rx || (e._rx = new RegExp(e.match, 'i')); } catch (x) { continue; }
     if (!rx.test(e.matchOn === 'description' ? t : td)) continue;
     // the generic "upgrade ONTAP" procedure is not written for a finding whose resolution is a firmware update (the advisory lists the system's BMC, not an ONTAP release): its cause and steps would contradict the resolution
-    if (e.id === 'eseries.santricity-upgrade' && typeof _gridManagedSan === 'function' && _gridManagedSan(sys)) continue;
+    if ((e.id === 'eseries.santricity-upgrade' || e.id === 'eseries.storagegrid-appliance-nvsram') && typeof _gridManagedSan === 'function' && _gridManagedSan(sys)) continue;   // the grid's upgrade carries the SANtricity OS and its NVSRAM
     if (e.id === 'ontap.upgrade-for-advisory-or-bug') { let _fb = null; try { _fb = _rrBase(sys, risk); } catch (x) { _fb = null; } if (_fb && _fb.kind === 'firmware') continue; }
     const c = _rvCtx(risk, sys), rec = String(risk.recommendation || ''), tdr = td + ' ' + rec;
     const vars = { cluster: c.cluster, node: c.node, version: c.ver, model: c.model, svm: c.svm === '<svm>' ? '' : c.svm, policy: c.policy === '<policy>' ? '' : c.policy, ref: risk.advisoryUrl || '',

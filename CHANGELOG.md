@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.877 (2026-12-01)
+
+### Added
+- No NVSRAM procedure for StorageGRID appliance controllers
+- Content checks
+
 ## 5.6.876 (2026-12-01)
 
 ### Added

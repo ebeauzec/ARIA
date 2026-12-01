@@ -84,6 +84,10 @@ class ConsistencyAuditTests(unittest.TestCase):
         self.assertNotEqual(r["kind"], "upgrade")
         self.assertIn("StorageGRID upgrade", r["sum"])
         self.assertIsNone(r["dt"])
+        r2 = self.page.evaluate("""() => { const s = { systemName: 'sg-demo-s1', model: 'SG6060', platformType: 'E-SERIES', santricityVersion: '11.70.2', customerName: 'X', platformExtras: { parentGrid: 'GRID1' }, risks: [] };
+          const rk = { description: 'StorageGRID appliance is not running correct E-Series NVSRAM firmware', riskDetail: 'incorrect NVSRAM firmware', severity: 'medium' };
+          return { pb: _DATA_PLAYBOOKS.length ? !!_dataPlaybook(rk, s) : null }; }""")
+        self.assertIn(r2["pb"], (False, None))
 
     def test_the_rollback_text_keeps_a_sentence_on_one_line(self):
         # a continuation line that starts with a command word (cluster, storage, volume) is read as a command and set in code type, which cut a sentence in two
