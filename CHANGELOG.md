@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.879 (2026-12-01)
+
+### Added
+- StorageGRID appliance controllers keep hardware faults
+- Content checks
+
 ## 5.6.878 (2026-12-01)
 
 ### Added

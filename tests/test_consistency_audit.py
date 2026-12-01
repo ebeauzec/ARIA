@@ -89,15 +89,15 @@ class ConsistencyAuditTests(unittest.TestCase):
           return { pb: _DATA_PLAYBOOKS.length ? !!_dataPlaybook(rk, s) : null }; }""")
         self.assertIn(r2["pb"], (False, None))
 
-    def test_an_appliance_controller_keeps_no_findings_of_its_own(self):
+    def test_an_appliance_controller_keeps_hardware_faults_and_drops_what_the_grid_upgrade_patches(self):
         r = self.page.evaluate("""() => {
           const s = { systemName: 'sg-demo-s1', model: 'SG6060', platformType: 'E-SERIES', santricityVersion: '11.70.2', customerName: 'X', platformExtras: { parentGrid: 'GRID1' },
-            risks: [{ description: 'SANtricity OS vulnerability', severity: 'high' }, { description: 'Drive firmware behind', severity: 'medium' }], securityBulletins: [] };
+            risks: [{ description: 'SANtricity OS vulnerability', severity: 'high', fixAction: 'OS_UPGRADE' }, { description: 'Drive failed in pool 1', severity: 'high' }, { description: 'Incorrect NVSRAM firmware', severity: 'medium' }], securityBulletins: [] };
           _applyAdvisoryApplicability([s]); _applyAdvisoryApplicability([s]);
-          return { n: s.risks.length, held: (s.risksGridManaged || []).length };
+          return { kept: s.risks.map(x => x.description), held: (s.risksGridManaged || []).map(x => x.description) };
         }""")
-        self.assertEqual(r["n"], 0)
-        self.assertEqual(r["held"], 2)
+        self.assertEqual(r["kept"], ["Drive failed in pool 1"])
+        self.assertEqual(len(r["held"]), 2)
 
     def test_the_rollback_text_keeps_a_sentence_on_one_line(self):
         # a continuation line that starts with a command word (cluster, storage, volume) is read as a command and set in code type, which cut a sentence in two

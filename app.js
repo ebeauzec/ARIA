@@ -45,9 +45,25 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.878";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.879";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.879",
+    date: "2026-12-01",
+    title: "Appliance hardware faults",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "StorageGRID appliance controllers keep hardware faults",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.878",
     date: "2026-12-01",
@@ -29698,6 +29714,8 @@ function _platformFamily(s) {
 // An E-Series system is either a standalone array or the storage controller of a StorageGRID appliance (SG5712, SG5760, SG6060, SG6160, SGF6024...). Active IQ files the appliance
 // controller as E-Series; it belongs to a grid when Active IQ gives a parent grid, its model is an SG model (or the grid's node list gave it one), or its name carries StorageGRID.
 // A StorageGRID appliance's storage controller is filed as an E-Series record, but its SANtricity OS is upgraded only as part of the StorageGRID upgrade, never on its own.
+// A finding the StorageGRID upgrade handles: an OS upgrade or advisory fix (the resolution is converted to 'grid managed') or the NVSRAM, which the SANtricity OS upgrade carries.
+function _gridHandled(sys, r) { try { return !!(_rrBase(sys, r).gridManaged || /nvsram/i.test(String(r.description || r.title || ''))); } catch (e) { return false; } }
 function _gridManagedSan(s) { try { return !!s && _platformFamily(s) === 'eseries' && _eseriesRole(s).kind === 'appliance'; } catch (e) { return false; } }
 function _eseriesRole(s) {
   if (!s || _platformFamily(s) !== 'eseries') return { kind: '' };
@@ -31536,21 +31554,14 @@ function _applyAdvisoryApplicability(systems, universe) {
   try { _applyUpgradeLineTargets(systems, universe); } catch (_e) { console.warn('[UPGRADE] line targets failed', _e); }
   (systems || []).forEach(s => {
     if (!s) return;
-    // a StorageGRID appliance's controller has no findings of its own: its SANtricity OS, NVSRAM and firmware are patched by the StorageGRID upgrade. They are kept aside (risksGridManaged) for the note in the StorageGRID report.
-    if (_gridManagedSan(s)) {
-      const held = [...new Set((s.risksGridManaged || []).concat(s.risks || [], s.risksNotApplicable || [], s.risksStale || [], s.risksUnverified || []))], hb = [...new Set((s.bulletinsGridManaged || []).concat(s.securityBulletins || [], s._bulletinsDropped || []))];
-      if ((s.risks || []).length || (s.risksNotApplicable || []).length || (s.risksStale || []).length || (s.risksUnverified || []).length || (s.securityBulletins || []).length || (s._bulletinsDropped || []).length) {
-        s.risksGridManaged = held; s.bulletinsGridManaged = hb;
-        s.risks = []; s.risksNotApplicable = []; s.risksStale = []; s.risksUnverified = []; s.securityBulletins = []; s._bulletinsDropped = []; s.bulletinsCleared = []; s.bulletinsUnverified = [];
-        moved++; _recomputeStatusFromRisks(s);
-      }
-      return;
-    }
+    // a StorageGRID appliance's controller is patched by the StorageGRID upgrade: the SANtricity advisories and the software findings (an OS upgrade, NVSRAM) are kept aside (risksGridManaged) for the note in the StorageGRID report; hardware faults and the rest stay
+    if (_gridManagedSan(s) && ((s.securityBulletins || []).length || (s._bulletinsDropped || []).length)) { s.bulletinsGridManaged = [...new Set((s.bulletinsGridManaged || []).concat(s.securityBulletins || [], s._bulletinsDropped || []))]; s.securityBulletins = []; s._bulletinsDropped = []; s.bulletinsCleared = []; s.bulletinsUnverified = []; moved++; }
     const all = (s.risks || []).concat(s.risksNotApplicable || [], s.risksStale || [], s.risksUnverified || []);
     all.forEach(r => _rrOwner.set(r, s));
     const keep = [], na = [], stale = [], unv = [];
     const _aiqEol = all.some(r => 'fixAction' in r && /end[- ]of[- ](availability|support)|\bEOA\b|\bEOS\b/i.test(String(r.description || '')));
     all.forEach(r => { const a = _advIdOf(r) || _advIdFromCve(_rrCveOf(r)); const ap = a ? _advApplicability(s, a) : null; if ((ap && ap.applies === false) || (!_rrIsOwn(r) && _rrRx(RESOLUTION_RULES.otherProductFindings || '(?!)').test(String(r.description || r.title || '')))) na.push(r); else if (_rrIsOwn(r) && _rrOwnRejected(s, r, _aiqEol)) unv.push(r); else if (_rrIsStale(s, r)) stale.push(r); else { if (_rrIsOwn(r) && r.category === 'Security') _rrAlignRisk(r); keep.push(r); } });
+    if (_gridManagedSan(s)) { const _h = keep.filter(r => _gridHandled(s, r)); if (_h.length) { s.risksGridManaged = [...new Set((s.risksGridManaged || []).concat(_h))]; _h.forEach(r => keep.splice(keep.indexOf(r), 1)); } }
     if (na.length !== (s.risksNotApplicable || []).length || stale.length !== (s.risksStale || []).length || unv.length !== (s.risksUnverified || []).length || keep.length !== (s.risks || []).length) { moved++; s.risks = keep; s.risksNotApplicable = na; s.risksStale = stale; s.risksUnverified = unv; _recomputeStatusFromRisks(s); }
     // the system's advisory list (what the Security Advisories and CVE sections print) is built from the same advisories:
     // drop the ones that do not apply here, and put the resolution (not the generic "see the advisory") on the rest
@@ -31930,7 +31941,7 @@ function _dfESeriesView(systems) {
       if (c.status && c.status !== 'Optimal') add('high', 'Controller not Optimal', `${c.name} reports ${c.status}.`);
       if (c.batteryStatus && c.batteryStatus !== 'Optimal') add('medium', 'Battery needs replacement', `${c.name} battery reports ${c.batteryStatus}.`);
     });
-    if (a.appliance) a.findings = [];   // the grid's upgrade patches the appliance controller
+    if (a.appliance) a.findings = a.findings.filter(f => !/^(SANtricity OS behind|NVSRAM behind)/.test(f.title));   // the grid's upgrade carries the SANtricity OS and NVSRAM; hardware findings stay
     a.findings.forEach(f => Object.assign(f, _dfEsRec(f.title)));
     a.findings.forEach(f => findings.push({ ...f, array: a.name, customer: a.customer, appliance: a.appliance }));
     arrays.push(a);
@@ -32083,7 +32094,7 @@ function _dfPlatformInsights(systems) {
   (systems || []).forEach(s => {
     const x = s.platformExtras; if (!x) return; withExtras++;
     const fam = (_platformFamily(s) === 'eseries' && _eseriesRole(s).kind === 'appliance') ? 'StorageGRID appliance' : (FAM[_platformFamily(s)] || 'Other'), name = _dfNodeTag(s), cust = s.customerName || '', _uk = _unitOf(s).key, _un = _unitOf(s).name;
-    const add = (severity, title, detail) => { if (fam === 'StorageGRID appliance') return; findings.push({ uk: _uk, un: _un, severity, system: name, customer: cust, family: fam, title, detail }); };
+    const add = (severity, title, detail) => { if (fam === 'StorageGRID appliance' && /^NVSRAM behind/.test(title)) return; findings.push({ uk: _uk, un: _un, severity, system: name, customer: cust, family: fam, title, detail }); };
     const capTB = Number(s.clusterRawCapacityTB || (s.efficiency && s.efficiency.rawCapacityTB) || 0);
     // Power & heat: prefer measured average, then projected, then NetApp's published typical figure
     const e = x.energy;
