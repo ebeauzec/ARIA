@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.883 (2026-12-01)
+
+### Added
+- Reference crawl finished
+- Content checks
+
 ## 5.6.882 (2026-12-01)
 
 ### Added

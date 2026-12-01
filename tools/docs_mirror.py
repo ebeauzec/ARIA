@@ -43,6 +43,8 @@ def _now():
     return datetime.now(timezone.utc).isoformat(timespec='seconds')
 
 
+_RID_CHECKED = set()
+
 def connect(base_dir):
     con = sqlite3.connect(os.path.join(base_dir, 'data', DB_NAME), timeout=120)   # a status check or a test reading the file must not stop a running crawl
     con.execute('pragma journal_mode=wal')
@@ -54,9 +56,12 @@ def connect(base_dir):
     con.execute('create virtual table if not exists pages_fts using fts5(title, text, url unindexed, section unindexed, tokenize="porter unicode61")')
     # the address column of the search index is not indexed: a delete by address read the whole index (47 s on 130,000 pages). This table gives the row number of a page's search row.
     con.execute('create table if not exists fts_rowid(url text primary key, rid integer)')
-    if (con.execute('select count(*) from fts_rowid').fetchone()[0] or 0) < (con.execute("select count(*) from pages where status in ('ok','summary')").fetchone()[0] or 0) * 0.9:
-        con.execute('insert or replace into fts_rowid(url, rid) select url, rowid from pages_fts')
-        con.commit()
+    # fill the row map once per process, and only when it is short of the search rows themselves (a page the search does not hold, such as a summary, must not make every connect read the whole index again)
+    if base_dir not in _RID_CHECKED:
+        _RID_CHECKED.add(base_dir)
+        if (con.execute('select count(*) from fts_rowid').fetchone()[0] or 0) < (con.execute('select count(*) from pages_fts_docsize').fetchone()[0] or 0) * 0.9:
+            con.execute('insert or replace into fts_rowid(url, rid) select url, rowid from pages_fts')
+            con.commit()
     return con
 
 

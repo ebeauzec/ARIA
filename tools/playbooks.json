@@ -3226,7 +3226,7 @@
   },
   {
    "id": "ontap.drive-firmware-update",
-   "match": "FW release for .* model drives|exposed to Bug CFDISK|drive\\(s\\) running a firmware version that is exposed|SSDs require Firmware Update|day \\d+ firmware risk|downrev firmware|running a fw version that is exposed|not running the latest firmware",
+   "match": "FW release for .* model drives|exposed to Bug CFDISK|drive\\(s\\) running a firmware version that is exposed|SSDs require Firmware Update|day \\d+ firmware risk|downrev firmware|running a fw version that is exposed|not running the latest firmware|susceptible to bug cfdisk",
    "cause": "Drives on {cluster} run a firmware revision that the finding says has a known problem. The finding says: {detail}",
    "impact": "Drive firmware problems can show as drive latency, drive failures and, in the worst case, loss of data availability when more than one drive fails.",
    "steps": [
@@ -9119,7 +9119,7 @@
    "status": "approved",
    "family": "ontap",
    "matchOn": "description",
-   "match": "NSMN? Module is not available|NSM\\d+ module .* (unavailable|reporting an error)",
+   "match": "NSM\\d* Module is not available|NSM\\d+ module .* (unavailable|reporting an error)",
    "cause": "An NS224 shelf behind {cluster} has an NSM100 shelf module that is unavailable or reporting an error. The finding says: {detail}",
    "impact": "Both controllers lose the storage port that connects to that module. The shelf drops from multipath to single-path HA, and access to the shelf is lost if the remaining module fails as well.",
    "steps": [
@@ -10255,6 +10255,144 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-30"
+  },
+  {
+   "id": "ontap.sp-bmc-security-advisory",
+   "status": "approved",
+   "family": "ontap",
+   "match": "(Service Processor|BMC)( or BMC)?( models)? (has|have) been determined to have a version or configuration exposed",
+   "cause": "The service processor or BMC of {node} of {cluster} runs firmware that includes a component named in NetApp security advisory {advisory}. The finding says: {detail}",
+   "impact": "The Impact section of advisory {advisory} states what exploitation of the vulnerability could lead to; the advisory's Fixes section lists the BMC or SP firmware that fixes it.",
+   "steps": [
+    "1. Read the Fixes section of advisory {advisory} ({ref}) for the firmware that fixes it for the model of {node}; where the entry says \"see the advisory\", the version is in the advisory text.",
+    "1. See the version each node runs and the automatic-update setting: system service-processor show -fields fw-version ; system service-processor image show -fields version,autoupdate,last-update-status",
+    "2. Read the corrective action in the finding for the release that fixes it. NetApp: an ONTAP upgrade includes the firmware bundled with that release and installs it when the bundled version is newer than the one running; automatic update is on by default and NetApp recommends leaving it on, because turning it off can leave a combination of ONTAP and SP firmware that is not qualified (system service-processor image modify -node <node> -autoupdate true turns it on).",
+    "3. To update now: system service-processor image update -node <node> -package <package> (the package name is listed in the SP Update Repository field of system node image package show, advanced privilege), or -baseline true to install the version bundled with the running ONTAP release. One node at a time. Any connection to the SP is dropped during the update, and after a BMC update ONTAP can take up to 10 minutes to restore the BMC configuration.",
+    "4. Watch it: system service-processor image update-progress show",
+    "5. Confirm the new version and that the SP answers: system service-processor show -fields fw-version"
+   ],
+   "options": [
+    "Option A: Upgrade ONTAP to the release that bundles the fixed firmware when an upgrade is due (the update is installed with it).",
+    "Option B: Update the SP or BMC firmware now, one node at a time.",
+    "Keep automatic update on: turning it off can leave an ONTAP release and SP firmware in a combination that is not qualified."
+   ],
+   "ticket": {
+    "risk": "Low to Medium (the SP restarts; the node keeps serving)",
+    "window": "Any; one node at a time",
+    "rollback": "system service-processor image update -node <node> -baseline true"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/system-admin/methods-manage-sp-bmc-firmware-updates-concept.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-update.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-update-progress-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-modify.html",
+    "https://docs.netapp.com/us-en/ontap/upgrade/reboot-sp-bmc.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-reboot-sp.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-01"
+  },
+  {
+   "id": "ontap.bios-security-advisory",
+   "status": "approved",
+   "family": "ontap",
+   "match": "BIOS has been determined to have a version or configuration exposed",
+   "cause": "The BIOS of a node of {cluster} includes a component named in NetApp security advisory {advisory}. The finding says: {detail}",
+   "impact": "The Impact section of advisory {advisory} states what exploitation of the vulnerability could lead to; the advisory's Fixes section lists the BIOS service image that fixes it for each model.",
+   "steps": [
+    "1. Read the Fixes section of advisory {advisory} ({ref}) for the BIOS service image that fixes it for the model of the node ({model}); where the entry says \"see the advisory\", the version is in the advisory text.",
+    "2. An ONTAP upgrade updates the BIOS and LOADER by itself when the release bundled with it is newer than the one on the node (NetApp's article: BIOS firmware is bundled in the ONTAP image). The usual answer is the next upgrade to a release that bundles the newer BIOS.",
+    "3. To update between upgrades, follow NetApp's firmware update procedure (the linked pages): Digital Advisor and System Manager list the firmware updates that are pending; the knowledge base article also lists updating the service image (BIOS) from the LOADER prompt using a web server. Reboot the SP or BMC first, one at a time: system service-processor reboot-sp -node <node>",
+    "4. Do it node by node with the partner serving: storage failover show. If a BIOS update leaves the node at the LOADER prompt, the LOADER command update_flash updates the boot flash with the firmware image on the boot device; confirm with NetApp Support before using it.",
+    "5. Confirm the new release on every node and that failover is healthy: storage failover show"
+   ],
+   "options": [
+    "Option A: Plan the BIOS update with the next ONTAP upgrade when one is due."
+   ],
+   "ticket": {
+    "risk": "Medium (a node reboots)",
+    "window": "Maintenance window; one node at a time",
+    "rollback": "Per NetApp's procedure for the platform"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Does_an_ONTAP_upgrade_include_BIOS_firmware_updates",
+    "https://docs.netapp.com/us-en/ontap/update/firmware-task.html",
+    "https://docs.netapp.com/us-en/ontap/upgrade/reboot-sp-bmc.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-reboot-sp.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/What_are_the_commands_available_from_the_LOADER_prompt"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-01"
+  },
+  {
+   "id": "ontap.sp-heartbeat-stopped",
+   "status": "approved",
+   "family": "ontap",
+   "match": "(BMC\\/SP|SP|BMC|Service Processor) heartbeat stopped",
+   "cause": "ONTAP on {node} of {cluster} did not receive the expected heartbeat from its service processor (SP) or BMC. The SP and ONTAP exchange heartbeat messages so each can tell when the other is unavailable (NetApp EMS reference, sp.heartbeat.stopped). The finding says: {detail}",
+   "impact": "Without the SP heartbeat ONTAP cannot monitor the hardware. If the heartbeat cannot be recovered after the recovery actions, ONTAP raises sp.ipmi.lost.shutdown (EMERGENCY) and shuts the system down to prevent hardware damage and data loss.",
+   "steps": [
+    "1. Read the state of the SP of every node: system service-processor show. The Status column shows online, offline, sp-daemon-offline, node-offline, degraded, rebooting, unknown or updating; show only the nodes that are not online: system service-processor show -status offline",
+    "2. Look for the events NetApp lists for this condition on {node}: sp.heartbeat.stopped, sp.heartbeat.resumed and sp.ipmi.lost.shutdown. sp.heartbeat.resumed means the heartbeat is back and the earlier problem is resolved. NetApp's corrective action for sp.heartbeat.stopped is to connect to the SP CLI and run \"sp version\", then at advanced privilege \"sp log debug\" and \"sp log messages\", run the SP system diagnostics and consult the Service Processor Troubleshooting Guide.",
+    "3. Check the SP network setting and the SP API service the same way as for an offline SP: system service-processor network show -node {node} ; set -privilege advanced ; system service-processor api-service show ; set -privilege admin",
+    "4. If the settings are right, reboot the SP of {node} from ONTAP, one node at a time: system service-processor reboot-sp -node {node}. Wait a few minutes, then check: system service-processor show -node {node}",
+    "5. Check the SP firmware against the latest for the platform and update it if it is old (see the procedure for the SP firmware). The public knowledge base lists known BMC and SP heartbeat problems by platform and BMC release; read the corrective action in the finding for the release that fixes it.",
+    "6. If sp.ipmi.lost.shutdown was raised, NetApp's corrective action is to power-cycle the system by pulling the controller out of the chassis, pushing it back in and powering it on, and to replace the controller module if the problem persists. Do this only with NetApp Support, one controller at a time.",
+    "7. If the heartbeat keeps stopping, open a case with NetApp Support and attach the output of system service-processor show -instance and the EMS messages of the node."
+   ],
+   "options": [
+    "Option A: Check the network and API service, then reboot the SP, one node at a time (recommended).",
+    "Option B: If sp.ipmi.lost.shutdown was raised, follow NetApp's corrective action with NetApp Support."
+   ],
+   "ticket": {
+    "risk": "Low: rebooting the SP does not affect data service; a console session through the SP is dropped",
+    "window": "Any time; avoid it during a firmware update of the SP",
+    "rollback": "Not applicable; the SP reboots into the same primary image"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-ems/sp-heartbeat-events.html",
+    "https://docs.netapp.com/us-en/ontap-ems/sp-ipmi-events.html",
+    "https://docs.netapp.com/us-en/ontap-ems/rlm-heartbeat-events.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-network-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-api-service-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-reboot-sp.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-01"
+  },
+  {
+   "id": "ontap.nvme-shelf-cabling",
+   "status": "approved",
+   "family": "ontap",
+   "match": "not cabled following best practices|shelf cabling does not conform to best practices",
+   "cause": "Active IQ reports that a shelf connected to {node} of {cluster} is not cabled following best practices. The finding says: {detail}",
+   "impact": "See the cabling page for the platform: NetApp defines how each shelf is cabled to each controller for the model.",
+   "steps": [
+    "1. Read how the shelf is connected to each node: storage shelf show -connectivity",
+    "2. Compare it with NetApp's cabling page for the platform and shelf (NS224 shelves: the \"Cable an NS224 shelf to ...\" pages for the controller model, and the NS224 switch-attached page for switch-attached systems; see the linked pages and the NetApp Hardware Universe). The cabling rules are on those pages; follow the page for the exact model.",
+    "3. If the cabling differs from the page, plan the recabling with NetApp Support before the change, and do it in a maintenance window: moving a shelf cable changes the path to the drives.",
+    "4. After recabling, read the connectivity again and confirm every node still sees the shelf: storage shelf show -connectivity"
+   ],
+   "options": [
+    "Option A: Correct the cabling to match the platform page in a maintenance window, with NetApp Support."
+   ],
+   "ticket": {
+    "risk": "Medium: moving a shelf cable changes the path to the drives; plan it with NetApp Support",
+    "window": "Maintenance window",
+    "rollback": "Restore the cable as it was before the change"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
+    "https://docs.netapp.com/us-en/ontap-systems/ns224/cable-as-switch-attached.html",
+    "https://docs.netapp.com/us-en/ontap-systems/ns224/cable-overview-hot-add-shelf.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-01"
   }
  ]
 }
