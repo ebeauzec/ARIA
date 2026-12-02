@@ -2995,7 +2995,8 @@ def _workload_summary(vols):
     primary one, so capacity adds up. Production = a tagged workload that is not in _NON_PRODUCTION_WORKLOADS, on a read-write volume that is not a root volume."""
     out = {"wlFetched": True, "vols": 0, "tagged": 0, "usedKiB": 0, "sizeKiB": 0, "inactiveKiB": 0, "byWorkload": {}, "svm": {},
            "coldUntiered": {"vols": 0, "kiB": 0}, "iopsMeasured": 0, "idleVols": 0, "busyNoQos": [], "prodVols": 0, "prodNoSnapshots": [], "prodArpOff": [],
-           "thick": 0, "offline": 0, "over90": [], "inode90": [], "cloud": {}, "cloudVols": 0, "cloudReadyVols": 0, "tieredKiB": 0, "aggs": 0, "aggsInactiveReporting": 0}
+           "thick": 0, "offline": 0, "over90": [], "inode90": [], "cloud": {}, "cloudVols": 0, "cloudReadyVols": 0, "tieredKiB": 0, "aggs": 0, "aggsInactiveReporting": 0,
+           "effReported": 0, "noEfficiency": [], "over90AutosizeOff": [], "tierProviders": {}}
     seen_aggs = {}
     for v in vols or []:
         if v.get("isRoot"):
@@ -3014,6 +3015,11 @@ def _workload_summary(vols):
         sv = out["svm"].setdefault(str((v.get("vserver") or {}).get("name") or ""), {"vols": 0, "usedKiB": 0})
         sv["vols"] += 1; sv["usedKiB"] += used
         nm = v.get("name") or ""
+        feats = v.get("enabledEfficiencyFeatures")     # the list of storage efficiency features Active IQ reports as on for the volume; None when the field was not asked for
+        if isinstance(feats, list):
+            out["effReported"] += 1
+            if rw and not feats and str(v.get("state") or "online").lower() == "online":
+                out["noEfficiency"].append(nm)
         if used > 0 and inact / used > 0.5 and str(v.get("tieringPolicy") or "NONE").upper() == "NONE":
             out["coldUntiered"]["vols"] += 1; out["coldUntiered"]["kiB"] += inact; w["coldUntieredKiB"] += inact
         iops = (v.get("performanceSummary") or {}).get("iops")
@@ -3036,6 +3042,8 @@ def _workload_summary(vols):
             out["offline"] += 1
         if (v.get("usedCapacityPercentage") or 0) >= 90:
             out["over90"].append(nm)
+            if v.get("isAutoSizeEnabled") is False:
+                out["over90AutosizeOff"].append(nm)
         f = v.get("files") or {}
         if f.get("total") and (f.get("used") or 0) / f["total"] > 0.9:
             out["inode90"].append(nm)
@@ -3054,6 +3062,9 @@ def _workload_summary(vols):
         out["aggs"] += 1
         out["tieredKiB"] += a.get("tieredKB") or 0
         out["aggsInactiveReporting"] += 1 if a.get("isInactiveDataReportingEnabled") else 0
+        if a.get("tieringProvider"):
+            t = out["tierProviders"].setdefault(str(a["tieringProvider"]), {"aggs": 0, "tieredKiB": 0})
+            t["aggs"] += 1; t["tieredKiB"] += a.get("tieredKB") or 0
     return out
 
 
@@ -3902,6 +3913,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         # now consuming active/user data capacity, a real and urgent condition.
         LUN_VOLUME_FIELDS = _frag("LUN_VOLUME_FIELDS")
         LUN_VOLUME_FIELDS_WL = _frag("LUN_VOLUME_FIELDS_WL")
+        LUN_VOLUME_FIELDS_WL2 = _frag("LUN_VOLUME_FIELDS_WL2")    # the workload fields plus each volume's efficiency features and each aggregate's object-store provider
 
         # Shelf module firmware currency (currentVersion/recommendedVersion) lives on a
         # field the main TAM/Efficiency systems query never requested (shelves { } has no
@@ -4674,15 +4686,15 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             # different, incomplete source (4 watchlists / 27 systems here) than
             # what the main harvest's own unfiltered path actually covers (165).
             _lv_scopes = list(watchlist_ids) if watchlist_ids else [None]
-            _lv_rich = [True]     # the workload fields too; one refusal (field count) and every later call asks for the plain fields
+            _lv_rich = [2]     # 2 = workload fields plus efficiency features and tiering provider, 1 = workload fields, 0 = plain; one refusal (field count) steps every later call down one level
 
             def _lv_fetch(_scope):
-                if _lv_rich[0]:
-                    _rr, _bb = _fetch_systems_for_scope(LUN_VOLUME_FIELDS_WL, _scope)
+                while _lv_rich[0]:
+                    _rr, _bb = _fetch_systems_for_scope(LUN_VOLUME_FIELDS_WL2 if _lv_rich[0] == 2 else LUN_VOLUME_FIELDS_WL, _scope)
                     if _rr or _bb:
                         return _rr, _bb
-                    _lv_rich[0] = False
-                    print("  [HARVEST] Volume list: the workload fields were refused or came back empty; asking for the plain fields", flush=True)
+                    _lv_rich[0] -= 1
+                    print("  [HARVEST] Volume list: the %s fields were refused or came back empty; asking for %s" % ("efficiency and tiering" if _lv_rich[0] == 1 else "workload", "the workload fields" if _lv_rich[0] == 1 else "the plain fields"), flush=True)
                 return _fetch_systems_for_scope(LUN_VOLUME_FIELDS, _scope)
             if watchlist_ids:
                 _lv_all_rows = []
@@ -4709,7 +4721,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             _lv_offset, _lv_pass = 100000, 0   # follow-up pages (only reached by a system with more than 100,000 of either)
             while _lv_pass < 100 and any(_lv_incomplete(_r) for _r in _lv_all_rows):
                 _lv_pass += 1
-                _lv_page_fields = _frag("LUN_VOLUME_FIELDS_WL" if _lv_rich[0] else "LUN_VOLUME_FIELDS", nested_after=_A("nested_after", _lv_offset))
+                _lv_page_fields = _frag({2: "LUN_VOLUME_FIELDS_WL2", 1: "LUN_VOLUME_FIELDS_WL"}.get(_lv_rich[0], "LUN_VOLUME_FIELDS"), nested_after=_A("nested_after", _lv_offset))
                 _added = 0
                 for _sc in _lv_scopes:
                     _more, _ = _fetch_systems_for_scope(_lv_page_fields, _sc)

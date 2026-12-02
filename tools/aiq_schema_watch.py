@@ -131,8 +131,9 @@ def used_fields(schema, root=ROOT):
     A = S._A
     vals = dict(after=A("after", "x"), scope=A("scope", "W"), product_types=A("product_types", "FILER"), nested_after=A("nested_after", "5"), watchlist_id="W", customer_id="C", nagp_id="N",
                 serial="S", versions='["9.1"]', risk_ids='["R1"]', call=A("sustainability_call_scoped", "W"))
-    lists = ["SYSTEMS_FIELDS_TAM", "SYSTEMS_FIELDS_EFFICIENCY", "SYSTEMS_FIELDS_MINIMAL", "ESERIES_CAP_FIELDS", "ONTAP_EXTRA2_FIELDS", "LUN_VOLUME_FIELDS", "SHELVES_SUMMARY_FIELDS", "OTHER_PRODUCT_FIELDS",
-             "REPLACEMENT_FIELDS", "MONTHLY_STATS_FIELDS", "CAPACITY_ENERGY_FIELDS", "ENERGY_FORECAST_FIELDS", "EFFICIENCY_EXTRA_FIELDS", "DR_PARTNER_FIELDS"]
+    cfg = S._api_cfg()
+    frags = cfg.get("fragments") if isinstance(cfg.get("fragments"), dict) else cfg
+    lists = [k for k, v in frags.items() if k.isupper() and "_FIELDS" in k and isinstance(v, str) and (v.lstrip().startswith(("hostName", "serialNumber")) or "... on " in v)]
     texts = []
     for name in S._api_cfg()["graphql"]:
         if name == "systems_page":
@@ -158,7 +159,11 @@ def used_fields(schema, root=ROOT):
             visit(parse(t), TypeInfoVisitor(ti, V(ti)))
         except Exception:
             pass
+    used["__frags"] = set(lists)
     return used, roots
+
+
+ARG_READ_BY = {"Query.systems(includeAllStates)": "RETIRED_SYSTEMS_FIELDS"}      # the harvest reads decommissioned systems with its states argument in this fragment
 
 
 def _opportunity_status(op, schema, used):
@@ -168,7 +173,10 @@ def _opportunity_status(op, schema, used):
             root, arg = p.split("(")[0], p.split("(")[1].rstrip(")")
             t, f = root.split(".")
             fd = schema.type_map[t].fields.get(f) if t in schema.type_map else None
-            (open_f if fd and arg in fd.args else gone).append(p)    # taken only counted by the capture; the harvest does not send it
+            if fd and arg in fd.args and ARG_READ_BY.get(p) in used.get("__frags", set()):
+                taken.append(p)
+            else:
+                (open_f if fd and arg in fd.args else gone).append(p)
             continue
         t, f = p.split(".")
         tt = schema.type_map.get(t)
@@ -250,7 +258,7 @@ def scan(root=ROOT, force=False, now=None):
     used, roots = used_fields(schema, root)
     from graphql import is_object_type, is_interface_type
     obj_total = sum(len(t.fields) for n, t in schema.type_map.items() if not n.startswith("__") and (is_object_type(t) or is_interface_type(t)) and n not in ("Query", "Mutation"))
-    obj_used = sum(len(v) for k, v in used.items() if k not in ("Query", "Mutation"))
+    obj_used = sum(len(v) for k, v in used.items() if k not in ("Query", "Mutation") and not k.startswith("__"))
     qf, mf = schema.type_map["Query"].fields, schema.type_map["Mutation"].fields
     q_used = sum(1 for r in roots if r.startswith("Query."))
     m_used = sum(1 for r in roots if r.startswith("Mutation."))

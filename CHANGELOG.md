@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.887 (2026-12-02)
+
+### Added
+- Content checks
+
 ## 5.6.886 (2026-12-02)
 
 ### Added

@@ -45,9 +45,24 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.886";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.887";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.887",
+    date: "2026-12-02",
+    title: "Upkeep check",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.886",
     date: "2026-12-02",
@@ -44480,13 +44495,14 @@ function _dfActionPlan(systems, allRisks, openCases) {
     const _sgClean = (list, nGrids) => [...new Set(list.map(x => { let t = String(x).replace(/^[\s\-–—]+/, '').replace(/ in NetApp Products/i, ''); if (nGrids === 1) t = t.replace(/ \([^()]*\)(?=$|:)/, ''); return t.trim(); }).filter(Boolean))];
     if (_sgRisks.length || _sgHigh.length) {
       const gn = [...new Set([..._sgRisks.map(_riskUnit), ..._sgHigh.map(f => f.grid)])].filter(Boolean), n = new Set([..._titles(_sgRisks), ..._byTitle(_sgHigh)]).size;
+      const _sgL = _sgClean([..._titles(_sgRisks), ..._byTitle(_sgHigh)], gn.length), _sgTail = 'The grid findings are about site and node fault tolerance, ILM placement, support term and capacity: a site loss or a failed node can lose or block access to objects. Each finding has its steps in the Grid Manager in the StorageGRID report.';
       plan.push({ sev: _sgRisks.some(r => _sevOf(r) === 'critical') ? 1 : 2, action: `Remediate the ${n} critical and high finding${n !== 1 ? 's' : ''} on ${_dfPlural(gn.length, 'StorageGRID grid')} (${names(gn, 4)})`,
-        why: `${(() => { const _l = _sgClean([..._titles(_sgRisks), ..._byTitle(_sgHigh)], gn.length); return (_l.length > 2 ? _l.length + ' findings: ' : '') + _l.join('; '); })()}. The grid findings are about site and node fault tolerance, ILM placement, support term and capacity: a site loss or a failed node can lose or block access to objects. Each finding has its steps in the Grid Manager in the StorageGRID report.`,
+        why: `${(_sgL.length > 2 ? _sgL.length + ' findings: ' : '') + _sgL.join('; ')}. ${_sgTail}`, ...(_sgL.length > 2 ? { whyItems: _sgL, whyLead: _sgL.length + ' findings:', whyTail: _sgTail } : {}),
         type: 'Mostly non-disruptive (ILM, configuration); node and software changes follow the StorageGRID expansion and upgrade procedures', when: '8-30 days', owner: 'Customer storage team; NetApp TAM to plan' });
     }
     if (_sgMed.length) {
       const gn = [...new Set(_sgMed.map(f => f.grid))].filter(Boolean), t = _byTitle(_sgMed);
-      plan.push({ sev: 3, action: `Address the ${t.length} medium-severity StorageGRID finding${t.length !== 1 ? 's' : ''} on ${_dfPlural(gn.length, 'grid')} (${names(gn, 4)})`, why: `${(() => { const _l = _sgClean(t, gn.length); return (_l.length > 2 ? _l.length + ' findings: ' : '') + _l.join('; '); })()}. These lower durability, recoverability or monitoring coverage; none is urgent alone.`, type: 'Non-disruptive configuration change', when: '31-90 days', owner: 'Customer storage team' });
+      plan.push({ sev: 3, action: `Address the ${t.length} medium-severity StorageGRID finding${t.length !== 1 ? 's' : ''} on ${_dfPlural(gn.length, 'grid')} (${names(gn, 4)})`, why: `${(() => { const _l = _sgClean(t, gn.length); return (_l.length > 2 ? _l.length + ' findings: ' : '') + _l.join('; '); })()}. These lower durability, recoverability or monitoring coverage; none is urgent alone.`, ...((() => { const _l = _sgClean(t, gn.length); return _l.length > 2 ? { whyItems: _l, whyLead: _l.length + ' findings:', whyTail: 'These lower durability, recoverability or monitoring coverage; none is urgent alone.' } : {}; })()), type: 'Non-disruptive configuration change', when: '31-90 days', owner: 'Customer storage team' });
     }
     // E-Series: Active IQ risks on the arrays; the storage controllers of StorageGRID appliances are named as such because they are changed through the grid
     const _esv = (() => { try { return _dfESeriesView(sys); } catch (e) { return { findings: [] }; } })(), _esHighAll = _esv.findings.filter(f => f.severity === 'high' && f.title !== 'Support contract has lapsed');   // a lapsed contract is the first item of this plan
@@ -44508,8 +44524,9 @@ function _dfActionPlan(systems, allRisks, openCases) {
     [['array', 'Update SANtricity OS on', 'E-Series array', 'SANtricity OS'], ['appliance', 'Update SANtricity OS on', 'StorageGRID appliance controller', 'SANtricity OS'], ['grid', 'Upgrade StorageGRID on', 'StorageGRID grid', 'StorageGRID']].forEach(([k, verb, noun, product]) => {
       const behind = _units.filter(u => (u.kind === 'array' && u.appliance ? 'appliance' : u.kind) === k && u.nodes.some(n => n.upgrades && n.upgrades.targetVersion && n.upgrades.targetVersion !== 'Up to Date'));
       if (!behind.length) return;
+      const _behindL = behind.map(u => { const n = u.nodes.find(x => x.upgrades && x.upgrades.targetVersion && x.upgrades.targetVersion !== 'Up to Date'); return `${u.name} to ${n.upgrades.targetVersion}`; }), _behindTail = `Staying on the recommended ${product} release keeps the system on the current fix stream; check each target in the Upgrade Advisor in Active IQ.`;
       plan.push({ sev: 3, action: `${verb} ${_dfPlural(behind.length, noun)} not on the recommended release (${names(behind.map(u => ({ systemName: u.name })), 4)})`,
-        why: `${behind.map(u => { const n = u.nodes.find(x => x.upgrades && x.upgrades.targetVersion && x.upgrades.targetVersion !== 'Up to Date'); return `${u.name} to ${n.upgrades.targetVersion}`; }).join('; ')}. Staying on the recommended ${product} release keeps the system on the current fix stream; check each target in the Upgrade Advisor in Active IQ.`,
+        why: `${_behindL.join('; ')}. ${_behindTail}`, ...(_behindL.length > 2 ? { whyItems: _behindL, whyLead: _dfPlural(_behindL.length, k === 'grid' ? 'grid' : 'system') + ' and the release each moves to:', whyTail: _behindTail } : {}),
         type: k === 'grid' ? 'Rolling upgrade, one grid site at a time' : 'Controller-by-controller update, one array at a time', when: '31-90 days', owner: 'Customer storage team; NetApp TAM to plan' });
     });
   }
@@ -44521,13 +44538,20 @@ function _dfActionPlan(systems, allRisks, openCases) {
     p.action = String(p.action).replace(m[0], wrapped ? '' : ' ' + _dfPlural(p.systems.length, 'system')).replace(/\s{2,}/g, ' ').replace(/\s+([.:;,])/g, '$1').trim();
     // "Upgrade ONTAP on 29 clusters first: past end of support on 1 of 29; ..." -> short title, the reasons move to Why
     const c = p.action.match(/^([^:]{12,}?): (.{30,})$/);
-    if (c) { p.action = c[1]; p.why = c[2].replace(/[.]$/, '') + '. ' + p.why; }
+    if (c) {
+      const _first = /^Upgrade ONTAP on \d+ clusters? first/.test(c[1]), _crit = /^Remediate the \d+ critical risks? reported by Active IQ$/.test(c[1]);
+      let _rs = c[2].replace(/[.]$/, '').split('; ');
+      if (_crit) _rs = [...new Set(_rs.map(x => x.replace(/\s*\([^()]*\)\.?$/, '').replace(/[.]$/, '').trim()).filter(Boolean))];   // the systems of each risk are in the Systems row, not repeated after every title
+      if (_first && _rs.length > 2) { p.whyItems = _rs; p.whyLead = 'Why these clusters come first:'; p.whyTail = p.why; }
+      else if (_crit && _rs.length > 2) { p.whyItems = _rs; p.whyLead = _rs.length + ' critical risks:'; p.whyTail = p.why; }
+      p.action = c[1]; p.why = (_crit ? _rs.join('; ') : c[2].replace(/[.]$/, '')) + '. ' + p.why;
+    }
   });
   // a title longer than about 110 characters keeps its first clause; the rest moves to Why
   plan.forEach(p => {
     const r = String(p.action).match(/^Plan hardware refresh for (.+?)[.]?$/);
     if (r && /; /.test(r[1])) { const k = r[1].split('; ').length; p.action = 'Plan hardware refresh for ' + k + ' hardware models'; p.whyItems = r[1].split('; '); p.whyTail = p.why; p.why = r[1] + '. ' + p.why; return; }
-    if (p.action.length > 110) { const i = p.action.indexOf('; '); if (i >= 25) { p.why = p.action.slice(i + 2).replace(/[.]$/, '') + '. ' + p.why; p.action = p.action.slice(0, i) + '.'; } }
+    if (p.action.length > 110 && !/^Remediate the \d+ critical risks? reported by Active IQ/.test(p.action)) { const i = p.action.indexOf('; '); if (i >= 25) { p.why = p.action.slice(i + 2).replace(/[.]$/, '') + '. ' + p.why; p.action = p.action.slice(0, i) + '.'; } }
   });
   // Short decision titles. The count or other detail that used to sit in the title becomes a Scope row; when system names are known they are listed too.
   const _arpOff = _dfUnitReps(sys.filter(s => _platformFamily(s) === 'ontap')).filter(s => s.isARPEnabled === false).map(s => _unitOf(s).name).filter(Boolean);
@@ -44551,9 +44575,9 @@ function _dfActionPlan(systems, allRisks, openCases) {
     [/^Remediate the \d+ critical and high risks? on (\d+ StorageGRID appliance controllers?)$/, m => ({ title: 'Remediate the critical and high risks on StorageGRID appliance controllers', scope: m[1] })],
     [/^Update SANtricity OS on (\d+ StorageGRID appliance controllers?) not on the recommended release$/, m => ({ title: 'Update SANtricity OS on StorageGRID appliance controllers', scope: m[1] })],
     [/^Upgrade StorageGRID on (\d+ StorageGRID grids?) not on the recommended release$/, m => ({ title: 'Upgrade StorageGRID to the recommended release', scope: m[1] })],
-    [/^Remediate the (\d+ critical risks?) reported by Active IQ(?:: (.*?))?[.]?$/, m => ({ title: 'Remediate the critical risks reported by Active IQ', scope: m[1], systems: _critSys, why: m[2] ? m[2].replace(/\s*\([^)]*\)\.?$/, '').replace(/[.]$/, '') + '.' : '' })],
+    [/^Remediate the (\d+ critical risks?) reported by Active IQ(?:: (.*?))?[.]?$/, m => ({ title: 'Remediate the critical risks reported by Active IQ', scope: m[1], systems: _critSys, items: m[2] ? [...new Set(m[2].replace(/[.]$/, '').split('; ').map(x => x.replace(/\s*\([^()]*\)\.?$/, '').replace(/[.]$/, '').trim()).filter(Boolean))] : [], why: m[2] ? [...new Set(m[2].replace(/[.]$/, '').split('; ').map(x => x.replace(/\s*\([^()]*\)\.?$/, '').replace(/[.]$/, '').trim()).filter(Boolean))].join('; ') + '.' : '' })],
   ];
-  plan.forEach(p => { for (const [re, f] of RULES) { const m = String(p.action).match(re); if (m) { const r = f(m); p.action = r.title; p.scope = r.scope; if (r.why) p.why = r.why + ' ' + p.why; if (r.systems && r.systems.length && !(p.systems && p.systems.length)) p.systems = r.systems; break; } }
+  plan.forEach(p => { for (const [re, f] of RULES) { const m = String(p.action).match(re); if (m) { const r = f(m); p.action = r.title; p.scope = r.scope; if (r.items && r.items.length > 2) { p.whyItems = r.items; p.whyLead = r.items.length + ' critical risks:'; p.whyTail = p.why; } if (r.why) p.why = r.why + ' ' + p.why; if (r.systems && r.systems.length && !(p.systems && p.systems.length)) p.systems = r.systems; break; } }
     // Scope: one system is named; several are counted; a scope the rules did not set is never left as a dash when the systems are known
     if (p.systems && p.systems.length === 1) p.scope = p.systems[0]; else if (!p.scope && p.systems && p.systems.length) p.scope = _dfPlural(p.systems.length, 'system'); });
   return plan.sort((a, b) => a.sev - b.sev);
@@ -44942,13 +44966,18 @@ const _DF_DECISION_AUDIENCE = {
   security: ['security', 'upgrade', 'replication', 'risks', 'telemetry', 'contracts'], technical: ['upgrade', 'risks', 'security', 'telemetry', 'refresh', 'capacity', 'replication'],
   service: ['contracts', 'telemetry', 'capacity', 'refresh', 'upgrade', 'replication'], remediation: ['upgrade', 'risks', 'security', 'replication', 'telemetry', 'contracts']
 };
+// A decision's reason as markdown: a list of items (hardware models, arrays, findings) comes as bullets between its lead line and its closing sentence; any other reason stays one sentence.
+function _dfWhyFlow(p) {
+  if (!p || !Array.isArray(p.whyItems) || !p.whyItems.length) return p ? p.why : '';
+  return (p.whyLead || 'Hardware models and the date their support ends:') + '\n\n' + p.whyItems.map(x => '- ' + x).join('\n') + '\n\n' + (p.whyTail || '');
+}
 function _dfDecisionsText(plan, indent, kind) {
   const pad = indent || '';
   const allowed = kind && _DF_DECISION_AUDIENCE[kind];
   const top = allowed ? plan.filter(p => { const k = (_DF_DECISION_KIND.find(([, re]) => re.test(String(p.action))) || ['other'])[0]; return allowed.includes(k) || k === 'other'; }) : plan;
   if (allowed && !top.length && plan.length) return '';
   if (!top.length) return `${pad}DECISIONS NEEDED: none -- no corrective action is required at this time.\n`;
-  return `${pad}DECISIONS NEEDED (${top.length} priority item${top.length !== 1 ? 's' : ''}):\n` + top.map((p, i) => `${pad}  ${i + 1}. ${p.action}${p.scope ? `\n${pad}     Scope: ${p.scope}` : ''}\n${pad}     Why: ${p.whyItems ? 'Hardware models and the date their support ends:' + p.whyItems.map(x => `\n${pad}       - ${x}`).join('') + `\n${pad}     ` + p.whyTail : p.why}\n${pad}     When: ${p.when}  |  Owner: ${p.owner}${p.systems && p.systems.length ? `\n${pad}     Systems: ${p.systems.join(', ')}` : ''}`).join('\n') + '\n';
+  return `${pad}DECISIONS NEEDED (${top.length} priority item${top.length !== 1 ? 's' : ''}):\n` + top.map((p, i) => `${pad}  ${i + 1}. ${p.action}${p.scope ? `\n${pad}     Scope: ${p.scope}` : ''}\n${pad}     Why: ${p.whyItems ? (p.whyLead || 'Hardware models and the date their support ends:') + p.whyItems.map(x => `\n${pad}       - ${x}`).join('') + `\n${pad}     ` + p.whyTail : p.why}\n${pad}     When: ${p.when}  |  Owner: ${p.owner}${p.systems && p.systems.length ? `\n${pad}     Systems: ${p.systems.join(', ')}` : ''}`).join('\n') + '\n';
 }
 // The same decisions as a front page for a Markdown document: layer one of two (what needs attention, in a table), then a marker for layer two (the evidence).
 // Only what Active IQ or the systems themselves report is in it; the absence of an optional feature (replication) never is.
@@ -48101,7 +48130,7 @@ function _renderWorkloadAnalysisSection(systems) {
   const f = _workloadFleet(systems), T = f.TiB, n = x => (x || 0).toLocaleString();
   const h4 = t => `<h4 style="color:var(--accent-cyan);margin:22px 0 8px;font-size:0.95rem;">${t}</h4>`;
   const note = t => `<p style="font-size:0.78rem;color:var(--text-muted);margin:0 0 10px;">${t}</p>`;
-  const nameGroup = (title, key, systems) => { const rows = systems.filter(s => s.lunVolumeSummary.workload[key].length); if (!rows.length) return ''; const tot = rows.reduce((x, s) => x + s.lunVolumeSummary.workload[key].length, 0); return `<details style="margin:4px 0 8px;"><summary style="cursor:pointer;font-size:0.8rem;color:var(--text-secondary);">${title} (${tot} volume${tot !== 1 ? 's' : ''} on ${rows.length} system${rows.length !== 1 ? 's' : ''})</summary>` + _shTable(['System', 'Volumes', 'Volume names'], rows.map(s => [_esc(s.systemName || s.serialNumber), String(s.lunVolumeSummary.workload[key].length), s.lunVolumeSummary.workload[key].map(_esc).join(', ')]), 1) + '</details>'; };
+  const nameGroup = (title, key, systems) => { const rows = systems.filter(s => (s.lunVolumeSummary.workload[key] || []).length); if (!rows.length) return ''; const tot = rows.reduce((x, s) => x + (s.lunVolumeSummary.workload[key] || []).length, 0); return `<details style="margin:4px 0 8px;"><summary style="cursor:pointer;font-size:0.8rem;color:var(--text-secondary);">${title} (${tot} volume${tot !== 1 ? 's' : ''} on ${rows.length} system${rows.length !== 1 ? 's' : ''})</summary>` + _shTable(['System', 'Volumes', 'Volume names'], rows.map(s => [_esc(s.systemName || s.serialNumber), String((s.lunVolumeSummary.workload[key] || []).length), (s.lunVolumeSummary.workload[key] || []).map(_esc).join(', ')]), 1) + '</details>'; };
   const nameList = (title, names) => names.length ? `<details style="margin:4px 0 8px;"><summary style="cursor:pointer;font-size:0.8rem;color:var(--text-secondary);">${title} (${names.length})</summary><div style="font-size:0.75rem;color:var(--text-muted);padding:4px 0;">${names.map(_esc).join(', ')}</div></details>` : '';
   let html = note('Source: Active IQ volume list (workload tags, capacity, inactive data, tiering policy, snapshots, ARP, IOPS, QoS and NetApp\'s cloud recommendations), reduced per system at harvest. Capacity is used capacity in TiB before efficiency. For the TAM; not in customer documents.');
   if (!f.systems.length) {
@@ -48158,6 +48187,30 @@ function _renderWorkloadAnalysisSection(systems) {
   html += h4('Housekeeping');
   html += note(`${n(f.thick)} thick-provisioned read-write volumes; ${n(f.offline)} volumes not online.`);
   html += nameGroup('Volumes 90% full or more', 'over90', hk) + nameGroup('Volumes above 90% of their inodes', 'inode90', hk);
+  html += nameGroup('Volumes 90% full or more with autosize off (they do not grow when they fill)', 'over90AutosizeOff', hk);
+
+  // 6b. where the capacity tier sits: the object store type of each FabricPool aggregate (Active IQ's tieringProvider; the names are the provider types ONTAP documents)
+  const PROV = { SGWS: 'StorageGRID', ONTAP_S3: 'ONTAP S3', Azure_Cloud: 'Azure Blob storage', AWS_S3: 'Amazon S3', GoogleCloud: 'Google Cloud Storage', IBM_COS: 'IBM Cloud Object Storage', AliCloud: 'Alibaba Cloud Object Storage', Oracle_Cloud: 'Oracle Cloud Infrastructure' };
+  const tp = f.systems.filter(s => Object.keys(s.lunVolumeSummary.workload.tierProviders || {}).length);
+  html += h4(`Capacity tier by object store (${tp.length} system${tp.length !== 1 ? 's' : ''})`);
+  if (tp.length) {
+    const tpRows = []; let tpA = 0, tpK = 0;
+    tp.forEach(s => { const t = s.lunVolumeSummary.workload.tierProviders; Object.keys(t).sort().forEach(k => { tpRows.push([_esc(s.systemName || s.serialNumber), _esc(PROV[k] ? PROV[k] + ' (' + k + ')' : k), n(t[k].aggs), n(Math.round(T(t[k].tieredKiB)))]); tpA += t[k].aggs; tpK += t[k].tieredKiB; }); });
+    html += _shTable(['System', 'Object store', 'Aggregates', 'Measured on the capacity tier (TiB)'], tpRows.concat([['Total', '', n(tpA), n(Math.round(T(tpK)))]]), 1);
+    html += note('Active IQ names the object store each FabricPool aggregate is attached to. A StorageGRID entry means the cold data of that system sits on a grid: that grid is then a dependency of the cluster (capacity, upgrades and outages on the grid reach the cluster).');
+  } else html += note('Active IQ reports no object store for the aggregates behind these volumes (no FabricPool, or the object-store type arrives with the next full harvest).');
+
+  // 6c. storage efficiency features per volume (Active IQ's enabledEfficiencyFeatures)
+  const effSys = f.systems.filter(s => (s.lunVolumeSummary.workload.effReported || 0) > 0);
+  html += h4('Storage efficiency features');
+  if (!effSys.length) html += note('Active IQ\'s list of efficiency features per volume arrives with the next full harvest.');
+  else {
+    const effRows = effSys.filter(s => (s.lunVolumeSummary.workload.noEfficiency || []).length).sort((a, b) => b.lunVolumeSummary.workload.noEfficiency.length - a.lunVolumeSummary.workload.noEfficiency.length);
+    const effN = effSys.reduce((x, s) => x + s.lunVolumeSummary.workload.effReported, 0), effNone = effRows.reduce((x, s) => x + s.lunVolumeSummary.workload.noEfficiency.length, 0);
+    html += note(`Active IQ reports the efficiency features that are on for ${n(effN)} volumes on ${effSys.length} system${effSys.length !== 1 ? 's' : ''}. ${effRows.length ? n(effNone) + ' read-write volumes that are online have none on.' : 'Every read-write volume that is online has at least one on.'} Whether a feature helps depends on the data the volume holds; see NetApp's storage efficiency documentation before turning one on.`);
+    if (effRows.length) html += _shTable(['System', 'Volumes reported', 'Read-write volumes with no feature on'], effRows.map(s => [_esc(s.systemName || s.serialNumber), n(s.lunVolumeSummary.workload.effReported), n(s.lunVolumeSummary.workload.noEfficiency.length)]), 1);
+    html += nameGroup('Read-write volumes with no efficiency feature on', 'noEfficiency', effRows);
+  }
 
   // 7. per customer and SVM (service providers)
   const custs = Object.keys(f.byCustomer).sort();
@@ -53252,7 +53305,7 @@ function compileExecutiveSummaryMd(systems, scopeTitle) {
   if (!plan.length) o += `None: no corrective action is required at this time.\n\n`;
   else {
     o += _wdTable(['#', 'Decision', 'Scope', 'When', 'Owner'], plan.map((p, i) => [i + 1, p.action, p.scope || '', p.when || '', p.owner || '']));
-    plan.forEach((p, i) => { o += `**${i + 1}. ${p.action}.** ${p.why}${p.type ? ` *Disruption:* ${p.type}.` : ''}\n\n${p.systems && p.systems.length ? `      *Systems (${p.systems.length}):* ${_apNames(p.systems, 8, _apWhere(p.action))}\n\n` : ''}`; });
+    plan.forEach((p, i) => { o += `**${i + 1}. ${p.action}.** ${p.whyItems ? _dfWhyFlow(p) : p.why}${p.type ? `${p.whyItems ? '\n\n' : ' '}*Disruption:* ${p.type}.` : ''}\n\n${p.systems && p.systems.length ? `      *Systems (${p.systems.length}):* ${_apNames(p.systems, 8, _apWhere(p.action))}\n\n` : ''}`; });
   }
   // 4. risk
   o += `## 4. Risk and security\n\n` + _wdTable(['Critical', 'High', 'Medium', 'Low', 'Best practice'], [[sev.critical || 0, sev.high || 0, sev.medium || 0, sev.low || 0, sev.best_practice || 0]]);
@@ -53279,7 +53332,7 @@ function compileNextStepsMd(systems, scopeTitle) {
     { const cls = p => /^non-disruptive/i.test(p.type || '') ? 'Non-disruptive' : /project|design/i.test(p.type || '') ? 'Project or design work' : 'Disruptive', cc = {}; plan.forEach(p => { cc[cls(p)] = (cc[cls(p)] || 0) + 1; });
       o += _wdTable(['Horizon', 'Actions'], groups.map(([l, f]) => [l, plan.filter(f).length]).filter(r => r[1] > 0)) + _wdTable(['Disruption', 'Actions'], Object.entries(cc)); }
     groups.forEach(([label, f]) => { const g = plan.filter(f); if (g.length) { o += `### ${label}\n\n` + _wdTable(['#', 'Action', 'Scope', 'When', 'Owner', 'Disruption'], g.map(p => { ordered.push(p); return [++n, p.action, p.scope || '', p.when || '', p.owner || '', p.type || '']; })); } });
-    o += `Why each matters:\n\n` + ordered.map((p, i) => `${i + 1}. **${p.action}.** ${p.why}${p.systems && p.systems.length ? `\n\n      *Systems (${p.systems.length}):* ${_apNames(p.systems, 8, _apWhere(p.action))}` : ''}`).join('\n\n') + '\n\n';
+    o += `Why each matters:\n\n` + ordered.map((p, i) => `${i + 1}. **${p.action}.** ${p.whyItems ? _dfWhyFlow(p) : p.why}${p.systems && p.systems.length ? `\n\n      *Systems (${p.systems.length}):* ${_apNames(p.systems, 8, _apWhere(p.action))}` : ''}`).join('\n\n') + '\n\n';
   }
   // 2. upgrade order
   const wl = [...waves.wave1.map(c => ({ ...c, wave: 'First' })), ...waves.wave2.map(c => ({ ...c, wave: 'Then' }))];

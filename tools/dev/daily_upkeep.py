@@ -187,7 +187,7 @@ def main(argv=None):
             sw = os.path.join(ROOT, 'data', 'aiq_schema_report.json')
             if os.path.exists(sw):
                 r = json.load(open(sw, encoding='utf-8'))
-                if r.get('changed') or r.get('changes'):
+                if r.get('changed') and not r.get('acknowledged'):
                     out.append('the Active IQ schema changed')
             return '; '.join(out)
         step('new sources and changes', discovery)
