@@ -5631,7 +5631,8 @@
    ],
    "options": [
     "StorageGRID or ONTAP S3 keep the backups on premises.",
-    "Backups of ONTAP volumes to Azure Blob storage are also supported in Azure China (21Vianet), for on-premises ONTAP and Cloud Volumes ONTAP (NetApp Backup and Recovery release of 23 November 2026)."
+    "Backups of ONTAP volumes to Azure Blob storage are also supported in Azure China (21Vianet), for on-premises ONTAP and Cloud Volumes ONTAP (NetApp Backup and Recovery release of 23 November 2026).",
+    "NetApp Console local deployment (NetApp Backup and Recovery release of 1 December 2026) does not use a Console agent: skip the Console agent parts of step 2 and meet the local deployment requirements on the object store's guide instead (for Amazon S3: AWS credentials added in NetApp Console local deployment, and HTTPS on port 443 from the ONTAP intercluster LIFs to the S3 endpoint)."
    ],
    "ticket": {
     "risk": "Low",
