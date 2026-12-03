@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.891 (2026-12-03)
+
+### Fixed
+- Success Plan saves for a customer held in more than one Active IQ account use the account in scope first and fall back to the other when access is refused.
+
 ## 5.6.890 (2026-12-03)
 
 ### Fixed

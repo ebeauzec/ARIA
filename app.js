@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.890";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.891";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.891",
+    date: "2026-12-03",
+    title: "Success plan account choice",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Success Plan saves for a customer held in more than one Active IQ account use the account in scope first and fall back to the other when access is refused.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.890",
     date: "2026-12-03",
@@ -21139,6 +21154,15 @@ async function getValidAccessToken() {
 const _SP_SERVER_OPS = ['CreateCSP', 'CreateCSPMilestone', 'CreateCSPAction', 'UpdateCSP', 'UpdateCSPMilestone', 'UpdateCSPAction'];
 const _spNagpOf = v => (v && (v.nagpId || (v.accountPlan || {}).nagpId || (v.milestones || {}).nagpId || (v.actions || {}).nagpId)) || '';
 const _spAccountOf = nagpId => ((state.systems || []).find(x => x.nagpId === nagpId) || {}).accountId || '';
+// every account that holds systems of this customer's plan, those of the systems in the current scope first (a customer can sit in more than one account, and the
+// first system found may belong to an account that is not the one the user is working in)
+function _spAccountsOf(nagpId) {
+  const mine = (state.systems || []).filter(x => x.nagpId === nagpId);
+  let scope = []; try { scope = getFilteredSystems(true).filter(x => x.nagpId === nagpId); } catch (_e) { /* no scope */ }
+  const ids = [];
+  scope.concat(mine).forEach(x => { [x.accountId].concat(x.alsoInAccounts || []).forEach(a => { if (a && !ids.includes(a)) ids.push(a); }); });
+  return ids;
+}
 async function _spServerCall(payload) {
   try {
     const r = await fetch('/api/success-plan/mutate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -21150,7 +21174,7 @@ async function _spServerCall(payload) {
 async function _spCanWrite(nagpId) {
   if (safeGetItem('aiq_refresh_token')) return { ok: true, via: 'browser' };
   if (!state.isRunningViaProxy) return { ok: false, why: 'no token' };
-  const j = await _spServerCall({ op: 'check', accountId: _spAccountOf(nagpId) });
+  const j = await _spServerCall({ op: 'check', accountId: _spAccountOf(nagpId), accountIds: _spAccountsOf(nagpId) });
   return j.ok ? { ok: true, via: 'server', account: j.account } : { ok: false, why: j.error || 'no token' };
 }
 async function _callAIQMutation(mutationQuery, variables) {
@@ -21159,8 +21183,9 @@ async function _callAIQMutation(mutationQuery, variables) {
   }
   const op = (/mutation\s+(\w+)/.exec(String(mutationQuery || '')) || [])[1];
   if (state.isRunningViaProxy && _SP_SERVER_OPS.includes(op)) {
-    const j = await _spServerCall({ op, accountId: _spAccountOf(_spNagpOf(variables)), variables });
-    if (j.ok) { const resp = j.response || {}; if (resp.errors && resp.errors.length) throw new Error(resp.errors.map(e => e.message).join('; ')); return resp.data; }
+    const _ng = _spNagpOf(variables), _acc = _spAccountsOf(_ng);
+    const j = await _spServerCall({ op, accountId: _acc[0] || _spAccountOf(_ng), accountIds: _acc, variables });
+    if (j.ok) { const resp = j.response || {}; if (resp.errors && resp.errors.length) throw new Error(resp.errors.map(e => e.message).join('; ') + (j.tried && j.tried.length ? ` (tried the Active IQ account${j.tried.length > 1 ? 's' : ''}: ${j.tried.join(', ')})` : '')); return resp.data; }
     if (j.code !== 'NO_ACCOUNT' && !safeGetItem('aiq_refresh_token')) throw new Error(j.error || 'the server could not write to Active IQ');
     if (j.code !== 'NO_ACCOUNT') console.warn('[success plan] server write failed, using the browser token:', j.error);
   }

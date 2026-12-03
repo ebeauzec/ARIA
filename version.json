@@ -1,8 +1,8 @@
 {
-  "version": "5.6.890",
+  "version": "5.6.891",
   "major": 5,
   "minor": 6,
-  "patch": 890,
+  "patch": 891,
   "date": "2026-12-03",
-  "notes": "Faster start with thousands of systems."
+  "notes": "Success plan saves choose the account in scope first."
 }

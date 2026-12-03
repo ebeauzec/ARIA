@@ -86,6 +86,27 @@ class SuccessPlanWriteTests(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertEqual(r["code"], "ARGS")
 
+    def test_a_write_refused_for_lack_of_access_is_tried_with_the_next_account(self):
+        answers = iter([(200, {"errors": [{"message": "Access is restricted"}]}), (200, {"data": {"createSuccessPlan": {"success": True, "id": "p2"}}})])
+        with mock.patch.object(server, "_gql", side_effect=lambda tok, q, v=None: (self.calls.append((tok, q, v)) or next(answers))):
+            r = server._sp_mutate({"op": "CreateCSP", "accountId": "a1", "accountIds": ["a1", "Account Two"], "variables": {"accountPlan": {}}})
+        self.assertEqual([c[0] for c in self.calls], ["ACCESS-a1", "ACCESS-a2"])
+        self.assertEqual(r["response"]["data"]["createSuccessPlan"]["id"], "p2")
+        self.assertEqual(r["account"], "Account Two")
+        self.assertEqual(r["tried"], ["Account One", "Account Two"])
+
+    def test_every_account_refused_returns_the_refusal_and_names_the_accounts_tried(self):
+        with mock.patch.object(server, "_gql", side_effect=lambda tok, q, v=None: (200, {"errors": [{"message": "Access is restricted"}]})):
+            r = server._sp_mutate({"op": "CreateCSP", "accountId": "a2", "accountIds": ["a1"], "variables": {}})
+        self.assertEqual(r["response"]["errors"][0]["message"], "Access is restricted")
+        self.assertEqual(r["tried"], ["Account Two", "Account One"])
+
+    def test_another_kind_of_error_is_not_retried_with_a_different_account(self):
+        with mock.patch.object(server, "_gql", side_effect=lambda tok, q, v=None: (self.calls.append(tok) or (200, {"errors": [{"message": "Variable nagpId is invalid"}]}))):
+            r = server._sp_mutate({"op": "CreateCSP", "accountId": "a1", "accountIds": ["a2"], "variables": {}})
+        self.assertEqual(self.calls, ["ACCESS-a1"])
+        self.assertEqual(r["tried"], ["Account One"])
+
 
 if __name__ == "__main__":
     unittest.main()

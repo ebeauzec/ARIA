@@ -1695,30 +1695,64 @@ def _sp_account(body):
     return acct
 
 
+def _sp_accounts(body):
+    """The Active IQ accounts a plan write may use, best first: the one named (id or label), then the others the browser lists (a customer can sit in more than one account)."""
+    allacc = _get_accounts(); byid = {a["id"]: a for a in allacc}; bylab = {str(a.get("label") or "").strip().lower(): a for a in allacc}
+    out = []
+    for k in [body.get("accountId")] + list(body.get("accountIds") or []):
+        k = str(k or "").strip()
+        acct = byid.get(k) or bylab.get(k.lower())
+        if acct and acct not in out:
+            out.append(acct)
+    if not out and len(allacc) == 1:
+        out = [allacc[0]]
+    return out
+
+
+_SP_DENIED = re.compile(r"access is restricted|not authori[sz]ed|forbidden|permission|access denied", re.I)
+
+
+def _sp_denied(resp):
+    errs = resp.get("errors") if isinstance(resp, dict) else None
+    return bool(errs) and all(_SP_DENIED.search(str((e or {}).get("message") or "")) for e in errs)
+
+
 def _sp_mutate(body):
-    """Run one Success Plan operation (or check that it could be run). body: {op, accountId, variables}. op 'check' only exchanges the token."""
+    """Run one Success Plan operation (or check that it could be run). body: {op, accountId, accountIds, variables}. op 'check' only exchanges the token.
+    The accounts are tried in order; the next one is tried only when Active IQ refuses the write for lack of access (nothing was written then)."""
     op = str(body.get("op") or "")
-    acct = _sp_account(body)
-    if not acct:
+    accts = _sp_accounts(body)
+    if not accts:
         return {"ok": False, "code": "NO_ACCOUNT", "error": "no Active IQ account with a saved refresh token owns this customer"}
     if op == "check":
-        try:
-            _access_token_for(acct)
-            return {"ok": True, "account": acct.get("label") or acct.get("id")}
-        except Exception as e:
-            return {"ok": False, "code": "TOKEN", "error": str(e)[:300]}
+        err = ""
+        for acct in accts:
+            try:
+                _access_token_for(acct)
+                return {"ok": True, "account": acct.get("label") or acct.get("id")}
+            except Exception as e:
+                err = str(e)[:300]
+        return {"ok": False, "code": "TOKEN", "error": err}
     if op not in _SP_OPS:
         return {"ok": False, "code": "OP", "error": "operation not allowed"}
     variables = body.get("variables")
     if not isinstance(variables, dict):
         return {"ok": False, "code": "ARGS", "error": "variables are required"}
-    try:
-        tok = _access_token_for(acct)
-        st, resp = _gql(tok, _Q(op), variables)
-    except Exception as e:
-        return {"ok": False, "code": "TOKEN", "error": str(e)[:300]}
-    print(f"  [SUCCESS-PLAN] {op} for account '{acct.get('label')}': HTTP {st}", flush=True)
-    return {"ok": True, "status": st, "response": resp if isinstance(resp, dict) else {}}
+    last = None; tried = []
+    for acct in accts:
+        label = acct.get("label") or acct.get("id")
+        try:
+            tok = _access_token_for(acct)
+            st, resp = _gql(tok, _Q(op), variables)
+        except Exception as e:
+            last = {"ok": False, "code": "TOKEN", "error": str(e)[:300]}; tried.append(label)
+            continue
+        print(f"  [SUCCESS-PLAN] {op} for account '{label}': HTTP {st}", flush=True)
+        tried.append(label)
+        last = {"ok": True, "status": st, "response": resp if isinstance(resp, dict) else {}, "account": label, "tried": list(tried)}
+        if not _sp_denied(resp):
+            return last
+    return last
 
 
 def _purge_account_cache(db, account_ids):
