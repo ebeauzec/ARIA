@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.890 (2026-12-03)
+
+### Fixed
+- Faster start with thousands of systems: the harvest is read in short slices so the page keeps responding.
+
 ## 5.6.889 (2026-12-03)
 
 ### Fixed

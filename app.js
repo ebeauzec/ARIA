@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.889";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.890";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.890",
+    date: "2026-12-03",
+    title: "Startup responsiveness",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Faster start with thousands of systems: the harvest is read in short slices so the page keeps responding.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.889",
     date: "2026-12-03",
@@ -59274,7 +59289,17 @@ async function loadProductionData(forceRefresh = false) {
       console.warn(`[CASES-DEBUG-RAW] GQL returned 0 cases at root level — API may not have case data for this account`);
     }
 
-    state.systems = systemsList.map(s => enrichSystemTelemetry(s));
+    {
+      const _enr = new Array(systemsList.length); let _t = performance.now();
+      for (let i = 0; i < systemsList.length; i++) {
+        _enr[i] = enrichSystemTelemetry(systemsList[i]);
+        if (systemsList.length > 150 && performance.now() - _t > 40) {
+          if (textLabel) textLabel.innerText = `Preparing systems: ${i + 1} of ${systemsList.length}`;
+          await new Promise(res => setTimeout(res, 0)); _t = performance.now();
+        }
+      }
+      state.systems = _enr;
+    }
     try { applyStorageGridRisks(state.systems); } catch (_e) { console.warn('[SG] risk injection failed', _e); }
     // ── Populate side-channel vserver cache ──────────────────────────────────
     // state.systems objects may lose their vservers array when saveSystems()
