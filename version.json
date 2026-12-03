@@ -1,8 +1,8 @@
 {
-  "version": "5.6.888",
+  "version": "5.6.889",
   "major": 5,
   "minor": 6,
-  "patch": 888,
+  "patch": 889,
   "date": "2026-12-03",
-  "notes": "Reference data update."
+  "notes": "Faster loading with thousands of systems."
 }

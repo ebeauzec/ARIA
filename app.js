@@ -45,9 +45,37 @@ const API_BASE = locOrigin.startsWith("http") ? "/api" : AIQ_REST_DEFAULT;
     });
   };
 })();
-const APP_VERSION = "5.6.888";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+let _pptxLoading = null;
+function _ensurePptx() {
+  if (typeof window.PptxGenJS === 'function') return Promise.resolve();
+  if (_pptxLoading) return _pptxLoading;
+  const nativeTrim = String.prototype.trim;
+  _pptxLoading = new Promise((resolve, reject) => {
+    const el = document.createElement('script'); el.src = 'pptxgen.bundle.js?v=' + APP_VERSION;
+    el.onload = () => { String.prototype.trim = nativeTrim; resolve(); };
+    el.onerror = () => { String.prototype.trim = nativeTrim; _pptxLoading = null; reject(new Error('pptxgen.bundle.js did not load')); };
+    document.head.appendChild(el);
+  });
+  return _pptxLoading;
+}
+const APP_VERSION = "5.6.889";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.889",
+    date: "2026-12-03",
+    title: "Load performance",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Faster loading with thousands of systems: findings, release targets and procedures are prepared in slices, and the presentation library loads only when a deck is made.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.888",
     date: "2026-12-03",
@@ -29821,7 +29849,14 @@ function computeCapacityRAG(sys) {
 // on those silently classified every real E-Series array as ONTAP and scored
 // it on ARP/SnapMirror/FabricPool/HA. StorageGRID appliance nodes (SG5712...)
 // are matched by _isPlatformStorageGRID first.
+const _pfMemo = new WeakMap();
 function _platformFamily(s) {
+  if (!s || typeof s !== 'object') return _platformFamilyRaw(s);
+  const k = [s._direct ? 1 : 0, s.directProduct, s.controllerModel, s.platformType, s.santricityVersion ? 1 : 0, s.eseriesCapacity ? 1 : 0, s.model, s.platform, s.platformModel, s.productType, s.systemType].join('\u0001');
+  const h = _pfMemo.get(s); if (h && h.k === k) return h.v;
+  const v = _platformFamilyRaw(s); _pfMemo.set(s, { k, v }); return v;
+}
+function _platformFamilyRaw(s) {
   if (!s) return 'ontap';
   if (s._direct && /^flash/i.test(String(s.directProduct || ''))) return 'pure';   // a Pure Storage array read directly (direct_adapter.js)
   if (s.controllerModel && /e-series/i.test(String(s.platformType || '')) && (s.santricityVersion || s.eseriesCapacity)) return 'eseries';   // appliance node Active IQ files as E-Series
@@ -30838,7 +30873,14 @@ let RESOLUTION_RULES = {
   textRules: [{ pattern: 'disk shelf models? .*end-of-availability', kind: 'hardware', summary: 'Move the data to current shelves and remove the old ones: these shelf models are past end of availability, so check the end-of-hardware-support date and keep a support contract in place until they are gone' }, { pattern: 'reached end[- ]of[- ](availability|support|sale)|\\bEOA\\b|\\bEOS\\b|end of (availability|support)', kind: 'hardware', summary: 'Plan a hardware refresh: this platform is past end of availability, so check its end-of-support date and keep a support contract in place until it is replaced' }]
 };
 let _rrClassRx = null;
-const _rrRx = (p, f) => { try { return new RegExp(p, f || 'i'); } catch (_e) { return /(?!)/; } };
+const _rrRxCache = new Map();
+const _rrRx = (p, f) => {   // the patterns come from the rules file, so a compiled expression is kept and shared (flags g and y keep state, so those are built fresh)
+  const fl = f || 'i';
+  if (/[gy]/.test(fl)) { try { return new RegExp(p, fl); } catch (_e) { return /(?!)/; } }
+  const k = fl + '\u0001' + p; let r = _rrRxCache.get(k);
+  if (!r) { try { r = new RegExp(p, fl); } catch (_e) { r = /(?!)/; } _rrRxCache.set(k, r); }
+  return r;
+};
 let _advByCve = null, _advByCveV = -1;
 function _advIdFromCve(cve) {
   { const ids = ADVISORY_BY_CVE[String(cve || '').toUpperCase()];
@@ -30846,8 +30888,34 @@ function _advIdFromCve(cve) {
   if (_advByCveV !== _advResVersion) { _advByCve = {}; Object.values(ADVISORY_RES).forEach(rec => (rec.cve || []).forEach(c => { const k = String(c).toUpperCase(); if (!_advByCve[k] || String(rec.id) > String(_advByCve[k])) _advByCve[k] = rec.id; })); _advByCveV = _advResVersion; }
   return _advByCve[String(cve || '').toUpperCase()] || '';
 }
-const _rrCveOf = r => { const d = (r && Array.isArray(r.cveDetails) && r.cveDetails[0] && r.cveDetails[0].id) || ((String((r && r.description) || '').match(/CVE-\d{4}-\d{4,}/i) || [''])[0]); return String(d || '').toUpperCase(); };
-const _advIdOf = r => { const m = String((r && (r.advisoryId || r.advisoryUrl || r.description || '')) || '').match(/ntap-\d{8}-\d{4}/i); const id = m ? m[0].toLowerCase() : ''; if (id && ADVISORY_NOT_FOUND.has(id)) return _advIdFromCve(_rrCveOf(r)) || id; return id; };   // an id NetApp does not publish is replaced by the advisory that really covers the CVE
+let _bulIdx = null, _bulIdxFor = null, _bulIdxLen = -1;
+function _bulletinFor(cve, advId) {   // the first bulletin that lists the CVE or carries the id (same answer as a scan in database order)
+  const db = typeof NETAPP_SECURITY_BULLETIN_DB !== 'undefined' ? NETAPP_SECURITY_BULLETIN_DB : [];
+  if (!_bulIdx || _bulIdxFor !== db || _bulIdxLen !== db.length) {
+    const byCve = new Map(), byId = new Map();
+    db.forEach((x, i) => { (x.cve || []).forEach(c => { const k = String(c).toUpperCase(); if (!byCve.has(k)) byCve.set(k, i); }); const id = String(x.id || '').toLowerCase(); if (id && !byId.has(id)) byId.set(id, i); });
+    _bulIdx = { byCve, byId }; _bulIdxFor = db; _bulIdxLen = db.length;
+  }
+  const a = cve ? _bulIdx.byCve.get(cve) : undefined, b = advId ? _bulIdx.byId.get(advId) : undefined;
+  const i = a === undefined ? b : (b === undefined ? a : Math.min(a, b));
+  return i === undefined ? undefined : db[i];
+}
+const _rrCveMemo = new WeakMap();
+const _rrCveOf = r => {
+  if (!r || typeof r !== 'object') return _rrCveOfRaw(r);
+  const d = r.description, c = r.cveDetails, h = _rrCveMemo.get(r);
+  if (h && h.d === d && h.c === c && h.n === (c ? c.length : 0)) return h.v;
+  const v = _rrCveOfRaw(r); _rrCveMemo.set(r, { d, c, n: c ? c.length : 0, v }); return v;
+};
+const _rrCveOfRaw = r => { const d = (r && Array.isArray(r.cveDetails) && r.cveDetails[0] && r.cveDetails[0].id) || ((String((r && r.description) || '').match(/CVE-\d{4}-\d{4,}/i) || [''])[0]); return String(d || '').toUpperCase(); };
+const _advIdMemo = new WeakMap();
+const _advIdOf = r => {
+  if (!r || typeof r !== 'object') return _advIdOfRaw(r);
+  const h = _advIdMemo.get(r);
+  if (h && h.a === r.advisoryId && h.u === r.advisoryUrl && h.d === r.description && h.s === ADVISORY_NOT_FOUND && h.v === _advResVersion) return h.out;
+  const out = _advIdOfRaw(r); _advIdMemo.set(r, { a: r.advisoryId, u: r.advisoryUrl, d: r.description, s: ADVISORY_NOT_FOUND, v: _advResVersion, out }); return out;
+};
+const _advIdOfRaw = r => { const m = String((r && (r.advisoryId || r.advisoryUrl || r.description || '')) || '').match(/ntap-\d{8}-\d{4}/i); const id = m ? m[0].toLowerCase() : ''; if (id && ADVISORY_NOT_FOUND.has(id)) return _advIdFromCve(_rrCveOf(r)) || id; return id; };   // an id NetApp does not publish is replaced by the advisory that really covers the CVE
 function _advClass(p) {
   if (!_rrClassRx) _rrClassRx = RESOLUTION_RULES.productClasses.map(c => ({ c: c.class, rx: _rrRx(c.pattern) }));
   p = String(p || '');
@@ -31047,7 +31115,8 @@ function _dfLeaveNote(d) {
 function _sysDecisionRaw(sys) {
   if (!sys) return { target: null, onLine: null, interim: null, left: null, leavesLine: false, reason: null, openOnInterim: [], outOfSupport: false, planTarget: null, current: null };
   if (_gridManagedSan(sys)) return { target: null, onLine: null, interim: null, left: null, leavesLine: false, reason: null, openOnInterim: [], outOfSupport: false, planTarget: null, current: _dfVerParse(String(sys.santricityVersion || sys.osVersion || '')) || null, gridManaged: true };
-  const key = _advResVersion + '|' + (sys.risks || []).length + '|' + String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || ''), m = _decisionMemo.get(sys);
+  const _mk = (sys.risks && typeof sys.risks === 'object') ? sys.risks : sys;
+  const key = _advResVersion + '|' + (sys.risks || []).length + '|' + String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || '') + '|' + String(sys.serialNumber || '') + '|' + String(sys.customerName || '') + '|' + String(sys.model || sys.platform || ''), m = _decisionMemo.get(_mk);
   if (m && m.key === key) return m.v;
   const fam = _platformFamily(sys), cv = _dfVerParse(String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || '')) || null;
   const up = sys.upgrades && sys.upgrades.targetVersion, uv = up && up !== 'Up to Date' ? _dfVerParse(up) : null;
@@ -31066,7 +31135,7 @@ function _sysDecisionRaw(sys) {
     let g = null; (sys.risks || []).forEach(r => { const k = r.hasPlaybook && r.remediationPlan && r.remediationPlan.groupKey, m = /^ONTAP upgrade to (9\.\d+\.\d+(?:P\d+)?(?:HF\d+)?)/.exec(k || ''), x = m && _dfVerParse(m[1]); if (x && _dfSameBranch(x, v.target) && _dfVerCmp(x, v.target) > 0 && (!g || _dfVerCmp(x, g) > 0)) g = x; });
     if (g) { v.target = g; if (v.left) v.left = g; else if (v.onLine) v.onLine = g; }
   }
-  _decisionMemo.set(sys, { key, v }); return v;
+  _decisionMemo.set(_mk, { key, v }); return v;
 }
 // One release per customer and target line: a system that has to move to 9.15.1 goes straight to the highest 9.15.1 release any of that customer's systems needs
 // (some need P20, others P21): P21 also clears what P20 does, so nobody is told to stop at P20 and move again. Built from the raw per-system targets.
@@ -31081,11 +31150,24 @@ function _commonTargets() {
   all.forEach(s => { if (_platformFamily(s) !== 'ontap') return; const d = _sysDecisionRaw(s), t = d.target; if (!t || t.major !== 9) return; const top = map.get(String(s.customerName || '') + '|' + t.n.slice(0, 3).join('.')), tt = top && _dfVerCmp(top, t) > 0 ? top : t, k = String(s.customerName || '') + '|' + _unitOf(s).name, c = cluster.get(k); if (!c || _dfVerCmp(tt, c) > 0) cluster.set(k, tt); });
   _commonTargetMemo = { key, map, cluster }; return map;
 }
-function _clusterTarget(sys) { _commonTargets(); const m = _commonTargetMemo && _commonTargetMemo.cluster; return m ? m.get(String(sys.customerName || '') + '|' + _unitOf(sys).name) || null : null; }
+let _ctIdx = null;   // customer -> its systems, rebuilt when the system list changes
+const _ctCust = new Map();   // customer -> { key, map, cluster }
+function _commonTargetsFor(cust) {
+  const all = (typeof state !== 'undefined' && state.systems) || [];
+  if (!_ctIdx || _ctIdx.src !== all || _ctIdx.n !== all.length) { const by = new Map(); all.forEach(s => { const c = String((s && s.customerName) || ''); (by.get(c) || by.set(c, []).get(c)).push(s); }); _ctIdx = { src: all, n: all.length, by }; _ctCust.clear(); }
+  const c = String(cust || ''), key = String(_advResVersion), h = _ctCust.get(c);
+  if (h && h.key === key) return h;
+  const systems = (_ctIdx.by.get(c) || []).filter(s => _platformFamily(s) === 'ontap'), map = new Map(), cluster = new Map();
+  systems.forEach(s => { const t = _sysDecisionRaw(s).target; if (!t || t.major !== 9) return; const k = c + '|' + t.n.slice(0, 3).join('.'), o = map.get(k); if (!o || _dfVerCmp(t, o) > 0) map.set(k, t); });
+  // one cluster ends on one release: the nodes of a cluster take the highest target any of them has (a node still on a line being left pulls its partner along)
+  systems.forEach(s => { const t = _sysDecisionRaw(s).target; if (!t || t.major !== 9) return; const top = map.get(c + '|' + t.n.slice(0, 3).join('.')), tt = top && _dfVerCmp(top, t) > 0 ? top : t, k = c + '|' + _unitOf(s).name, o = cluster.get(k); if (!o || _dfVerCmp(tt, o) > 0) cluster.set(k, tt); });
+  const out = { key, map, cluster }; _ctCust.set(c, out); return out;
+}
+function _clusterTarget(sys) { return _commonTargetsFor(sys.customerName).cluster.get(String(sys.customerName || '') + '|' + _unitOf(sys).name) || null; }
 function _sysDecision(sys) {
   const v = _sysDecisionRaw(sys);
   if (!v || !v.target || v.target.major !== 9 || _platformFamily(sys) !== 'ontap') return v;
-  let top = _commonTargets().get(String(sys.customerName || '') + '|' + v.target.n.slice(0, 3).join('.'));
+  let top = _commonTargetsFor(sys.customerName).map.get(String(sys.customerName || '') + '|' + v.target.n.slice(0, 3).join('.'));
   const ct = _clusterTarget(sys); if (ct && _dfVerCmp(ct, top && _dfVerCmp(top, v.target) > 0 ? top : v.target) > 0) top = ct;
   if (!top || _dfVerCmp(top, v.target) <= 0) return v;
   const key = top.text + '|' + v.target.text, m = _decisionMemo.get(v);
@@ -31343,7 +31425,7 @@ function _riskResolutionCore(sys, r) {
       const key = fam === 'storagegrid' ? 'storagegrid' : fam === 'eseries' ? 'eseries' : 'ontap';
       const rel = _dfFixedReleases(cve, r.advisoryUrl || advId);
       (rel[key] || []).forEach(x => fixVersions.push(x.v.text));
-      const b = (typeof NETAPP_SECURITY_BULLETIN_DB !== 'undefined' ? NETAPP_SECURITY_BULLETIN_DB : []).find(x => (cve && (x.cve || []).some(c => String(c).toUpperCase() === cve)) || (advId && String(x.id || '').toLowerCase() === advId));
+      const b = _bulletinFor(cve, advId);
       if (b && b.mitigation && !/^(none at this time|refer to the netapp advisory|consult netapp)/i.test(String(b.mitigation).trim())) dbMitigation = _advWorkaroundSummary(String(b.mitigation).replace(/<[^>]+>/g, ' '), fam);
     }
   }
@@ -31558,10 +31640,15 @@ function _rrOwnRejected(s, r, hasAiqEol) {
 // whenever AutoTAM knows a newer release on it (from the releases named in NetApp advisories, Active IQ's own figures and what the fleet runs);
 // Active IQ's recommendation is kept as u.aiqTarget and printed as an option, never as the minimum.
 function _applyUpgradeLineTargets(systems, universe) {
-  const key = v => v.n.slice(0, v.major === 9 ? 3 : 2).join('.'), best = new Map();
-  const see = txt => { const v = _dfVerParse(txt); if (!v || v.major !== 9) return; const k = key(v), b = best.get(k); if (!b || _dfVerCmp(v, b.v) > 0) best.set(k, { v, why: '' }); };
-  (universe || systems || []).forEach(s => { if (s && _platformFamily(s) === 'ontap') { see(s.ontapVersion || s.osVersion); see(s.upgrades && s.upgrades.aiqTarget); see(s.recommendedOSVersion); } });
-  Object.values(ADVISORY_RES || {}).forEach(rec => (rec.fixes || []).forEach(f => { if (_advClass(f.product) === 'ontap' && !f.wontfix) (f.versions || []).forEach(see); }));
+  const key = v => v.n.slice(0, v.major === 9 ? 3 : 2).join('.');
+  const _buildBest = () => {
+    const best = new Map();
+    const see = txt => { const v = _dfVerParse(txt); if (!v || v.major !== 9) return; const k = key(v), b = best.get(k); if (!b || _dfVerCmp(v, b.v) > 0) best.set(k, { v, why: '' }); };
+    (universe || systems || []).forEach(s => { if (s && _platformFamily(s) === 'ontap') { see(s.ontapVersion || s.osVersion); see(s.upgrades && s.upgrades.aiqTarget); see(s.recommendedOSVersion); } });
+    Object.values(ADVISORY_RES || {}).forEach(rec => (rec.fixes || []).forEach(f => { if (_advClass(f.product) === 'ontap' && !f.wontfix) (f.versions || []).forEach(see); }));
+    return best;
+  };
+  const best = (universe && _stageSt && _stageSt.systems === universe) ? (_stageSt.best || (_stageSt.best = _buildBest())) : _buildBest();
   (systems || []).forEach(s => {
     const u = s && s.upgrades; if (!u || (u.source !== 'active-iq' && u.source !== 'not-reported') || _platformFamily(s) !== 'ontap') return;
     if (u.aiqTarget === undefined) { u.aiqTarget = u.targetVersion; u.aiqBenefits = u.benefits; u.aiqUrgency = u.urgency; }   // 'Up to Date' is kept too: it can still be below the line's minimum
@@ -31751,16 +31838,18 @@ function _applyAdvisoryApplicability(systems, universe) {
 let _stageRun = 0, _stagePending = 0, _stageSt = null;
 function _applyAdvisoryStaged(systems) {
   const run = ++_stageRun;
-  const scoped = systems === state.systems && systems.length > 150 && ['CUSTOMER', 'GROUP', 'WATCHLIST'].includes(state.activeFilterType) && !(window.__noStaging);
-  _stageSt = null;
-  if (!scoped) { _stagePending = 0; return _applyAdvisoryApplicability(systems); }
+  const staged = systems === state.systems && systems.length > 150 && !(window.__noStaging);
+  const scoped = staged && ['CUSTOMER', 'GROUP', 'WATCHLIST'].includes(state.activeFilterType);   // a customer, group or watchlist is chosen: its customers come first
+  _stageSt = null; _stageChip(0, 0);
+  if (!staged) { _stagePending = 0; return _applyAdvisoryApplicability(systems); }
   const byCust = new Map();
   systems.forEach(s => { const k = (s && s.customerName) || ''; (byCust.get(k) || byCust.set(k, []).get(k)).push(s); });
-  const first = new Set(getFilteredSystems(true).map(s => (s && s.customerName) || ''));
-  const st = _stageSt = { run, systems, byCust, pending: [...byCust.keys()].filter(k => !first.has(k)), moved: 0 };
+  const first = scoped ? new Set(getFilteredSystems(true).map(s => (s && s.customerName) || '')) : new Set();
+  const st = _stageSt = { run, systems, byCust, pending: [...byCust.keys()].filter(k => !first.has(k)), moved: 0, total: byCust.size };
   st.moved = _applyAdvisoryApplicability([].concat(...[...first].map(k => byCust.get(k) || [])), systems) || 0;
   _stagePending = st.pending.length;
-  const done = () => { if (st.moved) { try { switchTab(state.currentTab); } catch (_e) { /* view refreshes on next navigation */ } } window.dispatchEvent(new Event('aria-fleet-ready')); };
+  if (!scoped) _stageChip(st.total - st.pending.length, st.total);
+  const done = () => { _stageChip(0, 0); if (st.moved) { try { switchTab(state.currentTab); } catch (_e) { /* view refreshes on next navigation */ } } window.dispatchEvent(new Event('aria-fleet-ready')); };
   const slice = () => {
     if (st.run !== _stageRun) return;   // a newer pass took over
     const t0 = performance.now(), live = new Set(getFilteredSystems(true).map(s => (s && s.customerName) || ''));
@@ -31768,6 +31857,7 @@ function _applyAdvisoryStaged(systems) {
     let did = 0;
     while (st.pending.length && (performance.now() - t0 < 40 || !did)) { const k = st.pending.shift(); st.moved += _applyAdvisoryApplicability(byCust.get(k) || [], systems) || 0; did++; }
     _stagePending = st.pending.length;
+    if (!scoped) _stageChip(st.total - st.pending.length, st.total);
     if (st.pending.length) { (window.requestIdleCallback || (f => setTimeout(f, 16)))(slice, { timeout: 200 }); return; }
     done();
   };
@@ -31782,16 +31872,23 @@ function _stageEnsure(customers) {
   st.pending = st.pending.filter(k => !take.includes(k));
   take.forEach(k => { st.moved += _applyAdvisoryApplicability(st.byCust.get(k) || [], st.systems) || 0; });
   _stagePending = st.pending.length;
-  if (!st.pending.length) window.dispatchEvent(new Event('aria-fleet-ready'));
+  if (!st.pending.length) { _stageChip(0, 0); window.dispatchEvent(new Event('aria-fleet-ready')); }
+}
+// a small note while the whole fleet is being prepared: counts, plans and targets are final when it goes away
+function _stageChip(done, total) {
+  let el = document.getElementById('stageChip');
+  if (!total || done >= total) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'stageChip'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:9000;background:#1d2733;color:#e8eef5;border:1px solid #3a4a5c;padding:8px 12px;font:12px/1.4 system-ui,sans-serif;max-width:340px'; document.body.appendChild(el); }
+  el.textContent = 'Preparing the fleet: ' + done + ' of ' + total + ' customers. Counts, plans and targets are final when this note goes away.';
 }
 function _refreshUpgradePlans(systems) {
-  (systems || []).forEach(sys => (sys.risks || []).forEach(r => {
+  (systems || []).forEach(sys => { let _like = null; (sys.risks || []).forEach(r => {
     const gk = r.hasPlaybook && r.remediationPlan && r.remediationPlan.groupKey;
     if (!r.hasPlaybook || !r.remediationPlan) return;
     const p = r.remediationPlan, carries = /^(ONTAP|SANtricity|StorageGRID) upgrade to /.test(gk || '') || (p.fullSteps || p.steps || []).some(x => /cluster image (?:validate|update) -version/.test(String(x)));   // a procedure that carries the upgrade release in its steps is written again too
     if (!carries) return;
-    _applyRemedPlaybook(r, Object.assign({}, sys, { ontapVersion: sys.ontapVersion || sys.santricityVersion || sys.sgVersion || '', clusterName: sys.clusterName || sys.systemName }));
-  }));
+    _applyRemedPlaybook(r, _like || (_like = Object.assign({}, sys, { ontapVersion: sys.ontapVersion || sys.santricityVersion || sys.sgVersion || '', clusterName: sys.clusterName || sys.systemName })));
+  }); });
 }
 // ask the server for the advisories this fleet's findings refer to (it fetches the missing ones in the background), then apply them
 let _advResRetries = 0;
@@ -54494,6 +54591,7 @@ async function generateCVRPptx(targetSystems, cleanScope) {
     alert('Select at least one section to include in the Customer Value Report.');
     return;
   }
+  try { await _ensurePptx(); } catch (_e) { /* reported below */ }
   if (typeof window.PptxGenJS !== 'function') {
     alert('PPTX export library failed to load (pptxgen.bundle.js). Check the browser console.');
     return;

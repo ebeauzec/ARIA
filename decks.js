@@ -1184,6 +1184,7 @@ function deckRender(spec) {
 // The library sizes the notes page as the slide turned on its side (7.5 x 13.3 inches), which does not fit the notes master it ships, so the speaker notes
 // came out as a strip across the top of the page. The notes page is set to the standard 7.5 x 10 inches the master is drawn for.
 async function deckBlob(spec) {
+  if (typeof _ensurePptx === 'function') await _ensurePptx();
   const buf = await deckRender(spec).write({ outputType: 'arraybuffer' });
   if (typeof JSZip !== 'function') return new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
   const zip = await JSZip.loadAsync(buf), f = zip.file('ppt/presentation.xml');

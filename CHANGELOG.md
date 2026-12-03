@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.889 (2026-12-03)
+
+### Fixed
+- Faster loading with thousands of systems: findings, release targets and procedures are prepared in slices, and the presentation library loads only when a deck is made.
+
 ## 5.6.888 (2026-12-03)
 
 ### Added
