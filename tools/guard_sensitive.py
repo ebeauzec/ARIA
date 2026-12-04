@@ -61,6 +61,8 @@ EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)\b")
 FORBIDDEN_PATHS = re.compile(r"(^|/)(aiq_config\.json|aiq_cache\.db(?:-\w+)?|aria_users\.json|aria_session\.key|\.aria_guard_terms\.json|\.env|CLAUD[E]\.md)$|^data/(?!README\.md$|demo_storageperf\.json$)|^dist/|^\.cl[a]ude/|\.(?:db|sqlite3?|pem|key|pfx|p12)$")
 # Third-party code shipped unchanged (the bundled Windows Python and its packages, tools/dev/build_runtime.py): author e-mail addresses in its headers are not ours to remove
 THIRD_PARTY_PREFIXES = ("runtime/",)
+# The one certificate file that may be committed: the public root certificates shipped for reading NetApp's public pages (owner's approval 2026-12-04); every other .pem stays blocked
+PUBLIC_CA_BUNDLE = "reference/cacert.pem"
 BINARY_EXT = (".png", ".jpg", ".jpeg", ".gif", ".ico", ".zip", ".7z", ".exe", ".dll", ".pyd", ".woff", ".woff2", ".ttf", ".pdf", ".docx", ".xlsx", ".pptx")
 
 
@@ -263,7 +265,7 @@ def scan_text(label, text, matcher):
 
 
 def scan_path(path):
-    if FORBIDDEN_PATHS.search(path):
+    if FORBIDDEN_PATHS.search(path) and path != PUBLIC_CA_BUNDLE:
         return [(path, 0, "file that must stay local", path)]
     return []
 

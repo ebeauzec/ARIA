@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.896 (2026-12-04)
+
+### Fixed
+- Reference pages are read with the public root certificates shipped in the program, so a fresh Windows installation no longer fails to read pages for a missing certificate root; python tools/tls_diag.py shows why a page cannot be read on a machine.
+
 ## 5.6.895 (2026-12-04)
 
 ### Added

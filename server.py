@@ -608,6 +608,10 @@ def _scrape_firefox_certs():
 def _build_ssl_ctx(extra_pems=None):
     """Build a new ssl.SSLContext loaded with system defaults plus any extra PEM certs."""
     ctx = ssl.create_default_context()
+    try:   # the public root certificates browsers trust, shipped with the program: a fresh Windows installation does not hold every root until it meets one
+        ctx.load_verify_locations(cafile=str(SCRIPT_DIR / "reference" / "cacert.pem"))
+    except Exception:
+        pass
     _bundle = os.environ.get("ARIA_CA_BUNDLE")   # extra trusted CAs (for example a corporate TLS inspection CA) in a container
     if _bundle and os.path.exists(_bundle):
         try:

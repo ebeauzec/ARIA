@@ -152,6 +152,18 @@ TABLES = [
 
 
 # ── fetch ───────────────────────────────────────────────────────────────────────────────────
+def default_ctx():
+    """The ssl context for a caller that passes none: the system roots plus the public roots shipped in reference/cacert.pem (a fresh Windows installation does not hold
+    every root certificate until it meets one, which made the advisory pages unreadable there)."""
+    import ssl
+    ctx = ssl.create_default_context()
+    try:
+        ctx.load_verify_locations(cafile=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'reference', 'cacert.pem'))
+    except Exception:
+        pass
+    return ctx
+
+
 def http_get(url, timeout=TIMEOUT, ctx=None, max_bytes=MAX_BYTES):
     """(text, error). Never raises; refuses sign-in hosts and anything but https. ctx: the ssl context to use (the server passes its own, which trusts a corporate proxy)."""
     p = urllib.parse.urlsplit(url)
@@ -159,7 +171,7 @@ def http_get(url, timeout=TIMEOUT, ctx=None, max_bytes=MAX_BYTES):
         return None, 'not requested (sign-in or non-https host)'
     req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,application/atom+xml,application/json;q=0.9,*/*;q=0.5', 'Accept-Encoding': 'gzip'})
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx or default_ctx()) as r:
             raw = r.read(max_bytes + 1)
             if r.headers.get('Content-Encoding') == 'gzip':
                 raw = gzip.GzipFile(fileobj=io.BytesIO(raw)).read(max_bytes + 1)
@@ -170,6 +182,8 @@ def http_get(url, timeout=TIMEOUT, ctx=None, max_bytes=MAX_BYTES):
     except urllib.error.HTTPError as e:
         return None, f'HTTP {e.code}'
     except Exception as e:   # offline, DNS, TLS, timeout: all the same to the caller
+        if 'CERTIFICATE_VERIFY_FAILED' in str(e):
+            return None, 'TLS certificate not trusted on this machine (' + (str(getattr(e, 'reason', '') or e).split(':')[-1].strip()[:70]) + '); run python tools/tls_diag.py'
         return None, f'{type(e).__name__}: {str(e)[:80]}'
 
 

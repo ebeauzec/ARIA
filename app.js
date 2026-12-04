@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.895";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.896";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.896",
+    date: "2026-12-04",
+    title: "Certificate roots",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Reference pages are read with the public root certificates shipped in the program, so a fresh Windows installation no longer fails to read pages for a missing certificate root; python tools/tls_diag.py shows why a page cannot be read on a machine.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.895",
     date: "2026-12-04",
