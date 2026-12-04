@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.900";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.901";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.901",
+    date: "2026-12-04",
+    title: "Remediation Tracker closes finished items",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Remediation Tracker closes an item by itself when Active IQ no longer reports the finding (or the support contract is renewed), keeping owner, due date and notes, and reopens it if the finding returns.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.900",
     date: "2026-12-04",
@@ -59923,6 +59938,7 @@ async function loadTrackerItems() {
     if (data.ok) {
       state.trackerItems = data.items || [];
       state.trackerLoaded = true;
+      setTimeout(() => { try { _trackerAutoSync().then(n => { if (n && state.currentTab === 'tracker') renderTrackerTab(); }); } catch (e) { /* none */ } }, 0);
     }
   } catch (e) {
     console.error('Failed to load tracker items:', e);
@@ -61592,7 +61608,7 @@ async function importTrackerItemsFromScope() {
     (s.risks || []).forEach(r => {
       const sev = (r.severity || '').toLowerCase();
       if (sev !== 'critical' && sev !== 'high') return;
-      const title = `${r.category || 'Risk'}: ${r.description || r.subCategory || 'Unspecified finding'}`;
+      const title = _trackerRiskTitle(r);
       // r.recommendation is the real field on the enriched risk object (see
       // enrichSystemTelemetry's risk normalization) -- this used to read
       // r.recommendedAction/r.remediation, neither of which exists on a real
@@ -62044,12 +62060,54 @@ let _trackerLastSyncedFilter = null;
 
 // The tracker keeps every finding anyone tracked, for good. One that nobody has touched (open, no owner, no notes) and that Active IQ no longer reports
 // is not work: leave it out of the list and the figures, and say how many were left out.
-function _trackerCurrentKeys() {
-  const keys = new Set();
-  (state.systems || []).forEach(s => (s.risks || []).forEach(r => keys.add(_trackerItemKey('risk', s.serialNumber, r.description))));
-  return keys;
+// A tracked task is often finished outside AutoTAM (the upgrade is done, the contract renewed). At every look at the tracker, and after a harvest, each open or
+// in-progress item is checked against what Active IQ reports now: a risk that is no longer listed for its system, or a support contract that is no longer within 90
+// days of its end, closes the item as resolved with a dated note that says why. Owner, due date and earlier notes are kept. If Active IQ reports the finding again
+// the item that was closed automatically is reopened with a note. Items the user deferred or accepted are left alone, and a system that is not in the harvest is
+// never judged (a retired or unreachable system tells us nothing).
+const _trackerRiskTitle = r => `${r.category || 'Risk'}: ${r.description || r.subCategory || 'Unspecified finding'}`;
+function _trackerCurrent() {
+  const keys = new Set(), withRisks = new Map(), all = new Map();
+  (state.systems || []).forEach(s => {
+    all.set(s.serialNumber, s);
+    if (!Array.isArray(s.risks)) return;
+    withRisks.set(s.serialNumber, s);
+    s.risks.forEach(r => { keys.add(_trackerItemKey('risk', s.serialNumber, _trackerRiskTitle(r))); keys.add(_trackerItemKey('risk', s.serialNumber, r.description)); });
+  });
+  return { keys, withRisks, all };
+}
+// 'gone' | 'present' | null (cannot tell)
+function _trackerVerdict(i, cur) {
+  if (i.sourceType === 'risk') { if (!cur.withRisks.has(i.systemSerial)) return null; return cur.keys.has(i.itemKey) ? 'present' : 'gone'; }
+  if (i.sourceType === 'contract') { const s = cur.all.get(i.systemSerial), d = s && s.contracts ? s.contracts.daysRemaining : null; if (d == null || isNaN(d)) return null; return d > 90 ? 'gone' : 'present'; }
+  return null;
+}
+const _TRK_AUTO_CLOSED = /\[auto\] Closed[^\n]*$/;
+let _trackerAutoBusy = false;
+async function _trackerAutoSync() {
+  if (_trackerAutoBusy || !state.trackerLoaded || !(state.trackerItems || []).length) return 0;
+  const cur = _trackerCurrent(); if (!cur.keys.size) return 0;   // no findings loaded at all: nothing can be judged
+  _trackerAutoBusy = true; let n = 0;
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    for (const i of state.trackerItems) {
+      const v = _trackerVerdict(i, cur); if (!v) continue;
+      const notes = String(i.notes || '').trim(); let patch = null;
+      if (v === 'gone' && (i.status === 'open' || i.status === 'in_progress')) {
+        const s = cur.all.get(i.systemSerial), rel = s && (s.osVersion || s.santricityVersion || s.version);
+        patch = { status: 'resolved', notes: (notes ? notes + '\n' : '') + `[auto] Closed ${today}: ${i.sourceType === 'contract' ? 'the support contract is no longer within 90 days of its end' : 'Active IQ no longer reports this finding for the system'}${rel ? ` (system on ${rel})` : ''}.` };
+      } else if (v === 'present' && i.status === 'resolved' && _TRK_AUTO_CLOSED.test(notes)) {
+        patch = { status: 'open', notes: notes + `\n[auto] Reopened ${today}: Active IQ reports this again.` };
+      }
+      if (!patch) continue;
+      try { const r = await fetch('/api/tracker/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: i.id, ...patch }) }); if ((await r.json()).ok) n++; } catch (e) { /* retried at the next look */ }
+    }
+  } finally { _trackerAutoBusy = false; }
+  if (n) await loadTrackerItems();
+  return n;
 }
 function renderTrackerTab() {
+  setTimeout(() => { try { _trackerAutoSync().then(n => { if (n && state.currentTab === 'tracker') renderTrackerTab(); }); } catch (e) { /* none */ } }, 0);
   const body = document.getElementById('trackerTableBody');
   const kpiRow = document.getElementById('trackerKpiRow');
   const emptyState = document.getElementById('trackerEmptyState');
@@ -62080,8 +62138,7 @@ function renderTrackerTab() {
   }
   const customerFilter = custSelect ? custSelect.value : '';
 
-  const _curKeys = _trackerCurrentKeys(), _haveFindings = (state.systems || []).some(s => (s.risks || []).length);
-  const _gone = i => _haveFindings && i.sourceType === 'risk' && i.status === 'open' && !i.owner && !i.notes && !_curKeys.has(_trackerItemKey('risk', i.systemSerial, i.title));
+  const _gone = () => false;   // a finding Active IQ no longer reports is closed by _trackerAutoSync, so it shows as resolved with the reason in its notes
   // a subgroup or watchlist in the sidebar limits the tracker to its systems
   let _grpSet = null;
   if (state.activeFilterType === 'GROUP' || state.activeFilterType === 'WATCHLIST') { const g = (state.activeFilterType === 'GROUP' ? state.groups : state.watchlists || []).find(x => x.id === state.activeFilterValue); if (g) _grpSet = new Set(g.systemSerials || []); }
@@ -62098,7 +62155,7 @@ function renderTrackerTab() {
   // status breakdown wouldn't mean anything if it were itself filtered by
   // status.
   const _scopedAll = (customerFilter ? state.trackerItems.filter(i => i.customerName === customerFilter) : state.trackerItems).filter(i => !_grpSet || _grpSet.has(i.systemSerial));
-  const scopedItems = _scopedAll.filter(i => !_gone(i)), _goneCount = _scopedAll.length - scopedItems.length;
+  const scopedItems = _scopedAll.filter(i => !_gone(i)), _goneCount = scopedItems.filter(i => i.status === 'resolved' && _TRK_AUTO_CLOSED.test(String(i.notes || '').trim())).length;
 
   // ── Recent Activity (last 7 days) ──────────────────────────────────────
   // QBR's "Prior Quarter Action Review" already answers "did last quarter's
@@ -62124,7 +62181,7 @@ function renderTrackerTab() {
       <div class="card kpi-card" data-tooltip="Percentage of open/in-progress items still within their due date or SLA policy default."><div class="card-title">SLA Compliance</div><div class="card-value" style="color:${activeItems.length ? slaColor : 'var(--text-muted)'};">${activeItems.length ? slaCompliancePct + '%' : '—'}</div></div>
       <div class="card kpi-card"><div class="card-title">Resolved</div><div class="card-value" style="color:${resolvedCount ? TRACKER_STATUS_COLORS.resolved : 'var(--text-muted)'};">${resolvedCount}</div></div>
       <div class="card kpi-card"><div class="card-title">Total Tracked</div><div class="card-value">${scopedItems.length}</div></div>
-      ${_goneCount ? `<div class="card kpi-card" data-tooltip="Open items nobody has touched (no owner, no notes) for findings Active IQ no longer reports. They are left out of the list and the figures."><div class="card-title">No Longer Reported</div><div class="card-value" style="color:var(--text-muted);">${_goneCount}</div></div>` : ''}
+      ${_goneCount ? `<div class="card kpi-card" data-tooltip="Items AutoTAM closed because Active IQ no longer reports the finding (the work was done outside the tracker). The reason and date are in each item's notes; an item reopens by itself if the finding returns."><div class="card-title">Closed Automatically</div><div class="card-value" style="color:var(--text-muted);">${_goneCount}</div></div>` : ''}
     `;
   }
 

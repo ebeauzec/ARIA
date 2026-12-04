@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.901 (2026-12-04)
+
+### Added
+- Remediation Tracker closes an item by itself when Active IQ no longer reports the finding (or the support contract is renewed), keeping owner, due date and notes, and reopens it if the finding returns.
+
 ## 5.6.900 (2026-12-04)
 
 ### Added
