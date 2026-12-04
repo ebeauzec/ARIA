@@ -10,7 +10,7 @@ class Staging(unittest.TestCase):
         for sig in ("function downloadAllDeliverables() {", "function downloadDeliverableCategory(cat) {", "function downloadDeliverable(type) {", "function _planScopeSystems() {"):
             i = app.index(sig)
             self.assertIn("_stageEnsure(null)", app[i:i + 200], sig)
-        i = app.index("function setFilter(type, value) {")
+        i = app.index("function setFilter(type, value, acct) {")
         self.assertIn("_stageEnsure(", app[i:i + 900])
         self.assertIn("_stageEnsure(null)", open(os.path.join(ROOT, "decks.js"), encoding="utf-8").read())
 

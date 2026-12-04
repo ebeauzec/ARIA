@@ -1,0 +1,81 @@
+"""Several Active IQ accounts: the sidebar lists customers in one section per account; a customer that sits in two accounts appears under each and opening it from one
+account shows only that account's systems (and the document scope title says which account). With one account nothing changes. Needs Playwright."""
+import os
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+os.environ.setdefault("ARIA_DEV_PORT", "8116")
+sys.path.insert(0, str(ROOT / "tools" / "dev"))
+try:
+    from playwright.sync_api import sync_playwright
+    import devlib
+except ImportError:
+    sync_playwright = None
+
+JS = """() => {
+  const keep = state.systems, out = {};
+  const custs = [...new Set(keep.map(s => s.customerName))].filter(Boolean);
+  const shared = custs[0], onlyA = custs[1];
+  const tag = (s, id, label) => Object.assign({}, s, { accountId: id, accountLabel: label });
+  const sys = [];
+  keep.forEach(s => { if (s.customerName === shared) sys.push(tag(s, 'acctA', 'Alpha Account'), tag(Object.assign({}, s, { serialNumber: 'B-' + s.serialNumber, systemName: 'b-' + s.systemName }), 'acctB', 'Beta Account')); else sys.push(tag(s, 'acctA', 'Alpha Account')); });
+  state.systems = sys; _sidebarStamp = null; renderSidebarGroups();
+  const txt = document.getElementById('sidebarGroupsList').textContent;
+  out.hasA = txt.includes('Account: Alpha Account'); out.hasB = txt.includes('Account: Beta Account');
+  const bAt = txt.indexOf('Account: Beta Account'); out.sharedUnderBoth = txt.indexOf(shared) >= 0 && txt.indexOf(shared, bAt) > bAt;
+  out.onlyAUnderB = txt.indexOf(onlyA, bAt) > bAt;
+  const nA = sys.filter(s => s.customerName === shared && s.accountId === 'acctA').length, nB = sys.filter(s => s.customerName === shared && s.accountId === 'acctB').length;
+  setFilter('CUSTOMER', shared, 'acctB'); out.scopedB = getFilteredSystems(true).length === nB && getFilteredSystems(true).every(s => s.accountId === 'acctB'); out.nB = nB; out.nA = nA; out.title = _custScopeTitle();
+  setFilter('CUSTOMER', shared); out.allBoth = getFilteredSystems(true).length === nA + nB; out.titlePlain = _custScopeTitle();
+  // one account only: no account sections
+  state.systems = keep.map(s => tag(s, 'acctA', 'Alpha Account')); _sidebarStamp = null; renderSidebarGroups();
+  out.singleNoSections = !document.getElementById('sidebarGroupsList').textContent.includes('Account: Alpha Account');
+  state.systems = keep; setFilter('ALL', ''); _sidebarStamp = null; renderSidebarGroups();
+  return out;
+}"""
+
+
+@unittest.skipIf(sync_playwright is None, "Playwright is not installed")
+class AccountSectionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        devlib.start_server()
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+        ctx = cls.browser.new_context()
+        ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s');localStorage.setItem('aiq_mock_mode','true')}catch(e){}" % devlib.version())
+        cls.page = ctx.new_page()
+        cls.page.goto(devlib.URL)
+        cls.page.wait_for_function("window.state && state.systems && state.systems.length > 5 && !!window._accountList", timeout=420000)
+        cls.page.wait_for_timeout(5000)
+        cls.r = cls.page.evaluate(JS)
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.browser.close()
+            cls.pw.stop()
+        finally:
+            devlib.stop_server()
+
+    def test_one_section_per_account_and_a_shared_customer_appears_under_each(self):
+        r = self.r
+        self.assertTrue(r["hasA"] and r["hasB"], r)
+        self.assertTrue(r["sharedUnderBoth"], r)
+
+    def test_opening_a_customer_from_an_account_shows_only_that_accounts_systems(self):
+        r = self.r
+        self.assertTrue(r["scopedB"], r)
+        self.assertGreater(r["nA"], 0)
+        self.assertIn("Beta Account", r["title"])
+        self.assertTrue(r["allBoth"], r)
+        self.assertNotIn("account", r["titlePlain"])
+
+    def test_a_single_account_keeps_the_plain_list(self):
+        self.assertTrue(self.r["singleNoSections"], self.r)
+
+
+if __name__ == "__main__":
+    unittest.main()

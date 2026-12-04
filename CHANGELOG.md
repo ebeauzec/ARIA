@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.6.906 (2026-12-04)
+
+### Fixed
+- The archive switch is only in Settings > Archive (on or off); the on-screen notice at the bottom of the page is gone.
+
+## 5.6.905 (2026-12-04)
+
+### Added
+- With more than one Active IQ account, the sidebar lists customers in one section per account. A customer in two accounts appears under each, and opening it from one account shows only that account's systems, in the views and in the documents (the scope title names the account).
+
 ## 5.6.904 (2026-12-04)
 
 ### Fixed

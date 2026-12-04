@@ -58,9 +58,39 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.904";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.906";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.906",
+    date: "2026-12-04",
+    title: "Archive switch in settings",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The archive switch is only in Settings > Archive (on or off); the on-screen notice at the bottom of the page is gone.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "5.6.905",
+    date: "2026-12-04",
+    title: "Sidebar sections per account",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "With more than one Active IQ account, the sidebar lists customers in one section per account. A customer in two accounts appears under each, and opening it from one account shows only that account's systems, in the views and in the documents (the scope title names the account).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.904",
     date: "2026-12-04",
@@ -22079,7 +22109,7 @@ let _gfsKeyIncl = null, _gfsResIncl = null; // full filter (includes KPI drill-d
 let _gfsKeyExcl = null, _gfsResExcl = null; // KPI-excluded (used by updateOverviewKpis)
 
 function getFilteredSystems(excludeKpiFilter = false) {
-  const _baseStamp = `${state.activeFilterType}|${state.activeFilterValue || ''}|${state.activeSearchQuery || ''}|${state.systems.length}`;
+  const _baseStamp = `${state.activeFilterType}|${state.activeFilterValue || ''}|${state.activeAccountId || ''}|${state.activeSearchQuery || ''}|${state.systems.length}`;
   const _stamp = excludeKpiFilter ? _baseStamp : _baseStamp + '|' + (state.activeKpiFilter || 'NONE');
 
   // Return cached copy if stamp matches
@@ -22093,7 +22123,7 @@ function getFilteredSystems(excludeKpiFilter = false) {
 
   // 1. Sidebar customer/group/watchlist filters
   if (state.activeFilterType === "CUSTOMER") {
-    filtered = state.systems.filter(s => s.customerName === state.activeFilterValue);
+    filtered = state.systems.filter(s => s.customerName === state.activeFilterValue && (!state.activeAccountId || _sysInAccount(s, state.activeAccountId)));
   } else if (state.activeFilterType === "GROUP") {
     const group = state.groups.find(g => g.id === state.activeFilterValue);
     if (group) {
@@ -22347,7 +22377,7 @@ function updateOverviewKpis() {
       // level score alone can't say that. Appended to the existing subtitle
       // rather than a new DOM element, since index.html/index_src.html don't
       // have a dedicated slot for it and this keeps the change to app.js only.
-      const _sysHsTile = _dfSystemHealthScores(state.activeFilterType === "CUSTOMER" && state.activeFilterValue ? state.systems.filter(s => s.customerName === state.activeFilterValue) : (state.activeFilterType === "GROUP" || state.activeFilterType === "WATCHLIST" ? getFilteredSystems(true) : state.systems));
+      const _sysHsTile = _dfSystemHealthScores(state.activeFilterType === "CUSTOMER" && state.activeFilterValue ? getFilteredSystems(true) : (state.activeFilterType === "GROUP" || state.activeFilterType === "WATCHLIST" ? getFilteredSystems(true) : state.systems));
       const _sysHsNote = _sysHsTile && _sysHsTile.worst[0] ? ` • Lowest system: ${_sysHsTile.worst[0].systemName} (${_sysHsTile.worst[0].score})` : '';
       kpiHsSubEl.innerText = (_officialHsIsFleetWide ? `${_asOf} (fleet-wide, not this customer)` : _asOf) + _sysHsNote;
     } else {
@@ -57606,7 +57636,7 @@ function renderSidebarGroups() {
   // Build a lightweight snapshot of everything the sidebar renders
   let _risksN = 0, _acksN = 0, _casesN = 0;
   state.systems.forEach(s => { const rs = s.risks || []; _risksN += rs.length; rs.forEach(r => { if (r.ack) _acksN++; }); _casesN += _openCaseCount(s.supportCases); });
-  const _stamp = `${(state.archive && state.archive.systems ? state.archive.systems.length : 0)}|${state.systems.length}|${state.watchlists.length}|${state.groups.length}|${state.activeFilterType}|${state.activeFilterValue || ''}|${state.activeSearchQuery || ''}|${_risksN}|${_acksN}|${_casesN}`;
+  const _stamp = `${state.activeAccountId || ''}|${(state.archive && state.archive.systems ? state.archive.systems.length : 0)}|${state.systems.length}|${state.watchlists.length}|${state.groups.length}|${state.activeFilterType}|${state.activeFilterValue || ''}|${state.activeSearchQuery || ''}|${_risksN}|${_acksN}|${_casesN}`;
   if (_stamp === _sidebarStamp) return; // nothing to redraw
   _sidebarStamp = _stamp;
 
@@ -57664,24 +57694,24 @@ function renderSidebarGroups() {
     custHeader.innerText = "Customer Accounts";
     container.appendChild(custHeader);
 
-    const _drawCust = (cust, hist) => {
+    const _drawCust = (cust, hist, acct) => {
       const item = document.createElement("div");
       item.className = "tree-item";
       if (hist) { item.style.opacity = '0.7'; item.title = 'Historical: Active IQ no longer reports this customer\'s systems; the data is as of the date in each system name'; }
-      if (state.activeFilterType === "CUSTOMER" && state.activeFilterValue === cust) {
+      if (state.activeFilterType === "CUSTOMER" && state.activeFilterValue === cust && (state.activeAccountId || null) === (acct || null)) {
         item.classList.add("active");
       }
       item.onclick = (e) => {
         e.stopPropagation();
-        setFilter("CUSTOMER", cust);
+        setFilter("CUSTOMER", cust, acct || null);
       };
       
       // Calculate active risks for badge
-      const custSystems = state.systems.filter(s => s.customerName === cust);
-      const badge = _riskPillHtml(custSystems, 'CUSTOMER', cust);
+      const custSystems = state.systems.filter(s => s.customerName === cust && (!acct || _sysInAccount(s, acct)));
+      const badge = _riskPillHtml(custSystems, 'CUSTOMER', cust, acct);
       
       const caseCount = custSystems.reduce((acc, s) => acc + _openCaseCount(s.supportCases), 0);
-      const caseBadge = caseCount > 0 ? `<span class="tree-badge info" style="background: var(--status-info); cursor: pointer;" data-v="${_ae(cust)}" onclick="navigateToSupportCases('CUSTOMER', this.dataset.v, event)" data-tooltip="Click to view all ${caseCount} open support cases">${caseCount}</span>` : '';
+      const caseBadge = caseCount > 0 ? `<span class="tree-badge info" style="background: var(--status-info); cursor: pointer;" data-v="${_ae(cust)}" data-a="${_ae(acct || '')}" onclick="navigateToSupportCases('CUSTOMER', this.dataset.v, event, this.dataset.a)" data-tooltip="Click to view all ${caseCount} open support cases">${caseCount}</span>` : '';
 
       item.innerHTML = `
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
@@ -57693,7 +57723,18 @@ function renderSidebarGroups() {
       `;
       container.appendChild(item);
     };
-    customers.forEach(c => _drawCust(c, false));
+    const _accts = _accountList();
+    if (_accts.length > 1) {
+      // more than one account: one section per account, each with its own customers, so a customer that sits in two accounts is never read as one
+      custHeader.innerText = "Customer Accounts: by Active IQ account";
+      _accts.forEach(a => {
+        const own = customers.filter(c => state.systems.some(s => !s.archived && s.customerName === c && _sysInAccount(s, a.id)));
+        if (!own.length) return;
+        const ah = document.createElement("div"); ah.className = "tree-section-header"; ah.style.marginTop = "10px"; ah.style.fontSize = "0.7rem"; ah.style.opacity = "0.9";
+        ah.textContent = `Account: ${a.label} (${own.length})`; ah.title = `Customers with systems read through the Active IQ account ${a.label}`; container.appendChild(ah);
+        own.forEach(c => _drawCust(c, false, a.id));
+      });
+    } else customers.forEach(c => _drawCust(c, false));
     if (_histCust.length) {
       const hh = document.createElement("div");
       hh.className = "tree-section-header";
@@ -57836,9 +57877,20 @@ function showToast(message, type = 'success') {
 }
 
 
-function setFilter(type, value) {
+// Several Active IQ accounts: the sidebar lists customers under each account, and a customer opened from an account's section shows only that account's systems.
+function _sysInAccount(s, id) { return !!s && !!id && (s.accountId === id || (s.alsoInAccounts || []).includes(id)); }
+function _accountList() {
+  const m = new Map();
+  (state.systems || []).forEach(s => { [s.accountId].concat(s.alsoInAccounts || []).forEach(a => { if (a && !m.has(a)) m.set(a, a === s.accountId ? (s.accountLabel || a) : a); }); });
+  (state.systems || []).forEach(s => { if (s.accountId && s.accountLabel) m.set(s.accountId, s.accountLabel); });
+  return [...m].map(([id, label]) => ({ id, label })).sort((a, b) => String(a.label).localeCompare(String(b.label)));
+}
+function _acctLabel(id) { const a = _accountList().find(x => x.id === id); return a ? a.label : id; }
+function _custScopeTitle() { return `Customer: ${state.activeFilterValue}` + (state.activeAccountId ? ` (account ${_acctLabel(state.activeAccountId)})` : ''); }
+function setFilter(type, value, acct) {
   state.activeFilterType = type;
   state.activeFilterValue = value;
+  state.activeAccountId = (type === 'CUSTOMER' && acct) ? acct : null;
   // The planner's own scope picker must follow the sidebar: a stale customer or system left in it made Change Plan and the other documents download for a different customer.
   { const _ps = document.getElementById("planTargetSelect"); if (_ps) _ps.value = 'ALL'; }
   state.selectedSAMSystemSerial = "ALL";
@@ -57853,7 +57905,7 @@ function setFilter(type, value) {
 
 // The risk count beside a customer or group: open risks only (a risk acknowledged in Active IQ has been accepted, so it is not counted), with the split by severity
 // and the number left out in the tooltip. Clicking it opens Technical Audit for that customer or group.
-function _riskPillHtml(systems, type, value) {
+function _riskPillHtml(systems, type, value, acct) {
   let open = 0, ack = 0; const sev = { critical: 0, high: 0, medium: 0, low: 0, best_practice: 0, other: 0 }, withRisk = new Set();
   (systems || []).forEach(s => (s.risks || []).forEach(r => {
     if (r.ack) { ack++; return; }
@@ -57864,18 +57916,18 @@ function _riskPillHtml(systems, type, value) {
   const cls = (systems || []).some(s => s.status === 'critical') ? 'critical' : 'warning';
   const tip = `${open} open risk${open !== 1 ? 's' : ''} on ${withRisk.size} system${withRisk.size !== 1 ? 's' : ''}: ${sev.critical} critical, ${sev.high} high, ${sev.medium} medium, ${sev.low} low, ${sev.best_practice + sev.other} best practice`
     + (ack ? `. ${ack} acknowledged in Active IQ ${ack !== 1 ? 'are' : 'is'} not counted` : '') + '. Click to see them in Technical Audit';
-  return `<span class="tree-badge ${cls}" style="cursor: pointer;" data-t="${_ae(type)}" data-v="${_ae(value)}" onclick="navigateToRisks(this.dataset.t, this.dataset.v, event)" data-tooltip="${_ae(tip)}">${open}</span>`;
+  return `<span class="tree-badge ${cls}" style="cursor: pointer;" data-t="${_ae(type)}" data-v="${_ae(value)}" data-a="${_ae(acct || '')}" onclick="navigateToRisks(this.dataset.t, this.dataset.v, event, this.dataset.a)" data-tooltip="${_ae(tip)}">${open}</span>`;
 }
 // Risks and cases keep arriving after the first draw (advisory matching, generated StorageGRID findings, an acknowledgement); renderSidebarGroups() redraws only when
 // its stamp, which includes those totals, has changed, so looking now and then keeps the pills in step with the data.
 if (!window._sidebarPoll) window._sidebarPoll = setInterval(() => { try { if (state && state.systems && state.systems.length) renderSidebarGroups(); } catch (e) { /* the next tick tries again */ } }, 4000);
-function navigateToRisks(type, value, event) {
+function navigateToRisks(type, value, event, acct) {
   if (event) { event.stopPropagation(); event.preventDefault(); }
   state.currentTab = 'tam';
-  setFilter(type, value);
+  setFilter(type, value, acct || null);
   switchTab('tam');
 }
-function navigateToSupportCases(type, value, event) {
+function navigateToSupportCases(type, value, event, acct) {
   if (event) {
     event.stopPropagation();
     event.preventDefault();
@@ -57899,7 +57951,7 @@ function navigateToSupportCases(type, value, event) {
     }
   } else if (type === "CUSTOMER") {
     state.currentTab = "sam";
-    setFilter("CUSTOMER", value);
+    setFilter("CUSTOMER", value, acct || null);
     switchTab("sam");
   } else if (type === "GROUP") {
     state.currentTab = "sam";
@@ -57910,6 +57962,7 @@ function navigateToSupportCases(type, value, event) {
 
 function resetFilter() {
   state.activeFilterType = "ALL";
+  state.activeAccountId = null;
   { const _ps = document.getElementById("planTargetSelect"); if (_ps) _ps.value = 'ALL'; }
   state.activeFilterValue = "";
   state.activeSearchQuery = "";
@@ -59201,10 +59254,8 @@ function _archivedMerge() {
   try { const c = sessionStorage.getItem('aria_open_customer'); if (c && (state.systems || []).some(x => x.customerName === c)) { sessionStorage.removeItem('aria_open_customer'); setTimeout(() => setFilter('CUSTOMER', c), 0); } } catch (e) { /* none */ }
 }
 function _archiveBanner(n) {
-  let b = document.getElementById('archiveBanner');
-  if (!n) { if (b) b.remove(); return; }
-  if (!b) { b = document.createElement('div'); b.id = 'archiveBanner'; b.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9000;background:#7a5a00;color:#fff;font-size:0.76rem;padding:6px 14px;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.4);'; document.body.appendChild(b); }
-  b.innerHTML = `Including ${n} archived system${n === 1 ? '' : 's'} that Active IQ no longer reports. Their figures are as of the date in their name and are in the totals and documents. <a href="#" style="color:#fff;text-decoration:underline;" onclick="archiveToggle(false);return false;">Switch off</a>`;
+  // no on-screen banner: the switch lives in Settings > Archive
+  const b = document.getElementById('archiveBanner'); if (b) b.remove();
 }
 let _arcPage = 0, _arcQuery = '';
 async function archiveLoad(silent) {
@@ -59229,7 +59280,7 @@ function archiveRender() {
   const bySys = {}; (a.systems || []).forEach(x => { (x.watchlists || []).forEach(w => { (bySys[w] = bySys[w] || []).push(x); }); });
   const th = 'text-align:left;padding:5px 8px;border-bottom:1px solid var(--border-color);font-size:0.74rem;color:var(--text-muted);', td = 'padding:5px 8px;border-bottom:1px solid var(--border-color);font-size:0.78rem;vertical-align:top;';
   let h = `<div style="font-size:0.82rem;margin-bottom:10px;"><b>Active set:</b> ${n(a.activeSystems || 0)} systems on the ${n(act.length)} current watchlists, feeding every total, view and document. <b>Historical:</b> ${n((a.systems || []).length)} systems that were harvested at some time and are no longer reported by any account, kept here with their last known data (${n(a.slim || 0)} of them from the daily history only: customer, release, contract and risk counts, no full record). ${n(ret.length)} watchlists have been retired. Historical systems are not in any total, view or document unless you switch them on.</div>`;
-  h += `<label style="display:flex;gap:8px;align-items:center;font-size:0.82rem;margin:8px 0 14px;"><input type="checkbox" ${_archiveOn() ? 'checked' : ''} onchange="archiveToggle(this.checked)"> Include archived systems in the views and documents (the page reloads; each is named with the date of its data)</label>`;
+  h += `<label style="display:flex;gap:8px;align-items:center;font-size:0.82rem;margin:8px 0 14px;"><input type="checkbox" ${_archiveOn() ? 'checked' : ''} onchange="archiveToggle(this.checked)"> Include archived systems in the views and documents (on or off; the page reloads; each is named with the date of its data and is in the totals and documents)</label>`;
   h += `<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:10px;">"Not reported since" means Active IQ stopped returning the system. It does not mean the system is gone: it may only have left a watchlist to free a place, and its data here is as of that date.</div>`;
   if (ret.length) h += `<h4 style="margin:14px 0 6px;font-size:0.9rem;">Retired watchlists</h4><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${th}">Watchlist</th><th style="${th}">Last seen</th><th style="${th}">Retired</th><th style="${th}">Systems</th><th style="${th}">Kept here</th></tr></thead><tbody>` +
     ret.map(w => `<tr><td style="${td}">${e(w.name || w.id)}</td><td style="${td}">${e(w.lastSeen || '')}</td><td style="${td}">${e(w.retiredAt || '')}</td><td style="${td}">${n(w.systems)}</td><td style="${td}">${n((bySys[w.name] || []).length)}</td></tr>`).join('') + `</tbody></table>`;
@@ -64591,7 +64642,7 @@ function _planPick() {
 }
 // Title for the "everything the sidebar currently shows" scope: names the sidebar customer, group or watchlist instead of "Total Portfolio".
 function _planAllTitle() {
-  if (state.activeFilterType === 'CUSTOMER' && state.activeFilterValue) return `Customer: ${state.activeFilterValue}`;
+  if (state.activeFilterType === 'CUSTOMER' && state.activeFilterValue) return _custScopeTitle();
   if (state.activeFilterType === 'GROUP') { const g = (state.groups || []).find(x => x.id === state.activeFilterValue); if (g) return `Group: ${g.name}`; }
   if (state.activeFilterType === 'WATCHLIST') { const w = (state.watchlists || []).find(x => x.id === state.activeFilterValue); if (w) return `Watchlist: ${w.name}`; }
   return 'Total Portfolio';
@@ -64605,7 +64656,7 @@ function _planScopeSystems() {
   let systems = [], title = 'Total Portfolio';
   if (v === 'ALL') {
     systems = getFilteredSystems();
-    if (state.activeFilterType === 'CUSTOMER' && state.activeFilterValue) title = `Customer: ${state.activeFilterValue}`;
+    if (state.activeFilterType === 'CUSTOMER' && state.activeFilterValue) title = _custScopeTitle();
     else if (state.activeFilterType === 'GROUP') { const g = (state.groups || []).find(x => x.id === state.activeFilterValue); if (g) title = `Group: ${g.name}`; }
     else if (state.activeFilterType === 'WATCHLIST') { const w = (state.watchlists || []).find(x => x.id === state.activeFilterValue); if (w) title = `Watchlist: ${w.name}`; }
   }
