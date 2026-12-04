@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.898";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.899";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.899",
+    date: "2026-12-04",
+    title: "Reference update",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Five procedures: SVM DR configuration replication failures, FlexGroup resize failures, WAFL inconsistent blocks, StorageGRID Cassandra repair alerts, and StorageGRID erasure-coded groups repair health.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.898",
     date: "2026-12-04",

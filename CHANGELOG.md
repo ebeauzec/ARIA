@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.899 (2026-12-04)
+
+### Added
+- Five procedures: SVM DR configuration replication failures, FlexGroup resize failures, WAFL inconsistent blocks, StorageGRID Cassandra repair alerts, and StorageGRID erasure-coded groups repair health.
+
 ## 5.6.898 (2026-12-04)
 
 ### Added

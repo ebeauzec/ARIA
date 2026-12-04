@@ -10616,6 +10616,184 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-12-04"
+  },
+  {
+   "id": "ontap.svm-dr-config-replication-failed",
+   "status": "approved",
+   "family": "ontap",
+   "match": "(SVM[- ]?DR|SnapMirror SVM|Vserver DR).{0,80}(config|configuration).{0,40}(replication|replicate).{0,30}fail|DR CONFIG REPLICATION FAILED.{0,80}(SVM|schedule|FlexClone|license|sis)",
+   "cause": "The configuration of a source SVM could not be copied to its SVM disaster recovery (SVM DR) destination on {cluster} (the DR CONFIG REPLICATION FAILED AutoSupport message). The report says: {detail} The wording after \"Error:\" in the event names the cause; NetApp's article on these failures lists three frequent ones: a schedule named in a policy that is not available, a missing FlexClone license, and a busy system when the baseline for table sis is made.",
+   "impact": "The destination SVM keeps its last good copy of the configuration. Until replication works again, a switch to the destination would run with that older configuration (new shares, export policies, users and similar changes would be missing).",
+   "steps": [
+    "1. Decide which kind of relationship it is. This procedure is for SnapMirror SVM replication (SVM DR). On a MetroCluster configuration whose Vserver configuration is out of sync, use the MetroCluster procedure for Vserver configuration instead (metrocluster vserver show).",
+    "2. On the destination cluster read the relationship and its last error: snapmirror show -destination-path <destination-svm>: -instance (the colon after the SVM name is required). Also read the event that raised the message: event log show -message-name <event name from the AutoSupport message>",
+    "3. Match the error text. (a) The configuration replication of a policy failed because the schedule it names is not available (the relationship may also fail to initialize with 'Schedule not found'): see which schedules exist with job schedule show and compare with the schedule name in the error. (b) 'Flexclone license missing': check the licences on the destination cluster with system license show, then follow NetApp's article on the missing FlexClone license (linked below). (c) 'Unable to generate baseline for table sis. The system might be busy, retry the operation after some time': the message itself says to retry; do step 4 after a short wait, and follow NetApp's article if it repeats.",
+    "4. After the cause is corrected, start an update from the destination: snapmirror update -destination-path <destination-svm>: and read the result with snapmirror show -destination-path <destination-svm>: -instance",
+    "5. NetApp also has separate articles for these causes of the same message; read the one that matches the error text: a FlexClone volume whose parent volume is missing on the destination, a missing NFS or CIFS licence, the maximum number of volumes for the Vserver reached, a snapshot policy that cannot be found, the object nvmf_subsystem_map, and replication that takes longer than expected to complete.",
+    "6. If the error matches none of them, open a case with the output of step 2."
+   ],
+   "options": [
+    "Option A: Correct the named cause and update the relationship (recommended).",
+    "Option B: If the failures keep coming back after a correction, open a case with the relationship output and the event log."
+   ],
+   "ticket": {
+    "risk": "Low (the steps only read state, then start a normal update)",
+    "window": "Any; no outage",
+    "rollback": "None; an update only copies configuration and data again"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/DP/SnapMirror/SnapMirror-KBs/DR_CONFIG_REPLICATION_FAILED_issues_SVM_DR",
+    "https://kb.netapp.com/on-prem/ontap/DP/SnapMirror/SnapMirror-KBs/SVM_DR_config_replication_failed_due_to_missing_FlexClone_license",
+    "https://kb.netapp.com/on-prem/ontap/DP/SnapMirror/SnapMirror-KBs/SVM_DR_config_replication_failed_due_to_missing_NFS_CIFS_license",
+    "https://kb.netapp.com/on-prem/ontap/DP/SnapMirror/SnapMirror-KBs/DR_CONFIG_REPLICATION_FAILED_for_flexclone_with_missing_parent_vol",
+    "https://docs.netapp.com/us-en/ontap/data-protection/snapmirror-svm-replication-concept.html",
+    "https://docs.netapp.com/us-en/ontap/data-protection/replicate-entire-svm-config-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-update.html",
+    "https://docs.netapp.com/us-en/ontap-cli/job-schedule-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-license-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-04"
+  },
+  {
+   "id": "ontap.flexgroup-resize-failed",
+   "status": "approved",
+   "family": "ontap",
+   "match": "fg\\.space\\.resize\\.failed|FlexGroup.{0,60}resize failure|resize failure of type",
+   "cause": "ONTAP could not resize a member (constituent) of a FlexGroup on {cluster}: the fg.space.resize.failed event (severity NOTICE) says a resize of a FlexGroup member was blocked, by the FlexGroup configuration, its state, or an internal issue such as a memory allocation failure. The event names the resize type and the error. {detail}",
+   "impact": "NetApp: if the member's space use keeps growing and the system cannot add space, writes to that member can start to fail. A NOTICE event that repeats is the early warning.",
+   "steps": [
+    "1. Read the event and note the constituent, the resize type and the error text: event log show -message-name fg.space.resize.failed",
+    "2. See how full the FlexGroup and its members are: volume show -vserver <svm> -volume <flexgroup> -fields size,available,percent-used and volume show -vserver <svm> -is-constituent true -fields size,available,percent-used",
+    "3. If the error says there is not enough free space in the FlexGroup (NetApp's article shows 'Not enough free space in the FlexGroup' for a resize of type ElasticSizing on a member that was 100 percent full), the group needs capacity. NetApp's event reference gives adding capacity with volume modify -size +<amount> as the best way to solve a full member; deleting files is an alternative, but it is hard to know which files sit on which member. For the sizing and expansion steps see the linked page on increasing the size of a FlexGroup.",
+    "4. If the error names something else, evaluate the reason as the event reference says, and correct it if it can be corrected. If it is not clear how, contact NetApp Support with the event text.",
+    "5. Keep watching the member while this is open: NetApp's guidance for this event is to monitor the constituent. The related event fg.space.member.full (severity ALERT) means a member is full and none of its files can be modified.",
+    "6. After an upgrade to ONTAP 9.18.1 or later, NetApp lists a separate article for fg.space.resize.failed messages that show empty constituent names; read it if the event names no constituent."
+   ],
+   "options": [
+    "Option A: Add capacity to the FlexGroup when the error is lack of free space (recommended).",
+    "Option B: Monitor only, when the member is not near full and the error is not clear; contact Support if the events continue."
+   ],
+   "ticket": {
+    "risk": "Low for the checks; Low to Medium for a resize or expansion",
+    "window": "Any; no outage",
+    "rollback": "A size change can be reversed with volume modify -size when the data still fits; an expansion cannot be undone"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-ems/fg-space-events.html",
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/fg_space_resize_failed__Constituent_volume_in_FlexGroup_volume",
+    "https://docs.netapp.com/us-en/ontap/flexgroup/increase-capacity-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-04"
+  },
+  {
+   "id": "ontap.wafl-inconsistent-block",
+   "status": "approved",
+   "family": "ontap",
+   "match": "wafl\\.raid\\.incons|WAFL inconsisten|inconsistent block",
+   "cause": "The WAFL file system on {cluster} found an inconsistent block on a disk (event wafl.raid.incons.buf, severity ERROR). Access to the block is disabled until corrective action is taken. {detail}",
+   "impact": "The file or snapshot that holds the block cannot be read normally. NetApp's event reference says to clear an inconsistent volume with wafliron as soon as possible.",
+   "steps": [
+    "1. Read the event(s) and note the volume, the file ID (fileid), the snapshot ID (snapid) and the fixable value: event log show -message-name wafl.raid.incons.buf . NetApp: snapid 0 is the active file system, any other value refers to a snapshot; fixable says whether wafliron can repair the block.",
+    "2. Find the file: volume file show-inode -vserver <svm> -volume <volume> -inode-number <fileid> -snapshot . It lists the file path and, for a snapshot, the snapshot name.",
+    "3. If the block is in a snapshot, NetApp's corrective action is to delete that snapshot: volume snapshot delete -vserver <svm> -volume <volume> -snapshot <snapshot name> . Check first that nothing needs the snapshot.",
+    "4. If the volume is inconsistent, wafliron is the repair NetApp names, and NetApp's article says to always contact NetApp Technical Support when using it. Open a case with the event text before running it. This procedure gives no wafliron command because the pages it is written from give none.",
+    "5. SnapMirror: NetApp's corrective action for a SnapMirror target is to rebuild from the source or resynchronize. If wafliron is run on a destination volume, NetApp says an extra argument is needed to make the volume writable, and that afterwards the SnapMirror and SnapVault relationships are broken off and have to be resynchronized or re-initialized to resume updates. Running it on a source volume does not affect the relationship.",
+    "6. NetApp describes a case where the event reported a bad block at VBN 0 on volumes that had been DP (destination) volumes and were now used as read-write while still holding SnapMirror snapshots; if the event shows that pattern, read the linked article before acting.",
+    "7. If the problem persists after these steps, contact NetApp technical support for more options, as the event reference says."
+   ],
+   "options": [
+    "Option A: Locate the file, delete the snapshot if the block is in one, and engage Support for wafliron (recommended).",
+    "Option B: For a SnapMirror destination, rebuild from the source or resynchronize instead of repairing in place."
+   ],
+   "ticket": {
+    "risk": "Medium (wafliron changes the volume and, on a destination, breaks the relationship)",
+    "window": "Plan with NetApp Support; the volume may be unavailable while wafliron runs",
+    "rollback": "None for wafliron; a deleted snapshot cannot be restored"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-ems/wafl-raid-events.html",
+    "https://kb.netapp.com/on-prem/ontap/DP/SnapMirror/SnapMirror-KBs/How_to_run_Wafliron_on_a_SnapMirror_or_SnapVault_volume",
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/WAFL_Inconsistency_%22wafl.raid.incons.buf%22_alert_reported_bad_block_at_VBN_0",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-file-show-inode.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-delete.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-04"
+  },
+  {
+   "id": "storagegrid.cassandra-repair",
+   "status": "approved",
+   "family": "storagegrid",
+   "match": "Cassandra repair|CassandraRepair|CSTAR_ISSUE_REPAIR|Cassandra Reaper",
+   "cause": "A Storage Node's Cassandra database repair is slow, its repair service is not available, or its repair metrics are out of date (alerts CassandraRepairProgressSlow, CassandraRepairServiceNotAvailable, CassandraRepairMetricsOutOfDate). {detail} With AutoSupport enabled the alert also opens a case automatically (CSTARS notification).",
+   "impact": "NetApp: while repairs are slow or the repair service is down, Cassandra data consistency operations are impeded, and if the condition lasts more than 48 hours client queries such as bucket listings might show deleted data.",
+   "steps": [
+    "1. Find the alert and the node: in Grid Manager open Alerts > Current. Note which of the three alerts it is.",
+    "2. Do not start with a fix when maintenance is going on. NetApp's article lists what each situation needs: an expansion (confirm the repair still progresses; if the alert blocks a planned expansion, let the repair finish first), a decommission (no action, clears within 48 hours; repairs ABORTED after a Storage Node decommission need NetApp Support), a node clone (clears when the database rebuild finishes), an EC rebalance (clears when the workload drops), a node replacement (NetApp has an article for the 'not available' alert after a replacement), nodes rebooted or a site powered down (restore the nodes and re-check within 24 to 48 hours).",
+    "3. After an upgrade or on StorageGRID 12.0: NetApp lists these cases for the release the system runs: the alert during the first long repair on a new system of 11.9, 12.0 or 12.1 (the first full repair runs longer than 14 days; NetApp lists it as fixed in 12.0.0.9, and until then one full repair has to be allowed to finish), and alerts that clear and return, or a repair that does not finish, on 12.0.0 to 12.0.2 (install the latest hotfix). Read the linked article for your release; the fix is a newer release or hotfix of the same line.",
+    "4. If the system is on a recent release and no maintenance is going on: confirm every node is up, and clear alerts related to hardware, network or performance first.",
+    "5. For slow progress, check whether the repair moves. In Grid Manager open Support > Metrics, Cassandra Network Overview, and read Reaper Repair Percentage (100% is complete). NetApp's article gives the commands spreaper list schedules and spreaper list-runs, which show state, last_event, segments_repaired and total_segments; segments_repaired increasing between checks means the repair is progressing. If last_event shows errors read /var/local/log/cassandra/system.log and /var/local/log/cassandra/reaper.log.",
+    "6. For repair service not available, confirm the services run on each Storage Node: run-each-node --service ldr --parallel 'service cassandra status' and run-each-node --service ldr --parallel 'service cassandra-reaper status'. If only the reaper is stopped, start it on that node with service cassandra-reaper start (see the page on starting or restarting a service). Other causes NetApp lists: a network or NTP problem (time drift), Cassandra stopped or stuck starting, low available node memory on the same node, and failed E-Series volumes (contact NetApp Support before restarting Cassandra on such a node).",
+    "7. For repair metrics out of date, NetApp's resolution is to reboot the node from Grid Manager: Nodes > select the node > Tasks > Reboot. If the alert persists, contact NetApp Technical Support.",
+    "8. If the service is running on every node and the alert is still active after 48 hours, or the cause cannot be found, contact NetApp Technical Support."
+   ],
+   "options": [
+    "Option A: Identify the situation (maintenance, release, node state) and act as that situation says (recommended).",
+    "Option B: Plan the fixed release or hotfix of the same release line when the alert matches a known issue of the installed release."
+   ],
+   "ticket": {
+    "risk": "Low for the checks; Medium for a node reboot or a service restart",
+    "window": "Checks any time; reboot in a maintenance window",
+    "rollback": "None needed; a restarted service or rebooted node returns to normal operation"
+   },
+   "sources": [
+    "https://kb.netapp.com/hybrid/SGRID/Alerts/Alerts_KBs/StorageGRID_Cassandra_Repair_Progress_Slow_-_AutoSupport_Message",
+    "https://kb.netapp.com/hybrid/SGRID/Alerts/Alerts_KBs/StorageGRID_Cassandra_Repair_Service_Not_Available_-_AutoSupport_Message",
+    "https://kb.netapp.com/hybrid/SGRID/Alerts/Alerts_KBs/StorageGRID_Cassandra_Repair_Metrics_Out_Of_Date_-_AutoSupport_Message",
+    "https://docs.netapp.com/us-en/storagegrid/maintain/starting-or-restarting-service.html",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/alerts-reference.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-04"
+  },
+  {
+   "id": "storagegrid.ec-groups-repair-health",
+   "status": "approved",
+   "family": "storagegrid",
+   "match": "Erasure-coded groups repair health|EC groups? .{0,30}needs?_?repair|ec_groupmonitor",
+   "cause": "StorageGRID reports 'Erasure-coded groups repair health' on its Support diagnostics page: there are multiple erasure-coding (EC) groups in the needs_repair state. NetApp says the specific alert exists since StorageGRID 12.1 and the condition applies to all versions. {detail}",
+   "impact": "EC groups that need repair hold object fragments that are not yet back at full protection. NetApp's public article states the condition but gives no resolution steps; the steps below are only what it and its related articles name.",
+   "steps": [
+    "1. Confirm the condition. In Grid Manager open the Support diagnostics page and read 'Erasure-coded groups repair health'. The Prometheus query NetApp gives for the same measure is: max by (ui_name, state) (storagegrid_private_ec_groupmonitor_ecgroup_count{state=~\"in_repair|needs_repair\"})",
+    "2. Note whether groups are 'in_repair' (a repair is running) or 'needs_repair', and whether the count falls over time. The query result changes as repairs complete.",
+    "3. Check what was done to the grid recently, because NetApp has separate articles for these: an offline node that was decommissioned (an EC repair alert afterwards), a decommission that keeps pausing at 'Decommissioning Erasure Coding Data' because of EC profile repairs, a stale EC repair job that gives a 500 internal server error when a decommission is attempted, and volume restoration stuck after an upgrade with an EC repair job at 0 for decommissioned nodes. Read the article that matches.",
+    "4. If none of those applies, the public article does not name a cause or fix. Open a case with NetApp Technical Support with the diagnostics page, the query result over time and the recent maintenance history."
+   ],
+   "options": [
+    "Option A: Read the article that matches the recent grid operation; otherwise open a case with the evidence from steps 1 to 3 (recommended)."
+   ],
+   "ticket": {
+    "risk": "Low (the steps only read state)",
+    "window": "Any",
+    "rollback": "None needed"
+   },
+   "sources": [
+    "https://kb.netapp.com/hybrid/SGRID/Alerts/Alerts_KBs/StorageGRID_reports_an_alert_alarm_Erasure_coded_groups_repair_health",
+    "https://kb.netapp.com/hybrid/SGRID/Protocols/Protocols_KBs/Erasure-coded_groups_repair_alert_in_StorageGRID_after_Decommission_of_offline_node",
+    "https://kb.netapp.com/hybrid/SGRID/Maintenance/Maintenance_KBs/StorageGRID_decommission_keeps_pausing_at_Decommissioning_Erasure_Coding_Data_due_to_EC_profiles_repairs",
+    "https://kb.netapp.com/hybrid/SGRID/Maintenance/Maintenance_KBs/500_internal_server_error_during_decommission_attempt_due_to_stale_EC_repair_job",
+    "https://kb.netapp.com/hybrid/SGRID/Maintenance/Maintenance_KBs/Volume_Restoration_stuck_after_upgrade_with_EC_Repair_Job_running_at_0_for_decommissioned_nodes"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-04"
   }
  ]
 }
