@@ -63,6 +63,10 @@ class RecurringIssuesTests(unittest.TestCase):
     def test_blank_cases_are_counted_apart(self):
         self.assertTrue(self.r["admin"] and self.r["admin"][0] >= 5)
 
+    def test_the_document_is_part_of_download_all(self):
+        r = self.page.evaluate("() => ({ cat: _DELIVERABLE_CATEGORIES.TAM.includes('RECURRING_ISSUES'), jobs: _allDeliverableJobs().some(j => j.label === 'RECURRING_ISSUES'), reader: _renderDocumentsByReader().indexOf('RECURRING_ISSUES') > 0 })")
+        self.assertTrue(r["cat"] and r["jobs"] and r["reader"], r)
+
     def test_section_and_document_build(self):
         self.assertTrue(self.r["html"] and self.r["md"])
 

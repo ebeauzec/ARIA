@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.899";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.900";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.900",
+    date: "2026-12-04",
+    title: "Recurring Issues in Download All",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Recurring Issues is part of Download All and the Documents list (managed service and TAM readers).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.899",
     date: "2026-12-04",
@@ -54464,7 +54479,7 @@ ${sepThin}\n`;
 const _DELIVERABLE_CATEGORIES = {
   RISK: ['TICKET', 'IMPLEMENTATION', 'CONFIGURATION_REVIEW', 'CABLING_SHELVES'],
   SALES: ['EMAIL', 'SOLUTION_PROPOSAL', 'SALES_PROPOSAL', 'RISK_REMEDIATION_BRIEF', 'SECURITY_BRIEF', 'SUSTAINABILITY_REPORT'],
-  TAM: ['MANAGEMENT_SUMMARY', 'SUCCESS_PLAN', 'PROGRESS_REPORT', 'MSP_REPORT', 'HANDOVER_BRIEF', 'ESTATE_INSIGHTS', 'RISK_BURNDOWN'],
+  TAM: ['MANAGEMENT_SUMMARY', 'SUCCESS_PLAN', 'PROGRESS_REPORT', 'MSP_REPORT', 'HANDOVER_BRIEF', 'ESTATE_INSIGHTS', 'RISK_BURNDOWN', 'RECURRING_ISSUES'],
 };
 // The monthly call decks (decks.js), downloaded with the documents
 const _DECK_DOWNLOADS = ['summary', 'exec', 'ops', 'security', 'capacity', 'progress', 'cabling'];
@@ -54608,7 +54623,8 @@ const _DOC_READERS = [
     ['Handover Brief', 'What an incoming TAM needs: profile, team, inventory, risks, contracts, open work.', "downloadDeliverable('HANDOVER_BRIEF')", 'HANDOVER_BRIEF'],
     ['Progress Report', 'Progress against the plans, document form.', "downloadDeliverable('PROGRESS_REPORT')", 'PROGRESS_REPORT'],
     ['Estate Insights', 'Estate-wide figures and where they differ.', "downloadDeliverable('ESTATE_INSIGHTS')", 'ESTATE_INSIGHTS'],
-    ['Risk Burn-Down', 'How fast risks close and the order of the fixes.', "downloadDeliverable('RISK_BURNDOWN')", 'RISK_BURNDOWN']]]
+    ['Risk Burn-Down', 'How fast risks close and the order of the fixes.', "downloadDeliverable('RISK_BURNDOWN')", 'RISK_BURNDOWN'],
+    ['Recurring Issues', 'What support cases show coming back, by cluster, platform model, release line and drive model.', "downloadDeliverable('RECURRING_ISSUES')", 'RECURRING_ISSUES']]]
 ];
 function _renderDocumentsByReader() {
   const fam = typeof _scopeFamilies === 'function' ? _scopeFamilies() : null, esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), roman = ['I', 'II', 'III', 'IV', 'V', 'VI'];
@@ -54777,6 +54793,8 @@ function downloadDeliverable(type) {
     triggerFileDownload(_dlFilename('Configuration Review', scopeLabel, 'md'), docs.configurationReview || compileConfigReviewMd(targetSystems, scopeTitle.replace(/_/g, ' ')));
   } else if (type === 'RISK_BURNDOWN') {
     triggerFileDownload(_dlFilename('Risk Burn-Down Plan', scopeLabel, 'md'), docs.riskBurnDown || compileRiskBurnDownMd(targetSystems, scopeTitle.replace(/_/g, ' ')));
+  } else if (type === 'RECURRING_ISSUES') {
+    triggerFileDownload(_dlFilename('Recurring Issues', scopeLabel, 'md'), compileRecurringIssuesMd(targetSystems, scopeTitle.replace(/_/g, ' ')));
   } else if (type === 'ESTATE_INSIGHTS') {
     triggerFileDownload(_dlFilename('Estate Insights', scopeLabel, 'md'), docs.estateInsights || compileEstateInsightsMd(targetSystems, scopeTitle.replace(/_/g, ' ')));
   } else if (type === 'CABLING_SHELVES') {

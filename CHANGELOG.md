@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.900 (2026-12-04)
+
+### Added
+- Recurring Issues is part of Download All and the Documents list (managed service and TAM readers).
+
 ## 5.6.899 (2026-12-04)
 
 ### Added
