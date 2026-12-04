@@ -7244,8 +7244,24 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                 _save_harvest_account(db, _acct_id or "default", _acct_label or "default", result, duration_ms)
             else:
                 _save_harvest(db, result, duration_ms)
+            try:   # watchlists retired in Active IQ and systems it no longer reports are kept (register + archive), never deleted
+                import watchlist_archive as _wla
+                _wr = _wla.update(db, _acct_id or "default", prev_result, result)
+                db.commit()
+                _wr['fromHistory'] = 0   # reporting_systems still holds the previous state here, so the history check runs after it is rewritten (below)
+                if _wr.get("retiredWatchlists") or _wr.get("archived") or _wr.get("restored") or _wr.get("skipped") or _wr.get("error"):
+                    print(f"  [HARVEST] Watchlist archive: {_wr.get('retiredWatchlists', 0)} watchlist(s) retired, {_wr.get('archived', 0)} system(s) archived, {_wr.get('restored', 0)} returned" + (f"; {_wr['skipped']}" if _wr.get("skipped") else "") + (f"; ERROR {_wr['error']}" if _wr.get("error") else ""), flush=True)
+            except Exception as _e:
+                print(f"  [HARVEST] WARNING: watchlist archive not updated ({str(_e)[:120]})", flush=True)
             _capture_snapshots(db, result)
             _populate_reporting_tables(db, _acct_id or "default", _acct_label or "default", result)
+            try:   # every system ever harvested stays in ARIA: anything with daily history that no account reports now is archived
+                import watchlist_archive as _wla2
+                _nb = _wla2.backfill_from_snapshots(db); db.commit()
+                if _nb:
+                    print(f"  [HARVEST] Watchlist archive: {_nb} system(s) with daily history added from the history", flush=True)
+            except Exception as _e:
+                print(f"  [HARVEST] WARNING: archive history check failed ({str(_e)[:120]})", flush=True)
             _maybe_send_webhook_alert(db, result, _acct_label or "default")
             if _raw_defer is not None:   # several accounts in one sync: the capture (up to three hours) waits until every account has been harvested
                 _raw_defer.append((account, list(watchlist_ids or _early_watchlists or [])))
@@ -13999,6 +14015,28 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 st['running'] = bool(_library_updater and _library_updater.running())
                 st['enabled'] = bool(_library_updater)
                 self._send_json(200, st)
+            elif method == 'GET' and route == '/api/library/archive':
+                import watchlist_archive as _wla
+                _adb = _init_db()
+                try:
+                    self._send_json(200, _wla.summary(_adb))
+                finally:
+                    _adb.close()
+            elif method == 'GET' and route == '/api/library/archive/system':
+                import watchlist_archive as _wla
+                _adb = _init_db()
+                try:
+                    _rec = _wla.record(_adb, (q.get('serial') or [''])[0])
+                finally:
+                    _adb.close()
+                self._send_json(200 if _rec else 404, _rec or {'error': 'Not in the archive'})
+            elif method == 'GET' and route == '/api/library/archive/records':
+                import watchlist_archive as _wla
+                _adb = _init_db()
+                try:
+                    self._send_json(200, {'systems': _wla.all_records(_adb)})
+                finally:
+                    _adb.close()
             elif method == 'GET' and route == '/api/app/update-status':
                 import app_updater as _au
                 st = _au.load_state(str(SCRIPT_DIR)); st['running'] = bool(_app_updater and _app_updater.running()); st['scheduled'] = bool(_app_updater)

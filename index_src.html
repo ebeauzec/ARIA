@@ -40,10 +40,10 @@
   <!-- Load Inter Font from Google Fonts -->
   
   <!-- CSS Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=5.6.902-1">
+  <link rel="stylesheet" href="styles.css?v=5.6.903-1">
   
   <!-- Load Chart.js locally -->
-  <script src="chart.js?v=5.6.902-1"></script>
+  <script src="chart.js?v=5.6.903-1"></script>
 <script>
   /* theme: 'dark' (default), 'light' or 'system'; applied before the page paints */
   (function () { var m = 'dark'; try { m = localStorage.getItem('aria_theme') || 'dark'; } catch (e) {}
@@ -1032,6 +1032,7 @@
           <button class="settings-tab" data-pane="access" role="tab" title="Sign-in, users and roles" onclick="settingsShowPane('access')">Access</button>
           <button class="settings-tab" data-pane="backup" role="tab" title="Back up the whole installation to one file and restore it on a new system" onclick="settingsShowPane('backup'); if (window.backupLoad) backupLoad()">Backup &amp; Restore</button>
           <button class="settings-tab" data-pane="raw" role="tab" title="Browse everything captured from the Active IQ schema" onclick="settingsShowPane('raw'); if (window.rawLoad) rawLoad()">Raw Capture</button>
+          <button class="settings-tab" data-pane="archive" role="tab" title="Retired watchlists and systems Active IQ no longer reports, kept with their last known data" onclick="settingsShowPane('archive'); if (window.archiveLoad) archiveLoad()">Archive</button>
           <button class="settings-tab" data-pane="advanced" role="tab" title="System metadata and logistics editor" onclick="settingsShowPane('advanced')">Advanced</button>
         </div>
 
@@ -1626,6 +1627,13 @@
           <div id="restorePending" style="font-size:0.82rem;margin-top:10px;"></div>
         </div>
         </div>
+        <div class="settings-pane" id="settingsPane-archive">
+        <div class="settings-card" style="max-width: 1400px;">
+          <div class="settings-card-title">Archive: retired watchlists and systems</div>
+          <div class="settings-card-desc">Active IQ allows 100 watchlists, so they get swapped. A watchlist you retire, and a system Active IQ stops reporting, are kept here with the last data ARIA received. Nothing here is deleted.</div>
+          <div id="archiveBody" style="margin-top:10px;font-size:0.82rem;color:var(--text-secondary);">Loading...</div>
+        </div>
+        </div>
         <div class="settings-pane" id="settingsPane-raw">
         <div class="settings-card" style="max-width: 1400px;">
           <div class="settings-card-title">Raw Capture</div>
@@ -1798,14 +1806,14 @@
   <input type="file" id="importFileInput" style="display: none;" accept=".json" onchange="handleJSONImport(event)">
 
   <!-- Javascript File -->
-  <script src="aria-api.js?v=5.6.902-1"></script>
-  <script src="data/reference_library.js?v=5.6.902-1"></script>
-  <script src="app.js?v=5.6.902-1" onerror="alert('✗ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
-  <script src="decks.js?v=5.6.902-1"></script>
-  <script src="direct_docs.js?v=5.6.902-1"></script>
-  <script src="direct.js?v=5.6.902-1"></script>
-  <script src="direct_adapter.js?v=5.6.902-1"></script>
-  <script src="direct_view.js?v=5.6.902-1"></script>
+  <script src="aria-api.js?v=5.6.903-1"></script>
+  <script src="data/reference_library.js?v=5.6.903-1"></script>
+  <script src="app.js?v=5.6.903-1" onerror="alert('✗ FATAL: app.js failed to load. Check the browser console (F12) for details.')"></script>
+  <script src="decks.js?v=5.6.903-1"></script>
+  <script src="direct_docs.js?v=5.6.903-1"></script>
+  <script src="direct.js?v=5.6.903-1"></script>
+  <script src="direct_adapter.js?v=5.6.903-1"></script>
+  <script src="direct_view.js?v=5.6.903-1"></script>
   <script>
     // Verify app.js parsed OK — if APP_VERSION is undefined, the file had a parse error
     if (typeof APP_VERSION === 'undefined') {

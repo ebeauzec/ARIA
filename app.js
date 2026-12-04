@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.902";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.903";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.903",
+    date: "2026-12-04",
+    title: "Archive and Recurring Issues update",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Watchlists you retire in Active IQ, and systems it no longer reports, are kept in an archive with their last known data (Settings > Archive). They stay out of totals and documents unless you switch them on; open tracker items on them get a note.",
+          "Recurring Issues shows how sure each pattern is (Observed, Indicative, Weak signal), lists the limits of each, sets aside patterns made by one customer, and flags platform and release that cannot be told apart.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.902",
     date: "2026-12-04",
@@ -37045,6 +37061,7 @@ function enrichSystemTelemetry(s) {
   return {
     _source:           s._source || (isLiveData ? 'graphql' : undefined),
     _demo:             s._demo ? true : undefined,
+    archived:          s.archived ? true : undefined, archivedAsOf: s.archived ? s.archivedAsOf : undefined,   // a historical system (Settings > Archive): kept through preparation so views can mark it
     _direct:           s._direct ? true : undefined,   // built from a direct read (direct_adapter.js)
     directDetails:     s._direct ? s.directDetails : undefined,   // settings read from the system's own API that Active IQ does not carry (service processor, SNMP, TLS, banner, ...)
     directProduct:     s._direct ? s.directProduct : undefined, directKey: s._direct ? s.directKey : undefined, directVia: s._direct ? s.directVia : undefined, directRead: s._direct ? s.directRead : undefined, directPorts: s._direct ? s.directPorts : undefined,
@@ -48653,29 +48670,29 @@ const _RC_THEMES = [
   ['Disk and drive failures', /DSKFLT|EDKFLT|disk (fail|fault)|failed (disk|drive)|drive fail|bad disk|pre-?fail|media error|spare/i, /disk|drive/i,
     'Compare the drive model, firmware, shelf and bay across these cases (the drive models that repeat are listed above). If one model or firmware repeats, compare it with the Firmware Currency view and ask NetApp Support whether a known issue applies before more drives are replaced. If the cases follow one shelf or bay, look at the shelf, its modules and cabling.'],
   ['Node panic, reboot and watchdog', /panic|watchdog|reboot|halted|LOADER|NMI|core dump|coredump|kernel|RPANIC|ESFTDC/i, /panic|reboot|core dump|watchdog/i,
-    'Collect the panic string or core-dump notice of each case and compare them: the same panic string on several nodes of one release points to a software cause that NetApp Support can match to a known issue; different strings point to hardware. Check the release against the advisories and fixes listed for it, and plan the fix release for the line the system is on.'],
+    'Collect the panic string or core-dump notice of each case and compare them: the same panic string on several nodes of one release can be a software issue that NetApp Support can match to a known issue; different strings can be hardware or separate causes. The case titles do not say which. Check the release against the advisories and fixes listed for it, and plan the fix release for the line the system is on.'],
   ['HA takeover and giveback', /takeover|giveback|HA (interconnect|pair)|failover|HAIC|quorum|NODEOQ/i, /HA|takeover|interconnect|quorum/i,
     'Check the HA interconnect links, the partner node health and the cluster network of the nodes named. Repeated takeovers after an upgrade or maintenance are worth raising with NetApp Support together with the event times.'],
   ['Power, fan and temperature', /power ?supply|PSU|fan|temperature|thermal|PWR|environment/i, /power|fan|temperature|PSU/i,
-    'Check whether the same power supply, fan or rack position repeats, and the room or rack feed. A repeating part points to the part or the feed; a spread over many racks points to the platform.'],
+    'Check whether the same power supply, fan or rack position repeats, and the room or rack feed. A repeating part can mean the part or the feed; a spread over many racks can mean the platform. The cases alone do not say which.'],
   ['Battery, NVRAM and memory', /battery|NVRAM|NVMEM|DIMM|memory|ECC/i, /battery|NVRAM|NVMEM|DIMM|memory/i,
-    'Compare the part named (battery, NVRAM, DIMM slot) across the cases, and the age of the system. Repeats of one part on one node call for a part replacement; ask NetApp Support whether a field action applies to the platform.'],
+    'Compare the part named (battery, NVRAM, DIMM slot) across the cases, and the age of the system. Repeats of one part on one node can call for a part replacement; ask NetApp Support whether a field action applies to the platform.'],
   ['Shelf, module and cabling', /shelf|IOM|NSM|cabling|storage path|disk path|loop/i, /shelf|IOM|path|cabling/i,
     'Open the Cabling and Shelves view for these clusters: single-path shelves, missing secondary paths and modules with no cable are listed there. Compare the shelf and module firmware with Firmware Currency.'],
   ['Network and ports', /ISL|cluster network|cluster interconnect|port|LIF|link down|NIC|ifgrp|network/i, /LIF|port|network|switch/i,
-    'Compare the port, LIF or interface named in each case, the switch port it connects to and the cable or optic. The same port repeating points to the cable, optic or switch port.'],
+    'Compare the port, LIF or interface named in each case, the switch port it connects to and the cable or optic. The same port repeating is a reason to check the cable, the optic and the switch port.'],
   ['NTP and time', /NTP|clock skew|time sync/i, /NTP|time/i,
     'Check that the cluster has two or more reachable time sources and that the time servers answer. The alert repeats until the clock stays in step.'],
   ['SnapMirror, MetroCluster and DR', /SnapMirror|SVM[- ]?DR|replication|SnapVault|MetroCluster|MCC|CONFIG REPLICATION/i, /SnapMirror|replicat|MetroCluster|vserver config/i,
-    'Check the intercluster links, the peer relationship and the SVM or cluster configuration replication state of each relationship named. A failure that repeats on one relationship is a link or configuration problem; failures on every relationship point to the network between the sites.'],
+    'Check the intercluster links, the peer relationship and the SVM or cluster configuration replication state of each relationship named. A failure that repeats on one relationship can be a link or configuration problem; failures on every relationship can be the network between the sites.'],
   ['CIFS, SMB and Active Directory', /CIFS|SMB|Active Directory|Kerberos|LDAP|domain controller|machine account|secd/i, /CIFS|SMB|Kerberos|LDAP/i,
-    'Check the domain controllers the SVM uses (reachable, time in step, credentials), the NTP of the cluster and the Kerberos encryption types. Several SVMs failing together point to the domain; one SVM points to its own configuration.'],
+    'Check the domain controllers the SVM uses (reachable, time in step, credentials), the NTP of the cluster and the Kerberos encryption types. Several SVMs failing together can be the domain; one SVM can be its own configuration.'],
   ['Space and capacity', /full|space|capacity|aggregate|volume (offline|full)|resize|autosize|inode|wafl\.dir\.size/i, /full|space|capacity|aggregate/i,
-    'Check the volume and aggregate named, autosize and snapshot settings, and the capacity runway on the Estate Insights view. A volume that fills repeatedly needs a size or retention decision, not another resize.'],
+    'Check the volume and aggregate named, autosize and snapshot settings, and the capacity runway on the Estate Insights view. A volume that fills repeatedly may need a size or retention decision rather than another resize.'],
   ['Performance and latency', /slow|latency|performance|CPU|throughput|high load|busy/i, /performance|latency|CPU|busy/i,
-    'Collect performance data for the time window of each case and compare the nodes and volumes named. A node near its CPU or disk limit points to workload placement or the platform size; a single volume points to that workload.'],
+    'Collect performance data for the time window of each case and compare the nodes and volumes named. A node near its CPU or disk limit can be workload placement or platform size; a single volume can be that workload.'],
   ['StorageGRID and object storage', /StorageGRID|grid|CSTAR|metadata|Cassandra|erasure|ILM|S3|node health/i, /StorageGRID|grid|metadata|node/i,
-    'Open the grid in Grid Manager: read the alert named in each case, the node it is on and the object metadata and storage use. Cases of one alert on several nodes of one release point to the release or to capacity; ask NetApp Support whether a fix exists in a later release of the same line.'],
+    'Open the grid in Grid Manager: read the alert named in each case, the node it is on and the object metadata and storage use. Cases of one alert on several nodes of one release can be the release or capacity; ask NetApp Support whether a fix exists in a later release of the same line.'],
   ['E-Series and SANtricity', /E-?Series|SANtricity|volume group|NVSRAM/i, /E-Series|SANtricity|NVSRAM/i,
     'Compare the SANtricity OS and NVSRAM version with the recommended pair and read the event named in each case. Core-dump notices that repeat on one release are worth raising with NetApp Support with the core-dump times.'],
   ['Upgrade and release problems', /upgrade|UAP|Upgrade Advisor|NDU|revert|patch|ONTAP 9/i, /ONTAP|release|version|upgrade|end of/i,
@@ -48738,8 +48755,13 @@ function _rcModel(scope, universe) {
   Object.values(byUT).filter(g => g.length >= 3).forEach(g => {
     const codes = {}; g.forEach(r => { if (r.code) codes[r.code] = (codes[r.code] || 0) + 1; });
     const topc = Object.entries(codes).sort((a, b) => b[1] - a[1])[0];
-    out.patterns.push(mk('repeat', g[0].ti, `${g[0].unitName}: ${_RC_THEMES[g[0].ti][0].toLowerCase()} came back ${g.length} times`, g,
-      `${g.length} cases${topc && topc[1] >= 2 ? `, ${topc[1]} of them alert ${topc[0]}` : ''} on ${g[0].unitName} (${[g[0].model, g[0].ver].filter(Boolean).join(', ')}), ${g.map(r => r.date).filter(Boolean).sort()[0] || ''} to ${g.map(r => r.date).filter(Boolean).sort().pop() || ''}.`));
+    // Three cases opened within two weeks are most likely follow-ups of one incident, not a problem that came back.
+    const ds = g.map(r => r.date).filter(Boolean).sort(), spanDays = ds.length > 1 ? (Date.parse(ds[ds.length - 1]) - Date.parse(ds[0])) / 86400000 : null;
+    const oneIncident = spanDays != null && spanDays < 14, caveats = ['Case titles show the symptom, not the cause. The same title can come from different causes.'];
+    if (oneIncident) caveats.push(`All ${g.length} cases were opened within ${Math.max(1, Math.round(spanDays))} days. They may be follow-ups of one incident, not a recurrence. Read the case history before calling it a recurrence.`);
+    out.patterns.push(Object.assign(mk('repeat', g[0].ti, `${g[0].unitName}: ${_RC_THEMES[g[0].ti][0].toLowerCase()} ${oneIncident ? 'was reported' : 'came back'} ${g.length} times`, g,
+      `${g.length} cases${topc && topc[1] >= 2 ? `, ${topc[1]} of them alert ${topc[0]}` : ''} on ${g[0].unitName} (${[g[0].model, g[0].ver].filter(Boolean).join(', ')}), ${ds[0] || ''} to ${ds[ds.length - 1] || ''}.`),
+      { conf: oneIncident ? 'weak' : 'observed', caveats, customers: 1 }));
   });
   // 2. a kind of case that is common on one model or one release line, measured against the whole estate
   const fleetRate = {}; fleetThemed.forEach(r => { fleetRate[r.ti] = (fleetRate[r.ti] || 0) + 1; });
@@ -48755,16 +48777,34 @@ function _rcModel(scope, universe) {
       const share = g.length / Math.max(1, fleetThemed.filter(r => rk(r) === gk).length), base = (fleetRate[ti] || 0) / Math.max(1, fleetThemed.length), lift = share / base;
       if (lift < 1.8 || !g.some(r => inScope.has(r.serial))) return;
       const nm = gk.split('|').slice(1).join('|'), fam = gk.split('|')[0], nmShow = kind === 'line' ? (_RC_FAM[fam] ? _RC_FAM[fam] + ' ' : '') + nm : nm;
+      // Guards against a false conclusion. A pattern produced by one customer is a customer effect, not a platform or release effect: set it aside.
+      const byCust = {}; g.forEach(r => { const c = r.cust || r.unit; byCust[c] = (byCust[c] || 0) + 1; });
+      const nCust = Object.keys(byCust).length, topCust = Math.max.apply(null, Object.values(byCust)) / g.length;
+      if (nCust < 3 || topCust > 0.5) { out.setAside = (out.setAside || 0) + 1; return; }
+      const affected = new Set(g.map(r => r.serial)).size, caveats = ['The cases show how often customers called Support, not how often the part failed or why. Customers differ in how readily they open cases.'];
+      // Platform and release travel together (older hardware runs older software): when one dimension carries most of the cases the other cannot be blamed.
+      const other = {}; g.forEach(r => { const o = kind === 'model' ? r.line : r.model; if (o) other[o] = (other[o] || 0) + 1; });
+      const topO = Object.entries(other).sort((a, b) => b[1] - a[1])[0], tangled = !!topO && topO[1] / g.length >= 0.7;
+      if (tangled) caveats.push(`${Math.round(100 * topO[1] / g.length)}% of these cases are on ${kind === 'model' ? 'release line' : 'platform model'} ${topO[0]}, so the platform and the release cannot be told apart from this data. Do not name either as the cause.`);
+      if (affected / Math.max(1, ns) < 0.15) caveats.push(`Only ${affected} of ${ns} systems on ${nm} had such a case: a few systems may be producing most of it.`);
+      const conf = (!tangled && lift >= 2 && nCust >= 4 && topCust <= 0.4) ? 'indicative' : 'weak';
       out.patterns.push(Object.assign(mk('common-' + kind, ti, `${_RC_THEMES[ti][0]} are frequent on ${label} ${nmShow}`, g,
-        `${g.length} cases on ${new Set(g.map(r => r.unit)).size} clusters or arrays across the estate: ${(100 * share).toFixed(0)}% of all cases on ${nm} against ${(100 * base).toFixed(0)}% for the estate (${lift.toFixed(1)} times as often), ${ns} systems on ${nm}.`), { lift }));
+        `${g.length} cases on ${new Set(g.map(r => r.unit)).size} clusters or arrays and ${nCust} customers (the largest customer supplies ${(100 * topCust).toFixed(0)}%): ${(100 * share).toFixed(0)}% of all cases on ${nm} against ${(100 * base).toFixed(0)}% for the estate (${lift.toFixed(1)} times as often). ${affected} of the ${ns} systems on ${nm} had one. This is a link between cases and ${label}, not proof of a cause.`), { lift, conf, caveats, customers: nCust }));
     });
   });
   // 3. the same drive model and firmware in several disk cases
   const di = _RC_THEMES.findIndex(t => t[0] === 'Disk and drive failures'), byDrive = {};
   fleetThemed.filter(r => r.ti === di && r.drive).forEach(r => { (byDrive[r.drive] = byDrive[r.drive] || []).push(r); });
-  Object.entries(byDrive).forEach(([d, g]) => { if (g.length >= 3 && new Set(g.map(r => r.unit)).size >= 2 && g.some(r => inScope.has(r.serial))) out.patterns.push(mk('drive', di, `Drive ${d} appears in ${g.length} disk cases`, g, `${g.length} disk cases name drive ${d} on ${new Set(g.map(r => r.unit)).size} clusters. The title carries the model and firmware, not the cause: compare it with the firmware currency of that model.`)); });
-  // sort: clusters with the most cases first, estate-wide patterns by how unusual they are
-  out.patterns.sort((a, b) => (b.cases + (b.lift || 0) * 2) - (a.cases + (a.lift || 0) * 2));
+  Object.entries(byDrive).forEach(([d, g]) => {
+    if (g.length >= 3 && new Set(g.map(r => r.unit)).size >= 2 && g.some(r => inScope.has(r.serial))) {
+      const nCust = new Set(g.map(r => r.cust || r.unit)).size, nU = new Set(g.map(r => r.unit)).size;
+      out.patterns.push(Object.assign(mk('drive', di, `Drive ${d} appears in ${g.length} disk cases`, g, `${g.length} disk cases name drive ${d} on ${nU} clusters and ${nCust} customers. The title carries the model and firmware, not the cause: compare it with the firmware currency of that model. A drive that is common in the installed base also appears often in cases, so this is not a failure rate.`),
+        { conf: nCust >= 2 ? 'indicative' : 'weak', caveats: ['The count does not say how many drives of this model are installed. Without that, it cannot be called a higher failure rate.', 'Case titles show the symptom, not the cause.'], customers: nCust }));
+    }
+  });
+  // sort: strongest evidence first, then clusters with the most cases, estate-wide patterns by how unusual they are
+  const _cr = { observed: 0, indicative: 1, weak: 2 };
+  out.patterns.sort((a, b) => (_cr[a.conf] - _cr[b.conf]) || ((b.cases + (b.lift || 0) * 2) - (a.cases + (a.lift || 0) * 2)));
   // hygiene: a cluster with many cases that carry no description
   const byU = {}; mine.forEach(r => { (byU[r.unit] = byU[r.unit] || []).push(r); });
   Object.values(byU).forEach(g => { const blank = g.filter(r => r.ti == null).length; if (g.length >= 10 && blank / g.length >= 0.5) out.admin.push({ name: g[0].unitName, cases: g.length, blank }); });
@@ -48774,18 +48814,25 @@ function _rcModel(scope, universe) {
   out.repeatSystems = new Set(out.patterns.filter(p => p.kind === 'repeat').flatMap(p => p.systems)).size;
   return out;
 }
+const _RC_CONF = {
+  observed: ['Observed', 'The cases happened as listed. The cause is not known.', '#2e8b57'],
+  indicative: ['Indicative', 'A link worth checking against release notes and known issues. Not a cause.', '#d19a2a'],
+  weak: ['Weak signal', 'Do not act on this alone and do not tell the customer it is a cause.', '#8a93a3']
+};
+const _RC_HOWTO = 'How to read this: "Observed" means the cases are on record. "Indicative" means a pattern across several customers that is worth checking. "Weak signal" means the data cannot separate the explanations. A pattern is a question to ask, never a cause to state: check it against NetApp\'s release notes and known-issue articles for that release, and read the case history, before anything is said to a customer.';
 function _rcEsc(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function _renderRecurringSection(systems) {
   const m = _rcModel(systems, state.systems || systems), e = _rcEsc, n = x => Number(x).toLocaleString('en-US');
   const p = t => `<p style="font-size:0.8rem;margin:0 0 8px;">${t}</p>`;
   if (!m.cases) return p('No support cases are listed for the systems in scope, so there is nothing to look for yet.');
   const kindLabel = { repeat: 'Back on one cluster', 'common-model': 'Frequent on a platform model', 'common-line': 'Frequent on a release line', drive: 'Same drive model' };
-  let h = p(`${n(m.cases)} cases on ${n(m.systemsWithCases)} of ${n(m.systems)} systems (${e(m.period)}). ${n(m.patterns.length)} ${m.patterns.length === 1 ? 'pattern' : 'patterns'} found. The case list carries titles, not causes: each pattern says what the cases show and what to check, and nothing here is a diagnosis. Estate-wide patterns are measured against all systems loaded, not only the scope.`);
-  if (m.patterns.length) h += m.patterns.map(q => `<div style="border:1px solid var(--border-color,#334155);border-left:3px solid ${q.kind === 'repeat' ? '#E24B4A' : '#d19a2a'};border-radius:6px;padding:10px 14px;margin-bottom:12px;">
-    <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);">${kindLabel[q.kind]} &middot; ${e(q.theme)}</div>
+  let h = p(`${n(m.cases)} cases on ${n(m.systemsWithCases)} of ${n(m.systems)} systems (${e(m.period)}). ${n(m.patterns.length)} ${m.patterns.length === 1 ? 'pattern' : 'patterns'} found. The case list carries titles, not causes: each pattern says what the cases show and what to check, and nothing here is a diagnosis. Estate-wide patterns are measured against all systems loaded, not only the scope.`) + p(e(_RC_HOWTO)) + (m.setAside ? p(`${m.setAside} estate-wide ${m.setAside === 1 ? 'signal was' : 'signals were'} set aside because fewer than 3 customers, or one customer supplying over half the cases, produced them. That points to the customer, not the platform or release.`) : '');
+  if (m.patterns.length) h += m.patterns.map(q => `<div style="border:1px solid var(--border-color,#334155);border-left:3px solid ${_RC_CONF[q.conf][2]};border-radius:6px;padding:10px 14px;margin-bottom:12px;">
+    <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);"><b style="color:${_RC_CONF[q.conf][2]};">${_RC_CONF[q.conf][0]}</b> &middot; ${kindLabel[q.kind]} &middot; ${e(q.theme)}</div>
     <div style="font-weight:600;font-size:0.9rem;margin:2px 0 6px;">${e(q.title)}</div>
     <div style="font-size:0.8rem;margin-bottom:6px;">${e(q.evidence)}</div>
     <div style="font-size:0.8rem;margin-bottom:6px;"><b>What to check:</b> ${e(q.advice)}</div>
+    <div style="font-size:0.78rem;margin-bottom:6px;color:var(--text-secondary);"><b>${e(_RC_CONF[q.conf][1])}</b>${q.caveats.map(c => '<br>&bull; ' + e(c)).join('')}</div>
     <div style="font-size:0.78rem;color:var(--text-secondary);margin-bottom:4px;"><b>What ARIA reports on these systems:</b> ${q.gap ? 'no finding of this kind. The cases are the only signal, which is why this pattern matters.' : e(q.related.map(r => r[0] + ' (' + r[1] + ')').join('; '))}</div>
     <details style="font-size:0.78rem;"><summary style="cursor:pointer;color:var(--text-secondary);">Systems in scope (${q.systems.length})${q.caseIds.length ? ' and case numbers (' + q.caseIds.length + ')' : ''}</summary><div style="margin-top:4px;">${e(q.systems.join(', '))}${q.caseIds.length ? '<br>Cases: ' + e(q.caseIds.join(', ')) : ''}</div></details></div>`).join('');
   else h += p('No kind of case comes back often enough on one cluster, platform model or release line to call it a pattern.');
@@ -48799,11 +48846,11 @@ function _renderRecurringSection(systems) {
 function compileRecurringIssuesMd(systems, scopeTitle) {
   const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], m = _rcModel(systems, state.systems || systems);
   const kind = { repeat: 'Back on one cluster', 'common-model': 'Frequent on a platform model', 'common-line': 'Frequent on a release line', drive: 'Same drive model' };
-  let md = `# ${cust} -- Recurring Issues\n\nPrepared ${today} for ${_dfScopeCountText(systems)}. It reads the support cases Active IQ lists (${m.cases} cases on ${m.systemsWithCases} systems, ${m.period || 'no dates'}) and shows what comes back on one cluster and what is common on one platform model, release line or drive model across the estate. The case list carries titles, not causes: each pattern says what the cases show and what to check, and none is a diagnosis.\n\n`;
+  let md = `# ${cust} -- Recurring Issues\n\nPrepared ${today} for ${_dfScopeCountText(systems)}. It reads the support cases Active IQ lists (${m.cases} cases on ${m.systemsWithCases} systems, ${m.period || 'no dates'}) and shows what comes back on one cluster and what is common on one platform model, release line or drive model across the estate. The case list carries titles, not causes: each pattern says what the cases show and what to check, and none is a diagnosis.\n\n${_RC_HOWTO}\n\n${m.setAside ? `${m.setAside} estate-wide ${m.setAside === 1 ? 'signal was' : 'signals were'} set aside because fewer than 3 customers, or one customer supplying over half the cases, produced them. That points to the customer, not the platform or release.\n\n` : ''}`;
   if (!m.cases) return md + 'No support cases are listed for these systems.\n';
   if (!m.patterns.length) md += 'No kind of case comes back often enough on one cluster, platform model or release line to call it a pattern.\n\n';
   m.patterns.forEach((q, i) => {
-    md += `## ${i + 1}. ${q.title}\n\n${kind[q.kind]}; kind of case: ${q.theme}.\n\n${q.evidence}\n\n**What to check:** ${q.advice}\n\n**What ARIA reports on these systems:** ${q.gap ? 'no finding of this kind; the cases are the only signal.' : q.related.map(r => r[0] + ' (' + r[1] + ')').join('; ')}\n\n**Systems in scope (${q.systems.length}):** ${q.systems.join(', ')}\n\n`;
+    md += `## ${i + 1}. ${q.title}\n\n**${_RC_CONF[q.conf][0]}.** ${_RC_CONF[q.conf][1]} ${kind[q.kind]}; kind of case: ${q.theme}.\n\n${q.evidence}\n\n**What to check:** ${q.advice}\n\n**Limits of this pattern:**\n\n${q.caveats.map(c => '- ' + c).join('\n')}\n\n**What ARIA reports on these systems:** ${q.gap ? 'no finding of this kind; the cases are the only signal.' : q.related.map(r => r[0] + ' (' + r[1] + ')').join('; ')}\n\n**Systems in scope (${q.systems.length}):** ${q.systems.join(', ')}\n\n`;
     if (q.caseIds.length) md += `**Cases (${q.caseIds.length}):** ${q.caseIds.join(', ')}\n\n`;
   });
   const cov = m.coverage.filter(c => c.cases >= 5);
@@ -57544,7 +57591,7 @@ function renderSidebarGroups() {
   // Build a lightweight snapshot of everything the sidebar renders
   let _risksN = 0, _acksN = 0, _casesN = 0;
   state.systems.forEach(s => { const rs = s.risks || []; _risksN += rs.length; rs.forEach(r => { if (r.ack) _acksN++; }); _casesN += _openCaseCount(s.supportCases); });
-  const _stamp = `${state.systems.length}|${state.watchlists.length}|${state.groups.length}|${state.activeFilterType}|${state.activeFilterValue || ''}|${state.activeSearchQuery || ''}|${_risksN}|${_acksN}|${_casesN}`;
+  const _stamp = `${(state.archive && state.archive.systems ? state.archive.systems.length : 0)}|${state.systems.length}|${state.watchlists.length}|${state.groups.length}|${state.activeFilterType}|${state.activeFilterValue || ''}|${state.activeSearchQuery || ''}|${_risksN}|${_acksN}|${_casesN}`;
   if (_stamp === _sidebarStamp) return; // nothing to redraw
   _sidebarStamp = _stamp;
 
@@ -57554,7 +57601,7 @@ function renderSidebarGroups() {
   if (state.watchlists && state.watchlists.length > 0) {
     const wlHeader = document.createElement("div");
     wlHeader.className = "tree-section-header";
-    wlHeader.innerText = "Active IQ Watchlists";
+    wlHeader.innerText = "Active IQ Watchlists (active set)";
     container.appendChild(wlHeader);
 
     // Sorted alphabetically for a stable, scannable list -- state.watchlists is in
@@ -57591,18 +57638,21 @@ function renderSidebarGroups() {
   }
 
   // 2. Group by Customers (calculated dynamically)
-  const customers = [...new Set(state.systems.map(s => s.customerName))].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  const _allCust = [...new Set(state.systems.map(s => s.customerName))].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  const _liveCust = new Set(state.systems.filter(s => !s.archived).map(s => s.customerName));   // a customer with any system still reported (by any account) is active
+  const customers = _allCust.filter(c => _liveCust.has(c)), _histCust = _allCust.filter(c => !_liveCust.has(c));
   
-  if (customers.length > 0) {
+  if (customers.length > 0 || _histCust.length > 0) {
     const custHeader = document.createElement("div");
     custHeader.className = "tree-section-header";
     custHeader.style.marginTop = "16px";
     custHeader.innerText = "Customer Accounts";
     container.appendChild(custHeader);
 
-    customers.forEach(cust => {
+    const _drawCust = (cust, hist) => {
       const item = document.createElement("div");
       item.className = "tree-item";
+      if (hist) { item.style.opacity = '0.7'; item.title = 'Historical: Active IQ no longer reports this customer\'s systems; the data is as of the date in each system name'; }
       if (state.activeFilterType === "CUSTOMER" && state.activeFilterValue === cust) {
         item.classList.add("active");
       }
@@ -57627,7 +57677,32 @@ function renderSidebarGroups() {
         </div>
       `;
       container.appendChild(item);
-    });
+    };
+    customers.forEach(c => _drawCust(c, false));
+    if (_histCust.length) {
+      const hh = document.createElement("div");
+      hh.className = "tree-section-header";
+      hh.style.marginTop = "16px";
+      hh.innerText = "Historical Customers";
+      hh.title = "Customers whose systems Active IQ no longer reports in any account";
+      container.appendChild(hh);
+      _histCust.forEach(c => _drawCust(c, true));
+    } else if (!_archiveOn() && state.archive && (state.archive.systems || []).length) {
+      // archived systems are not loaded into the views: point to the list of historical customers
+      const cnt = {}; state.archive.systems.forEach(x => { if (x.customer && !_liveCust.has(x.customer)) cnt[x.customer] = (cnt[x.customer] || 0) + 1; });
+      const hc = Object.keys(cnt).sort((p, q) => p.localeCompare(q));
+      if (hc.length) {
+        const hh = document.createElement("div"); hh.className = "tree-section-header"; hh.style.marginTop = "16px"; hh.innerText = "Historical Customers"; hh.title = "Customers no account reports now. Opening one adds the historical systems to every view and report."; container.appendChild(hh);
+        hc.forEach(c => {
+          const it = document.createElement("div"); it.className = "tree-item"; it.style.opacity = '0.75';
+          it.title = 'Historical: opens this customer with its last known data, like a live customer';
+          const t = document.createElement('span'); t.className = 'tree-text'; t.textContent = c; it.appendChild(t);
+          const bd = document.createElement('span'); bd.className = 'tree-badge'; bd.textContent = cnt[c]; it.appendChild(bd);
+          it.onclick = (ev) => { ev.stopPropagation(); archiveOpenCustomer(c); };
+          container.appendChild(it);
+        });
+      }
+    }
   }
 
   // 3. Custom User Defined Groups
@@ -59087,6 +59162,96 @@ function initWatchlistScope() {
   }
 }
 
+// ── Retired watchlists and systems Active IQ no longer reports (kept by tools/watchlist_archive.py; Settings > Archive) ──
+function _archiveOn() { try { return localStorage.getItem('aria_include_archived') === '1'; } catch (e) { return false; } }
+// Historical systems join the harvest list BEFORE the normal preparation (loadProductionData), so enrichment, the advisory and plan passes, the scope filters and every
+// report treat them exactly like live systems. Only with the switch on; a system any account reports now always wins (it is live, not historical).
+async function _archiveInject(systemsList) {
+  state.archivedCount = 0;
+  if (!_archiveOn() || window.location.protocol === 'file:') return systemsList;
+  try {
+    const ar = ((await (await fetch('/api/library/archive/records')).json()).systems || []), have = new Set(systemsList.map(x => x.serialNumber));
+    const add = ar.filter(r => r.serialNumber && !have.has(r.serialNumber)).map(r => Object.assign(r, { archived: true, systemName: (r.systemName || r.hostName || r.serialNumber) + ' [archived ' + (r.archivedAsOf || '') + ']' }));
+    state.archivedCount = add.length;
+    return systemsList.concat(add);
+  } catch (e) { console.warn('[archive] historical systems not loaded', e); return systemsList; }
+}
+function archiveOpenCustomer(name) {
+  // Turn the historical systems on (they join the harvest list and every report) and open this customer once the page has reloaded.
+  try { localStorage.setItem('aria_include_archived', '1'); sessionStorage.setItem('aria_open_customer', name); } catch (e) { /* storage unavailable */ }
+  window.location.reload();
+}
+function _archivedMerge() {
+  _archiveBanner((state.systems || []).filter(x => x.archived).length);
+  try { const c = sessionStorage.getItem('aria_open_customer'); if (c && (state.systems || []).some(x => x.customerName === c)) { sessionStorage.removeItem('aria_open_customer'); setTimeout(() => setFilter('CUSTOMER', c), 0); } } catch (e) { /* none */ }
+}
+function _archiveBanner(n) {
+  let b = document.getElementById('archiveBanner');
+  if (!n) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'archiveBanner'; b.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9000;background:#7a5a00;color:#fff;font-size:0.76rem;padding:6px 14px;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.4);'; document.body.appendChild(b); }
+  b.innerHTML = `Including ${n} archived system${n === 1 ? '' : 's'} that Active IQ no longer reports. Their figures are as of the date in their name and are in the totals and documents. <a href="#" style="color:#fff;text-decoration:underline;" onclick="archiveToggle(false);return false;">Switch off</a>`;
+}
+let _arcPage = 0, _arcQuery = '';
+async function archiveLoad(silent) {
+  if (window.location.protocol === 'file:') return;
+  try {
+    const res = await fetch('/api/library/archive'), d = await res.json();
+    if (!res.ok || !Array.isArray(d.watchlists) || !Array.isArray(d.systems)) throw new Error('unsupported');
+    state.archiveError = '';
+    state.archive = d; state.archiveSerials = {};
+    (d.systems || []).forEach(x => { state.archiveSerials[x.serial] = x.lastSeen || x.archivedOn || ''; });
+  } catch (e) { state.archiveError = 'The archive is not available from this server yet. The server was started before this version: restart it (after any harvest that is running has finished) and open this page again.'; }
+  try { renderSidebarGroups(); } catch (e) { /* the sidebar is not ready yet */ }
+  if (!silent) archiveRender();
+}
+function archiveToggle(on) { try { localStorage.setItem('aria_include_archived', on ? '1' : '0'); } catch (e) { /* storage unavailable */ } window.location.reload(); }
+function archiveRender() {
+  const host = document.getElementById('archiveBody'); if (!host) return;
+  if (state.archiveError) { host.textContent = state.archiveError; return; }
+  if (!state.archive) { host.textContent = 'Loading...'; return; }
+  const a = state.archive || { watchlists: [], systems: [] }, e = _rcEsc, n = x => Number(x).toLocaleString('en-US');
+  const ret = a.watchlists.filter(w => w.status === 'retired'), act = a.watchlists.filter(w => w.status !== 'retired');
+  const bySys = {}; (a.systems || []).forEach(x => { (x.watchlists || []).forEach(w => { (bySys[w] = bySys[w] || []).push(x); }); });
+  const th = 'text-align:left;padding:5px 8px;border-bottom:1px solid var(--border-color);font-size:0.74rem;color:var(--text-muted);', td = 'padding:5px 8px;border-bottom:1px solid var(--border-color);font-size:0.78rem;vertical-align:top;';
+  let h = `<div style="font-size:0.82rem;margin-bottom:10px;"><b>Active set:</b> ${n(a.activeSystems || 0)} systems on the ${n(act.length)} current watchlists, feeding every total, view and document. <b>Historical:</b> ${n((a.systems || []).length)} systems that were harvested at some time and are no longer reported by any account, kept here with their last known data (${n(a.slim || 0)} of them from the daily history only: customer, release, contract and risk counts, no full record). ${n(ret.length)} watchlists have been retired. Historical systems are not in any total, view or document unless you switch them on.</div>`;
+  h += `<label style="display:flex;gap:8px;align-items:center;font-size:0.82rem;margin:8px 0 14px;"><input type="checkbox" ${_archiveOn() ? 'checked' : ''} onchange="archiveToggle(this.checked)"> Include archived systems in the views and documents (the page reloads; each is named with the date of its data)</label>`;
+  h += `<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:10px;">"Not reported since" means Active IQ stopped returning the system. It does not mean the system is gone: it may only have left a watchlist to free a place, and its data here is as of that date.</div>`;
+  if (ret.length) h += `<h4 style="margin:14px 0 6px;font-size:0.9rem;">Retired watchlists</h4><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${th}">Watchlist</th><th style="${th}">Last seen</th><th style="${th}">Retired</th><th style="${th}">Systems</th><th style="${th}">Kept here</th></tr></thead><tbody>` +
+    ret.map(w => `<tr><td style="${td}">${e(w.name || w.id)}</td><td style="${td}">${e(w.lastSeen || '')}</td><td style="${td}">${e(w.retiredAt || '')}</td><td style="${td}">${n(w.systems)}</td><td style="${td}">${n((bySys[w.name] || []).length)}</td></tr>`).join('') + `</tbody></table>`;
+  else h += `<div style="font-size:0.8rem;color:var(--text-muted);">No watchlist has been retired since the register started.</div>`;
+  const sy = a.systems || [], liveBy = {}; (state.systems || []).forEach(x => { if (!x.archived && x.customerName) liveBy[x.customerName] = (liveBy[x.customerName] || 0) + 1; });
+  const byC = {}; sy.forEach(x => { const c = x.customer || '(no customer)'; byC[c] = (byC[c] || 0) + 1; });
+  if (Object.keys(byC).length) h += `<h4 style="margin:18px 0 6px;font-size:0.9rem;">Customers with archived systems</h4><div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px;">A customer that another account still reports stays active: only its unreported systems are archived.</div><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${th}">Customer</th><th style="${th}">Archived systems</th><th style="${th}">Systems still reported</th><th style="${th}">Status</th></tr></thead><tbody>` +
+    Object.entries(byC).sort((p, q) => q[1] - p[1] || p[0].localeCompare(q[0])).slice(0, 300).map(([c, k]) => `<tr><td style="${td}"><a href="#" onclick="archiveOpenCustomer(this.dataset.c);return false;" data-c="${e(c)}">${e(c)}</a></td><td style="${td}">${n(k)}</td><td style="${td}">${n(liveBy[c] || 0)}</td><td style="${td}">${liveBy[c] ? 'Active (some systems archived)' : 'Historical'}</td></tr>`).join('') + `</tbody></table>`;
+  if (sy.length) {
+    const q = _arcQuery.trim().toLowerCase(), hit = q ? sy.filter(x => [x.customer, x.name, x.serial, x.model, x.version].join(' ').toLowerCase().includes(q)) : sy, PER = 100, pages = Math.max(1, Math.ceil(hit.length / PER));
+    if (_arcPage >= pages) _arcPage = pages - 1;
+    const rows = hit.slice(_arcPage * PER, _arcPage * PER + PER);
+    h += `<h4 style="margin:18px 0 6px;font-size:0.9rem;">Historical systems (${n(hit.length)}${q ? ' of ' + n(sy.length) : ''})</h4>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;"><input id="arcSearch" class="form-input" style="width:300px;font-size:0.8rem;" placeholder="Search customer, system, serial, model or release" value="${e(_arcQuery)}" onkeydown="if (event.key === 'Enter') { _arcQuery = this.value; _arcPage = 0; archiveRender(); }"><button class="action-btn secondary" style="font-size:0.76rem;padding:4px 10px;" onclick="_arcQuery = document.getElementById('arcSearch').value; _arcPage = 0; archiveRender()">Search</button>
+      <span style="font-size:0.76rem;color:var(--text-muted);">Page ${_arcPage + 1} of ${pages}</span><button class="action-btn secondary" style="font-size:0.76rem;padding:4px 10px;" ${_arcPage <= 0 ? 'disabled' : ''} onclick="_arcPage--; archiveRender()">Previous</button><button class="action-btn secondary" style="font-size:0.76rem;padding:4px 10px;" ${_arcPage >= pages - 1 ? 'disabled' : ''} onclick="_arcPage++; archiveRender()">Next</button></div>
+      <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${th}">Customer</th><th style="${th}">System</th><th style="${th}">Model</th><th style="${th}">Release</th><th style="${th}">Not reported since</th><th style="${th}">Last watchlist</th><th style="${th}"></th></tr></thead><tbody>` +
+      rows.map(x => `<tr><td style="${td}">${e(x.customer || '')}</td><td style="${td}">${e(x.name || x.serial)}</td><td style="${td}">${e(x.model || '')}</td><td style="${td}">${e(x.version || '')}</td><td style="${td}">${e(x.lastSeen || x.archivedOn || '')}</td><td style="${td}" title="${e(x.reason || '')}">${e((x.watchlists || []).join(', '))}</td><td style="${td}"><a href="#" onclick="archiveView('${e(x.serial)}');return false;">Last known data</a></td></tr>`).join('') + `</tbody></table></div>`;
+  }
+  host.innerHTML = h;
+}
+async function archiveView(serial) {
+  let r; try { const res = await fetch('/api/library/archive/system?serial=' + encodeURIComponent(serial)); r = await res.json(); if (!res.ok) throw new Error(r.error || res.status); } catch (e) { alert('Could not read the archived record: ' + e.message); return; }
+  const e = _rcEsc, v = (x, d) => (x == null || x === '') ? (d || 'not recorded') : x, sev = {}; (r.risks || []).forEach(k => { const t = String(k.severity || k.riskSeverity || 'OTHER').toUpperCase(); sev[t] = (sev[t] || 0) + 1; });
+  const rows = [['Customer', r.customerName], ['System', r.systemName], ['Serial number', r.serialNumber], ['Cluster', r.clusterName], ['Model', r.model], ['Release', r.osVersion || r.santricityVersion || r.version],
+    ['Usable capacity (TB)', r.clusterUsableCapacityTB], ['Used (TB)', r.clusterPhysicalUsedTB], ['Support contract ends', r.contractEndDate || r.contractExpiry], ['Health score', r.aiqHealthScore],
+    ['Risks when last seen', Object.keys(sev).length ? Object.entries(sev).map(([k, c]) => c + ' ' + k.toLowerCase()).join(', ') : (r.risks || []).length], ['Support cases when last seen', (r.cases || []).length], ['Data as of', r.archivedAsOf]];
+  const wrap = document.createElement('div'); wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
+  wrap.innerHTML = `<div id="arcModal" style="background:var(--bg-card,#1e293b);color:var(--text-primary,#e5e7eb);border:1px solid var(--border-color);border-radius:8px;max-width:620px;width:100%;max-height:85vh;overflow:auto;padding:18px 22px;">
+    <div style="font-weight:600;margin-bottom:4px;">Last known data (archived)</div><div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:10px;">Active IQ stopped reporting this system. These figures are as of ${e(r.archivedAsOf || '')} and have not been updated since.</div>
+    <table style="width:100%;border-collapse:collapse;font-size:0.8rem;">${rows.map(x => `<tr><td style="padding:4px 8px;color:var(--text-muted);width:44%;">${e(x[0])}</td><td style="padding:4px 8px;">${e(v(x[1]))}</td></tr>`).join('')}</table>
+    <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end;"><button class="action-btn secondary" id="arcDl">Download the full record (JSON)</button><button class="action-btn" id="arcClose">Close</button></div></div>`;
+  document.body.appendChild(wrap);
+  wrap.querySelector('#arcClose').onclick = () => wrap.remove();
+  wrap.querySelector('#arcDl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(r, null, 1)], { type: 'application/json' })); a.download = 'archived_' + String(r.serialNumber || 'system') + '.json'; a.click(); };
+}
+setTimeout(() => archiveLoad(true), 3000);
+
 async function loadAppUpdateStatus() {
   const el = document.getElementById('appUpdateStatus');
   if (!el || window.location.protocol === 'file:') return;
@@ -59317,6 +59482,7 @@ function updateStatusIndicators() {
 }
 
 function refreshUIState() {
+  try { _archivedMerge(); } catch (e) { /* the archive is optional */ }
   try { _applyPerfRunway(state.systems); } catch (e) { /* the measured runway is optional */ }
   try { if (window.DirectAdapter) DirectAdapter.merge(); } catch (e) { /* direct systems are optional */ }   // Active IQ's list was replaced: add the directly read systems it does not list again
   try { state.estateCheck = _normaliseEstate(state.systems); } catch (e) { console.warn('[estate check] failed', e); }   // one set of rules for every source
@@ -59545,7 +59711,7 @@ async function loadProductionData(forceRefresh = false) {
       throw new Error(result.message || "Harvest failed");
     }
 
-    let systemsList = result.systems || [];
+    let systemsList = await _archiveInject(result.systems || []);
 
     // Build a risk lookup by system (risks may reference systems by serialNumber)
     const globalRisks = result.risks || [];
@@ -62138,6 +62304,14 @@ async function _trackerAutoSync() {
   try {
     const today = new Date().toISOString().slice(0, 10);
     for (const i of state.trackerItems) {
+      const asof = (state.archiveSerials || {})[i.systemSerial];
+      if (asof !== undefined && (i.status === 'open' || i.status === 'in_progress')) {   // the system is in the archive: Active IQ no longer reports it, so nothing can be judged; a person decides
+        const nt = String(i.notes || '').trim();
+        if (!nt.includes('[auto] This system is no longer reported by Active IQ')) {
+          try { const r = await fetch('/api/tracker/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: i.id, notes: (nt ? nt + '\n' : '') + `[auto] This system is no longer reported by Active IQ (last seen ${asof || 'unknown'}), so ARIA cannot tell whether this item is done. Close it yourself when it is.` }) }); if ((await r.json()).ok) n++; } catch (e) { /* retried at the next look */ }
+        }
+        continue;
+      }
       const vd = _trackerVerdict(i, cur); if (!vd) continue;
       const v = vd[0], notes = String(i.notes || '').trim(); let patch = null;
       if (v === 'gone' && (i.status === 'open' || i.status === 'in_progress')) {

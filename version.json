@@ -1,8 +1,8 @@
 {
-  "version": "5.6.902",
+  "version": "5.6.903",
   "major": 5,
   "minor": 6,
-  "patch": 902,
+  "patch": 903,
   "date": "2026-12-04",
-  "notes": "Tracker update."
+  "notes": "Archive of retired watchlists; evidence checks in Recurring Issues."
 }

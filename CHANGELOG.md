@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.903 (2026-12-04)
+
+### Added
+- Watchlists you retire in Active IQ, and systems it no longer reports, are kept in an archive with their last known data (Settings > Archive). They stay out of totals and documents unless you switch them on; open tracker items on them get a note.
+- Recurring Issues shows how sure each pattern is (Observed, Indicative, Weak signal), lists the limits of each, sets aside patterns made by one customer, and flags platform and release that cannot be told apart.
+
 ## 5.6.902 (2026-12-04)
 
 ### Added
