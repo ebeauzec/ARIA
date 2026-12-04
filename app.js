@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.897";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.898";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.898",
+    date: "2026-12-04",
+    title: "Recurring Issues",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Recurring Issues: a Planner section, a Word document and a block on the Technical Audit tab showing which kinds of support case come back on one cluster and which are common on a platform model, release line or drive model, with what to check and whether ARIA reports anything of that kind.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.897",
     date: "2026-12-04",
@@ -25699,6 +25714,7 @@ function renderTAMLedger(selectedSystems) {
       const rk = _dfSystemIssueRanking(selectedSystems), sum = f => rk.reduce((a, r) => a + (r[f] || 0), 0);
       const kevUnits = new Set(); selectedSystems.forEach(s => { try { if (_kevCvesOfSystem(s).hits.length) kevUnits.add(_unitOf(s).key); } catch (e) { /* no KEV data */ } });
       const top = rk.slice(0, 5).map((r, k) => `<div class="ix-row"><span class="ix-idx">${String(k + 1).padStart(2, '0')}</span><span class="ix-name">${esc(r.systemName)}${r.customerName ? `<small>${esc(r.customerName)}</small>` : ''}</span><span class="ix-tier ${r.critRisks || r.critCves ? '' : 'soon'}">${r.critRisks || r.critCves ? 'Critical' : 'High'}</span><span class="ix-why">${esc([r.critRisks ? _dfPlural(r.critRisks, 'critical risk') : '', r.highRisks ? _dfPlural(r.highRisks, 'high risk') : '', r.critCves ? _dfPlural(r.critCves, 'critical advisory', 'critical advisories') : ''].filter(Boolean).join('; '))}</span></div>`).join('');
+      let recur = ''; try { const rm = _rcModel(selectedSystems, state.systems || selectedSystems); if (rm.patterns.length) recur = `<div class="ix-kicker" style="margin-top:14px;">Recurring issues</div>` + rm.patterns.slice(0, 3).map((q, k) => `<div class="ix-row"><span class="ix-idx">${String(k + 1).padStart(2, '0')}</span><span class="ix-name">${esc(q.title)}<small>${esc(q.theme)}</small></span><span class="ix-tier ${q.kind === 'repeat' ? '' : 'soon'}">${q.kind === 'repeat' ? 'Repeat' : 'Estate'}</span><span class="ix-why">${esc(q.cases + ' cases' + (q.gap ? '; no ARIA finding of this kind' : ''))}</span></div>`).join('') + `<div class="ix-note">${rm.patterns.length > 3 ? '+ ' + (rm.patterns.length - 3) + ' more. ' : ''}<a href="#" onclick="switchTab('plan');switchPlanTab(39);return false;">Open Recurring Issues in the Planner</a></div>`; } catch (e) { console.warn('[recurring] ledger block failed', e); }
       let parity = ''; try { const f = _fleetDecision(selectedSystems); if (f && f.perLine && f.perLine.length) parity = `Upgrade target, one release per line: ${f.perLine.map(v => v.text).join(', ')}.`; } catch (e) { /* none */ }
       host.innerHTML = `<div class="ix-head"><div><div class="ix-kicker">Technical audit &nbsp;/&nbsp; ${esc(units)}</div><div class="ix-title">What the systems report</div><div class="ix-sub">Risks, advisories, upgrade paths, switches and cabling for the systems you picked on the left. The figures below count each cluster once, however many nodes it has. Everything underneath is the detail behind them.</div></div>
         <div class="ix-acts"><button class="ix-link" onclick="downloadChangePlan()">Change Plan</button><button class="ix-link" onclick="switchTab('plan')">Planner</button></div></div>
@@ -25706,6 +25722,7 @@ function renderTAMLedger(selectedSystems) {
         ${top || '<div class="ix-note">No cluster has a critical or high finding open.</div>'}
         ${rk.length > 5 ? `<div class="ix-note">+ ${rk.length - 5} more with findings, all in the table below</div>` : ''}
         ${parity ? `<div class="ix-parity">${esc(parity)} Every system on a line goes to the same release.</div>` : ''}
+        ${recur}
         <div class="ix-steps"><span><b>1</b> Risks and the upgrade advisor</span><span><b>2</b> Network switches</span><span><b>3</b> Security bulletins</span><span><b>4</b> Port topology and cabling, at the bottom</span></div>`;
     } catch (e) { console.warn('[tam-ledger] failed', e); host.style.display = 'none'; }
   }, 0);
@@ -45083,6 +45100,7 @@ const _DF_ABOUT = {
   'Account Handover and Transition Brief': ['the incoming Technical Account Manager or account lead', 'to hand over the account without losing knowledge', 'the account profile, the team, the inventory, the risks, the contracts and the open work', 'when taking over the account. Work through the open items first'],
   'Time Machine Report': ['account teams, storage administrators and managers', 'to show what changed on a customer, subgroup or fleet between an earlier day and today, and whether each measure is better or worse', 'the measures with their direction, capacity by cluster, software releases in use, the changes on each cluster, risks raised and resolved, and systems added or removed', 'to review progress, explain a change to the customer, and decide what to follow up. Both days are totalled over the same systems'],
   'Risk Burn-Down Plan': ['account teams, delivery leads and managers', 'to agree the order of the fixes and a date for the critical and high risks', 'the open risks by severity, the monthly pace at which Active IQ has seen risks close, and every fix in order with what is still open after it', 'to plan change windows. Dates use the clusters per month entered in AutoTAM, so check that figure before quoting a date'],
+  'Recurring Issues': ['technical account managers and support leads', 'to see which kinds of support case come back on one cluster and which are common on a platform model, release line or drive model', 'the patterns found, the evidence for each (cases, clusters, dates), what to check, whether ARIA reports anything of that kind on the systems, and the kinds of case that come with no finding', 'to decide which cases to raise with NetApp Support as one problem. The case list holds titles, not causes, so each pattern is a check to make and never a diagnosis'],
   'Estate Insights': ['account teams, managers and finance leads', 'to date and price the decisions that capacity, hardware age and sustainability call for', 'the capacity runway with dates, the value of capacity saved and growing, the refresh timeline by site, the sustainability position and the source of every figure', 'to plan budgets and refresh dates. The money lines use the price per terabyte entered in AutoTAM, so check it before quoting a figure'],
   'Cabling and Shelves': ['storage administrators and data centre teams', 'to show how controllers, shelves and drives are cabled and where a path, cable or drive needs attention', 'the issues to check first, then per system the shelf chains, drive paths, failed drives and any MetroCluster interconnects', 'as a checklist for cabling checks. Confirm each item on the system and with Config Advisor before recabling'],
   'Configuration Review': ['storage and network administrators', 'to show what is misconfigured or wrongly placed', 'the findings by cluster, in the order to fix them, with the setting to change', 'as a checklist for configuration clean-up. Confirm each item on the system before changing it'],
@@ -48564,6 +48582,174 @@ function _burnMd(systems, heading) {
   else o += 'Dates are not shown: they need the number of clusters that can be changed per month.\n\n';
   o += _wdTable(['Step', 'Fix', 'Clusters', 'Closes (critical / high / other)', 'Open after: all', 'Open after: critical + high'].concat(m.rate ? ['Done by'] : []), m.steps.map(s => [String(s.no), s.key, `${s.units.length}: ${s.units.join(', ')}`, `${n(s.n.CRITICAL)} / ${n(s.n.HIGH)} / ${n(s.total - s.n.CRITICAL - s.n.HIGH)}`, n(s.left.all), n(s.left.CRITICAL + s.left.HIGH)].concat(m.rate ? [s.by || ''] : [])));
   return o;
+}
+// ── Recurring Issues ────────────────────────────────────────────────────────────────────────────────────
+// Reads the support cases Active IQ lists for every system and looks for what comes back: the same kind of case again and again on one cluster, and a kind of case that
+// is common on one platform model, release line or drive model across the whole estate. It states what the cases show and what they are associated with; the case list
+// has titles, not causes, so every recommendation is a check to make, never a diagnosis. The fleet (all systems loaded) is the baseline, whatever the scope is.
+const _RC_THEMES = [
+  ['Cluster switch hardware alerts', /cshm|Switch\w*(Psu|Fan|Power)|SwitchPowerFail/i, /switch|psu|fan|power/i,
+    'The alerts name a cluster or management switch, not the controller. Check the switch model and firmware on the Network Switches view, whether the same switch is named in every case, and whether its power supplies are on separate feeds. Ask NetApp Support or the switch vendor whether a replacement part or newer firmware applies.'],
+  ['Disk and drive failures', /DSKFLT|EDKFLT|disk (fail|fault)|failed (disk|drive)|drive fail|bad disk|pre-?fail|media error|spare/i, /disk|drive/i,
+    'Compare the drive model, firmware, shelf and bay across these cases (the drive models that repeat are listed above). If one model or firmware repeats, compare it with the Firmware Currency view and ask NetApp Support whether a known issue applies before more drives are replaced. If the cases follow one shelf or bay, look at the shelf, its modules and cabling.'],
+  ['Node panic, reboot and watchdog', /panic|watchdog|reboot|halted|LOADER|NMI|core dump|coredump|kernel|RPANIC|ESFTDC/i, /panic|reboot|core dump|watchdog/i,
+    'Collect the panic string or core-dump notice of each case and compare them: the same panic string on several nodes of one release points to a software cause that NetApp Support can match to a known issue; different strings point to hardware. Check the release against the advisories and fixes listed for it, and plan the fix release for the line the system is on.'],
+  ['HA takeover and giveback', /takeover|giveback|HA (interconnect|pair)|failover|HAIC|quorum|NODEOQ/i, /HA|takeover|interconnect|quorum/i,
+    'Check the HA interconnect links, the partner node health and the cluster network of the nodes named. Repeated takeovers after an upgrade or maintenance are worth raising with NetApp Support together with the event times.'],
+  ['Power, fan and temperature', /power ?supply|PSU|fan|temperature|thermal|PWR|environment/i, /power|fan|temperature|PSU/i,
+    'Check whether the same power supply, fan or rack position repeats, and the room or rack feed. A repeating part points to the part or the feed; a spread over many racks points to the platform.'],
+  ['Battery, NVRAM and memory', /battery|NVRAM|NVMEM|DIMM|memory|ECC/i, /battery|NVRAM|NVMEM|DIMM|memory/i,
+    'Compare the part named (battery, NVRAM, DIMM slot) across the cases, and the age of the system. Repeats of one part on one node call for a part replacement; ask NetApp Support whether a field action applies to the platform.'],
+  ['Shelf, module and cabling', /shelf|IOM|NSM|cabling|storage path|disk path|loop/i, /shelf|IOM|path|cabling/i,
+    'Open the Cabling and Shelves view for these clusters: single-path shelves, missing secondary paths and modules with no cable are listed there. Compare the shelf and module firmware with Firmware Currency.'],
+  ['Network and ports', /ISL|cluster network|cluster interconnect|port|LIF|link down|NIC|ifgrp|network/i, /LIF|port|network|switch/i,
+    'Compare the port, LIF or interface named in each case, the switch port it connects to and the cable or optic. The same port repeating points to the cable, optic or switch port.'],
+  ['NTP and time', /NTP|clock skew|time sync/i, /NTP|time/i,
+    'Check that the cluster has two or more reachable time sources and that the time servers answer. The alert repeats until the clock stays in step.'],
+  ['SnapMirror, MetroCluster and DR', /SnapMirror|SVM[- ]?DR|replication|SnapVault|MetroCluster|MCC|CONFIG REPLICATION/i, /SnapMirror|replicat|MetroCluster|vserver config/i,
+    'Check the intercluster links, the peer relationship and the SVM or cluster configuration replication state of each relationship named. A failure that repeats on one relationship is a link or configuration problem; failures on every relationship point to the network between the sites.'],
+  ['CIFS, SMB and Active Directory', /CIFS|SMB|Active Directory|Kerberos|LDAP|domain controller|machine account|secd/i, /CIFS|SMB|Kerberos|LDAP/i,
+    'Check the domain controllers the SVM uses (reachable, time in step, credentials), the NTP of the cluster and the Kerberos encryption types. Several SVMs failing together point to the domain; one SVM points to its own configuration.'],
+  ['Space and capacity', /full|space|capacity|aggregate|volume (offline|full)|resize|autosize|inode|wafl\.dir\.size/i, /full|space|capacity|aggregate/i,
+    'Check the volume and aggregate named, autosize and snapshot settings, and the capacity runway on the Estate Insights view. A volume that fills repeatedly needs a size or retention decision, not another resize.'],
+  ['Performance and latency', /slow|latency|performance|CPU|throughput|high load|busy/i, /performance|latency|CPU|busy/i,
+    'Collect performance data for the time window of each case and compare the nodes and volumes named. A node near its CPU or disk limit points to workload placement or the platform size; a single volume points to that workload.'],
+  ['StorageGRID and object storage', /StorageGRID|grid|CSTAR|metadata|Cassandra|erasure|ILM|S3|node health/i, /StorageGRID|grid|metadata|node/i,
+    'Open the grid in Grid Manager: read the alert named in each case, the node it is on and the object metadata and storage use. Cases of one alert on several nodes of one release point to the release or to capacity; ask NetApp Support whether a fix exists in a later release of the same line.'],
+  ['E-Series and SANtricity', /E-?Series|SANtricity|volume group|NVSRAM/i, /E-Series|SANtricity|NVSRAM/i,
+    'Compare the SANtricity OS and NVSRAM version with the recommended pair and read the event named in each case. Core-dump notices that repeat on one release are worth raising with NetApp Support with the core-dump times.'],
+  ['Upgrade and release problems', /upgrade|UAP|Upgrade Advisor|NDU|revert|patch|ONTAP 9/i, /ONTAP|release|version|upgrade|end of/i,
+    'Check the Upgrade Paths and Change Plan for the cluster: the release it is on, the one the plan names and the checks listed for the step. Cases right after an upgrade call for the pre-upgrade validation output to be kept with the case.'],
+  ['Security and certificates', /certificate|CVE|vulnerab|security|encrypt|key manager|KMIP|TLS|MySQL/i, /CVE|certificate|encrypt|vulnerab|MySQL|OpenSSL/i,
+    'Check the advisory list for the products named (the management software and its database components included) and plan the fixed release.'],
+  ['AutoSupport and monitoring', /AutoSupport|ASUP|Active IQ|AIQ|unified manager|OCUM|AIQUM|Digital Advisor/i, /AutoSupport|Unified Manager|Active IQ/i,
+    'Check that AutoSupport is on and delivers, and the version of the management software against the ONTAP release.']
+];
+const _RC_ADMIN = /^(system maintenance|product registration|parts request|continuation|this case is logged as a continuation)|^\s*$|no specific (technical )?symptoms/i;
+// Which kinds of case can be tied to a platform model or a release line. A switch alert says nothing about the controller's release, an upgrade case follows new releases
+// by nature, and a drive, power or memory part says nothing about the software line: those are only reported where they repeat on one cluster or share a drive model.
+const _RC_MODEL_OK = new Set(['Disk and drive failures', 'Node panic, reboot and watchdog', 'HA takeover and giveback', 'Power, fan and temperature', 'Battery, NVRAM and memory', 'Shelf, module and cabling', 'Performance and latency', 'SnapMirror, MetroCluster and DR', 'CIFS, SMB and Active Directory']);
+const _RC_LINE_OK = new Set(['Node panic, reboot and watchdog', 'HA takeover and giveback', 'Performance and latency', 'SnapMirror, MetroCluster and DR', 'CIFS, SMB and Active Directory', 'NTP and time', 'Network and ports']);
+const _RC_FAM = { ontap: 'ONTAP', eseries: 'SANtricity OS', storagegrid: 'StorageGRID', pure: 'Pure Storage' };
+function _rcCasesOf(s) { for (const k of ['supportCases', 'support_cases', 'cases']) if (s && Array.isArray(s[k]) && s[k].length) return s[k]; return []; }
+function _rcTheme(title) {
+  const t = String(title || '');
+  if (_RC_ADMIN.test(t)) return null;
+  for (let i = 0; i < _RC_THEMES.length; i++) if (_RC_THEMES[i][1].test(t)) return i;
+  return -1;
+}
+function _rcLine(v) { const m = String(v || '').match(/^(\d+\.\d+)/); return m ? m[1] : ''; }
+let _rcBaseMemo = null;
+function _rcRecords(universe) {
+  if (_rcBaseMemo && _rcBaseMemo.u === universe && _rcBaseMemo.n === universe.length) return _rcBaseMemo.v;
+  const recs = [];
+  (universe || []).forEach(s => {
+    let u; try { u = _unitOf(s); } catch (e) { u = { key: s.serialNumber, name: s.systemName }; }
+    const fam = (() => { try { return _platformFamily(s); } catch (e) { return ''; } })();
+    const ver = s.santricityVersion || s.osVersion || s.version || '';
+    _rcCasesOf(s).forEach(c => {
+      const title = String(c.symptom || c.title || c.caseTitle || '').replace(/\s+/g, ' ').trim();
+      const ti = _rcTheme(title), code = (title.match(/^([A-Z]{4,8}):/) || [])[1] || '';
+      const dm = title.match(/\[NETAPP\s+(\S+)\s+(\S+)\]/i) || title.match(/Drive Firmware[:\s]+(\S+)/i);
+      recs.push({ serial: s.serialNumber, sys: s, name: s.systemName || s.serialNumber, unit: u.key, unitName: u.name, cust: s.customerName || '', fam, model: s.model || s.platformModel || '', line: _rcLine(ver), ver,
+        title, ti, code, date: String(c.created || c.createdDate || c.caseCreateDate || '').slice(0, 10), id: c.caseId || c.id || '', drive: dm && dm[2] ? dm[1] + ' ' + dm[2] : '' });
+    });
+  });
+  _rcBaseMemo = { u: universe, n: universe.length, v: recs };
+  return recs;
+}
+function _rcModel(scope, universe) {
+  const all = _rcRecords(universe || scope), inScope = new Set((scope || []).map(s => s.serialNumber));
+  const mine = all.filter(r => inScope.has(r.serial));
+  const themed = r => r.ti != null && r.ti >= 0;
+  const fleetThemed = all.filter(themed), fleetN = Math.max(1, (universe || scope).length);
+  const out = { cases: mine.length, systemsWithCases: new Set(mine.map(r => r.serial)).size, systems: (scope || []).length, patterns: [], admin: [], unclassified: mine.filter(r => r.ti === -1).length, coverage: [], period: '' };
+  const dates = mine.map(r => r.date).filter(Boolean).sort(); out.period = dates.length ? dates[0] + ' to ' + dates[dates.length - 1] : '';
+  const risksFor = (sysList, ti) => { const rx = _RC_THEMES[ti][2], c = {}; sysList.forEach(s => (s.risks || []).forEach(r => { const t = String(r.shortName || r.description || r.title || '').slice(0, 110); if (rx.test(t)) c[t] = (c[t] || 0) + 1; })); return Object.entries(c).sort((a, b) => b[1] - a[1]); };
+  const mk = (kind, ti, title, recs, evidence) => {
+    const syms = []; const seen = new Set(); recs.forEach(r => { if (inScope.has(r.serial) && !seen.has(r.serial)) { seen.add(r.serial); syms.push(r.sys); } });
+    const rel = risksFor(syms, ti), ds = recs.map(r => r.date).filter(Boolean).sort();
+    return { kind, theme: _RC_THEMES[ti][0], ti, title, evidence, advice: _RC_THEMES[ti][3], cases: recs.length, units: new Set(recs.map(r => r.unit)).size,
+      inScopeUnits: new Set(recs.filter(r => inScope.has(r.serial)).map(r => r.unit)).size, systems: syms.map(s => s.systemName || s.serialNumber).sort(), period: ds.length ? ds[0] + ' to ' + ds[ds.length - 1] : '',
+      caseIds: recs.filter(r => inScope.has(r.serial)).map(r => r.id).filter(Boolean), related: rel.slice(0, 3), gap: !rel.length };
+  };
+  // 1. the same kind of case three or more times on one cluster
+  const byUT = {}; mine.filter(themed).forEach(r => { (byUT[r.unit + '|' + r.ti] = byUT[r.unit + '|' + r.ti] || []).push(r); });
+  Object.values(byUT).filter(g => g.length >= 3).forEach(g => {
+    const codes = {}; g.forEach(r => { if (r.code) codes[r.code] = (codes[r.code] || 0) + 1; });
+    const topc = Object.entries(codes).sort((a, b) => b[1] - a[1])[0];
+    out.patterns.push(mk('repeat', g[0].ti, `${g[0].unitName}: ${_RC_THEMES[g[0].ti][0].toLowerCase()} came back ${g.length} times`, g,
+      `${g.length} cases${topc && topc[1] >= 2 ? `, ${topc[1]} of them alert ${topc[0]}` : ''} on ${g[0].unitName} (${[g[0].model, g[0].ver].filter(Boolean).join(', ')}), ${g.map(r => r.date).filter(Boolean).sort()[0] || ''} to ${g.map(r => r.date).filter(Boolean).sort().pop() || ''}.`));
+  });
+  // 2. a kind of case that is common on one model or one release line, measured against the whole estate
+  const fleetRate = {}; fleetThemed.forEach(r => { fleetRate[r.ti] = (fleetRate[r.ti] || 0) + 1; });
+  const sysOf = key => { const m = {}; (universe || scope).forEach(s => { const k = key(s); if (k) m[k] = (m[k] || 0) + 1; }); return m; };
+  const keyModel = s => (s.model || s.platformModel) ? `${(() => { try { return _platformFamily(s); } catch (e) { return ''; } })()}|${s.model || s.platformModel}` : '';
+  const keyLine = s => { const v = s.santricityVersion || s.osVersion || ''; const l = _rcLine(v); if (!l) return ''; let f = ''; try { f = _platformFamily(s); } catch (e) { /* none */ } return f + '|' + l; };
+  [['model', r => r.fam + '|' + r.model, keyModel, 'platform model'], ['line', r => r.fam + '|' + r.line, keyLine, 'release line']].forEach(([kind, rk, sk, label]) => {
+    const nSys = sysOf(sk), groups = {};
+    fleetThemed.forEach(r => { const k = rk(r); if (!k || k.endsWith('|')) return; if (!(kind === 'model' ? _RC_MODEL_OK : _RC_LINE_OK).has(_RC_THEMES[r.ti][0])) return; (groups[k + '#' + r.ti] = groups[k + '#' + r.ti] || []).push(r); });
+    Object.entries(groups).forEach(([k, g]) => {
+      const gk = k.split('#')[0], ti = +k.split('#')[1], ns = nSys[gk] || 0;
+      if (g.length < 6 || ns < 8 || new Set(g.map(r => r.unit)).size < 4) return;
+      const share = g.length / Math.max(1, fleetThemed.filter(r => rk(r) === gk).length), base = (fleetRate[ti] || 0) / Math.max(1, fleetThemed.length), lift = share / base;
+      if (lift < 1.8 || !g.some(r => inScope.has(r.serial))) return;
+      const nm = gk.split('|').slice(1).join('|'), fam = gk.split('|')[0], nmShow = kind === 'line' ? (_RC_FAM[fam] ? _RC_FAM[fam] + ' ' : '') + nm : nm;
+      out.patterns.push(Object.assign(mk('common-' + kind, ti, `${_RC_THEMES[ti][0]} are frequent on ${label} ${nmShow}`, g,
+        `${g.length} cases on ${new Set(g.map(r => r.unit)).size} clusters or arrays across the estate: ${(100 * share).toFixed(0)}% of all cases on ${nm} against ${(100 * base).toFixed(0)}% for the estate (${lift.toFixed(1)} times as often), ${ns} systems on ${nm}.`), { lift }));
+    });
+  });
+  // 3. the same drive model and firmware in several disk cases
+  const di = _RC_THEMES.findIndex(t => t[0] === 'Disk and drive failures'), byDrive = {};
+  fleetThemed.filter(r => r.ti === di && r.drive).forEach(r => { (byDrive[r.drive] = byDrive[r.drive] || []).push(r); });
+  Object.entries(byDrive).forEach(([d, g]) => { if (g.length >= 3 && new Set(g.map(r => r.unit)).size >= 2 && g.some(r => inScope.has(r.serial))) out.patterns.push(mk('drive', di, `Drive ${d} appears in ${g.length} disk cases`, g, `${g.length} disk cases name drive ${d} on ${new Set(g.map(r => r.unit)).size} clusters. The title carries the model and firmware, not the cause: compare it with the firmware currency of that model.`)); });
+  // sort: clusters with the most cases first, estate-wide patterns by how unusual they are
+  out.patterns.sort((a, b) => (b.cases + (b.lift || 0) * 2) - (a.cases + (a.lift || 0) * 2));
+  // hygiene: a cluster with many cases that carry no description
+  const byU = {}; mine.forEach(r => { (byU[r.unit] = byU[r.unit] || []).push(r); });
+  Object.values(byU).forEach(g => { const blank = g.filter(r => r.ti == null).length; if (g.length >= 10 && blank / g.length >= 0.5) out.admin.push({ name: g[0].unitName, cases: g.length, blank }); });
+  // coverage: how many cases of a kind sit on a system that carries a finding of the same kind
+  _RC_THEMES.forEach((t, i) => { const g = mine.filter(r => r.ti === i); if (!g.length) return; const withF = g.filter(r => (r.sys.risks || []).some(x => t[2].test(String(x.shortName || x.description || x.title || '')))).length; out.coverage.push({ theme: t[0], cases: g.length, withFinding: withF }); });
+  out.coverage.sort((a, b) => (a.withFinding / a.cases) - (b.withFinding / b.cases) || b.cases - a.cases);
+  out.repeatSystems = new Set(out.patterns.filter(p => p.kind === 'repeat').flatMap(p => p.systems)).size;
+  return out;
+}
+function _rcEsc(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function _renderRecurringSection(systems) {
+  const m = _rcModel(systems, state.systems || systems), e = _rcEsc, n = x => Number(x).toLocaleString('en-US');
+  const p = t => `<p style="font-size:0.8rem;margin:0 0 8px;">${t}</p>`;
+  if (!m.cases) return p('No support cases are listed for the systems in scope, so there is nothing to look for yet.');
+  const kindLabel = { repeat: 'Back on one cluster', 'common-model': 'Frequent on a platform model', 'common-line': 'Frequent on a release line', drive: 'Same drive model' };
+  let h = p(`${n(m.cases)} cases on ${n(m.systemsWithCases)} of ${n(m.systems)} systems (${e(m.period)}). ${n(m.patterns.length)} ${m.patterns.length === 1 ? 'pattern' : 'patterns'} found. The case list carries titles, not causes: each pattern says what the cases show and what to check, and nothing here is a diagnosis. Estate-wide patterns are measured against all systems loaded, not only the scope.`);
+  if (m.patterns.length) h += m.patterns.map(q => `<div style="border:1px solid var(--border-color,#334155);border-left:3px solid ${q.kind === 'repeat' ? '#E24B4A' : '#d19a2a'};border-radius:6px;padding:10px 14px;margin-bottom:12px;">
+    <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);">${kindLabel[q.kind]} &middot; ${e(q.theme)}</div>
+    <div style="font-weight:600;font-size:0.9rem;margin:2px 0 6px;">${e(q.title)}</div>
+    <div style="font-size:0.8rem;margin-bottom:6px;">${e(q.evidence)}</div>
+    <div style="font-size:0.8rem;margin-bottom:6px;"><b>What to check:</b> ${e(q.advice)}</div>
+    <div style="font-size:0.78rem;color:var(--text-secondary);margin-bottom:4px;"><b>What ARIA reports on these systems:</b> ${q.gap ? 'no finding of this kind. The cases are the only signal, which is why this pattern matters.' : e(q.related.map(r => r[0] + ' (' + r[1] + ')').join('; '))}</div>
+    <details style="font-size:0.78rem;"><summary style="cursor:pointer;color:var(--text-secondary);">Systems in scope (${q.systems.length})${q.caseIds.length ? ' and case numbers (' + q.caseIds.length + ')' : ''}</summary><div style="margin-top:4px;">${e(q.systems.join(', '))}${q.caseIds.length ? '<br>Cases: ' + e(q.caseIds.join(', ')) : ''}</div></details></div>`).join('');
+  else h += p('No kind of case comes back often enough on one cluster, platform model or release line to call it a pattern.');
+  const cov = m.coverage.filter(c => c.cases >= 5);
+  if (cov.length) h += `<h4 style="color:var(--accent-cyan);margin:18px 0 6px;font-size:0.95rem;">Where cases come without a finding</h4>` + p('For each kind of case: how many sit on a system that also carries an Active IQ risk of the same kind (matched on the words of the risk title, so read it as a guide). The low rows are where the case list is the only warning.') +
+    `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.78rem;"><thead><tr><th style="text-align:left;padding:4px 8px;">Kind of case</th><th style="text-align:right;padding:4px 8px;">Cases</th><th style="text-align:right;padding:4px 8px;">On a system with a matching finding</th></tr></thead><tbody>${cov.map(c => `<tr><td style="padding:4px 8px;">${e(c.theme)}</td><td style="text-align:right;padding:4px 8px;">${n(c.cases)}</td><td style="text-align:right;padding:4px 8px;">${n(c.withFinding)} (${Math.round(100 * c.withFinding / c.cases)}%)</td></tr>`).join('')}</tbody></table></div>`;
+  if (m.admin.length) h += p(`<br><b>Cases with no description:</b> ${m.admin.map(a => e(a.name) + ' has ' + a.cases + ' cases, ' + a.blank + ' of them with no description or only a category such as System Maintenance').join('; ')}. A case with no description cannot be matched to a cause: ask for the symptom to be written when it is opened.`);
+  if (m.unclassified) h += p(`${n(m.unclassified)} cases have a description that matches none of the kinds above and are not counted in any pattern.`);
+  return h;
+}
+function compileRecurringIssuesMd(systems, scopeTitle) {
+  const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], m = _rcModel(systems, state.systems || systems);
+  const kind = { repeat: 'Back on one cluster', 'common-model': 'Frequent on a platform model', 'common-line': 'Frequent on a release line', drive: 'Same drive model' };
+  let md = `# ${cust} -- Recurring Issues\n\nPrepared ${today} for ${_dfScopeCountText(systems)}. It reads the support cases Active IQ lists (${m.cases} cases on ${m.systemsWithCases} systems, ${m.period || 'no dates'}) and shows what comes back on one cluster and what is common on one platform model, release line or drive model across the estate. The case list carries titles, not causes: each pattern says what the cases show and what to check, and none is a diagnosis.\n\n`;
+  if (!m.cases) return md + 'No support cases are listed for these systems.\n';
+  if (!m.patterns.length) md += 'No kind of case comes back often enough on one cluster, platform model or release line to call it a pattern.\n\n';
+  m.patterns.forEach((q, i) => {
+    md += `## ${i + 1}. ${q.title}\n\n${kind[q.kind]}; kind of case: ${q.theme}.\n\n${q.evidence}\n\n**What to check:** ${q.advice}\n\n**What ARIA reports on these systems:** ${q.gap ? 'no finding of this kind; the cases are the only signal.' : q.related.map(r => r[0] + ' (' + r[1] + ')').join('; ')}\n\n**Systems in scope (${q.systems.length}):** ${q.systems.join(', ')}\n\n`;
+    if (q.caseIds.length) md += `**Cases (${q.caseIds.length}):** ${q.caseIds.join(', ')}\n\n`;
+  });
+  const cov = m.coverage.filter(c => c.cases >= 5);
+  if (cov.length) md += `## Where cases come without a finding\n\nFor each kind of case: how many sit on a system that also carries an Active IQ risk of the same kind, matched on the words of the risk title. Low rows are where the case list is the only warning.\n\n| Kind of case | Cases | On a system with a matching finding |\n| --- | --- | --- |\n` + cov.map(c => `| ${c.theme} | ${c.cases} | ${c.withFinding} (${Math.round(100 * c.withFinding / c.cases)}%) |`).join('\n') + '\n\n';
+  if (m.admin.length) md += `## Cases with no description\n\n` + m.admin.map(a => `- ${a.name}: ${a.cases} cases, ${a.blank} with no description or only a category such as System Maintenance.`).join('\n') + '\n\nA case with no description cannot be matched to a cause: ask for the symptom to be written when it is opened.\n';
+  return md;
 }
 function compileRiskBurnDownMd(systems, scopeTitle) {
   const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], body = _burnMd(systems, '##');
@@ -52923,6 +53109,19 @@ function generateActionPlan() {
   planBody.appendChild(sec35);
   try { sec35.querySelector('#mgmtSoftwareHost').innerHTML = _renderMgmtSoftwareSection(targetSystems); } catch (e) { console.warn('[mgmt software] section failed', e); sec35.querySelector('#mgmtSoftwareHost').innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">The management software view could not be built.</p>'; }
 
+  const sec39 = document.createElement('div');
+  sec39.className = 'plan-section';
+  sec39.setAttribute('data-section-index', '39');
+  sec39.style.display = 'none';
+  sec39.style.marginTop = '32px';
+  sec39.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent-cyan); padding-bottom: 8px; margin-bottom: 16px;">
+      <h2 style="font-size: 1.15rem; margin: 0; border: none; padding: 0;">Recurring Issues</h2>
+    </div>
+    <div id="recurringHost"></div>`;
+  planBody.appendChild(sec39);
+  try { sec39.querySelector('#recurringHost').innerHTML = _renderRecurringSection(targetSystems); } catch (e) { console.warn('[recurring] section failed', e); sec39.querySelector('#recurringHost').innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">The recurring issues view could not be built.</p>'; }
+
   const sec34 = document.createElement('div');
   sec34.className = 'plan-section';
   sec34.setAttribute('data-section-index', '34');
@@ -53039,6 +53238,7 @@ function generateActionPlan() {
           <button class="plan-tab-btn" data-tab-index="32" onclick="switchPlanTab(32)" title="Cabling per ONTAP node as Active IQ reports it: controller ports, shelf module ports and the path every drive uses, drawn per stack, with single-path shelves, missing secondary paths and modules with no connected cable flagged.">Cabling &amp; Shelves</button>
           <button class="plan-tab-btn" data-tab-index="33" onclick="switchPlanTab(33)" title="Compare the systems in scope as they are now with an earlier day: risks, capacity, health, versions, lifecycle, firmware, licenses and what changed on each cluster, with a Word report.">Time Machine</button>
           <button class="plan-tab-btn" data-tab-index="34" onclick="switchPlanTab(34)" title="What the storage is used for, from Active IQ's volume list: workloads, cold data with no tiering, production volumes without snapshots or ARP, idle and busy volumes, cloud readiness and housekeeping. TAM view.">Workload Analysis</button>
+          <button class="plan-tab-btn" data-tab-index="39" onclick="switchPlanTab(39)" title="What comes back: the same kind of support case again and again on one cluster, and the kinds of case that are common on one platform model, release line or drive model across the estate, with what to check and whether ARIA reports anything of that kind. TAM view.">Recurring Issues</button>
           <button class="plan-tab-btn" data-tab-index="35" onclick="switchPlanTab(35)" title="Unified Manager, NetApp Console agent and Data Infrastructure Insights units each cluster reports to Active IQ: product, version, address and last check-in, with the registrations that stopped reporting and the clusters that report none. TAM view.">Management Software</button>
           <button class="plan-tab-btn" data-tab-index="36" onclick="switchPlanTab(36)" title="Where each figure comes from, capacity runway with dates, what capacity is worth in money (your own price), hardware refresh by site, sustainability, and one view across Active IQ and directly read systems. TAM view.">Estate Insights</button>
           <button class="plan-tab-btn" data-tab-index="37" onclick="switchPlanTab(37)" title="How many risks are open, how fast Active IQ has seen them close, and the order of the fixes that brings the critical and high risks down first, with dates from the clusters you can change per month. TAM view.">Risk Burn-Down</button>
@@ -53679,7 +53879,7 @@ function downloadPlanSectionWord(index) {
   if (!sec) { alert('Generate an action plan first.'); return; }
   if (!_planBodyIsCurrent()) { alert('The planner was generated for a different selection. Open the Action Planner and generate it again for the current selection first.'); return; }
   const { title: scopeTitle, systems: _scopeSys } = _planScopeSystems();
-  { const _apDoc = { '1': ['Executive Summary', compileExecutiveSummaryMd], '6': ['Network Switch and Fabric Validation', compileSwitchesMd], '8': ['Operational Guidelines and Next Steps', compileNextStepsMd], '7': ['Site Logistics, Contacts and Customer Health', compileLogisticsMd], '29': ['Configuration Review', compileConfigReviewMd], '30': ['Success Plan Progress Report', compileSuccessPlanProgressReport, 'txt'], '32': ['Cabling and Shelves', compileCablingWordMd], '36': ['Estate Insights', compileEstateInsightsMd], '37': ['Risk Burn-Down Plan', compileRiskBurnDownMd], '33': ['Time Machine Report', compileTimeMachineMd] }[String(index)];
+  { const _apDoc = { '1': ['Executive Summary', compileExecutiveSummaryMd], '6': ['Network Switch and Fabric Validation', compileSwitchesMd], '8': ['Operational Guidelines and Next Steps', compileNextStepsMd], '7': ['Site Logistics, Contacts and Customer Health', compileLogisticsMd], '29': ['Configuration Review', compileConfigReviewMd], '30': ['Success Plan Progress Report', compileSuccessPlanProgressReport, 'txt'], '32': ['Cabling and Shelves', compileCablingWordMd], '36': ['Estate Insights', compileEstateInsightsMd], '37': ['Risk Burn-Down Plan', compileRiskBurnDownMd], '39': ['Recurring Issues', compileRecurringIssuesMd], '33': ['Time Machine Report', compileTimeMachineMd] }[String(index)];
     if (_apDoc) { window.__dlScope = scopeTitle.replace(/_/g, ' '); triggerFileDownload(_dlFilename(_apDoc[0], scopeTitle.replace(/_/g, ' '), _apDoc[2] || 'md'), _apDoc[1](_scopeSys, scopeTitle), { format: 'docx' }); return; } }
   if (String(index) === '18') {
     window.__dlScope = scopeTitle.replace(/_/g, ' ');
@@ -53756,7 +53956,7 @@ function downloadPlanSection(index) {
   if (String(index) === '31') return;   // the Support Case Pack is a one-system tool with its own buttons: never part of a section loop or Download All
   if (!window.__dlFmtOverride) return _askFormat(() => downloadPlanSection(index));
   if (String(index) === '30' && window.__dlFmtOverride !== 'docx') { const _sc = _planScopeSystems(); triggerFileDownload(_dlFilename('Success Plan Progress Report', _sc.title.replace(/_/g, ' '), 'txt'), compileSuccessPlanProgressReport(_sc.systems, _sc.title)); return; }
-  if (String(index) === '36' || String(index) === '37') { const _sc = _planScopeSystems(), _t = String(index) === '36' ? ['Estate Insights', compileEstateInsightsMd] : ['Risk Burn-Down Plan', compileRiskBurnDownMd]; if (window.__dlFmtOverride === 'docx') return downloadPlanSectionWord(index); window.__dlScope = _sc.title.replace(/_/g, ' '); triggerFileDownload(_dlFilename(_t[0], _sc.title.replace(/_/g, ' '), 'md'), _t[1](_sc.systems, _sc.title)); return; }
+  if (String(index) === '36' || String(index) === '37' || String(index) === '39') { const _sc = _planScopeSystems(), _t = String(index) === '36' ? ['Estate Insights', compileEstateInsightsMd] : String(index) === '39' ? ['Recurring Issues', compileRecurringIssuesMd] : ['Risk Burn-Down Plan', compileRiskBurnDownMd]; if (window.__dlFmtOverride === 'docx') return downloadPlanSectionWord(index); window.__dlScope = _sc.title.replace(/_/g, ' '); triggerFileDownload(_dlFilename(_t[0], _sc.title.replace(/_/g, ' '), 'md'), _t[1](_sc.systems, _sc.title)); return; }
   if (String(index) === '33') { const _sc = _planScopeSystems(); if (window.__dlFmtOverride === 'docx') return downloadPlanSectionWord(index); triggerFileDownload(_dlFilename('Time Machine Report', _sc.title.replace(/_/g, ' '), 'md'), compileTimeMachineMd(_sc.systems, _sc.title)); return; }
   if (window.__dlFmtOverride === 'docx' && _planBodyIsCurrent() && ['1', '2', '3', '4', '5', '6', '7', '8', '12', '29', '30', '32'].includes(String(index)) && document.querySelector(`#generatedPlanBody .plan-section[data-section-index="${index}"]`)) return downloadPlanSectionWord(index);
   const selectValue = _planPick();

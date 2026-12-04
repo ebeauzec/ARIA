@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.898 (2026-12-04)
+
+### Added
+- Recurring Issues: a Planner section, a Word document and a block on the Technical Audit tab showing which kinds of support case come back on one cluster and which are common on a platform model, release line or drive model, with what to check and whether ARIA reports anything of that kind.
+
 ## 5.6.897 (2026-12-04)
 
 ### Added
