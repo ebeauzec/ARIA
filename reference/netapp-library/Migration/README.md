@@ -62,3 +62,5 @@ Framework: migrations split along two independent axes — **homogeneous** (NetA
 - [OPERATING-PROTOCOL.md](../OPERATING-PROTOCOL.md) — every migration cutover (SnapMirror break/resync, FLI offline window, XCP final sync, VM power-off during Shift Toolkit cutover) must be classified and its pre-conditions (current backup/Snapshot, verified sync completeness, rollback plan) confirmed before execution, exactly like any other state-changing operation in this library.
 - [Data-Protection](../Data-Protection/README.md) — underlying SnapMirror mechanics referenced throughout this page.
 - [Platforms-Hardware](../Platforms-Hardware/README.md) — EOA/EOS context for why a migration project (hardware refresh, 7-Mode retirement) may be time-boxed by a support deadline rather than discretionary timing.
+
+- **Note 2026-11-30**: Nutanix's 2026-10-27 'now available' post for AHV + ONTAP (NFS) says NetApp Shift Toolkit support for Nutanix is coming 'soon' (Nutanix Move is the available path). The Shift Toolkit supported-versions page (03/19/2026) does not yet list Nutanix. See [Hypervisors](../Hypervisors/README.md#nutanix-ahv).

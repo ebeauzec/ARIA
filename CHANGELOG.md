@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.892 (2026-12-04)
+
+### Added
+- Reference data and library update: platform list, SANtricity OS upgrade procedure for security advisories, library copy refreshed.
+
 ## 5.6.891 (2026-12-03)
 
 ### Fixed

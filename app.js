@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.891";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.892";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.892",
+    date: "2026-12-04",
+    title: "Reference update",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference data and library update: platform list, SANtricity OS upgrade procedure for security advisories, library copy refreshed.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.891",
     date: "2026-12-03",

@@ -10395,6 +10395,41 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-12-01"
+  },
+  {
+   "id": "eseries.santricity-upgrade-for-advisory",
+   "status": "approved",
+   "family": "eseries",
+   "match": "cve-\\d{4}-\\d+|vulnerabilit|advisory id: ntap|ntap-\\d{8}-\\d{4}",
+   "cause": "NetApp lists the SANtricity OS software of {cluster} as affected by security advisory {advisory}. The finding says: {detail}",
+   "impact": "The Impact section of advisory {advisory} states what exploitation of the vulnerability could lead to. The advisory's Fixes section lists the SANtricity OS release that fixes it.",
+   "steps": [
+    "1. Read the Fixes section of advisory {advisory} ({ref}) for the SANtricity OS release that fixes it for the model and release line of {cluster}; where the entry says \"see the advisory\", the release is in the advisory text.",
+    "2. See what the array runs now: in SANtricity System Manager go to Support > Upgrade center and open the link for the software and firmware inventory.",
+    "3. Download the SANtricity OS file and the controller NVSRAM file for that release from the NetApp Support site (Downloads, E-Series SANtricity OS Controller Software) to the management client. Firmware must be digitally signed (required from version 8.42 on); an unsigned file is refused.",
+    "4. Check the upgrade path. NetApp's Unified Manager page says a system must run SANtricity OS 11.70.5 to upgrade to 11.80.x or later. Check the host multipath and HBA drivers against the NetApp Interoperability Matrix Tool, because they might need an upgrade too.",
+    "5. Plan the activation. With two controllers and a multipath driver installed the array keeps serving I/O during the upgrade (controller A fails over to B, upgrades, takes its volumes back, then B upgrades); with one controller or no multipath driver, stop I/O first. Activation can take a long time and performance can be lower until it ends, so the files can be transferred first and activated later.",
+    "6. Upgrade. In System Manager: Support > Upgrade center > Begin SANtricity OS software upgrade, select the OS file and the NVSRAM file, optionally select the check box to transfer now and activate later, click Start and confirm. In Unified Manager (several arrays): Manage, select the arrays, Upgrade Center > Upgrade SANtricity OS Software, select the files and the compatible arrays, click Start, and type TRANSFER or UPGRADE to confirm; activate staged software with Upgrade Center > Activate Staged OS Software.",
+    "7. A pre-upgrade health check runs first; the upgrade stops when it fails (failed assigned drives, hot spares in use, incomplete volume groups, a controller not Optimal and the other listed conditions). Save the log, fix the cause, and run it again. Do not change the array and keep power on while the upgrade runs.",
+    "8. Afterwards check that every component shows on the Hardware page and that the inventory shows the new versions. If the NVSRAM was upgraded, custom settings applied to the old NVSRAM are lost at activation and have to be applied again."
+   ],
+   "options": [
+    "Option A: Upgrade SANtricity OS to the release the advisory lists, in the next planned window (recommended).",
+    "Option B: If the advisory lists a workaround, apply it until the upgrade is done."
+   ],
+   "ticket": {
+    "risk": "Medium (controllers restart one after the other)",
+    "window": "Planned maintenance window; low I/O if the activation can be timed",
+    "rollback": "See the linked upgrade pages; make no change to the array while the upgrade runs"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-support/upgrade-controller-software-and-firmware.html",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-support/overview-upgrade-center.html",
+    "https://docs.netapp.com/us-en/e-series-santricity/um-manage/upgrade-controller-firmware.html",
+    "https://docs.netapp.com/us-en/e-series-santricity/um-manage/perform-pre-upgrade-health-check.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-04"
   }
  ]
 }
