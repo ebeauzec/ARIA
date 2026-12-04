@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.901";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.902";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.902",
+    date: "2026-12-04",
+    title: "Tracker closes the other item types",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Remediation Tracker also closes End of Support, StorageGRID, platform and DR-test items by itself when the condition is gone, and reopens them if it returns.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.901",
     date: "2026-12-04",
@@ -62072,32 +62087,68 @@ function _trackerCurrent() {
     all.set(s.serialNumber, s);
     if (!Array.isArray(s.risks)) return;
     withRisks.set(s.serialNumber, s);
-    s.risks.forEach(r => { keys.add(_trackerItemKey('risk', s.serialNumber, _trackerRiskTitle(r))); keys.add(_trackerItemKey('risk', s.serialNumber, r.description)); });
+    // findings Active IQ still lists but ARIA set aside (not applicable to the product, stale, unverified, handled by the grid upgrade) count as still reported
+    s.risks.concat(s.risksNotApplicable || [], s.risksStale || [], s.risksUnverified || [], s.risksGridManaged || []).forEach(r => { keys.add(_trackerItemKey('risk', s.serialNumber, _trackerRiskTitle(r))); keys.add(_trackerItemKey('risk', s.serialNumber, r.description)); });
   });
   return { keys, withRisks, all };
 }
-// 'gone' | 'present' | null (cannot tell)
+// The findings AutoTAM derives itself (StorageGRID, platform) are worked out once per set of loaded systems, and only when the whole fleet is prepared.
+let _trkDerived = null;
+function _trackerDerived() {
+  if (_trkDerived && _trkDerived.ref === state.systems && _trkDerived.len === state.systems.length) return _trkDerived;
+  const d = { ref: state.systems, len: state.systems.length, sg: new Set(), sgSerials: new Set(), plat: new Set() };
+  try { _dfStorageGridView(state.systems).grids.forEach(g => { d.sgSerials.add(g.system.serialNumber); g.findings.filter(f => f.severity !== 'info').forEach(f => d.sg.add(_trackerItemKey('storagegrid', g.system.serialNumber, `StorageGRID: ${f.title} — ${g.gridName}`))); }); } catch (e) { d.sgFailed = true; }
+  try { _dfPlatformInsights(state.systems).findings.filter(f => f.severity !== 'info').forEach(f => { const sy = state.systems.find(x => (x.systemName || x.serialNumber) === f.system); if (sy) d.plat.add(_trackerItemKey('platform', sy.serialNumber, `${f.family}: ${f.title} — ${f.system}`)); }); } catch (e) { d.platFailed = true; }
+  return (_trkDerived = d);
+}
+// [ 'gone' | 'present', reason ] or null when it cannot be told
 function _trackerVerdict(i, cur) {
-  if (i.sourceType === 'risk') { if (!cur.withRisks.has(i.systemSerial)) return null; return cur.keys.has(i.itemKey) ? 'present' : 'gone'; }
-  if (i.sourceType === 'contract') { const s = cur.all.get(i.systemSerial), d = s && s.contracts ? s.contracts.daysRemaining : null; if (d == null || isNaN(d)) return null; return d > 90 ? 'gone' : 'present'; }
+  const s = cur.all.get(i.systemSerial);
+  if (i.sourceType === 'risk') { if (!cur.withRisks.has(i.systemSerial)) return null; return cur.keys.has(i.itemKey) ? ['present'] : ['gone', 'Active IQ no longer reports this finding for the system']; }
+  if (i.sourceType === 'contract') { const d = s && s.contracts ? s.contracts.daysRemaining : null; if (d == null || isNaN(d)) return null; return d > 90 ? ['gone', 'the support contract is no longer within 90 days of its end'] : ['present']; }
+  if (i.sourceType === 'eos') {
+    const eos = s && s.lifecycle ? s.lifecycle.eosDate : undefined; if (!s || !s.lifecycle) return null;
+    const t = eos && eos !== 'N/A' ? new Date(eos).getTime() : NaN, now = Date.now(), soon = !isNaN(t) && t <= now + 182 * 86400000;
+    if (/already End of Support/i.test(i.title)) return soon && t <= now ? ['present'] : ['gone', 'Active IQ no longer shows this platform as past its End of Support date'];
+    if (!soon) return ['gone', 'the platform is no longer within 6 months of its End of Support date'];
+    return t <= now ? ['gone', 'superseded: the platform is now past its End of Support date, which has its own item'] : ['present'];
+  }
+  if (i.sourceType === 'storagegrid' || i.sourceType === 'platform') {
+    if (i.sourceType === 'storagegrid' ? false : !s) return null;
+    const d = _trackerDerived();
+    if (i.sourceType === 'storagegrid') { if (d.sgFailed || !d.sgSerials.has(i.systemSerial)) return null; return d.sg.has(i.itemKey) ? ['present'] : ['gone', 'the grid check no longer raises this finding']; }
+    if (d.platFailed) return null; return d.plat.has(i.itemKey) ? ['present'] : ['gone', 'the platform check no longer raises this finding'];
+  }
+  if (i.sourceType === 'dr_test') {
+    if (!s) return null;
+    const smc = (s.snapmirror && s.snapmirror.totalCount) || s.snapMirrorCount || s.snapmirrorCount || 0, mc = /MetroCluster/i.test(i.title);
+    // a failover test is not something Active IQ can see: a real event is only reported in a note, the item stays for the person who ran the test
+    if (mc ? !s.isMetroCluster : !(smc > 0)) return ['gone', mc ? 'the system is no longer part of a MetroCluster configuration' : 'the system no longer has SnapMirror relationships'];
+    return ['present'];
+  }
   return null;
 }
 const _TRK_AUTO_CLOSED = /\[auto\] Closed[^\n]*$/;
 let _trackerAutoBusy = false;
 async function _trackerAutoSync() {
   if (_trackerAutoBusy || !state.trackerLoaded || !(state.trackerItems || []).length) return 0;
+  if (typeof _stagePending === 'number' && _stagePending > 0) return 0;   // the fleet is still being prepared: its findings are not final
   const cur = _trackerCurrent(); if (!cur.keys.size) return 0;   // no findings loaded at all: nothing can be judged
   _trackerAutoBusy = true; let n = 0;
   try {
     const today = new Date().toISOString().slice(0, 10);
     for (const i of state.trackerItems) {
-      const v = _trackerVerdict(i, cur); if (!v) continue;
-      const notes = String(i.notes || '').trim(); let patch = null;
+      const vd = _trackerVerdict(i, cur); if (!vd) continue;
+      const v = vd[0], notes = String(i.notes || '').trim(); let patch = null;
       if (v === 'gone' && (i.status === 'open' || i.status === 'in_progress')) {
         const s = cur.all.get(i.systemSerial), rel = s && (s.osVersion || s.santricityVersion || s.version);
-        patch = { status: 'resolved', notes: (notes ? notes + '\n' : '') + `[auto] Closed ${today}: ${i.sourceType === 'contract' ? 'the support contract is no longer within 90 days of its end' : 'Active IQ no longer reports this finding for the system'}${rel ? ` (system on ${rel})` : ''}.` };
+        patch = { status: 'resolved', notes: (notes ? notes + '\n' : '') + `[auto] Closed ${today}: ${vd[1]}${rel ? ` (system on ${rel})` : ''}.` };
       } else if (v === 'present' && i.status === 'resolved' && _TRK_AUTO_CLOSED.test(notes)) {
-        patch = { status: 'open', notes: notes + `\n[auto] Reopened ${today}: Active IQ reports this again.` };
+        patch = { status: 'open', notes: notes + `\n[auto] Reopened ${today}: the condition is back.` };
+      } else if (v === 'present' && i.sourceType === 'dr_test' && (i.status === 'open' || i.status === 'in_progress')) {
+        const s = cur.all.get(i.systemSerial), ev = ((s && s.downtimeEvents && s.downtimeEvents.events) || []).filter(e => /takeover|switchover|giveback|switchback/i.test(e.category || '') && String(e.emsDate || '') > String(i.createdAt || '')).sort((a, b) => String(b.emsDate).localeCompare(String(a.emsDate)))[0];
+        const day = ev && String(ev.emsDate).split('T')[0];
+        if (ev && !notes.includes('[auto] Active IQ recorded a ' + ev.category + ' event on ' + day)) patch = { notes: (notes ? notes + '\n' : '') + `[auto] Active IQ recorded a ${ev.category} event on ${day}, after this item was created. Confirm whether it was the planned test and close the item.` };
       }
       if (!patch) continue;
       try { const r = await fetch('/api/tracker/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: i.id, ...patch }) }); if ((await r.json()).ok) n++; } catch (e) { /* retried at the next look */ }

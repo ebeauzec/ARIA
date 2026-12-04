@@ -48,7 +48,26 @@ JS = """async () => {
   await post({ ...base, systemSerial: sy2.serialNumber, sourceType: 'contract', itemKey: _trackerItemKey('contract', sy2.serialNumber, ct), title: ct });
   items = await settle();
   const c = pick(ct, sy2.serialNumber);
-  return { a, l, d, o, b, c };
+  // the other item types: derived by AutoTAM or by dates
+  const mk = (type, ser, title, name) => post({ accountId: '', customerName: 'Demo', systemSerial: ser, systemName: name || '', sourceType: type, severity: 'high', detail: '', itemKey: _trackerItemKey(type, ser, title), title });
+  const eosSys = state.systems.find(x => x.lifecycle && (!x.lifecycle.eosDate || x.lifecycle.eosDate === 'N/A' || new Date(x.lifecycle.eosDate).getTime() > Date.now() + 200 * 86400000));
+  const pf = _dfPlatformInsights(state.systems).findings.find(f => f.severity !== 'info'), pfSys = pf && state.systems.find(x => (x.systemName || x.serialNumber) === pf.system);
+  const grid = _dfStorageGridView(state.systems).grids.find(g => g.findings.some(f => f.severity !== 'info')), gf = grid && grid.findings.find(f => f.severity !== 'info');
+  const noSm = state.systems.find(x => !x.isMetroCluster && !((x.snapmirror && x.snapmirror.totalCount) || x.snapMirrorCount || x.snapmirrorCount));
+  const smSys = state.systems.find(x => !x.isMetroCluster && ((x.snapmirror && x.snapmirror.totalCount) || x.snapMirrorCount || x.snapmirrorCount));
+  const T = { eos: 'Platform is already End of Support', pfLive: pf ? `${pf.family}: ${pf.title} — ${pf.system}` : '', pfGone: 'Hardware: a check that no longer raises this — x', sgLive: grid ? `StorageGRID: ${gf.title} — ${grid.gridName}` : '', sgGone: grid ? `StorageGRID: a check that no longer raises this — ${grid.gridName}` : '',
+    drGone: noSm ? `Verify SnapMirror DR failover test — ${noSm.systemName}` : '', drLive: smSys ? `Verify SnapMirror DR failover test — ${smSys.systemName}` : '' };
+  if (eosSys) await mk('eos', eosSys.serialNumber, T.eos, eosSys.systemName);
+  const anySys = pfSys || state.systems[0];
+  if (pfSys) await mk('platform', pfSys.serialNumber, T.pfLive, pfSys.systemName);
+  await mk('platform', anySys.serialNumber, T.pfGone, anySys.systemName);
+  if (grid) { await mk('storagegrid', grid.system.serialNumber, T.sgLive, grid.systemName); await mk('storagegrid', grid.system.serialNumber, T.sgGone, grid.systemName); }
+  if (noSm) await mk('dr_test', noSm.serialNumber, T.drGone, noSm.systemName);
+  if (smSys) await mk('dr_test', smSys.serialNumber, T.drLive, smSys.systemName);
+  items = await settle();
+  const st = (t, ser) => { const x = items.find(i => i.title === t && (!ser || i.systemSerial === ser)); return x ? x.status : null; };
+  const other = { eos: eosSys ? st(T.eos, eosSys.serialNumber) : 'skip', pfLive: pfSys ? st(T.pfLive) : 'skip', pfGone: st(T.pfGone), sgLive: grid ? st(T.sgLive) : 'skip', sgGone: grid ? st(T.sgGone) : 'skip', drGone: noSm ? st(T.drGone) : 'skip', drLive: smSys ? st(T.drLive) : 'skip' };
+  return { a, l, d, o, b, c, other };
 }"""
 
 
@@ -92,6 +111,14 @@ class TrackerAutoCloseTests(unittest.TestCase):
     def test_the_item_reopens_when_the_finding_returns(self):
         self.assertEqual(self.r["b"]["status"], "open")
         self.assertIn("[auto] Reopened", self.r["b"]["notes"])
+
+    def test_the_other_item_types_close_when_their_condition_is_gone_and_stay_when_it_holds(self):
+        o = self.r["other"]
+        for k in ("eos", "pfGone", "sgGone", "drGone"):
+            self.assertIn(o[k], ("resolved", "skip"), (k, o))
+        for k in ("pfLive", "sgLive", "drLive"):
+            self.assertIn(o[k], ("open", "skip"), (k, o))
+        self.assertTrue([v for v in o.values() if v == "resolved"], o)
 
     def test_a_renewed_contract_closes_its_item(self):
         self.assertEqual(self.r["c"]["status"], "resolved")

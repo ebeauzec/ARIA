@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.902 (2026-12-04)
+
+### Added
+- Remediation Tracker also closes End of Support, StorageGRID, platform and DR-test items by itself when the condition is gone, and reopens them if it returns.
+
 ## 5.6.901 (2026-12-04)
 
 ### Added
