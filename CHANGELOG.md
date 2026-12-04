@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.895 (2026-12-04)
+
+### Added
+- Daily update check for installations cloned from the repository: fetches, fast-forwards when there are no local changes, takes in the new reference data and says when a restart is needed (Settings shows the result; appUpdateMode check or off in the configuration).
+- A new installation starts with the review queue worked to the maintainer date.
+
 ## 5.6.894 (2026-12-04)
 
 ### Added

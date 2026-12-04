@@ -398,6 +398,7 @@ def _accounts_without_cache():
 # Enrichment scanner state
 _enrichment_scheduler = None  # Set during server startup
 _library_updater = None       # tools/library_updater.py Scheduler: the weekly library routine, built in
+_app_updater = None           # tools/app_updater.py Scheduler: the daily update check of a cloned installation
 _upkeep = None                # tools/upkeep.py Scheduler: the weekly upkeep job (full sweep, procedure checks, link check), built in
 _harvest_scheduler = None  # Set during server startup -- see HarvestScheduler
 _direct = None             # tools/direct_api.py Context: direct collection from Pure Storage and NetApp systems; created on first use, nothing runs until a source is configured
@@ -13994,6 +13995,16 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 st['running'] = bool(_library_updater and _library_updater.running())
                 st['enabled'] = bool(_library_updater)
                 self._send_json(200, st)
+            elif method == 'GET' and route == '/api/app/update-status':
+                import app_updater as _au
+                st = _au.load_state(str(SCRIPT_DIR)); st['running'] = bool(_app_updater and _app_updater.running()); st['scheduled'] = bool(_app_updater)
+                self._send_json(200, st)
+            elif method == 'POST' and route == '/api/app/update-check':
+                if (getattr(self, '_user', None) or {}).get('role') != 'admin':
+                    self._send_json(403, {'error': 'Administrators only'}); return
+                if not _app_updater:
+                    self._send_json(503, {'error': 'The update check is switched off (appUpdateMode in aiq_config.json)'}); return
+                self._send_json(202, _app_updater.run_now())
             elif method == 'POST' and route == '/api/library/update/run':
                 if (getattr(self, '_user', None) or {}).get('role') != 'admin':
                     self._send_json(403, {'error': 'Administrators only'}); return
@@ -15279,6 +15290,22 @@ def main(block=True, port=None):
             print('  [LIBRARY] Reference updater scheduled (first sweep in 4 minutes, then every ' + str(int(_cfg_lu.get('libraryUpdateIntervalHours', 24))) + ' h)', flush=True)
     except Exception as _lu_err:
         print(f'  [STARTUP] Reference updater failed to start: {_lu_err}', flush=True)
+
+    # Update check: an installation cloned from the repository fetches (and, in the default mode, fast-forwards) once a day, so it receives the reference data and
+    # procedures written on the maintainer machine. Config appUpdateMode: apply (default) | check | off.
+    try:
+        global _app_updater
+        _cfg_au = json.loads(CONFIG_PATH.read_text(encoding='utf-8')) if CONFIG_PATH.exists() else {}
+        if str(_cfg_au.get('appUpdateMode') or 'apply') != 'off' and not _dark_on():
+            _t = str(SCRIPT_DIR / 'tools')
+            if _t not in sys.path:
+                sys.path.insert(0, _t)
+            import app_updater as _au
+            _app_updater = _au.Scheduler(str(SCRIPT_DIR), _load_config, interval_hours=int(_cfg_au.get('appUpdateIntervalHours', 24)), log=lambda m: print(m, flush=True))
+            _app_updater.start(delay=180)
+            print('  [UPDATE] Update check scheduled (first check in 3 minutes, then every ' + str(int(_cfg_au.get('appUpdateIntervalHours', 24))) + ' h; mode ' + str(_cfg_au.get('appUpdateMode') or 'apply') + ')', flush=True)
+    except Exception as _au_err:
+        print(f'  [STARTUP] Update check failed to start: {_au_err}', flush=True)
 
     # Direct collection: the schedule starts only if it was switched on in its own settings (default off); with no source configured it does nothing.
     try:

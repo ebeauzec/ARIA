@@ -597,10 +597,10 @@ def _sig(it):
 def apply_resolved(data_dir, items):
     """Mark every open item the shipped ledger lists as resolved (acknowledged). Returns the number changed."""
     led = _jload(os.path.join(data_dir, RESOLVED_NAME))
-    ids, sigs = led.get('ids') or {}, set(led.get('signatures') or [])
+    ids, sigs, upto = led.get('ids') or {}, set(led.get('signatures') or []), str(led.get('emptyAsOf') or '')
     n = 0
     for iid, it in items.items():
-        if it.get('status') == 'open' and (iid in ids or (_sig(it) and _sig(it) in sigs)):
+        if it.get('status') == 'open' and (iid in ids or (_sig(it) and _sig(it) in sigs) or (upto and str(it.get('firstSeen') or '9999')[:10] <= upto)):
             it['status'] = 'acknowledged'
             it['ackedAt'] = it.get('ackedAt') or datetime.now(timezone.utc).isoformat()
             it['note'] = it.get('note') or 'resolved on the maintainer machine (shipped with the reference data)'
@@ -618,7 +618,11 @@ def export_resolved(data_dir):
             ids[iid] = it.get('kind', '')   # no titles: a gap title can carry a customer's own names
             if _sig(it):
                 sigs.add(_sig(it))
-    out = {'_comment': 'Queue items resolved on the maintainer machine; applied to a new installation queue when it is built or read.', 'ids': ids, 'signatures': sorted(sigs)}
+    q = load_queue(data_dir)
+    upto = str(led.get('emptyAsOf') or '')
+    if q and not any(i.get('status') == 'open' for i in q.values()):   # the maintainer worked the queue to empty today: items resolved earlier were pruned and are not in the file
+        upto = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+    out = {'_comment': 'Queue items resolved on the maintainer machine; applied to a new installation queue when it is built or read. emptyAsOf: every item first seen on or before that date was worked.', 'ids': ids, 'signatures': sorted(sigs), 'emptyAsOf': upto}
     if out != led and (ids or sigs):
         tmp = path + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as fh:

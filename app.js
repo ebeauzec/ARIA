@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.894";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.895";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.895",
+    date: "2026-12-04",
+    title: "Scheduled update check",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Daily update check for installations cloned from the repository: fetches, fast-forwards when there are no local changes, takes in the new reference data and says when a restart is needed (Settings shows the result; appUpdateMode check or off in the configuration).",
+          "A new installation starts with the review queue worked to the maintainer date.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.894",
     date: "2026-12-04",
@@ -58777,6 +58793,17 @@ function initWatchlistScope() {
     } catch (e) { /* ignore */ }
   }
 }
+
+async function loadAppUpdateStatus() {
+  const el = document.getElementById('appUpdateStatus');
+  if (!el || window.location.protocol === 'file:') return;
+  try {
+    const st = await (await fetch('/api/app/update-status')).json();
+    const when = st.checkedAt ? new Date(st.checkedAt).toLocaleString() : '';
+    el.textContent = st.checkedAt ? `${st.message || st.state || ''} (checked ${when}${st.restartNeeded ? '; restart needed' : ''})` : (st.scheduled ? 'First automatic update check runs shortly after start.' : 'Automatic update check is off.');
+  } catch (_e) { /* status not available */ }
+}
+setTimeout(loadAppUpdateStatus, 5000); setInterval(loadAppUpdateStatus, 30 * 60 * 1000);
 
 async function updateApplicationCode() {
   if (window.location.protocol === "file:") {

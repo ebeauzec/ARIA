@@ -1,8 +1,8 @@
 {
-  "version": "5.6.894",
+  "version": "5.6.895",
   "major": 5,
   "minor": 6,
-  "patch": 894,
+  "patch": 895,
   "date": "2026-12-04",
-  "notes": "Reference data update."
+  "notes": "Daily update check; review queue state ships."
 }
