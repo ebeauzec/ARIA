@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.893 (2026-12-04)
+
+### Added
+- Two procedures for Unified Manager version findings (end of version support upgrade path, ONTAP release not supported by the detected Unified Manager).
+
 ## 5.6.892 (2026-12-04)
 
 ### Added

@@ -10430,6 +10430,72 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-12-04"
+  },
+  {
+   "id": "ontap.ocum-eovs-upgrade-path",
+   "status": "approved",
+   "family": "ontap",
+   "match": "EOVS upgrade path|Unified Manager.{0,60}End of Version support",
+   "cause": "{cluster} is connected to an OnCommand or Active IQ Unified Manager instance whose version is at End of Version Support. The finding says: {detail}",
+   "impact": "The instance no longer receives fixes. NetApp's documentation says not every Unified Manager version can upgrade in place to every later one; upgrades are limited to an N-2 model, so an old instance must go through one or more intermediate versions.",
+   "steps": [
+    "1. Note the Unified Manager version from the finding and the version to reach. In the NetApp Interoperability Matrix Tool add the Active IQ Unified Manager solution and check that the target version is supported in your environment (server operating system or VMware version included). If the host operating system is not supported by the target, NetApp's article recommends deploying a new host with the desired version and migrating Unified Manager to it.",
+    "2. Work out the upgrade path. NetApp: Unified Manager upgrades are limited to an N-2 model, meaning an upgrade can only be done to one of the next two releases (example in the article: 9.7 to 9.9, then 9.9 to 9.11). Where the installed version is older than the versions the target supports, upgrade to a supported intermediate version first. Take each hop from the upgrade path matrix in the linked knowledge base article for your installed version; the current documentation also notes that an instance coming from 9.7 cannot go directly from 9.14 to 9.20 and must pass 9.16P2.",
+    "3. Download each version you need from the NetApp Support Site and read the upgrade page for your platform (virtual appliance, Windows or Linux) in the documentation of the version you upgrade TO.",
+    "4. Before each hop: create a backup of the virtual machine (a cold snapshot on VMware or Hyper-V) or, on Linux, of the Unified Manager database; finish any running operations, because Unified Manager is unavailable during the upgrade; remove any CPU and memory limits on the VM and reserve memory and CPU for it.",
+    "5. If OnCommand Workflow Automation is paired with Unified Manager, disconnect them before the upgrade and set the connection up again afterwards, as the linked article and upgrade pages describe.",
+    "6. Run the upgrade for your platform as its upgrade page describes. When upgrading in several steps, NetApp's article asks for at least 4 hours between upgrades so Unified Manager can poll at the new version.",
+    "7. Afterwards open the web UI, wait for the discovery to finish, and confirm the version."
+   ],
+   "options": [
+    "Option A: Upgrade in place through the supported intermediate versions (recommended when the host meets the requirements).",
+    "Option B: Deploy a new instance of the target version on a supported host and migrate Unified Manager to it, as the article recommends when the host operating system has to change."
+   ],
+   "ticket": {
+    "risk": "Medium (Unified Manager is unavailable during each upgrade; the monitored clusters are not affected)",
+    "window": "Planned window; several hops need at least 4 hours between them",
+    "rollback": "Restore the virtual machine snapshot or database backup taken before the upgrade"
+   },
+   "sources": [
+    "https://kb.netapp.com/data-mgmt/AIQUM/AIQUM_Kbs/How_to_upgrade_Active_IQ_Unified_Manager",
+    "https://kb.netapp.com/data-mgmt/AIQUM/AIQUM_Kbs/What_is_the_upgrade_path_for_Active_IQ_Unified_Manager_versions",
+    "https://docs.netapp.com/us-en/active-iq-unified-manager/include/upgrade-path.html",
+    "https://docs.netapp.com/us-en/active-iq-unified-manager/install-vapp/task_upgrade_unified_manager_vapp.html",
+    "https://docs.netapp.com/us-en/active-iq-unified-manager/install-linux/task_upgrade_unified_manager.html",
+    "https://docs.netapp.com/us-en/active-iq-unified-manager/install-windows/task_upgrade_to_unified_manager_on_microsoft_windows.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-04"
+  },
+  {
+   "id": "ontap.ocum-ontap-version-not-supported",
+   "status": "approved",
+   "family": "ontap",
+   "match": "not supported by detected AIQ Unified Manager",
+   "cause": "{cluster} runs an ONTAP release that the Active IQ Unified Manager instance monitoring it has not been tested with. The finding says: {detail}",
+   "impact": "The finding states that Unified Manager has not been tested with this newer ONTAP release and may behave unexpectedly because of API or feature changes in ONTAP.",
+   "steps": [
+    "1. Note the ONTAP release and the Unified Manager version and host from the finding.",
+    "2. In the NetApp Interoperability Matrix Tool (the link in the finding) add the Active IQ Unified Manager solution, refine the search criteria and check which Unified Manager versions list this ONTAP release as supported.",
+    "3. If a newer Unified Manager version supports the release, upgrade Unified Manager to it. The supported path is limited to an N-2 model, so the instance can need intermediate versions: use the procedure for the Unified Manager upgrade path and the upgrade path matrix in the linked article.",
+    "4. Until then, treat what Unified Manager shows for {cluster} (health, capacity, events) as possibly incomplete or wrong, as the finding says."
+   ],
+   "options": [
+    "Option A: Upgrade Unified Manager to a version the Interoperability Matrix lists for this ONTAP release (recommended).",
+    "Option B: Keep Unified Manager as it is and plan the Unified Manager upgrade before the next ONTAP upgrade of the clusters it monitors."
+   ],
+   "ticket": {
+    "risk": "Medium (Unified Manager is unavailable during its upgrade; the cluster is not affected)",
+    "window": "Planned window",
+    "rollback": "Restore the Unified Manager virtual machine snapshot or database backup taken before the upgrade"
+   },
+   "sources": [
+    "https://imt.netapp.com/matrix/",
+    "https://kb.netapp.com/data-mgmt/AIQUM/AIQUM_Kbs/How_to_upgrade_Active_IQ_Unified_Manager",
+    "https://docs.netapp.com/us-en/active-iq-unified-manager/include/upgrade-path.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-04"
   }
  ]
 }
