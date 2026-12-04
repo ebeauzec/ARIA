@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.894 (2026-12-04)
+
+### Added
+- New installations start with the review queue state and the procedures of the maintainer machine: resolved items ship with the reference data, and approved local procedures are carried into the shipped set.
+
 ## 5.6.893 (2026-12-04)
 
 ### Added

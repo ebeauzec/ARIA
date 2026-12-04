@@ -30,7 +30,7 @@ DATA_FILES = [
     'security_bulletins.json', 'advisory_index.json', 'advisory_resolutions.json', 'cisa_kev.json', 'knowledge_base.json', 'version_catalog.json',
     'discovered_products.json', 'eoa_database.json', 'platform_hardware.json', 'ontap_release_notes.json', 'derived_reference.json',
     'firmware_baselines.json', 'imt_interop.json', 'ems_events.json', 'page_links.json', 'command_matrix.json', 'upgrade_checks.json', 'advisory_seed.json', 'kb_reviewed.json', 'playbook_verification.json',
-    'reference_library.js', 'library_update_state.json', ENRICH_SEED,
+    'reference_library.js', 'library_update_state.json', 'library_resolved.json', ENRICH_SEED,
 ]
 ROOT_FILES = ['resolution_rules.json', 'tools/playbooks.json']
 TREES = ['reference/netapp-library']
@@ -153,8 +153,49 @@ def _write_enrich_seed(base_dir):
         return
 
 
+def sync_local_procedures(base_dir):
+    """A procedure the nightly upkeep or a session approved into data/playbooks_local.json must also be in the shipped tools/playbooks.json, or a new installation never gets it.
+    Copies every approved local-only procedure across; returns their ids."""
+    loc, shp = os.path.join(base_dir, 'data', 'playbooks_local.json'), os.path.join(base_dir, 'tools', 'playbooks.json')
+    try:
+        with open(loc, 'r', encoding='utf-8') as fh:
+            ld = json.load(fh)
+        with open(shp, 'r', encoding='utf-8', newline='') as fh:
+            raw = fh.read()
+        sd = json.loads(raw)
+    except (OSError, ValueError):
+        return []
+    def lst(d):
+        v = d.get('playbooks')
+        return v if isinstance(v, list) else list((v or {}).values())
+    have = {x.get('id') for x in lst(sd)}
+    add = [x for x in lst(ld) if x.get('status') == 'approved' and x.get('id') and x['id'] not in have]
+    if add:
+        nl = '\r\n' if '\r\n' in raw else '\n'
+        if isinstance(sd.get('playbooks'), list):
+            sd['playbooks'].extend(add)
+        else:
+            for x in add:
+                sd['playbooks'][x['id']] = x
+        with open(shp, 'w', encoding='utf-8', newline='') as fh:
+            ind = len(raw.split('\n', 2)[1]) - len(raw.split('\n', 2)[1].lstrip(' '))   # keep the file's own indent and ending so the git diff is only the added procedures
+            fh.write(json.dumps(sd, indent=ind or 1, ensure_ascii=False).replace('\n', nl) + (nl if raw.endswith('\n') else ''))
+    return [x['id'] for x in add]
+
+
 def build(base_dir, check=True):
     """The pack as bytes. Raises PackError if the guard objects, or if there is nothing to pack."""
+    try:
+        sync_local_procedures(base_dir)
+    except Exception:
+        pass
+    try:
+        if os.path.join(base_dir, 'tools') not in sys.path:
+            sys.path.insert(0, os.path.join(base_dir, 'tools'))
+        import library_updater as _lu   # the ledger of queue items resolved on this machine ships with the pack
+        _lu.export_resolved(os.path.join(base_dir, 'data'))
+    except Exception:
+        pass
     try:
         _write_enrich_seed(base_dir)
     except OSError:

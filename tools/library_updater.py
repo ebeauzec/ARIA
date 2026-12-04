@@ -586,11 +586,55 @@ def kb_stub(kb_id, page_title, page_url, today):
             'url': f'https://kb.netapp.com/on-prem/ontap/OHW/OHW-Kbs/{kb_id}', 'source': f'Named on {page_title}' + (f' ({page_url})' if page_url else '') + f'; recorded by the AutoTAM reference updater on {today}; article body not read'}
 
 
+RESOLVED_NAME = 'library_resolved.json'   # what the maintainer's machine has resolved; ships in the reference pack so a new installation starts with the same queue state
+
+
+def _sig(it):
+    """A release is a fact, so the same release named by another page is the same item (kind|title); every other kind is matched by id only."""
+    return 'new-version|' + str(it.get('title') or '') if it.get('kind') == 'new-version' else ''
+
+
+def apply_resolved(data_dir, items):
+    """Mark every open item the shipped ledger lists as resolved (acknowledged). Returns the number changed."""
+    led = _jload(os.path.join(data_dir, RESOLVED_NAME))
+    ids, sigs = led.get('ids') or {}, set(led.get('signatures') or [])
+    n = 0
+    for iid, it in items.items():
+        if it.get('status') == 'open' and (iid in ids or (_sig(it) and _sig(it) in sigs)):
+            it['status'] = 'acknowledged'
+            it['ackedAt'] = it.get('ackedAt') or datetime.now(timezone.utc).isoformat()
+            it['note'] = it.get('note') or 'resolved on the maintainer machine (shipped with the reference data)'
+            n += 1
+    return n
+
+
+def export_resolved(data_dir):
+    """Write the ledger of resolved items: the ones already in it plus every acknowledged or closed item in this machine's queue (ids and kinds only)."""
+    path = os.path.join(data_dir, RESOLVED_NAME)
+    led = _jload(path)
+    ids, sigs = dict(led.get('ids') or {}), set(led.get('signatures') or [])
+    for iid, it in load_queue(data_dir).items():
+        if it.get('status') in ('acknowledged', 'closed'):
+            ids[iid] = it.get('kind', '')   # no titles: a gap title can carry a customer's own names
+            if _sig(it):
+                sigs.add(_sig(it))
+    out = {'_comment': 'Queue items resolved on the maintainer machine; applied to a new installation queue when it is built or read.', 'ids': ids, 'signatures': sorted(sigs)}
+    if out != led and (ids or sigs):
+        tmp = path + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as fh:
+            json.dump(out, fh, indent=1, ensure_ascii=False)
+        os.replace(tmp, path)
+    return len(ids)
+
+
 def load_queue(data_dir):
-    return _jload(os.path.join(data_dir, QUEUE_NAME)).get('items') or {}
+    items = _jload(os.path.join(data_dir, QUEUE_NAME)).get('items') or {}
+    apply_resolved(data_dir, items)
+    return items
 
 
 def save_queue(data_dir, items):
+    apply_resolved(data_dir, items)
     tmp = os.path.join(data_dir, QUEUE_NAME + '.tmp')
     with open(tmp, 'w', encoding='utf-8') as fh:
         json.dump({'items': items}, fh, indent=1, ensure_ascii=False)

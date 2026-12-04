@@ -10496,6 +10496,42 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-12-04"
+  },
+  {
+   "id": "ontap.auto-snapmirror-relationship-out-of-sync",
+   "status": "approved",
+   "family": "ontap",
+   "drafted": "automatic, from the NetApp task page https://docs.netapp.com/us-en/ontap/snapmirror-active-sync/convert-active-sync-task.html",
+   "match": "snapmirror\\s+relationship\\s+out\\s+of\\s+sync",
+   "cause": "This node has triggered multiple callhome messages due to Snapmirror Out of Sync conditions.",
+   "impact": "SnapMirror relationship out of sync status will cause future updates to fail and impact recovery attempts.",
+   "steps": [
+    "1. From the secondary cluster, perform a SnapMirror update on the existing relationship: SiteB::>snapmirror update -destination-path vs1_dst:vol1 Commands: snapmirror update -destination-path vs1_dst:vol1",
+    "2. Verify that the SnapMirror update completed successfully: SiteB::>snapmirror show Commands: snapmirror show",
+    "3. Pause each of the zero RPO synchronous relationships: SiteB::>snapmirror quiesce -destination-path vs1_dst:vol1 SiteB::>snapmirror quiesce -destination-path vs1_dst:vol2 Commands: snapmirror quiesce -destination-path vs1_dst:vol1 ; snapmirror quiesce -destination-path vs1_dst:vol2",
+    "4. Delete each of the zero RPO synchronous relationships: SiteB::>snapmirror delete -destination-path vs1_dst:vol1 SiteB::>snapmirror delete -destination-path vs1_dst:vol2 Commands: snapmirror delete -destination-path vs1_dst:vol1 ; snapmirror delete -destination-path vs1_dst:vol2",
+    "5. Release the source SnapMirror relationship but retain the common snapshots: SiteA::>snapmirror release -relationship-info-only true -destination-path vs1_dst:vol1 SiteA::>snapmirror release -relationship-info-only true -destination-path vs1_dst:vol2 Commands: snapmirror release -relationship-info-only true -destination-path vs1_dst:vol1 ; snapmirror release -relationship-info-only true -destination-path vs1_dst:vol2",
+    "6. Create a zero RTO SnapMirror synchronous relationship: SiteB::> snapmirror create -source-path vs1_src:/cg/cg_src -destination-path vs1_dst:/cg/cg_dst -cg-item-mappings vol1:@vol1,vol2:@vol2 -policy AutomatedFailover Commands: snapmirror create -source-path vs1_src:/cg/cg_src -destination-path vs1_dst:/cg/cg_dst -cg-item-mappings vol1:@vol1,vol2:@vol2 -policy AutomatedFailover",
+    "7. Resynchronize the consistency group: SiteB::> snapmirror resync -destination-path vs1_dst:/cg/cg_dst Commands: snapmirror resync -destination-path vs1_dst:/cg/cg_dst",
+    "8. Rescan host LUN I/O paths to restore all paths to the LUNs."
+   ],
+   "options": [
+    "Option A: Follow the steps in order (recommended)."
+   ],
+   "thirdParty": "None outside NetApp.",
+   "security": false,
+   "ticket": {
+    "risk": "Medium",
+    "window": "Maintenance window",
+    "rollback": "Reverse the change with the same command and the previous values; see the linked page"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/snapmirror-active-sync/convert-active-sync-task.html"
+   ],
+   "gapKey": "ontap | ONTAP | SnapMirror relationship out of sync",
+   "sourceSig": "428ec830d8bf",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-11-30"
   }
  ]
 }
