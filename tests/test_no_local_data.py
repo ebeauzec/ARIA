@@ -24,7 +24,7 @@ class LocalDataStaysLocal(unittest.TestCase):
             self.assertEqual(out, 0, p + ' must be ignored by git')
 
     def test_no_office_documents_or_databases_are_tracked(self):
-        bad = [n for n in git('ls-files').split('\n') if n.lower().endswith(('.docx', '.xlsx', '.pptx', '.db', '.sqlite', '.sqlite3', '.pem', '.key'))]
+        bad = [n for n in git('ls-files').split('\n') if n.lower().endswith(('.docx', '.xlsx', '.pptx', '.db', '.sqlite', '.sqlite3', '.pem', '.key')) and n != 'reference/cacert.pem']   # the public CA bundle is the one allowed .pem (owner, 2026-12-04)
         self.assertEqual(bad, [])
 
 

@@ -10532,6 +10532,90 @@
    "sourceSig": "428ec830d8bf",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-30"
+  },
+  {
+   "id": "storagegrid.low-metadata-storage",
+   "status": "approved",
+   "family": "storagegrid",
+   "match": "Low metadata storage|LowMetadataStorage|CSTAR_ISSUE_LOW_METADATA_STORAGE",
+   "cause": "The space a Storage Node has for object metadata is low (the Low metadata storage alert, rule LowMetadataStorage). The finding says: {detail} With AutoSupport enabled this alert also opens a technical support case automatically (a CSTARS notification), which is how it shows as a case.",
+   "impact": "StorageGRID reserves space on volume 0 of each Storage Node for object metadata. NetApp: if object metadata uses more than 100% of the space allowed for it, database operations cannot run efficiently and errors occur; at 100% or more the metadata starts to consume the space needed for essential database operations such as compaction and repair.",
+   "steps": [
+    "1. Open the alert in Grid Manager: Alerts > Current, expand the Low metadata storage group if needed and select the alert for the node named in the finding or in the AutoSupport notification (the \"Node name\" line). Read its severity: Minor means object metadata uses 70% or more of the allowed metadata space, Major 90% or more, Critical 100% or more.",
+    "2. Confirm the figure: in Grid Manager open the Nodes page for that Storage Node and read \"Object metadata used\".",
+    "3. Act by severity. Minor: add Storage Nodes as soon as possible. Major (a warning also shows on the dashboard): add Storage Nodes immediately; never allow metadata to use more than 100% of the allowed space. Critical: stop the ingest of new objects and add Storage Nodes immediately.",
+    "4. Plan the expansion as NetApp describes. Metadata is stored only on volume 0, so adding storage volumes to existing nodes or adding a new site does not raise metadata capacity; adding Storage Nodes does. StorageGRID keeps object metadata at every site, so the grid's metadata capacity is limited by the smallest site: add the same number of Storage Nodes to each site. The space reserved for metadata on a node depends on the Metadata Reserved Space option, the RAM of the node and the size of its volume 0.",
+    "5. If metadata-only Storage Nodes are an option, NetApp lists their requirements: with appliances, an SGF6112 with twelve 1.9 TB or twelve 3.8 TB drives; with software-based nodes, resources that match the existing Storage Nodes of the site.",
+    "6. Before or beside the expansion, read the knowledge base articles NetApp links from its Low Metadata Storage article for causes that are not simple growth: metadata not decreasing after large deletions, metadata growing abnormally fast, a spike after a node decommission, whether the reserved space can be increased, and whether the nodes have enough memory for compaction to run. That article also says that upgrading to the latest StorageGRID version brings fixes for metadata space usage.",
+    "7. After the expansion StorageGRID redistributes the existing object metadata to the new nodes without any action from you, the capacity grows and the alert clears.",
+    "8. NetApp's article on the automatic case says the default alert threshold is 70% and that raising the alert threshold stops the case from being opened. That only hides the case; it does not change how full the metadata space is."
+   ],
+   "options": [
+    "Option A: Add Storage Nodes to every site (recommended; the only way NetApp's page lists to add metadata capacity).",
+    "Option B: Metadata-only Storage Nodes where the hardware or resource rules allow them.",
+    "Option C: Where the cause is not growth (the articles in step 6), correct that cause and keep watching the alert."
+   ],
+   "ticket": {
+    "risk": "Medium (an expansion changes the grid; at Critical severity ingest has to stop until nodes are added)",
+    "window": "Minor: planned expansion window. Major or Critical: immediately",
+    "rollback": "See the linked expansion pages"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid/troubleshoot/troubleshooting-metadata-issues.html",
+    "https://docs.netapp.com/us-en/storagegrid/expand/adding-metadata-capacity.html",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/alerts-reference.html",
+    "https://kb.netapp.com/hybrid/SGRID/Alerts/Alerts_KBs/StorageGRID_Low_Metadata_Storage_-_AutoSupport_Message",
+    "https://kb.netapp.com/hybrid/SGRID/Alerts/Alerts_KBs/How_to_prevent_CSTARS_AutoSupport_cases_from_being_opened_for_LowMetaDataStorage",
+    "https://kb.netapp.com/hybrid/SGRID/Alerts/Alerts_KBs/CSTARS_-_AutoSupport_Message"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-04"
+  },
+  {
+   "id": "ontap.smb-slow-access",
+   "status": "approved",
+   "family": "ontap",
+   "match": "(slow|slowness|latency).{0,60}(CIFS|SMB)|(CIFS|SMB).{0,60}(slow|slowness|latency|performance)",
+   "cause": "Users report slow access over SMB (CIFS) on {cluster}, for example slow profile loading or file opening. NetApp publishes no single cause: the delay can be in the storage, in settings that add work to every SMB request, or outside ONTAP (domain controllers, LDAP, network, clients). The report says: {detail}",
+   "impact": "Users wait on every operation that touches the share; for user profiles that is felt at logon and logoff.",
+   "steps": [
+    "1. Narrow it down first: which SVM, share and volume hold the data (for profiles, the share the profile path points to), which users and clients are affected, and whether it is every operation or only logon, logoff or one application. Nothing below can be read without this.",
+    "2. See the sessions of the affected users and how they are secured: vserver cifs session show -vserver <svm> -fields address,windows-user,protocol-version,is-session-signed,smb-encryption-status",
+    "3. Check whether the storage is slow for that volume: qos statistics volume latency show (watch it for several refreshes while a user reproduces the slowness). To see disk latency per node use advanced privilege: set -privilege advanced, then statistics disk show -sort-key operation_latency, then set -privilege admin.",
+    "4. If the volume latency is low, the delay is probably not in the storage: check the services SMB depends on (domain controller and LDAP response, DNS, the network path and the clients). NetApp's knowledge base has separate articles for causes of that kind, for example a domain controller that does not accept RC4 encryption, slow UNIX LDAP servers, SMB 2.1 Large MTU disabled, WAN access, and FlexCache volumes; read the one that matches what step 1 found.",
+    "5. Check the settings that add work to every SMB request. SMB signing or encryption: NetApp says either one shows as higher CPU use on clients and server, offload is available from ONTAP 9.7 (it needs AES-NI support on the platform), SMB 3.11 uses the faster GCM algorithm, and the real effect can only be measured in your own network. Encryption is off by default and should be on only for shares or servers that need it. See: vserver cifs security show -vserver <svm> -fields is-signing-required,is-smb-encryption-required",
+    "6. Check the share settings: vserver cifs share show -vserver <svm> -fields share-properties,vscan-fileop-profile. NetApp: oplocks let a client cache read-ahead, write-behind and lock information and cut network traffic, and are controlled by a share property or a qtree property; an anti-virus (Vscan) file-operations profile on the share adds a scan to the operations it names (see the linked Vscan page).",
+    "7. Check auditing: vserver audit show -vserver <svm> -fields state,events. NetApp: auditing every file operation can raise latency and CPU use, the staging volumes must have enough space or they slow performance, and auditing should be limited to the events that are needed.",
+    "8. If these checks point to nothing, collect performance data for NetApp Support (the linked performance workflow and the Active IQ Unified Manager pages describe how to identify the issue) and open or update the case with the findings of steps 1 to 7."
+   ],
+   "options": [
+    "Option A: Work through the checks in order and change only the setting the evidence points to (recommended).",
+    "Option B: If signing or encryption is the cause and it is required by policy, plan for platforms with AES-NI offload and SMB 3.11 clients rather than switching it off."
+   ],
+   "ticket": {
+    "risk": "Low for the checks; a setting change (signing, encryption, oplocks, auditing, Vscan) can change security or compliance behaviour and needs the owner's approval",
+    "window": "Checks any time; setting changes in a planned window",
+    "rollback": "Restore the previous value of any setting changed, as recorded before the change"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-KBs/How_to_troubleshoot_slow_access_to_files_via_CIFS_SMB_protocol",
+    "https://docs.netapp.com/us-en/ontap/performance-admin/identify-resolve-issues-workflow-task.html",
+    "https://docs.netapp.com/us-en/ontap/performance-admin/check-disk-response-times-task.html",
+    "https://docs.netapp.com/us-en/ontap/smb-admin/performance-impact-signing-concept.html",
+    "https://docs.netapp.com/us-en/ontap/smb-admin/performance-impact-encryption-concept.html",
+    "https://docs.netapp.com/us-en/ontap/smb-admin/client-performance-traditional-lease-oplocks-concept.html",
+    "https://docs.netapp.com/us-en/ontap/antivirus/modify-vscan-file-profile-smb-share-task.html",
+    "https://docs.netapp.com/us-en/ontap/smb-admin/roaming-profiles-store-user-profiles-concept.html",
+    "https://kb.netapp.com/on-prem/ontap/Perf/Perf-KBs/What_impact_does_full_file_operation_auditing_have_on_NFS_SMB_cluster_performance",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-session-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/qos-statistics-volume-latency-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/statistics-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-security-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-share-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-audit-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-04"
   }
  ]
 }

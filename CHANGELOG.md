@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.897 (2026-12-04)
+
+### Added
+- Two procedures: StorageGRID low metadata storage alert, and slow SMB access.
+
 ## 5.6.896 (2026-12-04)
 
 ### Fixed
