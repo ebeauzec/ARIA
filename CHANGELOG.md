@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.907 (2026-12-04)
+
+### Added
+- Sidebar sections can be collapsed and expanded: watchlists, each account, customers, historical customers, subgroups and starred filters. The choice is remembered in this browser.
+
 ## 5.6.906 (2026-12-04)
 
 ### Fixed

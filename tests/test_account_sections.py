@@ -76,6 +76,21 @@ class AccountSectionTests(unittest.TestCase):
     def test_a_single_account_keeps_the_plain_list(self):
         self.assertTrue(self.r["singleNoSections"], self.r)
 
+    def test_sections_collapse_and_expand_and_the_state_is_kept(self):
+        r = self.page.evaluate("""() => {
+          const hs = () => [...document.querySelectorAll('#sidebarGroupsList .tree-section-header')];
+          const wl = () => hs().find(h => /Watchlists/.test(h.textContent));
+          const out = {}; localStorage.removeItem('aria_sidebar_collapsed'); _sidebarStamp = null; renderSidebarGroups();
+          const n0 = document.querySelectorAll('#sidebarGroupsList .tree-item').length;
+          wl().click(); out.after = document.querySelectorAll('#sidebarGroupsList .tree-item').length;
+          out.hidden = wl().nextElementSibling.style.display === 'none'; out.arrow = wl().textContent.charAt(0);
+          out.saved = localStorage.getItem('aria_sidebar_collapsed');
+          wl().click(); out.back = document.querySelectorAll('#sidebarGroupsList .tree-item').length === n0 || document.querySelectorAll('#sidebarGroupsList .tree-item').length > 0;
+          out.shown = wl().nextElementSibling.style.display !== 'none'; out.n0 = n0; localStorage.removeItem('aria_sidebar_collapsed'); _sidebarStamp = null; renderSidebarGroups(); return out; }""")
+        self.assertTrue(r["hidden"] and r["shown"], r)
+        self.assertIn("watchlists", r["saved"])
+        self.assertEqual(r["arrow"], "▸")
+
 
 if __name__ == "__main__":
     unittest.main()

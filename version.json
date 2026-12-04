@@ -1,8 +1,8 @@
 {
-  "version": "5.6.906",
+  "version": "5.6.907",
   "major": 5,
   "minor": 6,
-  "patch": 906,
+  "patch": 907,
   "date": "2026-12-04",
-  "notes": "Archive switch in Settings only"
+  "notes": "Sidebar sections collapse"
 }

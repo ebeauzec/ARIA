@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.906";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.907";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.907",
+    date: "2026-12-04",
+    title: "Collapsible sidebar sections",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Sidebar sections can be collapsed and expanded: watchlists, each account, customers, historical customers, subgroups and starred filters. The choice is remembered in this browser.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.906",
     date: "2026-12-04",
@@ -57641,13 +57656,22 @@ function renderSidebarGroups() {
   _sidebarStamp = _stamp;
 
   container.innerHTML = "";
+  // collapsible sections: the open/closed state of each is kept in this browser
+  let _colSet = {}; try { _colSet = JSON.parse(localStorage.getItem('aria_sidebar_collapsed') || '{}') || {}; } catch (e) { _colSet = {}; }
+  const _sec = (hdr, key, label, parent) => {
+    const body = document.createElement('div'), shut = !!_colSet[key];
+    hdr.textContent = (shut ? '▸ ' : '▾ ') + label; hdr.style.cursor = 'pointer'; hdr.title = (hdr.title ? hdr.title + '. ' : '') + 'Click to ' + (shut ? 'expand' : 'collapse');
+    body.style.display = shut ? 'none' : '';
+    hdr.onclick = (e) => { e.stopPropagation(); _colSet[key] = !_colSet[key]; if (!_colSet[key]) delete _colSet[key]; try { localStorage.setItem('aria_sidebar_collapsed', JSON.stringify(_colSet)); } catch (x) { /* storage unavailable */ } _sidebarStamp = null; renderSidebarGroups(); };
+    (parent || container).appendChild(hdr); (parent || container).appendChild(body); return body;
+  };
+  let _host = container;
 
   // 1. Watchlists (Fetched from Active IQ API or Mocked)
   if (state.watchlists && state.watchlists.length > 0) {
     const wlHeader = document.createElement("div");
     wlHeader.className = "tree-section-header";
-    wlHeader.innerText = "Active IQ Watchlists (active set)";
-    container.appendChild(wlHeader);
+    _host = _sec(wlHeader, 'watchlists', "Active IQ Watchlists (active set)");
 
     // Sorted alphabetically for a stable, scannable list -- state.watchlists is in
     // whatever order the harvest/auto-discovery returned them (API/pagination order,
@@ -57678,7 +57702,7 @@ function renderSidebarGroups() {
           ${badge}
         </div>
       `;
-      container.appendChild(item);
+      _host.appendChild(item);
     });
   }
 
@@ -57691,8 +57715,7 @@ function renderSidebarGroups() {
     const custHeader = document.createElement("div");
     custHeader.className = "tree-section-header";
     custHeader.style.marginTop = "16px";
-    custHeader.innerText = "Customer Accounts";
-    container.appendChild(custHeader);
+    custHeader.textContent = "Customer Accounts";
 
     const _drawCust = (cust, hist, acct) => {
       const item = document.createElement("div");
@@ -57721,41 +57744,42 @@ function renderSidebarGroups() {
           ${badge}
         </div>
       `;
-      container.appendChild(item);
+      _host.appendChild(item);
     };
     const _accts = _accountList();
     if (_accts.length > 1) {
       // more than one account: one section per account, each with its own customers, so a customer that sits in two accounts is never read as one
-      custHeader.innerText = "Customer Accounts: by Active IQ account";
+      const _custBody = _sec(custHeader, 'customers', "Customer Accounts: by Active IQ account");
       _accts.forEach(a => {
         const own = customers.filter(c => state.systems.some(s => !s.archived && s.customerName === c && _sysInAccount(s, a.id)));
         if (!own.length) return;
         const ah = document.createElement("div"); ah.className = "tree-section-header"; ah.style.marginTop = "10px"; ah.style.fontSize = "0.7rem"; ah.style.opacity = "0.9";
-        ah.textContent = `Account: ${a.label} (${own.length})`; ah.title = `Customers with systems read through the Active IQ account ${a.label}`; container.appendChild(ah);
+        ah.title = `Customers with systems read through the Active IQ account ${a.label}`; _host = _sec(ah, 'acct:' + a.id, `Account: ${a.label} (${own.length})`, _custBody);
         own.forEach(c => _drawCust(c, false, a.id));
       });
-    } else customers.forEach(c => _drawCust(c, false));
+      _host = container;
+    } else { _host = _sec(custHeader, 'customers', "Customer Accounts"); customers.forEach(c => _drawCust(c, false)); _host = container; }
     if (_histCust.length) {
       const hh = document.createElement("div");
       hh.className = "tree-section-header";
       hh.style.marginTop = "16px";
-      hh.innerText = "Historical Customers";
       hh.title = "Customers whose systems Active IQ no longer reports in any account";
-      container.appendChild(hh);
+      _host = _sec(hh, 'historical', "Historical Customers");
       _histCust.forEach(c => _drawCust(c, true));
+      _host = container;
     } else if (!_archiveOn() && state.archive && (state.archive.systems || []).length) {
       // archived systems are not loaded into the views: point to the list of historical customers
       const cnt = {}; state.archive.systems.forEach(x => { if (x.customer && !_liveCust.has(x.customer)) cnt[x.customer] = (cnt[x.customer] || 0) + 1; });
       const hc = Object.keys(cnt).sort((p, q) => p.localeCompare(q));
       if (hc.length) {
-        const hh = document.createElement("div"); hh.className = "tree-section-header"; hh.style.marginTop = "16px"; hh.innerText = "Historical Customers"; hh.title = "Customers no account reports now. Opening one adds the historical systems to every view and report."; container.appendChild(hh);
+        const hh = document.createElement("div"); hh.className = "tree-section-header"; hh.style.marginTop = "16px"; hh.title = "Customers no account reports now. Opening one adds the historical systems to every view and report."; const hb = _sec(hh, 'historical', "Historical Customers");
         hc.forEach(c => {
           const it = document.createElement("div"); it.className = "tree-item"; it.style.opacity = '0.75';
           it.title = 'Historical: opens this customer with its last known data, like a live customer';
           const t = document.createElement('span'); t.className = 'tree-text'; t.textContent = c; it.appendChild(t);
           const bd = document.createElement('span'); bd.className = 'tree-badge'; bd.textContent = cnt[c]; it.appendChild(bd);
           it.onclick = (ev) => { ev.stopPropagation(); archiveOpenCustomer(c); };
-          container.appendChild(it);
+          hb.appendChild(it);
         });
       }
     }
@@ -57766,8 +57790,7 @@ function renderSidebarGroups() {
     const groupHeader = document.createElement("div");
     groupHeader.className = "tree-section-header";
     groupHeader.style.marginTop = "16px";
-    groupHeader.innerText = "Custom Subgroups";
-    container.appendChild(groupHeader);
+    const _gb = _sec(groupHeader, 'groups', "Custom Subgroups");
 
     state.groups.forEach(grp => {
       const item = document.createElement("div");
@@ -57794,7 +57817,7 @@ function renderSidebarGroups() {
           ${badge}
         </div>
       `;
-      container.appendChild(item);
+      _gb.appendChild(item);
     });
   }
 
@@ -57804,8 +57827,7 @@ function renderSidebarGroups() {
     const filterHeader = document.createElement("div");
     filterHeader.className = "tree-section-header";
     filterHeader.style.marginTop = "16px";
-    filterHeader.innerText = "Starred Filters (Dynamic)";
-    container.appendChild(filterHeader);
+    const _fb = _sec(filterHeader, 'starred', "Starred Filters (Dynamic)");
 
     savedFilters.forEach(f => {
       const item = document.createElement("div");
@@ -57827,7 +57849,7 @@ function renderSidebarGroups() {
         renderSidebarGroups();
         renderCharts();
       };
-      container.appendChild(item);
+      _fb.appendChild(item);
     });
   }
 }
