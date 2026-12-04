@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.903";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.904";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.904",
+    date: "2026-12-04",
+    title: "Archive page update",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The Archive tab opens reliably after an update: the page files carry a new version stamp so a browser no longer keeps the older script.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.903",
     date: "2026-12-04",

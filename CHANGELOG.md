@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.904 (2026-12-04)
+
+### Fixed
+- The Archive tab opens reliably after an update: the page files carry a new version stamp so a browser no longer keeps the older script.
+
 ## 5.6.903 (2026-12-04)
 
 ### Added
