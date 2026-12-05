@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.914";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.915";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.915",
+    date: "2026-12-05",
+    title: "Reference update",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference update: two new procedures and a drive firmware revision",
+          "Content checks",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.914",
     date: "2026-12-05",

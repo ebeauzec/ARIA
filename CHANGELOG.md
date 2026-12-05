@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.915 (2026-12-05)
+
+### Added
+- Reference update: two new procedures and a drive firmware revision
+- Content checks
+
 ## 5.6.914 (2026-12-05)
 
 ### Fixed

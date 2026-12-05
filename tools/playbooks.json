@@ -10794,6 +10794,85 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-12-04"
+  },
+  {
+   "id": "ontap.syncmirror-degraded",
+   "status": "approved",
+   "family": "ontap",
+   "match": "mirror degraded",
+   "matchOn": "title",
+   "cause": "An aggregate on {cluster} that was set up as a SyncMirror (mirrored) aggregate no longer has both plexes working, so it is not mirrored at this time. {detail}",
+   "impact": "A mirrored aggregate keeps two copies (plexes) of its data. While one plex is offline, failed or missing, the unaffected plex keeps serving data, but the aggregate has no second copy until the mirror is restored: a further failure in the remaining plex is not covered by the mirror.",
+   "steps": [
+    "1. See which plex of the aggregate is not working: storage aggregate show-status -aggregate <aggregate> ; then storage aggregate plex show. The plex output has the columns Is Online, Is Resyncing, Resyncing Percent and Status (values include normal, failed, inactive and resyncing).",
+    "2. Find and fix the cause first (for example lost disk or shelf connectivity, or failed disks): NetApp's mirror-degraded knowledge base article for MetroCluster systems is linked below, and its procedure is not public, so use the corrective action in the finding. NetApp's SyncMirror description says that after the plex that had a problem is fixed, the two plexes resynchronize and the mirror is reestablished.",
+    "3. If a plex is offline and its cause is fixed, bring it online: storage aggregate plex online -aggregate <aggregate> -plex <plex>. NetApp's command page says the aggregate must be an online mirrored aggregate and that the system starts resynchronization of the plex as part of online processing.",
+    "4. Watch the resynchronization: storage aggregate plex show -aggregate <aggregate> (Is Resyncing and Resyncing Percent). The aggregate is mirrored again when both plexes show normal,active.",
+    "5. If the aggregate has only one plex (for example disks were replaced and the second plex no longer exists), add a plex: storage aggregate mirror -aggregate <aggregate>. NetApp's page says the command adds a plex to an existing unmirrored aggregate and picks the disks itself unless -mirror-disklist is given; -simulate true prints the layout of the new plex without creating it.",
+    "6. MetroCluster systems after a switchover: NetApp's MetroCluster pages say that healing is automatic when the disaster site nodes boot, from ONTAP 9.6, and that on ONTAP 9.5 and earlier the aggregates are healed with metrocluster heal -phase aggregates (data aggregates before root aggregates). Confirm with metrocluster operation show and metrocluster operation history show, then check the aggregates again. Where storage was replaced, the aggregates may need to be mirrored again as in step 5.",
+    "7. If the aggregate stays mirror degraded, or the cause is not clear, open a case with NetApp Support with the output of storage aggregate show-status and storage aggregate plex show."
+   ],
+   "options": [
+    "Option A: Fix the cause, bring the plex online and let it resynchronize (recommended where the plex still exists).",
+    "Option B: Add a new plex with storage aggregate mirror where the second plex no longer exists."
+   ],
+   "ticket": {
+    "risk": "Medium",
+    "window": "Resynchronization runs in the background; plan the plex online or mirror operation for a quiet period",
+    "rollback": "None for the checks. A plex that was brought online resynchronizes from the surviving plex."
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/mc/MC-KBs/How_to_fix_a_mirror_degraded_system",
+    "https://docs.netapp.com/us-en/ontap/concepts/mirrored-unmirrored-aggregates-concept.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-plex-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-plex-online.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-mirror.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-status.html",
+    "https://docs.netapp.com/us-en/ontap-metrocluster/disaster-recovery/task_heal_restore_mcip.html",
+    "https://docs.netapp.com/us-en/ontap-metrocluster/manage/task_heal_the_data_aggregates_after_negotiated_switchover.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-05"
+  },
+  {
+   "id": "eseries.autosupport-not-current",
+   "status": "approved",
+   "family": "eseries",
+   "match": "autosupports have been received from the system that are not current",
+   "matchOn": "title",
+   "cause": "Active IQ reports that the AutoSupport dispatches received from the E-Series array {model} are not current. The finding says: {detail}",
+   "impact": "Digital Advisor judges risks and health from the AutoSupport data it holds. While the data is old, its findings for this array are old too, and support has less current data to work from.",
+   "steps": [
+    "1. In SANtricity System Manager open Support > AutoSupport and check at the top whether the basic AutoSupport feature is enabled. NetApp's page says to hover over the question mark for the individual features. If it is off, enable it in Enable/Disable AutoSupport Features (NetApp strongly advises leaving it enabled).",
+    "2. In the same page choose View AutoSupport Log: it shows status, dispatch history and the errors met during delivery. Read the latest entries for the reason a dispatch failed.",
+    "3. Check the delivery method in Configure AutoSupport Delivery Method. HTTPS (directly or through a proxy server) or email can be used. NetApp's page says a DNS server must be configured in System Manager (Hardware page), that email dispatches are limited to 5 MB so some data collections are not sent that way, and that AutoSupport OnDemand and Remote Diagnostics need HTTPS.",
+    "4. Check the schedule in Schedule AutoSupport Dispatches. NetApp's page says all times are in Coordinated Universal Time (UTC), which can differ from the array's local time.",
+    "5. Check the controller clocks. NetApp's pages say that if NTP is not enabled you can synchronize the clocks by selecting System and then, under General, Synchronize storage array clocks, that schedules (including AutoSupport) are affected after a clock change, and that NTP avoids the problem; NTP is set per controller: select Hardware, Controllers and components, pick the controller and choose Configure NTP server (a DNS server is needed when the NTP servers are given as names).",
+    "6. Send a dispatch now with Send AutoSupport Dispatch on the same page (AutoSupport must be enabled), then look at the AutoSupport log again to see that it was delivered.",
+    "7. If the log shows delivery errors you cannot explain, or dispatches are sent but Active IQ stays old, open a case with NetApp Support with the AutoSupport log."
+   ],
+   "options": [
+    "Option A: Fix the delivery method or enable the missing feature, then send a dispatch (recommended).",
+    "Option B: Set NTP on the controllers so the schedule and time stamps stay correct."
+   ],
+   "ticket": {
+    "risk": "Low",
+    "window": "Any; the array stays online",
+    "rollback": "Set the delivery method, schedule or NTP back to the earlier values in the same pages"
+   },
+   "sources": [
+    "https://kb.netapp.com/cs/General_Support/How_to_setup_time_synchronization_for_different_products",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-support/view-autosupport-status.html",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-support/enable-or-disable-autosupport-features.html",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-support/view-autosupport-log.html",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-support/configure-autosupport-delivery-method.html",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-support/schedule-autosupport-dispatches.html",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-support/send-autosupport-dispatches.html",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-settings/synchronize-storage-array-clocks.html",
+    "https://docs.netapp.com/us-en/e-series-santricity/sm-hardware/configure-ntp-server-addresses.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-05"
   }
  ]
 }
