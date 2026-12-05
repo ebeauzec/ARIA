@@ -53,7 +53,7 @@ class StartHereDocumentsTests(unittest.TestCase):
         html = self.page.evaluate("() => _renderDocumentsByReader()")
         for name in ("Change Plan", "Estate Intelligence", "Management Summary", "CLI Runbook", "Handover Brief", "Security Brief"):
             self.assertIn(name, html)
-        self.assertEqual(html.count('class="ix-part"'), 4)
+        self.assertEqual(html.count('class="ix-part"'), 6)
         self.assertGreaterEqual(html.count("ix-doc"), 24)
 
     def test_change_plan_follows_the_sidebar_customer_not_a_stale_planner_pick(self):

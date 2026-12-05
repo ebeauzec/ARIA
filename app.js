@@ -58,9 +58,28 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.916";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.917";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.917",
+    date: "2026-12-05",
+    title: "Reader packs",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reader packs: six Word documents, one per reader, replace the long list of single documents in Download All. Each has a cover, a guide and labelled parts; the single documents stay on the Documents page.",
+          "Large estates: the Remediation and Engineer packs split into files by severity, most serious first, with whole clusters in each file.",
+          "Severity setting: the Action Planner header (and the Documents page) chooses the levels the packs plan in detail; Critical and High are the default, lower levels are listed in one table at the end.",
+          "Systems with no findings are not documented; the cover names them in one line.",
+          "Document clean-up: plural wording, name lists, heading levels, empty sections and release checks.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.916",
     date: "2026-12-05",
@@ -31533,8 +31552,8 @@ function _dfLeaveNote(d) {
   return ' (leaves the release line that is out of support)';
 }
 function _sysDecisionRaw(sys) {
-  if (!sys) return { target: null, onLine: null, interim: null, left: null, leavesLine: false, reason: null, openOnInterim: [], outOfSupport: false, planTarget: null, current: null };
-  if (_gridManagedSan(sys)) return { target: null, onLine: null, interim: null, left: null, leavesLine: false, reason: null, openOnInterim: [], outOfSupport: false, planTarget: null, current: _dfVerParse(String(sys.santricityVersion || sys.osVersion || '')) || null, gridManaged: true };
+  if (!sys) return { product: 'ONTAP', target: null, onLine: null, interim: null, left: null, leavesLine: false, reason: null, openOnInterim: [], outOfSupport: false, planTarget: null, current: null };
+  if (_gridManagedSan(sys)) return { product: 'SANtricity OS', target: null, onLine: null, interim: null, left: null, leavesLine: false, reason: null, openOnInterim: [], outOfSupport: false, planTarget: null, current: _dfVerParse(String(sys.santricityVersion || sys.osVersion || '')) || null, gridManaged: true };
   const _mk = (sys.risks && typeof sys.risks === 'object') ? sys.risks : sys;
   const key = _advResVersion + '|' + (sys.risks || []).length + '|' + String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || '') + '|' + String(sys.serialNumber || '') + '|' + String(sys.customerName || '') + '|' + String(sys.model || sys.platform || ''), m = _decisionMemo.get(_mk);
   if (m && m.key === key) return m.v;
@@ -31549,7 +31568,7 @@ function _sysDecisionRaw(sys) {
   const reason = left ? (outOfSupport ? 'out-of-support' : 'findings') : null;
   const openOnInterim = [];   // findings whose published fix is only on another line: the release on the installed line leaves them open
   if (reason === 'findings') (sys.risks || []).forEach(r => { let b; try { b = _rrBase(sys, r); } catch (e) { return; } if (b && b.kind === 'upgrade' && b.fixed && b.otherLine) openOnInterim.push({ title: String(r.description || r.riskDetail || '').replace(/\s+/g, ' ').trim(), sev: String(r.severity || '').toLowerCase() }); });
-  const v = { current: cv, product: pt ? pt.product : _famProduct(fam), planTarget: pt, onLine, interim: left ? onLine : null, left, leavesLine: !!left, reason, openOnInterim, outOfSupport, target: left || onLine || pv || null };
+  const v = { current: cv, product: (pt && pt.product) || _famProduct(fam), planTarget: pt, onLine, interim: left ? onLine : null, left, leavesLine: !!left, reason, openOnInterim, outOfSupport, target: left || onLine || pv || null };
   // a finding's own Active IQ procedure group names a release ("ONTAP upgrade to 9.19.1P4"): the one target must not sit below it on the target's line, or that finding is not cleared
   if (ont && v.target) {
     let g = null; (sys.risks || []).forEach(r => { const k = r.hasPlaybook && r.remediationPlan && r.remediationPlan.groupKey, m = /^ONTAP upgrade to (9\.\d+\.\d+(?:P\d+)?(?:HF\d+)?)/.exec(k || ''), x = m && _dfVerParse(m[1]); if (x && _dfSameBranch(x, v.target) && _dfVerCmp(x, v.target) > 0 && (!g || _dfVerCmp(x, g) > 0)) g = x; });
@@ -39392,7 +39411,7 @@ function _dfServiceOutcomesText(systems, nMonths) {
   const rows = months.map(k => { const m = M[k]; return [k, m.systems.size, pct(m.tot - m.unpl, m.tot), Math.round(m.unpl / 60), Math.round(m.pl / 60), m.found, m.res, pct(m.arp, m.vol)]; });
   const sum = f => months.reduce((t, k) => t + f(M[k]), 0);
   const unplSys = new Set(); ont.forEach(s => ((s.monthlyStats || {}).uptime || []).forEach(x => { if (months.includes(x.month) && (x.unplannedDowntimeSeconds || 0) > 0) unplSys.add(s.systemName || s.serialNumber); }));
-  const lead = `Active IQ monthly statistics for ${ont.length} ONTAP system${ont.length !== 1 ? 's' : ''}, newest month first. Availability counts unplanned downtime only. Over these ${months.length} months: ${sum(m => m.found)} risks found and ${sum(m => m.res)} resolved (${sum(m => m.cf)} critical found, ${sum(m => m.cr)} resolved); ${Math.round(sum(m => m.unpl) / 60)} minutes of unplanned downtime${unplSys.size && Math.round(sum(m => m.unpl) / 60) > 0 ? ' on ' + unplSys.size + ' system' + (unplSys.size !== 1 ? 's' : '') : ''}.`;
+  const lead = `Active IQ monthly statistics for ${ont.length} ONTAP system${ont.length !== 1 ? 's' : ''}, newest month first. Availability counts unplanned downtime only. Over these ${months.length} month${months.length !== 1 ? 's' : ''}: ${_dfPlural(sum(m => m.found), 'risk')} found and ${sum(m => m.res)} resolved (${sum(m => m.cf)} critical found, ${sum(m => m.cr)} resolved); ${Math.round(sum(m => m.unpl) / 60)} minutes of unplanned downtime${unplSys.size && Math.round(sum(m => m.unpl) / 60) > 0 ? ' on ' + unplSys.size + ' system' + (unplSys.size !== 1 ? 's' : '') : ''}.`;
   return lead + '\n\n' + _dfTable(['Month', 'Systems', 'Availability', 'Unplanned downtime (min)', 'Planned downtime (min)', 'Risks found', 'Risks resolved', 'ARP coverage (volumes)'], rows);
 }
 function _dfRiskAgeText(systems) {
@@ -43221,19 +43240,19 @@ ${(() => {
 ${recentActivityText}
 
 --------------------------------------------------------------------------------
-7a. ACTIVE IQ HEALTH SCORE (per system)
+${(() => { const hs = _dfSystemHealthScores(targetSystems); if (!hs) return ''; return `7a. ACTIVE IQ HEALTH SCORE (per system)
 --------------------------------------------------------------------------------
-${(() => { const hs = _dfSystemHealthScores(targetSystems); if (!hs) return '  No system in scope currently reports a Active IQ Health Score.'; return `  ${hs.coverage}/${hs.total} systems report a real, NetApp-calculated Active IQ Health Score. Fleet average: ${hs.avg}/100.
+  ${hs.coverage}/${hs.total} systems report a real, NetApp-calculated Active IQ Health Score. Fleet average: ${hs.avg}/100.
   Lowest-scoring systems:
-${_dfSystemHealthScoreWorstTable(hs)}`; })()}
+${_dfSystemHealthScoreWorstTable(hs)}
 
 --------------------------------------------------------------------------------
-7b. SYSTEMS RANKED BY ISSUE SEVERITY (Worst First)
+`; })()}${(() => { const t = _dfSystemIssueRankingText(targetSystems); if (!t) return ''; return `7b. SYSTEMS RANKED BY ISSUE SEVERITY (Worst First)
 --------------------------------------------------------------------------------
-${(() => { const t = _dfSystemIssueRankingText(targetSystems); return t || '  No system in scope currently has an open critical/high risk, critical/high CVE, or open support case.'; })()}
+${t}
 
 --------------------------------------------------------------------------------
-${(() => { const t = _dfSwitchInventoryText(targetSystems, { limit: 30 }); if (!t) return ''; return `7e. CLUSTER SWITCHES (inventory, firmware, SNMP)
+`; })()}${(() => { const t = _dfSwitchInventoryText(targetSystems, { limit: 30 }); if (!t) return ''; return `7e. CLUSTER SWITCHES (inventory, firmware, SNMP)
 --------------------------------------------------------------------------------
 ${t}--------------------------------------------------------------------------------
 `; })()}
@@ -44740,7 +44759,7 @@ function _dfInferences(systems, opts) {
     const withSib = items.filter(x => x.sib.length);
     out.push({
       id: 'capacity-step', title: 'A step in used capacity', short: 'Migration, workload or policy', strength: withSib.length ? 'moderate' : 'weak', names: items.map(x => x.st.name),
-      shows: items.map(({ st, j, sib }) => `${st.name}: used capacity rose from ${tb(j.from)} to ${tb(j.to)} in ${j.month} (+${tb(j.d)}), against a median monthly change of ${tb(j.medRest)} in the other months.${sib.length ? ` At the same customer, ${sib.map(x => `${x.o.name} fell by ${tb(-x.f.d)} in ${x.f.month}`).join(' and ')}.` : ''}`),
+      shows: items.reduce((a, { st, j, sib }) => { a.push(`${st.name}: used capacity rose from ${tb(j.from)} to ${tb(j.to)} in ${j.month} (+${tb(j.d)}), against a median monthly change of ${tb(j.medRest)} in the other months.`); sib.forEach(x => a.push(`At the same customer, ${x.o.name} fell by ${tb(-x.f.d)} in ${x.f.month}.`)); return a; }, []),
       maybe: [withSib.length ? 'Data was moved between the two clusters at that customer.' : 'Data was migrated in from another system, or a new workload started.', 'A retention or snapshot policy changed, so more data is kept.', 'The way capacity is reported changed (for example how efficiency or tiered data is counted).'],
       confirm: 'Ask what started or moved in that month. A step like this also changes the runway estimate, so check the forecast before relying on it.'
     });
@@ -45517,7 +45536,7 @@ function _dfDecisionsText(plan, indent, kind) {
   const allowed = kind && _DF_DECISION_AUDIENCE[kind];
   const top = allowed ? plan.filter(p => { const k = (_DF_DECISION_KIND.find(([, re]) => re.test(String(p.action))) || ['other'])[0]; return allowed.includes(k) || k === 'other'; }) : plan;
   if (allowed && !top.length && plan.length) return '';
-  if (!top.length) return `${pad}DECISIONS NEEDED: none -- no corrective action is required at this time.\n`;
+  if (!top.length) return '';   // nothing to decide: say nothing
   return `${pad}DECISIONS NEEDED (${top.length} priority item${top.length !== 1 ? 's' : ''}):\n` + top.map((p, i) => `${pad}  ${i + 1}. ${p.action}${p.scope ? `\n${pad}     Scope: ${p.scope}` : ''}\n${pad}     Why: ${p.whyItems ? (p.whyLead || 'Hardware models and the date their support ends:') + p.whyItems.map(x => `\n${pad}       - ${x}`).join('') + `\n${pad}     ` + p.whyTail : p.why}\n${pad}     When: ${p.when}  |  Owner: ${p.owner}${p.systems && p.systems.length ? `\n${pad}     Systems: ${p.systems.join(', ')}` : ''}`).join('\n') + '\n';
 }
 // The same decisions as a front page for a Markdown document: layer one of two (what needs attention, in a table), then a marker for layer two (the evidence).
@@ -45689,7 +45708,7 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
 
   // 5 Reliability
   o += `## 5. Monitoring & Reliability\n\n`;
-  o += `AutoSupport: ${asupOk} of ${targetSystems.length} systems reporting normally${asupStale ? `; ${asupStale} not heard from for more than 7 days` : ''}${asupOff ? `; ${asupOff} with no AutoSupport data reported (AutoSupport off or not configured)` : ''}. Without AutoSupport, Active IQ cannot raise risks or support cases proactively for that system.\n\n`;
+  o += `AutoSupport: ${asupOk} of ${_dfPlural(targetSystems.length, 'system')} reporting normally${asupStale ? `; ${asupStale} not heard from for more than 7 days` : ''}${asupOff ? `; ${asupOff} with no AutoSupport data reported (AutoSupport off or not configured)` : ''}. Without AutoSupport, Active IQ cannot raise risks or support cases proactively for that system.\n\n`;
   const scores = targetSystems.map(s => (s.sustainabilityScores || [])[0]).filter(x => x && x.scorePercentage != null).map(x => x.scorePercentage);
   if (scores.length) o += `Sustainability score (Active IQ): average ${(scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(0)}% across ${plural(scores.length, 'system')} reporting a score.\n\n`;
 
@@ -49259,7 +49278,7 @@ function _mgmtFleet(systems, now) {
   const apps = [];
   clusters.forEach(c => (c.m.apps || []).forEach(a => {
     const t = Date.parse(a.lastCheckin);
-    apps.push({ cluster: c.name, customer: c.customer, name: a.name || '(unnamed)', version: a.version || '', url: a.url || '', lastCheckin: a.lastCheckin || '',
+    apps.push({ cluster: c.name, customer: c.customer, name: a.name || '(unnamed)', version: /^\s*\$\{[^}]*\}\s*$/.test(String(a.version || '')) ? '' : (a.version || ''), url: a.url || '', lastCheckin: a.lastCheckin || '',
                 days: isNaN(t) ? null : Math.floor((now - t) / 86400000) });
   }));
   return { clusters, apps };
@@ -53935,8 +53954,12 @@ function compileAdvisoriesWordMd(systems, scopeTitle) {
     const _sigOf = m => m.names.slice().sort().join('\u0001'), _cnt = new Map(); gs.forEach(m => { const k = _sigOf(m); _cnt.set(k, (_cnt.get(k) || 0) + 1); });
     const _common = [..._cnt.entries()].sort((x, y) => y[1] - x[1])[0], commonNames = _common && _common[1] >= 2 && _common[0].split('\u0001').length > 3 ? _common[0].split('\u0001') : null;
     if (commonNames) rowsA.forEach((r, k) => { if (_sigOf(gs.slice().sort((x, y) => (y.names.length - x.names.length) || String(x.ids[0]).localeCompare(String(y.ids[0])))[k]) === _common[0]) r.sys = `the same ${commonNames.length} systems`; });
-    o += `${_dfPlural(nSys, 'system')} ${nSys === 1 ? 'is' : 'are'} affected.${commonNames ? ` ${_common[1]} of the ${gs.length} rows below apply to the same ${commonNames.length} systems: ${commonNames.join(', ')}.` : ''} ${hasClear ? 'Each system needs the release in "Fixed in" at least; the release in the next column clears every finding on that system, not only these advisories.' : hasFix ? 'Each system needs the release in "Fixed in" at least.' : ''}\n\n`
-      + _wdTable(head, rowsA.map(r => [r.adv, ...(hasCves ? [r.cves] : []), ...(hasFix ? [r.fixed || 'see mitigation'] : []), ...(hasClear ? [r.clears || ''] : []), ...(hasAct ? [r.action] : []), r.sys]));
+    o += `${_dfPlural(nSys, 'system')} ${nSys === 1 ? 'is' : 'are'} affected.${commonNames ? ` ${_common[1]} of the ${gs.length} rows below apply to the same ${commonNames.length} systems, named under the table.` : ''} ${hasClear ? 'Each system needs the release in "Fixed in" at least; the release in the next column clears every finding on that system, not only these advisories.' : hasFix ? 'Each system needs the release in "Fixed in" at least.' : ''}\n\n`
+      + _wdTable(head, rowsA.map(r => [r.adv, ...(hasCves ? [r.cves] : []), ...(hasFix ? [r.fixed || 'see mitigation'] : []), ...(hasClear ? [r.clears || ''] : []), ...(hasAct ? [r.action] : []), r.sys]))
+      + (commonNames ? `
+*The same systems (${commonNames.length}):* ${commonNames.join(', ')}.
+
+` : '');
   });
     o += _dfKevExposureText(systems, '## Known exploited vulnerabilities (CISA KEV)');
   o = _dfAppendPointers(o, systems);
@@ -54909,11 +54932,210 @@ const _DOC_READERS = [
 function _renderDocumentsByReader() {
   const fam = typeof _scopeFamilies === 'function' ? _scopeFamilies() : null, esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), roman = ['I', 'II', 'III', 'IV', 'V', 'VI'];
   let n = 0;
-  return `<div class="ix"><div class="ix-head"><div><div class="ix-kicker">Documents &nbsp;/&nbsp; by reader</div><div class="ix-title">Who reads it</div><div class="ix-sub">Every document and deck for the selected scope, filed under the person who uses it. Each one is made from the same data, so the figures agree from one to the next. Downloads ask for the format: Word, Markdown or text (decks are PowerPoint).</div></div><div class="ix-acts"><button class="ix-link" onclick="downloadAllDeliverables()">Everything, as one download</button></div></div>`
+  return `<div class="ix"><div class="ix-head"><div><div class="ix-kicker">Documents &nbsp;/&nbsp; by reader</div><div class="ix-title">Who reads it</div><div class="ix-sub">Every document and deck for the selected scope, filed under the person who uses it. Each one is made from the same data, so the figures agree from one to the next. Downloads ask for the format: Word, Markdown or text (decks are PowerPoint).</div></div><div class="ix-acts"><button class="ix-link" onclick="downloadAllPacks()">All packs, as one download</button> <button class="ix-link" onclick="downloadAllDeliverables()">Every single document</button></div></div>`
+    + `<div class="ix-part"><span class="ix-roman">&#9733;</span><h3>Reader packs</h3><p>One Word document per reader, each with a cover, a guide and clearly labelled parts. Large estates are split into cluster groups. Decks and the As-Built workbook come with the pack they belong to.</p></div>`
+    + `<div class="ix-doc"><span class="ix-idx">&#9881;</span><span class="ix-name">Remediate</span><span class="ix-what">Severity levels the Remediation and Engineer packs plan in detail (the default is critical and high; the same choice is at the top of the Action Planner). A system whose worst finding is below the chosen levels is named on the cover but not documented, and a system with no findings is never documented. ${_PACK_SEVS.map(v => `<label style="margin-right:12px"><input type="checkbox" class="pack-sev-cb" data-sev="${v}" ${_packSevGet().includes(v) ? 'checked' : ''} onchange="_packSevSet('${v}', this.checked)"> ${v[0].toUpperCase() + v.slice(1)}</label>`).join('')}</span><span></span></div>`
+    + _PACKS.map((pk, k) => `<div class="ix-doc"><span class="ix-idx">P${k + 1}</span><span class="ix-name">${esc(pk.name)}${pk.internal ? ' <small>(internal)</small>' : ''}</span><span class="ix-what">${esc(pk.who + '. ' + pk.purpose)} <i>${esc(pk.parts.length + ' parts' + (pk.split ? ', split by cluster group when large' : '') + (pk.decks && pk.decks.length ? ', ' + pk.decks.length + ' deck' + (pk.decks.length > 1 ? 's' : '') : ''))}</i></span><button class="ix-link" onclick="downloadPack('${pk.id}')">Get</button></div>`).join('')
+    + `<div class="ix-part"><span class="ix-roman">&#8212;</span><h3>Single documents</h3><p>Every document on its own, for when you need one part only.</p></div>`
     + `<div class="ix-steps"><span><b>1</b> Estate Intelligence: where to start</span><span><b>2</b> Change Plan: what to change, in what order</span><span><b>3</b> Tickets and Runbook: how to do it</span><span><b>4</b> Management Summary: what it achieved</span></div>`
     + _DOC_READERS.map(([who, line, docs], pi) => `<div class="ix-part"><span class="ix-roman">${roman[pi]}</span><h3>${esc(who)}</h3><p>${esc(line)}</p></div>`
       + docs.map(([name, what, run, job]) => { let why = ''; try { why = fam && typeof _skipForScope === 'function' ? _skipForScope(job, fam) : ''; } catch (e) { why = ''; } n++;
         return `<div class="ix-doc${why ? ' off' : ''}"><span class="ix-idx">${String(n).padStart(2, '0')}</span><span class="ix-name">${esc(name)}</span><span class="ix-what">${esc(why ? 'Not for this scope: ' + why : what)}</span>${why ? '<span></span>' : `<button class="ix-link" onclick="${esc(run)}">Get</button>`}</div>`; }).join('')).join('') + '</div>';
+}
+
+// ── Reader packs ────────────────────────────────────────────────────────────────────────────────────────────────────────
+// A pack is ONE Word document made for ONE reader: a cover, a guide to the pack, then parts. Each part is a document the app already writes;
+// its final text is captured, parsed, its headings moved down a level and set under a part heading. Nothing is rewritten, so the figures in a pack
+// are the figures in the single documents. A large estate is split into cluster groups (Remediation and Engineer packs): one file per group.
+const _PACKS = [
+  { id: 'LEADERSHIP', name: 'Leadership Brief', who: 'Executives, budget holders and the account sponsor', purpose: 'Where the estate stands, the decisions needed and what the work has delivered.',
+    parts: [['MANAGEMENT_SUMMARY', 'Position and decisions', 'The position in six areas, what changed, the decisions requested and the next 90 days.'],
+      ['ESTATE_INTELLIGENCE', 'Every cluster ranked', 'Act now, soon or plan: where to start, with the reason for each cluster.'],
+      ['PROGRESS_REPORT', 'Progress against the plans', 'What moved since the plans were agreed.']], decks: ['summary', 'exec', 'progress'] },
+  { id: 'CUSTOMER', name: 'Customer Pack', who: "The customer's infrastructure, security and service owners", purpose: 'What the customer needs to know and agree: exposure and the fixes, the success plan, efficiency and carbon. No internal sales content.',
+    parts: [['SECURITY_BRIEF', 'Security posture', 'Exposure, known exploited vulnerabilities, the fixes and the order to apply them.'],
+      ['SUCCESS_PLAN', 'Success plan', 'The agreed outcomes, actions and owners.'],
+      ['SUSTAINABILITY_REPORT', 'Efficiency, power and carbon', 'Efficiency, power and carbon figures and the optimisations.']], decks: ['security'], files: ['EMAIL'] },
+  { id: 'ACCOUNT', name: 'Account and Sales Pack', internal: true, who: 'The account team: TAM, account manager and presales', purpose: 'Where the data supports a conversation about change, renewal, refresh or expansion. Review before any of it goes to the customer.',
+    parts: [['SOLUTION_PROPOSAL', 'Technical solution', 'The technical changes proposed, phased, with compatibility checks.'],
+      ['SALES_PROPOSAL', 'Renewal, refresh and expansion', 'The opportunities that follow from the data.']] },
+  { id: 'REMEDIATION', name: 'Remediation Pack', split: true, who: 'Platform owners, security leads and change managers', purpose: 'What to change, in what order and why: the change plan, every finding with its corrective action, and the configuration issues.',
+    parts: [['CHANGE_PLAN', 'Change plan', 'Per cluster, the ordered changes, which can share a window and what stays open.'],
+      ['RISK_REMEDIATION_BRIEF', 'Findings and corrective actions', 'Each finding with its corrective action, grouped for change windows.'],
+      ['SECTION_3', 'Security bulletins and mitigations', 'The advisories that apply, the fixed releases and the workarounds.'],
+      ['SECTION_5', 'OS upgrade roadmaps', 'The release each system moves to and the path to it.'],
+      ['SECTION_6', 'Network switches and fabric', 'Switch and fabric findings and their remediation.'],
+      ['CONFIGURATION_REVIEW', 'Configuration review', 'What is misconfigured or wrongly placed, and what to fix first.'],
+      ['STORAGEGRID_REPORT', 'StorageGRID assessment', 'Grid health, findings and recommendations.'],
+      ['ESERIES_REPORT', 'E-Series assessment', 'Array findings and recommendations.']], decks: ['ops', 'capacity'] },
+  { id: 'ENGINEER', name: 'Engineer Pack', split: true, who: 'Storage engineers and change implementers', purpose: 'How to do the work: the change tickets, the command runbook and the cabling, cluster by cluster.',
+    parts: [['TICKET', 'Change tickets', 'One change ticket per cluster or group: scope, risk, window, verification, rollback.'],
+      ['IMPLEMENTATION', 'Command runbook', 'The commands and checks for each action, system by system.'],
+      ['SECTION_8', 'Operational guidelines', 'Order of work, checks after each change and rollback.'],
+      ['CABLING_SHELVES', 'Cabling and shelves', 'Cabling and shelf layout of the systems.']], decks: ['cabling'], workbook: true },
+  { id: 'SERVICE', name: 'Service and Handover Pack', internal: true, who: 'The TAM, the managed-service team and an incoming account owner', purpose: 'Running the account over time: service position, handover, estate-wide figures, how fast risks close and what keeps coming back.',
+    parts: [['MSP_REPORT', 'Service position', 'Health, SLA, incidents, capacity and contracts.'],
+      ['HANDOVER_BRIEF', 'Handover', 'Profile, team, inventory, risks, contracts and open work.'],
+      ['SECTION_4', 'Support cases and service activity', 'Cases opened and their state.'],
+      ['SECTION_7', 'Sites, contacts and customer health', 'Site logistics, contacts and health.'],
+      ['ESTATE_INSIGHTS', 'Estate insights', 'Estate-wide figures and where they differ.'],
+      ['RISK_BURNDOWN', 'Risk burn-down', 'How fast risks close and the order of the fixes.'],
+      ['RECURRING_ISSUES', 'Recurring issues', 'What support cases show coming back, by cluster, model, release line and drive.'],
+      ['SECTION_12', 'TAM recommendations', 'Recommended actions for the account team.']] }
+];
+const _PACK_RUN = {
+  ESTATE_INTELLIGENCE: () => downloadEstateIntelligence(), CHANGE_PLAN: () => downloadChangePlan(), STORAGEGRID_REPORT: () => downloadStorageGridReport(), ESERIES_REPORT: () => downloadESeriesReport()
+};
+const _PACK_ONLY = { STORAGEGRID_REPORT: 'storagegrid', ESERIES_REPORT: 'eseries' };
+const _PACK_SPLIT_OVER = 80, _PACK_GROUP_GOAL = 40, _PACK_SEVS = ['critical', 'high', 'medium', 'low'];
+function _packSevGet() { try { const v = JSON.parse(localStorage.getItem('aria_pack_sev') || 'null'); if (Array.isArray(v)) { const k = v.filter(x => _PACK_SEVS.includes(x)); if (k.length) return k; } } catch (e) { /* default */ } return ['critical', 'high']; }
+function _packSevBox() {   // the severity choice in the Action Planner header, next to the scope picker
+  const host = document.getElementById('planSevBox'); if (!host) return;
+  const on = _packSevGet();
+  host.innerHTML = `<span style="font-size:0.78rem;color:var(--text-secondary);font-weight:600" data-tooltip="Severity levels the Remediation and Engineer packs plan in detail. Lower levels are listed in one table at the end of the pack. Systems with no findings are never documented.">Remediate:</span>` + _PACK_SEVS.map(v => `<label style="font-size:0.82rem;cursor:pointer;white-space:nowrap"><input type="checkbox" class="pack-sev-cb" data-sev="${v}" ${on.includes(v) ? 'checked' : ''} onchange="_packSevSet('${v}', this.checked)"> ${v[0].toUpperCase() + v.slice(1)}</label>`).join('');
+}
+function _packSevSet(sev, on) { const cur = new Set(_packSevGet()); if (on) cur.add(sev); else cur.delete(sev); if (!cur.size) cur.add('critical'); try { localStorage.setItem('aria_pack_sev', JSON.stringify(_PACK_SEVS.filter(x => cur.has(x)))); } catch (e) { /* storage full */ } try { _packSevBox(); } catch (e) { /* header not shown */ } try { const on = _packSevGet(); document.querySelectorAll('input.pack-sev-cb').forEach(c => { c.checked = on.includes(c.getAttribute('data-sev')); }); } catch (e) { /* not shown */ } }
+// the worst level a system carries: 0 critical .. 3 low; null when it has no finding at all
+function _packWorst(x) { let w = null; (x.risks || []).forEach(r => { const i = _PACK_SEVS.indexOf(String(r.severity || '').toLowerCase()); const v = i < 0 ? 3 : i; if (w === null || v < w) w = v; }); if (w === null && x.upgrades && x.upgrades.targetVersion && x.upgrades.targetVersion !== 'Up to Date') w = 3; return w; }
+function _packRunSource(key) {
+  if (_PACK_RUN[key]) return _PACK_RUN[key]();
+  const m = /^SECTION_(\d+)$/.exec(key); if (m) return downloadPlanSection(+m[1]);
+  return downloadDeliverable(key);
+}
+async function _packCapture(key) {
+  const got = [], saveBlob = window._dlBlob, saveFmt = window.__dlFmtOverride;
+  window.__packCapture = got; window._dlBlob = () => {}; window.__dlFmtOverride = 'docx';
+  try { const r = _packRunSource(key); if (r && typeof r.then === 'function') await r; }
+  catch (e) { console.warn('[pack]', key, e); }
+  finally { window.__packCapture = null; window._dlBlob = saveBlob; window.__dlFmtOverride = saveFmt; }
+  return got;
+}
+// A large scope is cut into groups of whole clusters, ordered by platform family, model and cluster name so a group holds like with like.
+function _packGroups(systems, title, split) {
+  if (!split || systems.length <= _PACK_SPLIT_OVER) return [{ systems, title, tag: '', clusters: null }];
+  const fam = x => { try { return _platformFamily(x); } catch (e) { return 'ontap'; } };
+  const RANK = ['critical', 'high', 'medium', 'low'], sevN = r => { const v = String(r.severity || '').toLowerCase(); const i = RANK.indexOf(v); return i < 0 ? 3 : i; };
+  const by = new Map();
+  systems.forEach(x => { const k = fam(x) + '|' + String(x.customerName || '') + '|' + String(x.clusterName || x.systemName || x.serialNumber); if (!by.has(k)) by.set(k, { family: fam(x), name: String(x.clusterName || x.systemName || x.serialNumber), list: [], sev: [0, 0, 0, 0] }); const c = by.get(k); c.list.push(x); (x.risks || []).forEach(r => { c.sev[sevN(r)]++; }); });
+  // most severe first: a cluster with critical findings leads, then the one with more of them, then high, medium, low; ties by name
+  const cl = [...by.values()].sort((a, b) => { for (let i = 0; i < 4; i++) { if ((a.sev[i] > 0) !== (b.sev[i] > 0)) return a.sev[i] > 0 ? -1 : 1; } for (let i = 0; i < 4; i++) { if (a.sev[i] !== b.sev[i]) return b.sev[i] - a.sev[i]; } return a.name.localeCompare(b.name, undefined, { numeric: true }); });
+  const total = cl.reduce((n, c) => n + c.list.length, 0), n = Math.max(2, Math.round(total / _PACK_GROUP_GOAL)), per = total / n, groups = [];
+  let cur = [], cnt = 0;
+  cl.forEach(c => { if (cur.length && cnt >= per && groups.length < n - 1) { groups.push(cur); cur = []; cnt = 0; } cur.push(c); cnt += c.list.length; });
+  if (cur.length) groups.push(cur);
+  const band = g => { const t = [0, 0, 0, 0]; g.forEach(c => c.sev.forEach((v, i) => { t[i] += v; })); const w = t.findIndex(v => v > 0); return { worst: w < 0 ? 'none' : RANK[w], counts: t }; };
+  return groups.map((g, i) => ({ systems: g.reduce((a, c) => a.concat(c.list), []), clusters: g.map(c => c.name), band: band(g), tag: ` - Group ${i + 1} of ${groups.length}`, title: `${title} (group ${i + 1} of ${groups.length})`, n: i + 1, of: groups.length }));
+}
+function _packStrip(blocks, names) {   // drop the part's own control table and about paragraph: the pack has one of each
+  const B = blocks.slice(), out = [];
+  for (let i = 0; i < B.length; i++) {
+    const b = B[i], h = b.t === 'h' ? String(_dxHeadText(b.text) || '').trim().toLowerCase() : '';
+    if (h === 'document control' || h === 'about this document') { let j = i + 1; while (j < B.length && (B[j].t === 'table' || B[j].t === 'p')) j++; if (h === 'document control') names.control = names.control || B.slice(i + 1, j).filter(x => x.t === 'table'); i = j - 1; continue; }
+    out.push(b);
+  }
+  return out;
+}
+function _packAssemble(pack, caps, scope, group) {
+  const ctx = { customer: scope }, names = {}, blocks = [], used = [];
+  caps.forEach(c => {
+    const t = String(c.text || ''); if (!t.trim()) return;
+    const d = _dxParse(t, /^#\s/.test(t.trimStart()), ctx); _dfFoldCards(d, c.title);
+    const part = c.part, body = _packStrip(d.blocks, names);
+    if (!body.length) return;
+    used.push(part);
+    const n = used.length;
+    blocks.push({ t: 'h', lvl: 1, text: `Part ${n}. ${part[1]}`, gap: true });
+    blocks.push({ t: 'p', text: `**Contains:** ${part[2]}`, gap: false });
+    body.forEach(b => { if (b.t === 'h') b.lvl = Math.min(3, (b.lvl || 1) + 1); blocks.push(b); });
+  });
+  let _pl = 1; blocks.forEach(b => { if (b.t !== 'h') return; if ((b.lvl || 1) > _pl + 1) b.lvl = _pl + 1; _pl = b.lvl || 1; });   // never skip a heading level
+  if (group && group.lowRows && group.lowRows.length && (group.lastGroup || !group.clusters)) {
+    if (!used.length) used.push(['LOWER', 'Findings below the reporting level', 'Findings of the severity levels this document does not remediate, with the systems each affects.']);
+    const n = used.length + (used.some(u => u[0] === 'LOWER') ? 0 : 1);
+    if (!used.some(u => u[0] === 'LOWER')) used.push(['LOWER', 'Findings below the reporting level', 'Findings of the severity levels this document does not remediate, with the systems each affects.']);
+    blocks.push({ t: 'h', lvl: 1, text: `Part ${n}. Findings below the reporting level`, gap: true });
+    blocks.push({ t: 'p', text: `**Contains:** the findings of the severity levels this pack does not remediate (${['critical', 'high', 'medium', 'low'].filter(v => !(group.levels || []).includes(v)).join(', ')}), one row per finding with the systems it affects. They are reported here, not planned: switch those levels on in the Documents page to get the full remediation detail.`, gap: false });
+    blocks.push({ t: 'table', header: true, rows: [['Severity', 'Finding', 'Systems', 'Which systems']].concat(group.lowRows) });
+  }
+  if (!used.length) return null;
+  const front = [];
+  front.push({ t: 'h', lvl: 1, text: 'About this document', gap: false });
+  front.push({ t: 'p', text: `${pack.name} is written for: ${pack.who}. ${pack.purpose}${pack.internal ? ' It is an internal document: review it before anything in it is shared with the customer.' : ''}`, gap: false });
+  if (names.control && names.control.length) { front.push({ t: 'h', lvl: 1, text: 'Document control', gap: false }); names.control.slice(0, 1).forEach(x => front.push(x)); }
+  front.push({ t: 'h', lvl: 1, text: 'How to read this document', gap: true });
+  front.push({ t: 'p', text: `Each part opens with a summary and then gives the detail, so you can stop at the end of the summary or read on. Section numbers restart in each part. The same figures appear in every pack: they come from one data set.`, gap: false });
+  if (group && group.clusters) { front.push({ t: 'p', text: `**This file covers group ${group.n} of ${group.of}:** ${group.systems.length} systems in ${group.clusters.length} clusters, listed below. Groups are ordered by severity: group 1 holds the clusters with the most serious findings and the last group the least. This group's most serious finding is ${group.band.worst}; it has ${group.band.counts[0]} critical, ${group.band.counts[1]} high, ${group.band.counts[2]} medium and ${group.band.counts[3]} low findings. The other groups are in the other files of this download.`, gap: false }); front.push(_dxListGrid(group.clusters)); }
+  if (group && ((group.skipNone && group.skipNone.length) || (group.skipBelow && group.skipBelow.length))) {
+    const full = group.lastGroup || !group.clusters, lv = (group.levels || []).join(', ');
+    const one = (list, text) => { if (!list.length) return; const nn = list.length, un = nn === 1 ? 'cluster or system' : 'clusters or systems';
+      if (full) { front.push({ t: 'p', text: `**${text.h}:** ${nn} ${un} ${text.b(nn)}`, gap: false }); front.push(nn >= 6 ? _dxListGrid(list) : { t: 'p', text: list.join(', ') + '.', gap: false }); }
+      else front.push({ t: 'p', text: `**${text.h}:** ${nn} ${un} ${text.b(nn)} They are named in the last file of this download.`, gap: false }); };
+    one(group.skipNone || [], { h: 'Checked, nothing to remediate', b: nn => `${nn === 1 ? 'was' : 'were'} checked and ${nn === 1 ? 'has' : 'have'} no findings that need remediation, so ${nn === 1 ? 'it is' : 'they are'} not covered in this document.` });
+    one(group.skipBelow || [], { h: 'Below the reporting level', b: nn => `${nn === 1 ? 'has' : 'have'} findings only below the severity levels this document reports (${lv}), so ${nn === 1 ? 'it is' : 'they are'} not covered here. Change the levels on the Documents page to include ${nn === 1 ? 'it' : 'them'}.` });
+  }
+  front.push({ t: 'table', header: true, rows: [['Part', 'What it is', 'Read it if you']].concat(used.map((p, i) => [`${i + 1}. ${p[1]}`, p[2], pack.id === 'LEADERSHIP' ? 'need the position and the decisions' : pack.id === 'CUSTOMER' ? 'own the systems or their security' : pack.id === 'ACCOUNT' ? 'prepare the next conversation' : pack.id === 'REMEDIATION' ? 'plan or approve the changes' : pack.id === 'ENGINEER' ? 'carry the changes out' : 'run or inherit the account'])) });
+  const doc = { title: pack.name, customer: scope, date: '', meta: [], blocks: front.concat(blocks), _internal: !!pack.internal };
+  return doc;
+}
+async function _packBuild(pack, scopeInfo) {   // -> [{name, blob}]
+  const files = [];
+  const _sevOn = new Set(_packSevGet()), _all = scopeInfo.systems, nm = x => String(x.clusterName || x.systemName || x.serialNumber);
+  const _work = pack.split ? _all.filter(x => { const w = _packWorst(x); return w !== null && _sevOn.has(_PACK_SEVS[w]); }) : _all;
+  const _none = pack.split ? [...new Set(_all.filter(x => _packWorst(x) === null).map(nm))] : [], _below = pack.split ? [...new Set(_all.filter(x => { const w = _packWorst(x); return w !== null && !_sevOn.has(_PACK_SEVS[w]); }).map(nm))] : [];
+  const _workNames = new Set(_work.map(nm)), _noneL = _none.filter(x => !_workNames.has(x)), _belowL = _below.filter(x => !_workNames.has(x));
+  const _lowMap = new Map();
+  if (pack.split && _sevOn.size < 4) _all.forEach(x => (x.risks || []).forEach(r => { const sv = String(r.severity || '').toLowerCase(); if (_sevOn.has(sv) || !_PACK_SEVS.includes(sv)) return; const t = String(r.description || r.shortName || r.riskDetail || '').replace(/\s+/g, ' ').trim().slice(0, 160); if (!t) return; const k = sv + '|' + t; if (!_lowMap.has(k)) _lowMap.set(k, { sev: sv, title: t, sys: new Set() }); _lowMap.get(k).sys.add(nm(x)); }));
+  const _lowRows = [..._lowMap.values()].sort((a, b) => _PACK_SEVS.indexOf(a.sev) - _PACK_SEVS.indexOf(b.sev) || b.sys.size - a.sys.size || a.title.localeCompare(b.title)).map(v => [v.sev[0].toUpperCase() + v.sev.slice(1), v.title, String(v.sys.size), [...v.sys].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join(', ')]);
+  const groups = _packGroups(_work, scopeInfo.title, pack.split);
+  for (const g of groups) {
+    g.skipNone = _noneL; g.skipBelow = _belowL; g.lowRows = _lowRows; g.levels = [..._sevOn]; g.lastGroup = g === groups[groups.length - 1];
+    window.__scopeOverride = { systems: g.systems, title: g.title };
+    try {
+      const caps = [];
+      for (const part of pack.parts) {
+        const only = _PACK_ONLY[part[0]]; if (only && !g.systems.some(x => _platformFamily(x) === only)) continue;
+        if (_skipForScope(part[0], _scopeFamilies())) continue;
+        const got = await _packCapture(part[0]);
+        got.forEach(c => caps.push({ part, title: c.title, text: c.text }));
+        await new Promise(r => setTimeout(r, 20));
+      }
+      const scopeLabel = g.title.replace(/^(Customer|Group|Watchlist|System)[ :]+/i, '').replace(/_/g, ' ');
+      const doc = _packAssemble(pack, caps, scopeLabel, g);
+      if (!doc) continue;
+      window.__dlScope = scopeLabel;
+      files.push({ name: _dlFilename(pack.name, g.title.replace(/_/g, ' '), 'docx'), blob: _buildDocx(pack.name, '', { customer: scopeLabel, doc }) });
+    } finally { window.__scopeOverride = null; }
+  }
+  return files;
+}
+async function _packFiles(pack) {   // the pack's documents, then its decks, e-mail and workbook, as a list of jobs the batch zip can run
+  const scopeInfo = _planScopeSystems();
+  return _packBuild(pack, scopeInfo);
+}
+function _packJobs(ids) {
+  const list = _PACKS.filter(p => !ids || ids.includes(p.id)), jobs = [];
+  list.forEach(p => {
+    jobs.push({ fmt: true, label: p.name, run: async () => { const files = await _packFiles(p); files.forEach(f => _dlBlob(f.name, f.blob)); } });
+    (p.files || []).forEach(k => jobs.push({ fmt: true, label: p.name + ': ' + k, run: () => downloadDeliverable(k) }));
+    if (typeof downloadDeck === 'function') (p.decks || []).forEach(k => jobs.push({ fmt: false, label: 'deck ' + k, run: () => downloadDeck(k, true) }));
+    if (p.workbook) jobs.push({ fmt: false, label: 'As-Built workbook', run: () => downloadAsBuiltXlsx() });
+  });
+  const fam = _scopeFamilies(), kept = [], skipped = [];
+  jobs.forEach(j => { const why = _skipForScope(j.label.replace(/^[^:]+: /, ''), fam); if (why) skipped.push(`Left out ${j.label}: ${why}.`); else kept.push(j); });
+  kept.skipNotes = skipped;
+  return kept;
+}
+async function downloadPack(id) {
+  try { _stageEnsure(null); } catch (_e) { /* staging is an optimisation only */ }
+  const p = _PACKS.find(x => x.id === id); if (!p) return;
+  const jobs = _packJobs([id]);
+  window.__dlFmtOverride = 'docx';
+  return _downloadBatchZip(jobs, _zipName(p.name));
+}
+function downloadAllPacks() {
+  try { _stageEnsure(null); } catch (_e) { /* staging is an optimisation only */ }
+  window.__dlFmtOverride = 'docx';
+  return _downloadBatchZip(_packJobs(), _zipName('All Packs'));
 }
 function downloadAllDeliverables() {
   try { _stageEnsure(null); } catch (_e) { /* staging is an optimisation only */ }
@@ -54944,6 +55166,7 @@ function _plannerCustomerScope() {
 }
 // The planner's own pick of a subgroup (GRP:), watchlist (WL:) or single system (SYS:) while the sidebar filter is on All: the deliverables follow it, like they follow a customer pick.
 function _plannerSetScope() {
+  if (window.__scopeOverride) return window.__scopeOverride;
   if (state.activeFilterType !== 'ALL' || ((state.activeSearchQuery || '').trim())) return null;
   const v = (typeof document !== 'undefined' && _planPick()) || '';
   let list = null, title = '';
@@ -56871,11 +57094,12 @@ function _dfFoldCards(doc, name) {
 }
 function _buildDocx(title, text, opts) {
   opts = opts || {};
+  if (window.__packCapture && !opts.doc) { window.__packCapture.push({ title: String(title || ''), text: String(text || ''), customer: opts.customer || '' }); return new Blob([]); }   // a pack collects each source document's final text instead of saving it
   const isMd = /^#\s/.test(String(text).trimStart()), enc = new TextEncoder();
   const ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
   const scope = String(opts.customer || '').replace(/_/g, ' ').replace(/^(Customer|Group|Watchlist|System)[ :]+/i, '').trim();
-  const doc = _dxParse(text, isMd, { customer: scope });
-  _dfFoldCards(doc, title);
+  const doc = opts.doc || _dxParse(text, isMd, { customer: scope });
+  if (!opts.doc) _dfFoldCards(doc, title);
   _dfMarkDoc(doc, (typeof state !== 'undefined' && state.systems) || []);
   doc._scopeSystems = _dlScopeSystems(scope);
   if (!doc.title) doc.title = _dxTitleCase(String(title || 'Report').replace(/_/g, ' ').replace(new RegExp('\\s*' + scope.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'i'), '').replace(/\s*Customer\s*$/i, '').trim() || 'Report');
@@ -56892,7 +57116,7 @@ function _buildDocx(title, text, opts) {
   const hf = (tag, bdr, inner) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:${tag} ${ns}><w:p><w:pPr><w:pStyle w:val="HeaderFooter"/>${bdr}${tabs}</w:pPr>${inner}</w:p></w:${tag}>`;
   const topB = `<w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="${_DX.RULE}"/></w:pBdr>`, botB = `<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="4" w:color="${_DX.RULE}"/></w:pBdr>`;
   const _dirNote = (() => { try { const sy = (doc._scopeSystems || []).filter(Boolean); return sy.some(q => q._direct || (q._directFilled && Object.keys(q._directFilled).length)) ? '   \u00b7   Includes values read directly from the systems' : ''; } catch (e) { return ''; } })();   // every page says so when the scope holds directly read values
-  const foot = rr('Confidential \u2014 prepared for ' + (doc.customer || 'the customer') + _dirNote) + '<w:r><w:tab/></w:r>' + rr('Page ') + fld('PAGE') + rr(' of ') + fld('NUMPAGES');
+  const foot = rr((doc._internal ? 'Internal \u2014 not for the customer \u2014 ' : 'Confidential \u2014 prepared for ') + (doc.customer || 'the customer') + _dirNote) + '<w:r><w:tab/></w:r>' + rr('Page ') + fld('PAGE') + rr(' of ') + fld('NUMPAGES');
   const numbering = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering ${ns}><w:abstractNum w:abstractNumId="90"><w:multiLevelType w:val="hybridMultilevel"/>${[0, 1, 2].map(n => `<w:lvl w:ilvl="${n}"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="${['\u2022', '\u2013', '\u2013'][n]}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${400 + n * 300}" w:hanging="240"/></w:pPr><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:hint="default"/><w:color w:val="${_DX.ACC}"/></w:rPr></w:lvl>`).join('')}</w:abstractNum><w:num w:numId="90"><w:abstractNumId w:val="90"/></w:num></w:numbering>`;
   const CT = 'application/vnd.openxmlformats-officedocument.wordprocessingml.', RT = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
   const xml = s => enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + s);
@@ -57081,7 +57305,7 @@ function _dlUsage(title, ext) {
   if (e === 'pptx') return 'Presentation';
   if (e === 'csv' || e === 'xlsx') return 'Data';
   if (/^Technical Solution/i.test(t)) return 'Working';
-  return /summary|executive|management|business review|value report|health and lifecycle|sustainability|success plan progress|advisory email|proposal/i.test(t) ? 'Management' : 'Working';
+  return /^(Leadership Brief|Customer Pack)|summary|executive|management|business review|value report|health and lifecycle|sustainability|success plan progress|advisory email|proposal/i.test(t) ? 'Management' : 'Working';
 }
 function _dlFilename(title, scope, ext) {
   const d = new Date();
@@ -57396,6 +57620,8 @@ function _dfFactProvenance() {
   const vers = new Set(), ids = new Set();
   const add = s => { if (s == null) return; s = String(s); s.replace(_FACT_VER_RX, m => { vers.add(m.toUpperCase()); return m; }); s.replace(_FACT_ID_RX, m => { ids.add(m.toUpperCase()); return m; }); };
   sy.forEach(s => {
+    Object.keys(s).forEach(k => { const v = s[k]; if (typeof v === 'string' && v.length < 200) add(v); });   // every short text field of the system (release, firmware and platform fields)
+    if (s.upgrades) add(JSON.stringify(s.upgrades));
     add(s.ontapVersion); add(s.osVersion); add(s.santricityVersion); add(s.upgrades && s.upgrades.targetVersion); add(s.upgrades && s.upgrades.recommended);
     (s.risks || []).forEach(r => { add(r.description); add(r.riskDetail); add(r.recommendation); add(r.advisoryUrl); add(r.cveId); if (r.fixedVersions) add(JSON.stringify(r.fixedVersions)); if (r.cveDetails) add(JSON.stringify(r.cveDetails)); });
   });
@@ -62808,6 +63034,7 @@ function switchTab(tabId) {
   } else if (tabId === "csm") {
     renderCSMTab();
   } else if (tabId === "plan") {
+    try { _packSevBox(); } catch (e) { /* header only */ }
     populateActionPlanSelector();
     generateActionPlan();
   } else if (tabId === "tracker") {
@@ -64884,6 +65111,7 @@ function _planAllTitle() {
 function _planScopeKey() { return [_planPick(), state.activeFilterType, state.activeFilterValue, (state.activeSearchQuery || '').trim()].join('|'); }
 function _planBodyIsCurrent() { const b = document.getElementById('generatedPlanBody'); return !!(b && b.dataset.scopeKey === _planScopeKey()); }
 function _planScopeSystems() {
+  if (window.__scopeOverride) return window.__scopeOverride;   // a pack builds one cluster group at a time
   try { _stageEnsure(null); } catch (_e) { /* staging is an optimisation only */ }
   const v = _planPick();
   let systems = [], title = 'Total Portfolio';

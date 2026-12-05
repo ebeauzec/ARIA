@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.6.917 (2026-12-05)
+
+### Added
+- Reader packs: six Word documents, one per reader, replace the long list of single documents in Download All. Each has a cover, a guide and labelled parts; the single documents stay on the Documents page.
+- Large estates: the Remediation and Engineer packs split into files by severity, most serious first, with whole clusters in each file.
+- Severity setting: the Action Planner header (and the Documents page) chooses the levels the packs plan in detail; Critical and High are the default, lower levels are listed in one table at the end.
+- Systems with no findings are not documented; the cover names them in one line.
+- Document clean-up: plural wording, name lists, heading levels, empty sections and release checks.
+
 ## 5.6.916 (2026-12-05)
 
 ### Fixed

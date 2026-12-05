@@ -1,8 +1,8 @@
 {
-  "version": "5.6.916",
+  "version": "5.6.917",
   "major": 5,
   "minor": 6,
-  "patch": 916,
+  "patch": 917,
   "date": "2026-12-05",
-  "notes": "Retry on dropped server connection"
+  "notes": "Reader packs, severity setting and document clean-up"
 }
