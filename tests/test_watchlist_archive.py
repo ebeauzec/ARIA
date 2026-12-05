@@ -82,6 +82,15 @@ class WatchlistArchiveTests(unittest.TestCase):
         self.assertEqual(sorted(x["serial"] for x in wa.summary(self.db)["systems"]), ["5", "7", "8", "9"])
         self.assertEqual(len(wa.all_records(self.db)), 4)
 
+    def test_records_can_be_limited_to_named_customers(self):
+        new = result([sysrec(str(i)) for i in range(5)], [("a", "Alpha", [str(i) for i in range(5)])])
+        wa.update(self.db, "acc", self.old, new, when="2026-12-04")
+        self.db.execute("UPDATE wl_archive_systems SET customer = 'Other Co' WHERE serial IN ('5', '6')"); self.db.commit()
+        self.assertEqual(len(wa.all_records(self.db)), 5)
+        self.assertEqual(sorted(r["serialNumber"] for r in wa.all_records(self.db, ["Other Co"])), ["5", "6"])
+        self.assertEqual(wa.all_records(self.db, []), [])
+        self.assertEqual(wa.all_records(self.db, ["Nobody"]), [])
+
     def test_every_system_with_daily_history_is_kept_and_a_full_record_replaces_a_slim_one(self):
         self.db.execute("CREATE TABLE reporting_systems (serial_number TEXT, account_id TEXT)")
         self.db.execute("CREATE TABLE system_snapshots (serial_number TEXT, snapshot_date TEXT, customer_name TEXT, system_name TEXT, snapshot_json TEXT, captured_at TEXT)")

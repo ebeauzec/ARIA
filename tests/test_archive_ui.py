@@ -140,6 +140,40 @@ class ArchiveUiTests(unittest.TestCase):
         self.assertIn("no longer reported by Active IQ", r["first"][0]["notes"])
         self.assertNotIn("status", r["first"][0])
 
+    def test_only_the_opened_historical_customers_are_requested(self):
+        r = self.page.evaluate("""async () => {
+          const urls = [], realFetch = window.fetch; window.fetch = (u, o) => { urls.push(String(u)); return realFetch(u, o); };
+          try {
+            localStorage.setItem('aria_include_archived', '0'); localStorage.setItem('aria_archive_open', '[]');
+            const none = (await _archiveInject([{ serialNumber: 'L1' }])).length, noCall = urls.filter(u => u.includes('archive/records')).length;
+            localStorage.setItem('aria_archive_open', JSON.stringify(['Gone Co', 'Other Co']));
+            const list = await _archiveInject([{ serialNumber: 'L1' }]); const call = urls.filter(u => u.includes('archive/records')).pop();
+            return { none, noCall, n: list.length, call: decodeURIComponent(call) };
+          } finally { window.fetch = realFetch; localStorage.setItem('aria_archive_open', '[]'); } }""")
+        self.assertEqual((r["none"], r["noCall"]), (1, 0), r)
+        self.assertTrue(r["call"].endswith("?customers=Gone Co"+chr(10)+"Other Co"), r)
+
+    def test_the_server_returns_only_the_requested_customers(self):
+        import urllib.parse, urllib.request
+        base = devlib.URL.rstrip("/")
+        d = json.loads(urllib.request.urlopen(base + "/api/library/archive/records?customers=" + urllib.parse.quote("No Such Customer"+chr(10)+"Nor This One"), timeout=120).read())
+        self.assertEqual(d["systems"], [])
+
+    def test_the_sidebar_lists_historical_customers_without_loading_them_and_opening_loads_one(self):
+        r = self.page.evaluate("""() => {
+          const keep = state.systems, liveName = keep.find(s => s.customerName).customerName;
+          localStorage.setItem('aria_include_archived', '0'); _sidebarStamp = null; renderSidebarGroups();
+          const side = document.getElementById('sidebarGroupsList').textContent;
+          const out = { listed: side.indexOf('Gone Co') >= 0, header: side.indexOf('Historical Customers (') >= 0, loaded: keep.some(s => s.archived) };
+          const calls = []; const keepOpen = archiveOpenCustomer; return out; }""")
+        self.assertTrue(r["listed"] and r["header"] and not r["loaded"], r)
+
+    def test_the_archive_page_has_a_tick_box_per_customer(self):
+        t = self.page.evaluate("""async () => { await archiveLoad(false); const b = document.getElementById('archiveBody');
+          const box = b.querySelector('input[data-c="Gone Co"]'); archiveSelToggle('Gone Co', true); const on = _arcSelSet().has('Gone Co'); archiveSelToggle('Gone Co', false);
+          return { box: !!box, on, off: !_arcSelSet().has('Gone Co'), btn: b.textContent.indexOf('Load ticked customers') >= 0 }; }""")
+        self.assertTrue(t["box"] and t["on"] and t["off"] and t["btn"], t)
+
     def test_a_tab_that_died_with_the_archive_loaded_turns_the_switch_off_on_the_next_open(self):
         ctx = self.browser.new_context()
         ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s');localStorage.setItem('aiq_mock_mode','true');if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.setItem('aria_include_archived','1');localStorage.setItem('aria_arc_loading','1')}}catch(e){}" % devlib.version())

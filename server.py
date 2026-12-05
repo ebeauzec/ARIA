@@ -14034,7 +14034,12 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 import watchlist_archive as _wla
                 _adb = _init_db()
                 try:
-                    self._send_json(200, {'systems': _wla.all_records(_adb)})
+                    _cq = (self.path.split('?', 1)[1] if '?' in self.path else '')
+                    _cust = None
+                    if 'customers=' in _cq:
+                        import urllib.parse as _up
+                        _cust = [c for c in (_up.parse_qs(_cq).get('customers') or [''])[0].split(chr(10)) if c]
+                    self._send_json(200, {'systems': _wla.all_records(_adb, _cust)})
                 finally:
                     _adb.close()
             elif method == 'GET' and route == '/api/app/update-status':

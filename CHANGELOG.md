@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.909 (2026-12-05)
+
+### Added
+- Historical customers are loaded one at a time: the sidebar lists them without loading them, a click loads that customer, and the Archive page has a tick box per customer with Load ticked customers and Unload all. The whole-archive switch stays for those who want it.
+
 ## 5.6.908 (2026-12-05)
 
 ### Fixed

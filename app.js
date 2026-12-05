@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.908";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.909";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.909",
+    date: "2026-12-05",
+    title: "Load historical customers one at a time",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Historical customers are loaded one at a time: the sidebar lists them without loading them, a click loads that customer, and the Archive page has a tick box per customer with Load ticked customers and Unload all. The whole-archive switch stays for those who want it.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.908",
     date: "2026-12-05",
@@ -57774,29 +57789,26 @@ function renderSidebarGroups() {
       });
       _host = container;
     } else { _host = _sec(custHeader, 'customers', "Customer Accounts"); customers.forEach(c => _drawCust(c, false)); _host = container; }
-    if (_histCust.length) {
+    // historical customers: listed from the archive summary; only an opened one has its systems loaded (the rest stay out of the browser)
+    const _hcnt = {}; ((state.archive && state.archive.systems) || []).forEach(x => { if (x.customer && !_liveCust.has(x.customer)) _hcnt[x.customer] = (_hcnt[x.customer] || 0) + 1; });
+    _histCust.forEach(c => { if (!_hcnt[c]) _hcnt[c] = state.systems.filter(x => x.customerName === c).length; });
+    const _hc = Object.keys(_hcnt).sort((p, q) => p.localeCompare(q)), _hopen = new Set(_histCust);
+    if (_hc.length) {
       const hh = document.createElement("div");
       hh.className = "tree-section-header";
       hh.style.marginTop = "16px";
-      hh.title = "Customers whose systems Active IQ no longer reports in any account";
-      _host = _sec(hh, 'historical', "Historical Customers");
-      _histCust.forEach(c => _drawCust(c, true));
+      hh.title = "Customers no account reports now. Click one to load its last known data; the others are not loaded";
+      _host = _sec(hh, 'historical', `Historical Customers (${_hc.length})`);
+      _hc.forEach(c => {
+        if (_hopen.has(c)) { _drawCust(c, true); return; }
+        const it = document.createElement("div"); it.className = "tree-item"; it.style.opacity = '0.75';
+        it.title = 'Historical: loads this customer with its last known data (the page reloads), then opens it like a live customer';
+        const t = document.createElement('span'); t.className = 'tree-text'; t.textContent = c; it.appendChild(t);
+        const bd = document.createElement('span'); bd.className = 'tree-badge'; bd.textContent = _hcnt[c]; it.appendChild(bd);
+        it.onclick = (ev) => { ev.stopPropagation(); archiveOpenCustomer(c); };
+        _host.appendChild(it);
+      });
       _host = container;
-    } else if (!_archiveOn() && state.archive && (state.archive.systems || []).length) {
-      // archived systems are not loaded into the views: point to the list of historical customers
-      const cnt = {}; state.archive.systems.forEach(x => { if (x.customer && !_liveCust.has(x.customer)) cnt[x.customer] = (cnt[x.customer] || 0) + 1; });
-      const hc = Object.keys(cnt).sort((p, q) => p.localeCompare(q));
-      if (hc.length) {
-        const hh = document.createElement("div"); hh.className = "tree-section-header"; hh.style.marginTop = "16px"; hh.title = "Customers no account reports now. Opening one adds the historical systems to every view and report."; const hb = _sec(hh, 'historical', "Historical Customers");
-        hc.forEach(c => {
-          const it = document.createElement("div"); it.className = "tree-item"; it.style.opacity = '0.75';
-          it.title = 'Historical: opens this customer with its last known data, like a live customer';
-          const t = document.createElement('span'); t.className = 'tree-text'; t.textContent = c; it.appendChild(t);
-          const bd = document.createElement('span'); bd.className = 'tree-badge'; bd.textContent = cnt[c]; it.appendChild(bd);
-          it.onclick = (ev) => { ev.stopPropagation(); archiveOpenCustomer(c); };
-          hb.appendChild(it);
-        });
-      }
     }
   }
 
@@ -59268,13 +59280,20 @@ function initWatchlistScope() {
 }
 
 // ── Retired watchlists and systems Active IQ no longer reports (kept by tools/watchlist_archive.py; Settings > Archive) ──
+function _archiveOpenSet() { try { const v = JSON.parse(localStorage.getItem('aria_archive_open') || '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string' && x) : []; } catch (e) { return []; } }
+let _arcSel = null;
+function _arcSelSet() { if (!_arcSel) _arcSel = new Set(_archiveOpenSet()); return _arcSel; }
+function archiveSelToggle(c, on) { const t = _arcSelSet(); if (on) t.add(c); else t.delete(c); }
+function archiveApplySel() { try { localStorage.setItem('aria_archive_open', JSON.stringify([..._arcSelSet()])); localStorage.removeItem('aria_arc_autooff'); } catch (e) { /* storage unavailable */ } window.location.reload(); }
+function archiveUnloadAll() { try { localStorage.setItem('aria_archive_open', '[]'); } catch (e) { /* storage unavailable */ } _arcSel = new Set(); window.location.reload(); }
 function _archiveOn() { try { return localStorage.getItem('aria_include_archived') === '1'; } catch (e) { return false; } }
 // Safety: if the page died while it held the archived systems (the browser tab ran out of memory), the switch goes off by itself on the next open, and the
 // Archive pane says so. A normal close or reload clears the marker (pagehide); a crash does not. "?archive=off" in the address does the same by hand.
 (function () {
   try {
     const crashed = !!localStorage.getItem('aria_arc_loading'), asked = /[?&]archive=off/.test(window.location.search);
-    if ((crashed || asked) && localStorage.getItem('aria_include_archived') === '1') { localStorage.setItem('aria_include_archived', '0'); localStorage.setItem('aria_arc_autooff', crashed ? 'crash' : 'asked'); }
+    const had = localStorage.getItem('aria_include_archived') === '1' || _archiveOpenSet().length > 0;
+    if ((crashed || asked) && had) { localStorage.setItem('aria_include_archived', '0'); localStorage.setItem('aria_archive_open', '[]'); localStorage.setItem('aria_arc_autooff', crashed ? 'crash' : 'asked'); }
     localStorage.removeItem('aria_arc_loading');
     window.addEventListener('pagehide', () => { try { localStorage.removeItem('aria_arc_loading'); } catch (e) { /* storage unavailable */ } });
   } catch (e) { /* storage unavailable */ }
@@ -59283,9 +59302,10 @@ function _archiveOn() { try { return localStorage.getItem('aria_include_archived
 // report treat them exactly like live systems. Only with the switch on; a system any account reports now always wins (it is live, not historical).
 async function _archiveInject(systemsList) {
   state.archivedCount = 0;
-  if (!_archiveOn() || window.location.protocol === 'file:') return systemsList;
+  const _all = _archiveOn(), _open = _archiveOpenSet();
+  if ((!_all && !_open.length) || window.location.protocol === 'file:') return systemsList;
   try {
-    const ar = ((await (await fetch('/api/library/archive/records')).json()).systems || []), have = new Set(systemsList.map(x => x.serialNumber));
+    const ar = ((await (await fetch('/api/library/archive/records' + (_all ? '' : '?customers=' + encodeURIComponent(_open.join('\n'))))).json()).systems || []), have = new Set(systemsList.map(x => x.serialNumber));
     const add = ar.filter(r => r.serialNumber && !have.has(r.serialNumber)).map(r => Object.assign(r, { archived: true, systemName: (r.systemName || r.hostName || r.serialNumber) + ' [archived ' + (r.archivedAsOf || '') + ']' }));
     state.archivedCount = add.length;
     try { localStorage.setItem('aria_arc_loading', String(Date.now())); } catch (e) { /* storage unavailable */ }
@@ -59293,8 +59313,8 @@ async function _archiveInject(systemsList) {
   } catch (e) { console.warn('[archive] historical systems not loaded', e); return systemsList; }
 }
 function archiveOpenCustomer(name) {
-  // Turn the historical systems on (they join the harvest list and every report) and open this customer once the page has reloaded.
-  try { localStorage.setItem('aria_include_archived', '1'); sessionStorage.setItem('aria_open_customer', name); } catch (e) { /* storage unavailable */ }
+  // Load this historical customer's systems (they join the harvest list and every report) and open it once the page has reloaded. Only opened customers are loaded.
+  try { const o = _archiveOpenSet(); if (!o.includes(name)) o.push(name); localStorage.setItem('aria_archive_open', JSON.stringify(o)); sessionStorage.setItem('aria_open_customer', name); } catch (e) { /* storage unavailable */ }
   window.location.reload();
 }
 function _archivedMerge() {
@@ -59329,15 +59349,15 @@ function archiveRender() {
   const th = 'text-align:left;padding:5px 8px;border-bottom:1px solid var(--border-color);font-size:0.74rem;color:var(--text-muted);', td = 'padding:5px 8px;border-bottom:1px solid var(--border-color);font-size:0.78rem;vertical-align:top;';
   let h = `<div style="font-size:0.82rem;margin-bottom:10px;"><b>Active set:</b> ${n(a.activeSystems || 0)} systems on the ${n(act.length)} current watchlists, feeding every total, view and document. <b>Historical:</b> ${n((a.systems || []).length)} systems that were harvested at some time and are no longer reported by any account, kept here with their last known data (${n(a.slim || 0)} of them from the daily history only: customer, release, contract and risk counts, no full record). ${n(ret.length)} watchlists have been retired. Historical systems are not in any total, view or document unless you switch them on.</div>`;
   try { if (localStorage.getItem('aria_arc_autooff') === 'crash') h += '<div style="padding:8px 10px;margin:0 0 10px;border:1px solid var(--status-warning,#c90);font-size:0.82rem;">The browser tab ran out of memory while archived systems were loaded, so the switch was turned off. Turn it on again to retry; with the whole archive in one view the tab needs a lot of memory.</div>'; } catch (e) { /* storage unavailable */ }
-  h += `<label style="display:flex;gap:8px;align-items:center;font-size:0.82rem;margin:8px 0 14px;"><input type="checkbox" ${_archiveOn() ? 'checked' : ''} onchange="archiveToggle(this.checked)"> Include archived systems in the views and documents (on or off; the page reloads; each is named with the date of its data and is in the totals and documents)</label>`;
+  h += `<label style="display:flex;gap:8px;align-items:center;font-size:0.82rem;margin:8px 0 14px;"><input type="checkbox" ${_archiveOn() ? 'checked' : ''} onchange="archiveToggle(this.checked)"> Load the whole archive into the views and documents (heavy: about 1,300 extra systems; normally leave this off and tick the customers you need below)</label>`;
   h += `<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:10px;">"Not reported since" means Active IQ stopped returning the system. It does not mean the system is gone: it may only have left a watchlist to free a place, and its data here is as of that date.</div>`;
   if (ret.length) h += `<h4 style="margin:14px 0 6px;font-size:0.9rem;">Retired watchlists</h4><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${th}">Watchlist</th><th style="${th}">Last seen</th><th style="${th}">Retired</th><th style="${th}">Systems</th><th style="${th}">Kept here</th></tr></thead><tbody>` +
     ret.map(w => `<tr><td style="${td}">${e(w.name || w.id)}</td><td style="${td}">${e(w.lastSeen || '')}</td><td style="${td}">${e(w.retiredAt || '')}</td><td style="${td}">${n(w.systems)}</td><td style="${td}">${n((bySys[w.name] || []).length)}</td></tr>`).join('') + `</tbody></table>`;
   else h += `<div style="font-size:0.8rem;color:var(--text-muted);">No watchlist has been retired since the register started.</div>`;
   const sy = a.systems || [], liveBy = {}; (state.systems || []).forEach(x => { if (!x.archived && x.customerName) liveBy[x.customerName] = (liveBy[x.customerName] || 0) + 1; });
   const byC = {}; sy.forEach(x => { const c = x.customer || '(no customer)'; byC[c] = (byC[c] || 0) + 1; });
-  if (Object.keys(byC).length) h += `<h4 style="margin:18px 0 6px;font-size:0.9rem;">Customers with archived systems</h4><div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px;">A customer that another account still reports stays active: only its unreported systems are archived.</div><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${th}">Customer</th><th style="${th}">Archived systems</th><th style="${th}">Systems still reported</th><th style="${th}">Status</th></tr></thead><tbody>` +
-    Object.entries(byC).sort((p, q) => q[1] - p[1] || p[0].localeCompare(q[0])).slice(0, 300).map(([c, k]) => `<tr><td style="${td}"><a href="#" onclick="archiveOpenCustomer(this.dataset.c);return false;" data-c="${e(c)}">${e(c)}</a></td><td style="${td}">${n(k)}</td><td style="${td}">${n(liveBy[c] || 0)}</td><td style="${td}">${liveBy[c] ? 'Active (some systems archived)' : 'Historical'}</td></tr>`).join('') + `</tbody></table>`;
+  if (Object.keys(byC).length) h += `<h4 style="margin:18px 0 6px;font-size:0.9rem;">Customers with archived systems</h4><div style="font-size:0.8rem;margin-bottom:6px;">Tick the customers to bring into the views and reports; only those are loaded. <button class="action-btn" style="padding:3px 10px;font-size:0.75rem;" onclick="archiveApplySel()">Load ticked customers</button> <button class="action-btn secondary" style="padding:3px 10px;font-size:0.75rem;" onclick="archiveUnloadAll()">Unload all</button> <span style="color:var(--text-muted);">Loaded now: ${n(_archiveOpenSet().length)}</span></div><div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px;">A customer that another account still reports stays active: only its unreported systems are archived.</div><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${th}">Load</th><th style="${th}">Customer</th><th style="${th}">Archived systems</th><th style="${th}">Systems still reported</th><th style="${th}">Status</th></tr></thead><tbody>` +
+    Object.entries(byC).sort((p, q) => q[1] - p[1] || p[0].localeCompare(q[0])).map(([c, k]) => `<tr><td style="${td}"><input type="checkbox" data-c="${e(c)}" ${_arcSelSet().has(c) ? 'checked' : ''} onchange="archiveSelToggle(this.dataset.c, this.checked)"></td><td style="${td}"><a href="#" onclick="archiveOpenCustomer(this.dataset.c);return false;" data-c="${e(c)}">${e(c)}</a></td><td style="${td}">${n(k)}</td><td style="${td}">${n(liveBy[c] || 0)}</td><td style="${td}">${liveBy[c] ? 'Active (some systems archived)' : 'Historical'}</td></tr>`).join('') + `</tbody></table>`;
   if (sy.length) {
     const q = _arcQuery.trim().toLowerCase(), hit = q ? sy.filter(x => [x.customer, x.name, x.serial, x.model, x.version].join(' ').toLowerCase().includes(q)) : sy, PER = 100, pages = Math.max(1, Math.ceil(hit.length / PER));
     if (_arcPage >= pages) _arcPage = pages - 1;

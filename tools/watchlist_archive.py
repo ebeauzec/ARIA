@@ -227,11 +227,18 @@ def record(db, serial, account_id=None):
     return rec
 
 
-def all_records(db):
+def all_records(db, customers=None):
+    """Every archived record, or only those of the named customers (the interface loads a historical customer when it is opened, not the whole archive)."""
     ensure(db)
     live = _hidden(db)
     out = []
-    for blob, ls, fa, sn in db.execute("SELECT record_z, last_seen, first_archived, serial FROM wl_archive_systems"):
+    sql, args = "SELECT record_z, last_seen, first_archived, serial FROM wl_archive_systems", []
+    if customers is not None:
+        names = [c for c in customers if c]
+        if not names:
+            return out
+        sql += " WHERE customer IN (%s)" % ",".join("?" * len(names)); args = names
+    for blob, ls, fa, sn in db.execute(sql, args):
         if sn in live:
             continue
         rec = json.loads(zlib.decompress(blob).decode('utf-8'))
