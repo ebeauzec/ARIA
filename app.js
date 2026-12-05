@@ -58,9 +58,45 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.917";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.919";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.919",
+    date: "2026-12-05",
+    title: "Audit fixes",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "StorageGRID: when a grid lists fewer than 3 storage nodes and Active IQ attributes further storage appliances to it that report no AutoSupport, the finding now names them as possibly missing nodes, with their serials and AutoSupport status, and says to confirm the node count in Grid Manager.",
+          "Array tables: StorageGRID appliance controllers are no longer listed as E-Series arrays; a note states how many are covered in the StorageGRID section. The table is left out when no true array is in scope.",
+          "Planning horizon and release lists: each group keeps its event in the heading, and appliance controllers are left to the StorageGRID upgrade.",
+          "Change Plan: a finding whose fix is published above the plan release is listed with the release that would clear it, and a note on the option and version parity.",
+          "Advisories: a mitigation written for one product is no longer shown as advice for a system of another product when the advisory publishes no fix for that product.",
+          "Fact check accepts releases from a system's upgrade history. Long left-out notes are split into short paragraphs.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "5.6.918",
+    date: "2026-12-05",
+    title: "Recommended release notes",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Recommended release: where other clusters already run a newer release line, the tables say the recommended release is the lowest release that clears the findings, not a ceiling, and that moving to the newer release for version parity is an option to confirm against NetApp's upgrade documentation.",
+          "Array tables: a StorageGRID appliance controller shows that its SANtricity OS is upgraded with the StorageGRID upgrade, with a note, and is not counted as behind on its own.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.917",
     date: "2026-12-05",
@@ -31256,6 +31292,7 @@ const _SG_RECS = [
   ['No ILM rules reported', 'Open Grid Manager > ILM and confirm an active policy exists; confirm AutoSupport includes ILM data.', ['Verify AutoSupport is enabled and recent for the primary admin node.']],
   ['Buckets without versioning', 'Enable S3 versioning on buckets whose data must be recoverable, and add ILM rules for non-current versions.', ['Tenant Manager or S3 API: enable versioning per bucket.', 'Add an ILM rule for non-current versions to control space use.']],
   ['No immutability on any bucket', 'Enable S3 Object Lock on buckets that need ransomware protection or retention.', ['Grid Manager: enable S3 Object Lock for the grid.', 'Create new buckets with Object Lock, set default retention (cannot be enabled on existing buckets without migration).']],
+  ['Storage nodes not reporting to Active IQ', 'Turn on AutoSupport for the storage appliances that are missing from the grid topology so Active IQ can place them, then confirm the node count in Grid Manager.', ['In Grid Manager open Nodes and count the storage nodes and their state.', 'Check each appliance\'s AutoSupport settings (see the linked StorageGRID AutoSupport page) and enable it.', 'After the next AutoSupport, check that Active IQ lists the node in the grid topology.']],
   ['Fewer than 3 storage nodes', 'Grow to at least three storage nodes (more per site for erasure coding) for durability and rebuild headroom.', ['Plan additional storage nodes per site.']],
   ['Mixed node software versions', 'Finish the grid upgrade so every node runs one StorageGRID version.', ['Grid Manager > Maintenance > Software upgrade; investigate any node that did not upgrade.']],
   ['Software support term', 'Renew StorageGRID software support before the term ends.', ['Contact the NetApp account team or reseller for renewal.']],
@@ -31865,7 +31902,11 @@ function _riskResolutionCore(sys, r) {
       const rel = _dfFixedReleases(cve, r.advisoryUrl || advId);
       (rel[key] || []).forEach(x => fixVersions.push(x.v.text));
       const b = _bulletinFor(cve, advId);
-      if (b && b.mitigation && !/^(none at this time|refer to the netapp advisory|consult netapp)/i.test(String(b.mitigation).trim())) dbMitigation = _advWorkaroundSummary(String(b.mitigation).replace(/<[^>]+>/g, ' '), fam);
+      if (b && b.mitigation && !/^(none at this time|refer to the netapp advisory|consult netapp)/i.test(String(b.mitigation).trim())) {
+        const _mit = String(b.mitigation).replace(/<[^>]+>/g, ' '), _other = fam === 'ontap' ? /StorageGRID|SANtricity|E-Series/ : fam === 'eseries' ? /StorageGRID|ONTAP/ : fam === 'storagegrid' ? /SANtricity|E-Series|ONTAP/ : null;
+        // a record written for one product (here a StorageGRID hotfix) carries the whole product list of the advisory: its mitigation is not advice for a system of another product unless the advisory publishes a fix for that product
+        if (!(_other && _other.test(_mit) && !(rel[key] || []).length)) dbMitigation = _advWorkaroundSummary(_mit, fam);
+      }
     }
   }
   res.workaround = rec ? _advWorkaroundSummary(rec.workaround, fam) : dbMitigation;
@@ -31978,6 +32019,8 @@ function _rrActionBlock(rows) {
   if (rows.length === 1) return `**Recommended action:** ${rows[0].text}\n\n`;
   return `**Recommended action:**\n\n` + _wdTable(['Action', 'Systems', 'Now on'], rows.map(r => [r.text, names(r) || r.n, cur(r) || '']));
 }
+// one paragraph per left-out group, so a long note does not run on as a single block
+function _rrNaParas(t) { return String(t || '').replace(/(?<=[.:])\s+(?=\d[\d,]* (?:finding|advisor|version-matched))/g, '\n\n'); }
 // findings left out because their advisory affects other products only (Unified Manager ...): one sentence for the documents
 function _rrNaText(systems) {
   let n = 0, cl = 0; const adv = new Set();
@@ -32498,6 +32541,25 @@ function _dfStorageGridView(systems) {
     g.nodesReporting = g.nodes.length - g.nodesNotReporting.length;
     const add = (severity, title, detail) => g.findings.push({ severity, title, detail });
     if (g.unlisted.length) add('medium', 'Systems in Active IQ not listed in the grid topology', `${g.unlisted.length} StorageGRID system${g.unlisted.length !== 1 ? 's' : ''} in Active IQ resolve to this grid but are not in its node roster (${g.unlisted.map(x => x.systemName || x.serialNumber).join(', ')}); they are not counted as nodes.`);
+    // "Fewer than 3 storage nodes" counts what the grid topology lists. A storage appliance whose AutoSupport is off or declined never reports its node details, so it can be missing
+    // from that list although it is in the grid. Storage appliances Active IQ attributes to this grid but the topology does not list are the possible missing nodes: say so, with the evidence the data holds.
+    try {
+      const fewIdx = g.findings.findIndex(f => f.title === 'Fewer than 3 storage nodes');
+      const cands = (g.unlisted || []).filter(x => /^(?:SG[56]\d{3}|SGF6\d{3})/i.test(String(x.model || x.platform || '')));
+      if (fewIdx >= 0 && cands.length) {
+        const asupWord = x => { const a = String(x.asupStatus || (x.autosupport && x.autosupport.status) || '').toUpperCase(); return a === 'OFF' ? 'AutoSupport off' : a === 'DECLINE' ? 'AutoSupport declined' : a === 'ON' ? 'AutoSupport on' : 'AutoSupport status not reported'; };
+        const sn = x => String(x.serialNumber || x.systemName || ''), num = v => /^\d{6,}$/.test(v) ? BigInt(v) : null;
+        // controllers of this grid's appliances that Active IQ files as E-Series: their serials sit next to the unlisted ones when the appliances were ordered together
+        const known = (systems || []).filter(x => { try { return _platformFamily(x) === 'eseries' && _eseriesRole(x).grid === g.gridName; } catch (e) { return false; } });
+        const near = cands.map(x => { const a = num(sn(x)); const k2 = known.find(y => { const b = num(String(y.serialNumber || '')); return a !== null && b !== null && (a > b ? a - b : b - a) <= 9n; }); return k2 ? `${sn(x)} (serial next to ${String(k2.serialNumber)}, ${k2.systemName || 'a listed node'})` : sn(x); });
+        const have = g.storageNodes.length, maybe = have + cands.length;
+        const list = near.join('; ') + '. ' + [...new Set(cands.map(asupWord))].join(', ') + (cands.length > 1 ? ' on these systems' : ' on this system');
+        if (maybe >= 3) g.findings[fewIdx] = { severity: 'medium', title: 'Storage nodes not reporting to Active IQ',
+          detail: `The grid topology lists ${have} storage node${have !== 1 ? 's' : ''}, but ${cands.length} further StorageGRID storage appliance${cands.length !== 1 ? 's' : ''} that Active IQ attributes to this grid ${cands.length !== 1 ? 'are' : 'is'} not in the topology: ${list}. ${cands.length !== 1 ? 'They are' : 'It is'} possibly ${cands.length !== 1 ? 'the' : 'a'} missing storage node${cands.length !== 1 ? 's' : ''}, which would bring the grid to ${maybe}. Active IQ cannot show a node's role or health without AutoSupport from it. Count the storage nodes in Grid Manager (Nodes) before concluding the grid has fewer than 3, and enable AutoSupport on ${cands.length !== 1 ? 'these appliances' : 'this appliance'} so Active IQ can place ${cands.length !== 1 ? 'them' : 'it'}.` };
+        else g.findings[fewIdx].detail += ` Active IQ also attributes ${cands.length} storage appliance${cands.length !== 1 ? 's' : ''} to this grid that ${cands.length !== 1 ? 'are' : 'is'} not in the topology (${list}); even counting ${cands.length !== 1 ? 'them' : 'it'} the grid would have ${maybe}.`;
+        g.possibleStorageNodes = cands;
+      }
+    } catch (e) { /* the note is optional */ }
     if (g.nodes.length && g.nodesNotReporting.length) {
       const names = g.nodesNotReporting.map(n => n.hostName).filter(Boolean);
       add('medium', 'Nodes not reporting to Active IQ', `${g.nodesNotReporting.length} of ${g.nodes.length} node${g.nodes.length !== 1 ? "s" : ""} ${g.nodesNotReporting.length === 1 ? "is" : "are"} not visible in Active IQ as their own systems (${names.slice(0).join(', ')}${names.length > Infinity ? ', +' + (names.length - 6) + ' more (the complete node roster is in the StorageGRID tab of the Action Planner and the StorageGRID report)' : ''}); their individual health, risks and capacity are not monitored.`);
@@ -32601,7 +32663,7 @@ function _dfESeriesView(systems) {
     const lapsed = nodes.some(n => n.contractActive === false || (n.contracts && n.contracts.status === 'expired')) || (dMin != null && dMin < 0);
     const eosRaw = n0.hwEndOfSupport || (n0.lifecycle && n0.lifecycle.eosDate) || n0.eosEarliest || '', eos = eosRaw && eosRaw !== 'N/A' ? String(eosRaw).slice(0, 10) : '', eosDays = eos ? Math.round((new Date(eos) - now) / 86400000) : null;
     const asup = n0.autosupport || null;
-    const a = { name: u.name, customer: u.customer || n0.customerName || '', site: n0.siteName || '', role: role.kind === 'appliance' ? `StorageGRID appliance controller${role.grid ? ' (grid ' + role.grid + ')' : ''}` : 'Standalone array', appliance: role.kind === 'appliance', grid: role.grid || '',
+    const a = { name: u.name, customer: u.customer || n0.customerName || '', site: n0.siteName || '', role: role.kind === 'appliance' ? `StorageGRID appliance controller${role.grid ? ' (grid ' + role.grid + ')' : ''}` : 'Standalone array', appliance: role.kind === 'appliance', grid: role.grid || '', recText: role.kind === 'appliance' ? 'With the StorageGRID upgrade' : '',
       model: (() => { try { return _dfModelLabel(n0).replace(/ \(StorageGRID appliance controller\)$/, ''); } catch (e) { return n0.model || n0.platform || '—'; } })(), controllers: nodes.length, rel, tgt, urgency: tgt ? (n0.upgrades.urgency || '') : '',
       nvsram: nv ? `${nv.cur}${nv.rec && nv.rec !== nv.cur ? ' -> ' + nv.rec : ''}` : '', nvBehind: !!(nv && nv.rec && nv.rec !== nv.cur), nDrives, behind, drives,
       totalTB: cap ? cap.totalTB : null, allocTB: cap ? cap.allocatedTB : null, freeTB: cap ? cap.freeTB : null, allocPct, health: hs.length ? Math.min(...hs) : null, risks: rk,
@@ -32634,13 +32696,21 @@ function _dfESeriesSummaryLine(v) {
   return `${[v.standalone ? _dfPlural(v.standalone, 'true E-Series array') : '', v.appliance ? _dfPlural(v.appliance, 'StorageGRID appliance controller') + ' (storage of grid nodes, not separate arrays)' : ''].filter(Boolean).join(' and ') || _dfPlural(v.arrays.length, 'E-Series array')}; ${t.totalTB ? `${_fmtCap(t.allocTB)} allocated of ${_fmtCap(t.totalTB)}; ` : ''}${t.drives ? `${_dfPlural(t.drives, 'drive')}${t.behind ? ` (${t.behind} behind recommended firmware)` : ''}; ` : ''}${hi} high and ${md} medium finding${md !== 1 ? 's' : ''}`;
 }
 // opts.summaryIn: the summary line, the most widespread findings and a pointer to the document that has the detail (as the StorageGRID block does)
+// A StorageGRID appliance controller is not upgraded on its own: its SANtricity OS (and NVSRAM) move with the StorageGRID upgrade. Say so wherever the controller sits in an array table.
+function _dfApplianceNote(v) {
+  const n = (v && v.arrays || []).filter(a => a.appliance).length;
+  return n ? `
+  Note: ${n === 1 ? '1 StorageGRID appliance controller is' : n + ' StorageGRID appliance controllers are'} not listed in this table. ${n === 1 ? 'Its' : 'Their'} SANtricity OS is upgraded as part of the StorageGRID upgrade (in Grid Manager), not separately, so there is no separate SANtricity upgrade to plan; ${n === 1 ? 'it is' : 'they are'} covered in the StorageGRID section.
+` : '';
+}
 function _dfESeriesText(v, opts) {
   if (!v || !v.arrays.length) return '';
   opts = opts || {};
   if (opts.summaryIn) return _dfSummaryWithPointer(`${_dfESeriesSummaryLine(v)}.`, v.findings.map(f => ({ sev: f.severity, title: f.title, unit: f.array })), 'array', `The array inventory, release and firmware currency, capacity and findings are in ${opts.summaryIn}.`);
-  let o = `  ${_dfESeriesSummaryLine(v)}.\n\n  E-Series Array Inventory\n` +
+  const _std = v.arrays.filter(a => !a.appliance);
+  let o = `  ${_dfESeriesSummaryLine(v)}.\n\n` + (_std.length ? `  E-Series Array Inventory\n` +
     _dfTable(['Array', 'Customer', 'Role', 'Model', 'SANtricity OS', 'Recommended', 'NVSRAM'],
-      v.arrays.map(a => [a.name, a.customer || '—', a.role, a.model, a.rel || '—', a.tgt || 'current', a.nvsram || '—'])) + '\n' +
+      _std.map(a => [a.name, a.customer || '—', a.role, a.model, a.rel || '—', a.tgt || 'current', a.nvsram || '—'])) + '\n' : '') + _dfApplianceNote(v) +
     `\n  E-Series Array Status\n` + _dfTable(['Array', 'Allocated', 'Health Score', 'Critical/High Risks', 'Contract Ends', 'Support Ends', 'AutoSupport'],
       v.arrays.map(a => [a.name, a.allocPct != null ? a.allocPct + '%' : '—', a.health != null ? a.health : '—', `${a.risks.critical}/${a.risks.high}`, a.contractEnd || '—', a.eos || '—', a.asup])) + '\n';
   const cap = v.arrays.filter(a => a.totalTB != null);
@@ -45757,9 +45827,10 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
   // 7c E-Series
   { const _ev = _dfESeriesView(targetSystems);
     if (_ev.arrays.length) {
-      const md = (h, rows) => `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(c => String(c == null ? '' : c).replace(/\|/g, '/')).join(' | ')} |`).join('\n') + '\n\n';
+      const md = (h, rows) => !rows.length ? '' : `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(c => String(c == null ? '' : c).replace(/\|/g, '/')).join(' | ')} |`).join('\n') + '\n\n';
       o += `## 7c. E-Series Arrays\n\n${_dfESeriesSummaryLine(_ev)}.\n\n`;
-      o += md(['Array', 'Role', 'Model', 'SANtricity OS', 'Recommended', 'Allocated', 'Contract ends', 'Support ends'], _ev.arrays.map(a => [a.name, a.role, a.model, a.rel || 'not reported', a.tgt || 'current', a.allocPct != null ? a.allocPct + '%' : 'not reported', a.contractEnd || 'not reported', a.eos || 'not reported']));
+      o += md(['Array', 'Role', 'Model', 'SANtricity OS', 'Recommended', 'Allocated', 'Contract ends', 'Support ends'], _ev.arrays.filter(a => !a.appliance).map(a => [a.name, a.role, a.model, a.rel || 'not reported', a.tgt || 'current', a.allocPct != null ? a.allocPct + '%' : 'not reported', a.contractEnd || 'not reported', a.eos || 'not reported']));
+      if (_ev.arrays.some(a => a.appliance)) o += _dfApplianceNote(_ev).trim().replace(/^Note: /, '**Note:** ') + '\n\n';
       o += _ev.findings.length ? `**Findings**\n\n` + md(['Severity', 'Array', 'Finding', 'Detail'], _ev.findings.map(f => [f.severity, f.array, f.title, f.detail])) : `No high or medium E-Series findings were identified.\n\n`;
       o += `_Source: Active IQ AutoSupport data for each array; confirm live state in SANtricity System Manager._\n\n`;
     } }
@@ -45767,7 +45838,7 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
   // 7d Platform insights
   { const _pi = _dfPlatformInsights(targetSystems);
     if (_pi.withExtras) {
-      const md = (h, rows) => `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(c => String(c == null ? '' : c).replace(/\|/g, '/')).join(' | ')} |`).join('\n') + '\n\n';
+      const md = (h, rows) => !rows.length ? '' : `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(c => String(c == null ? '' : c).replace(/\|/g, '/')).join(' | ')} |`).join('\n') + '\n\n';
       o += `## 7d. Platform Insights\n\n${_dfPlatformInsightsSummaryLine(_pi)}.\n\n`;
       if (_pi.energyRows.length) o += `**Power and heat (highest first)**\n\n` + md(['System', 'Platform', 'Power (W)', 'Basis', 'Heat (BTU/h)'], _pi.energyRows.slice().sort((a, b) => b.powerW - a.powerW).map(r => [r.system, r.family, r.powerW, r.basis, r.heatBTU]));
       const _pf = _pi.findings.filter(f => f.severity !== 'info');
@@ -54390,7 +54461,7 @@ function downloadPlanSection(index) {
     text = `NETAPP PRIORITIZED TECHNICAL RISKS REPORT
 Scope: ${scopeTitle}
 
-${_dfControlText('risks', scopeTitle, targetSystems)}${_rrNaText(targetSystems) ? '\n' + _rrNaText(targetSystems) + '\n' : ''}
+${_dfControlText('risks', scopeTitle, targetSystems)}${_rrNaText(targetSystems) ? '\n' + _rrNaParas(_rrNaText(targetSystems)) + '\n' : ''}
 --------------------------------------------------------------------------------
 1. SUMMARY
 --------------------------------------------------------------------------------
@@ -54433,7 +54504,7 @@ ${plan ? plan.options.map(o => `   * ${o}`).join("\n") : "   * " + _noPlanText(r
     text = `NETAPP SECURITY ADVISORIES REPORT
 Scope: ${scopeTitle}
 
-${_dfControlText('advisories', scopeTitle, targetSystems)}${_rrNaText(targetSystems) ? '\n' + _rrNaText(targetSystems) + '\n' : ''}
+${_dfControlText('advisories', scopeTitle, targetSystems)}${_rrNaText(targetSystems) ? '\n' + _rrNaParas(_rrNaText(targetSystems)) + '\n' : ''}
 --------------------------------------------------------------------------------
 1. SUMMARY
 --------------------------------------------------------------------------------
@@ -57041,6 +57112,17 @@ function _dxStyles() {
 const _DF_FOLD_DOCS = /handover|service delivery|technical account plan|tam success|security posture/i, _DF_FOLD_KEEP = /decision|priority item|action|roadmap|objective|next step|plan\b/i;
 // A list of upgrade findings names several releases (one per finding and release line). One plain note says how to read them: each system has a minimum release that fixes all of its
 // own findings, and for upgrade planning one common release across the environment (the highest release named for each line) gives version parity and also covers every minimum.
+// Where one cluster is already on a newer release line than the release recommended for another, say what the recommended release is:
+// the fix floor (lowest release that clears that cluster's findings), not a ceiling. Version parity with the newer line is an option to check, never claimed as supported.
+function _dfFloorNote(rows) {   // rows: [{ release, target }] as text, one per cluster
+  let newest = null;
+  (rows || []).forEach(r => { const v = _dfVerParse(String(r.release || '')); if (v && (!newest || _dfVerCmp(v, newest) > 0)) newest = v; });
+  if (!newest) return '';
+  const line = v => v.n.slice(0, 3).join('.'), below = (rows || []).filter(r => { const t = _dfVerParse(String(r.target || '')); return t && line(t) !== line(newest) && _dfVerCmp(t, newest) < 0; });
+  if (!below.length) return '';
+  const tl = [...new Set(below.map(r => String(r.target)))];
+  return `Note on the recommended release: ${tl.join(', ')} ${tl.length === 1 ? 'is' : 'are'} the fix floor, the lowest release that clears the findings on ${below.length === 1 ? 'that cluster' : 'those clusters'}; it is not a ceiling. Other clusters already run ${newest.text}. For version parity ${below.length === 1 ? 'the cluster' : 'those clusters'} can instead move to ${newest.text}, or to another release that matches the rest, where NetApp's upgrade documentation and the Interoperability Matrix support the move from its current release. Check that before choosing; the fix floor is the lowest release that is enough.`;
+}
 function _dfParityNote(titles) {
   const top = new Map(); let n = 0;
   (titles || []).forEach(t => {
@@ -57622,6 +57704,8 @@ function _dfFactProvenance() {
   sy.forEach(s => {
     Object.keys(s).forEach(k => { const v = s[k]; if (typeof v === 'string' && v.length < 200) add(v); });   // every short text field of the system (release, firmware and platform fields)
     if (s.upgrades) add(JSON.stringify(s.upgrades));
+    if (Array.isArray(s.upgradeHistory)) add(JSON.stringify(s.upgradeHistory));
+    if (s.platformExtras && Array.isArray(s.platformExtras.upgradeHistory)) add(JSON.stringify(s.platformExtras.upgradeHistory));   // releases a system ran before are Active IQ data too (the upgrade history table)
     add(s.ontapVersion); add(s.osVersion); add(s.santricityVersion); add(s.upgrades && s.upgrades.targetVersion); add(s.upgrades && s.upgrades.recommended);
     (s.risks || []).forEach(r => { add(r.description); add(r.riskDetail); add(r.recommendation); add(r.advisoryUrl); add(r.cveId); if (r.fixedVersions) add(JSON.stringify(r.fixedVersions)); if (r.cveDetails) add(JSON.stringify(r.cveDetails)); });
   });
@@ -65144,9 +65228,10 @@ function compileESeriesReport(targetSystems, scopeTitle) {
   let o = `# ${cust} -- E-Series Assessment\n\nPrepared ${today} from NetApp Active IQ telemetry (AutoSupport data as last received from each array).\n\n## 1. Executive summary\n\n`;
   o += `- **Estate:** ${[v.standalone ? _dfPlural(v.standalone, 'true E-Series array') : '', v.appliance ? _dfPlural(v.appliance, 'StorageGRID appliance controller') + ' (the storage of StorageGRID appliance nodes, managed through the grid)' : ''].filter(Boolean).join(' and ')}${T.totalTB ? `; ${_fmtCap(T.allocTB)} allocated of ${_fmtCap(T.totalTB)}` : ''}.\n`;
   o += `- **Findings:** ${hi} high and ${md2} medium. ${hi ? 'The high-severity items are listed first in section 2.' : 'No high-severity findings.'}\n`;
-  const behindRel = v.arrays.filter(a => a.tgt).length;
+  const behindRel = v.arrays.filter(a => a.tgt && !a.appliance).length;
   if (behindRel) o += `- **Release currency:** ${_dfPlural(behindRel, 'array')} ${behindRel === 1 ? 'is' : 'are'} behind the SANtricity OS release Active IQ recommends.\n`;
-  o += `\n` + md(['Array', 'Customer', 'Role', 'Model', 'SANtricity OS', 'Recommended', 'NVSRAM'], v.arrays.map(a => [a.name, a.customer, a.role, a.model, a.rel, a.tgt || 'current', a.nvsram]));
+  o += `\n` + md(['Array', 'Customer', 'Role', 'Model', 'SANtricity OS', 'Recommended', 'NVSRAM'], v.arrays.filter(a => !a.appliance).map(a => [a.name, a.customer, a.role, a.model, a.rel, a.tgt || 'current', a.nvsram]));
+  o += (v.arrays.some(a => a.appliance) ? _dfApplianceNote(v).trim().replace(/^Note: /, '**Note:** ') + '\n\n' : '');
   o += md(['Array', 'Allocated', 'Health score', 'Critical/high risks', 'Contract ends', 'Support ends', 'AutoSupport'], v.arrays.map(a => [a.name, a.allocPct != null ? a.allocPct + '%' : '', a.health, `${a.risks.critical}/${a.risks.high}`, a.contractEnd, a.eos, a.asup]));
   o += `## 2. Findings and recommendations\n\n`;
   if (v.findings.length) {
@@ -65187,9 +65272,10 @@ function _sysChangePlan(sys) {
     if (b.kind === 'upgrade') {
       const v = b.minVersion ? _dfVerParse(b.minVersion) : null;
       // A release-currency finding (below the minimum or recommended release, line out of support) has no advisory fix: the upgrade IS the fix, so it clears once the target reaches Active IQ's minimum.
-      const _relFinding = !b.fixed && (_rrCurrencyFinding(r) || /below the minimum|below (the )?recommended|older than (the )?recommended|release .{0,30}out of support|pre-release ONTAP release|release candidate/i.test(titleOf(r)));
+      const _supportFinding = !b.fixed && r.fixAction === 'OS_UPGRADE' && !(r.cveDetails || []).length && !r.advisoryUrl && /(?:version|release).{0,60}(?:reached|passed).{0,40}(?:end of (?:engineering )?support|EOES|limited support)|(?:end of support|EOES|limited support (?:period|phase))/i.test(titleOf(r) + ' ' + String(r.riskDetail || '').slice(0, 300)) && !/\bbug\b|\bBURT\b/i.test(titleOf(r)) && tgt && tgt.major === 9 && tgt.n[1] > (_isCvoSystem(sys) ? ONTAP_OOS_MAX_MINOR : 12);
+      const _relFinding = _supportFinding || !b.fixed && (_rrCurrencyFinding(r) || /below the minimum|below (the )?recommended|older than (the )?recommended|release .{0,30}out of support|pre-release ONTAP release|release candidate/i.test(titleOf(r)));
       if (tgt && (b.fixed || _relFinding) && (!v || _dfVerCmp(tgt, v) >= 0)) { put('upgrade', 'os', `Upgrade ${prod} to ${tgt.text}${_dfLeaveNote(d)}`, r, dis); return; }
-      remaining.push({ title: titleOf(r), sev: sevOf(r), why: b.fixed ? `its fix (${v ? v.text : 'published'}) is above the target release` : (r.fixAction === 'OS_UPGRADE' ? "Active IQ's action is an ONTAP upgrade, but NetApp names no fixed release, so it may remain after the upgrade" : 'NetApp publishes no fixed release for it yet; the upgrade may not clear it') }); return;
+      remaining.push({ title: titleOf(r), sev: sevOf(r), fixAt: b.fixed && v ? v.text : '', why: b.fixed ? `its fix (${v ? v.text : 'published'}) is above the target release` : (r.fixAction === 'OS_UPGRADE' ? "Active IQ's action is an ONTAP upgrade, but NetApp names no fixed release, so it may remain after the upgrade" : 'NetApp publishes no fixed release for it yet; the upgrade may not clear it') }); return;
     }
     if (b.kind === 'hardware') { put('hardware', 'hw', 'Hardware action (replace or correct hardware)', r, dis); return; }
     if (b.kind === 'config') { put('config', 'cfg', 'Configuration changes', r, dis); return; }
@@ -65219,7 +65305,8 @@ function _fleetChangePlan(systems) {
       const items = [...g.items.values()], label = g.kind === 'upgrade' && target ? `Upgrade ${product} to ${target.text}${leaves ? leaveNote : ''}` : g.label;
       return { n: i + 1, kind: g.kind, label, count: items.length, items, disruptive: g.disruptive };
     });
-    return { name: c.name, customer: c.customer, nodes: c.nodes.length, product, current, target, leaves, leaveNote, interim, openOnInterim: [...openI.values()], oos, steps: list, remaining: [...rem.values()], cleared: list.reduce((a, s) => a + s.count, 0) };
+    const _rem = [...rem.values()], _fx = _rem.map(x => _dfVerParse(x.fixAt || '')).filter(Boolean); let clearAt = null; _fx.forEach(v => { if (!clearAt || _dfVerCmp(v, clearAt) > 0) clearAt = v; });
+    return { name: c.name, customer: c.customer, nodes: c.nodes.length, product, current, target, leaves, leaveNote, interim, openOnInterim: [...openI.values()], oos, steps: list, remaining: _rem, clearAt, clearCount: _fx.length, cleared: list.reduce((a, s) => a + s.count, 0) };
   });
   return clusters.sort((a, b) => (b.cleared - a.cleared) || a.name.localeCompare(b.name));
 }
@@ -65250,6 +65337,7 @@ function compileChangePlan(targetSystems, scopeTitle) {
     }
     if (c.steps.length) o += md(['Step', 'Change', 'Addresses', 'Outage window'], c.steps.map(s => [s.n, s.label, `${s.count} finding${s.count === 1 ? '' : 's'}`, s.disruptive ? 'Yes' : 'No']));
     if (c.remaining.length) o += `Stays open after these changes: ${c.remaining.length} finding${c.remaining.length === 1 ? '' : 's'} (section 3).\n\n`;
+    if (c.clearAt && c.target && _dfVerCmp(c.clearAt, c.target) > 0) { const _run = cl.filter(x => x !== c && x.current && _dfVerCmp(x.current, c.clearAt) >= 0).map(x => x.name); o += `**Option for ${c.name}:** ${_dfPlural(c.clearCount, 'of the open finding')} ${c.clearCount === 1 ? 'is' : 'are'} fixed in releases up to ${c.clearAt.text}, so a release at or above ${c.clearAt.text} is the lowest candidate that addresses ${c.clearCount === 1 ? 'it' : 'them'}.${_run.length ? ' ' + (_run.length === 1 ? 'Another cluster in this scope already runs' : _run.length + ' other clusters in this scope already run') + ' that release or newer (' + _run.join(', ') + '), so moving this cluster there also gives version parity.' : ''} ${c.target.text} is the fix floor: the lowest release that clears the findings that can be cleared at the plan target. Whether the move to the higher release is supported from ${c.current ? c.current.text : 'the current release'} (upgrade path, hardware and interoperability) must be confirmed in NetApp\'s upgrade documentation and the Interoperability Matrix before it is chosen.\n\n`; }
   });
   o += `## 3. What stays open after the changes\n\n`;
   const rem = new Map(); cl.forEach(c => c.remaining.forEach(x => { if (!rem.has(x.title)) rem.set(x.title, { ...x, who: [] }); rem.get(x.title).who.push(c.name); }));
@@ -65325,13 +65413,14 @@ function compileEstateIntelligence(targetSystems, scopeTitle, tm) {
     o += `\n`;
   } else o += `No ONTAP cluster with a known release is in scope.\n\n`;
   const other = {};
-  cls.forEach(c => { const f = _platformFamily(c.nodes[0]); if (f === 'ontap') return; const v = c.nodes[0].santricityVersion || c.nodes[0].osVersion || c.nodes[0].ontapVersion || ''; if (!v) return; const k = (f === 'eseries' ? 'SANtricity OS' : f === 'storagegrid' ? 'StorageGRID' : f) + ' ' + v; (other[k] = other[k] || []).push(c.name); });
+  cls.forEach(c => { const f = _platformFamily(c.nodes[0]); if (f === 'ontap') return; try { if (f === 'eseries' && _eseriesRole(c.nodes[0]).kind === 'appliance') return; } catch (e) { /* keep */ } const v = c.nodes[0].santricityVersion || c.nodes[0].osVersion || c.nodes[0].ontapVersion || ''; if (!v) return; const k = (f === 'eseries' ? 'SANtricity OS' : f === 'storagegrid' ? 'StorageGRID' : f) + ' ' + v; (other[k] = other[k] || []).push(c.name); });
   if (Object.keys(other).length) o += md(['Release', 'Systems'], Object.keys(other).sort().map(k => [k, `${other[k].length}: ${other[k].join(', ')}`]));
   // 3 horizon
   o += `## 3. Planning horizon\n\nDates the data holds for the systems in scope. They show what to budget and schedule; no prices are included.\n\n`;
   const ev = [], D = (s, f) => { const t = Date.parse(s[f] || ''); return isNaN(t) ? null : t; }, first = arr => arr.filter(t => t != null).sort((a, b) => a - b)[0];
   cls.forEach(c => {
     const s0 = c.nodes[0];
+    try { if (_platformFamily(s0) === 'eseries' && _eseriesRole(s0).kind === 'appliance') return; } catch (e) { /* keep */ }
     const ce = first(c.nodes.map(s => D(s, 'contractEndDate'))); if (ce != null) ev.push({ t: ce, kind: 'Support contract ends', name: c.name });
     const se = _platformFamily(s0) === 'ontap' ? first(c.nodes.map(s => D(s, 'swEndOfLimitedSupport'))) : null; if (se != null) ev.push({ t: se, kind: 'Software release line reaches end of limited support', name: c.name });
     const he = first(c.nodes.map(s => D(s, 'hwEndOfSupport'))); if (he != null) ev.push({ t: he, kind: 'Hardware end of support', name: c.name });
@@ -65341,9 +65430,9 @@ function compileEstateIntelligence(targetSystems, scopeTitle, tm) {
   buckets.forEach(([lab, a, b]) => {
     const kinds = new Map();
     ev.filter(e => { const d = (e.t - now) / DAY; return a === -Infinity ? d <= 0 : d > a && d <= b; }).forEach(e => { if (!kinds.has(e.kind)) kinds.set(e.kind, []); kinds.get(e.kind).push(e.name); });
-    kinds.forEach((names, kind) => rowsH.push([lab, kind, `${names.length}: ${names.join(', ')}`]));
+    kinds.forEach((names, kind) => rowsH.push([`${lab}: ${kind}`, `${names.length}: ${names.join(', ')}`]));
   });
-  o += rowsH.length ? md(['When', 'What', 'Clusters'], rowsH) : `No dated event in the next 24 months.\n\n`;
+  o += rowsH.length ? md(['When and what', 'Clusters'], rowsH) : `No dated event in the next 24 months.\n\n`;
   // 4 value delivered
   o += `## 4. Value delivered\n\n`;
   const ms = tm && tm.available && Array.isArray(tm.measures) ? tm.measures.filter(m => m.good && m.then != null && m.now != null && m.then !== m.now) : [];

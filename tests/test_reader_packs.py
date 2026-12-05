@@ -84,6 +84,26 @@ class ReaderPackTests(unittest.TestCase):
         self.assertEqual(self.page.evaluate("() => document.querySelectorAll('#planSevBox input').length"), 4)
         self.assertEqual(self.page.evaluate("() => [...document.querySelectorAll('#planSevBox input:checked')].map(c => c.dataset.sev).join()"), "critical,high")
 
+    def test_floor_note_says_the_recommended_release_is_a_floor_when_other_clusters_run_a_newer_line(self):
+        r = self.page.evaluate("""() => [
+          _dfFloorNote([{ release: '9.8P21 / 9.12.1P19', target: '9.15.1P21' }, { release: '9.15.1P17', target: '9.15.1P21' }, { release: '9.19.1P4', target: '' }]),
+          _dfFloorNote([{ release: '9.15.1P17', target: '9.15.1P21' }, { release: '9.15.1P20', target: '9.15.1P21' }]),
+          _dfFloorNote([{ release: '9.19.1P4', target: '' }])]""")
+        self.assertIn("fix floor", r[0])
+        self.assertIn("not a ceiling", r[0])
+        self.assertIn("9.15.1P21", r[0])
+        self.assertIn("9.19.1P4", r[0])
+        self.assertIn("Interoperability Matrix", r[0])
+        self.assertEqual(r[1], "")   # nothing newer is running, nothing to say
+        self.assertEqual(r[2], "")
+
+    def test_appliance_controller_rows_say_the_upgrade_comes_with_storagegrid(self):
+        r = self.page.evaluate("""() => { const v = { arrays: [{ name: 'a1', appliance: true, role: 'StorageGRID appliance controller', model: 'SG5712', rel: '11.40.3', tgt: '', recText: 'With the StorageGRID upgrade', nvsram: 'x' }, { name: 'a2', appliance: false, role: 'Standalone array', model: 'E2800', rel: '11.90R3', tgt: '', recText: '', nvsram: 'y' }], findings: [] };
+          return [_dfApplianceNote(v), _dfApplianceNote({ arrays: [v.arrays[1]] })]; }""")
+        self.assertIn("upgraded as part of the StorageGRID upgrade", r[0])
+        self.assertIn("not separately", r[0])
+        self.assertEqual(r[1], "")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.917",
+  "version": "5.6.919",
   "major": 5,
   "minor": 6,
-  "patch": 917,
+  "patch": 919,
   "date": "2026-12-05",
-  "notes": "Reader packs, severity setting and document clean-up"
+  "notes": "Appliance controllers, missing-node mapping and change plan checks"
 }

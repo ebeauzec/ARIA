@@ -802,6 +802,7 @@ function compileManagementSummary(systems, scopeTitle) {
       L.push(`${cl.length} ONTAP cluster${cl.length !== 1 ? 's' : ''} on ${rel.size} release${rel.size !== 1 ? 's' : ''}; ransomware protection is on for ${arpOn} of ${cl.length}; ${behind} ${behind === 1 ? 'is' : 'are'} behind the recommended release; ${cl.reduce((a, u) => a + u.counts.critical, 0)} critical and ${cl.reduce((a, u) => a + u.counts.high, 0)} high finding${cl.reduce((a, u) => a + u.counts.high, 0) !== 1 ? 's' : ''}.`, '');
       L.push('  Cluster | Nodes | Release | Recommended | Capacity used | Ransomware protection | Critical/High | Contract ends');
       cl.forEach(u => { const n0 = u.nodes[0], tg = u.nodes.map(n => n.upgrades && n.upgrades.targetVersion).find(x => x && x !== 'Up to Date'); L.push(`  ${cell(u.name)} | ${u.nodeCount} | ${u.release || '-'} | ${tg || 'current'} | ${n0.clusterCapacityUtilPct != null ? n0.clusterCapacityUtilPct + '%' : '-'} | ${u.nodes.every(n => n.isARPEnabled === true) ? 'on' : u.nodes.some(n => n.isARPEnabled === true) ? 'on some nodes' : u.nodes.every(n => n.isARPEnabled === false) ? 'off' : 'not reported'} | ${u.counts.critical}/${u.counts.high} | ${u.contracts && u.contracts.endDate ? String(u.contracts.endDate).slice(0, 10) : '-'}`); });
+      try { const fl = _dfFloorNote(cl.map(u => ({ release: u.release, target: u.nodes.map(n => n.upgrades && n.upgrades.targetVersion).find(x => x && x !== 'Up to Date') }))); if (fl) L.push('', fl); } catch (e) { /* note is optional */ }
       L.push(''); sgN++;
     }
     if (gv.grids.length) {   // object storage: how the grids stand, one row per grid
@@ -816,8 +817,9 @@ function compileManagementSummary(systems, scopeTitle) {
     if (ev.arrays.length) {   // block storage: how the arrays stand, one row per array (the controllers of StorageGRID appliances are marked)
       L.push(rule, `${platNo()}. BLOCK STORAGE (E-SERIES)`, rule);
       L.push(`${_dfESeriesSummaryLine(ev)}.`, '');
-      L.push('  Array | Role | Model | SANtricity OS | Recommended | Allocated | Health score | Contract ends | Support ends');
-      ev.arrays.forEach(a => L.push(`  ${cell(a.name)} | ${a.appliance ? 'Appliance controller' : 'Standalone'} | ${a.model} | ${a.rel || '-'} | ${a.tgt || 'current'} | ${a.allocPct != null ? a.allocPct + '%' : '-'} | ${a.health != null ? a.health : '-'} | ${a.contractEnd || '-'} | ${a.eos || '-'}`));
+      if (ev.arrays.some(a => !a.appliance)) L.push('  Array | Role | Model | SANtricity OS | Recommended | Allocated | Health score | Contract ends | Support ends');
+      ev.arrays.filter(a => !a.appliance).forEach(a => L.push(`  ${cell(a.name)} | ${a.appliance ? 'Appliance controller' : 'Standalone'} | ${a.model} | ${a.rel || '-'} | ${a.recText || a.tgt || 'current'} | ${a.allocPct != null ? a.allocPct + '%' : '-'} | ${a.health != null ? a.health : '-'} | ${a.contractEnd || '-'} | ${a.eos || '-'}`));
+      try { const an = _dfApplianceNote(ev); if (an) L.push('', an.trim()); } catch (e) { /* note is optional */ }
       if (ev.findings.length) { const seen = new Set(); L.push('', '  Array finding | Severity | Arrays'); ev.findings.forEach(f => { if (seen.has(f.title)) return; seen.add(f.title); L.push(`  ${cell(f.title)} | ${f.severity.charAt(0).toUpperCase() + f.severity.slice(1)} | ${new Set(ev.findings.filter(x => x.title === f.title).map(x => x.array)).size}`); }); }
       L.push(''); sgN++;
     }

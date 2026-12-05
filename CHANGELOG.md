@@ -1,5 +1,21 @@
 # Changelog
 
+## 5.6.919 (2026-12-05)
+
+### Fixed
+- StorageGRID: when a grid lists fewer than 3 storage nodes and Active IQ attributes further storage appliances to it that report no AutoSupport, the finding now names them as possibly missing nodes, with their serials and AutoSupport status, and says to confirm the node count in Grid Manager.
+- Array tables: StorageGRID appliance controllers are no longer listed as E-Series arrays; a note states how many are covered in the StorageGRID section. The table is left out when no true array is in scope.
+- Planning horizon and release lists: each group keeps its event in the heading, and appliance controllers are left to the StorageGRID upgrade.
+- Change Plan: a finding whose fix is published above the plan release is listed with the release that would clear it, and a note on the option and version parity.
+- Advisories: a mitigation written for one product is no longer shown as advice for a system of another product when the advisory publishes no fix for that product.
+- Fact check accepts releases from a system's upgrade history. Long left-out notes are split into short paragraphs.
+
+## 5.6.918 (2026-12-05)
+
+### Fixed
+- Recommended release: where other clusters already run a newer release line, the tables say the recommended release is the lowest release that clears the findings, not a ceiling, and that moving to the newer release for version parity is an option to confirm against NetApp's upgrade documentation.
+- Array tables: a StorageGRID appliance controller shows that its SANtricity OS is upgraded with the StorageGRID upgrade, with a note, and is not counted as behind on its own.
+
 ## 5.6.917 (2026-12-05)
 
 ### Added
