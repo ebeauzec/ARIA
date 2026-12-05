@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.912 (2026-12-05)
+
+### Fixed
+- The sidebar does less work while the page loads: the risk and case totals it checks every few seconds are kept between checks, and customers, accounts and watchlists are looked up from one index instead of searching the whole system list each time.
+
 ## 5.6.911 (2026-12-05)
 
 ### Added

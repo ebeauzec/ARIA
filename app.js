@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.911";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.912";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.912",
+    date: "2026-12-05",
+    title: "Lighter sidebar",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The sidebar does less work while the page loads: the risk and case totals it checks every few seconds are kept between checks, and customers, accounts and watchlists are looked up from one index instead of searching the whole system list each time.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.911",
     date: "2026-12-05",
@@ -25612,7 +25627,7 @@ function _ackRowsFor(riskId) {
 }
 function _ackApplyLocal(riskId, serials, flag, info) {
   const set = new Set(serials.map(String));
-  (state.systems || []).forEach(s => { if (!set.has(String(s.serialNumber))) return; (s.risks || []).forEach(r => { if (String(r.id) === String(riskId)) r.ack = flag ? info : null; }); });
+  (state.systems || []).forEach(s => { if (!set.has(String(s.serialNumber))) return; (s.risks || []).forEach(r => { if (String(r.id) === String(riskId)) r.ack = flag ? info : null; }); }); window._sbTot = null;
 }
 async function _ackSend(body) {
   const r = await fetch('/api/risk/ack', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -57716,8 +57731,15 @@ function renderSidebarGroups() {
   if (!container) return;
 
   // Build a lightweight snapshot of everything the sidebar renders
-  let _risksN = 0, _acksN = 0, _casesN = 0;
-  state.systems.forEach(s => { const rs = s.risks || []; _risksN += rs.length; rs.forEach(r => { if (r.ack) _acksN++; }); _casesN += _openCaseCount(s.supportCases); });
+  // the totals walk every finding of every system, so they are kept for a few seconds while the list and the advisory pass are unchanged (the 4 s poll below
+  // called this at full cost); an acknowledgement clears them at once
+  let _tot = window._sbTot;
+  if (!_tot || _tot.src !== state.systems || _tot.n !== state.systems.length || _tot.v !== _advResVersion || Date.now() - _tot.t > 15000) {
+    let r0 = 0, a0 = 0, c0 = 0;
+    state.systems.forEach(s => { const rs = s.risks || []; r0 += rs.length; rs.forEach(r => { if (r.ack) a0++; }); c0 += _openCaseCount(s.supportCases); });
+    _tot = window._sbTot = { src: state.systems, n: state.systems.length, v: _advResVersion, t: Date.now(), r: r0, a: a0, c: c0 };
+  }
+  const _risksN = _tot.r, _acksN = _tot.a, _casesN = _tot.c;
   const _stamp = `${state.activeAccountId || ''}|${(state.archive && state.archive.systems ? state.archive.systems.length : 0)}|${state.systems.length}|${state.watchlists.length}|${state.groups.length}|${state.activeFilterType}|${state.activeFilterValue || ''}|${state.activeSearchQuery || ''}|${_risksN}|${_acksN}|${_casesN}`;
   if (_stamp === _sidebarStamp) return; // nothing to redraw
   _sidebarStamp = _stamp;
@@ -57758,7 +57780,7 @@ function renderSidebarGroups() {
         setFilter("WATCHLIST", wl.id);
       };
 
-      const wlSystems = state.systems.filter(s => wl.systemSerials.includes(s.serialNumber));
+      const _wlSet = new Set(wl.systemSerials || []), wlSystems = state.systems.filter(s => _wlSet.has(s.serialNumber));
       const riskCount = wlSystems.reduce((acc, s) => acc + s.risks.length, 0);
       const badge = riskCount > 0 ? `<span class="tree-badge ${wlSystems.some(s => s.status === 'critical') ? 'critical' : 'warning'}">${riskCount}</span>` : '';
 
@@ -57787,6 +57809,7 @@ function renderSidebarGroups() {
     // a live customer that also has archived systems (earlier monitoring, other serial numbers) that are not loaded: a chip loads them next to the live ones
     const _loadedSn = new Set(state.systems.map(x => x.serialNumber)), _earlier = {};
     ((state.archive && state.archive.systems) || []).forEach(x => { if (x.customer && _liveCust.has(x.customer) && !_loadedSn.has(x.serial)) _earlier[x.customer] = (_earlier[x.customer] || 0) + 1; });
+    const _byCust = new Map(); state.systems.forEach(x => { const c = x.customerName; if (c) (_byCust.get(c) || _byCust.set(c, []).get(c)).push(x); });
     const _drawCust = (cust, hist, acct) => {
       const item = document.createElement("div");
       item.className = "tree-item";
@@ -57800,7 +57823,7 @@ function renderSidebarGroups() {
       };
       
       // Calculate active risks for badge
-      const custSystems = state.systems.filter(s => s.customerName === cust && (!acct || _sysInAccount(s, acct)));
+      const custSystems = (_byCust.get(cust) || []).filter(s => !acct || _sysInAccount(s, acct));
       const badge = _riskPillHtml(custSystems, 'CUSTOMER', cust, acct);
       
       const caseCount = custSystems.reduce((acc, s) => acc + _openCaseCount(s.supportCases), 0);
@@ -57822,7 +57845,7 @@ function renderSidebarGroups() {
       // more than one account: one section per account, each with its own customers, so a customer that sits in two accounts is never read as one
       const _custBody = _sec(custHeader, 'customers', "Customer Accounts: by Active IQ account");
       _accts.forEach(a => {
-        const own = customers.filter(c => state.systems.some(s => !s.archived && s.customerName === c && _sysInAccount(s, a.id)));
+        const own = customers.filter(c => (_byCust.get(c) || []).some(s => !s.archived && _sysInAccount(s, a.id)));
         if (!own.length) return;
         const ah = document.createElement("div"); ah.className = "tree-section-header"; ah.style.marginTop = "10px"; ah.style.fontSize = "0.7rem"; ah.style.opacity = "0.9";
         ah.title = `Customers with systems read through the Active IQ account ${a.label}`; _host = _sec(ah, 'acct:' + a.id, `Account: ${a.label} (${own.length})`, _custBody);

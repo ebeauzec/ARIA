@@ -1,8 +1,8 @@
 {
-  "version": "5.6.911",
+  "version": "5.6.912",
   "major": 5,
   "minor": 6,
-  "patch": 911,
+  "patch": 912,
   "date": "2026-12-05",
-  "notes": "Archive gap wording"
+  "notes": "Sidebar work reduced"
 }
