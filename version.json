@@ -1,8 +1,8 @@
 {
-  "version": "5.6.915",
+  "version": "5.6.916",
   "major": 5,
   "minor": 6,
-  "patch": 915,
+  "patch": 916,
   "date": "2026-12-05",
-  "notes": "Reference update: two procedures, drive firmware"
+  "notes": "Retry on dropped server connection"
 }

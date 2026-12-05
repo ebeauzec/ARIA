@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.915";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.916";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.916",
+    date: "2026-12-05",
+    title: "Connection retry",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Page load: a dropped connection to the server is retried, and the header explains it in plain words",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.915",
     date: "2026-12-05",
@@ -59857,6 +59872,18 @@ async function _darkSiteOn() {
     return on;
   } catch (e) { return false; }
 }
+// A network-level failure ("Failed to fetch": the server restarting, busy with a harvest, or the tab short of memory) is tried again a few times before it counts as an error
+async function _fetchRetry(url, opts, tries = 4) {
+  let last;
+  for (let i = 0; i < tries; i++) {
+    try { return await fetch(url, opts); } catch (e) { last = e; await new Promise(r => setTimeout(r, 3000 * (i + 1))); }
+  }
+  throw last;
+}
+function _netErrText(err) {
+  const m = String((err && err.message) || err || '');
+  return /failed to fetch|networkerror|load failed/i.test(m) ? 'the AutoTAM server did not answer; it may be restarting or busy with a harvest, or the page ran short of memory. Reload the page' : m.slice(0, 120);
+}
 async function loadProductionData(forceRefresh = false) {
   await _ensureDataPlaybooks();
   if (await _darkSiteOn()) {
@@ -59887,7 +59914,7 @@ async function loadProductionData(forceRefresh = false) {
     // Extracted as an async IIFE so it always resolves to the final result object.
     let _aiqSyncError = '';
     const result = await (async () => {
-      const response = await fetch(`/api/harvest?slim=1&t=${Date.now()}${forceParam}`, {
+      const response = await _fetchRetry(`/api/harvest?slim=1&t=${Date.now()}${forceParam}`, {
         cache: "no-store",
         headers: { "Cache-Control": "no-cache" }
       });
@@ -59953,7 +59980,7 @@ async function loadProductionData(forceRefresh = false) {
           console.log("[AIQ] Background sync complete. Re-fetching cached data...");
           if (textLabel) textLabel.innerText = "Loading refreshed data...";
         }
-        const cacheResp = await fetch(`/api/harvest?slim=1&t=${Date.now()}`, {
+        const cacheResp = await _fetchRetry(`/api/harvest?slim=1&t=${Date.now()}`, {
           cache: "no-store",
           headers: { "Cache-Control": "no-cache" }
         });
@@ -60244,7 +60271,7 @@ async function loadProductionData(forceRefresh = false) {
     if (indicator)  indicator.className = "indicator disconnected";
     // with cached systems on the page the reports keep working: the header says what is wrong instead of a blocking dialog
     if (!(state.systems && state.systems.length)) alert("Sync failed: " + err.message + "\n\nOpen Settings and run the connection check: it tests the token, the proxy, TLS and the clock, and says what to change.");
-    else state.aiqConn = { level: 'warn', msg: 'Active IQ sync failed (' + String(err.message || err).slice(0, 120) + ').' };
+    else state.aiqConn = { level: 'warn', msg: 'Active IQ sync failed (' + _netErrText(err) + ').' };
   }
 
   updateStatusIndicators();

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.916 (2026-12-05)
+
+### Fixed
+- Page load: a dropped connection to the server is retried, and the header explains it in plain words
+
 ## 5.6.915 (2026-12-05)
 
 ### Added
