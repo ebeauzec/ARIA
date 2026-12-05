@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.910 (2026-12-05)
+
+### Added
+- A system that returns after being archived keeps the record it had before the gap, and its daily history runs on unbroken from the first day it was monitored. The Archive page lists these systems with their first-monitored date, the gap and a link to the earlier record.
+
 ## 5.6.909 (2026-12-05)
 
 ### Added

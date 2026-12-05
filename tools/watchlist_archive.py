@@ -32,6 +32,11 @@ def ensure(db):
         account_id TEXT NOT NULL, serial TEXT NOT NULL, system_name TEXT, customer TEXT, model TEXT, version TEXT,
         first_archived TEXT, last_seen TEXT, last_watchlists_json TEXT, reason TEXT, record_z BLOB,
         PRIMARY KEY (account_id, serial))""")
+    # the record a system had when it dropped out, kept after it returns: the earlier period stays part of its history (the daily snapshots are never removed)
+    db.execute("""CREATE TABLE IF NOT EXISTS wl_returned (
+        serial TEXT NOT NULL, returned_on TEXT NOT NULL, account_id TEXT, system_name TEXT, customer TEXT, model TEXT, version TEXT,
+        first_archived TEXT, last_seen TEXT, last_watchlists_json TEXT, reason TEXT, record_z BLOB,
+        PRIMARY KEY (serial, returned_on))""")
 
 
 def _wls(result):
@@ -87,6 +92,8 @@ def update(db, account_id, old_result, new_result, when=None, old_when=None, oth
         old_sys = {s.get('serialNumber'): s for s in ((old_result or {}).get('systems') or []) if s.get('serialNumber')}
         # a system that returned leaves the archive
         for sn in list(new_sys) + [x for x in others if x not in new_sys]:
+            db.execute("INSERT OR REPLACE INTO wl_returned (serial, returned_on, account_id, system_name, customer, model, version, first_archived, last_seen, last_watchlists_json, reason, record_z) "
+                       "SELECT serial, ?, account_id, system_name, customer, model, version, first_archived, last_seen, last_watchlists_json, reason, record_z FROM wl_archive_systems WHERE serial=?", (when, sn))
             cur = db.execute("DELETE FROM wl_archive_systems WHERE serial=?", (sn,))
             out['restored'] += cur.rowcount or 0
         if old_sys and len(new_sys) >= MIN_KEEP * len(old_sys):
@@ -210,7 +217,16 @@ def summary(db):
         if sn in live:
             continue   # reported again, by any account
         sy.append({'accountId': aid, 'serial': sn, 'name': nm, 'customer': cu, 'model': mo, 'version': ve, 'archivedOn': fa, 'lastSeen': ls, 'watchlists': json.loads(wls or '[]'), 'reason': rs})
-    return {'watchlists': wl, 'systems': sy, 'activeSystems': len(live), 'slim': sum(1 for x in sy if x['reason'] == SLIM_REASON)}
+    ret = []
+    for sn, ro, nm, cu, mo, ve, fa, ls, wls in db.execute("SELECT serial, returned_on, system_name, customer, model, version, first_archived, last_seen, last_watchlists_json FROM wl_returned ORDER BY returned_on DESC, customer, system_name"):
+        if sn not in live:
+            continue   # dropped out again: it is in the archive list with its newer record
+        try:
+            first, last, cnt = db.execute("SELECT MIN(snapshot_date), MAX(snapshot_date), COUNT(*) FROM system_snapshots WHERE serial_number=?", (sn,)).fetchone()
+        except Exception:
+            first = last = cnt = None
+        ret.append({'serial': sn, 'name': nm, 'customer': cu, 'model': mo, 'returnedOn': ro, 'archivedOn': fa, 'lastSeenBefore': ls, 'watchlists': json.loads(wls or '[]'), 'firstMonitored': first, 'snapshots': cnt or 0})
+    return {'watchlists': wl, 'systems': sy, 'returned': ret, 'activeSystems': len(live), 'slim': sum(1 for x in sy if x['reason'] == SLIM_REASON)}
 
 
 def record(db, serial, account_id=None):
@@ -219,6 +235,8 @@ def record(db, serial, account_id=None):
     if account_id:
         q += " AND account_id=?"; a.append(account_id)
     r = db.execute(q, a).fetchone()
+    if not r:   # a system that came back: the record it had before the gap
+        r = db.execute("SELECT record_z, last_seen, first_archived FROM wl_returned WHERE serial=? ORDER BY returned_on DESC", (serial,)).fetchone()
     if not r:
         return None
     rec = json.loads(zlib.decompress(r[0]).decode('utf-8'))

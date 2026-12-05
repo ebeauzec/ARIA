@@ -174,6 +174,13 @@ class ArchiveUiTests(unittest.TestCase):
           return { box: !!box, on, off: !_arcSelSet().has('Gone Co'), btn: b.textContent.indexOf('Load ticked customers') >= 0 }; }""")
         self.assertTrue(t["box"] and t["on"] and t["off"] and t["btn"], t)
 
+    def test_systems_that_came_back_are_listed_with_their_history_span(self):
+        t = self.page.evaluate("""() => { const keep = state.archive;
+          state.archive = Object.assign({}, keep, { returned: [{ serial: 'RET1', name: 'back-node', customer: 'Back Co', firstMonitored: '2026-01-05', lastSeenBefore: '2026-06-02', returnedOn: '2026-12-06', snapshots: 41 }] });
+          archiveRender(); const x = document.getElementById('archiveBody').innerText; state.archive = keep; archiveRender(); return x; }""")
+        for w in ("came back", "back-node", "2026-01-05", "2026-06-02", "2026-12-06", "View earlier record"):
+            self.assertIn(w, t)
+
     def test_a_tab_that_died_with_the_archive_loaded_turns_the_switch_off_on_the_next_open(self):
         ctx = self.browser.new_context()
         ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s');localStorage.setItem('aiq_mock_mode','true');if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.setItem('aria_include_archived','1');localStorage.setItem('aria_arc_loading','1')}}catch(e){}" % devlib.version())

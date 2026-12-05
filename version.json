@@ -1,8 +1,8 @@
 {
-  "version": "5.6.909",
+  "version": "5.6.910",
   "major": 5,
   "minor": 6,
-  "patch": 909,
+  "patch": 910,
   "date": "2026-12-05",
-  "notes": "Historical customers load on demand"
+  "notes": "Returned systems keep history"
 }

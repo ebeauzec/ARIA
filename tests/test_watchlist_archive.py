@@ -91,6 +91,22 @@ class WatchlistArchiveTests(unittest.TestCase):
         self.assertEqual(wa.all_records(self.db, []), [])
         self.assertEqual(wa.all_records(self.db, ["Nobody"]), [])
 
+    def test_a_system_that_returns_keeps_its_earlier_record_and_history(self):
+        self.db.execute("CREATE TABLE reporting_systems (serial_number TEXT, account_id TEXT)")
+        self.db.execute("CREATE TABLE system_snapshots (serial_number TEXT, snapshot_date TEXT, customer_name TEXT, system_name TEXT, snapshot_json TEXT, captured_at TEXT)")
+        for d in ("2026-06-01", "2026-06-02", "2026-12-06"):
+            self.db.execute("INSERT INTO system_snapshots VALUES ('7', ?, 'Demo Co', 'n7', '{}', ?)", (d, d))
+        new = result([sysrec(str(i)) for i in range(5)], [("a", "Alpha", [str(i) for i in range(5)])])
+        wa.update(self.db, "acc", self.old, new, when="2026-12-04", old_when="2026-06-02")
+        back = result([sysrec(str(i)) for i in range(8)], [("a", "Alpha", [str(i) for i in range(8)])])
+        self.db.execute("INSERT INTO reporting_systems VALUES ('7', 'acc')")
+        wa.update(self.db, "acc", new, back, when="2026-12-06")
+        s = wa.summary(self.db)
+        r = [x for x in s["returned"] if x["serial"] == "7"][0]
+        self.assertEqual((r["returnedOn"], r["lastSeenBefore"], r["firstMonitored"], r["snapshots"]), ("2026-12-06", "2026-06-02", "2026-06-01", 3))
+        self.assertTrue(wa.record(self.db, "7")["risks"])   # the record it had before the gap is still there
+        self.assertNotIn("7", [x["serial"] for x in s["systems"]])
+
     def test_every_system_with_daily_history_is_kept_and_a_full_record_replaces_a_slim_one(self):
         self.db.execute("CREATE TABLE reporting_systems (serial_number TEXT, account_id TEXT)")
         self.db.execute("CREATE TABLE system_snapshots (serial_number TEXT, snapshot_date TEXT, customer_name TEXT, system_name TEXT, snapshot_json TEXT, captured_at TEXT)")

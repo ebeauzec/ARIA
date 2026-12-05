@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.909";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.910";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.910",
+    date: "2026-12-05",
+    title: "History kept when archived systems return",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "A system that returns after being archived keeps the record it had before the gap, and its daily history runs on unbroken from the first day it was monitored. The Archive page lists these systems with their first-monitored date, the gap and a link to the earlier record.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.909",
     date: "2026-12-05",
@@ -59358,6 +59373,9 @@ function archiveRender() {
   const byC = {}; sy.forEach(x => { const c = x.customer || '(no customer)'; byC[c] = (byC[c] || 0) + 1; });
   if (Object.keys(byC).length) h += `<h4 style="margin:18px 0 6px;font-size:0.9rem;">Customers with archived systems</h4><div style="font-size:0.8rem;margin-bottom:6px;">Tick the customers to bring into the views and reports; only those are loaded. <button class="action-btn" style="padding:3px 10px;font-size:0.75rem;" onclick="archiveApplySel()">Load ticked customers</button> <button class="action-btn secondary" style="padding:3px 10px;font-size:0.75rem;" onclick="archiveUnloadAll()">Unload all</button> <span style="color:var(--text-muted);">Loaded now: ${n(_archiveOpenSet().length)}</span></div><div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px;">A customer that another account still reports stays active: only its unreported systems are archived.</div><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${th}">Load</th><th style="${th}">Customer</th><th style="${th}">Archived systems</th><th style="${th}">Systems still reported</th><th style="${th}">Status</th></tr></thead><tbody>` +
     Object.entries(byC).sort((p, q) => q[1] - p[1] || p[0].localeCompare(q[0])).map(([c, k]) => `<tr><td style="${td}"><input type="checkbox" data-c="${e(c)}" ${_arcSelSet().has(c) ? 'checked' : ''} onchange="archiveSelToggle(this.dataset.c, this.checked)"></td><td style="${td}"><a href="#" onclick="archiveOpenCustomer(this.dataset.c);return false;" data-c="${e(c)}">${e(c)}</a></td><td style="${td}">${n(k)}</td><td style="${td}">${n(liveBy[c] || 0)}</td><td style="${td}">${liveBy[c] ? 'Active (some systems archived)' : 'Historical'}</td></tr>`).join('') + `</tbody></table>`;
+  const back = a.returned || [];
+  if (back.length) h += `<h4 style="margin:18px 0 6px;font-size:0.9rem;">Systems that came back (earlier history kept)</h4><div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px;">These systems were archived and are reported again. Their daily history runs on from the first day they were monitored, through the gap, to today (Time Machine and the trends read it); the record they had before the gap can still be opened.</div><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${th}">System</th><th style="${th}">Customer</th><th style="${th}">First monitored</th><th style="${th}">Last seen before the gap</th><th style="${th}">Back on</th><th style="${th}">Daily snapshots</th><th style="${th}"></th></tr></thead><tbody>` +
+    back.map(x => `<tr><td style="${td}">${e(x.name || x.serial)}</td><td style="${td}">${e(x.customer || '')}</td><td style="${td}">${e(x.firstMonitored || '')}</td><td style="${td}">${e(x.lastSeenBefore || '')}</td><td style="${td}">${e(x.returnedOn || '')}</td><td style="${td}">${n(x.snapshots || 0)}</td><td style="${td}"><a href="#" data-s="${e(x.serial)}" onclick="archiveView(this.dataset.s);return false;">View earlier record</a></td></tr>`).join('') + `</tbody></table>`;
   if (sy.length) {
     const q = _arcQuery.trim().toLowerCase(), hit = q ? sy.filter(x => [x.customer, x.name, x.serial, x.model, x.version].join(' ').toLowerCase().includes(q)) : sy, PER = 100, pages = Math.max(1, Math.ceil(hit.length / PER));
     if (_arcPage >= pages) _arcPage = pages - 1;
