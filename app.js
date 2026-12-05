@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.919";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.920";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.920",
+    date: "2026-12-05",
+    title: "Risk order and appliance controller listing",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Time Machine: risk measures read in order of criticality (critical, high, medium, low), on screen and in the Word document.",
+          "Array tables: the note on StorageGRID appliance controllers says they are listed with their grid in the StorageGRID assessment, not in the document at hand. Appliance controllers that no grid node points to are now listed in the StorageGRID assessment, so none is missing from every document.",
+          "Left-out advisory notes are split into separate lines in the security and risk summaries.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.919",
     date: "2026-12-05",
@@ -32628,7 +32645,11 @@ function _dfStorageGridView(systems) {
   const sum = k => grids.reduce((a, g) => a + g[k].length, 0);
   const nodeTotal = grids.reduce((a, g) => a + g.nodeTotal, 0) + unresolved.length;
   const fleetInGrids = grids.reduce((a, g) => a + g.fleetCount, 0);
-  return { grids, sgSystems, unresolved, nodeTotal, extraNodes: Math.max(0, nodeTotal - sgSystems), findings, totals: { sites: sum('sites'), nodes: grids.reduce((a, g) => a + g.nodeTotal, 0), tenants: sum('tenants'), buckets: sum('buckets'), rules: sum('rules') } };
+  // StorageGRID appliance controllers (E-Series records of grid appliances) that no node of any grid points to: they would otherwise appear nowhere once the array tables leave them out
+  const _matched = new Set(); grids.forEach(g => g.nodes.forEach(n => { if (n.sys) _matched.add(n.sys); }));
+  const unmatchedControllers = (systems || []).filter(x => { try { return _platformFamily(x) === 'eseries' && _eseriesRole(x).kind === 'appliance' && !_matched.has(x); } catch (e) { return false; } })
+    .map(x => ({ name: x.systemName || x.hostName || x.serialNumber, serial: x.serialNumber || '', customer: x.customerName || '', model: x.controllerModel || x.model || '', santricity: x.santricityVersion || '', asup: (x.autosupport && x.autosupport.enabled === false) ? 'off' : (x.asupStatus || ''), grid: _eseriesRole(x).grid || '' }));
+  return { grids, unmatchedControllers, sgSystems, unresolved, nodeTotal, extraNodes: Math.max(0, nodeTotal - sgSystems), findings, totals: { sites: sum('sites'), nodes: grids.reduce((a, g) => a + g.nodeTotal, 0), tenants: sum('tenants'), buckets: sum('buckets'), rules: sum('rules') } };
 }
 
 // ══ E-Series: the counterpart of the StorageGRID view. One record per array, from what Active IQ reports for it (and the array itself when it was read directly). ══
@@ -32700,7 +32721,7 @@ function _dfESeriesSummaryLine(v) {
 function _dfApplianceNote(v) {
   const n = (v && v.arrays || []).filter(a => a.appliance).length;
   return n ? `
-  Note: ${n === 1 ? '1 StorageGRID appliance controller is' : n + ' StorageGRID appliance controllers are'} not listed in this table. ${n === 1 ? 'Its' : 'Their'} SANtricity OS is upgraded as part of the StorageGRID upgrade (in Grid Manager), not separately, so there is no separate SANtricity upgrade to plan; ${n === 1 ? 'it is' : 'they are'} covered in the StorageGRID section.
+  Note: ${n === 1 ? '1 StorageGRID appliance controller is' : n + ' StorageGRID appliance controllers are'} not listed in this table. ${n === 1 ? 'Its' : 'Their'} SANtricity OS is upgraded as part of the StorageGRID upgrade (in Grid Manager), not separately, so there is no separate SANtricity upgrade to plan. ${n === 1 ? 'It is' : 'They are'} listed with ${n === 1 ? 'its' : 'their'} grid in the StorageGRID assessment, not in this document.
 ` : '';
 }
 function _dfESeriesText(v, opts) {
@@ -32791,6 +32812,7 @@ function _dfStorageGridText(v, opts) {
   if (lcRows.length) o += `\n  Lifecycle Events Within 12 Months (Active IQ)\n` + _dfTable(['Grid', 'System', 'Event', 'Days', 'Criticality'], lcRows) + '\n';
   const apRows = []; v.grids.forEach(g => (g.applianceRows || []).forEach(r => apRows.push([g.gridName, r.node, r.role, r.appliance, r.controller, r.santricity])));
   if (apRows.length) o += `\n  Appliance Storage Controllers (E-Series arrays inside the grid)\n` + _dfTable(['Grid', 'Node', 'Role', 'Appliance', 'Controller Model', 'SANtricity'], apRows) + '\n';
+  if ((v.unmatchedControllers || []).length) o += `\n  StorageGRID Appliance Controllers Not Matched to a Grid Node (${v.unmatchedControllers.length})\n  Active IQ files these as E-Series records of StorageGRID appliances, but no node in a grid's topology points to them, so the grid view cannot place them. Their SANtricity OS is upgraded with the StorageGRID upgrade.\n` + _dfTable(['Controller', 'Serial', 'Controller Model', 'SANtricity OS', 'AutoSupport'], v.unmatchedControllers.map(c => [c.name, c.serial || '—', c.model || '—', c.santricity || '—', c.asup || '—'])) + '\n';
   v.grids.forEach(g => { if ((g.gridManaged || []).length) o += `
   Remediated by the StorageGRID upgrade (${g.gridName})
   The storage controllers of the appliance nodes carry the findings below. They are patched as part of the StorageGRID upgrade and need no separate change.
@@ -35211,7 +35233,7 @@ function compileTimeMachineMd(systems, scopeTitle) {
     + _wdTable(['Better', 'Worse', 'Unchanged', 'Systems compared', 'New clusters', 'Gone clusters'], [[M.tally.Better, M.tally.Worse, M.tally.Unchanged, r.systemsCompared, M.newSystems.length, M.goneSystems.length]])]);
   if (M.measures.length) {
     let b = ''; const groups = [...new Set(M.measures.map(m => m.group))];
-    groups.forEach(gr => { b += `### ${gr}\n\n` + _wdTable(['Measure', r.fromDate, r.toDate, 'Change', 'Result'], M.measures.filter(m => m.group === gr).map(m => [m.label, _tmNum(m.then, m.dec) + (m.ofThen != null ? ` of ${m.ofThen}` : ''), _tmNum(m.now, m.dec) + (m.ofNow != null ? ` of ${m.ofNow}` : ''), (m.delta > 0 ? '+' : '') + _tmNum(m.delta, m.dec), m.verdict])); });
+    groups.forEach(gr => { b += `### ${gr}\n\n` + _wdTable(['Measure', r.fromDate, r.toDate, 'Change', 'Result'], M.measures.filter(m => m.group === gr).slice().sort((p, q) => _tmSev(p) - _tmSev(q)).map(m => [m.label, _tmNum(m.then, m.dec) + (m.ofThen != null ? ` of ${m.ofThen}` : ''), _tmNum(m.now, m.dec) + (m.ofNow != null ? ` of ${m.ofNow}` : ''), (m.delta > 0 ? '+' : '') + _tmNum(m.delta, m.dec), m.verdict])); });
     secs.push(['Measures', b]);
   }
   if (M.capacity.length) secs.push(['Capacity By Cluster', _wdTable(['Cluster', 'Customer', 'Used then (TB)', 'Used now (TB)', 'Change (TB)', 'Usable then (TB)', 'Usable now (TB)'],
@@ -35299,6 +35321,8 @@ async function _tmRun() {
   finally { window.__tmBusy = false; }
 }
 // Click a column heading to sort the table by it (numbers as numbers, text as text); a second click reverses.
+// risk measures read in order of criticality: critical, high, medium, low (other measures keep their order)
+function _tmSev(m) { const t = String(m && m.label || '').toLowerCase(); return /^critical\b/.test(t) ? 0 : /^high\b/.test(t) ? 1 : /^medium\b/.test(t) ? 2 : /^low\b/.test(t) ? 3 : 4; }
 function _tmSort(th) {
   const table = th.closest('table'), idx = [...th.parentNode.children].indexOf(th), tb = table.tBodies[0], dir = th.dataset.dir === 'asc' ? 'desc' : 'asc';
   const val = tr => { const t = (tr.children[idx] ? tr.children[idx].textContent : '').trim(), n = parseFloat(t.replace(/,/g, '').replace(/^\+/, '')); const sv = { critical: 0, high: 1, medium: 2, low: 3, 'best practice': 4, informational: 5, info: 5, worse: 0, better: 1 }[t.toLowerCase()]; return { t, n: sv != null ? sv : (/^[-+]?[\d,.]+(\s|$)/.test(t) ? n : NaN) }; };
@@ -35329,7 +35353,7 @@ function _tmShow(res) {
     const hide = window.__tmHideSame === true, rk = m => ({ Worse: 0, Better: 1, Up: 2, Down: 2 }[m.verdict] ?? 3);
     h += h3('Measures') + `<label style="font-size:0.78rem;color:var(--text-secondary);display:inline-block;margin-bottom:8px;"><input type="checkbox" ${hide ? 'checked' : ''} onchange="window.__tmHideSame=this.checked; _tmShow(window.__tmLast.res)"> Show only the measures that changed</label>`;
     groups.forEach(gr => {
-      const list = M.measures.filter(m => m.group === gr && (!hide || m.verdict !== 'Unchanged')).sort((p, q) => rk(p) - rk(q));
+      const list = M.measures.filter(m => m.group === gr && (!hide || m.verdict !== 'Unchanged')).sort((p, q) => (rk(p) - rk(q)) || (_tmSev(p) - _tmSev(q)));
       h += tbl([gr, res.fromDate, res.toDate, 'Change', 'Result'], list.map(m => [e(m.label), e(_tmNum(m.then, m.dec) + (m.ofThen != null ? ' of ' + m.ofThen : '')), e(_tmNum(m.now, m.dec) + (m.ofNow != null ? ' of ' + m.ofNow : '')), e(_tmArrow(m.delta) + (m.delta > 0 ? '+' : '') + _tmNum(m.delta, m.dec)), chip(m.verdict)]), [40, 17, 17, 13, 13]);
     });
   }
@@ -53934,7 +53958,7 @@ function compileRisksWordMd(systems, scopeTitle) {
   o += _dfAttentionMd('technical', systems);
   const nSys = new Set(all.map(x => x.sys)).size;
   const bySev = {}; all.forEach(x => { const k = sev(x.r); (bySev[k] = bySev[k] || { n: 0, s: new Set() }); bySev[k].n++; bySev[k].s.add(x.sys); });
-  o += `## 1. Summary\n\n- **${all.length}** open risk findings across **${nSys}** system${nSys !== 1 ? 's' : ''} (clusters, grids and arrays; a finding on several nodes of one cluster is counted once).\n${_cveNote}${_rrNaText(systems) ? '- ' + _rrNaText(systems) + '\n' : ''}\n`;
+  o += `## 1. Summary\n\n- **${all.length}** open risk findings across **${nSys}** system${nSys !== 1 ? 's' : ''} (clusters, grids and arrays; a finding on several nodes of one cluster is counted once).\n${_cveNote}${_rrNaText(systems) ? '- ' + _rrNaParas(_rrNaText(systems)).split('\n\n').join('\n- ') + '\n' : ''}\n`;
   o += _wdTable(['Severity', 'Findings', 'Systems affected'], Object.keys(bySev).sort((x, y) => (rank[x] ?? 4) - (rank[y] ?? 4)).map(k => [cap(k), bySev[k].n, bySev[k].s.size]));
   o += _sevDefsLine(Object.keys(bySev).sort((x, y) => (rank[x] ?? 4) - (rank[y] ?? 4)));
   o += _dfOutlookMd(systems, '### Open findings now and after the recommended upgrades', { noCve: true });
@@ -53991,7 +54015,7 @@ function compileAdvisoriesWordMd(systems, scopeTitle) {
   const nSys = new Set(all.map(x => x.sys)).size;
   const bySev = {}; list.forEach(g => { const k = sev(g.b); bySev[k] = (bySev[k] || 0) + 1; });
   const _nNotice = list.filter(g => _advIsNotice(g.b)).length, _nAdv = list.length - _nNotice, _nCve = new Set(list.flatMap(g => _advCves(g.b))).size;
-  o += `## 1. Summary\n\n- **${_nAdv}** distinct security advisor${_nAdv !== 1 ? 'ies' : 'y'} (covering ${_nCve} CVE${_nCve !== 1 ? 's' : ''})${_nNotice ? ` and **${_nNotice}** NetApp knowledge-base or bug notice${_nNotice !== 1 ? 's' : ''}` : ''} affect **${nSys}** system${nSys !== 1 ? 's' : ''} (${all.length} system-advisory pairs).\n${_rrNaText(systems) ? '- ' + _rrNaText(systems) + '\n' : ''}\n`;
+  o += `## 1. Summary\n\n- **${_nAdv}** distinct security advisor${_nAdv !== 1 ? 'ies' : 'y'} (covering ${_nCve} CVE${_nCve !== 1 ? 's' : ''})${_nNotice ? ` and **${_nNotice}** NetApp knowledge-base or bug notice${_nNotice !== 1 ? 's' : ''}` : ''} affect **${nSys}** system${nSys !== 1 ? 's' : ''} (${all.length} system-advisory pairs).\n${_rrNaText(systems) ? '- ' + _rrNaParas(_rrNaText(systems)).split('\n\n').join('\n- ') + '\n' : ''}\n`;
   o += _wdTable(['Severity', 'Advisories'], Object.keys(bySev).sort((x, y) => (rank[x] ?? 4) - (rank[y] ?? 4)).map(k => [cap(k), bySev[k]]));
   o += _dfOutlookMd(systems, '### Security findings now and after the recommended upgrades', { security: true });
   o += `## 2. Advisories\n\n` + _wdTable(['Advisory', 'Severity', 'Title', 'Systems affected'], list.map(g => [_advDisplay(g.b), cap(sev(g.b)), g.b.title, g.sys.size]));

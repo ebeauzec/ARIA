@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.920 (2026-12-05)
+
+### Fixed
+- Time Machine: risk measures read in order of criticality (critical, high, medium, low), on screen and in the Word document.
+- Array tables: the note on StorageGRID appliance controllers says they are listed with their grid in the StorageGRID assessment, not in the document at hand. Appliance controllers that no grid node points to are now listed in the StorageGRID assessment, so none is missing from every document.
+- Left-out advisory notes are split into separate lines in the security and risk summaries.
+
 ## 5.6.919 (2026-12-05)
 
 ### Fixed

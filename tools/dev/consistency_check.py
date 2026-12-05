@@ -14,6 +14,7 @@ try:
         ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s')}catch(e){}" % devlib.version())
         pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.goto(devlib.URL)
         pg.wait_for_function('window.state && state.systems && state.systems.length > 0', timeout=420000); pg.wait_for_timeout(25000)
+        pg.wait_for_function('() => typeof _stagePending !== "undefined" && _stagePending === 0', timeout=900000, polling=2000); pg.wait_for_timeout(5000)   # the staged advisory pass must be finished, or the audit reads half-prepared systems
         res = pg.evaluate(JS); b.close()
 finally:
     devlib.stop_server()

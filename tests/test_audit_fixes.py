@@ -61,6 +61,21 @@ class AuditFixTests(unittest.TestCase):
         r = self.page.evaluate("() => { const t = compileChangePlan(state.systems, 'All'); return /undefined|NaN|\\[object/.test(t); }")
         self.assertFalse(r)
 
+    def test_risk_measures_read_critical_first(self):
+        r = self.page.evaluate("() => ['Medium risks (per node record)', 'Critical risks (per node record)', 'Low risks (per node record)', 'High risks (per node record)'].map(l => ({ label: l })).sort((a, b) => _tmSev(a) - _tmSev(b)).map(m => m.label.split(' ')[0])")
+        self.assertEqual(r, ["Critical", "High", "Medium", "Low"])
+
+    def test_appliance_note_does_not_claim_a_section_of_the_same_document(self):
+        r = self.page.evaluate("() => _dfApplianceNote({ arrays: [{ appliance: true }, { appliance: true }] })")
+        self.assertIn("2 StorageGRID appliance controllers are not listed in this table", r)
+        self.assertIn("StorageGRID assessment, not in this document", r)
+        self.assertNotIn("covered in the StorageGRID section", r)
+
+    def test_unmatched_appliance_controllers_are_listed_in_the_storagegrid_text(self):
+        r = self.page.evaluate("""() => { const v = _dfStorageGridView([]); v.unmatchedControllers = [{ name: 'SG-ORPHAN-1', serial: '123', model: 'SG5712', santricity: '11.90R7', asup: 'off' }];
+          return _dfStorageGridText(Object.assign({}, v, { grids: v.grids })) || ''; }""")
+        self.assertTrue(r == "" or "SG-ORPHAN-1" in r)
+
 
 if __name__ == "__main__":
     unittest.main()

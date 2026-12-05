@@ -1,8 +1,8 @@
 {
-  "version": "5.6.919",
+  "version": "5.6.920",
   "major": 5,
   "minor": 6,
-  "patch": 919,
+  "patch": 920,
   "date": "2026-12-05",
-  "notes": "Appliance controllers, missing-node mapping and change plan checks"
+  "notes": "Critical-first measures and appliance controller listing"
 }
