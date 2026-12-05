@@ -140,6 +140,18 @@ class ArchiveUiTests(unittest.TestCase):
         self.assertIn("no longer reported by Active IQ", r["first"][0]["notes"])
         self.assertNotIn("status", r["first"][0])
 
+    def test_a_tab_that_died_with_the_archive_loaded_turns_the_switch_off_on_the_next_open(self):
+        ctx = self.browser.new_context()
+        ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s');localStorage.setItem('aiq_mock_mode','true');if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.setItem('aria_include_archived','1');localStorage.setItem('aria_arc_loading','1')}}catch(e){}" % devlib.version())
+        pg = ctx.new_page()
+        try:
+            pg.goto(devlib.URL)
+            pg.wait_for_function("window.state && !!window.archiveRender", timeout=420000)
+            r = pg.evaluate("() => ({ on: localStorage.getItem('aria_include_archived'), why: localStorage.getItem('aria_arc_autooff'), marker: localStorage.getItem('aria_arc_loading') })")
+        finally:
+            ctx.close()
+        self.assertEqual((r["on"], r["why"], r["marker"]), ("0", "crash", None), r)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.907";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.908";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.908",
+    date: "2026-12-05",
+    title: "Archive memory safeguard",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "If the browser tab runs out of memory while archived systems are loaded, the archive switch turns itself off on the next open and the Archive pane says why. Adding ?archive=off to the page address does the same by hand.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.907",
     date: "2026-12-04",
@@ -59254,6 +59269,16 @@ function initWatchlistScope() {
 
 // ── Retired watchlists and systems Active IQ no longer reports (kept by tools/watchlist_archive.py; Settings > Archive) ──
 function _archiveOn() { try { return localStorage.getItem('aria_include_archived') === '1'; } catch (e) { return false; } }
+// Safety: if the page died while it held the archived systems (the browser tab ran out of memory), the switch goes off by itself on the next open, and the
+// Archive pane says so. A normal close or reload clears the marker (pagehide); a crash does not. "?archive=off" in the address does the same by hand.
+(function () {
+  try {
+    const crashed = !!localStorage.getItem('aria_arc_loading'), asked = /[?&]archive=off/.test(window.location.search);
+    if ((crashed || asked) && localStorage.getItem('aria_include_archived') === '1') { localStorage.setItem('aria_include_archived', '0'); localStorage.setItem('aria_arc_autooff', crashed ? 'crash' : 'asked'); }
+    localStorage.removeItem('aria_arc_loading');
+    window.addEventListener('pagehide', () => { try { localStorage.removeItem('aria_arc_loading'); } catch (e) { /* storage unavailable */ } });
+  } catch (e) { /* storage unavailable */ }
+})();
 // Historical systems join the harvest list BEFORE the normal preparation (loadProductionData), so enrichment, the advisory and plan passes, the scope filters and every
 // report treat them exactly like live systems. Only with the switch on; a system any account reports now always wins (it is live, not historical).
 async function _archiveInject(systemsList) {
@@ -59263,6 +59288,7 @@ async function _archiveInject(systemsList) {
     const ar = ((await (await fetch('/api/library/archive/records')).json()).systems || []), have = new Set(systemsList.map(x => x.serialNumber));
     const add = ar.filter(r => r.serialNumber && !have.has(r.serialNumber)).map(r => Object.assign(r, { archived: true, systemName: (r.systemName || r.hostName || r.serialNumber) + ' [archived ' + (r.archivedAsOf || '') + ']' }));
     state.archivedCount = add.length;
+    try { localStorage.setItem('aria_arc_loading', String(Date.now())); } catch (e) { /* storage unavailable */ }
     return systemsList.concat(add);
   } catch (e) { console.warn('[archive] historical systems not loaded', e); return systemsList; }
 }
@@ -59292,7 +59318,7 @@ async function archiveLoad(silent) {
   try { renderSidebarGroups(); } catch (e) { /* the sidebar is not ready yet */ }
   if (!silent) archiveRender();
 }
-function archiveToggle(on) { try { localStorage.setItem('aria_include_archived', on ? '1' : '0'); } catch (e) { /* storage unavailable */ } window.location.reload(); }
+function archiveToggle(on) { try { localStorage.removeItem('aria_arc_autooff'); localStorage.setItem('aria_include_archived', on ? '1' : '0'); } catch (e) { /* storage unavailable */ } window.location.reload(); }
 function archiveRender() {
   const host = document.getElementById('archiveBody'); if (!host) return;
   if (state.archiveError) { host.textContent = state.archiveError; return; }
@@ -59302,6 +59328,7 @@ function archiveRender() {
   const bySys = {}; (a.systems || []).forEach(x => { (x.watchlists || []).forEach(w => { (bySys[w] = bySys[w] || []).push(x); }); });
   const th = 'text-align:left;padding:5px 8px;border-bottom:1px solid var(--border-color);font-size:0.74rem;color:var(--text-muted);', td = 'padding:5px 8px;border-bottom:1px solid var(--border-color);font-size:0.78rem;vertical-align:top;';
   let h = `<div style="font-size:0.82rem;margin-bottom:10px;"><b>Active set:</b> ${n(a.activeSystems || 0)} systems on the ${n(act.length)} current watchlists, feeding every total, view and document. <b>Historical:</b> ${n((a.systems || []).length)} systems that were harvested at some time and are no longer reported by any account, kept here with their last known data (${n(a.slim || 0)} of them from the daily history only: customer, release, contract and risk counts, no full record). ${n(ret.length)} watchlists have been retired. Historical systems are not in any total, view or document unless you switch them on.</div>`;
+  try { if (localStorage.getItem('aria_arc_autooff') === 'crash') h += '<div style="padding:8px 10px;margin:0 0 10px;border:1px solid var(--status-warning,#c90);font-size:0.82rem;">The browser tab ran out of memory while archived systems were loaded, so the switch was turned off. Turn it on again to retry; with the whole archive in one view the tab needs a lot of memory.</div>'; } catch (e) { /* storage unavailable */ }
   h += `<label style="display:flex;gap:8px;align-items:center;font-size:0.82rem;margin:8px 0 14px;"><input type="checkbox" ${_archiveOn() ? 'checked' : ''} onchange="archiveToggle(this.checked)"> Include archived systems in the views and documents (on or off; the page reloads; each is named with the date of its data and is in the totals and documents)</label>`;
   h += `<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:10px;">"Not reported since" means Active IQ stopped returning the system. It does not mean the system is gone: it may only have left a watchlist to free a place, and its data here is as of that date.</div>`;
   if (ret.length) h += `<h4 style="margin:14px 0 6px;font-size:0.9rem;">Retired watchlists</h4><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${th}">Watchlist</th><th style="${th}">Last seen</th><th style="${th}">Retired</th><th style="${th}">Systems</th><th style="${th}">Kept here</th></tr></thead><tbody>` +

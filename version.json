@@ -1,8 +1,8 @@
 {
-  "version": "5.6.907",
+  "version": "5.6.908",
   "major": 5,
   "minor": 6,
-  "patch": 907,
-  "date": "2026-12-04",
-  "notes": "Sidebar sections collapse"
+  "patch": 908,
+  "date": "2026-12-05",
+  "notes": "Archive switch safeguard"
 }

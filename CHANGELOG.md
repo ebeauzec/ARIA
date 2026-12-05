@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.908 (2026-12-05)
+
+### Fixed
+- If the browser tab runs out of memory while archived systems are loaded, the archive switch turns itself off on the next open and the Archive pane says why. Adding ?archive=off to the page address does the same by hand.
+
 ## 5.6.907 (2026-12-04)
 
 ### Added
