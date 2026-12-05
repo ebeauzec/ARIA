@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.920";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.921";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.921",
+    date: "2026-12-05",
+    title: "Controller listing and change plan wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "StorageGRID assessment: appliance controllers that no grid node points to are listed in the assessment itself (also for a scope with no grid), so every controller appears in a document.",
+          "Change Plan: the version-parity note counts only clusters of the same product, and the 'stays open' reason names the cluster's own product instead of ONTAP.",
+          "Left-out advisory notes in the Security Posture brief are split into separate paragraphs.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.920",
     date: "2026-12-05",
@@ -43438,7 +43455,7 @@ ${_kevAckLines}
 `;
   }
 
-  { const _na = _rrNaText(targetSystems); if (_na) kevAckBlock += `\n  FINDINGS LEFT OUT AS NOT APPLICABLE\n  ${'-'.repeat(66)}\n    ${_na}\n`; }
+  { const _na = _rrNaText(targetSystems); if (_na) kevAckBlock += `\n  FINDINGS LEFT OUT AS NOT APPLICABLE\n  ${'-'.repeat(66)}\n    ${_rrNaParas(_na).split('\n\n').join('\n\n    ')}\n`; }
   let critical = 0, high = 0, medium = 0, low = 0;
   let securityRisks = [];
   let cveExposures = new Set();
@@ -65082,7 +65099,7 @@ function compileStorageGridReport(targetSystems, scopeTitle) {
   const cell = c => String(c == null || c === '' ? '—' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
   const md = (h, rows) => rows.length ? `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(cell).join(' | ')} |`).join('\n') + '\n\n' : '';
   const sevName = x => x.charAt(0).toUpperCase() + x.slice(1);
-  if (!v.grids.length) return `# ${cust} -- StorageGRID Assessment\n\nPrepared ${today} from NetApp Active IQ telemetry.\n\nNo StorageGRID grid topology was returned by Active IQ for this scope${v.sgSystems ? ` (${_dfPlural(v.sgSystems, 'StorageGRID system')} found, but none carry grid topology; topology is reported by each grid's admin node)` : ''}.\n`;
+  if (!v.grids.length) return `# ${cust} -- StorageGRID Assessment\n\nPrepared ${today} from NetApp Active IQ telemetry.\n\nNo StorageGRID grid topology was returned by Active IQ for this scope${v.sgSystems ? ` (${_dfPlural(v.sgSystems, 'StorageGRID system')} found, but none carry grid topology; topology is reported by each grid's admin node)` : ''}.\n` + ((v.unmatchedControllers || []).length ? `\n## Appliance controllers not matched to a grid node\n\n` + v.unmatchedControllers.map(c => `- ${c.name}${c.serial ? ' (serial ' + c.serial + ')' : ''}${c.model ? ', ' + c.model : ''}${c.santricity ? ', SANtricity OS ' + c.santricity : ''}`).join('\n') + '\n' : '');
   const T = v.totals, hi = v.findings.filter(f => f.severity === 'high').length, md2 = v.findings.filter(f => f.severity === 'medium').length;
   const phys = v.grids.reduce((a, g) => a + g.forms.Physical, 0), virt = v.grids.reduce((a, g) => a + g.forms.Virtual, 0), unk = v.grids.reduce((a, g) => a + g.forms.Unknown, 0);
   let o = `# ${cust} -- StorageGRID Assessment\n\nPrepared ${today} from NetApp Active IQ telemetry (AutoSupport data as last received from each grid's admin node).\n\n`;
@@ -65125,6 +65142,7 @@ function compileStorageGridReport(targetSystems, scopeTitle) {
     const gf = g.findings.filter(f => f.severity !== 'info');
     o += gf.length ? `**Findings for this grid**\n\n` + md(['Severity', 'Finding', 'Detail', 'Recommendation'], gf.map(f => [sevName(f.severity), f.title, f.detail, f.recommendation])) : `No high or medium findings for this grid.\n\n`;
   });
+  if ((v.unmatchedControllers || []).length) o += `## 3b. Appliance controllers not matched to a grid node\n\nActive IQ files these as E-Series records of StorageGRID appliances, but no node in a grid's topology points to them, so the grid view cannot place them. Their SANtricity OS is upgraded with the StorageGRID upgrade; confirm in Grid Manager (Nodes) which grid and node each one belongs to.\n\n` + md(['Controller', 'Serial', 'Controller model', 'SANtricity OS', 'AutoSupport'], v.unmatchedControllers.map(c => [c.name, c.serial, c.model, c.santricity, c.asup])) + `\n`;
   o += `## 4. About this report\n\nData comes from NetApp Active IQ: each grid's admin node reports the grid topology, tenants, buckets, ILM rules and capacity through AutoSupport. Node counts use the grid's own figures. VMware nodes expose no model, drive or version detail through Active IQ, and Active IQ does not publish an active-policy flag for ILM rules. Verify live state in Grid Manager before acting on any finding.\n`;
   return o;
 }
@@ -65299,7 +65317,7 @@ function _sysChangePlan(sys) {
       const _supportFinding = !b.fixed && r.fixAction === 'OS_UPGRADE' && !(r.cveDetails || []).length && !r.advisoryUrl && /(?:version|release).{0,60}(?:reached|passed).{0,40}(?:end of (?:engineering )?support|EOES|limited support)|(?:end of support|EOES|limited support (?:period|phase))/i.test(titleOf(r) + ' ' + String(r.riskDetail || '').slice(0, 300)) && !/\bbug\b|\bBURT\b/i.test(titleOf(r)) && tgt && tgt.major === 9 && tgt.n[1] > (_isCvoSystem(sys) ? ONTAP_OOS_MAX_MINOR : 12);
       const _relFinding = _supportFinding || !b.fixed && (_rrCurrencyFinding(r) || /below the minimum|below (the )?recommended|older than (the )?recommended|release .{0,30}out of support|pre-release ONTAP release|release candidate/i.test(titleOf(r)));
       if (tgt && (b.fixed || _relFinding) && (!v || _dfVerCmp(tgt, v) >= 0)) { put('upgrade', 'os', `Upgrade ${prod} to ${tgt.text}${_dfLeaveNote(d)}`, r, dis); return; }
-      remaining.push({ title: titleOf(r), sev: sevOf(r), fixAt: b.fixed && v ? v.text : '', why: b.fixed ? `its fix (${v ? v.text : 'published'}) is above the target release` : (r.fixAction === 'OS_UPGRADE' ? "Active IQ's action is an ONTAP upgrade, but NetApp names no fixed release, so it may remain after the upgrade" : 'NetApp publishes no fixed release for it yet; the upgrade may not clear it') }); return;
+      remaining.push({ title: titleOf(r), sev: sevOf(r), fixAt: b.fixed && v ? v.text : '', why: b.fixed ? `its fix (${v ? v.text : 'published'}) is above the target release` : (r.fixAction === 'OS_UPGRADE' ? `Active IQ's action is ${/^(?:ONTAP|)$/.test(String(prod || '')) ? 'an ONTAP' : /^[AEIOU]/i.test(String(prod)) ? 'an ' + prod : 'a ' + prod} upgrade, but NetApp names no fixed release, so it may remain after the upgrade` : 'NetApp publishes no fixed release for it yet; the upgrade may not clear it') }); return;
     }
     if (b.kind === 'hardware') { put('hardware', 'hw', 'Hardware action (replace or correct hardware)', r, dis); return; }
     if (b.kind === 'config') { put('config', 'cfg', 'Configuration changes', r, dis); return; }
@@ -65361,7 +65379,7 @@ function compileChangePlan(targetSystems, scopeTitle) {
     }
     if (c.steps.length) o += md(['Step', 'Change', 'Addresses', 'Outage window'], c.steps.map(s => [s.n, s.label, `${s.count} finding${s.count === 1 ? '' : 's'}`, s.disruptive ? 'Yes' : 'No']));
     if (c.remaining.length) o += `Stays open after these changes: ${c.remaining.length} finding${c.remaining.length === 1 ? '' : 's'} (section 3).\n\n`;
-    if (c.clearAt && c.target && _dfVerCmp(c.clearAt, c.target) > 0) { const _run = cl.filter(x => x !== c && x.current && _dfVerCmp(x.current, c.clearAt) >= 0).map(x => x.name); o += `**Option for ${c.name}:** ${_dfPlural(c.clearCount, 'of the open finding')} ${c.clearCount === 1 ? 'is' : 'are'} fixed in releases up to ${c.clearAt.text}, so a release at or above ${c.clearAt.text} is the lowest candidate that addresses ${c.clearCount === 1 ? 'it' : 'them'}.${_run.length ? ' ' + (_run.length === 1 ? 'Another cluster in this scope already runs' : _run.length + ' other clusters in this scope already run') + ' that release or newer (' + _run.join(', ') + '), so moving this cluster there also gives version parity.' : ''} ${c.target.text} is the fix floor: the lowest release that clears the findings that can be cleared at the plan target. Whether the move to the higher release is supported from ${c.current ? c.current.text : 'the current release'} (upgrade path, hardware and interoperability) must be confirmed in NetApp\'s upgrade documentation and the Interoperability Matrix before it is chosen.\n\n`; }
+    if (c.clearAt && c.target && _dfVerCmp(c.clearAt, c.target) > 0) { const _run = cl.filter(x => x !== c && x.product === c.product && x.current && _dfVerCmp(x.current, c.clearAt) >= 0).map(x => x.name); o += `**Option for ${c.name}:** ${_dfPlural(c.clearCount, 'of the open finding')} ${c.clearCount === 1 ? 'is' : 'are'} fixed in releases up to ${c.clearAt.text}, so a release at or above ${c.clearAt.text} is the lowest candidate that addresses ${c.clearCount === 1 ? 'it' : 'them'}.${_run.length ? ' ' + (_run.length === 1 ? 'Another cluster in this scope already runs' : _run.length + ' other clusters in this scope already run') + ' that release or newer (' + _run.join(', ') + '), so moving this cluster there also gives version parity.' : ''} ${c.target.text} is the fix floor: the lowest release that clears the findings that can be cleared at the plan target. Whether the move to the higher release is supported from ${c.current ? c.current.text : 'the current release'} (upgrade path, hardware and interoperability) must be confirmed in NetApp\'s upgrade documentation and the Interoperability Matrix before it is chosen.\n\n`; }
   });
   o += `## 3. What stays open after the changes\n\n`;
   const rem = new Map(); cl.forEach(c => c.remaining.forEach(x => { if (!rem.has(x.title)) rem.set(x.title, { ...x, who: [] }); rem.get(x.title).who.push(c.name); }));

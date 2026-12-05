@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.921 (2026-12-05)
+
+### Fixed
+- StorageGRID assessment: appliance controllers that no grid node points to are listed in the assessment itself (also for a scope with no grid), so every controller appears in a document.
+- Change Plan: the version-parity note counts only clusters of the same product, and the 'stays open' reason names the cluster's own product instead of ONTAP.
+- Left-out advisory notes in the Security Posture brief are split into separate paragraphs.
+
 ## 5.6.920 (2026-12-05)
 
 ### Fixed

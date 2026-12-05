@@ -71,10 +71,11 @@ class AuditFixTests(unittest.TestCase):
         self.assertIn("StorageGRID assessment, not in this document", r)
         self.assertNotIn("covered in the StorageGRID section", r)
 
-    def test_unmatched_appliance_controllers_are_listed_in_the_storagegrid_text(self):
-        r = self.page.evaluate("""() => { const v = _dfStorageGridView([]); v.unmatchedControllers = [{ name: 'SG-ORPHAN-1', serial: '123', model: 'SG5712', santricity: '11.90R7', asup: 'off' }];
-          return _dfStorageGridText(Object.assign({}, v, { grids: v.grids })) || ''; }""")
-        self.assertTrue(r == "" or "SG-ORPHAN-1" in r)
+    def test_unmatched_appliance_controllers_are_listed_in_the_storagegrid_assessment(self):
+        r = self.page.evaluate("""() => { const x = { systemName: 'StorageGRID-ORPHAN01', serialNumber: '100000000001', customerName: 'Test Customer', platformType: 'E-SERIES', model: '2806', santricityVersion: '11.90R7', risks: [] };
+          const v = _dfStorageGridView([x]); return { unm: v.unmatchedControllers.map(c => c.name), md: String(compileStorageGridReport([x], 'Test Customer')) }; }""")
+        self.assertEqual(r["unm"], ["StorageGRID-ORPHAN01"])
+        self.assertIn("StorageGRID-ORPHAN01", r["md"])
 
 
 if __name__ == "__main__":
