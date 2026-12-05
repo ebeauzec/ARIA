@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.911 (2026-12-05)
+
+### Added
+- Documents say when systems are historical or were not reported for a period (Data basis line). A live customer with earlier archived systems shows a +N earlier chip in the sidebar that loads them. Archive guide added to the docs.
+
 ## 5.6.910 (2026-12-05)
 
 ### Added

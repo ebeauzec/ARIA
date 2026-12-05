@@ -181,6 +181,20 @@ class ArchiveUiTests(unittest.TestCase):
         for w in ("came back", "back-node", "2026-01-05", "2026-06-02", "2026-12-06", "View earlier record"):
             self.assertIn(w, t)
 
+    def test_the_data_basis_names_historical_and_returned_systems(self):
+        r = self.page.evaluate("""() => { const keep = state.archive, live = state.systems.find(s => !s.archived);
+          state.archive = Object.assign({}, keep, { returned: [{ serial: live.serialNumber, name: 'x', lastSeenBefore: '2026-06-02', returnedOn: '2026-12-06' }] });
+          const t = _dfBasisText([live, Object.assign({}, live, { serialNumber: 'H9', archived: true, archivedAsOf: '2026-05-01' })], '2026-12-06'); state.archive = keep; return t; }""")
+        self.assertIn("1 historical system is included as of the last Active IQ report on 2026-05-01", r)
+        self.assertIn("2026-06-02 to 2026-12-06", r)
+
+    def test_a_live_customer_with_unloaded_archived_systems_gets_a_chip(self):
+        r = self.page.evaluate("""() => { const keep = state.archive, live = state.systems.find(s => !s.archived && s.customerName);
+          state.archive = Object.assign({}, keep, { systems: [{ accountId: 'a', serial: 'EARLY1', name: 'old', customer: live.customerName, lastSeen: '2026-05-01' }] });
+          _sidebarStamp = null; renderSidebarGroups(); const t = document.getElementById('sidebarGroupsList').textContent;
+          state.archive = keep; _sidebarStamp = null; renderSidebarGroups(); return t.indexOf('+1 earlier') >= 0; }""")
+        self.assertTrue(r)
+
     def test_a_tab_that_died_with_the_archive_loaded_turns_the_switch_off_on_the_next_open(self):
         ctx = self.browser.new_context()
         ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s');localStorage.setItem('aiq_mock_mode','true');if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.setItem('aria_include_archived','1');localStorage.setItem('aria_arc_loading','1')}}catch(e){}" % devlib.version())

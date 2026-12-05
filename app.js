@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.910";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.911";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.911",
+    date: "2026-12-05",
+    title: "Gap wording and earlier systems",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Documents say when systems are historical or were not reported for a period (Data basis line). A live customer with earlier archived systems shows a +N earlier chip in the sidebar that loads them. Archive guide added to the docs.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.910",
     date: "2026-12-05",
@@ -45080,6 +45095,13 @@ function _dfBasisText(systems, date, tail) {
   const aiq = sy.length - direct.length;
   let t = !direct.length ? 'NetApp Active IQ (AutoSupport) data' : (!aiq ? 'values read directly from the systems themselves (no Active IQ)' : 'NetApp Active IQ (AutoSupport) data');
   t += ' as of ' + date + (tail || '');
+  // monitoring gaps: historical systems (not reported now) and systems that were archived and came back
+  const hist = sy.filter(x => x && x.archived);
+  if (hist.length) { const ds = hist.map(x => x.archivedAsOf).filter(Boolean).sort(); t += '; ' + hist.length + ' historical system' + (hist.length === 1 ? ' is' : 's are') + ' included as of the last Active IQ report' + (ds.length ? (ds[0] === ds[ds.length - 1] ? ' on ' + ds[0] : ' (' + ds[0] + ' to ' + ds[ds.length - 1] + ')') : '') + ', not as of today'; }
+  try {
+    const ret = ((state.archive && state.archive.returned) || []), bySn = new Map(ret.map(r => [r.serial, r])), back = sy.filter(x => x && !x.archived && bySn.has(x.serialNumber));
+    if (back.length) t += '; ' + back.length + ' system' + (back.length === 1 ? ' was' : 's were') + ' not reported for a period and ' + (back.length === 1 ? 'is' : 'are') + ' reported again (' + [...new Set(back.map(x => { const r = bySn.get(x.serialNumber); return (r.lastSeenBefore || '?') + ' to ' + (r.returnedOn || '?'); }))].sort().join('; ') + '): the figures are current, and history before and after that period is shown as recorded';
+  } catch (e) { /* the archive summary is not loaded */ }
   if (direct.length && aiq) t += '; ' + direct.length + ' system' + (direct.length === 1 ? ' that' : 's that') + ' Active IQ does not list ' + (direct.length === 1 ? 'was' : 'were') + ' read directly from ' + (direct.length === 1 ? 'the system itself' : 'the systems themselves');
   if (filled.length) {
     const f = new Set(); filled.forEach(x => Object.keys(x._directFilled).forEach(k => f.add(k)));
@@ -57762,6 +57784,9 @@ function renderSidebarGroups() {
     custHeader.style.marginTop = "16px";
     custHeader.textContent = "Customer Accounts";
 
+    // a live customer that also has archived systems (earlier monitoring, other serial numbers) that are not loaded: a chip loads them next to the live ones
+    const _loadedSn = new Set(state.systems.map(x => x.serialNumber)), _earlier = {};
+    ((state.archive && state.archive.systems) || []).forEach(x => { if (x.customer && _liveCust.has(x.customer) && !_loadedSn.has(x.serial)) _earlier[x.customer] = (_earlier[x.customer] || 0) + 1; });
     const _drawCust = (cust, hist, acct) => {
       const item = document.createElement("div");
       item.className = "tree-item";
@@ -57785,6 +57810,7 @@ function renderSidebarGroups() {
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
         <span class="tree-text">${cust}</span>
         <div style="display: flex; gap: 4px; align-items: center; flex-shrink: 0; position: relative; z-index: 10;">
+          ${!hist && _earlier[cust] ? `<span class="tree-badge" style="cursor:pointer;opacity:0.85;" data-c="${_ae(cust)}" title="${_earlier[cust]} earlier system${_earlier[cust] === 1 ? '' : 's'} of this customer that Active IQ no longer reports. Click to load them next to the live systems (the page reloads)" onclick="event.stopPropagation();archiveOpenCustomer(this.dataset.c)">+${_earlier[cust]} earlier</span>` : ''}
           ${caseBadge}
           ${badge}
         </div>

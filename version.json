@@ -1,8 +1,8 @@
 {
-  "version": "5.6.910",
+  "version": "5.6.911",
   "major": 5,
   "minor": 6,
-  "patch": 910,
+  "patch": 911,
   "date": "2026-12-05",
-  "notes": "Returned systems keep history"
+  "notes": "Archive gap wording"
 }
