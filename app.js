@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.913";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.914";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.914",
+    date: "2026-12-05",
+    title: "Customers listed under every account that reads them",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Each Active IQ account lists every customer it reads, including systems that two accounts both report. A system read by both a reseller account and a NetApp watchlist now counts for both accounts, so the customer is listed under each and each view shows that account's systems.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.913",
     date: "2026-12-05",
@@ -58012,35 +58027,32 @@ function showToast(message, type = 'success') {
 
 
 // Several Active IQ accounts: the sidebar lists customers under each account, and a customer opened from an account's section shows only that account's systems.
-function _sysInAccount(s, id) { return !!s && !!id && (s.accountId === id || (s.alsoInAccounts || []).includes(id)); }
-// Which account lists a customer in the sidebar. The account that reads the most systems is the broad one (it picks customers up through its watchlists); a
-// customer that another account also reads belongs under that other account and is not listed under the broad one. A customer shared only by smaller
-// accounts is listed under each of them (and then the account decides which systems the view shows).
+// alsoInAccounts holds account ids; caches merged by an older server hold the account label instead, so a label is accepted too
+function _sysInAccount(s, id) { if (!s || !id) return false; if (s.accountId === id) return true; const al = s.alsoInAccounts || []; return al.includes(id) || al.includes(_acctLabel(id)); }
+// Which accounts list a customer in the sidebar: every Active IQ account that reads it. A reseller account reads its customers directly; a NetApp account can
+// only read them through a watchlist; a customer read both ways is listed under each account, and under each the view shows that account's own systems.
 let _acIdx = null;
 function _acctIndex() {
   const all = state.systems || [];
   if (_acIdx && _acIdx.src === all && _acIdx.n === all.length) return _acIdx;
-  const cust = new Map(), size = new Map();
+  const cust = new Map(), size = new Map(), byLabel = new Map();
+  all.forEach(x => { if (x.accountId && x.accountLabel) byLabel.set(x.accountLabel, x.accountId); });
   all.forEach(x => {
-    const ids = [x.accountId].concat(x.alsoInAccounts || []).filter(Boolean);
+    const ids = [x.accountId].concat((x.alsoInAccounts || []).map(a => byLabel.get(a) || a)).filter(Boolean);
     ids.forEach(a => size.set(a, (size.get(a) || 0) + 1));
     if (x.archived || !x.customerName) return;
     let st = cust.get(x.customerName); if (!st) cust.set(x.customerName, st = new Set()); ids.forEach(a => st.add(a));
   });
-  let primary = null; size.forEach((v, a) => { if (primary === null || v > size.get(primary) || (v === size.get(primary) && String(a) < String(primary))) primary = a; });
-  return (_acIdx = { src: all, n: all.length, cust, primary });
+  const label = new Map(); all.forEach(x => { if (x.accountId) label.set(x.accountId, x.accountLabel || x.accountId); });
+  size.forEach((v, a) => { if (!label.has(a)) label.set(a, a); });
+  return (_acIdx = { src: all, n: all.length, cust, label });
 }
 function _custOwners(c) {
   const ix = _acctIndex(), st = ix.cust.get(c); if (!st) return [];
-  const ids = [...st]; return ids.length < 2 ? ids : ids.filter(a => a !== ix.primary);
+  return [...st];   // every account that reads the customer lists it: through its own access or through a watchlist
 }
-function _accountList() {
-  const m = new Map();
-  (state.systems || []).forEach(s => { [s.accountId].concat(s.alsoInAccounts || []).forEach(a => { if (a && !m.has(a)) m.set(a, a === s.accountId ? (s.accountLabel || a) : a); }); });
-  (state.systems || []).forEach(s => { if (s.accountId && s.accountLabel) m.set(s.accountId, s.accountLabel); });
-  return [...m].map(([id, label]) => ({ id, label })).sort((a, b) => String(a.label).localeCompare(String(b.label)));
-}
-function _acctLabel(id) { const a = _accountList().find(x => x.id === id); return a ? a.label : id; }
+function _accountList() { return [..._acctIndex().label].map(([id, label]) => ({ id, label })).sort((a, b) => String(a.label).localeCompare(String(b.label))); }
+function _acctLabel(id) { return _acctIndex().label.get(id) || id; }
 function _custScopeTitle() { return `Customer: ${state.activeFilterValue}` + (state.activeAccountId ? ` (account ${_acctLabel(state.activeAccountId)})` : ''); }
 function setFilter(type, value, acct) {
   state.activeFilterType = type;

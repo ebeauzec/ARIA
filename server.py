@@ -2874,8 +2874,8 @@ def _merge_account_results(account_results):
                     dedupe_key = (field, key) if key else None
                 if dedupe_key and dedupe_key in seen_keys:
                     first = seen_items.get(dedupe_key)
-                    lab = item.get("accountLabel") or item.get("accountId")
-                    if field != "tamRecommendations" and isinstance(first, dict) and lab and lab != first.get("accountLabel") and lab not in (first.get("alsoInAccounts") or []):
+                    lab = item.get("accountId") or item.get("accountLabel")   # the account's id (the interface matches on it); the label only when no id was stamped
+                    if field != "tamRecommendations" and isinstance(first, dict) and lab and lab != (first.get("accountId") or first.get("accountLabel")) and lab not in (first.get("alsoInAccounts") or []):
                         first["alsoInAccounts"] = list(first.get("alsoInAccounts") or []) + [lab]
                     continue
                 if dedupe_key:

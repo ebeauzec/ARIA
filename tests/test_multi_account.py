@@ -100,7 +100,7 @@ class TestMergeAccountResults(unittest.TestCase):
         self.assertEqual(sorted(c["caseId"] for c in merged["cases"]), ["1", "2"])
         self.assertEqual(len(merged["risks"]), 1)
         kept = [s for s in merged["systems"] if s["serialNumber"] == shared][0]
-        self.assertEqual(kept.get("alsoInAccounts"), ["Account B"] if kept["accountId"] == "a" else ["Account A"])
+        self.assertEqual(kept.get("alsoInAccounts"), ["b"] if kept["accountId"] == "a" else ["a"])
 
 
 class TestAccountsWithoutCache(unittest.TestCase):

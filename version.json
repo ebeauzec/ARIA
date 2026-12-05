@@ -1,8 +1,8 @@
 {
-  "version": "5.6.913",
+  "version": "5.6.914",
   "major": 5,
   "minor": 6,
-  "patch": 913,
+  "patch": 914,
   "date": "2026-12-05",
-  "notes": "Account grouping rule"
+  "notes": "Account listing fix"
 }

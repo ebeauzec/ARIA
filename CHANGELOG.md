@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.914 (2026-12-05)
+
+### Fixed
+- Each Active IQ account lists every customer it reads, including systems that two accounts both report. A system read by both a reseller account and a NetApp watchlist now counts for both accounts, so the customer is listed under each and each view shows that account's systems.
+
 ## 5.6.913 (2026-12-05)
 
 ### Fixed
