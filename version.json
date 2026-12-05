@@ -1,8 +1,8 @@
 {
-  "version": "5.6.912",
+  "version": "5.6.913",
   "major": 5,
   "minor": 6,
-  "patch": 912,
+  "patch": 913,
   "date": "2026-12-05",
-  "notes": "Sidebar work reduced"
+  "notes": "Account grouping rule"
 }

@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.912";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.913";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.913",
+    date: "2026-12-05",
+    title: "Customers grouped under their own account",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "With several Active IQ accounts, a customer that a smaller account also reads is listed under that account only, not under the broad account that picks it up through its watchlists, and its view shows all of its systems. Customers read directly have their own section.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.912",
     date: "2026-12-05",
@@ -57814,7 +57829,7 @@ function renderSidebarGroups() {
       const item = document.createElement("div");
       item.className = "tree-item";
       if (hist) { item.style.opacity = '0.7'; item.title = 'Historical: Active IQ no longer reports this customer\'s systems; the data is as of the date in each system name'; }
-      if (state.activeFilterType === "CUSTOMER" && state.activeFilterValue === cust && (state.activeAccountId || null) === (acct || null)) {
+      if (state.activeFilterType === "CUSTOMER" && state.activeFilterValue === cust && (_custOwners(cust).length < 2 || (state.activeAccountId || null) === (acct || null))) {
         item.classList.add("active");
       }
       item.onclick = (e) => {
@@ -57823,7 +57838,7 @@ function renderSidebarGroups() {
       };
       
       // Calculate active risks for badge
-      const custSystems = (_byCust.get(cust) || []).filter(s => !acct || _sysInAccount(s, acct));
+      const custSystems = (_byCust.get(cust) || []).filter(s => !acct || _custOwners(cust).length < 2 || _sysInAccount(s, acct));
       const badge = _riskPillHtml(custSystems, 'CUSTOMER', cust, acct);
       
       const caseCount = custSystems.reduce((acc, s) => acc + _openCaseCount(s.supportCases), 0);
@@ -57845,12 +57860,18 @@ function renderSidebarGroups() {
       // more than one account: one section per account, each with its own customers, so a customer that sits in two accounts is never read as one
       const _custBody = _sec(custHeader, 'customers', "Customer Accounts: by Active IQ account");
       _accts.forEach(a => {
-        const own = customers.filter(c => (_byCust.get(c) || []).some(s => !s.archived && _sysInAccount(s, a.id)));
+        const own = customers.filter(c => _custOwners(c).includes(a.id));
         if (!own.length) return;
         const ah = document.createElement("div"); ah.className = "tree-section-header"; ah.style.marginTop = "10px"; ah.style.fontSize = "0.7rem"; ah.style.opacity = "0.9";
         ah.title = `Customers with systems read through the Active IQ account ${a.label}`; _host = _sec(ah, 'acct:' + a.id, `Account: ${a.label} (${own.length})`, _custBody);
         own.forEach(c => _drawCust(c, false, a.id));
       });
+      const _noAcct = customers.filter(c => !_custOwners(c).length);   // customers whose systems carry no Active IQ account (read directly)
+      if (_noAcct.length) {
+        const dh = document.createElement("div"); dh.className = "tree-section-header"; dh.style.marginTop = "10px"; dh.style.fontSize = "0.7rem"; dh.style.opacity = "0.9";
+        dh.title = "Customers whose systems were read directly, not through an Active IQ account"; _host = _sec(dh, 'acct:direct', `Read directly (${_noAcct.length})`, _custBody);
+        _noAcct.forEach(c => _drawCust(c, false));
+      }
       _host = container;
     } else { _host = _sec(custHeader, 'customers', "Customer Accounts"); customers.forEach(c => _drawCust(c, false)); _host = container; }
     // historical customers: listed from the archive summary; only an opened one has its systems loaded (the rest stay out of the browser)
@@ -57992,6 +58013,27 @@ function showToast(message, type = 'success') {
 
 // Several Active IQ accounts: the sidebar lists customers under each account, and a customer opened from an account's section shows only that account's systems.
 function _sysInAccount(s, id) { return !!s && !!id && (s.accountId === id || (s.alsoInAccounts || []).includes(id)); }
+// Which account lists a customer in the sidebar. The account that reads the most systems is the broad one (it picks customers up through its watchlists); a
+// customer that another account also reads belongs under that other account and is not listed under the broad one. A customer shared only by smaller
+// accounts is listed under each of them (and then the account decides which systems the view shows).
+let _acIdx = null;
+function _acctIndex() {
+  const all = state.systems || [];
+  if (_acIdx && _acIdx.src === all && _acIdx.n === all.length) return _acIdx;
+  const cust = new Map(), size = new Map();
+  all.forEach(x => {
+    const ids = [x.accountId].concat(x.alsoInAccounts || []).filter(Boolean);
+    ids.forEach(a => size.set(a, (size.get(a) || 0) + 1));
+    if (x.archived || !x.customerName) return;
+    let st = cust.get(x.customerName); if (!st) cust.set(x.customerName, st = new Set()); ids.forEach(a => st.add(a));
+  });
+  let primary = null; size.forEach((v, a) => { if (primary === null || v > size.get(primary) || (v === size.get(primary) && String(a) < String(primary))) primary = a; });
+  return (_acIdx = { src: all, n: all.length, cust, primary });
+}
+function _custOwners(c) {
+  const ix = _acctIndex(), st = ix.cust.get(c); if (!st) return [];
+  const ids = [...st]; return ids.length < 2 ? ids : ids.filter(a => a !== ix.primary);
+}
 function _accountList() {
   const m = new Map();
   (state.systems || []).forEach(s => { [s.accountId].concat(s.alsoInAccounts || []).forEach(a => { if (a && !m.has(a)) m.set(a, a === s.accountId ? (s.accountLabel || a) : a); }); });
@@ -58003,7 +58045,7 @@ function _custScopeTitle() { return `Customer: ${state.activeFilterValue}` + (st
 function setFilter(type, value, acct) {
   state.activeFilterType = type;
   state.activeFilterValue = value;
-  state.activeAccountId = (type === 'CUSTOMER' && acct) ? acct : null;
+  state.activeAccountId = (type === 'CUSTOMER' && acct && _custOwners(value).length > 1) ? acct : null;   // an account narrows the view only for a customer listed under more than one account
   // The planner's own scope picker must follow the sidebar: a stale customer or system left in it made Change Plan and the other documents download for a different customer.
   { const _ps = document.getElementById("planTargetSelect"); if (_ps) _ps.value = 'ALL'; }
   state.selectedSAMSystemSerial = "ALL";

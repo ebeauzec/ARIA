@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.913 (2026-12-05)
+
+### Fixed
+- With several Active IQ accounts, a customer that a smaller account also reads is listed under that account only, not under the broad account that picks it up through its watchlists, and its view shows all of its systems. Customers read directly have their own section.
+
 ## 5.6.912 (2026-12-05)
 
 ### Fixed

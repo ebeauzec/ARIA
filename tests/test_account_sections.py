@@ -24,10 +24,10 @@ JS = """() => {
   state.systems = sys; _sidebarStamp = null; renderSidebarGroups();
   const txt = document.getElementById('sidebarGroupsList').textContent;
   out.hasA = txt.includes('Account: Alpha Account'); out.hasB = txt.includes('Account: Beta Account');
-  const bAt = txt.indexOf('Account: Beta Account'); out.sharedUnderBoth = txt.indexOf(shared) >= 0 && txt.indexOf(shared, bAt) > bAt;
+  const bAt = txt.indexOf('Account: Beta Account'); out.sharedUnderBoth = txt.indexOf(shared, bAt) > bAt && txt.slice(txt.indexOf('Account: Alpha Account'), bAt).indexOf(shared) < 0;
   out.onlyAUnderB = txt.indexOf(onlyA, bAt) > bAt;
   const nA = sys.filter(s => s.customerName === shared && s.accountId === 'acctA').length, nB = sys.filter(s => s.customerName === shared && s.accountId === 'acctB').length;
-  setFilter('CUSTOMER', shared, 'acctB'); out.scopedB = getFilteredSystems(true).length === nB && getFilteredSystems(true).every(s => s.accountId === 'acctB'); out.nB = nB; out.nA = nA; out.title = _custScopeTitle();
+  setFilter('CUSTOMER', shared, 'acctB'); out.scopedB = getFilteredSystems(true).length === nA + nB; out.nB = nB; out.nA = nA; out.title = _custScopeTitle();
   setFilter('CUSTOMER', shared); out.allBoth = getFilteredSystems(true).length === nA + nB; out.titlePlain = _custScopeTitle();
   // one account only: no account sections
   state.systems = keep.map(s => tag(s, 'acctA', 'Alpha Account')); _sidebarStamp = null; renderSidebarGroups();
@@ -60,16 +60,16 @@ class AccountSectionTests(unittest.TestCase):
         finally:
             devlib.stop_server()
 
-    def test_one_section_per_account_and_a_shared_customer_appears_under_each(self):
+    def test_a_shared_customer_is_listed_under_the_smaller_account_only(self):
         r = self.r
         self.assertTrue(r["hasA"] and r["hasB"], r)
         self.assertTrue(r["sharedUnderBoth"], r)
 
     def test_opening_a_customer_from_an_account_shows_only_that_accounts_systems(self):
         r = self.r
-        self.assertTrue(r["scopedB"], r)
+        self.assertTrue(r["scopedB"], r)   # the customer sits under Beta only and shows all its systems
         self.assertGreater(r["nA"], 0)
-        self.assertIn("Beta Account", r["title"])
+        self.assertNotIn("account", r["title"])
         self.assertTrue(r["allBoth"], r)
         self.assertNotIn("account", r["titlePlain"])
 
@@ -90,6 +90,21 @@ class AccountSectionTests(unittest.TestCase):
         self.assertTrue(r["hidden"] and r["shown"], r)
         self.assertIn("watchlists", r["saved"])
         self.assertEqual(r["arrow"], "▸")
+
+    def test_a_customer_shared_by_two_small_accounts_is_listed_under_both_and_the_account_narrows_the_view(self):
+        r = self.page.evaluate("""() => {
+          const keep = state.systems, custs = [...new Set(keep.map(s => s.customerName))].filter(Boolean), shared = custs[0];
+          const tag = (s, id, label, sn) => Object.assign({}, s, { accountId: id, accountLabel: label, serialNumber: sn || s.serialNumber });
+          const sys = [];
+          keep.forEach(s => { sys.push(tag(s, 'big', 'Big Account')); sys.push(tag(s, 'big', 'Big Account', 'X1-' + s.serialNumber)); });
+          keep.filter(s => s.customerName === shared).forEach(s => { sys.push(tag(s, 'smA', 'Small A', 'A-' + s.serialNumber)); sys.push(tag(s, 'smB', 'Small B', 'B-' + s.serialNumber)); });
+          state.systems = sys; _sidebarStamp = null; renderSidebarGroups();
+          const owners = _custOwners(shared); setFilter('CUSTOMER', shared, 'smA');
+          const out = { owners: owners.slice().sort().join(','), n: getFilteredSystems(true).length, onlyA: getFilteredSystems(true).every(s => s.accountId === 'smA'), title: _custScopeTitle() };
+          state.systems = keep; setFilter('ALL', ''); _sidebarStamp = null; renderSidebarGroups(); return out; }""")
+        self.assertEqual(r["owners"], "smA,smB", r)
+        self.assertTrue(r["onlyA"] and r["n"] > 0, r)
+        self.assertIn("Small A", r["title"])
 
 
 if __name__ == "__main__":
