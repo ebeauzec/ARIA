@@ -191,7 +191,7 @@ function deckBuild_exec(systems, scopeTitle) {
   }
 
   // 4 outlook chart
-  if (out && (out.now.critical + out.now.high + out.now.medium) > 0) {
+  if (out && (out.now.critical + out.now.high + out.now.medium) > 0 && (out.fixed.critical + out.fixed.high) > 0) {   // a chart whose critical and high bars do not move says nothing
     _dkSlideBase(spec, { type: 'chart', title: 'Open findings now, and after the recommended upgrades', kind: 'bar',
       labels: ['Critical', 'High', 'Medium'], series: [{ name: 'Open now', values: [out.now.critical, out.now.high, out.now.medium], color: DK.c.bad }, { name: 'After the recommended upgrades', values: [out.after.critical, out.after.high, out.after.medium], color: DK.c.teal }],
       points: [
@@ -495,7 +495,7 @@ function deckBuild_security(systems, scopeTitle) {
       notes: 'These come first. The fix is the lowest fixed release on the cluster\'s own line; the Security Advisories report lists the release for each system.' });
   }
 
-  if (out && (out.now.critical + out.now.high + out.now.medium) > 0) {
+  if (out && (out.now.critical + out.now.high + out.now.medium) > 0 && cleared > 0) {
     _dkSlideBase(spec, { type: 'chart', title: 'Security findings now, and after the recommended upgrades', kind: 'bar', labels: ['Critical', 'High', 'Medium'],
       series: [{ name: 'Open now', values: [out.now.critical, out.now.high, out.now.medium], color: DK.c.bad }, { name: 'After the recommended upgrades', values: [out.after.critical, out.after.high, out.after.medium], color: DK.c.teal }],
       points: [`${cleared} of ${out.now.critical + out.now.high} critical and high security findings are cleared by upgrading to the release that fixes them.`,

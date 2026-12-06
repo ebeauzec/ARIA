@@ -58,9 +58,28 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.923";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.924";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.924",
+    date: "2026-12-06",
+    title: "Count and deck content checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Counts: a cluster whose nodes are read through two accounts is counted once, and end-of-support figures are counted per cluster in every deck and document.",
+          "Decks: a chart whose critical and high bars do not change is left out.",
+          "Runbook pre-flight line names other products only when they are in scope.",
+          "Content checks compare cluster and end-of-support counts with the raw records.",
+          "Reference data pack refreshed with the latest reference entries.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.923",
     date: "2026-12-06",
@@ -22477,7 +22496,7 @@ function _sgGridNameOf(s) {
 }
 function _unitOf(s) {
   let u = _unitMemo.get(s); if (u) return u;
-  const fam = _platformFamily(s), base = (s.accountId || '') + '|' + (s.customerName || '') + '|';
+  const fam = _platformFamily(s), base = '|' + (s.customerName || '') + '|';   // no account in the key: the nodes of one cluster can be read through two accounts (each sees its own part), and one cluster must stay one cluster
   if (fam === 'storagegrid' && s._direct) u = { kind: 'grid', name: s.clusterName || s.systemName, key: base + 'grid:' + (s.clusterName || s.systemName) };   // a grid read directly is its own grid
   else if (fam === 'storagegrid') { const gn = _sgGridNameOf(s); u = gn ? { kind: 'grid', name: gn, key: base + 'grid:' + gn } : { kind: 'node', name: s.systemName || s.serialNumber, key: base + 'node:' + s.serialNumber }; }
   else if (fam === 'eseries') { const _r = _eseriesRole(s); u = { kind: 'array', name: s.systemName || s.serialNumber, key: base + 'array:' + s.serialNumber }; if (_r.kind === 'appliance') { u.appliance = true; u.grid = _r.grid || ''; } }   // a StorageGRID appliance controller is filed as E-Series but is storage of a grid node
@@ -31828,6 +31847,16 @@ function _dfConsistencyAudit(systems) {
   try { _capUnits((systems || []).filter(s => s && s.efficiency && !s.storagegridCapacity && !s.eseriesCapacity)).forEach(u => {
     if (u.fp && !u.tier && u.over > 1 && !u.nodes.some(x => x.isFabricPool === true || (x.aggregateDetail && x.aggregateDetail.aggregatesWithFabricPool > 0))) add(u.nodes[0], 'fabricpool-unevidenced', `${u.over.toFixed(0)} TB above usable is called FabricPool with no tier size and no aggregate marked FabricPool`);
   }); } catch (e) { /* no capacity units */ }
+  // 9. counts agree with the raw records: the clusters of an estate are its distinct (customer, cluster name) pairs; end-of-support counts never exceed the clusters
+  { const byC = new Map(); (systems || []).forEach(s => { const c = s.customerName || ''; (byC.get(c) || byC.set(c, []).get(c)).push(s); });
+    byC.forEach((S, c) => {
+      const ont = S.filter(x => _platformFamily(x) === 'ontap' && x.clusterName && x.clusterName !== x.serialNumber), names = new Set(ont.map(x => String(x.clusterName).toLowerCase()));
+      const units = new Set(ont.map(x => _unitOf(x).key));
+      if (names.size !== units.size) add(S[0], 'cluster-count-differs-from-names', `${c}: ${names.size} distinct cluster names but ${units.size} clusters counted`);
+      let rp = []; try { rp = _dfRefreshPlan(S); } catch (e) {}
+      const eosN = rp.reduce((a, r) => a + r.n, 0), allU = new Set(S.map(x => _unitOf(x).key)).size;
+      if (eosN > allU) add(S[0], 'end-of-support-count-above-clusters', `${c}: ${eosN} end-of-support units against ${allU} clusters, grids and arrays`);
+    }); }
   // 8c. a system described as ONTAP only because nothing else matched
   (systems || []).forEach(s => { if (_platformFamily(s) === 'ontap' && !_ontapEvidence(s)) add(s, 'ontap-by-default', `platformType "${s.platformType || ''}", platform "${s.platform || ''}", model "${s.model || ''}", release "${s.ontapVersion || s.osVersion || ''}" carries no sign of ONTAP`); });
   // 8b. the version helpers answer for the system's own product
@@ -44710,13 +44739,15 @@ function _dfRefreshPlan(systems) {
     const eos = s.hwEndOfSupport || (s.lifecycle && s.lifecycle.eosDate), d = _dfDays(eos);
     if (d == null || d > 1095) return;
     const m = s.model || s.platform || 'Unknown';
-    const e = g[m] = g[m] || { model: m, n: 0, eos, days: d, usedTB: 0, names: [] };
-    e.n++; e.usedTB += (s.efficiency && s.efficiency.physicalUsedTB) || 0; e.names.push(_dfName(s));
+    const e = g[m] = g[m] || { model: m, n: 0, eos, days: d, usedTB: 0, names: [], _u: new Set() };
+    const uk = _clusterKeyOf(s); if (!e._u.has(uk)) { e._u.add(uk); e.n++; }   // one per cluster, grid or array: a node record is not a system
+    e.usedTB += (s.efficiency && s.efficiency.physicalUsedTB) || 0; e.names.push(_dfName(s));
   });
   return Object.values(g).sort((a, b) => a.days - b.days).map(e => {
     const eosT = Date.parse(e.eos);
     const orderBy = new Date(eosT - 365 * 86400000), migrateBy = new Date(eosT - 90 * 86400000);
-    return { ...e, orderBy: e.days <= 365 ? 'now' : orderBy.toISOString().split('T')[0], migrateBy: e.days <= 90 ? 'now' : migrateBy.toISOString().split('T')[0] };
+    const { _u, ...e2 } = e;
+    return { ...e2, orderBy: e.days <= 365 ? 'now' : orderBy.toISOString().split('T')[0], migrateBy: e.days <= 90 ? 'now' : migrateBy.toISOString().split('T')[0] };
   });
 }
 

@@ -275,6 +275,19 @@ class CrossProductTests(unittest.TestCase):
         self.assertNotIn("see per-system checks", r["only"])
         self.assertNotIn("checks for )", r["all"])
 
+    def test_one_cluster_read_through_two_accounts_is_one_cluster_and_is_counted_once(self):
+        r = self.page.evaluate("""() => { const mk = (n, acct, sn) => ({ systemName: 'XC-' + n, serialNumber: sn, customerName: 'Split Test Co', clusterName: 'XC-CLUST', accountId: acct, platformType: 'ONTAP', platform: 'AFF-A300', model: 'AFF-A300', osVersion: '9.15.1P20', ontapVersion: '9.15.1P20', hwEndOfSupport: '2027-01-01' });
+          const S = [mk('N01', 'acctA', '900000000001'), mk('N02', 'acctB', '900000000002')];
+          return { clusters: getClusters(S).length, eos: _dfRefreshPlan(S).reduce((a, x) => a + x.n, 0), audit: _dfConsistencyAudit(S).filter(x => /count/.test(x.rule)).map(x => x.rule) }; }""")
+        self.assertEqual(r["clusters"], 1)
+        self.assertEqual(r["eos"], 1)
+        self.assertEqual(r["audit"], [])
+
+    def test_the_outlook_chart_is_left_out_when_no_critical_or_high_finding_is_cleared(self):
+        r = self.page.evaluate("""() => { const o = { now: { critical: 3, high: 14, medium: 50 }, after: { critical: 3, high: 14, medium: 28 }, fixed: { critical: 0, high: 0, medium: 22 } };
+          const orig = _dfOutlook; window._dfOutlook = () => o; try { const t = deckSpec('exec', state.systems.slice(0, 40), 'T').slides.map(s => s.title); return t; } finally { window._dfOutlook = orig; } }""")
+        self.assertNotIn("Open findings now, and after the recommended upgrades", r)
+
 
 if __name__ == "__main__":
     unittest.main()

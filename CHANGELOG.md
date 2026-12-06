@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.6.924 (2026-12-06)
+
+### Fixed
+- Counts: a cluster whose nodes are read through two accounts is counted once, and end-of-support figures are counted per cluster in every deck and document.
+- Decks: a chart whose critical and high bars do not change is left out.
+- Runbook pre-flight line names other products only when they are in scope.
+- Content checks compare cluster and end-of-support counts with the raw records.
+- Reference data pack refreshed with the latest reference entries.
+
 ## 5.6.923 (2026-12-06)
 
 ### Fixed
