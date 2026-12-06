@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.926";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.927";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.927",
+    date: "2026-12-06",
+    title: "Grid summary wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "StorageGRID summary line says how the node count splits between storage nodes and admin, gateway or other nodes.",
+          "Reference data pack refreshed with the latest reference entries.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.926",
     date: "2026-12-06",
@@ -32959,7 +32975,7 @@ function _dfPlatformMix(systems) {
 function _dfStorageGridSummaryLine(v) {
   if (!v || !v.grids.length) return '';
   const hi = v.findings.filter(f => f.severity === 'high').length, md = v.findings.filter(f => f.severity === 'medium').length;
-  return `${_dfPlural(v.grids.length, 'StorageGRID grid')} across ${_dfPlural(v.totals.sites, 'site')} and ${_dfPlural(v.totals.nodes, 'node')}; ${_dfPlural(v.totals.tenants, 'tenant')} with ${_dfPlural(v.totals.buckets, 'bucket')}; ${_dfPlural(v.totals.rules, 'ILM rule')}. ${hi} high and ${md} medium finding${md !== 1 ? 's' : ''}`;
+  return `${_dfPlural(v.grids.length, 'StorageGRID grid')} across ${_dfPlural(v.totals.sites, 'site')} and ${_dfPlural(v.totals.nodes, 'node')}${(() => { const st = v.grids.reduce((t, g) => t + (g.storageNodes || []).length, 0), listed = v.grids.reduce((t, g) => t + (g.nodes || []).length, 0); return st && listed > st && listed === v.totals.nodes ? ` (${st} storage and ${listed - st} admin, gateway or other)` : ''; })()}; ${_dfPlural(v.totals.tenants, 'tenant')} with ${_dfPlural(v.totals.buckets, 'bucket')}; ${_dfPlural(v.totals.rules, 'ILM rule')}. ${hi} high and ${md} medium finding${md !== 1 ? 's' : ''}`;
 }
 // A section whose full detail lives in one other document: the summary line, the most widespread findings, and a pointer.
 function _dfSummaryWithPointer(line, items, unitWord, pointer) {

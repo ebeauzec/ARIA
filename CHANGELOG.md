@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.927 (2026-12-06)
+
+### Fixed
+- StorageGRID summary line says how the node count splits between storage nodes and admin, gateway or other nodes.
+- Reference data pack refreshed with the latest reference entries.
+
 ## 5.6.926 (2026-12-06)
 
 ### Fixed

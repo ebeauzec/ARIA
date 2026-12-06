@@ -303,6 +303,12 @@ class CrossProductTests(unittest.TestCase):
         self.assertRegex(r[0], r"^StorageGRID ")
         self.assertRegex(r[1], r"^SANtricity")
 
+    def test_the_storagegrid_headline_says_how_the_node_count_splits(self):
+        r = self.page.evaluate("""() => { const g = { systemName: 'NS-ADMIN', serialNumber: '100000000005', customerName: 'Node Split Co', platformType: 'StorageGRID', platform: 'SG-VM', model: 'SG-VM', sgVersion: '12.1.0.1',
+            storagegridTopology: { gridName: 'NS-GRID', installedNodeCount: 2, sites: [{ name: 'S1', nodes: [{ hostName: 'ns-an1', serialNumber: 'AN-1', storageNodeType: 'Primary Admin' }, { hostName: 'ns-st1', serialNumber: 'ST-1', storageNodeType: 'Storage' }, { hostName: 'ns-st2', serialNumber: 'ST-2', storageNodeType: 'Storage' }] }] } };
+          const keep = state.systems; state.systems = keep.concat([g]); try { return _dfStorageGridSummaryLine(_dfStorageGridView([g])); } finally { state.systems = keep; } }""")
+        self.assertIn("3 nodes (2 storage and 1 admin, gateway or other)", r)
+
 
 if __name__ == "__main__":
     unittest.main()
