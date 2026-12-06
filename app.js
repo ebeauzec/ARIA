@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.921";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.922";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.922",
+    date: "2026-12-06",
+    title: "Content check: versions",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Content check: a software version written as a version (after <, >, ~, v, version or release, or with a build suffix) is no longer read as an address; real addresses are still flagged.",
+          "Reference data pack refreshed with the latest reference entries.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.921",
     date: "2026-12-05",

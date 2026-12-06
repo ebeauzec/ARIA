@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.922 (2026-12-06)
+
+### Fixed
+- Content check: a software version written as a version (after <, >, ~, v, version or release, or with a build suffix) is no longer read as an address; real addresses are still flagged.
+- Reference data pack refreshed with the latest reference entries.
+
 ## 5.6.921 (2026-12-05)
 
 ### Fixed

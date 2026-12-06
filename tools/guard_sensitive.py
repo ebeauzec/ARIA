@@ -229,6 +229,16 @@ def _fictional():
 _FICTIONAL = None
 
 
+_VERSION_BEFORE = re.compile(r"(?:[<>~]=?\s*|\bv|\bversions?\s+|\breleases?\s+)$", re.I)
+_VERSION_AFTER = re.compile(r"-\d+[A-Za-z]*\b|[A-Za-z]\d")
+
+
+def _is_version_string(line, m):
+    """A software version such as '<10.2.1.14-75sv' looks like a private address. Exempt only when it is written as a version:
+    after a comparison operator, 'v', 'version' or 'release', or followed by a build suffix (-75sv). A bare 10.x.x.x stays flagged."""
+    return bool(_VERSION_BEFORE.search(line[:m.start()]) or _VERSION_AFTER.match(line[m.end():]))
+
+
 def scan_text(label, text, matcher):
     global _FICTIONAL
     if _FICTIONAL is None:
@@ -244,6 +254,8 @@ def scan_text(label, text, matcher):
             m = rx.search(line)
             if m:
                 if (kind == "serial number" and m.group(1) in _FICTIONAL) or (kind == "private address" and m.group(0) in _FICTIONAL):
+                    continue
+                if kind == "private address" and _is_version_string(line, m):
                     continue
                 findings.append((label, i, kind, _mask(m.group(0))))
         if not guard_compliance.exempt(label):
