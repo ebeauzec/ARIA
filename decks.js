@@ -337,7 +337,27 @@ function _dkCapReps(systems) {
   _dfCapacityUniqueSystems(systems).forEach(s => { const k = _unitOf(s).key, u = _capacityUsedPct(s), o = seen.get(k); if (!o || (u != null && (_capacityUsedPct(o) == null || u > _capacityUsedPct(o)))) seen.set(k, s); });
   return [...seen.values()];
 }
+// grids and arrays whose Active IQ upgrade target is above the release they run (the ONTAP upgrade waves cover ONTAP clusters only); the storage controller of a
+// StorageGRID appliance moves with its grid and is not counted on its own
+function _dkOtherBehind(systems) {
+  const r = { grid: 0, array: 0 };
+  try { getClusters(systems).forEach(u => { if (!u.nodes.some(x => x.upgrades && x.upgrades.targetVersion && x.upgrades.targetVersion !== 'Up to Date')) return; if (u.kind === 'grid') r.grid++; else if (u.kind === 'array' && !u.appliance) r.array++; }); } catch (e) {}
+  return r;
+}
+// a hardware end-of-support date in words: ahead ("in 40 days"), today, or already passed ("6 days ago", never "in -6 days")
+function _dkEosPhrase(r) {
+  const d = Math.round(r.days);
+  return d < 0 ? `${r.model} passed end of support ${_dkN(-d, 'day')} ago` : d === 0 ? `${r.model} reaches end of support today` : `${r.model} reaches end of support in ${_dkN(d, 'day')}`;
+}
 // ── builder: Operations & Lifecycle ──────────────────────────────────────────────────────────────────────
+// a slide verdict is at most 230 characters: long clauses are put shorter first, then only the leading (most urgent) points are kept
+function _dkFitVerdict(parts) {
+  let v = parts.join('; ');
+  if (v.length + 1 <= 230) return v;
+  const sh = parts.map(x => x.replace(/ should move to the recommended (?:ONTAP |SANtricity )?release/, ' to upgrade').replace(/, (\d+) as a priority/, ', $1 urgent').replace(/ (?:is|are) on an unsupported ONTAP line/, ' on an unsupported ONTAP line').replace(/ reach(?:es)? end of support in 36 months/, ' near end of support'));
+  const out = []; for (const x of sh) { if ([...out, x].join('; ').length + 1 > 230) break; out.push(x); }
+  return (out.length ? out : [sh[0].slice(0, 225)]).join('; ');
+}
 function deckBuild_ops(systems, scopeTitle) {
   const cust = _dkCustomer(scopeTitle), spec = { kind: 'ops', title: 'Operations & Lifecycle Review', customer: cust, date: _dkMonth(), slides: [] };
   let waves = { wave1: [], wave2: [] }; try { waves = _dfUpgradeWaves(systems); } catch (e) {}
@@ -353,19 +373,21 @@ function deckBuild_ops(systems, scopeTitle) {
   const pri = waves.wave1.length;
   const oldN = waves.wave1.concat(waves.wave2).filter(c => c.oldLine).length;   // clusters on ONTAP 9.12.1 or older
 
+  const hasOntap = reps.some(s => _platformFamily(s) === 'ontap'), other = _dkOtherBehind(systems);   // statements about ONTAP are made only for a scope that has an ONTAP cluster
   const parts = [];
-  parts.push(ups.length ? `${_dkN(ups.length, 'cluster')} should move to the recommended ONTAP release${pri ? ', ' + pri + ' as a priority' : ''}` : 'Every ONTAP cluster is on the recommended release');
+  if (ups.length) parts.push(`${_dkN(ups.length, 'cluster')} should move to the recommended ONTAP release${pri ? ', ' + pri + ' as a priority' : ''}`); else if (hasOntap) parts.push('Every ONTAP cluster is on the recommended release');
+  { const o2 = [other.grid ? _dkN(other.grid, 'StorageGRID grid') : '', other.array ? _dkN(other.array, 'E-Series array') : ''].filter(Boolean); if (o2.length) parts.push(`${o2.join(' and ')} should move to the recommended release`); }
   if (oldN) parts.push(`${_dkN(oldN, 'cluster')} ${oldN === 1 ? 'is' : 'are'} on an unsupported ONTAP line`);
   if (capSoon.length) parts.push(`${_dkN(capSoon.length, 'system')} ${capSoon.length === 1 ? 'fills' : 'fill'} within 180 days`);
   if (refresh.length) parts.push(`${_dkN(refreshN, 'system')} ${refreshN === 1 ? 'reaches' : 'reach'} end of support in 36 months`);
   const tiles = [
-    { label: 'ONTAP upgrades due', value: String(ups.length), sub: ups.length ? (pri ? `${pri} as a priority` : 'planned, none urgent') : 'all on the recommended release', tone: pri ? 'bad' : (ups.length ? 'warn' : 'good') },
+    ...(hasOntap || ups.length ? [{ label: 'ONTAP upgrades due', value: String(ups.length), sub: ups.length ? (pri ? `${pri} as a priority` : 'planned, none urgent') : 'all on the recommended release', tone: pri ? 'bad' : (ups.length ? 'warn' : 'good') }] : []),
     { label: 'Capacity within 180 days', value: String(capSoon.length), sub: capSoon.length ? `nearest: ${capSoon[0].name}, ${capSoon[0].days} days` : (runway.length ? 'next runway is beyond 180 days' : 'no system near its limit'), tone: capSoon.length ? (capSoon[0].days <= 60 ? 'bad' : 'warn') : 'good' },
     { label: 'Hardware reaching end of support', value: String(refreshN), sub: refresh.length ? `earliest: ${refresh[0].model}, ${_dkDay(refresh[0].eos)}` : 'none within 36 months', tone: refresh.length ? (refresh[0].days <= 365 ? 'bad' : 'warn') : 'good' },
     { label: 'Configuration issues open', value: String(nc.list.length), sub: nc.list.length ? `${nc.total} ${nc.total === 1 ? 'finding' : 'findings'} across the systems` : 'none open', tone: nc.list.length ? 'info' : 'good' }
   ];
   if (fw) tiles.push({ label: 'Adapter firmware issues', value: String(fwHits), sub: fwHits ? 'cards on firmware with a known issue' : 'no card on affected firmware', tone: fwHits ? 'warn' : 'good' });
-  _dkSlideBase(spec, { type: 'headline', title: 'Operations: what is due', verdict: parts.join('; ') + '.', verdictTone: pri || (capSoon[0] && capSoon[0].days <= 60) ? 'bad' : (ups.length || capSoon.length || refresh.length ? 'warn' : 'good'), tiles,
+  _dkSlideBase(spec, { type: 'headline', title: 'Operations: what is due', verdict: (parts.length ? _dkFitVerdict(parts) : 'No system fills within 180 days and no hardware reaches end of support within 36 months') + '.', verdictTone: pri || (capSoon[0] && capSoon[0].days <= 60) ? 'bad' : (ups.length || other.grid || other.array || capSoon.length || refresh.length ? 'warn' : 'good'), tiles,
     notes: 'Open with what is due this month: upgrades, capacity and hardware. Ask which change windows are available.' });
 
   // the "what changed" slide is in the Executive Review and the Management Summary only: repeating it in every deck made five identical slides
@@ -440,7 +462,7 @@ function deckBuild_security(systems, scopeTitle) {
   const tiles = [
     { label: 'Security advisories', value: String(cost.cves), sub: cost.cves ? `affecting ${_dkN(cost.cveAffectedSystems, 'system')}` : 'none apply', tone: cnt.n.critical ? 'bad' : (cost.cves ? 'warn' : 'good') },
     { label: 'Known exploited', value: String(kevN), sub: kevN ? `on ${_dkN(kev.systems, 'system')}; CISA catalogue` : 'none confirmed on these systems', tone: kevN ? 'bad' : 'good' },
-    { label: 'Hardening gaps', value: String(gaps.length), sub: hard.rows.length ? `of ${hard.rows.length} controls that can be checked` : 'no ONTAP systems', tone: gaps.length ? (gaps.length >= 4 ? 'bad' : 'warn') : 'good' }
+    ...(hard.rows.length ? [{ label: 'Hardening gaps', value: String(gaps.length), sub: `of ${hard.rows.length} controls that can be checked`, tone: gaps.length ? (gaps.length >= 4 ? 'bad' : 'warn') : 'good' }] : [])
   ];
   if (arpPct != null) tiles.push({ label: 'Ransomware protection on', value: arpPct + '%', sub: `${arp.enabled} of ${arp.ontap} ONTAP clusters${arp.unknown ? '; ' + arp.unknown + ' not reported' : ''}`, tone: arpPct === 100 ? 'good' : (arpPct >= 50 ? 'warn' : 'bad') });
   if (cleared) tiles.push({ label: 'Cleared by upgrades', value: String(cleared), sub: 'critical and high security findings', tone: 'info' });
@@ -643,7 +665,7 @@ function _dkMgmtModel(systems, scopeTitle) {
   const m = { cust: _dkCustomer(scopeTitle), date: _dkMonth(), domains: [], attention: [], decisions: [], roadmap: { d30: [], d60: [], d90: [] }, value: [] };
   const cnt = _dkCounts(systems), cost = computeCostOfInaction(systems);
   let kev = { rows: [], systems: 0 }; try { kev = _kevExposure(systems); } catch (e) {}
-  let hard = { rows: [] }; try { hard = _dfHardeningRows(systems); } catch (e) {}
+  let hard = { rows: [], evaluated: 0 }; try { hard = _dfHardeningRows(systems); } catch (e) {}
   const gaps = hard.rows.filter(r => r.gap.length).length, kevN = kev.rows.length;
   const arp = _dfArpFacts(systems), arpPct = arp.ontap ? Math.round(arp.enabled / arp.ontap * 100) : null;
   let out = null; try { out = _dfOutlook(systems); } catch (e) {}
@@ -653,7 +675,7 @@ function _dkMgmtModel(systems, scopeTitle) {
   const lapsed = units(cf.expired), exp90 = units(cf.expiring90);
   const eosU = new Map(); systems.filter(s => s.lifecycle && s.lifecycle.isNearEos).forEach(s => { const k = _clusterKeyOf(s); if (!eosU.has(k)) eosU.set(k, s); });
   let waves = { wave1: [], wave2: [] }; try { waves = _dfUpgradeWaves(systems); } catch (e) {}
-  const ups = waves.wave1.length + waves.wave2.length, pri = waves.wave1.length;
+  const ups = waves.wave1.length + waves.wave2.length, pri = waves.wave1.length, otherUp = _dkOtherBehind(systems);
   const oldN = waves.wave1.concat(waves.wave2).filter(c => c.oldLine).length;
   let refresh = []; try { refresh = _dfRefreshPlan(systems); } catch (e) {}
   const soon = _dkCapReps(systems).filter(x => x.projections && x.projections.daysToLimit != null && x.projections.daysToLimit <= 180).map(x => ({ name: _unitOf(x).name, days: Math.max(0, Math.round(x.projections.daysToLimit)) })).sort((a, b) => a.days - b.days);
@@ -665,11 +687,11 @@ function _dkMgmtModel(systems, scopeTitle) {
 
   // the six areas
   m.domains.push({ name: 'Security', tone: (kevN || crit) ? 'bad' : (cost.cves || gaps ? 'warn' : 'good'), status: (kevN || crit) ? 'Act' : (cost.cves || gaps ? 'Watch' : 'Good'),
-    line: `${pn(cost.cves, 'published vulnerability', 'published vulnerabilities')}, ${kevN} known to be exploited; ${pn(gaps, 'hardening gap')}` });
+    line: `${pn(cost.cves, 'published vulnerability', 'published vulnerabilities')}, ${kevN} known to be exploited${hard.evaluated ? '; ' + pn(gaps, 'hardening gap') : ''}` });
   m.domains.push({ name: 'Support and contracts', tone: lapsed.length ? 'bad' : (exp90.length ? 'warn' : 'good'), status: lapsed.length ? 'Act' : (exp90.length ? 'Watch' : 'Good'),
     line: lapsed.length ? `${pn(lapsed.length, 'system')} without a support contract${exp90.length ? '; ' + exp90.length + ' more end within 90 days' : ''}` : (exp90.length ? `${pn(exp90.length, 'contract')} end within 90 days` : 'All support contracts are current') });
-  m.domains.push({ name: 'Software and hardware lifecycle', tone: (pri || (refresh[0] && refresh[0].days <= 365)) ? 'bad' : (ups || refresh.length ? 'warn' : 'good'), status: (pri || (refresh[0] && refresh[0].days <= 365)) ? 'Act' : (ups || refresh.length ? 'Watch' : 'Good'),
-    line: (ups || eosU.size || refresh.length) ? [ups ? `${pn(ups, 'cluster')} to upgrade${pri ? ', ' + pri + ' as a priority' : ''}` : '', oldN ? `${pn(oldN, 'cluster')} on an ONTAP line out of support` : '', eosU.size ? `${pn(eosU.size, 'system')} near end of support` : (refresh.length ? `${pn(refresh.reduce((n, r) => n + r.n, 0), 'system')} reach end of support within 36 months` : '')].filter(Boolean).join('; ') : 'Software and hardware are on supported releases' });
+  m.domains.push({ name: 'Software and hardware lifecycle', tone: (pri || (refresh[0] && refresh[0].days <= 365)) ? 'bad' : (ups || otherUp.grid || otherUp.array || refresh.length ? 'warn' : 'good'), status: (pri || (refresh[0] && refresh[0].days <= 365)) ? 'Act' : (ups || otherUp.grid || otherUp.array || refresh.length ? 'Watch' : 'Good'),
+    line: (ups || otherUp.grid || otherUp.array || eosU.size || refresh.length) ? [ups ? `${pn(ups, 'cluster')} to upgrade${pri ? ', ' + pri + ' as a priority' : ''}` : '', otherUp.grid ? `${pn(otherUp.grid, 'StorageGRID grid')} to upgrade` : '', otherUp.array ? `${pn(otherUp.array, 'E-Series array')} to update` : '', oldN ? `${pn(oldN, 'cluster')} on an ONTAP line out of support` : '', eosU.size ? `${pn(eosU.size, 'system')} near end of support` : (refresh.length ? `${pn(refresh.reduce((n, r) => n + r.n, 0), 'system')} reach end of support within 36 months` : '')].filter(Boolean).join('; ') : 'Software and hardware are on supported releases' });
   m.domains.push({ name: 'Capacity', tone: soon[0] && soon[0].days <= 60 ? 'bad' : (soon.length ? 'warn' : 'good'), status: soon[0] && soon[0].days <= 60 ? 'Act' : (soon.length ? 'Watch' : 'Good'),
     line: soon.length ? `${pn(soon.length, 'system')} with under 180 days left; nearest ${soon[0].days} days` : 'No system is within 180 days of its limit' });
   if (arpPct != null) m.domains.push({ name: 'Data protection', tone: arpPct < 50 ? 'bad' : (arpPct < 100 ? 'warn' : 'good'), status: arpPct < 50 ? 'Act' : (arpPct < 100 ? 'Watch' : 'Good'),
@@ -695,7 +717,7 @@ function _dkMgmtModel(systems, scopeTitle) {
   if (lapsed.length) m.attention.push({ what: `${pn(lapsed.length, 'system')} with no active support contract`, risk: 'No vendor help in an incident', urgency: 'Now' });
   if (soon[0] && soon[0].days <= 60) m.attention.push({ what: `${soon[0].name} runs out of capacity in ${soon[0].days} days`, risk: 'Outage when full', urgency: 'Now' });
   if (pri) m.attention.push({ what: `${pn(pri, 'cluster')} on software that needs a priority upgrade`, risk: 'Unsupported or exposed software', urgency: 'Soon' });
-  if (refresh[0] && refresh[0].days <= 365) m.attention.push({ what: `${refresh[0].model} reaches end of support in ${refresh[0].days} days`, risk: 'Unsupported hardware', urgency: 'Soon' });
+  if (refresh[0] && refresh[0].days <= 365) m.attention.push({ what: _dkEosPhrase(refresh[0]), risk: 'Unsupported hardware', urgency: 'Soon' });
   if (arp.disabled) m.attention.push({ what: `Ransomware protection is off on ${pn(arp.disabled, 'ONTAP cluster')}`, risk: 'Slower detection of an attack', urgency: 'Soon' });
   if (gaps && m.attention.length < 5) m.attention.push({ what: `${pn(gaps, 'hardening control')} with a gap`, risk: 'Weaker security posture', urgency: 'Planned' });
   if (ups > pri && m.attention.length < 5) m.attention.push({ what: `${pn(ups - pri, 'cluster')} behind the recommended release`, risk: 'Known issues stay open', urgency: 'Planned' });
@@ -704,7 +726,7 @@ function _dkMgmtModel(systems, scopeTitle) {
   if (lapsed.length) m.decisions.push({ what: `Renew support, or confirm retirement, for ${pn(lapsed.length, 'system')}`, why: 'Restores fixes and vendor help', who: 'Customer', when: 'Next call' });
   if (kevN || cleared) m.decisions.push({ what: `Approve a change window for the recommended upgrades${cleared ? ', which clear ' + cleared + ' critical and high findings' : ''}`, why: 'Closes the most serious exposure', who: 'Customer operations', when: kevN ? 'Within 14 days' : 'Within 30 days' });
   if (soon.length) m.decisions.push({ what: `Decide how to add capacity for ${soon.length === 1 ? soon[0].name : 'the ' + soon.length + ' systems with the shortest capacity runway'}`, why: 'Avoids running out of space', who: 'Customer and NetApp', when: soon[0].days <= 60 ? 'Within 14 days' : 'Within 30 days' });
-  if (refresh.length) m.decisions.push({ what: `Plan the refresh of ${refresh[0].model} ahead of end of support`, why: 'Keeps the platform supported', who: 'Customer and NetApp', when: refresh[0].days <= 365 ? 'Within 30 days' : 'Within 90 days' });
+  if (refresh.length) m.decisions.push({ what: refresh[0].days < 0 ? `Plan the refresh of ${refresh[0].model}, which is past end of support` : `Plan the refresh of ${refresh[0].model} ahead of end of support`, why: 'Keeps the platform supported', who: 'Customer and NetApp', when: refresh[0].days <= 365 ? 'Within 30 days' : 'Within 90 days' });
   if (arp.disabled) m.decisions.push({ what: `Turn on ransomware protection on ${pn(arp.disabled, 'ONTAP cluster')}`, why: 'Earlier warning of an attack', who: 'Customer storage team', when: 'Within 30 days' });
   
   // the next 90 days

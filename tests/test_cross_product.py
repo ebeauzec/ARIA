@@ -1,0 +1,280 @@
+"""A system is only ever described in its own product's terms: a StorageGRID or E-Series system never gets ONTAP releases, ONTAP commands or ONTAP wording,
+and counts of clusters, grids and arrays are never mixed with counts of node records. Needs Playwright (skipped without it)."""
+import os
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+os.environ.setdefault("ARIA_DEV_PORT", "8138")
+sys.path.insert(0, str(ROOT / "tools" / "dev"))
+
+try:
+    from playwright.sync_api import sync_playwright
+    import devlib
+except ImportError:
+    sync_playwright = None
+
+
+@unittest.skipIf(sync_playwright is None, "Playwright is not available")
+class CrossProductTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        devlib.start_server()
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+        ctx = cls.browser.new_context()
+        ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s');localStorage.setItem('aiq_mock_mode','true')}catch(e){}" % devlib.version())
+        cls.page = ctx.new_page()
+        cls.page.goto(devlib.URL)
+        cls.page.wait_for_function("window.state && state.systems && state.systems.length > 5", timeout=420000)
+        cls.page.wait_for_timeout(4000)
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.browser.close()
+            cls.pw.stop()
+        finally:
+            devlib.stop_server()
+
+    def test_an_eseries_platform_string_no_name_fragment_matches_is_not_taken_for_ontap(self):
+        r = self.page.evaluate("""() => { const x = { systemName: 'XP-ARRAY-1', serialNumber: '100000000002', customerName: 'Test Customer', platformType: 'E-SERIES', platform: '3000', model: '3000', santricityVersion: '11.90R6', risks: [] };
+          state.systems.push(x); try { return { fam: _platformFamily(x), latest: getLatestSupportedVersion('3000'), hops: calculateUpgradePath('3000', '11.90R6', '12.10').length >= 0 }; } finally { state.systems.pop(); } }""")
+        self.assertEqual(r["fam"], "eseries")
+        self.assertTrue(r["latest"].startswith("SANtricity"), r["latest"])
+
+    def test_no_system_is_offered_another_products_release_or_wording(self):
+        r = self.page.evaluate("() => _dfConsistencyAudit(state.systems).filter(x => ['latest-release-of-other-product', 'ontap-wording-on-non-ontap-system', 'other-product-in-text'].includes(x.rule)).map(x => x.rule + ' | ' + x.system + ' | ' + x.detail)")
+        self.assertEqual(r, [])
+
+    def test_the_runbook_note_counts_other_products_in_clusters_not_node_records(self):
+        r = self.page.evaluate("""() => { const S = state.systems, onl = S.filter(s => _platformFamily(s) === 'ontap');
+          const t = compileCustomerSuccessPlanText('T', [], [], onl, [], [], {});
+          return { onlyOntapNote: /NOTE: The CLI commands in this roadmap are ONTAP commands/.test(t) }; }""")
+        self.assertFalse(r["onlyOntapNote"])
+
+    def test_a_line_that_only_says_a_product_is_absent_is_dropped(self):
+        r = self.page.evaluate(r"""() => _dfDropNotApplicable(['# T', '', '## 1. Section', '', 'Kept line one.', '- Replication: N/A (no ONTAP systems in scope)', '- SANtricity: kept line two.',
+          '| Check | no ONTAP system | x |', '- Capacity: N/A for this volume', ''].join('\n'))""")
+        self.assertIn("Kept line one.", r)
+        self.assertIn("SANtricity: kept line two.", r)
+        self.assertIn("N/A for this volume", r)
+        self.assertNotIn("no ONTAP system", r)
+
+    def test_the_executive_summary_lists_releases_only_for_the_products_in_scope(self):
+        r = self.page.evaluate(r"""() => { const o = {};
+          for (const f of ['ontap', 'storagegrid', 'eseries']) { const S = state.systems.filter(s => _platformFamily(s) === f && !_gridManagedSan(s)); if (!S.length) continue;
+            try { const t = compileExecutiveSummaryMd(S, 'T'), U = getClusters(S);
+              o[f] = { ont: /ONTAP releases in use/.test(t), sg: /StorageGRID releases in use/.test(t), san: /SANtricity OS releases in use/.test(t), grids: U.some(u => u.kind === 'grid'), arrays: U.some(u => u.kind === 'array' && !u.appliance) };
+            } catch (e) { o[f] = 'ERR ' + e; } }
+          return o; }""")
+        self.assertIn("ontap", r)
+        self.assertEqual(r["ontap"], {"ont": True, "sg": False, "san": False, "grids": False, "arrays": False})
+        if "storagegrid" in r:
+            g = r["storagegrid"]
+            self.assertFalse(g["ont"], g)
+            self.assertFalse(g["san"], g)
+            self.assertEqual(g["sg"], g["grids"], g)
+        if "eseries" in r:
+            e = r["eseries"]
+            self.assertFalse(e["ont"], e)
+            self.assertFalse(e["sg"], e)
+            self.assertEqual(e["san"], e["arrays"], e)
+
+    def test_the_runbook_names_the_products_in_scope_and_leaves_appliance_controllers_to_their_grid(self):
+        r = self.page.evaluate(r"""() => { const by = f => state.systems.filter(s => _platformFamily(s) === f && !_gridManagedSan(s)), t = S => compileCustomerSuccessPlanText('T', [], [], S, [], [], {}),
+          act = x => (/ACTION 2\.1: ([^\n]*)/.exec(x) || [])[1] || '', note = x => (/NOTE: [^\n]*/.exec(x) || [''])[0], o = {};
+          const on = by('ontap'), sg = by('storagegrid'), es = by('eseries'), app = state.systems.filter(_gridManagedSan);
+          { const x = t(on); o.on = { title: act(x), note: note(x) }; }
+          if (sg.length) { const x = t(sg); o.sg = { title: act(x), note: note(x) }; }
+          if (sg.length && app.length) { const x = t(sg.concat(app)); o.sgapp = { title: act(x), note: note(x) }; }
+          if (es.length) { const x = t(es); o.es = { title: act(x), note: note(x) }; }
+          return o; }""")
+        self.assertEqual(r["on"], {"title": "ONTAP OS Upgrades", "note": ""})
+        if "sg" in r:
+            self.assertEqual(r["sg"]["title"], "StorageGRID OS Upgrades")
+            self.assertEqual(r["sg"]["note"], "NOTE: Use Grid Manager for the tasks in this roadmap.")   # no ONTAP wording in a scope that has no ONTAP system
+        if "sgapp" in r:   # the storage controller of an appliance is upgraded with its grid: it adds no SANtricity upgrade and no E-Series array to the count
+            self.assertEqual(r["sgapp"]["title"], "StorageGRID OS Upgrades")
+            self.assertNotIn("SANtricity", r["sgapp"]["note"])
+            self.assertNotIn("E-Series", r["sgapp"]["note"])
+            self.assertNotIn("ONTAP", r["sgapp"]["note"])
+        if "es" in r:
+            self.assertEqual(r["es"]["title"], "SANtricity OS Upgrades")
+            self.assertEqual(r["es"]["note"], "NOTE: Use SANtricity System Manager for the tasks in this roadmap.")
+
+    def test_the_configuration_review_describes_only_the_products_in_scope(self):
+        r = self.page.evaluate(r"""() => { const o = {};
+          for (const f of ['ontap', 'storagegrid', 'eseries']) { const S = state.systems.filter(s => _platformFamily(s) === f && !_gridManagedSan(s)); if (!S.length) continue;
+            try { const t = compileConfigReviewMd(S, 'T'); o[f] = { covOnt: /Covered for ONTAP/.test(t), covSg: /Covered for StorageGRID/.test(t), covEs: /Covered for E-Series/.test(t), advisor: /Config Advisor/.test(t), cards: /cards in unsupported slots/.test(t) }; }
+            catch (e) { o[f] = 'ERR ' + e; } }
+          return o; }""")
+        self.assertEqual(r["ontap"]["covOnt"], True, r)
+        self.assertFalse(r["ontap"]["covSg"] or r["ontap"]["covEs"], r)
+        for f, key in (("storagegrid", "covSg"), ("eseries", "covEs")):
+            if f in r:
+                self.assertTrue(r[f][key], r[f])
+                self.assertFalse(r[f]["covOnt"] or r[f]["advisor"] or r[f]["cards"], r[f])
+
+    def test_the_audit_flags_a_system_described_as_ontap_only_because_nothing_else_matched(self):
+        r = self.page.evaluate(r"""() => { const base = state.systems.find(s => _platformFamily(s) === 'ontap' && _ontapEvidence(s));
+          const x = Object.assign({}, base, { systemName: 'XP-MYSTERY', serialNumber: '100000000003', platformType: 'MYSTERY', platform: 'ZZ9', model: 'ZZ9', ontapVersion: '', osVersion: '' });
+          const n = L => L.filter(a => a.rule === 'ontap-by-default').length;
+          return { fake: n(_dfConsistencyAudit([x])), real: n(_dfConsistencyAudit(state.systems.filter(s => _platformFamily(s) === 'ontap'))) }; }""")
+        self.assertEqual(r, {"fake": 1, "real": 0})
+
+    def test_the_audit_flags_an_upgrade_step_where_the_decision_needs_no_upgrade(self):
+        r = self.page.evaluate(r"""() => { const s0 = state.systems.find(s => _platformFamily(s) === 'ontap' && _ontapEvidence(s)), od = window._sysDecision, oc = window._sysChangePlan;
+          const v = _dfVerParse('9.15.1P5');
+          try { window._sysDecision = () => ({ target: v, current: v, reason: 'none' }); window._sysChangePlan = () => ({ steps: [{ kind: 'upgrade', label: 'Upgrade ONTAP to 9.15.1P5', items: [] }], remaining: [] });
+            return _dfConsistencyAudit([s0]).filter(a => a.rule === 'upgrade-step-without-upgrade').length;
+          } finally { window._sysDecision = od; window._sysChangePlan = oc; } }""")
+        self.assertEqual(r, 1)
+
+    def test_an_action_that_ends_in_a_full_stop_is_not_printed_with_two(self):
+        r = self.page.evaluate(r"""() => { const o = window._dfRefreshPlan, S = state.systems.filter(s => _platformFamily(s) === 'ontap' && !_gridManagedSan(s));
+          try { window._dfRefreshPlan = () => [{ model: 'FAS0000', n: 2, days: 100, eos: '2027-03-01' }];
+            const plan = _dfActionPlan(S, [], []), t = compileExecutiveSummaryMd(S, 'T');
+            return { actions: plan.map(p => p.action), refresh: plan.filter(p => /hardware refresh/i.test(p.action)).length, twoStops: (t.match(/(?<!\.)\.\.(?!\.)/g) || []).length };
+          } finally { window._dfRefreshPlan = o; } }""")
+        self.assertGreaterEqual(r["refresh"], 1)
+        for a in r["actions"]:
+            self.assertIsNone(re.search(r"[.\s]$", a), a)
+        self.assertEqual(r["twoStops"], 0)
+
+    def test_the_ticket_text_of_a_procedure_has_its_placeholders_filled(self):
+        r = self.page.evaluate(r"""() => { const save = _DATA_PLAYBOOKS, sys = state.systems.find(s => _platformFamily(s) === 'ontap' && _ontapEvidence(s));
+          _DATA_PLAYBOOKS = [{ id: 'test.ticket', match: 'zzprobe', family: 'ontap', cause: 'c', impact: 'i', steps: ['1. Check: vserver show -vserver {svm}'], ticket: { risk: 'Low for {svm}', window: 'Any', rollback: 'vserver modify -vserver {svm} -x' } }];
+          try { const p = _dataPlaybook({ description: 'zzprobe finding', riskDetail: '', severity: 'medium', recommendation: '' }, sys); return p ? p.ticket : null; } finally { _DATA_PLAYBOOKS = save; } }""")
+        self.assertIsNotNone(r)
+        for k in ("risk", "window", "rollback"):
+            self.assertNotIn("{", r[k], r)
+        self.assertIn("<svm>", r["rollback"])
+
+    def test_a_switch_firmware_banner_is_read_or_cut_at_a_whole_word(self):
+        nx = "Cisco Nexus Operating System (NX-OS) Software 10.4(4) TAC support: http://www.cisco.com/tac Copyright (c) 2002-2024, Cisco Systems, Inc. All rights reserved."
+        other = "Vendor Networks OS release notes follow the usual pattern and keep going for a long time without any recognisable version marker at all, so cut it well Copyright (c) 2020"
+        r = self.page.evaluate("""([nx, other]) => ({ nx: _dfSwFwShort(nx), efos: _dfSwFwShort('EFOS, 3.9.0.2, Linux 4.15.18-d60bb35b, 2016.05.00.06'), other: _dfSwFwShort(other),
+          ver: _dfSwBaseline('N9K-C93180YC-FX3', 'Cisco', nx).version })""", [nx, other])
+        self.assertEqual(r["nx"], "NX-OS 10.4(4)")
+        self.assertEqual(r["efos"], "EFOS 3.9.0.2")
+        self.assertEqual(r["ver"], "10.4(4)")
+        self.assertTrue(r["other"].endswith("..."), r["other"])
+        cut = r["other"][:-3]
+        self.assertTrue(other.startswith(cut) and other[len(cut)] == " ", r["other"])   # the cut falls between two words
+        self.assertNotIn("Copyright", r["other"])
+
+    def test_an_action_title_in_the_runbook_is_a_clause_not_a_sentence_cut_short(self):
+        r = self.page.evaluate(r"""() => { const base = state.systems.find(s => _platformFamily(s) === 'ontap' && _ontapEvidence(s)); if (!base) return null;
+          const x = Object.assign({}, base, { risks: [{ severity: 'high', category: 'Lifecycle', description: 'This platform has reached end of availability', riskDetail: 'x', recommendation: '' }] });
+          const d = compileExtendedDeliverables([x], x.risks, [], [], [], 'T'); return d.implementationPlans.match(/ACTION \d+: [^\n]*/g) || []; }""")
+        self.assertTrue(r, "the runbook has no action for the probe finding")
+        for title in r:
+            self.assertFalse(title.rstrip().endswith("..."), title)
+
+    def test_fact_check_accepts_a_release_from_the_snapshot_comparison(self):
+        r = self.page.evaluate("""() => { _chgCache.set('t|probe', { ok: true, rows: [{ name: 'xp-cluster', os: '9.97.1P6 -> 9.98.1P4' }] }); window._factProv = null; try { _factProv = null; } catch (e) {}
+          try { return _dfFactScan('Changed 9.97.1P6 to 9.98.1P4'); } finally { _chgCache.delete('t|probe'); try { _factProv = null; } catch (e) {} } }""")
+        self.assertEqual(r, [])
+
+    def test_a_scope_without_ontap_never_reads_ontap_wording(self):
+        r = self.page.evaluate(r"""() => { const o = {};
+          for (const f of ['eseries', 'storagegrid']) { const S = state.systems.filter(s => _platformFamily(s) === f && !_gridManagedSan(s)); if (!S.length) continue;
+            try { const plan = _dfUnbrand(compileCustomerSuccessPlanText('T', [], [], S, [], [], {})), impl = _dfUnbrand(compileExtendedDeliverables(S, [], [], [], [], 'T').implementationPlans), sw = _dfUnbrand(compileSwitchesMd(S, 'T'));
+              const sec = _cspDraftObjectives(S, 'T').map(x => ((x.model.measures || []).map(m => m.measuredBy).join(' ')) + ' ' + x.s.title + ' ' + x.s.metricLabel).join(' ');
+              o[f] = { plan: (plan.match(/[^\n]*ONTAP[^\n]*/g) || []).filter(l => !/Success Plan \|/.test(l)).slice(0, 5), impl: (impl.match(/[^\n]*ONTAP[^\n]*/g) || []).filter(l => !/https?:\/\//.test(l)).slice(0, 5), sw: (sw.match(/[^\n]*ONTAP[^\n]*/g) || []).slice(0, 3), sec: /ONTAP|Ransomware/.test(sec) }; }
+            catch (e) { o[f] = 'ERR ' + e; } }
+          return o; }""")
+        self.assertTrue(r, "the demo data holds no E-Series or StorageGRID system")
+        for f, v in r.items():
+            self.assertNotIsInstance(v, str, v)
+            self.assertEqual(v["plan"], [], f)
+            self.assertEqual(v["impl"], [], f)
+            self.assertEqual(v["sw"], [], f)
+            self.assertFalse(v["sec"], f)
+
+    def test_the_security_plan_of_a_scope_without_ontap_is_measured_on_its_security_findings(self):
+        r = self.page.evaluate(r"""() => { const es = state.systems.find(s => _platformFamily(s) === 'eseries' && !_gridManagedSan(s)), on = state.systems.find(s => _platformFamily(s) === 'ontap' && _ontapEvidence(s));
+          if (!es || !on) return null; const t = SUCCESS_PLAN_TEMPLATES.find(x => x.key === 'security_hardening');
+          const a = t.evaluate([Object.assign({}, es, { risks: [{ severity: 'high', category: 'Security', description: 'Linux kernel advisory', riskDetail: 'x', recommendation: 'Upgrade SANtricity' }] })]);
+          const b = t.evaluate([Object.assign({}, on, { isARPEnabled: false, risks: [] })]);
+          return { a: a && { label: a.metricLabel, n: a.metricValue, measure: a.measureText, text: a.challenges }, b: b && { label: b.metricLabel, n: b.metricValue, measure: b.measureText || '' } }; }""")
+        self.assertIsNotNone(r)
+        self.assertEqual(r["a"]["label"], "Open security risk findings")
+        self.assertEqual(r["a"]["n"], 1)
+        self.assertNotRegex(r["a"]["measure"] + r["a"]["text"], r"ONTAP|Ransomware")
+        self.assertEqual(r["b"]["label"], "Systems without Anti-Ransomware Protection")   # a scope with ONTAP is unchanged
+        self.assertEqual(r["b"]["n"], 1)
+
+    def test_the_object_a_finding_names_is_never_a_word_of_its_sentence(self):
+        r = self.page.evaluate(r"""() => { const sys = state.systems.find(s => _platformFamily(s) === 'ontap'); const c = d => _rvCtx({ riskDetail: d }, sys);
+          return { dns: c('Vserver has a single DNS server configured.').svm, named: c('The SVM vs1 has a single DNS server.').svm, vserver: c('Vserver vs_prod: LDAP signing is off').svm,
+            pol: c('Export policy allows every client.').policy, both: [c('Export Policy pol_a on SVM vs1 allows every client address.').policy, c('Export Policy pol_a on SVM vs1 allows every client address.').svm] }; }""")
+        self.assertEqual(r["dns"], "<svm>")
+        self.assertEqual(r["named"], "vs1")
+        self.assertEqual(r["vserver"], "vs_prod")
+        self.assertEqual(r["pol"], "<policy>")
+        self.assertEqual(r["both"], ["pol_a", "vs1"])
+
+    def test_a_ticket_ends_its_risk_and_window_with_one_full_stop(self):
+        r = self.page.evaluate(r"""() => { const base = state.systems.find(s => _platformFamily(s) === 'ontap' && _ontapEvidence(s)); if (!base) return null;
+          const x = Object.assign({}, base, { risks: [{ severity: 'high', category: 'Config', description: 'zz probe finding', riskDetail: '', recommendation: '', hasPlaybook: true,
+            remediationPlan: { cause: 'c', impact: 'i', steps: ['1. Check: vserver show'], groupKey: '', ticket: { risk: 'Low.', window: 'Any window.', rollback: 'Undo it.' } } }] });
+          return _dfAppendProcedureTickets('# T\n', [x]); }""")
+        self.assertIsNotNone(r)
+        self.assertIn("Risk of the change: Low.  Window: Any window.\n", r)
+        self.assertIsNone(re.search(r"(?<!\.)\.\.(?!\.)", r), r)
+
+    def test_a_blank_site_part_is_not_printed_as_an_address_part(self):
+        r = self.page.evaluate(r"""() => { const base = state.systems.find(s => _platformFamily(s) === 'ontap'); if (!base) return null;
+          const x = enrichSystemTelemetry(Object.assign({}, base, { siteCity: ' Riyadh ', siteState: '  ', siteCountry: 'SA ', siteName: ' Main ' }));
+          return { city: x.siteCity, state: x.siteState, country: x.siteCountry, name: x.siteName }; }""")
+        self.assertEqual(r, {"city": "Riyadh", "state": "", "country": "SA", "name": "Main"})
+
+    def test_the_configuration_review_counts_a_grid_once_per_check(self):
+        r = self.page.evaluate(r"""() => { const rows = [], a = { severity: 'medium', detail: 'Rule "A" stores 1 copy.' }, b = { severity: 'high', detail: 'Rule "B" stores 1 copy.' };
+          _cfgPutRow(rows, 'grid', 'G1', 'C1', 14, 'sg:x', a); _cfgPutRow(rows, 'grid', 'G1', 'C1', 14, 'sg:x', b); _cfgPutRow(rows, 'grid', 'G1', 'C1', 14, 'sg:x', a);
+          _cfgPutRow(rows, 'grid', 'G1', 'C2', 3, 'sg:x', a); _cfgPutRow(rows, 'grid', 'G1', 'C1', 14, 'sg:y', a);
+          return rows.map(r => [r.customer, r.id, r.severity, r.sevRank, r.evidence]); }""")
+        self.assertEqual(len(r), 3, r)
+        self.assertEqual(r[0][:4], ["C1", "sg:x", "high", 1])
+        self.assertIn('Rule "A"', r[0][4])
+        self.assertIn('Rule "B"', r[0][4])
+        self.assertEqual(r[0][4].count('Rule "A"'), 1)   # the same text is not added twice
+
+    def test_a_plan_with_no_affected_systems_does_not_name_zero_systems(self):
+        r = self.page.evaluate(r"""() => { const m = _spComposePlan({ templateKey: 'sla_recovery', metricLabel: 'Share within SLA', metricValue: 60, targetDirection: 'up', affectedSystems: [], stage: 'PREVENT_AND_SOLVE', challenges: 'c', objectives: [], remediationSteps: [] });
+          return m.milestones[0].actions.map(a => a.name); }""")
+        for name in r:
+            self.assertNotRegex(name, r"\b0 systems\b|\(\)")
+        self.assertTrue(any(x.startswith("Review the scope of this plan") for x in r), r)
+
+    def test_a_count_of_one_and_a_list_of_addresses_are_polished(self):
+        r = self.page.evaluate(r"""() => ({ vol: _dfPolish('Storage efficiency features are not enabled on 1 volumes: a:b', false), drv: _dfPolish('This 2806 system has 1 WUH721818AL5204 drives running a version', false),
+          label: _dfPolish('Node 1 ports: e0a, e0b', false), many: _dfPolish('not enabled on 11 volumes: a:b', false), urls: _dfPolish('see https://a.example/x , https://b.example/y', false) })""")
+        self.assertIn("on 1 volume:", r["vol"])
+        self.assertIn("has 1 WUH721818AL5204 drive running", r["drv"])
+        self.assertIn("Node 1 ports", r["label"])
+        self.assertIn("on 11 volumes:", r["many"])
+        self.assertEqual(r["urls"], "see https://a.example/x, https://b.example/y")
+
+    def test_the_efficiency_procedure_keeps_the_dots_of_a_truncated_list(self):
+        r = self.page.evaluate(r"""async () => { await _ensureDataPlaybooks(); const sys = state.systems.find(s => _platformFamily(s) === 'ontap' && _ontapEvidence(s)); if (!sys || !_DATA_PLAYBOOKS.some(e => e.id === 'ontap.inline-efficiency')) return null;
+          const p = _dataPlaybook({ description: 'Inline efficiency features are not enabled on non-root volumes', riskDetail: 'Inline efficiency features are not enabled on 4 volumes: vs1:v1, vs1:v2, vs1:v3, ... and 1 other', severity: 'medium', recommendation: '' }, sys);
+          return p && p.cause; }""")
+        if r is None:
+            self.skipTest("the procedure library is not loaded in this run")
+        self.assertIsNone(re.search(r"(?<!\.)\.\.(?!\.)", r), r)
+        self.assertIn("vs1:v1, vs1:v2, vs1:v3, ... and 1 other)", r)   # Active IQ's own words after the list are kept
+
+    def test_the_runbook_preflight_line_names_other_products_only_when_they_are_in_scope(self):
+        r = self.page.evaluate("""() => { const S = state.systems, onl = S.filter(s => _platformFamily(s) === 'ontap'), pick = f => { const L = compileExtendedDeliverables(f, [], [], [], [], 'T').implementationPlans.split(String.fromCharCode(10)), i = L.findIndex(l => l.includes('PRE-FLIGHT CHECKS')); return L.slice(i, i + 3).join(' / '); };
+          return { only: pick(onl), all: pick(S) }; }""")
+        self.assertNotIn("see per-system checks", r["only"])
+        self.assertNotIn("checks for )", r["all"])
+
+
+if __name__ == "__main__":
+    unittest.main()

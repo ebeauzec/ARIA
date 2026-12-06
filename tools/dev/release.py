@@ -7,7 +7,9 @@ defaults to the next patch number. It edits, keeping each file's line endings:
   version.json (version, patch, notes), app.js (APP_VERSION and a new APP_CHANGELOG entry), CHANGELOG.md, index_src.html (the ?v= stamps), README.md (badge).
 
 First it runs tools/dev/consistency_check.py on the live cache of this machine (skipped with --root, --dry-run or --skip-consistency); any contradiction
-blocks the release before a file is touched. A machine with no live cache has nothing to check: use --skip-consistency there.
+blocks the release before a file is touched. A machine with no live cache has nothing to check: use --skip-consistency there. It then runs
+tools/dev/xproduct_check.py (the text of the documents for a sample of customers: a product described in another product's terms, counts in the wrong
+unit, language slips; skipped with --skip-xproduct, and with the consistency check's own skips).
 
 It does NOT run the tests, the guard, commit or push. The rest of the routine, in order:
   node --check app.js ; python tests/run_tests.py ; python tools/guard_sensitive.py --tree HEAD   (the commit and push hooks run the guard again)
@@ -45,6 +47,7 @@ def main(argv=None):
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--root', help='another tree (for the tests)')
     ap.add_argument('--skip-consistency', action='store_true', help='do not run the consistency check on the live cache first (a release that cannot touch decisions, plans, capacity or procedures)')
+    ap.add_argument('--skip-xproduct', action='store_true', help='do not run the cross-product text check (tools/dev/xproduct_check.py) first (a release that cannot touch the text of a document)')
     a = ap.parse_args(argv)
     if a.root:
         set_root(a.root)
@@ -55,6 +58,12 @@ def main(argv=None):
         rc = subprocess.run([sys.executable, os.path.join(here, 'consistency_check.py')], cwd=os.path.dirname(os.path.dirname(here))).returncode
         if rc:
             raise SystemExit('RELEASE BLOCKED: the consistency check found contradictions (listed above). Fix them, or add a rule if the check is wrong. Nothing was changed.')
+        # gate: the documents of a sample of customers (every mix of products) must describe each product only in its own terms, count in the right unit and read cleanly
+        if not a.skip_xproduct:
+            print('cross-product text check on a sample of customers (several minutes) ...')
+            rc = subprocess.run([sys.executable, os.path.join(here, 'xproduct_check.py')], cwd=os.path.dirname(os.path.dirname(here))).returncode
+            if rc:
+                raise SystemExit('RELEASE BLOCKED: the cross-product text check found lines that name the wrong product, count in the wrong unit or read badly (listed above). Fix the text; a line that is correct goes in xproduct_lib.BENIGN. Nothing was changed.')
 
     with open(_path('version.json'), encoding='utf-8') as fh:
         vj = json.load(fh)

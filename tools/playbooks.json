@@ -1291,7 +1291,7 @@
    "matchOn": "description",
    "match": "inline efficiency features are not enabled on non-root volumes",
    "vars": {
-    "vols": "volumes?:\\s*(.+?)(?:\\.\\s|$)",
+    "vols": "volumes?:\\s*(.+?)(?:(?<!\\.)\\.\\s|$)",
     "vsvm": "volumes?:\\s*([^:\\s,]+):",
     "vvol": "volumes?:\\s*[^:\\s,]+:([^\\s,.]+)"
    },
@@ -2332,7 +2332,7 @@
    "matchOn": "description",
    "match": "thin provisioning not enabled",
    "vars": {
-    "vols": "volumes?:\\s*(.+?)(?:\\.\\s|$)",
+    "vols": "volumes?:\\s*(.+?)(?:(?<!\\.)\\.\\s|$)",
     "vsvm": "volumes?:\\s*([^:\\s,]+):",
     "vvol": "volumes?:\\s*[^:\\s,]+:([^\\s,.]+)"
    },
@@ -2371,7 +2371,7 @@
    "matchOn": "description",
    "match": "background aggregate deduplication not enabled",
    "vars": {
-    "vols": "volumes?:\\s*(.+?)(?:\\.\\s|$)",
+    "vols": "volumes?:\\s*(.+?)(?:(?<!\\.)\\.\\s|$)",
     "vvol": "volumes?:\\s*([A-Za-z0-9_.-]+)"
    },
    "cause": "Aggregate-level (cross-volume) deduplication is not enabled on volumes of {cluster}: {vols}.",
@@ -2476,7 +2476,7 @@
    "matchOn": "description",
    "match": "volumes with lun\\(s\\) with junction path",
    "vars": {
-    "vols": "configured:\\s*(.+?)(?:\\.\\s|$)",
+    "vols": "configured:\\s*(.+?)(?:(?<!\\.)\\.\\s|$)",
     "vol1": "configured:\\s*([A-Za-z0-9_.-]+)"
    },
    "cause": "Volumes that hold LUNs also have a junction path, which makes them reachable from NFS and SMB: {vols}.",

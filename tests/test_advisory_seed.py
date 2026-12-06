@@ -1,4 +1,5 @@
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -29,7 +30,13 @@ class T(unittest.TestCase):
 
     def test_a_seeded_advisory_is_answered_without_a_fetch_and_a_failed_fetch_keeps_it(self):
         rec = sd.compact('ntap-20200101-0001', TEXT, {'modified': '2020-02-02'})
-        with mock.patch.object(server, '_ADV_SEED', {'ntap-20200101-0001': rec}), mock.patch.object(server, '_ADV_RES', {}), mock.patch.object(server, '_ADV_INDEX', None):
+        # the worker saves the cache to server.ADV_RES_PATH, which is the repository's own data/advisory_resolutions.json: it must never be that file here
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        res_path = Path(tmp.name) / 'advisory_resolutions.json'
+        self.assertNotEqual(res_path.resolve(), (ROOT / 'data' / 'advisory_resolutions.json').resolve())
+        with mock.patch.object(server, 'ADV_RES_PATH', res_path), mock.patch.object(server, '_ADV_SEED', {'ntap-20200101-0001': rec}), mock.patch.object(server, '_ADV_RES', {}), mock.patch.object(server, '_ADV_INDEX', None):
+            self.assertNotEqual(server.ADV_RES_PATH.resolve(), (ROOT / 'data' / 'advisory_resolutions.json').resolve())
             with mock.patch.object(server, '_ADV_RES_POOL') as pool:
                 server.adv_res_request(['ntap-20200101-0001'])
                 self.assertFalse(pool.submit.called)

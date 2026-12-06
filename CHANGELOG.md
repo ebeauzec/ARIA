@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.6.923 (2026-12-06)
+
+### Fixed
+- Wording check: a document names only the products that are in its scope, with each product's own console and release.
+- Plans, notes and tickets no longer take a word of the finding text for the name of an object.
+- Counts, plurals and lists of addresses are written correctly.
+- Release checks now compare wording and counts across products on every release.
+- Reference data pack refreshed with the latest reference entries.
+
 ## 5.6.922 (2026-12-06)
 
 ### Fixed

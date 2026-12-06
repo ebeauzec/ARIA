@@ -58,9 +58,28 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.922";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.923";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.923",
+    date: "2026-12-06",
+    title: "Wording and content checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Wording check: a document names only the products that are in its scope, with each product's own console and release.",
+          "Plans, notes and tickets no longer take a word of the finding text for the name of an object.",
+          "Counts, plurals and lists of addresses are written correctly.",
+          "Release checks now compare wording and counts across products on every release.",
+          "Reference data pack refreshed with the latest reference entries.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.922",
     date: "2026-12-06",
@@ -448,7 +467,7 @@ const APP_CHANGELOG = [
         label: "Added",
         color: "#3b82f6",
         items: [
-          "Recurring Issues: a Planner section, a Word document and a block on the Technical Audit tab showing which kinds of support case come back on one cluster and which are common on a platform model, release line or drive model, with what to check and whether ARIA reports anything of that kind.",
+          "Recurring Issues: a Planner section, a Word document and a block on the Technical Audit tab showing which kinds of support case come back on one cluster and which are common on a platform model, release line or drive model, with what to check and whether AutoTAM reports anything of that kind.",
         ],
       },
     ],
@@ -24912,9 +24931,11 @@ function calculateUpgradePath(platform, currentVersion, targetVersion) {
 
   const p = (platform || "").toLowerCase();
   let type = "ontap";
+  const _fam0 = _famOfPlatform(platform);
   if (p.includes("storagegrid")) type = "storagegrid";
   else if (p.includes("e-series") || p.includes("ef600") || p.includes("ef300") || p.includes("ef50") || p.includes("ef80") || p.includes("e5700") || p.includes("e2800") || p.includes("e2900") || p.includes("e4000") || p.includes("santricity") || /^(28|29|57|40)\d{2}$/.test(p.trim())) type = "santricity";
   
+  if (type === "ontap") { if (_fam0 === 'eseries') type = "santricity"; else if (_fam0 === 'storagegrid') type = "storagegrid"; }   // the systems know their product better than a name fragment
   // Clean versions (remove prefixes) — guard against null/undefined
   if (!currentVersion || !targetVersion) { _upgradePathCache.set(_cacheKey, []); return []; }
   let cleanCurrent = currentVersion.replace(/^(ontap|santricity os|storagegrid|nx-os|fabric os|fos)\s+/i, "").trim();
@@ -25097,7 +25118,8 @@ function getSwitchLatestSupportedVersion(sw) {
 }
 
 function getLatestSupportedVersion(platform) {
-  const p = (platform || "").toLowerCase();
+  let p = (platform || "").toLowerCase();
+  { const _f = _famOfPlatform(platform); if (_f === 'eseries') p = 'e-series'; else if (_f === 'storagegrid') p = 'storagegrid'; }
   // StorageGRID appliance nodes report their model (SG5712, SG5760, SG6060, SG1000...) rather than the product name
   if (p.includes("storagegrid") || /^sg\d{2,4}/.test(p.trim())) {
     const db = SOFTWARE_VERSION_DATABASES.storagegrid;
@@ -26944,7 +26966,11 @@ function _dfSwFwShort(fw) {
   if ((m = t.match(/Cisco IOS.*?Version\s+([0-9][\w().]*)/i))) return 'IOS ' + m[1];
   if ((m = t.match(/^(?:EFOS\s*)?(\d+\.\d+\.\d+(?:\.\d+)?)$/i))) return 'EFOS ' + m[1];
   if ((m = t.match(/Fabric OS.*?v?([0-9]+\.[0-9][\w.]*)/i))) return 'FOS ' + m[1];
-  return t.length > 40 ? t.slice(0, 38) + '...' : t;
+  if ((m = t.match(/NX-OS\)?\s+Software,?\s+([0-9][\w().]*)/i))) return 'NX-OS ' + m[1];   // newer banners give the release straight after "Software": "(NX-OS) Software 10.4(4) TAC support: ..."
+  if ((m = t.match(/^EFOS,?\s+(\d+\.\d+\.\d+(?:\.\d+)?)\b/i))) return 'EFOS ' + m[1];   // "EFOS, 3.9.0.2, Linux 4.15.18-..., 2016.05.00.06"
+  // any other banner: the vendor's copyright and support-link tail is dropped, and a long remainder is cut at a whole word (never inside one)
+  const u = t.replace(/\s*\bCopyright\b.*$/i, '').replace(/\s*TAC support:\s*\S+/i, '').replace(/[,;\s]+$/, '');
+  return u.length > 80 ? u.slice(0, 77).replace(/\s+\S*$/, '') + '...' : u;
 }
 // ---- Is a switch's firmware / RCF in need of an upgrade? ----
 // Active IQ reports what is RUNNING on a switch (firmware version, and the Reference Configuration File (RCF) applied to it) but does not say
@@ -26970,7 +26996,7 @@ function _dfSwBaseline(model, vendor, fwRaw) {
     // cluster switches (NX3132V, NX3232C) and IOS/other Cisco switches have no baseline here, so they are not judged against one.
     const m9k = String(model || '').toUpperCase();
     key = /9336C-FX2/.test(m9k) ? 'Cisco NX-OS Legacy' : (/N9K|93(32|64)|9808|9[0-9]{3}[A-Z-]/.test(m9k) ? 'Cisco NX-OS' : null);
-    ver = (String(fwRaw).match(/Version\s+([0-9][\w().]*)/i) || String(fwRaw).match(/^\s*([0-9][\w().]*)\s*$/) || [])[1];
+    ver = (String(fwRaw).match(/Version\s+([0-9][\w().]*)/i) || String(fwRaw).match(/NX-OS\)?\s+Software,?\s+([0-9][\w().]*)/i) || String(fwRaw).match(/^\s*([0-9][\w().]*)\s*$/) || [])[1];
   }
   if (!key || !B[key] || !B[key].recommended || /^current$/i.test(B[key].recommended)) return { key, version: ver || null, recommended: null };
   return { key, version: ver || null, recommended: B[key].recommended, label: B[key].label || key };
@@ -26992,7 +27018,7 @@ function _dfSwKey(w) {
 function _dfSwitchInventory(systems) {
   const norm = d => String(d || '').toLowerCase().replace(/\.(cii_encrypt|pii_encrypt).*$/, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\.int\.[a-z]+$/, '').trim();
   const map = new Map();
-  (systems || []).forEach(sys => (sys.switches || []).forEach(w => {
+  (systems || []).filter(sys => _platformFamily(sys) === 'ontap').forEach(sys => (sys.switches || []).forEach(w => {   // cluster switches (CSHM) belong to an ONTAP cluster: no other product's record is read for them
     const ser = String(w.serialNumber || '');
     const key = (ser && !/^(unknown|not available)$/i.test(ser)) ? 'S:' + ser : 'N:' + norm(w.deviceName);
     let e = map.get(key);
@@ -27037,7 +27063,7 @@ function _dfSwitchInventory(systems) {
   const noRcf = list.filter(e => e.monitored && !e.rcf);
   const behind = list.filter(e => e.check && e.check.status === 'behind'), notAssessed = list.filter(e => e.check && e.check.status === 'unknown'), currentFw = list.filter(e => e.check && e.check.status === 'current');
   const byModel = {}; list.forEach(e => { const k = e.model || '(model not reported)'; const b = byModel[k] = byModel[k] || { n: 0, fw: new Set(), rcf: new Set() }; b.n++; if (e.fw) b.fw.add(e.fw); if (e.rcf) b.rcf.add(e.rcf); });
-  const systemsWithSw = (systems || []).filter(s => (s.switches || []).length).length;
+  const systemsWithSw = (systems || []).filter(s => _platformFamily(s) === 'ontap' && (s.switches || []).length).length;
   const ontapNoSw = (systems || []).filter(s => _platformFamily(s) === 'ontap' && !(s.switches || []).length).length;
   return { list, n, mon, disc, conn, weak, expired, soon, noRcf, behind, notAssessed, currentFw, byModel, systemsWithSw, ontapNoSw, snmpReported: list.filter(e => e.snmp).length };
 }
@@ -30375,6 +30401,18 @@ function computeCapacityRAG(sys) {
 // it on ARP/SnapMirror/FabricPool/HA. StorageGRID appliance nodes (SG5712...)
 // are matched by _isPlatformStorageGRID first.
 const _pfMemo = new WeakMap();
+// Platform string -> product family, learned from the systems in the page (the one place that knows: _platformFamily). Used where only the platform string travels
+// (upgrade items, roadmaps), so a model such as "3000" on an E-Series array is not taken for ONTAP just because no name fragment matched. null when unknown or shared by two families.
+const _fopCache = { arr: null, n: -1, map: null };
+function _famOfPlatform(platform) {
+  const arr = (typeof state !== 'undefined' && state && state.systems) || null; if (!arr) return null;
+  if (_fopCache.arr !== arr || _fopCache.n !== arr.length) {
+    const m = new Map();
+    for (const x of arr) { const k = String(x.platform || '').trim().toLowerCase(); if (!k) continue; let f; try { f = _platformFamily(x); } catch (e) { continue; } const h = m.get(k); if (h === undefined) m.set(k, f); else if (h !== f) m.set(k, null); }
+    _fopCache.arr = arr; _fopCache.n = arr.length; _fopCache.map = m;
+  }
+  const v = _fopCache.map.get(String(platform || '').trim().toLowerCase()); return v === undefined ? null : v;
+}
 function _platformFamily(s) {
   if (!s || typeof s !== 'object') return _platformFamilyRaw(s);
   const k = [s._direct ? 1 : 0, s.directProduct, s.controllerModel, s.platformType, s.santricityVersion ? 1 : 0, s.eseriesCapacity ? 1 : 0, s.model, s.platform, s.platformModel, s.productType, s.systemType].join('\u0001');
@@ -30413,6 +30451,14 @@ function _platformFamilyRaw(s) {
   return 'ontap';
 }
 
+// Positive evidence that a system runs ONTAP. _platformFamily answers 'ontap' also when nothing else matched (the default); a system with no evidence here is reported by the
+// consistency audit (rule ontap-by-default) so a new platform type is decided on, not described as ONTAP by accident.
+function _ontapEvidence(s) {
+  if (!s) return false;
+  if (s._direct) return /ontap/i.test(String(s.directProduct || ''));
+  const pt = String(s.platformType || ''), v = String(s.ontapVersion || s.osVersion || ''), pl = String(s.platform || '').trim(), md = String(s.model || '').trim();
+  return /^(?:NetApp Release )?9\.\d+/i.test(v) || /ONTAP|^CVO|^FAS|^AFF|^ASA/i.test(pt) || /^(?:AFF|FAS|ASA|C\d|A\d|CDvM|CVO)/i.test(pl) || /^(?:AFF|FAS|ASA|C\d|A\d|CDvM|CVO)/i.test(md);
+}
 // An E-Series system is either a standalone array or the storage controller of a StorageGRID appliance (SG5712, SG5760, SG6060, SG6160, SGF6024...). Active IQ files the appliance
 // controller as E-Series; it belongs to a grid when Active IQ gives a parent grid, its model is an SG model (or the grid's node list gave it one), or its name carries StorageGRID.
 // A StorageGRID appliance's storage controller is filed as an E-Series record, but its SANtricity OS is upgraded only as part of the StorageGRID upgrade, never on its own.
@@ -31750,6 +31796,8 @@ function _dfConsistencyAudit(systems) {
       const up = (cp.steps || []).find(x => x.kind === 'upgrade');
       if (up && up.label.indexOf(d.target.text) < 0) add(s, 'plan-names-other-release', `decision ${d.target.text}, change plan step "${up.label}"`);
     }
+    // 1b. an upgrade step in the plan while the decision says the system is already at or above its target
+    { const up2 = (cp.steps || []).find(x => x.kind === 'upgrade'); if (up2 && d.target && d.current && _dfVerCmp(d.target, d.current) <= 0) add(s, 'upgrade-step-without-upgrade', `decision ${d.target.text} is not above the installed ${d.current.text}, but the change plan has the step "${up2.label}"`); }
     // 2. a finding is in one place only: cleared by one change, or staying open, never both
     const where = new Map();
     (cp.steps || []).forEach(st => (st.items || []).forEach(it => { where.set(it.title, (where.get(it.title) || []).concat(st.kind)); }));
@@ -31780,10 +31828,25 @@ function _dfConsistencyAudit(systems) {
   try { _capUnits((systems || []).filter(s => s && s.efficiency && !s.storagegridCapacity && !s.eseriesCapacity)).forEach(u => {
     if (u.fp && !u.tier && u.over > 1 && !u.nodes.some(x => x.isFabricPool === true || (x.aggregateDetail && x.aggregateDetail.aggregatesWithFabricPool > 0))) add(u.nodes[0], 'fabricpool-unevidenced', `${u.over.toFixed(0)} TB above usable is called FabricPool with no tier size and no aggregate marked FabricPool`);
   }); } catch (e) { /* no capacity units */ }
+  // 8c. a system described as ONTAP only because nothing else matched
+  (systems || []).forEach(s => { if (_platformFamily(s) === 'ontap' && !_ontapEvidence(s)) add(s, 'ontap-by-default', `platformType "${s.platformType || ''}", platform "${s.platform || ''}", model "${s.model || ''}", release "${s.ontapVersion || s.osVersion || ''}" carries no sign of ONTAP`); });
+  // 8b. the version helpers answer for the system's own product
+  (systems || []).forEach(s => {
+    const fam = _platformFamily(s), want = fam === 'eseries' ? /^SANtricity/ : fam === 'storagegrid' ? /^StorageGRID/ : null; if (!want || !s.platform || _gridManagedSan(s)) return;   // an appliance controller moves with its grid: the grid's release is its latest release
+    let lat = ''; try { lat = getLatestSupportedVersion(s.platform) || ''; } catch (e) { return; }
+    if (!want.test(lat)) add(s, 'latest-release-of-other-product', `${fam} system with platform "${s.platform}" is offered "${lat}" as the latest supported release`);
+  });
+  // 8a. decision record and change plan of a StorageGRID or E-Series system never name ONTAP (they do not run it)
+  (systems || []).forEach(s => {
+    const fam = _platformFamily(s); if (fam === 'ontap' || !fam) return;
+    let d, cp; try { d = _sysDecision(s); cp = _sysChangePlan(s); } catch (e) { return; }
+    const txt = [d && d.reason, d && d.why, ...((cp && cp.steps) || []).map(x => x.label + ' ' + (x.why || '')), ...((cp && cp.remaining) || []).map(x => (x.why || ''))].filter(Boolean).join(' | ');
+    const m = /\bONTAP\b|cluster image (?:validate|update)/.exec(txt); if (m) add(s, 'ontap-wording-on-non-ontap-system', `${fam}: "${txt.slice(Math.max(0, m.index - 50), m.index + 70)}"`);
+  });
   // 8. finding text: no raw HTML anywhere, nothing about another product in a resolution, no documentation page of another product among the sources
   (systems || []).forEach(s => {
     const fam = _platformFamily(s), appliance = fam === 'eseries' && _eseriesRole(s).kind === 'appliance';
-    const foreign = fam === 'ontap' ? /StorageGRID|SANtricity|E-Series/ : (fam === 'eseries' && !appliance ? /StorageGRID|\bONTAP\b/ : null);
+    const foreign = fam === 'ontap' ? /StorageGRID|SANtricity|E-Series/ : (fam === 'eseries' && !appliance ? /StorageGRID|\bONTAP\b/ : ((fam === 'storagegrid' || appliance) ? /\bONTAP\b/ : null));
     (s.risks || []).forEach(r => {
       let res, pb; try { res = riskResolution(s, r); pb = _dataPlaybook(r, s); } catch (e) { return; }
       const title = String(r.description || '').slice(0, 60);
@@ -33526,7 +33589,7 @@ function _cfgReview(systems) {
     if (ht.length) rows.push({ ...base, id: 'http', src: 'aria', severity: 'medium', sevRank: 2, evidence: `AutoSupport transport is HTTP on ${ht.map(n => n.systemName).join(', ')}${ht.length > Infinity ? ' +' + (ht.length - 4) : ''}`, nodeSpecific: ht.length < nodes.length, days: null, ack: false });
   });
   { // grids and arrays (the group of each finding is its check; a finding with no check here stays in the grid or array document)
-    const sev = f => f.severity === 'high' ? 1 : 2, put = (kind, name, customer, nodeCount, id, f) => rows.push({ ckey: kind + '|' + name, name, kind, customer, nodeCount, id, src: 'aria', severity: f.severity, sevRank: sev(f), evidence: _spClip(String(f.detail || ''), 240), nodeSpecific: false, nodeNames: [], days: null, ack: false });
+    const put = (kind, name, customer, nodeCount, id, f) => _cfgPutRow(rows, kind, name, customer, nodeCount, id, f);
     try { _dfStorageGridView(systems || []).grids.forEach(g => g.findings.forEach(f => { const t = _CFG_SG_TITLES.find(x => String(f.title).startsWith(x)); if (t && f.severity !== 'info') put('grid', g.gridName, g.customerName, g.nodeTotal || 1, 'sg:' + _cfgSlug(t), f); })); } catch (e) { /* no topology harvested */ }
     try { const ev = _dfESeriesView(systems || []); ev.arrays.forEach(a => a.findings.forEach(f => { const t = _CFG_ES_TITLES.find(x => String(f.title).startsWith(x)); if (t) put('array', a.name, a.customer, a.controllers, 'es:' + _cfgSlug(t), f); }));
       _dfPlatformInsights(systems || []).findings.filter(f => (f.family === 'E-Series' || f.family === 'StorageGRID appliance') && /^NVSRAM behind/.test(f.title)).forEach(f => put('array', f.un || f.system, f.customer, 1, 'es:' + _cfgSlug('NVSRAM behind recommended'), f)); } catch (e) { /* no array data */ } }
@@ -33537,6 +33600,13 @@ function _cfgReview(systems) {
   rows.forEach(r => { r.sevRank = r.sevRank ?? 9; });
   const hard = _dfHardeningRows(systems || []);
   return { rows, checks, clusters: new Set(rows.map(r => r.ckey)).size, customers: new Set(rows.map(r => r.customer).filter(Boolean)).size, hardening: hard.rows.filter(r => r.gap.length && r.id !== 'vuln'), hardEvaluated: hard.evaluated };
+}
+// one row per grid or array and check: a grid with two single-copy ILM rules (or an array with several drives behind) raises the same check more than once, and a row is the unit the review counts
+function _cfgPutRow(rows, kind, name, customer, nodeCount, id, f) {
+  const rank = f.severity === 'high' ? 1 : 2, ev = _spClip(String(f.detail || ''), 240), ckey = kind + '|' + name, old = rows.find(r => r.ckey === ckey && r.id === id && r.customer === customer);
+  if (old) { if (ev && !old.evidence.includes(ev)) old.evidence = old.evidence ? old.evidence + ' ' + ev : ev; if (rank < old.sevRank) { old.sevRank = rank; old.severity = f.severity; } return old; }
+  const row = { ckey, name, kind, customer, nodeCount, id, src: 'aria', severity: f.severity, sevRank: rank, evidence: ev, nodeSpecific: false, nodeNames: [], days: null, ack: false };
+  rows.push(row); return row;
 }
 function _cfgReviewHtml(v, cap) {
   const e2 = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -35475,8 +35545,14 @@ function _renderSupportPackForm(host, scope) {
 
 function compileConfigReviewMd(systems, scopeTitle) {
   const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], v = _cfgReview(systems), unowned = _unownedDrives(systems);
-  let o = `# ${cust} -- Configuration Review\n\nPrepared ${today} from the configuration and inventory Active IQ holds for ${_dfScopeCountText(systems)}. It collects what is misconfigured or placed wrongly, says what to do about each, and gives the command that shows it on the array.\n\n`;
-  if (!v.rows.length) return o + `## 1. Summary\n\nActive IQ lists no open configuration finding for the systems in scope in these areas: cards in unsupported slots, shelf cabling and failover, cluster network and intercluster LIFs, Service Processor and AutoSupport transport, unowned drives, and differences between the cards of the two nodes of an HA pair. Systems that send no AutoSupport data are not assessed by Active IQ.\n\n## What this review covers\n\nThe checks are listed in section "What this review does and does not cover" of the Configuration Review when a finding exists; run NetApp Config Advisor for a full validation of cabling and configuration.\n`;
+  // what this review checks is told per product, and only for the products in scope: an ONTAP area is not listed for a grid or an E-Series array
+  const _fm = new Set((systems || []).map(x => _platformFamily(x))), _cv = [];
+  if (_fm.has('storagegrid')) _cv.push(`**Covered for StorageGRID:** single-site grids, ILM default and placement, versioning and immutability, storage-node count, mixed node versions, single admin or gateway node and AutoSupport, from the topology Active IQ reports.`);
+  if (_fm.has('eseries')) _cv.push(`**Covered for E-Series:** SANtricity OS currency, NVSRAM, AutoSupport and, when the array was read directly, controller and battery state.`);
+  if (_fm.has('ontap')) _cv.push(`**Covered for ONTAP:** card in an unsupported slot, NS224 shelf cabling, takeover not possible, automatic giveback, two cluster LIFs on one port, a cluster network port offline, intercluster LIFs, a Service Processor with no address, AutoSupport over SMTP or HTTP, unowned drives, MetroCluster mediator and automatic switchover, card firmware with a known issue, the security configuration gaps of the hardening scorecard, and the cards of the two nodes of an HA pair compared slot by slot.`);
+  const _how = _fm.has('ontap') ? (_fm.size > 1 ? 'the command or the place in the management interface that shows it' : 'the command that shows it on the array') : 'where to look for it in the management interface';
+  let o = `# ${cust} -- Configuration Review\n\nPrepared ${today} from the configuration and inventory Active IQ holds for ${_dfScopeCountText(systems)}. It collects what is misconfigured or placed wrongly, says what to do about each, and gives ${_how}.\n\n`;
+  if (!v.rows.length) return o + `## 1. Summary\n\nActive IQ lists no open configuration finding for the systems in scope in the areas this review checks. Systems that send no AutoSupport data are not assessed by Active IQ.\n\n## What this review covers\n\n` + _cv.join(' ') + (_fm.has('ontap') ? `\n\nRun NetApp Config Advisor on each cluster for a complete cabling and configuration validation.` : '') + `\n`;
   const aiq = v.rows.filter(r => r.src === 'aiq').length, own = v.rows.filter(r => r.src === 'aria').length;
   o += `## 1. Summary\n\n` + _wdTable(['Findings', 'Clusters, grids or arrays', 'Customers', 'From Active IQ', 'AutoTAM comparisons', 'With unowned drives'], [[v.rows.length, v.clusters, v.customers, aiq, own, unowned.length]]);
   o += `Findings marked **Active IQ** are raised by Active IQ itself. Those marked **AutoTAM comparison** are derived by AutoTAM from the inventory Active IQ reports (HA partners with different cards in the same slot, ports of one broadcast domain with different MTUs, AutoSupport sent over plain HTTP): Active IQ does not raise them, so confirm each on the array before acting. A card's slot is not judged against the documentation by AutoTAM, because NetApp's slot rules differ by platform; only Active IQ's own unsupported-slot finding is used.\n\n`;
@@ -35500,7 +35576,7 @@ function compileConfigReviewMd(systems, scopeTitle) {
   const multi = [...by.values()].filter(e => e.n >= 2).sort((a, b) => b.n - a.n).slice(0, 15);
   if (multi.length) o += `## ${unowned.length ? 5 : 4}. Clusters with more than one finding\n\n` + _wdTable(['System', 'Customer', 'Findings', 'Which'], multi.map(e => [e.name + (e.nodeCount > 1 ? ` (${e.nodeCount} nodes)` : ''), e.customer, e.n, e.checks.join('; ')]));
   if (v.hardening && v.hardening.length) o += `## ${(unowned.length ? 5 : 4) + (multi.length ? 1 : 0)}. Security configuration gaps\n\nActive IQ raises a gap on ${v.hardening.length} of the controls in AutoTAM's hardening scorecard. They are listed here so the configuration picture is in one place; the Security Posture Brief (Hardening Scorecard) carries the systems and the references.\n\n` + _wdTable(['Area', 'Control', 'Systems with a gap'], v.hardening.map(r => [r.area, r.control, `${r.gap.length} of ${r.evaluated}`]));
-  o += `## What this review does and does not cover\n\n**Covered for StorageGRID:** single-site grids, ILM default and placement, versioning and immutability, storage-node count, mixed node versions, single admin or gateway node and AutoSupport, from the topology Active IQ reports. **Covered for E-Series:** SANtricity OS currency, NVSRAM, AutoSupport and, when the array was read directly, controller and battery state. **Covered for ONTAP:** card in an unsupported slot, NS224 shelf cabling, takeover not possible, automatic giveback, two cluster LIFs on one port, a cluster network port offline, intercluster LIFs, a Service Processor with no address, AutoSupport over SMTP or HTTP, unowned drives, MetroCluster mediator and automatic switchover, card firmware with a known issue, the security configuration gaps of the hardening scorecard, and the cards of the two nodes of an HA pair compared slot by slot.\n\n**Not covered, because Active IQ does not report it:** switch and host-side configuration, multipathing and MTU on the customer's network beyond what ONTAP lists, cable-level cabling of controllers, and every setting that is not in the AutoSupport data. Run NetApp Config Advisor on each cluster for a complete cabling and configuration validation, and confirm every AutoTAM comparison on the array.\n`;
+  { o += `## What this review does and does not cover\n\n` + _cv.join(' ') + `\n\n**Not covered, because Active IQ does not report it:** switch and host-side configuration, multipathing and MTU on the customer's network beyond what ${_fm.has('ontap') ? 'ONTAP' : 'Active IQ'} lists, cable-level cabling of controllers, and every setting that is not in the AutoSupport data. ${_fm.has('ontap') ? 'Run NetApp Config Advisor on each cluster for a complete cabling and configuration validation, and confirm' : 'Confirm'} every AutoTAM comparison on the ${_fm.has('ontap') ? 'array' : 'array or grid'}.\n`; }
   return o;
 }
 // Procedures for the findings on these systems: the playbook of each finding (see _remedPlaybook), shown once with the first cluster's own names, and a
@@ -35555,7 +35631,7 @@ function _dfAppendProcedureTickets(doc, systems) {
   shown.forEach((g, i) => {
     const names = [...g.units.keys()], t = (g.plan.ticket ? { risk: g.plan.ticket.risk, win: g.plan.ticket.window, back: g.plan.ticket.rollback } : null) || { risk: 'Low', win: 'Any; no outage expected', back: 'Record the current value with the show command in step 1; to roll back, set it back with the same modify command.' };
     const gp = _PB_UPGRADE.test(g.key) ? _pbUpgradeText(g.plan, g.key.split(' ')[0]) : g.plan, steps = (gp.fullSteps || gp.steps || []).filter(x => /^\d+\./.test(String(x)));
-    o += `\nCHG-P${String(i + 1).padStart(2, '0')}  ${g.key}\n  Systems (${names.length}): ${names.join(', ')}\n  Reason:   ${_PB_UPGRADE.test(g.key) ? `The installed ${g.key.split(' ')[0]} release has security advisories and bugs that a newer release fixes (listed per system below).` : g.plan.cause}\n  Risk of the change: ${t.risk}.  Window: ${t.win}.\n  Pre-check: take the configuration backup and run the health commands above; step 1 records the current setting.\n  Change (commands written for ${names[0]}; repeat on each system with its own names):\n${steps.map(x => '    ' + x).join('\n')}\n  Verify:   the show command in the last step returns the new setting; the finding clears in Active IQ after the next AutoSupport.\n  Rollback: ${t.back}\n`;
+    o += `\nCHG-P${String(i + 1).padStart(2, '0')}  ${g.key}\n  Systems (${names.length}): ${names.join(', ')}\n  Reason:   ${_PB_UPGRADE.test(g.key) ? `The installed ${g.key.split(' ')[0]} release has security advisories and bugs that a newer release fixes (listed per system below).` : g.plan.cause}\n  Risk of the change: ${String(t.risk).replace(/[.\s]+$/, '')}.  Window: ${String(t.win).replace(/[.\s]+$/, '')}.\n  Pre-check: take the configuration backup and run the health commands above; step 1 records the current setting.\n  Change (commands written for ${names[0]}; repeat on each system with its own names):\n${steps.map(x => '    ' + x).join('\n')}\n  Verify:   the show command in the last step returns the new setting; the finding clears in Active IQ after the next AutoSupport.\n  Rollback: ${t.back}\n`;
     if (names.length > Infinity) o += `  Per cluster:\n` + [...g.units.values()].slice(0).map(u => `    ${u.name} (${u.customer || '-'}): ${u.refs.size ? u.refs.size + ' finding' + (u.refs.size !== 1 ? 's' : '') + ' fixed: ' + [...u.refs].slice(0).join(', ') : String(u.detail).replace(/\s+/g, ' ').slice(0)}`).join('\n') + (names.length > Infinity ? `\n    ... and ${names.length - 8} more` : '') + '\n';
   });
   if (list.length > shown.length) o += `\n${list.length - shown.length} further finding types have a procedure; the complete procedures are in the Implementation Plans and the Risk & Remediation Brief.\n`;
@@ -36356,7 +36432,7 @@ function enrichSystemTelemetry(s) {
   let logistics;
   if (isLiveData) {
     logistics = s.logistics || {
-      deliveryAddress: [s.siteCity, s.siteState, s.siteCountry].filter(Boolean).join(', ') || 'N/A',
+      deliveryAddress: [s.siteCity, s.siteState, s.siteCountry].map(x => String(x || '').trim()).filter(Boolean).join(', ') || 'N/A',
       accessRestrictions: 'N/A',
       shippingAlert: 'None'
     };
@@ -37480,10 +37556,10 @@ function enrichSystemTelemetry(s) {
     aspEndDate:        s.aspEndDate || '',
     domesticParentName: s.domesticParentName || '',
     nagpName:          s.nagpName || '',
-    siteName:          s.siteName || '',
+    siteName:          String(s.siteName || '').trim(),
     siteId:            s.siteId || '',
-    siteCity:          s.siteCity || '',
-    siteCountry:       s.siteCountry || '',
+    siteCity:          String(s.siteCity || '').trim(),
+    siteCountry:       String(s.siteCountry || '').trim(),
     // ── Extended Contract ──
     contractActive:    _contractActive,
     contractEndDate:   s.contractEndDate || s.contractExpiry || '',
@@ -37653,7 +37729,7 @@ function enrichSystemTelemetry(s) {
     lunVolumeSummary:  s.lunVolumeSummary || null,
     clusterMgmt:       s.clusterMgmt || null,
     // ── As-Built: Additional Identity & Site ──
-    siteState:         s.siteState || '',
+    siteState:         String(s.siteState || '').trim(),
     systemId:          s.systemId || '',
     systemType:        s.systemType || '',
     resellerCompany:   s.resellerCompany || s.incumbentResellerCompany || '',
@@ -37725,12 +37801,15 @@ function enrichSystemTelemetry(s) {
 // apply (a version that lacks the feature, another platform), and the general engine then carries on.
 function _rvVer(sys) { const m = String((sys && sys.ontapVersion) || '').match(/(\d+)\.(\d+)(?:\.(\d+))?/); return m ? [+m[1], +m[2], +(m[3] || 0)] : null; }
 function _rvAtLeast(sys, a, b, c) { const v = _rvVer(sys); if (!v) return true; return v[0] > a || (v[0] === a && (v[1] > b || (v[1] === b && v[2] >= (c || 0)))); }
+// words that follow "SVM" or "Export Policy" in a sentence without being the name of the object ("Vserver has a single DNS server")
+const _RV_NOT_A_NAME = '(?!(?:has|have|had|is|are|was|were|does|do|did|will|would|with|without|on|in|to|and|or|that|which|not|uses?|used|must|should|can|cannot|only|also|no|the|an?|for|of|at|by|it|its|configured|exists|allows?|contains|may|might)\\b)';
+const _RV_SVM_RX = new RegExp('\\b(?:SVM|Vserver|vserver)\\s+' + _RV_NOT_A_NAME + '([A-Za-z0-9_.-]+)'), _RV_POLICY_RX = new RegExp('Export Policy\\s+' + _RV_NOT_A_NAME + '([A-Za-z0-9_.-]+)', 'i');
 function _rvCtx(risk, sys) {
   const d = String((risk && (risk.riskDetail || '')) || '') + ' ' + String((risk && risk.description) || '');
   const pick = rx => { const m = d.match(rx); return m ? m[1].replace(/[.,;]+$/, '') : ''; };
   const cluster = (sys && (sys.clusterName || sys.systemName)) || '<cluster>';
   return { cluster, node: (sys && sys.systemName) || '<node>', ver: (sys && sys.ontapVersion) || '', model: (sys && sys.platform) || '',
-    svm: pick(/\b(?:SVM|Vserver|vserver)\s+([A-Za-z0-9_.-]+)/) || '<svm>', policy: pick(/Export Policy\s+([A-Za-z0-9_.-]+)/i) || '<policy>' };
+    svm: pick(_RV_SVM_RX) || '<svm>', policy: pick(_RV_POLICY_RX) || '<policy>' };
 }
 // A fix that NetApp publishes only for customers with a NetApp Support account is not copied or quoted: the plan points to NetApp's own page, taken at run time from the
 // link Active IQ gives with the finding (so no address of it is kept in AutoTAM's files), and tells the reader to log in with a NetApp Support account to read it.
@@ -37874,7 +37953,7 @@ function _dataPlaybook(risk, sys) {
     _dpSourcesFor(sys, fam, e.sources).forEach(u => steps.push(`Source: ${u}`));
     // a procedure one upgrade closes for many findings is shown once per cluster: groupKey names the group, compact is the one-line form used in each finding's own plan
     return { cause: _dpFill(body.cause || e.cause, vars), impact: _dpFill(body.impact || e.impact, vars), steps, options: (body.options || e.options || []).map(x => _dpFill(x, vars)), thirdParty: _dpFill(e.thirdParty || '', vars),
-      ticket: e.ticket || null, security: !!e.security, playbookId: e.id, groupKey: e.groupKey ? _dpFill(e.groupKey, vars) : '', advisoryRef: e.advisoryRef ? _dpFill(e.advisoryRef, vars, true) : '', compact: e.compact ? e.compact.map(x => _dpFill(x, vars)) : null };
+      ticket: e.ticket ? { ...e.ticket, risk: _dpFill(e.ticket.risk, vars), window: _dpFill(e.ticket.window, vars), rollback: _dpFill(e.ticket.rollback, vars) } : null, security: !!e.security, playbookId: e.id, groupKey: e.groupKey ? _dpFill(e.groupKey, vars) : '', advisoryRef: e.advisoryRef ? _dpFill(e.advisoryRef, vars, true) : '', compact: e.compact ? e.compact.map(x => _dpFill(x, vars)) : null };
   }
   return null;
 }
@@ -41016,6 +41095,15 @@ function _cspObjectiveText(o, n, common) {
   });
   return lines.join('\n');
 }
+// the products of a scope other than ONTAP, named as the documents name them: [family, product, console, what an array of it is called]
+// (the storage controller of a StorageGRID appliance is part of its grid)
+const _DF_OTHER_FAMS = [['eseries', 'SANtricity', 'SANtricity System Manager', 'E-Series'], ['storagegrid', 'StorageGRID', 'Grid Manager', 'StorageGRID'],
+  ['pure', 'Pure Storage', "the array's own management interface", 'Pure Storage'], ['element', 'Element', 'the Element UI', 'Element']];
+function _dfOtherFamilies(systems) {
+  const have = new Set((systems || []).map(s => (typeof _gridManagedSan === 'function' && _gridManagedSan(s)) ? 'storagegrid' : _platformFamily(s)));
+  return _DF_OTHER_FAMS.filter(x => have.has(x[0]));
+}
+const _dfOtherConsoles = systems => _dfOtherFamilies(systems).map(x => x[2]).join(' / ');
 function _cspDueDate(when) {
   const nums = (String(when || '').match(/\d+/g) || []).map(Number);
   return nums.length ? _spDay(nums[nums.length - 1]) : '';
@@ -41032,9 +41120,9 @@ function _cspFrontText(c) {
   const sc = [
     ['AutoSupport reporting (last 7 days)', `${c.asupCompliant}/${c.asupN != null ? c.asupN : c.systemCount} (${pct(c.asupCompliant, c.asupN != null ? c.asupN : c.systemCount)}%)`, tgt(pct(c.asupCompliant, c.asupN != null ? c.asupN : c.systemCount), 100, '%')],
     ['Support contract coverage', `${c.contractActive}/${c.systemCount} (${pct(c.contractActive, c.systemCount)}%)`, tgt(pct(c.contractActive, c.systemCount), 100, '%')],
-    ['Systems on the recommended ONTAP / OS release', c.fwKnown ? `${c.fwCurrent}/${c.fwKnown} (${pct(c.fwCurrent, c.fwKnown)}%)` : 'Not reported', c.fwKnown ? (pct(c.fwCurrent, c.fwKnown) >= 80 ? `Hold at ${pct(c.fwCurrent, c.fwKnown)}%` : '80% or higher') : 'Agree at kick-off'],
+    [c.ontapN ? 'Systems on the recommended ONTAP / OS release' : 'Systems on the recommended OS release', c.fwKnown ? `${c.fwCurrent}/${c.fwKnown} (${pct(c.fwCurrent, c.fwKnown)}%)` : 'Not reported', c.fwKnown ? (pct(c.fwCurrent, c.fwKnown) >= 80 ? `Hold at ${pct(c.fwCurrent, c.fwKnown)}%` : '80% or higher') : 'Agree at kick-off'],
     ['Hardware firmware currency', (c.fw || {}).overallFwScore != null ? `${(c.fw || {}).overallFwScore}%` : 'Not reported', (c.fw || {}).overallFwScore != null ? ((c.fw || {}).overallFwScore >= 90 ? `Hold at ${(c.fw || {}).overallFwScore}%` : '90% or higher') : 'Agree at kick-off'],
-    ['ONTAP systems with Autonomous Ransomware Protection', c.ontapN ? `${c.arpCount}/${c.ontapN} (${pct(c.arpCount, c.ontapN)}%)` : 'No ONTAP systems', c.ontapN ? tgt(pct(c.arpCount, c.ontapN), 100, '%') : 'Not applicable'],
+    ...(c.ontapN ? [['ONTAP systems with Autonomous Ransomware Protection', `${c.arpCount}/${c.ontapN} (${pct(c.arpCount, c.ontapN)}%)`, tgt(pct(c.arpCount, c.ontapN), 100, '%')]] : []),
     ['Open critical findings', String(c.critCount), c.critCount ? '0' : 'Hold at 0'],
     ['Open high findings', String(c.highCount), c.highCount === 0 ? 'Hold at 0' : c.highCount <= 10 ? '0' : String(Math.ceil(c.highCount * 0.25)) + ' or fewer'],
     ['Systems projected, at the growth rate Active IQ reports, to reach the capacity threshold in 12 months', String(c.capAtRisk), c.capAtRisk ? 'An agreed expansion or placement plan for each' : 'None to plan; review each quarter']
@@ -41497,6 +41585,16 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
   const _asupN = targetSystems.filter(s => _platformFamily(s) !== 'pure').length;   // AutoSupport is NetApp's call-home: a Pure Storage array is not part of this count
   const _ontapSys = _dfUnitReps(targetSystems.filter(s => _platformFamily(s) === 'ontap'));   // ARP, SnapMirror and HA are counted once per cluster, as everywhere else
   const _ontapN = _ontapSys.length;
+  // everything that is not ONTAP, counted in the same unit as the ONTAP figure (clusters, grids, arrays), and named by what it is
+  // the storage controller of a StorageGRID appliance (filed as E-Series) is upgraded with its grid: it is neither another array to count nor a SANtricity upgrade of its own
+  const _otherSys = targetSystems.filter(s => _platformFamily(s) !== 'ontap' && !_gridManagedSan(s)), _otherN = _dfUnitReps(_otherSys).length;
+  const _osNames = [['ontap', 'ONTAP'], ['eseries', 'SANtricity'], ['storagegrid', 'StorageGRID']].filter(([f]) => targetSystems.some(s => _platformFamily(s) === f && !_gridManagedSan(s))).map(x => x[1]);
+  const _otherFams = [...new Set(_otherSys.map(s => _platformFamily(s)))];
+  const _FAMW = { eseries: ['E-Series array', 'SANtricity System Manager'], storagegrid: ['StorageGRID grid', 'Grid Manager'], pure: ['Pure Storage array', "the array's own management interface"], element: ['Element (SolidFire) cluster', 'the Element UI'] };
+  // what a scope without ONTAP is told about replication: only what holds for the products it has (Active IQ reports a grid's ILM rules and topology, not the state of either product's replication)
+  const _replNote = [_otherFams.includes('eseries') ? "E-Series mirroring (Asynchronous/Synchronous) is configured in the array's own console and its state is not reported by Active IQ; review it manually." : '',
+    _otherFams.includes('storagegrid') ? 'StorageGRID ILM rules and grid topology are reported by Active IQ (see the StorageGRID section); cross-grid replication state is not, so review it manually.' : ''].filter(Boolean).join(' ');
+  const _otherWhat = _otherFams.map(f => (_FAMW[f] || [f])[0] + (_otherN === 1 ? '' : 's')).join('/'), _otherMgr = _otherFams.map(f => (_FAMW[f] || [null, 'the product\'s own management interface'])[1]).join(' / ');
   const arpKnownSys = _ontapSys.filter(s => s.isARPEnabled != null);
   const arpCount = arpKnownSys.filter(s => s.isARPEnabled === true).length;
   // Confirmed disabled only (not "unknown") -- named so ACTION 4.3 can list which
@@ -41805,7 +41903,7 @@ ${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn) return '  N
 ${sn.findings.length ? sn.findings.map(f => `  - ${f}`).join('\n') : '  - No SAN/NAS best-practice concerns identified.'}`; })()}
 
 * DATA PROTECTION & REPLICATION:
-${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  - Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} ONTAP clusters (SnapMirror or MetroCluster; optional)
+${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  - Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} ONTAP cluster${dr.ontapCount !== 1 ? 's' : ''} (SnapMirror or MetroCluster; optional)
   - SnapMirror Systems:     ${dr.smSystems} of ${dr.ontapCount}
   - Total DR Relationships: ${dr.relText}
   - MetroCluster:           ${dr.mcSystems > 0 ? dr.mcView.summary + '\n  MetroCluster Health:   ' + dr.mcView.health : '0 systems'}
@@ -41866,7 +41964,7 @@ ${(() => {
     // getSystemSvms: smb1Enabled is hardcoded false / "assume compliant",
     // not a real read), so those stay labeled as generic reference commands
     // rather than implied per-customer findings.
-    if (!targetSystems.some(s => _platformFamily(s) === 'ontap')) return 'Security hardening reference: not applicable -- the ONTAP hardening commands (SMB/NFS/MAV/TLS/audit/ARP) do not apply to E-Series or StorageGRID; use the SANtricity / Grid Manager hardening guidance for this scope.';
+    if (!targetSystems.some(s => _platformFamily(s) === 'ontap')) { const _of = _dfOtherFamilies(targetSystems).map(x => x[1]); return _of.length ? 'Security hardening reference: use the ' + _of.join(' and ') + ' hardening guidance for this scope.' : ''; }
     const _arpKnown = _dfUnitReps(targetSystems.filter(s => _platformFamily(s) === 'ontap')).filter(s => s.isARPEnabled != null);
     const _arpOff = _arpKnown.filter(s => s.isARPEnabled === false).length;
     const arpLine = _arpKnown.length > 0
@@ -41895,13 +41993,13 @@ ${compilePerformanceText(targetSystems)}* FINANCIAL IMPACT & ROI SUMMARY [METRIC
 --------------------------------------------------------------------------------
 B4. PHASED ENVIRONMENTAL POSTURE REMEDIATION ROADMAP (TAM PRACTICE)
 --------------------------------------------------------------------------------
-${_ontapN < targetSystems.length ? `NOTE: The CLI commands in this roadmap are ONTAP commands. ${_ontapN === 0 ? 'No ONTAP systems are in this scope -- use SANtricity System Manager (E-Series) or Grid Manager (StorageGRID) for the equivalent tasks.' : 'They apply to the ' + _ontapN + ' ONTAP system(s) in scope only; the other ' + (targetSystems.length - _ontapN) + ' (E-Series/StorageGRID) are managed via SANtricity System Manager / Grid Manager.'}
+${_otherSys.length ? `NOTE: ${_ontapN === 0 ? 'Use ' + _otherMgr + ' for the tasks in this roadmap.' : 'The CLI commands in this roadmap are ONTAP commands. They apply to the ' + _ontapN + ' ONTAP cluster' + (_ontapN === 1 ? '' : 's') + ' in scope only; the ' + _otherN + ' other ' + _otherWhat + ' ' + (_otherN === 1 ? 'is' : 'are') + ' managed in ' + _otherMgr + '.'}
 ` : ''}
 PHASE 1: IMMEDIATE CRITICAL MITIGATION & HARDENING (DAYS 1 - 7) [REMEDIATION PLAN]
 --------------------------------------------------------------
 Focus: Address critical security drifts, ASUP failures, single points of failure.
 
-${_ontapN === 0 ? '  (ONTAP-specific actions omitted -- no ONTAP systems in this scope; use SANtricity System Manager / Grid Manager.)\n\n' : `* ACTION 1.1: Security Protocol Hardening (CVE / Ransomware Mitigation)
+${_ontapN === 0 ? '' : `* ACTION 1.1: Security Protocol Hardening (CVE / Ransomware Mitigation)
   - Disable legacy SMBv1: 'vserver cifs options modify -vserver <svm> -smb1-enabled false'
   - Enforce NFS root squashing: 'vserver export-policy rule modify -policyname default -ruleindex 1 -superuser none'
   - Apply AES Kerberos enforcement (SVMs created before ONTAP 9.13.1, KB5073381): 'vserver cifs security modify -vserver <svm> -advertised-enc-types aes-128,aes-256'
@@ -41926,7 +42024,7 @@ PHASE 2: FIRMWARE & SOFTWARE LIFECYCLE ALIGNMENT (DAYS 8 - 30) [REMEDIATION PLAN
 Focus: Bring all OS versions, switch firmware, shelf firmware, and disk qualification
 packages to NetApp validated baselines.
 
-* ACTION 2.1: ONTAP / SANtricity / StorageGRID OS Upgrades
+* ACTION 2.1: ${_osNames.join(' / ') || 'Storage'} OS Upgrades
   - Use Upgrade Advisor: https://activeiq.netapp.com/upgrade-advisor
   - Cross-reference NetApp IMT: https://imt.netapp.com/matrix/
   - Pre-upgrade checklist: ${_ontapN === 0 ? 'confirm Optimal/Connected status in SANtricity System Manager / Grid Manager and review host/client compatibility before each upgrade' : 'cluster show; storage failover show; system health alert show; storage disk show -fields firmware-revision'}
@@ -41939,7 +42037,7 @@ ${allUpgrades.length > 0 ? ((c) => c.length ? 'Caveats and documentation that ap
   - IMT validation required before ANY switch firmware change.
 ${switchDrift.length > 0 ? '  SWITCH FIRMWARE DRIFT DETECTED:\n' + switchDrift.map(sw => `    ⚠ ${sw.systemName} — ${sw.model}: current=${sw.current}, target=${sw.recommended}`).join('\n') : '  ✓ All switch firmware at validated baseline.'}
 
-${_ontapN === 0 ? '  (ONTAP-specific actions omitted -- no ONTAP systems in this scope; use SANtricity System Manager / Grid Manager.)\n\n' : `* ACTION 2.3: Shelf Module Firmware Updates
+${_ontapN === 0 ? '' : `* ACTION 2.3: Shelf Module Firmware Updates
   - Non-disruptive background update: 'storage shelf firmware update' (advanced privilege; download the package first with 'storage firmware download -node <node> -package-url <url>')
   - Download from: NetApp's software and firmware download pages
   - Verify post-update: 'storage shelf firmware show-update-status' (advanced privilege)
@@ -41964,7 +42062,7 @@ ${mbDrift.length > 0 ? '  MOTHERBOARD FIRMWARE DRIFT DETECTED:\n' + mbDrift.map(
 -----------------------------------------------------------
 Focus: ${_ontapN === 0 ? 'replication and AutoSupport remediation (replication is managed outside Active IQ for this scope).' : 'SnapMirror, SnapVault, SnapMirror active sync, and AutoSupport remediation.'}
 
-${_ontapN === 0 ? '* SnapMirror actions do not apply (ONTAP-only). Replication for E-Series (Asynchronous/Synchronous Mirroring) is configured in their own consoles. StorageGRID ILM rules and grid topology ARE reported by Active IQ (see the StorageGRID section); StorageGRID cross-grid replication and E-Series mirroring state are not -- review those manually.\n\n' : `* ACTION 3.1: SnapMirror Relationship Health
+${_ontapN === 0 ? (_replNote ? '* ' + _replNote + '\n\n' : '') : `* ACTION 3.1: SnapMirror Relationship Health
   - Check all relationships: 'snapmirror show -fields state,lag-time,healthy'
   - Update lagging relationships: 'snapmirror update -destination-path <dest>'
   - Resync broken relationships: 'snapmirror resync -destination-path <dest>'
@@ -42396,7 +42494,7 @@ ${(() => {
     // smb1Enabled is hardcoded false / "assume compliant", not a real read),
     // so those stay labeled as generic reference commands rather than
     // implied per-customer findings.
-    if (!targetSystems.some(s => _platformFamily(s) === 'ontap')) return 'Security hardening reference: not applicable -- the ONTAP hardening commands (SMB/NFS/MAV/TLS/audit/ARP) do not apply to E-Series or StorageGRID; use the SANtricity / Grid Manager hardening guidance for this scope.';
+    if (!targetSystems.some(s => _platformFamily(s) === 'ontap')) { const _of = _dfOtherFamilies(targetSystems).map(x => x[1]); return _of.length ? 'Security hardening reference: use the ' + _of.join(' and ') + ' hardening guidance for this scope.' : ''; }
     const _arpKnown = _dfUnitReps(targetSystems.filter(s => _platformFamily(s) === 'ontap')).filter(s => s.isARPEnabled != null);
     const _arpOff = _arpKnown.filter(s => s.isARPEnabled === false).length;
     const arpLine = _arpKnown.length > 0
@@ -42438,7 +42536,7 @@ ${_dfLapsedText(expiringContracts, '  ')}
 --------------------------------------------------------------------------------
 7. DATA PROTECTION & REPLICATION [STANDARDS & ADOPTION]
 --------------------------------------------------------------------------------
-${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} clusters (${dr.smSystems} SnapMirror, ${dr.mcSystems} MetroCluster)
+${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} cluster${dr.ontapCount !== 1 ? 's' : ''} (${dr.smSystems} SnapMirror, ${dr.mcSystems} MetroCluster)
   SnapMirror Relations:  ${dr.relText}
   HA Configured:         ${dr.haSystems}/${dr.ontapCount}
   Without replication: ${dr.unprotectedText}
@@ -42472,7 +42570,7 @@ ${techRefreshLines}
 --------------------------------------------------------------------------------
   □ Schedule follow-up meeting for ${followUp}
 ${renewCount > 0 ? `  □ Initiate contract renewals for ${renewCount} expiring system${renewCount !== 1 ? 's' : ''}\n` : ''}  □ Plan maintenance window for ${correctiveCount} corrective action${correctiveCount !== 1 ? 's' : ''}
-${unprotectedArp > 0 ? `  □ Review ARP enablement on ${unprotectedArp} system${unprotectedArp !== 1 ? 's' : ''} with ARP confirmed disabled` : '  □ ARP enablement: no ONTAP system has ARP confirmed disabled'}
+${unprotectedArp > 0 ? `  □ Review ARP enablement on ${unprotectedArp} system${unprotectedArp !== 1 ? 's' : ''} with ARP confirmed disabled` : (_ontapN ? '  □ ARP enablement: no ONTAP system has ARP confirmed disabled' : '')}
   □ Address ${staleAsup} stale AutoSupport connection${staleAsup !== 1 ? 's' : ''}
   □ Validate ITIL Change Control process for all planned remediation items
 
@@ -42748,7 +42846,7 @@ ${tierLines}
 --------------------------------------------------------------------------------
 7. DATA PROTECTION & REPLICATION [STANDARDS & ADOPTION]
 --------------------------------------------------------------------------------
-${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} ONTAP clusters (SnapMirror or MetroCluster; optional)
+${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} ONTAP cluster${dr.ontapCount !== 1 ? 's' : ''} (SnapMirror or MetroCluster; optional)
   SnapMirror Systems:     ${dr.smSystems} of ${dr.ontapCount}
   Total DR Relationships: ${dr.relText}
   MetroCluster:           ${dr.mcSystems > 0 ? dr.mcView.summary + '\n  MetroCluster Health:   ' + dr.mcView.health : '0 systems'}
@@ -42799,7 +42897,7 @@ ${backlogLines}
 --------------------------------------------------------------------------------
   □ Resolve ${critCount} critical finding${critCount !== 1 ? 's' : ''}
   □ Renew ${exp90} expiring contract${exp90 !== 1 ? 's' : ''}${expiredContracts > 0 ? `\n  □ Reinstate support on ${expiredContracts} system${expiredContracts !== 1 ? 's' : ''} whose contract has lapsed` : ''}
-${unprotectedArp > 0 ? `  □ Enable ARP on ${unprotectedArp} system${unprotectedArp !== 1 ? 's' : ''}` : '  □ ARP: no ONTAP system has ARP confirmed disabled'}
+${unprotectedArp > 0 ? `  □ Enable ARP on ${unprotectedArp} system${unprotectedArp !== 1 ? 's' : ''}` : (_ontapN ? '  □ ARP: no ONTAP system has ARP confirmed disabled' : '')}
   □ Restore ASUP on ${staleAsup} stale system${staleAsup !== 1 ? 's' : ''}
   □ Plan OS upgrades for ${fwBehind} system${fwBehind !== 1 ? 's' : ''}
 
@@ -42990,7 +43088,7 @@ function compileRiskRemediationBrief(targetSystems, allRisks, expiringContracts,
     Support Contract Coverage: ${contractPct}% (active per Active IQ's contract data)
 ${(() => { const dr = computeFleetDRSummary(targetSystems); const cap = computeFleetCapacityForecast(targetSystems); if (dr.ontapCount === 0) return `    DR / HA Coverage:         N/A \u2014 ONTAP-only concepts (no ONTAP systems in scope)
     Fleet Utilization:        ${cap.avgUtilPct}% avg  |  Growth: ${cap.avgGrowthPctMo}%/mo
-    Capacity at Risk (<60d):  ${cap.atRisk.length} system${cap.atRisk.length !== 1 ? 's' : ''}`; return `    Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} clusters (${dr.smSystems} SnapMirror, ${dr.mcSystems} MetroCluster)${dr.mcSystems > 0 ? ` [Mediator ${dr.mcMediatorIssues.length > 0 ? 'UNREACHABLE' : 'OK'} | AUSO ${dr.mcAusoDisabled.length > 0 ? 'DISABLED' : 'ENABLED'}]` : ''}
+    Capacity at Risk (<60d):  ${cap.atRisk.length} system${cap.atRisk.length !== 1 ? 's' : ''}`; return `    Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} cluster${dr.ontapCount !== 1 ? 's' : ''} (${dr.smSystems} SnapMirror, ${dr.mcSystems} MetroCluster)${dr.mcSystems > 0 ? ` [Mediator ${dr.mcMediatorIssues.length > 0 ? 'UNREACHABLE' : 'OK'} | AUSO ${dr.mcAusoDisabled.length > 0 ? 'DISABLED' : 'ENABLED'}]` : ''}
     HA Configured:            ${dr.haSystems}/${dr.ontapCount}
     Fleet Utilization:        ${cap.avgUtilPct}% avg  |  Growth: ${cap.avgGrowthPctMo}%/mo
     Capacity at Risk (<60d):  ${cap.atRisk.length} system${cap.atRisk.length !== 1 ? 's' : ''}`; })()}
@@ -43401,7 +43499,7 @@ ${_dfPlatformInsightsText(v, ['history', 'drives', 'headroom', 'adapters', 'ci',
 --------------------------------------------------------------------------------
 `; })()}8. DATA PROTECTION & REPLICATION
 --------------------------------------------------------------------------------
-${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} ONTAP clusters (SnapMirror or MetroCluster; optional)
+${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount === 0) return '  N/A \u2014 SnapMirror, MetroCluster and HA-pair coverage apply to ONTAP systems only (none in scope).'; return `  Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} ONTAP cluster${dr.ontapCount !== 1 ? 's' : ''} (SnapMirror or MetroCluster; optional)
   SnapMirror Systems:     ${dr.smSystems} of ${dr.ontapCount}
   MetroCluster:           ${dr.mcSystems > 0 ? dr.mcView.summary + '\n  MetroCluster Health:   ' + dr.mcView.health : '0 systems'}
   HA Configured:          ${dr.haSystems}/${dr.ontapCount} (${dr.haCoveragePct}%)
@@ -43675,7 +43773,7 @@ ${featureLines}
 ${compileSvmLifSummaryText(targetSystems)}
   6. DATA PROTECTION POSTURE
   ────────────────────────────────────────────────────────────────────────────
-    Replication in use: ${dr.ontapCount > 0 ? dr.drProtectedSystems + ' of ' + dr.ontapCount + ' clusters (' + dr.smSystems + ' SnapMirror / ' + dr.mcSystems + ' MetroCluster)' : 'N/A (ONTAP-only; none in scope)'}
+    Replication in use: ${dr.ontapCount > 0 ? dr.drProtectedSystems + ' of ' + dr.ontapCount + ' cluster' + (dr.ontapCount !== 1 ? 's' : '') + ' (' + dr.smSystems + ' SnapMirror / ' + dr.mcSystems + ' MetroCluster)' : 'N/A (ONTAP-only; none in scope)'}
     No replication:    ${dr.ontapCount === 0 ? 'N/A' : dr.unprotectedText}
     RPO at Risk:       ${dr.rpoText}${dr.mcSystems > 0 ? `
     MetroCluster:      ${dr.mcView.health}` : ''}
@@ -45258,7 +45356,9 @@ function _dfActionPlan(systems, allRisks, openCases) {
   ];
   plan.forEach(p => { for (const [re, f] of RULES) { const m = String(p.action).match(re); if (m) { const r = f(m); p.action = r.title; p.scope = r.scope; if (r.items && r.items.length > 2) { p.whyItems = r.items; p.whyLead = r.items.length + ' critical risks:'; p.whyTail = p.why; } if (r.why) p.why = r.why + ' ' + p.why; if (r.systems && r.systems.length && !(p.systems && p.systems.length)) p.systems = r.systems; break; } }
     // Scope: one system is named; several are counted; a scope the rules did not set is never left as a dash when the systems are known
-    if (p.systems && p.systems.length === 1) p.scope = p.systems[0]; else if (!p.scope && p.systems && p.systems.length) p.scope = _dfPlural(p.systems.length, 'system'); });
+    if (p.systems && p.systems.length === 1) p.scope = p.systems[0]; else if (!p.scope && p.systems && p.systems.length) p.scope = _dfPlural(p.systems.length, 'system');
+    p.action = String(p.action).replace(/[.\s]+$/, '');   // every renderer adds its own full stop: an action that already ends in one printed ".."
+  });
   return plan.sort((a, b) => a.sev - b.sev);
 }
 // ── Document control: every document says who it is for and what it is for, and when it was made ───────────────────────────────────────────────
@@ -45526,7 +45626,7 @@ const _DF_ABOUT = {
   'Account Handover and Transition Brief': ['the incoming Technical Account Manager or account lead', 'to hand over the account without losing knowledge', 'the account profile, the team, the inventory, the risks, the contracts and the open work', 'when taking over the account. Work through the open items first'],
   'Time Machine Report': ['account teams, storage administrators and managers', 'to show what changed on a customer, subgroup or fleet between an earlier day and today, and whether each measure is better or worse', 'the measures with their direction, capacity by cluster, software releases in use, the changes on each cluster, risks raised and resolved, and systems added or removed', 'to review progress, explain a change to the customer, and decide what to follow up. Both days are totalled over the same systems'],
   'Risk Burn-Down Plan': ['account teams, delivery leads and managers', 'to agree the order of the fixes and a date for the critical and high risks', 'the open risks by severity, the monthly pace at which Active IQ has seen risks close, and every fix in order with what is still open after it', 'to plan change windows. Dates use the clusters per month entered in AutoTAM, so check that figure before quoting a date'],
-  'Recurring Issues': ['technical account managers and support leads', 'to see which kinds of support case come back on one cluster and which are common on a platform model, release line or drive model', 'the patterns found, the evidence for each (cases, clusters, dates), what to check, whether ARIA reports anything of that kind on the systems, and the kinds of case that come with no finding', 'to decide which cases to raise with NetApp Support as one problem. The case list holds titles, not causes, so each pattern is a check to make and never a diagnosis'],
+  'Recurring Issues': ['technical account managers and support leads', 'to see which kinds of support case come back on one cluster and which are common on a platform model, release line or drive model', 'the patterns found, the evidence for each (cases, clusters, dates), what to check, whether AutoTAM reports anything of that kind on the systems, and the kinds of case that come with no finding', 'to decide which cases to raise with NetApp Support as one problem. The case list holds titles, not causes, so each pattern is a check to make and never a diagnosis'],
   'Estate Insights': ['account teams, managers and finance leads', 'to date and price the decisions that capacity, hardware age and sustainability call for', 'the capacity runway with dates, the value of capacity saved and growing, the refresh timeline by site, the sustainability position and the source of every figure', 'to plan budgets and refresh dates. The money lines use the price per terabyte entered in AutoTAM, so check it before quoting a figure'],
   'Cabling and Shelves': ['storage administrators and data centre teams', 'to show how controllers, shelves and drives are cabled and where a path, cable or drive needs attention', 'the issues to check first, then per system the shelf chains, drive paths, failed drives and any MetroCluster interconnects', 'as a checklist for cabling checks. Confirm each item on the system and with Config Advisor before recabling'],
   'Configuration Review': ['storage and network administrators', 'to show what is misconfigured or wrongly placed', 'the findings by cluster, in the order to fix them, with the setting to change', 'as a checklist for configuration clean-up. Confirm each item on the system before changing it'],
@@ -46103,7 +46203,7 @@ function _dfEmailBuild(c) {
   A.push({ t: 'kv', rows: [
     ['Account health', `${c.healthScore}/100 (grade ${c.healthGrade})`],
     ['Cost of inaction', `${c.coiLabel}: ${plural(coi.critRisks, 'critical risk')}, ${plural(coi.cves, 'unique CVE')} (all severities), ${plural(coi.capacityRed, 'system')} near capacity${ne > 0 ? ', ' + coi.noArp + ' with ARP confirmed disabled' : ''}`],
-    ['Data protection', dr.ontapCount > 0 ? `replication in use on ${dr.drProtectedSystems} of ${dr.ontapCount} clusters (${dr.smSystems} SnapMirror, ${dr.mcSystems} MetroCluster)` : 'Not applicable (SnapMirror and MetroCluster are ONTAP-only; none in scope)'],
+    ['Data protection', dr.ontapCount > 0 ? `replication in use on ${dr.drProtectedSystems} of ${dr.ontapCount} cluster${dr.ontapCount !== 1 ? 's' : ''} (${dr.smSystems} SnapMirror, ${dr.mcSystems} MetroCluster)` : 'Not applicable (SnapMirror and MetroCluster are ONTAP-only; none in scope)'],
     ['Capacity', `${cap.utilPct}% fleet utilization (${cap.greenCount} green, ${cap.amberCount} amber, ${cap.redCount} red)`]
   ] });
   const alerts = [];
@@ -46429,7 +46529,7 @@ ACCOUNT HEALTH SCORE: ${healthScore}/100 (Grade ${healthGrade})
 COST OF INACTION:     ${coi.score} (${coiLabel}) — ${coi.critRisks} critical risks, ${coi.cves} unique CVEs (all severities), ${coi.capacityRed} capacity-red system${coi.capacityRed !== 1 ? 's' : ''}${_ontapNE > 0 ? ', ' + coi.noArp + ' with ARP confirmed disabled' : ''}
 
 DATA PROTECTION POSTURE
-  Replication in use: ${dr.ontapCount > 0 ? dr.drProtectedSystems + ' of ' + dr.ontapCount + ' ONTAP clusters (' + dr.smSystems + ' SnapMirror + ' + dr.mcSystems + ' MetroCluster)' : 'N/A (SnapMirror/MetroCluster are ONTAP-only; none in scope)'}${dr.mcSystems > 0 ? '\n  MetroCluster:       Mediator ' + (dr.mcMediatorIssues.length > 0 ? 'UNREACHABLE' : 'OK') + ' | AUSO ' + (dr.mcAusoDisabled.length > 0 ? 'DISABLED' : 'ENABLED') : ''}
+  Replication in use: ${dr.ontapCount > 0 ? dr.drProtectedSystems + ' of ' + dr.ontapCount + ' ONTAP cluster' + (dr.ontapCount !== 1 ? 's' : '') + ' (' + dr.smSystems + ' SnapMirror + ' + dr.mcSystems + ' MetroCluster)' : 'N/A (SnapMirror/MetroCluster are ONTAP-only; none in scope)'}${dr.mcSystems > 0 ? '\n  MetroCluster:       Mediator ' + (dr.mcMediatorIssues.length > 0 ? 'UNREACHABLE' : 'OK') + ' | AUSO ' + (dr.mcAusoDisabled.length > 0 ? 'DISABLED' : 'ENABLED') : ''}
   HA Coverage:        ${dr.ontapCount > 0 ? dr.haCoveragePct + '% (' + dr.haSystems + '/' + dr.ontapCount + ')' : 'N/A (HA pairs are an ONTAP concept)'}
   Relationships:      ${dr.relText}
   No replication:    ${dr.ontapCount === 0 ? 'N/A' : dr.unprotectedText}${dr.lagWarnings.length > 0 ? '\n  RPO Risks:          ' + dr.lagWarnings.map(w => w.system + ' → ' + w.dest + ' lag: ' + w.lag).join('; ') : ''}
@@ -46934,11 +47034,11 @@ CLI RUNBOOK — CORRECTIVE ACTION PLAYBOOK
 Scope:    ${cleanScope}
 Date:     ${today}
 Prepared: ${personnel.sam !== 'Not Assigned' ? personnel.sam : personnel.csm !== 'Not Assigned' ? personnel.csm : personnel.salesRep}
-Note:     Critical/High severity items only. Best-practice items excluded.${_ontapNE > 0 ? '' : '\n          Use each platform\'s own management console (SANtricity System Manager / Grid Manager); no ONTAP CLI applies.'}
+Note:     Critical/High severity items only. Best-practice items excluded.${_ontapNE > 0 ? '' : '\n          Use each platform\'s own management console (' + _dfOtherConsoles(targetSystems) + ').'}
 
 GLOBAL PRE-FLIGHT CHECKS (run before any system):${_ontapNE === 0 ? `
-  No ONTAP systems in scope: use the per-system checks below (SANtricity System Manager / Grid Manager).` : `${_ontapNE < targetSystems.length ? `
-  (ONTAP commands -- apply to the ${_ontapNE} ONTAP system(s) only; see per-system checks for E-Series/StorageGRID)` : ''}
+  Use the per-system checks below (${_dfOtherConsoles(targetSystems)}).` : `${_dfOtherFamilies(targetSystems).length ? `
+  (ONTAP commands -- apply to the ${_dfPlural(_ontapNE, 'ONTAP cluster')} only; see per-system checks for ${_dfOtherFamilies(targetSystems).map(x => x[3]).join('/')})` : ''}
   cluster show
   system health alert show
   storage failover show
@@ -47021,7 +47121,9 @@ SYSTEM ${_ipNo}: ${sys.systemName}
       const _grp = new Map();
       const _expected = new Set();
       const _clip = (x, n) => x.length > n ? x.slice(0, n - 3).replace(/\s+\S*$/, '') + '...' : x;
-      const _actTitle = (b, fb) => { const t = String((b && b.summary) || '').split(/(?<=[.!?])\s|;\s/)[0].replace(/[.]+$/, '').trim(); if (/^follow netapp guidance/i.test(t) || /^installed /i.test(t)) return `Correct the issue: ${_clip(String(fb || ''), 90)}`; return t && t.length >= 8 && !/^not applicable/i.test(t) ? _clip(t, 110) : `Correct the issue: ${_clip(String(fb || ''), 90)}`; };
+      // a long sentence is shortened to its first clause (up to a colon, semicolon, or ", so"/", and"), which reads as a title; only a sentence with no such break is cut at a word
+      const _lead = (x, n) => { if (x.length <= n) return x; const c = x.match(/^(.{8,}?)(?::\s|;\s|,\s+(?:so|and|but|which)\s)/); return c && c[1].length <= n ? c[1] : _clip(x, n); };
+      const _actTitle = (b, fb) => { const t = String((b && b.summary) || '').split(/(?<=[.!?])\s|;\s/)[0].replace(/[.]+$/, '').trim(); if (/^follow netapp guidance/i.test(t) || /^installed /i.test(t)) return `Correct the issue: ${_clip(String(fb || ''), 90)}`; return t && t.length >= 8 && !/^not applicable/i.test(t) ? _lead(t, 110) : `Correct the issue: ${_clip(String(fb || ''), 90)}`; };
       sysRisks.forEach(r => {
         let b = null; try { b = _rrBase(sys, r); } catch (e) { b = null; }
         const v = b && b.kind === 'upgrade' && b.minVersion ? _dfVerParse(b.minVersion) : null, gk = r.remediationPlan && r.remediationPlan.groupKey, fallback = String(r.description || '');
@@ -47143,7 +47245,7 @@ ${_nonOntapVerifyLines(sys).map(l => '    ' + l).join('\n')}
     implementationPlans += `================================================================================
 SYSTEMS WITH NOTHING TO IMPLEMENT
 ================================================================================
-${_ipNoChange.length} system${_ipNoChange.length !== 1 ? 's have' : ' has'} no critical/high risk, no pending OS upgrade and no ONTAP feature gap recorded in Active IQ:
+${_ipNoChange.length} system${_ipNoChange.length !== 1 ? 's have' : ' has'} ${_ontapNE > 0 ? 'no critical/high risk, no pending OS upgrade and no feature gap' : 'no critical/high risk and no pending OS upgrade'} recorded in Active IQ:
   Systems: ${_ipNoChange.map(x => x.name + (x.model ? ' (' + x.model + ')' : '')).join(', ')}
 ${_un.length ? `
 ${_un.length} of these ${_un.length !== 1 ? 'are' : 'is'} not sending AutoSupport data to Active IQ, so this means "not assessed", not "healthy". Restore AutoSupport first:
@@ -53695,7 +53797,7 @@ function generateActionPlan() {
           <button class="plan-tab-btn" data-tab-index="32" onclick="switchPlanTab(32)" title="Cabling per ONTAP node as Active IQ reports it: controller ports, shelf module ports and the path every drive uses, drawn per stack, with single-path shelves, missing secondary paths and modules with no connected cable flagged.">Cabling &amp; Shelves</button>
           <button class="plan-tab-btn" data-tab-index="33" onclick="switchPlanTab(33)" title="Compare the systems in scope as they are now with an earlier day: risks, capacity, health, versions, lifecycle, firmware, licenses and what changed on each cluster, with a Word report.">Time Machine</button>
           <button class="plan-tab-btn" data-tab-index="34" onclick="switchPlanTab(34)" title="What the storage is used for, from Active IQ's volume list: workloads, cold data with no tiering, production volumes without snapshots or ARP, idle and busy volumes, cloud readiness and housekeeping. TAM view.">Workload Analysis</button>
-          <button class="plan-tab-btn" data-tab-index="39" onclick="switchPlanTab(39)" title="What comes back: the same kind of support case again and again on one cluster, and the kinds of case that are common on one platform model, release line or drive model across the estate, with what to check and whether ARIA reports anything of that kind. TAM view.">Recurring Issues</button>
+          <button class="plan-tab-btn" data-tab-index="39" onclick="switchPlanTab(39)" title="What comes back: the same kind of support case again and again on one cluster, and the kinds of case that are common on one platform model, release line or drive model across the estate, with what to check and whether AutoTAM reports anything of that kind. TAM view.">Recurring Issues</button>
           <button class="plan-tab-btn" data-tab-index="35" onclick="switchPlanTab(35)" title="Unified Manager, NetApp Console agent and Data Infrastructure Insights units each cluster reports to Active IQ: product, version, address and last check-in, with the registrations that stopped reporting and the clusters that report none. TAM view.">Management Software</button>
           <button class="plan-tab-btn" data-tab-index="36" onclick="switchPlanTab(36)" title="Where each figure comes from, capacity runway with dates, what capacity is worth in money (your own price), hardware refresh by site, sustainability, and one view across Active IQ and directly read systems. TAM view.">Estate Insights</button>
           <button class="plan-tab-btn" data-tab-index="37" onclick="switchPlanTab(37)" title="How many risks are open, how fast Active IQ has seen them close, and the order of the fixes that brings the critical and high risks down first, with dates from the clusters you can change per month. TAM view.">Risk Burn-Down</button>
@@ -54179,7 +54281,9 @@ function compileExecutiveSummaryMd(systems, scopeTitle) {
   const kev = (typeof _kevCves !== 'undefined' && _kevCves && _kevCves.size) ? _kevExposure(systems) : null, cves = Object.values(_dfCveIndex(systems) || {});
   const sm = _snapMirrorHealth(systems), unowned = _unownedDrives(systems), ct = inp.contracts;
   const custs = new Set(systems.map(s => s.customerName).filter(Boolean)), sites = new Set(systems.map(s => s.siteName).filter(Boolean));
-  const rel = {}; units.filter(u => u.kind === 'cluster').forEach(u => { const k = u.release || 'not reported'; rel[k] = (rel[k] || 0) + 1; });
+  const rel = {}, relSg = {}, relSan = {};   // releases in use per product: ONTAP clusters, StorageGRID grids, true E-Series arrays (appliance controllers go with their grid)
+  units.forEach(u => { const n0 = u.nodes && u.nodes[0], f = n0 ? _platformFamily(n0) : '', k = u.release || 'not reported';
+    if (f === 'ontap' && u.kind === 'cluster') rel[k] = (rel[k] || 0) + 1; else if (f === 'storagegrid' && u.kind === 'grid') relSg[k] = (relSg[k] || 0) + 1; else if (f === 'eseries' && !u.appliance) relSan[k] = (relSan[k] || 0) + 1; });
   const hs = units.map(u => { const l = u.nodes.map(n => n.aiqHealthScore).filter(v => v != null && v !== '').map(Number); return l.length ? Math.min(...l) : null; }).filter(v => v != null);
   const openBySev = {}; inp.openCases.forEach(c => { const k = c.severity || 'unrated'; openBySev[k] = (openBySev[k] || 0) + 1; });
   const oldest = inp.openCases.map(c => Date.parse(c.createdDate || '')).filter(t => !isNaN(t)).sort((a, b) => a - b)[0];
@@ -54198,10 +54302,11 @@ function compileExecutiveSummaryMd(systems, scopeTitle) {
   if (plan.length) o += `**What matters most:**\n\n${plan.slice(0, 3).map((p, i) => `${i + 1}. ${p.action}${p.scope ? ' (' + p.scope + ')' : ''}`).join('\n')}\n\n`;
   else o += `**What matters most:** no corrective action is needed at this time.\n\n`;
   // 2. estate
-  const mix = _dfPlatformMix(systems).slice(0, 6), relTop = Object.entries(rel).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const mix = _dfPlatformMix(systems).slice(0, 6), _top = (m, w) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${k} (${_dfPlural(n, w)})`).join(', ');
+  const _relRows = [['ONTAP releases in use', _top(rel, 'cluster')], ['StorageGRID releases in use', _top(relSg, 'grid')], ['SANtricity OS releases in use', _top(relSan, 'array')]].filter(r => r[1]);
   o += `## 2. The estate at a glance\n\n` + _wdTable(['Measure', 'Value'], [
     ['Systems', _dfScopeCountText(systems)], ['Customers and sites', `${custs.size} customer${custs.size !== 1 ? 's' : ''}, ${sites.size} site${sites.size !== 1 ? 's' : ''}`],
-    ['Platforms', mix.map(m => `${m.label} (${m.count})`).join(', ') || 'not reported'], ['ONTAP releases in use', relTop.map(([k, n]) => `${k} (${_dfPlural(n, 'cluster')})`).join(', ') || 'not reported'],
+    ['Platforms', mix.map(m => `${m.label} (${m.count})`).join(', ') || 'not reported'], ..._relRows,
     ['Capacity', cap.totalAvailTB ? `${_fmtCap(cap.totalPhysTB)} used of ${_fmtCap(cap.totalAvailTB)} (${cap.utilPct}%)${cap.overTB > 0.05 ? `, and ${_fmtCap(cap.overTB)} more reported above usable capacity${cap.overFpTB > 0.05 ? `, ${_fmtCap(cap.overFpTB)} of it on FabricPool capacity tiers` : ''}${cap.overMcTB > 0.05 ? `, ${_fmtCap(cap.overMcTB)} on MetroCluster partner-site aggregates` : ''}${cap.overGoneTB > 0.05 ? `, ${_fmtCap(cap.overGoneTB)} on aggregates of a decommissioned node` : ''}` : ''}${cap.savedTB ? `; ${_fmtCap(cap.savedTB)} saved by efficiency` : ''}` : 'not reported'],
     ['Active IQ health score', hs.length ? `average ${Math.round(hs.reduce((a, b) => a + b, 0) / hs.length)}, lowest ${Math.min(...hs)}` : 'not reported']]);
   // 3. decisions
@@ -54236,7 +54341,7 @@ function compileNextStepsMd(systems, scopeTitle) {
     { const cls = p => /^non-disruptive/i.test(p.type || '') ? 'Non-disruptive' : /project|design/i.test(p.type || '') ? 'Project or design work' : 'Disruptive', cc = {}; plan.forEach(p => { cc[cls(p)] = (cc[cls(p)] || 0) + 1; });
       o += _wdTable(['Horizon', 'Actions'], groups.map(([l, f]) => [l, plan.filter(f).length]).filter(r => r[1] > 0)) + _wdTable(['Disruption', 'Actions'], Object.entries(cc)); }
     groups.forEach(([label, f]) => { const g = plan.filter(f); if (g.length) { o += `### ${label}\n\n` + _wdTable(['#', 'Action', 'Scope', 'When', 'Owner', 'Disruption'], g.map(p => { ordered.push(p); return [++n, p.action, p.scope || '', p.when || '', p.owner || '', p.type || '']; })); } });
-    o += `Why each matters:\n\n` + ordered.map((p, i) => `${i + 1}. **${p.action}.** ${p.whyItems ? _dfWhyFlow(p) : p.why}${p.systems && p.systems.length ? `\n\n      *Systems (${p.systems.length}):* ${_apNames(p.systems, 8, _apWhere(p.action))}` : ''}`).join('\n\n') + '\n\n';
+    o += `Why each matters:\n\n` + ordered.map((p, i) => `${i + 1}. **${String(p.action).replace(/[.\s]+$/, '')}.** ${p.whyItems ? _dfWhyFlow(p) : p.why}${p.systems && p.systems.length ? `\n\n      *Systems (${p.systems.length}):* ${_apNames(p.systems, 8, _apWhere(p.action))}` : ''}`).join('\n\n') + '\n\n';
   }
   // 2. upgrade order
   const wl = [...waves.wave1.map(c => ({ ...c, wave: 'First' })), ...waves.wave2.map(c => ({ ...c, wave: 'Then' }))];
@@ -54288,6 +54393,7 @@ function compileNextStepsMd(systems, scopeTitle) {
 function compileSwitchesMd(systems, scopeTitle) {
   const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], v = _dfSwitchInventory(systems);
   let o = `# ${cust} -- Network Switch and Fabric Validation\n\nPrepared ${today} from the Cluster Switch Health Monitor (CSHM) data that Active IQ holds for ${_dfScopeCountText(systems)}. Each physical switch is listed once, however many nodes connect to it.\n\n`;
+  if (!v.n && !(systems || []).some(s => _platformFamily(s) === 'ontap')) return o + 'There are no cluster switches to report for this scope.\n';
   if (!v.n) return o + `Active IQ reports no cluster switches for the ONTAP systems in scope. Switch data comes from CSHM and is empty when CSHM is not set up on the cluster. Enable it (\`system switch ethernet create -device <switch> -address <ip> -snmp-version SNMPv3 -community-or-username <user> -model <model> -type cluster-network\`) and the next harvest will show model, firmware, RCF and support contract.\n`;
   const fwOk = e => e.check && e.check.status === 'current';
   const need = v.list.map(e => {
@@ -57646,6 +57752,9 @@ function _dfPolish(text, isData) {
     return n + ' ' + w + (one ? '' : es ? 'es' : 's') + (v ? ' ' + (one ? sing[v] : v) : '');
   });
   t = t.replace(/\b([a-z]{3,})\(s\)/g, '$1s');   // "the finding(s)" -> "the findings"
+  { const ONE = { volumes: 'volume', aggregates: 'aggregate', disks: 'disk', drives: 'drive', nodes: 'node', clusters: 'cluster', systems: 'system', snapshots: 'snapshot', LUNs: 'LUN', shelves: 'shelf', ports: 'port', interfaces: 'interface', SVMs: 'SVM' };
+    t = t.replace(/\b(on|in|across|for|of|has|have|with|affects|affecting|contains|lists) 1 ((?:[A-Z0-9][A-Za-z0-9-]{3,} )?)(volumes|aggregates|disks|drives|nodes|clusters|systems|snapshots|LUNs|shelves|ports|interfaces|SVMs)\b/g, (m, pre, model, n) => pre + ' 1 ' + model + ONE[n]); }   // "not enabled on 1 volumes" -> "1 volume"
+  t = t.replace(/(\S) , (?=https?:\/\/)/g, '$1, ');   // a list of addresses written "a , b"
   t = t.replace(/\b(and \d+ more)\s+\d+ more\b/g, '$1');   // two layers each added a "more" tail: keep the first
   t = t.replace(/\bRpo\b/g, 'RPO');
   t = t.replace(/^(\s*(?:\|\s*)?Service: )(.*)$/gm, (m, a, b) => a + b.replace(/,(?=[A-Za-z0-9])/g, ', '));   // contract service names arrive as "Advisor,HW Support"
@@ -57687,12 +57796,14 @@ function _dfReplicationHonest(text) {
 // A line that only says that a count is zero or that something does not apply
 const _DF_ZERO_LINE = [/^[-\u2022*\s]*Total DR Relationships:\s*0 relationships on 0 systems\s*$/i, /^[-\u2022*\s]*MetroCluster:\s*0 systems\s*$/i, /^[-\u2022*\s]*RPO[^:]{0,20}:\s*N\/A \(no SnapMirror relationships\)\s*$/i,
   /^[-\u2022*\s]*SnapMirror Systems:\s*0 of \d+\s*$/i, /^[-\u2022*\s]*(?:Amber|Green) Zone[^:]{0,12}:\s*0 systems?\s*$/i];
+// A line whose only content is that a product family is absent from the scope ("N/A (no ONTAP systems in scope)", "| no ONTAP system |"): it states nothing about this customer.
+const _DF_NA_PRODUCT = /\bN\/A\b[^\n]*\b(?:no ONTAP systems?|ONTAP[- ]only|ONTAP feature set|ONTAP constructs|ONTAP systems only|no E-Series|no StorageGRID|SANtricity[- ]only|StorageGRID[- ]only)\b|\|\s*no ONTAP systems?\s*\|/i;
 function _dfDropNotApplicable(text) {
   if (typeof text !== 'string' || !text) return text;
   text = _dfReplicationHonest(text);
   const isMd = /^#\s/.test(text.trimStart()), before = text;
   const _unRows = text.split('\n').filter(l => /unowned/i.test(l) && !/no drive is unowned/i.test(l) && !/^(?:[#*\s]*)unowned drives[:*\s]*$/i.test(l) && !_DF_ALLCLEAR.test(l.trim())).length;   // the unowned-drive control is a generic check: it stays only where the document reports unowned drives
-  const _dropLine = t => (t.length < 400 && _DF_ALLCLEAR.test(t) && !_DF_NOTCLEAR.test(t)) || new RegExp('\\|\\s*no system in scope runs a product the advisory lists\\s*$', 'i').test(t) || (/no drive is unowned/i.test(t) && !_unRows);
+  const _dropLine = t => (t.length < 400 && _DF_ALLCLEAR.test(t) && !_DF_NOTCLEAR.test(t)) || new RegExp('\\|\\s*no system in scope runs a product the advisory lists\\s*\\|?\\s*$', 'i').test(t) || _DF_NA_PRODUCT.test(t) || (/no drive is unowned/i.test(t) && !_unRows);
   const _isTitle = t => t.length > 2 && t.length <= 50 && /^[A-Z]/.test(t) && /^[A-Za-z0-9 &/,()'-]+$/.test(t);   // a plain-text sub-heading
   const L = []; let _lastTitle = -1;
   text.split('\n').forEach(l => {
@@ -57754,10 +57865,11 @@ function _dfUnbrand(text, isData) {   // isData: a data file (a CSV): dates stay
 const _FACT_VER_RX = /\b9\.\d+\.\d+(?:P\d+(?:HF\d+)?|HF\d+)\b/gi, _FACT_ID_RX = /\b(?:CVE-\d{4}-\d{4,7}|NTAP-\d{8}-\d{4})\b/gi;
 let _factProv = null;
 function _dfFactProvenance() {
-  const sy = (typeof state !== 'undefined' && state.systems) || [], key = [typeof _advResVersion !== 'undefined' ? _advResVersion : 0, sy.length, (typeof _DATA_PLAYBOOKS !== 'undefined' ? _DATA_PLAYBOOKS.length : 0)].join('|');
+  const sy = (typeof state !== 'undefined' && state.systems) || [], key = [typeof _advResVersion !== 'undefined' ? _advResVersion : 0, sy.length, (typeof _DATA_PLAYBOOKS !== 'undefined' ? _DATA_PLAYBOOKS.length : 0), (typeof _chgCache !== 'undefined' ? _chgCache.size : 0)].join('|');
   if (_factProv && _factProv.key === key) return _factProv;
   const vers = new Set(), ids = new Set();
   const add = s => { if (s == null) return; s = String(s); s.replace(_FACT_VER_RX, m => { vers.add(m.toUpperCase()); return m; }); s.replace(_FACT_ID_RX, m => { ids.add(m.toUpperCase()); return m; }); };
+  if (typeof _chgCache !== 'undefined') _chgCache.forEach(v => { if (v) { try { add(JSON.stringify(v)); } catch (e) { /* not serialisable */ } } });
   sy.forEach(s => {
     Object.keys(s).forEach(k => { const v = s[k]; if (typeof v === 'string' && v.length < 200) add(v); });   // every short text field of the system (release, firmware and platform fields)
     if (s.upgrades) add(JSON.stringify(s.upgrades));
@@ -60963,7 +61075,8 @@ const SUCCESS_PLAN_TEMPLATES = [
     key: 'security_hardening', title: 'Ransomware & Security Hardening', stage: 'PREVENT_AND_SOLVE',
     metrics: ['REDUCED_RANSOMWARE_RISK_EXPOSURE', 'REDUCED_VULNERABILITY_RESOLUTION_RATE'],
     evaluate(systems) {
-      const noArpSystems = systems.filter(s => s.isARPEnabled === false);
+      const hasOntap = systems.some(s => _platformFamily(s) === 'ontap');   // Autonomous Ransomware Protection is an ONTAP feature
+      const noArpSystems = hasOntap ? systems.filter(s => s.isARPEnabled === false) : [];
       const secFindings = [];
       systems.forEach(s => (s.risks || []).forEach(r => {
         if ((r.category || '').toLowerCase() === 'security') secFindings.push({ name: s.systemName, serial: s.serialNumber, detail: r.description, fix: _rrText(s, r) || r.recommendation });
@@ -60974,6 +61087,12 @@ const SUCCESS_PLAN_TEMPLATES = [
         ...noArpSystems.map(s => ({ name: s.systemName, serial: s.serialNumber, detail: 'Autonomous Ransomware Protection is not enabled' })),
         ...secFindings.map(f => ({ name: f.name, serial: f.serial, detail: f.detail })),
       ];
+      if (!hasOntap) return { title: 'Security Hardening', metricLabel: 'Open security risk findings', metricValue: secRisks, targetDirection: 'down',
+        challenges: `${secRisks} open security-related risk finding(s) exist across the fleet per Active IQ.`,
+        objectives: [`Close out ${secRisks} open security advisory finding(s)`],
+        affectedSystems,
+        remediationSteps: _uniqueSteps(secFindings.map(f => f.fix).filter(Boolean)),
+        measureText: 'Count of open security risk findings, from Active IQ' };
       return {
         metricLabel: 'Systems without Anti-Ransomware Protection', metricValue: noArp, targetDirection: 'down',
         challenges: `${noArp} system(s) do not have Autonomous Ransomware Protection enabled, and ${secRisks} open security-related risk finding(s) exist across the fleet.`,
@@ -61515,7 +61634,7 @@ function _spComposePlan(s, over) {
   const milestones = [
     { key: 'scope', name: 'Confirm scope, owners and baseline', stage, status: 'IN_PROGRESS', due: 7, criterion: { type: 'baseline' }, actions: [
       A(`Record the baseline: ${s.metricLabel} = ${base} (${today})`, 'tam', 0, 'COMPLETE'),
-      A(`Review the ${unitNoun} in scope with the customer (${units.map(u => u.name).join(', ')}) and agree what is in and out`, 'tam', 7),
+      A(units.length ? `Review the ${unitNoun} in scope with the customer (${units.map(u => u.name).join(', ')}) and agree what is in and out` : 'Review the scope of this plan with the customer and agree what is in and out', 'tam', 7),
       A('Name an owner for each workstream and agree the change windows', 'cust', 7)] },
     { key: 'half', name: `${verb[0]} ${s.metricLabel} ${verb[1]} ${mid}${dir === 'up' ? '' : ' or fewer'}`, stage, status: 'NOT_STARTED', due: Math.round(horizon * 0.5), criterion: manual ? { type: 'manual' } : { type: 'metric', dir, value: mid },
       actions: (early.length ? early : ['Work through the affected systems, most severe first']).map((t, i) => A(t, 'cust', Math.round(horizon * 0.5 * (i + 1) / Math.max(1, early.length || 1)))) },
@@ -61533,7 +61652,7 @@ function _spComposePlan(s, over) {
   milestones.forEach(m => m.actions.sort((x, y) => x.dueDay.localeCompare(y.dueDay)));
   const noun = s.targetDirection === 'down' ? 'reduce' : 'raise';
   const summary = `${s.title} for ${s.nagpName}: ${noun} "${s.metricLabel}" from ${base} to ${tgtText} by ${end}, across ${unitNoun}${nodesN !== units.length ? ` (${nodesN} nodes)` : ''}.`;
-  const measures = [{ label: s.metricLabel, baseline: base, baselineDate: today, target: tgt, targetText: tgtText, interim: mid, due: end, direction: dir, measuredBy: spec.measure, how: manual ? 'Confirmed by the milestones; the count is tracked alongside' : 'Recomputed from the latest Active IQ data and compared with the baseline' }];
+  const measures = [{ label: s.metricLabel, baseline: base, baselineDate: today, target: tgt, targetText: tgtText, interim: mid, due: end, direction: dir, measuredBy: s.measureText || spec.measure, how: manual ? 'Confirmed by the milestones; the count is tracked alongside' : 'Recomputed from the latest Active IQ data and compared with the baseline' }];
   const goals = (s.objectives || []).map(t => _spClip(t, 220));
   const text = [
     'SUMMARY', summary, '',
@@ -65840,6 +65959,7 @@ function _dfHardeningRows(systems) {
   const ontapNodes = (systems || []).filter(s => _platformFamily(s) === 'ontap'), units = new Map();
   ontapNodes.forEach(s => { const u = _unitOf(s); if (!units.has(u.key)) units.set(u.key, { name: u.name, nodes: [] }); units.get(u.key).nodes.push(s); });
   const ontap = [...units.values()];
+  if (!ontap.length) return { rows: [], evaluated: 0 };   // the controls are ONTAP settings: with no ONTAP system in scope there is nothing to score, and a scorecard of "0 systems" is not a statement
   const rows = HARDENING_CONTROLS.map(c => {
     const gapSys = [], enabledSys = [];
     let unreported = 0;
