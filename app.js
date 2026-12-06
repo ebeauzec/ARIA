@@ -58,9 +58,30 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.927";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.928";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.928",
+    date: "2026-12-06",
+    title: "Cross-deck and layout checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Release checks compare the figures decks state (critical and high findings, cluster counts, end-of-support counts) with the records and with each other.",
+          "A configuration review whose findings are all command-only no longer leaves a table header with no rows.",
+          "A management summary trend with no period rows no longer leaves a table header with no rows.",
+          "Trend notes read correctly when the history is short, and singular counts read correctly.",
+          "Capacity deck decision rows stay short for archived systems.",
+          "Nightly upkeep runs a smaller reference sweep so it finishes inside its time limit.",
+          "Reference data pack refreshed with the latest reference entries.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.927",
     date: "2026-12-06",
@@ -23003,7 +23024,7 @@ function _dfChangesText(systems, heading, days, max) {
   } else o += `**Finding:** no risk was first raised on these systems in the last ${days} days.\n\n`;
   if (data && data.available) {
     const t = data.totals || {};
-    o += `Compared with the daily snapshot of ${data.fromDate} (${data.systemsCompared} systems in both): ${t.osChanged || 0} changed OS version, ${t.spChanged || 0} changed SP/BMC version, ${t.contractChanged || 0} changed contract, ${t.arpChanged || 0} changed ransomware-protection flag` + (data.riskListsAvailable ? `, ${t.resolvedRisks || 0} risks resolved` : '') + `.\n\n`;
+    o += `Compared with the daily snapshot of ${data.fromDate} (${data.systemsCompared} systems in both): ${t.osChanged || 0} changed OS version, ${t.spChanged || 0} changed SP/BMC version, ${t.contractChanged || 0} changed contract, ${t.arpChanged || 0} changed ransomware-protection flag` + (data.riskListsAvailable ? `, ${t.resolvedRisks || 0} risk${(t.resolvedRisks || 0) === 1 ? '' : 's'} resolved` : '') + `.\n\n`;
     const rows = _chgByCluster((data.changed || []).filter(c => c.os || c.sp));
     if (rows.length) o += '| System | OS version | SP/BMC version |\n|---|---|---|\n' + rows.map(c => `| ${cell(c.name || c.serial)} | ${c.os ? cell(c.os.from) + ' -> ' + cell(c.os.to) : '-'} | ${c.sp ? cell(c.sp.from) + ' -> ' + cell(c.sp.to) : '-'} |`).join('\n') + '\n\n';
     (data.notes || []).forEach(n => { o += `Note: ${n}\n\n`; });
@@ -35797,6 +35818,7 @@ function _dfAppendCfg(doc, systems, kind) {
   const md = /\n#{1,3} /.test(doc), W = 78, cell = c => _dfCellText(c);
   const head = t => md ? `\n## ${t}\n\n` : `\n${'='.repeat(W)}\n${t.toUpperCase()}\n${'='.repeat(W)}\n`;
   const checks = v.checks.filter(c => c.check.id !== 'unowned' || kind === 'cli');
+  if (!checks.length) return doc;   // every finding is one the command listing carries (unowned disks): a table with a header and no row is left out
   let o = head('Configuration Review (risks and recommendations)');
   if (kind === 'cli') {
     o += `Commands that show, and fix, the configuration findings above. Run them on the cluster named; confirm the finding on the array first.\n\n`;

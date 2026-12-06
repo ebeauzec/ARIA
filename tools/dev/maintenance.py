@@ -143,7 +143,7 @@ def start_background(root=ROOT):
     return 'started in the background (about 4-6 minutes); run `python tools/dev/maintenance.py report` for the result'
 
 
-def background(root=ROOT):
+def background(root=ROOT, sweep_budget=1000):
     """The detached job: the sweep, then (when Playwright is installed) the coverage record."""
     p = _paths(root)
     st = _jload(p['status']) or {'startedAt': datetime.now(timezone.utc).isoformat(), 'steps': []}
@@ -165,7 +165,7 @@ def background(root=ROOT):
         import library_manager as lm
         import library_updater as lu
         cfg = _jload(os.path.join(root, 'aiq_config.json'))
-        rep = lu.run_update(root, cfg, budget=1000, library_manager=lm, log=lambda *_a, **_k: None)
+        rep = lu.run_update(root, cfg, budget=sweep_budget, library_manager=lm, log=lambda *_a, **_k: None)
         return f"{rep['checked']} page(s) read of {rep['sources']}, {rep['changedPages']} changed, {rep['openItems']} open item(s), {len(rep.get('unreachable') or [])} unreachable"
 
     def record():

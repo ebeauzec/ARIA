@@ -309,6 +309,13 @@ class CrossProductTests(unittest.TestCase):
           const keep = state.systems; state.systems = keep.concat([g]); try { return _dfStorageGridSummaryLine(_dfStorageGridView([g])); } finally { state.systems = keep; } }""")
         self.assertIn("3 nodes (2 storage and 1 admin, gateway or other)", r)
 
+    def test_a_review_whose_only_findings_are_command_only_leaves_no_empty_table(self):
+        r = self.page.evaluate("""() => { const orig = _cfgReview; const row = { name: 'c1', customer: 'X', id: 'unowned', src: 'aiq', severity: 'medium', sevRank: 2, evidence: '' };
+          window._cfgReview = () => ({ rows: [row], clusters: 1, checks: [{ check: { id: 'unowned', label: 'Unowned disks', src: 'aiq', rec: 'Assign them', cmd: ['storage disk show'] }, rows: [row] }] });
+          try { const NL = String.fromCharCode(10); return [_dfAppendCfg('X' + NL, [{}], 'brief'), _dfAppendCfg('X' + NL, [{}], 'cli')]; } finally { window._cfgReview = orig; } }""")
+        self.assertNotIn("Check | Source", r[0])
+        self.assertIn("Unowned disks", r[1])
+
 
 if __name__ == "__main__":
     unittest.main()

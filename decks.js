@@ -116,7 +116,7 @@ function _dkChangesSlide(spec, systems) {
       lead: 'Each measure at the start and the end of three consecutive periods: better, unchanged or worse. A change counts in the period it happened.',
       windows: sc.wins.map((w, k) => ({ n: w.n, from: w.from, partial: w.partial, short: !!w.short, t: sc.tally[k] })),
       rows: sc.rows.map(r => ({ label: r.label, now: r.now, cells: r.cells.map(c => !c ? null : { verdict: c.verdict, then: c.then, now: c.now, tone: c.verdict === 'n/a' ? 'mute' : tone(c.verdict) }) })),
-      footnote: 'Risks are counted per node record, so a risk on both nodes of a pair counts twice: read the direction. Ransomware protection and contracts are counted per cluster, grid or array.' + (partial ? ' * Less history than that is recorded, so the comparison uses the oldest snapshot on record.' : '') + (shortN.length ? ' History is recorded only since ' + sc.wins[0].from + ', so the ' + shortN.join(' and ') + ' day comparisons will appear as it builds up.' : ''),
+      footnote: 'Risks are counted per node record, so a risk on both nodes of a pair counts twice: read the direction. Ransomware protection and contracts are counted per cluster, grid or array.' + (partial ? ' * Less history than that is recorded, so the comparison uses the oldest snapshot on record.' : '') + (shortN.length ? (() => { const fd = (sc.wins.find(w => w.from) || {}).from; return (fd ? ' History is recorded only since ' + fd + ', so the ' : ' History is recorded for a shorter period than that, so the ') + shortN.join(' and ') + ' day comparisons will appear as it builds up.'; })() : ''),
       notes: `Compared with the daily Active IQ snapshots of ${[...new Set(sc.wins.map(w => w.from))].join(' and ')}. Read the tally under each column first, walk the worse rows, then credit what improved. A measure that is worse on every column is a trend; one that is worse on one column only may be noise.` });
   } catch (e) { console.warn('[deck trend]', e); }
 }
@@ -615,7 +615,7 @@ function deckBuild_capacity(systems, scopeTitle) {
   if (aggs.length) d.push({ what: `Rebalance or extend the ${_dkN(aggs.length, 'aggregate')} forecast to fill within 12 months`, who: 'Customer storage team', when: aggs[0].m90 === 0 ? 'Within 30 days' : 'Within 90 days' });
   const lowN = rows.filter(r => r.ratio != null && r.ratio < 2).length;
   if (lowN) d.push({ what: `Review the efficiency settings on ${_dkN(lowN, 'system')} below 2:1 data reduction`, who: 'Customer storage team', when: 'Within 60 days' });
-  if (byUse.length && byUse[0].used >= 70) d.push({ what: `Plan growth for ${byUse.filter(r => r.used >= 70).slice(0, 2).map(r => r.name).join(' and ')}: tiering, clean-up or expansion`, who: 'Customer storage team', when: 'Within 60 days' });
+  if (byUse.length && byUse[0].used >= 70) d.push({ what: `Plan growth for ${byUse.filter(r => r.used >= 70).slice(0, 2).map(r => String(r.name).replace(/ \[archived [^\]]*\]$/, '')).join(' and ')}: tiering, clean-up or expansion`, who: 'Customer storage team', when: 'Within 60 days' });
   if (d.length) _dkSlideBase(spec, { type: 'decisions', title: 'Actions for the next 30 to 90 days', lead: 'What the storage team needs to decide or schedule.', items: d, callout: 'Agree an owner and a date for each line before the call ends.',
     notes: 'Capacity decisions have lead times of weeks; record owners and dates.' });
   return spec;
@@ -785,8 +785,8 @@ function compileManagementSummary(systems, scopeTitle) {
   if (m.changed) {
     const t = m.changed.tally;
     L.push(`Compared with ${m.changed.from}${m.changed.partial ? ' (the history recorded is shorter than 30 days)' : ''}, ${t.better} ${t.better === 1 ? 'measure is' : 'measures are'} better, ${t.unchanged} unchanged and ${t.worse} worse.`, '');
-    L.push('  Period | Better | Unchanged | Worse');
-    m.changed.windows.forEach(w => L.push(`  Last ${w.n} days${w.partial ? ' (shorter history)' : ''} | ${w.t.better} | ${w.t.unchanged} | ${w.t.worse}`));
+    if ((m.changed.windows || []).length) L.push('  Period | Better | Unchanged | Worse');
+    (m.changed.windows || []).forEach(w => L.push(`  Last ${w.n} days${w.partial ? ' (shorter history)' : ''} | ${w.t.better} | ${w.t.unchanged} | ${w.t.worse}`));
   } else L.push('The history needed for a comparison is not yet recorded.');
   L.push('');
   L.push(rule, '3. WHAT NEEDS ATTENTION', rule);

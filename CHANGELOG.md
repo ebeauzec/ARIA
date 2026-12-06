@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.6.928 (2026-12-06)
+
+### Fixed
+- Release checks compare the figures decks state (critical and high findings, cluster counts, end-of-support counts) with the records and with each other.
+- A configuration review whose findings are all command-only no longer leaves a table header with no rows.
+- A management summary trend with no period rows no longer leaves a table header with no rows.
+- Trend notes read correctly when the history is short, and singular counts read correctly.
+- Capacity deck decision rows stay short for archived systems.
+- Nightly upkeep runs a smaller reference sweep so it finishes inside its time limit.
+- Reference data pack refreshed with the latest reference entries.
+
 ## 5.6.927 (2026-12-06)
 
 ### Fixed

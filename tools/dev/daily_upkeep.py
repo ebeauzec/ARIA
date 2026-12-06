@@ -161,7 +161,7 @@ def main(argv=None):
 
         def maintenance():
             import maintenance as mt
-            mt.background(ROOT)
+            mt.background(ROOT, sweep_budget=250)   # the key pages always, then the due and oldest 250: a full 1000-page sweep took 7 hours and the job hit its 10-hour limit before the release step (2026-12-06)
             st = json.load(open(os.path.join(ROOT, 'data', 'dev', 'maintenance_status.json'), encoding='utf-8'))
             bad = [s['step'] for s in st.get('steps', []) if not s.get('ok')]
             return f"{len(st.get('steps', []))} step(s)" + (f"; failed: {', '.join(bad)}" if bad else '')
