@@ -1,8 +1,8 @@
 {
-  "version": "5.6.928",
+  "version": "5.6.929",
   "major": 5,
   "minor": 6,
-  "patch": 928,
+  "patch": 929,
   "date": "2026-12-06",
-  "notes": "Cross-deck and layout checks"
+  "notes": "Word list and site wording"
 }

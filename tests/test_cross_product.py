@@ -316,6 +316,23 @@ class CrossProductTests(unittest.TestCase):
         self.assertNotIn("Check | Source", r[0])
         self.assertIn("Unowned disks", r[1])
 
+    def test_an_all_capitals_system_name_with_a_tag_stays_a_list_item_in_word(self):
+        r = self.page.evaluate("""() => { const NL = String.fromCharCode(10); const d = _dxParse(['1. Item', '   - BONP1BKSTR001 [archived 17 November 2026]', '   - BONP1BKSTR002 [archived 17 November 2026]'].join(NL), false, {}); return d.blocks.filter(b => /BONP1/.test(JSON.stringify(b))).map(b => b.t); }""")
+        self.assertTrue(r and all(x == "bullet" for x in r), r)
+
+    def test_a_site_name_with_a_space_before_the_comma_is_written_cleanly(self):
+        r = self.page.evaluate("""() => _dfPolish('Johannesburg Site ZA, Johannesburg , ZA | AFF A700', false)""")
+        self.assertIn("Johannesburg, ZA", r)
+        self.assertNotIn(" , ", r)
+
+    def test_a_system_with_the_name_of_an_archived_one_says_it_replaces_it(self):
+        r = self.page.evaluate("""() => { const live = { systemName: 'RP-NODE-01', serialNumber: '100000000001', customerName: 'Replace Test Co' };
+          const keepSys = state.systems, keepArc = state.archive; state.systems = keepSys.concat([live]);
+          state.archive = { systems: [{ serial: '100000000002', name: 'rp-node-01', customer: 'Replace Test Co', lastSeen: '2026-11-17' }, { serial: '100000000003', name: 'other', customer: 'Replace Test Co' }] };
+          try { return [_replacesEarlier(live), _replacesEarlier({ systemName: 'other-live', serialNumber: '100000000004', customerName: 'Replace Test Co' })]; } finally { state.systems = keepSys; state.archive = keepArc; } }""")
+        self.assertEqual(r[0]["serial"], "100000000002")
+        self.assertIsNone(r[1])
+
 
 if __name__ == "__main__":
     unittest.main()

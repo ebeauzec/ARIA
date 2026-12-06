@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.929 (2026-12-06)
+
+### Fixed
+- Word documents keep an all-capitals system name with a tag as a list item, not a heading.
+- A site written with a space before the comma is written cleanly.
+- The Overview says when a system replaces an earlier system of the same name.
+- Reference data pack refreshed with the latest reference entries.
+
 ## 5.6.928 (2026-12-06)
 
 ### Fixed

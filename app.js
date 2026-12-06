@@ -58,9 +58,27 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.928";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.929";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.929",
+    date: "2026-12-06",
+    title: "Word list and site wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Word documents keep an all-capitals system name with a tag as a list item, not a heading.",
+          "A site written with a space before the comma is written cleanly.",
+          "The Overview says when a system replaces an earlier system of the same name.",
+          "Reference data pack refreshed with the latest reference entries.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.928",
     date: "2026-12-06",
@@ -22586,6 +22604,18 @@ function _uN(kinds, n) {
   return `${n} ${word}${n !== 1 ? 's' : ''}`;
 }
 const _unitBadge = u => u && u.kind === 'array' && u.appliance ? 'StorageGRID appliance controller' : _UNIT_BADGE[u && u.kind];
+// A live system with the name of an archived system of the same customer but another serial is most likely its replacement (a controller swap or a re-registration):
+// the Overview says so, with the earlier serial and the date Active IQ last saw it. Only the archive's own list is read (state.archive, loaded by archiveLoad).
+function _replacesEarlier(s) {
+  try {
+    const list = (state.archive && state.archive.systems) || [], nm = String(s.systemName || s.hostName || '').trim().toLowerCase(), cu = s.customerName || '';
+    if (!nm || !cu || !list.length) return null;
+    const live = new Set((state.systems || []).map(x => x.serialNumber));
+    const hit = list.find(x => x.customer === cu && String(x.name || '').trim().toLowerCase() === nm && x.serial && x.serial !== s.serialNumber && !live.has(x.serial));
+    return hit ? { serial: hit.serial, seen: String(hit.lastSeen || hit.archivedOn || '').slice(0, 10) } : null;
+  } catch (e) { return null; }
+}
+const _replacesTag = s => { const r = _replacesEarlier(s); return r ? ` <span style="font-size:0.64rem;color:var(--text-muted);" title="Active IQ no longer reports a system of this name with serial ${String(r.serial).replace(/[<>&\"]/g, '')}${r.seen ? ' (last seen ' + r.seen + ')' : ''}: this one is probably its replacement">replaces ${String(r.serial).replace(/[<>&\"]/g, '')}</span>` : ''; };
 const _UNIT_BADGE = { grid: 'StorageGRID', array: 'E-Series', node: 'StorageGRID node', purearray: 'Pure Storage' };
 const _UNIT_WORD = { cluster: 'Cluster', grid: 'Grid', array: 'Array', node: 'StorageGRID node', purearray: 'Array' };
 // Capacity, everywhere: the figures are held in TB; from 1,000 TB up they are shown in PB (TB divided by 1,000, so a number never changes meaning from one
@@ -24043,7 +24073,7 @@ function renderOverviewTable() {
     const risks = (c.counts.critical || c.counts.high) ? `${c.counts.critical ? `<span style="color:var(--status-critical);font-weight:600;">${c.counts.critical} critical</span>` : ''}${c.counts.critical && c.counts.high ? ' · ' : ''}${c.counts.high ? `<span style="color:var(--status-warning);">${c.counts.high} high</span>` : ''}` : '<span style="color:var(--text-muted);">none</span>';
     tr.innerHTML = `
       <td>${esc2(c.customer)}</td>
-      <td style="font-weight: 600; color: var(--accent-cyan);">${multi ? `<span style="display:inline-block;width:1em;color:var(--text-muted);">${open ? '▾' : '▸'}</span>` : ''}${esc2(c.name)}${_unitBadge(c) ? ` <span style="font-size:0.64rem;font-weight:600;color:var(--text-muted);border:1px solid var(--border-color);border-radius:8px;padding:1px 6px;margin-left:4px;">${c.appliance ? 'StorageGRID node' : _unitBadge(c)}</span>` : ''}${cases}${flag}</td>
+      <td style="font-weight: 600; color: var(--accent-cyan);">${multi ? `<span style="display:inline-block;width:1em;color:var(--text-muted);">${open ? '▾' : '▸'}</span>` : ''}${esc2(c.name)}${_unitBadge(c) ? ` <span style="font-size:0.64rem;font-weight:600;color:var(--text-muted);border:1px solid var(--border-color);border-radius:8px;padding:1px 6px;margin-left:4px;">${c.appliance ? 'StorageGRID node' : _unitBadge(c)}</span>` : ''}${c.nodeCount === 1 ? _replacesTag(c.nodes[0]) : ''}${cases}${flag}</td>
       <td>${c.nodeCount}</td>
       <td><div style="font-weight:500;">${esc2(c.platform)}</div>${c.platformType && c.platformType !== c.platform && !c.appliance ? `<div style="font-size:0.7rem;color:var(--text-muted);margin-top:1px;">${esc2(c.platformType)}</div>` : ''}</td>
       <td style="font-size:0.78rem;">${esc2(c.release) || '-'}</td>
@@ -24057,7 +24087,7 @@ function renderOverviewTable() {
         const nt = document.createElement('tr'); nt.style.cursor = 'pointer'; nt.setAttribute('data-serial', x.serialNumber);
         nt.onclick = () => selectSystem(nt.getAttribute('data-serial'));
         const own = (x.risks || []).filter(r => c.risks.some(q => q.nodeSpecific && q.key === _riskKeyOf(r))).length;
-        nt.innerHTML = `<td></td><td style="padding-left:28px;font-size:0.78rem;">${esc2(x.systemName)} <code class="copyable-code" style="font-size:0.68rem;" data-serial="${esc2(x.serialNumber)}" onclick="copyToClipboard(this.dataset.serial, event)" title="Click to copy the serial number">${esc2(x.serialNumber)}</code></td><td></td><td style="font-size:0.78rem;">${esc2(x.model || x.platform)}</td><td style="font-size:0.78rem;">${esc2(x.ontapVersion || x.sgVersion || x.santricityVersion || x.osVersion || '')}</td><td>${badge(x.status)}</td><td style="font-size:0.74rem;color:var(--text-muted);">${own ? `<span style="color:var(--hx-fbbf24);">${own} only on this node</span>` : ''}</td><td style="font-size:0.78rem;">${contractOf(x)}</td>`;
+        nt.innerHTML = `<td></td><td style="padding-left:28px;font-size:0.78rem;">${esc2(x.systemName)} <code class="copyable-code" style="font-size:0.68rem;" data-serial="${esc2(x.serialNumber)}" onclick="copyToClipboard(this.dataset.serial, event)" title="Click to copy the serial number">${esc2(x.serialNumber)}</code>${_replacesTag(x)}</td><td></td><td style="font-size:0.78rem;">${esc2(x.model || x.platform)}</td><td style="font-size:0.78rem;">${esc2(x.ontapVersion || x.sgVersion || x.santricityVersion || x.osVersion || '')}</td><td>${badge(x.status)}</td><td style="font-size:0.74rem;color:var(--text-muted);">${own ? `<span style="color:var(--hx-fbbf24);">${own} only on this node</span>` : ''}</td><td style="font-size:0.78rem;">${contractOf(x)}</td>`;
         nt.style.background = 'var(--wa-30, rgba(255,255,255,0.03))';
         frag.appendChild(nt);
       });
@@ -56551,7 +56581,7 @@ function _dxParse(text, isMd, ctx) {
     if ((m = l.match(/^(\s*)([\u2022\-*\u2192\u25aa\u25cf]|->|\u26a0|\u2713|\u25a1)\s+(.*)$/))) {
       const rest = _dxClean(m[3]);
       if (/^\d+\.\s/.test(rest)) { const nn = rest.match(/^(\d+)\.\s+(.*)$/); push({ t: 'step', n: nn[1], text: nn[2] }); continue; }
-      if (_dxAllCaps(rest.replace(/\[.*?\]/g, '')) && !rest.includes(':') && rest.split(' ').length >= 2) { setSub(_dxClean(noTag(rest))); continue; }
+      if (_dxAllCaps(rest.replace(/\[.*?\]/g, '')) && !rest.includes(':') && rest.replace(/\[.*?\]/g, '').trim().split(/\s+/).length >= 2) { setSub(_dxClean(noTag(rest))); continue; }
       const pb = blocks[blocks.length - 1]; if (!(pb && pb.t === 'bullet' && !gap)) bulletBase = m[1].length;
       if (m[1].length <= bulletBase) {   // a bullet with nested bullets under it -> one card (title = the bullet, Details = the nested bullets)
         const kids = []; let j = i + 1;
@@ -57871,7 +57901,8 @@ function _dfPolish(text, isData) {
   t = t.replace(/\b([a-z]{3,})\(s\)/g, '$1s');   // "the finding(s)" -> "the findings"
   { const ONE = { volumes: 'volume', aggregates: 'aggregate', disks: 'disk', drives: 'drive', nodes: 'node', clusters: 'cluster', systems: 'system', snapshots: 'snapshot', LUNs: 'LUN', shelves: 'shelf', ports: 'port', interfaces: 'interface', SVMs: 'SVM' };
     t = t.replace(/\b(on|in|across|for|of|has|have|with|affects|affecting|contains|lists) 1 ((?:[A-Z0-9][A-Za-z0-9-]{3,} )?)(volumes|aggregates|disks|drives|nodes|clusters|systems|snapshots|LUNs|shelves|ports|interfaces|SVMs)\b/g, (m, pre, model, n) => pre + ' 1 ' + model + ONE[n]); }   // "not enabled on 1 volumes" -> "1 volume"
-  t = t.replace(/(\S) , (?=https?:\/\/)/g, '$1, ');   // a list of addresses written "a , b"
+  t = t.replace(/(\S) , (?=https?:\/\/)/g, '$1, ');
+  t = t.replace(/([A-Za-z]) , (?=[A-Z]{2}\b)/g, '$1, ');   // a site written "Johannesburg , ZA" (a space before the comma, then a country code)   // a list of addresses written "a , b"
   t = t.replace(/\b(and \d+ more)\s+\d+ more\b/g, '$1');   // two layers each added a "more" tail: keep the first
   t = t.replace(/\bRpo\b/g, 'RPO');
   t = t.replace(/^(\s*(?:\|\s*)?Service: )(.*)$/gm, (m, a, b) => a + b.replace(/,(?=[A-Za-z0-9])/g, ', '));   // contract service names arrive as "Advisor,HW Support"
