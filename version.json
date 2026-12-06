@@ -1,8 +1,8 @@
 {
-  "version": "5.6.925",
+  "version": "5.6.926",
   "major": 5,
   "minor": 6,
-  "patch": 925,
+  "patch": 926,
   "date": "2026-12-06",
-  "notes": "Appliance release and list checks"
+  "notes": "Overview labels"
 }

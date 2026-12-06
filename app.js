@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.925";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.926";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.926",
+    date: "2026-12-06",
+    title: "Overview labels",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Overview: a StorageGRID appliance controller is labelled StorageGRID node and no longer shows E-Series under its model.",
+          "Reference data pack refreshed with the latest reference entries.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.925",
     date: "2026-12-06",
@@ -23990,9 +24006,9 @@ function renderOverviewTable() {
     const risks = (c.counts.critical || c.counts.high) ? `${c.counts.critical ? `<span style="color:var(--status-critical);font-weight:600;">${c.counts.critical} critical</span>` : ''}${c.counts.critical && c.counts.high ? ' · ' : ''}${c.counts.high ? `<span style="color:var(--status-warning);">${c.counts.high} high</span>` : ''}` : '<span style="color:var(--text-muted);">none</span>';
     tr.innerHTML = `
       <td>${esc2(c.customer)}</td>
-      <td style="font-weight: 600; color: var(--accent-cyan);">${multi ? `<span style="display:inline-block;width:1em;color:var(--text-muted);">${open ? '▾' : '▸'}</span>` : ''}${esc2(c.name)}${_unitBadge(c) ? ` <span style="font-size:0.64rem;font-weight:600;color:var(--text-muted);border:1px solid var(--border-color);border-radius:8px;padding:1px 6px;margin-left:4px;">${_unitBadge(c)}</span>` : ''}${cases}${flag}</td>
+      <td style="font-weight: 600; color: var(--accent-cyan);">${multi ? `<span style="display:inline-block;width:1em;color:var(--text-muted);">${open ? '▾' : '▸'}</span>` : ''}${esc2(c.name)}${_unitBadge(c) ? ` <span style="font-size:0.64rem;font-weight:600;color:var(--text-muted);border:1px solid var(--border-color);border-radius:8px;padding:1px 6px;margin-left:4px;">${c.appliance ? 'StorageGRID node' : _unitBadge(c)}</span>` : ''}${cases}${flag}</td>
       <td>${c.nodeCount}</td>
-      <td><div style="font-weight:500;">${esc2(c.platform)}</div>${c.platformType && c.platformType !== c.platform ? `<div style="font-size:0.7rem;color:var(--text-muted);margin-top:1px;">${esc2(c.platformType)}</div>` : ''}</td>
+      <td><div style="font-weight:500;">${esc2(c.platform)}</div>${c.platformType && c.platformType !== c.platform && !c.appliance ? `<div style="font-size:0.7rem;color:var(--text-muted);margin-top:1px;">${esc2(c.platformType)}</div>` : ''}</td>
       <td style="font-size:0.78rem;">${esc2(c.release) || '-'}</td>
       <td>${badge(c.status)}</td>
       <td style="font-size:0.78rem;">${risks}</td>

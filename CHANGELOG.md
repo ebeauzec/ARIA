@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.926 (2026-12-06)
+
+### Fixed
+- Overview: a StorageGRID appliance controller is labelled StorageGRID node and no longer shows E-Series under its model.
+- Reference data pack refreshed with the latest reference entries.
+
 ## 5.6.925 (2026-12-06)
 
 ### Fixed
