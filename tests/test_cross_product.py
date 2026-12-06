@@ -288,6 +288,21 @@ class CrossProductTests(unittest.TestCase):
           const orig = _dfOutlook; window._dfOutlook = () => o; try { const t = deckSpec('exec', state.systems.slice(0, 40), 'T').slides.map(s => s.title); return t; } finally { window._dfOutlook = orig; } }""")
         self.assertNotIn("Open findings now, and after the recommended upgrades", r)
 
+    def test_a_storagegrid_appliance_controller_shows_the_grid_release_not_its_santricity_os(self):
+        r = self.page.evaluate("""() => { const grid = { systemName: 'GR-ADMIN', serialNumber: '100000000003', customerName: 'Grid Test Co', platformType: 'StorageGRID', platform: 'SG-VM', model: 'SG-VM', sgVersion: '12.1.0.1', storagegridTopology: { gridName: 'GR-GRID', sites: [{ name: 'S1', nodes: [] }] } };
+          const ctl = { systemName: 'gr-sg-st01', serialNumber: '100000000004', customerName: 'Grid Test Co', platformType: 'E-Series', platform: 'SG5760', model: 'SG5760', santricityVersion: '11.70.2P1', platformExtras: { parentGrid: 'GR-GRID' } };
+          const keep = state.systems; state.systems = keep.concat([grid, ctl]); try { const c = getClusters([grid, ctl]).find(x => x.appliance); return { release: c.release, own: c.releases, os: c.osName }; } finally { state.systems = keep; } }""")
+        self.assertEqual(r["release"], "12.1.0.1")
+        self.assertEqual(r["os"], "StorageGRID")
+        self.assertEqual(r["own"], ["11.70.2P1"])
+
+    def test_a_platform_code_shared_by_two_products_still_gets_its_own_products_latest_release(self):
+        r = self.page.evaluate("""() => { const g = { systemName: 'SH-GRID', serialNumber: '100000000005', customerName: 'Shared Code Co', platformType: 'StorageGRID', platform: 'E08', model: 'E08', sgVersion: '12.1.0.1' };
+          const a = { systemName: 'SH-ARRAY', serialNumber: '100000000006', customerName: 'Shared Code Co', platformType: 'E-Series', platform: 'E08', model: 'E08', santricityVersion: '11.80' };
+          const keep = state.systems; state.systems = keep.concat([g, a]); try { return [getLatestSupportedVersion('E08', g), getLatestSupportedVersion('E08', a)]; } finally { state.systems = keep; } }""")
+        self.assertRegex(r[0], r"^StorageGRID ")
+        self.assertRegex(r[1], r"^SANtricity")
+
 
 if __name__ == "__main__":
     unittest.main()

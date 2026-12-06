@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.6.925 (2026-12-06)
+
+### Fixed
+- StorageGRID appliance controllers show the StorageGRID release of their grid, not their SANtricity OS, in the risk list and the cluster list.
+- The latest supported release is chosen by the system, so a model code shared by StorageGRID and E-Series no longer falls back to ONTAP.
+- The switch inventory lists every switch.
+- Release checks can include archived customers.
+- Reference data pack refreshed with the latest reference entries.
+
 ## 5.6.924 (2026-12-06)
 
 ### Fixed

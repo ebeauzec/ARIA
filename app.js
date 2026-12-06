@@ -58,9 +58,28 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.924";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.925";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.925",
+    date: "2026-12-06",
+    title: "Appliance release and list checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "StorageGRID appliance controllers show the StorageGRID release of their grid, not their SANtricity OS, in the risk list and the cluster list.",
+          "The latest supported release is chosen by the system, so a model code shared by StorageGRID and E-Series no longer falls back to ONTAP.",
+          "The switch inventory lists every switch.",
+          "Release checks can include archived customers.",
+          "Reference data pack refreshed with the latest reference entries.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.924",
     date: "2026-12-06",
@@ -22527,6 +22546,18 @@ function _fmtCap(tb, d) {
 function _fmtCapBoth(tb) { const v = Number(tb); return Math.abs(v) >= 1000 ? `${_fmtCap(v)} (${v.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} TB)` : _fmtCap(v); }
 const _riskKeyOf = r => [String(r.description || r.title || '').trim().toLowerCase(), r.advisoryId || '', (r.cveDetails || []).map(c => c && c.id).filter(Boolean).sort().join(',')].join('|');
 const _SEV_ORDER = { critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 };
+// A StorageGRID appliance controller is filed as an E-Series record, but it runs the StorageGRID release of its grid (its SANtricity OS moves with that release): wherever the
+// controller is listed, the release shown is the grid's. The grid is found as in _dfStorageGridView: by Active IQ's parent grid, by node serial or host name, else the customer's only grid.
+function _applianceGridRelease(x) {
+  try {
+    const grids = (state.systems || []).filter(g => g.storagegridTopology); if (!grids.length) return '';
+    const pg = x.platformExtras && x.platformExtras.parentGrid, hn = String(x.systemName || x.hostName || '').toLowerCase();
+    const has = (g, k, v) => v && ((g.storagegridTopology.sites || []).some(st => (st.nodes || []).some(n => String(n[k] || '').toLowerCase() === v)));
+    const g = (pg && grids.find(q => q.storagegridTopology.gridName === pg)) || grids.find(q => has(q, 'serialNumber', String(x.serialNumber || '').toLowerCase())) || grids.find(q => has(q, 'hostName', hn))
+      || (() => { const c = grids.filter(q => q.customerName && q.customerName === x.customerName); return c.length === 1 ? c[0] : null; })();
+    return g ? String(g.sgVersion || g.ontapVersion || g.osVersion || '') : '';
+  } catch (e) { return ''; }
+}
 function _clusterBuild(c) {
   const nodes = c.nodes, n = nodes.length;
   c.nodeCount = n; c.systemName = c.name; c.serialNumber = nodes[0].serialNumber; c.clusterName = c.name;
@@ -22534,6 +22565,7 @@ function _clusterBuild(c) {
   c.platformType = nodes[0].platformType || '';
   c.releases = [...new Set(nodes.map(x => x.ontapVersion || x.sgVersion || x.santricityVersion || x.osVersion).filter(Boolean))];
   c.release = c.releases.join(' / ');
+  if (c.appliance) { const gr = _applianceGridRelease(nodes[0]); if (gr) { c.release = gr; c.osName = 'StorageGRID'; } }   // shown release: the grid's, not the controller's SANtricity OS (c.releases stays the record's own, for the decisions)
   c.status = nodes.some(x => x.status === 'critical') ? 'critical' : nodes.some(x => x.status === 'warning') ? 'warning' : 'normal';
   const rk = new Map();
   nodes.forEach(x => (x.risks || []).forEach(r => { if (_dfNotApplicable(x, r)) return; const k = _riskKeyOf(r); let e = rk.get(k); if (!e) { e = { key: k, risk: r, serials: new Set() }; rk.set(k, e); } e.serials.add(x.serialNumber); }));
@@ -25136,9 +25168,10 @@ function getSwitchLatestSupportedVersion(sw) {
   return 'N/A — switch vendor/model not identified';
 }
 
-function getLatestSupportedVersion(platform) {
+function getLatestSupportedVersion(platform, sys) {
   let p = (platform || "").toLowerCase();
-  { const _f = _famOfPlatform(platform); if (_f === 'eseries') p = 'e-series'; else if (_f === 'storagegrid') p = 'storagegrid'; }
+  // the product is decided by the system when one is given: a platform code can be shared by StorageGRID and E-Series records, and then the platform alone cannot say which
+  { let _f = null; if (sys) { try { const _S = (sys.serialNumber && (state.systems || []).find(x => x.serialNumber === sys.serialNumber)) || sys; _f = _platformFamily(_S); } catch (e) { _f = null; } } if (!_f) _f = _famOfPlatform(platform); if (_f === 'eseries') p = 'e-series'; else if (_f === 'storagegrid') p = 'storagegrid'; }
   // StorageGRID appliance nodes report their model (SG5712, SG5760, SG6060, SG1000...) rather than the product name
   if (p.includes("storagegrid") || /^sg\d{2,4}/.test(p.trim())) {
     const db = SOFTWARE_VERSION_DATABASES.storagegrid;
@@ -26094,7 +26127,7 @@ function openRemediationModal(riskId, regIdx) {
   if (contextSection && contextText) {
     if (ownerSys && (risk.category === "Software" || risk.category === "Firmware")) {
       const minVer = ownerSys.upgrades ? ownerSys.upgrades.targetVersion : "Unknown";
-      const latestVer = getLatestSupportedVersion(ownerSys.platform);
+      const latestVer = getLatestSupportedVersion(ownerSys.platform, ownerSys);
       contextText.innerHTML = `
         Platform Type: <strong>${ownerSys.platform}</strong><br>
         Current OS/Firmware Version: <strong style="color: var(--text-muted);">${ownerSys.ontapVersion}</strong><br>
@@ -26373,8 +26406,8 @@ function renderTAMTab() {
     risksBySystem[c.key] = {
       systemName: c.name, unitKind: c.kind, unitAppliance: c.appliance, nodeCount: c.nodeCount,
       platform:   c.platform || '',
-      osLabel:    first.santricityVersion ? 'SANtricity OS' : _isSGRiskSys ? 'StorageGRID' : 'ONTAP',
-      version:    c.releases.join(' / ') || first.ontapVersion || first.santricityVersion || '',
+      osLabel:    c.osName || (first.santricityVersion ? 'SANtricity OS' : _isSGRiskSys ? 'StorageGRID' : 'ONTAP'),
+      version:    c.osName ? c.release : (c.releases.join(' / ') || first.ontapVersion || first.santricityVersion || ''),
       risks: _shown.map(x => ({ ...x.risk, systemName: c.name, nodeNote: c.nodeCount > 1 && !x.allNodes ? `only on ${x.serials.map(sr => nameOf.get(sr)).join(', ')}` : '' }))
     };
   });
@@ -26582,7 +26615,7 @@ function renderTAMTab() {
       '\u2295 Expand All</button></div>';
 
     upgradeItems.forEach((item, itemIdx) => {
-      const latestVer  = getLatestSupportedVersion(item.platform);
+      const latestVer  = getLatestSupportedVersion(item.platform, item);
       const hops       = calculateUpgradePath(item.platform, item.currentVersion, item.targetVersion);
       // A single hop object = direct upgrade (no intermediate stop required).
       // Multi-hop (hops.length > 1) means there are intermediate stops.
@@ -31862,7 +31895,7 @@ function _dfConsistencyAudit(systems) {
   // 8b. the version helpers answer for the system's own product
   (systems || []).forEach(s => {
     const fam = _platformFamily(s), want = fam === 'eseries' ? /^SANtricity/ : fam === 'storagegrid' ? /^StorageGRID/ : null; if (!want || !s.platform || _gridManagedSan(s)) return;   // an appliance controller moves with its grid: the grid's release is its latest release
-    let lat = ''; try { lat = getLatestSupportedVersion(s.platform) || ''; } catch (e) { return; }
+    let lat = ''; try { lat = getLatestSupportedVersion(s.platform, s) || ''; } catch (e) { return; }
     if (!want.test(lat)) add(s, 'latest-release-of-other-product', `${fam} system with platform "${s.platform}" is offered "${lat}" as the latest supported release`);
   });
   // 8a. decision record and change plan of a StorageGRID or E-Series system never name ONTAP (they do not run it)
@@ -32078,7 +32111,7 @@ function _riskResolutionCore(sys, r) {
     else if (target) { res.minVersion = `${prod} ${target}`; parts.push(`Upgrade ${prod} to ${target}${cur ? ` (now ${cur.text})` : ''}, ${sys.upgrades && sys.upgrades.crossLine ? 'the newest release AutoTAM knows on the line this system runs (a P-release, not a new release line)' : "Active IQ's recommended release"}${bug ? `; check that it contains the fix for bug ${bug[2]}` : (isSecurity ? '; no fixed release is published for this finding' : '; this finding concerns the installed release, so the upgrade clears it')}`); }
     else {
       // no target in the plan and no fixed release published: name the newest release AutoTAM knows for the platform instead of an empty "a release that contains the fix"
-      const _lat = String(getLatestSupportedVersion(sys.platform || sys.model || '') || '').replace(/^(ONTAP|SANtricity OS|StorageGRID)\s+/i, '').trim();
+      const _lat = String(getLatestSupportedVersion(sys.platform || sys.model || '', sys) || '').replace(/^(ONTAP|SANtricity OS|StorageGRID)\s+/i, '').trim();
       if (_lat && !bug && cur && String(cur.text).replace(/^(ONTAP|SANtricity OS|StorageGRID)\s+/i, '').trim() === _lat) { parts.push(`${prod} is already on ${_lat}, the newest release AutoTAM knows of, and NetApp publishes no fixed release for this finding yet. There is nothing to upgrade to: read NetApp's advisory for a mitigation, restrict access as it says, and check again when a newer release is published`); }
       else if (_lat && !bug) { res.minVersion = `${prod} ${_lat}`; parts.push(`Upgrade ${prod} to ${_lat}${cur ? ` (now ${cur.text})` : ''}, the newest release AutoTAM knows of${isSecurity ? '; no fixed release is published for this finding' : '; this finding concerns the installed release, so the upgrade clears it'}`); }
       else parts.push(`Upgrade ${prod} to a release that contains the fix${bug ? ' for bug ' + bug[2] : ''}`);
@@ -52833,7 +52866,7 @@ function generateActionPlan() {
     html += `<p style="font-size: 0.85rem; color: var(--text-muted);">✓ All systems are running target version baselines.</p>`;
   } else {
     allUpgrades.forEach(u => {
-      const latestVer  = getLatestSupportedVersion(u.platform);
+      const latestVer  = getLatestSupportedVersion(u.platform, u);
       const currentVer = u.currentVersion || 'Unknown';
       const minVer     = u.targetVersion  || 'N/A';
       const hops       = calculateUpgradePath(u.platform, currentVer, minVer);
@@ -54039,7 +54072,7 @@ function compileUpgradesWordMd(systems, scopeTitle) {
   const rows = ups.map(({ sys, u }) => {
     const cur = u.currentVersion || 'Unknown', min = u.targetVersion || 'N/A';
     let hops = []; try { hops = calculateUpgradePath(u.platform, cur, min) || []; } catch (e) { hops = []; }
-    let latest = ''; try { latest = getLatestSupportedVersion(u.platform) || ''; } catch (e) { latest = ''; }
+    let latest = ''; try { latest = getLatestSupportedVersion(u.platform, sys) || ''; } catch (e) { latest = ''; }
     let floor = null; try { floor = _dfCriticalHighFixFloor(sys); } catch (e) { floor = null; }
     let nonCve = null; try { nonCve = _dfCriticalHighNonCveIssues(sys); } catch (e) { nonCve = null; }
     return { sys, u, cur, min, hops, latest, floor: floor && !floor.alreadyMet ? floor : null, nonCve, minSafe: _minSafeRelease(sys) };
@@ -54456,8 +54489,7 @@ function compileSwitchesMd(systems, scopeTitle) {
   if (rec.length) o += `## 3. What to do\n\n` + rec.map(x => '- ' + x).join('\n') + '\n\n';
   // 4. inventory
   o += `## ${rec.length ? 4 : 3}. Switch inventory\n\n` + _wdTable(['Switch', 'Vendor / model', 'Network', 'Firmware', 'Check', 'RCF', 'Monitoring', 'SNMP', 'Support ends', 'Clusters'],
-    v.list.slice().sort((x, y) => (y.monitored - x.monitored) || String(x.name).localeCompare(String(y.name), undefined, { numeric: true })).slice(0, 120).map(e => [e.name, modelOf(e), e.type || '', e.fw || 'not reported', e.check ? e.check.text : '', e.rcf || 'not reported', e.source, e.snmpLabel || 'not reported', e.contractEnd ? _dfDate(e.contractEnd) : 'not reported', [...e.clusters].join(', ')]));
-  if (v.list.length > 120) o += `The first 120 of ${v.list.length} switches; the Switch Validation tab of the Action Planner lists all of them.\n\n`;
+    v.list.slice().sort((x, y) => (y.monitored - x.monitored) || String(x.name).localeCompare(String(y.name), undefined, { numeric: true })).map(e => [e.name, modelOf(e), e.type || '', e.fw || 'not reported', e.check ? e.check.text : '', e.rcf || 'not reported', e.source, e.snmpLabel || 'not reported', e.contractEnd ? _dfDate(e.contractEnd) : 'not reported', [...e.clusters].join(', ')]));
   const models = Object.entries(v.byModel).sort((a, b) => b[1].n - a[1].n);
   if (models.length > 1 || (models[0] && models[0][0] !== '(model not reported)')) o += `## ${rec.length ? 5 : 4}. Firmware and RCF by model\n\n` + _wdTable(['Model', 'Switches', 'Firmware versions in use', 'RCF versions in use'], models.map(([m, b]) => [m, b.n, [...b.fw].join(', ') || 'not reported', [...b.rcf].join(', ') || 'not reported']));
   // "not reported" is a gap in what AutoTAM can see, not a finding about the switch: say what closes it
@@ -54781,7 +54813,7 @@ ${_hopOwn(hop).map(c => `     - ${c.replace(/<\/?(?:a|b|i|u|em|strong|span|code|
 - Current OS: ${currentVer}
 - Recommended OS Target Version: ${u.targetVersion}
 ${(() => { const _s = targetSystems.find(x => x.serialNumber === u.serialNumber) || _sysByName(targetSystems, u.systemName, u.serialNumber), _t = _s && _sysFixTarget(_s); if (!_t) return ''; const _a = _dfVerParse(u.targetVersion), _b = _dfVerParse(_t.vtext); return `- Minimum release that clears every finding with a published fix: ${_t.version}${_a && _b ? (_dfVerCmp(_a, _b) >= 0 ? ' (met by the recommended target above)' : ' (HIGHER than the recommended target above: use this release or later)') : ''}\n`; })()}- Platform Model: ${u.platform}
-- Latest Supported OS Version: ${getLatestSupportedVersion(u.platform)}
+- Latest Supported OS Version: ${getLatestSupportedVersion(u.platform, u)}
 - Expected Upgrade Benefits: ${u.benefits}
 ${hopsText}`;
   }).join("\n\n")}`;
