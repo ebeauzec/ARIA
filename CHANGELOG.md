@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.930 (2026-12-07)
+
+### Fixed
+- A StorageGRID grid shows the installed node count its own system reports, with a note when the topology lists more entries.
+- The server accepts more waiting connections at once, so a page returning after a long absence reaches it.
+
 ## 5.6.929 (2026-12-06)
 
 ### Fixed

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.929",
+  "version": "5.6.930",
   "major": 5,
   "minor": 6,
-  "patch": 929,
-  "date": "2026-12-06",
-  "notes": "Word list and site wording"
+  "patch": 930,
+  "date": "2026-12-07",
+  "notes": "Grid node count follows the installed count; larger connection queue"
 }

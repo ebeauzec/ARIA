@@ -15485,6 +15485,9 @@ def main(block=True, port=None):
                 print(f"  [BACKUP] scheduled backup failed: {_be}", flush=True)
             time.sleep(3600)
     threading.Thread(target=_backup_scheduler, daemon=True, name="autotam-backup").start()
+    # The default listen queue holds 5 waiting connections. A tab coming back after a long absence opens many connections at once (page,
+    # scripts, status polls, retries); with a short queue Windows refuses the overflow and the browser shows "cannot connect" while the server is up.
+    http.server.ThreadingHTTPServer.request_queue_size = 128
     server = http.server.ThreadingHTTPServer((BIND_ADDRESS, PORT), ProxyHTTPRequestHandler)
     server.daemon_threads = True
     if not block:

@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.929";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.930";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.930",
+    date: "2026-12-07",
+    title: "Grid node count and connection queue",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "A StorageGRID grid shows the installed node count its own system reports, with a note when the topology lists more entries.",
+          "The server accepts more waiting connections at once, so a page returning after a long absence reaches it.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.929",
     date: "2026-12-06",
@@ -32820,7 +32836,7 @@ function _dfStorageGridView(systems) {
     } catch (e) { /* the note is optional */ }
     if (g.nodes.length && g.nodesNotReporting.length) {
       const names = g.nodesNotReporting.map(n => n.hostName).filter(Boolean);
-      add('medium', 'Nodes not reporting to Active IQ', `${g.nodesNotReporting.length} of ${g.nodes.length} node${g.nodes.length !== 1 ? "s" : ""} ${g.nodesNotReporting.length === 1 ? "is" : "are"} not visible in Active IQ as their own systems (${names.slice(0).join(', ')}${names.length > Infinity ? ', +' + (names.length - 6) + ' more (the complete node roster is in the StorageGRID tab of the Action Planner and the StorageGRID report)' : ''}); their individual health, risks and capacity are not monitored.`);
+      add('medium', 'Nodes not reporting to Active IQ', `${g.nodesNotReporting.length} node${g.nodesNotReporting.length !== 1 ? "s" : ""} listed in the grid topology ${g.nodesNotReporting.length === 1 ? "is" : "are"} not visible in Active IQ as their own systems (${names.slice(0).join(', ')}${names.length > Infinity ? ', +' + (names.length - 6) + ' more (the complete node roster is in the StorageGRID tab of the Action Planner and the StorageGRID report)' : ''}); their individual health, risks and capacity are not monitored.`);
     }
     const stale = g.nodes.filter(n => n.health && n.health.asupDays != null && n.health.asupDays > 7);
     if (stale.length) add('medium', 'Nodes with stale AutoSupport', `${stale.length} reporting node${stale.length !== 1 ? 's have' : ' has'} not sent AutoSupport for over 7 days (${stale.slice(0, 5).map(n => `${n.hostName} ${n.health.asupDays}d`).join(', ')}${stale.length > 5 ? ', ...' : ''}).`);
@@ -32875,7 +32891,9 @@ function _dfStorageGridView(systems) {
   // whole grid (installed node count + topology). nodeTotal = the most complete figure available for the grid.
   grids.forEach(g => {
     g.fleetCount = _fleetPer[g.system.serialNumber] || 0;
-    g.nodeTotal = Math.max(g.nodes.length, g.installedNodeCount || 0) || g.fleetCount;
+    // Owner decision 2026-12-07: the grid's own installed node count is the node count; the topology can list more entries (for example VMware gateway nodes of another grid view).
+    g.topologyExtra = g.installedNodeCount && g.nodes.length > g.installedNodeCount ? g.nodes.length - g.installedNodeCount : 0;
+    g.nodeTotal = g.installedNodeCount ? g.installedNodeCount : (g.nodes.length || g.fleetCount);
     g.nodesNoDetail = Math.max(0, g.nodeTotal - g.nodes.length);
     g.forms = { Physical: 0, Virtual: 0, Unknown: 0 }; g.nodes.forEach(n => { g.forms[_dfSgForm(n).kind]++; }); g.forms.Unknown += g.nodesNoDetail;
     g.formsText = [g.forms.Physical ? g.forms.Physical + ' physical' : '', g.forms.Virtual ? g.forms.Virtual + ' virtual' : '', g.forms.Unknown ? g.forms.Unknown + ' form factor not reported' : ''].filter(Boolean).join(', ');
@@ -33026,7 +33044,7 @@ function _dfPlatformMix(systems) {
 function _dfStorageGridSummaryLine(v) {
   if (!v || !v.grids.length) return '';
   const hi = v.findings.filter(f => f.severity === 'high').length, md = v.findings.filter(f => f.severity === 'medium').length;
-  return `${_dfPlural(v.grids.length, 'StorageGRID grid')} across ${_dfPlural(v.totals.sites, 'site')} and ${_dfPlural(v.totals.nodes, 'node')}${(() => { const st = v.grids.reduce((t, g) => t + (g.storageNodes || []).length, 0), listed = v.grids.reduce((t, g) => t + (g.nodes || []).length, 0); return st && listed > st && listed === v.totals.nodes ? ` (${st} storage and ${listed - st} admin, gateway or other)` : ''; })()}; ${_dfPlural(v.totals.tenants, 'tenant')} with ${_dfPlural(v.totals.buckets, 'bucket')}; ${_dfPlural(v.totals.rules, 'ILM rule')}. ${hi} high and ${md} medium finding${md !== 1 ? 's' : ''}`;
+  return `${_dfPlural(v.grids.length, 'StorageGRID grid')} across ${_dfPlural(v.totals.sites, 'site')} and ${_dfPlural(v.totals.nodes, 'node')}${(() => { const st = v.grids.reduce((t, g) => t + (g.storageNodes || []).length, 0), listed = v.grids.reduce((t, g) => t + (g.nodes || []).length, 0); const ex = v.grids.reduce((t, g) => t + (g.topologyExtra || 0), 0); if (ex) return ` (the installed node count; the topology lists ${_dfPlural(ex, 'further entry').replace(/entrys/, 'entries')})`; return st && listed > st && listed === v.totals.nodes ? ` (${st} storage and ${listed - st} admin, gateway or other)` : ''; })()}; ${_dfPlural(v.totals.tenants, 'tenant')} with ${_dfPlural(v.totals.buckets, 'bucket')}; ${_dfPlural(v.totals.rules, 'ILM rule')}. ${hi} high and ${md} medium finding${md !== 1 ? 's' : ''}`;
 }
 // A section whose full detail lives in one other document: the summary line, the most widespread findings, and a pointer.
 function _dfSummaryWithPointer(line, items, unitWord, pointer) {

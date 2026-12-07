@@ -305,9 +305,16 @@ class CrossProductTests(unittest.TestCase):
 
     def test_the_storagegrid_headline_says_how_the_node_count_splits(self):
         r = self.page.evaluate("""() => { const g = { systemName: 'NS-ADMIN', serialNumber: '100000000005', customerName: 'Node Split Co', platformType: 'StorageGRID', platform: 'SG-VM', model: 'SG-VM', sgVersion: '12.1.0.1',
-            storagegridTopology: { gridName: 'NS-GRID', installedNodeCount: 2, sites: [{ name: 'S1', nodes: [{ hostName: 'ns-an1', serialNumber: 'AN-1', storageNodeType: 'Primary Admin' }, { hostName: 'ns-st1', serialNumber: 'ST-1', storageNodeType: 'Storage' }, { hostName: 'ns-st2', serialNumber: 'ST-2', storageNodeType: 'Storage' }] }] } };
+            storagegridTopology: { gridName: 'NS-GRID', installedNodeCount: 3, sites: [{ name: 'S1', nodes: [{ hostName: 'ns-an1', serialNumber: 'AN-1', storageNodeType: 'Primary Admin' }, { hostName: 'ns-st1', serialNumber: 'ST-1', storageNodeType: 'Storage' }, { hostName: 'ns-st2', serialNumber: 'ST-2', storageNodeType: 'Storage' }] }] } };
           const keep = state.systems; state.systems = keep.concat([g]); try { return _dfStorageGridSummaryLine(_dfStorageGridView([g])); } finally { state.systems = keep; } }""")
         self.assertIn("3 nodes (2 storage and 1 admin, gateway or other)", r)
+
+    def test_the_installed_node_count_is_the_grid_node_count_when_the_topology_lists_more(self):
+        r = self.page.evaluate("""() => { const g = { systemName: 'IC-ADMIN', serialNumber: '100000000006', customerName: 'Installed Count Co', platformType: 'StorageGRID', platform: 'SG-VM', model: 'SG-VM', sgVersion: '12.1.0.1',
+            storagegridTopology: { gridName: 'IC-GRID', installedNodeCount: 2, sites: [{ name: 'S1', nodes: [{ hostName: 'ic-an1', serialNumber: 'AN-1', storageNodeType: 'Primary Admin' }, { hostName: 'ic-st1', serialNumber: 'ST-1', storageNodeType: 'Storage' }, { hostName: 'ic-gw1', serialNumber: 'GW-1', storageNodeType: 'Gateway' }] }] } };
+          const keep = state.systems; state.systems = keep.concat([g]); try { const v = _dfStorageGridView([g]); return [v.totals.nodes, _dfStorageGridSummaryLine(v)]; } finally { state.systems = keep; } }""")
+        self.assertEqual(r[0], 2)
+        self.assertIn("2 nodes (the installed node count; the topology lists 1 further entry)", r[1])
 
     def test_a_review_whose_only_findings_are_command_only_leaves_no_empty_table(self):
         r = self.page.evaluate("""() => { const orig = _cfgReview; const row = { name: 'c1', customer: 'X', id: 'unowned', src: 'aiq', severity: 'medium', sevRank: 2, evidence: '' };
