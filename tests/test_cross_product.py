@@ -333,6 +333,39 @@ class CrossProductTests(unittest.TestCase):
         self.assertEqual(r[0], 2)
         self.assertIn("2 nodes (the installed node count; the topology lists 1 further entry)", r[1])
 
+    def test_a_scope_title_loses_its_kind_prefix_and_a_placeholder_tam_is_not_a_name(self):
+        r = self.page.evaluate("""() => [_dfScopeName('Customer: Example Co'), _dfScopeName('Customer_Example_Co'), _dfScopeName('Watchlist: North Sites'),
+          _dfTamName([{ salesHealth: { supportTam: 'N/A' } }]), _dfTamName([{ salesHealth: { supportTam: 'N/A' } }, { salesHealth: { supportTam: 'Pat Example (TAM)' } }])]""")
+        self.assertEqual(r[0], "Example Co")
+        self.assertEqual(r[1], "Example Co")
+        self.assertEqual(r[2], "North Sites")
+        self.assertEqual(r[3], "")
+        self.assertEqual(r[4], "Pat Example")
+
+    def test_a_kind_word_left_in_front_of_a_customer_name_is_dropped_unless_it_is_the_name(self):
+        r = self.page.evaluate("""() => { const keep = state.systems; state.systems = keep.concat([{ systemName: 'x', serialNumber: '100000000001', customerName: 'Customer Care Example' }]);
+          try { return [_dfScopeName('Customer Not A Real Customer Name'), _dfScopeName('Customer Care Example')]; } finally { state.systems = keep; } }""")
+        self.assertEqual(r[0], "Not A Real Customer Name")
+        self.assertEqual(r[1], "Customer Care Example")
+
+    def test_a_support_bulletin_id_in_front_of_guidance_leaves_no_colon_or_impact_tag(self):
+        r = self.page.evaluate("""() => [_rrCleanGuide('SU999: [Impact Critical] LDAP connections fail'), _rrCleanGuide('CONTAP-825174: ONTAP node in reboot loop'), _rrCleanGuide(': [Impact High] Something broke here')]""")   # compliance-ok: made-up test id for the scrub of a leading bulletin id
+        self.assertEqual(r[0], "LDAP connections fail")
+        self.assertEqual(r[1], "ONTAP node in reboot loop")
+        self.assertEqual(r[2], "Something broke here")
+
+    def test_a_heading_that_is_a_system_name_with_a_section_number_keeps_its_capitals(self):
+        r = self.page.evaluate("""() => _dxHeadText('2.4 HOST-ABCDE-01')""")
+        self.assertEqual(r, "2.4 HOST-ABCDE-01")
+
+    def test_a_placeholder_account_team_name_is_not_a_name(self):
+        r = self.page.evaluate("""() => [_dfRealName('N/A'), _dfRealName(' Pat Example '), _dfRealName('Unassigned')]""")
+        self.assertEqual(r, ["", "Pat Example", ""])
+
+    def test_the_severity_outlook_table_writes_zero_not_an_empty_cell(self):
+        r = self.page.evaluate("""() => _wdTable(['Severity', 'Now', 'After'], [['Critical', String(3), String(0)]])""")
+        self.assertIn("| Critical | 3 | 0 |", r)
+
     def test_a_review_whose_only_findings_are_command_only_leaves_no_empty_table(self):
         r = self.page.evaluate("""() => { const orig = _cfgReview; const row = { name: 'c1', customer: 'X', id: 'unowned', src: 'aiq', severity: 'medium', sevRank: 2, evidence: '' };
           window._cfgReview = () => ({ rows: [row], clusters: 1, checks: [{ check: { id: 'unowned', label: 'Unowned disks', src: 'aiq', rec: 'Assign them', cmd: ['storage disk show'] }, rows: [row] }] });

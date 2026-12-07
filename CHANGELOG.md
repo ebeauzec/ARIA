@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.932 (2026-12-07)
+
+### Fixed
+- Wording and logic clean-up across the documents: a placeholder account-team name (N/A) is no longer printed as a person, the scope's kind word is no longer left in front of a customer name, a guidance title no longer starts with a stray colon or impact tag, a system name used as a heading keeps its capitals, and an action no longer starts a sentence with a lowercase reason.
+- A release is no longer said both to clear a system's findings and not to clear them; the configuration-findings line no longer says to fix findings that are none.
+- StorageGRID appliance controllers without a name are written as serial N in findings; StorageGRID appliance storage controllers appear once in the Change Plan.
+
 ## 5.6.931 (2026-12-07)
 
 ### Fixed

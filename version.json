@@ -1,8 +1,8 @@
 {
-  "version": "5.6.931",
+  "version": "5.6.932",
   "major": 5,
   "minor": 6,
-  "patch": 931,
+  "patch": 932,
   "date": "2026-12-07",
-  "notes": "Change plan writes the planned release move as a step"
+  "notes": "Wording and logic clean-up across the documents"
 }

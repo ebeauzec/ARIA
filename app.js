@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.931";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.932";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.932",
+    date: "2026-12-07",
+    title: "Document wording and logic clean-up",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Wording and logic clean-up across the documents: a placeholder account-team name (N/A) is no longer printed as a person, the scope's kind word is no longer left in front of a customer name, a guidance title no longer starts with a stray colon or impact tag, a system name used as a heading keeps its capitals, and an action no longer starts a sentence with a lowercase reason.",
+          "A release is no longer said both to clear a system's findings and not to clear them; the configuration-findings line no longer says to fix findings that are none.",
+          "StorageGRID appliance controllers without a name are written as serial N in findings; StorageGRID appliance storage controllers appear once in the Change Plan.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.931",
     date: "2026-12-07",
@@ -31007,7 +31024,7 @@ function _dfOutlookMd(systems, heading, opts) {
   const cut = o.fixed.critical + o.fixed.high, tot = o.now.critical + o.now.high;
   return `\n${heading}\n\n` + (tot ? `Of ${_dfPlural(tot, 'critical or high ' + (opts && opts.security ? 'security finding' : 'finding'))}, ${cut} ${cut === 1 ? 'is' : 'are'} cleared by the recommended upgrades. ` : '')
     + `A finding counts as cleared only where NetApp publishes a release that fixes it and the recommended upgrade reaches that release; ${what} with no published fix${opts && opts.security ? '' : ', and configuration, hardware and lifecycle findings,'} stay open. Counted once per cluster, grid or array.\n\n`
-    + _wdTable(['Severity', 'Now', 'After the recommended upgrades'], ['critical', 'high', 'medium', 'low'].map(k => [k.charAt(0).toUpperCase() + k.slice(1), o.now[k], o.after[k]]));
+    + _wdTable(['Severity', 'Now', 'After the recommended upgrades'], ['critical', 'high', 'medium', 'low'].map(k => [k.charAt(0).toUpperCase() + k.slice(1), String(o.now[k]), String(o.after[k])]));
 }
 // What changed and the better / unchanged / worse view, added to a document that does not have them. A section the document already has is not repeated.
 // The readings of the history (_dfInferences) as a closing section of a working document; once per document
@@ -31690,6 +31707,8 @@ function _advShortProducts(products) {
   const t = [...new Set(products.map(p => String(p).replace(/^NetApp\s+/i, '').replace(/ - .*$/, '').trim()))];
   return t.length > Infinity ? t.slice(0).join(', ') + ` and ${t.length - 3} more` : t.join(', ');
 }
+// The title of a NetApp guidance article as Active IQ gives it can start with the id that was removed from it (": [Impact Critical] ...") or with an impact tag: a sentence must not start with either
+const _rrCleanGuide = t => { let x = String(t || '').trim(); x = x.replace(/^(?:SU|CONTAP-|BURT-?)\d+\s*[:\-–—]\s*/i, '').replace(/^[\s:;,.\-–—]+/, '').replace(/^\[(?:impact|severity)[^\]]*\]\s*/i, '').replace(/^[\s:;,.\-–—]+/, '').trim(); return x.length < 8 ? '' : x; };
 const _rrClip = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.slice(0, n - 3).trimEnd() + '...' : t; };
 // the part of an advisory's workaround text that concerns this system's product ("SANtricity OS: leave SSH disabled" ...)
 function _advWorkaroundSummary(text, fam) {
@@ -32245,7 +32264,7 @@ function _riskResolutionCore(sys, r) {
   }
   if (!parts.length) {
     const act = _rrImperative(r.riskDetail || '') || (_rrIsStockText(r.recommendation) ? '' : _rrImperative(r.recommendation || '')) || (_rrRx('^(' + RESOLUTION_RULES.guidanceVerbs + ')\\b').test(desc) ? _rrClip(desc.replace(/\.$/, ''), 200) : '');
-    const g = (Array.isArray(r.guidance) ? r.guidance : []).map(x => x && x.displayName).filter(Boolean)[0];
+    const g = _rrCleanGuide((Array.isArray(r.guidance) ? r.guidance : []).map(x => x && x.displayName).filter(Boolean)[0]);
     const sub = r.fixActionSub && r.fixActionSub !== 'NONE' ? r.fixActionSub : '';
     const via = g ? `; steps in NetApp guidance "${_rrClip(g, 90)}"` : '';
     const noSteps = (what) => `Active IQ classes this as ${what} but publishes no steps: search the NetApp Knowledge Base for "${_rrClip(desc, 90)}" or raise a support case`;
@@ -32487,7 +32506,7 @@ function _unifyUpgradeTargets(systems) {
     const d = _sysDecisionRaw(s), t = d && d.target, have = tgt(s), cur = _dfVerParse(s.ontapVersion || s.osVersion);
     if (!t || t.major !== 9 || !cur || _dfVerCmp(t, cur) <= 0 || (have && _dfVerCmp(have, t) >= 0)) return;
     const u = s.upgrades; u.preUnifyTarget = u.targetVersion; u.targetVersion = t.text; u.raisedToCommon = true; n++;
-    u.benefits = `${t.text} is the lowest release that clears every finding on this system with a published fix.` + (u.aiqTarget && u.aiqTarget !== 'Up to Date' ? ` Active IQ recommended ${u.aiqTarget}, which does not clear them.` : '');
+    u.benefits = `${t.text} is the lowest release that clears every finding on this system with a published fix.` + (u.aiqTarget && u.aiqTarget !== 'Up to Date' && _dfVerCmp(_dfVerParse(u.aiqTarget), t) !== 0 ? ` Active IQ recommended ${u.aiqTarget}, which does not clear them.` : '');   // the same release is not said to both clear and not clear them
     if (!u.urgency || u.urgency === 'None') u.urgency = 'Recommended';
   });
   (systems || []).forEach(s => { if (!s || _platformFamily(s) !== 'ontap') return; const v = tgt(s); if (!v || v.major !== 9) return; const k = key(s, v), c = top.get(k); if (!c || _dfVerCmp(v, c) > 0) top.set(k, v); });
@@ -32880,7 +32899,7 @@ function _dfStorageGridView(systems) {
         const mo = ((h.monthly && h.monthly.uptime) || []).slice(-12), tot = mo.reduce((a, m) => a + (m.totalSeconds || 0), 0), un = mo.reduce((a, m) => a + (m.unplannedDowntimeSeconds || 0), 0);
         const lc = (h.lifecycleEvents || []).filter(e => e && e.daysToEvent != null && e.daysToEvent <= 365).sort((a, b) => a.daysToEvent - b.daysToEvent);
         const nd = g.nodes.find(n => n.sys === x);
-        return { sys: x, name: x.systemName || x.hostName || x.serialNumber, role: nd ? (nd.storageNodeType || 'Node') : (x === g.system ? 'Grid' : 'Appliance controller'), score: sc.overallHealthScore != null ? sc.overallHealthScore : null, weak, downtime: dev,
+        return { sys: x, name: x.systemName || x.hostName || (x.serialNumber ? 'serial ' + x.serialNumber : 'unnamed'), role: nd ? (nd.storageNodeType || 'Node') : (x === g.system ? 'Grid' : 'Appliance controller'), score: sc.overallHealthScore != null ? sc.overallHealthScore : null, weak, downtime: dev,
           downSeconds: dev.reduce((a, e) => a + (e.outageSeconds || 0), 0), uptimePct: tot > 0 ? +(100 * (1 - un / tot)).toFixed(3) : null, lifecycle: lc,
           asup: h.autoSupportConfig && h.autoSupportConfig.autoSupportStatus ? h.autoSupportConfig.autoSupportStatus : '' };
       });
@@ -41317,8 +41336,8 @@ function _cspFrontText(c) {
   L.push(`  Plan version:        1.0, draft for agreement with the customer`);
   L.push(`  Plan date:           ${today}`);
   L.push(`  Plan period:         90 days, to ${review}, then renewed quarterly`);
-  L.push(`  Plan owner:          NetApp Technical Account Manager (${c.tam})`);
-  L.push(`  Account team:        Account Manager ${c.am}; Sales representative ${c.sales}`);
+  L.push(`  Plan owner:          NetApp Technical Account Manager${/^not set$/i.test(String(c.tam)) ? ' (to be named)' : ' (' + c.tam + ')'}`);
+  L.push(`  Account team:        Account Manager ${/^not set$/i.test(String(c.am)) ? 'to be named' : c.am}; Sales representative ${/^not set$/i.test(String(c.sales)) ? 'to be named' : c.sales}`);
   L.push(`  Customer contact:    ${c.contact}`);
   L.push(`  Scope:               ${_dfScopeCountText(sys)}`);
   L.push(`  Review cadence:      Every two weeks until ${review}, then monthly; quarterly business review on or about ${review}`);
@@ -41683,9 +41702,9 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
       : computeSupportCaseHealth(sys).score;
     csatScoreSum += _sentiment;
     if (sys.salesHealth) {
-      activeTAMOwner = sys.salesHealth.supportTam || activeTAMOwner;
-      activeAMOwner = sys.salesHealth.accountManager || activeAMOwner;
-      activeSalesRep = sys.salesHealth.salesRep || activeSalesRep;
+      activeTAMOwner = _dfRealName(sys.salesHealth.supportTam) || activeTAMOwner;
+      activeAMOwner = _dfRealName(sys.salesHealth.accountManager) || activeAMOwner;
+      activeSalesRep = _dfRealName(sys.salesHealth.salesRep) || activeSalesRep;
     }
     // salesHealth.primaryContact/primaryContactEmail are never actually set anywhere —
     // the real, populated field is sys.contacts (from Active IQ's contactPerson).
@@ -42321,7 +42340,7 @@ function compileQBRPack(targetSystems, allRisks, allUpgrades, expiringContracts,
   // the Action Planner's own selector, but every display site below already
   // has its own field label ("Customer:", "Account:", "Scope:"), so printing
   // scopeTitle verbatim doubled it up as "Customer:       Customer: Acme Inc."
-  const cleanScope = scopeTitle.replace(/_/g, ' ').replace(/^(Customer|Watchlist|Custom Group|System):\s*/, '');
+  const cleanScope = _dfScopeName(scopeTitle);
   const today = new Date().toISOString().split('T')[0];
   const total = targetSystems.length;
 
@@ -42769,7 +42788,7 @@ function compileMSPServiceReport(targetSystems, allRisks, expiringContracts, all
   // the Action Planner's own selector, but every display site below already
   // has its own field label ("Customer:", "Account:", "Scope:"), so printing
   // scopeTitle verbatim doubled it up as "Customer:       Customer: Acme Inc."
-  const cleanScope = scopeTitle.replace(/_/g, ' ').replace(/^(Customer|Watchlist|Custom Group|System):\s*/, '');
+  const cleanScope = _dfScopeName(scopeTitle);
   const slaDefaults = { asup: 100, arp: 100, fw: 100, contract: 100, critRisks: 0, mttrDays: 5 };
   const slaThresholds = JSON.parse(localStorage.getItem('aria_msp_sla_thresholds') || JSON.stringify(slaDefaults));
   const today = new Date();
@@ -43098,7 +43117,7 @@ function compileRiskRemediationBrief(targetSystems, allRisks, expiringContracts,
   // the Action Planner's own selector, but every display site below already
   // has its own field label ("Customer:", "Account:", "Scope:"), so printing
   // scopeTitle verbatim doubled it up as "Customer:       Customer: Acme Inc."
-  const cleanScope = scopeTitle.replace(/_/g, ' ').replace(/^(Customer|Watchlist|Custom Group|System):\s*/, '');
+  const cleanScope = _dfScopeName(scopeTitle);
   const today = new Date().toISOString().split('T')[0];
   let tamName = 'Not Assigned';
   let salesRep = 'Not Assigned';
@@ -43355,7 +43374,7 @@ function compileAccountHandoverBrief(targetSystems, allRisks, allUpgrades, expir
   // the Action Planner's own selector, but every display site below already
   // has its own field label ("Customer:", "Account:", "Scope:"), so printing
   // scopeTitle verbatim doubled it up as "Customer:       Customer: Acme Inc."
-  const cleanScope = scopeTitle.replace(/_/g, ' ').replace(/^(Customer|Watchlist|Custom Group|System):\s*/, '');
+  const cleanScope = _dfScopeName(scopeTitle);
   const today = new Date().toISOString().split('T')[0];
   const total = targetSystems.length;
 
@@ -43716,7 +43735,7 @@ function compileSecurityBrief(targetSystems, allRisks, expiringContracts, allSup
   // the Action Planner's own selector, but every display site below already
   // has its own field label ("Customer:", "Account:", "Scope:"), so printing
   // scopeTitle verbatim doubled it up as "Customer:       Customer: Acme Inc."
-  const cleanScope = scopeTitle.replace(/_/g, ' ').replace(/^(Customer|Watchlist|Custom Group|System):\s*/, '');
+  const cleanScope = _dfScopeName(scopeTitle);
   const today = new Date().toISOString().split('T')[0];
   const count = targetSystems.length;
   let tamName = 'Not Assigned';
@@ -44017,7 +44036,7 @@ function compileSustainabilityReport(targetSystems, allRisks, expiringContracts,
   // the Action Planner's own selector, but every display site below already
   // has its own field label ("Customer:", "Account:", "Scope:"), so printing
   // scopeTitle verbatim doubled it up as "Customer:       Customer: Acme Inc."
-  const cleanScope = scopeTitle.replace(/_/g, ' ').replace(/^(Customer|Watchlist|Custom Group|System):\s*/, '');
+  const cleanScope = _dfScopeName(scopeTitle);
   const today = new Date().toISOString().split('T')[0];
   const count = targetSystems.length;
 
@@ -44864,7 +44883,7 @@ function _dfUpgradeWaves(systems) {
     if (_pick && (!c.target || versionLt(c.target, _pick))) c.target = _pick;
     if (s.isMetroCluster) c.mc = true;
     if (_dfIom6Blocks(s, c.target)) c.iom6 = true;
-    (s.risks || []).forEach(r => { const sv = String(r.severity).toLowerCase(); if (sv === 'critical') c.crit++; else if (sv === 'high') c.high++; });
+    (s.risks || []).forEach(r => { const sv = String(r.severity).toLowerCase(), key = sv + '|' + String(r.riskId || '') + '|' + String(r.description || '').slice(0, 200); c._seenRisk = c._seenRisk || new Set(); if (c._seenRisk.has(key)) return; c._seenRisk.add(key); /* a cluster-level finding shows on every node: counted once per cluster */ if (sv === 'critical') c.crit++; else if (sv === 'high') c.high++; });
     if (/^\d+\.\d+(\.\d+)?(RC\d*|BETA\d*|D\d+)/i.test(String(s.ontapVersion || s.osVersion || ''))) c.rc = true;
     const f = _dfDays(s.swEndOfFullSupport), l = _dfDays(s.swEndOfLimitedSupport);
     if (f != null && f < 0) c.pastFull = true; if (l != null && l < 0) c.pastLimited = true;
@@ -45431,7 +45450,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
   if (contracts.expiring90.length) plan.push({ sev: 2, action: `Renew ${_dfPlural(contracts.expiring90.length, 'support contract')} expiring within 90 days (${names(contracts.expiring90, 4)}).`, why: 'A lapse leaves the systems unsupported and a renewal after expiry can carry re-instatement conditions.', type: 'Commercial', when: '0-30 days', owner: 'NetApp account team with the customer' });
   if (asupBad.length) plan.push({ sev: 2, action: `Restore AutoSupport on ${_dfPlural(asupBad.length, 'system')} (${names(asupBad, 4)}).`, why: 'Active IQ can only raise risks, upgrade advice and support cases for systems that send AutoSupport; the others cannot be assessed at all.', type: 'Non-disruptive configuration change', when: '8-30 days', owner: 'Customer storage team' });
   if (waves.wave2.length) plan.push({ sev: 3, action: `Upgrade ONTAP on the remaining ${_dfPlural(waves.wave2.length, 'cluster')} not on the recommended release (${names(waves.wave2.map(c => ({ systemName: c.name })), 4)}).`, why: 'Staying on the recommended release keeps the systems on the current bug- and security-fix stream.', type: 'Non-disruptive rolling upgrade', when: '31-90 days', owner: 'Customer storage team; NetApp TAM to plan' });
-  if (refresh.length) plan.push({ sev: refresh.some(r => r.days <= 365) ? 2 : 3, action: `Plan hardware refresh for ${refresh.map(r => `${r.model} (${_dfPlural(r.n, 'system')}, support ends ${_dfDate(r.eos)})`).join('; ')}.`, why: 'Support for the hardware cannot be extended past its end-of-support date; a refresh takes months to quote, order, install and migrate.', type: 'Project (new hardware and data migration)', when: 'Quote within 30 days', owner: 'NetApp account team with the customer' });
+  if (refresh.length) plan.push({ sev: refresh.some(r => r.days <= 365) ? 2 : 3, action: `Plan hardware refresh for ${refresh.map(r => `${r.model} (${_dfPlural(r.n, 'system')}, support ${r.days < 0 ? 'ended' : 'ends'} ${_dfDate(r.eos)})`).join('; ')}.`, why: refresh.some(r => r.days < 0) ? 'Support for some of this hardware has already ended and cannot be extended; a refresh takes months to quote, order, install and migrate, so the systems stay out of support until it is done.' : 'Support for the hardware cannot be extended past its end-of-support date; a refresh takes months to quote, order, install and migrate.', type: 'Project (new hardware and data migration)', when: 'Quote within 30 days', owner: 'NetApp account team with the customer' });
   if (near.length) plan.push({ sev: 3, action: `Plan capacity expansion or data placement for ${names(near, 4)} (projected, at the growth rate Active IQ reports, to reach the capacity threshold within 12 months).`, why: 'Running out of capacity stops writes; expansion and procurement have lead times.', type: 'Non-disruptive (expansion) or planned data move', when: '31-90 days', owner: 'Customer storage team; NetApp account team' });
   const _units = getClusters(sys), _kindOf = {}; _units.forEach(u => { _kindOf[u.name] = u.kind === 'array' && u.appliance ? 'appliance' : u.kind; });
   const _riskUnit = r => r.unitName || r.systemName, _sevOf = r => String(r.severity).toLowerCase();
@@ -45520,7 +45539,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
   const RULES = [
     [/^Reinstate support on (.+?) whose contract has lapsed[.]?$/, m => ({ title: 'Reinstate lapsed support contracts', scope: m[1] + ' with a lapsed contract' })],
     [/^Address the actively exploited vulnerability (\S+) \((.+?)\)[.]?$/, m => ({ title: 'Address the actively exploited vulnerability ' + m[1], scope: m[2] + ' affected', systems: _kevSys })],
-    [/^Upgrade ONTAP on (\d+ clusters?) first(?:: .*)?$/, m => ({ title: 'Upgrade the highest-risk ONTAP clusters first', scope: m[1], why: m[0].includes(': ') ? m[0].split(': ').slice(1).join(': ').replace(/[.]$/, '') + '.' : '' })],
+    [/^Upgrade ONTAP on (\d+ clusters?) first(?:: .*)?$/, m => ({ title: 'Upgrade the highest-risk ONTAP clusters first', scope: m[1], why: m[0].includes(': ') ? (w => w.charAt(0).toUpperCase() + w.slice(1))(m[0].split(': ').slice(1).join(': ').replace(/[.]$/, '')) + '.' : '' })],
     [/^Do not upgrade (.+?) with IOM6 shelf modules to ONTAP 9.16.1 or newer[.]?$/, m => ({ title: 'Hold IOM6 clusters below ONTAP 9.16.1', scope: m[1] + ' with IOM6 shelf modules' })],
     [/^Enable Autonomous Ransomware Protection on the (\d+) ONTAP systems? where it is disabled(?: and confirm the (\d+) not reported)?[.]?$/, m => ({ title: 'Enable Autonomous Ransomware Protection', scope: m[1] + ' ONTAP system' + (m[1] === '1' ? '' : 's') + ' with it disabled' + (m[2] ? '; ' + m[2] + ' not reported' : ''), systems: _arpOff })],
     [/^Renew (\d+ support contracts?) expiring within 90 days[.]?$/, m => ({ title: 'Renew expiring support contracts', scope: m[1] + ' expiring within 90 days' })],
@@ -45574,10 +45593,19 @@ const _DF_DOC_PURPOSE = {
   tickets: ['The change advisory board and operators', 'One change ticket per system or cluster: scope, risk, window, verification and rollback.']
 };
 function _dfScopeName(t) {
-  return String(t || '').replace(/_/g, ' ').replace(/^(?:Customer|Watchlist|Custom Group|System):\s*/, '').replace(/^(?:Watchlist|Custom Group|Group)\s+(?=\S)/, '').trim();
+  let o = String(t || '').replace(/^(?:Customer|Watchlist|Custom Group|System|Group)[_:]\s*/, '').replace(/_/g, ' ').replace(/^(?:Customer|Watchlist|Custom Group|System):\s*/, '').replace(/^(?:Watchlist|Custom Group|Group)\s+(?=\S)/, '').trim();
+  // "Customer Example Co": the scope's own kind word left in front once the underscore or colon has gone. A customer that really is called "Customer ..." keeps it.
+  if (/^Customer\s+\S/.test(o) && typeof state !== 'undefined' && state && Array.isArray(state.systems) && state.systems.length) {
+    const low = o.toLowerCase(), real = state.systems.some(s => s && String(s.customerName || '').trim().toLowerCase() === low);
+    if (!real) o = o.replace(/^Customer\s+/, '');
+  }
+  return o;
 }
+// a placeholder Active IQ sometimes holds in a name field (N/A, none, unassigned) is not a name
+function _dfRealName(v) { const t = String(v == null ? '' : v).trim(); return /^(?:n\/?a|none|null|not (?:set|assigned)|unassigned|unknown|-|—)$/i.test(t) ? '' : t; }
 function _dfTamName(systems) {
-  const s = (systems || []).find(x => x.salesHealth && x.salesHealth.supportTam && x.salesHealth.supportTam !== 'Not Set');
+  const _none = v => /^(?:n\/?a|none|null|not (?:set|assigned)|unassigned|unknown|-|—)$/i.test(String(v || '').trim());   // a placeholder is not a name
+  const s = (systems || []).find(x => x.salesHealth && x.salesHealth.supportTam && !_none(String(x.salesHealth.supportTam).replace(/\s*\((TAM|SAM)\)\s*$/, '')));
   return s ? String(s.salesHealth.supportTam).replace(/\s*\((TAM|SAM)\)\s*$/, '') : '';
 }
 // What the figures of a document rest on, in one sentence. Active IQ is the source for every system it lists; a system only read directly says so, and a value Active IQ left empty
@@ -45969,7 +45997,7 @@ function _dfAttentionMd(kind, systems) {
 // Replaces the generated PowerPoint deck: plain Markdown with one heading per intended slide,
 // to copy into whatever template you use.
 function compileValueReport(targetSystems, allRisks, openCases, scopeTitle) {
-  const cust = scopeTitle.replace(/_/g, ' ').replace(/^(Customer|Watchlist|Custom Group|System):\s*/, '');
+  const cust = _dfScopeName(scopeTitle);
   const hs = computeAccountHealthScore(targetSystems), grade = getHealthGrade(hs);
   const cap = computeFleetCapacitySummary(targetSystems), up = computeFleetUptimeSummary(targetSystems), sus = _dfSustain(targetSystems);
   const cf = _dfContractFacts(targetSystems), cves = Object.values(_dfCveIndex(targetSystems));
@@ -45996,7 +46024,7 @@ function compileValueReport(targetSystems, allRisks, openCases, scopeTitle) {
 // Active IQ data. Anything Active IQ did not report is said to be "not reported"
 // rather than omitted or guessed.
 function compileCustomerReport(targetSystems, allRisks, expiringContracts, openCases, scopeTitle) {
-  const cust = scopeTitle.replace(/_/g, ' ').replace(/^(Customer|Watchlist|Custom Group|System):\s*/, '');
+  const cust = _dfScopeName(scopeTitle);
   const today = new Date();
   const fmtD = d => { const t = d ? Date.parse(d) : NaN; return isNaN(t) ? 'not reported' : new Date(t).toISOString().split('T')[0]; };
   const daysTo = d => { const t = d ? Date.parse(d) : NaN; return isNaN(t) ? null : Math.ceil((t - today.getTime()) / 86400000); };
@@ -46361,7 +46389,7 @@ function _dfEmailBuild(c) {
   const fixB = blocks => blocks.map(b => b.t === 'p' || b.t === 'h' ? { t: b.t, x: fix(b.x) } : b.t === 'kv' ? { t: 'kv', rows: b.rows.map(r => [fix(r[0]), fix(r[1])]) } : { t: b.t, items: b.items.map(fix) });
   const sign = c.personnel.sam !== 'Not Assigned' ? c.personnel.sam + ', NetApp SAM' : c.personnel.csm !== 'Not Assigned' ? c.personnel.csm + ', NetApp TAM' : c.personnel.salesRep !== 'Not Assigned' ? c.personnel.salesRep + ', NetApp Account Team' : '[Your name], NetApp Account Team';
   const fw = c.fw, dr = c.dr, cap = c.cap, coi = c.coi, ne = c.ontapNE;
-  const allCust = /^all (systems|customers)$/i.test(String(c.scope || '').trim()) || /^total portfolio$/i.test(String(c.scope || '').trim()), who = allCust ? '[Customer name]' : c.scope, today = c.today, dayLong = _dfLongDay(today) || today;
+  const allCust = /^all (systems|customers)$/i.test(String(c.scope || '').trim()) || /^total portfolio$/i.test(String(c.scope || '').trim()), who = allCust ? '[Customer name]' : _dfScopeName(c.scope), today = c.today, dayLong = _dfLongDay(today) || today;
   const rank = { critical: 0, high: 1, medium: 2, low: 3 }, risks = c.sortedRisks.map((g, i) => [g, i]).sort((x, y) => ((rank[String(x[0].severity).toLowerCase()] ?? 4) - (rank[String(y[0].severity).toLowerCase()] ?? 4)) || x[1] - y[1]).map(x => x[0]);
   const riskLines = risks.map(g => {
     const aff = g.findings ? [...new Set(g.findings.map(f => f.system || f.systemName || '').filter(Boolean))].map(mk).join(', ') : '';
@@ -46473,7 +46501,7 @@ function compileExtendedDeliverables(targetSystems, allRisks, allUpgrades, expir
   // the Action Planner's own selector, but every display site below already
   // has its own field label ("Customer:", "Account:", "Scope:"), so printing
   // scopeTitle verbatim doubled it up as "Customer:       Customer: Acme Inc."
-  const cleanScope = scopeTitle.replace(/_/g, ' ').replace(/^(Customer|Watchlist|Custom Group|System):\s*/, '');
+  const cleanScope = _dfScopeName(scopeTitle);
   const today = new Date().toISOString().split('T')[0];
 
   // 30/60/90-day risk trend: one customer is trended by name; any other scope narrower than
@@ -49583,7 +49611,7 @@ function _insModel(systems) {
   const direct = sy.filter(s => s._direct), both = sy.filter(s => !s._direct && s._directFilled && Object.keys(s._directFilled).length), aiqOnly = sy.length - direct.length - both.length;
   const filled = {}; both.forEach(s => Object.keys(s._directFilled).forEach(k => { filled[k] = (filled[k] || 0) + 1; }));
   const byCust = new Map(); sy.forEach(s => { const c = s.customerName || '(no customer)', e = byCust.get(c) || { customer: c, units: new Set(), aiq: new Set(), direct: new Set(), both: new Set() }, k = _unitOf(s).key; e.units.add(k); (s._direct ? e.direct : (s._directFilled && Object.keys(s._directFilled).length ? e.both : e.aiq)).add(k); byCust.set(c, e); });
-  m.check = (typeof state !== 'undefined' && state.estateCheck) || _normaliseEstate(sy);
+  m.check = _normaliseEstate(sy);   // the checks of THIS scope: the fleet-wide result counted every customer's systems in one customer's document
   m.gaps = _estateGaps(sy);
   m.sources = { systems: sy.length, aiqOnly, direct: direct.length, both: both.length, filled, customers: [...byCust.values()].map(e => ({ customer: e.customer, units: e.units.size, aiq: e.aiq.size, direct: e.direct.size, both: e.both.size })).sort((a, b) => a.customer.localeCompare(b.customer)) };
   const ontap = sy.filter(s => _platformFamily(s) === 'ontap'), src = f => { const c = { adapter: 0, derived: 0, aiq: 0, none: 0 }; ontap.forEach(s => { const x = s[f]; if (!x || !(x.currentVersion || x.version)) c.none++; else if (x._source === 'adapter') c.adapter++; else if (/derived/i.test(String(x._source || ''))) c.derived++; else c.aiq++; }); return c; };
@@ -54064,7 +54092,7 @@ function _wdClean(s) {
   return String(s == null ? '' : s).replace(/<a\s[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/?a>/gi, (m, u, t) => (t.trim() || 'link') + ' (' + u.replace(/\s+/g, '') + ')').replace(/<\/?(?:a|b|i|u|em|strong|span|code|pre|div|p|br|li|ul|ol|table|thead|tbody|tr|td|th|h[1-6]|sup|sub|small|font|img)(?:\s[^>]*)?\/?>/gi, '').replace(/\s+/g, ' ').trim();   // only HTML tags go: a placeholder such as <svm> or <ip-address> in a command stays
 }
 function _wdTable(head, rows) { return rows.length ? `| ${head.join(' | ')} |\n|${head.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(_wdCell).join(' | ')} |`).join('\n') + '\n\n' : ''; }
-function _wdCust(scopeTitle) { return String(scopeTitle || '').replace(/_/g, ' ').replace(/^(Customer|Watchlist|Group|Custom Group|System):\s*/, '') || 'Portfolio'; }
+function _wdCust(scopeTitle) { return _dfScopeName(scopeTitle) || 'Portfolio'; }
 // Word report for the Support Cases tab: one summary, one table with every case (not just the 30 the screen shows), then the detail of the
 // cases that are still open. Replaces a conversion of the case cards, which became one repeated Metric/Value table per case.
 function compileCasesWordMd(systems, scopeTitle) {
@@ -54206,7 +54234,7 @@ function compileUpgradesWordMd(systems, scopeTitle) {
   o += _dfOutlookMd(systems, '### Open findings now and after the recommended upgrades');
   if (parity && parity.results && parity.results.length) {
     o += `**Cross-site version parity (critical NetApp issues, non-CVE).** ${_dfPlural(parity.issueSystemCount, 'system')} in this scope ${parity.issueSystemCount === 1 ? 'has' : 'have'} ${_dfPlural(parity.totalIssueCount, 'outstanding critical/high non-CVE finding')}. To keep one consistent version across every site:\n\n`;
-    parity.results.forEach(r => { o += `- All ${r.label} systems should match at **${r.version}** (highest of Active IQ's recommended releases, driven by: ${r.driverSystems.join(', ')}${r.driverSystems.length > Infinity ? ` and ${r.driverSystems.length - 3} more` : ''}).\n`; });
+    parity.results.forEach(r => { o += `- Option for one baseline: all ${r.label} systems on **${r.version}** (the highest of Active IQ's recommended releases, driven by: ${r.driverSystems.join(', ')}${r.driverSystems.length > Infinity ? ` and ${r.driverSystems.length - 3} more` : ''}). The targets in the table above are the lowest release per system that clears its findings; moving every system to ${r.version} is optional and must be confirmed in NetApp's upgrade tools.\n`; });
     o += `\n`;
   }
   o += `## 2. Upgrades by system\n\n` + _wdTable(['System', 'Platform', 'Current', 'Target', 'Latest supported', 'Path', 'Minimum safe (line)', 'Security fix floor', 'Non-CVE critical/high', 'Urgency'],
@@ -54556,7 +54584,7 @@ function compileNextStepsMd(systems, scopeTitle) {
   if (hasVM) pre.push(`**VMware.** Confirm the hosts use round-robin multipathing (VMW_PSP_RR, IOPS limit 1) and that the datastores are healthy; do not take a node offline until VMs have a path through its partner.`);
   if (hasK8s) pre.push(`**Kubernetes / Trident.** Coordinate any Trident upgrade with the ONTAP change; check persistent volume mounts afterwards.`);
   if (sw.n && (sw.behind.length || sw.disc + sw.conn)) pre.push(`**Switches.** ${sw.behind.length ? `${_dfPlural(sw.behind.length, 'switch', 'switches')} below the firmware baseline: upgrade one switch at a time and confirm the cluster network and interconnect are healthy (\`network port show -ipspace Cluster\`, \`network interface show -role cluster\`) before its partner. ` : ''}${sw.disc + sw.conn ? `${_dfPlural(sw.disc + sw.conn, 'switch', 'switches')} not monitored by CSHM: enable monitoring first so the health check means something.` : ''}`);
-  if (cr.rows.length) pre.push(`**Configuration findings (${cr.rows.length} on ${cr.clusters} cluster${cr.clusters !== 1 ? "s" : ""}).** Fix the HA and cluster-network findings (${cr.checks.filter(c => ['High availability', 'Cluster network'].includes(c.check.group)).map(c => c.check.label).join('; ') || 'none'}) before an upgrade: they are what make a takeover or a network change risky.`);
+  if (cr.rows.length) pre.push(`**Configuration findings (${cr.rows.length} on ${cr.clusters} cluster${cr.clusters !== 1 ? "s" : ""}).** ${(() => { const hn = cr.checks.filter(c => ['High availability', 'Cluster network'].includes(c.check.group)).map(c => c.check.label).join('; '); return hn ? 'Fix the HA and cluster-network findings (' + hn + ') before an upgrade: they are what make a takeover or a network change risky.' : 'None of them is an HA or cluster-network finding, so none has to be fixed before an upgrade.'; })()}`);
   o += pre.length ? pre.map(x => '- ' + x).join('\n') + '\n\n' : '';
   // 4. change control
   if (_onlyOther) o += `## 4. Change control\n\n- Raise one change per grid or array: pre-checks, change, verification and rollback written out.\n- Agree the window with the customer. Open a case with NetApp Support before anything that cannot be undone: neither product has a self-service downgrade.\n- Read the upgrade plan for the exact current and target releases and attach it.\n- Disk, firmware and node changes go in the off-peak window agreed with the customer; one node or controller at a time.\n\n`;
@@ -55989,7 +56017,7 @@ function _dxTitleCase(s) {
 // Headings: ALL-CAPS -> Title Case; mixed-case headings only have their shouted words softened
 function _dxHeadText(t) {
   t = t.replace(/\s+/g, ' ').trim();
-  if (/^[A-Z0-9][A-Z0-9_.-]*\d[A-Z0-9_.-]*(?: \([^)]*\))?$/.test(t) && /[A-Z]/.test(t) && /-/.test(t)) return t;
+  if (/^(?:\d+(?:\.\d+)*\.?\s+)?[A-Z0-9][A-Z0-9_.-]*\d[A-Z0-9_.-]*(?: \([^)]*\))?$/.test(t) && /[A-Z]/.test(t) && /-/.test(t)) return t;   // a system name as the heading, with or without its section number
   { const m = t.match(/^((?:SYSTEM|CHANGE TICKET)\s*#?\d*\s*[:—-]\s*)(.+)$/);   // a system heading keeps the name of the system as it is written
     if (m) return _dxTitleCase(m[1].trim()) + ' ' + m[2]; }
   if (_dxAllCaps(t) || /^(\d+[a-z]?\.\s+)?[A-Z][A-Z0-9 &/\-(),#]+$/.test(t)) return _dxTitleCase(t);
@@ -65412,7 +65440,7 @@ function bpLifPin(row) {
 // headings, tables and lists (same path as the Customer Health Report). Nothing is capped: every node, tenant and rule.
 function compileStorageGridReport(targetSystems, scopeTitle) {
   const v = _dfStorageGridView(targetSystems);
-  const cust = String(scopeTitle || '').replace(/_/g, ' ').replace(/^(Customer|Watchlist|Group|Custom Group|System):\s*/, '') || 'Portfolio';
+  const cust = _dfScopeName(scopeTitle) || 'Portfolio';
   const today = new Date().toISOString().split('T')[0];
   const cell = c => String(c == null || c === '' ? '—' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
   const md = (h, rows) => rows.length ? `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(cell).join(' | ')} |`).join('\n') + '\n\n' : '';
@@ -65478,7 +65506,7 @@ function compileFirmwareWordMd(systems, scopeTitle) {
   const origSystems = systems;
   const rows = [], st = {};
   _renderFirmwareCurrencySection(systems, { collect: rows, stats: st });
-  const cust = String(scopeTitle || '').replace(/_/g, ' ').replace(/^(Customer|Watchlist|Group|Custom Group|System):\s*/, '') || 'Portfolio';
+  const cust = _dfScopeName(scopeTitle) || 'Portfolio';
   const cell = c => String(c == null || c === '' ? '—' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
   const md = (h, r) => r.length ? `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + r.map(x => `| ${x.map(cell).join(' | ')} |`).join('\n') + '\n\n' : '';
   const status = m => m === true ? 'Current' : m === false ? 'Update available' : 'Not reported';
@@ -65579,7 +65607,7 @@ function downloadStorageGridReport() {
   triggerFileDownload(_dlFilename('StorageGRID Assessment Report', title.replace(/_/g, ' '), 'md'), text, { format: 'docx' });
 }
 function compileESeriesReport(targetSystems, scopeTitle) {
-  const v = _dfESeriesView(targetSystems), cust = String(scopeTitle || '').replace(/_/g, ' ').replace(/^(Customer|Watchlist|Group|Custom Group|System):\s*/, '') || 'Portfolio', today = new Date().toISOString().split('T')[0];
+  const v = _dfESeriesView(targetSystems), cust = _dfScopeName(scopeTitle) || 'Portfolio', today = new Date().toISOString().split('T')[0];
   const cell = c => String(c == null || c === '' ? '—' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
   const md = (h, rows) => rows.length ? `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(cell).join(' | ')} |`).join('\n') + '\n\n' : '';
   const sevName = x => x.charAt(0).toUpperCase() + x.slice(1);
@@ -65662,7 +65690,7 @@ function _sysChangePlan(sys) {
 // One plan per cluster: the nodes of a cluster move together, so their changes merge (a finding shown on every node counts once) and the cluster takes the highest node target.
 function _fleetChangePlan(systems) {
   const by = new Map();
-  (systems || []).forEach(s => { const k = (s.customerName || '') + '|' + (s.clusterName && s.clusterName !== s.serialNumber ? s.clusterName : (s.systemName || s.serialNumber)); if (!by.has(k)) by.set(k, { name: (s.clusterName && s.clusterName !== s.serialNumber ? s.clusterName : (s.systemName || s.serialNumber)), customer: s.customerName || '', nodes: [] }); by.get(k).nodes.push(s); });
+  (systems || []).forEach(s => { const _sa = _gridManagedSan(s), k = (s.customerName || '') + '|' + (_sa ? '__sgappliance__' : (s.clusterName && s.clusterName !== s.serialNumber ? s.clusterName : (s.systemName || s.serialNumber))); if (!by.has(k)) by.set(k, { name: _sa ? 'StorageGRID appliance storage controllers' : (s.clusterName && s.clusterName !== s.serialNumber ? s.clusterName : (s.systemName || s.serialNumber)), customer: s.customerName || '', nodes: [], sgApp: _sa }); by.get(k).nodes.push(s); });   // the storage controllers of StorageGRID appliances are part of their grid: one entry, never one SANtricity change per controller
   const clusters = [...by.values()].map(c => {
     const plans = c.nodes.map(_sysChangePlan); let target = null, product = plans[0].product, current = null, leaves = false, leaveNote = '', oos = false, interim = null; const openI = new Map();
     let recommended = null; const recClears = new Set();
@@ -65677,12 +65705,12 @@ function _fleetChangePlan(systems) {
     });
     const _rem = [...rem.values()], _fx = _rem.map(x => _dfVerParse(x.fixAt || '')).filter(Boolean); let clearAt = null; _fx.forEach(v => { if (!clearAt || _dfVerCmp(v, clearAt) > 0) clearAt = v; });
     const _recC = recommended && target && _dfVerCmp(recommended, target) > 0 ? recommended : null, _recClears = _recC ? _rem.filter(x => { const f = _dfVerParse(x.fixAt || ''); return f && _dfVerCmp(f, _recC) <= 0; }).map(x => x.title) : [];
-    return { recommended: _recC, recClears: _recClears, name: c.name, customer: c.customer, nodes: c.nodes.length, product, current, target, leaves, leaveNote, interim, openOnInterim: [...openI.values()], oos, steps: list, remaining: _rem, clearAt, clearCount: _fx.length, cleared: list.reduce((a, s) => a + s.count, 0) };
+    return { sgApp: !!c.sgApp, recommended: _recC, recClears: _recClears, name: c.name, customer: c.customer, nodes: c.nodes.length, product, current, target, leaves, leaveNote, interim, openOnInterim: [...openI.values()], oos, steps: list, remaining: _rem, clearAt, clearCount: _fx.length, cleared: list.reduce((a, s) => a + s.count, 0) };
   });
   return clusters.sort((a, b) => (b.cleared - a.cleared) || a.name.localeCompare(b.name));
 }
 function compileChangePlan(targetSystems, scopeTitle) {
-  const cust = String(scopeTitle || '').replace(/_/g, ' ').replace(/^(Customer|Watchlist|Group|Custom Group|System):\s*/, '') || 'Portfolio', today = new Date().toISOString().split('T')[0];
+  const cust = _dfScopeName(scopeTitle) || 'Portfolio', today = new Date().toISOString().split('T')[0];
   const cell = c => String(c == null || c === '' ? '—' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
   const md = (h, rows) => rows.length ? `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(cell).join(' | ')} |`).join('\n') + '\n\n' : '';
   const cl = _fleetChangePlan(targetSystems).filter(c => c.steps.length || c.remaining.length);
@@ -65692,7 +65720,7 @@ function compileChangePlan(targetSystems, scopeTitle) {
   let o = `# ${cust} -- Change Plan\n\nPrepared ${today} from NetApp Active IQ telemetry.\n\n## 1. Summary\n\n`;
   o += `- **The plan in one line:** ${_dfPlural(changes, 'change')} across ${_dfPlural(cl.length, 'cluster', 'clusters')} and systems address ${cleared} finding${cleared === 1 ? '' : 's'}; ${left ? left + ' stay' + (left === 1 ? 's' : '') + ' open (section 3)' : 'none stay open'}.\n`;
   const up = cl.filter(c => c.target && c.steps.some(s => s.kind === 'upgrade'));
-  if (up.length) o += `- **Releases:** each cluster moves once, to the one release that clears every finding it has a published fix for. ${fd && fd.count > 1 ? `For version parity across the ${fd.count} ONTAP systems, ${fd.common.text} is the single release that covers every system's minimum${fd.perLine.length > 1 ? `; the highest minimum on each line is ${fd.perLine.map(v => v.text).join(', ')}` : ''}.` : ''}\n`;
+  if (up.length) o += `- **Releases:** each cluster moves once, to the one release that clears every finding it has a published fix for. ${fd && fd.count > 1 ? `One common release for the ${fd.count} ONTAP systems is an option, not the plan: ${fd.common.text} is the single release that covers every system's minimum${fd.perLine.length > 1 ? `; the highest minimum on each line is ${fd.perLine.map(v => v.text).join(', ')}` : ''}. The steps below move each cluster to the target of its own line.` : ''}\n`;
   const out = cl.filter(c => c.steps.some(s => s.disruptive)).length;
   if (out) o += `- **Outage windows:** ${_dfPlural(out, 'cluster')} ${out === 1 ? 'has' : 'have'} a change that needs an outage window.\n`;
   o += `\n### Change windows\n\nClusters that move to the same release can share a window.\n\n`;
@@ -65700,6 +65728,12 @@ function compileChangePlan(targetSystems, scopeTitle) {
   o += md(['Move to', 'Clusters or systems', 'Findings addressed', 'Outage window'], [...win.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, cs]) => [k, `${cs.length}: ${cs.map(c => c.name).join(', ')}`, cs.reduce((a, c) => a + c.cleared, 0), cs.some(c => c.steps.some(s => s.disruptive)) ? 'Yes' : 'No']));
   o += `## 2. Changes per cluster or system\n\nIn this order: firmware first, then the upgrade, then hardware and configuration work.\n\n`;
   cl.forEach((c, i) => {
+    if (c.sgApp) {   // the storage controllers of StorageGRID appliances: one entry, changed through the grid
+      o += `### 2.${i + 1} ${c.name}${c.customer && cust === 'Portfolio' ? ' (' + c.customer + ')' : ''}\n\n${c.nodes} appliance storage controller${c.nodes === 1 ? '' : 's'} of StorageGRID nodes. They are changed through the grid (Grid Manager and NetApp's StorageGRID appliance documentation), one node at a time; their SANtricity OS is upgraded with the StorageGRID release, never on its own. A finding that shows on several controllers is counted once.\n\n`;
+      if (c.steps.length) o += md(['Step', 'Change', 'Addresses', 'Outage window'], c.steps.map(s => [s.n, s.label, s.count ? `${s.count} finding${s.count === 1 ? '' : 's'}` : 'none listed', s.disruptive ? 'Yes' : 'No']));
+      if (c.remaining.length) o += `Stays open after these changes: ${c.remaining.length} finding${c.remaining.length === 1 ? '' : 's'} (section 3).\n\n`;
+      return;
+    }
     o += `### 2.${i + 1} ${c.name}${c.customer && cust === 'Portfolio' ? ' (' + c.customer + ')' : ''}\n\n${c.nodes > 1 ? c.nodes + ' nodes; ' : ''}${c.product} ${c.current ? c.current.text : 'release not reported'}${c.target ? (c.steps.some(s => s.kind === 'upgrade') ? ' now, target ' + c.target.text : ' now; no change below moves the release (the release this system is planned for is ' + c.target.text + ')') : ''}${c.oos ? '. This release line is out of support.' : '.'}\n\n`;
     if (c.leaves && !c.oos && c.target) {
       const _ln = c.current ? c.current.text.split('.').slice(0, 2).join('.') + '.x' : 'the current line', _sr = { critical: 0, high: 1, medium: 2, low: 3 }, _cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
@@ -65755,7 +65789,7 @@ function _eiClusters(systems) {
   return [...by.values()];
 }
 function compileEstateIntelligence(targetSystems, scopeTitle, tm) {
-  const cust = String(scopeTitle || '').replace(/_/g, ' ').replace(/^(Customer|Watchlist|Group|Custom Group|System):\s*/, '') || 'Portfolio', today = new Date().toISOString().split('T')[0], DAY = 86400000, now = Date.now();
+  const cust = _dfScopeName(scopeTitle) || 'Portfolio', today = new Date().toISOString().split('T')[0], DAY = 86400000, now = Date.now();
   const cell = c => String(c == null || c === '' ? '—' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
   const md = (h, rows) => rows.length ? `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(cell).join(' | ')} |`).join('\n') + '\n\n' : '';
   const cls = _eiClusters(targetSystems); if (!cls.length) return `# ${cust} -- Estate Intelligence\n\nPrepared ${today}.\n\nNo systems in scope.\n`;
