@@ -309,6 +309,23 @@ class CrossProductTests(unittest.TestCase):
           const keep = state.systems; state.systems = keep.concat([g]); try { return _dfStorageGridSummaryLine(_dfStorageGridView([g])); } finally { state.systems = keep; } }""")
         self.assertIn("3 nodes (2 storage and 1 admin, gateway or other)", r)
 
+    def test_a_planned_move_to_a_newer_release_is_written_as_a_change_step_even_when_it_clears_no_listed_finding(self):
+        r = self.page.evaluate(r"""() => { const od = window._sysDecision; const cur = _dfVerParse('9.15.1P20HF1'), tgt = _dfVerParse('9.15.1P21'), rec = '9.19.1P4';
+          const s = { systemName: 'MV-NODE-01', serialNumber: '100000000001', customerName: 'Move Test Co', clusterName: 'MVCLUS01', platformType: 'ONTAP', platform: 'FAS8300', model: 'FAS8300', ontapVersion: '9.15.1P20HF1', recommendedOSVersion: rec, risks: [] };
+          try { window._sysDecision = () => ({ product: 'ONTAP', target: tgt, current: cur, leavesLine: false, reason: null, openOnInterim: [], outOfSupport: false });
+            const p = _sysChangePlan(s), t = compileChangePlan([s], 'Move Test Co');
+            return { steps: p.steps.map(x => [x.kind, x.label, x.count]), rec: p.recommended && p.recommended.text, text: t }; } finally { window._sysDecision = od; } }""")
+        self.assertEqual(r["steps"], [["upgrade", "Upgrade ONTAP to 9.15.1P21", 0]])
+        self.assertEqual(r["rec"], "9.19.1P4")
+        self.assertIn("Upgrade ONTAP to 9.15.1P21", r["text"])
+        self.assertNotIn("no change below moves the release", r["text"])
+
+    def test_a_system_already_on_its_planned_release_gets_no_move_step(self):
+        r = self.page.evaluate(r"""() => { const od = window._sysDecision; const v = _dfVerParse('9.15.1P21');
+          const s = { systemName: 'MV-NODE-02', serialNumber: '100000000002', customerName: 'Move Test Co', platformType: 'ONTAP', platform: 'FAS8300', model: 'FAS8300', ontapVersion: '9.15.1P21', risks: [] };
+          try { window._sysDecision = () => ({ product: 'ONTAP', target: v, current: v, leavesLine: false, reason: null, openOnInterim: [], outOfSupport: false }); return _sysChangePlan(s).steps.length; } finally { window._sysDecision = od; } }""")
+        self.assertEqual(r, 0)
+
     def test_the_installed_node_count_is_the_grid_node_count_when_the_topology_lists_more(self):
         r = self.page.evaluate("""() => { const g = { systemName: 'IC-ADMIN', serialNumber: '100000000006', customerName: 'Installed Count Co', platformType: 'StorageGRID', platform: 'SG-VM', model: 'SG-VM', sgVersion: '12.1.0.1',
             storagegridTopology: { gridName: 'IC-GRID', installedNodeCount: 2, sites: [{ name: 'S1', nodes: [{ hostName: 'ic-an1', serialNumber: 'AN-1', storageNodeType: 'Primary Admin' }, { hostName: 'ic-st1', serialNumber: 'ST-1', storageNodeType: 'Storage' }, { hostName: 'ic-gw1', serialNumber: 'GW-1', storageNodeType: 'Gateway' }] }] } };

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.931 (2026-12-07)
+
+### Fixed
+- The Change Plan writes a planned move to a newer release as its own step, even when no listed finding needs it, and says why; it no longer says no change moves the release while naming a planned release.
+- The Change Plan shows the release Active IQ recommends when it is above the plan target, with the findings it would clear.
+- Wording of the option line of the Change Plan.
+
 ## 5.6.930 (2026-12-07)
 
 ### Fixed

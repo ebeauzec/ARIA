@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.930";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.931";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.931",
+    date: "2026-12-07",
+    title: "Change plan release step",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The Change Plan writes a planned move to a newer release as its own step, even when no listed finding needs it, and says why; it no longer says no change moves the release while naming a planned release.",
+          "The Change Plan shows the release Active IQ recommends when it is above the plan target, with the findings it would clear.",
+          "Wording of the option line of the Change Plan.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.930",
     date: "2026-12-07",
@@ -65628,11 +65645,19 @@ function _sysChangePlan(sys) {
     const _why = b.summary && !/^No specific change is published/i.test(b.summary) ? String(b.summary).replace(/\s+/g, ' ').trim() : 'no specific change is published; review it with NetApp support';
     remaining.push({ title: titleOf(r), sev: sevOf(r), why: _why + (r.hasPlaybook ? ' (a procedure for it is in the runbooks)' : '') });
   });
+  // A planned move to a newer release is a change even when no listed finding needs it (for example 9.15.1P20HF1 to 9.15.1P21 when every open fix is on another line): the plan names the
+  // release the system is planned for, so the step that gets it there must be written, not only implied.
+  const _cur = d.current;
+  if (tgt && _cur && prod && _dfVerCmp(tgt, _cur) > 0 && !groups.has('upgrade|os')) groups.set('upgrade|os', { kind: 'upgrade', label: `Upgrade ${prod} to ${tgt.text}${_dfLeaveNote(d)}`, items: new Map(), disruptive: false, why: sys.upgrades && sys.upgrades.raisedToMinimum ? 'the installed release is below the minimum safe release of its line' : '' });
+  // Active IQ's own recommended release, when it is above the plan target: shown beside it with what it would clear of what stays open
+  let recommended = null, recClears = [];
+  { const rv = _dfVerParse(String(sys.recommendedOSVersion || (sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date' ? sys.upgrades.targetVersion : '') || '')); const sameProd = prod === 'ONTAP' || /^ONTAP/i.test(String(prod || ''));
+    if (rv && tgt && sameProd && _dfVerCmp(rv, tgt) > 0) { recommended = rv; recClears = remaining.filter(x => x.fixAt && _dfVerParse(x.fixAt) && _dfVerCmp(_dfVerParse(x.fixAt), rv) <= 0).map(x => x.title); } }
   const steps = [...groups.values()].sort((a, b) => (_CP_ORDER[a.kind] - _CP_ORDER[b.kind]) || a.label.localeCompare(b.label)).map((g, i) => {
     const items = [...g.items.values()], sev = { critical: 0, high: 0, medium: 0, low: 0 }; items.forEach(x => { if (x.sev in sev) sev[x.sev]++; });
-    return { n: i + 1, kind: g.kind, label: g.label, count: items.length, sev, items, disruptive: g.disruptive };
+    return { n: i + 1, kind: g.kind, label: g.label, count: items.length, sev, items, disruptive: g.disruptive, why: g.why || '' };
   });
-  return { target: tgt, product: prod, current: d.current, leavesLine: d.leavesLine, leaveNote: _dfLeaveNote(d), interim: d.interim, openOnInterim: d.openOnInterim, outOfSupport: d.outOfSupport, steps, remaining, na, acknowledge: ack };
+  return { recommended, recClears, target: tgt, product: prod, current: d.current, leavesLine: d.leavesLine, leaveNote: _dfLeaveNote(d), interim: d.interim, openOnInterim: d.openOnInterim, outOfSupport: d.outOfSupport, steps, remaining, na, acknowledge: ack };
 }
 // One plan per cluster: the nodes of a cluster move together, so their changes merge (a finding shown on every node counts once) and the cluster takes the highest node target.
 function _fleetChangePlan(systems) {
@@ -65640,16 +65665,19 @@ function _fleetChangePlan(systems) {
   (systems || []).forEach(s => { const k = (s.customerName || '') + '|' + (s.clusterName && s.clusterName !== s.serialNumber ? s.clusterName : (s.systemName || s.serialNumber)); if (!by.has(k)) by.set(k, { name: (s.clusterName && s.clusterName !== s.serialNumber ? s.clusterName : (s.systemName || s.serialNumber)), customer: s.customerName || '', nodes: [] }); by.get(k).nodes.push(s); });
   const clusters = [...by.values()].map(c => {
     const plans = c.nodes.map(_sysChangePlan); let target = null, product = plans[0].product, current = null, leaves = false, leaveNote = '', oos = false, interim = null; const openI = new Map();
+    let recommended = null; const recClears = new Set();
+    plans.forEach(p => { if (p.recommended && (!recommended || _dfVerCmp(p.recommended, recommended) > 0)) recommended = p.recommended; });
     plans.forEach(p => { if (p.target && (!target || _dfVerCmp(p.target, target) > 0)) target = p.target; if (!current || (p.current && _dfVerCmp(p.current, current) < 0)) current = p.current; leaves = leaves || p.leavesLine; if (p.leavesLine && !leaveNote) leaveNote = p.leaveNote; if (p.leavesLine && p.interim && (!interim || _dfVerCmp(p.interim, interim) > 0)) interim = p.interim; (p.openOnInterim || []).forEach(x => openI.set(x.title, x)); oos = oos || p.outOfSupport; });
     const steps = new Map(), rem = new Map(); let na = 0;
-    plans.forEach(p => { na += p.na; p.steps.forEach(st => { const k = st.kind + '|' + (st.kind === 'upgrade' ? 'os' : st.label); if (!steps.has(k)) steps.set(k, { kind: st.kind, label: st.label, items: new Map(), disruptive: false }); const g = steps.get(k); st.items.forEach(x => g.items.set(x.title, x)); if (st.disruptive) g.disruptive = true; });
+    plans.forEach(p => { na += p.na; p.steps.forEach(st => { const k = st.kind + '|' + (st.kind === 'upgrade' ? 'os' : st.label); if (!steps.has(k)) steps.set(k, { kind: st.kind, label: st.label, items: new Map(), disruptive: false, why: '' }); const g = steps.get(k); if (st.why && !g.why) g.why = st.why; st.items.forEach(x => g.items.set(x.title, x)); if (st.disruptive) g.disruptive = true; });
       p.remaining.forEach(x => rem.set(x.title, x)); });
     const list = [...steps.values()].sort((a, b) => (_CP_ORDER[a.kind] - _CP_ORDER[b.kind]) || a.label.localeCompare(b.label)).map((g, i) => {
       const items = [...g.items.values()], label = g.kind === 'upgrade' && target ? `Upgrade ${product} to ${target.text}${leaves ? leaveNote : ''}` : g.label;
-      return { n: i + 1, kind: g.kind, label, count: items.length, items, disruptive: g.disruptive };
+      return { n: i + 1, kind: g.kind, label, count: items.length, items, disruptive: g.disruptive, why: g.why || '' };
     });
     const _rem = [...rem.values()], _fx = _rem.map(x => _dfVerParse(x.fixAt || '')).filter(Boolean); let clearAt = null; _fx.forEach(v => { if (!clearAt || _dfVerCmp(v, clearAt) > 0) clearAt = v; });
-    return { name: c.name, customer: c.customer, nodes: c.nodes.length, product, current, target, leaves, leaveNote, interim, openOnInterim: [...openI.values()], oos, steps: list, remaining: _rem, clearAt, clearCount: _fx.length, cleared: list.reduce((a, s) => a + s.count, 0) };
+    const _recC = recommended && target && _dfVerCmp(recommended, target) > 0 ? recommended : null, _recClears = _recC ? _rem.filter(x => { const f = _dfVerParse(x.fixAt || ''); return f && _dfVerCmp(f, _recC) <= 0; }).map(x => x.title) : [];
+    return { recommended: _recC, recClears: _recClears, name: c.name, customer: c.customer, nodes: c.nodes.length, product, current, target, leaves, leaveNote, interim, openOnInterim: [...openI.values()], oos, steps: list, remaining: _rem, clearAt, clearCount: _fx.length, cleared: list.reduce((a, s) => a + s.count, 0) };
   });
   return clusters.sort((a, b) => (b.cleared - a.cleared) || a.name.localeCompare(b.name));
 }
@@ -65678,9 +65706,13 @@ function compileChangePlan(targetSystems, scopeTitle) {
       o += `**Why ${c.target.text}**\n\n${_dfPlural(c.openOnInterim.length, 'finding is', 'findings are')} fixed only on that newer release line, so a release on ${_ln} cannot clear ${c.openOnInterim.length === 1 ? 'it' : 'them'}.\n\n`;
       if (c.interim) o += `**If the move cannot happen yet:** ${c.interim.text} is the best release on the current line. It leaves ${_dfPlural(c.openOnInterim.length, 'finding')} open:\n\n` + md(['Severity', 'Finding'], c.openOnInterim.slice().sort((a, b) => ((_sr[a.sev] ?? 4) - (_sr[b.sev] ?? 4)) || a.title.localeCompare(b.title)).map(x => [_cap(x.sev), x.title]));
     }
-    if (c.steps.length) o += md(['Step', 'Change', 'Addresses', 'Outage window'], c.steps.map(s => [s.n, s.label, `${s.count} finding${s.count === 1 ? '' : 's'}`, s.disruptive ? 'Yes' : 'No']));
+    if (c.steps.length) o += md(['Step', 'Change', 'Addresses', 'Outage window'], c.steps.map(s => [s.n, s.label, s.count ? `${s.count} finding${s.count === 1 ? '' : 's'}` : (s.why ? 'no listed finding; ' + s.why : 'no listed finding; brings the cluster to the planned release'), s.disruptive ? 'Yes' : 'No']));
+    const _optShown = !!(c.clearAt && c.target && _dfVerCmp(c.clearAt, c.target) > 0);
+    if (c.recommended && !_optShown) o += `**Active IQ's recommended release:** ${c.recommended.text}, above the plan target ${c.target.text}. ${c.recClears.length ? `It would also clear ${c.recClears.length === 1 ? 'the finding' : c.recClears.length + ' of the findings'} that stay${c.recClears.length === 1 ? 's' : ''} open: ${c.recClears.join('; ')}.` : 'No finding that stays open has its fix at or below it.'} Whether the move is supported from ${c.current ? c.current.text : 'the current release'} (upgrade path, hardware and interoperability) must be confirmed in NetApp's upgrade documentation and the Interoperability Matrix before it is chosen.
+
+`;
     if (c.remaining.length) o += `Stays open after these changes: ${c.remaining.length} finding${c.remaining.length === 1 ? '' : 's'} (section 3).\n\n`;
-    if (c.clearAt && c.target && _dfVerCmp(c.clearAt, c.target) > 0) { const _run = cl.filter(x => x !== c && x.product === c.product && x.current && _dfVerCmp(x.current, c.clearAt) >= 0).map(x => x.name); o += `**Option for ${c.name}:** ${_dfPlural(c.clearCount, 'of the open finding')} ${c.clearCount === 1 ? 'is' : 'are'} fixed in releases up to ${c.clearAt.text}, so a release at or above ${c.clearAt.text} is the lowest candidate that addresses ${c.clearCount === 1 ? 'it' : 'them'}.${_run.length ? ' ' + (_run.length === 1 ? 'Another cluster in this scope already runs' : _run.length + ' other clusters in this scope already run') + ' that release or newer (' + _run.join(', ') + '), so moving this cluster there also gives version parity.' : ''} ${c.target.text} is the fix floor: the lowest release that clears the findings that can be cleared at the plan target. Whether the move to the higher release is supported from ${c.current ? c.current.text : 'the current release'} (upgrade path, hardware and interoperability) must be confirmed in NetApp\'s upgrade documentation and the Interoperability Matrix before it is chosen.\n\n`; }
+    if (c.clearAt && c.target && _dfVerCmp(c.clearAt, c.target) > 0) { const _run = cl.filter(x => x !== c && x.product === c.product && x.current && _dfVerCmp(x.current, c.clearAt) >= 0).map(x => x.name); o += `**Option for ${c.name}:** ${c.clearCount === 1 ? '1 of the open findings is' : c.clearCount + ' of the open findings are'} fixed in releases up to ${c.clearAt.text}, so a release at or above ${c.clearAt.text} is the lowest candidate that addresses ${c.clearCount === 1 ? 'it' : 'them'}.${_run.length ? ' ' + (_run.length === 1 ? 'Another cluster in this scope already runs' : _run.length + ' other clusters in this scope already run') + ' that release or newer (' + _run.join(', ') + '), so moving this cluster there also gives version parity.' : ''} ${c.recommended ? 'The recommended release in Active IQ is ' + c.recommended.text + '. ' : ''}${c.target.text} is the fix floor: the lowest release that clears the findings that can be cleared at the plan target. Whether the move to the higher release is supported from ${c.current ? c.current.text : 'the current release'} (upgrade path, hardware and interoperability) must be confirmed in NetApp\'s upgrade documentation and the Interoperability Matrix before it is chosen.\n\n`; }
   });
   o += `## 3. What stays open after the changes\n\n`;
   const rem = new Map(); cl.forEach(c => c.remaining.forEach(x => { if (!rem.has(x.title)) rem.set(x.title, { ...x, who: [] }); rem.get(x.title).who.push(c.name); }));
