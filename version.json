@@ -1,8 +1,8 @@
 {
-  "version": "5.6.936",
+  "version": "5.6.937",
   "major": 5,
   "minor": 6,
-  "patch": 936,
+  "patch": 937,
   "date": "2026-12-08",
-  "notes": "New success plan templates and more scored hardening controls."
+  "notes": "Success plan documents write every objective in full."
 }

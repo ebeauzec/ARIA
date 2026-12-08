@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.937 (2026-12-08)
+
+### Fixed
+- Plan documents: every objective gets its own section, not only the first six
+
 ## 5.6.936 (2026-12-08)
 
 ### Added

@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.936";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.937";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.937",
+    date: "2026-12-08",
+    title: "All plan objectives written out",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Plan documents: every objective gets its own section, not only the first six",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.936",
     date: "2026-12-08",
@@ -41469,7 +41484,7 @@ function _cspFrontText(c) {
   const sys = c.targetSystems, L = [];
   const pct = (a, b) => b > 0 ? Math.round(a / b * 100) : 0;
   const today = _spDay(0), review = _spDay(90);
-  const objs = _cspDraftObjectives(sys, c.scopeTitle), shown = objs.slice(0, 6), cust = _dfScopeName(c.scopeTitle);
+  const objs = _cspDraftObjectives(sys, c.scopeTitle), shown = objs, cust = _dfScopeName(c.scopeTitle);
   const expired = (c.expiringContracts._expired || []).length, expiring = c.expiringContracts.length;
   const allScope = /^all (systems|customers)$/i.test(cust), subj = allScope ? 'The environment in scope' : cust;
   // a target is what has to change; a measure already there is held, not "100% or higher"
@@ -41680,7 +41695,7 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
       L.push('');
       L.push('OBJECTIVES THAT WOULD BE PLANNED');
       L.push('  # | Objective | Measure | Today | Target | By');
-      objs.slice(0, 10).forEach((o, i) => { const ms = o.model.measures[0]; L.push(`  ${i + 1} | ${cell(o.s.title)} | ${cell(ms.label)} | ${ms.baseline} | ${cell(ms.targetText)} | ${ms.due}`); });
+      objs.forEach((o, i) => { const ms = o.model.measures[0]; L.push(`  ${i + 1} | ${cell(o.s.title)} | ${cell(ms.label)} | ${ms.baseline} | ${cell(ms.targetText)} | ${ms.due}`); });
       L.push('  Once a plan is adopted as a Success Plan in Active IQ, it is tracked here from the next Active IQ update.');
     }
     L.push('');

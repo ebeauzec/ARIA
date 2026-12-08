@@ -49,5 +49,12 @@ class FindingPlan(unittest.TestCase):
         self.assertIsNone(run([{"serialNumber": "A", "systemName": "n1", "unit": "u1", "risks": [{"description": "ok"}]}]))
 
 
+class AllObjectivesHaveSections(unittest.TestCase):
+    def test_plan_document_does_not_cap_objective_sections(self):
+        src = Path(APP).read_text(encoding="utf-8")
+        self.assertNotIn("shown = objs.slice(0, 6)", src)
+        self.assertNotIn("objs.slice(0, 10).forEach", src)
+
+
 if __name__ == "__main__":
     unittest.main()
