@@ -55,6 +55,12 @@ class AllObjectivesHaveSections(unittest.TestCase):
         self.assertNotIn("shown = objs.slice(0, 6)", src)
         self.assertNotIn("objs.slice(0, 10).forEach", src)
 
+    def test_cotermination_plan_wording_and_goal(self):
+        src = Path(APP).read_text(encoding="utf-8")
+        self.assertNotIn("instead of ${groups.length} separate ones", src)
+        self.assertIn("goal: 'one agreed co-term date and one renewal quote'", src)
+        self.assertIn("const hold = tgt === base && !!spec.goal", src)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.938 (2026-12-08)
+
+### Fixed
+- Contract co-termination plan: clearer wording and an outcome-based target instead of a count held at today's value
+
 ## 5.6.937 (2026-12-08)
 
 ### Fixed

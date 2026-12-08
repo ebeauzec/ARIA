@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.937";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.938";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.938",
+    date: "2026-12-08",
+    title: "Plan wording clean-up",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Contract co-termination plan: clearer wording and an outcome-based target instead of a count held at today's value",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.937",
     date: "2026-12-08",
@@ -41453,7 +41468,7 @@ function _cspObjectiveText(o, n, common) {
   lines.push(`  Customer outcome:    ${o.spec.objective}`);
   if (o.spec.value) lines.push(`  Why it matters:      ${o.spec.value}`);
   lines.push(`  Position today:      ${sg.challenges}`);
-  lines.push(`  Success measure:     ${ms.label}: baseline ${ms.baseline} (${ms.baselineDate}), interim ${ms.interim} by ${_spDay(Math.round((m.horizon || 90) * 0.5))}, target ${ms.targetText} by ${ms.due}`);
+  lines.push(`  Success measure:     ${ms.label}: baseline ${ms.baseline} (${ms.baselineDate}), ${ms.held ? '' : `interim ${ms.interim} by ${_spDay(Math.round((m.horizon || 90) * 0.5))}, `}target ${ms.targetText} by ${ms.due}`);
   lines.push(`  Measured by:         ${ms.measuredBy}`);
   lines.push(`  Scope:               ${m.unitsN} ${m.unitsN === 1 ? 'cluster, grid or array' : 'clusters, grids and arrays'}${m.nodesN !== m.unitsN ? ` (${m.nodesN} nodes)` : ''}`);
   lines.push(`  Plan owner:          NetApp TAM, with the customer's storage team`);
@@ -61950,7 +61965,7 @@ const SUCCESS_PLAN_TEMPLATES = [
       const biggest = groups.reduce((a, b) => (b.length > a.length ? b : a), groups[0]);
       return {
         metricLabel: 'Systems in a contract co-termination window', metricValue: totalSystems, targetDirection: 'down',
-        challenges: `${totalSystems} system(s) across ${groups.length} group(s) have support contracts expiring within 90 days of each other -- the largest group is ${biggest.length} system(s) ending within days of each other, a real opportunity to consolidate into one renewal event instead of ${groups.length} separate ones.`,
+        challenges: `${totalSystems} system(s) have support contracts that end close together, in ${groups.length} group(s) of contracts expiring within 90 days of each other. The largest group has ${biggest.length} system(s), a real opportunity to consolidate its renewals into one renewal event.`,
         objectives: [
           `Propose a single co-termed renewal covering ${biggest.length} system(s) in the largest group`,
           'Quote all co-term groups together for procurement efficiency',
@@ -62063,7 +62078,7 @@ const SP_SPEC = {
   replication_health: { objective: 'Improve data protection and recovery', red: true, value: 'A SnapMirror relationship that fails to update leaves the destination older than the recovery point it is meant to give.', target: b => 0, measure: 'Count of ONTAP clusters with a SnapMirror update failure open in Active IQ', horizon: 30 },
   drive_shelf_firmware: { objective: 'Keep software current and supported', value: 'Drive, shelf module and disk qualification package firmware carry fixes that an ONTAP upgrade does not replace.', target: b => b <= 4 ? 0 : Math.ceil(b * 0.5), measure: 'Count of clusters with drive, shelf or qualification package firmware reported out of date by Active IQ' },
   sustainability_score: { objective: 'Improve sustainability', value: 'Active IQ scores each system on power, capacity and efficiency; a low score points at waste that also costs money.', target: b => b <= 4 ? 0 : Math.ceil(b * 0.5), measure: 'Count of clusters with an Active IQ sustainability score below 60%' },
-  coterm_opportunity: { objective: 'Simplify contract management', value: 'Contracts that end at different dates cost more to manage; aligning them to one date simplifies renewal and the budget conversation.', target: b => b, measure: 'Systems in the co-termination window; success is one agreed co-term date and one quote, confirmed by the milestones', manual: true, horizon: 90 },
+  coterm_opportunity: { objective: 'Simplify contract management', value: 'Contracts that end at different dates cost more to manage; aligning them to one date simplifies renewal and the budget conversation.', target: b => b, goal: 'one agreed co-term date and one renewal quote', interimName: 'Agree the co-term date and the renewal term with the customer', measure: 'Systems in the co-termination window; success is one agreed co-term date and one quote, confirmed by the milestones', manual: true, horizon: 90 },
   license_utilization: { objective: 'Increase value from licensed features', value: 'Licensed features that are not enabled are entitlement the customer pays for and does not use.', target: b => Math.ceil(b * 0.5), measure: 'Count of systems licensed for Anti-Ransomware Protection or SnapMirror without it active (Active IQ)' },
   sla_recovery: { objective: 'Resolve issues faster', value: 'The Remediation Tracker shows how well agreed fixes are being delivered; falling below 80% means findings are ageing without an owner.', target: b => 80, measure: 'Share of open Remediation Tracker items still within their due date or SLA policy, from this tool\'s tracker', horizon: 60 }
 };
@@ -62106,7 +62121,8 @@ function _spComposePlan(s, over) {
   over = over || {};
   const spec = _spSpec(s.templateKey), dir = s.targetDirection, base = Number(s.metricValue), tgt = _spTargetValue(s, spec), horizon = over.horizon || spec.horizon, today = _spDay(0), end = _spDay(horizon);
   const mid = dir === 'down' ? Math.ceil(tgt + (base - tgt) * 0.5) : Math.floor(base + (tgt - base) * 0.5);
-  const tgtText = dir === 'down' ? (tgt === 0 ? 'none (0)' : tgt === base ? `no more than today (${tgt})` : `${tgt} or fewer`) : (tgt === base ? `no lower than today (${tgt})` : `${tgt} or higher`);
+  const hold = tgt === base && !!spec.goal;   // a plan that holds the count and succeeds by an agreed outcome (a date, a quote) has no interim count
+  const tgtText = hold ? spec.goal : dir === 'down' ? (tgt === 0 ? 'none (0)' : tgt === base ? `no more than today (${tgt})` : `${tgt} or fewer`) : (tgt === base ? `no lower than today (${tgt})` : `${tgt} or higher`);
   const units = _spUnits(s.affectedSystems), nodesN = units.reduce((n, u) => n + u.nodes.length, 0);
   const people = _spPeople(s), objective = spec.objective, objectives = [objective, 'Sustain the result with a regular review'];
   const stepTexts = (s.remediationSteps && s.remediationSteps.length ? s.remediationSteps : s.objectives || []).map(t => _spClip(t, 190));
@@ -62120,9 +62136,9 @@ function _spComposePlan(s, over) {
       A(`Record the baseline: ${s.metricLabel} = ${base} (${today})`, 'tam', 0, 'COMPLETE'),
       A(units.length ? `Review the ${unitNoun} in scope with the customer (${units.map(u => u.name).join(', ')}) and agree what is in and out` : 'Review the scope of this plan with the customer and agree what is in and out', 'tam', 7),
       A('Name an owner for each workstream and agree the change windows', 'cust', 7)] },
-    { key: 'half', name: `${verb[0]} ${s.metricLabel} ${verb[1]} ${mid}${dir === 'up' ? '' : ' or fewer'}`, stage, status: 'NOT_STARTED', due: Math.round(horizon * 0.5), criterion: manual ? { type: 'manual' } : { type: 'metric', dir, value: mid },
+    { key: 'half', name: hold ? (spec.interimName || 'Agree the approach and the dates with the customer') : `${verb[0]} ${s.metricLabel} ${verb[1]} ${mid}${dir === 'up' ? '' : ' or fewer'}`, stage, status: 'NOT_STARTED', due: Math.round(horizon * 0.5), criterion: manual ? { type: 'manual' } : { type: 'metric', dir, value: mid },
       actions: (early.length ? early : ['Work through the affected systems, most severe first']).map((t, i) => A(t, 'cust', Math.round(horizon * 0.5 * (i + 1) / Math.max(1, early.length || 1)))) },
-    { key: 'target', name: `Reach the target: ${s.metricLabel} ${tgtText}`, stage, status: 'NOT_STARTED', due: horizon, criterion: manual ? { type: 'manual' } : { type: 'metric', dir, value: tgt },
+    { key: 'target', name: `Reach the target: ${hold ? '' : s.metricLabel + ' '}${tgtText}`, stage, status: 'NOT_STARTED', due: horizon, criterion: manual ? { type: 'manual' } : { type: 'metric', dir, value: tgt },
       actions: (late.length ? late : []).map((t, i) => A(t, 'cust', Math.round(horizon * (0.5 + 0.5 * (i + 1) / Math.max(1, late.length))))).concat([
         A('Group the remaining items by cluster, grid or array and close them in one change window each', 'cust', Math.round(horizon * 0.85)),
         A('Open a support case for any item that cannot be fixed with the documented steps', 'tam', Math.round(horizon * 0.85))]) },
@@ -62136,7 +62152,7 @@ function _spComposePlan(s, over) {
   milestones.forEach(m => m.actions.sort((x, y) => x.dueDay.localeCompare(y.dueDay)));
   const noun = s.targetDirection === 'down' ? 'reduce' : 'raise';
   const summary = `${s.title} for ${s.nagpName}: ${noun} "${s.metricLabel}" from ${base} to ${tgtText} by ${end}, across ${unitNoun}${nodesN !== units.length ? ` (${nodesN} nodes)` : ''}.`;
-  const measures = [{ label: s.metricLabel, baseline: base, baselineDate: today, target: tgt, targetText: tgtText, interim: mid, due: end, direction: dir, measuredBy: s.measureText || spec.measure, how: manual ? 'Confirmed by the milestones; the count is tracked alongside' : 'Recomputed from the latest Active IQ data and compared with the baseline' }];
+  const measures = [{ label: s.metricLabel, baseline: base, baselineDate: today, target: tgt, targetText: tgtText, held: hold, interim: mid, due: end, direction: dir, measuredBy: s.measureText || spec.measure, how: manual ? 'Confirmed by the milestones; the count is tracked alongside' : 'Recomputed from the latest Active IQ data and compared with the baseline' }];
   const goals = (s.objectives || []).map(t => _spClip(t, 220));
   const text = [
     'SUMMARY', summary, '',
@@ -62144,7 +62160,7 @@ function _spComposePlan(s, over) {
     'WHY IT MATTERS', spec.value || 'See the summary.', '',
     'GOALS', ...goals.map((g, i) => `${i + 1}. ${g}`), '',
     'SUCCESS MEASURES (baseline, target, date, how it is measured)',
-    ...measures.map(m => `- ${m.label}: baseline ${m.baseline} on ${m.baselineDate}; interim ${m.interim} by ${_spDay(Math.round(horizon * 0.5))}; target ${m.targetText} by ${m.due}. Measured by: ${m.measuredBy}. ${m.how}.`), '',
+    ...measures.map(m => `- ${m.label}: baseline ${m.baseline} on ${m.baselineDate}; ${m.held ? '' : `interim ${m.interim} by ${_spDay(Math.round(horizon * 0.5))}; `}target ${m.targetText} by ${m.due}. Measured by: ${m.measuredBy}. ${m.how}.`), '',
     'SCOPE', `${unitNoun}${nodesN !== units.length ? `, ${nodesN} nodes` : ''}, at ${today}.`, '@@SCOPE@@', '',
     'OUT OF SCOPE AND ASSUMPTIONS',
     '- Findings that need a hardware replacement, a purchase or a change to the customer\'s own applications are tracked here, but their delivery depends on the customer\'s decisions.',
