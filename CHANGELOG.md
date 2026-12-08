@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.935 (2026-12-08)
+
+### Fixed
+- Change tickets and implementation plans now write a planned release move even when no listed finding needs it, name Active IQ's recommended release when it is above the plan target, and list findings about the upgrade itself.
+- Security advisory procedures state the advisory rating; site lines cleaned; one plural corrected.
+
 ## 5.6.934 (2026-12-08)
 
 ### Fixed

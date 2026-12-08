@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.934";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.935";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.935",
+    date: "2026-12-08",
+    title: "Upgrade steps in tickets and plans",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Change tickets and implementation plans now write a planned release move even when no listed finding needs it, name Active IQ's recommended release when it is above the plan target, and list findings about the upgrade itself.",
+          "Security advisory procedures state the advisory rating; site lines cleaned; one plural corrected.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.934",
     date: "2026-12-08",
@@ -31983,6 +31999,34 @@ function _commonTargetsFor(cust) {
   const out = { key, map, cluster }; _ctCust.set(c, out); return out;
 }
 function _clusterTarget(sys) { return _commonTargetsFor(sys.customerName).cluster.get(String(sys.customerName || '') + '|' + _unitOf(sys).name) || null; }
+// One sentence for the ticket or runbook when Active IQ's recommended release is above the release this plan moves to (the Change Plan states the same).
+function _dfRecNote(sys) {
+  let cp; try { cp = _sysChangePlan(sys); } catch (e) { return ''; }
+  if (!cp || !cp.recommended || !cp.target) return '';
+  return `Active IQ's recommended release is ${cp.recommended.text}, above the release this plan moves to (${cp.target.text}). ${cp.recClears.length ? `It would also clear ${cp.recClears.length === 1 ? 'the finding' : cp.recClears.length + ' of the findings'} that stay${cp.recClears.length === 1 ? 's' : ''} open: ${cp.recClears.join('; ')}.` : 'No finding that stays open has its fix at or below it.'}`;
+}
+// Findings Active IQ raises about the upgrade itself on the release line this plan moves to ("may fail to boot on an upgrade to 9.19.1 and above"): named in the ticket or runbook with Active IQ's own words,
+// so the person doing the change reads them first. Only a finding whose own text speaks of upgrading and names the release line of the target or of Active IQ's recommended release.
+function _dfUpgradeCautions(sys) {
+  let cp; try { cp = _sysChangePlan(sys); } catch (e) { return []; }
+  if (!cp || !cp.target) return [];
+  const lines = [cp.target, cp.recommended].filter(Boolean).map(v => v.n.slice(0, 3).join('.')), seen = new Set(), out = [];
+  (sys.risks || []).forEach(r => {
+    const title = String(r.description || '').replace(/\s+/g, ' ').trim(), det = String(r.riskDetail || '').replace(/\s+/g, ' ').trim(), txt = title + ' ' + det;
+    if (!/\bupgrad(?:e|es|ing|ed)\b/i.test(txt) || !lines.some(l => new RegExp('(?:^|[^0-9.])' + l.replace(/\./g, '\\.') + '(?![0-9])').test(txt))) return;
+    if (!/\b(?:fail|fails|failing|unavailable|susceptible|panic|reboot|outage|disrupt\w*|unable|cannot|not supported|impacted)\b/i.test(txt) || seen.has(title)) return;
+    seen.add(title); out.push(`${title}${det && det !== title ? ': ' + (det.length > 260 ? det.slice(0, 257).replace(/\s+\S*$/, '') + '…' : det) : ''}`);
+  });
+  return out.slice(0, 4);
+}
+// The release a runbook or ticket moves a system to: the one the decision record names when that is above the installed release (so a planned move that clears no listed finding is still written),
+// otherwise Active IQ's own upgrade target. '' when there is no move.
+function _dfMoveTarget(sys) {
+  const aiq = sys && sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date' ? String(sys.upgrades.targetVersion) : '';
+  if (_platformFamily(sys) !== 'ontap') return aiq;
+  let d; try { d = _sysDecision(sys); } catch (e) { return aiq; }
+  return d && d.target && d.current && _dfVerCmp(d.target, d.current) > 0 ? d.target.text : aiq;
+}
 function _sysDecision(sys) {
   const v = _sysDecisionRaw(sys);
   if (!v || !v.target || v.target.major !== 9 || _platformFamily(sys) !== 'ontap') return v;
@@ -32273,7 +32317,7 @@ function _riskResolutionCore(sys, r) {
       (rel[key] || []).forEach(x => fixVersions.push(x.v.text));
       const b = _bulletinFor(cve, advId);
       if (b && b.mitigation && !/^(none at this time|refer to the netapp advisory|consult netapp)/i.test(String(b.mitigation).trim())) {
-        const _mit = String(b.mitigation).replace(/<[^>]+>/g, ' '), _other = fam === 'ontap' ? /StorageGRID|SANtricity|E-Series/ : fam === 'eseries' ? /StorageGRID|ONTAP/ : fam === 'storagegrid' ? /SANtricity|E-Series|ONTAP/ : null;
+        const _mit = String(b.mitigation).replace(/<[^>]+>/g, ' '), _other = fam === 'ontap' ? /StorageGRID|SANtricity|E-Series/ : fam === 'eseries' ? /StorageGRID|\bONTAP\b/ : fam === 'storagegrid' ? /SANtricity|E-Series|\bONTAP\b/ : null;
         // a record written for one product (here a StorageGRID hotfix) carries the whole product list of the advisory: its mitigation is not advice for a system of another product unless the advisory publishes a fix for that product
         if (!(_other && _other.test(_mit) && !(rel[key] || []).length)) dbMitigation = _advWorkaroundSummary(_mit, fam);
       }
@@ -36879,7 +36923,7 @@ function enrichSystemTelemetry(s) {
       recommendation: r.recommendation || r.potentialImpact || r.riskRecommendation || r.mitigationAction || "Review system telemetry and consult NetApp support.",
       advisoryUrl:    '',
       advisoryId:     (String(r.riskDetail || r.systemRiskDetail || '').match(/NTAP-\d{8}-\d{4}/i) || [''])[0].toLowerCase(),
-      riskDetail:     String(r.systemRiskDetail || r.riskDetail || '').replace(/\s+/g, ' ').trim().slice(0, 600),
+      riskDetail:     String(r.systemRiskDetail || r.riskDetail || '').replace(/\s+/g, ' ').replace(/(\w)\.\.([”’"'])/g, '$1.$2').trim().slice(0, 600),   // Active IQ ends a quoted sentence with two periods
       refs:           (r.refs && typeof r.refs === 'object') ? r.refs : null,   // shelves a directly read finding names (dark-site cabling)
       guidance:       (Array.isArray(r.correctiveAction) ? r.correctiveAction : []).filter(x => x && x.displayName).map(x => ({ url: x.url || '', displayName: String(x.displayName) })).slice(0, 4),
       remediationPlan: r.remediationPlan || null,
@@ -38138,7 +38182,7 @@ async function _ensureDataPlaybooks() {
 // {name} is replaced by its value, {name|text} by the value or, when there is none, by that text; a value that is missing and has no text shows as <name>.
 // {?name}text{/?} keeps the text only when the value exists, {?name}text{:}other{/?} keeps `other` when it does not (blocks do not nest).
 // a value the finding does not give reads as words in a sentence, never as a <placeholder>; only the names a user fills in a command (<svm>, <policy>, <node>) stay
-const _DP_PROSE = { finding: 'this finding', fixes: 'the findings in the group', detail: 'the finding text', target: 'the release the finding names', recommended: 'the release Active IQ recommends', version: 'the installed release', model: 'this platform', advisory: 'the advisory', cve: 'the vulnerability', bug: 'the bug' };
+const _DP_PROSE = { rating: '', finding: 'this finding', fixes: 'the findings in the group', detail: 'the finding text', target: 'the release the finding names', recommended: 'the release Active IQ recommends', version: 'the installed release', model: 'this platform', advisory: 'the advisory', cve: 'the vulnerability', bug: 'the bug' };
 function _dpFill(text, vars, blank) { return String(text == null ? '' : text).replace(/\{\?([a-zA-Z_][a-zA-Z0-9_]*)\}([\s\S]*?)(?:\{:\}([\s\S]*?))?\{\/\?\}/g, (m, k, yes, no) => (vars[k] ? yes : (no || ''))).replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)(?:\|([^}]*))?\}/g, (m, k, dflt) => (vars[k] ? vars[k] : (dflt != null ? dflt : (blank || /Note$/.test(k) ? '' : (_DP_PROSE[k] != null ? _DP_PROSE[k] : `<${k}>`))))); }
 // The documentation a procedure cites is listed only when it is about the software the system runs: a procedure shared by several products (a security advisory fixed in ONTAP,
 // SANtricity and StorageGRID) cites each product's pages, and an ONTAP cluster or a standalone E-Series array must not be pointed at StorageGRID appliance pages. Pages that name no
@@ -38165,6 +38209,7 @@ function _dataPlaybook(risk, sys) {
     const vars = { cluster: c.cluster, node: c.node, version: c.ver, model: c.model, svm: c.svm === '<svm>' ? '' : c.svm, policy: c.policy === '<policy>' ? '' : c.policy, ref: risk.advisoryUrl || '',
       recommended: String(sys.recommendedOSVersion || ''), detail: String(risk.riskDetail || risk.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220), advisory: (td.match(/NTAP-\d{8}-\d{4}/i) || [''])[0], cve: (td.match(/CVE-\d{4}-\d+/i) || [''])[0] };
     vars.severity = String(risk.severity || '').toLowerCase().replace(/^./, c => c.toUpperCase());
+    { const _ar = vars.advisory && typeof ADVISORY_RES !== 'undefined' && ADVISORY_RES[vars.advisory.toLowerCase()]; vars.rating = _ar && _ar.score ? ` (CVSS ${_ar.score}${_ar.severity ? ', ' + _ar.severity : ''})` : ''; }   // NetApp's own rating of the advisory, when the record holds one
     vars.bug = (td.match(/\bCONTAP-\d+/i) || [''])[0];
     vars.finding = vars.cve || vars.advisory || vars.bug;
     if (!vars.ref && vars.advisory) vars.ref = `https://security.netapp.com/advisory/${vars.advisory.toLowerCase()}/`;
@@ -39703,9 +39748,41 @@ function _filterAndDeduplicateRisks(risks, targetSystems) {
     return flat;
   };
 
+  _dfMergeSameTarget(groups);
   _dfMarkCommonRelease(groups);
   return groups;
 }
+
+// Three headings that all end in the same upgrade ("Upgrade ONTAP to at least 9.15.1P20", "NetApp lists the fix only in ONTAP 9.15.1P20 ...",
+// "Upgrade to ONTAP 9.15.1P20") are one job: one action per product and target release, the findings of all of them under it.
+function _dfMergeSameTarget(groups) {
+  const rxs = [/^Upgrade (ONTAP|SANtricity|StorageGRID) to at least (\S+?)(?: \(|$| —)/, /^NetApp lists the fix only in (ONTAP|SANtricity|StorageGRID) (\S+?),/, /^Upgrade to (ONTAP|SANtricity|StorageGRID) (\S+?)(?: \(|$| —)/];
+  const seen = new Map(); const drop = new Set();
+  groups.forEach(g => {
+    let m = null, i = -1;
+    for (let k = 0; k < rxs.length && !m; k++) { m = rxs[k].exec(String(g.fix || '')); i = k; }
+    if (!m) return;
+    const key = m[1] + ' ' + m[2];
+    const base = seen.get(key);
+    if (!base) { seen.set(key, g); g._mergeForm = i; return; }
+    const keep = (i === 0 && base._mergeForm !== 0) ? g : base, other = keep === g ? base : g;
+    if (keep === g) { seen.set(key, g); g._mergeForm = i; }
+    const have = new Set(keep.findings.map(f => `${f.systemName}|${f.description}`));
+    other.findings.forEach(f => { const k = `${f.systemName}|${f.description}`; if (!have.has(k)) { have.add(k); keep.findings.push(f); } });
+    other.systems.forEach(s => { if (s && !keep.systems.includes(s)) keep.systems.push(s); });
+    keep.count = keep.findings.length;
+    if ((sevRankMerge[String(other.severity).toLowerCase()] ?? 9) < (sevRankMerge[String(keep.severity).toLowerCase()] ?? 9)) keep.severity = other.severity;
+    if (!keep.fixUrl && other.fixUrl) keep.fixUrl = other.fixUrl;
+    if (!keep.remediationPlan && other.remediationPlan) keep.remediationPlan = other.remediationPlan;
+    if (i === 1 || other._mergeForm === 1) {
+      const note = `NetApp lists the fix for some of these findings only in ${m[1]} ${m[2]}, a different release line from the installed release; move to ${m[2]} when the line change is planned.`;
+      keep.commonNote = keep.commonNote ? `${keep.commonNote} ${note}` : note;
+    }
+    drop.add(other);
+  });
+  for (let n = groups.length - 1; n >= 0; n--) { delete groups[n]._mergeForm; if (drop.has(groups[n])) groups.splice(n, 1); }
+}
+const sevRankMerge = { critical: 0, high: 1, medium: 2, low: 3 };
 
 // Several upgrade fixes on one release line (9.12.1P17, 9.12.1P20) are not four different jobs: the highest one is the release that fixes every issue on every
 // system of that line. Each of those groups says so, in the heading (g.fix) and in a sentence for the body (g.commonNote).
@@ -47018,7 +47095,7 @@ Rollback: if health alerts increase or the failover state degrades, stop and und
 
     // A ticket with no task is noise (14 of 35 systems here). Systems needing no change are
     // listed once at the end, with the ones Active IQ could not assess called out.
-    if (sysRisks.length === 0 && !(sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date')) {
+    if (sysRisks.length === 0 && !_dfMoveTarget(sys)) {
       const _a = sys.autosupport || {};
       _ctNoChange.push({ name: sys.systemName || sys.serialNumber, model: sys.model || sys.platform || '', noTelemetry: _platformFamily(sys) !== 'pure' && !(_a.enabled === true && (_a.lastReceivedDays == null || _a.lastReceivedDays <= 7)) });
       return;
@@ -47043,7 +47120,7 @@ Rollback: if health alerts increase or the failover state degrades, stop and und
       const e = estimateEffort(r.description + ' ' + (r.recommendation || ''));
       const m = e.match(/(\d+)/); return sum + (m ? parseInt(m[1]) : 15);
     }, 0);
-    if (sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date') estTotalEffort += 180;
+    if (_dfMoveTarget(sys)) estTotalEffort += 180;
     _ctStats.push({ name: sys.systemName || sys.serialNumber, priority, minutes: estTotalEffort, tiers: _ctEntries.map(en => { const r0 = en.risks[0]; return classifyITILTier(r0.description + ' ' + (r0.recommendation || '') + ' ' + ((r0.remediationPlan || {}).steps || []).join(' ')); }) });
 
     const _ctSvms = getSystemSvms(sys) || [];
@@ -47055,10 +47132,10 @@ CHANGE TICKET #${_ctNo} — ${sys.systemName}
   Cluster:  ${sys.clusterName || 'N/A'}
   Platform: ${sys.platform || 'N/A'}
   OS:       ${sys.ontapVersion || sys.osVersion || 'N/A'}
-  Site:     ${(l.deliveryAddress && l.deliveryAddress !== 'N/A') ? l.deliveryAddress : ([sys.siteCity, sys.siteCountry].filter(Boolean).join(', ') || 'Not recorded')}
+  Site:     ${_dfSiteText((l.deliveryAddress && l.deliveryAddress !== 'N/A') ? l.deliveryAddress : ([sys.siteCity, sys.siteCountry].filter(Boolean).join(', ') || 'Not recorded'))}
   Contact:  ${ct.name && ct.name !== 'N/A' ? ct.name + (ct.phone && ct.phone !== 'N/A' ? ' | ' + ct.phone : '') : 'Not recorded'}
   Priority: ${priority}
-  Tasks:    ${(() => { const up = !!(sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date'), n = _ctEntries.length; return [n ? n + ' corrective action' + (n !== 1 ? 's' : '') : '', up ? '1 OS upgrade' : ''].filter(Boolean).join(' + ') || 'none'; })()}
+  Tasks:    ${(() => { const up = !!_dfMoveTarget(sys), n = _ctEntries.length; return [n ? n + ' corrective action' + (n !== 1 ? 's' : '') : '', up ? '1 OS upgrade' : ''].filter(Boolean).join(' + ') || 'none'; })()}
   Est. Change Window: ~${estTotalEffort >= 60 ? Math.round(estTotalEffort / 60) + ' hr' + (Math.round(estTotalEffort / 60) !== 1 ? 's' : '') : estTotalEffort + ' min'}
 
 ${_platformFamily(sys) !== 'ontap' ? `--- PRE-CHANGE HEALTH VALIDATION ---
@@ -47122,13 +47199,15 @@ ${_nonOntapVerifyLines(sys).map(l => '  ' + l).join('\n')}
       });
     }   // a ticket that is only an upgrade has no corrective-actions section
 
-    if (sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date') {
+    if (_dfMoveTarget(sys)) {
       const origVer = sys.santricityVersion || sys.ontapVersion || 'current';
-      const hops = calculateUpgradePath(sys.platform, origVer, sys.upgrades.targetVersion);
+      const hops = calculateUpgradePath(sys.platform, origVer, _dfMoveTarget(sys));
       const _osPre = changeTickets, _osHead = `--- OS UPGRADE ---
-  ${origVer} -> ${sys.upgrades.targetVersion}
+  ${origVer} -> ${_dfMoveTarget(sys)}
 `;
       changeTickets += _osHead;
+      { const _rn = _dfRecNote(sys); if (_rn) changeTickets += `  ${_rn}\n`; }
+      { const _uc = _dfUpgradeCautions(sys); if (_uc.length) changeTickets += `  Read before the change (Active IQ findings about this upgrade):\n` + _uc.map(x => `    - ${x}\n`).join(''); }
       if (hops.length > 1) {
         changeTickets += `  Multi-hop sequence required:\n`;
         hops.forEach((h, hIdx) => {
@@ -47381,7 +47460,7 @@ ${imtFindings.map((f, i) => {
     // Nothing to implement (no risk, no upgrade, no ONTAP feature gap): list it once at the end
     // instead of a section that only says "no risks" (which, for a system Active IQ receives no
     // AutoSupport from, means "not assessed").
-    if (sysRisks.length === 0 && !(sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date') &&
+    if (sysRisks.length === 0 && !_dfMoveTarget(sys) &&
         !(_platformFamily(sys) === 'ontap' && sys.isARPEnabled === false)) {
       const _a = sys.autosupport || {};
       _ipNoChange.push({ name: sys.systemName || sys.serialNumber, model: sys.model || sys.platform || '', noTelemetry: _platformFamily(sys) !== 'pure' && !(_a.enabled === true && (_a.lastReceivedDays == null || _a.lastReceivedDays <= 7)) });
@@ -47458,15 +47537,17 @@ ACTION ${gi + 1}: [${_sv(items[0]).toUpperCase()}] [${itilTier}] ${g.title}
       });
     }
 
-    if (sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date') {
+    if (_dfMoveTarget(sys)) {
       const origVer = sys.santricityVersion || sys.ontapVersion || 'current';
-      const hops = calculateUpgradePath(sys.platform, origVer, sys.upgrades.targetVersion);
+      const hops = calculateUpgradePath(sys.platform, origVer, _dfMoveTarget(sys));
       const _ipPre = implementationPlans;
       const _ipHead = `
 --------------------------------------------------------------------------------
-${_platformFamily(sys) === 'eseries' ? 'SANtricity' : _platformFamily(sys) === 'storagegrid' ? 'StorageGRID' : _platformFamily(sys) === 'element' ? 'Element OS' : 'ONTAP/OS'} UPGRADE: ${origVer} -> ${sys.upgrades.targetVersion}
+${_platformFamily(sys) === 'eseries' ? 'SANtricity' : _platformFamily(sys) === 'storagegrid' ? 'StorageGRID' : _platformFamily(sys) === 'element' ? 'Element OS' : 'ONTAP/OS'} UPGRADE: ${origVer} -> ${_dfMoveTarget(sys)}
 --------------------------------------------------------------------------------\n`;
       implementationPlans += _ipHead;
+      { const _rn = _dfRecNote(sys); if (_rn) implementationPlans += `  ${_rn}\n`; }
+      { const _uc = _dfUpgradeCautions(sys); if (_uc.length) implementationPlans += `  Read before the change (Active IQ findings about this upgrade):\n` + _uc.map(x => `    - ${x}\n`).join(''); }
       if (hops.length > 1) {
         implementationPlans += `  Multi-hop upgrade required — do NOT skip intermediate versions.\n`;
         hops.forEach((h, hIdx) => {
@@ -47917,7 +47998,7 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     return out.join('\n');
   };
   const _fixText = t => typeof t !== 'string' ? t
-    : _collapseRuns(t).replace(/\u00e2[\u0080-\u009f]{1,2}/g, '-').replace(/(?<=[A-Za-z0-9])\u00e2(?=[A-Za-z0-9])/g, '-').replace(/\u00c2(?=[\u00a0-\u00bf])/g, '')
+    : _collapseRuns(t).replace(/\.\.\ufffd/g, '\u2026').replace(/\ufffd/g, '').replace(/\u00e2[\u0080-\u009f]{1,2}/g, '-').replace(/(?<=[A-Za-z0-9])\u00e2(?=[A-Za-z0-9])/g, '-').replace(/\u00c2(?=[\u00a0-\u00bf])/g, '')
     // nothing to assess is not "0% current"
     .replace(/(OS Currency:[ \t]+)[^\n]*\b0\/0\b[^\n]*/g, '$1not assessed (no recommended version is reported for these systems)')
     .replace(/\b1 systems\b/g, '1 system')
@@ -48031,6 +48112,7 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     }
   } catch (e) { console.warn('[AutoTAM] direct collection chapter skipped:', e); }
   Object.keys(_deliverables).forEach(k => { if (typeof _deliverables[k] === 'string') _deliverables[k] = _dfUnbrand(_deliverables[k]); });
+  Object.keys(_deliverables).forEach(k => { if (typeof _deliverables[k] === 'string') _deliverables[k] = _deliverables[k].replace(/\.\.\ufffd/g, '\u2026').replace(/\ufffd/g, '').replace(/(\w)\.\.([\u201d\u2019"'])/g, '$1.$2'); });   // Active IQ writes a closing quote after two periods ("...device..\u201d Volume"); text appended after the first clean-up (the direct chapters) is cleaned too
   return _deliverables;
 }
 
@@ -49211,7 +49293,7 @@ function _renderWorkloadAnalysisSection(systems) {
     return html + note('No workload data in this harvest yet. The next full Active IQ sync fetches it. Systems read directly (dark site) are not covered by this section.');
   }
   const cov = `${f.systems.length} of ${ontAll.length || f.systems.length} ONTAP systems`;
-  html += note(`Coverage: ${cov}. ${f.vols.toLocaleString()} volumes; Active IQ tags ${_shPct(f.tagged, f.vols, 0)} of them to a workload. Production here means a tagged workload other than test, backup, archive, generic NAS or SAN, on a read-write volume (${n(f.prodVols)} volumes).`);
+  html += note(`Coverage: ${cov}. ${f.vols.toLocaleString()} volumes; Active IQ tags ${_shPct(f.tagged, f.vols, 0)} of them to a workload. Production here means a tagged workload other than test, backup, archive, generic NAS or SAN, on a read-write volume (${n(f.prodVols)} volume${f.prodVols === 1 ? '' : 's'}).`);
   html += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px;">
     ${_shTile(n(Math.round(T(f.coldKiB))) + ' TiB', 'Cold data, no tiering', `${n(f.coldVols)} volumes more than half inactive`, '#f59e0b')}
     ${_shTile(n(f.prodNoSnap), 'Production volumes, no snapshots', `of ${n(f.prodVols)} production volumes`, '#ef4444')}
@@ -54530,7 +54612,8 @@ const _apWhere = text => { const t = String(text || '');
 function _dfSiteText(s) {
   let t = String(s == null ? '' : s).replace(/�/g, '').replace(/\s+/g, ' ').trim();
   t = t.replace(/([a-zß-ÿ.]{3})([A-Z][a-zß-ÿ]{3,})/g, (m, a, b, off) => /(?:\b(?:Net|Mc|Mac|De|Di|Van|Von|La|Le|Du|Des|Al|El)|\bi)$/.test(t.slice(0, off + 3)) ? m : a + ', ' + b);
-  return t.replace(/([a-zß-ÿ0-9])([A-Z]{2})$/, '$1, $2');
+  t = t.replace(/([a-zß-ÿ0-9])([A-Z]{2})$/, '$1, $2');
+  return t.split(/\s*,\s*/).filter((p, i, a) => i === 0 || p.toLowerCase() !== a[i - 1].toLowerCase()).join(', ');   // "Berlin, Berlin, DE" names the city once
 }
 // The same place listed twice ("Riyadh, Guangdong, SA; Riyadh, SA", "Dar es Salaam, TZ; Dar-Es-Salaam, TZ"): one entry, the shorter.
 function _dfMergeAddr(list) {
@@ -60220,7 +60303,7 @@ function _archiveOn() { try { return localStorage.getItem('aria_include_archived
 // Archive pane says so. A normal close or reload clears the marker (pagehide); a crash does not. "?archive=off" in the address does the same by hand.
 (function () {
   try {
-    const crashed = !!localStorage.getItem('aria_arc_loading'), asked = /[?&]archive=off/.test(window.location.search);
+    const crashed = !!localStorage.getItem('aria_arc_loading'), asked = /[?&]archive=off\b/.test(window.location.search);
     const had = localStorage.getItem('aria_include_archived') === '1' || _archiveOpenSet().length > 0;
     if ((crashed || asked) && had) { localStorage.setItem('aria_include_archived', '0'); localStorage.setItem('aria_archive_open', '[]'); localStorage.setItem('aria_arc_autooff', crashed ? 'crash' : 'asked'); }
     localStorage.removeItem('aria_arc_loading');

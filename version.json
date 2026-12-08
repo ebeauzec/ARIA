@@ -1,8 +1,8 @@
 {
-  "version": "5.6.934",
+  "version": "5.6.935",
   "major": 5,
   "minor": 6,
-  "patch": 934,
+  "patch": 935,
   "date": "2026-12-08",
-  "notes": "Wording clean-up in two counts and a site line."
+  "notes": "Upgrade sections of the tickets and plans match the change plan; wording clean-up."
 }
