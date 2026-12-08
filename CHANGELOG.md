@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.936 (2026-12-08)
+
+### Added
+- New success plans: security control baseline, SnapMirror replication health, drive and shelf firmware currency, sustainability score
+- Hardening scorecard scores five more controls from Active IQ findings
+
 ## 5.6.935 (2026-12-08)
 
 ### Fixed

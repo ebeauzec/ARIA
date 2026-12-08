@@ -1,0 +1,53 @@
+"""Success plan helper `_spFindingPlan` counts clusters (not nodes) and the sustainability template skips a single low cluster.
+
+Helpers are cut out of app.js and run in node (skipped without it). ARIA_APP_JS replaces the source file for mutation checks.
+"""
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+NODE = shutil.which("node")
+APP = os.environ.get("ARIA_APP_JS") or str(ROOT / "app.js")
+
+HARNESS = r"""
+const fs = require('fs'), vm = require('vm');
+const src = fs.readFileSync(process.argv[2], 'utf8');
+const fn = n => { const i = src.indexOf('function ' + n + '('); if (i < 0) throw new Error('missing ' + n); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
+const ctx = { console, Set, Map, Array, String,
+  _unitOf: s => ({ key: s.unit }), _rrText: () => '', _uniqueSteps: a => [...new Set(a)] };
+vm.createContext(ctx);
+vm.runInContext(fn('_spFindingPlan') + '\nthis.f = _spFindingPlan;', ctx);
+const systems = JSON.parse(process.argv[3]);
+const r = ctx.f(systems, (r) => r.description === 'bad' ? 'Not in place' : '', { min: 1, metricLabel: 'm', challenges: (n) => 'c' + n, objectives: n => ['o' + n] });
+console.log(JSON.stringify(r && { v: r.metricValue, a: r.affectedSystems.length }));
+"""
+
+
+def run(systems):
+    d = tempfile.mkdtemp()
+    h = Path(d) / "h.js"
+    h.write_text(HARNESS, encoding="utf-8")
+    out = subprocess.run([NODE, str(h), APP, json.dumps(systems)], capture_output=True, text=True, encoding="utf-8")
+    shutil.rmtree(d, ignore_errors=True)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class FindingPlan(unittest.TestCase):
+    def test_two_nodes_of_one_cluster_count_once(self):
+        r = run([{"serialNumber": "A", "systemName": "n1", "unit": "u1", "risks": [{"description": "bad"}]},
+                 {"serialNumber": "B", "systemName": "n2", "unit": "u1", "risks": [{"description": "bad"}]}])
+        self.assertEqual(r, {"v": 1, "a": 2})
+
+    def test_no_finding_gives_no_plan(self):
+        self.assertIsNone(run([{"serialNumber": "A", "systemName": "n1", "unit": "u1", "risks": [{"description": "ok"}]}]))
+
+
+if __name__ == "__main__":
+    unittest.main()

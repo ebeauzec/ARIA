@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.935";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.936";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.936",
+    date: "2026-12-08",
+    title: "Success plan templates and scorecard controls",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "New success plans: security control baseline, SnapMirror replication health, drive and shelf firmware currency, sustainability score",
+          "Hardening scorecard scores five more controls from Active IQ findings",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.935",
     date: "2026-12-08",
@@ -61397,6 +61413,19 @@ function _uniqueSteps(strings, cap = 6) {
 // they are planned in 'Ransomware & Security Hardening' and kept out of the configuration, availability and best-practice plans below.
 const _spIsCve = r => { const d = String((r && r.description) || ''); return /\bCVE-\d{4}-\d{3,}/i.test(d) || /vulnerabilit(y|ies)/i.test(d) || /\bNTAP-\d/i.test(d); };
 const _spSevLabel = r => String(r.severity || '').toLowerCase() === 'best_practice' ? 'BEST PRACTICE' : String(r.severity || 'info').toUpperCase();
+// A plan built from the findings Active IQ itself raises: one entry per node that has one; the metric counts clusters, so a cluster-wide finding is not counted once per node.
+function _spFindingPlan(systems, label, o) {
+  const per = new Map(), units = new Set(), fixes = [], what = new Set();
+  systems.forEach(s => (s.risks || []).forEach(r => {
+    const t = label(r, s); if (!t) return;
+    const e = per.get(s.serialNumber) || { name: s.systemName, serial: s.serialNumber, items: new Set() };
+    e.items.add(t); per.set(s.serialNumber, e); units.add(_unitOf(s).key); what.add(t);
+    const f = _rrText(s, r) || r.recommendation; if (f) fixes.push(f);
+  }));
+  if (units.size < (o.min || 1)) return null;
+  return { metricLabel: o.metricLabel, metricValue: units.size, targetDirection: 'down', challenges: o.challenges(units.size, [...what]), objectives: o.objectives(units.size),
+    affectedSystems: [...per.values()].map(e => ({ name: e.name, serial: e.serial, detail: [...e.items].join('; ') })), remediationSteps: _uniqueSteps(fixes) };
+}
 const SUCCESS_PLAN_TEMPLATES = [
   {
     key: 'critical_risk', title: 'Critical Risk Remediation', stage: 'PREVENT_AND_SOLVE',
@@ -61843,6 +61872,58 @@ const SUCCESS_PLAN_TEMPLATES = [
       };
     },
   },
+  // ── Plans built from findings Active IQ reports: security controls, replication health, drive and shelf firmware ──
+  {
+    key: 'security_baseline', title: 'Security Control Baseline', stage: 'PREVENT_AND_SOLVE',
+    metrics: ['REDUCED_RANSOMWARE_RISK_EXPOSURE', 'REDUCED_OPERATIONAL_RISK'],
+    evaluate(systems) {
+      const ids = ['mav', 'fips', 'tps', 'diag', 'export', 'peerenc', 'nse', 'cfgbackup'];
+      const ctl = (typeof HARDENING_CONTROLS !== 'undefined' ? HARDENING_CONTROLS : []).filter(c => ids.includes(c.id) && c.gap);
+      return _spFindingPlan(systems.filter(s => _platformFamily(s) === 'ontap'), r => { const d = String(r.description || ''), c = ctl.find(x => x.gap.test(d)); return c ? 'Not in place: ' + c.control : ''; }, {
+        min: 2, metricLabel: 'Clusters with a security control gap reported by Active IQ',
+        challenges: (n, w) => `${n} cluster(s) have at least one security hardening control that Active IQ reports as not in place: ${w.map(x => x.replace(/^Not in place: /, '')).join('; ')}.`,
+        objectives: n => [`Close the reported security control gaps on ${n} cluster(s)`, 'Check the controls Active IQ does not report (administrator authentication, TLS, audit logging, login banner) against NetApp\'s hardening guide'] });
+    },
+  },
+  {
+    key: 'replication_health', title: 'SnapMirror Replication Health', stage: 'PREVENT_AND_SOLVE',
+    metrics: ['REDUCED_RECOVERY_TIME_OBJECTIVE', 'REDUCED_OPERATIONAL_RISK'],
+    evaluate(systems) {
+      const rx = /snapmirror update failure|snapmirror (?:relationship|transfer|lag)[^.]{0,60}\b(?:fail\w*|unhealthy|broken|stale)\b/i, skip = /reboot|panic|upgrad|ANDU/i;
+      return _spFindingPlan(systems.filter(s => _platformFamily(s) === 'ontap'), r => { const d = String(r.description || ''); return rx.test(d) && !skip.test(d) ? d : ''; }, {
+        min: 1, metricLabel: 'Clusters with SnapMirror update failures',
+        challenges: (n, w) => `${n} cluster(s) have a SnapMirror replication finding open in Active IQ (${w.join('; ')}). A relationship that does not update leaves the destination copy older than the recovery point the customer expects.`,
+        objectives: n => [`Restore SnapMirror updates on ${n} cluster(s)`, 'Confirm the lag of each relationship against the recovery point objective'] });
+    },
+  },
+  {
+    key: 'drive_shelf_firmware', title: 'Drive & Shelf Firmware Currency', stage: 'OPERATE_AND_OPTIMIZE',
+    metrics: ['REDUCED_OPERATIONAL_RISK', 'REDUCED_CRITICAL_ALERTS'],
+    evaluate(systems) {
+      const rx = /^dqp package downrev|shelf modules? with out-of-date firmware|shelf firmware version mismatch|disk firmware is not on the latest|drive firmware risk|drives? [^.]{0,40}year firmware risk/i;
+      return _spFindingPlan(systems, r => { const d = String(r.description || ''); return rx.test(d) ? d : ''; }, {
+        min: 2, metricLabel: 'Clusters with drive, shelf or qualification package firmware behind',
+        challenges: (n, w) => `${n} cluster(s) run drive, shelf module or disk qualification package firmware that Active IQ reports as out of date: ${w.join('; ')}.`,
+        objectives: n => [`Update drive, shelf and qualification package firmware on ${n} cluster(s)`, 'Schedule it with the next maintenance window; these updates are separate from the ONTAP upgrade'] });
+    },
+  },
+  {
+    key: 'sustainability_score', title: 'Sustainability Score Improvement', stage: 'OPERATE_AND_OPTIMIZE',
+    metrics: ['REDUCED_COST_PER_TB'],
+    evaluate(systems) {
+      const low = [], seen = new Set();
+      systems.forEach(s => { const x = (s.sustainabilityScores || [])[0]; if (!x || x.scorePercentage == null || x.scorePercentage >= 60 || seen.has(s.serialNumber)) return; seen.add(s.serialNumber);
+        low.push({ s, x, u: _unitOf(s).key }); });
+      const units = new Set(low.map(o => o.u));
+      if (units.size < 2) return null;
+      const factors = [...new Set(low.flatMap(o => o.x.changeFactors || []))];
+      return { metricLabel: 'Clusters with a sustainability score below 60%', metricValue: units.size, targetDirection: 'down',
+        challenges: `${units.size} cluster(s) have an Active IQ sustainability score below 60%.` + (factors.length ? ' Factors Active IQ lists for a recent drop: ' + factors.join('; ') + '.' : ''),
+        objectives: [`Raise the sustainability score on ${units.size} cluster(s) above 60%`, 'Review the sustainability optimizations Active IQ lists for each cluster (capacity, efficiency, power)'],
+        affectedSystems: low.map(o => ({ name: o.s.systemName, serial: o.s.serialNumber, detail: `Sustainability score ${o.x.scorePercentage}%` + (o.x.percentageChange != null ? ` (${o.x.percentageChange > 0 ? '+' : ''}${o.x.percentageChange}% since the previous reading)` : '') })),
+        remediationSteps: [] };
+    },
+  },
   // ── SAM-focused: commercial value, entitlement, renewal efficiency ──
   {
     key: 'coterm_opportunity', title: 'Contract Co-Termination Opportunity', stage: 'EXPAND_AND_EVOLVE',
@@ -61963,6 +62044,10 @@ const SP_SPEC = {
   asup_silence: { objective: 'Restore telemetry and proactive support', red: true, value: 'A system that does not send AutoSupport is invisible to Active IQ: no risk findings, no proactive cases, no health score.', target: b => 0, measure: 'Count of systems with no AutoSupport received in the last 7 days (Active IQ)', horizon: 30 },
   metrocluster_health: { objective: 'Improve data protection and recovery', red: true, value: 'A MetroCluster whose Mediator or automatic unplanned switchover is not healthy cannot be relied on to fail over without an operator.', target: b => 0, measure: 'Count of MetroCluster Mediator and AUSO findings open in Active IQ', horizon: 30 },
   hw_firmware_currency: { objective: 'Keep software current and supported', value: 'SP/BMC and BIOS firmware carry fixes for known hardware issues and security advisories that an ONTAP upgrade does not replace.', target: b => 0, measure: 'Count of systems behind NetApp\'s recommended SP/BMC or BIOS firmware (Active IQ and firmware baselines)' },
+  security_baseline: { objective: 'Strengthen security and ransomware resilience', value: 'Each control is one NetApp hardening guidance and Active IQ ask for. A control reported as not in place is a known weakness that stays open until it is fixed.', target: b => b <= 4 ? 0 : Math.ceil(b * 0.5), measure: 'Count of ONTAP clusters with a security control gap reported by Active IQ (multi-admin verification, FIPS, tamperproof snapshots, diagnostic login and the other scored controls)' },
+  replication_health: { objective: 'Improve data protection and recovery', red: true, value: 'A SnapMirror relationship that fails to update leaves the destination older than the recovery point it is meant to give.', target: b => 0, measure: 'Count of ONTAP clusters with a SnapMirror update failure open in Active IQ', horizon: 30 },
+  drive_shelf_firmware: { objective: 'Keep software current and supported', value: 'Drive, shelf module and disk qualification package firmware carry fixes that an ONTAP upgrade does not replace.', target: b => b <= 4 ? 0 : Math.ceil(b * 0.5), measure: 'Count of clusters with drive, shelf or qualification package firmware reported out of date by Active IQ' },
+  sustainability_score: { objective: 'Improve sustainability', value: 'Active IQ scores each system on power, capacity and efficiency; a low score points at waste that also costs money.', target: b => b <= 4 ? 0 : Math.ceil(b * 0.5), measure: 'Count of clusters with an Active IQ sustainability score below 60%' },
   coterm_opportunity: { objective: 'Simplify contract management', value: 'Contracts that end at different dates cost more to manage; aligning them to one date simplifies renewal and the budget conversation.', target: b => b, measure: 'Systems in the co-termination window; success is one agreed co-term date and one quote, confirmed by the milestones', manual: true, horizon: 90 },
   license_utilization: { objective: 'Increase value from licensed features', value: 'Licensed features that are not enabled are entitlement the customer pays for and does not use.', target: b => Math.ceil(b * 0.5), measure: 'Count of systems licensed for Anti-Ransomware Protection or SnapMirror without it active (Active IQ)' },
   sla_recovery: { objective: 'Resolve issues faster', value: 'The Remediation Tracker shows how well agreed fixes are being delivered; falling below 80% means findings are ageing without an owner.', target: b => 80, measure: 'Share of open Remediation Tracker items still within their due date or SLA policy, from this tool\'s tracker', horizon: 60 }
@@ -66343,6 +66428,12 @@ const HARDENING_CONTROLS = [
   { id: 'cfgbackup', area: 'Recovery', control: 'Cluster configuration backups are copied to a remote location', gap: /config backups are not being pushed remotely/i, ref: 'ONTAP system administration documentation' },
   { id: 'ntp', area: 'Time and name services', control: 'Redundant NTP servers that respond', gap: /ntp servers are not redundant|ntp servers are not responding/i, ref: 'TR-4569' },
   { id: 'dns', area: 'Time and name services', control: 'More than one DNS server per SVM', gap: /single dns server configured/i, ref: 'ONTAP network documentation' },
+  // Controls Active IQ reports through its own wellness risks: a finding is a gap, no finding is "no gap reported" (never a confirmation).
+  { id: 'unowned', area: 'Storage', control: 'Disk auto-assign works and no drive is unowned', gap: /unowned drives or partitions present|disk auto assign will not work/i, ref: 'ONTAP disk and aggregate management documentation' },
+  { id: 'mav', area: 'Access control', control: 'Multi-admin verification enabled for destructive operations', gap: /multi-admin verification not enabled/i, ref: 'ONTAP multi-admin verification documentation' },
+  { id: 'fips', area: 'Data in flight', control: 'FIPS 140-2 compliance enabled', gap: /fips 140-2 compliance is disabled/i, ref: 'TR-4569' },
+  { id: 'diag', area: 'Access control', control: 'Diagnostic login (bootarg.login.allowdiag) is not left set', gap: /bootarg\.login\.allowdiag/i, ref: 'TR-4569' },
+  { id: 'tps', area: 'Ransomware protection', control: 'Tamperproof snapshot copies enabled', gap: /tamperproof snapshot not enabled/i, ref: 'ONTAP data protection documentation; TR-4569' },
   // Automatic update settings: Active IQ reports, per system, whether security files, storage firmware and SP/BMC firmware are installed automatically or only notified.
   // "notify" is a gap (an administrator has to act); "automatic" is not; a system that reports nothing is counted apart, never as a pass.
   { id: 'autosec', area: 'Updates', control: 'Security files are installed automatically (not notify-only)', test: s => { const v = (s.autoUpdateSettings || {}).securityFile; return v == null ? undefined : v !== 'automatic'; }, ref: 'ONTAP AutoSupport automatic update documentation' },
@@ -66350,10 +66441,8 @@ const HARDENING_CONTROLS = [
   { id: 'autosys', area: 'Updates', control: 'System files (for example the disk qualification package) are installed automatically (not notify-only)', test: s => { const v = (s.autoUpdateSettings || {}).systemFile; return v == null ? undefined : v !== 'automatic'; }, ref: 'ONTAP AutoSupport automatic update documentation' },
 ];
 const HARDENING_UNOBSERVED = [
-  { control: 'Disk auto-assign is enabled where the design expects it, and no drive is unowned', cmd: 'storage disk option show -fields autoassign; storage disk show -container-type unassigned', ref: 'ONTAP disk and aggregate management documentation' },
-  { control: 'Multi-admin verification for destructive operations', cmd: 'security multi-admin-verify show', ref: 'ONTAP multi-admin verification documentation' },
   { control: 'Administrator authentication: multifactor or key-based SSH, no unused or default accounts', cmd: 'security login show', ref: 'TR-4569' },
-  { control: 'TLS and FIPS settings', cmd: 'security config show', ref: 'TR-4569' },
+  { control: 'TLS protocol and cipher settings', cmd: 'security config show', ref: 'TR-4569' },
   { control: 'Audit logging', cmd: 'security audit show; security audit log show', ref: 'TR-4569' },
   { control: 'Login banner and session timeouts', cmd: 'security login banner show; system timeout show', ref: 'TR-4569' },
   { control: 'An isolated, immutable recovery copy of critical data (a vault SnapMirror relationship or SnapLock) and a tested restore', cmd: 'snapmirror show -fields policy-type; volume show -fields snaplock-type', ref: 'ONTAP data protection and SnapLock documentation' },
