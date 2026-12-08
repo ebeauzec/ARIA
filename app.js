@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.933";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.934";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.934",
+    date: "2026-12-08",
+    title: "Document wording clean-up",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Wording: singular and plural in two counts",
+          "Ticket site line cleaned",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.933",
     date: "2026-12-08",
@@ -33676,7 +33692,7 @@ function _dfUnownedText(systems, heading) {
   let o = `\n${heading || '## Unowned Drives'}\n\n`;
   if (!rows.length) return o + '**Finding:** Active IQ reports no unowned drives or partitions on the systems in scope.\n\n';
   const counted = rows.filter(x => x.count != null);
-  o += `**Finding:** ${_uN(rows.map(x => x.kind), rows.length)} report${rows.length === 1 ? 's' : ''} unowned drives or partitions${counted.length ? (counted.length === rows.length ? ` (${counted.reduce((n, x) => n + x.count, 0)} drives or partitions in all)` : ` (${counted.reduce((n, x) => n + x.count, 0)} in the ${counted.length} where Active IQ gives the count)`) : ''}. Unowned drives cannot serve as spares or hold data. Active IQ does not say which drives; run \`${_UNOWNED_CMD}\` on the cluster and assign them with \`storage disk assign\`.\n\n`;
+  o += `**Finding:** ${_uN(rows.map(x => x.kind), rows.length)} report${rows.length === 1 ? 's' : ''} unowned drives or partitions${counted.length ? (counted.length === rows.length ? ` (${counted.reduce((n, x) => n + x.count, 0)} drive${counted.reduce((n, x) => n + x.count, 0) === 1 ? '' : 's'} or partition${counted.reduce((n, x) => n + x.count, 0) === 1 ? '' : 's'} in all)` : ` (${counted.reduce((n, x) => n + x.count, 0)} in the ${counted.length} where Active IQ gives the count)`) : ''}. Unowned drives cannot serve as spares or hold data. Active IQ does not say which drives; run \`${_UNOWNED_CMD}\` on the cluster and assign them with \`storage disk assign\`.\n\n`;
   o += '| System | Customer | Site | Model | Release | Serials | Nodes affected | Unowned |\n|---|---|---|---|---|---|---|---|\n'
     + rows.map(x => `| ${cell(x.name)} | ${cell(x.customer)} | ${cell(x.site)} | ${cell(x.model)} | ${cell(x.release)} | ${cell(x.serials.join(' '))} | ${x.nodes} of ${x.nodeCount} | ${x.count == null ? 'not reported' : x.count} |`).join('\n') + '\n\n'
     + '| System | Severity | First seen | Last seen | Open for (days) | Support | Last AutoSupport | Health | Note |\n|---|---|---|---|---|---|---|---|---|\n'
@@ -34800,7 +34816,7 @@ function compileSupportDataPack(sys, opts) {
 
   // 1. what to paste into the case
   sec(1, 'CASE HEADER (paste into the case)', [
-    row('Customer', v(sys.customerName)), row('Site', v([sys.siteName, sys.siteCity, sys.siteCountry].filter(Boolean).join(', '))),
+    row('Customer', v(sys.customerName)), row('Site', v(_dfSiteText([sys.siteName, sys.siteCity, sys.siteCountry].filter(Boolean).join(', ')))),
     row('System / cluster', nm + (sys.clusterName && sys.clusterName !== nm ? ' / ' + sys.clusterName : '')), row('Serial number', v(sys.serialNumber)), row('System ID', v(sys.systemId)),
     row('Model', v(sys.platform || sys.model)), row(swName + ' release', v(swVer)),
     row('Support entitlement', sys.contractActive === false ? 'not active' : `${v(sys.serviceLevel)}, ends ${dt(sys.contractEndDate)}`),
@@ -49243,7 +49259,7 @@ function _renderWorkloadAnalysisSection(systems) {
   // 6. housekeeping
   const hk = f.systems.filter(s => s.lunVolumeSummary.workload.over90.length || s.lunVolumeSummary.workload.inode90.length);
   html += h4('Housekeeping');
-  html += note(`${n(f.thick)} thick-provisioned read-write volumes; ${n(f.offline)} volumes not online.`);
+  html += note(`${n(f.thick)} thick-provisioned read-write volumes; ${n(f.offline)} volume${f.offline === 1 ? '' : 's'} not online.`);
   html += nameGroup('Volumes 90% full or more', 'over90', hk) + nameGroup('Volumes above 90% of their inodes', 'inode90', hk);
   html += nameGroup('Volumes 90% full or more with autosize off (they do not grow when they fill)', 'over90AutosizeOff', hk);
 

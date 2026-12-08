@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.934 (2026-12-08)
+
+### Fixed
+- Wording: singular and plural in two counts
+- Ticket site line cleaned
+
 ## 5.6.933 (2026-12-08)
 
 ### Fixed
