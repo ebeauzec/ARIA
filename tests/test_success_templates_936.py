@@ -65,6 +65,7 @@ class AllObjectivesHaveSections(unittest.TestCase):
         src = Path(APP).read_text(encoding="utf-8")
         self.assertIn("goal: 'an approved replacement plan for each system'", src)
         self.assertIn("Active IQ harvests?", src)
+        self.assertIn("goal: 'every new system taken through the onboarding checklist'", src)
 
 
 if __name__ == "__main__":

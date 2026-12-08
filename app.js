@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.939";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.940";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.940",
+    date: "2026-12-08",
+    title: "Plan wording clean-up",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Onboarding plan states its outcome (every new system taken through the checklist) instead of a count held at today's value",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.939",
     date: "2026-12-08",
@@ -62081,7 +62096,7 @@ const SP_SPEC = {
   tech_refresh: { objective: 'Modernize the infrastructure', value: 'Hardware past end of support loses parts and fixes; planning the replacement 12 months ahead avoids a forced, rushed migration.', target: b => b, goal: 'an approved replacement plan for each system', interimName: 'Agree the replacement plan and the dates with the customer', measure: 'Systems within 12 months of hardware end of support (Active IQ lifecycle data); the plan is on track when a refresh plan is approved for each, so the count is tracked, not expected to fall to zero in this period', horizon: 180, manual: true },
   contract_renewal: { objective: 'Maintain support coverage', value: 'A lapsed contract removes break-fix, software updates and AutoSupport-based proactive support; renewals started early avoid a gap.', target: b => 0, measure: 'Count of systems whose support contract ends within 90 days (Active IQ contract data)', horizon: 60 },
   operational_health: { objective: 'Improve operational efficiency', value: 'The account health score summarizes AutoSupport, ransomware protection, firmware, contracts, risks and capacity; raising it means fewer surprises.', target: b => Math.min(100, Math.max(80, b + 10)), measure: 'AutoTAM account health score, recomputed from Active IQ data at every harvest' },
-  onboarding: { objective: 'Onboard and implement successfully', value: 'New systems are easiest to get right in their first months: registered, on AutoSupport, with the recommended release, protection and monitoring.', target: b => b, measure: 'Systems shipped in the last six months, each taken through the onboarding checklist; completion is confirmed by the milestones, not by the count (which only falls as systems age)', manual: true },
+  onboarding: { objective: 'Onboard and implement successfully', value: 'New systems are easiest to get right in their first months: registered, on AutoSupport, with the recommended release, protection and monitoring.', target: b => b, goal: 'every new system taken through the onboarding checklist', interimName: 'Agree the onboarding checklist and the dates with the customer', measure: 'Systems shipped in the last six months, each taken through the onboarding checklist; completion is confirmed by the milestones, not by the count (which only falls as systems age)', manual: true },
   storage_efficiency: { objective: 'Reduce cost per TB', value: 'Deduplication and compression left off on some aggregates means paying for capacity the same data would not need.', target: b => 0, measure: 'Count of systems with efficiency features disabled on some aggregates (Active IQ efficiency data)' },
   dr_readiness: { objective: 'Improve data protection and recovery', value: 'A system with no SnapMirror, MetroCluster or SyncMirror protection has no second copy of its data if the site or the system is lost.', target: b => b <= 5 ? 0 : Math.ceil(b * 0.5), measure: 'Count of ONTAP systems with no replication configured (Active IQ), re-read at every harvest', horizon: 120 },
   os_currency: { objective: 'Keep software current and supported', value: 'Releases below Active IQ\'s minimum recommendation miss fixes for known issues and move closer to the end of support.', target: b => b <= 5 ? 0 : Math.ceil(b * 0.25), measure: 'Count of systems below Active IQ\'s minimum recommended OS release for their line' },

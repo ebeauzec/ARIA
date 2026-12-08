@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.940 (2026-12-08)
+
+### Fixed
+- Onboarding plan states its outcome (every new system taken through the checklist) instead of a count held at today's value
+
 ## 5.6.939 (2026-12-08)
 
 ### Fixed
