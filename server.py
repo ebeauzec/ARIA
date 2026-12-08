@@ -933,6 +933,7 @@ def _run_db_schema_setup(db):
             PRIMARY KEY (serial_number, snapshot_date)
         );
         CREATE INDEX IF NOT EXISTS idx_snapshots_serial ON system_snapshots(serial_number);
+        CREATE INDEX IF NOT EXISTS idx_snapshots_date_cap ON system_snapshots(snapshot_date, captured_at);   -- the trend cache key (count and newest capture of a day) is answered from this index alone, without reading the snapshot rows
         CREATE TABLE IF NOT EXISTS asup_imports (
             serial_number TEXT PRIMARY KEY,
             system_json   TEXT NOT NULL,
@@ -2171,10 +2172,6 @@ _trend_lock = threading.Lock()
 
 def _trend_days(db, days):
     """{date: {serial: (customer, compact snapshot)}} for the last `days` days."""
-    try:
-        db.execute("CREATE INDEX IF NOT EXISTS idx_snapshots_date ON system_snapshots(snapshot_date)")
-    except Exception:
-        pass
     dates = [r[0] for r in db.execute("SELECT DISTINCT snapshot_date FROM system_snapshots WHERE snapshot_date >= date('now', ?) ORDER BY snapshot_date", (f"-{days} days",)).fetchall()]
     with _trend_lock:
         try:

@@ -68,5 +68,12 @@ class AllObjectivesHaveSections(unittest.TestCase):
         self.assertIn("goal: 'every new system taken through the onboarding checklist'", src)
 
 
+class TrendIndex(unittest.TestCase):
+    def test_trend_cache_key_uses_a_covering_index(self):
+        src = (ROOT / "server.py").read_text(encoding="utf-8")
+        self.assertIn("idx_snapshots_date_cap ON system_snapshots(snapshot_date, captured_at)", src)
+        self.assertNotIn('db.execute("CREATE INDEX IF NOT EXISTS idx_snapshots_date ON system_snapshots(snapshot_date)")', src)
+
+
 if __name__ == "__main__":
     unittest.main()

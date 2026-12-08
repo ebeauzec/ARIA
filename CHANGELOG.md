@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.941 (2026-12-08)
+
+### Fixed
+- Overview risk trend loads in about a second instead of a minute or more: the trend cache key is read from an index, so the chart no longer goes missing while it loads
+
 ## 5.6.940 (2026-12-08)
 
 ### Fixed

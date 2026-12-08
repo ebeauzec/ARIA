@@ -1,8 +1,8 @@
 {
-  "version": "5.6.940",
+  "version": "5.6.941",
   "major": 5,
   "minor": 6,
-  "patch": 940,
+  "patch": 941,
   "date": "2026-12-08",
-  "notes": "Wording clean-up in success plans."
+  "notes": "The overview risk trend loads faster."
 }
