@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.939 (2026-12-08)
+
+### Fixed
+- Documents: the doubled Active IQ in the verify step is gone
+- Technical refresh plan states its outcome (an approved replacement plan) instead of a count held at today's value; licensed feature plan with one or two systems targets none
+
 ## 5.6.938 (2026-12-08)
 
 ### Fixed

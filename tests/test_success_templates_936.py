@@ -61,6 +61,11 @@ class AllObjectivesHaveSections(unittest.TestCase):
         self.assertIn("goal: 'one agreed co-term date and one renewal quote'", src)
         self.assertIn("const hold = tgt === base && !!spec.goal", src)
 
+    def test_held_plans_have_a_goal_and_harvest_wording_is_not_doubled(self):
+        src = Path(APP).read_text(encoding="utf-8")
+        self.assertIn("goal: 'an approved replacement plan for each system'", src)
+        self.assertIn("Active IQ harvests?", src)
+
 
 if __name__ == "__main__":
     unittest.main()

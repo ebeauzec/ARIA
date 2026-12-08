@@ -1,8 +1,8 @@
 {
-  "version": "5.6.938",
+  "version": "5.6.939",
   "major": 5,
   "minor": 6,
-  "patch": 938,
+  "patch": 939,
   "date": "2026-12-08",
-  "notes": "Wording clean-up in success plans."
+  "notes": "Wording clean-up in success plans and documents."
 }

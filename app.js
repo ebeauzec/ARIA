@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.938";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.939";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.939",
+    date: "2026-12-08",
+    title: "Plan wording clean-up",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Documents: the doubled Active IQ in the verify step is gone",
+          "Technical refresh plan states its outcome (an approved replacement plan) instead of a count held at today's value; licensed feature plan with one or two systems targets none",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.938",
     date: "2026-12-08",
@@ -58143,6 +58159,7 @@ const _DF_DETOOL = [
   [/\b(?:run|re-run|rerun) (?:a|the) harvest\b/gi, 'refresh the data from Active IQ'],
   [/\bharvested\b/gi, 'collected from Active IQ'],
   [/\bharvesting\b/gi, 'collecting data from Active IQ'],
+  [/\bActive IQ harvests?\b/gi, 'Active IQ data update'],
   [/\bharvests?\b/gi, 'Active IQ data update'],
   [/the Success Plans tab/g, 'Active IQ Success Plans'],
 ];
@@ -62061,7 +62078,7 @@ const SP_SPEC = {
   critical_risk: { objective: 'Reduce operational risk', red: true, value: 'Open critical and high findings are the conditions Active IQ associates with outages and data loss. Clearing them lowers the chance of an unplanned event and of an escalated support case.', target: b => b <= 10 ? 0 : Math.ceil(b * 0.25), measure: 'Count of open critical and high risk findings (published CVE advisories excluded) in Active IQ' },
   best_practice_config: { objective: 'Improve operational efficiency', value: 'Configuration and best-practice findings are individually small, but together they decide how resilient, efficient and supportable the environment is. Fixing the cause of recurring ones removes whole groups of findings at once.', target: b => Math.ceil(b * 0.5), measure: 'Count of open configuration and best-practice findings in Active IQ (CVEs and critical/high findings are in other plans)' },
   security_hardening: { objective: 'Strengthen security and ransomware resilience', value: 'Anti-Ransomware Protection and a current security baseline are what limit the damage of a ransomware event; systems without them depend entirely on backups and on detecting the event by other means.', target: b => 0, measure: 'Count of ONTAP systems on which Anti-Ransomware Protection is not enabled, from Active IQ', horizon: 60 },
-  tech_refresh: { objective: 'Modernize the infrastructure', value: 'Hardware past end of support loses parts and fixes; planning the replacement 12 months ahead avoids a forced, rushed migration.', target: b => b, measure: 'Systems within 12 months of hardware end of support (Active IQ lifecycle data); the plan is on track when a refresh plan is approved for each, so the count is tracked, not expected to fall to zero in this period', horizon: 180, manual: true },
+  tech_refresh: { objective: 'Modernize the infrastructure', value: 'Hardware past end of support loses parts and fixes; planning the replacement 12 months ahead avoids a forced, rushed migration.', target: b => b, goal: 'an approved replacement plan for each system', interimName: 'Agree the replacement plan and the dates with the customer', measure: 'Systems within 12 months of hardware end of support (Active IQ lifecycle data); the plan is on track when a refresh plan is approved for each, so the count is tracked, not expected to fall to zero in this period', horizon: 180, manual: true },
   contract_renewal: { objective: 'Maintain support coverage', value: 'A lapsed contract removes break-fix, software updates and AutoSupport-based proactive support; renewals started early avoid a gap.', target: b => 0, measure: 'Count of systems whose support contract ends within 90 days (Active IQ contract data)', horizon: 60 },
   operational_health: { objective: 'Improve operational efficiency', value: 'The account health score summarizes AutoSupport, ransomware protection, firmware, contracts, risks and capacity; raising it means fewer surprises.', target: b => Math.min(100, Math.max(80, b + 10)), measure: 'AutoTAM account health score, recomputed from Active IQ data at every harvest' },
   onboarding: { objective: 'Onboard and implement successfully', value: 'New systems are easiest to get right in their first months: registered, on AutoSupport, with the recommended release, protection and monitoring.', target: b => b, measure: 'Systems shipped in the last six months, each taken through the onboarding checklist; completion is confirmed by the milestones, not by the count (which only falls as systems age)', manual: true },
@@ -62079,7 +62096,7 @@ const SP_SPEC = {
   drive_shelf_firmware: { objective: 'Keep software current and supported', value: 'Drive, shelf module and disk qualification package firmware carry fixes that an ONTAP upgrade does not replace.', target: b => b <= 4 ? 0 : Math.ceil(b * 0.5), measure: 'Count of clusters with drive, shelf or qualification package firmware reported out of date by Active IQ' },
   sustainability_score: { objective: 'Improve sustainability', value: 'Active IQ scores each system on power, capacity and efficiency; a low score points at waste that also costs money.', target: b => b <= 4 ? 0 : Math.ceil(b * 0.5), measure: 'Count of clusters with an Active IQ sustainability score below 60%' },
   coterm_opportunity: { objective: 'Simplify contract management', value: 'Contracts that end at different dates cost more to manage; aligning them to one date simplifies renewal and the budget conversation.', target: b => b, goal: 'one agreed co-term date and one renewal quote', interimName: 'Agree the co-term date and the renewal term with the customer', measure: 'Systems in the co-termination window; success is one agreed co-term date and one quote, confirmed by the milestones', manual: true, horizon: 90 },
-  license_utilization: { objective: 'Increase value from licensed features', value: 'Licensed features that are not enabled are entitlement the customer pays for and does not use.', target: b => Math.ceil(b * 0.5), measure: 'Count of systems licensed for Anti-Ransomware Protection or SnapMirror without it active (Active IQ)' },
+  license_utilization: { objective: 'Increase value from licensed features', value: 'Licensed features that are not enabled are entitlement the customer pays for and does not use.', target: b => b <= 2 ? 0 : Math.ceil(b * 0.5), measure: 'Count of systems licensed for Anti-Ransomware Protection or SnapMirror without it active (Active IQ)' },
   sla_recovery: { objective: 'Resolve issues faster', value: 'The Remediation Tracker shows how well agreed fixes are being delivered; falling below 80% means findings are ageing without an owner.', target: b => 80, measure: 'Share of open Remediation Tracker items still within their due date or SLA policy, from this tool\'s tracker', horizon: 60 }
 };
 const SP_DEFAULT_SPEC = { objective: 'Reduce operational risk', horizon: 90, value: '', measure: 'Recomputed from the latest Active IQ data', manual: false, red: false };
