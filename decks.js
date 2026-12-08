@@ -715,7 +715,7 @@ function _dkMgmtModel(systems, scopeTitle) {
   if (kevN) m.attention.push({ what: `${pn(kevN, 'vulnerability', 'vulnerabilities')} known to be exploited ${kevN === 1 ? 'is' : 'are'} present on ${pn(kev.systems, 'system')}`, risk: 'Data exposure and ransomware', urgency: 'Now' });
   if (crit) m.attention.push({ what: `${pn(crit, 'critical finding')} open across the estate`, risk: 'Outage or data loss', urgency: 'Now' });
   if (lapsed.length) m.attention.push({ what: `${pn(lapsed.length, 'system')} with no active support contract`, risk: 'No vendor help in an incident', urgency: 'Now' });
-  if (soon[0] && soon[0].days <= 60) m.attention.push({ what: `${soon[0].name} runs out of capacity in ${soon[0].days} days`, risk: 'Outage when full', urgency: 'Now' });
+  if (soon[0] && soon[0].days <= 60) m.attention.push({ what: soon[0].days > 0 ? `${soon[0].name} runs out of capacity in ${soon[0].days} days` : `${soon[0].name} is at its capacity threshold now`, risk: 'Outage when full', urgency: 'Now' });
   if (pri) m.attention.push({ what: `${pn(pri, 'cluster')} on software that needs a priority upgrade`, risk: 'Unsupported or exposed software', urgency: 'Soon' });
   if (refresh[0] && refresh[0].days <= 365) m.attention.push({ what: _dkEosPhrase(refresh[0]), risk: 'Unsupported hardware', urgency: 'Soon' });
   if (arp.disabled) m.attention.push({ what: `Ransomware protection is off on ${pn(arp.disabled, 'ONTAP cluster')}`, risk: 'Slower detection of an attack', urgency: 'Soon' });
@@ -784,7 +784,7 @@ function compileManagementSummary(systems, scopeTitle) {
   L.push(rule, '2. WHAT CHANGED IN THE LAST 30 DAYS', rule);
   if (m.changed) {
     const t = m.changed.tally;
-    L.push(`Compared with ${m.changed.from}${m.changed.partial ? ' (the history recorded is shorter than 30 days)' : ''}, ${t.better} ${t.better === 1 ? 'measure is' : 'measures are'} better, ${t.unchanged} unchanged and ${t.worse} worse.`, '');
+    if (!m.changed.from) L.push('No earlier daily snapshot holds these systems yet, so no change over time can be shown.', ''); else L.push(`Compared with ${m.changed.from}${m.changed.partial ? ' (the history recorded is shorter than 30 days)' : ''}, ${t.better} ${t.better === 1 ? 'measure is' : 'measures are'} better, ${t.unchanged} unchanged and ${t.worse} worse.`, '');
     if ((m.changed.windows || []).length) L.push('  Period | Better | Unchanged | Worse');
     (m.changed.windows || []).forEach(w => L.push(`  Last ${w.n} days${w.partial ? ' (shorter history)' : ''} | ${w.t.better} | ${w.t.unchanged} | ${w.t.worse}`));
   } else L.push('The history needed for a comparison is not yet recorded.');

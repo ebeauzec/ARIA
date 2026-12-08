@@ -268,7 +268,7 @@
 {
 "c": "Global Bank Corp",
 "cl": "NY-AFF-CLUSTER",
-"n": "netapp-aff-02",
+"n": "demo-aff-02",
 "sn": "622001234568",
 "plat": "AFF A90 (On-Prem NVMe)",
 "ver": "9.15.1P2",

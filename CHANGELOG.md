@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.6.933 (2026-12-08)
+
+### Fixed
+- Document wording and logic clean-up: counts that mixed systems with nodes now say which they are, capacity and critical counts are per cluster, grid or array, and the capacity zones are named by days to the limit.
+- Firmware currency leaves out a part nothing reports on instead of counting it as 0%, and shows 'not reported' for it.
+- Site text, contacts and addresses are cleaned and merged; runway figures, dates and drive sizes that were not real values are shown in plain words.
+- E-Series contracts that ended are reported as lapsed, and the AutoSupport finding no longer carries an empty reason.
+- Heading casing, grammar and clipped guidance titles corrected in several documents.
+
 ## 5.6.932 (2026-12-07)
 
 ### Fixed

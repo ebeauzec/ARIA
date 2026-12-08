@@ -1,8 +1,8 @@
 {
-  "version": "5.6.932",
+  "version": "5.6.933",
   "major": 5,
   "minor": 6,
-  "patch": 932,
-  "date": "2026-12-07",
-  "notes": "Wording and logic clean-up across the documents"
+  "patch": 933,
+  "date": "2026-12-08",
+  "notes": "Counts, capacity zones, firmware currency and wording clean-up"
 }

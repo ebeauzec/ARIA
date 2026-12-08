@@ -23,6 +23,7 @@ vm.runInContext(`
   const _unitOf = s => ({ key: s.clusterName || s.systemName, name: s.clusterName || s.systemName });
   const _pbBestUpgrade = () => new Map();
   const _wdTable = (h, rows) => '| ' + h.join(' | ') + ' |\\n' + rows.map(r => '| ' + r.join(' | ') + ' |').join('\\n') + '\\n\\n';
+  const _dfNotApplicable = () => false; const _riskKeyOf = r => [String(r.description || r.title || '').trim().toLowerCase(), r.advisoryId || '', (r.cveDetails || []).map(c => c && c.id).filter(Boolean).sort().join(',')].join('|');
   const _wdCust = t => t, _dfScopeCountText = s => s.length + ' systems';
 ` + src.slice(a, b) + '\nthis.__m = _burnModel; this.__md = _burnMd; this.__set = _burnSetRate;', ctx);
 const input = JSON.parse(process.argv[3]);

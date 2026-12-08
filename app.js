@@ -58,9 +58,28 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.932";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.933";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.933",
+    date: "2026-12-08",
+    title: "Document logic and wording clean-up",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Document wording and logic clean-up: counts that mixed systems with nodes now say which they are, capacity and critical counts are per cluster, grid or array, and the capacity zones are named by days to the limit.",
+          "Firmware currency leaves out a part nothing reports on instead of counting it as 0%, and shows 'not reported' for it.",
+          "Site text, contacts and addresses are cleaned and merged; runway figures, dates and drive sizes that were not real values are shown in plain words.",
+          "E-Series contracts that ended are reported as lapsed, and the AutoSupport finding no longer carries an empty reason.",
+          "Heading casing, grammar and clipped guidance titles corrected in several documents.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.932",
     date: "2026-12-07",
@@ -12284,7 +12303,7 @@ const APP_CHANGELOG = [
         label: "Fixed -- Handover Brief 'Capacity & Growth Outlook' and 'Success Plan Status' in Word",
         color: "#22c55e",
         items: [
-          "A block of 'Label: value' lines whose first line was single-spaced (or whose label contained a % or started with '<', e.g. 'RED Zone (>85%)', '<60-day Runway') was not recognised as a run, so the Word file showed loose bold lines instead of a key/value table. Runs may now open with a single-spaced line and labels may contain %, so these blocks (Capacity & Growth Outlook and similar in the QBR, Risk Assessment and proposals) become proper tables.",
+          "A block of 'Label: value' lines whose first line was single-spaced (or whose label contained a % or started with '<', e.g. 'Red zone (60 days or less to the capacity limit)', '<60-day Runway') was not recognised as a run, so the Word file showed loose bold lines instead of a key/value table. Runs may now open with a single-spaced line and labels may contain %, so these blocks (Capacity & Growth Outlook and similar in the QBR, Risk Assessment and proposals) become proper tables.",
           "The Success Plan Status line ('<plan> -- Stage: ..., Status: ..., Health: ... (Owner: ...)') is now emitted as a Plan | Stage | Status | Health | Owner table (in the Handover Brief, Success Plan and QBR text as well as Word).",
         ],
       },
@@ -23104,7 +23123,10 @@ function _dfChangesText(systems, heading, days, max) {
   } else o += `**Finding:** no risk was first raised on these systems in the last ${days} days.\n\n`;
   if (data && data.available) {
     const t = data.totals || {};
-    o += `Compared with the daily snapshot of ${data.fromDate} (${data.systemsCompared} systems in both): ${t.osChanged || 0} changed OS version, ${t.spChanged || 0} changed SP/BMC version, ${t.contractChanged || 0} changed contract, ${t.arpChanged || 0} changed ransomware-protection flag` + (data.riskListsAvailable ? `, ${t.resolvedRisks || 0} risk${(t.resolvedRisks || 0) === 1 ? '' : 's'} resolved` : '') + `.\n\n`;
+    if (!(data.systemsCompared > 0)) o += `No daily snapshot from ${data.fromDate} holds any of these systems, so no change in release, firmware, contract or ransomware protection can be reported against it.
+
+`;
+    else o += `Compared with the daily snapshot of ${data.fromDate} (${data.systemsCompared} system${data.systemsCompared !== 1 ? 's' : ''} in both): ${t.osChanged || 0} changed OS version, ${t.spChanged || 0} changed SP/BMC version, ${t.contractChanged || 0} changed contract, ${t.arpChanged || 0} changed ransomware-protection flag` + (data.riskListsAvailable ? `, ${t.resolvedRisks || 0} risk${(t.resolvedRisks || 0) === 1 ? '' : 's'} resolved` : '') + `.\n\n`;
     const rows = _chgByCluster((data.changed || []).filter(c => c.os || c.sp));
     if (rows.length) o += '| System | OS version | SP/BMC version |\n|---|---|---|\n' + rows.map(c => `| ${cell(c.name || c.serial)} | ${c.os ? cell(c.os.from) + ' -> ' + cell(c.os.to) : '-'} | ${c.sp ? cell(c.sp.from) + ' -> ' + cell(c.sp.to) : '-'} |`).join('\n') + '\n\n';
     (data.notes || []).forEach(n => { o += `Note: ${n}\n\n`; });
@@ -27196,18 +27218,20 @@ function _dfSwitchVersionCheck(e) {
                   : { status: 'behind', text: `Below the ${b.recommended} baseline (running ${b.version})`, recommended: b.recommended };
 }
 function _dfSwKey(w) {
-  const norm = d => String(d || '').toLowerCase().replace(/\.(cii_encrypt|pii_encrypt).*$/, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\.int\.[a-z]+$/, '').trim();
+  const norm = d => String(d || '').toLowerCase().replace(/\s*\(?(?:cii|pii)_encrypt\/[^\s)]*(?:\/(?:cii|pii)_encrypt)?\)?/g, '').replace(/\.(cii_encrypt|pii_encrypt).*$/, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\.int\.[a-z]+$/, '').trim();
   const ser = String(w.serialNumber || '');
   return (ser && !/^(unknown|not available)$/i.test(ser)) ? 'S:' + ser : 'N:' + norm(w.deviceName);
 }
+// A drive size Active IQ gives in bytes (a 7.8 TB drive as 7865536647168) is shown in GB like the others.
+function _dfDriveGB(v) { const n = Number(v); return Number.isFinite(n) && n > 1e8 ? Math.round(n / 1e9) : v; }
 function _dfSwitchInventory(systems) {
-  const norm = d => String(d || '').toLowerCase().replace(/\.(cii_encrypt|pii_encrypt).*$/, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\.int\.[a-z]+$/, '').trim();
+  const norm = d => String(d || '').toLowerCase().replace(/\s*\(?(?:cii|pii)_encrypt\/[^\s)]*(?:\/(?:cii|pii)_encrypt)?\)?/g, '').replace(/\.(cii_encrypt|pii_encrypt).*$/, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\.int\.[a-z]+$/, '').trim();
   const map = new Map();
   (systems || []).filter(sys => _platformFamily(sys) === 'ontap').forEach(sys => (sys.switches || []).forEach(w => {   // cluster switches (CSHM) belong to an ONTAP cluster: no other product's record is read for them
     const ser = String(w.serialNumber || '');
     const key = (ser && !/^(unknown|not available)$/i.test(ser)) ? 'S:' + ser : 'N:' + norm(w.deviceName);
     let e = map.get(key);
-    if (!e) { e = { key, name: String(w.deviceName || '').replace(/\.(cii_encrypt|pii_encrypt)[^\s]*/g, '').replace(/\s*\([0-9a-f:]{17}\)\s*$/i, '').trim() || '(unnamed)', vendor: '', model: '', type: '', fw: '', rcf: '', ip: '', serial: ser, monitored: false, discovered: false, snmp: '', contractEnd: '', clusters: new Set(), systems: new Set(), mc: false }; map.set(key, e); }
+    if (!e) { e = { key, name: String(w.deviceName || '').replace(/\s*\(?(?:cii|pii)_encrypt\/[^\s)]*(?:\/(?:cii|pii)_encrypt)?\)?/g, '').replace(/\.(cii_encrypt|pii_encrypt)[^\s]*/g, '').replace(/\s*\([0-9a-f:]{17}\)\s*$/i, '').trim() || '(unnamed)', vendor: '', model: '', type: '', fw: '', rcf: '', ip: '', serial: ser, monitored: false, discovered: false, snmp: '', contractEnd: '', clusters: new Set(), systems: new Set(), mc: false }; map.set(key, e); }
     if (w.vendor && !e.vendor) e.vendor = w.vendor;
     if (w.model && !/not identified|^unknown/i.test(w.model) && (!e.model || /^(other|)$/i.test(e.model))) e.model = w.model;
     if (!e.type && w.type) e.type = w.type;
@@ -30867,6 +30891,20 @@ function _dfRunwayText(days) {
   if (days > 3650) return '> 10 years';
   return days >= 365 ? (days / 365).toFixed(1) + ' years' : days + ' days';
 }
+// A percentage that Active IQ may not report: never "0%" for a missing figure.
+const _dfPctText = v => (v == null || !Number.isFinite(Number(v))) ? 'not reported' : v + '%';
+// Hardware firmware currency line. A score of 0% is a real result; only a missing score is "not available" (never "N/A%").
+function _dfFwLine(fw, composite) {
+  const ok = fw && fw.overallFwScore != null && Number.isFinite(Number(fw.overallFwScore));
+  if (!ok) return 'not available (Active IQ reports no firmware currency for these systems)';
+  const p = v => (v == null || !Number.isFinite(Number(v)) ? 0 : Number(v));
+  const q = (v, t) => t === 0 ? 'not reported' : p(v) + '%';
+  return `${fw.overallFwScore}%${composite ? ' composite' : ''} (SP ${q(fw.spPct, fw.spTotal)} / MB ${q(fw.mbPct, fw.mbTotal)} / DQP ${q(fw.dqpPct, fw.dqpTotal)} / Shelf ${q(fw.shelfPct, fw.shelfFwTotal)} / Drive ${q(fw.drivePct, fw.drvTotal)})`;
+}
+function _dfFwHealth(fw) {
+  const ok = fw && fw.overallFwScore != null && Number.isFinite(Number(fw.overallFwScore));
+  return ok ? `${fw.overallFwScore}% — current firmware extends hardware operational lifespan` : 'not available (Active IQ reports no firmware currency for these systems)';
+}
 // ── Fleet/customer risk trend, from server.py's /api/history/trend ──────────
 // The endpoint (_get_fleet_trend(), server.py ~1057) aggregates the
 // system_snapshots table -- already captured on every harvest, one dated row
@@ -30997,7 +31035,7 @@ function _dfTrendText(customerName, heading) {
     : ['  ' + head.join(' | ')].concat(cells.map(c => '  ' + c.join(' | '))).join('\n');
   const verdictLine = sc.wins.map((w, i) => w.short ? `${_dfPeriodLabel(w.n).toLowerCase()}: not enough history yet` : `${_dfPeriodLabel(w.n).toLowerCase()}: ${sc.tally[i].better} better, ${sc.tally[i].unchanged} unchanged, ${sc.tally[i].worse} worse`).join('; ');
   return `\n${heading || 'PROGRESS OVER THREE 30-DAY PERIODS (BETTER / UNCHANGED / WORSE)'}\n\n${md ? '' : '  '}${verdictLine}.\n\n${rows}\n\n`
-    + `${md ? '' : '  '}Each period compares the start with the end of the period, so a change counts once, in the period it happened. Both ends are totalled over the same systems (those recorded on both days) from the recorded snapshots of ${[...new Set(sc.wins.map(w => w.from).filter(Boolean))].map(_dfLongDay).join(' and ')}. Risks are counted per record and a record is a node, so a risk on both nodes of a pair counts twice: read the direction, not the absolute number. Ransomware protection and lapsed contracts are counted once per cluster, grid or array.${sc.wins.some(w => w.partial) ? ` An asterisk (*) means fewer days of history exist than the window asks for (the history recorded for this scope starts ${_dfLongDay((sc.wins.find(w => w.partial && w.from) || sc.wins.find(w => w.from) || {}).from) || 'later than the window'}), so the change is over the span available${new Set(sc.wins.map(w => w.from)).size === 1 ? '; all three windows compare with the same day and will differ as history builds up' : ''}.` : ''}\n\n`;
+    + `${md ? '' : '  '}Each period compares the start with the end of the period, so a change counts once, in the period it happened. Both ends are totalled over the same systems (those recorded on both days) from the recorded snapshots${[...new Set(sc.wins.map(w => w.from).filter(Boolean))].length ? ' of ' + [...new Set(sc.wins.map(w => w.from).filter(Boolean))].map(_dfLongDay).join(' and ') : ''}. Risks are counted per record and a record is a node, so a risk on both nodes of a pair counts twice: read the direction, not the absolute number. Ransomware protection and lapsed contracts are counted once per cluster, grid or array.${sc.wins.some(w => w.partial) ? ` An asterisk (*) means fewer days of history exist than the window asks for (the history recorded for this scope starts ${_dfLongDay((sc.wins.find(w => w.partial && w.from) || sc.wins.find(w => w.from) || {}).from) || 'later than the window'}), so the change is over the span available${new Set(sc.wins.map(w => w.from)).size === 1 ? '; all three windows compare with the same day and will differ as history builds up' : ''}.` : ''}\n\n`;
 }
 // Open findings now, and after the recommended upgrades. A finding counts as cleared only where NetApp publishes a release that fixes it and the
 // recommended upgrade reaches that release (the target of a system is the highest fixed release of its findings, so it reaches all of them); findings with no
@@ -31708,8 +31746,14 @@ function _advShortProducts(products) {
   return t.length > Infinity ? t.slice(0).join(', ') + ` and ${t.length - 3} more` : t.join(', ');
 }
 // The title of a NetApp guidance article as Active IQ gives it can start with the id that was removed from it (": [Impact Critical] ...") or with an impact tag: a sentence must not start with either
-const _rrCleanGuide = t => { let x = String(t || '').trim(); x = x.replace(/^(?:SU|CONTAP-|BURT-?)\d+\s*[:\-–—]\s*/i, '').replace(/^[\s:;,.\-–—]+/, '').replace(/^\[(?:impact|severity)[^\]]*\]\s*/i, '').replace(/^[\s:;,.\-–—]+/, '').trim(); return x.length < 8 ? '' : x; };
-const _rrClip = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.slice(0, n - 3).trimEnd() + '...' : t; };
+// Text that was read as single-byte characters and shows "â" followed by control characters in place of a dash (a title carrying a non-breaking hyphen): decoded back, and the hyphen variants made plain.
+const _dfFixMoji = t => {
+  let x = String(t == null ? '' : t);
+  if (/[Â-ô][-¿]/.test(x)) { try { const cs = [...x]; if (cs.every(c => c.charCodeAt(0) < 256)) x = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(cs.map(c => c.charCodeAt(0)))); } catch (e) { /* not a byte-wise misread: leave */ } }
+  return x.replace(/[‐‑‒]/g, '-');
+};
+const _rrCleanGuide = t => { let x = _dfFixMoji(t).trim(); x = x.replace(/\s*\.{2,}\s*$/, '…').replace(/^(?:SU|CONTAP-|BURT-?)\d+\s*[:\-–—]\s*/i, '').replace(/^[\s:;,.\-–—]+/, '').replace(/^\[(?:impact|severity)[^\]]*\]\s*/i, '').replace(/^[\s:;,.\-–—]+/, '').trim(); return x.length < 8 ? '' : x; };
+const _rrClip = (t, n) => { t = String(t || '').trim(); if (t.length <= n) return t; let c = t.slice(0, n - 3); const sp = c.lastIndexOf(' '); if (sp > n * 0.6) c = c.slice(0, sp); return c.replace(/[\s,;:(\-]+$/, '') + '…'; };
 // the part of an advisory's workaround text that concerns this system's product ("SANtricity OS: leave SSH disabled" ...)
 function _advWorkaroundSummary(text, fam) {
   // advisory text carries HTML (<br>, <a href>): turn it into lines and link text first, so a "Product: <br> <a ...>" block splits into its header and its body and the product filter below can apply
@@ -32008,7 +32052,7 @@ function _dfConsistencyAudit(systems) {
     (s.risks || []).forEach(r => { const adv = _advIdOf(r) || _advIdFromCve(_rrCveOf(r)), rec = adv ? ADVISORY_RES[adv] : null; if (!rec) return;
       (rec.fixes || []).forEach(f => { if (!/ONTAP/i.test(f.product || '')) return; (f.versions || []).forEach(v => { if (/^\s*9\.\d/.test(String(v)) && !_dfVerParse(v)) add(s, 'unparsed-fix-release', `${adv}: "${v}"`); }); }); });
     // 6. the nodes of one cluster get one release
-    const u = _unitOf(s).name; if (d.target) { const m = clusterTargets.get(u) || new Map(); m.set(d.target.text, (m.get(d.target.text) || []).concat(s.systemName || '')); clusterTargets.set(u, m); }
+    const u = _unitOf(s).key; if (d.target) { const m = clusterTargets.get(u) || new Map(); m.set(d.target.text, (m.get(d.target.text) || []).concat(s.systemName || '')); clusterTargets.set(u, m); }
   });
   clusterTargets.forEach((m, u) => { if (m.size > 1) bad.push({ system: u, rule: 'cluster-nodes-differ', detail: [...m.keys()].join(' vs ') }); });
   // 7. capacity: a FabricPool tier is claimed only with a measured tier size or an aggregate Active IQ marks as FabricPool
@@ -32975,7 +33019,9 @@ function _dfESeriesView(systems) {
     const allocPct = cap && cap.totalTB > 0 ? +(100 * cap.allocatedTB / cap.totalTB).toFixed(1) : (n0.clusterCapacityUtilPct != null ? Number(n0.clusterCapacityUtilPct) : null);
     const hs = nodes.map(n => n.aiqHealthScore).filter(v => v != null && v !== '').map(Number);
     const rk = { critical: 0, high: 0, medium: 0 }; (u.risks || []).forEach(x => { const sv = String(x.risk && x.risk.severity).toLowerCase(); if (sv in rk) rk[sv]++; });
-    const days = nodes.map(n => n.contracts && n.contracts.daysRemaining).filter(v => v != null && isFinite(v)), dMin = days.length ? Math.min(...days) : null;
+    const days = nodes.map(n => n.contracts && n.contracts.daysRemaining).filter(v => v != null && isFinite(v)), dMin0 = days.length ? Math.min(...days) : null;
+    // the end date wins over a stored day count (a count held at 0 for a contract that ended a week ago is a lapsed contract, not one with 0 days left)
+    const _ce = nodes.map(n => n.contractEndDate || (n.contracts && n.contracts.endDate)).filter(Boolean).map(x => String(x).slice(0, 10)).sort()[0], _ceDays = _ce && isFinite(new Date(_ce)) ? Math.floor((new Date(_ce) - now) / 86400000) : null, dMin = _ceDays != null ? _ceDays : dMin0;
     const lapsed = nodes.some(n => n.contractActive === false || (n.contracts && n.contracts.status === 'expired')) || (dMin != null && dMin < 0);
     const eosRaw = n0.hwEndOfSupport || (n0.lifecycle && n0.lifecycle.eosDate) || n0.eosEarliest || '', eos = eosRaw && eosRaw !== 'N/A' ? String(eosRaw).slice(0, 10) : '', eosDays = eos ? Math.round((new Date(eos) - now) / 86400000) : null;
     const asup = n0.autosupport || null;
@@ -32986,8 +33032,8 @@ function _dfESeriesView(systems) {
       contractEnd: nodes.map(n => n.contractEndDate || (n.contracts && n.contracts.endDate)).filter(Boolean).map(x => String(x).slice(0, 10)).sort()[0] || '', lapsed, dMin, eos, eosDays,
       asup: asup ? (asup.enabled === false ? 'off' : asup.lastReceivedDays != null ? asup.lastReceivedDays + 'd ago' : 'on') : '—', hw, findings: [], sys: n0, unit: u };
     const add = (severity, title, detail) => a.findings.push({ severity, title, detail });
-    if (tgt) add(/critical|high|urgent/i.test(a.urgency) ? 'high' : 'medium', 'SANtricity OS behind the recommended release', `Runs ${rel || 'an unreported release'}; Active IQ recommends ${tgt}${a.urgency ? ' (' + a.urgency + ')' : ''}.`);
-    if (asup && asup.enabled === false) add('medium', 'AutoSupport is off', asup.failureReason ? String(asup.failureReason) : 'AutoSupport is not enabled, so Active IQ cannot raise risks for this array.');
+    if (tgt) add(/critical|high|urgent/i.test(a.urgency) ? 'high' : 'medium', 'SANtricity OS behind the recommended release', `Runs ${rel || 'an unreported release'}; Active IQ recommends ${tgt}${a.urgency && !/^(none|n\/a|not set|unknown|-)$/i.test(String(a.urgency).trim()) ? ' (urgency ' + a.urgency + ')' : ''}.`);
+    if (asup && asup.enabled === false) add('medium', 'AutoSupport is off', asup.failureReason && !/^(none|n\/a|null|unknown|-)$/i.test(String(asup.failureReason).trim()) ? String(asup.failureReason) : 'AutoSupport is not enabled, so Active IQ cannot raise risks for this array.');
     if (lapsed) add('high', 'Support contract has lapsed', `The contract ${a.contractEnd ? 'ended ' + a.contractEnd : 'is not active'}.`);
     else if (dMin != null && dMin <= 90) add('medium', 'Support contract ends within 90 days', `${dMin} day${dMin !== 1 ? 's' : ''} left (${a.contractEnd}).`);
     if (eosDays != null) { if (eosDays < 0) add('high', 'Hardware past end of support', `End of support was ${eos}.`); else if (eosDays < 365) add('medium', 'Hardware end of support within 12 months', `End of support is ${eos} (${eosDays} days).`); }
@@ -33051,7 +33097,7 @@ function _dfScopeCountText(systems) {
   const nodes = (systems || []).length;
   let _sgx = 0; try { _sgx = _dfSgExtraNodes(systems || []); } catch (e) { _sgx = 0; }
   if (parts.length === 1 && nodes === units.length && !_sgx) return parts[0];
-  return `${units.length} system${units.length !== 1 ? 's' : ''}` + (parts.length ? ` (${parts.join(', ')})` : '') + (nodes !== units.length ? `, ${nodes} nodes in all` : '') + (_sgx > 0 ? `; the grids list ${_sgx} more StorageGRID node${_sgx !== 1 ? 's' : ''} that do not report as systems of their own` : '');
+  return `${units.length} system${units.length !== 1 ? 's' : ''}` + (parts.length ? ` (${parts.join(', ')})` : '') + (nodes !== units.length ? `, ${nodes} nodes in all` : '') + (_sgx > 0 ? `; the grids list ${_sgx} more StorageGRID node${_sgx !== 1 ? 's' : ''} that ${_sgx !== 1 ? 'do' : 'does'} not report as ${_sgx !== 1 ? 'systems' : 'a system'} of ${_sgx !== 1 ? 'their' : 'its'} own` : '');
 }
 // Platform mix lines: { label, count }. StorageGRID is broken out by node role / appliance model from the grid roster.
 // Active IQ reports some models as a bare number (an E-Series array: 3000, 5700, 2806) or as a virtual platform code (CDvM200 on Cloud Volumes ONTAP, FDvM300 on
@@ -33099,7 +33145,7 @@ function _dfStorageGridText(v, opts) {
       v.grids.map(g => [g.gridName, g.customerName || '—', g.version || '—', g.sites.length || '—', g.nodeTotal ? g.nodeTotal + (g.nodesNoDetail ? ` (${g.nodes.length} with detail)` : '') : '—', g.tenants.length, g.buckets.length, g.rules.length, g.cap && g.cap.usedPct != null ? g.cap.usedPct : '—', g.supportEnd || '—'])) + '\n';
   const roleRows = []; v.grids.forEach(g => { const grp = {}; g.nodes.forEach(n => { const k = (n.storageNodeType || 'Unknown role') + '|' + _dfSgForm(n).label; grp[k] = (grp[k] || 0) + 1; }); Object.keys(grp).forEach(k => { const [r, f] = k.split('|'); roleRows.push([g.gridName, r, f, grp[k]]); }); if (g.nodesNoDetail) roleRows.push([g.gridName, 'Role not reported', 'Form factor not reported', g.nodesNoDetail]); });
   if (roleRows.length) o += `\n  Nodes by Role and Form Factor (admin, gateway, storage, archive; physical vs virtual)\n` + _dfTable(['Grid', 'Role', 'Form Factor', 'Nodes'], roleRows) + '\n';
-  const nodeRows = []; v.grids.forEach(g => g.nodes.forEach(n => nodeRows.push([g.gridName, n.site, n.hostName || '—', n.storageNodeType || '—', _dfSgForm(n).label, n.reporting ? 'Yes' : 'No', n.health ? `${n.health.crit}/${n.health.high}` : '—', n.health && n.health.asupDays != null ? n.health.asupDays + 'd' : '—', n.raidMode || '—', n.driveType ? `${n.driveType}${n.driveSizeGB ? ' ' + n.driveSizeGB + ' GB' : ''}` : '—', n.osVersion || '—'])));
+  const nodeRows = []; v.grids.forEach(g => g.nodes.forEach(n => nodeRows.push([g.gridName, n.site, n.hostName || '—', n.storageNodeType || '—', _dfSgForm(n).label, n.reporting ? 'Yes' : 'No', n.health ? `${n.health.crit}/${n.health.high}` : '—', n.health && n.health.asupDays != null ? n.health.asupDays + 'd' : '—', n.raidMode || '—', n.driveType ? `${n.driveType}${n.driveSizeGB ? ' ' + _dfDriveGB(n.driveSizeGB) + ' GB' : ''}` : '—', n.osVersion || '—'])));
   if (nodeRows.length) o += `\n  Node Roster (site, role, appliance)\n` + _dfTable(['Grid', 'Site', 'Node', 'Role', 'Appliance', 'Reports to Active IQ', 'Crit/High Risks', 'Last ASUP', 'RAID', 'Drives', 'Version'], nodeRows.slice(0, lim)) + (nodeRows.length > lim ? `\n  +${nodeRows.length - lim} more nodes; the complete roster is in the StorageGRID tab of the Action Planner` : '') + '\n';
   const hRows = []; v.grids.forEach(g => (g.healthRows || []).forEach(r => hRows.push([g.gridName, r.name, r.role, r.score != null ? r.score : '—', r.weak.length ? r.weak.join(', ') : 'none below 80%', r.downtime.length ? r.downtime.length + (r.downSeconds ? ` (${Math.round(r.downSeconds / 60)} min)` : '') : '0', r.uptimePct != null ? r.uptimePct + '%' : '—', r.asup || '—'])));
   if (hRows.length) o += `\n  Health, Downtime and Uptime (Active IQ health score, downtime events and unplanned-downtime uptime over the last 12 months)\n` + _dfTable(['Grid', 'System', 'Role', 'Health Score', 'Parts Below 80%', 'Downtime Events', 'Uptime', 'AutoSupport'], hRows) + '\n';
@@ -35855,14 +35901,14 @@ function _dfAppendProcedures(doc, systems, kind, owner) {   // owner: this docum
   const head = t => md ? `\n## ${t}\n\n` : `\n${'='.repeat(W)}\n${t.toUpperCase()}\n${'='.repeat(W)}\n`;
   const CAP = Infinity, shown = list.slice(0), nUnits = new Set(list.flatMap(g => [...g.units.keys()])).size;
   if (kind === 'secbrief') {   // the executive brief names the procedures and where they are; the steps and commands are in the working documents
-    return doc + head('Procedures for the security findings') + `${list.length} finding type${list.length !== 1 ? 's' : ''} on ${nUnits} system${nUnits !== 1 ? 's' : ''} have a documented procedure. The steps and the commands for each cluster are in the Risk and Remediation Brief and the CLI Runbooks.
+    return doc + head('Procedures for the security findings') + `${list.length} finding type${list.length !== 1 ? 's' : ''} on ${nUnits} system${nUnits !== 1 ? 's' : ''} ${list.length !== 1 ? 'have' : 'has'} a documented procedure. The steps and the commands for each cluster are in the Risk and Remediation Brief and the CLI Runbooks.
 
 `
       + _wdTable(['Procedure', 'Clusters'], list.slice().sort((x, y) => y.units.size - x.units.size).map(g => [g.key.length > 140 ? g.key.slice(0, 137) + '...' : g.key, g.units.size]));
   }
   let o = head(kind === 'sec' ? 'Hardening procedures for the findings on these systems' : 'Procedures for the findings on these systems');
   const _pbTop = list.slice().sort((x, y) => y.units.size - x.units.size).slice(0, 10);
-  o += `${list.length} finding type${list.length !== 1 ? 's' : ''} on ${nUnits} system${nUnits !== 1 ? 's' : ''} have a documented procedure below, with commands written for the cluster, node and SVM the finding names. They follow NetApp's published procedures and best practice; run them under change control, one cluster at a time, and confirm each against the command reference for the release the cluster runs.\n`;
+  o += `${list.length} finding type${list.length !== 1 ? 's' : ''} on ${nUnits} system${nUnits !== 1 ? 's' : ''} ${list.length !== 1 ? 'have' : 'has'} a documented procedure below, with commands written for the cluster, node and SVM the finding names. They follow NetApp's published procedures and best practice; run them under change control, one cluster at a time, and confirm each against the command reference for the release the cluster runs.\n`;
   if (list.length >= 3) o += '\n' + _wdTable(['Procedure', 'Clusters'], _pbTop.map(g => [g.key.length > 140 ? g.key.slice(0, 137) + '...' : g.key, g.units.size]));
   const _upg = {};   // product -> the first upgrade procedure written, to refer back to
   shown.forEach(g => {
@@ -35940,7 +35986,7 @@ function _dfPointerRows(systems) {
     if (un.length) rows.push({ re: /Unowned Drives/i, topic: 'Unowned drives', here: _uN(un.map(x => x.kind), un.length), where: 'the Risk & Remediation Brief and the Security Posture Brief' });
     const sm = _snapMirrorHealth(systems);
     if (sm.rows.length) rows.push({ re: /SnapMirror Health/i, topic: 'SnapMirror replication findings', here: `${sm.rows.length} cluster${sm.rows.length !== 1 ? 's' : ''}${sm.failing ? `, ${sm.failing} with updates failing` : ''}`, where: 'the Security Posture Brief (SnapMirror Health) and the Overview tab' });
-    const sw = _dfSwitchInventory(systems), swn = sw.disc + sw.conn + sw.behind.length + sw.expired.length;
+    const sw = _dfSwitchInventory(systems), swn = new Set(sw.list.filter(e => !e.monitored || sw.behind.includes(e) || sw.expired.includes(e)).map(e => e.key)).size;
     if (sw.n && swn) rows.push({ re: /Network Switch and Fabric Validation/i, topic: 'Switches needing attention', here: `${swn} of ${sw.n} switches`, where: 'the Network Switch and Fabric Validation document (Action Planner Switch Validation tab)' });
     { const nr = _chgNewRisks(systems, 30); if (nr.total) rows.push({ re: /What Changed/i, topic: 'Risks first raised in the last 30 days', here: `${nr.total} on ${_uN(nr.kinds, nr.systems)}`, where: 'the Technical Risks report (What Changed) and the Overview tab' }); }
     const rf = _dfRefreshPlan(systems);
@@ -36085,8 +36131,10 @@ function _dfArpSentence(a) {
 function computeCostOfInaction(targetSystems) {
   // Weighted score quantifying urgency of addressing issues
   let score = 0;
-  const critRisks = targetSystems.reduce((s, sys) => s + (sys.risks || []).filter(r => r.severity === 'critical').length, 0);
-  const highRisks = targetSystems.reduce((s, sys) => s + (sys.risks || []).filter(r => r.severity === 'high').length, 0);
+  // one count per cluster, grid or array (a finding on both nodes of a cluster is one finding): the same figure the documents' risk tables and headlines carry
+  const _coiUnits = getClusters(targetSystems);
+  const critRisks = _coiUnits.reduce((s, c) => s + c.counts.critical, 0);
+  const highRisks = _coiUnits.reduce((s, c) => s + c.counts.high, 0);
   // Count unique CVE IDs across fleet (not raw advisory pool size).
   // Union of two sources: the broader OS-version-matched securityBulletins
   // enrichment, and the native per-system Risk.cves linkage straight from
@@ -36097,8 +36145,8 @@ function computeCostOfInaction(targetSystems) {
   const _cveSystems = new Set(); Object.values(_cveIdx).forEach(c => c.systems.forEach(x => _cveSystems.add(x)));
   const cves = _cveSet.size;
   const cveAffectedSystems = _cveSystems.size;
-  const eosaSystems = targetSystems.filter(s => s.lifecycle && s.lifecycle.isNearEos).length;
-  const capacityRed = targetSystems.filter(s => computeCapacityRAG(s) === 'red').length;
+  const eosaSystems = new Set(targetSystems.filter(s => s.lifecycle && s.lifecycle.isNearEos).map(s => _unitOf(s).key)).size;
+  const capacityRed = computeFleetCapacitySummary(targetSystems).redCount;
   // ARP: CONFIRMED disabled only (ONTAP only). A system Active IQ never reported ARP
   // for is unverified, not unprotected -- counting it here made this figure disagree with
   // the "ARP GAP" line (13 confirmed) printed in the same document (14).
@@ -37756,10 +37804,10 @@ function enrichSystemTelemetry(s) {
     aspEndDate:        s.aspEndDate || '',
     domesticParentName: s.domesticParentName || '',
     nagpName:          s.nagpName || '',
-    siteName:          String(s.siteName || '').trim(),
+    siteName:          _dfSiteText(s.siteName),
     siteId:            s.siteId || '',
-    siteCity:          String(s.siteCity || '').trim(),
-    siteCountry:       String(s.siteCountry || '').trim(),
+    siteCity:          _dfSiteText(s.siteCity),
+    siteCountry:       _dfSiteText(s.siteCountry),
     // ── Extended Contract ──
     contractActive:    _contractActive,
     contractEndDate:   s.contractEndDate || s.contractExpiry || '',
@@ -41500,7 +41548,7 @@ function compileSuccessPlanProgressReport(targetSystems, scopeTitle) {
   const cust = _dfScopeName(scopeTitle), allScope = /^all (systems|customers)$/i.test(cust), today = _spDay(0), since = _spDay(-30), ahead = _spDay(30);
   const rows = _prPlanRows(targetSystems), L = [], pct = (a, b) => b > 0 ? Math.round(a / b * 100) : 0, cell = _cspCell;
   const f = x => x == null ? '' : String(x), fracTxt = r => `${Math.max(0, Math.min(100, Math.round(r.frac * 100)))}%`;
-  const tgtTxt = r => r.dir === 'down' ? (r.tgt === 0 ? 'none (0)' : `${r.tgt} or fewer`) : `${r.tgt} or higher`;
+  const tgtTxt = r => r.dir === 'down' ? (r.tgt === 0 ? 'none (0)' : r.tgt === r.base ? `no more than today (${r.tgt})` : `${r.tgt} or fewer`) : (r.tgt === r.base ? `no lower than today (${r.tgt})` : `${r.tgt} or higher`);
   L.push('================================================================================');
   L.push('SUCCESS PLAN PROGRESS REPORT');
   L.push('================================================================================');
@@ -42088,9 +42136,9 @@ ${_effOntapN === 0 ? '  - Storage efficiency (dedupe/compression): N/A -- ONTAP-
   - Average Capacity Runway: ${avgRunwayDays != null ? avgRunwayDays + ' days to 90% (average of systems projected to fill within 10 years)' : 'not available (no growth projection reported by Active IQ)'}
 ${(() => { const cap = computeFleetCapacityForecast(targetSystems); return `
   CAPACITY FORECAST:
-  - Fleet Avg Utilization:  ${cap.avgUtilPct}%  |  Growth: ${cap.avgGrowthPctMo}%/mo
-  - Red Zone (>85%):        ${cap.redCount} system${cap.redCount !== 1 ? 's' : ''}
-  - Amber Zone (70-85%):    ${cap.amberCount} system${cap.amberCount !== 1 ? 's' : ''}
+  - Fleet Avg Utilization:  ${_dfPctText(cap.avgUtilPct)}  |  Growth: ${cap.avgGrowthPctMo}%/mo
+  - Red zone (60 days or less to the capacity limit):        ${cap.redCount} system${cap.redCount !== 1 ? 's' : ''}
+  - Amber zone (61 to 180 days to the limit):    ${cap.amberCount} system${cap.amberCount !== 1 ? 's' : ''}
   - <60-day Runway Systems: ${cap.atRisk.length > 0 ? cap.atRisk.map(a => a.name + ' (' + (a.runway === 0 ? 'at threshold' : a.runway + 'd') + ')').join(', ') : 'None'}
   - Est. 12-Month Growth:   ${cap.totalGrowthTBMo > 0 ? _fmtCap(cap.totalGrowthTBMo * 12, 1) : 'N/A'}`; })()}
 
@@ -42665,11 +42713,11 @@ Prepared: ${_qbrPreparedBy}
 --------------------------------------------------------------------------------
 2. OPERATIONAL HEALTH SCORECARD [METRICS]
 --------------------------------------------------------------------------------
-  AutoSupport Compliance:   ${asupCompliant}/${_asupN} systems (${asupPct}%) — received ASUP within 7 days
+  AutoSupport Compliance:   ${asupCompliant}/${_asupN} nodes (${asupPct}%) — received ASUP within 7 days
   ARP Coverage:             ${_covTxt(arpCount, _ontapN)} — Anti-Ransomware Protection enabled${arpKnownSys.length < _ontapN ? ' (' + (_ontapN - arpKnownSys.length) + ' not reported by Active IQ)' : ''}
-  OS Currency:              ${fwCurrent}/${fwKnown} systems (${fwPct}%) — running recommended OS version
-  HW Firmware Currency:    ${(fw || {}).overallFwScore || 'N/A'}% (SP ${(fw || {}).spPct || 0}% / MB ${(fw || {}).mbPct || 0}% / DQP ${(fw || {}).dqpPct || 0}% / Shelf ${(fw || {}).shelfPct || 0}% / Drive ${(fw || {}).drivePct || 0}%)
-  Support Contract Coverage: ${contractActive}/${total} systems (${contractPct}%) — active per Active IQ's contract data
+  OS Currency:              ${fwCurrent}/${fwKnown} nodes (${fwPct}%) — running recommended OS version
+  HW Firmware Currency:    ${_dfFwLine(fw)}
+  Support Contract Coverage: ${contractActive}/${total} nodes (${contractPct}%) — active per Active IQ's contract data
 
   Overall Health Grade:     ${grade} (avg ${avgPct.toFixed(0)}%)
 ${officialHsLine}
@@ -42746,9 +42794,9 @@ ${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount ==
 --------------------------------------------------------------------------------
 8. CAPACITY FORECAST & GROWTH [RISK EXPOSURE]
 --------------------------------------------------------------------------------
-${(() => { const cap = computeFleetCapacityForecast(targetSystems); return `  Fleet Avg Utilization: ${cap.avgUtilPct}%  |  Monthly Growth: ${cap.avgGrowthPctMo}%/mo
-  Red Zone (>85%):       ${cap.redCount} system${cap.redCount !== 1 ? 's' : ''}
-  Amber Zone (70-85%):   ${cap.amberCount} system${cap.amberCount !== 1 ? 's' : ''}
+${(() => { const cap = computeFleetCapacityForecast(targetSystems); return `  Fleet Avg Utilization: ${_dfPctText(cap.avgUtilPct)}  |  Monthly Growth: ${cap.avgGrowthPctMo}%/mo
+  Red zone (60 days or less to the capacity limit):       ${cap.redCount} system${cap.redCount !== 1 ? 's' : ''}
+  Amber zone (61 to 180 days to the limit):   ${cap.amberCount} system${cap.amberCount !== 1 ? 's' : ''}
   At-Risk (<60d runway): ${cap.atRisk.length > 0 ? cap.atRisk.map(a => a.name + ' (' + (a.runway === 0 ? 'at threshold' : a.runway + 'd') + ')').join(', ') : 'None'}
   Est. Growth (12-mo):   ${cap.totalGrowthTBMo > 0 ? _fmtCap(cap.totalGrowthTBMo * 12, 1) : 'N/A'}`; })()}
 
@@ -42980,10 +43028,10 @@ Account Health Score: ${formatHealthScoreText(targetSystems)}
 --------------------------------------------------------------------------------
 1. SERVICE SUMMARY [METRICS]
 --------------------------------------------------------------------------------
-  Systems Under Management:  ${total}
+  Systems Under Management:  ${_dfScopeCountText(targetSystems)}
   Support Contract Coverage: ${activeContracts}/${total} (${contractPct}%) active per Active IQ's contract data
   ASUP Telemetry Compliance: ${asupCompliant}/${_asupN} (${asupPct}%) within 7-day SLA
-  HW Firmware Currency:    ${(fw || {}).overallFwScore || 'N/A'}% (SP ${(fw || {}).spPct || 0}% / MB ${(fw || {}).mbPct || 0}% / DQP ${(fw || {}).dqpPct || 0}% / Shelf ${(fw || {}).shelfPct || 0}% / Drive ${(fw || {}).drivePct || 0}%)
+  HW Firmware Currency:    ${_dfFwLine(fw)}
 ${avgAge !== '—' ? `  Average System Age:        ${avgAge} years\n` : ''}
 --------------------------------------------------------------------------------
 2. PER-CUSTOMER HEALTH DASHBOARD [METRICS]
@@ -43075,9 +43123,9 @@ ${compileSvmLifSummaryText(targetSystems)}
   Space Saved via Efficiency:   ${_fmtCap(savedTotal, 1)}
 ${(() => { const cap = computeFleetCapacityForecast(targetSystems); return `
   CAPACITY FORECAST:
-  Fleet Avg Utilization:  ${cap.avgUtilPct}%  |  Growth: ${cap.avgGrowthPctMo}%/mo
-  Red Zone (>85%):        ${cap.redCount} system${cap.redCount !== 1 ? 's' : ''}
-  Amber Zone (70-85%):    ${cap.amberCount} system${cap.amberCount !== 1 ? 's' : ''}
+  Fleet Avg Utilization:  ${_dfPctText(cap.avgUtilPct)}  |  Growth: ${cap.avgGrowthPctMo}%/mo
+  Red zone (60 days or less to the capacity limit):        ${cap.redCount} system${cap.redCount !== 1 ? 's' : ''}
+  Amber zone (61 to 180 days to the limit):    ${cap.amberCount} system${cap.amberCount !== 1 ? 's' : ''}
   <60-day Runway Systems: ${cap.atRisk.length > 0 ? cap.atRisk.map(a => a.name + ' (' + (a.runway === 0 ? 'at threshold' : a.runway + 'd') + ')').join(', ') : 'None'}`; })()}
 ${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn) return ''; const thinPct = sn.dataVolumeCount ? Math.round(sn.volumeThinProvisionedCount / sn.dataVolumeCount * 100) : 0; return `
   SAN/NAS STORAGE:
@@ -43287,10 +43335,10 @@ function compileRiskRemediationBrief(targetSystems, allRisks, expiringContracts,
     Operational Compliance:   ASUP ${asupPct}% | ARP ${_ontapN > 0 ? arpPct + '%' : 'N/A'} | FW Current ${fwPct}%
     Support Contract Coverage: ${contractPct}% (active per Active IQ's contract data)
 ${(() => { const dr = computeFleetDRSummary(targetSystems); const cap = computeFleetCapacityForecast(targetSystems); if (dr.ontapCount === 0) return `    DR / HA Coverage:         N/A \u2014 ONTAP-only concepts (no ONTAP systems in scope)
-    Fleet Utilization:        ${cap.avgUtilPct}% avg  |  Growth: ${cap.avgGrowthPctMo}%/mo
+    Fleet Utilization:        ${_dfPctText(cap.avgUtilPct)} avg  |  Growth: ${cap.avgGrowthPctMo}%/mo
     Capacity at Risk (<60d):  ${cap.atRisk.length} system${cap.atRisk.length !== 1 ? 's' : ''}`; return `    Replication in use:  ${dr.drProtectedSystems} of ${dr.ontapCount} cluster${dr.ontapCount !== 1 ? 's' : ''} (${dr.smSystems} SnapMirror, ${dr.mcSystems} MetroCluster)${dr.mcSystems > 0 ? ` [Mediator ${dr.mcMediatorIssues.length > 0 ? 'UNREACHABLE' : 'OK'} | AUSO ${dr.mcAusoDisabled.length > 0 ? 'DISABLED' : 'ENABLED'}]` : ''}
     HA Configured:            ${dr.haSystems}/${dr.ontapCount}
-    Fleet Utilization:        ${cap.avgUtilPct}% avg  |  Growth: ${cap.avgGrowthPctMo}%/mo
+    Fleet Utilization:        ${_dfPctText(cap.avgUtilPct)} avg  |  Growth: ${cap.avgGrowthPctMo}%/mo
     Capacity at Risk (<60d):  ${cap.atRisk.length} system${cap.atRisk.length !== 1 ? 's' : ''}`; })()}
 
   OWNERSHIP
@@ -43628,7 +43676,7 @@ ${compileSvmLifSummaryText(targetSystems)}
   ASUP Compliance:      ${asupPct}%
   ARP Coverage:         ${_ontapN > 0 ? arpPct + '%' : 'N/A (no ONTAP systems)'}
   Support Contract Coverage: ${contractPct}% (active per Active IQ's contract data)
-  HW Firmware Currency:    ${(fw || {}).overallFwScore || 'N/A'}% composite (SP ${(fw || {}).spPct || 0}% / MB ${(fw || {}).mbPct || 0}% / DQP ${(fw || {}).dqpPct || 0}% / Shelf ${(fw || {}).shelfPct || 0}% / Drive ${(fw || {}).drivePct || 0}%)
+  HW Firmware Currency:    ${_dfFwLine(fw, true)}
 
   Top Issues Requiring Attention:
 ${topIssues}
@@ -43667,7 +43715,7 @@ ${recentActivityText}
 --------------------------------------------------------------------------------
 ${(() => { const hs = _dfSystemHealthScores(targetSystems); if (!hs) return ''; return `7a. ACTIVE IQ HEALTH SCORE (per system)
 --------------------------------------------------------------------------------
-  ${hs.coverage}/${hs.total} systems report a real, NetApp-calculated Active IQ Health Score. Fleet average: ${hs.avg}/100.
+  ${hs.coverage}/${hs.total} nodes report a real, NetApp-calculated Active IQ Health Score. Fleet average: ${hs.avg}/100.
   Lowest-scoring systems:
 ${_dfSystemHealthScoreWorstTable(hs)}
 
@@ -43709,9 +43757,9 @@ ${(() => { const dr = computeFleetDRSummary(targetSystems); if (dr.ontapCount ==
 --------------------------------------------------------------------------------
 9. CAPACITY & GROWTH OUTLOOK
 --------------------------------------------------------------------------------
-${(() => { const cap = computeFleetCapacityForecast(targetSystems); return `  Fleet Avg Utilization: ${cap.avgUtilPct}%  |  Growth: ${cap.avgGrowthPctMo}%/mo
-  RED Zone (>85%):       ${cap.redCount} system${cap.redCount !== 1 ? 's' : ''}
-  AMBER Zone (70-85%):   ${cap.amberCount} system${cap.amberCount !== 1 ? 's' : ''}
+${(() => { const cap = computeFleetCapacityForecast(targetSystems); return `  Fleet Avg Utilization: ${_dfPctText(cap.avgUtilPct)}  |  Growth: ${cap.avgGrowthPctMo}%/mo
+  Red zone (60 days or less to the capacity limit):       ${cap.redCount} system${cap.redCount !== 1 ? 's' : ''}
+  Amber zone (61 to 180 days to the limit):   ${cap.amberCount} system${cap.amberCount !== 1 ? 's' : ''}
   <60-day Runway:        ${cap.atRisk.length > 0 ? cap.atRisk.map(a => a.name + ' (' + (a.runway === 0 ? 'at threshold' : a.runway + 'd') + ')').join(', ') : 'None — capacity healthy'}
   Procurement Alert:     ${cap.atRisk.length > 0 ? 'Yes — capacity procurement discussions may be in progress' : 'No immediate procurement needed'}`; })()}
 ${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn) return ''; const thinPct = sn.dataVolumeCount ? Math.round(sn.volumeThinProvisionedCount / sn.dataVolumeCount * 100) : 0; return `
@@ -43952,7 +44000,7 @@ ${(fw || {}).ontapCount === 0 ? `    HW Firmware Attack Surface: N/A (SP/BMC, BI
       SP Firmware: ${(fw || {}).spPct || 0}% current
       MB Firmware: ${(fw || {}).mbPct || 0}% current
       DQP: ${(fw || {}).dqpPct || 0}% current
-      Shelf FW: ${(fw || {}).shelfPct || 0}% current
+      Shelf FW: ${(fw || {}).shelfFwTotal === 0 ? 'not reported' : ((fw || {}).shelfPct || 0) + '% current'}
       Drive FW: ${(fw || {}).drivePct || 0}% current`}
     CISA KEV Exposure:        ${kevExposures}
 
@@ -44055,6 +44103,7 @@ function compileSustainabilityReport(targetSystems, allRisks, expiringContracts,
   const _fpOntN = targetSystems.filter(s => _platformFamily(s) === 'ontap').length;
 
   let noScoreDataCount = 0;
+  const _drSeen = new Set();
   targetSystems.forEach(s => {
     // Distinguish "genuinely scored 0" from "no sustainability data at all" —
     // both used to collapse to 0 via `|| 0`, which silently excluded systems
@@ -44093,10 +44142,12 @@ function compileSustainabilityReport(targetSystems, allRisks, expiringContracts,
     // get a recommendation — previously indistinguishable from "no data" and
     // silently skipped, even though a true 0 is the case needing it most.
     if (hasScoreData && score < 50) {
-      if (drRatio < 2) optimizationRecs.push(`    • ${_unitOf(s).name}: Data reduction ${drRatio}:1 below fleet avg → review compaction`);
+      const _drKey = _unitOf(s).key + '|' + drRatio;   // one line per cluster, grid or array, not one per node
+      if (drRatio < 2 && !_drSeen.has(_drKey)) { _drSeen.add(_drKey); optimizationRecs.push(`    • ${_unitOf(s).name}: Data reduction ${drRatio}:1 below fleet avg → review compaction`); }
     }
   });
   const _psRows = [];
+  const _psuScored = [..._psu.values()].filter(e => e.scored).length;
   _psu.forEach(e => {
     const sc = e.scored ? Math.round(e.score / e.scored) : null, tr = e.scored ? Math.round(e.trend / e.scored * 10) / 10 : 0;
     _psRows.push([e.name + (e.nodes > 1 ? ` (${e.nodes} nodes)` : ''), sc != null ? String(sc) : 'N/A', (tr > 0 ? '+' + tr : tr) + '%', String(e.drRatio), String(Math.round(e.saved * 10) / 10)]);
@@ -44122,13 +44173,13 @@ function compileSustainabilityReport(targetSystems, allRisks, expiringContracts,
   SUSTAINABILITY & ESG REPORT [METRICS + OWNERSHIP]
 ================================================================================
   Account: ${cleanScope}  |  Date: ${today}
-  Systems: ${count}
+  Systems: ${_dfScopeCountText(targetSystems)}
 
   1. FLEET SUSTAINABILITY SUMMARY
   ────────────────────────────────────────────────────────────────────────────
     Overall Sustainability Score:  ${avgScoreLabel}
     Change since previous score:   ${systemsWithScore > 0 ? (avgTrend > 0 ? '+' + avgTrend : avgTrend) + '%' : 'not available'}
-    Systems Assessed:              ${systemsWithScore}/${count}${noScoreDataCount > 0 ? ` (${noScoreDataCount} system${noScoreDataCount > 1 ? 's' : ''} have no sustainability score reported by Active IQ)` : ''}
+    Systems Assessed:              ${_psuScored}/${_psu.size}${_psu.size > _psuScored ? ` (${_psu.size - _psuScored} system${_psu.size - _psuScored > 1 ? 's have' : ' has'} no sustainability score reported by Active IQ)` : ''}
 
   2. EFFICIENCY & DATA REDUCTION IMPACT
   ────────────────────────────────────────────────────────────────────────────
@@ -44136,7 +44187,7 @@ function compileSustainabilityReport(targetSystems, allRisks, expiringContracts,
     Total Logical Data:            ${_fmtCap(totalLogical, 1)}
     Data Reduction Ratio:          ${totalDrRatio}:1 (dedupe + compression)
     Space Saved:                   ${_fmtCap(spaceSaved, 1)} (equivalent shelves/racks not needed)
-    Hardware Firmware Health:      ${(fw || {}).overallFwScore || 'N/A'}% — current firmware extends hardware operational lifespan
+    Hardware Firmware Health:      ${_dfFwHealth(fw)}
 
     Power and carbon: where this report shows power, heat or carbon, the figures are
     the forecasts Active IQ reports for these systems, not measured values; for ESG
@@ -44157,9 +44208,9 @@ ${recLines}
 
   5. CAPACITY & GROWTH SUSTAINABILITY IMPACT
   ────────────────────────────────────────────────────────────────────────────
-${(() => { const cap = computeFleetCapacityForecast(targetSystems); return `    Fleet Avg Utilization: ${cap.avgUtilPct}%  |  Growth: ${cap.avgGrowthPctMo}%/mo
-    Systems in RED zone (>85%): ${cap.redCount}/${count}
-    <60-day runway systems: ${cap.atRisk.length > 0 ? cap.atRisk.map(a => a.name + ' (' + (a.runway === 0 ? 'at threshold' : a.runway + 'd') + ')').join(', ') : 'None'}
+${(() => { const cap = computeFleetCapacityForecast(targetSystems); return `    Fleet Avg Utilization: ${_dfPctText(cap.avgUtilPct)}  |  Growth: ${cap.avgGrowthPctMo}%/mo
+    Systems in the red zone (60 days or less to the limit): ${cap.redCount}/${_psu.size}
+    Red-zone systems, with the days of runway left: ${cap.atRisk.length > 0 ? cap.atRisk.map(a => a.name + ' (' + (a.runway === 0 ? 'at threshold' : a.runway + 'd') + ')').join(', ') : 'None'}
     Capacity added per year at the growth rate Active IQ reports: ${cap.totalGrowthTBMo > 0 ? _fmtCap(cap.totalGrowthTBMo * 12, 1) + '/year' : 'N/A'}`; })()}
 
   6. CARBON REDUCTION ROADMAP
@@ -44481,6 +44532,7 @@ function computeFleetCapacitySummary(targetSystems) {
   const atRisk = [];
   let totalGrowthGBDay = 0, growthCounted = 0;
   const units = new Map();   // per cluster, grid or array: the cluster's own utilisation weighted by its raw capacity, and the fullest node record
+  const unitRag = new Map();   // per cluster, grid or array: the worst capacity zone of its node records
   let fullest = null;
   const _capDup = new Set(_capSuperseded(targetSystems));   // a replaced or removed node's capacity is not counted
   _dfCapacityUniqueSystems(targetSystems).forEach(s => {
@@ -44495,16 +44547,17 @@ function computeFleetCapacitySummary(targetSystems) {
     if (s.efficiency) {
       totalLogTB += s.efficiency.logicalUsedTB || 0;
     }
-    const rag = computeCapacityRAG(s);
-    if (rag === 'red') { redCount++; { const _e = s.efficiency || {}; const _u = _e.usableCapacityTB || _e.rawCapacityTB || 0;
-      atRisk.push({ name: _unitOf(s).name, runway: (s.projections && s.projections.daysToLimit) || 0, platform: s.platform || '', utilPct: (() => { const _p = _capacityUsedPct(s); return _p != null ? Math.round(_p) : null; })() }); } }
-    else if (rag === 'amber') amberCount++;
-    else greenCount++;
+    // one entry per cluster, grid or array (the worst of its node records): a two-node cluster is one system in the red zone, not two
+    { const rag = computeCapacityRAG(s), k = _unitOf(s).key, rank = rag === 'red' ? 3 : rag === 'amber' ? 2 : 1, cur = unitRag.get(k);
+      const ent = rag === 'red' ? { name: _unitOf(s).name, runway: (s.projections && s.projections.daysToLimit) || 0, platform: s.platform || '', utilPct: (() => { const _p = _capacityUsedPct(s); return _p != null ? Math.round(_p) : null; })() } : null;
+      if (!cur || rank > cur.rank) unitRag.set(k, { rank, ent });
+      else if (cur.rank === 3 && ent && (!cur.ent || ent.runway < cur.ent.runway)) cur.ent = ent; }
     if (s.projections && s.projections.growthRateGBPerDay > 0) {
       totalGrowthGBDay += s.projections.growthRateGBPerDay;
       growthCounted++;
     }
   });
+  unitRag.forEach(v => { if (v.rank === 3) { redCount++; if (v.ent) atRisk.push(v.ent); } else if (v.rank === 2) amberCount++; else greenCount++; });
   _capUnits(_dfCapacityUniqueSystems(targetSystems), 'raw').forEach(u => { totalPhysTB += u.used; overTB += u.over; overFpTB += (u.tier > 0 ? Math.min(u.over, u.tier) : u.fp ? u.over : 0); { const q = _capOverParts(u); overMcTB += q.mc; overGoneTB += q.gone; } totalReportedPhysTB += u.reported; totalAvailTB += u.raw; });
   atRisk.sort((a, b) => a.runway - b.runway);
   // Projected monthly savings: real fleet-wide efficiency (logical - physical
@@ -44518,6 +44571,7 @@ function computeFleetCapacitySummary(targetSystems) {
     fleetGrowthGBDay: totalGrowthGBDay,
     avgGrowthGBDay: growthCounted > 0 ? (totalGrowthGBDay / growthCounted) : 0,
     utilPct: totalAvailTB > 0 ? Math.round(totalPhysTB / totalAvailTB * 100) : 0,
+    headPct: totalAvailTB > 0 ? (cluster => cluster != null ? cluster : Math.round(totalPhysTB / totalAvailTB * 100))((() => { let r = 0, w = 0; units.forEach(u => { if (u.raw > 0) { r += u.raw; w += u.cl != null ? u.raw * u.cl / 100 : u.usedRaw; } }); return r > 0 ? Math.round(w / r * 100) : null; })()) : null,   // the one fleet utilisation every document and deck quotes; null when no system reports a capacity
     clusterUtilPct: (() => { let r = 0, w = 0; units.forEach(u => { if (u.raw > 0) { r += u.raw; w += u.cl != null ? u.raw * u.cl / 100 : u.usedRaw; } }); return r > 0 ? Math.round(w / r * 100) : null; })(),
     fullestPct: fullest ? fullest.pct : null, fullestName: fullest ? fullest.name : null,
     savedTB
@@ -44531,7 +44585,8 @@ function computeFleetCapacityForecast(targetSystems) {
   const growthTBMo = growthTBDay * 30;
   const avgGrowthPctMo = totalTB > 0 ? parseFloat((growthTBMo / totalTB * 100).toFixed(1)) : 0;
   return {
-    avgUtilPct: cap.utilPct,
+    avgUtilPct: cap.headPct,
+    hasCapacity: cap.totalAvailTB > 0,
     avgGrowthPctMo,
     redCount: cap.redCount,
     amberCount: cap.amberCount,
@@ -44738,7 +44793,9 @@ function computeFleetFirmwareSummary(allSystems) {
   const drivePct = drvTotal > 0 ? Math.round(driveFwCurrent / drvTotal * 100) : 0;
   const shelfPct = shelfFwTotal > 0 ? Math.round(shelfFwCurrent / shelfFwTotal * 100) : 0;
   // Weighted composite: SP 20%, MB 20%, DQP 15%, Shelf 15%, Drive 30%
-  const overallFwScore = Math.round(spPct * 0.20 + mbPct * 0.20 + dqpPct * 0.15 + shelfPct * 0.15 + drivePct * 0.30);
+  // a part that nothing reports on (no shelf module listed, for example) is left out and the other weights are scaled up: it is not 0% current
+  const _fwParts = [[spPct, 0.20, spTotal], [mbPct, 0.20, mbTotal], [dqpPct, 0.15, dqpTotal], [shelfPct, 0.15, shelfFwTotal], [drivePct, 0.30, drvTotal]].filter(x => x[2] > 0), _fwW = _fwParts.reduce((a, x) => a + x[1], 0);
+  const overallFwScore = _fwW > 0 ? Math.round(_fwParts.reduce((a, x) => a + x[0] * x[1], 0) / _fwW) : 0;
 
   return {
     spCurrent, spBehind, spUnknown,
@@ -44747,7 +44804,7 @@ function computeFleetFirmwareSummary(allSystems) {
     driveFwCurrent, driveFwBehind, driveFwUnknown,
     shelfFwCurrent, shelfFwBehind, shelfFwUnknown,
     totalDrives, totalShelves,
-    spPct, mbPct, dqpPct, drivePct, shelfPct, overallFwScore,
+    spPct, mbPct, dqpPct, drivePct, shelfPct, overallFwScore, spTotal, mbTotal, dqpTotal, drvTotal, shelfFwTotal,
     perSystem,
     ontapCount: targetSystems.length
   };
@@ -45397,10 +45454,10 @@ function _sanNasStorageSummary(systems) {
   // Snapshot reserve overflow (>100% of reserve, spilling into active/user data
   // capacity) checked first -- the most urgent of the snapshot signals.
   if (volSnapOverflow > 0) {
-    findings.push(`${_dfPlural(volSnapOverflow, 'volume')} have snapshot reserve over 100% used -- snapshots have overflowed the reserved space and are now consuming active/user data capacity. Review snapshot retention or increase the reserve on these volumes.`);
+    findings.push(`${_dfPlural(volSnapOverflow, 'volume')} ${volSnapOverflow === 1 ? 'has' : 'have'} snapshot reserve over 100% used -- snapshots have overflowed the reserved space and are now consuming active/user data capacity. Review snapshot retention or increase the reserve on these volumes.`);
   }
   if (volHighSnap > 0) {
-    findings.push(`${_dfPlural(volHighSnap, 'volume')} have a large snapshot footprint (snapshot space over 30% of used capacity). Review snapshot retention/schedule on these volumes.`);
+    findings.push(`${_dfPlural(volHighSnap, 'volume')} ${volHighSnap === 1 ? 'has' : 'have'} a large snapshot footprint (snapshot space over 30% of used capacity). Review snapshot retention/schedule on these volumes.`);
   }
   // Thick (space-guaranteed) volumes are a valid NetApp configuration, so the thin share is never a finding by itself. They matter only on a system
   // whose capacity is also running short, because each thick volume holds its full size in the aggregate whether or not it is written.
@@ -46183,7 +46240,7 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
       const md = (h, rows) => `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(c => String(c == null ? '' : c).replace(/\|/g, '/')).join(' | ')} |`).join('\n') + '\n\n';
       o += `## 7b. StorageGRID Object Storage\n\n${_dfStorageGridSummaryLine(_sg)}.\n\n`;
       o += md(['Grid', 'Version', 'Sites', 'Nodes', 'Tenants', 'Buckets', 'ILM rules', 'Used %', 'Support ends'], _sg.grids.map(g => [g.gridName, g.version || 'not reported', g.sites.length || 'not reported', g.nodeTotal || 'not reported', g.tenants.length, g.buckets.length, g.rules.length, g.cap && g.cap.usedPct != null ? g.cap.usedPct : 'not reported', g.supportEnd || 'not reported']));
-      const _nr = []; _sg.grids.forEach(g => g.nodes.forEach(n => _nr.push([g.gridName, n.site, n.hostName || '', n.storageNodeType || '', _dfSgForm(n).label, n.raidMode || '', n.driveType ? n.driveType + (n.driveSizeGB ? ' ' + n.driveSizeGB + ' GB' : '') : ''])));
+      const _nr = []; _sg.grids.forEach(g => g.nodes.forEach(n => _nr.push([g.gridName, n.site, n.hostName || '', n.storageNodeType || '', _dfSgForm(n).label, n.raidMode || '', n.driveType ? n.driveType + (n.driveSizeGB ? ' ' + _dfDriveGB(n.driveSizeGB) + ' GB' : '') : ''])));
       if (_nr.length) o += `**Grid topology**\n\n` + md(['Grid', 'Site', 'Node', 'Role', 'Appliance', 'RAID', 'Drives'], _nr);
       const _rr = []; _sg.grids.forEach(g => g.rules.forEach(r => _rr.push([g.gridName, r.ruleName, r.isDefaultRule ? 'Yes' : 'No', r._p.text, r.ingestBehavior || ''])));
       if (_rr.length) o += `**Data protection (ILM rules as reported by Active IQ)**\n\n_Active IQ returns one ILM rule set per grid (from AutoSupport) and does not say which rules belong to the active policy. Confirm in Grid Manager > ILM > Policies._\n\n` + md(['Grid', 'Rule', 'Default', 'Placement', 'Ingest'], _rr);
@@ -46415,7 +46472,7 @@ function _dfEmailBuild(c) {
     ['Account health', `${c.healthScore}/100 (grade ${c.healthGrade})`],
     ['Cost of inaction', `${c.coiLabel}: ${plural(coi.critRisks, 'critical risk')}, ${plural(coi.cves, 'unique CVE')} (all severities), ${plural(coi.capacityRed, 'system')} near capacity${ne > 0 ? ', ' + coi.noArp + ' with ARP confirmed disabled' : ''}`],
     ['Data protection', dr.ontapCount > 0 ? `replication in use on ${dr.drProtectedSystems} of ${dr.ontapCount} cluster${dr.ontapCount !== 1 ? 's' : ''} (${dr.smSystems} SnapMirror, ${dr.mcSystems} MetroCluster)` : 'Not applicable (SnapMirror and MetroCluster are ONTAP-only; none in scope)'],
-    ['Capacity', `${cap.utilPct}% fleet utilization (${cap.greenCount} green, ${cap.amberCount} amber, ${cap.redCount} red)`]
+    ['Capacity', cap.totalAvailTB > 0 ? `${cap.headPct}% fleet utilization (${cap.greenCount} green, ${cap.amberCount} amber, ${cap.redCount} red)` : 'not reported (no system in scope reports a capacity)']
   ] });
   const alerts = [];
   if (dr.mcSystems > 0 && (dr.mcMediatorIssues.length > 0 || dr.mcAusoDisabled.length > 0)) alerts.push('MetroCluster: Mediator ' + (dr.mcMediatorIssues.length > 0 ? 'unreachable' : 'reachable') + ', automatic unplanned switchover ' + (dr.mcAusoDisabled.length > 0 ? 'disabled' : 'enabled') + '.');
@@ -46455,7 +46512,7 @@ function _dfEmailBuild(c) {
     ['Support contract coverage', `${c.pctContract}% (active per Active IQ)`],
     ['Feature adoption', c.fm.ontapCount > 0 ? c.fm.fleetAvgScore + '% fleet average' : 'Not applicable (ONTAP feature set)'],
     ['Replication in use', dr.ontapCount > 0 ? `${dr.drProtectedSystems} of ${dr.ontapCount} (${dr.smSystems} SnapMirror, ${dr.mcSystems} MetroCluster)` : 'Not applicable (ONTAP-only)'],
-    ['Capacity', `${cap.utilPct}% fleet (${cap.greenCount} green, ${cap.amberCount} amber, ${cap.redCount} red)`],
+    ['Capacity', cap.totalAvailTB > 0 ? `${cap.headPct}% fleet (${cap.greenCount} green, ${cap.amberCount} amber, ${cap.redCount} red)` : 'not reported (no system in scope reports a capacity)'],
     ['Support contracts', `${c.contractActive} of ${c.sysCount} active${c.sysCount - c.contractActive > 0 ? ', ' + (c.sysCount - c.contractActive) + ' lapsed' : ''}${(c.expiring || []).length > 0 ? ', ' + c.expiring.length + ' ending within 90 days' : ''}`]
   ] });
   B.push({ t: 'h', x: 'Risk posture' });
@@ -46479,7 +46536,7 @@ function _dfEmailBuild(c) {
     a: { title: 'Advisory email', subject: subjA, blocks: ba, text: _emBodyText(ba), html: _emBodyHtml(ba) },
     b: { title: 'Quarterly review summary', subject: subjB, blocks: bb, text: _emBodyText(bb), html: _emBodyHtml(bb) },
     guide: {
-      purpose: `Two messages to send to the storage operations team of ${allCust ? 'the customer' : who}. Email 1 is the advisory: what NetApp Active IQ found on their systems, the corrective actions in priority order, and the one thing you need back (a change window). Email 2 is a shorter summary of health, risk and priorities for the quarterly business review. They are written to be sent as email, not read as a report; the Word reports in the same download hold the detail.`,
+      purpose: `Two messages to send to the storage operations team of ${allCust ? 'the customer' : String(who).replace(/\.+$/, '')}. Email 1 is the advisory: what NetApp Active IQ found on their systems, the corrective actions in priority order, and the one thing you need back (a change window). Email 2 is a shorter summary of health, risk and priorities for the quarterly business review. They are written to be sent as email, not read as a report; the Word reports in the same download hold the detail.`,
       use: [
         'Check the figures against Active IQ. They are as of ' + dayLong + '.',
         'Fill in anything in [square brackets] (the customer name when the scope covers several customers; your name if no TAM or SAM is assigned) and adjust the greeting to the people you write to.',
@@ -46746,7 +46803,7 @@ DATA PROTECTION POSTURE
   No replication:    ${dr.ontapCount === 0 ? 'N/A' : dr.unprotectedText}${dr.lagWarnings.length > 0 ? '\n  RPO Risks:          ' + dr.lagWarnings.map(w => w.system + ' → ' + w.dest + ' lag: ' + w.lag).join('; ') : ''}
 
 CAPACITY RISK
-  Utilisation:        ${cap.utilPct}% fleet-wide (${_fmtCap(cap.totalPhysTB, 1)} / ${_fmtCap(cap.totalAvailTB, 1)})${cap.overTB > 0.05 ? `; Active IQ reports a further ${_fmtCap(cap.overTB, 1)} used above usable capacity${cap.overFpTB > 0.05 ? ` (${_fmtCap(cap.overFpTB, 1)} of it data on FabricPool capacity tiers, which Active IQ counts as used but which is not on the local disks)` : ''}${cap.overMcTB > 0.05 ? `; ${_fmtCap(cap.overMcTB, 1)} of it aggregates of a MetroCluster partner site` : ''}${cap.overGoneTB > 0.05 ? `; ${_fmtCap(cap.overGoneTB, 1)} on aggregates named after a node Active IQ lists as decommissioned` : ''}` : ''}${(() => { const r = _capReconcileLite(targetSystems); return r && r.issues.length ? `
+  Utilisation:        ${cap.totalAvailTB > 0 ? `${cap.utilPct}% fleet-wide (${_fmtCap(cap.totalPhysTB, 1)} / ${_fmtCap(cap.totalAvailTB, 1)})` : 'not reported (no system in scope reports a capacity)'}${cap.overTB > 0.05 ? `; Active IQ reports a further ${_fmtCap(cap.overTB, 1)} used above usable capacity${cap.overFpTB > 0.05 ? ` (${_fmtCap(cap.overFpTB, 1)} of it data on FabricPool capacity tiers, which Active IQ counts as used but which is not on the local disks)` : ''}${cap.overMcTB > 0.05 ? `; ${_fmtCap(cap.overMcTB, 1)} of it aggregates of a MetroCluster partner site` : ''}${cap.overGoneTB > 0.05 ? `; ${_fmtCap(cap.overGoneTB, 1)} on aggregates named after a node Active IQ lists as decommissioned` : ''}` : ''}${(() => { const r = _capReconcileLite(targetSystems); return r && r.issues.length ? `
   Capacity check:     Active IQ's own figures do not add up for ${[...new Set(r.issues.map(i => i.name))].join('; ')}` : ''; })()}${(() => { const r = _capReconcileLite(targetSystems); return r && r.coverage.none.length ? `
   Not reporting:      ${r.coverage.none.length} system${r.coverage.none.length === 1 ? '' : 's'} report no capacity and are not in these totals: ${r.coverage.none.map(c => c.name + ' (' + c.why + ')').join('; ')}` : ''; })()}${(() => { const r = _capReconcileLite(targetSystems); return r && r.coverage.superseded.length ? `
   Left out:           ${r.coverage.superseded.length} replaced or removed node${r.coverage.superseded.length === 1 ? '' : 's'} (no AutoSupport for over 90 days while the rest of the cluster reports) are not in these totals: ${r.coverage.superseded.map(c => c.name + ' (' + c.days + ' days)').join('; ')}` : ''; })()}${(() => { const r = _capReconcileLite(targetSystems); return r && r.coverage.stale.length ? `
@@ -46985,7 +47042,7 @@ CHANGE TICKET #${_ctNo} — ${sys.systemName}
   Site:     ${(l.deliveryAddress && l.deliveryAddress !== 'N/A') ? l.deliveryAddress : ([sys.siteCity, sys.siteCountry].filter(Boolean).join(', ') || 'Not recorded')}
   Contact:  ${ct.name && ct.name !== 'N/A' ? ct.name + (ct.phone && ct.phone !== 'N/A' ? ' | ' + ct.phone : '') : 'Not recorded'}
   Priority: ${priority}
-  Tasks:    ${_ctEntries.length} corrective action${_ctEntries.length !== 1 ? 's' : ''}${sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date' ? ' + 1 OS upgrade' : ''}
+  Tasks:    ${(() => { const up = !!(sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date'), n = _ctEntries.length; return [n ? n + ' corrective action' + (n !== 1 ? 's' : '') : '', up ? '1 OS upgrade' : ''].filter(Boolean).join(' + ') || 'none'; })()}
   Est. Change Window: ~${estTotalEffort >= 60 ? Math.round(estTotalEffort / 60) + ' hr' + (Math.round(estTotalEffort / 60) !== 1 ? 's' : '') : estTotalEffort + ' min'}
 
 ${_platformFamily(sys) !== 'ontap' ? `--- PRE-CHANGE HEALTH VALIDATION ---
@@ -47130,11 +47187,11 @@ Finding breakdown:
 ${_dfTable(['Critical', 'High', 'Medium'], [[critCount, highCount, medCount]])}
 
 OPERATIONAL HEALTH BASELINE:
-  AutoSupport Compliance: ${pctAsup}% (${asupCompliant}/${_asupN} systems)
+  AutoSupport Compliance: ${pctAsup}% (${asupCompliant}/${_asupN} nodes)
   ARP Coverage:           ${_covTxt(arpEnabledCount, _ontapNE)}
-  OS Currency:            ${pctFw}% (${fwCurrentCount}/${fwKnownCount} systems)
+  OS Currency:            ${pctFw}% (${fwCurrentCount}/${fwKnownCount} nodes)
   HW Firmware Score:      ${fw.ontapCount === 0 ? 'N/A (SP/BMC, BIOS, DQP and drive-firmware tracking is ONTAP-only)' : fw.overallFwScore + '% (SP ' + fw.spPct + '% / MB ' + fw.mbPct + '% / DQP ' + fw.dqpPct + '% / Shelf ' + fw.shelfPct + '% / Drive ' + fw.drivePct + '%)'}
-  Support Contract Coverage: ${pctContract}% (${contractActiveCount}/${sysCount} systems; active per Active IQ's contract data)
+  Support Contract Coverage: ${pctContract}% (${contractActiveCount}/${sysCount} nodes; active per Active IQ's contract data)
 
 `;
   if (sortedRisks.length) solutionProposals += `PRIORITISED CORRECTIVE ACTIONS
@@ -47474,7 +47531,7 @@ Account Team: ${personnel.salesRep}${personnel.csm !== 'Not Assigned' ? '  |  TA
 Account Health: ${healthScore}/100 (${healthGrade})  |  CoI: ${coiLabel} (${coi.score})
 
 OPPORTUNITY INTELLIGENCE:
-  Capacity:         ${cap.utilPct}% fleet utilisation (${cap.redCount} RED system${cap.redCount !== 1 ? 's' : ''}${cap.atRisk.length > 0 ? ', ' + cap.atRisk.length + ' with <60d runway' : ''})
+  Capacity:         ${cap.totalAvailTB > 0 ? cap.headPct + '%' : 'not reported'} fleet utilisation (${cap.redCount} RED system${cap.redCount !== 1 ? 's' : ''}${cap.atRisk.length > 0 ? ', ' + cap.atRisk.length + ' with <60d runway' : ''})
   Replication:      ${dr.ontapCount === 0 ? 'N/A (ONTAP-only)' : dr.unprotected.length + ' ONTAP system' + (dr.unprotected.length !== 1 ? 's' : '') + ' with no SnapMirror/MetroCluster configured (optional; a conversation where the customer wants an off-site copy)' + (dr.smUnknown ? '; SnapMirror status not reported for ' + dr.smUnknown + ' more' : '')}
   Feature Gaps:     ${fm.ontapCount === 0 ? 'N/A (ONTAP feature set; no ONTAP systems in scope)' : fm.fleetAvgScore < 60 ? 'LOW (' + fm.fleetAvgScore + '%) \u2014 significant enablement opportunity' : fm.fleetAvgScore < 80 ? 'MODERATE (' + fm.fleetAvgScore + '%)' : 'GOOD (' + fm.fleetAvgScore + '%)'}
   Support contracts: ${sysCount - contractActiveCount} lapsed, ${expiringContracts.length} ending within 90 days
@@ -49175,7 +49232,7 @@ function _renderWorkloadAnalysisSection(systems) {
   // 4. idle and busy
   const busy = f.systems.filter(s => s.lunVolumeSummary.workload.busyNoQos.length);
   html += h4('Idle and busy volumes');
-  html += note(`${n(f.idle)} of ${n(f.measured)} volumes with an IOPS reading are under 0.1 IOPS: candidates to tier, archive or consolidate. ${busy.length ? 'Volumes at 1,000 IOPS or more with no QoS policy are listed below.' : 'No volume at 1,000 IOPS or more is without a QoS policy.'}`);
+  html += note(`${f.measured > 0 ? `${n(f.idle)} of ${n(f.measured)} volumes with an IOPS reading are under 0.1 IOPS: candidates to tier, archive or consolidate.` : 'Active IQ reports no IOPS reading for any volume in scope, so idle volumes cannot be identified.'} ${busy.length ? 'Volumes at 1,000 IOPS or more with no QoS policy are listed below.' : (f.measured > 0 ? 'No volume at 1,000 IOPS or more is without a QoS policy.' : '')}`.trim());
   html += nameGroup('Busy volumes with no QoS policy', 'busyNoQos', busy);
 
   // 5. cloud readiness (NetApp's own suggestions)
@@ -49271,7 +49328,8 @@ function _burnModel(systems) {
     const u = _unitOf(sys); unitsAll.add(u.name);
     const names = [sys.systemName, sys.serialNumber, u.name, sys.clusterName].filter(x => x && String(x).length >= 4);
     (sys.risks || []).forEach(r => {
-      const id = (sys.serialNumber || sys.systemName || '') + '|' + (r.id || r.riskId || r.description || r.shortName || ''); if (seen.has(id)) return; seen.add(id);
+      if (_dfNotApplicable(sys, r)) return;
+      const id = u.key + '|' + _riskKeyOf(r); if (seen.has(id)) return; seen.add(id);   // one finding per cluster, grid or array, as in every other document: a finding on both nodes of a cluster is one finding
       const sev = String(r.severity || '').toUpperCase(), sk = SEV.includes(sev) ? sev : 'OTHER';
       open[sk]++; open.all++; unitsWithRisk.add(u.name);
       let key = r.hasPlaybook && r.remediationPlan && r.remediationPlan.groupKey || '', kind = 'fix';
@@ -49422,7 +49480,7 @@ function _rcModel(scope, universe) {
     const ds = g.map(r => r.date).filter(Boolean).sort(), spanDays = ds.length > 1 ? (Date.parse(ds[ds.length - 1]) - Date.parse(ds[0])) / 86400000 : null;
     const oneIncident = spanDays != null && spanDays < 14, caveats = ['Case titles show the symptom, not the cause. The same title can come from different causes.'];
     if (oneIncident) caveats.push(`All ${g.length} cases were opened within ${Math.max(1, Math.round(spanDays))} days. They may be follow-ups of one incident, not a recurrence. Read the case history before calling it a recurrence.`);
-    out.patterns.push(Object.assign(mk('repeat', g[0].ti, `${g[0].unitName}: ${_RC_THEMES[g[0].ti][0].toLowerCase()} ${oneIncident ? 'was reported' : 'came back'} ${g.length} times`, g,
+    out.patterns.push(Object.assign(mk('repeat', g[0].ti, `${g[0].unitName}: ${_RC_THEMES[g[0].ti][0].replace(/^[A-Z][a-z]+(?=\s|$)/, w => w.toLowerCase())} ${oneIncident ? 'was reported' : 'came back'} ${g.length} times`, g,
       `${g.length} cases${topc && topc[1] >= 2 ? `, ${topc[1]} of them alert ${topc[0]}` : ''} on ${g[0].unitName} (${[g[0].model, g[0].ver].filter(Boolean).join(', ')}), ${ds[0] || ''} to ${ds[ds.length - 1] || ''}.`),
       { conf: oneIncident ? 'weak' : 'observed', caveats, customers: 1 }));
   });
@@ -49658,7 +49716,7 @@ function _insMd(systems, heading, num) {   // heading '##' gives Markdown; headi
   const src = m.sources;
   if (m.runway.some(r => r.days != null && r.days <= 730)) {
     const rows = m.runway.filter(r => r.days != null && r.days <= 730);
-    o.push(H('Capacity Runway') + `Date each cluster, grid or array is expected to reach its capacity limit at its current growth. Used capacity is on the performance tier where Active IQ reports it, otherwise usable capacity times the reported utilisation.\n\n` + T(['System', 'Used', 'Days left', 'Full by', 'Basis', 'Tiered to object store (TB)', 'Performance-tier growth (TB per month)'], rows.map(r => [r.name, r.usedPct + '%', r.days, _insDate(r.full), r.basis, r.tieredTB != null ? r.tieredTB + ' (measured)' : 'not reported', r.perfPerMonthTB != null ? r.perfPerMonthTB + (r.perfDaysLeft != null ? ' (full in about ' + r.perfDaysLeft + ' days at that rate)' : '') : 'not reported'])));
+    o.push(H('Capacity Runway') + `Date each cluster, grid or array is expected to reach its capacity limit at its current growth. Used capacity is on the performance tier where Active IQ reports it, otherwise usable capacity times the reported utilisation. Days left and Full by come from Active IQ's own growth projection for the cluster; the performance-tier growth is a trend fitted here to the last twelve months of tier history, so the two can give different dates.\n\n` + T(['System', 'Used', 'Days left', 'Full by', 'Basis', 'Tiered to object store (TB)', 'Performance-tier growth (TB per month)'], rows.map(r => [r.name, r.usedPct + '%', r.days, _insDate(r.full), r.basis, r.tieredTB != null ? r.tieredTB + ' (measured)' : 'not reported', r.perfPerMonthTB != null ? r.perfPerMonthTB + (r.perfDaysLeft != null ? (r.perfDaysLeft > 3650 ? ' (this trend alone does not reach the limit within 10 years)' : ' (this trend alone gives about ' + r.perfDaysLeft + ' days)') : '') : 'not reported'])));
   }
   if (m.money.price && (m.money.savedValue || m.money.growthValue)) o.push(H('What Capacity Is Worth') + `At ${n(m.money.price)} per TB per year (the price entered in AutoTAM; not a NetApp price).\n\n` + T(['Measure', 'Terabytes', 'Value per year'], [
     ...(m.money.savedValue ? [['Capacity saved by efficiency (data reduction, snapshots, clones)', n(Math.round(m.money.savedTB)), n(m.money.savedValue)]] : []), ...(m.money.growthValue ? [['Growth expected over the next 12 months at the current rate', n(Math.round(m.money.growthTBYear)), n(m.money.growthValue)]] : [])]));
@@ -49680,7 +49738,7 @@ function _renderEstateInsights(systems) {
   let h = '';
   h += box('1. Where the figures come from', `<p style="font-size:0.8rem;margin:0 0 8px;">${s.systems} systems: ${s.aiqOnly} from Active IQ only, ${s.both} from both Active IQ and a direct read, ${s.direct} from a direct read only. A direct read fills only what Active IQ leaves empty.</p>` + tbl(['Measure', 'Source', 'Covers', 'Note'], m.basis));
   const rw = m.runway.filter(r => r.days != null);
-  h += box('2. Capacity runway', rw.length ? tbl(['System', 'Customer', 'Used', 'Days left', 'Full by', 'Basis', 'Tiered to object store (TB)', 'Performance-tier growth (TB per month)'], m.runway.slice(0, 400).map(r => [r.name, r.customer, r.usedPct == null ? '' : r.usedPct + '%', r.days == null ? 'no growth trend' : r.days, _insDate(r.full || ''), r.basis, r.tieredTB != null ? r.tieredTB + ' (measured)' : 'not reported', r.perfPerMonthTB != null ? r.perfPerMonthTB + (r.perfDaysLeft != null ? ' (full in about ' + r.perfDaysLeft + ' days at that rate)' : '') : 'not reported'])) : none('No system reports a growth trend, so no date can be given.'));
+  h += box('2. Capacity runway', rw.length ? tbl(['System', 'Customer', 'Used', 'Days left', 'Full by', 'Basis', 'Tiered to object store (TB)', 'Performance-tier growth (TB per month)'], m.runway.slice(0, 400).map(r => [r.name, r.customer, r.usedPct == null ? '' : r.usedPct + '%', r.days == null ? 'no growth trend' : r.days, _insDate(r.full || ''), r.basis, r.tieredTB != null ? r.tieredTB + ' (measured)' : 'not reported', r.perfPerMonthTB != null ? r.perfPerMonthTB + (r.perfDaysLeft != null ? (r.perfDaysLeft > 3650 ? ' (this trend alone does not reach the limit within 10 years)' : ' (this trend alone gives about ' + r.perfDaysLeft + ' days)') : '') : 'not reported'])) : none('No system reports a growth trend, so no date can be given.'));
   const pr = m.money.price;
   h += box('3. What capacity is worth', `<p style="font-size:0.8rem;margin:0 0 8px;">Price per TB per year (your own figure, kept in this browser only): <input id="insPrice" type="number" min="0" step="1" value="${pr || ''}" style="width:90px;" onchange="_insSetPrice(this.value)"></p>` +
     (pr ? tbl(['Measure', 'Terabytes', 'Value per year'], [['Capacity saved by efficiency', m.money.savedTB != null ? n(Math.round(m.money.savedTB)) : '', m.money.savedValue != null ? n(m.money.savedValue) : ''], ['Growth expected in 12 months', m.money.growthTBYear > 0 ? n(Math.round(m.money.growthTBYear)) : '', m.money.growthValue != null ? n(m.money.growthValue) : '']]) : none('Enter a price to turn the terabytes saved and the growth ahead into money. It is not a NetApp price and is never sent anywhere.')));
@@ -54225,7 +54283,7 @@ function compileUpgradesWordMd(systems, scopeTitle) {
     return { sys, u, cur, min, hops, latest, floor: floor && !floor.alreadyMet ? floor : null, nonCve, minSafe: _minSafeRelease(sys) };
   });
   const byUrg = {}; rows.forEach(r => { const k = r.u.urgency || 'Not rated'; byUrg[k] = (byUrg[k] || 0) + 1; });
-  o += `## 1. Summary\n\n- **${rows.length}** system${rows.length !== 1 ? 's' : ''} have a recommended upgrade; ${rows.filter(r => r.hops.length > 1).length} need more than one hop.\n`;
+  o += `## 1. Summary\n\n- **${rows.length}** system${rows.length !== 1 ? 's' : ''} ${rows.length !== 1 ? 'have' : 'has'} a recommended upgrade; ${rows.filter(r => r.hops.length > 1).length} need more than one hop.\n`;
   const fl = rows.filter(r => r.floor).length, nc = rows.filter(r => r.nonCve).length, msb = rows.filter(r => r.minSafe && r.minSafe.behind).length;
   if (fl) o += `- **${fl}** have critical/high CVEs that need a version above the recommended target (see the Security fix floor column).\n`;
   if (msb) o += `- **${msb}** run below the minimum safe release of their ONTAP line (the first release of the line with no known high or critical advisory open); see the Minimum safe column. The target of every one of them is at or above it.\n`;
@@ -54297,7 +54355,7 @@ function compileRisksWordMd(systems, scopeTitle) {
   // CVE advisories (Active IQ lists them as risks of category Security) are in the Security Advisories document, which has them by advisory with their
   // mitigation; here they are counted and pointed to, so the same list is not printed twice.
   const all = [], _cveSys = new Set(), _cveIds = new Set(); getClusters(systems).forEach(c => c.risks.forEach(x => { const row = { sys: c.name, r: x.risk, sysObj: c.nodes.find(nd => nd.serialNumber === x.serials[0]) || c.nodes[0] }; if (/^\s*CVE-\d{4}-\d+|vulnerabilit(?:y|ies) in NetApp products/i.test(String(x.risk.description || ''))) { _cveSys.add(c.name); _cveIds.add(String(x.risk.description).slice(0, 80)); } else all.push(row); }));   // once per cluster, grid or array
-  const _cveNote = _cveIds.size ? `- **${_cveIds.size}** CVE advisor${_cveIds.size !== 1 ? 'ies' : 'y'} on **${_cveSys.size}** system${_cveSys.size !== 1 ? 's' : ''} are not repeated here: the Security Advisories document lists each with its mitigation and the systems it affects.\n` : '';
+  const _cveNote = _cveIds.size ? `- **${_cveIds.size}** CVE advisor${_cveIds.size !== 1 ? 'ies' : 'y'} on **${_cveSys.size}** system${_cveSys.size !== 1 ? 's' : ''} ${_cveIds.size !== 1 ? 'are' : 'is'} not repeated here: the Security Advisories document lists each with its mitigation and the systems it affects.\n` : '';
   const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], cap = x => { const t = String(x).replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
   let o = `# ${cust} -- Technical Risks\n\nPrepared ${today} from NetApp Active IQ risk signatures.\n\n`;
   if (!all.length) return o + `No technical risk signatures other than CVE advisories were identified across the monitored scope.\n` + (_cveNote ? '\n' + _cveNote : '');
@@ -54451,15 +54509,30 @@ const _apWhere = text => { const t = String(text || '');
     : /upgrade/i.test(t) ? 'the OS Upgrade Roadmap' : /capacity/i.test(t) ? 'the Capacity Breakdown by Cluster, Grid or Array on the Value & ROI tab' : /critical|vulnerab/i.test(t) ? 'the Prioritized Technical Risks section' : 'the As-Built Configuration Document'; };
 // Site logistics, contacts and customer health: one row per cluster, grid or array. A record Active IQ does not hold is "not recorded". Pending record updates
 // are listed only for a system whose record differs from a recorded original, which is rare, so the section is usually a statement that none is pending.
+// A site string as Active IQ holds it. Active IQ joins address fields without a separator ("Insurance" + "Jed Al Khalediya District" + "SA") and some
+// records carry the replacement character: both are repaired so the text reads as an address.
+function _dfSiteText(s) {
+  let t = String(s == null ? '' : s).replace(/�/g, '').replace(/\s+/g, ' ').trim();
+  t = t.replace(/([a-zß-ÿ.]{3})([A-Z][a-zß-ÿ]{3,})/g, (m, a, b, off) => /(?:\b(?:Net|Mc|Mac|De|Di|Van|Von|La|Le|Du|Des|Al|El)|\bi)$/.test(t.slice(0, off + 3)) ? m : a + ', ' + b);
+  return t.replace(/([a-zß-ÿ0-9])([A-Z]{2})$/, '$1, $2');
+}
+// The same place listed twice ("Riyadh, Guangdong, SA; Riyadh, SA", "Dar es Salaam, TZ; Dar-Es-Salaam, TZ"): one entry, the shorter.
+function _dfMergeAddr(list) {
+  const key = a => { const p = String(a).split(',').map(x => x.trim()); return (p[0] + '|' + (p.length > 1 ? p[p.length - 1] : '')).toLowerCase().replace(/[^a-z0-9|]+/g, ''); };
+  const by = new Map();
+  (list || []).filter(Boolean).forEach(a => { const k = key(a), cur = by.get(k); if (cur == null || String(a).length < cur.length) by.set(k, String(a)); });
+  return [...by.values()];
+}
 function compileLogisticsMd(systems, scopeTitle) {
   const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], units = getClusters(systems || []);
   const nz = v => { const t = String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').trim(); return (!t || /^(n\/a|not set|none|unknown)$/i.test(t)) ? '' : t; };
   const uniq = a => [...new Set(a.filter(Boolean))];
   const rows = units.map(u => {
     const nodes = u.nodes, first = nodes[0] || {};
-    const addr = uniq(nodes.map(n => nz((n.logistics || {}).deliveryAddress) || [n.siteName, n.siteCity, n.siteCountry].filter(Boolean).join(', ')));
+    const addr = _dfMergeAddr(uniq(nodes.map(n => _dfSiteText(nz((n.logistics || {}).deliveryAddress) || [n.siteName, n.siteCity, n.siteCountry].filter(Boolean).join(', ')))));
     const access = uniq(nodes.map(n => nz((n.logistics || {}).accessRestrictions)));
-    const contact = uniq(nodes.map(n => { const c = n.contacts || {}; return [nz(c.name), nz(c.phone), nz(c.email)].filter(Boolean).join(' / '); }));
+    const _seenMail = new Set();
+    const contact = uniq(nodes.map(n => { const c = n.contacts || {}; const k = (nz(c.email) || nz(c.phone) || nz(c.name)).toLowerCase(); if (k && _seenMail.has(k)) return ''; if (k) _seenMail.add(k); return [nz(c.name), nz(c.phone), nz(c.email)].filter(Boolean).join(' / '); }));
     const team = uniq(nodes.map(n => { const h = n.salesHealth || {}; return [nz(h.accountManager) && 'AM ' + nz(h.accountManager), nz(h.supportTam) && 'TAM ' + nz(h.supportTam)].filter(Boolean).join(', '); }));
     const health = nodes.map(n => { try { return computeSupportCaseHealth(n).score; } catch (e) { return null; } }).filter(v => v != null);
     const run = nodes.map(n => n.projections && n.projections.daysToLimit).filter(v => v != null && isFinite(v));
@@ -54472,7 +54545,7 @@ function compileLogisticsMd(systems, scopeTitle) {
   o += `## 1. Summary\n\n` + _wdTable(['Clusters, grids and arrays', 'With no site contact recorded', 'With no site or address recorded', 'With no account team recorded', 'With a logistics alert'], [[rows.length, noContact, noAddr, noTeam, alerts.length]]);
   if (noContact || noAddr) o += `Where a contact or an address is not recorded, parts and engineers have nowhere to be sent: ask the customer for them and have the records updated in Active IQ (see section 4).\n\n`;
   o += `## 2. Sites, contacts and account team\n\n` + _wdTable(['System', 'Site and delivery address', 'Access restrictions', 'Primary contact', 'Account team', 'Case health', 'Growth runway', 'Tech refresh window'],
-    rows.map(r => [r.u.name + (r.u.nodeCount > 1 ? ` (${r.u.nodeCount} nodes)` : ''), r.addr.join('; ') || 'not recorded', r.access.join('; ') || 'none recorded', r.contact.join('; ') || 'not recorded', r.team.join('; ') || 'not recorded', r.health != null ? r.health.toFixed(1) + '/10' : 'not reported', r.run != null ? r.run + ' days' : 'no data', r.refresh.join('; ') || 'none']));
+    rows.map(r => [r.u.name + (r.u.nodeCount > 1 ? ` (${r.u.nodeCount} nodes)` : ''), r.addr.join('; ') || 'not recorded', r.access.join('; ') || 'none recorded', r.contact.join('; ') || 'not recorded', r.team.join('; ') || 'not recorded', r.health != null ? r.health.toFixed(1) + '/10' : 'not reported', r.run != null ? _dfRunwayText(r.run) : 'no data', r.refresh.join('; ') || 'none']));
   if (alerts.length) o += `## 3. Logistics alerts\n\n` + _wdTable(['System', 'Alert'], alerts.map(r => [r.u.name, r.alert.join('; ')]));
   const changes = []; (systems || []).forEach(sy => { const d = getLogisticsUpdateTicketsAndDiffs(sy); if (d.hasChanges) changes.push({ sy, d }); });
   o += `## ${alerts.length ? 4 : 3}. Updating the records\n\n`;
@@ -56021,7 +56094,8 @@ function _dxHeadText(t) {
   { const m = t.match(/^((?:SYSTEM|CHANGE TICKET)\s*#?\d*\s*[:—-]\s*)(.+)$/);   // a system heading keeps the name of the system as it is written
     if (m) return _dxTitleCase(m[1].trim()) + ' ' + m[2]; }
   if (_dxAllCaps(t) || /^(\d+[a-z]?\.\s+)?[A-Z][A-Z0-9 &/\-(),#]+$/.test(t)) return _dxTitleCase(t);
-  return t.split(' ').map((w, i) => (_dxAllCaps(w) && w.length >= (/-/.test(w) ? 5 : 4) && !/\d/.test(w.replace(/^\[/, '')) && !/^[A-Z]{2,5}(?:\/[A-Z]{2,5})+$/.test(w)) ? _dxTitleCase(w)   // EOL/EOS, HA/DR and the like are acronyms, not shouting
+  const _shout = w => { const c = w.replace(/^[\[(]+|[\]).,:;]+$/g, ''); return /^[A-Z][A-Z-]*$/.test(c) && c.length >= (/-/.test(c) ? 5 : 4); };   // a name with an underscore or a short acronym ("ABC", "SITE_A_PROD") is a name, not shouting
+  return t.split(' ').map((w, i) => (_dxAllCaps(w) && _shout(w) && !/\d/.test(w.replace(/^\[/, '')) && !/^[A-Z]{2,5}(?:\/[A-Z]{2,5})+$/.test(w)) ? _dxTitleCase(w)   // EOL/EOS, HA/DR and the like are acronyms, not shouting
     : (i > 0 && /^[A-Z]{2}$/.test(w) && _DX_SMALL.has(w.toLowerCase())) ? w.toLowerCase() : w).join(' ');   // a shouted small word (BY, OF, TO ...) inside a heading
 }
 function _dxClean(s) {
@@ -61833,7 +61907,7 @@ function _spComposePlan(s, over) {
   over = over || {};
   const spec = _spSpec(s.templateKey), dir = s.targetDirection, base = Number(s.metricValue), tgt = _spTargetValue(s, spec), horizon = over.horizon || spec.horizon, today = _spDay(0), end = _spDay(horizon);
   const mid = dir === 'down' ? Math.ceil(tgt + (base - tgt) * 0.5) : Math.floor(base + (tgt - base) * 0.5);
-  const tgtText = dir === 'down' ? (tgt === 0 ? 'none (0)' : `${tgt} or fewer`) : `${tgt} or higher`;
+  const tgtText = dir === 'down' ? (tgt === 0 ? 'none (0)' : tgt === base ? `no more than today (${tgt})` : `${tgt} or fewer`) : (tgt === base ? `no lower than today (${tgt})` : `${tgt} or higher`);
   const units = _spUnits(s.affectedSystems), nodesN = units.reduce((n, u) => n + u.nodes.length, 0);
   const people = _spPeople(s), objective = spec.objective, objectives = [objective, 'Sustain the result with a regular review'];
   const stepTexts = (s.remediationSteps && s.remediationSteps.length ? s.remediationSteps : s.objectives || []).map(t => _spClip(t, 190));
@@ -65480,7 +65554,7 @@ function compileStorageGridReport(targetSystems, scopeTitle) {
     const roleRows = Object.keys(grp).map(k => { const [r, f] = k.split('|'); return [r, f, grp[k]]; }); if (g.nodesNoDetail) roleRows.push(['Role not reported', 'Form factor not reported', g.nodesNoDetail]);
     if (roleRows.length) o += `**Nodes by role and form factor**\n\n` + md(['Role', 'Form factor', 'Nodes'], roleRows);
     if (g.nodes.length) o += `**Node roster**\n\n` + md(['Site', 'Node', 'Role', 'Appliance', 'Reports to Active IQ', 'Crit/High risks', 'Last AutoSupport', 'RAID', 'Drives', 'Version'],
-      g.nodes.map(n => [n.site, n.hostName, n.storageNodeType, _dfSgForm(n).label, n.reporting ? 'Yes' : 'No', n.health ? n.health.crit + '/' + n.health.high : '', n.health && n.health.asupDays != null ? n.health.asupDays + ' d' : '', n.raidMode, n.driveType ? n.driveType + (n.driveSizeGB ? ' ' + n.driveSizeGB + ' GB' : '') : '', n.osVersion]));
+      g.nodes.map(n => [n.site, n.hostName, n.storageNodeType, _dfSgForm(n).label, n.reporting ? 'Yes' : 'No', n.health ? n.health.crit + '/' + n.health.high : '', n.health && n.health.asupDays != null ? n.health.asupDays + ' d' : '', n.raidMode, n.driveType ? n.driveType + (n.driveSizeGB ? ' ' + _dfDriveGB(n.driveSizeGB) + ' GB' : '') : '', n.osVersion]));
     if (g.unlisted && g.unlisted.length) o += `_Active IQ systems attributed to this grid but not in its node roster (not counted as nodes): ${g.unlisted.map(x => x.systemName || x.serialNumber).join(', ')}._\n\n`;
     if (g.siteCap.length) o += `**Site capacity (TB)**\n\n` + md(['Site', 'Total', 'Used', 'Usable left', 'Used %', 'Reported'], g.siteCap.map(sc => [sc.site, sc.totalTB, sc.usedTB, sc.usableLeftTB, sc.usedPct, sc.reportedOn]));
     if (g.rules.length) o += `**ILM rules as reported by Active IQ**\n\n_Active IQ returns one ILM rule set per grid and does not say which rules belong to the active policy. Confirm in Grid Manager > ILM > Policies._\n\n` + md(['Rule', 'Default', 'Placement', 'Reference time', 'Ingest', 'Applies to'], g.rules.map(r => [r.ruleName, r.isDefaultRule ? 'Yes' : 'No', r._p.text, r.referenceTime, r.ingestBehavior, r.filter || 'All objects']));
@@ -65847,7 +65921,7 @@ function compileEstateIntelligence(targetSystems, scopeTitle, tm) {
   const ms = tm && tm.available && Array.isArray(tm.measures) ? tm.measures.filter(m => m.good && m.then != null && m.now != null && m.then !== m.now) : [];
   if (ms.length) {
     const better = ms.filter(m => (m.now - m.then) * m.good > 0), worse = ms.filter(m => (m.now - m.then) * m.good < 0), f = m => `${m.then} to ${m.now}`;
-    o += `Compared with ${tm.fromDate}, for the systems recorded on both days:\n\n`;
+    o += `Compared with ${tm.fromDate ? _dfLongDay(tm.fromDate) : 'the earlier daily snapshot'}, for the systems recorded on both days:\n\n`;
     if (better.length) o += `**Improved**\n\n` + md(['Measure', 'Then to now'], better.map(m => [m.label, f(m)]));
     if (worse.length) o += `**Got worse**\n\n` + md(['Measure', 'Then to now'], worse.map(m => [m.label, f(m)]));
     o += `Figures are totals over the systems present on both days, so a fleet that grew is not read as a change.\n\n`;
@@ -65901,7 +65975,7 @@ function _storageGridHtml(view) {
     html += `<details open style="margin-bottom:12px;border:1px solid var(--wa-80);border-radius:var(--radius-sm);padding:10px 12px;"><summary style="cursor:pointer;font-weight:600;">${esc(g.gridName)} <span style="color:var(--text-muted);font-weight:400;font-size:0.75rem;">${esc(g.customerName)} &middot; ${g.sites.length} site${g.sites.length !== 1 ? 's' : ''} &middot; ${g.nodeTotal || 0} node${g.nodeTotal !== 1 ? 's' : ''}${g.rolesText ? ' (' + esc(g.rolesText) + ')' : ''}${g.formsText ? ' &middot; ' + esc(g.formsText) : ''} &middot; ${esc(g.version)}${g.licenseCapacity ? ' &middot; licence ' + (isFinite(parseFloat(g.licenseCapacity)) ? _fmtCap(parseFloat(g.licenseCapacity), 0) : esc(g.licenseCapacity) + ' TB') + ' (' + esc(g.licenseType || '') + ')' : ''}</span></summary>`;
     if (g.nodes.length) {
       html += `<div style="overflow:auto;${g.nodes.length > 12 ? 'max-height:340px;' : ''}margin-top:10px;"><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${th}">Site</th><th style="${th}">Node</th><th style="${th}">Role</th><th style="${th}">Appliance</th><th style="${th}">Reports to Active IQ</th><th style="${th}">Crit/High risks</th><th style="${th}">Last ASUP</th><th style="${th}">RAID</th><th style="${th}">Drives</th><th style="${th}">Version</th></tr></thead><tbody>` +
-        g.nodes.map(n => `<tr><td style="${td}">${esc(n.site)}</td><td style="${td}">${esc(n.hostName)}${g.primaryAdmin && n.hostName === g.primaryAdmin ? ' <span style="color:var(--accent-cyan);font-size:0.68rem;">primary</span>' : ''}</td><td style="${td}">${esc(n.storageNodeType || '—')}</td><td style="${td}">${esc(_dfSgForm(n).label)}</td><td style="${td}color:${n.reporting ? 'var(--status-normal)' : 'var(--status-warning)'};">${n.reporting ? 'Yes' : 'No'}</td><td style="${td}">${n.health ? n.health.crit + '/' + n.health.high : '—'}</td><td style="${td}">${n.health && n.health.asupDays != null ? n.health.asupDays + 'd' : '—'}</td><td style="${td}">${esc(n.raidMode || '—')}</td><td style="${td}">${n.driveType ? esc(n.driveType) + (n.driveSizeGB ? ' ' + n.driveSizeGB + ' GB' : '') : '—'}</td><td style="${td}">${esc(n.osVersion || '—')}</td></tr>`).join('') + `</tbody></table></div>`;
+        g.nodes.map(n => `<tr><td style="${td}">${esc(n.site)}</td><td style="${td}">${esc(n.hostName)}${g.primaryAdmin && n.hostName === g.primaryAdmin ? ' <span style="color:var(--accent-cyan);font-size:0.68rem;">primary</span>' : ''}</td><td style="${td}">${esc(n.storageNodeType || '—')}</td><td style="${td}">${esc(_dfSgForm(n).label)}</td><td style="${td}color:${n.reporting ? 'var(--status-normal)' : 'var(--status-warning)'};">${n.reporting ? 'Yes' : 'No'}</td><td style="${td}">${n.health ? n.health.crit + '/' + n.health.high : '—'}</td><td style="${td}">${n.health && n.health.asupDays != null ? n.health.asupDays + 'd' : '—'}</td><td style="${td}">${esc(n.raidMode || '—')}</td><td style="${td}">${n.driveType ? esc(n.driveType) + (n.driveSizeGB ? ' ' + _dfDriveGB(n.driveSizeGB) + ' GB' : '') : '—'}</td><td style="${td}">${esc(n.osVersion || '—')}</td></tr>`).join('') + `</tbody></table></div>`;
     } else html += `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:8px;">Active IQ did not return per-node detail for this grid.</div>`;
     if (g.siteCap.length) {
       html += `<div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;margin:12px 0 4px;">Site capacity (TB)</div><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${th}">Site</th><th style="${th}">Total</th><th style="${th}">Used</th><th style="${th}">Usable left</th><th style="${th}">Used %</th><th style="${th}">Reported</th></tr></thead><tbody>` +
@@ -66206,10 +66280,10 @@ function _dfHardeningRows(systems) {
     return { id: c.id, area: c.area, control: c.control, ref: c.ref, evaluated: ontap.length - unreported, unreported, gap: gapSys, enabled: enabledSys, hasConfirm: !!(c.enabled || c.test) };
   });
   // vulnerability management: critical or high severity advisories still open (published CVEs, with the CISA KEV flag where the bulletin data has it)
-  const vuln = [], kev = [];
+  const vuln = [], kev = [], _vk = new Set();
   ontapNodes.forEach(s => {
     const hit = (s.risks || []).filter(r => /^(critical|high)$/i.test(String(r.severity || '')) && /CVE-\d{4}-\d+|NTAP-\d{8}-\d{4}/i.test(String(r.description || '') + ' ' + String(r.riskDetail || '') + ' ' + String(r.advisoryId || '')));
-    if (hit.length && !vuln.includes(_unitOf(s).name)) vuln.push(_unitOf(s).name);
+    if (hit.length && !_vk.has(_unitOf(s).key)) { _vk.add(_unitOf(s).key); vuln.push(units.has(_unitOf(s).key) ? units.get(_unitOf(s).key).name : _unitOf(s).name); }
   });
   rows.push({ id: 'vuln', area: 'Vulnerability management', control: 'No critical or high security advisory open against the installed release', ref: 'NetApp security advisories', evaluated: ontap.length, gap: vuln, enabled: [], hasConfirm: false });
   return { rows, evaluated: ontap.length };
