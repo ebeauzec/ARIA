@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.942";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.943";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.943",
+    date: "2026-12-09",
+    title: "plan table and date format",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Common steps table in the success plan: each milestone shown once, a note that M2 is listed with each objective, recurring steps marked Monthly, and the report-and-close step merged into one",
+          "Every date in documents and file names uses the abbreviated month, for example 24 Feb 2027",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.942",
     date: "2026-12-09",
@@ -41656,10 +41672,15 @@ function _cspFrontText(c) {
       L.push('');
       L.push('COMMON STEPS FOR EVERY OBJECTIVE');
       L.push('-'.repeat(72));
-      L.push('These steps are the same for every objective below and are carried out once for the plan; each objective then lists only its own actions.');
+      L.push('These steps apply to every objective and are done once for the whole plan. Each objective below lists only its own actions.' + (_common.rows.some(r => r.i === 1) ? '' : ' Milestone M2 is specific to each objective and is listed with it.'));
       L.push('');
       L.push('  Milestone | Action | Owner | Due');
-      _common.rows.forEach(({ i, ml, a }) => L.push(`  M${i + 1}: ${_cspCell(/^Reach the target/i.test(ml.name) ? 'Reach the target' : ml.name)} | ${_cspCell(a.name)} | ${_cspCell(a.owner)} | ${a.dueDay}`));
+      let _prevMs = -1;
+      _common.rows.forEach(({ i, ml, a }) => {
+        const msCell = i === _prevMs ? '' : `M${i + 1}: ${_cspCell(/^Reach the target/i.test(ml.name) ? 'Reach the target' : ml.name)}`;
+        _prevMs = i;
+        L.push(`  ${msCell} | ${_cspCell(a.name)} | ${_cspCell(a.owner)} | ${/\bmonthly\b/i.test(a.name) ? 'Monthly, from ' : ''}${a.dueDay}`);
+      });
     }
     shown.forEach((o, i) => { L.push(''); L.push(_cspObjectiveText(o, i + 1, _common)); });
     if (objs.length > shown.length) { L.push(''); L.push(`The remaining ${objs.length - shown.length} objective${objs.length - shown.length !== 1 ? 's are' : ' is'} in the table above; the milestones and actions of each are in the Success Plan Progress Report.`); }
@@ -45871,7 +45892,7 @@ function _dfTamName(systems) {
 const _DF_FIELD_NAMES = { osVersion: 'release', lastRebootTime: 'last reboot', isARPEnabled: 'ransomware protection', snapMirrorCount: 'SnapMirror count', serviceProcessorIP: 'service processor address', systemFirmware: 'service processor firmware', autoUpdateEnabled: 'automatic update', systemState: 'node state',
   shelves: 'shelves', shelvesSummary: 'shelf firmware', cabling: 'cabling', switches: 'switches', bridges: 'bridges', recommendedDriveFirmwares: 'drive firmware baselines', drPartner: 'DR partner', mcDrClusterName: 'MetroCluster partner', latestAsupDate: 'last AutoSupport', asupStatus: 'AutoSupport state', asupTransport: 'AutoSupport transport', hwEndOfAvailability: 'hardware dates', hwEndOfSupport: 'hardware dates', directDetails: 'configuration details', risks: 'findings', driveDetail: 'drive detail', swEndOfLimitedSupport: 'end of limited software support', recommendedOSVersion: 'recommended release' };
 // A field key as words when no name is listed for it (swEndOfLimitedSupport -> sw end of limited support); the key itself never reaches a reader.
-function _dfLongDay(d) { const m = String(d || '').match(/^(20\d\d)-(\d\d)-(\d\d)/); return m ? (+m[3]) + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+m[2] - 1] + ' ' + m[1] : (d || ''); }
+function _dfLongDay(d) { const m = String(d || '').match(/^(20\d\d)-(\d\d)-(\d\d)/); return m ? (+m[3]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1] + ' ' + m[1] : (d || ''); }
 function _dfFieldName(k) { return _DF_FIELD_NAMES[k] || String(k).replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase(); }
 function _dfSourceMixed(systems) { return (systems || []).some(x => x && (x._direct || (x._directFilled && Object.keys(x._directFilled).length))); }
 function _dfSourceLabel(x) {
@@ -56309,7 +56330,7 @@ function _dxClean(s) {
 }
 function _dxLongDate(s) {
   const m = String(s).match(/\b(20\d\d)-(\d\d)-(\d\d)\b/); if (!m) return null;
-  const mo = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+m[2] - 1];
+  const mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1];
   return mo ? (+m[3]) + ' ' + mo + ' ' + m[1] : null;
 }
 
@@ -57841,7 +57862,7 @@ function _buildDocx(title, text, opts) {
   if (_dxAllCaps(doc.title)) doc.title = _dxTitleCase(doc.title);
   if (!doc.customer) doc.customer = scope;
   doc.customer = doc.customer.replace(/^(Customer|Group|Watchlist|System)[ :]+/i, '');
-  if (!doc.date) { const d = new Date(); doc.date = d.getDate() + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getMonth()] + ' ' + d.getFullYear(); }
+  if (!doc.date) { const d = new Date(); doc.date = d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] + ' ' + d.getFullYear(); }
   _dxLinks = []; _dxImages = [];
   const body = _dxRender(doc);
   { const _f = doc.blocks.find(b => b.t === 'h' && b.lvl === 1); doc._h1First = _f && doc._paged ? _dxHeadText(_f.text) : ''; }
@@ -58044,7 +58065,7 @@ function _dlUsage(title, ext) {
 }
 function _dlFilename(title, scope, ext) {
   const d = new Date();
-  const dateStr = `${String(d.getDate()).padStart(2, '0')} ${d.toLocaleString('en-US', { month: 'long' })} ${d.getFullYear()}`;
+  const dateStr = `${String(d.getDate()).padStart(2, '0')} ${d.toLocaleString('en-US', { month: 'short' })} ${d.getFullYear()}`;   // owner, 2026-12-09: abbreviated month in file names too (24 Feb 2027)
   const clean = s => String(s || '').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
   return [_dlUsage(title, ext), clean(title), clean(scope), dateStr].filter(Boolean).join(' - ') + '.' + ext;
 }
@@ -58254,7 +58275,7 @@ function _dfPolish(text, isData) {
   t = t.split('\n').map(l => (isData || /\S {2,}\S/.test(l) || /^\s{4}/.test(l)) ? l : l.replace(/(?<![\w\/=#-])(20\d\d)-(\d\d)-(\d\d)(?![\w-])/g, (m, y, mo, d) => {   // ISO dates in prose and table cells: day, month, year
     const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     if (+mo < 1 || +mo > 12 || +d < 1 || +d > 31) return m;
-    return +d + ' ' + (l.trimStart()[0] === '|' ? names[+mo - 1].slice(0, 3) : names[+mo - 1]) + ' ' + y;
+    return +d + ' ' + names[+mo - 1].slice(0, 3) + ' ' + y;   // owner, 2026-12-09: always the abbreviated month (24 Feb 2027), in tables and prose alike
   })).join('\n');
   return t.split('\n').map(_dfFixCutBrackets).join('\n');
 }
@@ -62206,8 +62227,7 @@ function _spComposePlan(s, over) {
         A('Open a support case for any item that cannot be fixed with the documented steps', 'tam', Math.round(horizon * 0.85))]) },
     { key: 'verify', name: 'Verify in Active IQ and report the outcome', stage, status: 'NOT_STARTED', due: horizon + 7, criterion: manual ? { type: 'manual' } : { type: 'verify', dir, value: tgt },
       actions: [A(`Confirm at the next Active IQ harvest that ${s.metricLabel} meets the target (${tgtText})`, 'tam', horizon + 3),
-        A('Share the result with the customer: what was fixed, what remains and why', 'tam', horizon + 7),
-        A('Close the plan, or agree the next one for what remains', 'tam', horizon + 7)] },
+        A('Report the outcome to the customer (what was fixed, what remains and why), then close the plan or agree the next one for what remains', 'tam', horizon + 7)] },
     { key: 'sustain', name: 'Sustain: regular review', stage, status: 'NOT_STARTED', due: horizon + 30, criterion: { type: 'manual' },
       actions: [A('Add this measure to the regular service review', 'tam', horizon + 14), A('Re-run AutoTAM monthly to catch any regression early', 'tam', horizon + 30)] }
   ];

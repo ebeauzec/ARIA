@@ -88,5 +88,33 @@ class PlanTextEdges(unittest.TestCase):
         self.assertIn("${targetSystems.some(s => _platformFamily(s) === 'ontap') ? `  → Upgrade-cadence review".replace("\u2192", "→"), src)
 
 
+class CommonStepsTable(unittest.TestCase):
+    def test_common_steps_table_layout(self):
+        with open(APP, encoding="utf-8") as fh:
+            src = fh.read()
+        self.assertIn("These steps apply to every objective and are done once for the whole plan.", src)
+        self.assertIn("Milestone M2 is specific to each objective and is listed with it.", src)
+        self.assertIn("const msCell = i === _prevMs ? '' :", src)
+        self.assertIn("'Monthly, from '", src)
+        self.assertIn("A('Report the outcome to the customer (what was fixed, what remains and why), then close the plan or agree the next one for what remains'", src)
+        self.assertNotIn("A('Share the result with the customer", src)
+
+
+class AbbreviatedDates(unittest.TestCase):
+    def test_every_date_helper_uses_the_short_month(self):
+        with open(APP, encoding="utf-8") as fh:
+            src = fh.read()
+        self.assertIn("return +d + ' ' + names[+mo - 1].slice(0, 3) + ' ' + y;", src)
+        self.assertNotIn("l.trimStart()[0] === '|' ? names[+mo - 1].slice(0, 3)", src)
+        i = src.index("function _dfLongDay")
+        self.assertIn("'Jan', 'Feb', 'Mar'", src[i:i + 400])
+        i = src.index("function _dxLongDate")
+        self.assertIn("'Jan', 'Feb', 'Mar'", src[i:i + 400])
+        self.assertNotIn("doc.date = d.getDate() + ' ' + ['January'", src)
+        i = src.index("function _dlFilename")
+        self.assertIn("{ month: 'short' }", src[i:i + 400])
+        self.assertNotIn("{ month: 'long' })} ${d.getFullYear()}", src)
+
+
 if __name__ == "__main__":
     unittest.main()

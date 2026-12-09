@@ -26,7 +26,7 @@ OUT = os.path.join(devlib.OUT, 'baseline')
 
 DATE_RX = [
     (re.compile(r'\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?Z?)?\b'), 'DATE'),
-    (re.compile(r'\b\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4}\b'), 'DATE'),
+    (re.compile(r'\b\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}\b'), 'DATE'),
     (re.compile(r'\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]* \d{1,2},? \d{4}\b'), 'DATE'),
     (re.compile(r'\b\d{1,2}/\d{1,2}/\d{4}\b'), 'DATE'),
     (re.compile(r'\b\d{1,2}:\d{2}(?::\d{2})?\s?(?:AM|PM)?\b'), 'TIME'),

@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.943 (2026-12-09)
+
+### Fixed
+- Common steps table in the success plan: each milestone shown once, a note that M2 is listed with each objective, recurring steps marked Monthly, and the report-and-close step merged into one
+- Every date in documents and file names uses the abbreviated month, for example 24 Feb 2027
+
 ## 5.6.942 (2026-12-09)
 
 ### Fixed
