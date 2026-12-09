@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.944 (2026-12-09)
+
+### Fixed
+- Documents: the note on when risk lists are recorded uses the abbreviated month, like every other date
+
 ## 5.6.943 (2026-12-09)
 
 ### Fixed

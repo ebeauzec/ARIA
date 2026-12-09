@@ -116,5 +116,13 @@ class AbbreviatedDates(unittest.TestCase):
         self.assertNotIn("{ month: 'long' })} ${d.getFullYear()}", src)
 
 
+class ServerNoteDates(unittest.TestCase):
+    def test_risk_list_note_uses_the_short_month(self):
+        with open(ROOT / "server.py", encoding="utf-8") as fh:
+            src = fh.read()
+        self.assertIn("are recorded from 12 Oct 2026 onward", src)
+        self.assertNotIn("12 October 2026 onward; older snapshots", src)
+
+
 if __name__ == "__main__":
     unittest.main()

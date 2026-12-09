@@ -2466,7 +2466,7 @@ def _changes_between(db, days=30, customer_name=None, serials=None, from_date=No
         if _o and abs(_n - _o) / _o > 0.25:
             notes.append(f"The total number of risks on the systems present in both snapshots moved from {_o} to {_n}. A shift this large usually means new advisories were published, or the watchlists the harvest used changed between the two dates; compare it with the list of newly raised risks before reading it as a change in the systems.")
     if not both_ids:
-        notes.append("Risk lists (which risks appeared or went away) are recorded from 12 October 2026 onward; older snapshots hold counts only.")
+        notes.append("Risk lists (which risks appeared or went away) are recorded from 12 Oct 2026 onward; older snapshots hold counts only.")
     if risk_gap:
         for r_ in changed:
             r_.pop("riskCounts", None)
