@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.944";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.945";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.945",
+    date: "2026-12-09",
+    title: "plan wording clean-up",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Long lists of cluster network findings now read one line per entry in the documents",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.944",
     date: "2026-12-09",
@@ -34021,7 +34036,7 @@ function _cfgReview(systems) {
     if (bad.length) {
       const cl = bad.some(e => /^cluster$/i.test(e.name));
       rows.push({ ...base, id: 'mtu', src: 'aria', severity: cl ? 'high' : 'medium', sevRank: cl ? 1 : 2, nodeSpecific: false, days: null, ack: false,
-        evidence: bad.map(e => `${e.name}${e.ip && e.ip !== e.name ? ' (' + e.ip + ')' : ''}: ` + [...e.mtus.entries()].sort((a, b) => b[0] - a[0]).map(([m, l]) => `MTU ${m} on ${l.join(', ')}${l.length > Infinity ? ' +' + (l.length - 3) : ''}`).join(' but ')).join('; ') });
+        evidence: bad.map(e => `${e.name}${e.ip && e.ip !== e.name ? ' (' + e.ip + ')' : ''}: ` + [...e.mtus.entries()].sort((a, b) => b[0] - a[0]).map(([m, l]) => `MTU ${m} on ${l.join(', ')}${l.length > Infinity ? ' +' + (l.length - 3) : ''}`).join(' but ')).join(bad.length > 3 ? '\n' : '; ') });
     }
     // card firmware with a known issue (rules in resolution_rules.json, firmwareKnownIssues, component CARD)
     { const hits = []; nodes.forEach(n => _cardFwKnownIssues(n).forEach(h => hits.push({ n, h })));

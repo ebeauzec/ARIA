@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.945 (2026-12-09)
+
+### Fixed
+- Long lists of cluster network findings now read one line per entry in the documents
+
 ## 5.6.944 (2026-12-09)
 
 ### Fixed
