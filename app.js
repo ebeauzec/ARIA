@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.945";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.946";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.946",
+    date: "2026-12-09",
+    title: "upgrade target clean-up",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Upgrade targets: the nodes of one cluster get one release even when the cluster name differs in letter case between nodes",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.945",
     date: "2026-12-09",
@@ -32135,7 +32150,7 @@ function _commonTargets() {
   all.forEach(s => { if (_platformFamily(s) !== 'ontap') return; const d = _sysDecisionRaw(s); const t = d.target; if (!t || t.major !== 9) return; const k = String(s.customerName || '') + '|' + t.n.slice(0, 3).join('.'); const c = map.get(k); if (!c || _dfVerCmp(t, c) > 0) map.set(k, t); });
   // one cluster ends on one release: the nodes of a cluster take the highest target any of them has (a node still on a line being left pulls its partner along)
   const cluster = new Map();
-  all.forEach(s => { if (_platformFamily(s) !== 'ontap') return; const d = _sysDecisionRaw(s), t = d.target; if (!t || t.major !== 9) return; const top = map.get(String(s.customerName || '') + '|' + t.n.slice(0, 3).join('.')), tt = top && _dfVerCmp(top, t) > 0 ? top : t, k = String(s.customerName || '') + '|' + _unitOf(s).name, c = cluster.get(k); if (!c || _dfVerCmp(tt, c) > 0) cluster.set(k, tt); });
+  all.forEach(s => { if (_platformFamily(s) !== 'ontap') return; const d = _sysDecisionRaw(s), t = d.target; if (!t || t.major !== 9) return; const top = map.get(String(s.customerName || '') + '|' + t.n.slice(0, 3).join('.')), tt = top && _dfVerCmp(top, t) > 0 ? top : t, k = String(s.customerName || '') + '|' + _unitOf(s).key, c = cluster.get(k); if (!c || _dfVerCmp(tt, c) > 0) cluster.set(k, tt); });
   _commonTargetMemo = { key, map, cluster }; return map;
 }
 let _ctIdx = null;   // customer -> its systems, rebuilt when the system list changes
@@ -32148,10 +32163,10 @@ function _commonTargetsFor(cust) {
   const systems = (_ctIdx.by.get(c) || []).filter(s => _platformFamily(s) === 'ontap'), map = new Map(), cluster = new Map();
   systems.forEach(s => { const t = _sysDecisionRaw(s).target; if (!t || t.major !== 9) return; const k = c + '|' + t.n.slice(0, 3).join('.'), o = map.get(k); if (!o || _dfVerCmp(t, o) > 0) map.set(k, t); });
   // one cluster ends on one release: the nodes of a cluster take the highest target any of them has (a node still on a line being left pulls its partner along)
-  systems.forEach(s => { const t = _sysDecisionRaw(s).target; if (!t || t.major !== 9) return; const top = map.get(c + '|' + t.n.slice(0, 3).join('.')), tt = top && _dfVerCmp(top, t) > 0 ? top : t, k = c + '|' + _unitOf(s).name, o = cluster.get(k); if (!o || _dfVerCmp(tt, o) > 0) cluster.set(k, tt); });
+  systems.forEach(s => { const t = _sysDecisionRaw(s).target; if (!t || t.major !== 9) return; const top = map.get(c + '|' + t.n.slice(0, 3).join('.')), tt = top && _dfVerCmp(top, t) > 0 ? top : t, k = c + '|' + _unitOf(s).key, o = cluster.get(k); if (!o || _dfVerCmp(tt, o) > 0) cluster.set(k, tt); });
   const out = { key, map, cluster }; _ctCust.set(c, out); return out;
 }
-function _clusterTarget(sys) { return _commonTargetsFor(sys.customerName).cluster.get(String(sys.customerName || '') + '|' + _unitOf(sys).name) || null; }
+function _clusterTarget(sys) { return _commonTargetsFor(sys.customerName).cluster.get(String(sys.customerName || '') + '|' + _unitOf(sys).key) || null; }
 // One sentence for the ticket or runbook when Active IQ's recommended release is above the release this plan moves to (the Change Plan states the same).
 function _dfRecNote(sys) {
   let cp; try { cp = _sysChangePlan(sys); } catch (e) { return ''; }

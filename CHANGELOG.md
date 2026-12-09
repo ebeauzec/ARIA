@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.946 (2026-12-09)
+
+### Fixed
+- Upgrade targets: the nodes of one cluster get one release even when the cluster name differs in letter case between nodes
+
 ## 5.6.945 (2026-12-09)
 
 ### Fixed
