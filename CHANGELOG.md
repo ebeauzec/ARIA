@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.942 (2026-12-09)
+
+### Fixed
+- Plan wording clean-up: no doubled full stops in plan position lines, and the sales summary lists ONTAP-only items only for scopes that have an ONTAP system
+
 ## 5.6.941 (2026-12-08)
 
 ### Fixed

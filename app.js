@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.941";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.942";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.942",
+    date: "2026-12-09",
+    title: "plan wording clean-up",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Plan wording clean-up: no doubled full stops in plan position lines, and the sales summary lists ONTAP-only items only for scopes that have an ONTAP system",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.941",
     date: "2026-12-08",
@@ -47859,8 +47874,8 @@ ${_esUf.map(f => `  • ${f.array}: ${f.title}`).join('\n')}
 ${Object.keys(_kinds).map(k => `  • ${k}: ${_dfPlural(_kinds[k], 'system')}`).join('\n')}
   → Drive firmware and end-of-support remediation
   → Controller / capacity expansion planning for systems near platform limits
-  → Upgrade-cadence review (systems with no recent ONTAP upgrade)
-`;
+${targetSystems.some(s => _platformFamily(s) === 'ontap') ? `  → Upgrade-cadence review (systems with no recent ONTAP upgrade)
+` : ''}`;
     } }
 
   // SAN/NAS storage optimization upsell
@@ -47910,8 +47925,8 @@ ${(() => { const rows = fm.perSystem.filter(s => s.pct < 60).map(s => { const ga
   Estate:                      ${sysCount} systems (${Object.entries(targetSystems.reduce((a, s) => { const f = _platformFamily(s); a[f] = (a[f] || 0) + 1; return a; }, {})).map(([f, c]) => c + ' ' + ({ ontap: 'ONTAP', eseries: 'E-Series', storagegrid: 'StorageGRID', element: 'Element OS (HCI)' }[f] || f)).join(', ')})${(() => { const _v = _dfStorageGridView(targetSystems); return _v.nodeTotal ? `; the StorageGRID grid${_v.grids.length !== 1 ? 's have' : ' has'} ${_v.nodeTotal} node${_v.nodeTotal !== 1 ? 's' : ''} in all` : ''; })()}
   Support entitlement:         ${_contractFactsSales.active.length} active${_contractFactsSales.expired.length ? ', ' + _contractFactsSales.expired.length + ' lapsed' : ''}${_contractFactsSales.expiring90.length ? ', ' + _contractFactsSales.expiring90.length + ' expiring within 90 days' : ''}
   Hardware support ending within 24 months (or already ended): ${_hwWindow.length ? _hwWindow.length + ' system' + (_hwWindow.length !== 1 ? 's' : '') + ' (' + _hwModels.join(', ') + ')' : 'none reported'}
-  Data reduction (ONTAP):      ${avgDRRatio === 'N/A' ? 'ratio not reported by Active IQ' : avgDRRatio + ':1, ' + _fmtCap(savedTotalTB, 1) + ' saved'}
-  Pricing:                     Quotations for renewals, refresh and consumption (Keystone) options are provided by your NetApp account team.
+${targetSystems.some(s => _platformFamily(s) === 'ontap') ? `  Data reduction (ONTAP):      ${avgDRRatio === 'N/A' ? 'ratio not reported by Active IQ' : avgDRRatio + ':1, ' + _fmtCap(savedTotalTB, 1) + ' saved'}
+` : ''}  Pricing:                     Quotations for renewals, refresh and consumption (Keystone) options are provided by your NetApp account team.
 `;
 
   if (expiringContracts.length === 0 && eos.length === 0 && scopedRenewals.length === 0 && arpGap === 0) {
@@ -61958,7 +61973,7 @@ const SUCCESS_PLAN_TEMPLATES = [
       const ctl = (typeof HARDENING_CONTROLS !== 'undefined' ? HARDENING_CONTROLS : []).filter(c => ids.includes(c.id) && c.gap);
       return _spFindingPlan(systems.filter(s => _platformFamily(s) === 'ontap'), r => { const d = String(r.description || ''), c = ctl.find(x => x.gap.test(d)); return c ? 'Not in place: ' + c.control : ''; }, {
         min: 2, metricLabel: 'Clusters with a security control gap reported by Active IQ',
-        challenges: (n, w) => `${n} cluster(s) have at least one security hardening control that Active IQ reports as not in place: ${w.map(x => x.replace(/^Not in place: /, '')).join('; ')}.`,
+        challenges: (n, w) => `${n} cluster(s) have at least one security hardening control that Active IQ reports as not in place: ${w.map(x => x.replace(/^Not in place: /, '').replace(/[.\s]+$/, '')).join('; ')}.`,
         objectives: n => [`Close the reported security control gaps on ${n} cluster(s)`, 'Check the controls Active IQ does not report (administrator authentication, TLS, audit logging, login banner) against NetApp\'s hardening guide'] });
     },
   },
@@ -61969,7 +61984,7 @@ const SUCCESS_PLAN_TEMPLATES = [
       const rx = /snapmirror update failure|snapmirror (?:relationship|transfer|lag)[^.]{0,60}\b(?:fail\w*|unhealthy|broken|stale)\b/i, skip = /reboot|panic|upgrad|ANDU/i;
       return _spFindingPlan(systems.filter(s => _platformFamily(s) === 'ontap'), r => { const d = String(r.description || ''); return rx.test(d) && !skip.test(d) ? d : ''; }, {
         min: 1, metricLabel: 'Clusters with SnapMirror update failures',
-        challenges: (n, w) => `${n} cluster(s) have a SnapMirror replication finding open in Active IQ (${w.join('; ')}). A relationship that does not update leaves the destination copy older than the recovery point the customer expects.`,
+        challenges: (n, w) => `${n} cluster(s) have a SnapMirror replication finding open in Active IQ (${w.map(x => String(x).replace(/[.\s]+$/, '')).join('; ')}). A relationship that does not update leaves the destination copy older than the recovery point the customer expects.`,
         objectives: n => [`Restore SnapMirror updates on ${n} cluster(s)`, 'Confirm the lag of each relationship against the recovery point objective'] });
     },
   },
@@ -61980,7 +61995,7 @@ const SUCCESS_PLAN_TEMPLATES = [
       const rx = /^dqp package downrev|shelf modules? with out-of-date firmware|shelf firmware version mismatch|disk firmware is not on the latest|drive firmware risk|drives? [^.]{0,40}year firmware risk/i;
       return _spFindingPlan(systems, r => { const d = String(r.description || ''); return rx.test(d) ? d : ''; }, {
         min: 2, metricLabel: 'Clusters with drive, shelf or qualification package firmware behind',
-        challenges: (n, w) => `${n} cluster(s) run drive, shelf module or disk qualification package firmware that Active IQ reports as out of date: ${w.join('; ')}.`,
+        challenges: (n, w) => `${n} cluster(s) run drive, shelf module or disk qualification package firmware that Active IQ reports as out of date: ${w.map(x => String(x).replace(/[.\s]+$/, '')).join('; ')}.`,
         objectives: n => [`Update drive, shelf and qualification package firmware on ${n} cluster(s)`, 'Schedule it with the next maintenance window; these updates are separate from the ONTAP upgrade'] });
     },
   },
@@ -61995,7 +62010,7 @@ const SUCCESS_PLAN_TEMPLATES = [
       if (units.size < 2) return null;
       const factors = [...new Set(low.flatMap(o => o.x.changeFactors || []))];
       return { metricLabel: 'Clusters with a sustainability score below 60%', metricValue: units.size, targetDirection: 'down',
-        challenges: `${units.size} cluster(s) have an Active IQ sustainability score below 60%.` + (factors.length ? ' Factors Active IQ lists for a recent drop: ' + factors.join('; ') + '.' : ''),
+        challenges: `${units.size} cluster(s) have an Active IQ sustainability score below 60%.` + (factors.length ? ' Factors Active IQ lists for a recent drop: ' + factors.map(x => String(x).replace(/[.\s]+$/, '')).join('; ') + '.' : ''),
         objectives: [`Raise the sustainability score on ${units.size} cluster(s) above 60%`, 'Review the sustainability optimizations Active IQ lists for each cluster (capacity, efficiency, power)'],
         affectedSystems: low.map(o => ({ name: o.s.systemName, serial: o.s.serialNumber, detail: `Sustainability score ${o.x.scorePercentage}%` + (o.x.percentageChange != null ? ` (${o.x.percentageChange > 0 ? '+' : ''}${o.x.percentageChange}% since the previous reading)` : '') })),
         remediationSteps: [] };

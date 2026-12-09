@@ -75,5 +75,18 @@ class TrendIndex(unittest.TestCase):
         self.assertNotIn('db.execute("CREATE INDEX IF NOT EXISTS idx_snapshots_date ON system_snapshots(snapshot_date)")', src)
 
 
+class PlanTextEdges(unittest.TestCase):
+    def test_position_lines_do_not_double_the_full_stop(self):
+        src = open(APP, encoding="utf-8").read()
+        self.assertEqual(src.count("w.map(x => String(x).replace(/[.\s]+$/, ''))"), 2)
+        self.assertIn("factors.map(x => String(x).replace(/[.\s]+$/, ''))", src)
+        self.assertIn(".replace(/^Not in place: /, '').replace(/[.\s]+$/, '')", src)
+
+    def test_ontap_only_sales_lines_need_an_ontap_system(self):
+        src = open(APP, encoding="utf-8").read()
+        self.assertIn("${targetSystems.some(s => _platformFamily(s) === 'ontap') ? `  Data reduction (ONTAP):", src)
+        self.assertIn("${targetSystems.some(s => _platformFamily(s) === 'ontap') ? `  → Upgrade-cadence review".replace("\u2192", "→"), src)
+
+
 if __name__ == "__main__":
     unittest.main()
