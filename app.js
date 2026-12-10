@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.951";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.952";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.952",
+    date: "2026-12-10",
+    title: "switch release wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The Latest Supported line on a switch card now names the product and the release kept for that model (Broadcom EFOS, NVIDIA Cumulus and Cisco Nexus included), and says none is tracked for a model without one",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.951",
     date: "2026-12-10",
@@ -25606,12 +25621,9 @@ function calculateUpgradePath(platform, currentVersion, targetVersion) {
 // when sw.model isn't. Tries model first, then firmware string; if neither
 // identifies a known switch vendor, says so honestly instead of guessing.
 function getSwitchLatestSupportedVersion(sw) {
-  // Never a fixed string: the release comes from the baseline AutoTAM keeps for the model, else it says none is kept (a fixed "NX-OS 9.3(12)" was shown for a switch running 10.4(4)).
-  const hay = `${sw.model || ''} ${sw.firmware || ''}`.toLowerCase();
-  const vend = /cisco|mds|nexus|nx-os/.test(hay) ? 'NX-OS' : (/brocade|fabric os|fos /.test(hay) ? 'Fabric OS' : null);
-  if (!vend) return 'N/A — switch vendor/model not identified';
-  let rec = null; try { rec = _dfSwBaseline(sw.model, sw.vendor, sw.firmware).recommended; } catch (e) { rec = null; }
-  return rec ? `${vend} ${rec}` : 'not tracked for this model';
+  // Never a fixed string: the release comes from the baseline AutoTAM keeps for the model (any vendor it keeps one for), else it says none is kept (a fixed "NX-OS 9.3(12)" was shown for a switch running 10.4(4)).
+  let b = null; try { b = _dfSwBaseline(sw.model, sw.vendor, sw.firmware); } catch (e) { b = null; }
+  return b && b.recommended ? `${b.key || ''} ${b.recommended}`.trim() : 'not tracked for this model';
 }
 
 function getLatestSupportedVersion(platform, sys) {

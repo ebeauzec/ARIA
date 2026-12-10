@@ -10,7 +10,7 @@ H = r"""
 const fs=require('fs'),vm=require('vm');const src=fs.readFileSync(process.argv[2],'utf8');
 const fn=n=>{const i=src.indexOf('function '+n+'(');return src.slice(i,src.indexOf('\n}\n',i)+3)};
 const rec=process.argv[3]==='none'?null:process.argv[3];
-const ctx={_dfSwBaseline:()=>({recommended:rec})};vm.createContext(ctx);
+const ctx={_dfSwBaseline:()=>({recommended:rec,key:"Cisco NX-OS"})};vm.createContext(ctx);
 vm.runInContext(fn('getSwitchLatestSupportedVersion')+fn('getLatestSupportedVersion').slice(0,0)+'\nthis.f=getSwitchLatestSupportedVersion;',ctx);
 console.log(JSON.stringify(ctx.f(JSON.parse(process.argv[4]))));
 """
@@ -25,9 +25,9 @@ class T(unittest.TestCase):
     def test_untracked_model_names_no_release(self):
         self.assertEqual(run("none", {"model": "Cisco Nexus 9k (Management)", "firmware": "NX-OS 10.4(4)"}), "not tracked for this model")
     def test_tracked_model_uses_its_baseline(self):
-        self.assertEqual(run("10.4.2", {"model": "Cisco Nexus 9k", "firmware": "x"}), "NX-OS 10.4.2")
-    def test_unknown_vendor(self):
-        self.assertTrue(run("none", {"model": "Foo"}).startswith("N/A"))
+        self.assertEqual(run("10.4.2", {"model": "Cisco Nexus 9k", "firmware": "x"}), "Cisco NX-OS 10.4.2")
+    def test_unknown_vendor_is_not_tracked_either(self):
+        self.assertEqual(run("none", {"model": "Foo"}), "not tracked for this model")
 
 
 class NoFixedFallbacks(unittest.TestCase):

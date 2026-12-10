@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.952 (2026-12-10)
+
+### Fixed
+- The Latest Supported line on a switch card now names the product and the release kept for that model (Broadcom EFOS, NVIDIA Cumulus and Cisco Nexus included), and says none is tracked for a model without one
+
 ## 5.6.951 (2026-12-10)
 
 ### Fixed
