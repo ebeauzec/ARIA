@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.949 (2026-12-10)
+
+### Fixed
+- Storage Capacity by System: the nodes of one cluster are shown side by side, and the chart shows whole clusters
+
 ## 5.6.948 (2026-12-10)
 
 ### Fixed

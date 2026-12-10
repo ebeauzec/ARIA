@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.948";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.949";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.949",
+    date: "2026-12-10",
+    title: "capacity chart layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Storage Capacity by System: the nodes of one cluster are shown side by side, and the chart shows whole clusters",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.948",
     date: "2026-12-10",
@@ -22387,6 +22402,19 @@ function _capGroups(systems) {
 }
 // One entry per unit: a lone system, or an HA group counted once. Fields of _capPair plus raw (the raw or available capacity, once), reported (Active IQ's physical used) and fp (a FabricPool
 // aggregate is present, so the used figure above usable capacity is data on the capacity tier).
+// The systems for the capacity bar chart: whole clusters (or grids), ranked by their total physical used, nodes of a cluster side by side in name order, at most `max` bars.
+function _capBarSystems(systems, max) {
+  const by = new Map();
+  (systems || []).filter(s => ((s.efficiency || {}).physicalUsedTB || 0) > 0).forEach(s => { const k = _unitOf(s).key; (by.get(k) || by.set(k, []).get(k)).push(s); });
+  const groups = [...by.values()].map(g => ({ g: g.slice().sort((a, b) => String(a.systemName || '').localeCompare(String(b.systemName || ''), undefined, { numeric: true })), t: g.reduce((a, s) => a + s.efficiency.physicalUsedTB, 0) })).sort((a, b) => b.t - a.t);
+  const out = [];
+  for (const x of groups) {
+    if (out.length + x.g.length > max) { if (out.length) continue; out.push(...x.g.slice(0, max)); break; }   // a single cluster bigger than the chart is cut at the chart's size
+    out.push(...x.g);
+    if (out.length === max) break;
+  }
+  return out;
+}
 function _capUnits(systems, basis) {
   const _sup = new Set(_capSuperseded(systems)); systems = (systems || []).filter(x => !_sup.has(x));
   const grouped = new Set(), out = [];
@@ -22692,10 +22720,8 @@ function renderCharts() {
   }
 
   // ── Bar: top 15 systems by physical used — used / available ──
-  const barSystems = [..._capSys]
-    .filter(s => (s.efficiency.physicalUsedTB || 0) > 0)
-    .sort((a, b) => b.efficiency.physicalUsedTB - a.efficiency.physicalUsedTB)
-    .slice(0, 15);
+  // The nodes of one cluster (or grid) sit side by side. Clusters are ranked by their total physical used and a cluster is shown whole or not at all, so the bars never show half a cluster; a cluster that does not fit in the 15 bars is skipped for a smaller one that does.
+  const barSystems = _capBarSystems(_capSys, 15);
 
   const barUsed = barSystems.map(s => parseFloat(_capPair(s).used.toFixed(1)));
   const barOver = barSystems.map(s => parseFloat(_capPair(s).over.toFixed(1)));
@@ -22707,7 +22733,7 @@ function renderCharts() {
   // Update card title
   const capCardTitle = ctxCap.closest('.chart-card')?.querySelector('.card-title');
   if (capCardTitle) {
-    capCardTitle.innerHTML = `Storage Capacity by System <span style="font-size:0.75rem;font-weight:400;color:var(--text-secondary);margin-left:6px;">· top 15</span>`;
+    capCardTitle.innerHTML = `Storage Capacity by System <span style="font-size:0.75rem;font-weight:400;color:var(--text-secondary);margin-left:6px;">· ${barSystems.length >= 15 ? 'top 15' : 'top ' + barSystems.length + ' (whole clusters)'}</span>`;
   }
 
   const barDatasets = [
@@ -22766,6 +22792,7 @@ function renderCharts() {
         },
         tooltip: {
           callbacks: {
+            title: items => { const s = barSystems[items[0].dataIndex], c = s && (s.clusterName || ''); return s ? (c && c !== s.systemName ? `${s.systemName} (cluster ${c})` : (s.systemName || c)) : ''; },
             label: ctx => {
               const i = ctx.dataIndex;
               const total = barUsed[i] + barAvail[i];
