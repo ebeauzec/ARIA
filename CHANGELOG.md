@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.951 (2026-12-10)
+
+### Fixed
+- A switch card no longer shows a fixed Latest Supported release (NX-OS 9.3(12), Fabric OS 9.2.1): it shows the release kept for that model, or says none is tracked
+- Switch remediation text no longer names a built-in fallback release when no baseline is kept
+- An ONTAP system that reports no version no longer shows a made-up release
+
 ## 5.6.950 (2026-12-10)
 
 ### Fixed

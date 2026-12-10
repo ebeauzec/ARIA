@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.950";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.951";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.951",
+    date: "2026-12-10",
+    title: "switch release wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "A switch card no longer shows a fixed Latest Supported release (NX-OS 9.3(12), Fabric OS 9.2.1): it shows the release kept for that model, or says none is tracked",
+          "Switch remediation text no longer names a built-in fallback release when no baseline is kept",
+          "An ONTAP system that reports no version no longer shows a made-up release",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.950",
     date: "2026-12-10",
@@ -25589,10 +25606,12 @@ function calculateUpgradePath(platform, currentVersion, targetVersion) {
 // when sw.model isn't. Tries model first, then firmware string; if neither
 // identifies a known switch vendor, says so honestly instead of guessing.
 function getSwitchLatestSupportedVersion(sw) {
+  // Never a fixed string: the release comes from the baseline AutoTAM keeps for the model, else it says none is kept (a fixed "NX-OS 9.3(12)" was shown for a switch running 10.4(4)).
   const hay = `${sw.model || ''} ${sw.firmware || ''}`.toLowerCase();
-  if (hay.includes('cisco') || hay.includes('mds') || hay.includes('nexus') || hay.includes('nx-os')) return 'NX-OS 9.3(12)';
-  if (hay.includes('brocade') || hay.includes('fabric os') || hay.includes('fos ')) return 'Fabric OS (FOS) 9.2.1';
-  return 'N/A — switch vendor/model not identified';
+  const vend = /cisco|mds|nexus|nx-os/.test(hay) ? 'NX-OS' : (/brocade|fabric os|fos /.test(hay) ? 'Fabric OS' : null);
+  if (!vend) return 'N/A — switch vendor/model not identified';
+  let rec = null; try { rec = _dfSwBaseline(sw.model, sw.vendor, sw.firmware).recommended; } catch (e) { rec = null; }
+  return rec ? `${vend} ${rec}` : 'not tracked for this model';
 }
 
 function getLatestSupportedVersion(platform, sys) {
@@ -25607,9 +25626,9 @@ function getLatestSupportedVersion(platform, sys) {
     const db = SOFTWARE_VERSION_DATABASES.santricity;
     return "SANtricity OS " + db[db.length - 1];
   } else if (p.includes("cisco") || p.includes("mds") || p.includes("nexus")) {
-    return "NX-OS 9.3(12)";
+    return "not tracked for this model";
   } else if (p.includes("brocade") || p.includes("switch")) {
-    return "Fabric OS (FOS) 9.2.1";
+    return "not tracked for this model";
   } else {
     const db = SOFTWARE_VERSION_DATABASES.ontap;
     return "ONTAP " + db[db.length - 1] + "";
@@ -38051,7 +38070,7 @@ function enrichSystemTelemetry(s) {
     // Platform-conditional version fields — ensures non-ONTAP systems are never
     // misidentified as ONTAP. SG and E-Series get their own version fields;
     // ONTAP systems get a sensible default if no version is available.
-    ontapVersion:      isONTAPBased ? (osVer || "9.12.1") : null,
+    ontapVersion:      isONTAPBased ? (osVer || "") : null,   // never a made-up release: a system that reports none shows none
     sgVersion:         isStorageGrid ? (osVer || null) : null,
     santricityVersion: isEseries ? (s.santricityVersion || osVer || null) : (s.santricityVersion || null),
     osVersion:         osVer || null,  // generic OS version field used by Feature Adoption, firmware checks, deliverables
@@ -38985,8 +39004,8 @@ function generateDynamicRemediationPlan(risk, sys) {
     if (isCiscoNexus || isAFXSwitch) {
       const swModel = isAFXSwitch ? (desc.includes("9332d") ? "Cisco Nexus 9332D-GX2B" : "Cisco Nexus 9364D-GX2A") : "Cisco Nexus 9000-series";
       const downloadUrl = isAFXSwitch ? "https://software.cisco.com/download/home/286325598" : "https://software.cisco.com/download/home/280275056";
-      const fwBaseline = (_getRefLibBaselines())["Cisco NX-OS"] || { recommended: "9.3(12)" };
-      cause  = `${swModel} switch is running NX-OS below the recommended baseline version (target: ${fwBaseline.recommended}).`;
+      const fwBaseline = (_getRefLibBaselines())["Cisco NX-OS"] || { recommended: null };   // no fixed release here: a stale fallback named a release the switch may already be above
+      cause  = `${swModel} switch is running NX-OS below the recommended baseline version${fwBaseline.recommended ? ` (target: ${fwBaseline.recommended})` : ""}.`;
       impact = "Outdated NX-OS may expose cluster ISL links to known switch bugs causing traffic drops, incorrect ECMP hashing, or LACP timer issues that can disrupt cluster HA failover.";
       steps  = [
         "PRE-UPGRADE — run on BOTH switches in sequence (one at a time for non-disruptive upgrade):",
@@ -39008,8 +39027,8 @@ function generateDynamicRemediationPlan(risk, sys) {
       ];
       thirdParty = "Verify the Cisco NX-OS version is listed in the NetApp IMT (https://imt.netapp.com/matrix/) for your ONTAP version and switch model before installing.";
     } else if (isCiscoMDS) {
-      const fwBaseline = (_getRefLibBaselines())["Cisco MDS"] || { recommended: "9.2(2)" };
-      cause  = `Cisco MDS 9000-series switch is running SAN-OS/NX-OS below the recommended baseline (target: ${fwBaseline.recommended}).`;
+      const fwBaseline = (_getRefLibBaselines())["Cisco MDS"] || { recommended: null };   // no fixed release here: a stale fallback named a release the switch may already be above
+      cause  = `Cisco MDS 9000-series switch is running SAN-OS/NX-OS below the recommended baseline${fwBaseline.recommended ? ` (target: ${fwBaseline.recommended})` : ""}.`;
       impact = "Outdated MDS firmware may expose Fibre Channel fabric to known zoning bugs, FSPF routing issues, or port flap defects that can cause SAN fabric disruptions.";
       steps  = [
         "1. Download Cisco MDS NX-OS firmware from: https://software.cisco.com/download/home/280283452",
@@ -39026,8 +39045,8 @@ function generateDynamicRemediationPlan(risk, sys) {
       ];
       thirdParty = "Verify that all connected HBAs on host servers are qualified for the target MDS NX-OS version using the Cisco UCS/MDS HCL and the NetApp IMT.";
     } else if (isBrocade) {
-      const fwBaseline = (_getRefLibBaselines())["Brocade FOS"] || { recommended: "9.2.1" };
-      cause  = `Brocade FC switch is running Fabric OS (FOS) below the recommended baseline (target: ${fwBaseline.recommended}).`;
+      const fwBaseline = (_getRefLibBaselines())["Brocade FOS"] || { recommended: null };   // no fixed release here: a stale fallback named a release the switch may already be above
+      cause  = `Brocade FC switch is running Fabric OS (FOS) below the recommended baseline${fwBaseline.recommended ? ` (target: ${fwBaseline.recommended})` : ""}.`;
       impact = "Outdated FOS may contain known Fibre Channel fabric defects affecting zone enforcement, ISL stability, or E_Port negotiation with ONTAP FC target ports.";
       steps  = [
         "1. Download Brocade FOS firmware from: https://www.broadcom.com/support/fibre-channel-networking/software-downloads",
@@ -39046,8 +39065,8 @@ function generateDynamicRemediationPlan(risk, sys) {
       ];
       thirdParty = "Verify Brocade FOS version compatibility with ONTAP via the NetApp IMT: https://imt.netapp.com/matrix/. ESXi hosts may briefly log path errors during the ~15 second port flap — these are expected and self-recover.";
     } else if (isEFOS) {
-      const fwBaseline = (_getRefLibBaselines())["Broadcom EFOS"] || { recommended: "3.8.0.2" };
-      cause  = `BES-53248 cluster switch is running EFOS below the recommended baseline (target: ${fwBaseline.recommended}).`;
+      const fwBaseline = (_getRefLibBaselines())["Broadcom EFOS"] || { recommended: null };   // no fixed release here: a stale fallback named a release the switch may already be above
+      cause  = `BES-53248 cluster switch is running EFOS below the recommended baseline${fwBaseline.recommended ? ` (target: ${fwBaseline.recommended})` : ""}.`;
       impact = "Outdated EFOS may cause cluster ISL port flap issues, incorrect LACP negotiation, or missing QoS enhancements required for high-speed cluster traffic.";
       steps  = [
         "1. Download EFOS firmware for BES-53248 from NetApp's software and firmware download pages",
