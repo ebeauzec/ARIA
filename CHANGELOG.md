@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.950 (2026-12-10)
+
+### Fixed
+- The Dismiss and Open Settings buttons of the no-systems notice no longer raise a script error on a fresh install
+
 ## 5.6.949 (2026-12-10)
 
 ### Fixed

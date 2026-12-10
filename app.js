@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.949";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.950";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.950",
+    date: "2026-12-10",
+    title: "notice button fix",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The Dismiss and Open Settings buttons of the no-systems notice no longer raise a script error on a fresh install",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.949",
     date: "2026-12-10",
@@ -61166,10 +61181,10 @@ async function loadProductionData(forceRefresh = false) {
         '&bull; Account has no registered systems',
         '</div>',
         '<div style="margin-top:10px;display:flex;gap:8px;">',
-        '<button onclick="switchTab(\'settings\');this.closest(\'div[style*=position:fixed]\').remove();"',
+        '<button onclick="switchTab(\'settings\');this.parentNode.parentNode.remove();"',
         ' style="font-size:0.75rem;padding:5px 12px;background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);',
         'color:var(--hx-ef4444);border-radius:6px;cursor:pointer;">Open Settings</button>',
-        '<button onclick="this.closest(\'div[style*=position:fixed]\').remove();"',
+        '<button onclick="this.parentNode.parentNode.remove();"',
         ' style="font-size:0.75rem;padding:5px 12px;background:var(--wa-50);border:1px solid var(--wa-100);',
         'color:rgba(255,255,255,0.6);border-radius:6px;cursor:pointer;">Dismiss</button>',
         '</div>'
