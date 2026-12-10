@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.948 (2026-12-10)
+
+### Fixed
+- Accounts that are in the saved settings but have no cached data get their kept data back when the server loads it, with the new account id
+
 ## 5.6.947 (2026-12-10)
 
 ### Fixed

@@ -1802,8 +1802,12 @@ def _restore_parked_cache(db, accounts):
                 row = db.execute("SELECT rowid FROM harvest_cache_parked WHERE lower(trim(account_label)) = ? ORDER BY parked_at DESC LIMIT 1", (lab,)).fetchone()
             if not row:
                 continue
-            db.execute("INSERT OR REPLACE INTO harvest_cache_accounts SELECT ?, account_label, result_json, harvested_at, duration_ms, system_count, cluster_count, risk_count, case_count, "
-                       "risk_instance_count FROM harvest_cache_parked WHERE rowid = ?", (aid, row[0]))
+            old_id = db.execute("SELECT account_id FROM harvest_cache_parked WHERE rowid = ?", (row[0],)).fetchone()[0]
+            # the harvest carries its account id on every system and the interface matches on it: stamp the id the account has now
+            res = "result_json" if old_id == aid else "replace(result_json, ?, ?)"
+            args = (aid, row[0]) if old_id == aid else (aid, old_id, aid, row[0])
+            db.execute("INSERT OR REPLACE INTO harvest_cache_accounts SELECT ?, account_label, " + res + ", harvested_at, duration_ms, system_count, cluster_count, risk_count, case_count, "
+                       "risk_instance_count FROM harvest_cache_parked WHERE rowid = ?", args)
             db.execute("DELETE FROM harvest_cache_parked WHERE rowid = ?", (row[0],))
             db.commit(); n += 1
             print(f"  [CONFIG] Account '{a.get('label') or aid}' added again: its parked cached data is back", flush=True)
@@ -1811,6 +1815,18 @@ def _restore_parked_cache(db, accounts):
             db.rollback()
             print(f"  [CONFIG] Could not restore the parked cache of '{a.get('label') or aid}': {e}", flush=True)
     return n
+
+
+def _restore_parked_for_configured(db):
+    """Every enabled account that has no cached harvest but a parked one (matched by id, else by label) gets it back: an account added again, or one that was already in the saved
+    settings when the server started, shows its systems before its first new harvest finishes."""
+    try:
+        accts = [a for a in _get_accounts() if a.get("id") and a.get("id") != "default" and a.get("enabled", True)]
+        have = {r[0] for r in db.execute("SELECT account_id FROM harvest_cache_accounts")}
+        missing = [a for a in accts if a["id"] not in have]
+        return _restore_parked_cache(db, missing) if missing else 0
+    except Exception:
+        return 0
 
 
 def _migrate_account_cache(db, moves):
@@ -12628,6 +12644,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             # ?account=<id> scopes to just one.
             db = _init_db()
             try:
+                _restore_parked_for_configured(db)
                 _mk = tuple(sorted((str(aid), str(m.get("harvested_at"))) for aid, m in _load_all_accounts_meta(db))) + (account_id_param,)
                 memo = _HARVEST_RESP if (_HARVEST_RESP.get("key") == _mk and _HARVEST_RESP.get("gz")) else None
                 cached_result, metas = (None, None) if memo else _get_merged_harvest(db, account_id_param)

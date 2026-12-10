@@ -60,6 +60,27 @@ class AccountCacheMove(unittest.TestCase):
         self.assertEqual(db.execute("SELECT account_id, result_json, system_count FROM harvest_cache_accounts").fetchall(), [("new", '{"a": 1}', 10)])
         self.assertEqual(db.execute("SELECT COUNT(*) FROM harvest_cache_parked").fetchone()[0], 0)
 
+    def test_restored_cache_carries_the_new_account_id(self):
+        db = _db()
+        db.execute("INSERT INTO harvest_cache_accounts VALUES ('old', 'Acme', '{\"accountId\": \"old\", \"systems\": [{\"accountId\": \"old\"}]}', '2026-11-08', 0, 1, 1, 1, 1, 1)")
+        S._purge_account_cache(db, ["old"])
+        S._restore_parked_cache(db, [{"id": "new", "label": "Acme"}])
+        self.assertEqual(db.execute("SELECT result_json FROM harvest_cache_accounts WHERE account_id = 'new'").fetchone()[0],
+                         '{"accountId": "new", "systems": [{"accountId": "new"}]}')
+
+    def test_configured_account_without_cache_gets_it_at_load_time(self):
+        db = _db()
+        db.execute("INSERT INTO harvest_cache_accounts VALUES ('old', 'Acme', '{}', '2026-11-08', 0, 1, 1, 1, 1, 1)")
+        S._purge_account_cache(db, ["old"])
+        real = S._get_accounts
+        S._get_accounts = lambda: [{"id": "new", "label": "Acme", "enabled": True}, {"id": "off", "label": "Acme", "enabled": False}]
+        try:
+            self.assertEqual(S._restore_parked_for_configured(db), 1)
+            self.assertEqual(S._restore_parked_for_configured(db), 0)   # nothing parked any more, nothing to do
+        finally:
+            S._get_accounts = real
+        self.assertEqual([r[0] for r in db.execute("SELECT account_id FROM harvest_cache_accounts")], ["new"])
+
     def test_unrelated_new_account_gets_nothing(self):
         db = _db()
         db.execute("INSERT INTO harvest_cache_accounts VALUES ('old', 'Acme', '{}', '2026-11-08', 0, 1, 1, 1, 1, 1)")
