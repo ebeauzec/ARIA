@@ -50,16 +50,20 @@ class PatTokenTests(unittest.TestCase):
         self.assertLess(S._pat_days_left("2026-11-01", now), 0)
         self.assertIsNone(S._pat_days_left("", now))
 
-    def test_removed_account_cache_is_dropped(self):
+    def test_removed_account_cache_is_parked_not_dropped(self):
         import sqlite3
         db = sqlite3.connect(":memory:")
-        tables = ("harvest_cache_accounts", "harvest_cache_meta", "harvest_warnings")
-        for t in tables:
-            db.execute(f"CREATE TABLE {t} (account_id TEXT, x TEXT)")
-            db.execute(f"INSERT INTO {t} VALUES ('gone','1'), ('kept','1')")
-        self.assertEqual(S._purge_account_cache(db, ["gone"]), 3)
-        for t in tables:
+        db.execute("CREATE TABLE harvest_cache_accounts (account_id TEXT PRIMARY KEY, account_label TEXT DEFAULT '', result_json TEXT NOT NULL, harvested_at TEXT NOT NULL, duration_ms INTEGER DEFAULT 0, "
+                   "system_count INTEGER DEFAULT 0, cluster_count INTEGER DEFAULT 0, risk_count INTEGER DEFAULT 0, case_count INTEGER DEFAULT 0, risk_instance_count INTEGER DEFAULT 0)")
+        db.execute("CREATE TABLE harvest_cache_meta (account_id TEXT)")
+        db.execute("CREATE TABLE harvest_warnings (account_id TEXT, x TEXT)")
+        db.execute("INSERT INTO harvest_cache_accounts (account_id, result_json, harvested_at) VALUES ('gone', '{}', 't'), ('kept', '{}', 't')")
+        for t in ("harvest_cache_meta", "harvest_warnings"):
+            db.execute(f"INSERT INTO {t} (account_id) VALUES ('gone'), ('kept')")
+        self.assertEqual(S._purge_account_cache(db, ["gone"]), 1)
+        for t in ("harvest_cache_accounts", "harvest_cache_meta", "harvest_warnings"):
             self.assertEqual(db.execute(f"SELECT account_id FROM {t}").fetchall(), [("kept",)])
+        self.assertEqual(db.execute("SELECT account_id FROM harvest_cache_parked").fetchall(), [("gone",)])   # kept for good, shown nowhere
 
     def test_refresh_during_a_harvest_is_queued(self):
         import sqlite3

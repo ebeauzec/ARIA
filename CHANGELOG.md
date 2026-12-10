@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.947 (2026-12-10)
+
+### Fixed
+- Removing an account keeps its cached data (parked, never deleted) and brings it back if the account is added again
+
 ## 5.6.946 (2026-12-09)
 
 ### Fixed

@@ -1762,23 +1762,54 @@ def _sp_mutate(body):
 
 
 def _purge_account_cache(db, account_ids):
-    """Drop the cached harvest, its meta row and the harvest warnings of accounts that were removed in Settings, so their systems and warnings stop showing."""
+    """An account removed in Settings is a deliberate choice, not a failure: its cached harvest is PARKED (kept for good, never expired) so the interface stops showing its systems
+    while the data is still there if the account is added again (_restore_parked_cache). Only its harvest warnings are dropped. If parking fails the cache is left where it is."""
     n = 0
-    try:   # the cached harvest of a removed account is archived first (kept 60 days), so a mistaken removal never costs the whole cache
-        db.execute("CREATE TABLE IF NOT EXISTS harvest_cache_archive (account_id TEXT, account_label TEXT, result_json TEXT, harvested_at TEXT, archived_at TEXT)")
-        for aid in account_ids:
-            db.execute("DELETE FROM harvest_cache_archive WHERE account_id = ?", (aid,))
-            db.execute("INSERT INTO harvest_cache_archive SELECT account_id, account_label, result_json, harvested_at, ? FROM harvest_cache_accounts WHERE account_id = ?", (datetime.now(timezone.utc).isoformat(), aid))
-        db.execute("DELETE FROM harvest_cache_archive WHERE archived_at < ?", ((datetime.now(timezone.utc) - timedelta(days=60)).isoformat(),))
-    except sqlite3.Error:
-        pass
+    db.execute("CREATE TABLE IF NOT EXISTS harvest_cache_parked (account_id TEXT, account_label TEXT, result_json TEXT, harvested_at TEXT, duration_ms INTEGER DEFAULT 0, "
+               "system_count INTEGER DEFAULT 0, cluster_count INTEGER DEFAULT 0, risk_count INTEGER DEFAULT 0, case_count INTEGER DEFAULT 0, risk_instance_count INTEGER DEFAULT 0, parked_at TEXT)")
     for aid in account_ids:
-        for tbl in ("harvest_cache_accounts", "harvest_cache_meta", "harvest_warnings"):
-            try:
-                n += db.execute(f"DELETE FROM {tbl} WHERE account_id = ?", (aid,)).rowcount
-            except sqlite3.Error:
-                pass
-    db.commit()
+        try:
+            db.execute("DELETE FROM harvest_cache_parked WHERE account_id = ?", (aid,))
+            db.execute("INSERT INTO harvest_cache_parked SELECT account_id, account_label, result_json, harvested_at, duration_ms, system_count, cluster_count, risk_count, case_count, "
+                       "risk_instance_count, ? FROM harvest_cache_accounts WHERE account_id = ?", (datetime.now(timezone.utc).isoformat(), aid))
+            n += db.execute("DELETE FROM harvest_cache_accounts WHERE account_id = ?", (aid,)).rowcount
+            db.execute("DELETE FROM harvest_cache_meta WHERE account_id = ?", (aid,))
+            db.commit()
+        except sqlite3.Error as e:
+            db.rollback()
+            print(f"  [CONFIG] Could not park the cached data of removed account {aid}: {e}; it stays in the cache", flush=True)
+        try:
+            db.execute("DELETE FROM harvest_warnings WHERE account_id = ?", (aid,)); db.commit()
+        except sqlite3.Error:
+            pass
+    return n
+
+
+def _restore_parked_cache(db, accounts):
+    """An account added again gets its parked cache back at once (matched by id, else by label), so its systems show before the first new harvest finishes."""
+    n = 0
+    try:
+        db.execute("SELECT 1 FROM harvest_cache_parked LIMIT 1")
+    except sqlite3.Error:
+        return 0
+    for a in accounts:
+        aid, lab = a.get("id"), str(a.get("label") or "").strip().lower()
+        try:
+            if db.execute("SELECT 1 FROM harvest_cache_accounts WHERE account_id = ?", (aid,)).fetchone():
+                continue
+            row = db.execute("SELECT rowid FROM harvest_cache_parked WHERE account_id = ? ORDER BY parked_at DESC LIMIT 1", (aid,)).fetchone()
+            if not row and lab:
+                row = db.execute("SELECT rowid FROM harvest_cache_parked WHERE lower(trim(account_label)) = ? ORDER BY parked_at DESC LIMIT 1", (lab,)).fetchone()
+            if not row:
+                continue
+            db.execute("INSERT OR REPLACE INTO harvest_cache_accounts SELECT ?, account_label, result_json, harvested_at, duration_ms, system_count, cluster_count, risk_count, case_count, "
+                       "risk_instance_count FROM harvest_cache_parked WHERE rowid = ?", (aid, row[0]))
+            db.execute("DELETE FROM harvest_cache_parked WHERE rowid = ?", (row[0],))
+            db.commit(); n += 1
+            print(f"  [CONFIG] Account '{a.get('label') or aid}' added again: its parked cached data is back", flush=True)
+        except sqlite3.Error as e:
+            db.rollback()
+            print(f"  [CONFIG] Could not restore the parked cache of '{a.get('label') or aid}': {e}", flush=True)
     return n
 
 
@@ -14681,7 +14712,14 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     finally:
                         _pdb.close()
                     if _gone:
-                        print(f"  [CONFIG] Removed account(s) {len(_gone)}: cached data and warnings dropped", flush=True)
+                        print(f"  [CONFIG] Removed account(s) {len(_gone)}: cached data parked (kept), warnings dropped", flush=True)
+                _added = [a for a in new_accounts if a["id"] not in existing_by_id]
+                if _added:
+                    _rdb = _init_db()
+                    try:
+                        _restore_parked_cache(_rdb, _added)
+                    finally:
+                        _rdb.close()
                 print(f"  [CONFIG] Accounts updated: {len(new_accounts)} account(s) ({sum(1 for a in new_accounts if a['enabled'])} enabled)", flush=True)
                 if _token_renewed and not _dark_on() and not _is_syncing:   # a renewed token is tried at once instead of at the next scheduled harvest
                     print("  [CONFIG] Token renewed: starting a sync now", flush=True)
