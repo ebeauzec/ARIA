@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.955 (2026-12-10)
+
+### Fixed
+- Demo fleet: capacity split, energy forecast, drive and shelf detail, LIF failover, aggregate forecasts, risk fix metadata, health scores, end-of-support dates and MetroCluster pairing
+
 ## 5.6.954 (2026-12-10)
 
 ### Fixed

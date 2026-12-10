@@ -7,8 +7,8 @@ NODE = shutil.which('node')
 HARNESS = r"""
 const src = require('fs').readFileSync(process.argv[process.argv.length - 1], 'utf8');
 const grab = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b); if (i < 0 || j < 0) throw new Error('missing ' + (i < 0 ? a : b)); return src.slice(i, j); };
-const code = grab('function _demoHash(str)', 'const _demoEmpty') + grab('function _demoRelativeContract', 'function _demoHydrateSystem');
-const f = new Function(code + '; return { _demoRng, _demoRelativeContract, _demoSynthVolumes, _demoSynthMgmt, _demoSynthMonthly, _demoSynthCabling };')();
+const code = grab('function _demoHash(str)', 'const _demoDateOnly') + grab('function _demoRelativeContract', 'function _demoSynthOps(');
+const f = new Function(code + '; return { _demoRng, _demoRelativeContract, _demoSynthVolumes, _demoSynthMgmt, _demoSynthMonthly, _demoSynthCabling, _demoRiskFixMeta, _demoSynthOps2, _demoHash };')();
 const out = {};
 const v = {}; f._demoSynthVolumes(v, f._demoRng('a'), 40, ['nfs', 'iscsi']); out.lv = v.lunVolumeSummary;
 out.mgmt = f._demoSynthMgmt('cl1', Date.UTC(2026, 11, 10)); out.mgmtAgain = f._demoSynthMgmt('cl1', Date.UTC(2026, 11, 10));
@@ -17,6 +17,12 @@ const shelves = [{ shelfId: '10', hardwareModel: { name: 'DS224C' }, drives: { t
 const c0 = { shelves }, c1 = { shelves }; f._demoSynthCabling(c0, () => 0.9, 0, 2, false); f._demoSynthCabling(c1, () => 0.9, 1, 2, false); out.cab0 = c0.cabling; out.cab1 = c1.cabling;
 out.rel = f._demoRelativeContract({ contracts: { daysRemaining: -10, endDate: '2020-01-01' } }, Date.UTC(2026, 11, 10)).contracts.endDate;
 out.relNaN = f._demoRelativeContract({ contracts: { daysRemaining: NaN, endDate: '2020-01-01' } }, Date.UTC(2026, 11, 10)).contracts.endDate;
+out.fix = ['Update ONTAP to a release that fixes CVE-2024-1', 'Service processor firmware is out of date', 'Failed fan in shelf 3', 'AutoSupport transport is HTTP', 'Cable missing on port 1b'].map(d => f._demoRiskFixMeta({ description: d }));
+const o2 = { originalShipDate: '2021-01-01', shelves: [{ serialNumber: 'SH1', shelfId: '10', hardwareModel: { name: 'DS224C' }, moduleHardwareModel: { name: 'IOM12' }, drives: { totalCount: 24, drives: [{ firmwareRevision: 'NA01', hardwareModel: { name: 'X1' } }] } }],
+  vservers: [{ name: 'svm1', logicalInterfaces: [{ name: 'l1', serviceConfiguration: { dataProtocols: ['NFS'] } }] }], aggregateDetail: { aggregateCount: 1 }, isMetroCluster: true, risks: [], osVersion: '9.14.1' };
+const sy = { serialNumber: 'S1', systemName: 'n1', clusterName: 'c1', platform: 'AFF A400', customerName: 'X' };
+f._demoSynthOps2(o2, { s: sy, rng: f._demoRng('z'), now: Date.UTC(2026, 11, 10), nodes: [sy], eff: { physicalUsedTB: 20, rawCapacityTB: 60, usableCapacityTB: 45 }, fam: 'ontap', isCvo: false });
+out.ops2 = o2;
 console.log(JSON.stringify(out));
 """
 
@@ -55,6 +61,27 @@ class DemoTelemetry(unittest.TestCase):
             a, b = sh['paths'][0], self.o['cab1']['shelves'][i]['paths'][0]
             self.assertEqual({a['pm'], a['sm']}, {'A', 'B'})
             self.assertNotEqual(a['pm'], b['pm'])      # the partner takes the other module first
+
+    def test_risk_fix_metadata_kinds(self):
+        kinds = [x['fixAction'] for x in self.o['fix']]
+        self.assertEqual(kinds, ['OS_UPGRADE', 'FIRMWARE_UPGRADE', 'HW_REPLACEMENT', 'SW_CONFIG_CHANGE', 'HW_CONFIG_CHANGE'])
+        self.assertEqual(self.o['fix'][1]['fixActionSub'], 'SP')
+        self.assertEqual(self.o['fix'][2]['fixCategory'], 'DISRUPTIVE')
+
+    def test_other_per_system_fields(self):
+        o = self.o['ops2']
+        p = o['capacitySplit']['physical']
+        self.assertAlmostEqual((p['usedNASKiB'] + p['usedSANKiB'] + p['usedSnapshotsKiB']) / 1024 ** 3, 20, delta=0.01)
+        self.assertEqual(len(o['energyForecast']), 12)
+        self.assertEqual(o['driveDetail']['shelves'][0]['drives'], 24)
+        self.assertEqual(o['shelfDetail']['SH1']['moduleType'], 'IOM12')
+        self.assertEqual(o['lifFailover']['lifs'], 1)
+        f = o['aggregateDetail']['forecasts'][0]
+        self.assertTrue(f['name'].startswith('n1_aggr'))
+        self.assertTrue(o['eosShelf'] > o['originalShipDate'] and o['eosDisk'] > o['originalShipDate'])
+        self.assertEqual(o['mcDrClusterName'], 'c1-DR')
+        self.assertTrue(0 < o['aiqHealthScore'] <= 99)
+        self.assertEqual(len(o['perfTierHistory']), 12)
 
     def test_contract_end_date_follows_days_remaining(self):
         self.assertEqual(self.o['rel'], '2026-11-30')

@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.954";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.955";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.955",
+    date: "2026-12-10",
+    title: "Demo data fields",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Demo fleet: capacity split, energy forecast, drive and shelf detail, LIF failover, aggregate forecasts, risk fix metadata, health scores, end-of-support dates and MetroCluster pairing",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.954",
     date: "2026-12-10",
@@ -21165,8 +21180,82 @@ function _demoSynthCabling(out, rng, nodeIdx, nodeCount, isNvme) {
   }
   out.cabling = cab;
 }
+// More of what Active IQ returns per system: capacity split, energy forecast, drive and shelf detail, LIF failover, aggregate forecasts, risk fix metadata, health score, end-of-support dates,
+// MetroCluster pairing, capacity history and site carbon. Derived from the system's own capacity, shelves, risks and age with a seeded generator.
+function _demoRiskFixMeta(r) {
+  const t = String(r.description || '') + ' ' + String(r.category || '');
+  let a, sub = 'NONE', cat = 'NON_DISRUPTIVE';
+  if (/vulnerab|CVE-|ONTAP \d|release|software version|bug|upgrade/i.test(t)) a = 'OS_UPGRADE';
+  else if (/service processor|\bSP\b|BMC/i.test(t)) { a = 'FIRMWARE_UPGRADE'; sub = 'SP'; }
+  else if (/BIOS|bootloader/i.test(t)) { a = 'FIRMWARE_UPGRADE'; sub = 'BIOS'; }
+  else if (/disk qualification|drive firmware|shelf firmware|disk firmware/i.test(t)) { a = 'FIRMWARE_UPGRADE'; sub = 'DISK'; }
+  else if (/failed|fault|replace|battery|fan|power supply|DIMM/i.test(t)) { a = 'HW_REPLACEMENT'; cat = 'DISRUPTIVE'; }
+  else if (/cable|\bpaths?\b|shelf|\bports?\b|NVMe|hardware|\bslot|adapter/i.test(t)) a = 'HW_CONFIG_CHANGE';
+  else a = 'SW_CONFIG_CHANGE';
+  return { fixAction: a, fixActionSub: sub, fixCategory: cat, hasFixit: a === 'SW_CONFIG_CHANGE' && /AutoSupport|snapshot|ARP|autosize|efficiency/i.test(t) };
+}
+function _demoSynthOps2(out, ctx) {
+  const { s, rng, now, nodes, eff, fam, isCvo } = ctx, day = 86400000, ymd = ms => new Date(ms).toISOString().slice(0, 10);
+  const idx = Math.max(0, nodes.indexOf(s)), ship = Date.parse(out.originalShipDate || ''), shipAge = isFinite(ship) ? Math.max(0.3, (now - ship) / (365 * day)) : 3;
+  const crng = _demoRng('ops2|' + (s.clusterName || s.systemName));   // the cluster's own figures are the same on every node
+  if (fam === 'ontap' || fam === 'eseries') {
+    if (ship && !out.eosShelf) out.eosShelf = ymd(ship + (7 + Math.floor(crng() * 3)) * 365 * day);
+    if (ship && !out.eosDisk) out.eosDisk = ymd(ship + (5 + Math.floor(crng() * 3)) * 365 * day);
+  }
+  if (fam !== 'ontap') return;
+  const used = eff.physicalUsedTB || 0, KiB = tb => Math.round(tb * 1024 * 1024 * 1024);
+  if (used && _demoEmpty(out.capacitySplit)) {
+    const nas = 0.4 + crng() * 0.3, snap = 0.05 + crng() * 0.08, san = Math.max(0.05, 1 - nas - snap);
+    out.capacitySplit = { physical: { usedNASKiB: KiB(used * nas), usedSANKiB: KiB(used * san), usedSnapshotsKiB: KiB(used * snap) }, logical: {} };
+  }
+  if (_demoEmpty(out.energyForecast) && !isCvo) {
+    const rawTB = eff.rawCapacityTB || s.clusterRawCapacityTB || 40, w0 = Math.round(rawTB * (12 + rng() * 4) + 350);
+    out.energyForecast = Array.from({ length: 12 }, (_, m) => { const w = Math.round(w0 * (1 + 0.004 * m)); return { forecastDate: ymd(now + (m + 1) * 30 * day), powerW: w, carbonKg: Math.round(w * 24 * 30 / 1000 * 0.42), heatBTU: Math.round(w * 3.412) }; });
+  }
+  if (!isCvo && _demoEmpty(out.perfTierHistory) && used) {
+    const usable = eff.usableCapacityTB || s.clusterUsableCapacityTB || used * 1.6;
+    out.perfTierHistory = Array.from({ length: 12 }, (_, m) => { const dt = new Date(now); dt.setUTCDate(1); dt.setUTCMonth(dt.getUTCMonth() - (11 - m)); return { month: dt.toISOString().substring(0, 7), usableKiB: KiB(usable), perfUsedKiB: KiB(used * (0.82 + 0.18 * m / 11)) }; });
+  }
+  if (_demoEmpty(out.siteCarbon)) out.siteCarbon = { emissionFactorPerKwh: +(0.12 + crng() * 0.5).toFixed(3), mitigationPercentage: Math.round(crng() * 40), userModified: false };
+  if (!isCvo && (out.shelves || []).length && _demoEmpty(out.driveDetail)) {
+    out.driveDetail = { shelves: out.shelves.map(sh => {
+      const dr = ((sh.drives || {}).drives) || [], n = (sh.drives || {}).totalCount || dr.length || 24, fw = {}, models = {}, avg = shipAge * 8766 * (0.6 + crng() * 0.35), hours = Math.round(avg * n);
+      dr.forEach(d => { if (d.firmwareRevision) fw[d.firmwareRevision] = (fw[d.firmwareRevision] || 0) + 1; const m = (d.hardwareModel || {}).name; if (m) models[m] = (models[m] || 0) + 1; });
+      const spare = Math.min(2, n), data = Math.max(0, n - spare - 2);
+      return { serial: sh.serialNumber, internal: false, drives: n, modes: { DATA: data, PARITY: Math.min(2, n - spare), SPARE: spare }, firmware: fw, models, noSecondPath: 0, hoursN: n, hoursSum: hours, maxHours: Math.round(avg * 1.12), over5: avg / 8766 > 5 ? Math.round(n * 0.6) : 0 };
+    }) };
+  }
+  if ((out.shelves || []).length && _demoEmpty(out.shelfDetail)) {
+    out.shelfDetail = {}; out.shelves.forEach(sh => { if (sh.serialNumber) out.shelfDetail[sh.serialNumber] = { moduleType: (sh.moduleHardwareModel || {}).name || 'IOM12', logicalIdentifier: String(sh.shelfId || ''), productIdentification: (sh.hardwareModel || {}).name || '' }; });
+  }
+  if (_demoEmpty(out.lifFailover)) {
+    let n = 0; const off = [], groups = new Set();
+    (out.vservers || []).forEach(v => (v.logicalInterfaces || []).forEach(l => { n++; const p = ((l.serviceConfiguration || {}).dataProtocols || []).map(x => String(x).toLowerCase()); if (p.some(x => x === 'nfs' || x === 'cifs') && _demoHash(s.serialNumber + '|rev|' + l.name) % 9 === 0) off.push(v.name + '/' + l.name); groups.add('Default'); }));
+    if (n) out.lifFailover = { lifs: n, autoRevertOff: off.sort(), groups: [...groups].sort() };
+  }
+  if (out.aggregateDetail && !out.aggregateDetail.forecasts) {
+    const nm = String(s.systemName || 'node'), nAgg = 1 + Math.floor(crng() * 2);
+    out.aggregateDetail = { ...out.aggregateDetail, forecasts: Array.from({ length: nAgg }, (_, i) => {
+      const cur = Math.round(40 + rng() * 52), step = 1.2 + rng() * 1.6, m90 = cur >= 90 ? 0 : Math.ceil((90 - cur) / step), m100 = cur >= 100 ? 0 : Math.ceil((100 - cur) / step), end = Math.min(100, Math.round(cur + step * 24)), dt = new Date(now); dt.setUTCMonth(dt.getUTCMonth() + 24);
+      return { name: nm + '_aggr' + (i + 1), currentPct: cur, monthsTo90: m90 <= 60 ? m90 : null, monthsTo100: m100 <= 60 ? m100 : null, endPct: end, endMonth: dt.toISOString().substring(0, 7) };
+    }) };
+  }
+  if (out.isMetroCluster && !out.mcConfigType) {
+    out.mcDrClusterName = out.mcDrClusterName || ((s.clusterName || s.systemName) + '-DR');
+    if (!/IP/i.test(String(s.platform || ''))) out.mcConfigType = nodes.length >= 4 ? 'FOUR_NODE_FABRIC' : 'TWO_NODE_FABRIC';
+  }
+  if (Array.isArray(out.risks)) out.risks = out.risks.map(r => r.fixAction ? r : { ...r, ..._demoRiskFixMeta(r) });
+  if (out.aiqHealthScore == null) {
+    const c = { critical: 0, high: 0, medium: 0 }; (out.risks || []).forEach(r => { if (c[r.severity] != null) c[r.severity]++; });
+    out.aiqHealthScore = Math.max(12, Math.min(99, Math.round(98 - c.critical * 9 - c.high * 3 - c.medium * 0.5 - rng() * 4)));
+    out.aiqHealthScoreDate = ymd(now - day);
+  }
+  if (!out.swCQV && out.osVersion && idx === 0 && _demoHash(s.clusterName || s.systemName) % 8 === 0) out.swCQV = out.osVersion;
+  if (!out.aspName && _demoHash(s.customerName || '') % 5 === 0) out.aspName = 'Demo Support Partners';
+}
 function _demoSynthOps(out, ctx) {
   const { s, rng, now, nodes, eff, fam, isCvo } = ctx;
+  _demoSynthOps2(out, ctx);
   if (fam !== 'ontap') return;
   const idx = Math.max(0, nodes.indexOf(s));
   out.clusterMgmt = _demoSynthMgmt(s.clusterName || s.systemName, now);
@@ -21996,6 +22085,8 @@ async function applyDemoDataset() {
     if (s.vservers && s.vservers.length) _vserverCache.set(s.serialNumber, s.vservers);
     if (s.supportCases && s.supportCases.length) _supportCasesCache.set(s.serialNumber, s.supportCases);
   }
+  // the findings matched from advisories after hydration carry no fix metadata yet: Active IQ gives every ONTAP risk its fix action and whether the fix is disruptive
+  state.systems.forEach(s => { if (_platformFamily(s) === 'ontap' && Array.isArray(s.risks)) s.risks = s.risks.map(r => r.fixAction ? r : { ...r, ..._demoRiskFixMeta(r) }); });
   _demoBuildRoots(state.systems, ctx);
   state.planProgress = _demoPlanProgress();
   setTimeout(() => { try { state.planProgress = _demoPlanProgress(); } catch (_e) { /* tracking is optional */ } }, 4000);   // the plan rules read figures that settle after the first render, so the baselines are taken from those
