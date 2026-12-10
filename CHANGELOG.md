@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.953 (2026-12-10)
+
+### Fixed
+- Demo fleet: Fabric OS firmware on the demo FC switches
+- Documentation refresh
+
 ## 5.6.952 (2026-12-10)
 
 ### Fixed

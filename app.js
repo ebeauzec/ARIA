@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.952";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.953";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.953",
+    date: "2026-12-10",
+    title: "Demo data and documentation",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Demo fleet: Fabric OS firmware on the demo FC switches",
+          "Documentation refresh",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.952",
     date: "2026-12-10",
@@ -20065,15 +20081,16 @@ const MOCK_SYSTEMS = [
     // Generate Switches configuration
     const switches = [];
     if (platform.includes("MetroCluster")) {
+      const _mcIsIp = platform.includes("IP");
       switches.push({
         type: "MetroCluster Back-end",
         model: platform.includes("IP") ? "Cisco Nexus 9336C-FX2" : "Brocade G620 FC",
         serialNumber: `SW-MC-${serial.substring(6)}A`,
-        firmware: i % 3 === 0 ? "9.3(8)" : "9.3(12)",
-        targetFirmware: "9.3(12)",
+        firmware: _mcIsIp ? (i % 3 === 0 ? "9.3(8)" : "9.3(12)") : (i % 3 === 0 ? "8.0.1" : "9.2.1"),
+        targetFirmware: _mcIsIp ? "9.3(12)" : "9.2.1",
         status: i % 3 === 0 ? "Warning" : "Optimal",
         ipAddress: `192.168.50.${100 + i}`,
-        validationDetails: i % 3 === 0 ? "Firmware drift: NX-OS 9.3(8) is below the minimum Interoperability Matrix Tool (IMT) validated version." : "Optimal connection."
+        validationDetails: i % 3 === 0 ? (_mcIsIp ? "Firmware drift: NX-OS 9.3(8) is below the minimum Interoperability Matrix Tool (IMT) validated version." : "Firmware drift: Fabric OS 8.0.1 is below the minimum Interoperability Matrix Tool (IMT) validated version.") : "Optimal connection."
       });
       switches.push({
         type: "Cluster Interconnect",

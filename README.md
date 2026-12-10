@@ -1,8 +1,8 @@
 # AutoTAM — Active IQ Risk Intelligence Advisor
 
-[![Version](https://img.shields.io/badge/version-5.6.952-0066cc)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-5.6.953-0066cc)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Proprietary-red)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.8+-3776AB?logo=python&logoColor=white)]()
+[![Python](https://img.shields.io/badge/python-3.9+-3776AB?logo=python&logoColor=white)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)]()
 [![AI Free](https://img.shields.io/badge/AI--Free-100%25-critical)]()
 
@@ -52,18 +52,18 @@ Everything below applies to both: a TAM scoping a report to one customer and an 
 | Gap in Active IQ | What the Advisor Dashboard does |
 |---|---|
 | **One customer at a time** — you must manually switch contexts and re-filter for every account | **Cross-customer fleet view** — all customers, all systems in a single pane. Filter to any customer in one click |
-| **No deliverable generation** — you take screenshots or copy/paste into documents | **14 documents and 6 monthly call decks** — Management Summary, TAM Success Plan, MSP Report, Handover Brief, CLI Runbook, MEDDPICC Brief, Security Brief, Sustainability Report, Solution Proposals, Implementation Plans, Sales Proposals, Customer Comms, and Change Tickets — generated in seconds, each enriched with fleet-relevant KB references |
+| **No deliverable generation** — you take screenshots or copy/paste into documents | **18 documents, 7 monthly call decks and 6 reader packs** — Management Summary, Success Plan, Progress Report, MSP Service Report, Handover Brief, Estate Insights, Risk Burn-Down, Recurring Issues, Security Brief, Sustainability Report, Solution Proposal, Sales Proposal, Customer Advisory Email, Change Tickets, CLI Runbook, Risk and Remediation Brief, Configuration Review, Cabling and Shelves — generated in seconds from the same data, so the figures agree from one document to the next |
 | **No upgrade path calculator** — AIQ shows your current version; you have to figure out the hop sequence yourself | **Automatic hop-by-hop upgrade paths** — direct paths where available; multi-hop sequences with intermediate versions and per-version notes for ONTAP, StorageGRID, E-Series (SANtricity), and all live API platforms |
-| **CVE matching is generic** — you see advisories but must manually check which of your systems are actually affected | **Per-system CVE cross-referencing** — every system's ONTAP version is tested against **tracked CVEs** (from MITRE, NVD, CISA KEV, NetApp PSIRT, GitHub) with CVSS scores, affected ranges, fix versions, and exact CLI remediation steps. Includes 2 CISA KEV-confirmed actively exploited entries. |
+| **CVE matching is generic** — you see advisories but must manually check which of your systems are actually affected | **Per-system CVE cross-referencing** — every system's ONTAP version is tested against **tracked CVEs** (from MITRE, NVD, CISA KEV, NetApp PSIRT, GitHub) with CVSS scores, affected ranges, fix versions, and exact CLI remediation steps. CISA KEV-confirmed (actively exploited) entries are flagged and listed first. |
 | **Capacity trend is per-system** — no fleet-wide growth rate or cross-customer runway view | **Fleet-wide capacity projection** — 6-month historical trend, growth rate in GB/day, per-node breakdown, and runway estimate per node |
 | **Efficiency includes snapshot savings** — the displayed ratio is inflated | **Correct data reduction ratio** — uses dedupe + compression only (no snapshots). Snapshot-inclusive ratio shown separately for reference |
 | **No ITIL-aligned change control output** — risks are described but remediation isn't structured for change management | **CLI Runbook with ITIL tiers** — every remediation step classified as Non-Disruptive / Disruptive / Destructive, formatted as change tickets for CAB approval |
-| **No Reference Library enrichment** — you must manually cross-reference EOA lists, firmware baselines, and MetroCluster ISL specs | **Automatic enrichment from 268+ live sources** — fleet-aware scanner crawls `docs.netapp.com` indexes and `kb.netapp.com` JSON-LD category trees to discover best practices, upgrade guides, troubleshooting procedures, security hardening docs, configuration guides, and 3rd-party integration references. All 15 deliverables receive fleet-relevant references scored by ONTAP version, platform family, and hardware model. |
+| **No Reference Library enrichment** — you must manually cross-reference EOA lists, firmware baselines, and MetroCluster ISL specs | **Automatic enrichment from public NetApp sources** — fleet-aware scanner crawls `docs.netapp.com` indexes and `kb.netapp.com` JSON-LD category trees to discover best practices, upgrade guides, troubleshooting procedures, security hardening docs, configuration guides, and 3rd-party integration references. Every document receives fleet-relevant references scored by ONTAP version, platform family, and hardware model. |
 | **Version database is static** — you must manually track which ONTAP/StorageGRID/SANtricity versions are current | **Version catalog auto-detection** — scrapes docs.netapp.com during each sync to discover newly released product versions. The upgrade path calculator and latest-version recommendations update automatically without code changes. |
 | **No account handover support** — transitioning an account means extensive manual documentation | **Account Handover Brief** — structured briefing generated in one click covering fleet context, open risks, contracts, contacts, and pending actions |
-| **No official health score visible per customer** — Active IQ computes one, but a partner-facing view only ever shows an account-wide figure, identical for every customer on that account | **Real per-customer Official Health Score** — `summary(nagpId: ...)` queried once per real customer at harvest time, so the Overview KPI tile, QBR Pack, and Risk & Remediation Brief show each customer's own genuine score (confirmed live: 28 real customers, 28 different scores) alongside this tool's own risk-based score — not the same account-wide number restated for everyone |
-| **Recommendation "Score %" is account-wide** — the same percentage shows for every customer under one Active IQ account, with no way to isolate one customer's own figure | **Real per-customer Recommendation scoring** — `recommendations(customerId: ...)` queried once per real customer, so the TAM Recommendations tab, its export, the QBR Pack, and the CSM tab show each customer's own real Score %, not the account-wide figure |
-| **No suggested next actions for account planning** — a TAM has to manually decide what a customer's Success Plan should say | **18 auto-suggested Success Plan templates (TAM, SAM, and MSP-focused)** — evaluated against each customer's real risk, security, EOS, contract, capacity, and support-case data; adopting one pre-fills the real Active IQ plan with the actual affected systems, findings, and remediation text behind the trigger — not a generic summary |
+| **No official health score visible per customer** — Active IQ computes one, but a partner-facing view only ever shows an account-wide figure, identical for every customer on that account | **Real per-customer Official Health Score** — `summary(nagpId: ...)` queried once per real customer at harvest time, so the Overview KPI tile, Management Summary, and Risk and Remediation Brief show each customer's own genuine score (confirmed live: 28 real customers, 28 different scores) alongside this tool's own risk-based score — not the same account-wide number restated for everyone |
+| **Recommendation "Score %" is account-wide** — the same percentage shows for every customer under one Active IQ account, with no way to isolate one customer's own figure | **Real per-customer Recommendation scoring** — `recommendations(customerId: ...)` queried once per real customer, so the TAM Recommendations tab, its export, the Management Summary, and the CSM tab show each customer's own real Score %, not the account-wide figure |
+| **No suggested next actions for account planning** — a TAM has to manually decide what a customer's Success Plan should say | **23 auto-suggested Success Plan templates (TAM, SAM, and MSP-focused)** — evaluated against each customer's real risk, security, EOS, contract, capacity, and support-case data; adopting one pre-fills the real Active IQ plan with the actual affected systems, findings, and remediation text behind the trigger — not a generic summary |
 | **Data only refreshes when someone is looking** — Active IQ (and most tools built on it) has no independent "keep this current" mechanism of its own | **Independent auto-refresh scheduler** — a real background timer (default every 4 hours) re-syncs the full fleet from Active IQ even with no browser tab open, so the tool reflects current data at all times, not just when last manually synced |
 | **ARP and ASUP health require individual system checks** — no fleet-wide audit | **Fleet-wide operational health** — ARP enablement, AutoSupport recency, firmware currency, and reboot timeline across all systems at once |
 | **Sustainability requires per-customer navigation** | **Cross-customer ESG dashboard** — fleet sustainability score, carbon/energy data, and data reduction ratios all in one view |
@@ -84,7 +84,7 @@ Everything below applies to both: a TAM scoping a report to one customer and an 
 > **A note on scale:** every fleet-wide view — capacity projection, CVE cross-reference, ARP/adoption audit, contract pipeline — runs the same aggregation logic whether it's scoped to one customer's 50 systems or an enterprise's 5,000. The dashboard, SQLite cache, and deliverable generators were built and tested against multi-hundred-system portfolios; there is no per-customer ceiling baked into the data model.
 
 <p align="center">
-  <img src="docs/images/workflow.svg" alt="Four-step AutoTAM pipeline: Harvest pulls the full fleet from Active IQ in one sync, Enrich cross-references it against a local reference library, Aggregate computes fleet-wide rollups once, and Deliver turns that into 15 customer-ready outputs" width="820">
+  <img src="docs/images/workflow.svg" alt="Four-step AutoTAM pipeline: Harvest pulls the full fleet from Active IQ in one sync, Enrich cross-references it against a local reference library, Aggregate computes fleet-wide rollups once, and Deliver turns that into 18 documents, 7 monthly call decks and 6 reader packs" width="820">
 </p>
 
 ### vs. NetApp Digital Advisor specifically
@@ -100,10 +100,10 @@ not feature-count:
 | **Scope** | One login's Active IQ access, watchlists span customers *within* that access | Fuses **separate Active IQ accounts/tenants** into one fleet — the shape a partner/MSP managing sub-orgs actually needs, with real duplicate-system dedup across overlapping accounts, not just concatenation |
 | **Physical hardware** | Telemetry only — no chassis view | Renders the actual rear-panel layout: real port roles, cabling legend, LIF-to-physical-port mapping, for 8+ hardware families. Nothing in Active IQ's own UI does this at all |
 | **Air-gapped / dark-site fleets** | Cloud SaaS only — a customer that won't send AutoSupport to NetApp's cloud cannot use it | Ingests raw ASUP bundles locally via an offline import path — no cloud dependency beyond the one required Active IQ pull |
-| **Output format** | Dashboards; fixed-format PDF/Excel upgrade plans | 15 narrative, editable deliverables (QBR pack, handover brief, as-built doc, CLI runbook) as structured `.docx`/`.md`/`.txt`, in the TAM's own voice, not NetApp's template |
+| **Output format** | Dashboards; fixed-format PDF/Excel upgrade plans | 18 documents, 7 monthly call decks (PowerPoint) and 6 reader packs (management summary, handover brief, as-built document, CLI runbook, change tickets and more) as structured `.docx`/`.md`/`.txt`, in the TAM's own voice, not NetApp's template |
 | **Third-party compatibility in upgrade planning** | Checks ONTAP-internal cluster prerequisites only | Cross-references detected VMware/OTV and SAN/cluster switch integrations against the NetApp IMT and flags findings Digital Advisor's own Upgrade Advisor doesn't check, directly inside the upgrade plan |
 | **CVE triage priority** | CVSS-severity ordered | CISA Known Exploited Vulnerabilities (confirmed active real-world exploitation) sorts *ahead* of CVSS severity — a Medium CVE being actively exploited outranks an unexploited Critical |
-| **Historical risk/case trend** | None — live dashboard, current state only | A fixed 30/60/90-day trend section (critical/high risk and open-case deltas, from harvest-sync history — not a meeting or CRM log; AutoTAM has neither) in the QBR Pack, Risk & Remediation Brief, Security Brief, and customer-facing reports |
+| **Historical risk/case trend** | None — live dashboard, current state only | A fixed 30/60/90-day trend section (critical/high risk and open-case deltas, from harvest-sync history — not a meeting or CRM log; AutoTAM has neither) in the Management Summary, Risk and Remediation Brief, Security Brief, and customer-facing reports |
 | **Cross-customer portfolio intelligence** | Not applicable — single-tenant view | A dedicated **Portfolio Dashboard** (Action Planner) rolls up every managed customer at once — accounts ranked by urgency, fleet-wide 30/60/90-day risk trend, hardware-refresh windows shared by 2+ customers, all independent of whatever single customer is currently selected. SLA compliance also benchmarked against every other managed customer (MSP Report); refresh timing cross-referenced across customers for bundled-pricing opportunities (Sales Proposals) |
 | **Cross-customer CVE exposure** | Not applicable — single-tenant view | A CVE found in one customer's scope shows which *other* managed customers are also exposed to it (Security Advisories tab, and the Security Posture Brief / MSP Report) — a shared remediation push or vendor escalation is often more efficient than triaging the same CVE separately per account |
 
@@ -113,7 +113,7 @@ not feature-count:
 
 ## 2. What It Delivers
 
-In a single sync, the tool harvests your complete fleet telemetry from the Active IQ API, enriches it with a curated Reference Library and AutoTAM Knowledge Base Intelligence engine, and renders it as a fully interactive dashboard with 16 downloadable customer-facing deliverables — each enriched with fleet-relevant KB references, actionable CLI commands, and estimated remediation effort.
+In a single sync, the tool harvests your complete fleet telemetry from the Active IQ API, enriches it with a curated Reference Library and AutoTAM Knowledge Base Intelligence engine, and renders it as a fully interactive dashboard with 18 downloadable documents, 7 monthly call decks and 6 reader packs — each enriched with fleet-relevant KB references and actionable CLI commands.
 
 **Harvested from Active IQ:**
 - Every system and cluster across your entire portfolio
@@ -171,9 +171,9 @@ In a single sync, the tool harvests your complete fleet telemetry from the Activ
 1. Select the customer from the sidebar filter dropdown
 2. Click **Sync** (or use today's cached data)
 3. Go to **Action Planner** → click **Generate**
-4. Navigate to **★ Customer Deliverables → TAM / MSP → Management Summary** (or download a monthly call deck)
+4. Open **Customer Deliverables → Documents** and take the **Management Summary** (or the **Leadership Brief** reader pack, or a monthly call deck)
 
-**Output:** A QBR Pack containing KPI scorecard, risk trend, resolved cases, open action items, and upgrade roadmap — ready for the customer presentation.
+**Output:** A Management Summary with the position in six areas, what changed, the decisions requested and the next 90 days, plus the matching call deck — ready for the customer presentation.
 
 ---
 
@@ -213,7 +213,7 @@ In a single sync, the tool harvests your complete fleet telemetry from the Activ
 1. Go to **Action Planner → Contracts & Lifecycle** for the full expiry view
 2. Cross-reference with **Contract Compliance** for hardware warranty and service tier status
 3. Filter by customer or by urgency (expiring within 30/60/90 days)
-4. Generate an **Account Handover Brief** or **Extended Deliverables** from **★ Customer Deliverables → TAM / MSP** for formal documentation
+4. Generate the **Handover Brief** or **Estate Insights** from **Customer Deliverables → Documents** for formal documentation
 
 **Output:** A ranked contract renewal pipeline with EOA/EOS milestones, tech refresh status, and service tier breakdown.
 
@@ -227,7 +227,7 @@ In a single sync, the tool harvests your complete fleet telemetry from the Activ
 1. Go to **Action Planner → OS Upgrades**
 2. Each system shows its current version and the recommended target
 3. Multi-hop paths display all intermediate versions with version-specific notes and pre/post checks
-4. Use the **CLI Runbook** deliverable (**★ Customer Deliverables → Risk & Remediation**) to extract upgrade commands for change management submission
+4. Use the **CLI Runbook** and **Change Tickets** (**Customer Deliverables → Documents**, or the Engineer Pack) to extract upgrade commands for change management submission
 
 **Output:** A system-by-system upgrade roadmap with hop sequences, version notes, and ITIL-classified CLI steps.
 
@@ -239,8 +239,8 @@ In a single sync, the tool harvests your complete fleet telemetry from the Activ
 
 **Workflow:**
 1. Select the customer from the sidebar filter
-2. Go to **Action Planner → ★ Customer Deliverables → TAM / MSP → MSP Service Delivery Report**
-3. Click **Generate MSP Service Report**
+2. Go to **Action Planner → Customer Deliverables → Documents → MSP Service Report** (or the Service and Handover Pack)
+3. Click **Get** and choose Word, Markdown or text
 
 **Output:** A monthly service report with SLA metrics, case resolution summary, proactive actions taken, and risk posture change — one per customer, all client-side.
 
@@ -252,7 +252,7 @@ In a single sync, the tool harvests your complete fleet telemetry from the Activ
 
 **Workflow:**
 1. Select the customer from the sidebar filter (or view "All" to see suggestions across the whole portfolio)
-2. Go to **Success Plans** — the **Suggested Success Plans** card lists any of the 19 templates whose real trigger condition is currently met for that customer (open critical risks, systems without ARP, contracts expiring, capacity runway under 60 days, ...)
+2. Go to **Success Plans** — the **Suggested Success Plans** card lists any of the 23 templates whose real trigger condition is currently met for that customer (open critical risks, systems without ARP, contracts expiring, capacity runway under 60 days, ...)
 3. Click **Preview full plan** to see the complete plan exactly as it will be written: title and summary, challenges and goals (what was found, why it matters, the scope as one line per cluster, grid or array with its nodes), objectives, the Active IQ success metrics, the success measure with its baseline, interim target and final target with dates, five milestones with dated actions, owners and statuses, key stakeholders and the NetApp team, and the notes. Choose Essential or Elite before adopting.
 4. Check the ones to adopt and click **Adopt Selected**, then confirm the write-back. AutoTAM creates the plan, then its milestones, then each milestone's actions in Active IQ. If Active IQ refuses a field the plan is still created with what it accepts (objectives are retried as *Other* plus a description; a too-long text is shortened and the full list moves to the notes) and the refused items are listed. **Complete missing items** in the plan window creates them later.
 5. After adoption AutoTAM keeps the plan's structure and re-measures the plan's metric from every harvest. When the measure moves, a milestone or action changes status, or the health changes, AutoTAM writes the update to Active IQ itself: the plan's health (GREEN, YELLOW or RED, from progress against elapsed time), the status of each milestone and action, and one dated progress note. A plan whose measure has not changed is not written to; closed plans are left alone. A checkbox on the Success Plans tab turns the automatic updates off, and **Update Active IQ from AutoTAM's measurement** in the plan window does the same on demand, after a confirmation.
@@ -272,7 +272,7 @@ In a single sync, the tool harvests your complete fleet telemetry from the Activ
 1. Sync the portfolio (all accounts come in together — no per-account setup)
 2. Select the customer in the sidebar filter
 3. Review **Account Intelligence** for the personnel map and site inventory
-4. Generate an **Account Handover Brief** from **★ Customer Deliverables → TAM / MSP**
+4. Generate the **Handover Brief** from **Customer Deliverables → Documents**
 
 **Output:** A structured handover document covering fleet health, open risks, contract status, key contacts, and pending actions.
 
@@ -441,7 +441,7 @@ cd ARIA-main && ./start_dashboard.command
 3. Paste your **Refresh Token**
 4. Click **Sync Now**
 
-First sync takes **30–90 seconds** (8+ GraphQL API calls). All subsequent page loads serve cached data instantly from SQLite while a background thread re-syncs.
+A small account syncs in **30–90 seconds**; a large fleet (hundreds to thousands of systems) takes much longer, from tens of minutes to a few hours, because per-aggregate and per-customer detail is read system by system. The page shows progress and you can keep working. All later page loads serve cached data instantly from SQLite while a background thread re-syncs.
 
 ### Step 5 — Filter to a Customer
 
@@ -507,7 +507,7 @@ Storage efficiency and capacity intelligence:
 
 ### Action Planner
 
-The core reporting engine. Click **Generate** to build every section (31 tabs in five groups, including the Configuration Review and Plan Tracking). Use the tab row to navigate; every tab has a **Download Word** button. See [Section 6](#6-action-planner--all-sections) for full detail on each section.
+The core reporting engine. Click **Generate** to build every section (36 tabs in five groups). Use the tab row to navigate; every tab has a **Download Word** button. See [Section 6](#6-action-planner--all-sections) for full detail on each section.
 
 ### Remediation Tracker
 
@@ -517,7 +517,7 @@ Every open finding across the fleet — risks, security bulletins, best-practice
 
 Mirrors NetApp Digital Advisor's own Success Plans feature — confirmed via live GraphQL schema introspection that this is real, queryable, **and writable** Active IQ data, not a local-only construct. Reads real `CustomerSuccessPlan` records (lifecycle stage, health, TAM owner, status, objectives, milestones, actions, stakeholders) harvested alongside the rest of the fleet; creating or editing a plan writes back to the customer's live Active IQ account with an explicit confirmation, like risk acknowledgement.
 
-**Suggested plans**: 19 templates spanning TAM (technical relationship/adoption), SAM (commercial/entitlement value) and MSP (service delivery/SLA) angles — see [Success Plan Suggestion Triggers](#success-plan-suggestion-triggers). Each fires only when its real trigger is met for the selected customer. A suggestion is composed into a complete plan (summary, challenges and goals with the scope per cluster, objectives, Active IQ success metrics, a success measure with baseline, interim and final targets and dates, five milestones with dated actions and owners, stakeholders from the account's contacts, the NetApp team, and notes saying how progress is measured). The **preview** shows all of it, with an Essential/Elite choice, before anything is written.
+**Suggested plans**: 23 templates spanning TAM (technical relationship/adoption), SAM (commercial/entitlement value) and MSP (service delivery/SLA) angles — see [Success Plan Suggestion Triggers](#success-plan-suggestion-triggers). Each fires only when its real trigger is met for the selected customer. A suggestion is composed into a complete plan (summary, challenges and goals with the scope per cluster, objectives, Active IQ success metrics, a success measure with baseline, interim and final targets and dates, five milestones with dated actions and owners, stakeholders from the account's contacts, the NetApp team, and notes saying how progress is measured). The **preview** shows all of it, with an Essential/Elite choice, before anything is written.
 
 **Writing to Active IQ** uses mutations kept in `api_queries.json` (including `CloseCSP`): `CreateCSP`, `CreateCSPMilestone`, `CreateCSPAction` (plan, then milestones, then actions) and `UpdateCSP` / `UpdateCSPMilestone` / `UpdateCSPAction` for progress. Payloads are checked against the live input definitions of Active IQ's schema. A dedupe marker (`[template:key]`) in the notes stops a plan being created twice.
 
@@ -536,10 +536,10 @@ Click **Action Planner** in the sidebar, then **Generate**. Every section is bui
 | Group | Sections |
 |---|---|
 | **Overview** — where every reviewer should start | Summary · 📊 Portfolio Dashboard |
-| **Risk & Security** — what could go wrong | Technical Risks · Security Advisories · OS Upgrades · Switch Validation |
-| **Operations & Health** — day-to-day operational posture | Support Cases · Operational Health · 🔄 DR & Replication Health · ✅ Feature Adoption · 🔧 Firmware Currency · 💾 SAN & NAS Storage · ▦ StorageGRID · ⚡ Platform Insights · 📈 Service History · ⚡ Performance · 🖥 VMware Inventory |
+| **Risk & Security** — what could go wrong | Technical Risks · Security Advisories · OS Upgrades · Switch Validation · Configuration |
+| **Operations & Health** — day-to-day operational posture | Support Cases · Operational Health · 🔄 DR & Replication Health · ✅ Feature Adoption · Support Case Pack · Cabling & Shelves · Time Machine · Workload Analysis · Recurring Issues · Management Software · Estate Insights · Risk Burn-Down · Plan Tracking · 🔧 Firmware Currency · 💾 SAN & NAS Storage · ▦ StorageGRID · ⚡ Platform Insights · 📈 Service History · ⚡ Performance · 🖥 VMware Inventory |
 | **Account & Commercial** — contracts, lifecycle, account context | Contracts & Lifecycle · Contract Compliance · Sustainability · Recommendations · Account Intelligence · Logistics & Health · Guidelines |
-| **★ Customer Deliverables** — ready to export and present | Risk & Remediation · Customer & Sales · TAM / MSP · As-Built Document |
+| **Customer Deliverables** — ready to export and present | Documents · As-Built Document (with **Download All**) |
 
 | Section | What's Inside |
 |---|---|
@@ -549,10 +549,20 @@ Click **Action Planner** in the sidebar, then **Generate**. Every section is bui
 | **Security Advisories** | CVE-referenced bulletins with CVSS, affected version ranges, fix versions, specific CLI remediation commands, and (when applicable) a **Portfolio Exposure** table showing which other managed customers are also affected by a given CVE |
 | **OS Upgrades** | Hop-by-hop upgrade paths. Direct where possible; multi-hop with intermediate versions and per-version notes. Covers ONTAP, StorageGRID, SANtricity |
 | **Switch Validation** | **Switch inventory** (each distinct switch once: vendor/model, network, firmware, a Version check against AutoTAM's per-family baseline (below / at-or-above / not assessed), the applied RCF, CSHM monitoring status, SNMP version, contract end, clusters served; models and firmware in use; notes on gaps) followed by the switches needing attention: firmware currency check and MetroCluster ISL parameter validation |
+| **Configuration** | Misconfigurations and wrong placements: cards in unsupported slots, shelf cabling, takeover and giveback, cluster network, intercluster LIFs, Service Processor, AutoSupport transport, unowned drives, HA partners with different cards. Each with what to do and the command that shows it; Active IQ findings and AutoTAM comparisons are labelled separately |
 | **Support Cases** | Active, in-progress, and recently closed cases — priority sorted, with case age and system link |
 | **Operational Health** | AutoSupport recency audit (7-day silence detection), ARP enablement fleet audit, firmware currency, last reboot timeline |
 | **🔄 DR & Replication Health** | SnapMirror inventory, relationship state/lag analysis, RPO/RTO assessment, MetroCluster status, SnapMirror Active Sync coverage, unprotected system identification |
 | **✅ Feature Adoption** | Per-system feature matrix — ARP, SnapMirror, HA, and AutoSupport, each tri-state rendered (✅ confirmed enabled / ❌ confirmed disabled / — not reported by the API). Score column counts only real feature checks (up to 6; unreported ones are excluded, e.g. "3/4"), not a blended health score |
+| **Support Case Pack** | Everything NetApp support asks for when a case is opened, for one system: pick the system and the symptom, download as Word or text |
+| **Cabling & Shelves** | Cabling per ONTAP node as Active IQ reports it: controller ports, shelf module ports and the path every drive uses, drawn per stack, with single-path shelves, missing secondary paths and modules with no connected cable flagged |
+| **Time Machine** | Compares the systems in scope as they are now with an earlier day: risks, capacity, health, versions, lifecycle, firmware, licenses and what changed on each cluster, with a Word report |
+| **Workload Analysis** | What the storage is used for, from Active IQ's volume list: workloads, cold data with no tiering, production volumes without snapshots or ARP, idle and busy volumes, cloud readiness and housekeeping |
+| **Recurring Issues** | What comes back: the same kind of support case again and again on one cluster, and the kinds of case that are common on one platform model, release line or drive model across the estate, with what to check |
+| **Management Software** | Unified Manager, NetApp Console agent and Data Infrastructure Insights units each cluster reports to Active IQ: product, version, address and last check-in, with registrations that stopped reporting and clusters that report none |
+| **Estate Insights** | Where each figure comes from, capacity runway with dates, what capacity is worth in money (your own price), hardware refresh by site, sustainability, and one view across Active IQ and directly read systems |
+| **Risk Burn-Down** | How many risks are open, how fast Active IQ has seen them close, and the order of the fixes that brings the critical and high risks down first |
+| **Plan Tracking** | Adopted Success Plans: what is late or due, which systems moved, which plans need attention and what to fix next |
 | **🔧 Firmware Currency** | **E-Series** (SANtricity OS, NVSRAM, drive firmware vs recommended) and **StorageGRID** (software vs recommended release, node version mix) have their own sections; controller/BMC/BIOS firmware is not reported by Active IQ for them. Per-system ONTAP firmware cards: ONTAP version, system FW, motherboard FW, DQP, shelf module FW (current version and recommended baseline, current sourced live from Active IQ's `shelvesSummary` field — a separate harvest pass, since it's not on the per-shelf object), drive firmware table with model/current FW/recommended FW/status badge/vendor/count. Fleet-wide currency summary (current/behind/unknown) for every component including shelves. Drive FW recommendations sourced from Active IQ DQP telemetry |
 | **💾 SAN & NAS Storage** | LUN and NAS volume inventory, capacity and best-practice findings (thin provisioning, snapshot health and reserve overflow) |
 | **⚡ Performance** | Measured performance from the customer's own StoragePerf: latency, CPU, capacity runway, and whether a slowdown is the array or the network path in front of it — complements Active IQ's AutoSupport-based view |
@@ -564,10 +574,8 @@ Click **Action Planner** in the sidebar, then **Generate**. Every section is bui
 | **Account Intelligence** | Personnel map (Sales Rep, TAM, SAM, ASP, Propensity per system), site inventory |
 | **Logistics & Health** | Site locations (city/country/state), account contacts, support case health scores |
 | **Guidelines** | ITIL change control tiers — Non-Disruptive / Disruptive but Data-Safe / Destructive — with pre/post actions |
-| **★ Risk & Remediation** | Deliverables A-C: Executive Risk Assessment, ITIL Change Control & Dispatch Tickets, CLI Runbooks & Upgrade Execution Plans — with its own scoped "Download All" |
-| **★ Customer & Sales** | Deliverables D-I: Customer Advisory & QBR Communications, Technical Solution & Architecture Proposals, Sales Refresh & Renewal Proposals, Risk & Remediation Brief, Security Posture Executive Brief, Sustainability & ESG Report — with its own scoped "Download All" |
-| **★ TAM / MSP** | Deliverables J-O: TAM Success & Posture Optimization Plan, TAM QBR Pack, MSP Service Delivery Report, Account Handover & Transition Brief, Customer Value Report, Customer Health & Lifecycle Report — with its own scoped "Download All" |
-| **★ As-Built Document** | Complete as-built configuration document — every parameter needed to audit or rebuild each system from scratch. Downloadable as TXT/MD/DOCX like every other deliverable, plus a dedicated **Export Excel** button producing a 4-sheet workbook (Systems, Shelves, SVMs & LIFs, Risks) for scopes large enough to want filtering/sorting/pivoting instead of reading top to bottom |
+| **Documents** | Every document and deck for the scope, grouped by who reads it: six reader packs (one Word file per reader) and 18 single documents. See [Section 7](#7-downloadable-deliverables) |
+| **As-Built Document** | Complete as-built configuration document — every parameter needed to audit or rebuild each system from scratch. Downloadable as TXT/MD/DOCX, plus a dedicated **Export Excel** button producing a 4-sheet workbook (Systems, Shelves, SVMs & LIFs, Risks) for scopes large enough to want filtering, sorting and pivoting |
 
 **StorageGRID, Platform Insights and Success Plans:**
 
@@ -583,7 +591,7 @@ Every tab has a **Download Word** button (see [Use Cases](#word-reports-for-any-
 
 ## 7. Downloadable Deliverables
 
-All deliverables are generated in the browser from your local data. Nothing is uploaded or transmitted. Find them in **Action Planner → ★ Customer Deliverables** (split across three tabs: Risk & Remediation, Customer & Sales, TAM / MSP) plus **As-Built Document** alongside them.
+All deliverables are generated in the browser from your local data. Nothing is uploaded or transmitted. Find them in **Action Planner → Customer Deliverables**: the **Documents** tab (everything, by reader) and the **As-Built Document** tab.
 
 > **KB Intelligence Enrichment:** Each deliverable is automatically enriched with fleet-relevant articles from the AutoTAM Knowledge Base Intelligence engine. A badge on each card shows the number of KB references attached (e.g., "★ 5 KB refs"). The Knowledge Base Intelligence summary panel at the top of the deliverables section shows aggregate enrichment statistics and fleet profile context.
 
@@ -591,33 +599,58 @@ All deliverables are generated in the browser from your local data. Nothing is u
 
 > **SVM/LIF Inventory:** The deliverables include **SVM/LIF inventory sections** when vserver data is available.
 
-> **Enterprise end-customers:** the "Audience" column below reflects the TAM/MSP naming used throughout the tool, but every deliverable is scope-agnostic — it renders from whatever systems are in scope, whether that's one external customer or one internal business unit. In an enterprise deployment, map TAM → storage/infrastructure lead, Sales/MSP → internal IT leadership or procurement, and CISO/Security stays CISO/Security. **H** (Security Posture), **I** (Sustainability & ESG), and **L**'s SLA/capacity structure (renamed internally to an Ops Report) are the most directly reusable as-is for internal enterprise reporting.
+> **Enterprise end-customers:** the reader names below use the TAM/MSP wording used throughout the tool, but every document is scope-agnostic: it renders from whatever systems are in scope, whether that is one external customer or one internal business unit. In an enterprise deployment, map TAM to storage/infrastructure lead, Sales/MSP to internal IT leadership or procurement, and CISO/Security stays CISO/Security. The **Security Brief**, the **Sustainability Report** and the **MSP Service Report** (read it as an operations report) are the most directly reusable as they are for internal enterprise reporting.
 
-| ID | Deliverable | Audience | Contents |
-|---|---|---|---|
-Remove rows A, K, N, O and the 'Deliverables A-C / J-O' wording; add rows for Management Summary and Success Plan Progress Report; add a 'Monthly call decks' subsection. TAM / Enterprise IT Leadership | Decisions needed, fleet health summary, key risks, operational health scorecard, prioritized corrective actions (each distinct finding once, with its system count), account team context; StorageGRID and Platform Insights sections |
-| **B** | **ITIL Change Control & Dispatch Tickets** | TAM / Change Mgmt / CAB | One ticket per system that has something to change (systems with nothing to do are listed once at the end, with "not assessed" called out for systems that send no AutoSupport), pre-checks, tasks, upgrade steps, rollback |
-| **C** | **CLI Runbooks & Upgrade Execution Plans** | Implementation Eng / Storage Ops | ONTAP CLI commands, multi-hop upgrade paths, CVE-specific remediation options, platform-specific checks |
-| **D** | **Customer Advisory & QBR Communications** | TAM | Advisory email with health snapshot and recommended actions, QBR executive summary |
-| **E** | **Technical Solution & Architecture Proposals** | SE / Solutions | Prioritized corrections, OS upgrade targets, phased implementation timeline; StorageGRID and platform findings |
-| **F** | **Sales Refresh & Renewal Proposals** | Sales Rep | Contract renewals and lapsed contracts, lifecycle refresh candidates, upsell opportunities, a commercial-context summary (no invented pricing); StorageGRID and platform findings |
-| **G** | **Risk & Remediation Brief** | TAM / Sales / Exec | Metrics, ownership, feature adoption, efficiency, network health, contracts, risk exposure, modernization outlook; StorageGRID and Platform Insights sections |
-| **H** | **Security Posture Executive Brief** | CISO / Security | CVE remediation matrix (real CVE ids, one inventory across all documents), ARP coverage, feature gaps; StorageGRID and Platform Insights sections |
-| **I** | **Sustainability & ESG Report** | Exec / ESG | Active IQ sustainability score (per-system average, never the account-wide figure), data reduction impact, optimization roadmap. No power/CO2 estimates; Platform Insights (power and heat) section |
-| **J** | **TAM Success & Posture Optimization Plan** | TAM | Phased roadmap, ITIL governance guidelines, KB enrichment by category; StorageGRID and Platform Insights sections |
-| **K** | **TAM Quarterly Business Review (QBR) Pack** | TAM / Exec | KPI scorecard, risk posture, lifecycle & renewal pipeline, data protection, capacity forecast, Active IQ recommendations, action items; StorageGRID and Platform Insights sections |
-| **L** | **MSP Service Delivery Report** | MSP / Storage Ops Reporting | SLA compliance matrix, incident management, contract portfolio, capacity and efficiency; StorageGRID and Platform Insights sections |
-| **M** | **Account Handover & Transition Brief** | TAM Transitions | Environment inventory, personnel, risk posture, contract status, recent activity, talking points (internal); StorageGRID and Platform Insights sections |
-| **N** | **Customer Value Report** | TAM / Exec | Text, one heading per slide: executive summary, value delivered, security and planning, optimisation opportunities, renewals, decisions needed; Platform Insights on the second slide |
-| **O** | **Customer Health & Lifecycle Report** | Customer-facing | Paste-ready report: at a glance, decisions needed, estate table, support and lifecycle (software and hardware windows), security (risks vs CVEs explained), monitoring, capacity and trend, data protection incl. MetroCluster per pair, cases, recommended plan, upgrade sequence, hardware refresh planning; StorageGRID and Platform Insights sections |
-| **P** | **Configuration Review** | TAM / Storage Ops | Every misconfiguration and wrong placement (card in an unsupported slot, shelf cabling, takeover and giveback, cluster network, intercluster LIFs, Service Processor, AutoSupport transport, unowned drives, HA partners with different cards): what to do, the commands, and the clusters; Active IQ findings and AutoTAM comparisons labelled separately |
-| — | **Fleet Inventory CSV** | Data Export / ITAM / CMDB Reconciliation | Complete system inventory with all enriched fields, exportable to Excel |
-| — | **Config State JSON** | Backup | Full application configuration state for import/export across environments |
+**Documents tab.** *Action Planner → Customer Deliverables → Documents* lists everything for the selected scope, filed under the person who uses it. **Download All** saves every document, deck, reader pack, planner report and the As-Built sheet as **one zip** with a `_Contents.txt` that lists what is in it and anything that could not be made (a document that does not apply to the scope, for example ONTAP cabling for a StorageGRID-only customer, is left out and the note says why). A progress panel shows the file being made.
 
+### Reader packs
+
+One Word document per reader, each with a cover, a guide to the pack and clearly labelled parts. Large estates are split into cluster groups (Remediation and Engineer packs). Each part is a document AutoTAM already writes, so the figures in a pack are the figures in the single documents. Decks and the As-Built workbook come with the pack they belong to. A **Remediate** choice (critical and high by default; the same choice is at the top of the Action Planner) sets which severities the Remediation and Engineer packs plan in detail.
+
+| Pack | Reader | What it holds |
+|---|---|---|
+| **Leadership Brief** | Executives, budget holders, the account sponsor | Management Summary, Estate Intelligence (every cluster ranked), Progress Report; decks: Management Summary, Executive Review, Success Plan Progress |
+| **Customer Pack** | The customer's infrastructure, security and service owners | Security Brief, Success Plan, Sustainability Report; Security and Compliance deck; the advisory email. No internal sales content |
+| **Account and Sales Pack** *(internal)* | TAM, account manager, presales | Solution Proposal, Sales Proposal. Review before any of it goes to the customer |
+| **Remediation Pack** | Platform owners, security leads, change managers | Change Plan, Risk and Remediation Brief, security bulletins and mitigations, OS upgrade roadmaps, network switches and fabric, Configuration Review, StorageGRID and E-Series assessments; Operations and Capacity decks |
+| **Engineer Pack** | Storage engineers, change implementers | Change Tickets, CLI Runbook, operational guidelines, Cabling and Shelves; Cabling deck and the As-Built workbook |
+| **Service and Handover Pack** *(internal)* | The TAM, the managed-service team, an incoming account owner | MSP Service Report, Handover Brief, support cases and service activity, sites and contacts, Estate Insights, Risk Burn-Down, Recurring Issues, TAM recommendations |
+
+### Single documents
+
+| Reader | Document | What it is |
+|---|---|---|
+| Leadership | **Management Summary** (+ slides) | The position in six areas, what changed, the decisions requested and the next 90 days |
+| Leadership | **Executive Review** (slides) | The risks that need a decision, in priority order |
+| Leadership | **Estate Intelligence** | Every cluster ranked: act now, soon, plan. One release per line and what the work has already delivered |
+| Leadership | **Success Plan Progress** (slides) | How the plans are progressing and what moved |
+| Customer and account team | **Security Brief** | Security posture: exposure, known exploited vulnerabilities, fixes and the order to apply them |
+| Customer and account team | **Customer Advisory Email** | Ready-to-send advisory and quarterly summary emails |
+| Customer and account team | **Solution Proposal** | The technical changes proposed, phased, with compatibility checks |
+| Customer and account team | **Sales Proposal** | Renewal, refresh and expansion opportunities that follow from the data (no invented pricing) |
+| Customer and account team | **Sustainability Report** | Efficiency, power and carbon figures and the optimisations |
+| Customer and account team | **Success Plan** | The success plan for the customer |
+| Operations and change owners | **Change Plan** | Per cluster, the ordered changes, which can share a window, and what stays open |
+| Operations and change owners | **Change Tickets** | One ticket per cluster or group: scope, risk, window, verification, rollback |
+| Operations and change owners | **CLI Runbook** | The commands and checks for each action, system by system (ONTAP only) |
+| Operations and change owners | **Risk and Remediation Brief** | Each finding with its corrective action, grouped for change windows |
+| Operations and change owners | **Configuration Review** | What is misconfigured or wrongly placed, and what to fix first |
+| Operations and change owners | **Cabling and Shelves** | Cabling and shelf layout of the systems (ONTAP) |
+| Operations and change owners | **Operations, Security and Capacity reviews** (slides) | Lifecycle and operations, security and compliance, capacity and efficiency, for the call |
+| Managed service and TAM | **MSP Service Report** | Service position by customer: health, SLA, incidents, capacity, contracts |
+| Managed service and TAM | **Handover Brief** | What an incoming TAM needs: profile, team, inventory, risks, contracts, open work |
+| Managed service and TAM | **Progress Report** | Progress against the plans, in document form |
+| Managed service and TAM | **Estate Insights** | Estate-wide figures and where they differ |
+| Managed service and TAM | **Risk Burn-Down** | How fast risks close and the order of the fixes |
+| Managed service and TAM | **Recurring Issues** | What support cases show coming back, by cluster, platform model, release line and drive model |
+
+**Monthly call decks.** Seven PowerPoint decks for a customer call: Management Summary, Executive Review, Operations and Lifecycle Review, Security and Compliance Review, Capacity and Efficiency Review, Success Plan Progress and Cabling and Shelves Review. A deck with nothing to show for the scope is not made (and `_Contents.txt` says so).
+
+**Planner reports.** Besides the documents above, the Action Planner sections that are reports in their own right (Summary, Technical Risks, Security Advisories, Support Cases, OS Upgrades, Switch Validation, Logistics & Health, Guidelines, Recommendations), the **StorageGRID** and **E-Series** assessments (only when the scope has such systems), the **As-Built** workbook (Excel) and the **Support Case Pack** (one system at a time) can be downloaded from their own tabs.
 
 ### Download formats
 
-Every download button asks which format to save: **Text (.txt)**, **Markdown (.md)** or **Word (.docx)**. **Download All** asks once and applies the choice to all files. The Word file is built inside the app (no library, fully offline) as **A4 portrait** with real structure: titles and sections become Word headings, "Label: value" blocks and " | " rows become tables with shaded headers, bullets and numbered steps become lists, and CLI commands are set in a shaded monospaced style. Every Word deliverable carries the same **customer-ready house format** -- a title block (title, customer, date), a running header, a "Confidential -- prepared for <customer>" footer with Page X of Y, one heading scale, navy-header banded tables and consistent spacing -- so it needs no reformatting before it goes out. Markdown deliverables (N, O) convert directly.
+Every download button asks which format to save: **Text (.txt)**, **Markdown (.md)** or **Word (.docx)**; decks are PowerPoint (.pptx). **Download All** asks once, applies the choice to every document and saves one zip. The Word file is built inside the app (no library, fully offline) as **A4 portrait** with real structure: titles and sections become Word headings, "Label: value" blocks and " | " rows become tables with shaded headers, bullets and numbered steps become lists, and CLI commands are set in a shaded monospaced style. Every Word deliverable carries the same **customer-ready house format** -- a title block (title, customer, date), a running header, a "Confidential -- prepared for <customer>" footer with Page X of Y, one heading scale, navy-header banded tables and consistent spacing -- so it needs no reformatting before it goes out.
 
 The **As-Built Configuration Document** additionally has its own **Export Excel** button — a real 4-sheet `.xlsx` workbook (Systems, Shelves, SVMs & LIFs, Risks; one row per system/shelf/LIF/risk, frozen header row, autofilter), also built inside the app with no library. It's the one deliverable whose underlying data is genuinely tabular; the narrative deliverables stay txt/md/docx since reflowing prose into spreadsheet cells wouldn't be more useful than the document.
 
@@ -745,7 +778,7 @@ Shown in **Action Planner → Feature Adoption** as a per-system matrix (✅ con
 
 ### Success Plan Suggestion Triggers
 
-Each of the 19 templates in **Success Plans → Suggested Success Plans** fires only when its real trigger condition is met against a specific customer's harvested data — never speculatively. Grouped by which role's account-planning angle each one targets.
+Each of the 23 templates in **Success Plans → Suggested Success Plans** fires only when its real trigger condition is met against a specific customer's harvested data — never speculatively. Grouped by which role's account-planning angle each one targets.
 
 | Template | Real Trigger | Lifecycle Stage |
 |---|---|---|
@@ -757,7 +790,7 @@ Each of the 19 templates in **Success Plans → Suggested Success Plans** fires 
 | Operational Health & Feature Optimization | Account Health Score below 70 | Operate & Optimize |
 | New Deployment Onboarding | ≥1 system shipped within the last 6 months (real `originalShipDate`) | Onboard & Implement |
 | Storage Efficiency & Cost Optimization | ≥1 aggregate not using FabricPool tiering, or ≥1 aggregate with dedup/compression disabled | Operate & Optimize |
-| Disaster Recovery Readiness | ≥1 system with no SnapMirror, MetroCluster, or SyncMirror protection | Prevent & Solve |
+| Recovery Objectives Review | ≥1 ONTAP system with no SnapMirror, MetroCluster or SyncMirror reported (replication is optional: the plan asks whether the recovery objectives are met by snapshots, backups or HA) | Prevent & Solve |
 | OS & Firmware Currency Improvement | ≥3 systems below Active IQ's minimum recommended OS version | Operate & Optimize |
 | Support Case Escalation Review | ≥2 open Severity 1/2 support cases | Prevent & Solve |
 | Capacity Planning & Growth | ≥1 system with ≤60 days of projected capacity runway | Operate & Optimize |
@@ -767,6 +800,10 @@ Each of the 19 templates in **Success Plans → Suggested Success Plans** fires 
 | **Hardware Firmware Currency** *(TAM)* | ≥2 systems behind on SP/BMC or motherboard firmware | Operate & Optimize |
 | **Contract Co-Termination Opportunity** *(SAM)* | ≥2 systems with contracts expiring within 90 days of each other | Expand & Evolve |
 | **Licensed Feature Utilization Gap** *(SAM)* | ≥1 system licensed for ARP or SnapMirror but not confirmed using it | Expand & Evolve |
+| **Security Control Baseline** *(TAM)* | ≥2 ONTAP clusters with one of eight security hardening controls (for example cluster peering encryption, self-encrypting drives or remote configuration backups) that Active IQ reports as not in place | Prevent & Solve |
+| **SnapMirror Replication Health** *(TAM)* | ≥1 ONTAP cluster with a SnapMirror update-failure finding open in Active IQ | Prevent & Solve |
+| **Drive & Shelf Firmware Currency** *(TAM)* | ≥2 clusters with drive, shelf-module or disk-qualification-package firmware that Active IQ reports as out of date | Operate & Optimize |
+| **Sustainability Score Improvement** *(TAM)* | ≥2 clusters whose Active IQ sustainability score is below 60% | Operate & Optimize |
 | **Remediation SLA Compliance Recovery** *(MSP)* | Remediation Tracker SLA compliance below 80% (≥3 open items) | Prevent & Solve |
 
 Adopting a suggestion pre-fills the created Active IQ Success Plan with the specific systems, findings, and remediation text behind that trigger — see [Success Plan Management](#success-plan-management) in Use Cases. Each template carries its own measure, target rule and time horizon (for example *critical and high findings: baseline 40, target 10 or fewer, in 90 days*; *no AutoSupport in 7 days: target none, in 30 days*), which AutoTAM re-measures on every harvest.
@@ -839,7 +876,7 @@ Dedupe + compression only (excluding snapshots). Fallback cascade:
 ---
 
 ### GraphQL Telemetry Additions
-New API fields harvested to support v4.0.3 capabilities:
+Core API fields harvested for the cabling and port views (later fields are listed in `api_queries.json`):
 - `networkPorts` (port role, link status, broadcast domain, speed, MAC, MTU)
 - `vservers` (SVM id, name, type, logicalInterfaces with failover config)
 
@@ -869,7 +906,7 @@ The tool maintains a **live security advisory database** in [`security_bulletins
 
 | Metric | Value |
 |--------|-------|
-| **Current advisory entries** | **several hundred** (the live figure is `bulletinCount` in data/security_bulletins.json; grows with each scheduled scan — check `data/security_bulletins.json`'s `bulletinCount` for the live figure) |
+| **Current advisory entries** | **over a thousand** (about 1,250 at the time of writing, of which 17 are CISA KEV-flagged; the live figure is `bulletinCount` in `data/security_bulletins.json` and grows with each scheduled scan) |
 | **CISA KEV confirmed** | see the Overview card (live count) |
 | **Coverage period** | 2024 – 2026 |
 | **Products covered** | ONTAP 9, StorageGRID, SnapCenter, Astra Trident, SAN Host Utilities, Active IQ Unified Manager |
@@ -949,7 +986,7 @@ At run time AutoTAM reads **your own Active IQ account** (with your own token). 
 
 ### Settings
 
-Settings is a set of tabs: **Connection** (Active IQ token, watchlists, customer accounts), **Data & Sync** (automatic refresh, reference-data scanner, Sync Now), **Policies & Reports** (remediation SLAs, value reporting, notifications), **Fleet** (serial numbers and custom subgroups: name a subgroup, tick its systems, create it), **StoragePerf**, **Access** (sign-in switch, users and roles) and **Advanced** (the live GraphQL query console). **Data & Sync** also holds the **Reference updater** (see below) and the reference-data card; **Connection** holds **Appearance** (theme) and the **Connection check**, which tests the configured accounts, the system proxy, name lookup and TLS to the Active IQ services, the clock against Active IQ's, the last harvest of each account and any harvest warnings, changing nothing. Keys and tokens save when you leave the field and show "Saved on the server" afterwards, with a Clear link.
+Settings is a set of tabs: **Connection** (Active IQ token, watchlists, customer accounts), **Data & Sync** (automatic refresh, reference-data scanner, Sync Now), **Policies & Reports** (remediation SLAs, value reporting, notifications), **Fleet** (serial numbers and custom subgroups: name a subgroup, tick its systems, create it), **Direct collection** (read Pure Storage arrays and NetApp systems through their own APIs), **StoragePerf**, **Access** (sign-in switch, users and roles), **Backup & Restore** (the whole installation in one file, restorable on a new system), **Raw Capture** (browse everything captured from the Active IQ schema), **Archive** (retired watchlists and systems Active IQ no longer reports, kept with their last known data) and **Advanced** (system metadata and logistics editor). **Data & Sync** also holds the **Reference updater** (see below) and the reference-data card; **Connection** holds **Appearance** (theme) and the **Connection check**, which tests the configured accounts, the system proxy, name lookup and TLS to the Active IQ services, the clock against Active IQ's, the last harvest of each account and any harvest warnings, changing nothing. Keys and tokens save when you leave the field and show "Saved on the server" afterwards, with a Clear link.
 
 ### Desktop program (AutoTAM.exe)
 
@@ -962,6 +999,9 @@ The desktop program runs the same server as `python server.py`, in a window of i
 | Symptom | Likely Cause | Fix |
 |---|---|---|
 | **Port 8080 in use** | Old server process running | Use `start_dashboard.bat` — auto-kills old processes. Or: `netstat -ano \| findstr :8080` → `taskkill /F /PID <pid>` |
+| **`python3 -m venv` fails on Debian/Ubuntu ("ensurepip is not available")** | The `python3-venv` package is not installed | `sudo apt install python3-venv`, delete the half-made `.venv` folder and run `./start_dashboard.command` again |
+| **Port 8080 in use on Linux/macOS** | Another process (or an earlier AutoTAM) holds the port | `ss -ltnp \| grep :8080` (or `lsof -i :8080`), stop that process, or start on another port: `ARIA_PORT=9090 ./start_dashboard.command` |
+| **Page opens only on the server itself** | The server listens on 127.0.0.1 unless told otherwise | Forward the port (`ssh -L 8080:localhost:8080 user@server`) or use the container set-up in docs/DEPLOY.md for a team |
 | **Dashboard outdated / tabs missing** | Browser cached old `index.html` | Hard refresh: **Ctrl+Shift+R** |
 | **Server won't start** | No usable Python (only when `runtime/win-x64` was deleted) | Restore the folder (`git checkout runtime`) or install Python 3.9+; `start_dashboard.bat` tries winget itself |
 | **No data after sync** | Invalid or expired token | Regenerate at Active IQ → Quick Links → API Services |
@@ -1024,14 +1064,14 @@ server.py  ─── port 8080 ───►  SQLite (aiq_cache.db)
 ### Repository Layout
 
 ```
-AutoTAM/
+ARIA/                ← the repository folder (the product is AutoTAM; the folder and repository keep the older name)
 ├── build/           ← Packaging, installers, build scripts
-├── data/            ← Reference data (security bulletins, firmware baselines, imt_interop.json, version_catalog.json, eoa_database.json)
+├── data/            ← Reference data written on first run and by the scanners (security bulletins, firmware baselines, imt_interop.json, version_catalog.json, eoa_database.json); git-ignored, see data/README.md
 ├── dist/            ← Pre-built desktop app (PyInstaller output)
 ├── docs/            ← DEPLOY.md (containers), DATA_SOURCES.md, OFFLINE.md, LIBRARY_HARVEST_ROUTINE.md, images
 ├── deploy/ docker/  ← Kubernetes manifests, container entrypoint (Dockerfile and docker-compose.yml are in the root)
-├── reference/       ← The NetApp Reference Library as it ships with AutoTAM (190 digests of NetApp's public documentation, each with its source URL); no setup needed
-├── tests/           ← stdlib unittest suite (python tests/run_tests.py): ASUP parser, library updater, multi-account, StoragePerf, ...
+├── reference/       ← The NetApp Reference Library as it ships with AutoTAM (192 digests of NetApp's public documentation, each with its source URL) and `seed/seed_pack.zip` (the reference data a fresh install starts with); no setup needed
+├── tests/           ← stdlib unittest suite, about 900 tests (python tests/run_tests.py, or python data/dev/shard_tests.py 12 to run it in parallel)
 ├── tools/           ← Runtime tools and developer utilities
 │   ├── library_updater.py  ← The reference updater (stdlib, no AI); library_sources.json is its page list
 │   ├── playbooks.py        ← Remediation playbooks as data (playbooks.json) and the record of findings with no procedure
@@ -1042,16 +1082,23 @@ AutoTAM/
 │   └── build_demo_dataset.py  ← Builds data/demo_dataset.json (anonymized, real-shaped Demo-mode telemetry) from a live harvest
 │   └── verify_rear_panels.py, verify_rear_panels_reverse.py, validate_api_queries.py, audit_deliverables.py  ← Checks run before a release
 │   └── guard_sensitive.py  ← Repository guard (pre-commit / pre-push hooks in .githooks): blocks tokens, e-mail addresses, private IPs, serials and harvested customer terms
+├── vendor/          ← graphql-core (pure Python), so a fresh clone works without pip
+├── runtime/win-x64/ ← Embedded Python for Windows (no install needed there)
 ├── server.py        ← Python HTTP server + API harvester + firmware auto-discovery + background schedulers
 ├── aria_auth.py     ← Sign-in (local accounts or header single sign-on) and roles
 ├── api_queries.json ← Every Active IQ query, mutation and endpoint
-├── app.js           ← Frontend application (~48K lines)
+├── app.js           ← Frontend application (~68K lines)
+├── decks.js         ← Monthly call decks (PowerPoint)
+├── direct*.js       ← Direct collection: adapter, documents and view (Pure Storage, NetApp)
+├── pptxgen.bundle.js ← PowerPoint writer (vendored)
+├── hw_docs_harvester.py, perf_integration.py, resolution_rules.json ← Hardware documentation harvest, StoragePerf integration, risk resolution rules
+├── Dockerfile, docker-compose.yml, requirements.txt ← Container image and the pinned packages
 ├── index.html       ← Compiled single-file build
 ├── index_src.html   ← Dev HTML shell (loads external app.js + styles.css)
-├── styles.css       ← Dark-theme CSS
+├── styles.css       ← Dark and light theme CSS
 ├── chart.js         ← Chart.js library (vendored)
 ├── launcher.py      ← Desktop app wrapper (pywebview)
-├── start_dashboard.bat / .ps1  ← Launch scripts
+├── start_dashboard.bat / Start-Dashboard.ps1 / start_dashboard.command  ← Launch scripts (Windows batch, PowerShell, macOS and Linux)
 └── version.json     ← Version metadata
 ```
 
@@ -1069,14 +1116,15 @@ AutoTAM/
 
 | File | Size | Role |
 |---|---|---|
-| `server.py` | ~800 KB / ~13,600 lines | Python HTTP server. OAuth exchange, GraphQL queries (systems/risks/cases/TAM data, per-customer health score, per-customer recommendations, per-aggregate detail), normalization, SQLite cache (WAL mode), static file serving, `/api/*` endpoints, cluster name derivation, E-Series hardware synthesis, fleet-driven DQP-based drive firmware auto-discovery, `EnrichmentScheduler` (reference data) and `HarvestScheduler` (live fleet data) background timers |
-| `app.js` | ~4.1 MB / ~56,700 lines | JavaScript. AutoTAM enrichment intelligence engine, risk engine, platform-aware upgrade calculator (ONTAP + StorageGRID + E-Series), 27-tab Action Planner renderer (incl. a cross-customer Portfolio Dashboard), deliverable generators with KB enrichment + DR/capacity/adoption/firmware intelligence, chart rendering, Reference Library, Success Plans (real Active IQ read/write, 18 auto-suggestion templates) |
-| `index_src.html` | ~139 KB | Dev HTML shell — loads external `app.js` + `styles.css`. Changes to `app.js` take effect on browser refresh |
-| `index.html` | ~125 KB | Compiled single-file HTML with all JS/CSS inlined. Rebuild after code changes |
-| `styles.css` | ~73 KB | Dark and light theme CSS (custom properties), glassmorphism effects, responsive layout |
-| `chart.js` | ~204 KB | Local copy of Chart.js library (vendored) |
-| `data/security_bulletins.json` | ~400 KB | Live CVE/NTAP advisory database for offline security matching (359 entries as of last sync) |
-| `data/firmware_baselines.json` | ~15 KB | Ground-truth firmware recommendations, auto-refreshed by the firmware harvester |
+| `server.py` | ~930 KB / ~15,600 lines | Python HTTP server. OAuth exchange, GraphQL queries (systems/risks/cases/TAM data, per-customer health score, per-customer recommendations, per-aggregate detail), normalization, SQLite cache (WAL mode), static file serving, `/api/*` endpoints, cluster name derivation, E-Series hardware synthesis, fleet-driven DQP-based drive firmware auto-discovery, `EnrichmentScheduler` (reference data) and `HarvestScheduler` (live fleet data) background timers |
+| `app.js` | ~4.9 MB / ~68,100 lines | JavaScript. AutoTAM enrichment intelligence engine, risk engine, platform-aware upgrade calculator (ONTAP + StorageGRID + E-Series), 36-tab Action Planner renderer (incl. a cross-customer Portfolio Dashboard), document and reader-pack generators with KB enrichment + DR/capacity/adoption/firmware intelligence, chart rendering, Reference Library, Success Plans (real Active IQ read/write, 23 auto-suggestion templates) |
+| `decks.js` | ~1,300 lines | The seven monthly call decks, written as PowerPoint inside the app |
+| `index_src.html` | ~157 KB | Dev HTML shell — loads external `app.js` + `styles.css`. Changes to `app.js` take effect on browser refresh |
+| `index.html` | ~135 KB | Compiled single-file HTML with all JS/CSS inlined. Rebuild after code changes |
+| `styles.css` | ~106 KB | Dark and light theme CSS (custom properties), glassmorphism effects, responsive layout |
+| `chart.js` | ~209 KB | Local copy of Chart.js library (vendored) |
+| `data/security_bulletins.json` | grows with each scan | Live CVE/NTAP advisory database for offline security matching (about 1,250 entries at the time of writing) |
+| `data/firmware_baselines.json` | small | Ground-truth firmware recommendations, auto-refreshed by the firmware harvester |
 | `data/imt_interop.json` | ~21 KB | IMT interoperability matrix — version compatibility for 20+ third-party integrations (Veeam, Commvault, VMware, Hyper-V, etc.) |
 | `tools/reference_harvester.py` | ~60 KB | Reference data harvester — ecosystem docs, firmware baselines, IMT vendor version scraping |
 | `data/demo_dataset.json` | ~3 MB | Anonymized, real-shaped telemetry that Demo (mock) mode overlays on the built-in mock fleet; regenerate with `python tools/build_demo_dataset.py` (needs a running server with a live harvest) |
@@ -1172,7 +1220,7 @@ The dashboard uses `dataReductionRatio` from `ONTAPSystemEfficiency.ratio.dataRe
 | **Sources** | NetApp PSIRT (NTAP advisories), MITRE CVE, NVD/NIST, CISA KEV, GitHub Security Advisories, NetApp KB, threat intelligence feeds |
 | **Severity range** | Critical through Low; CISA KEV-confirmed entries flagged 🚨 |
 | **Matching** | Per-system version-range matching — each advisory specifies affected and fixed version ranges; only systems in-range are flagged |
-| **Volume** | several hundred advisory entries at last sync, growing with each Reference Library update. E-Series/SANtricity advisories now included alongside ONTAP and StorageGRID. |
+| **Volume** | over a thousand advisory entries (see `bulletinCount`), growing with each Reference Library update. E-Series/SANtricity advisories are included alongside ONTAP and StorageGRID. |
 
 ### Reference Library — Firmware Baselines
 
@@ -1180,7 +1228,6 @@ The dashboard uses `dataReductionRatio` from `ONTAPSystemEfficiency.ratio.dataRe
 
 | Component | Recommended Min |
 |---|---|
-(delete the three rows; add: 'Shelf module firmware has no local baseline; the recommended version comes from Active IQ per system')
 | Cisco NX-OS (Nexus 9000, cluster/MC-IP/AFX) | 10.4.2 |
 | Cisco NX-OS Legacy (Nexus 9336C-FX2, EOA) | 9.3(12) |
 | Cisco MDS 9000 (FC SAN) | 9.2(2) |
@@ -1189,6 +1236,8 @@ The dashboard uses `dataReductionRatio` from `ONTAPSystemEfficiency.ratio.dataRe
 | NVIDIA Cumulus (SN2100, EOA) | 5.11.0 |
 | Cisco Nexus 9332D-GX2B / 9364D-GX2A (AFX 1K) | 10.4.2 |
 | Cisco Nexus 9808 (AFX 2K) | 10.6 |
+
+Shelf module firmware has no local baseline: the recommended version comes from Active IQ for each system.
 
 ### Reference Library — MetroCluster ISL Requirements
 
@@ -1211,11 +1260,13 @@ build\build_windows.bat
 # Rebuild on macOS/Linux
 bash build/build_mac.sh
 
-# Bump version (from any directory)
-powershell build\bump_version.ps1 patch "Fix description"
+# Release a verified batch: bumps version.json, APP_VERSION, the APP_CHANGELOG entry, CHANGELOG.md and the ?v= stamps,
+# runs the consistency and cross-product checks and rewrites the seed pack (kind is Added or Fixed)
+python tools/dev/release.py --title "short title" --notes "generic note" --kind Fixed --items items.json
 
-# Run the regression test suite (stdlib unittest, no dependencies)
+# Run the regression test suite (stdlib unittest, no dependencies); the sharded runner uses every core
 python tests/run_tests.py
+python data/dev/shard_tests.py 12
 
 # Before a release: JavaScript syntax, Python lint, API definition check
 node --check app.js

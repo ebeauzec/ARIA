@@ -20,7 +20,7 @@
   <text x="370" y="95" text-anchor="middle" font-family="Cambria, Georgia, serif" font-size="26" font-weight="700" fill="#0E8FA3">02</text>
   <text x="370" y="122" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="17" font-weight="700" fill="#FFFFFF">Enrich</text>
   <text x="370" y="145" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11.5" fill="#9FB0C6">Cross-referenced against</text>
-  <text x="370" y="162" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11.5" fill="#9FB0C6">70+ CVEs, EOA/EOS data,</text>
+  <text x="370" y="162" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11.5" fill="#9FB0C6">advisories, EOA/EOS data,</text>
   <text x="370" y="179" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11.5" fill="#9FB0C6">and firmware baselines</text>
 
   <!-- Aggregate -->
@@ -35,9 +35,9 @@
   <rect x="750" y="60" width="220" height="140" rx="12" fill="#12202B" stroke="#5FD4E3" stroke-width="2"/>
   <text x="860" y="95" text-anchor="middle" font-family="Cambria, Georgia, serif" font-size="26" font-weight="700" fill="#5FD4E3">04</text>
   <text x="860" y="122" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="17" font-weight="700" fill="#FFFFFF">Deliver</text>
-  <text x="860" y="142" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11" fill="#CFE9EE">15 ready-to-share outputs</text>
-  <text x="860" y="157" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11" fill="#CFE9EE">— QBR packs to a</text>
-  <text x="860" y="172" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11" fill="#CFE9EE">structured Word doc</text>
+  <text x="860" y="142" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11" fill="#CFE9EE">18 documents, 7 decks and</text>
+  <text x="860" y="157" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11" fill="#CFE9EE">6 reader packs, as Word,</text>
+  <text x="860" y="172" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11" fill="#CFE9EE">PowerPoint, Markdown or text</text>
   <text x="860" y="187" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11" fill="#CFE9EE">— in seconds</text>
 
   <!-- arrows -->
