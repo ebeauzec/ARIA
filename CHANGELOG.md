@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.954 (2026-12-10)
+
+### Fixed
+- Demo fleet: volume and LUN inventory, management software, monthly history, cabling, Time Machine and plan tracking now carry data
+- Demo contract dates follow the clock
+
 ## 5.6.953 (2026-12-10)
 
 ### Fixed

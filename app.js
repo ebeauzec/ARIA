@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.953";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.954";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.954",
+    date: "2026-12-10",
+    title: "Demo data coverage",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Demo fleet: volume and LUN inventory, management software, monthly history, cabling, Time Machine and plan tracking now carry data",
+          "Demo contract dates follow the clock",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.953",
     date: "2026-12-10",
@@ -20074,7 +20090,7 @@ const MOCK_SYSTEMS = [
       }
     }
     
-    const daysRemaining = (i % 2 === 0) ? (30 + (i * 12)) : -(i * 2);
+    const daysRemaining = (i % 7 === 1) ? -(i * 2) : (i % 2 === 0) ? (30 + (i * 12)) : (60 + (i * 7));   // about one system in seven has an expired contract
     const contractsStatus = daysRemaining < 0 ? "critical" : (daysRemaining <= 90 ? "warning" : "normal");
     const endDate = new Date(Date.now() + daysRemaining * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
@@ -21065,7 +21081,106 @@ function _demoSynthShelves(platStr, rng, serial) {
   return { shelves, shelvesSummary: _demoShelfSummaryForModule(modName, shelfCount, rng) };
 }
 
+function _demoRelativeContract(s, now) {
+  const c = s.contracts;
+  if (!c || !Number.isFinite(c.daysRemaining)) return s;
+  return { ...s, contracts: { ...c, endDate: new Date(now + c.daysRemaining * 86400000).toISOString().slice(0, 10) } };
+}
+// ── Demo telemetry Active IQ returns that the curated mock rows and the anonymized profiles do not carry ──
+// Volume/LUN inventory (SAN & NAS, Workload Analysis), management software registrations, monthly history, controller and shelf cabling.
+// Everything here is generated from the system's own capacity, platform and shelves with a seeded generator, so the demo shows the same values every time and nothing comes from a real account.
+const _DEMO_WORKLOADS = [['SQL_SERVER', 0.16, 1], ['ORACLE', 0.12, 1], ['VMWARE', 0.22, 1], ['SAP_HANA', 0.06, 1], ['EXCHANGE', 0.05, 1], ['NAS', 0.17, 0], ['BACKUP', 0.09, 0], ['TEST', 0.06, 0], ['ARCHIVE', 0.04, 0], ['OTHERS', 0.03, 0]];
+function _demoSynthVolumes(out, rng, usedTB, protocols) {
+  const KiB = tb => Math.round(tb * 1024 * 1024 * 1024);
+  const logicalTB = Math.max(1, usedTB * 2.2);
+  const nVol = Math.max(8, Math.min(420, Math.round(10 + usedTB * 0.9 + rng() * 14)));
+  const san = protocols.some(p => /^(iscsi|fcp|nvme)/.test(p));
+  const nLun = san ? Math.round(nVol * (0.5 + rng() * 0.5)) : 0;
+  const thinN = Math.round(nVol * (0.8 + rng() * 0.18));
+  const sizeKiB = KiB(logicalTB * 1.35), usedKiB = KiB(logicalTB);
+  const byWorkload = {}; let left = nVol, leftUsed = usedKiB, coldVols = 0, coldKiB = 0, prodVols = 0;
+  _DEMO_WORKLOADS.forEach(([name, share, prod], i) => {
+    const v = i === _DEMO_WORKLOADS.length - 1 ? left : Math.min(left, Math.max(0, Math.round(nVol * share * (0.7 + rng() * 0.6))));
+    const u = i === _DEMO_WORKLOADS.length - 1 ? leftUsed : Math.round(usedKiB * share * (0.7 + rng() * 0.6)); left -= v; leftUsed = Math.max(0, leftUsed - u);
+    if (!v) return;
+    const cold = prod ? 0 : Math.round(v * 0.25 * rng());
+    byWorkload[name] = { vols: v, usedKiB: Math.min(u, usedKiB), coldUntieredKiB: Math.round(cold * (u / v) * 0.6) };
+    coldVols += cold; coldKiB += byWorkload[name].coldUntieredKiB; if (prod) prodVols += v;
+  });
+  const names = (n, p) => Array.from({ length: n }, (_, i) => `${p}_${String(i + 1).padStart(3, '0')}`);
+  const prodNoSnap = names(Math.round(prodVols * 0.06 * rng()), 'vol_prod'), prodArpOff = names(Math.round(prodVols * 0.1 * rng()), 'vol_prod_arp');
+  const svms = { svm_prod: Math.round(nVol * 0.55), svm_nas: Math.round(nVol * 0.25) }; svms.svm_backup = Math.max(0, nVol - svms.svm_prod - svms.svm_nas);
+  const svm = {}; Object.keys(svms).forEach(k => { svm[k] = { vols: svms[k], usedKiB: Math.round(usedKiB * svms[k] / nVol) }; });
+  const idle = Math.round(nVol * 0.08 * rng()), tiered = Math.round(usedKiB * 0.05 * rng());
+  const arpOffCount = prodArpOff.length;
+  out.lunVolumeSummary = {
+    lunCount: nLun, lunUsableKiB: Math.round(KiB(logicalTB * 0.45) * (nLun ? 1 : 0)), lunFetchTruncated: false,
+    volumeCount: nVol, volumeSizeKiB: sizeKiB, volumeSizeUnitsFixed: true, volumeThinProvisionedCount: thinN, volumeDataCount: nVol - 2, volumeDataThinCount: Math.min(thinN, nVol - 2),
+    volumeNoEfficiencyCount: Math.round(nVol * 0.04 * rng()), volumeHighSnapshotCount: Math.round(nVol * 0.05 * rng()), volumeSnapshotReserveOverflowCount: Math.round(nVol * 0.02 * rng()),
+    volumeSnapshotCountTotal: Math.round(nVol * (18 + rng() * 40)), volumeProtocols: protocols.map(p => p.toUpperCase()), volumeArpDisabledCount: arpOffCount, volumeArpDisabledNames: prodArpOff.slice(0, 100),
+    volumeUnencryptedCount: Math.round(nVol * 0.3 * rng()), volumeNotOnlineCount: Math.round(nVol * 0.02 * rng()), volumeAutosizeOffCount: Math.round(nVol * 0.2 * rng()), volumeSnapLockCount: 0,
+    volumeOver90PctFullCount: Math.round(nVol * 0.03 * rng()), volumeProtectionFetched: true, volumeFetchTruncated: false,
+    workload: { wlFetched: true, vols: nVol - 2, tagged: Math.round((nVol - 2) * 0.9), usedKiB, sizeKiB, inactiveKiB: Math.round(usedKiB * 0.22), byWorkload, svm,
+      coldUntiered: { vols: coldVols, kiB: coldKiB }, iopsMeasured: Math.round((nVol - 2) * 0.85), idleVols: idle, busyNoQos: names(Math.round(rng() * 2), 'vol_busy'), prodVols, prodNoSnapshots: prodNoSnap, prodArpOff,
+      thick: nVol - 2 - thinN > 0 ? nVol - 2 - thinN : 0, offline: 0, over90: names(Math.round(rng() * 2), 'vol_full'), inode90: [], cloud: { 'Amazon S3': Math.round(coldVols * 0.5), 'Azure Blob': Math.round(coldVols * 0.3) },
+      cloudVols: coldVols, cloudReadyVols: Math.round(coldVols * 0.8), tieredKiB: tiered, aggs: 2, aggsInactiveReporting: rng() < 0.7 ? 2 : 1, effReported: nVol - 2, noEfficiency: [],
+      over90AutosizeOff: [], tierProviders: tiered ? { AWS_S3: { aggs: 1, tieredKiB: tiered } } : {} } };
+}
+function _demoSynthMgmt(clusterName, now) {
+  const r = _demoRng('mgmt|' + clusterName), apps = [], day = 86400000, ymd = ms => new Date(ms).toISOString().slice(0, 10);
+  const ago = stale => stale ? 100 + Math.floor(r() * 300) : Math.floor(r() * 20);
+  if (r() < 0.7) apps.push({ name: 'OCUM', version: ['9.12.1P4', '9.13.1P7', '9.14.1P3', '9.15.1', '9.16.1'][Math.floor(r() * 5)], url: `https://um-${1 + Math.floor(r() * 4)}.example.com:443`, lastCheckin: ymd(now - ago(r() < 0.12) * day), added: ymd(now - (200 + r() * 900) * day) });
+  if (r() < 0.25) apps.push({ name: 'OCCM', version: ['3.9.38', '3.9.43', '3.9.47'][Math.floor(r() * 3)], url: 'https://connector.example.com', lastCheckin: ymd(now - ago(false) * day), added: ymd(now - (100 + r() * 500) * day) });
+  if (r() < 0.1) apps.push({ name: 'CI', version: '3.0.1', url: 'https://dii-au.example.com', lastCheckin: ymd(now - ago(r() < 0.3) * day), added: ymd(now - (100 + r() * 400) * day) });
+  return { apps, vmware: r() < 0.5, blueXp: r() < 0.35 };
+}
+function _demoSynthMonthly(out, rng, now) {
+  const uptime = [], arp = [], risks = [], cases = [];
+  for (let m = 0; m < 6; m++) {
+    const dt = new Date(now); dt.setUTCDate(1); dt.setUTCMonth(dt.getUTCMonth() - m);
+    const month = dt.toISOString().substring(0, 7), secs = (m === 0 ? Math.max(1, new Date(now).getUTCDate() - 1) : new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate()) * 86400;
+    uptime.push({ month, totalSeconds: secs, plannedDowntimeSeconds: rng() < 0.12 ? Math.round(600 + rng() * 3000) : 0, unplannedDowntimeSeconds: rng() < 0.04 ? Math.round(30 + rng() * 300) : 0 });
+    const vols = 20 + Math.round(rng() * 30);
+    arp.push({ month, totalVolumesCount: vols, totalVolumesWithArpEnabled: Math.round(vols * (0.55 + 0.07 * (5 - m) / 5 + rng() * 0.1)) });
+    const found = Math.round(rng() * 6), res = Math.round(rng() * 7), cf = Math.round(found * 0.2 * rng() * 2), cr = Math.round(res * 0.2 * rng() * 2);
+    risks.push({ month, totalRisksFoundCount: found, totalRisksResolvedCount: res, criticalRisksFoundCount: cf, criticalRisksResolvedCount: cr, cveRisksFoundCount: Math.round(found * 0.3), cveRisksResolvedCount: Math.round(res * 0.3) });
+    cases.push({ month, totalCasesCount: Math.round(rng() * 5), totalAutoResolvedCasesCount: Math.round(rng() * 3) });
+  }
+  out.monthlyStats = { uptime, arp, risks, cases, carbon: out.monthlyCarbonStats || [] };
+}
+function _demoSynthCabling(out, rng, nodeIdx, nodeCount, isNvme) {
+  const sas = ['0a', '0b', '0c', '0d'].map(n => ({ n, slot: 0, st: 'UP', gbps: 12, plug: 'MINI_SAS_HD', cable: 'COPPER', proto: 'SAS' }));
+  const eth = ['e0c', 'e0d'].map(n => ({ n, slot: 0, st: 'UP', gbps: 25, plug: 'SFP28', cable: 'COPPER', proto: 'ETHERNET' }));
+  const cab = { ports: isNvme ? eth : sas.concat(eth) };
+  const shelves = (out.shelves || []).filter(sh => sh && !/^NS224/i.test((sh.hardwareModel || {}).name || ''));
+  if (shelves.length) {
+    const single = rng() < 0.12;   // one system in about eight has a shelf this node reaches one way only
+    cab.shelves = shelves.map((sh, i) => {
+      const drives = (sh.drives && sh.drives.totalCount) || 24, stack = i % 2 === 0, first = nodeIdx % 2 === 0;
+      const pa = stack ? ['0a', '0d'] : ['0b', '0c'], mods = first ? ['A', 'B'] : ['B', 'A'];
+      return { id: String(sh.shelfId || 10 + i), dev: '', internal: false, model: (sh.hardwareModel || {}).name || 'DS224C', iom: (sh.moduleHardwareModel || {}).name || 'IOM12',
+        mods: { A: { ext: 2, conn: 2, cable: 'COPPER' }, B: { ext: 2, conn: (single && i === 0) ? 0 : 2, cable: 'COPPER' } }, drives, noSecondary: (single && i === 0) ? drives : 0, bad: [], spares: 2, slots: [], bays: { total: 24, empty: 24 - drives > 0 ? 24 - drives : 0 },
+        paths: (single && i === 0) ? [{ p: pa[0], pm: mods[0], s: '', sm: '', n: drives }] : [{ p: pa[0], pm: mods[0], s: pa[1], sm: mods[1], n: drives }] };
+    });
+  }
+  out.cabling = cab;
+}
+function _demoSynthOps(out, ctx) {
+  const { s, rng, now, nodes, eff, fam, isCvo } = ctx;
+  if (fam !== 'ontap') return;
+  const idx = Math.max(0, nodes.indexOf(s));
+  out.clusterMgmt = _demoSynthMgmt(s.clusterName || s.systemName, now);
+  if (!isCvo) _demoSynthMonthly(out, rng, now);
+  if (!isCvo && !out.cabling) _demoSynthCabling(out, rng, idx, nodes.length, !(out.shelves || []).some(sh => sh && !/^NS224/i.test((sh.hardwareModel || {}).name || '')));
+  if (idx === 0 && _demoEmpty(out.lunVolumeSummary)) {   // one inventory per cluster, on its first node, so nothing is counted twice
+    const usedTB = eff.physicalUsedTB || 8;
+    const protos = []; (out.vservers || []).forEach(v => (v.logicalInterfaces || []).forEach(l => ((l.serviceConfiguration || {}).dataProtocols || []).forEach(p => { const q = String(p).toLowerCase(); if (!protos.includes(q)) protos.push(q); })));
+    _demoSynthVolumes(out, rng, usedTB, protos.filter(p => ['nfs', 'cifs', 'iscsi', 'fcp', 'nvme_tcp', 'nvme_fc', 's3'].includes(p)).length ? protos.filter(p => ['nfs', 'cifs', 'iscsi', 'fcp', 'nvme_tcp', 'nvme_fc', 's3'].includes(p)) : ['nfs', 'cifs', 'iscsi']);
+  }
+}
+
 function _demoHydrateSystem(s, ctx) {
+  s = _demoRelativeContract(s, ctx.now);   // the curated rows give each contract as days remaining; the end date follows the clock so the demo never ages into an all-expired fleet
   const { ds, baselines, now, delta, nodesByCluster } = ctx;
   const rng = _demoRng(s.serialNumber);
   const out = { ...s, _demo: true };
@@ -21458,6 +21573,7 @@ function _demoHydrateSystem(s, ctx) {
         { category: 'Planned', code: 'ems.upgrade', emsDate: _demoIso(now - (70 + rng() * 60) * _demoDay), summary: 'Planned rolling upgrade window', outageSeconds: Math.round(20 + rng() * 60) }] };
     }
   }
+  _demoSynthOps(out, { s, rng, now, nodes, eff, fam, isCvo });
   return out;
 }
 
@@ -21541,7 +21657,7 @@ function _demoBuildRoots(systems, ctx) {
 
   // Success plans (Active IQ CSP shape)
   const stages = ['Onboard', 'Adopt', 'Optimize', 'Renew'], hl = ['GREEN', 'YELLOW', 'RED'];
-  state.tamSuccessPlans = custs.slice(0, 6).map((c, i) => ({ id: 'demo-plan-' + (i + 1), name: c.name + ' Success Plan', title: 'Reduce operational risk and improve fleet health',
+  state.tamSuccessPlans = custs.slice(0, 6).map((c, i) => ({ id: 'demo-plan-' + (i + 1), nagpId: c.nagpId, nagpName: c.name, name: c.name + ' Success Plan', title: 'Reduce operational risk and improve fleet health',
     status: i % 3 === 2 ? 'ON_HOLD' : 'ACTIVE', lifecycleStage: stages[i % stages.length], health: hl[i % hl.length], tamOwnerEmail: 'jordan.lee@example.com', source: 'TAM',
     templateUsed: 'Health & Risk', customerChallengesAndGoals: 'Bring all systems to the recommended OS release and close open critical risks before the next renewal.',
     objectiveOther: '', successMetrics: 'Health score above 80; zero critical risks older than 30 days; 100% of systems reporting AutoSupport',
@@ -21596,6 +21712,61 @@ function _demoSyntheticHistory(sys, days) {
       isHAConfigured: sys.haConfigured, isARPEnabled: arp === true && d > flipDays ? false : arp, snapMirrorCount: Math.max(0, smNow - (age > 0.5 ? 1 : 0)),
       contractEndDate: sys.contractEndDate || '', contractActive: sys.contractActive, adoptionScorePct: Math.max(20, Math.round(78 - age * 22 + rng() * 6)) });
   }
+  return out;
+}
+
+// Time Machine in demo mode: the scope as it is now against a synthetic earlier day (the same seeded history the trend charts use).
+function _demoTimeMachine(fromDate, serials) {
+  const want = new Set((serials || []).map(String)), scope = (state.systems || []).filter(s => want.has(String(s.serialNumber)));
+  const toDate = _demoDateOnly(Date.now()), days = Math.max(1, Math.round((Date.parse(toDate) - Date.parse(fromDate)) / _demoDay));
+  if (!scope.length) return { ok: true, available: false, reason: 'No systems in scope.' };
+  let c0 = 0, c1 = 0, h0 = 0, h1 = 0, k0 = 0, k1 = 0, u0 = 0, u1 = 0, a0 = 0, a1 = 0, ar0 = 0, ar1 = 0, usable0 = 0, usable1 = 0;
+  const changed = [], spreadNow = {}, spreadThen = {};
+  scope.forEach(s => {
+    const hist = _demoSyntheticHistory(s, days + 7), then = hist[0] || {}, now = hist[hist.length - 1] || {}, r = _demoRng('tm|' + s.serialNumber + '|' + fromDate);
+    const rcT = then.riskCounts || {}, rcN = now.riskCounts || {};
+    c0 += rcT.critical || 0; c1 += rcN.critical || 0; h0 += rcT.high || 0; h1 += rcN.high || 0; k0 += then.caseCount || 0; k1 += now.caseCount || 0;
+    const eff = s.efficiency || {}, used = eff.physicalUsedTB || 0, usable = eff.usableCapacityTB || s.clusterUsableCapacityTB || 0, grow = used * 0.002 * days;
+    u1 += used; u0 += Math.max(0, used - grow); usable1 += usable; usable0 += usable;
+    a1 += s.autosupport && s.autosupport.status === 'active' ? 1 : 0; a0 += (s.autosupport && s.autosupport.status === 'active') || r() < 0.04 ? 1 : 0;
+    ar1 += s.isARPEnabled ? 1 : 0; ar0 += s.isARPEnabled && r() > 0.05 ? 1 : 0;
+    const rel = 'ONTAP|' + (s.osVersion || ''), upgraded = days >= 14 && r() < 0.12 && /^\d+\.\d+/.test(s.osVersion || '');
+    spreadNow[rel] = (spreadNow[rel] || 0) + 1;
+    let relThen = rel;
+    if (upgraded) { const m = /^(\d+)\.(\d+)\.(\d+)/.exec(s.osVersion); if (m) relThen = 'ONTAP|' + m[1] + '.' + m[2] + '.' + Math.max(1, +m[3] - 1) + 'P1'; }
+    spreadThen[relThen] = (spreadThen[relThen] || 0) + 1;
+    const cfg = {}; if (used) cfg.usedTB = { from: +(Math.max(0, used - grow)).toFixed(2), to: +used.toFixed(2) };
+    const row = { serial: s.serialNumber, customer: s.customerName, name: s.clusterName || s.systemName, cfg, newRiskIds: [], resolvedRiskIds: [] };
+    if (upgraded && relThen !== rel) row.os = { from: relThen.split('|')[1], to: s.osVersion };
+    if (row.os || Object.keys(cfg).length) changed.push(row);
+  });
+  const m = (key, label, group, good, dec, then, now, extra) => Object.assign({ key, label, group, good, dec, then, now }, extra || {});
+  const measures = [
+    m('critical', 'Critical risks', 'Risk', -1, 0, c0, c1), m('high', 'High risks', 'Risk', -1, 0, h0, h1), m('cases', 'Open support cases', 'Operations', -1, 0, k0, k1),
+    m('asup', 'Systems sending AutoSupport', 'Operations', 1, 0, a0, a1, { ofThen: scope.length, ofNow: scope.length }), m('arp', 'Systems with ransomware protection on', 'Risk', 1, 0, ar0, ar1, { ofThen: scope.length, ofNow: scope.length }),
+    m('usedTB', 'Physical capacity used (TB)', 'Capacity', 0, 1, +u0.toFixed(1), +u1.toFixed(1)), m('usableTB', 'Usable capacity (TB)', 'Capacity', 0, 1, +usable0.toFixed(1), +usable1.toFixed(1))];
+  return { ok: true, available: true, fromDate, toDate, actualDays: days, systemsCompared: scope.length, measures, changed, added: [], removed: [], versionSpread: { then: spreadThen, now: spreadNow },
+    licenses: { added: {}, removed: {} }, lifecycle: { added: [], removed: [], customersAdded: [], customersRemoved: [] }, notes: ['Demo data: the earlier state is generated from the demo history, not recorded.'] };
+}
+// Plan tracking in demo mode: every demo plan gets a baseline from the first template that applies to its customer, with some systems already remediated.
+function _demoPlanProgress() {
+  const keys = ['critical_risk', 'os_currency', 'security_baseline', 'operational_health', 'best_practice_config', 'asup_silence', 'expired_contract', 'sustainability_score'];
+  const out = [], now = Date.now();
+  (state.tamSuccessPlans || []).forEach((p, i) => {
+    const cust = (state.systems || []).filter(s => s.nagpId && s.nagpId === p.nagpId); if (!cust.length) return;
+    for (const k of keys.slice(i % 3).concat(keys.slice(0, i % 3))) {
+      const t = (typeof SUCCESS_PLAN_TEMPLATES !== 'undefined' ? SUCCESS_PLAN_TEMPLATES : []).find(x => x.key === k); if (!t) continue;
+      let r = null; try { r = t.evaluate(cust); } catch (e) { r = null; }
+      if (!r || !(r.affectedSystems || []).length) continue;
+      const open = r.affectedSystems.map(a => a.serial).filter(Boolean), openSet = new Set(open);
+      const fixed = cust.filter(s => !openSet.has(s.serialNumber)).slice(0, 1 + (i % 3)).map(s => s.serialNumber), created = _demoDateOnly(now - (50 + i * 9) * _demoDay), systems = {};
+      open.forEach(sn => { systems[sn] = { name: sn, state: 'open', firstSeen: created, lastSeen: _demoDateOnly(now) }; });
+      fixed.forEach((sn, j) => { systems[sn] = { name: sn, state: 'resolved', firstSeen: created, lastSeen: _demoDateOnly(now), resolvedAt: _demoDateOnly(now - (6 + j * 11 + i * 3) * _demoDay) }; });
+      out.push({ planId: p.id, nagpId: p.nagpId, templateKey: k, metricLabel: r.metricLabel, baselineValue: (r.targetDirection || 'down') === 'down' ? (r.metricValue || 0) + Math.max(2, Math.round((r.metricValue || 0) * 0.2)) + fixed.length : Math.max(0, (r.metricValue || 0) - (3 + i * 2)), targetDirection: r.targetDirection || 'down',
+        createdAt: created + 'T09:00:00Z', baselineSerials: open.concat(fixed), closedAt: null, final: null, spec: { tracking: { v: 1, systems } } });
+      break;
+    }
+  });
   return out;
 }
 
@@ -21673,7 +21844,9 @@ function _installDemoFetchShim() {
       }
       if (method === 'DELETE') { const id = parseInt(query.get('id'), 10); _demoTrackerItems = _demoTrackerItems.filter(x => x.id !== id); return json({ ok: true }); }
     }
-    if (path === '/api/plan-progress') return json({ ok: true, items: state.planProgress || [] });
+    if (path === '/api/plan-progress') { if (!(state.planProgress || []).length) state.planProgress = _demoPlanProgress(); return json({ ok: true, items: state.planProgress || [] }); }
+    if (path === '/api/history/dates') { const n = (state.systems || []).length, dates = []; for (let d = 60; d >= 0; d--) dates.push({ date: _demoDateOnly(Date.now() - d * _demoDay), withCfg: d <= 45 ? n : 0 }); return json({ ok: true, dates }); }
+    if (path === '/api/history/timemachine' && method === 'POST') { let b = {}; try { b = JSON.parse((init && init.body) || '{}'); } catch (e) { b = {}; } return json(_demoTimeMachine(b.from, b.serials)); }
     if (path === '/api/asup/imports' && method === 'GET') return json({ ok: true, imports: [], count: 0 });
     if (path === '/api/asup/customers') return json({ ok: true, customers: [...new Set(state.systems.map(s => s.customerName))].map(n => ({ name: n })) });
     if (path === '/api/history/annotate') return json({ ok: true, updated: 0 });
@@ -21824,6 +21997,8 @@ async function applyDemoDataset() {
     if (s.supportCases && s.supportCases.length) _supportCasesCache.set(s.serialNumber, s.supportCases);
   }
   _demoBuildRoots(state.systems, ctx);
+  state.planProgress = _demoPlanProgress();
+  setTimeout(() => { try { state.planProgress = _demoPlanProgress(); } catch (_e) { /* tracking is optional */ } }, 4000);   // the plan rules read figures that settle after the first render, so the baselines are taken from those
   _demoBuildTracker(state.systems);
   _demoBuildPerf(state.systems, sp);
   state.trackerLoaded = true;
