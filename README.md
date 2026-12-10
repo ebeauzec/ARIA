@@ -374,7 +374,7 @@ Settings has a **Direct collection** pane for reading systems through their own 
 
 | Requirement | Minimum | Notes |
 |---|---|---|
-| **Python** | Ships with AutoTAM on Windows (`runtime/win-x64`); 3.9+ elsewhere | Nothing to install on Windows; on macOS/Linux `./start_dashboard.command` uses `python3` |
+| **Python** | Ships with AutoTAM on Windows (`runtime/win-x64`); 3.9+ elsewhere | Nothing to install on Windows; on macOS/Linux `./start_dashboard.command` uses `python3` (on Debian/Ubuntu also the `python3-venv` package) |
 | **Active IQ Refresh Token** | — | Generated from the Active IQ portal |
 | **Network access** | — | To `gql.aiq.netapp.com` and `api.activeiq.netapp.com` for initial sync |
 
@@ -386,8 +386,31 @@ Settings has a **Direct collection** pane for reading systems through their own 
 
 ```bash
 git clone https://github.com/ebeauzec/ARIA.git
-cd AutoTAM
+cd ARIA
 ```
+
+### Quickest install on Linux
+
+Two commands after the prerequisites. The first start creates a private `.venv` inside the folder and installs the pinned packages into it, so nothing is installed system-wide and no `sudo` is needed for AutoTAM itself.
+
+```bash
+# 1. prerequisites (once): Python 3.9+ with venv support, and curl (or git)
+sudo apt install -y python3 python3-venv curl          # Debian / Ubuntu
+# sudo dnf install -y python3 curl                     # RHEL / Fedora / Rocky (venv is included)
+
+# 2. download the current release (about 25 MB, no git history) and start it
+curl -L https://github.com/ebeauzec/ARIA/archive/refs/heads/main.tar.gz | tar xz
+cd ARIA-main && ./start_dashboard.command
+```
+
+`start_dashboard.command` creates `.venv`, installs `requirements.txt` into it, starts the server and opens `http://localhost:8080` (it uses `xdg-open` when there is a desktop; otherwise open the address yourself). Then continue at Step 2 below to add your refresh token.
+
+- **Prefer git?** `git clone --depth 1 https://github.com/ebeauzec/ARIA.git && cd ARIA && ./start_dashboard.command` fetches only the current files, and `git pull` updates later.
+- **Server with no desktop (headless).** The server listens on `127.0.0.1` only, which is the safe default. From your own computer, forward the port and browse to `http://localhost:8080`: `ssh -L 8080:localhost:8080 user@your-linux-server`. To serve a team, use the container set-up in `docs/DEPLOY.md` (sign-in, host allow-list, HTTPS in front) instead of exposing the plain server.
+- **Another port.** `ARIA_PORT=9090 ./start_dashboard.command`.
+- **Run in the background.** `nohup ./start_dashboard.command > autotam.log 2>&1 &` (stop it with `kill` on the PID that `pgrep -f server.py` shows). For a service that starts at boot, a systemd unit whose `ExecStart` is `/path/to/ARIA/.venv/bin/python server.py` and whose `WorkingDirectory` is the folder works the same way.
+- **Updating.** Download again into a new folder, then copy your own files across without overwriting anything the new release ships: `cp -n ../ARIA-old/{aiq_config.json,aria_settings.json,aria_users.json,aria_session.key} .` and `cp -rn ../ARIA-old/data/. data/`, and `cp ../ARIA-old/aiq_cache.db .` for the cached data (a new install has none yet). Or, if you cloned, simply `git pull`. Keep the old folder until the new one shows your data.
+- **No internet on the server.** The web dashboard needs only the Python standard library (`graphql-core` ships in `vendor/`). Without the optional packages the start script prints a note and still starts; only the Pure1 source and `.7z` AutoSupport imports need them (`pip download` them elsewhere and install from the files).
 
 ### Step 2 — Get Your API Refresh Token
 
@@ -407,6 +430,7 @@ cd AutoTAM
 |---|---|---|
 | **Windows Batch** ⭐ | Double-click `start_dashboard.bat` | **Recommended.** Auto-kills old processes, starts server, opens browser |
 | **PowerShell** | `.\Start-Dashboard.ps1` | Coloured output with Python version check |
+| **Linux / macOS** ⭐ | `./start_dashboard.command` | **Recommended.** Creates `.venv` on the first run, installs the packages, starts the server, opens the browser (see *Quickest install on Linux* above) |
 | **Direct Python** | `python server.py` → `http://localhost:8080` | Dev mode — verbose console output |
 | **Desktop App** | `python launcher.py` | Standalone window (requires `pip install -r build/requirements_desktop.txt`) |
 
