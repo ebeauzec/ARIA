@@ -58,9 +58,28 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.955";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.956";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.956",
+    date: "2026-12-11",
+    title: "MetroCluster findings",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "MetroCluster: the Mediator and automatic-switchover signals are now read from every node of a MetroCluster, not one node per cluster, so the health line lists every affected cluster. The node count in the summary is the real node count.",
+          "MetroCluster: a MetroCluster IP is no longer labelled fabric-attached when its findings show it is IP, and a DR partner that Active IQ names but that is not among the systems in scope is shown by name instead of as unidentifiable.",
+          "MetroCluster: each finding in the Technical Audit document and on the MetroCluster card now shows what is reported for each cluster, why it matters and the first steps of its procedure, and the pair table lists the open findings per cluster.",
+          "Procedures: a finding that automatic switchover is not enabled on a node of a MetroCluster IP now has its own procedure written from NetApp's public pages; it no longer gets the ONTAP upgrade procedure.",
+          "Procedures: the severity shown in a finding's plan reads 'Best practice' instead of 'Best_practice'.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.955",
     date: "2026-12-10",
@@ -38762,7 +38781,7 @@ function _dataPlaybook(risk, sys) {
     const c = _rvCtx(risk, sys), rec = String(risk.recommendation || ''), tdr = td + ' ' + rec;
     const vars = { cluster: c.cluster, node: c.node, version: c.ver, model: c.model, svm: c.svm === '<svm>' ? '' : c.svm, policy: c.policy === '<policy>' ? '' : c.policy, ref: risk.advisoryUrl || '',
       recommended: String(sys.recommendedOSVersion || ''), detail: String(risk.riskDetail || risk.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220), advisory: (td.match(/NTAP-\d{8}-\d{4}/i) || [''])[0], cve: (td.match(/CVE-\d{4}-\d+/i) || [''])[0] };
-    vars.severity = String(risk.severity || '').toLowerCase().replace(/^./, c => c.toUpperCase());
+    vars.severity = String(risk.severity || '').toLowerCase().replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
     { const _ar = vars.advisory && typeof ADVISORY_RES !== 'undefined' && ADVISORY_RES[vars.advisory.toLowerCase()]; vars.rating = _ar && _ar.score ? ` (CVSS ${_ar.score}${_ar.severity ? ', ' + _ar.severity : ''})` : ''; }   // NetApp's own rating of the advisory, when the record holds one
     vars.bug = (td.match(/\bCONTAP-\d+/i) || [''])[0];
     vars.finding = vars.cve || vars.advisory || vars.bug;
@@ -44892,9 +44911,41 @@ ${(() => { const cap = computeFleetCapacityForecast(targetSystems); return `    
 // Returns pairs as [clusterA, clusterB, isRealData] tuples.
 // Active IQ's MetroCluster configuration type (ONTAPSystem.derivedMetroClusterConfigType) in words.
 const _MC_TYPE_LABEL = { EIGHT_NODE_FABRIC: 'eight-node fabric-attached', FOUR_NODE_FABRIC: 'four-node fabric-attached', TWO_NODE_FABRIC: 'two-node fabric-attached', TWO_NODE_STRETCH_ATTO: 'two-node stretch (ATTO bridges)', TWO_NODE_STRETCH_GLOWWORM: 'two-node stretch (direct-attached)' };
+// Active IQ's configuration type has fabric and stretch values only, so a MetroCluster IP reports as "fabric". NetApp's library says the ONTAP Mediator is
+// for MetroCluster IP only: a finding that names MetroCluster IP, the Mediator or MAUSO shows that the configuration is IP, and the label says so.
+function _mcIsIp(nodes) {
+  return (nodes || []).some(n => (n.risks || []).some(r => /metrocluster ip|\bmcc-ip\b|mediator|mauso/i.test(String(r.description || r.shortName || ''))));
+}
 function _mcTypeText(nodes) {
-  const t = [...new Set((nodes || []).map(x => x.mcConfigType).filter(Boolean))];
-  return t.length ? t.map(x => _MC_TYPE_LABEL[x] || String(x).toLowerCase().replace(/_/g, ' ')).join(', ') : 'not reported';
+  const t = [...new Set((nodes || []).map(x => x.mcConfigType).filter(Boolean))], ip = _mcIsIp(nodes);
+  return t.length ? t.map(x => ip && /_FABRIC$/.test(x) ? ((_MC_TYPE_LABEL[x] || '').replace('fabric-attached', 'MetroCluster IP')) + ' (Active IQ reports the type as "fabric")' : (_MC_TYPE_LABEL[x] || String(x).toLowerCase().replace(/_/g, ' '))).join(', ') : 'not reported';
+}
+// The MetroCluster findings of a set of nodes, grouped by finding: what Active IQ says is wrong (per cluster), what it means, and the first steps of
+// the procedure written for it. Read by the Technical Audit document and the MetroCluster card, so both say the same thing.
+const _MC_FINDING_RX = /metrocluster|mediator|mauso|\bMC-[A-Z]+|\bMCC\b|mdv_crs|syncmirror|mirror degraded|vserver configuration is not in sync|dr config|dr mirroring/i;
+function _dfMcFindings(nodes) {
+  const sevRank = { critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 }, groups = new Map();
+  (nodes || []).forEach(s => (s.risks || []).forEach(r => {
+    const t = String(r.description || r.shortName || '');
+    if (!_MC_FINDING_RX.test(t) || r.ack) return;
+    const key = t.replace(/^\s*MC(?:C)?(?:-[A-Z]+)?\s*[-:]?\s*/i, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    let g = groups.get(key);
+    if (!g) { g = { title: t.trim(), severity: r.severity, clusters: new Map(), sample: r, sampleSys: s }; groups.set(key, g); }
+    if ((sevRank[r.severity] ?? 9) < (sevRank[g.severity] ?? 9)) g.severity = r.severity;
+    const cn = s.clusterName || s.systemName || s.serialNumber;
+    const det = String(r.riskDetail || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s*Reasons given:\s*$/i, '');
+    const e = g.clusters.get(cn) || { cluster: cn, nodes: new Set(), detail: det };
+    e.nodes.add(s.systemName || s.serialNumber); if (det && !e.detail) e.detail = det; g.clusters.set(cn, e);
+  }));
+  return [...groups.values()].map(g => {
+    let pb = null; try { pb = typeof _dataPlaybook === 'function' ? _dataPlaybook(g.sample, g.sampleSys) : null; } catch (x) { pb = null; }
+    const steps = pb ? pb.steps.filter(x => /^\d+\.\s/.test(String(x))).slice(0, 4) : [];
+    const rec = (g.sample.correctiveAction || []).map(c => c.displayName || c.summary || '').filter(Boolean);
+    return { title: g.title, severity: g.severity, clusters: [...g.clusters.values()].map(e => ({ cluster: e.cluster, nodes: [...e.nodes], detail: e.detail })),
+      impact: (pb && pb.impact) || String(g.sample.potentialImpact || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), steps, recommended: rec,
+      note: g.clusters.size > 1 && steps.length ? `The steps are written with the values of ${g.sampleSys.clusterName || g.sampleSys.systemName}; run them on each cluster listed, with that cluster's own values (for example its own Mediator address or aggregate names, shown under "Reported").` : '',
+      disruptive: g.sample.fixAction ? (g.sample.fixCategory === 'DISRUPTIVE') : null, playbookId: pb ? pb.playbookId : '' };
+  }).sort((a, b) => (sevRank[a.severity] ?? 9) - (sevRank[b.severity] ?? 9) || b.clusters.length - a.clusters.length);
 }
 function _dfMcPairs(clusterNames, byCluster) {
   const realPartner = {};
@@ -44916,7 +44967,10 @@ function _dfMcPairs(clusterNames, byCluster) {
     if (g.length === 2) { pairs.push([g[0], g[1], false]); seen.add(g[0]); seen.add(g[1]); }
     else unpaired.push(...g);
   });
-  return { pairs, unpaired };
+  // a cluster whose partner Active IQ names but that is not among the systems in scope (not reporting, or another scope): the name is known, only its half cannot be seen
+  const outOfScope = [], noPartner = [];
+  unpaired.forEach(c => { const p = realPartner[c]; if (p && !clusterNames.includes(p)) outOfScope.push({ cluster: c, partner: p }); else noPartner.push(c); });
+  return { pairs, unpaired, outOfScope, noPartner };
 }
 // MetroCluster per cluster and per pair. Mediator and AUSO are only ever
 // reported as findings, so "no issue reported" is the absence of a finding,
@@ -44927,12 +44981,49 @@ function _dfMetroClusters(systems, mediatorIssues, ausoDisabled) {
   const mc = (systems || []).filter(s => _platformFamily(s) === 'ontap' && s.isMetroCluster);
   const byC = {}; mc.forEach(s => { const k = s.clusterName || s.systemName || s.serialNumber; (byC[k] = byC[k] || []).push(s); });
   const names = Object.keys(byC).sort();
-  const { pairs, unpaired } = _dfMcPairs(names, byC);
+  const { pairs, unpaired, outOfScope, noPartner } = _dfMcPairs(names, byC);
   const realCount = pairs.filter(p => p[2]).length;
   const iss = (mediatorIssues || []).length, aus = (ausoDisabled || []).length;
-  const summary = `${_dfPlural(pairs.length, 'MetroCluster configuration')}${pairs.length ? ` (${realCount} confirmed by Active IQ${pairs.length - realCount ? `, ${pairs.length - realCount} inferred from cluster names` : ''})` : ''}${unpaired.length ? ` plus ${_dfPlural(unpaired.length, 'cluster')} with no identifiable partner` : ''} (${_dfPlural(names.length, 'cluster')}, ${_dfPlural(mc.length, 'node')})${pairs.length ? '; pairs: ' + pairs.map(([a, b, real]) => `${a} <-> ${b}${real ? '' : ' (inferred)'}`).join('; ') : ''}`;
+  const summary = `${pairs.length ? _dfPlural(pairs.length, 'MetroCluster configuration') : 'No complete MetroCluster pair in scope'}${pairs.length ? ` (${realCount} confirmed by Active IQ${pairs.length - realCount ? `, ${pairs.length - realCount} inferred from cluster names` : ''})` : ''}${[outOfScope.length ? `${_dfPlural(outOfScope.length, 'cluster')} whose DR partner Active IQ names but is not among the systems in scope (${outOfScope.map(o => o.cluster + ' -> ' + o.partner).join('; ')})` : '', noPartner.length ? `${_dfPlural(noPartner.length, 'cluster')} for which Active IQ reports no DR partner (${noPartner.join(', ')})` : ''].filter(Boolean).map((t, k) => (k || pairs.length ? ' plus ' : ': ') + t).join('')} (${_dfPlural(names.length, 'cluster')}, ${_dfPlural(mc.length, 'node')} in all)${pairs.length ? '; pairs: ' + pairs.map(([a, b, real]) => `${a} ↔ ${b}${real ? '' : ' (inferred)'}`).join('; ') : ''}`;
   const health = `Mediator: ${iss ? 'UNREACHABLE (' + mediatorIssues.join(', ') + ')' : 'no issue reported'} | Auto switchover (AUSO): ${aus ? 'DISABLED (' + ausoDisabled.join(', ') + ')' : 'no issue reported'}${(iss || aus) ? '' : ' -- absence of a finding in Active IQ, not a live check'}`;
-  return { clusters: names, byCluster: byC, pairs, unpaired, nodes: mc.length, summary, health };
+  return { clusters: names, byCluster: byC, pairs, unpaired, outOfScope, noPartner, nodes: mc.length, summary, health, findings: _dfMcFindings(mc) };
+}
+// "2 high, 1 medium" for the open MetroCluster findings of one cluster
+function _dfMcTally(v, c) {
+  const n = {}; ((v && v.findings) || []).forEach(g => { if (g.clusters.some(x => x.cluster === c)) { const k = String(g.severity || '').replace('_', ' ').toLowerCase(); n[k] = (n[k] || 0) + 1; } });
+  const t = ['critical', 'high', 'medium', 'low', 'best practice'].filter(k => n[k]).map(k => `${n[k]} ${k}`);
+  return t.length ? t.join(', ') : 'none';
+}
+// The clusters with an open "mediator unreachable" or "MAUSO disabled" finding, read from every node of every MetroCluster (not one node per cluster).
+function _dfMcSignals(nodes) {
+  const mediator = [], auso = [];
+  (nodes || []).forEach(s => (s.risks || []).forEach(r => {
+    if (r.ack) return;
+    const desc = String(r.description || r.shortName || '').toLowerCase();
+    if (desc.includes('mediator unreachable')) mediator.push(_unitOf(s).name);
+    if (desc.includes('mauso disabled')) auso.push(_unitOf(s).name);
+  }));
+  return { mediator: [...new Set(mediator)], auso: [...new Set(auso)] };
+}
+// The MetroCluster findings as document text: per finding the clusters and what Active IQ reports for each, why it matters, and the first steps of its procedure.
+function _dfMcFindingsMd(v) {
+  const f = (v && v.findings) || [];
+  const lines = [`\n### MetroCluster findings to address\n`];
+  if (v.outOfScope && v.outOfScope.length) lines.push(`- **DR partner not visible:** ${v.outOfScope.map(o => `${o.cluster} reports ${o.partner} as its DR partner, which is not among the systems in scope (it may not report to Active IQ). Findings that need both sites (mirror state, configuration replication, switchover readiness) can only be judged from the ${o.cluster} side.`).join(' ')}`);
+  const flagged = v.noPartner || [];
+  if (flagged.length) lines.push(`- **Flagged as MetroCluster without a partner:** ${flagged.join(', ')}. Active IQ reports no DR partner cluster or configuration type for ${flagged.length === 1 ? 'it' : 'them'}. Run \`metrocluster show\` on ${flagged.length === 1 ? 'it' : 'each'} to confirm whether a MetroCluster exists.`);
+  if (!f.length) { lines.push(`- Active IQ lists no open MetroCluster finding for these clusters.`); return lines.join('\n') + '\n'; }
+  const sev = x => String(x || '').replace('_', ' ').replace(/^./, c => c.toUpperCase());
+  f.forEach(g => {
+    lines.push(`\n**${g.title}** (${sev(g.severity)}; ${g.clusters.length} cluster${g.clusters.length !== 1 ? 's' : ''}: ${g.clusters.map(c => c.cluster).join(', ')})`);
+    const seen = new Set(); const dets = g.clusters.filter(c => c.detail && !seen.has(c.detail) && seen.add(c.detail));
+    if (dets.length) lines.push(`- Reported: ${dets.slice(0, 4).map(c => `${c.cluster}: ${c.detail.slice(0, 260)}`).join(' | ')}${dets.length > 4 ? ` (and ${dets.length - 4} more with the same wording)` : ''}`);
+    if (g.impact) lines.push(`- Why it matters: ${g.impact}`);
+    if (g.steps.length) g.steps.forEach((x, i) => lines.push(`- ${i === 0 ? 'What to do, step 1' : 'Step ' + (i + 1)}: ${String(x).replace(/^\d+\.\s*/, '')}`));
+    if (g.note) lines.push(`- ${g.note}`);
+    else if (g.recommended.length) lines.push(`- What to do: ${g.recommended.join('; ')} (see the corrective action Active IQ gives with the finding).`);
+  });
+  return lines.join('\n') + '\n';
 }
 function computeFleetDRSummary(allSystems) {
   // SnapMirror / MetroCluster / HA pairs are ONTAP concepts. E-Series and
@@ -44960,14 +45051,9 @@ function computeFleetDRSummary(allSystems) {
   // not just a bare node count.
   const mcMediatorIssues = [];
   const mcAusoDisabled = [];
-  targetSystems.forEach(s => {
-    if (!s.isMetroCluster) return;
-    (s.risks || []).forEach(r => {
-      const desc = (r.description || r.shortName || '').toLowerCase();
-      if (desc.includes('mediator unreachable')) mcMediatorIssues.push(_unitOf(s).name);
-      if (desc.includes('mauso disabled')) mcAusoDisabled.push(_unitOf(s).name);
-    });
-  });
+  // every node of a MetroCluster is read (a finding such as "individual node has MAUSO disabled" belongs to one node, which is not always the cluster's representative)
+  const mcAllNodes = allSystems.filter(s => _platformFamily(s) === 'ontap' && s.isMetroCluster);
+  { const sg = _dfMcSignals(mcAllNodes); mcMediatorIssues.push(...sg.mediator); mcAusoDisabled.push(...sg.auso); }
   targetSystems.forEach(s => {
     const sm = s.snapmirror || {};
     const smCount = sm.totalCount || s.snapMirrorCount || s.snapmirrorCount || 0;
@@ -45020,7 +45106,7 @@ function computeFleetDRSummary(allSystems) {
     unprotected, lagWarnings,
     mcMediatorIssues: [...new Set(mcMediatorIssues)],
     mcAusoDisabled: [...new Set(mcAusoDisabled)],
-    mcView: _dfMetroClusters(targetSystems, [...new Set(mcMediatorIssues)], [...new Set(mcAusoDisabled)]),
+    mcView: _dfMetroClusters(mcAllNodes, [...new Set(mcMediatorIssues)], [...new Set(mcAusoDisabled)]),
     drCoveragePct: total > 0 ? Math.round(drProtectedSystems / total * 100) : 0,
     haCoveragePct: total > 0 ? Math.round(haSystems / total * 100) : 0,
     ontapCount,
@@ -46877,11 +46963,13 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
     o += `## 7. Data Protection\n\n- SnapMirror: ${dr.relText}.\n- Replication status: ${dr.unprotectedText}.\n- Replication lag: ${dr.rpoText}.\n`;
     if (dr.mcSystems > 0) {
       o += `- MetroCluster: ${dr.mcView.summary}.\n- MetroCluster health: ${dr.mcView.health}. Run a switchover/switchback test at least annually to confirm the design behaves as expected.\n`;
-      o += `\n| MetroCluster cluster | DR partner | Configuration | Nodes | Model | ONTAP |\n|---|---|---|---|---|---|\n` + dr.mcView.clusters.map(c => {
+      o += `\n| MetroCluster cluster | DR partner | Configuration | Nodes | Model | ONTAP | Open MetroCluster findings |\n|---|---|---|---|---|---|---|\n` + dr.mcView.clusters.map(c => {
         const ns = dr.mcView.byCluster[c], p = dr.mcView.pairs.find(x => x[0] === c || x[1] === c);
-        const partner = p ? `${p[0] === c ? p[1] : p[0]}${p[2] ? '' : ' (inferred)'}` : 'not identifiable';
-        return `| ${c} | ${partner} | ${_mcTypeText(ns)} | ${ns.length} (${ns.map(x => x.systemName || x.serialNumber).join(', ')}) | ${[...new Set(ns.map(x => x.model || x.platform).filter(Boolean))].join(', ')} | ${[...new Set(ns.map(x => x.ontapVersion || x.osVersion).filter(Boolean))].join(', ')} |`;
-      }).join('\n') + `\n\n_${dr.mcView.pairs.some(p => p[2]) ? 'DR partner reported directly by Active IQ except where marked "(inferred)" (inferred from cluster naming)' : 'Active IQ did not report a DR partner cluster for these systems; pairs shown are inferred from cluster names'} -- confirm with \`metrocluster show\` on each cluster._\n`;
+        const _oos = dr.mcView.outOfScope.find(x => x.cluster === c);
+        const partner = p ? `${p[0] === c ? p[1] : p[0]}${p[2] ? '' : ' (inferred)'}` : (_oos ? `${_oos.partner} (named by Active IQ, not in this scope)` : 'not reported by Active IQ');
+        return `| ${c} | ${partner} | ${_mcTypeText(ns)} | ${ns.length} (${ns.map(x => x.systemName || x.serialNumber).join(', ')}) | ${[...new Set(ns.map(x => x.model || x.platform).filter(Boolean))].join(', ')} | ${[...new Set(ns.map(x => x.ontapVersion || x.osVersion).filter(Boolean))].join(', ')} | ${_dfMcTally(dr.mcView, c)} |`;
+      }).join('\n') + `\n\n_${dr.mcView.pairs.some(p => p[2]) ? 'DR partner reported directly by Active IQ except where marked "(inferred)" (inferred from cluster naming)' : (dr.mcView.pairs.length ? 'Active IQ did not report a DR partner cluster for these systems; pairs shown are inferred from cluster names' : (dr.mcView.outOfScope.length ? 'Active IQ names the DR partner of these clusters, but the partner clusters are not among the systems in scope' : 'Active IQ reports no DR partner cluster for these systems'))} -- confirm with \`metrocluster show\` on each cluster._\n`;
+      o += _dfMcFindingsMd(dr.mcView);
     }
     o += '\nActive IQ reports SnapMirror as a relationship count; destination and lag should be confirmed on the clusters.\n\n';
   }
@@ -66792,7 +66880,7 @@ function renderMetroClusterStatus(mcSystems) {
   const byCluster = {};
   mcSystems.forEach(sys => { const k = sys.clusterName || sys.systemName || sys.serialNumber; (byCluster[k] = byCluster[k] || []).push(sys); });
   const clusterNames = Object.keys(byCluster).sort();
-  const { pairs, unpaired } = _dfMcPairs(clusterNames, byCluster);
+  const { pairs, unpaired, outOfScope } = _dfMcPairs(clusterNames, byCluster);
   const realCount = pairs.filter(p => p[2]).length;
   const riskFor = c => allMcRisks.filter(r => byCluster[c].some(x => x.systemName === r.systemName));
   const stat = (label, val, color, sub) => `<div style="background:var(--bk-200);padding:10px;border-radius:var(--radius-sm);text-align:center;border-left:3px solid ${color};"><div style="font-size:0.65rem;color:var(--text-muted);text-transform:uppercase;">${label}</div><div style="font-size:1.1rem;font-weight:700;color:${color};">${val}</div>${sub ? `<div style="font-size:0.62rem;color:var(--text-muted);margin-top:2px;">${sub}</div>` : ''}</div>`;
@@ -66808,17 +66896,23 @@ function renderMetroClusterStatus(mcSystems) {
   html += `<div style="overflow-x:auto;margin-bottom:14px;"><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${th}">Cluster</th><th style="${th}">DR partner</th><th style="${th}">Nodes</th><th style="${th}">Model</th><th style="${th}">ONTAP</th><th style="${th}">Site</th><th style="${th}">MC findings</th></tr></thead><tbody>` +
     clusterNames.map(c => { const ns = byCluster[c], f = riskFor(c).length; const vers = [...new Set(ns.map(x => x.ontapVersion || x.osVersion).filter(Boolean))].join(', '), models = [...new Set(ns.map(x => x.model || x.platform).filter(Boolean))].join(', '), site = [...new Set(ns.map(x => x.siteCity).filter(Boolean))].join(', ');
       const p = partnerOf(c);
-      const partnerCell = p ? `${p.name}${p.real ? ' <span style="color:var(--status-normal);font-size:0.68rem;" title="Reported directly by Active IQ (ONTAPSystem.drCluster)">✓ confirmed</span>' : ' <span style="color:var(--text-muted);font-size:0.68rem;">(inferred from name)</span>'}` : '<span style="color:var(--text-muted);">not identifiable</span>';
+      const partnerCell = p ? `${p.name}${p.real ? ' <span style="color:var(--status-normal);font-size:0.68rem;" title="Reported directly by Active IQ (ONTAPSystem.drCluster)">✓ confirmed</span>' : ' <span style="color:var(--text-muted);font-size:0.68rem;">(inferred from name)</span>'}` : (() => { const o = (outOfScope || []).find(x => x.cluster === c); return o ? `${_esc(o.partner)} <span style="color:var(--status-warning);font-size:0.68rem;" title="Active IQ names this DR partner, but it is not among the systems in scope">named by Active IQ, not in this scope</span>` : '<span style="color:var(--text-muted);">not reported by Active IQ</span>'; })();
       return `<tr><td style="${td}font-weight:600;">${c}</td><td style="${td}">${partnerCell}</td><td style="${td}">${ns.length}<div style="font-size:0.68rem;color:var(--text-muted);">${ns.map(x => x.systemName || x.serialNumber).join(', ')}</div></td><td style="${td}">${models || '—'}</td><td style="${td}">${vers || '—'}</td><td style="${td}">${site || '—'}</td><td style="${td}color:${f ? 'var(--status-warning)' : 'var(--status-normal)'};">${f ? f : '0'}</td></tr>`; }).join('') + `</tbody></table></div>`;
   html += `<div style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:14px;">MetroCluster provides zero-RPO disaster recovery through synchronous replication across two sites. ${realCount ? 'DR partner clusters marked ✓ confirmed are reported directly by Active IQ; ' : ''}Active IQ does not report the live state of the Mediator and switchover; verify each pair on-cluster with <code>metrocluster check run</code> and <code>metrocluster show</code>.</div>`;
 
   if (allMcRisks.length > 0) {
+    // one block per finding: the clusters it is on and what Active IQ reports for each, why it matters, and the first steps of the procedure written for it
+    const sevName = x => String(x || '').replace('_', ' ').replace(/^./, c => c.toUpperCase());
     html += `<div style="display:flex;flex-direction:column;gap:8px;">`;
-    allMcRisks.forEach(r => {
-      const sevColor = { critical: 'var(--status-critical)', high: 'var(--status-warning)', medium: 'var(--status-warning)' }[r.severity] || 'var(--text-muted)';
+    _dfMcFindings(mcSystems).forEach(g => {
+      const sevColor = { critical: 'var(--status-critical)', high: 'var(--status-warning)', medium: 'var(--status-warning)' }[g.severity] || 'var(--text-muted)';
+      const seen = new Set(), dets = g.clusters.filter(c => c.detail && !seen.has(c.detail) && seen.add(c.detail)).slice(0, 4);
       html += `<div style="background:var(--wa-30);border:1px solid var(--wa-100);border-left:3px solid ${sevColor};border-radius:var(--radius-sm);padding:10px 12px;">
-        <div style="font-size:0.78rem;font-weight:600;color:var(--text-strong);">${r.systemName}: ${r.description || r.shortName || 'MetroCluster finding'}</div>
-        <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;text-transform:uppercase;">${r.severity || ''}</div>
+        <div style="font-size:0.78rem;font-weight:600;color:var(--text-strong);">${_esc(g.title)}</div>
+        <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;text-transform:uppercase;">${_esc(sevName(g.severity))} · ${g.clusters.length} cluster${g.clusters.length !== 1 ? 's' : ''}: ${_esc(g.clusters.map(c => c.cluster).join(', '))}</div>
+        ${dets.length ? `<div style="font-size:0.75rem;color:var(--text-secondary);margin-top:6px;"><strong>Reported:</strong> ${dets.map(c => _esc(c.cluster + ': ' + c.detail.slice(0, 220))).join('<br>')}</div>` : ''}
+        ${g.impact ? `<div style="font-size:0.75rem;color:var(--text-secondary);margin-top:4px;"><strong>Why it matters:</strong> ${_esc(g.impact)}</div>` : ''}
+        ${g.steps.length ? `<div style="font-size:0.75rem;color:var(--text-secondary);margin-top:4px;"><strong>What to do:</strong><ol style="margin:2px 0 0 18px;padding:0;">${g.steps.map(x => `<li>${_esc(String(x).replace(/^\d+\.\s*/, ''))}</li>`).join('')}</ol>${g.note ? `<div style="margin-top:2px;font-style:italic;">${_esc(g.note)}</div>` : ''}</div>` : (g.recommended.length ? `<div style="font-size:0.75rem;color:var(--text-secondary);margin-top:4px;"><strong>What to do:</strong> ${_esc(g.recommended.join('; '))}</div>` : '')}
       </div>`;
     });
     html += `</div>`;

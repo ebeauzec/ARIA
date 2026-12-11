@@ -1691,7 +1691,7 @@
    "status": "approved",
    "family": "ontap",
    "security": false,
-   "match": "automatic updates will not continue|low available memory caused by a memory leak|unexpected reboots and panics|nvdimm battery charger|pre-release ONTAP release|disruption during node shutdown|INTEL NICS vulnerable|System vulnerable to bug|System exposed to bug|withdrawn version of ONTAP|ONTAP version has reached end of support|MAUSO|Checksum errors may be reported on remote disks|coredump\\.findcore|Expansion or transition might fail when FlexCache|Updated MAC OUI block|may not function after \\d+ days of uptime|XLN ports down after a reboot due to bug|XL\\d+ ports down after a reboot|System has HDDs and is running a version of ONTAP vulnerable",
+   "match": "automatic updates will not continue|low available memory caused by a memory leak|unexpected reboots and panics|nvdimm battery charger|pre-release ONTAP release|disruption during node shutdown|INTEL NICS vulnerable|System vulnerable to bug|System exposed to bug|withdrawn version of ONTAP|ONTAP version has reached end of support|MAUSO \\(Mediator Assisted Unplanned Switchover\\) not available|does not provide the resiliency of MAUSO|Checksum errors may be reported on remote disks|coredump\\.findcore|Expansion or transition might fail when FlexCache|Updated MAC OUI block|may not function after \\d+ days of uptime|XLN ports down after a reboot due to bug|XL\\d+ ports down after a reboot|System has HDDs and is running a version of ONTAP vulnerable",
    "groupKey": "ONTAP upgrade to {target|the fixed release} (fixes {fixes})",
    "advisoryRef": "{finding}",
    "compact": [
@@ -6874,6 +6874,39 @@
    },
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
+  },
+  {
+   "id": "ontap.metrocluster-mauso-disabled",
+   "status": "approved",
+   "family": "ontap",
+   "match": "individual node has MAUSO disabled|Automatic switchover is not enabled on node",
+   "cause": "Active IQ reports that automatic unplanned switchover (Mediator-assisted, MAUSO) is not enabled on a node of the MetroCluster IP configuration of {cluster}. The finding says: {detail}",
+   "impact": "NetApp's documentation says that, without the ONTAP Mediator or the Tiebreaker software, a MetroCluster IP needs a manual recovery when a site fails. The finding says automatic switchover is not enabled on the node, so this protection should be confirmed for the configuration.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding) and the NetApp page it links.",
+    "2. Check the Mediator configuration and connection of every node: metrocluster configuration-settings mediator show. NetApp's example output lists each node with its Configuration Status and Connection Status; both show true when the Mediator is configured and connected.",
+    "3. Check the automatic switchover state of both clusters: metrocluster show. NetApp's page says the AUSO Failure Domain shows auso-on-dr-group-disaster on ONTAP 9.13.1 and later, and auso-on-cluster-disaster on ONTAP 9.12.1 and earlier.",
+    "4. If the Mediator is not configured, or a node shows a Configuration Status of false, add the Mediator as the linked NetApp page describes for your ONTAP release (NetApp states that this task enables automatic unplanned switchover by default), then repeat steps 2 and 3.",
+    "5. If the Mediator is configured but a Connection Status is false, the same cluster may also carry the finding \"mediator unreachable\": follow the procedure of that finding first. After the connection is restored, confirm with metrocluster show and metrocluster check run ; metrocluster check show."
+   ],
+   "options": [
+    "Option A: Restore or configure the ONTAP Mediator so that every node shows a configured and connected Mediator (recommended).",
+    "Option B: Read NetApp's page on the differences between the ONTAP Mediator and the MetroCluster Tiebreaker before deciding which one this configuration uses."
+   ],
+   "ticket": {
+    "risk": "Low (the checks only read state; adding the Mediator changes the MetroCluster configuration)",
+    "window": "Checks: any time; adding the Mediator: a planned change window",
+    "rollback": "Not applicable to the checks; for adding the Mediator follow the linked NetApp page"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-metrocluster/install-ip/task_configuring_the_ontap_mediator_service_from_a_metrocluster_ip_configuration.html",
+    "https://docs.netapp.com/us-en/ontap-metrocluster/install-ip/concept_considerations_mediator.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-configuration-settings-mediator-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-run.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-11"
   },
   {
    "id": "ontap.ntp-management-ntp-client-lif",

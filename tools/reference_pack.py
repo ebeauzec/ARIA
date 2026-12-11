@@ -147,9 +147,20 @@ def _write_enrich_seed(base_dir):
             continue
         if rows:
             out = os.path.join(base_dir, 'data', ENRICH_SEED)
+            # the database drops old rows; a seed already written keeps its rows that the database no longer has (a pack never ships less enrichment than the one before)
+            keep = {}
+            try:
+                with open(out, 'r', encoding='utf-8') as fh:
+                    for x in (json.load(fh).get('rows') or []):
+                        if isinstance(x, dict) and x.get('key'):
+                            keep[x['key']] = x
+            except (OSError, ValueError, AttributeError):
+                keep = {}
+            for r in rows:
+                keep[r[0]] = {'key': r[0], 'json': r[1], 'fetchedAt': r[2], 'source': r[3]}
             with open(out, 'w', encoding='utf-8') as fh:
                 json.dump({'_comment': 'Enrichment from public sources (docs.netapp.com, NVD): loaded into the enrich_cache table on start; a row that exists is kept.',
-                           'rows': [{'key': r[0], 'json': r[1], 'fetchedAt': r[2], 'source': r[3]} for r in rows]}, fh, indent=1, ensure_ascii=False)
+                           'rows': [keep[k] for k in sorted(keep)]}, fh, indent=1, ensure_ascii=False)
         return
 
 

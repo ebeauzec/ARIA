@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.6.956 (2026-12-11)
+
+### Fixed
+- MetroCluster: the Mediator and automatic-switchover signals are now read from every node of a MetroCluster, not one node per cluster, so the health line lists every affected cluster. The node count in the summary is the real node count.
+- MetroCluster: a MetroCluster IP is no longer labelled fabric-attached when its findings show it is IP, and a DR partner that Active IQ names but that is not among the systems in scope is shown by name instead of as unidentifiable.
+- MetroCluster: each finding in the Technical Audit document and on the MetroCluster card now shows what is reported for each cluster, why it matters and the first steps of its procedure, and the pair table lists the open findings per cluster.
+- Procedures: a finding that automatic switchover is not enabled on a node of a MetroCluster IP now has its own procedure written from NetApp's public pages; it no longer gets the ONTAP upgrade procedure.
+- Procedures: the severity shown in a finding's plan reads 'Best practice' instead of 'Best_practice'.
+
 ## 5.6.955 (2026-12-10)
 
 ### Fixed
