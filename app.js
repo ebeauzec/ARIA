@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.959";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.960";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.960",
+    date: "2026-12-11",
+    title: "LUN history and capacity in reports",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "LUN history: the harvest keeps every LUN with its uuid, SVM, path, size and written capacity, and records the changes over time (a row only when a LUN is new or changed). Old rows are thinned to one per month after 180 days and a LUN not seen for 400 days is removed, so the tables stay bounded.",
+          "The customer report adds a LUN capacity block: written totals, the LUNs 80% and 90% or more written, and a table of the fullest LUNs. The SAN and NAS Storage table and the report show each LUN's change in written capacity over 30 days once the history has it.",
+          "New endpoints: LUN list and series per system, and 30-day growth of the fullest LUNs. README updated.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.959",
     date: "2026-12-11",
@@ -46194,7 +46211,36 @@ function _dfSanNasSentence(sn, naWord) {
   const thinPct = sn.dataVolumeCount ? Math.round(sn.volumeThinProvisionedCount / sn.dataVolumeCount * 100) : null;
   return `${_dfPlural(sn.lunCount, 'LUN')} with ${_fmtCap(sn.lunProvisionedTB, 1)} provisioned size, and ${_dfPlural(sn.volumeCount, 'volume')} with ${_fmtCap(sn.volumeProvisionedTB, 1)} configured size (LUNs live inside volumes, so the sizes overlap; neither is space used), across ${_dfPlural(sn.systemsCovered, 'system')}; ${thinPct != null ? thinPct + '%' : (naWord || 'N/A')} of volumes are thin-provisioned.`;
 }
+// Written-capacity growth of the LUNs that are 80%+ written, from the LUN history the server keeps (GET /api/lun-growth). Loaded once, in the background; a row
+// without history (a LUN seen in one harvest only) has no growth yet.
+let _lunGrowth = null, _lunGrowthLoading = false;
+function _lunGrowthKick() {
+  if (_lunGrowth || _lunGrowthLoading || typeof fetch !== 'function') return;
+  _lunGrowthLoading = true;
+  fetch('/api/lun-growth?days=30').then(r => r.ok ? r.json() : null).then(j => { _lunGrowth = j && j.g ? j : { days: 30, g: {} }; })
+    .catch(() => { _lunGrowth = { days: 30, g: {} }; }).finally(() => { _lunGrowthLoading = false; try { _lunGrowthPaint(); } catch (e) { /* the table may not be on screen */ } });
+}
+function _lunGrowthOf(l) { const g = _lunGrowth && _lunGrowth.g && l && l.serial && l.uuid && _lunGrowth.g[l.serial] && _lunGrowth.g[l.serial][l.uuid]; return g ? { kib: g[0], days: g[1] } : null; }
+function _lunGrowthText(l) {
+  const g = _lunGrowthOf(l); if (!g) return _lunGrowth ? '\u2014' : '';
+  const a = Math.abs(g.kib), gib = a / (1024 * 1024), v = gib >= 1024 ? (gib / 1024).toFixed(2) + ' TiB' : gib >= 1 ? gib.toFixed(1) + ' GiB' : Math.round(a / 1024) + ' MiB';
+  return `${g.kib > 0 ? '+' : g.kib < 0 ? '\u2212' : ''}${v} in ${g.days} d`;
+}
+function _lunGrowthPaint() { document.querySelectorAll('[data-lg]').forEach(td => { const k = td.getAttribute('data-lg').split('|'); td.textContent = _lunGrowthText({ serial: k[0], uuid: k[1] }); }); }
+// Markdown for the documents: totals and the fullest LUNs with the 30-day change when the history has it.
+function _dfLunCapacityMd(sn, limit) {
+  if (!sn || !sn.lunUsedSystems) return '';
+  const rows = (sn.fullLuns || []).slice(0, limit || 10), hasG = rows.some(l => _lunGrowthOf(l));
+  let o = `**LUN capacity.** ${_fmtCap(sn.lunUsedTB, 1)} of ${_fmtCap(sn.lunProvisionedTB, 1)} LUN size is written (${_dfPlural(sn.lunOver90Count, 'LUN')} with 90% or more written, ${_dfPlural(sn.lunOver80Count, 'LUN')} with 80% or more). Written is the blocks Active IQ counts for the LUN, a high-water mark: the host's file system can show less when deleted space was not reclaimed, and many LUNs sit near 100% in normal use, so read it with the host's own figures.\n\n`;
+  if (rows.length) {
+    o += `| LUN | Volume | System | Size | Written |${hasG ? ' Change (30 days) |' : ''}\n| --- | --- | --- | --- | --- |${hasG ? ' --- |' : ''}\n`;
+    rows.forEach(l => { o += `| ${l.lun} | ${l.volume || '-'} | ${l.systemName || ''} | ${_fmtCap(l.usableKiB / (1024 ** 3), 2)} | ${Math.round(l.pct)}% |${hasG ? ` ${_lunGrowthText(l) || '-'} |` : ''}\n`; });
+    o += `\n_The ${rows.length} fullest of the LUNs with 80% or more written._\n\n`;
+  }
+  return o;
+}
 function _sanNasStorageSummary(systems) {
+  _lunGrowthKick();
   const withData = (systems || []).filter(s => s.lunVolumeSummary);
   if (!withData.length) return null;
   let lunCount = 0, lunUsableKiB = 0, lunTruncated = 0;
@@ -46212,7 +46258,7 @@ function _sanNasStorageSummary(systems) {
     if (lv.lunUsageFetched) {   // per-LUN used and usable capacity was read for this system
       lunUsedKiB += lv.lunUsedKiB || 0; lunUsedSystems++; lun90 += lv.lunOver90PctCount || 0; lun80 += lv.lunOver80PctCount || 0;
       if ((lv.lunOver90PctCount || 0) > 0) lunSys90++;
-      (lv.lunTop || []).forEach(l => { if (l.usableKiB > 0) fullLuns.push({ lun: l.name, volume: l.volume, svm: l.svm, systemName: s.systemName, clusterName: s.clusterName, customerName: s.customerName, usableKiB: l.usableKiB, usedKiB: l.usedKiB, pct: l.usedKiB / l.usableKiB * 100 }); });
+      (lv.lunTop || []).forEach(l => { if (l.usableKiB > 0) fullLuns.push({ serial: s.serialNumber, uuid: l.uuid || '', lun: l.name, volume: l.volume, svm: l.svm, systemName: s.systemName, clusterName: s.clusterName, customerName: s.customerName, usableKiB: l.usableKiB, usedKiB: l.usedKiB, pct: l.usedKiB / l.usableKiB * 100 }); });
     }
     volCount += lv.volumeCount || 0;
     volSizeKiB += _lvVolumeKiB(lv);
@@ -47020,6 +47066,7 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
   o += near.length ? `Projected to reach (or already at) the capacity threshold within 12 months: ${near.map(s => `${nameOf(s)} (${s.projections.daysToLimit === 0 ? 'already at the threshold' : _dfRunwayText(s.projections.daysToLimit)})`).join(', ')}.\n\n` : `No system is projected to reach its capacity threshold within 12 months.\n\n`;
   { const sn = _sanNasStorageSummary(targetSystems); if (sn) { const thinPct = sn.dataVolumeCount ? Math.round(sn.volumeThinProvisionedCount / sn.dataVolumeCount * 100) : 0;
     o += `${_dfSanNasSentence(sn, 'not reported')} _${_dfSanNasNote()}_ ${sn.findings.length ? sn.findings[0] : 'No SAN/NAS best-practice concerns were identified.'}\n\n`;
+    o += _dfLunCapacityMd(sn, 10);
   } }
 
   // 7 Data protection
@@ -51364,8 +51411,8 @@ function _renderSanNasStorageSection(systems) {
     ${findingsHtml}
     ${summary.fullLuns.length ? `<h3 style="font-size:0.95rem;margin:24px 0 8px 0;">Fullest LUNs${summary.fullLuns.length > 25 ? ' (top 25)' : ''}</h3>
     <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px;">LUNs with 80% or more of their size written. Written is the blocks Active IQ counts for the LUN, a high-water mark: the host's file system may show less when deleted space was not reclaimed, so read it with the host's own figures. Many LUNs sit at or near 100% in normal use.</div>
-    <table style="${tblStyle}"><tr><th style="${thStyle}">LUN</th><th style="${thStyle}">Volume</th><th style="${thStyle}">System</th><th style="${thStyle}">Customer</th><th style="${thStyle}">Size</th><th style="${thStyle}">Written</th></tr>
-      ${summary.fullLuns.slice(0, 25).map(l => `<tr><td style="${tdStyle}">${_esc(l.lun)}</td><td style="${tdStyle}">${_esc(l.volume || '—')}</td><td style="${tdStyle}">${_esc(l.systemName || '')}</td><td style="${tdStyle}">${_esc(l.customerName || '')}</td><td style="${tdStyle}">${_fmtCap(l.usableKiB / (1024 ** 3), 2)}</td><td style="${tdStyle}${l.pct >= 90 ? ';color:var(--hx-ef4444);font-weight:600;' : ';color:var(--hx-f59e0b);'}">${Math.round(l.pct)}%</td></tr>`).join('')}
+    <table style="${tblStyle}"><tr><th style="${thStyle}">LUN</th><th style="${thStyle}">Volume</th><th style="${thStyle}">System</th><th style="${thStyle}">Customer</th><th style="${thStyle}">Size</th><th style="${thStyle}">Written</th><th style="${thStyle}" title="Change in written capacity over the last 30 days of history the server keeps; empty until a LUN has been seen in two harvests">Change (30 days)</th></tr>
+      ${summary.fullLuns.slice(0, 25).map(l => `<tr><td style="${tdStyle}">${_esc(l.lun)}</td><td style="${tdStyle}">${_esc(l.volume || '—')}</td><td style="${tdStyle}">${_esc(l.systemName || '')}</td><td style="${tdStyle}">${_esc(l.customerName || '')}</td><td style="${tdStyle}">${_fmtCap(l.usableKiB / (1024 ** 3), 2)}</td><td style="${tdStyle}${l.pct >= 90 ? ';color:var(--hx-ef4444);font-weight:600;' : ';color:var(--hx-f59e0b);'}">${Math.round(l.pct)}%</td><td style="${tdStyle}" data-lg="${_esc(l.serial || '')}|${_esc(l.uuid || '')}">${_lunGrowthText(l)}</td></tr>`).join('')}
     </table>` : ''}
     <h3 style="font-size:0.95rem;margin:24px 0 8px 0;">Per-System Inventory${summary.bySystem.length > 50 ? ` (top 50 of ${summary.bySystem.length} by capacity)` : ''}</h3>
     <table style="${tblStyle}">

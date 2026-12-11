@@ -6,7 +6,7 @@ NODE = shutil.which('node')
 HARNESS = r"""
 const src = require('fs').readFileSync(process.argv[process.argv.length - 1], 'utf8');
 const fn = name => { const i = src.indexOf('function ' + name + '('); if (i < 0) return ''; let d = 0, j = src.indexOf('{', i); for (let k = j; k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}' && --d === 0) return src.slice(i, k + 1); } return ''; };
-const code = ['_lvVolumeKiB', '_lvThinStats', '_dfPlural', '_sanNasStorageSummary'].map(fn).join('\n') + '\nreturn _sanNasStorageSummary;';
+const code = 'function _lunGrowthKick() {}\n' + ['_lvVolumeKiB', '_lvThinStats', '_dfPlural', '_sanNasStorageSummary'].map(fn).join('\n') + '\nreturn _sanNasStorageSummary;';
 const f = new Function(code)();
 const G = 1024 * 1024;   // KiB per GiB
 const lv = (extra) => Object.assign({ lunCount: 4, lunUsableKiB: 400 * G, volumeCount: 2, volumeSizeKiB: 900 * G, volumeSizeUnitsFixed: true, volumeDataCount: 2, volumeDataThinCount: 2 }, extra);

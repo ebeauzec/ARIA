@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.960 (2026-12-11)
+
+### Added
+- LUN history: the harvest keeps every LUN with its uuid, SVM, path, size and written capacity, and records the changes over time (a row only when a LUN is new or changed). Old rows are thinned to one per month after 180 days and a LUN not seen for 400 days is removed, so the tables stay bounded.
+- The customer report adds a LUN capacity block: written totals, the LUNs 80% and 90% or more written, and a table of the fullest LUNs. The SAN and NAS Storage table and the report show each LUN's change in written capacity over 30 days once the history has it.
+- New endpoints: LUN list and series per system, and 30-day growth of the fullest LUNs. README updated.
+
 ## 5.6.959 (2026-12-11)
 
 ### Added

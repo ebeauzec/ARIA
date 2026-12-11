@@ -923,6 +923,18 @@ def _run_db_schema_setup(db):
         );
         CREATE INDEX IF NOT EXISTS idx_reporting_cases_serial ON reporting_cases(serial_number);
         CREATE INDEX IF NOT EXISTS idx_reporting_cases_status ON reporting_cases(status);
+        -- Every LUN of every harvest: lun_latest holds each LUN's current state (and the date it was last seen), lun_history gets one dated row per LUN
+        -- whenever its size or written capacity changed (a LUN that did not change adds nothing). Both in KiB. The series of a LUN is its history
+        -- rows carried forward to the last_seen date.
+        CREATE TABLE IF NOT EXISTS lun_latest (
+            serial_number TEXT NOT NULL, lun_uuid TEXT NOT NULL, account_id TEXT DEFAULT '', svm TEXT DEFAULT '', path TEXT DEFAULT '',
+            usable_kib INTEGER, used_kib INTEGER, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL,
+            PRIMARY KEY (serial_number, lun_uuid)
+        ) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS lun_history (
+            serial_number TEXT NOT NULL, lun_uuid TEXT NOT NULL, snapshot_date TEXT NOT NULL, usable_kib INTEGER, used_kib INTEGER,
+            PRIMARY KEY (serial_number, lun_uuid, snapshot_date)
+        ) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS system_snapshots (
             serial_number   TEXT NOT NULL,
             snapshot_date   TEXT NOT NULL,
@@ -1133,12 +1145,98 @@ def _get_sync_meta(db):
 # Multi-account cache layer
 # ─────────────────────────────────────────────────────────────────────
 
+_pending_lun_rows = {}   # serial -> [{uuid, svm, path, usableKiB, usedKiB}]: every LUN read by the running harvest, written to the LUN history when the account is saved
+_pending_lun_lock = threading.Lock()
+
+
+LUN_HISTORY_DAILY_DAYS = 180    # history rows newer than this are kept as they are (one per change)
+LUN_HISTORY_GONE_DAYS = 400     # a LUN not seen for this long is deleted with its history
+_lun_pruned_day = None
+
+
+def _prune_lun_history(db, today=None):
+    """Retention for lun_history / lun_latest, so the tables stay bounded: rows older than LUN_HISTORY_DAILY_DAYS are thinned to the LAST row of each
+    month per LUN (the capacity at the end of that month; a series carries a row forward, so the shape is kept), and a LUN last seen more than
+    LUN_HISTORY_GONE_DAYS ago is deleted with all of its rows. Returns (rows thinned, LUNs deleted)."""
+    from datetime import date, timedelta
+    today = today or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    d0 = date.fromisoformat(today)
+    thin_before = (d0 - timedelta(days=LUN_HISTORY_DAILY_DAYS)).isoformat()
+    gone_before = (d0 - timedelta(days=LUN_HISTORY_GONE_DAYS)).isoformat()
+    gone = db.execute("SELECT COUNT(*) FROM lun_latest WHERE last_seen < ?", (gone_before,)).fetchone()[0]
+    if gone:
+        db.execute("DELETE FROM lun_history WHERE (serial_number, lun_uuid) IN (SELECT serial_number, lun_uuid FROM lun_latest WHERE last_seen < ?)", (gone_before,))
+        db.execute("DELETE FROM lun_latest WHERE last_seen < ?", (gone_before,))
+    before = db.execute("SELECT COUNT(*) FROM lun_history").fetchone()[0]
+    db.execute("""DELETE FROM lun_history WHERE snapshot_date < ? AND (serial_number, lun_uuid, snapshot_date) NOT IN
+                  (SELECT serial_number, lun_uuid, MAX(snapshot_date) FROM lun_history WHERE snapshot_date < ?
+                   GROUP BY serial_number, lun_uuid, strftime('%Y-%m', snapshot_date))""", (thin_before, thin_before))
+    thinned = before - db.execute("SELECT COUNT(*) FROM lun_history").fetchone()[0]
+    return thinned, gone
+
+
+def _lun_growth(db, days=30):
+    """Written-capacity growth of the LUNs that are 80% or more written, from lun_history. For each such LUN: the change in written KiB from the history row
+    at (or just before) `days` days ago, or from its first row when it is younger, over the days between that row and the LUN's last_seen. LUNs with no
+    earlier row (only one harvest so far) are left out. Returns {"days", "asOf", "g": {serial: {uuid: [deltaUsedKiB, spanDays]}}}."""
+    from datetime import date, timedelta
+    as_of = (db.execute("SELECT MAX(last_seen) FROM lun_latest").fetchone() or [None])[0]
+    out = {"days": days, "asOf": as_of, "g": {}}
+    if not as_of:
+        return out
+    cut = (date.fromisoformat(as_of) - timedelta(days=days)).isoformat()
+    for serial, u, used_now, last_seen in db.execute("SELECT serial_number, lun_uuid, used_kib, last_seen FROM lun_latest WHERE usable_kib > 0 AND used_kib * 10 >= usable_kib * 8"):
+        r = db.execute("SELECT snapshot_date, used_kib FROM lun_history WHERE serial_number=? AND lun_uuid=? AND snapshot_date <= ? ORDER BY snapshot_date DESC LIMIT 1", (serial, u, cut)).fetchone() \
+            or db.execute("SELECT snapshot_date, used_kib FROM lun_history WHERE serial_number=? AND lun_uuid=? ORDER BY snapshot_date ASC LIMIT 1", (serial, u)).fetchone()
+        if not r or r[1] is None:
+            continue
+        span = (date.fromisoformat(last_seen) - date.fromisoformat(r[0])).days
+        if span > 0:
+            out["g"].setdefault(serial, {})[u] = [used_now - r[1], span]
+    return out
+
+
+def _record_luns(db, account_id, systems, day=None):
+    """Write the LUNs of the saved systems to lun_latest / lun_history. History gets a row only when a LUN is new or its size or written capacity changed."""
+    day = day or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    serials = {s.get("serialNumber") for s in (systems or []) if s.get("serialNumber")}
+    with _pending_lun_lock:
+        rows = {k: _pending_lun_rows.pop(k) for k in list(_pending_lun_rows) if k in serials}
+    n_new = n_chg = n_all = 0
+    for serial, luns in rows.items():
+        prev = {r[0]: (r[1], r[2]) for r in db.execute("SELECT lun_uuid, usable_kib, used_kib FROM lun_latest WHERE serial_number = ?", (serial,))}
+        for l in luns:
+            u = l.get("uuid")
+            if not u:
+                continue
+            n_all += 1
+            cur = (l.get("usableKiB"), l.get("usedKiB"))
+            if prev.get(u) != cur:
+                db.execute("INSERT OR REPLACE INTO lun_history (serial_number, lun_uuid, snapshot_date, usable_kib, used_kib) VALUES (?,?,?,?,?)", (serial, u, day, cur[0], cur[1]))
+                n_chg += 1; n_new += u not in prev
+            db.execute("""INSERT INTO lun_latest (serial_number, lun_uuid, account_id, svm, path, usable_kib, used_kib, first_seen, last_seen) VALUES (?,?,?,?,?,?,?,?,?)
+                          ON CONFLICT(serial_number, lun_uuid) DO UPDATE SET account_id=excluded.account_id, svm=excluded.svm, path=excluded.path, usable_kib=excluded.usable_kib,
+                          used_kib=excluded.used_kib, last_seen=excluded.last_seen""", (serial, u, account_id, l.get("svm") or "", l.get("path") or "", cur[0], cur[1], day, day))
+    if n_all:
+        print(f"  [LUN-HISTORY] {n_all} LUNs recorded for account '{account_id}' ({n_new} new, {n_chg} with a history row)", flush=True)
+    global _lun_pruned_day
+    if n_all and _lun_pruned_day != day:   # retention runs once a day
+        _lun_pruned_day = day
+        _th, _gn = _prune_lun_history(db, day)
+        if _th or _gn:
+            print(f"  [LUN-HISTORY] retention: {_th} old rows thinned to month-end, {_gn} LUNs not seen for {LUN_HISTORY_GONE_DAYS} days removed", flush=True)
+
+
 def _save_harvest_account(db, account_id, account_label, result, duration_ms=0):
     """Write one account's harvest result to its own cache row. Also mirrors
     the 'default' account into the legacy singleton harvest_cache table so
     every existing single-account code path (dozens of call sites reading
     `WHERE id = 1` directly) keeps working unchanged."""
     now = datetime.now(timezone.utc).isoformat()
+    try:
+        _record_luns(db, account_id, result.get("systems") or [])
+    except Exception as _e:
+        print(f"  [LUN-HISTORY] WARNING: not recorded: {_e}", flush=True)
     result_json = json.dumps(result, default=str)
     db.execute("""
         INSERT OR REPLACE INTO harvest_cache_accounts
@@ -4845,10 +4943,19 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                                 _lun90 += 1
                             _lun_rows.append((_lp, _lu, _ld, _l))
                     _lun_rows.sort(key=lambda x: (-x[0], -x[1]))
+                    _all_lun_rows = []
+                    for _l in _luns:
+                        _lc = _l.get("capacity") or {}
+                        if _l.get("uuid") and _lc.get("usedKiB") is not None:
+                            _all_lun_rows.append({"uuid": _l["uuid"], "svm": _l.get("svmName") or "", "path": _l.get("path") or "",
+                                                  "usableKiB": round((_lc.get("usableKiB") or 0) / 1024), "usedKiB": round((_lc.get("usedKiB") or 0) / 1024)})
+                    if _all_lun_rows:
+                        with _pending_lun_lock:
+                            _pending_lun_rows[_r.get("serialNumber")] = _all_lun_rows
                     _lun_top = []
                     for _lp, _lu, _ld, _l in _lun_rows[:25]:
                         _parts = str(_l.get("path") or "").split("/")
-                        _lun_top.append({"name": (_parts[-1] if _parts and _parts[-1] else _l.get("name") or ""), "volume": (_parts[2] if len(_parts) > 3 and _parts[1] == "vol" else ""), "svm": _l.get("svmName") or "",
+                        _lun_top.append({"uuid": _l.get("uuid") or "", "name": (_parts[-1] if _parts and _parts[-1] else _l.get("name") or ""), "volume": (_parts[2] if len(_parts) > 3 and _parts[1] == "vol" else ""), "svm": _l.get("svmName") or "",
                                          "usableKiB": round(_lu / 1024), "usedKiB": round(_ld / 1024)})
                     _vols = (_r.get("storageVolumes") or {}).get("volumes") or []
                     _vol_total = (_r.get("storageVolumes") or {}).get("totalCount") or 0
@@ -12363,6 +12470,10 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_harvest()
         elif self.path.startswith('/api/sync-status'):
             self.handle_sync_status()
+        elif self.path.startswith('/api/lun-history'):
+            self.handle_lun_history()
+        elif self.path.startswith('/api/lun-growth'):
+            self.handle_lun_growth()
         elif self.path.startswith('/api/resolve-watchlist'):
             self.handle_resolve_watchlist()
         elif self.path == '/api/backup/status':
@@ -12555,6 +12666,41 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             self.wfile.write(json.dumps({"error": str(e), "systemSerials": []}).encode("utf-8"))
+
+    def handle_lun_growth(self):
+        """GET /api/lun-growth?days=30: written-capacity growth of the LUNs that are 80%+ written (see _lun_growth)."""
+        from urllib.parse import urlparse, parse_qs
+        try:
+            days = max(1, min(365, int((parse_qs(urlparse(self.path).query).get("days") or ["30"])[0])))
+        except ValueError:
+            days = 30
+        db = _init_db()
+        try:
+            self._send_json(200, _lun_growth(db, days))
+        finally:
+            db.close()
+
+    def handle_lun_history(self):
+        """GET /api/lun-history?serial=S           the LUNs of that system as of the last harvest (lun_latest);
+           GET /api/lun-history?serial=S&uuid=U    the capacity series of one LUN (history rows carried forward to the day it was last seen).
+           Sizes are KiB; each row has day, usableKiB, usedKiB."""
+        from urllib.parse import urlparse, parse_qs
+        q = parse_qs(urlparse(self.path).query)
+        serial, uuid = (q.get("serial") or [""])[0], (q.get("uuid") or [""])[0]
+        if not serial:
+            self._send_json(400, {"error": "serial is required"}); return
+        db = _init_db()
+        try:
+            if uuid:
+                head = db.execute("SELECT svm, path, first_seen, last_seen FROM lun_latest WHERE serial_number=? AND lun_uuid=?", (serial, uuid)).fetchone()
+                rows = db.execute("SELECT snapshot_date, usable_kib, used_kib FROM lun_history WHERE serial_number=? AND lun_uuid=? ORDER BY snapshot_date", (serial, uuid)).fetchall()
+                self._send_json(200, {"serial": serial, "uuid": uuid, "svm": head[0] if head else "", "path": head[1] if head else "", "firstSeen": head[2] if head else None,
+                                      "lastSeen": head[3] if head else None, "series": [{"day": r[0], "usableKiB": r[1], "usedKiB": r[2]} for r in rows]})
+            else:
+                rows = db.execute("SELECT lun_uuid, svm, path, usable_kib, used_kib, first_seen, last_seen FROM lun_latest WHERE serial_number=? ORDER BY path", (serial,)).fetchall()
+                self._send_json(200, {"serial": serial, "luns": [{"uuid": r[0], "svm": r[1], "path": r[2], "usableKiB": r[3], "usedKiB": r[4], "firstSeen": r[5], "lastSeen": r[6]} for r in rows]})
+        finally:
+            db.close()
 
     def handle_sync_status(self):
         """Return sync metadata as JSON — aggregated across all configured
