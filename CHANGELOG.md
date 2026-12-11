@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.957 (2026-12-11)
+
+### Fixed
+- MetroCluster card: the steps of each finding now appear even when the card is opened before the procedures have loaded (it draws again once they arrive), and the first tile says when a DR partner is named by Active IQ but is not in scope.
+- MetroCluster findings in the documents are a bold lead-in under Data Protection instead of a section-sized heading.
+
 ## 5.6.956 (2026-12-11)
 
 ### Fixed

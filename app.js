@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.956";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.957";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.957",
+    date: "2026-12-11",
+    title: "MetroCluster card",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "MetroCluster card: the steps of each finding now appear even when the card is opened before the procedures have loaded (it draws again once they arrive), and the first tile says when a DR partner is named by Active IQ but is not in scope.",
+          "MetroCluster findings in the documents are a bold lead-in under Data Protection instead of a section-sized heading.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.956",
     date: "2026-12-11",
@@ -45008,7 +45024,7 @@ function _dfMcSignals(nodes) {
 // The MetroCluster findings as document text: per finding the clusters and what Active IQ reports for each, why it matters, and the first steps of its procedure.
 function _dfMcFindingsMd(v) {
   const f = (v && v.findings) || [];
-  const lines = [`\n### MetroCluster findings to address\n`];
+  const lines = [`\n**MetroCluster findings to address**\n`];
   if (v.outOfScope && v.outOfScope.length) lines.push(`- **DR partner not visible:** ${v.outOfScope.map(o => `${o.cluster} reports ${o.partner} as its DR partner, which is not among the systems in scope (it may not report to Active IQ). Findings that need both sites (mirror state, configuration replication, switchover readiness) can only be judged from the ${o.cluster} side.`).join(' ')}`);
   const flagged = v.noPartner || [];
   if (flagged.length) lines.push(`- **Flagged as MetroCluster without a partner:** ${flagged.join(', ')}. Active IQ reports no DR partner cluster or configuration type for ${flagged.length === 1 ? 'it' : 'them'}. Run \`metrocluster show\` on ${flagged.length === 1 ? 'it' : 'each'} to confirm whether a MetroCluster exists.`);
@@ -66844,6 +66860,8 @@ function _syncMetroClusterCard(selectedSystems, activeSys) {
 function renderMetroClusterStatus(mcSystems) {
   const container = document.getElementById("tamMetroClusterContainer");
   if (!container) return;
+  // the procedures that the findings' steps come from are loaded on demand: show the card now and draw it again once they are there
+  if (typeof _dataPlaybooksLoaded !== 'undefined' && !_dataPlaybooksLoaded && typeof _ensureDataPlaybooks === 'function') { const _first = mcSystems; _ensureDataPlaybooks().then(() => { try { renderMetroClusterStatus(_first); } catch (e) { /* the card stays as drawn */ } }); }
   let _mcExtraN = 0;
   // a MetroCluster is judged as whole clusters: add every other node of a shown cluster, and of its DR partner cluster, that is in
   // the current scope, even when it is not among the selected systems (otherwise a pair appears with a node missing)
@@ -66885,7 +66903,7 @@ function renderMetroClusterStatus(mcSystems) {
   const riskFor = c => allMcRisks.filter(r => byCluster[c].some(x => x.systemName === r.systemName));
   const stat = (label, val, color, sub) => `<div style="background:var(--bk-200);padding:10px;border-radius:var(--radius-sm);text-align:center;border-left:3px solid ${color};"><div style="font-size:0.65rem;color:var(--text-muted);text-transform:uppercase;">${label}</div><div style="font-size:1.1rem;font-weight:700;color:${color};">${val}</div>${sub ? `<div style="font-size:0.62rem;color:var(--text-muted);margin-top:2px;">${sub}</div>` : ''}</div>`;
   let html = `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px;">` +
-    stat('MetroCluster configurations', pairs.length + (unpaired.length ? ' + ' + unpaired.length + ' unpaired' : ''), 'var(--status-warning)', pairs.length ? `${realCount} confirmed by Active IQ${pairs.length - realCount ? `, ${pairs.length - realCount} inferred` : ''}` : 'pairs inferred from cluster names') +
+    stat('MetroCluster configurations', pairs.length + (unpaired.length ? ' + ' + unpaired.length + ' unpaired' : ''), 'var(--status-warning)', pairs.length ? `${realCount} confirmed by Active IQ${pairs.length - realCount ? `, ${pairs.length - realCount} inferred` : ''}${(outOfScope || []).length ? `; ${outOfScope.length} cluster${outOfScope.length !== 1 ? 's' : ''} with a partner named by Active IQ but not in scope` : ''}` : ((outOfScope || []).length ? `${outOfScope.length} cluster${outOfScope.length !== 1 ? 's' : ''}: partner named by Active IQ, not in scope` : 'no DR partner reported')) +
     stat('Clusters / nodes', clusterNames.length + ' / ' + mcSystems.length, 'var(--status-warning)', _mcExtraN ? `includes ${_mcExtraN} node${_mcExtraN !== 1 ? 's' : ''} outside the current selection` : '') +
     stat('Mediator', hasMediatorIssue ? '⚠ UNREACHABLE' : 'No issue reported', hasMediatorIssue ? 'var(--status-critical)' : 'var(--status-normal)', hasMediatorIssue ? 'from an Active IQ finding' : 'absence of a finding, not a live check') +
     stat('Auto switchover (AUSO)', hasMausoDisabled ? '⚠ DISABLED' : 'No issue reported', hasMausoDisabled ? 'var(--status-warning)' : 'var(--status-normal)', hasMausoDisabled ? 'from an Active IQ finding' : 'absence of a finding, not a live check') +
