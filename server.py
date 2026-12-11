@@ -4830,6 +4830,26 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     _luns = (_r.get("luns") or {}).get("luns") or []
                     _lun_total = (_r.get("luns") or {}).get("totalCount") or 0
                     _lun_kib = round(sum((l.get("capacity") or {}).get("usableKiB") or 0 for l in _luns) / 1024)
+                    # Per-LUN used/usable (both are bytes under a KiB label). Kept: totals, how many LUNs are 80%/90% written, and the fullest ones.
+                    _lun_used_kib, _lun80, _lun90, _lun_rows = 0, 0, 0, []
+                    for _l in _luns:
+                        _lc = _l.get("capacity") or {}
+                        _lu, _ld = _lc.get("usableKiB") or 0, _lc.get("usedKiB")
+                        if _ld is None or _lu <= 0:
+                            continue
+                        _lun_used_kib += _ld
+                        _lp = _ld / _lu * 100
+                        if _lp >= 80:
+                            _lun80 += 1
+                            if _lp >= 90:
+                                _lun90 += 1
+                            _lun_rows.append((_lp, _lu, _ld, _l))
+                    _lun_rows.sort(key=lambda x: (-x[0], -x[1]))
+                    _lun_top = []
+                    for _lp, _lu, _ld, _l in _lun_rows[:25]:
+                        _parts = str(_l.get("path") or "").split("/")
+                        _lun_top.append({"name": (_parts[-1] if _parts and _parts[-1] else _l.get("name") or ""), "volume": (_parts[2] if len(_parts) > 3 and _parts[1] == "vol" else ""), "svm": _l.get("svmName") or "",
+                                         "usableKiB": round(_lu / 1024), "usedKiB": round(_ld / 1024)})
                     _vols = (_r.get("storageVolumes") or {}).get("volumes") or []
                     _vol_total = (_r.get("storageVolumes") or {}).get("totalCount") or 0
                     _vol_size_kib = 0
@@ -4893,6 +4913,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                                 _vp_full += 1
                     _lv_by_serial[_r.get("serialNumber")] = {
                         "lunCount": _lun_total, "lunUsableKiB": _lun_kib, "lunFetchTruncated": _lun_total > len(_luns),
+                        "lunUsedKiB": round(_lun_used_kib / 1024), "lunOver80PctCount": _lun80, "lunOver90PctCount": _lun90, "lunTop": _lun_top, "lunUsageFetched": True,
                         "volumeCount": _vol_total, "volumeSizeKiB": round(_vol_size_kib), "volumeSizeUnitsFixed": True,   # marks data written with the corrected unit
                         "volumeThinProvisionedCount": _vol_thin, "volumeDataCount": _vol_data, "volumeDataThinCount": _vol_data_thin, "volumeNoEfficiencyCount": _vol_no_efficiency,
                         "volumeHighSnapshotCount": _vol_high_snap,

@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.958";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.959";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.959",
+    date: "2026-12-11",
+    title: "LUN capacity view",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "LUN capacity view: the SAN/NAS storage section shows how much of each LUN is written, the number of LUNs with 80% and 90% or more written, and a table of the fullest LUNs (LUN, volume, system, size, written). The customer report adds one line with the totals. It is information, not a finding: written blocks are a high-water mark, and many LUNs sit near 100% in normal use.",
+          "The harvest reads each LUN's name, path, SVM, size and written capacity and keeps the totals and the 25 fullest LUNs per system; they appear after the next sync.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.958",
     date: "2026-12-11",
@@ -21182,6 +21198,9 @@ function _demoSynthVolumes(out, rng, usedTB, protocols) {
   const arpOffCount = prodArpOff.length;
   out.lunVolumeSummary = {
     lunCount: nLun, lunUsableKiB: Math.round(KiB(logicalTB * 0.45) * (nLun ? 1 : 0)), lunFetchTruncated: false,
+    ...(() => { const per = nLun ? KiB(logicalTB * 0.45) / nLun : 0, full = nLun && rng() < 0.12 ? 1 : 0, nr = nLun - full > 0 && rng() < 0.3 ? 1 : 0;   // most systems have none; a few have one full LUN
+      const top = []; for (let i = 0; i < full + nr; i++) { const pct = i < full ? 0.9 + rng() * 0.09 : 0.8 + rng() * 0.09; top.push({ name: 'lun_' + String(i + 1).padStart(2, '0'), volume: 'vol_db_' + String(i + 1).padStart(2, '0'), svm: 'svm_prod', usableKiB: Math.round(per), usedKiB: Math.round(per * pct) }); }
+      return { lunUsageFetched: true, lunUsedKiB: Math.round(per * nLun * 0.62), lunOver90PctCount: full, lunOver80PctCount: full + nr, lunTop: top }; })(),
     volumeCount: nVol, volumeSizeKiB: sizeKiB, volumeSizeUnitsFixed: true, volumeThinProvisionedCount: thinN, volumeDataCount: nVol - 2, volumeDataThinCount: Math.min(thinN, nVol - 2),
     volumeNoEfficiencyCount: Math.round(nVol * 0.04 * rng()), volumeHighSnapshotCount: Math.round(nVol * 0.05 * rng()), volumeSnapshotReserveOverflowCount: Math.round(nVol * 0.02 * rng()),
     volumeSnapshotCountTotal: Math.round(nVol * (18 + rng() * 40)), volumeProtocols: protocols.map(p => p.toUpperCase()), volumeArpDisabledCount: arpOffCount, volumeArpDisabledNames: prodArpOff.slice(0, 100),
@@ -43838,7 +43857,7 @@ ${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn) return ''; 
   SAN/NAS STORAGE:
   LUNs and volumes:       ${_dfPlural(sn.lunCount, 'LUN')} (${_fmtCap(sn.lunProvisionedTB, 1)} provisioned size), ${_dfPlural(sn.volumeCount, 'volume')} (${_fmtCap(sn.volumeProvisionedTB, 1)} configured size) across ${_dfPlural(sn.systemsCovered, 'system')}
   Thin Provisioning:      ${sn.dataVolumeCount ? thinPct + '%' : 'N/A'} of volumes
-  How to read this:       ${_dfSanNasNote()}
+${sn.lunUsedSystems ? `  LUN space written:      ${_fmtCap(sn.lunUsedTB, 1)} of ${_fmtCap(sn.lunProvisionedTB, 1)} LUN size; ${_dfPlural(sn.lunOver90Count, 'LUN')} with 90% or more written, ${_dfPlural(sn.lunOver80Count, 'LUN')} with 80% or more\n` : ''}  How to read this:       ${_dfSanNasNote()}
   Snapshot Reserve Overflow: ${_dfPlural(sn.volumeSnapshotReserveOverflowCount, 'volume')}
 ${sn.findings.length ? sn.findings.map(f => `  - ${f}`).join('\n') : '  No SAN/NAS best-practice concerns identified.'}`; })()}
 
@@ -46179,6 +46198,7 @@ function _sanNasStorageSummary(systems) {
   const withData = (systems || []).filter(s => s.lunVolumeSummary);
   if (!withData.length) return null;
   let lunCount = 0, lunUsableKiB = 0, lunTruncated = 0;
+  let lunUsedKiB = 0, lunUsedSystems = 0, lun90 = 0, lun80 = 0, lunSys90 = 0; const fullLuns = [];
   let volData = 0, volNoSplit = 0;
   let volCount = 0, volSizeKiB = 0, volThin = 0, volNoEff = 0, volHighSnap = 0, volTruncated = 0;
   let volSnapOverflow = 0, volSnapshotCountTotal = 0;
@@ -46189,6 +46209,11 @@ function _sanNasStorageSummary(systems) {
     lunCount += lv.lunCount || 0;
     lunUsableKiB += lv.lunUsableKiB || 0;
     if (lv.lunFetchTruncated) lunTruncated++;
+    if (lv.lunUsageFetched) {   // per-LUN used and usable capacity was read for this system
+      lunUsedKiB += lv.lunUsedKiB || 0; lunUsedSystems++; lun90 += lv.lunOver90PctCount || 0; lun80 += lv.lunOver80PctCount || 0;
+      if ((lv.lunOver90PctCount || 0) > 0) lunSys90++;
+      (lv.lunTop || []).forEach(l => { if (l.usableKiB > 0) fullLuns.push({ lun: l.name, volume: l.volume, svm: l.svm, systemName: s.systemName, clusterName: s.clusterName, customerName: s.customerName, usableKiB: l.usableKiB, usedKiB: l.usedKiB, pct: l.usedKiB / l.usableKiB * 100 }); });
+    }
     volCount += lv.volumeCount || 0;
     volSizeKiB += _lvVolumeKiB(lv);
     { const _ts = _lvThinStats(lv); volThin += _ts.thin; volData += _ts.n; if (!_ts.hasSplit) volNoSplit++; }
@@ -46218,6 +46243,7 @@ function _sanNasStorageSummary(systems) {
     r.usedPct = r.apiUtilPct != null ? r.apiUtilPct : (r.usableTB > 0 ? r.physUsedTB / r.usableTB * 100 : null);
     if (r.apiUtilPct == null && r.usedPct != null && r.usedPct > 105) { r.capacityUnclear = true; r.usedPct = null; r.overcommit = null; }   // no trustworthy percentage
   });
+  fullLuns.sort((a, b) => b.pct - a.pct || b.usableKiB - a.usableKiB);
   const overcommitted = bySystem.filter(r => r.overcommit != null && r.overcommit > 1);
   const overcommitHot = overcommitted.filter(r => r.usedPct != null && r.usedPct >= 80);
   const findings = [];
@@ -46225,6 +46251,7 @@ function _sanNasStorageSummary(systems) {
   if (overcommitHot.length) {
     findings.push(`${_dfPlural(overcommitHot.length, 'system')} ${overcommitHot.length === 1 ? 'has' : 'have'} thin-provisioned LUNs promising more than the physical capacity AND ${overcommitHot.length === 1 ? 'is' : 'are'} already 80% or more full (${overcommitHot.map(r => r.systemName + ' ' + r.usedPct.toFixed(0) + '% used').join(', ')}). Writes can fail when physical space runs out regardless of the LUN sizes presented to hosts: watch physical growth and add capacity or move data.`);
   }
+  // LUN capacity is shown as information, not as a finding: on real fleets about a third of LUNs have 90% or more of their blocks written (the count is a high-water mark of what the host wrote, not the host's file system fullness).
   // Snapshot reserve overflow (>100% of reserve, spilling into active/user data
   // capacity) checked first -- the most urgent of the snapshot signals.
   if (volSnapOverflow > 0) {
@@ -46245,6 +46272,7 @@ function _sanNasStorageSummary(systems) {
   }
   return {
     lunCount, lunUsableTB: lunUsableKiB / (1024 ** 3), lunTruncated,
+    lunUsedTB: lunUsedKiB / (1024 ** 3), lunUsedSystems, lunOver90Count: lun90, lunOver80Count: lun80, lunSystemsOver90: lunSys90, fullLuns,
     volumeCount: volCount, volumeTotalTB: volSizeKiB / (1024 ** 3),
     volumeThinProvisionedCount: volThin, dataVolumeCount: volData, thickVolumeCount: Math.max(0, volData - volThin), thinCountIncludesRoot: volNoSplit > 0, thinPct,
     thickHotCount: thickHot.length, volumeNoEfficiencyCount: volNoEff, volumeHighSnapshotCount: volHighSnap, volTruncated,
@@ -51318,6 +51346,8 @@ function _renderSanNasStorageSection(systems) {
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:20px;">
       ${kpi('LUNs', summary.lunCount.toLocaleString())}
       ${kpi('LUN provisioned size', _fmtCap(summary.lunProvisionedTB, 1))}
+      ${summary.lunUsedSystems ? kpi('LUN space written', _fmtCap(summary.lunUsedTB, 1)) : ''}
+      ${summary.lunUsedSystems ? kpi('LUNs 90%+ written', summary.lunOver90Count.toLocaleString()) : ''}
       ${kpi('Volumes', summary.volumeCount.toLocaleString())}
       ${kpi('Volume configured size', _fmtCap(summary.volumeProvisionedTB, 1))}
       ${kpi('Data volumes thin (rest thick)', summary.dataVolumeCount ? Math.round(summary.volumeThinProvisionedCount / summary.dataVolumeCount * 100) + '%' : '—')}
@@ -51332,6 +51362,11 @@ function _renderSanNasStorageSection(systems) {
     </div>
     <h3 style="font-size:0.95rem;margin:0 0 8px 0;">Best-Practice Findings</h3>
     ${findingsHtml}
+    ${summary.fullLuns.length ? `<h3 style="font-size:0.95rem;margin:24px 0 8px 0;">Fullest LUNs${summary.fullLuns.length > 25 ? ' (top 25)' : ''}</h3>
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px;">LUNs with 80% or more of their size written. Written is the blocks Active IQ counts for the LUN, a high-water mark: the host's file system may show less when deleted space was not reclaimed, so read it with the host's own figures. Many LUNs sit at or near 100% in normal use.</div>
+    <table style="${tblStyle}"><tr><th style="${thStyle}">LUN</th><th style="${thStyle}">Volume</th><th style="${thStyle}">System</th><th style="${thStyle}">Customer</th><th style="${thStyle}">Size</th><th style="${thStyle}">Written</th></tr>
+      ${summary.fullLuns.slice(0, 25).map(l => `<tr><td style="${tdStyle}">${_esc(l.lun)}</td><td style="${tdStyle}">${_esc(l.volume || '—')}</td><td style="${tdStyle}">${_esc(l.systemName || '')}</td><td style="${tdStyle}">${_esc(l.customerName || '')}</td><td style="${tdStyle}">${_fmtCap(l.usableKiB / (1024 ** 3), 2)}</td><td style="${tdStyle}${l.pct >= 90 ? ';color:var(--hx-ef4444);font-weight:600;' : ';color:var(--hx-f59e0b);'}">${Math.round(l.pct)}%</td></tr>`).join('')}
+    </table>` : ''}
     <h3 style="font-size:0.95rem;margin:24px 0 8px 0;">Per-System Inventory${summary.bySystem.length > 50 ? ` (top 50 of ${summary.bySystem.length} by capacity)` : ''}</h3>
     <table style="${tblStyle}">
       <tr><th style="${thStyle}">System</th><th style="${thStyle}">Customer</th><th style="${thStyle}">LUNs</th><th style="${thStyle}" title="Sum of the configured sizes of this system's LUNs (not space used)">LUN provisioned size</th><th style="${thStyle}">Volumes</th><th style="${thStyle}" title="Sum of the configured sizes of this system's volumes (not space used)">Volume configured size</th><th style="${thStyle}">Thin %</th><th style="${thStyle}">Snap Reserve Overflow</th><th style="${thStyle}" title="Physical space consumed / usable capacity of this system, as Active IQ reports it">Physical used</th><th style="${thStyle}" title="LUN provisioned size divided by usable capacity: above 1x the LUNs promise more than the physical capacity (thin provisioning)">LUN size / usable</th></tr>

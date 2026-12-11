@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.959 (2026-12-11)
+
+### Added
+- LUN capacity view: the SAN/NAS storage section shows how much of each LUN is written, the number of LUNs with 80% and 90% or more written, and a table of the fullest LUNs (LUN, volume, system, size, written). The customer report adds one line with the totals. It is information, not a finding: written blocks are a high-water mark, and many LUNs sit near 100% in normal use.
+- The harvest reads each LUN's name, path, SVM, size and written capacity and keeps the totals and the 25 fullest LUNs per system; they appear after the next sync.
+
 ## 5.6.958 (2026-12-11)
 
 ### Fixed

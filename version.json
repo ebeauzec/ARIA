@@ -1,8 +1,8 @@
 {
-  "version": "5.6.958",
+  "version": "5.6.959",
   "major": 5,
   "minor": 6,
-  "patch": 958,
+  "patch": 959,
   "date": "2026-12-11",
-  "notes": "Long names, deck name clipping, interoperability link wording"
+  "notes": "LUN capacity in the SAN and NAS section"
 }
