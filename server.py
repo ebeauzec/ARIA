@@ -12494,7 +12494,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_config_get()
         elif self.path.startswith('/api/watchlists'):
             self.handle_watchlists()
-        elif self.path.startswith('/api/library/'):
+        elif self.path.startswith('/api/library/') or self.path.split('?')[0] == '/api/app/update-status':   # the app updater's routes live in handle_library
             self.handle_library('GET')
         elif self.path == '/api/eoa-database':
             self.handle_eoa_database_get()
@@ -12988,7 +12988,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_bulletins_post()
         elif self.path == '/api/enrich/scan':
             self.handle_enrich_scan()
-        elif self.path.startswith('/api/library/'):
+        elif self.path.startswith('/api/library/') or self.path.split('?')[0] == '/api/app/update-check':
             self.handle_library('POST')
         elif self.path == '/api/auto-harvest/run':
             self.handle_auto_harvest_run()

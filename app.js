@@ -58,9 +58,27 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.960";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.961";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.961",
+    date: "2026-12-11",
+    title: "Audit fixes",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The upgrade list shows a StorageGRID node's own release instead of an empty value.",
+          "Nodes that Active IQ reports under its placeholder cluster name are no longer merged into one cluster.",
+          "A placeholder warranty start date is no longer printed in the system detail.",
+          "The application update status answers on every page load instead of returning an error.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.960",
     date: "2026-12-11",
@@ -23328,6 +23346,10 @@ function _sgGridNameOf(s) {
   const pg = s.platformExtras && s.platformExtras.parentGrid; if (pg) return pg;
   return _sgMap.get('s:' + s.serialNumber) || _sgMap.get('h:' + String(s.systemName || s.hostName || '').toLowerCase()) || '';
 }
+// The release a node runs: SANtricity, ONTAP, or (StorageGRID has no ONTAP) its own release; never null.
+function _currentReleaseOf(s) { return s.santricityVersion || s.ontapVersion || s.sgVersion || s.osVersion || 'Unknown'; }
+// Active IQ marks a date it does not have as year 9999 or 1900; such a value is no date.
+function _realDateText(v) { return /^(9999|1900|0001)/.test(String(v || '')) ? '' : String(v || '').substring(0, 10); }
 function _unitOf(s) {
   let u = _unitMemo.get(s); if (u) return u;
   const fam = _platformFamily(s), base = '|' + (s.customerName || '') + '|';   // no account in the key: the nodes of one cluster can be read through two accounts (each sees its own part), and one cluster must stay one cluster
@@ -23335,7 +23357,7 @@ function _unitOf(s) {
   else if (fam === 'storagegrid') { const gn = _sgGridNameOf(s); u = gn ? { kind: 'grid', name: gn, key: base + 'grid:' + gn } : { kind: 'node', name: s.systemName || s.serialNumber, key: base + 'node:' + s.serialNumber }; }
   else if (fam === 'eseries') { const _r = _eseriesRole(s); u = { kind: 'array', name: s.systemName || s.serialNumber, key: base + 'array:' + s.serialNumber }; if (_r.kind === 'appliance') { u.appliance = true; u.grid = _r.grid || ''; } }   // a StorageGRID appliance controller is filed as E-Series but is storage of a grid node
   else if (fam === 'pure') u = { kind: 'purearray', name: s.systemName || s.serialNumber, key: base + 'purearray:' + s.serialNumber };   // a Pure Storage array read directly
-  else if (s.clusterName && s.clusterName !== s.serialNumber) u = { kind: 'cluster', name: s.clusterName, key: base + 'cluster:' + String(s.clusterName).toLowerCase() };   // letter case of a cluster name differs between nodes (direct read vs Active IQ)
+  else if (s.clusterName && s.clusterName !== s.serialNumber && String(s.clusterName).toUpperCase() !== 'UNNAMED') u = { kind: 'cluster', name: s.clusterName, key: base + 'cluster:' + String(s.clusterName).toLowerCase() };   // letter case of a cluster name differs between nodes (direct read vs Active IQ)
   else u = { kind: 'cluster', name: s.systemName || s.serialNumber, key: base + 'cluster:~' + s.serialNumber };
   _unitMemo.set(s, u); return u;
 }
@@ -27380,7 +27402,7 @@ function renderTAMTab() {
       upgradeItems.push({
         systemName: sys.systemName,
         clusterName: sys.clusterName,
-        currentVersion: sys.santricityVersion ? sys.santricityVersion : sys.ontapVersion,
+        currentVersion: _currentReleaseOf(sys),   // a StorageGRID node has no ONTAP release: its own release is osVersion
         targetVersion: sys.upgrades.targetVersion,
         urgency: sys.upgrades.urgency,
         benefits: sys.upgrades.benefits,
@@ -52624,7 +52646,7 @@ function _renderAsBuiltSection(systems) {
                 <div style="padding:16px; display:flex; gap:32px; flex-wrap:wrap;">
                     <table style="${tblStyle} flex:1; min-width:280px;">
                         <tr><th style="${thStyle} width:40%;">Warranty Status</th><td style="${tdStyle}"><span style="${getBadgeStyle(wStatus)}">${valOrDash(wStatus)}</span></td></tr>
-                        <tr><th style="${thStyle}">Warranty Start</th><td style="${tdStyle}">${valOrDash((s.warrantyStartDate || '').substring(0, 10))}</td></tr>
+                        <tr><th style="${thStyle}">Warranty Start</th><td style="${tdStyle}">${valOrDash(_realDateText(s.warrantyStartDate))}</td></tr>
                         <tr><th style="${thStyle}">Warranty End</th><td style="${tdStyle}">${valOrDash((s.warrantyEndDate || '').substring(0, 10))}${_wDaysRem != null ? ' (' + _wDaysRem + ' days)' : ''}</td></tr>
                         <tr><th style="${thStyle}">Support Contract Status</th><td style="${tdStyle}">${con.status ? valOrDash(con.status === 'expired' ? 'Expired' : con.status === 'warning' ? 'Expiring Soon' : con.status === 'unknown' ? 'Unknown' : 'Active') : 'Unknown'}${con.endDate ? ' (ends ' + (con.endDate + '').substring(0, 10) + ')' : ''}</td></tr>
                         <tr><th style="${thStyle}">ASP</th><td style="${tdStyle}">${valOrDash(s.aspName)}${s.aspEndDate ? ' (Ends: ' + (s.aspEndDate + '').substring(0, 10) + ')' : ''}</td></tr>
@@ -53174,7 +53196,7 @@ function _dfUnitInputs(targetSystems, allRisks, allUpgrades, expiringContracts) 
     const rels = new Set(c.nodes.map(x => (x.santricityVersion ? x.santricityVersion : x.ontapVersion) || '')), seen = new Set();
     c.nodes.forEach(sys => {
       if (!(sys.upgrades && sys.upgrades.targetVersion !== 'Up to Date')) return;
-      const cur = sys.santricityVersion ? sys.santricityVersion : sys.ontapVersion, k = cur + '|' + sys.upgrades.targetVersion;
+      const cur = _currentReleaseOf(sys), k = cur + '|' + sys.upgrades.targetVersion;
       if (seen.has(k)) return; seen.add(k);   // nodes of one cluster on the same release share one upgrade
       allUpgrades.push({ systemName: rels.size > 1 ? `${c.name} (${_dfNodeTag(sys)})` : c.name, unitName: c.name, serialNumber: sys.serialNumber, platform: sys.platform, currentVersion: cur, ...sys.upgrades });
     });
@@ -55132,7 +55154,7 @@ function compileUpgradesWordMd(systems, scopeTitle) {
   const _seenUp = new Set();
   (systems || []).forEach(sys => {
     const _uk = _unitOf(sys).key + '|' + (sys.ontapVersion || sys.santricityVersion || '') + '|' + ((sys.upgrades || {}).targetVersion || ''); if (_seenUp.has(_uk)) return; _seenUp.add(_uk);   // nodes of one cluster on the same release share one roadmap
-    if (sys.upgrades && sys.upgrades.targetVersion !== 'Up to Date') ups.push({ sys, u: { systemName: _unitOf(sys).name, serialNumber: sys.serialNumber, platform: sys.platform, currentVersion: sys.santricityVersion ? sys.santricityVersion : sys.ontapVersion, ...sys.upgrades } });
+    if (sys.upgrades && sys.upgrades.targetVersion !== 'Up to Date') ups.push({ sys, u: { systemName: _unitOf(sys).name, serialNumber: sys.serialNumber, platform: sys.platform, currentVersion: _currentReleaseOf(sys), ...sys.upgrades } });
   });
   let o = `# ${cust} -- OS Upgrade Roadmaps\n\nPrepared ${today} from NetApp Active IQ recommended software versions and NetApp upgrade-path rules.\n\n`;
   const parity = (() => { try { return _dfNonCveParityVersion(systems); } catch (e) { return null; } })();

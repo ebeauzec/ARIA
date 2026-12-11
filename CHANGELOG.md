@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.961 (2026-12-11)
+
+### Fixed
+- The upgrade list shows a StorageGRID node's own release instead of an empty value.
+- Nodes that Active IQ reports under its placeholder cluster name are no longer merged into one cluster.
+- A placeholder warranty start date is no longer printed in the system detail.
+- The application update status answers on every page load instead of returning an error.
+
 ## 5.6.960 (2026-12-11)
 
 ### Added
