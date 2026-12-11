@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.958 (2026-12-11)
+
+### Fixed
+- Start here list: a cluster named by a long unbroken id no longer runs into the status column; the name wraps inside its column and a long hexadecimal id is shortened to its first and last characters with the whole id as the tooltip. The same fix is applied to the system name in the Technical Audit risk rows.
+- Decks: system, cluster and aggregate names are shortened in the middle, so names that differ only at the end (for example two aggregates of one cluster) stay different on the capacity, upgrade and lifecycle slides.
+- Switch interoperability links name an ONTAP release only when one is known; the field action list says 'Not reported' when no status is given instead of 'Active'.
+
 ## 5.6.957 (2026-12-11)
 
 ### Fixed

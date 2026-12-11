@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.957";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.958";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.958",
+    date: "2026-12-11",
+    title: "Name presentation",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Start here list: a cluster named by a long unbroken id no longer runs into the status column; the name wraps inside its column and a long hexadecimal id is shortened to its first and last characters with the whole id as the tooltip. The same fix is applied to the system name in the Technical Audit risk rows.",
+          "Decks: system, cluster and aggregate names are shortened in the middle, so names that differ only at the end (for example two aggregates of one cluster) stay different on the capacity, upgrade and lifecycle slides.",
+          "Switch interoperability links name an ONTAP release only when one is known; the field action list says 'Not reported' when no status is given instead of 'Active'.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.957",
     date: "2026-12-11",
@@ -23877,6 +23894,8 @@ function _nameListTitle(names) { return String(names.join(', ')).replace(/&/g, '
 // "Start here": the first thing on the home page. Where Estate Intelligence puts every cluster (act now / soon / plan), what to do about the first ones and the one release per line.
 // Worked out when the page is idle (a large fleet takes a second or two) and remembered for the same scope and data.
 let _startHereMemo = null;
+// a cluster named by a long hexadecimal id is shown as its first and last characters (the whole id is the tooltip)
+function _ixLongId(n) { return /^[0-9a-f]{32,}$/i.test(String(n || '')); }
 function renderStartHere() {
   const card = document.getElementById('overviewStartHereCard'); if (!card) return;
   const systems = getFilteredSystems(true) || [];
@@ -23885,7 +23904,7 @@ function renderStartHere() {
   card.style.display = 'block';
   const esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const draw = r => {
-    const rows = r.top.map((c, k) => `<div class="ix-row"><span class="ix-idx">${String(k + 1).padStart(2, '0')}</span><span class="ix-name">${esc(c.name)}${r.multi ? `<small>${esc(c.customer)}</small>` : ''}</span><span class="ix-tier ${c.tier === 'Act now' ? '' : 'soon'}">${esc(c.tier)}</span><span class="ix-why">${esc(c.why)}</span></div>`).join('');
+    const rows = r.top.map((c, k) => `<div class="ix-row"><span class="ix-idx">${String(k + 1).padStart(2, '0')}</span><span class="ix-name"${_ixLongId(c.name) ? ` title="${esc(c.name)}"` : ''}>${esc(_ixLongId(c.name) ? c.name.slice(0, 8) + '\u2026' + c.name.slice(-6) : c.name)}${r.multi ? `<small>${esc(c.customer)}</small>` : ''}</span><span class="ix-tier ${c.tier === 'Act now' ? '' : 'soon'}">${esc(c.tier)}</span><span class="ix-why">${esc(c.why)}</span></div>`).join('');
     card.className = 'ix ix-sheet'; card.style.background = 'none'; card.style.border = ''; card.style.boxShadow = 'none'; card.style.padding = '14px 0 6px';
     card.innerHTML = `<div class="ix-head"><div><div class="ix-kicker">Start here &nbsp;/&nbsp; ${esc(r.units)}</div><div class="ix-title">What comes first</div><div class="ix-sub">Every cluster ranked by what is known about it: exploited vulnerabilities, line out of support, contract, capacity. The view follows the filters on the left, so pick a customer there to narrow it.</div></div>
       <div class="ix-acts"><button class="ix-link" onclick="downloadEstateIntelligence()">Estate Intelligence</button><button class="ix-link" onclick="downloadChangePlan()">Change Plan</button><button class="ix-link" onclick="switchTab('plan')">Planner</button></div></div>
@@ -26040,7 +26059,8 @@ function getSwitchFirmwareLink(model) {
 
 // ── getSwitchIMTLink(model) ───────────────────────────────────────────────────
 function getSwitchIMTLink(ontapVersion) {
-  return `https://imt.netapp.com/matrix/#search&searchByProductIdAndFamilyName=search&productNameForSearch=switch&userSelectedTargetFamilyList=ONTAP&userSelectedTargetProductList=ONTAP+${encodeURIComponent(ontapVersion || '9.16.1')}`;
+  // with no release known the link searches switches only: no release is named that the system does not run
+  return `https://imt.netapp.com/matrix/#search&searchByProductIdAndFamilyName=search&productNameForSearch=switch${ontapVersion ? `&userSelectedTargetFamilyList=ONTAP&userSelectedTargetProductList=ONTAP+${encodeURIComponent(ontapVersion)}` : ''}`;
 }
 
 // ── buildIMTUrl(product, ontapVersion) ────────────────────────────────────────
@@ -26048,7 +26068,7 @@ function getSwitchIMTLink(ontapVersion) {
 // ONTAP version for direct interoperability verification.
 function buildIMTUrl(product, ontapVersion) {
   if (!product) return 'https://imt.netapp.com/matrix/';
-  return `https://imt.netapp.com/matrix/#search&searchByProductIdAndFamilyName=search&productNameForSearch=${product}&userSelectedTargetFamilyList=ONTAP&userSelectedTargetProductList=ONTAP+${encodeURIComponent(ontapVersion || '9.16.1')}`;
+  return `https://imt.netapp.com/matrix/#search&searchByProductIdAndFamilyName=search&productNameForSearch=${product}${ontapVersion ? `&userSelectedTargetFamilyList=ONTAP&userSelectedTargetProductList=ONTAP+${encodeURIComponent(ontapVersion)}` : ''}`;
 }
 
 // ── _buildDetectedSignals(systems) ────────────────────────────────────────────
@@ -27444,7 +27464,7 @@ function renderTAMTab() {
               '<polyline points="9 18 15 12 9 6"></polyline></svg>' +
             '<div style="min-width:0;">' +
               '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
-                '<strong style="color:var(--text-primary);font-size:0.88rem;white-space:nowrap;">' + item.systemName + '</strong>' +
+                '<strong style="color:var(--text-primary);font-size:0.88rem;min-width:0;overflow-wrap:anywhere;">' + item.systemName + '</strong>' +
                 '<span style="font-size:0.72rem;color:var(--text-muted);white-space:nowrap;">(' + item.platform + ')</span>' +
                 (item.urgency && item.urgency !== 'Recommended' ? '<span class="badge warning" style="font-size:0.65rem;padding:1px 7px;">' + item.urgency + '</span>' : '') +
               '</div>' +
@@ -27512,7 +27532,7 @@ function renderTAMTab() {
       // Firmware download link — vendor-specific
       const fwLink = getSwitchFirmwareLink(sw.model);
       // System context for IMT — try to pull from first selected system's ONTAP version
-      const activeSysForIMT = (selectedSystems && selectedSystems[0]) ? (selectedSystems[0].ontapVersion || '9.16.1') : '9.16.1';
+      const activeSysForIMT = (selectedSystems && selectedSystems[0]) ? (selectedSystems[0].ontapVersion || '') : '';
       const imtLink = getSwitchIMTLink(activeSysForIMT);
 
       let actionText = `Switch matches validated baseline. <a href="${imtLink}" target="_blank" style="color:var(--accent-cyan);text-decoration:underline;" onclick="window.open(this.href,'_blank');return false;">Verify in IMT ↗</a>`;
@@ -44255,7 +44275,7 @@ function compileAccountHandoverBrief(targetSystems, allRisks, allUpgrades, expir
   [..._activityBySystem.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), undefined, { numeric: true })).forEach(([systemName, a]) => {
     a.cases.forEach(c => _caseRows.push([_sysLabel(systemName), c.id, c.severity || '', _caseText(c.title), String((c.nextActionBy || 'Under review')).replace(/\s+/g, ' ').trim()]));
     a.upgrades.forEach(u => { const k = `${u.currentVersion || 'current'} → ${u.targetVersion}|${u.urgency || '—'}`; if (!_upgradeGroups.has(k)) _upgradeGroups.set(k, []); _upgradeGroups.get(k).push(_sysLabel(systemName)); });
-    a.fieldActions.forEach(fa => _fieldRows.push([_sysLabel(systemName), fa.title || fa.description || 'Field action', fa.status || 'Active']));
+    a.fieldActions.forEach(fa => _fieldRows.push([_sysLabel(systemName), fa.title || fa.description || 'Field action', fa.status || 'Not reported']));
   });
   const recentActivityText = _activityBySystem.size === 0 ? '  No open support cases, pending upgrades, or active field actions.' :
     '\n' + [

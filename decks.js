@@ -38,6 +38,12 @@ const _dkClip = (s, n) => {
   t = t.replace(/(?:\s+(?:a|an|the|of|to|in|on|for|and|or|with|by|as|at|from|such|than|is|are|be|that|which|if|not))+$/i, '');
   return t + '…';
 };
+// A system, cluster or aggregate name (no spaces) is shortened in the middle, so the end that tells names apart (-01, _aggr2) stays; _dkClip is for sentences.
+const _dkClipName = (s, n) => {
+  s = _dkTxt(s); if (s.length <= n || /\s/.test(s)) return _dkClip(s, n);
+  const tail = Math.min(8, Math.floor(n / 3));
+  return s.slice(0, n - 1 - tail) + '…' + s.slice(s.length - tail);
+};
 const _dkN = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
 const _dkDay = d => { const t = Date.parse(d); return isNaN(t) ? '' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
 const _dkMonth = () => new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -74,12 +80,12 @@ function _dkPerfSlide(spec, systems, what) {
     const near = rows.filter(r => cap0(r) && isFinite(cap0(r).days_to_critical)).sort((x, y) => cap0(x).days_to_critical - cap0(y).days_to_critical)[0];
     const upstream = rows.some(r => r.a.upstream_suspected);
     _dkSlideBase(spec, { type: 'chart', kind: 'line', title: lat ? `Latency measured on site, ${unit}` : `Capacity used, measured on site, ${unit}`, labels: base.labels,
-      series: top.map((r, i) => ({ name: _dkClip(r.a.name, 24), color: cols[i % cols.length], values: r.ser.values.map(v => v == null ? 0 : v) })),
-      points: lat ? [`Highest average in the period: ${Math.round(peak * 10) / 10} ${unit}, on ${_dkClip(worst.a.name, 28)}.`,
+      series: top.map((r, i) => ({ name: _dkClipName(r.a.name, 24), color: cols[i % cols.length], values: r.ser.values.map(v => v == null ? 0 : v) })),
+      points: lat ? [`Highest average in the period: ${Math.round(peak * 10) / 10} ${unit}, on ${_dkClipName(worst.a.name, 28)}.`,
           upstream ? 'On some arrays the array looks healthy while the host-facing path does not: check the network and hosts before changing the array.' : 'Latency is measured by the array itself, so it shows what the array delivers, not the path in front of it.',
           'Each point is the average of one part of the period.']
-        : [`Highest use in the period: ${Math.round(peak * 10) / 10}${unit}, on ${_dkClip(worst.a.name, 28)}.`,
-          near ? `${_dkClip(near.a.name, 28)} reaches ${cap0(near).critical}${cap0(near).unit || ''} in about ${Math.max(0, Math.round(cap0(near).days_to_critical))} days at the measured growth.` : 'No array has a measured date for reaching its capacity limit.',
+        : [`Highest use in the period: ${Math.round(peak * 10) / 10}${unit}, on ${_dkClipName(worst.a.name, 28)}.`,
+          near ? `${_dkClipName(near.a.name, 28)} reaches ${cap0(near).critical}${cap0(near).unit || ''} in about ${Math.max(0, Math.round(cap0(near).days_to_critical))} days at the measured growth.` : 'No array has a measured date for reaching its capacity limit.',
           "Measured on the customer's site; Active IQ's figure is used for systems without on-site data."],
       notes: 'Source: on-site performance data (StoragePerf), averaged over equal parts of the period. Ask what changed where the line moves.' });
   } catch (e) { /* the performance slide is optional */ }
@@ -203,7 +209,7 @@ function deckBuild_exec(systems, scopeTitle) {
 
   // 5 contracts and lifecycle
   if (lapsed.length || exp90.length || eosUnits.size) {
-    const dl = r => ({ name: _dkClip(r.systemName || r.serialNumber || '', 30), when: r.endDate ? _dkDay(r.endDate) : 'date not reported' });
+    const dl = r => ({ name: _dkClipName(r.systemName || r.serialNumber || '', 30), when: r.endDate ? _dkDay(r.endDate) : 'date not reported' });
     _dkSlideBase(spec, { type: 'twocol', title: 'Support and lifecycle',
       cols: [
         { head: 'Support contracts', tone: lapsed.length ? 'bad' : (exp90.length ? 'warn' : 'good'),
@@ -211,7 +217,7 @@ function deckBuild_exec(systems, scopeTitle) {
           rows: lapsed.map(r => Object.assign(dl(r), { when: 'Ended ' + dl(r).when, tag: 'Lapsed', tone: 'bad' })).concat(exp90.map(r => Object.assign(dl(r), { when: 'Ends ' + dl(r).when, tag: (r.daysRemaining != null ? 'In ' + r.daysRemaining + ' days' : 'Soon'), tone: 'warn' }))),
           more: 0 },
         { head: 'Approaching end of support', tone: eosUnits.size ? 'warn' : 'good', big: String(eosUnits.size), bigSub: eosUnits.size === 1 ? 'system' : 'systems',
-          rows: [...eosUnits.values()].map(s => ({ name: _dkClip(s.clusterName || s.systemName || s.serialNumber, 30), when: _dkDay(s.lifecycle.eosDate) || 'date not reported', tag: 'End of support', tone: 'warn' })),
+          rows: [...eosUnits.values()].map(s => ({ name: _dkClipName(s.clusterName || s.systemName || s.serialNumber, 30), when: _dkDay(s.lifecycle.eosDate) || 'date not reported', tag: 'End of support', tone: 'warn' })),
           more: 0 }
       ].filter(col => col.rows.length || col.big !== '0'),
       notes: 'A lapsed contract means no support entitlement, which matters for any incident or advisory. Ask for the renewal decision here. End-of-support platforms need a refresh plan, not a rush.' });
@@ -397,14 +403,14 @@ function deckBuild_ops(systems, scopeTitle) {
     const tgt = c => /^latest 9\.15\.1/i.test(c.target) ? 'Latest 9.15.1 patch' : (c.target || 'Latest on its line');
     _dkSlideBase(spec, { type: 'grid', title: 'ONTAP upgrade plan', lead: 'Clusters first that carry the most serious findings or run software past support.',
       head: ['Cluster', 'Running', 'Target', 'Why and scope'], widths: [2.5, 1.3, 1.9, 4.5],
-      rows: ups.map((u, i) => ({ cells: [(i + 1) + '. ' + _dkClip(u.c.name, 24), ver(u.c), _dkClip(tgt(u.c), 22), _dkClip([].concat(u.c.reasons.length ? u.c.reasons : ['Behind the recommended release'], [_dkN(u.c.nodes.length, 'node') + (u.c.mc ? ', MetroCluster: upgrade one site at a time' : '')]).join('; '), 78)], chip: { text: u.pri ? 'Priority' : 'Planned', tone: u.pri ? 'bad' : 'info' } })),
+      rows: ups.map((u, i) => ({ cells: [(i + 1) + '. ' + _dkClipName(u.c.name, 24), ver(u.c), _dkClip(tgt(u.c), 22), _dkClip([].concat(u.c.reasons.length ? u.c.reasons : ['Behind the recommended release'], [_dkN(u.c.nodes.length, 'node') + (u.c.mc ? ', MetroCluster: upgrade one site at a time' : '')]).join('; '), 78)], chip: { text: u.pri ? 'Priority' : 'Planned', tone: u.pri ? 'bad' : 'info' } })),
       more: 0,
       notes: 'Upgrades stay on the release line the cluster runs wherever possible. Confirm the order, the change window and the pre-checks for each cluster. The upgrade tickets carry the steps.' });
   }
 
   if (runway.some(r => r.days > 0)) {
     const top = runway.slice(0, 8);
-    _dkSlideBase(spec, { type: 'chart', title: 'Capacity runway, days left', kind: 'bar', horizontal: true, labels: top.map(r => _dkClip(r.name, 28)).reverse(),
+    _dkSlideBase(spec, { type: 'chart', title: 'Capacity runway, days left', kind: 'bar', horizontal: true, labels: top.map(r => _dkClipName(r.name, 28)).reverse(),
       series: [{ name: 'Days of capacity left', values: top.map(r => r.days).reverse(), colors: top.map(r => r.days <= 60 ? DK.c.bad : r.days <= 180 ? DK.c.warn : DK.c.teal).reverse() }],
       points: [`${_dkN(capSoon.length, 'system')} ${capSoon.length === 1 ? 'has' : 'have'} less than 180 days of capacity left${runway[0] ? ', the nearest in ' + runway[0].days + ' days' : ''}.`,
         'Runway is projected from the recent growth of each system.',
@@ -573,7 +579,7 @@ function deckBuild_capacity(systems, scopeTitle) {
   const byUse = rows.filter(r => r.used != null).sort((a, b) => b.used - a.used);
   if (byUse.some(r => Math.round(r.used) > 0)) {
     const top = byUse.slice(0, 8), hi = byUse.filter(r => r.used >= 70).length;
-    _dkSlideBase(spec, { type: 'chart', title: 'Capacity used by system, % of capacity', kind: 'bar', horizontal: true, labels: top.map(r => _dkClip(r.name, 28)).reverse(),
+    _dkSlideBase(spec, { type: 'chart', title: 'Capacity used by system, % of capacity', kind: 'bar', horizontal: true, labels: top.map(r => _dkClipName(r.name, 28)).reverse(),
       series: [{ name: 'Percent used', values: top.map(r => Math.round(r.used)).reverse(), colors: top.map(r => r.used >= 85 ? DK.c.bad : r.used >= 70 ? DK.c.warn : DK.c.teal).reverse() }],
       points: [`${hi} of ${byUse.length} ${byUse.length === 1 ? 'system is' : 'systems are'} at 70% used or more.`,
         'Red is 85% or more, amber 70% or more.',
@@ -585,7 +591,7 @@ function deckBuild_capacity(systems, scopeTitle) {
   if (withDays.length) {
     _dkSlideBase(spec, { type: 'grid', title: 'Growth and runway', lead: 'How fast each system is growing and how long its capacity lasts at that rate.',
       head: ['System', 'Used', 'Growth per month', 'Runway'], widths: [3.4, 1.4, 2.4, 2.4],
-      rows: withDays.map(r => ({ cells: [_dkClip(r.name, 28), r.used != null ? Math.round(r.used) + '%' : 'not reported', r.growth != null ? '+' + r.growth.toFixed(1) + ' TB' : 'not measured', _dfRunwayText(r.days)], chip: r.days <= 60 ? { text: 'Act now', tone: 'bad' } : r.days <= 180 ? { text: 'Plan', tone: 'warn' } : { text: 'Comfortable', tone: 'good' } })),
+      rows: withDays.map(r => ({ cells: [_dkClipName(r.name, 28), r.used != null ? Math.round(r.used) + '%' : 'not reported', r.growth != null ? '+' + r.growth.toFixed(1) + ' TB' : 'not measured', _dfRunwayText(r.days)], chip: r.days <= 60 ? { text: 'Act now', tone: 'bad' } : r.days <= 180 ? { text: 'Plan', tone: 'warn' } : { text: 'Comfortable', tone: 'good' } })),
       more: 0,
       notes: 'Runway is projected from recent growth. Anything under 60 days needs an expansion or migration decision now.' });
   }
@@ -593,7 +599,7 @@ function deckBuild_capacity(systems, scopeTitle) {
   const withRatio = rows.filter(r => r.ratio != null).sort((a, b) => b.ratio - a.ratio);
   if (withRatio.length >= 2) {
     const top = withRatio.length > 8 ? withRatio.slice(0, 4).concat(withRatio.slice(-4)) : withRatio, low = withRatio.filter(r => r.ratio < 2).length;
-    _dkSlideBase(spec, { type: 'chart', title: 'Data reduction by system, ratio to 1', kind: 'bar', horizontal: true, labelFmt: '0.0', labels: top.map(r => _dkClip(r.name, 28)).reverse(),
+    _dkSlideBase(spec, { type: 'chart', title: 'Data reduction by system, ratio to 1', kind: 'bar', horizontal: true, labelFmt: '0.0', labels: top.map(r => _dkClipName(r.name, 28)).reverse(),
       series: [{ name: 'Data reduction ratio', values: top.map(r => Math.round(r.ratio * 10) / 10).reverse(), colors: top.map(r => r.ratio >= 3 ? DK.c.teal : r.ratio >= 2 ? DK.c.info : DK.c.warn).reverse() }],
       points: [fleetRatio ? `Across the systems, ${_fmtCap(cap.totalLogTB, 1)} of data is stored in ${_fmtCap(cap.totalReportedPhysTB, 1)}: ${fleetRatio.toFixed(1)}:1.` : 'Ratio of logical data to the physical space it uses.',
         low ? `${_dkN(low, 'system')} ${low === 1 ? 'is' : 'are'} below 2:1, worth a look at the efficiency settings.` : 'No system is below 2:1.',
@@ -604,7 +610,7 @@ function deckBuild_capacity(systems, scopeTitle) {
   if (aggs.length) {
     _dkSlideBase(spec, { type: 'grid', title: 'Aggregates forecast to fill', lead: 'Aggregates Active IQ expects to pass 90% used, or fill, within 12 months.',
       head: ['System', 'Aggregate', 'Used now', 'Months to 90%'], widths: [3.2, 2.6, 1.6, 2.0],
-      rows: aggs.map(a => ({ cells: [_dkClip(a.sys, 26), _dkClip(a.name || '', 22), a.pct != null ? Math.round(a.pct) + '%' : 'n/a', a.m90 == null ? 'n/a' : (a.m90 === 0 ? 'Now' : String(a.m90))], chip: a.m90 === 0 || (a.m100 != null && a.m100 <= 3) ? { text: 'Urgent', tone: 'bad' } : { text: 'Plan', tone: 'warn' } })),
+      rows: aggs.map(a => ({ cells: [_dkClipName(a.sys, 26), _dkClipName(a.name || '', 22), a.pct != null ? Math.round(a.pct) + '%' : 'n/a', a.m90 == null ? 'n/a' : (a.m90 === 0 ? 'Now' : String(a.m90))], chip: a.m90 === 0 || (a.m100 != null && a.m100 <= 3) ? { text: 'Urgent', tone: 'bad' } : { text: 'Plan', tone: 'warn' } })),
       more: 0,
       notes: 'Aggregates fill before the system does. Moving volumes or adding disks needs lead time.' });
   }

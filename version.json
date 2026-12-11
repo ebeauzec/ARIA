@@ -1,8 +1,8 @@
 {
-  "version": "5.6.957",
+  "version": "5.6.958",
   "major": 5,
   "minor": 6,
-  "patch": 957,
+  "patch": 958,
   "date": "2026-12-11",
-  "notes": "MetroCluster card and document layout"
+  "notes": "Long names, deck name clipping, interoperability link wording"
 }

@@ -2232,7 +2232,7 @@ body { font-variant-numeric: tabular-nums; }
 .ix-cap { font: 600 0.68rem var(--ix-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ix-dim); margin-top: 4px; }
 .ix-row { display: grid; grid-template-columns: 2.2rem minmax(150px, 0.8fr) 6.5rem 1fr; gap: 0 14px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--ix-rule); }
 .ix-idx { font: 500 0.72rem var(--ix-mono); color: var(--ix-dim); }
-.ix-name { font-weight: 700; font-size: 1.02rem; letter-spacing: 0.02em; }
+.ix-name { font-weight: 700; font-size: 1.02rem; letter-spacing: 0.02em; min-width: 0; overflow-wrap: anywhere; }   /* a name with no spaces (a cluster named by a 64-character id) wraps inside its column */
 .ix-name small { display: block; font: 400 0.68rem var(--ix-mono); color: var(--ix-dim); letter-spacing: 0; }
 .ix-tier { font: 700 0.68rem var(--ix-mono); letter-spacing: 0.12em; text-transform: uppercase; }
 .ix-tier::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 7px; background: var(--ix-alert); }
