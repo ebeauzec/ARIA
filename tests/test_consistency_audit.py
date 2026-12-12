@@ -82,7 +82,9 @@ class ConsistencyAuditTests(unittest.TestCase):
         self.assertTrue(r["gm"])
         self.assertEqual(r["tv"], "Up to Date")
         self.assertNotEqual(r["kind"], "upgrade")
-        self.assertIn("StorageGRID upgrade", r["sum"])
+        # NetApp's page for appliance storage controllers: its own Grid Manager procedure, separate from the StorageGRID software upgrade, not at the same time as one
+        self.assertIn("separate Grid Manager procedure for appliance storage controllers", r["sum"])
+        self.assertIn("separate from the StorageGRID software upgrade", r["sum"])
         self.assertIsNone(r["dt"])
         r2 = self.page.evaluate("""() => { const s = { systemName: 'sg-demo-s1', model: 'SG6060', platformType: 'E-SERIES', santricityVersion: '11.70.2', customerName: 'X', platformExtras: { parentGrid: 'GRID1' }, risks: [] };
           const rk = { description: 'StorageGRID appliance is not running correct E-Series NVSRAM firmware', riskDetail: 'incorrect NVSRAM firmware', severity: 'medium' };

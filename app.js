@@ -58,9 +58,27 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.963";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.964";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.964",
+    date: "2026-12-12",
+    title: "Managed services and appliance wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Astra and Cloud Volumes Service are treated as NetApp-managed services, so ONTAP steps and wording no longer apply to them.",
+          "Upgrade items for Cloud Volumes ONTAP say it is upgraded from the NetApp Console only.",
+          "The SANtricity OS upgrade of a StorageGRID appliance controller is described as its own Grid Manager procedure, with its order against a StorageGRID upgrade or hotfix.",
+          "Cross-product and capacity checks skip text an Active IQ finding carries on purpose.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.963",
     date: "2026-12-12",
@@ -31394,6 +31412,7 @@ function _platformFamilyRaw(s) {
   // for storage nodes (e.g. "12.3.2.3", a format real ONTAP never produces) or
   // reporting "UNKNOWN".
   if (pt.toUpperCase() === 'HCI' && (/^h\d+s(-|$)/i.test(p) || /solidfire/i.test(p) || /solidfire/i.test(m))) return 'element';
+  if (/^(astra|cloud volumes service)\b/i.test(pt)) return 'managed';   // NetApp-managed cloud services (Astra, Cloud Volumes Service): no ONTAP cluster for the customer to upgrade
   return 'ontap';
 }
 
@@ -31407,7 +31426,7 @@ function _ontapEvidence(s) {
 }
 // An E-Series system is either a standalone array or the storage controller of a StorageGRID appliance (SG5712, SG5760, SG6060, SG6160, SGF6024...). Active IQ files the appliance
 // controller as E-Series; it belongs to a grid when Active IQ gives a parent grid, its model is an SG model (or the grid's node list gave it one), or its name carries StorageGRID.
-// A StorageGRID appliance's storage controller is filed as an E-Series record, but its SANtricity OS is upgraded only as part of the StorageGRID upgrade, never on its own.
+// A StorageGRID appliance's storage controller is filed as an E-Series record, but its SANtricity OS is upgraded with NetApp's own Grid Manager procedure for appliance storage controllers (never from SANtricity System Manager, never as a plan target here).
 // A finding the StorageGRID upgrade handles: an OS upgrade or advisory fix (the resolution is converted to 'grid managed') or the NVSRAM, which the SANtricity OS upgrade carries.
 function _gridHandled(sys, r) { try { return !!(_rrBase(sys, r).gridManaged || /nvsram/i.test(String(r.description || r.title || ''))); } catch (e) { return false; } }
 function _gridManagedSan(s) { try { return !!s && _platformFamily(s) === 'eseries' && _eseriesRole(s).kind === 'appliance'; } catch (e) { return false; } }
@@ -32478,8 +32497,8 @@ function _advApplicability(sys, advId) {
   const fam = _platformFamily(sys);
   return { applies: products.some(p => _advProductApplies(sys, fam, p)), products };
 }
-const _famLabel = f => f === 'storagegrid' ? 'StorageGRID node' : f === 'eseries' ? 'E-Series array' : f === 'pure' ? 'Pure Storage array' : 'controller';
-const _famProduct = f => f === 'storagegrid' ? 'StorageGRID' : f === 'eseries' ? 'SANtricity OS' : 'ONTAP';
+const _famLabel = f => f === 'storagegrid' ? 'StorageGRID node' : f === 'eseries' ? 'E-Series array' : f === 'pure' ? 'Pure Storage array' : f === 'managed' ? 'NetApp-managed service' : 'controller';
+const _famProduct = f => f === 'storagegrid' ? 'StorageGRID' : f === 'eseries' ? 'SANtricity OS' : f === 'managed' ? 'the NetApp-managed service' : 'ONTAP';
 function _advShortProducts(products) {
   const t = [...new Set(products.map(p => String(p).replace(/^NetApp\s+/i, '').replace(/ - .*$/, '').trim()))];
   return t.length > Infinity ? t.slice(0).join(', ') + ` and ${t.length - 3} more` : t.join(', ');
@@ -32582,6 +32601,7 @@ function _dfLineOutOfSupport(sys, cv) {
   return _ontapLimitedEnded(sys, cv.text);
 }
 // Cloud Volumes ONTAP: upgraded from the NetApp Console, and NetApp's hot-fix list for it starts at 9.14.1 (a 9.12.1 hot fix is not offered there).
+const _CVO_CONSOLE = 'must be upgraded from the NetApp Console only: upgrading it with ONTAP System Manager or the ONTAP CLI might affect system stability.';
 function _isCvoSystem(s) { return /cloud volumes|\bcvo\b|CDvM|CDvS/i.test(String((s && (s.platform || s.model)) || '') + ' ' + String((s && s.hardwareModel) || '')); }
 function _sysFixOnBranch(sys, ref, opts) {
   if (!sys || !ref) return null; opts = opts || {};
@@ -32766,7 +32786,7 @@ function _dfConsistencyAudit(systems) {
   // E-Series: the plan, every procedure and the decision record name one SANtricity OS release
   (systems || []).forEach(s => {
     if (_platformFamily(s) !== 'eseries') return;
-    if (_gridManagedSan(s)) {   // the appliance's SANtricity OS goes with the StorageGRID upgrade: no plan, decision or procedure of its own
+    if (_gridManagedSan(s)) {   // the appliance's SANtricity OS has its own Grid Manager procedure (not part of the StorageGRID software upgrade): no E-Series plan target, decision or procedure here
       const pt = s.upgrades && s.upgrades.targetVersion; if (pt && pt !== 'Up to Date') add(s, 'appliance-own-santricity-plan', `appliance controller has its own SANtricity target ${pt}`);
       (s.risks || []).forEach(r => { if (r.remediationPlan && /^SANtricity upgrade to/i.test(String(r.remediationPlan.groupKey || ''))) add(s, 'appliance-own-santricity-procedure', tOf(r).slice(0, 80)); });
       return;
@@ -33011,7 +33031,7 @@ function _riskResolution(sys, r) {
   const out = _riskResolutionCore(sys, r);
   if (out && out.kind === 'upgrade' && _gridManagedSan(sys)) {
     const fx = out.minVersion ? ` NetApp lists the fix in ${out.minVersion}; choose a StorageGRID release whose release notes include that SANtricity OS release or later.` : '';
-    return { ...out, kind: 'review', fixed: false, minVersion: '', gridManaged: true, summary: `This is the storage controller of a StorageGRID appliance node. Its SANtricity OS is upgraded only as part of the StorageGRID upgrade of the grid, never on its own.${fx}` };
+    return { ...out, kind: 'review', fixed: false, minVersion: '', gridManaged: true, summary: `This is the storage controller of a StorageGRID appliance node. Its SANtricity OS is upgraded with NetApp's separate Grid Manager procedure for appliance storage controllers, which is separate from the StorageGRID software upgrade: the two cannot run at the same time.${fx}` };
   }
   return out;
 }
@@ -33349,7 +33369,7 @@ function _unifyUpgradeTargets(systems) {
     if (!s || !s.upgrades || !_gridManagedSan(s)) return;
     const u = s.upgrades; if (u.aiqTarget === undefined) { u.aiqTarget = u.targetVersion; u.aiqBenefits = u.benefits; u.aiqUrgency = u.urgency; }
     if (u.targetVersion === 'Up to Date' && u.gridManaged) return;
-    u.targetVersion = 'Up to Date'; u.urgency = 'None'; u.gridManaged = true; u.benefits = 'The SANtricity OS of a StorageGRID appliance is upgraded as part of the StorageGRID upgrade, not separately.'; n++;
+    u.targetVersion = 'Up to Date'; u.urgency = 'None'; u.gridManaged = true; u.benefits = 'The SANtricity OS of a StorageGRID appliance is upgraded with NetApp\'s separate Grid Manager procedure for appliance storage controllers, not with the StorageGRID software upgrade; no target is planned for it here.'; n++;
   });
   // E-Series: the plan's release is the one the decision record names (the lowest release that clears every finding that has a published fix), not Active IQ's own
   // recommendation, which can sit above or below it; every document and procedure then names the same SANtricity OS release
@@ -33808,7 +33828,7 @@ function _dfESeriesView(systems) {
     const lapsed = nodes.some(n => n.contractActive === false || (n.contracts && n.contracts.status === 'expired')) || (dMin != null && dMin < 0);
     const eosRaw = n0.hwEndOfSupport || (n0.lifecycle && n0.lifecycle.eosDate) || n0.eosEarliest || '', eos = eosRaw && eosRaw !== 'N/A' ? String(eosRaw).slice(0, 10) : '', eosDays = eos ? Math.round((new Date(eos) - now) / 86400000) : null;
     const asup = n0.autosupport || null;
-    const a = { name: u.name, customer: u.customer || n0.customerName || '', site: n0.siteName || '', role: role.kind === 'appliance' ? `StorageGRID appliance controller${role.grid ? ' (grid ' + role.grid + ')' : ''}` : 'Standalone array', appliance: role.kind === 'appliance', grid: role.grid || '', recText: role.kind === 'appliance' ? 'With the StorageGRID upgrade' : '',
+    const a = { name: u.name, customer: u.customer || n0.customerName || '', site: n0.siteName || '', role: role.kind === 'appliance' ? `StorageGRID appliance controller${role.grid ? ' (grid ' + role.grid + ')' : ''}` : 'Standalone array', appliance: role.kind === 'appliance', grid: role.grid || '', recText: role.kind === 'appliance' ? 'With the Grid Manager procedure for appliance controllers' : '',
       model: (() => { try { return _dfModelLabel(n0).replace(/ \(StorageGRID appliance controller\)$/, ''); } catch (e) { return n0.model || n0.platform || '—'; } })(), controllers: nodes.length, rel, tgt, urgency: tgt ? (n0.upgrades.urgency || '') : '',
       nvsram: nv ? `${nv.cur}${nv.rec && nv.rec !== nv.cur ? ' -> ' + nv.rec : ''}` : '', nvBehind: !!(nv && nv.rec && nv.rec !== nv.cur), nDrives, behind, drives,
       totalTB: cap ? cap.totalTB : null, allocTB: cap ? cap.allocatedTB : null, freeTB: cap ? cap.freeTB : null, allocPct, health: hs.length ? Math.min(...hs) : null, risks: rk,
@@ -33841,11 +33861,11 @@ function _dfESeriesSummaryLine(v) {
   return `${[v.standalone ? _dfPlural(v.standalone, 'true E-Series array') : '', v.appliance ? _dfPlural(v.appliance, 'StorageGRID appliance controller') + ' (storage of grid nodes, not separate arrays)' : ''].filter(Boolean).join(' and ') || _dfPlural(v.arrays.length, 'E-Series array')}; ${t.totalTB ? `${_fmtCap(t.allocTB)} allocated of ${_fmtCap(t.totalTB)}; ` : ''}${t.drives ? `${_dfPlural(t.drives, 'drive')}${t.behind ? ` (${t.behind} behind recommended firmware)` : ''}; ` : ''}${hi} high and ${md} medium finding${md !== 1 ? 's' : ''}`;
 }
 // opts.summaryIn: the summary line, the most widespread findings and a pointer to the document that has the detail (as the StorageGRID block does)
-// A StorageGRID appliance controller is not upgraded on its own: its SANtricity OS (and NVSRAM) move with the StorageGRID upgrade. Say so wherever the controller sits in an array table.
+// A StorageGRID appliance controller is not an E-Series plan target: its SANtricity OS (and NVSRAM) are upgraded with NetApp's Grid Manager procedure for appliance storage controllers. Say so wherever the controller sits in an array table.
 function _dfApplianceNote(v) {
   const n = (v && v.arrays || []).filter(a => a.appliance).length;
   return n ? `
-  Note: ${n === 1 ? '1 StorageGRID appliance controller is' : n + ' StorageGRID appliance controllers are'} not listed in this table. ${n === 1 ? 'Its' : 'Their'} SANtricity OS is upgraded as part of the StorageGRID upgrade (in Grid Manager), not separately, so there is no separate SANtricity upgrade to plan. ${n === 1 ? 'It is' : 'They are'} listed with ${n === 1 ? 'its' : 'their'} grid in the StorageGRID assessment, not in this document.
+  Note: ${n === 1 ? '1 StorageGRID appliance controller is' : n + ' StorageGRID appliance controllers are'} not listed in this table. ${n === 1 ? 'Its' : 'Their'} SANtricity OS is upgraded with NetApp's separate Grid Manager procedure for appliance storage controllers (in the Grid Manager, not in SANtricity System Manager, and not during a StorageGRID upgrade), so it is not planned as an E-Series target here. ${n === 1 ? 'It is' : 'They are'} listed with ${n === 1 ? 'its' : 'their'} grid in the StorageGRID assessment, not in this document.
 ` : '';
 }
 function _dfESeriesText(v, opts) {
@@ -33936,10 +33956,10 @@ function _dfStorageGridText(v, opts) {
   if (lcRows.length) o += `\n  Lifecycle Events Within 12 Months (Active IQ)\n` + _dfTable(['Grid', 'System', 'Event', 'Days', 'Criticality'], lcRows) + '\n';
   const apRows = []; v.grids.forEach(g => (g.applianceRows || []).forEach(r => apRows.push([g.gridName, r.node, r.role, r.appliance, r.controller, r.santricity])));
   if (apRows.length) o += `\n  Appliance Storage Controllers (E-Series arrays inside the grid)\n` + _dfTable(['Grid', 'Node', 'Role', 'Appliance', 'Controller Model', 'SANtricity'], apRows) + '\n';
-  if ((v.unmatchedControllers || []).length) o += `\n  StorageGRID Appliance Controllers Not Matched to a Grid Node (${v.unmatchedControllers.length})\n  Active IQ files these as E-Series records of StorageGRID appliances, but no node in a grid's topology points to them, so the grid view cannot place them. Their SANtricity OS is upgraded with the StorageGRID upgrade.\n` + _dfTable(['Controller', 'Serial', 'Controller Model', 'SANtricity OS', 'AutoSupport'], v.unmatchedControllers.map(c => [c.name, c.serial || '—', c.model || '—', c.santricity || '—', c.asup || '—'])) + '\n';
+  if ((v.unmatchedControllers || []).length) o += `\n  StorageGRID Appliance Controllers Not Matched to a Grid Node (${v.unmatchedControllers.length})\n  Active IQ files these as E-Series records of StorageGRID appliances, but no node in a grid's topology points to them, so the grid view cannot place them. Their SANtricity OS is upgraded with NetApp's separate Grid Manager procedure for appliance storage controllers.\n` + _dfTable(['Controller', 'Serial', 'Controller Model', 'SANtricity OS', 'AutoSupport'], v.unmatchedControllers.map(c => [c.name, c.serial || '—', c.model || '—', c.santricity || '—', c.asup || '—'])) + '\n';
   v.grids.forEach(g => { if ((g.gridManaged || []).length) o += `
-  Remediated by the StorageGRID upgrade (${g.gridName})
-  The storage controllers of the appliance nodes carry the findings below. They are patched as part of the StorageGRID upgrade and need no separate change.
+  Appliance storage controller findings (${g.gridName})
+  The storage controllers of the appliance nodes carry the findings below. They are changed through the grid, not on their own: a SANtricity OS fix is applied with NetApp's separate Grid Manager procedure for appliance storage controllers.
 ` + g.gridManaged.map(x => `  - ${x.title}${x.nodes.length ? ' (' + x.nodes.join(', ') + ')' : ''}
 `).join(''); });
   const scRows = []; v.grids.forEach(g => g.siteCap.forEach(sc => scRows.push([g.gridName, sc.site, sc.totalTB, sc.usedTB, sc.usableLeftTB, sc.usedPct != null ? sc.usedPct : '—', sc.reportedOn || '—'])));
@@ -42162,7 +42182,7 @@ function _cspObjectiveText(o, n, common) {
 // the products of a scope other than ONTAP, named as the documents name them: [family, product, console, what an array of it is called]
 // (the storage controller of a StorageGRID appliance is part of its grid)
 const _DF_OTHER_FAMS = [['eseries', 'SANtricity', 'SANtricity System Manager', 'E-Series'], ['storagegrid', 'StorageGRID', 'Grid Manager', 'StorageGRID'],
-  ['pure', 'Pure Storage', "the array's own management interface", 'Pure Storage'], ['element', 'Element', 'the Element UI', 'Element']];
+  ['pure', 'Pure Storage', "the array's own management interface", 'Pure Storage'], ['element', 'Element', 'the Element UI', 'Element'], ['managed', 'NetApp-managed cloud service', "the service's own console", 'cloud service']];
 function _dfOtherFamilies(systems) {
   const have = new Set((systems || []).map(s => (typeof _gridManagedSan === 'function' && _gridManagedSan(s)) ? 'storagegrid' : _platformFamily(s)));
   return _DF_OTHER_FAMS.filter(x => have.has(x[0]));
@@ -46437,14 +46457,14 @@ function _dfActionPlan(systems, allRisks, openCases) {
   const _lapsedDrained = contracts.expired.filter(e => _drSet.has(_clOf[e.systemName])).length;
   if (contracts.expired.length) plan.push({ sev: 1, action: `Reinstate support on ${_dfPlural(contracts.expired.length, 'system')} whose contract has lapsed (${names(contracts.expired, 4)})${_lapsedDrained ? `; ${_lapsedDrained} of them are on clusters whose used capacity fell by more than half over the capacity history, which may mean the data is being migrated off ahead of decommissioning or that it was archived, tiered or deleted while the systems stay in service, so confirm which before renewing` : ''}.`, why: 'Without an active contract there is no hardware replacement, no software support and no access to fixes or NetApp Support cases.', type: 'Commercial (no change to systems)', when: '0-7 days', owner: 'NetApp account team with the customer' });
   if (kev.length) plan.push({ sev: 1, action: `Address the actively exploited vulnerability ${kev[0].id} (${_dfPlural(kev[0].systems.size, 'system')}).`, why: 'Actively exploited vulnerabilities are used in real attacks; this is the most urgent security item.', type: 'Depends on the fix (see the advisory)', when: '0-7 days', owner: 'Customer storage/security team with NetApp Support' });
-  const w1 = waves.wave1;
-  if (w1.length) plan.push({ sev: 1, action: `Upgrade ONTAP on ${_dfPlural(w1.length, 'cluster')} first (${names(w1.map(c => ({ systemName: c.name })), 4)}): ${_dfWave1Reasons(w1)}.`, why: 'These clusters carry the highest-severity findings or run software that is no longer fully supported, so they gain the most from an upgrade.', type: 'Non-disruptive rolling upgrade, one cluster at a time', when: '8-30 days', owner: 'Customer storage team; NetApp TAM to plan' });
+  const w1 = waves.wave1, _cvoOf = cl => { const c = cl.filter(x => (x.nodes || []).some(_isCvoSystem)); return c.length ? ` ${_dfPlural(c.length, 'Cloud Volumes ONTAP cluster')} (${names(c.map(x => ({ systemName: x.name })), 4)}) ${_CVO_CONSOLE}` : ''; };
+  if (w1.length) plan.push({ sev: 1, action: `Upgrade ONTAP on ${_dfPlural(w1.length, 'cluster')} first (${names(w1.map(c => ({ systemName: c.name })), 4)}): ${_dfWave1Reasons(w1)}.`, why: 'These clusters carry the highest-severity findings or run software that is no longer fully supported, so they gain the most from an upgrade.' + _cvoOf(w1), type: 'Non-disruptive rolling upgrade, one cluster at a time', when: '8-30 days', owner: 'Customer storage team; NetApp TAM to plan' });
   const _io6 = [...w1, ...waves.wave2].filter(c => c.iom6);
   if (_io6.length) plan.push({ sev: 2, action: `Do not upgrade ${_dfPlural(_io6.length, 'cluster')} with IOM6 shelf modules to ONTAP 9.16.1 or newer (${names(_io6.map(c => ({ systemName: c.name })), 4)}): stay on the latest 9.15.1 patch, or replace the IOM6 modules with IOM12 first.`, why: 'ONTAP 9.16.1 and later do not support IOM6 modules (DS2246, DS4246, DS4486 shelves); upgrading creates an unsupported configuration and possible shelf errors. The shelves are also past end of support.', type: 'Hardware change (IOM12 module swap) or hold the ONTAP target', when: 'Before the upgrade', owner: 'Customer storage team with NetApp support' });
   if (arp.disabled > 0) plan.push({ sev: 2, action: `Enable Autonomous Ransomware Protection on the ${arp.disabled} ONTAP system${arp.disabled !== 1 ? 's' : ''} where it is disabled${arp.unknown ? ` and confirm the ${arp.unknown} not reported` : ''}.`, why: 'ARP detects ransomware-like encryption activity on NAS volumes and takes a protective snapshot automatically, limiting the damage of an attack.', type: 'Non-disruptive configuration change', when: '8-30 days', owner: 'Customer storage team' });
   if (contracts.expiring90.length) plan.push({ sev: 2, action: `Renew ${_dfPlural(contracts.expiring90.length, 'support contract')} expiring within 90 days (${names(contracts.expiring90, 4)}).`, why: 'A lapse leaves the systems unsupported and a renewal after expiry can carry re-instatement conditions.', type: 'Commercial', when: '0-30 days', owner: 'NetApp account team with the customer' });
   if (asupBad.length) plan.push({ sev: 2, action: `Restore AutoSupport on ${_dfPlural(asupBad.length, 'system')} (${names(asupBad, 4)}).`, why: 'Active IQ can only raise risks, upgrade advice and support cases for systems that send AutoSupport; the others cannot be assessed at all.', type: 'Non-disruptive configuration change', when: '8-30 days', owner: 'Customer storage team' });
-  if (waves.wave2.length) plan.push({ sev: 3, action: `Upgrade ONTAP on the remaining ${_dfPlural(waves.wave2.length, 'cluster')} not on the recommended release (${names(waves.wave2.map(c => ({ systemName: c.name })), 4)}).`, why: 'Staying on the recommended release keeps the systems on the current bug- and security-fix stream.', type: 'Non-disruptive rolling upgrade', when: '31-90 days', owner: 'Customer storage team; NetApp TAM to plan' });
+  if (waves.wave2.length) plan.push({ sev: 3, action: `Upgrade ONTAP on the remaining ${_dfPlural(waves.wave2.length, 'cluster')} not on the recommended release (${names(waves.wave2.map(c => ({ systemName: c.name })), 4)}).`, why: 'Staying on the recommended release keeps the systems on the current bug- and security-fix stream.' + _cvoOf(waves.wave2), type: 'Non-disruptive rolling upgrade', when: '31-90 days', owner: 'Customer storage team; NetApp TAM to plan' });
   if (refresh.length) plan.push({ sev: refresh.some(r => r.days <= 365) ? 2 : 3, action: `Plan hardware refresh for ${refresh.map(r => `${r.model} (${_dfPlural(r.n, 'system')}, support ${r.days < 0 ? 'ended' : 'ends'} ${_dfDate(r.eos)})`).join('; ')}.`, why: refresh.some(r => r.days < 0) ? 'Support for some of this hardware has already ended and cannot be extended; a refresh takes months to quote, order, install and migrate, so the systems stay out of support until it is done.' : 'Support for the hardware cannot be extended past its end-of-support date; a refresh takes months to quote, order, install and migrate.', type: 'Project (new hardware and data migration)', when: 'Quote within 30 days', owner: 'NetApp account team with the customer' });
   if (near.length) plan.push({ sev: 3, action: `Plan capacity expansion or data placement for ${names(near, 4)} (projected, at the growth rate Active IQ reports, to reach the capacity threshold within 12 months).`, why: 'Running out of capacity stops writes; expansion and procurement have lead times.', type: 'Non-disruptive (expansion) or planned data move', when: '31-90 days', owner: 'Customer storage team; NetApp account team' });
   const _units = getClusters(sys), _kindOf = {}; _units.forEach(u => { _kindOf[u.name] = u.kind === 'array' && u.appliance ? 'appliance' : u.kind; });
@@ -46498,7 +46518,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
       const _bare = x => String(x).replace(/ \((?:all \d+|[^()]*)\)(?=$|:)/, '').replace(/ in NetApp Products/i, '');
       const t = [...new Set([..._titles(_arRisks, an.length), ..._esByTitle(_esHigh)].map(_bare))];
       plan.push({ sev: _arRisks.some(r => _sevOf(r) === 'critical') ? 1 : 2, action: `Remediate the ${t.length} critical and high risk${t.length !== 1 ? 's' : ''} on ${_dfPlural(an.length, noun)} (${names(an, 4)})`,
-        why: `${t.length > 2 ? t.length + ' findings: ' : ''}${t.join('; ')}.${isApp ? ` ${an.length === 1 ? 'This is the storage controller of a StorageGRID appliance node and is' : 'These are storage controllers of StorageGRID appliance nodes and are'} changed through the grid: follow NetApp\'s StorageGRID appliance documentation, one node at a time.` : ''} Active IQ rates these as the findings most likely to cause an outage or data loss${isApp ? ' on the grid' : ' on the array'}.`,
+        why: `${t.length > 2 ? t.length + ' findings: ' : ''}${t.join('; ')}.${isApp ? ` ${an.length === 1 ? 'This is the storage controller of a StorageGRID appliance node and is' : 'These are storage controllers of StorageGRID appliance nodes and are'} changed through the grid: follow NetApp\'s StorageGRID appliance documentation, one node at a time. A SANtricity OS fix uses NetApp\'s separate Grid Manager procedure for these controllers: it cannot run during a StorageGRID upgrade or hotfix, and NetApp says to apply the latest StorageGRID hotfix before it.` : ''} Active IQ rates these as the findings most likely to cause an outage or data loss${isApp ? ' on the grid' : ' on the array'}.`,
         type: isApp ? 'Depends on the fix: appliance firmware and drive changes are done one node at a time, with the grid kept healthy' : 'Depends on the fix: firmware and drive changes are done one controller at a time through SANtricity', when: '8-30 days', owner: 'Customer storage team with NetApp Support' });
     });
     // releases of the other platforms (the ONTAP waves above cover ONTAP only)
@@ -48379,6 +48399,7 @@ ACTION ${gi + 1}: [${_sv(items[0]).toUpperCase()}] [${itilTier}] ${g.title}
           if (_fx.length) implementationPlans += `\n  Resolves:     ${_fx.length} finding${_fx.length === 1 ? '' : 's'}\n` + _fx.map(_ln).join('\n');
           if (_ex.length) implementationPlans += `\n  Expected to be addressed by the same upgrade (no separate fixed release is listed for ${_ex.length === 1 ? 'it' : 'these'}): ${_ex.length}\n` + _ex.map(_ln).join('\n'); }
         { const _rt = _rrText(sys, rep); if (_rt) implementationPlans += `\n  Resolution:   ${_rt}`; }
+        if (g.ord === 1 && _isCvoSystem(sys)) implementationPlans += `\n  Console:      This Cloud Volumes ONTAP system ${_CVO_CONSOLE}`;
         items.forEach(x => { const _ck = _spIsCve(x) ? _cveKey(x) : null; if (_ck && (_rbCveUnits.get(_ck) || new Set()).size >= 2) { if (!_rbCveDone.has(_ck)) _rbCveDone.set(_ck, { r: x, plan: x.remediationPlan || {}, ref: findingRef(x), itil: itilTier, effort, systems: new Set() }); _rbCveDone.get(_ck).systems.add(sys.clusterName || sys.systemName); } });
         if (!multi && _spIsCve(rep) && _rbCveDone.has(_cveKey(rep))) { implementationPlans += `\n  Details:      see ${_cveId(rep)} under SECURITY FIXES BY CVE\n`; return; }
         if (!multi && plan.cause) implementationPlans += `\n  Root Cause:   ${_dfCleanCause(plan.cause)}`;
@@ -66601,7 +66622,7 @@ function compileStorageGridReport(targetSystems, scopeTitle) {
     const gf = g.findings.filter(f => f.severity !== 'info');
     o += gf.length ? `**Findings for this grid**\n\n` + md(['Severity', 'Finding', 'Detail', 'Recommendation'], gf.map(f => [sevName(f.severity), f.title, f.detail, f.recommendation])) : `No high or medium findings for this grid.\n\n`;
   });
-  if ((v.unmatchedControllers || []).length) o += `## 3b. Appliance controllers not matched to a grid node\n\nActive IQ files these as E-Series records of StorageGRID appliances, but no node in a grid's topology points to them, so the grid view cannot place them. Their SANtricity OS is upgraded with the StorageGRID upgrade; confirm in Grid Manager (Nodes) which grid and node each one belongs to.\n\n` + md(['Controller', 'Serial', 'Controller model', 'SANtricity OS', 'AutoSupport'], v.unmatchedControllers.map(c => [c.name, c.serial, c.model, c.santricity, c.asup])) + `\n`;
+  if ((v.unmatchedControllers || []).length) o += `## 3b. Appliance controllers not matched to a grid node\n\nActive IQ files these as E-Series records of StorageGRID appliances, but no node in a grid's topology points to them, so the grid view cannot place them. Their SANtricity OS is upgraded with NetApp's separate Grid Manager procedure for appliance storage controllers; confirm in Grid Manager (Nodes) which grid and node each one belongs to.\n\n` + md(['Controller', 'Serial', 'Controller model', 'SANtricity OS', 'AutoSupport'], v.unmatchedControllers.map(c => [c.name, c.serial, c.model, c.santricity, c.asup])) + `\n`;
   o += `## 4. About this report\n\nData comes from NetApp Active IQ: each grid's admin node reports the grid topology, tenants, buckets, ILM rules and capacity through AutoSupport. Node counts use the grid's own figures. VMware nodes expose no model, drive or version detail through Active IQ, and Active IQ does not publish an active-policy flag for ILM rules. Verify live state in Grid Manager before acting on any finding.\n`;
   return o;
 }
@@ -66798,7 +66819,7 @@ function _sysChangePlan(sys) {
   const _hasUp = groups.has('upgrade|os'), _ord = g => g.kind === 'firmware' && _hasUp ? 2.5 : _CP_ORDER[g.kind];   // firmware ships with the OS: with an upgrade planned it is flashed with it, after it in the list
   const steps = [...groups.values()].sort((a, b) => (_ord(a) - _ord(b)) || a.label.localeCompare(b.label)).map((g, i) => {
     const items = [...g.items.values()], sev = { critical: 0, high: 0, medium: 0, low: 0 }; items.forEach(x => { if (x.sev in sev) sev[x.sev]++; });
-    return { n: i + 1, kind: g.kind, label: g.kind === 'firmware' && _hasUp ? g.label + ' (flashed with the OS upgrade)' : g.label, count: items.length, sev, items, disruptive: g.disruptive, why: g.why || '' };
+    return { n: i + 1, kind: g.kind, label: g.kind === 'firmware' && _hasUp ? g.label + ' (flashed with the OS upgrade)' : (g.kind === 'upgrade' && _isCvoSystem(sys) ? g.label + ' (from the NetApp Console only)' : g.label), count: items.length, sev, items, disruptive: g.disruptive, why: g.why || '' };
   });
   return { recommended, recClears, target: tgt, product: prod, current: d.current, leavesLine: d.leavesLine, leaveNote: _dfLeaveNote(d), interim: d.interim, openOnInterim: d.openOnInterim, outOfSupport: d.outOfSupport, steps, remaining, na, acknowledge: ack };
 }
@@ -66816,7 +66837,7 @@ function _fleetChangePlan(systems) {
       p.remaining.forEach(x => rem.set(x.title, x)); });
     const _hasUp2 = [...steps.values()].some(g => g.kind === 'upgrade'), _ord2 = g => g.kind === 'firmware' && _hasUp2 ? 2.5 : _CP_ORDER[g.kind];
     const list = [...steps.values()].sort((a, b) => (_ord2(a) - _ord2(b)) || a.label.localeCompare(b.label)).map((g, i) => {
-      const items = [...g.items.values()], label = g.kind === 'upgrade' && target ? `Upgrade ${product} to ${target.text}${leaves ? leaveNote : ''}` : (g.kind === 'firmware' && _hasUp2 ? g.label + ' (flashed with the OS upgrade)' : g.label);
+      const items = [...g.items.values()], label = g.kind === 'upgrade' && target ? `Upgrade ${product} to ${target.text}${leaves ? leaveNote : ''}${c.nodes.some(_isCvoSystem) ? ' (from the NetApp Console only)' : ''}` : (g.kind === 'firmware' && _hasUp2 ? g.label + ' (flashed with the OS upgrade)' : g.label);
       return { n: i + 1, kind: g.kind, label, count: items.length, items, disruptive: g.disruptive, why: g.why || '' };
     });
     const _rem = [...rem.values()], _fx = _rem.map(x => _dfVerParse(x.fixAt || '')).filter(Boolean); let clearAt = null; _fx.forEach(v => { if (!clearAt || _dfVerCmp(v, clearAt) > 0) clearAt = v; });
@@ -66845,7 +66866,7 @@ function compileChangePlan(targetSystems, scopeTitle) {
   o += `## 2. Changes per cluster or system\n\nIn this order: the OS upgrade first (the firmware that ships with the release is flashed with it), a firmware update on its own only where no upgrade is planned, then hardware and configuration work.\n\n`;
   cl.forEach((c, i) => {
     if (c.sgApp) {   // the storage controllers of StorageGRID appliances: one entry, changed through the grid
-      o += `### 2.${i + 1} ${c.name}${c.customer && cust === 'Portfolio' ? ' (' + c.customer + ')' : ''}\n\n${c.nodes} appliance storage controller${c.nodes === 1 ? '' : 's'} of StorageGRID nodes. They are changed through the grid (Grid Manager and NetApp's StorageGRID appliance documentation), one node at a time; their SANtricity OS is upgraded with the StorageGRID release, never on its own. A finding that shows on several controllers is counted once.\n\n`;
+      o += `### 2.${i + 1} ${c.name}${c.customer && cust === 'Portfolio' ? ' (' + c.customer + ')' : ''}\n\n${c.nodes} appliance storage controller${c.nodes === 1 ? '' : 's'} of StorageGRID nodes. They are changed through the grid (Grid Manager and NetApp's StorageGRID appliance documentation), one node at a time; their SANtricity OS is upgraded with NetApp's separate Grid Manager procedure for appliance storage controllers, which cannot run during a StorageGRID upgrade or hotfix. A finding that shows on several controllers is counted once.\n\n`;
       if (c.steps.length) o += md(['Step', 'Change', 'Addresses', 'Outage window'], c.steps.map(s => [s.n, s.label, s.count ? `${s.count} finding${s.count === 1 ? '' : 's'}` : 'none listed', s.disruptive ? 'Yes' : 'No']));
       if (c.remaining.length) o += `Stays open after these changes: ${c.remaining.length} finding${c.remaining.length === 1 ? '' : 's'} (section 3).\n\n`;
       return;

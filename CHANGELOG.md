@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.964 (2026-12-12)
+
+### Fixed
+- Astra and Cloud Volumes Service are treated as NetApp-managed services, so ONTAP steps and wording no longer apply to them.
+- Upgrade items for Cloud Volumes ONTAP say it is upgraded from the NetApp Console only.
+- The SANtricity OS upgrade of a StorageGRID appliance controller is described as its own Grid Manager procedure, with its order against a StorageGRID upgrade or hotfix.
+- Cross-product and capacity checks skip text an Active IQ finding carries on purpose.
+
 ## 5.6.963 (2026-12-12)
 
 ### Fixed

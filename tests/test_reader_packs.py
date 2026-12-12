@@ -97,11 +97,13 @@ class ReaderPackTests(unittest.TestCase):
         self.assertEqual(r[1], "")   # nothing newer is running, nothing to say
         self.assertEqual(r[2], "")
 
-    def test_appliance_controller_rows_say_the_upgrade_comes_with_storagegrid(self):
+    def test_appliance_controller_rows_say_the_upgrade_is_a_separate_grid_manager_procedure(self):
         r = self.page.evaluate("""() => { const v = { arrays: [{ name: 'a1', appliance: true, role: 'StorageGRID appliance controller', model: 'SG5712', rel: '11.40.3', tgt: '', recText: 'With the StorageGRID upgrade', nvsram: 'x' }, { name: 'a2', appliance: false, role: 'Standalone array', model: 'E2800', rel: '11.90R3', tgt: '', recText: '', nvsram: 'y' }], findings: [] };
           return [_dfApplianceNote(v), _dfApplianceNote({ arrays: [v.arrays[1]] })]; }""")
-        self.assertIn("upgraded as part of the StorageGRID upgrade", r[0])
-        self.assertIn("not separately", r[0])
+        # NetApp's page for appliance storage controllers: its own Grid Manager procedure, not part of the StorageGRID software upgrade, and not at the same time as one
+        self.assertIn("separate Grid Manager procedure for appliance storage controllers", r[0])
+        self.assertNotIn("as part of the StorageGRID upgrade", r[0])
+        self.assertIn("not during a StorageGRID upgrade", r[0])
         self.assertEqual(r[1], "")
 
 

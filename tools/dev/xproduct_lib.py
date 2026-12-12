@@ -45,7 +45,8 @@ COUNTS = r"""([text, name]) => {
   return out.slice(0, 6); }"""
 
 # lines that name a product on purpose and are correct: a workload that Active IQ itself calls StorageGRID on an ONTAP cluster, an advisory's own product list
-BENIGN = [re.compile(r'StorageGRID \(SGWS\)'), re.compile(r'^\|?\s*(?:CVE|NTAP)-\d')]
+BENIGN = [re.compile(r'StorageGRID \(SGWS\)'), re.compile(r'^\|?\s*(?:CVE|NTAP)-\d'),
+          re.compile(r'Certificate validation is configured to false for StorageGRID')]   # Active IQ's own finding on an ONTAP cluster whose S3 object store is a StorageGRID: the product is named on purpose
 
 LANG = [
     ('article', re.compile(r'\ba (?:ONTAP|E-Series|SVM|NFS|SMB|AutoSupport|ARP)\b|\ban (?:StorageGRID|SANtricity|LUN|Cisco|Brocade)\b')),

@@ -125,6 +125,16 @@ class CrossProductTests(unittest.TestCase):
           return { fake: n(_dfConsistencyAudit([x])), real: n(_dfConsistencyAudit(state.systems.filter(s => _platformFamily(s) === 'ontap'))) }; }""")
         self.assertEqual(r, {"fake": 1, "real": 0})
 
+    def test_astra_and_cloud_volumes_service_are_managed_services_and_cloud_volumes_ontap_stays_ontap(self):
+        r = self.page.evaluate(r"""() => { const base = state.systems.find(s => _platformFamily(s) === 'ontap' && _ontapEvidence(s));
+          const mk = (pt, pl, id, ver) => Object.assign({}, base, { systemName: 'XP-' + id, serialNumber: '1000000000' + id, platformType: pt, platform: pl, model: pl, ontapVersion: ver, osVersion: ver });
+          const a = mk('ASTRA', 'ASTRA', '11', ''), c = mk('Cloud Volumes Service', 'CLOUDAWS', '12', ''), v = mk('Cloud Volumes ONTAP', 'CDvM200', '13', '9.15.1P5'), m = mk('MYSTERY', 'ZZ9', '14', '');
+          const n = x => _dfConsistencyAudit([x]).filter(z => z.rule === 'ontap-by-default').length;
+          return { fam: [a, c, v, m].map(_platformFamily), flagged: [a, c, v, m].map(n), product: _famProduct(_platformFamily(a)) }; }""")
+        self.assertEqual(r["fam"], ["managed", "managed", "ontap", "ontap"], r)
+        self.assertEqual(r["flagged"], [0, 0, 0, 1], r)     # the two services are decided on; a platform nobody decided on is still reported
+        self.assertNotEqual(r["product"], "ONTAP", r)
+
     def test_the_audit_flags_an_upgrade_step_where_the_decision_needs_no_upgrade(self):
         r = self.page.evaluate(r"""() => { const s0 = state.systems.find(s => _platformFamily(s) === 'ontap' && _ontapEvidence(s)), od = window._sysDecision, oc = window._sysChangePlan;
           const v = _dfVerParse('9.15.1P5');
