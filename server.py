@@ -1410,6 +1410,45 @@ def _keep_unseen_systems(systems, previous):
     return list(systems or []) + kept, len(kept)
 
 
+def _fetch_scope_rows(fetch, expected=None, tries=3, pause=5.0, sleep=None):
+    """The systems of one watchlist scope for the LUN and volume inventory. `fetch()` returns (rows, blocked). A gateway error, or a list that stops early
+    (Active IQ once answered 100 of a watchlist's 353 systems with no error), is asked again, pausing between tries, until there is a row for every serial in
+    `expected` (a set; None skips that check). Rows of a later try only add systems the earlier ones lacked. Returns (rows, blocked, missing): missing is the
+    number of expected serials that still have no row. A privilege block is final and is not asked again."""
+    sleep = sleep or time.sleep
+    have, extra, blocked = {}, [], False
+    for attempt in range(max(1, tries)):
+        got, blocked = fetch()
+        for r in got or []:
+            sn = r.get("serialNumber") if isinstance(r, dict) else None
+            if sn is None:
+                extra.append(r)
+            elif sn not in have:
+                have[sn] = r
+        if blocked or (expected is not None and not expected):
+            break
+        if have and not (expected and (set(expected) - set(have))):
+            break
+        if attempt + 1 < tries:
+            sleep(pause * (attempt + 1))
+    missing = len(set(expected) - set(have)) if expected else 0
+    return list(have.values()) + extra, blocked, missing
+
+
+def _keep_unfetched_lun_data(systems, previous, unfetched):
+    """A system whose LUN and volume list did not come back at all (`unfetched`: its serial numbers) keeps the summary of the previous harvest, marked, so a
+    gateway error does not blank it in the interface and the reports. Returns how many systems got it."""
+    prev = {x.get("serialNumber"): x for x in previous or [] if isinstance(x, dict)}
+    n = 0
+    for s in systems or []:
+        if isinstance(s, dict) and s.get("serialNumber") in unfetched and not s.get("lunVolumeSummary"):
+            old = (prev.get(s.get("serialNumber")) or {}).get("lunVolumeSummary")
+            if old:
+                s["lunVolumeSummary"] = dict(old, keptFromPreviousHarvest=True)
+                n += 1
+    return n
+
+
 # Collections the harvest reads late, one query each; a failed query leaves them empty.
 _REFERENCE_COLLECTIONS = ("tamRecommendations", "tamSustainability", "tamOfficialHealthScore", "tamCaseSummary", "tamRisksCount", "tamWorkloadSummary", "tamSgForecast",
                           "tamCustomerHealthScores", "tamCustomerRecommendations", "tamSuccessPlans", "tamOsVersions", "tamRenewals", "watchlists")
@@ -4132,6 +4171,8 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         _early_watchlists = []  # list of watchlist id strings
         _harvest_notes = []     # problems this harvest ran into; saved as warnings so a partial result is never silent
         _paging_failures = []   # systems pages that kept failing after retries: the systems list ended early
+        _scope_serials = {}     # watchlist -> serial numbers the systems query returned for it (what the LUN and volume list must also cover)
+        _lv_unfetched = set()   # systems that have no row in the LUN and volume list (the list did not come back for them)
         _risk_err, _case_err = {}, {}   # watchlist -> True when the last risk-instance / case query for it failed
         # One failed call here used to be logged and forgotten, and a watchlist-scoped account then fetched its customers with the wrong scope
         # (fewer customers, no error). Try three times before giving up, and record it if it never worked.
@@ -4292,6 +4333,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                         print(f"  [HARVEST] Watchlist {wl_id_cfg} returned 0 systems at "
                               f"{_QUERY_NAMES[attempt]} tier -- retrying that watchlist at "
                               f"{_QUERY_NAMES[attempt + 1]} tier...", flush=True)
+                _scope_serials[wl_id_cfg] = {x.get("serialNumber") for x in wl_systems if x.get("serialNumber")}
                 for s in wl_systems:
                     sn = s.get("serialNumber", "")
                     if sn not in seen_serials:
@@ -4332,6 +4374,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                         wl_systems, _ = _fetch_systems_for_scope(SYSTEMS_FIELDS_EFFICIENCY, wl_id_auto)
                     if not wl_systems:
                         wl_systems, _ = _fetch_systems_for_scope(SYSTEMS_FIELDS_MINIMAL, wl_id_auto)
+                    _scope_serials[wl_id_auto] = {x.get("serialNumber") for x in wl_systems if x.get("serialNumber")}
                     for s in wl_systems:
                         sn = s.get("serialNumber", "")
                         if sn not in seen_serials:
@@ -4870,8 +4913,15 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             _lv_rich = [2]     # 2 = workload fields plus efficiency features and tiering provider, 1 = workload fields, 0 = plain; one refusal (field count) steps every later call down one level
 
             def _lv_fetch(_scope):
+                # A gateway error (HTTP 502) or a list that ends early is asked again at the same field level; only an answer that stays empty
+                # (the fields are refused) steps the field set down for the rest of the harvest.
+                _exp = _scope_serials.get(_scope) if _scope else {x.get("serialNumber") for x in all_systems if x.get("serialNumber")}
                 while _lv_rich[0]:
-                    _rr, _bb = _fetch_systems_for_scope(LUN_VOLUME_FIELDS_WL2 if _lv_rich[0] == 2 else LUN_VOLUME_FIELDS_WL, _scope)
+                    _flds = LUN_VOLUME_FIELDS_WL2 if _lv_rich[0] == 2 else LUN_VOLUME_FIELDS_WL
+                    _rr, _bb, _miss = _fetch_scope_rows(lambda: _fetch_systems_for_scope(_flds, _scope), _exp)
+                    if _miss:
+                        print(f"  [HARVEST] LUN/volume list of scope {_scope or 'unfiltered'}: {_miss} of {len(_exp)} systems still without a row after retries", flush=True)
+                        _harvest_notes.append(f"the LUN and volume list of one watchlist stopped early ({_miss} of {len(_exp)} systems have none)")
                     if _rr or _bb:
                         return _rr, _bb
                     _lv_rich[0] -= 1
@@ -5034,6 +5084,8 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     }
                     if _lv_rich[0]:
                         _lv_by_serial[_r.get("serialNumber")]["workload"] = _workload_summary(_vols)
+            _lv_have = {_x.get("serialNumber") for _x in _lv_all_rows}
+            _lv_unfetched = {_x.get("serialNumber") for _x in all_systems if _x.get("serialNumber") and _x.get("serialNumber") not in _lv_have}
             _lv_hits = 0
             for _s in all_systems:
                 _lv = _lv_by_serial.get(_s.get("serialNumber"))
@@ -5043,6 +5095,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             print(f"  [HARVEST] LUN/volume inventory merged for {_lv_hits} systems", flush=True)
         except Exception as _e:
             print(f"  [HARVEST] WARNING: LUN/volume inventory fetch failed: {_e}", flush=True)
+            _lv_unfetched = {_x.get("serialNumber") for _x in all_systems if _x.get("serialNumber")}
 
         # ── Shelf module firmware currency merge (see SHELVES_SUMMARY_FIELDS) ──
         try:
@@ -7400,6 +7453,10 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                     result["totalSystems"] = len(result["systems"])
                 _harvest_notes.append(f"the systems list ended early ({'; '.join(_paging_failures[:3])}), so the harvest is incomplete; "
                                       + (f"{_kept_n} systems of the previous harvest that this one lacks were kept" if _kept_n else "the previous harvest had nothing further to keep"))
+            if _lv_unfetched:
+                _lv_kept = _keep_unfetched_lun_data(result.get("systems"), prev_result.get("systems") if prev_result else None, _lv_unfetched)
+                print(f"  [HARVEST] LUN/volume list missing for {len(_lv_unfetched)} systems; {_lv_kept} kept from the previous harvest", flush=True)
+                _harvest_notes.append(f"the LUN and volume list did not come back for {len(_lv_unfetched)} systems; {_lv_kept} of them kept the previous harvest's summary")
             _risk_bad, _case_bad, _au = sorted(k for k, bad in _risk_err.items() if bad), sorted(k for k, bad in _case_err.items() if bad), _auth_stats()
             if _risk_bad or _case_bad or _au["refused"]:
                 _why = []

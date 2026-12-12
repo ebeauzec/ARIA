@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.962 (2026-12-12)
+
+### Fixed
+- The LUN and volume list of a watchlist is asked again when Active IQ answers with an error or a short list, so a system's LUN and volume data is no longer lost.
+- A system whose LUN and volume list does not come back keeps the summary of the previous harvest, marked as kept.
+- A temporary gateway error no longer switches the harvest to a smaller set of volume fields.
+
 ## 5.6.961 (2026-12-11)
 
 ### Fixed

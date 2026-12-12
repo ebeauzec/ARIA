@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.961";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.962";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.962",
+    date: "2026-12-12",
+    title: "Harvest completeness",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The LUN and volume list of a watchlist is asked again when Active IQ answers with an error or a short list, so a system's LUN and volume data is no longer lost.",
+          "A system whose LUN and volume list does not come back keeps the summary of the previous harvest, marked as kept.",
+          "A temporary gateway error no longer switches the harvest to a smaller set of volume fields.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.961",
     date: "2026-12-11",
