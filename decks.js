@@ -737,10 +737,10 @@ function _dkMgmtModel(systems, scopeTitle) {
   
   // the next 90 days
   if (kevN) m.roadmap.d30.push(`Upgrade the systems exposed to known exploited vulnerabilities`);
+  if (pri) m.roadmap.d30.push(`Upgrade the ${pn(pri, 'priority cluster')}${cleared ? ', which clears the most serious findings' : ''}`);   // the upgrade is the first step: it clears most of the critical and high findings
   if (lapsed.length || exp90.length) m.roadmap.d30.push(`Settle ${pn(lapsed.length + exp90.length, 'support contract')} that ${lapsed.length + exp90.length === 1 ? 'has' : 'have'} lapsed or end soon`);
   if (soon.length) m.roadmap.d30.push(`Decide the capacity plan for ${soon.length === 1 ? soon[0].name : 'the ' + soon.length + ' systems with the shortest capacity runway'}`);
   if (arp.disabled) m.roadmap.d30.push('Turn on ransomware protection where it is off');
-  if (pri) m.roadmap.d60.push(`Upgrade the ${pn(pri, 'priority cluster')}`);
   if (ups > pri) m.roadmap.d60.push(`Schedule the other ${pn(ups - pri, 'cluster upgrade')}`);
   if (gaps) m.roadmap.d60.push(`Close the ${pn(gaps, 'hardening gap')}`);
   if (refresh.length) m.roadmap.d90.push(`Order replacement for ${refresh[0].model} before ${refresh[0].orderBy === 'now' ? 'its end-of-support date' : _dkDay(refresh[0].orderBy)}`);

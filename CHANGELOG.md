@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.6.963 (2026-12-12)
+
+### Fixed
+- An OS upgrade that fixes findings is planned first: the findings it fixes, and the firmware that ships with it, are named in the upgrade step instead of a separate remediation step, and the upgrade takes the earlier date.
+- Change plans and corrective actions list firmware with the OS upgrade when one is planned; a firmware-only issue stays its own step and raises no OS upgrade.
+- Phase lists, checklists and next-period objectives in the documents start with the upgrade and count the other work from what it does not fix.
+- ONTAP clusters with high findings that an upgrade fixes join the first upgrade wave.
+- Findings an upgrade fixes, and the arrays an E-Series action covers, are listed one per line so paragraphs stay short.
+- A new consistency check keeps a finding from being listed in both the upgrade and a separate remediation step.
+- A scope the harvest is not allowed to read no longer raises a false warning.
+
 ## 5.6.962 (2026-12-12)
 
 ### Fixed

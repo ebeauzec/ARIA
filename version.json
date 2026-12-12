@@ -1,8 +1,8 @@
 {
-  "version": "5.6.962",
+  "version": "5.6.963",
   "major": 5,
   "minor": 6,
-  "patch": 962,
+  "patch": 963,
   "date": "2026-12-12",
-  "notes": "LUN and volume list checks"
+  "notes": "The plan puts the upgrade first and names what it fixes; long lists are easier to read; a false harvest warning is gone."
 }

@@ -58,9 +58,30 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.962";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.963";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.963",
+    date: "2026-12-12",
+    title: "Plan order and readability",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "An OS upgrade that fixes findings is planned first: the findings it fixes, and the firmware that ships with it, are named in the upgrade step instead of a separate remediation step, and the upgrade takes the earlier date.",
+          "Change plans and corrective actions list firmware with the OS upgrade when one is planned; a firmware-only issue stays its own step and raises no OS upgrade.",
+          "Phase lists, checklists and next-period objectives in the documents start with the upgrade and count the other work from what it does not fix.",
+          "ONTAP clusters with high findings that an upgrade fixes join the first upgrade wave.",
+          "Findings an upgrade fixes, and the arrays an E-Series action covers, are listed one per line so paragraphs stay short.",
+          "A new consistency check keeps a finding from being listed in both the upgrade and a separate remediation step.",
+          "A scope the harvest is not allowed to read no longer raises a false warning.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.962",
     date: "2026-12-12",
@@ -31694,12 +31715,14 @@ function _dfWave1Reasons(cl) {
   const cnt = f => cl.filter(f).length, parts = [];
   const rc = cnt(c => c.rc), ltd = cnt(c => c.pastLimited), full = cnt(c => c.pastFull && !c.pastLimited), iom = cnt(c => c.iom6);
   const crit = cl.reduce((t, c) => t + (c.crit || 0), 0), critOn = cnt(c => c.crit > 0);
+  const hiUp = cl.reduce((t, c) => t + (c.highUp || 0), 0), hiUpOn = cnt(c => c.highUp > 0);
   const oldL = cnt(c => c.oldLine);   // an out-of-support release line is urgent too, and has to be named or the reason list is empty
   if (rc) parts.push('pre-release ONTAP build' + at(rc));
   if (oldL) parts.push('ONTAP release line out of support' + at(oldL));
   if (ltd) parts.push('past end of limited support' + at(ltd));
   if (full) parts.push('past end of full support' + at(full));
   if (crit) parts.push(n === 1 ? `${crit} critical finding${crit !== 1 ? 's' : ''}` : `${crit} critical finding${crit !== 1 ? 's' : ''} in total (${critOn === n ? `all ${n} clusters` : `${critOn} of ${n} clusters`})`);
+  if (hiUp) parts.push(n === 1 ? `${hiUp} high finding${hiUp !== 1 ? 's' : ''} that the upgrade fixes` : `${hiUp} high finding${hiUp !== 1 ? 's' : ''} that the upgrade fixes in total (${hiUpOn === n ? `all ${n} clusters` : `${hiUpOn} of ${n} clusters`})`);
   if (iom) parts.push('IOM6 shelf modules block 9.16.1+' + at(iom));
   return parts.join('; ');
 }
@@ -32841,6 +32864,22 @@ function _dfConsistencyAudit(systems) {
       (pb && pb.steps || []).forEach(st => { const m = /^Source: (\S+)/.exec(st); if (m && !_dpSourcesFor(s, fam, [m[1]]).length) add(s, 'other-product-source', `"${title}" cites ${m[1].slice(0, 90)} on a ${fam} system`); });
     });
   });
+  // Rule 9, plan relationships (owner, 2026-12-12): a finding that the plan's OS upgrade names is not also listed as a separate remediation step, and the upgrade is not dated after
+  // a step that lists the same finding. The upgrade comes first; the other steps are built from what it does not fix.
+  try {
+    const _by = {}; (systems || []).forEach(s => { (_by[s.customerName] = _by[s.customerName] || []).push(s); });
+    Object.keys(_by).forEach(k => {
+      const g = _by[k], inp = _apDocInputs(g), plan = _dfActionPlan(g, inp.risks, inp.openCases), ord = w => { const m = String(w || '').match(/^(\d+)/); return m ? +m[1] : 999; };
+      plan.filter(p => p.lead).forEach(u => {
+        const mo = String(u.why).match(/Active IQ gives this upgrade as the fix for [^:]*: (.*?)\.(?= The firmware finding|$)/), mf = String(u.why).match(/flashed with the upgrade: (.*)\.$/);
+        [...(mo ? mo[1].split('; ') : []), ...(mf ? mf[1].split('; ') : [])].map(x => x.trim()).filter(Boolean).forEach(title => plan.forEach(p => {
+          if (p === u || !/^Remediate the/.test(p.action) || /appliance controllers/.test(p.action) || String(p.why).indexOf(title) < 0) return;   // appliance controllers are other systems than the arrays an upgrade step names, and change through the grid
+          add(g[0], 'plan-finding-listed-twice', `${title.slice(0, 70)} is in the upgrade step and in '${p.action.slice(0, 50)}'`);
+          if (ord(u.when) > ord(p.when)) add(g[0], 'plan-upgrade-after-its-finding', `the upgrade (${u.when}) is dated after '${p.action.slice(0, 50)}' (${p.when})`);
+        }));
+      });
+    });
+  } catch (e) { add(null, 'engine-error', 'plan check: ' + String(e).slice(0, 100)); }
   return bad;
 }
 function _dfEngineAudit(systems) {
@@ -43925,12 +43964,11 @@ ${backlogLines}
 --------------------------------------------------------------------------------
 11. NEXT PERIOD OBJECTIVES [REMEDIATION PLAN]
 --------------------------------------------------------------------------------
-  □ Resolve ${critCount} critical finding${critCount !== 1 ? 's' : ''}
+${(_upF => _upF ? `  □ Plan ${_upF.text}\n  □ Resolve the ${_upF.critRest} other critical finding${_upF.critRest !== 1 ? 's' : ''}` : `  □ Resolve ${critCount} critical finding${critCount !== 1 ? 's' : ''}`)(_dfUpgradeFacts(targetSystems, allRisks))}
   □ Renew ${exp90} expiring contract${exp90 !== 1 ? 's' : ''}${expiredContracts > 0 ? `\n  □ Reinstate support on ${expiredContracts} system${expiredContracts !== 1 ? 's' : ''} whose contract has lapsed` : ''}
 ${unprotectedArp > 0 ? `  □ Enable ARP on ${unprotectedArp} system${unprotectedArp !== 1 ? 's' : ''}` : (_ontapN ? '  □ ARP: no ONTAP system has ARP confirmed disabled' : '')}
   □ Restore ASUP on ${staleAsup} stale system${staleAsup !== 1 ? 's' : ''}
-  □ Plan OS upgrades for ${fwBehind} system${fwBehind !== 1 ? 's' : ''}
-
+${_dfUpgradeFacts(targetSystems, allRisks) ? '' : `  □ Plan OS upgrades for ${fwBehind} system${fwBehind !== 1 ? 's' : ''}\n`}
 --------------------------------------------------------------------------------
 12. PARTNER VALUE STATEMENT
 --------------------------------------------------------------------------------
@@ -44142,8 +44180,8 @@ ${aggEfficiencySection}
 ${compileSvmLifInventoryText(targetSystems)}
   REMEDIATION PLAN (Recommended Governance & Gates)
   ─────────────────────────────────────────────────────────────────────────────
-    Phase 1 (Days 1-7):    ${critCount} Critical risk remediation
-    Phase 2 (Days 8-30):   ${fwBehind} Firmware & OS lifecycle alignment
+    Phase 1 (Days 1-7):    ${(_upF => _upF ? `Plan and approve ${_upF.text}; ${_upF.critRest} other critical risk remediation` : `${critCount} Critical risk remediation`)(_dfUpgradeFacts(targetSystems, allRisks))}
+    Phase 2 (Days 8-30):   ${(_upF => _upF ? `Run the OS upgrade (rolling, one cluster at a time), then ${fwBehind} firmware & OS lifecycle alignment` : `${fwBehind} Firmware & OS lifecycle alignment`)(_dfUpgradeFacts(targetSystems, allRisks))}
     Phase 3 (Days 31-90):  Feature enablement & optimization
     Phase 4 (90+ days):    Tech refresh & architecture evolution
 
@@ -45789,7 +45827,7 @@ function _dfUpgradeWaves(systems) {
     if (_pick && (!c.target || versionLt(c.target, _pick))) c.target = _pick;
     if (s.isMetroCluster) c.mc = true;
     if (_dfIom6Blocks(s, c.target)) c.iom6 = true;
-    (s.risks || []).forEach(r => { const sv = String(r.severity).toLowerCase(), key = sv + '|' + String(r.riskId || '') + '|' + String(r.description || '').slice(0, 200); c._seenRisk = c._seenRisk || new Set(); if (c._seenRisk.has(key)) return; c._seenRisk.add(key); /* a cluster-level finding shows on every node: counted once per cluster */ if (sv === 'critical') c.crit++; else if (sv === 'high') c.high++; });
+    (s.risks || []).forEach(r => { const sv = String(r.severity).toLowerCase(), key = sv + '|' + String(r.riskId || '') + '|' + String(r.description || '').slice(0, 200); c._seenRisk = c._seenRisk || new Set(); if (c._seenRisk.has(key)) return; c._seenRisk.add(key); /* a cluster-level finding shows on every node: counted once per cluster */ if (sv === 'critical') c.crit++; else if (sv === 'high') { c.high++; if (r.fixAction === 'OS_UPGRADE') c.highUp = (c.highUp || 0) + 1; } });
     if (/^\d+\.\d+(\.\d+)?(RC\d*|BETA\d*|D\d+)/i.test(String(s.ontapVersion || s.osVersion || ''))) c.rc = true;
     const f = _dfDays(s.swEndOfFullSupport), l = _dfDays(s.swEndOfLimitedSupport);
     if (f != null && f < 0) c.pastFull = true; if (l != null && l < 0) c.pastLimited = true;
@@ -45801,8 +45839,9 @@ function _dfUpgradeWaves(systems) {
     if (c.pastLimited) reasons.push('past end of limited support');
     else if (c.pastFull) reasons.push('past end of full support');
     if (c.crit) reasons.push(`${c.crit} critical finding${c.crit !== 1 ? 's' : ''}`);
+    if (c.highUp) reasons.push(`${c.highUp} high finding${c.highUp !== 1 ? 's' : ''} that this upgrade fixes`);
     if (c.iom6) { c.blockedTarget = c.target; c.target = 'latest 9.15.1 patch (IOM6 shelves: 9.16.1 and later are not supported until they are replaced with IOM12)'; reasons.push('IOM6 shelf modules block 9.16.1+'); }
-    c.reasons = reasons; c.urgent = c.rc || c.pastLimited || c.oldLine || c.crit > 0;
+    c.reasons = reasons; c.urgent = c.rc || c.pastLimited || c.oldLine || c.crit > 0 || c.highUp > 0;   // the upgrade is the usual fix of the highest-priority findings: a cluster whose critical or high findings it fixes goes first
     return c;
   });
   const cmp = (a, b) => (b.crit - a.crit) || String([...a.vers][0]).localeCompare(String([...b.vers][0]), undefined, { numeric: true });
@@ -46371,6 +46410,18 @@ function _sanNasStorageSummary(systems) {
   };
 }
 
+// UPGRADE FIRST (owner, 2026-12-12): the OS upgrade is the usual way to clear the highest-priority findings, so every phase list, checklist and roadmap puts it first and
+// counts the remaining remediation without it. Facts for those texts: how many systems have an upgrade to do and how many critical and high findings it clears (only where NetApp
+// publishes a release that fixes the finding and the recommended upgrade reaches it: _dfOutlook). null when no upgrade clears a critical or high finding.
+function _dfUpgradeFacts(systems, allRisks) {
+  let o = null; try { o = _dfOutlook(systems); } catch (e) { o = null; }
+  if (!o || !(o.fixed.critical + o.fixed.high)) return null;
+  let units = 0; try { const w = _dfUpgradeWaves(systems); units = w.wave1.length + w.wave2.length + getClusters(systems).filter(u => u.kind !== 'cluster' && u.nodes.some(n => n.upgrades && n.upgrades.targetVersion && n.upgrades.targetVersion !== 'Up to Date')).length; } catch (e) { units = 0; }
+  const crit = (allRisks || []).filter(r => String(r.severity).toLowerCase() === 'critical').length;
+  const clears = [o.fixed.critical ? `${o.fixed.critical} critical` : '', o.fixed.high ? `${o.fixed.high} high` : ''].filter(Boolean).join(' and ') + ` finding${o.fixed.critical + o.fixed.high !== 1 ? 's' : ''}`;
+  return { units, critCleared: o.fixed.critical, highCleared: o.fixed.high, clears, critRest: Math.max(0, crit - o.fixed.critical),
+    text: `${units ? 'the OS upgrade of ' + _dfPlural(units, 'system') : 'the OS upgrade'}, which clears ${clears}` };
+}
 // The plan: [{action, why, type, when, owner, sev}] in the order it should be worked.
 function _dfActionPlan(systems, allRisks, openCases) {
   const plan = [], sys = systems || [];
@@ -46410,9 +46461,16 @@ function _dfActionPlan(systems, allRisks, openCases) {
     // a grid's own finding is grouped under its title, not under "<grid>: <title>"
     const _titles = (rs, allN) => { const g = {}; rs.forEach(r => { const t = r.sgTitle ? String(r.sgTitle) : _short(r.description); (g[t] = g[t] || new Set()).add(_riskUnit(r)); }); return Object.keys(g).map(t => allN > 3 && g[t].size >= allN ? `${t} (all ${allN})` : `${t} (${[...g[t]].join(', ')})`); };
     const _hiCrit = k => (allRisks || []).filter(r => _kindOf[_riskUnit(r)] === k && /^(critical|high)$/.test(_sevOf(r)));
+    // A finding whose fix Active IQ gives as an OS upgrade is closed by the upgrade item of the same array or grid: it is named there (with the earlier date it needs)
+    // and is not listed a second time as a separate remediation.
+    const _behindOf = k => _units.filter(u => (u.kind === 'array' && u.appliance ? 'appliance' : u.kind) === k && u.nodes.some(n => n.upgrades && n.upgrades.targetVersion && n.upgrades.targetVersion !== 'Up to Date'));
+    const _behindSet = {}; ['array', 'appliance', 'grid'].forEach(k => { _behindSet[k] = new Set(_behindOf(k).map(u => u.name)); });
+    const _viaUpgrade = (k, r) => (r.fixAction === 'OS_UPGRADE' || r.fixAction === 'FIRMWARE_UPGRADE') && _behindSet[k].has(_riskUnit(r));   // firmware ships with the OS and is flashed with the upgrade
+    const _foldedOf = k => _hiCrit(k).filter(r => _viaUpgrade(k, r));
+    const _bareT = x => String(x).replace(/ \((?:all \d+|[^()]*)\)(?=$|:)/, '').replace(/ in NetApp Products/i, '');
     // StorageGRID: what Active IQ raises on the grid's systems, and the grid's own design findings (site count, ILM, immutability, capacity, node roles)
     let _sgv = null; try { _sgv = _dfStorageGridView(sys); } catch (e) { _sgv = null; }
-    const _sgRisks = _hiCrit('grid'), _inRisks = f => _sgRisks.some(r => String(r.description || '').indexOf(f.title) >= 0), _sgHigh = _sgv ? _sgv.findings.filter(f => f.severity === 'high' && !_inRisks(f)) : [], _sgMed = _sgv ? _sgv.findings.filter(f => f.severity === 'medium' && !(_hiCrit('grid').some(r => String(r.description || '').indexOf(f.title) >= 0))) : [];
+    const _sgAll = _hiCrit('grid'), _sgRisks = _sgAll.filter(r => !_viaUpgrade('grid', r)), _inRisks = f => _sgAll.some(r => String(r.description || '').indexOf(f.title) >= 0), _sgHigh = _sgv ? _sgv.findings.filter(f => f.severity === 'high' && !_inRisks(f)) : [], _sgMed = _sgv ? _sgv.findings.filter(f => f.severity === 'medium' && !(_hiCrit('grid').some(r => String(r.description || '').indexOf(f.title) >= 0))) : [];
     const _byTitle = fs => { const g = {}; fs.forEach(f => { (g[f.title] = g[f.title] || new Set()).add(f.grid); }); return Object.keys(g).map(t => `${t} (${[...g[t]].join(', ')})`); };
     // the Systems row names the grids, so with one grid the reason lists each finding once, without the grid name after it; a leading dash and "in NetApp Products" are dropped
     const _sgClean = (list, nGrids) => [...new Set(list.map(x => { let t = String(x).replace(/^[\s\-–—]+/, '').replace(/ in NetApp Products/i, ''); if (nGrids === 1) t = t.replace(/ \([^()]*\)(?=$|:)/, ''); return t.trim(); }).filter(Boolean))];
@@ -46431,7 +46489,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
     const _esv = (() => { try { return _dfESeriesView(sys); } catch (e) { return { findings: [] }; } })(), _esHighAll = _esv.findings.filter(f => f.severity === 'high' && f.title !== 'Support contract has lapsed');   // a lapsed contract is the first item of this plan
     const _appNames = new Set(_units.filter(u => u.kind === 'array' && u.appliance).map(u => u.name));
     [['array', 'E-Series array', false], ['appliance', 'StorageGRID appliance controller', true]].forEach(([k, noun, isApp]) => {
-      const _arRisks = _hiCrit(k), _esHigh = _esHighAll.filter(f => _appNames.has(f.array) === isApp);
+      const _arRisks = _hiCrit(k).filter(r => !_viaUpgrade(k, r)), _esHigh = _esHighAll.filter(f => _appNames.has(f.array) === isApp);
       if (!_arRisks.length && !_esHigh.length) return;
       const an = [...new Set([..._arRisks.map(_riskUnit), ..._esHigh.map(f => f.array)])].filter(Boolean);
       // one entry per finding with its arrays named once (the same finding on many arrays is not repeated); the detail is added when one array has it
@@ -46448,9 +46506,16 @@ function _dfActionPlan(systems, allRisks, openCases) {
       const behind = _units.filter(u => (u.kind === 'array' && u.appliance ? 'appliance' : u.kind) === k && u.nodes.some(n => n.upgrades && n.upgrades.targetVersion && n.upgrades.targetVersion !== 'Up to Date'));
       if (!behind.length) return;
       const _behindL = behind.map(u => { const n = u.nodes.find(x => x.upgrades && x.upgrades.targetVersion && x.upgrades.targetVersion !== 'Up to Date'); return `${u.name} to ${n.upgrades.targetVersion}`; }), _behindTail = `Staying on the recommended ${product} release keeps the system on the current fix stream; check each target in the Upgrade Advisor in Active IQ.`;
-      plan.push({ sev: 3, action: `${verb} ${_dfPlural(behind.length, noun)} not on the recommended release (${names(behind.map(u => ({ systemName: u.name })), 4)})`,
-        why: `${_behindL.join('; ')}. ${_behindTail}`, ...(_behindL.length > 2 ? { whyItems: _behindL, whyLead: _dfPlural(_behindL.length, k === 'grid' ? 'grid' : 'system') + ' and the release each moves to:', whyTail: _behindTail } : {}),
-        type: k === 'grid' ? 'Rolling upgrade, one grid site at a time' : 'Controller-by-controller update, one array at a time', when: '31-90 days', owner: 'Customer storage team; NetApp TAM to plan' });
+      const _fold = _foldedOf(k), _foldOs = _fold.filter(r => r.fixAction === 'OS_UPGRADE'), _foldFw = _fold.filter(r => r.fixAction === 'FIRMWARE_UPGRADE');
+      const _foldL = [...new Set(_titles(_foldOs, behind.length).map(_bareT))], _foldF = [...new Set(_titles(_foldFw, behind.length).map(_bareT))];
+      const _foldTail = (_foldL.length ? ` Active IQ gives this upgrade as the fix for ${_foldL.length > 2 ? _foldL.length + ' critical and high findings' : _dfPlural(_foldL.length, 'critical or high finding')}: ${_foldL.join('; ')}.` : '')
+        + (_foldF.length ? ` The firmware ${_foldF.length === 1 ? 'finding is' : 'findings are'} fixed by the firmware that ships with this release and is flashed with the upgrade: ${_foldF.join('; ')}.` : '');
+      const _foldItems = [..._foldL, ..._foldF.map(t => t + ' (firmware, flashed with the upgrade)')], _foldLead = `Active IQ gives this upgrade as the fix for ${_foldItems.length === 1 ? 'this finding' : _foldItems.length + ' critical and high findings'}:`;
+      const _foldFlow = !_foldItems.length ? {} : (_behindL.length > 2 ? { whyItems: _behindL, whyLead: _dfPlural(_behindL.length, k === 'grid' ? 'grid' : 'system') + ' and the release each moves to:', whyFold: _foldItems, whyFoldLead: _foldLead, whyTail: _behindTail }
+        : { whyItems: _foldItems, whyLead: `${_behindL.join('; ')}. ${_foldLead}`, whyTail: _behindTail });
+      plan.push({ lead: _fold.length > 0, sev: _fold.length ? (_fold.some(r => _sevOf(r) === 'critical') ? 1 : 2) : 3, action: `${verb} ${_dfPlural(behind.length, noun)} not on the recommended release (${names(behind.map(u => ({ systemName: u.name })), 4)})`,
+        why: `${_behindL.join('; ')}. ${_behindTail}${_foldTail}`, ...(_foldItems.length ? _foldFlow : (_behindL.length > 2 ? { whyItems: _behindL, whyLead: _dfPlural(_behindL.length, k === 'grid' ? 'grid' : 'system') + ' and the release each moves to:', whyTail: _behindTail } : {})),
+        type: k === 'grid' ? 'Rolling upgrade, one grid site at a time' : 'Controller-by-controller update, one array at a time', when: _fold.length ? '8-30 days' : '31-90 days', owner: 'Customer storage team; NetApp TAM to plan' });
     });
   }
   plan.forEach(p => {
@@ -46505,7 +46570,7 @@ function _dfActionPlan(systems, allRisks, openCases) {
     if (p.systems && p.systems.length === 1) p.scope = p.systems[0]; else if (!p.scope && p.systems && p.systems.length) p.scope = _dfPlural(p.systems.length, 'system');
     p.action = String(p.action).replace(/[.\s]+$/, '');   // every renderer adds its own full stop: an action that already ends in one printed ".."
   });
-  return plan.sort((a, b) => a.sev - b.sev);
+  return plan.sort((a, b) => (a.sev - b.sev) || ((b.lead ? 1 : 0) - (a.lead ? 1 : 0)));   // an upgrade that closes findings of this plan goes before the other steps of its priority
 }
 // ── Document control: every document says who it is for and what it is for, and when it was made ───────────────────────────────────────────────
 const _DF_DOC_PURPOSE = {
@@ -46911,7 +46976,7 @@ const _DF_DECISION_AUDIENCE = {
 // A decision's reason as markdown: a list of items (hardware models, arrays, findings) comes as bullets between its lead line and its closing sentence; any other reason stays one sentence.
 function _dfWhyFlow(p) {
   if (!p || !Array.isArray(p.whyItems) || !p.whyItems.length) return p ? p.why : '';
-  return (p.whyLead || 'Hardware models and the date their support ends:') + '\n\n' + p.whyItems.map(x => '- ' + x).join('\n') + '\n\n' + (p.whyTail || '');
+  return (p.whyLead || 'Hardware models and the date their support ends:') + '\n\n' + p.whyItems.map(x => '- ' + x).join('\n') + '\n\n' + (Array.isArray(p.whyFold) && p.whyFold.length ? (p.whyFoldLead || 'Findings this change fixes:') + '\n\n' + p.whyFold.map(x => '- ' + x).join('\n') + '\n\n' : '') + (p.whyTail || '');
 }
 function _dfDecisionsText(plan, indent, kind) {
   const pad = indent || '';
@@ -48155,7 +48220,7 @@ OPERATIONAL HEALTH BASELINE:
 
   solutionProposals += `IMPLEMENTATION TIMELINE
 --------------------------------------------------------------------------------
-  Phase 1 (Days 1-7):   CAB approval, pre-change health validation, critical risk remediation
+  Phase 1 (Days 1-7):   CAB approval, pre-change health validation, ${(_upF => _upF ? `then the plan for ${_upF.text}, and ${_upF.critRest} other critical risk remediation` : 'critical risk remediation')(_dfUpgradeFacts(targetSystems, allRisks))}
   Phase 2 (Days 8-30):  ${allUpgrades.length > 0 ? 'OS upgrades for ' + allUpgrades.length + ' system' + (allUpgrades.length !== 1 ? 's' : '') + ' (rolling, one cluster at a time), then firmware updates flagged in Active IQ' : 'Firmware updates flagged in Active IQ'}
   Phase 3 (Days 31-90): ${targetSystems.some(s => _platformFamily(s) === 'ontap') ? (_dfArpFacts(targetSystems).disabled > 0 ? 'Enable ARP on ' + _dfArpFacts(targetSystems).disabled + ' system' + (_dfArpFacts(targetSystems).disabled !== 1 ? 's' : '') + '; check AutoSupport coverage' : 'Check AutoSupport coverage') : 'Review AutoSupport coverage and configuration'}
   Phase 4 (Day 90+):    Post-change verification, QBR review, documentation sign-off
@@ -48296,6 +48361,7 @@ SYSTEM ${_ipNo}: ${sys.systemName}
         else { key = 'r|' + fallback; title = _actTitle(b, fallback); ord = 4; }
         if (!_grp.has(key)) _grp.set(key, { title, ord, items: [] }); _grp.get(key).items.push(r);
       });
+      if ([..._grp.keys()].some(k => k === 'upgrade' || /^line\|/.test(k))) [..._grp.entries()].forEach(([k, g]) => { if (/^fw\|/.test(k)) { g.ord = 1.5; g.title += ' (flashed with the OS upgrade)'; } });   // firmware ships with the OS: an upgrade planned means it is flashed with it, after the upgrade in the list
       const _cap = x => x ? x.charAt(0).toUpperCase() + x.slice(1) : '';
       implementationPlans += `\n  FINDINGS ON THIS SYSTEM (${sysRisks.length})\n\n` + _wdTable(['Severity', 'Finding'], sysRisks.map(r => [_cap(_sv(r)), String(r.description || '').replace(/\s+/g, ' ').trim()])) + `\n  ${_grp.size} action${_grp.size === 1 ? '' : 's'} resolve${_grp.size === 1 ? 's' : ''} these findings:\n`;
       [..._grp.values()].forEach(g => g.items.sort((a, b) => (_rk[_sv(a)] ?? 4) - (_rk[_sv(b)] ?? 4)));
@@ -66674,7 +66740,8 @@ function compileESeriesReport(targetSystems, scopeTitle) {
     o += `### Recommended actions\n\n`;
     const groups = {}; v.findings.forEach(f => { const g = groups[f.title] = groups[f.title] || { sev: f.severity, rec: f.recommendation, steps: f.steps || [], arrays: new Set() }; g.arrays.add(f.array); if (f.severity === 'high') g.sev = 'high'; });
     Object.keys(groups).sort((a, b) => (groups[a].sev === 'high' ? 0 : 1) - (groups[b].sev === 'high' ? 0 : 1)).forEach((k, i) => {
-      const g = groups[k]; o += `${i + 1}. **${k}** (${sevName(g.sev)}; ${_dfPlural(g.arrays.size, 'array')}: ${[...g.arrays].join(', ')}) -- ${g.rec || 'Review the array in SANtricity System Manager.'}\n`; (g.steps || []).forEach(st => { o += `    - ${st}\n`; });
+      const g = groups[k], _many = g.arrays.size > 3; o += `${i + 1}. **${k}** (${sevName(g.sev)}; ${_dfPlural(g.arrays.size, 'array')}${_many ? ', one per line below' : ': ' + [...g.arrays].join(', ')}) -- ${g.rec || 'Review the array in SANtricity System Manager.'}\n`; (g.steps || []).forEach(st => { o += `    - ${st}\n`; });
+      if (_many) { o += `    - Arrays this applies to (${g.arrays.size}):\n`; [...g.arrays].forEach(n => { o += `    - ${n}\n`; }); }
     });
     o += `\n`;
   } else o += `No high or medium findings were identified.\n\n`;
@@ -66692,7 +66759,7 @@ function compileESeriesReport(targetSystems, scopeTitle) {
   return o;
 }
 // CHANGE PLAN: findings turned into the few changes that clear them. For each system the decision record gives the ONE release it moves to; every finding is then either cleared by a change
-// (firmware first, then the one upgrade, then hardware and configuration work) or stays, with the reason. Nothing is invented: a finding is "cleared by the upgrade" only when its published fix
+// (the one upgrade first, with the firmware that ships with it; firmware on its own only where no upgrade is planned; then hardware and configuration work) or stays, with the reason. Nothing is invented: a finding is "cleared by the upgrade" only when its published fix
 // is at or below the target; one with no published fix is listed as remaining.
 const _CP_ORDER = { firmware: 1, upgrade: 2, hardware: 3, config: 4, workaround: 5 };
 function _sysChangePlan(sys) {
@@ -66728,9 +66795,10 @@ function _sysChangePlan(sys) {
   let recommended = null, recClears = [];
   { const rv = _dfVerParse(String(sys.recommendedOSVersion || (sys.upgrades && sys.upgrades.targetVersion && sys.upgrades.targetVersion !== 'Up to Date' ? sys.upgrades.targetVersion : '') || '')); const sameProd = prod === 'ONTAP' || /^ONTAP/i.test(String(prod || ''));
     if (rv && tgt && sameProd && _dfVerCmp(rv, tgt) > 0) { recommended = rv; recClears = remaining.filter(x => x.fixAt && _dfVerParse(x.fixAt) && _dfVerCmp(_dfVerParse(x.fixAt), rv) <= 0).map(x => x.title); } }
-  const steps = [...groups.values()].sort((a, b) => (_CP_ORDER[a.kind] - _CP_ORDER[b.kind]) || a.label.localeCompare(b.label)).map((g, i) => {
+  const _hasUp = groups.has('upgrade|os'), _ord = g => g.kind === 'firmware' && _hasUp ? 2.5 : _CP_ORDER[g.kind];   // firmware ships with the OS: with an upgrade planned it is flashed with it, after it in the list
+  const steps = [...groups.values()].sort((a, b) => (_ord(a) - _ord(b)) || a.label.localeCompare(b.label)).map((g, i) => {
     const items = [...g.items.values()], sev = { critical: 0, high: 0, medium: 0, low: 0 }; items.forEach(x => { if (x.sev in sev) sev[x.sev]++; });
-    return { n: i + 1, kind: g.kind, label: g.label, count: items.length, sev, items, disruptive: g.disruptive, why: g.why || '' };
+    return { n: i + 1, kind: g.kind, label: g.kind === 'firmware' && _hasUp ? g.label + ' (flashed with the OS upgrade)' : g.label, count: items.length, sev, items, disruptive: g.disruptive, why: g.why || '' };
   });
   return { recommended, recClears, target: tgt, product: prod, current: d.current, leavesLine: d.leavesLine, leaveNote: _dfLeaveNote(d), interim: d.interim, openOnInterim: d.openOnInterim, outOfSupport: d.outOfSupport, steps, remaining, na, acknowledge: ack };
 }
@@ -66746,8 +66814,9 @@ function _fleetChangePlan(systems) {
     const steps = new Map(), rem = new Map(); let na = 0;
     plans.forEach(p => { na += p.na; p.steps.forEach(st => { const k = st.kind + '|' + (st.kind === 'upgrade' ? 'os' : st.label); if (!steps.has(k)) steps.set(k, { kind: st.kind, label: st.label, items: new Map(), disruptive: false, why: '' }); const g = steps.get(k); if (st.why && !g.why) g.why = st.why; st.items.forEach(x => g.items.set(x.title, x)); if (st.disruptive) g.disruptive = true; });
       p.remaining.forEach(x => rem.set(x.title, x)); });
-    const list = [...steps.values()].sort((a, b) => (_CP_ORDER[a.kind] - _CP_ORDER[b.kind]) || a.label.localeCompare(b.label)).map((g, i) => {
-      const items = [...g.items.values()], label = g.kind === 'upgrade' && target ? `Upgrade ${product} to ${target.text}${leaves ? leaveNote : ''}` : g.label;
+    const _hasUp2 = [...steps.values()].some(g => g.kind === 'upgrade'), _ord2 = g => g.kind === 'firmware' && _hasUp2 ? 2.5 : _CP_ORDER[g.kind];
+    const list = [...steps.values()].sort((a, b) => (_ord2(a) - _ord2(b)) || a.label.localeCompare(b.label)).map((g, i) => {
+      const items = [...g.items.values()], label = g.kind === 'upgrade' && target ? `Upgrade ${product} to ${target.text}${leaves ? leaveNote : ''}` : (g.kind === 'firmware' && _hasUp2 ? g.label + ' (flashed with the OS upgrade)' : g.label);
       return { n: i + 1, kind: g.kind, label, count: items.length, items, disruptive: g.disruptive, why: g.why || '' };
     });
     const _rem = [...rem.values()], _fx = _rem.map(x => _dfVerParse(x.fixAt || '')).filter(Boolean); let clearAt = null; _fx.forEach(v => { if (!clearAt || _dfVerCmp(v, clearAt) > 0) clearAt = v; });
@@ -66773,7 +66842,7 @@ function compileChangePlan(targetSystems, scopeTitle) {
   o += `\n### Change windows\n\nClusters that move to the same release can share a window.\n\n`;
   const win = new Map(); up.forEach(c => { const k = c.product + ' ' + c.target.text; if (!win.has(k)) win.set(k, []); win.get(k).push(c); });
   o += md(['Move to', 'Clusters or systems', 'Findings addressed', 'Outage window'], [...win.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, cs]) => [k, `${cs.length}: ${cs.map(c => c.name).join(', ')}`, cs.reduce((a, c) => a + c.cleared, 0), cs.some(c => c.steps.some(s => s.disruptive)) ? 'Yes' : 'No']));
-  o += `## 2. Changes per cluster or system\n\nIn this order: firmware first, then the upgrade, then hardware and configuration work.\n\n`;
+  o += `## 2. Changes per cluster or system\n\nIn this order: the OS upgrade first (the firmware that ships with the release is flashed with it), a firmware update on its own only where no upgrade is planned, then hardware and configuration work.\n\n`;
   cl.forEach((c, i) => {
     if (c.sgApp) {   // the storage controllers of StorageGRID appliances: one entry, changed through the grid
       o += `### 2.${i + 1} ${c.name}${c.customer && cust === 'Portfolio' ? ' (' + c.customer + ')' : ''}\n\n${c.nodes} appliance storage controller${c.nodes === 1 ? '' : 's'} of StorageGRID nodes. They are changed through the grid (Grid Manager and NetApp's StorageGRID appliance documentation), one node at a time; their SANtricity OS is upgraded with the StorageGRID release, never on its own. A finding that shows on several controllers is counted once.\n\n`;

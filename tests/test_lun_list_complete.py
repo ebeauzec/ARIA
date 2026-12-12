@@ -67,9 +67,10 @@ class FetchScopeRows(unittest.TestCase):
         def fetch():
             calls.append(1)
             return [], True
-        rows, blocked, _ = server._fetch_scope_rows(fetch, {"A"}, sleep=lambda s: None)
+        rows, blocked, missing = server._fetch_scope_rows(fetch, {"A"}, sleep=lambda s: None)
         self.assertTrue(blocked)
         self.assertEqual(len(calls), 1)
+        self.assertEqual(missing, 0)   # no "systems still without a row" warning for a scope that was refused
 
     def test_a_scope_with_no_systems_is_not_waited_for(self):
         calls = []

@@ -1431,7 +1431,7 @@ def _fetch_scope_rows(fetch, expected=None, tries=3, pause=5.0, sleep=None):
             break
         if attempt + 1 < tries:
             sleep(pause * (attempt + 1))
-    missing = len(set(expected) - set(have)) if expected else 0
+    missing = 0 if blocked else (len(set(expected) - set(have)) if expected else 0)   # a blocked scope is not an incomplete list: the harvest moves to the watchlists
     return list(have.values()) + extra, blocked, missing
 
 
