@@ -58,9 +58,27 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.964";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.965";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.965",
+    date: "2026-12-12",
+    title: "Appliance controller findings and cloud service wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "StorageGRID appliance storage controllers keep their SANtricity OS and NVSRAM findings: they count in totals and appear in the plan, with NetApp's separate Grid Manager procedure and its order against a StorageGRID upgrade or hotfix.",
+          "Astra and Cloud Volumes Service are no longer described as ONTAP, and no text claims who manages or upgrades them.",
+          "Upgrade items for Cloud Volumes ONTAP say it is upgraded from the NetApp Console only.",
+          "Advisory data: a failed read of the saved advisory files is retried and never replaces the saved data with an empty copy.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.964",
     date: "2026-12-12",
@@ -31412,7 +31430,7 @@ function _platformFamilyRaw(s) {
   // for storage nodes (e.g. "12.3.2.3", a format real ONTAP never produces) or
   // reporting "UNKNOWN".
   if (pt.toUpperCase() === 'HCI' && (/^h\d+s(-|$)/i.test(p) || /solidfire/i.test(p) || /solidfire/i.test(m))) return 'element';
-  if (/^(astra|cloud volumes service)\b/i.test(pt)) return 'managed';   // NetApp-managed cloud services (Astra, Cloud Volumes Service): no ONTAP cluster for the customer to upgrade
+  if (/^(astra|cloud volumes service)\b/i.test(pt)) return 'managed';   // cloud data services (Astra, Cloud Volumes Service): not an ONTAP cluster, so no ONTAP text; the platform type does not say who upgrades them (Astra Control Service is run by NetApp, Astra Control Center by the customer), so no upgrade text either
   return 'ontap';
 }
 
@@ -32497,8 +32515,8 @@ function _advApplicability(sys, advId) {
   const fam = _platformFamily(sys);
   return { applies: products.some(p => _advProductApplies(sys, fam, p)), products };
 }
-const _famLabel = f => f === 'storagegrid' ? 'StorageGRID node' : f === 'eseries' ? 'E-Series array' : f === 'pure' ? 'Pure Storage array' : f === 'managed' ? 'NetApp-managed service' : 'controller';
-const _famProduct = f => f === 'storagegrid' ? 'StorageGRID' : f === 'eseries' ? 'SANtricity OS' : f === 'managed' ? 'the NetApp-managed service' : 'ONTAP';
+const _famLabel = f => f === 'storagegrid' ? 'StorageGRID node' : f === 'eseries' ? 'E-Series array' : f === 'pure' ? 'Pure Storage array' : f === 'managed' ? 'cloud data service' : 'controller';
+const _famProduct = f => f === 'storagegrid' ? 'StorageGRID' : f === 'eseries' ? 'SANtricity OS' : f === 'managed' ? 'this cloud data service' : 'ONTAP';
 function _advShortProducts(products) {
   const t = [...new Set(products.map(p => String(p).replace(/^NetApp\s+/i, '').replace(/ - .*$/, '').trim()))];
   return t.length > Infinity ? t.slice(0).join(', ') + ` and ${t.length - 3} more` : t.join(', ');
@@ -33030,7 +33048,7 @@ function riskResolution(sys, r) {
 function _riskResolution(sys, r) {
   const out = _riskResolutionCore(sys, r);
   if (out && out.kind === 'upgrade' && _gridManagedSan(sys)) {
-    const fx = out.minVersion ? ` NetApp lists the fix in ${out.minVersion}; choose a StorageGRID release whose release notes include that SANtricity OS release or later.` : '';
+    const fx = out.minVersion ? ` NetApp lists the fix in SANtricity OS ${out.minVersion}.` : '';
     return { ...out, kind: 'review', fixed: false, minVersion: '', gridManaged: true, summary: `This is the storage controller of a StorageGRID appliance node. Its SANtricity OS is upgraded with NetApp's separate Grid Manager procedure for appliance storage controllers, which is separate from the StorageGRID software upgrade: the two cannot run at the same time.${fx}` };
   }
   return out;
@@ -33422,14 +33440,12 @@ function _applyAdvisoryApplicability(systems, universe) {
   try { _applyUpgradeLineTargets(systems, universe); } catch (_e) { console.warn('[UPGRADE] line targets failed', _e); }
   (systems || []).forEach(s => {
     if (!s) return;
-    // a StorageGRID appliance's controller is patched by the StorageGRID upgrade: the SANtricity advisories and the software findings (an OS upgrade, NVSRAM) are kept aside (risksGridManaged) for the note in the StorageGRID report; hardware faults and the rest stay
-    if (_gridManagedSan(s) && ((s.securityBulletins || []).length || (s._bulletinsDropped || []).length)) { s.bulletinsGridManaged = [...new Set((s.bulletinsGridManaged || []).concat(s.securityBulletins || [], s._bulletinsDropped || []))]; s.securityBulletins = []; s._bulletinsDropped = []; s.bulletinsCleared = []; s.bulletinsUnverified = []; moved++; }
+    // a StorageGRID appliance's controller keeps its SANtricity findings (advisories, an OS upgrade, NVSRAM): NetApp's Grid Manager procedure for appliance storage controllers fixes them, so they stay findings of the controller, in the totals and in the plan
     const all = (s.risks || []).concat(s.risksNotApplicable || [], s.risksStale || [], s.risksUnverified || []);
     all.forEach(r => _rrOwner.set(r, s));
     const keep = [], na = [], stale = [], unv = [];
     const _aiqEol = all.some(r => 'fixAction' in r && /end[- ]of[- ](availability|support)|\bEOA\b|\bEOS\b/i.test(String(r.description || '')));
     all.forEach(r => { const a = _advIdOf(r) || _advIdFromCve(_rrCveOf(r)); const ap = a ? _advApplicability(s, a) : null; if ((ap && ap.applies === false) || (!_rrIsOwn(r) && _rrRx(RESOLUTION_RULES.otherProductFindings || '(?!)').test(String(r.description || r.title || '')))) na.push(r); else if (_rrIsOwn(r) && _rrOwnRejected(s, r, _aiqEol)) unv.push(r); else if (_rrIsStale(s, r)) stale.push(r); else { if (_rrIsOwn(r) && r.category === 'Security') _rrAlignRisk(r); keep.push(r); } });
-    if (_gridManagedSan(s)) { const _h = keep.filter(r => _gridHandled(s, r)); if (_h.length) { s.risksGridManaged = [...new Set((s.risksGridManaged || []).concat(_h))]; _h.forEach(r => keep.splice(keep.indexOf(r), 1)); } }
     if (na.length !== (s.risksNotApplicable || []).length || stale.length !== (s.risksStale || []).length || unv.length !== (s.risksUnverified || []).length || keep.length !== (s.risks || []).length) { moved++; s.risks = keep; s.risksNotApplicable = na; s.risksStale = stale; s.risksUnverified = unv; _recomputeStatusFromRisks(s); }
     // the system's advisory list (what the Security Advisories and CVE sections print) is built from the same advisories:
     // drop the ones that do not apply here, and put the resolution (not the generic "see the advisory") on the rest
@@ -42182,7 +42198,7 @@ function _cspObjectiveText(o, n, common) {
 // the products of a scope other than ONTAP, named as the documents name them: [family, product, console, what an array of it is called]
 // (the storage controller of a StorageGRID appliance is part of its grid)
 const _DF_OTHER_FAMS = [['eseries', 'SANtricity', 'SANtricity System Manager', 'E-Series'], ['storagegrid', 'StorageGRID', 'Grid Manager', 'StorageGRID'],
-  ['pure', 'Pure Storage', "the array's own management interface", 'Pure Storage'], ['element', 'Element', 'the Element UI', 'Element'], ['managed', 'NetApp-managed cloud service', "the service's own console", 'cloud service']];
+  ['pure', 'Pure Storage', "the array's own management interface", 'Pure Storage'], ['element', 'Element', 'the Element UI', 'Element'], ['managed', 'Astra / Cloud Volumes Service', "the product's own documentation", 'cloud service']];
 function _dfOtherFamilies(systems) {
   const have = new Set((systems || []).map(s => (typeof _gridManagedSan === 'function' && _gridManagedSan(s)) ? 'storagegrid' : _platformFamily(s)));
   return _DF_OTHER_FAMS.filter(x => have.has(x[0]));

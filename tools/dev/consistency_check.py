@@ -14,14 +14,25 @@ try:
         ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s')}catch(e){}" % devlib.version())
         pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.goto(devlib.URL)
         pg.wait_for_function('window.state && state.systems && state.systems.length > 0', timeout=420000); pg.wait_for_timeout(25000)
-        pg.wait_for_function('() => typeof _stagePending !== "undefined" && _stagePending === 0', timeout=900000, polling=2000); pg.wait_for_timeout(5000)   # the staged advisory pass must be finished, or the audit reads half-prepared systems
-        res = pg.evaluate(JS); b.close()
+        pg.wait_for_function('() => typeof _stagePending !== "undefined" && _stagePending === 0 && typeof _advResLoading !== "undefined" && _advResLoading === false && Object.keys(ADVISORY_RES || {}).length > 0', timeout=900000, polling=2000); pg.wait_for_timeout(5000)   # the staged advisory pass must be finished, or the audit reads half-prepared systems
+        res = pg.evaluate(JS)
+        first = len(res['bad'])
+        for _again in range(2):   # a violation that is still there after the page has settled is real; one that clears was read from a page still being prepared (seen on release runs, never on a stand-alone run)
+            if not res['bad']:
+                break
+            pg.wait_for_timeout(90000)
+            pg.wait_for_function('() => _stagePending === 0 && _advResLoading === false', timeout=900000, polling=2000)
+            res = pg.evaluate(JS)
+        if first != len(res['bad']):
+            print('NOTE: the first audit found %d violations, the audit after waiting %d: the page was still being prepared at the first one' % (first, len(res['bad'])))
+        res['st'] = pg.evaluate('() => ({ resolved: Object.keys(ADVISORY_RES || {}).length, indexReady: !!ADVISORY_INDEX_READY, passes: _advResVersion })'); b.close()
 finally:
     devlib.stop_server()
 by = collections.defaultdict(list)
 for x in res['bad']:
     by[x['rule']].append(x)
 print(f"{res['n']} systems, {len(res['bad'])} violations", '(page errors: %s)' % errs[:2] if errs else '')
+print('advisory data when audited: %(resolved)d resolutions, index ready: %(indexReady)s, %(passes)d passes' % res['st'])   # a mass of procedure/decision mismatches with few resolutions here means the page was audited half-prepared
 want = set(sys.argv[1:])
 for rule, xs in sorted(by.items(), key=lambda kv: -len(kv[1])):
     print(f"\n{rule}: {len(xs)}" + ('  (informational)' if rule in INFO else ''))

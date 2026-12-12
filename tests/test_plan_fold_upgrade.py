@@ -142,6 +142,8 @@ class PlanFoldUpgradeTests(unittest.TestCase):
         self.assertIn("cannot run during a StorageGRID upgrade or hotfix", r["why"] or "", r)
         self.assertIn("apply the latest StorageGRID hotfix before it", r["why"] or "", r)
         self.assertNotIn("only as part of the StorageGRID upgrade", r["summary"], r)
+        self.assertIn("CVE-2099-0003", r["why"] or "", r)   # the SANtricity finding is part of the controller step, not set aside
+        self.assertNotIn("choose a StorageGRID release whose release notes", r["summary"], r)   # not on NetApp's page
 
     def _docs(self, facts):
         return self.page.evaluate("""(facts) => {

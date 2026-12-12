@@ -1,8 +1,8 @@
 {
-  "version": "5.6.964",
+  "version": "5.6.965",
   "major": 5,
   "minor": 6,
-  "patch": 964,
+  "patch": 965,
   "date": "2026-12-12",
-  "notes": "Cloud services are no longer described as ONTAP; upgrade wording for Cloud Volumes ONTAP and StorageGRID appliances follows NetApp's pages."
+  "notes": "Appliance controller findings stay in totals and plans; cloud service wording corrected; saved advisory data is protected against a failed read."
 }

@@ -8232,10 +8232,16 @@ def _adv_index_get():
     global _ADV_INDEX, _ADV_INDEX_BUILDING
     with _ADV_RES_LOCK:
         if _ADV_INDEX is None and ADV_INDEX_PATH.exists():
-            try:
-                _ADV_INDEX = json.loads(ADV_INDEX_PATH.read_text(encoding='utf-8'))
-            except Exception:
-                _ADV_INDEX = None
+            for _try in range(4):   # a read that fails right after the file was rewritten (a synchronised drive holds it for a moment) is retried before the index counts as missing
+                try:
+                    _ADV_INDEX = json.loads(ADV_INDEX_PATH.read_text(encoding='utf-8'))
+                    break
+                except OSError:
+                    _ADV_INDEX = None
+                    time.sleep(0.4)
+                except Exception:
+                    _ADV_INDEX = None
+                    break
         idx = _ADV_INDEX
         stale = True
         if idx:
@@ -8250,18 +8256,42 @@ def _adv_index_get():
 
 
 def _adv_res_load():
+    """The cached advisory resolutions. A read that fails (the data folder is on a synchronised drive, whose client can hold a file for a moment right after it was
+    rewritten) is retried and is never cached as an empty store: an empty store would hide every resolution from the page and the next save would write it over the real file.
+    A file that is read but is not valid JSON is kept as a .bad copy and replaced by an empty store."""
     global _ADV_RES
     with _ADV_RES_LOCK:
         if _ADV_RES is None:
-            try:
-                _ADV_RES = json.loads(ADV_RES_PATH.read_text(encoding='utf-8')) if ADV_RES_PATH.exists() else {}
-            except Exception:
+            if not ADV_RES_PATH.exists():
                 _ADV_RES = {}
+                return _ADV_RES
+            last = None
+            for _try in range(6):
+                try:
+                    txt = ADV_RES_PATH.read_text(encoding='utf-8')
+                except OSError as e:
+                    last = e
+                    time.sleep(0.5)
+                    continue
+                try:
+                    _ADV_RES = json.loads(txt)
+                except ValueError as e:
+                    try:
+                        ADV_RES_PATH.replace(ADV_RES_PATH.with_suffix('.bad'))
+                    except OSError:
+                        pass
+                    print(f'  [ADVISORY] {ADV_RES_PATH.name} is not valid JSON ({e}); kept as .bad, starting empty', flush=True)
+                    _ADV_RES = {}
+                return _ADV_RES
+            print(f'  [ADVISORY] could not read {ADV_RES_PATH.name}: {last}; the resolutions are not cached and nothing is saved over the file', flush=True)
+            return {}
         return _ADV_RES
 
 
 def _adv_res_save():
     with _ADV_RES_LOCK:
+        if _ADV_RES is None:   # the file could not be read: never write an empty store over it
+            return
         try:
             ADV_RES_PATH.parent.mkdir(parents=True, exist_ok=True)
             tmp = ADV_RES_PATH.with_suffix('.tmp')

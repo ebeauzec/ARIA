@@ -134,6 +134,8 @@ class CrossProductTests(unittest.TestCase):
         self.assertEqual(r["fam"], ["managed", "managed", "ontap", "ontap"], r)
         self.assertEqual(r["flagged"], [0, 0, 0, 1], r)     # the two services are decided on; a platform nobody decided on is still reported
         self.assertNotEqual(r["product"], "ONTAP", r)
+        # NetApp's page: Astra Control Service is run by NetApp, Astra Control Center by the customer; the platform type says which it is for neither, so no text may claim who manages it
+        self.assertNotIn("managed", r["product"], r)
 
     def test_the_audit_flags_an_upgrade_step_where_the_decision_needs_no_upgrade(self):
         r = self.page.evaluate(r"""() => { const s0 = state.systems.find(s => _platformFamily(s) === 'ontap' && _ontapEvidence(s)), od = window._sysDecision, oc = window._sysChangePlan;

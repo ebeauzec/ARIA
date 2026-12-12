@@ -43,7 +43,7 @@ def main():
             ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s')}catch(e){}" % devlib.version())
             pg = ctx.new_page(); pg.goto(devlib.URL)
             pg.wait_for_function('window.state && state.systems && state.systems.length > 0', timeout=900000); pg.wait_for_timeout(15000)
-            pg.wait_for_function('() => typeof _stagePending !== "undefined" && _stagePending === 0', timeout=1800000, polling=2000); pg.wait_for_timeout(4000)
+            pg.wait_for_function('() => typeof _stagePending !== "undefined" && _stagePending === 0 && typeof _advResLoading !== "undefined" && _advResLoading === false && Object.keys(ADVISORY_RES || {}).length > 0', timeout=1800000, polling=2000); pg.wait_for_timeout(4000)
             custs = pg.evaluate(MIX)
             by = {}
             for c in sorted(custs, key=lambda c: c['n']):

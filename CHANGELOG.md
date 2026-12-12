@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.965 (2026-12-12)
+
+### Fixed
+- StorageGRID appliance storage controllers keep their SANtricity OS and NVSRAM findings: they count in totals and appear in the plan, with NetApp's separate Grid Manager procedure and its order against a StorageGRID upgrade or hotfix.
+- Astra and Cloud Volumes Service are no longer described as ONTAP, and no text claims who manages or upgrades them.
+- Upgrade items for Cloud Volumes ONTAP say it is upgraded from the NetApp Console only.
+- Advisory data: a failed read of the saved advisory files is retried and never replaces the saved data with an empty copy.
+
 ## 5.6.964 (2026-12-12)
 
 ### Fixed
