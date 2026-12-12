@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.965";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.966";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.966",
+    date: "2026-12-12",
+    title: "Version colours and cabling diagrams",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Version colours: in the large tables of the Word documents, the deck upgrade plan and the Excel export, a version at or above its recommended or target version is green and one below it is red (switch firmware and RCF, drive firmware, SANtricity OS, ONTAP).",
+          "Cabling diagrams: a shelf port that reports up is no longer drawn or reported as down; adapter boxes fit their text; a single-module stack no longer runs a line through the shelf label; long node and switch names are shortened to fit.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.965",
     date: "2026-12-12",
@@ -27990,6 +28006,21 @@ function _dfSwitchVersionCheck(e) {
   return cmp >= 0 ? { status: 'current', text: `At or above the ${b.recommended} baseline`, recommended: b.recommended }
                   : { status: 'behind', text: `Below the ${b.recommended} baseline (running ${b.version})`, recommended: b.recommended };
 }
+// RCF versions ("RCF NX9336C-FX2 v1.12a 1-CLUSTER" -> 1, 12, 'a') compared among the switches of one model in the scope. AutoTAM holds no recommended-RCF list, so this
+// is never a verdict on the recommended RCF: a switch is 'newest' or 'older' than the newest RCF applied on a switch of the same model; null when the model has one RCF
+// version only or none can be read.
+function _dfRcfKey(r) { const m = /\bv(\d+)\.(\d+)([a-z]?)/i.exec(String(r || '')); return m ? [+m[1], +m[2], m[3].toLowerCase()] : null; }
+function _dfRcfCmp(a, b) { for (let i = 0; i < 2; i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1; return a[2] === b[2] ? 0 : (a[2] < b[2] ? -1 : 1); }
+function _dfRcfLabel(r) { const m = /\bv\d+\.\d+[a-z]?/i.exec(String(r || '')); return m ? m[0] : ''; }
+function _dfSwRcfStates(list) {
+  const best = {}, kinds = {};
+  (list || []).forEach(e => { const k = _dfRcfKey(e.rcf), m = e.model || ''; if (!k) return; (kinds[m] = kinds[m] || new Set()).add(k.join('|')); if (!best[m] || _dfRcfCmp(k, best[m].k) > 0) best[m] = { k, t: e.rcf }; });
+  const out = new Map();
+  (list || []).forEach(e => { const k = _dfRcfKey(e.rcf), m = e.model || ''; if (!k || !kinds[m] || kinds[m].size < 2) return; out.set(e, _dfRcfCmp(k, best[m].k) === 0 ? { s: 'newest' } : { s: 'older', newest: _dfRcfLabel(best[m].t) }); });
+  return out;
+}
+// the colour of the firmware cells of the switch table on screen: red below the baseline, green at or above it, none when not assessed
+const _dfSwFwStyle = e => e.check.status === 'behind' ? 'color:var(--status-critical);font-weight:600;' : e.check.status === 'current' ? 'color:var(--status-normal);font-weight:600;' : 'color:var(--text-muted);';
 function _dfSwKey(w) {
   const norm = d => String(d || '').toLowerCase().replace(/\s*\(?(?:cii|pii)_encrypt\/[^\s)]*(?:\/(?:cii|pii)_encrypt)?\)?/g, '').replace(/\.(cii_encrypt|pii_encrypt).*$/, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\.int\.[a-z]+$/, '').trim();
   const ser = String(w.serialNumber || '');
@@ -28069,8 +28100,9 @@ function _switchInventoryHtml(v) {
   if (v.ontapNoSw) notes.push(`${v.ontapNoSw} ONTAP system${v.ontapNoSw !== 1 ? 's' : ''} in scope ha${v.ontapNoSw !== 1 ? 've' : 's'} no switch records at all (CSHM not configured, or switch data not reaching Active IQ).`);
   notes.push(`<strong>How to tell whether firmware or RCF needs an upgrade.</strong> Active IQ reports only what is <em>running</em> on a switch: its firmware version and the RCF (Reference Configuration File) applied to it. It does not say whether either is current. The <em>Version check</em> column compares the running firmware with the baseline AutoTAM keeps for that switch family; the RCF is shown as applied, and AutoTAM has no per-model recommended-RCF list, so it flags only RCF versions that differ between switches of the same model (see the table below). Confirm any upgrade against NetApp's switch upgrade documentation and the Interoperability Matrix for your ONTAP version.`);
   if (notes.length) h += `<ul style="margin:0 0 12px 18px;padding:0;font-size:0.8rem;color:var(--text-secondary);">${notes.map(x => `<li>${x}</li>`).join('')}</ul>`;
+  const _rcfSt = _dfSwRcfStates(v.list);
   h += `<div style="overflow-x:auto;margin-bottom:10px;"><table style="width:100%;border-collapse:collapse;"><thead><tr>${['Switch', 'Vendor / model', 'Network', 'Firmware', 'Version check', 'RCF applied', 'Monitoring', 'SNMP', 'Contract ends', 'Clusters served'].map(x => `<th style="${th}">${x}</th>`).join('')}</tr></thead><tbody>` +
-    v.list.map(e => `<tr><td style="${td}font-weight:600;">${esc(e.name)}${e.ip ? `<div style="font-size:0.66rem;color:var(--text-muted);">${esc(e.ip)}${e.serial && !/^(unknown|not available)$/i.test(e.serial) ? ' &middot; S/N ' + esc(e.serial) : ''}</div>` : ''}</td><td style="${td}">${esc([e.vendor, e.model].filter(Boolean).join(' ') || '\u2014')}</td><td style="${td}">${esc(e.type || '\u2014')}${e.mc ? ' <span style="color:var(--hx-ff9800);font-size:0.66rem;">MetroCluster</span>' : ''}</td><td style="${td}">${esc(e.fw || '\u2014')}</td><td style="${td}${e.check.status === 'behind' ? 'color:var(--status-warning);font-weight:600;' : e.check.status === 'current' ? 'color:var(--status-normal);' : 'color:var(--text-muted);'}">${esc(e.check.text)}</td><td style="${td}">${esc(e.rcf || '\u2014')}</td><td style="${td}">${esc(e.source)}</td><td style="${td}${e.weakSnmp ? 'color:var(--status-warning);' : ''}">${esc(e.snmpLabel || '\u2014')}</td><td style="${td}${e.daysToContractEnd != null && e.daysToContractEnd < 180 ? 'color:var(--status-warning);' : ''}">${e.contractEnd ? esc(String(e.contractEnd).slice(0, 10)) + (e.daysToContractEnd != null && e.daysToContractEnd < 0 ? ' (expired)' : '') : '\u2014'}</td><td style="${td}">${esc([...e.clusters].join(', '))}</td></tr>`).join('') + `</tbody></table></div>`;
+    v.list.map(e => `<tr><td style="${td}font-weight:600;">${esc(e.name)}${e.ip ? `<div style="font-size:0.66rem;color:var(--text-muted);">${esc(e.ip)}${e.serial && !/^(unknown|not available)$/i.test(e.serial) ? ' &middot; S/N ' + esc(e.serial) : ''}</div>` : ''}</td><td style="${td}">${esc([e.vendor, e.model].filter(Boolean).join(' ') || '\u2014')}</td><td style="${td}">${esc(e.type || '\u2014')}${e.mc ? ' <span style="color:var(--hx-ff9800);font-size:0.66rem;">MetroCluster</span>' : ''}</td><td style="${td}${_dfSwFwStyle(e)}">${esc(e.fw || '\u2014')}</td><td style="${td}${_dfSwFwStyle(e)}">${esc(e.check.text)}</td><td style="${td}${(_rcfSt.get(e) || {}).s === 'newest' ? 'color:var(--status-normal);font-weight:600;' : (_rcfSt.get(e) || {}).s === 'older' ? 'color:var(--status-warning);font-weight:600;' : ''}" ${(_rcfSt.get(e) || {}).s === 'older' ? `title="Older than RCF ${esc((_rcfSt.get(e) || {}).newest)}, applied on another switch of this model in scope"` : ''}>${esc(e.rcf || '\u2014')}</td><td style="${td}">${esc(e.source)}</td><td style="${td}${e.weakSnmp ? 'color:var(--status-warning);' : ''}">${esc(e.snmpLabel || '\u2014')}</td><td style="${td}${e.daysToContractEnd != null && e.daysToContractEnd < 180 ? 'color:var(--status-warning);' : ''}">${e.contractEnd ? esc(String(e.contractEnd).slice(0, 10)) + (e.daysToContractEnd != null && e.daysToContractEnd < 0 ? ' (expired)' : '') : '\u2014'}</td><td style="${td}">${esc([...e.clusters].join(', '))}</td></tr>`).join('') + `</tbody></table></div>`;
   const models = Object.keys(v.byModel).sort((x, y) => v.byModel[y].n - v.byModel[x].n);
   h += `<div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;margin:12px 0 4px;font-weight:600;">Models and firmware in use</div><table style="width:100%;border-collapse:collapse;margin-bottom:16px;"><thead><tr><th style="${th}">Model</th><th style="${th}">Switches</th><th style="${th}">Firmware versions</th><th style="${th}">RCF versions applied</th></tr></thead><tbody>` +
     models.map(m => `<tr><td style="${td}">${esc(m)}</td><td style="${td}">${v.byModel[m].n}</td><td style="${td}">${esc([...v.byModel[m].fw].join('; ') || '\u2014')}${v.byModel[m].fw.size > 1 ? ' <span style="color:var(--status-warning);font-size:0.66rem;">mixed versions</span>' : ''}</td><td style="${td}">${esc([...v.byModel[m].rcf].join('; ') || '\u2014')}${v.byModel[m].rcf.size > 1 ? ' <span style="color:var(--status-warning);font-size:0.66rem;">different RCF versions on the same model</span>' : ''}</td></tr>`).join('') + `</tbody></table>`;
@@ -28088,8 +28120,9 @@ function _dfSwitchInventoryText(systems, opts) {
   if (v.disc + v.conn) o += `  ${v.disc + v.conn} switch${(v.disc + v.conn) !== 1 ? 'es are' : ' is'} not monitored, so Active IQ holds no model, firmware, RCF or contract data for ${(v.disc + v.conn) !== 1 ? 'them' : 'it'}; enable CSHM on the cluster to get health alerts and firmware recommendations.\n`;
   if (v.ontapNoSw) o += `  ${v.ontapNoSw} ONTAP system${v.ontapNoSw !== 1 ? 's' : ''} in scope ha${v.ontapNoSw !== 1 ? 've' : 's'} no switch records at all.\n`;
   const show = v.list.slice().sort((x, y) => (y.monitored - x.monitored) || String(x.name).localeCompare(String(y.name), undefined, { numeric: true })).slice(0, lim);
+  const _rcfSt = _dfSwRcfStates(v.list), _rcfTxt = e => { const t = _rcfSt.get(e); return one(e.rcf) + (t ? (t.s === 'newest' ? ' (newest RCF applied on this model in scope)' : ` (older than RCF ${t.newest} in scope)`) : ''); };
   o += `\n` + _dfTable(['Switch', 'Vendor / model', 'Network', 'Firmware and check', 'RCF applied', 'Monitoring and SNMP', 'Clusters'],
-    show.map(e => [e.name, [e.vendor, e.model].filter(Boolean).join(' ') || '\u2014', e.type || '\u2014', [one(e.fw), e.check.text].filter(x => x && x !== '\u2014').join(': ') || '\u2014', one(e.rcf), [e.source, e.snmpLabel].filter(x => x && x !== '\u2014').join(', ') || '\u2014', [...e.clusters].join(', ')]));
+    show.map(e => [e.name, [e.vendor, e.model].filter(Boolean).join(' ') || '\u2014', e.type || '\u2014', [one(e.fw), e.check.text].filter(x => x && x !== '\u2014').join(': ') || '\u2014', _rcfTxt(e), [e.source, e.snmpLabel].filter(x => x && x !== '\u2014').join(', ') || '\u2014', [...e.clusters].join(', ')]));
   if (v.list.length > lim) o += `  ...and ${v.list.length - lim} more (the complete list is in the Network Switch and Fabric Validation document and the Switch Validation tab of the Action Planner)\n`;
   return o.replace(/\n*$/, '\n');
 }
@@ -35907,7 +35940,7 @@ function _cabAnalyse(sys, partnerSys, nNodes) {
   shelves.forEach(s => s.issues.forEach(i => issues.push(i)));
   stacks.forEach(st => st.adapters.forEach(a => {
     const p = portBy[a];
-    if (p && p.st && String(p.st).toUpperCase() !== 'UP') issues.push({ sev: 'high', text: `Controller port ${a} carries a shelf path but reports ${p.st}.` });
+    if (p && p.st && _cabPortState(p.st) === 'down') issues.push({ sev: 'high', text: `Controller port ${a} carries a shelf path but reports ${p.st}.` });
   }));
   (c.ports || []).forEach(p => {
     if (/^SAS$/i.test(p.proto || '') && p.st && String(p.st).toUpperCase() === 'DOWN' && ![...stacks.reduce((a, s) => { s.adapters.forEach(x => a.add(x)); return a; }, new Set())].includes(p.n))
@@ -35992,12 +36025,16 @@ function _cabAnalyse(sys, partnerSys, nNodes) {
   return { sysName: (sys && (sys.systemName || sys.clusterName)) || '', haNote, portRows, topology, topologyText, nodes: nodesN, partner: partnerSys ? pName : '', hasData, aiq, obs, evidence, hitAdapters: hitAd, hitShelves, sasFlag: aiqSas.length > 0, switches: sw, mcc, ports: c.ports || [], portBy, shelves, stacks, issues: issuesAiq, noData: shelves.filter(s => !(s.paths || []).length), chains, neighbors: c.neighbors || [], sasPorts: c.sasPorts || [], haveCables, source: c.source || 'activeiq' };
 }
 
+// A port's state string: "up", "down", or Ethernet's "auto-100g_cr4-fd-up" (negotiated speed and duplex, then the link state). Only a state that ends in up or down is
+// read; anything else is unknown, never a fault (the picture and the finding used to treat every state other than exactly "UP" as a port that is down).
+function _cabStateStyle(st) { const k = _cabPortState(st) || (/^(normal|ok|connected|true)$/i.test(String(st || '').trim()) ? 'up' : /^(failed?|error|disabled|degraded|not connected|no link|lost)$/i.test(String(st || '').trim()) ? 'down' : ''); return k === 'up' ? 'color:var(--status-normal);font-weight:600;' : k === 'down' ? 'color:var(--status-critical);font-weight:600;' : ''; }   // a link or port state on screen: green when up, red when down or in error
+function _cabPortState(st) { const t = String(st == null ? '' : st).trim(); if (/(^|[-_\s])(up|online)$/i.test(t)) return 'up'; if (/(^|[-_\s])(down|offline)$/i.test(t) || /^(offline|down)\b/i.test(t)) return 'down'; return ''; }   // 'OFFLINE (hard)' is down too
 function _cabStackSvg(st, an, label) {
   const T = (x, y, t, o) => { o = o || {}; return `<text x="${x}" y="${y}" text-anchor="${o.a || 'middle'}" dominant-baseline="central" style="font-size:${o.s || 12}px;font-weight:${o.w || 400};fill:${o.c || 'var(--text-secondary)'}">${_esc(t)}</text>`; };
   const GOOD = '#1D9E75', BAD = '#E24B4A', WARN = '#BA7517', GREY = '#888780';
   const modsAll = new Set(); st.shelves.forEach(s => Object.keys(s.reach).forEach(m => modsAll.add(m)));
   const mods = [...modsAll].sort();
-  const railX = {}; const xs = mods.length <= 1 ? [340] : [120, 560];
+  const railX = {}; const xs = mods.length <= 1 ? [120] : [120, 560];
   mods.forEach((m, i) => { railX[m] = xs[Math.min(i, xs.length - 1)]; });
   const W = 680, topY = 46, boxW = 250, boxH = 52, pitch = 64, x0 = (W - boxW) / 2;
   const clip = (t, n) => { t = String(t == null ? '' : t); return t.length > n ? t.slice(0, n - 1) + '\u2026' : t; };
@@ -36012,12 +36049,13 @@ function _cabStackSvg(st, an, label) {
     const list = adapterList[m];
     g += T(railX[m], topY - 8, 'Path through module ' + m, { s: 12 });
     list.forEach((a, i) => {   // the adapters of one module stand in a column, each box as wide as its name needs
-      const p = an.portBy[a], up = p && p.st && String(p.st).toUpperCase() === 'UP', down = p && p.st && !up;
-      const flagged = an.hitAdapters && an.hitAdapters.has(String(a).toLowerCase()), col = down || flagged ? BAD : (up ? GOOD : GREY), nm = clip(a, 26), bw = Math.max(70, Math.min(210, nm.length * 7.2 + 22)), y = topY + i * 42;
+      const p = an.portBy[a], _ps = p && p.st ? _cabPortState(p.st) : '', up = _ps === 'up', down = _ps === 'down';
+      const flagged = an.hitAdapters && an.hitAdapters.has(String(a).toLowerCase()), col = down || flagged ? BAD : (up ? GOOD : GREY), nm = clip(a, 26), sl = clip(p ? (p.st || 'no state') + (p.gbps ? ' ' + p.gbps + 'G' : '') : 'no port data', 36), bw = Math.max(70, Math.min(224, Math.max(nm.length * 7.2, sl.length * 5.9) + 22)), y = topY + i * 42;
       g += `<rect x="${railX[m] - bw / 2}" y="${y}" width="${bw}" height="36" rx="6" fill="none" stroke="${col}" stroke-width="1.5"/>`;
       g += T(railX[m], y + 12, nm, { s: 12, w: 500, c: 'var(--text-primary)' });
-      g += T(railX[m], y + 26, p ? (p.st || 'no state') + (p.gbps ? ' ' + p.gbps + 'G' : '') : 'no port data', { s: 11 });
+      g += T(railX[m], y + 26, sl, { s: 11 });
     });
+    for (let i = 0; i + 1 < list.length; i++) g += `<line x1="${railX[m]}" y1="${topY + i * 42 + 36}" x2="${railX[m]}" y2="${topY + (i + 1) * 42}" stroke="${GREY}" stroke-width="2" opacity="0.5"/>`;
     g += `<line x1="${railX[m]}" y1="${topY + list.length * 42 - 6}" x2="${railX[m]}" y2="${firstY + st.shelves.length * pitch - 10}" stroke="${GREY}" stroke-width="2" opacity="0.5"/>`;
   });
   st.shelves.forEach((s, i) => {
@@ -36100,7 +36138,7 @@ function _cabClusterSvg(an) {
   // Left: one box per node that has a recorded link (the system itself when Active IQ names no node), each with a dot per link; right: one box per switch; between them one line per link,
   // labelled with the node port and the switch port when Active IQ gives them (and said so when it does not), coloured by the port state. A legend closes the drawing.
   const W = 740, LX = 20, LW = 190, RX = 520, RW = 200, GAPN = 22, GAPS = 22, SX = 410;
-  const nodeName = clip(an.sysName || 'This node', 30);
+  const nodeName = clip(an.sysName || 'This node', 22);
   const nL = sw.length, nodeH = Math.max(70, 34 + nL * 30), swH = 42, swTotal = devs.length + (missing ? 1 : 0), rightH = swTotal * swH + (swTotal - 1) * GAPS, bodyH = Math.max(nodeH, rightH), top = 44;
   const H = top + bodyH + 54;
   let g = T(LX, 12, 'Node ports and the switch ports they connect to', { a: 'start', s: 14, w: 500, c: 'var(--text-primary)' });
@@ -36109,7 +36147,7 @@ function _cabClusterSvg(an) {
   const dy = {}; devs.forEach((d, i) => { dy[d.k] = swY0 + i * (swH + GAPS); });
   devs.forEach(d => {
     const y = dy[d.k];
-    g += `<rect x="${RX}" y="${y}" width="${RW}" height="${swH}" rx="6" fill="none" stroke="${GREY}" stroke-width="1.2"/>` + T(RX + RW / 2, y + 14, clip(d.name, 26), { s: 12, w: 500, c: 'var(--text-primary)' }) + T(RX + RW / 2, y + 30, clip(d.type, 26), { s: 10 });
+    g += `<rect x="${RX}" y="${y}" width="${RW}" height="${swH}" rx="6" fill="none" stroke="${GREY}" stroke-width="1.2"/>` + T(RX + RW / 2, y + 14, clip(d.name, 24), { s: 12, w: 500, c: 'var(--text-primary)' }) + T(RX + RW / 2, y + 30, clip(d.type, 26), { s: 10 });
   });
   if (missing) { const y = swY0 + devs.length * (swH + GAPS); g += `<rect x="${RX}" y="${y}" width="${RW}" height="${swH}" rx="6" fill="none" stroke="${BAD}" stroke-width="1.5" stroke-dasharray="4 4"/>` + T(RX + RW / 2, y + swH / 2, 'second cluster switch: not connected', { s: 11, c: BAD }); }
   const perDev = {}; sw.forEach(x => { const d = devs.find(v => v.k === x.type + '|' + (x.device || x.model)); perDev[d.k] = (perDev[d.k] || 0) + 1; });
@@ -36117,7 +36155,7 @@ function _cabClusterSvg(an) {
   sw.forEach((x, i) => {
     const d = devs.find(v => v.k === x.type + '|' + (x.device || x.model)), k = seenDev[d.k] = (seenDev[d.k] || 0) + 1;
     const y1 = nodeY + 46 + (nL > 1 ? i * (nodeH - 62) / (nL - 1) : 0), y2 = dy[d.k] + swH / 2 + (perDev[d.k] > 1 ? (k - (perDev[d.k] + 1) / 2) * 8 : 0), st = String(x.state || '');
-    const down = st && !/^(up|online|normal|ok|connected|true)$/i.test(st), named = x.port && cl.some(a => a.detail.indexOf(String(x.port)) >= 0), col = down || named ? BAD : (st ? GOOD : GREY);
+    const _stUp = st && (_cabPortState(st) === 'up' || /^(normal|ok|connected|true)$/i.test(st)), down = st && !_stUp && (_cabPortState(st) === 'down' || /(fail|error|disabled|degraded|not.?connected|no.?link|lost)/i.test(st)), named = x.port && cl.some(a => a.detail.indexOf(String(x.port)) >= 0), col = down || named ? BAD : (_stUp ? GOOD : GREY);
     g += `<line x1="${LX + LW}" y1="${y1.toFixed(1)}" x2="${SX}" y2="${y1.toFixed(1)}" stroke="${col}" stroke-width="${named || down ? 2.4 : 1.6}"${st || !x.port ? '' : ' stroke-dasharray="3 3"'}/><line x1="${SX}" y1="${y1.toFixed(1)}" x2="${RX}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="${named || down ? 2.4 : 1.6}"${st || !x.port ? '' : ' stroke-dasharray="3 3"'}/>`;
     g += `<circle cx="${LX + LW}" cy="${y1.toFixed(1)}" r="3.5" fill="${col}"/><circle cx="${RX}" cy="${y2.toFixed(1)}" r="3.5" fill="${col}"/>`;
     const ports = x.node || x.port ? (x.node || 'port not reported') + '  →  ' + (x.port || 'switch port not reported') : 'ports not reported by Active IQ';
@@ -36298,7 +36336,7 @@ function _cabRender(host, sys) {
   }
   if (an.mcc && (an.mcc.links.length || (an.mcc.pairs || []).length)) {
     const m = an.mcc, pairs = (m.pairs || []).map(p => `${_esc(p.partner)}${p.cluster ? ' (' + _esc(p.cluster) + ')' : ''}`).join(', ');
-    h += `<details open style="margin:0 0 18px;"><summary style="cursor:pointer;font-size:0.85rem;">MetroCluster interconnects (${m.links.length})</summary>${pairs ? `<div style="font-size:0.78rem;color:var(--text-muted);margin:6px 0;">DR partner node: ${pairs}</div>` : ''}<div style="overflow-x:auto;"><table class="data-table" style="width:100%;font-size:0.78rem;margin-top:6px;"><thead><tr><th>Adapter</th><th>Reaches</th><th>Type</th><th>State</th><th>Mirroring</th><th>Addresses</th><th>VLAN</th></tr></thead><tbody>${m.links.map(l => `<tr><td>${_esc(l.adapter)}</td><td>${_esc(String(l.partner || '').toUpperCase())}</td><td>${_esc(l.type)}</td><td>${_esc(l.state)}</td><td>${l.mirror == null ? '' : (l.mirror ? 'enabled' : 'disabled')}${l.mirrorState ? ' (' + _esc(l.mirrorState) + ')' : ''}</td><td>${_esc((l.addr || []).join(', '))}</td><td>${_esc(l.vlan == null ? '' : l.vlan)}</td></tr>`).join('')}</tbody></table></div><div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">The cluster does not report the inter-site switches or ISLs, so those are not drawn.</div></details>`;
+    h += `<details open style="margin:0 0 18px;"><summary style="cursor:pointer;font-size:0.85rem;">MetroCluster interconnects (${m.links.length})</summary>${pairs ? `<div style="font-size:0.78rem;color:var(--text-muted);margin:6px 0;">DR partner node: ${pairs}</div>` : ''}<div style="overflow-x:auto;"><table class="data-table" style="width:100%;font-size:0.78rem;margin-top:6px;"><thead><tr><th>Adapter</th><th>Reaches</th><th>Type</th><th>State</th><th>Mirroring</th><th>Addresses</th><th>VLAN</th></tr></thead><tbody>${m.links.map(l => `<tr><td>${_esc(l.adapter)}</td><td>${_esc(String(l.partner || '').toUpperCase())}</td><td>${_esc(l.type)}</td><td style="${_cabStateStyle(l.state)}">${_esc(l.state)}</td><td>${l.mirror == null ? '' : (l.mirror ? 'enabled' : 'disabled')}${l.mirrorState ? ' (' + _esc(l.mirrorState) + ')' : ''}</td><td>${_esc((l.addr || []).join(', '))}</td><td>${_esc(l.vlan == null ? '' : l.vlan)}</td></tr>`).join('')}</tbody></table></div><div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">The cluster does not report the inter-site switches or ISLs, so those are not drawn.</div></details>`;
   }
   if (an.neighbors.length) {
     h += `<details open style="margin:0 0 18px;"><summary style="cursor:pointer;font-size:0.85rem;">Network neighbours reported by CDP or LLDP (${an.neighbors.length})</summary><div style="overflow-x:auto;"><table class="data-table" style="width:100%;font-size:0.78rem;margin-top:6px;"><thead><tr><th>Node</th><th>Port</th><th>Protocol</th><th>Neighbour</th><th>Its port</th><th>Address</th><th>Platform</th></tr></thead><tbody>${an.neighbors.map(x => `<tr><td>${_esc(x.node || '')}</td><td>${_esc(x.port)}</td><td>${_esc(String(x.proto || '').toUpperCase())}</td><td>${_esc(x.device)}</td><td>${_esc(x.remote || '')}</td><td>${_esc(x.ip || '')}</td><td>${_esc(x.platform || '')}</td></tr>`).join('')}</tbody></table></div></details>`;
@@ -36310,7 +36348,7 @@ function _cabRender(host, sys) {
   });
   if (an.noData.length) h += `<p style="font-size:0.8rem;color:var(--text-muted);">No drive path data for ${an.noData.length === 1 ? '1 shelf' : an.noData.length + ' shelves'}: ${an.noData.map(s => _esc(s.id)).join(', ')}.</p>`;
   if (an.ports.length) {
-    h += `<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:0.85rem;">Controller ports reported (${an.ports.length})</summary><div style="overflow-x:auto;"><table class="data-table" style="width:100%;font-size:0.78rem;margin-top:6px;"><thead><tr><th>Port</th><th>Slot</th><th>Protocol</th><th>Role</th><th>Link partner</th><th>Status</th><th>Speed</th><th>Plug</th><th>Cable</th></tr></thead><tbody>${an.ports.map((p, i) => { const pr = an.portRows[i] || {}; return `<tr><td>${_esc(p.n)}</td><td>${_esc(p.slot == null ? '' : p.slot)}</td><td>${_esc(p.proto || '')}</td><td${pr.documented ? ' style="color:var(--text-muted);"' : ''}>${pr.role ? _esc(pr.role) : '<span style="color:var(--text-muted);">not reported</span>'}</td><td>${pr.partner ? _esc(pr.partner) : '<span style="color:var(--text-muted);">not reported</span>'}</td><td style="${p.st && String(p.st).toUpperCase() !== 'UP' ? 'color:var(--status-critical);font-weight:600;' : ''}">${_esc(p.st || 'not reported')}</td><td>${p.gbps ? _esc(p.gbps) + ' Gb/s' : ''}</td><td>${_esc(p.plug || '')}</td><td>${_esc(p.cable || '')}</td></tr>`; }).join('')}</tbody></table></div></details>`;
+    h += `<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:0.85rem;">Controller ports reported (${an.ports.length})</summary><div style="overflow-x:auto;"><table class="data-table" style="width:100%;font-size:0.78rem;margin-top:6px;"><thead><tr><th>Port</th><th>Slot</th><th>Protocol</th><th>Role</th><th>Link partner</th><th>Status</th><th>Speed</th><th>Plug</th><th>Cable</th></tr></thead><tbody>${an.ports.map((p, i) => { const pr = an.portRows[i] || {}; return `<tr><td>${_esc(p.n)}</td><td>${_esc(p.slot == null ? '' : p.slot)}</td><td>${_esc(p.proto || '')}</td><td${pr.documented ? ' style="color:var(--text-muted);"' : ''}>${pr.role ? _esc(pr.role) : '<span style="color:var(--text-muted);">not reported</span>'}</td><td>${pr.partner ? _esc(pr.partner) : '<span style="color:var(--text-muted);">not reported</span>'}</td><td style="${_cabStateStyle(p.st)}">${_esc(p.st || 'not reported')}</td><td>${p.gbps ? _esc(p.gbps) + ' Gb/s' : ''}</td><td>${_esc(p.plug || '')}</td><td>${_esc(p.cable || '')}</td></tr>`; }).join('')}</tbody></table></div></details>`;
   }
   host.innerHTML = h;
 }
@@ -57774,6 +57812,9 @@ function _dxSentiment(text, header) {
   const t = String(text == null ? '' : text).replace(/\*\*/g, '').trim(), h = String(header || '').toLowerCase().trim();
   if (/^\[LAPSED\]/.test(t)) return _DX_SENT.critical;   // contract rows: lapsed support in red, ending within 90 days in amber
   if (/^\[ENDS IN /.test(t)) return _DX_SENT.caution;
+  if (/: at or above the .+ baseline$/i.test(t) || /\(newest RCF applied on this model in scope\)$/.test(t)) return _DX_SENT.good;   // switch firmware and RCF versions
+  if (/: below the .+ baseline\b/i.test(t)) return _DX_SENT.bad;
+  if (/\(older than RCF v[\d.]+[a-z]? in scope\)$/.test(t)) return _DX_SENT.caution;
   if (!t || t.length > 44) return null;
   const lc = t.toLowerCase();
   // severity
@@ -57793,6 +57834,11 @@ function _dxSentiment(text, header) {
   // statuses that mean the same whatever the column
   if (/^(healthy|compliant|protected|up to date|supported|passed?|ok|met|current|green|on target|complete(d)?)$/.test(lc)) return _DX_SENT.good;
   if (/^(expired|lapsed|failed?|missed|not reporting|unprotected|behind|out of support|past end of support|red|overdue|at risk|degraded|offline|down)$/.test(lc)) return _DX_SENT.bad;
+  // link and port states: up and online are green, down, offline (with or without a reason in brackets) and a link that is lost are red; a negotiated-link word such as auto-25g_cr-fd-up reads by its last word
+  if (/^(normal|optimal|running|established|in[- ]sync|snapmirrored)$/.test(lc)) return _DX_SENT.good;
+  if (/^(stopped|broken[- ]off|out of sync|errors?|critical error)$/.test(lc)) return _DX_SENT.bad;
+  if (/^(up|online|connected|operational|link up|up \(.+\)|(?:auto|\d+[a-z]*)-[\w.\-]*-(?:fd|hd)-up)$/.test(lc)) return _DX_SENT.good;
+  if (/^(offline( \(.+\))?|down|link down|not connected|no link|link lost|lost|unreachable|(?:auto|\d+[a-z]*)-[\w.\-]*-(?:fd|hd)-down)$/.test(lc) || (/(port|link|state|status)/.test(h) && /^(disabled|error|errors|fault|faulted|failed|not ready)$/.test(lc))) return _DX_SENT.bad;
   if (/^(unknown|partial|pending|warning|amber|review|approaching|not rated|expiring.*|stale)$/.test(lc)) return _DX_SENT.caution;
   // yes / no mean good or bad only in a column that says what it is about
   if (/^(reports|enabled|active|protected|compliant|covered|supported|healthy|versioned|encrypted|replicat|backup|monitored|licensed|ha |has )/.test(h) || /(enabled|active|reporting|protected|versioned|encrypted|covered)$/.test(h)) {
@@ -57813,6 +57859,24 @@ function _dxSentiment(text, header) {
     if (/^medium$/.test(h) && num > 0) return _DX_SENT.caution;
   }
   return null;
+}
+// A version the system runs beside the version it should run (Current/Target, Firmware/Recommended, Running/Baseline) is coloured by the comparison: green at or above, red below.
+// rows[0] is the header row. The pair is read from the headers (a current column and the next recommended column with no other current column between) and from the two cells of the
+// row; a cell that is a list, a word ("Up to Date") or a version of another kind (different letters before the digits) is left alone. Word and Excel tables share this.
+function _verPairTones(rows) {
+  const out = {};
+  if (!rows || rows.length < 2) return out;
+  const H = (rows[0] || []).map(h => String(h == null ? '' : h).trim().toLowerCase());
+  const isCur = h => /^(current|running|now on|installed|current (?:firmware|release|version)|installed (?:firmware|version)|running (?:release|version)|firmware|os version|os release|santricity os|nvsram|ontap|release|version)$/.test(h);
+  const isRec = h => /^(recommended|target|baseline|target (?:release|version)|recommended (?:os|firmware|release|version|santricity os|nvsram)|recommended baseline)$/.test(h);
+  const one = v => { const t = String(v == null ? '' : v).trim(); if (!t || t.length > 30 || /[,;\n]| \/ | and /.test(t)) return null; const m = t.match(/^([A-Za-z]*)\s*v?(\d[\w.()\-]*)$/); if (!m) return null; const n = _dfSwVerNums(m[2]); return n.length >= 2 ? { pre: m[1].toLowerCase(), n } : null; };
+  H.forEach((h, c) => {
+    if (!isCur(h)) return;
+    let d = -1; for (let k = c + 1; k < H.length; k++) { if (isRec(H[k])) { d = k; break; } if (isCur(H[k])) break; }
+    if (d < 0) return;
+    for (let ri = 1; ri < rows.length; ri++) { const x = one(rows[ri][c]), y = one(rows[ri][d]); if (x && y && x.pre === y.pre) out[ri + ':' + c] = _dfSwVerCmp(x.n, y.n) < 0 ? 'bad' : 'good'; }
+  });
+  return out;
 }
 function _docxTable(rows, opts) {
   opts = opts || {}; rows = rows.filter(r => r && r.length);
@@ -57855,9 +57919,13 @@ function _docxTable(rows, opts) {
     }
   }
   const hdr = !!opts.header;
+  // A version the system runs beside the version it should run (Current/Target, Firmware/Recommended, Running/Baseline) is coloured by the comparison: green at or above, red below.
+  // The pair is read from the headers (a current column and the next recommended column with no other current column between) and from the two cells of the row; a cell that is a list,
+  // a word ("Up to Date") or a version of another kind (different letters before the digits) is left alone.
+  const _verTone = hdr ? _verPairTones(rows) : {};
   const cell = (t, ri, ci) => {
     const isH = hdr && ri === 0, isK = !hdr && opts.keyCol && ci === 0, di = ri - (hdr ? 1 : 0);
-    const sent = !isH && !isK ? _dxSentiment(t, hdr ? (rows[0] || [])[ci] : '') : null;
+    const sent = !isH && !isK ? (_verTone[ri + ':' + ci] ? _DX_SENT[_verTone[ri + ':' + ci]] : _dxSentiment(t, hdr ? (rows[0] || [])[ci] : '')) : null;
     const fill = isH ? _DX.HEAD : isK ? _DX.KV : sent ? sent.fill : (di % 2 === 1 ? _DX.BAND : '');
     const base = (isH ? `<w:color w:val="1F3350"/>` : '') + (sent ? `<w:b/><w:color w:val="${sent.color}"/>` : '');
     return `<w:tc><w:tcPr><w:tcW w:w="${widths[ci]}" w:type="dxa"/>${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}${isH ? '<w:vAlign w:val="center"/>' : ''}</w:tcPr><w:p><w:pPr><w:pStyle w:val="TableText"/>${(rows.length > 1 && ri === 0) || (rows.length <= 8 && ri < rows.length - 1) ? '<w:keepNext/>' : ''}</w:pPr>${_docxRuns(String(t == null ? '' : t), base + (isH || isK ? '<w:b/>' : ''))}</w:p></w:tc>`;
@@ -58685,10 +58753,11 @@ function _colLetter(n) {   // 0-based column index -> A, B, ..., Z, AA, ...
   while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
   return s;
 }
-function _xlsxCell(ref, val, headerStyle) {
-  if (val === null || val === undefined || val === '') return `<c r="${ref}"${headerStyle ? ' s="1"' : ''}/>`;
-  if (typeof val === 'number' && isFinite(val)) return `<c r="${ref}"${headerStyle ? ' s="1"' : ''}><v>${val}</v></c>`;
-  return `<c r="${ref}" t="inlineStr"${headerStyle ? ' s="1"' : ''}><is><t xml:space="preserve">${_xe(val)}</t></is></c>`;
+function _xlsxCell(ref, val, style) {   // style: true or 1 = header, 2 = green, 3 = red
+  const st = style ? ` s="${style === true ? 1 : style}"` : '';
+  if (val === null || val === undefined || val === '') return `<c r="${ref}"${st}/>`;
+  if (typeof val === 'number' && isFinite(val)) return `<c r="${ref}"${st}><v>${val}</v></c>`;
+  return `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${_xe(val)}</t></is></c>`;
 }
 function _xlsxSheetXml(headers, rows) {
   const colWidths = headers.map((h, ci) => {
@@ -58697,7 +58766,8 @@ function _xlsxSheetXml(headers, rows) {
   });
   const cols = `<cols>${colWidths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
   const headRow = `<row r="1">${headers.map((h, ci) => _xlsxCell(_colLetter(ci) + '1', h, true)).join('')}</row>`;
-  const dataRows = rows.map((r, ri) => `<row r="${ri + 2}">${headers.map((h, ci) => _xlsxCell(_colLetter(ci) + (ri + 2), r[ci])).join('')}</row>`).join('');
+  const _vt = _verPairTones([headers].concat(rows));   // a version below its recommended one is red, at or above it green
+  const dataRows = rows.map((r, ri) => `<row r="${ri + 2}">${headers.map((h, ci) => _xlsxCell(_colLetter(ci) + (ri + 2), r[ci], _vt[(ri + 1) + ':' + ci] === 'bad' ? 3 : _vt[(ri + 1) + ':' + ci] === 'good' ? 2 : 0)).join('')}</row>`).join('');
   const dim = `A1:${_colLetter(Math.max(0, headers.length - 1))}${rows.length + 1}`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="${dim}"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols}<sheetData>${headRow}${dataRows}</sheetData><autoFilter ref="${dim}"/></worksheet>`;
 }
@@ -58710,7 +58780,7 @@ function _buildXlsx(sheets) {   // sheets: [{name, headers, rows}]
     { name: '_rels/.rels', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`) },
     { name: 'xl/workbook.xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${_xe(safeName(s.name))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`) },
     { name: 'xl/_rels/workbook.xml.rels', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`) },
-    { name: 'xl/styles.xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><name val="Calibri"/><b/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`) },
+    { name: 'xl/styles.xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><name val="Calibri"/><b/></font><font><sz val="11"/><color rgb="FF166534"/><name val="Calibri"/><b/></font><font><sz val="11"/><color rgb="FFB91C1C"/><name val="Calibri"/><b/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFDE8E8"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="3" fillId="4" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`) },
     ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: enc.encode(_xlsxSheetXml(s.headers, s.rows)) })),
   ];
   return new Blob([_zipStored(files)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

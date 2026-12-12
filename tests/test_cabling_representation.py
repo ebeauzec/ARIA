@@ -25,7 +25,7 @@ const fs = require('fs'), vm = require('vm');
 const src = fs.readFileSync(process.argv[2], 'utf8');
 const fn = n => { const i = src.indexOf('function ' + n + '('); if (i < 0) throw new Error('missing ' + n); const j = src.indexOf('\n}\n', i); return src.slice(i, j + 3); };
 const rules = (() => { const i = src.indexOf('const _CAB_AIQ_RULES = ['); const j = src.indexOf('];', i); return src.slice(i, j + 2); })();
-const code = [rules].concat(['_cabAiq', '_cabSwitches', '_cabPartner', '_cabReachOf', '_cabClusterSize', '_cabAnalyse', '_cabFleet', '_cabConsistency'].map(fn)).join('\n');
+const code = [rules].concat(['_cabPortState', '_cabAiq', '_cabSwitches', '_cabPartner', '_cabReachOf', '_cabClusterSize', '_cabAnalyse', '_cabFleet', '_cabConsistency'].map(fn)).join('\n');
 const ctx = { console, Set, Map, Object, Array, String, Number, parseInt, isNaN,
   _dfName: s => s.systemName, _unitOf: s => ({ key: (s.customerName || '') + '|' + (s.clusterName || s.systemName), name: s.clusterName || s.systemName }) };
 vm.createContext(ctx);

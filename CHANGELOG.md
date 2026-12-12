@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.966 (2026-12-12)
+
+### Fixed
+- Version colours: in the large tables of the Word documents, the deck upgrade plan and the Excel export, a version at or above its recommended or target version is green and one below it is red (switch firmware and RCF, drive firmware, SANtricity OS, ONTAP).
+- Cabling diagrams: a shelf port that reports up is no longer drawn or reported as down; adapter boxes fit their text; a single-module stack no longer runs a line through the shelf label; long node and switch names are shortened to fit.
+
 ## 5.6.965 (2026-12-12)
 
 ### Fixed

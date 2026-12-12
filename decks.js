@@ -401,9 +401,12 @@ function deckBuild_ops(systems, scopeTitle) {
   if (ups.length) {
     const ver = c => String([...c.vers][0] || '');
     const tgt = c => /^latest 9\.15\.1/i.test(c.target) ? 'Latest 9.15.1 patch' : (c.target || 'Latest on its line');
+    // the running release is red when it is below the release it is to be upgraded to; no colour when the target is not a release number
+    const _vn = v => { const m = String(v || '').match(/\d+(?:\.\d+)+(?:[Pp]\d+)?/); return m ? (m[0].replace(/[Pp]/, '.').match(/\d+/g) || []).map(Number) : null; };
+    const _runTone = c => { const a = _vn(ver(c)), b = /^latest/i.test(c.target || '') ? null : _vn(c.target); if (!a || !b) return null; for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return d < 0 ? 'bad' : 'good'; } return 'good'; };
     _dkSlideBase(spec, { type: 'grid', title: 'ONTAP upgrade plan', lead: 'Clusters first that carry the most serious findings or run software past support.',
       head: ['Cluster', 'Running', 'Target', 'Why and scope'], widths: [2.5, 1.3, 1.9, 4.5],
-      rows: ups.map((u, i) => ({ cells: [(i + 1) + '. ' + _dkClipName(u.c.name, 24), ver(u.c), _dkClip(tgt(u.c), 22), _dkClip([].concat(u.c.reasons.length ? u.c.reasons : ['Behind the recommended release'], [_dkN(u.c.nodes.length, 'node') + (u.c.mc ? ', MetroCluster: upgrade one site at a time' : '')]).join('; '), 78)], chip: { text: u.pri ? 'Priority' : 'Planned', tone: u.pri ? 'bad' : 'info' } })),
+      rows: ups.map((u, i) => ({ tones: [null, _runTone(u.c)], cells: [(i + 1) + '. ' + _dkClipName(u.c.name, 24), ver(u.c), _dkClip(tgt(u.c), 22), _dkClip([].concat(u.c.reasons.length ? u.c.reasons : ['Behind the recommended release'], [_dkN(u.c.nodes.length, 'node') + (u.c.mc ? ', MetroCluster: upgrade one site at a time' : '')]).join('; '), 78)], chip: { text: u.pri ? 'Priority' : 'Planned', tone: u.pri ? 'bad' : 'info' } })),
       more: 0,
       notes: 'Upgrades stay on the release line the cluster runs wherever possible. Confirm the order, the change window and the pre-checks for each cluster. The upgrade tickets carry the steps.' });
   }
@@ -1120,7 +1123,7 @@ function _dkDraw(pptx, spec, s, n) {
     s.rows.forEach((r, i) => {
       const y = top + i * rh, h = rh - 0.14;
       _dkCard(slide, DK.M, y, Wd, h);
-      r.cells.forEach((cell, k) => slide.addText(_dkTxt(cell), { x: xs[k], y, w: s.widths[k] - 0.15, h, fontFace: DK.font, fontSize: k === 0 ? 15 : 13, bold: k === 0, color: k === 0 ? c.ink : c.text, valign: 'middle', margin: 0, fit: 'shrink' }));
+      r.cells.forEach((cell, k) => slide.addText(_dkTxt(cell), { x: xs[k], y, w: s.widths[k] - 0.15, h, fontFace: DK.font, fontSize: k === 0 ? 15 : 13, bold: k === 0 || !!(r.tones && r.tones[k]), color: r.tones && r.tones[k] ? _dkCol(r.tones[k]) : k === 0 ? c.ink : c.text, valign: 'middle', margin: 0, fit: 'shrink' }));
       if (r.chip) _dkChip(slide, r.chip.text, r.chip.tone, DK.W - DK.M - 1.75, y + (h - 0.3) / 2, 1.55);
     });
     if (s.more) slide.addText('and ' + s.more + ' more in the report', { x: DK.M, y: top + n * rh - 0.08, w: Wd, h: 0.3, fontFace: DK.font, fontSize: 11, italic: true, color: c.mute, margin: 0 });

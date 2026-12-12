@@ -1,8 +1,8 @@
 {
-  "version": "5.6.965",
+  "version": "5.6.966",
   "major": 5,
   "minor": 6,
-  "patch": 965,
+  "patch": 966,
   "date": "2026-12-12",
-  "notes": "Appliance controller findings stay in totals and plans; cloud service wording corrected; saved advisory data is protected against a failed read."
+  "notes": "Version colours in large tables; cabling diagram port state and layout."
 }
