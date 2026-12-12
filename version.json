@@ -1,8 +1,8 @@
 {
-  "version": "5.6.966",
+  "version": "5.6.967",
   "major": 5,
   "minor": 6,
-  "patch": 966,
+  "patch": 967,
   "date": "2026-12-12",
-  "notes": "Version colours in large tables; cabling diagram port state and layout."
+  "notes": "Ranked cluster change text counts firmware with the upgrade; duplicate wording removed."
 }

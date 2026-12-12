@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.967 (2026-12-12)
+
+### Fixed
+- Ranked cluster table: the change that helps now counts the firmware that is flashed with an upgrade, and an upgrade that clears nothing is no longer shown as helping (it is named as the planned release, with what it does not do).
+- Change plan: a firmware step flashed with the upgrade is named once, not twice.
+
 ## 5.6.966 (2026-12-12)
 
 ### Fixed

@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.966";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.967";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.967",
+    date: "2026-12-12",
+    title: "Ranked cluster table and firmware wording",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Ranked cluster table: the change that helps now counts the firmware that is flashed with an upgrade, and an upgrade that clears nothing is no longer shown as helping (it is named as the planned release, with what it does not do).",
+          "Change plan: a firmware step flashed with the upgrade is named once, not twice.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.966",
     date: "2026-12-12",
@@ -66923,7 +66939,7 @@ function _fleetChangePlan(systems) {
       p.remaining.forEach(x => rem.set(x.title, x)); });
     const _hasUp2 = [...steps.values()].some(g => g.kind === 'upgrade'), _ord2 = g => g.kind === 'firmware' && _hasUp2 ? 2.5 : _CP_ORDER[g.kind];
     const list = [...steps.values()].sort((a, b) => (_ord2(a) - _ord2(b)) || a.label.localeCompare(b.label)).map((g, i) => {
-      const items = [...g.items.values()], label = g.kind === 'upgrade' && target ? `Upgrade ${product} to ${target.text}${leaves ? leaveNote : ''}${c.nodes.some(_isCvoSystem) ? ' (from the NetApp Console only)' : ''}` : (g.kind === 'firmware' && _hasUp2 ? g.label + ' (flashed with the OS upgrade)' : g.label);
+      const items = [...g.items.values()], label = g.kind === 'upgrade' && target ? `Upgrade ${product} to ${target.text}${leaves ? leaveNote : ''}${c.nodes.some(_isCvoSystem) ? ' (from the NetApp Console only)' : ''}` : (g.kind === 'firmware' && _hasUp2 && !/flashed with the OS upgrade/.test(g.label) ? g.label + ' (flashed with the OS upgrade)' : g.label);   // a system's own plan already says it
       return { n: i + 1, kind: g.kind, label, count: items.length, items, disruptive: g.disruptive, why: g.why || '' };
     });
     const _rem = [...rem.values()], _fx = _rem.map(x => _dfVerParse(x.fixAt || '')).filter(Boolean); let clearAt = null; _fx.forEach(v => { if (!clearAt || _dfVerCmp(v, clearAt) > 0) clearAt = v; });
@@ -67011,6 +67027,20 @@ function _eiClusters(systems) {
   const by = new Map(); (systems || []).forEach(s => { const u = _unitOf(s); if (!by.has(u.key)) by.set(u.key, { key: u.key, name: u.name, customer: s.customerName || '', nodes: [] }); by.get(u.key).nodes.push(s); });
   return [...by.values()];
 }
+// The change that helps, for one cluster in the ranked table: the step that clears findings, with how many. A planned release move that clears none of the open findings (their fixes are
+// on another release line, or none is published) is never presented as the change that helps: it is named as the planned release, and the table says what it does not do.
+function _eiFixText(p) {
+  if (!p || !p.steps || !p.steps.length) return '';
+  const n1 = n => `${n} finding${n === 1 ? '' : 's'}`, cnt = s => `${s.label} (addresses ${n1(s.count)})`;
+  const up = p.steps.find(s => s.kind === 'upgrade');
+  if (!up) { const act = p.steps.find(s => s.count > 0); return act ? cnt(act) : p.steps[0].label; }
+  // the firmware that ships with the OS is flashed with the upgrade (owner rule): it is part of what the upgrade clears
+  const fwN = p.steps.filter(s => s.kind === 'firmware').reduce((n, s) => n + s.count, 0), total = up.count + fwN;
+  if (total > 0) return `${up.label} (addresses ${n1(total)}${fwN && up.count ? ', ' + fwN + ' of them firmware flashed with it' : fwN ? ', all firmware flashed with it' : ''})`;
+  const act = p.steps.find(s => s.count > 0), open = (p.remaining || []).length;
+  const note = `${up.label} (the planned release; it clears none of the ${open ? open + ' ' : ''}open finding${open === 1 ? '' : 's'}${act ? '' : ', and no change in the plan does'})`;
+  return act ? `${cnt(act)}; ${note}` : note;
+}
 function compileEstateIntelligence(targetSystems, scopeTitle, tm) {
   const cust = _dfScopeName(scopeTitle) || 'Portfolio', today = new Date().toISOString().split('T')[0], DAY = 86400000, now = Date.now();
   const cell = c => String(c == null || c === '' ? '—' : c).replace(/\|/g, '/').replace(/\r?\n/g, ' ');
@@ -67023,7 +67053,7 @@ function compileEstateIntelligence(targetSystems, scopeTitle, tm) {
   const tiers = { 'Act now': 0, Soon: 0, Plan: 0 }; ranked.forEach(c => { tiers[c.a.tier]++; });
   let o = `# ${cust} -- Estate Intelligence\n\nPrepared ${today} from NetApp Active IQ telemetry and its history.\n\n## 1. What to do first\n\n`;
   o += `${_dfPlural(cls.length, 'cluster, grid or array', 'clusters, grids and arrays')} in scope: ${tiers['Act now']} to act on now, ${tiers.Soon} soon, ${tiers.Plan} to plan. Each is ranked from what is known about it, and the reason is given. **Act now** means a known exploited vulnerability together with something that blocks the normal fix path (an unsupported release, a lapsed support contract, or capacity full within 90 days). **Soon** means a known exploited vulnerability, a critical finding, a contract ending within 90 days or capacity full within 180 days. Within a priority the list is ordered by how many conditions stack up.\n\n`;
-  const fixOf = c => { const p = plan.get(c.customer + '|' + c.name); if (!p || !p.steps.length) return ''; const up = p.steps.find(s => s.kind === 'upgrade'); return up ? `${up.label} (addresses ${up.count} finding${up.count === 1 ? '' : 's'})` : p.steps[0].label; };
+  const fixOf = c => _eiFixText(plan.get(c.customer + '|' + c.name));
   o += md(['Priority', 'Cluster', ...(multi ? ['Customer'] : []), 'Why', 'The change that helps'], ranked.filter(c => c.a.tier !== 'Plan').map(c => [c.a.tier, c.name, ...(multi ? [c.customer] : []), c.a.reasons.join('; '), fixOf(c)]));
   if (tiers.Plan) o += `${tiers.Plan} further cluster${tiers.Plan === 1 ? ' has' : 's have'} findings that can be planned: ${ranked.filter(c => c.a.tier === 'Plan').map(c => c.name).join(', ')}.\n\n`;
   // 2 parity

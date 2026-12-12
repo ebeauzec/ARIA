@@ -59,6 +59,11 @@ LANG = [
     # two dots (a full stop doubled) but not an ellipsis of three, which commands and lists use on purpose
     ('empty brackets or double punctuation', re.compile(r'\(\s*\)|,\s*,|\s,\s|(?<!\.)\.\.(?!\.)|;\s*;|\bof of\b')),
     ('old product name', re.compile(r'\bARIA\b')),
+    # a change offered as the help that is said to clear nothing ("addresses 0 findings"): the step is either left out or named as what it is
+    ('change that clears nothing', re.compile(r'\b(?:addresses|clears|resolves|fixes|closes)\s+(?:0|no|zero)\s+(?:findings?|risks?|issues?|advisories|vulnerabilit(?:y|ies))\b|\((?:addresses )?0 (?:findings?|risks?)\)', re.I)),
+    # the same bracketed note twice in a row, or the same run of four or more words twice in a row ("(flashed with the OS upgrade) (flashed with the OS upgrade)")
+    ('doubled note', re.compile(r'(\([^()]{8,}\))\s*\1')),
+    ('doubled phrase', re.compile(r'(?<![\w-])((?:[A-Za-z]+ ){3,7}[A-Za-z]+),? \1(?![\w-])', re.I)),
 ]
 
 
@@ -87,6 +92,11 @@ def as_text(data):
 
 def langlint(text):
     out = []
+    for m in re.finditer(r'(?<![\w.,/-])(\d[\d,]*) of (\d[\d,]*)\b(?! ?%)', text):   # "5 of 3 systems": a part larger than its whole
+        a, b = int(m.group(1).replace(',', '')), int(m.group(2).replace(',', ''))
+        if a > b and b >= 0:
+            out.append('part larger than its whole :: ...%s...' % text[max(0, m.start() - 40):m.end() + 40].replace('\n', ' '))
+            break
     for rule, rx in LANG:
         n = 0
         for m in rx.finditer(text):
