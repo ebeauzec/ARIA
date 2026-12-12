@@ -86,13 +86,15 @@ class EstateFixTextTests(unittest.TestCase):
         self.assertEqual(why({"steps": [up(0), {"kind": "firmware", "count": 3, "items": []}], "oos": False}), "clears 3 findings")
         self.assertEqual(why({"steps": [up(0)], "oos": True}), "release out of support")
         self.assertEqual(why({"steps": [up(1, [{"sev": "critical"}])], "oos": True}), "release out of support; clears 1 finding (1 critical or high)")
-        self.assertEqual(why({"steps": [up(0)], "oos": False}), "Active IQ's recommended release; it clears none of the open findings")
+        self.assertEqual(why({"steps": [up(0)], "oos": False}), "Active IQ's recommended release (currency only); no open finding to clear")
+        self.assertEqual(why({"steps": [up(0), {"kind": "config", "count": 29, "label": "Configuration changes"}, {"kind": "hardware", "count": 4, "label": "Hardware action"}, {"kind": "workaround", "count": 1, "label": "w"}], "remaining": [{}, {}]}),
+                         "Active IQ's recommended release (currency only); the open findings need configuration changes (29), hardware action (4), an interim workaround (1), 2 with no fix at this release")
         self.assertEqual(why(None), "")
 
     def test_a_release_behind_only_for_currency_is_amber_not_red(self):
         r = self.page.evaluate("""() => {
           const col = why => { const xml = _docxTable([['Cluster', 'Release', 'Recommended', 'Why upgrade'], ['c1', '9.18.1P8HF1', '9.18.1P9', why]], { header: true }); const row = xml.split('</w:tr>')[1]; return row.split('</w:tc>')[1]; };
-          return { currency: col("Active IQ's recommended release; it clears none of the open findings"), findings: col('clears 2 findings (1 critical or high)') }; }""")
+          return { currency: col("Active IQ's recommended release (currency only); the open findings need configuration changes (3)"), findings: col('clears 2 findings (1 critical or high)') }; }""")
         self.assertIn('92400E', r['currency'])      # amber
         self.assertNotIn('B91C1C', r['currency'])
         self.assertIn('B91C1C', r['findings'])      # red: the upgrade clears findings

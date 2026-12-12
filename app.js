@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.968";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.969";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.969",
+    date: "2026-12-12",
+    title: "Upgrade reason names what the open findings need",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Upgrade reason: when a release is recommended for release currency only, the reason now says what the open findings do need (configuration changes, hardware action, an interim workaround, or no fix at this release) instead of only that the upgrade clears none of them.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.968",
     date: "2026-12-12",
@@ -57910,7 +57925,7 @@ function _verPairTones(rows) {
     if (!isCur(h)) return;
     let d = -1; for (let k = c + 1; k < H.length; k++) { if (isRec(H[k])) { d = k; break; } if (isCur(H[k])) break; }
     if (d < 0) return;
-    for (let ri = 1; ri < rows.length; ri++) { const x = one(rows[ri][c]), y = one(rows[ri][d]); if (x && y && x.pre === y.pre) out[ri + ':' + c] = _dfSwVerCmp(x.n, y.n) < 0 ? (why >= 0 && /^Active IQ's recommended release; it clears none/i.test(String(rows[ri][why] || '')) ? 'caution' : 'bad') : 'good'; }   // behind only for release currency: amber, not red
+    for (let ri = 1; ri < rows.length; ri++) { const x = one(rows[ri][c]), y = one(rows[ri][d]); if (x && y && x.pre === y.pre) out[ri + ':' + c] = _dfSwVerCmp(x.n, y.n) < 0 ? (why >= 0 && /^Active IQ's recommended release \(currency only\)/i.test(String(rows[ri][why] || '')) ? 'caution' : 'bad') : 'good'; }   // behind only for release currency: amber, not red
   });
   return out;
 }
@@ -67050,7 +67065,7 @@ function _eiClusters(systems) {
 // The change that helps, for one cluster in the ranked table: the step that clears findings, with how many. A planned release move that clears none of the open findings (their fixes are
 // on another release line, or none is published) is never presented as the change that helps: it is named as the planned release, and the table says what it does not do.
 // Why a cluster has an upgrade recommendation, in one short phrase, from its fleet plan entry: the findings the upgrade clears (the firmware flashed with it included), a release that is out of
-// support, or, when neither applies, that it is Active IQ's recommended release and clears none of the open findings (release currency only).
+// support, or, when neither applies, that it is Active IQ's recommended release for currency only, with what the open findings do need (the other steps of the same plan).
 function _dfUpgradeWhy(p) {
   if (!p) return '';
   const up = (p.steps || []).find(s => s.kind === 'upgrade'), fw = (p.steps || []).filter(s => s.kind === 'firmware');
@@ -67059,7 +67074,13 @@ function _dfUpgradeWhy(p) {
   const parts = [];
   if (p.oos || p.outOfSupport) parts.push('release out of support');
   if (total > 0) parts.push(`clears ${total} finding${total === 1 ? '' : 's'}${hi ? ` (${hi} critical or high)` : ''}`);
-  if (!parts.length) parts.push("Active IQ's recommended release; it clears none of the open findings");
+  if (!parts.length) {
+    // release currency only: say what the open findings do need, from the same plan, so the row does not read as if nothing could be done
+    const kindName = { config: 'configuration changes', hardware: 'hardware action', workaround: 'an interim workaround', firmware: 'firmware updates' };
+    const others = (p.steps || []).filter(s => s.kind !== 'upgrade' && s.count > 0).map(s => `${kindName[s.kind] || s.label} (${s.count})`), open = (p.remaining || []).length;
+    const need = others.concat(open ? [`${open} with no fix at this release`] : []);
+    parts.push("Active IQ's recommended release (currency only)" + (need.length ? '; the open findings need ' + need.join(', ') : '; no open finding to clear'));
+  }
   return parts.join('; ');
 }
 function _eiFixText(p) {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.969 (2026-12-12)
+
+### Fixed
+- Upgrade reason: when a release is recommended for release currency only, the reason now says what the open findings do need (configuration changes, hardware action, an interim workaround, or no fix at this release) instead of only that the upgrade clears none of them.
+
 ## 5.6.968 (2026-12-12)
 
 ### Added

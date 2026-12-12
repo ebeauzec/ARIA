@@ -1,8 +1,8 @@
 {
-  "version": "5.6.968",
+  "version": "5.6.969",
   "major": 5,
   "minor": 6,
-  "patch": 968,
+  "patch": 969,
   "date": "2026-12-12",
-  "notes": "Upgrade reason in tables; ticket and firmware count wording; version colours separate currency from risk."
+  "notes": "Upgrade reason names the changes the open findings need."
 }
