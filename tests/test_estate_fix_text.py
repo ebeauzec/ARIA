@@ -79,6 +79,38 @@ class EstateFixTextTests(unittest.TestCase):
         for lab in r:
             self.assertEqual(lab.count("flashed with the OS upgrade"), 1, lab)
 
+    def test_the_reason_for_an_upgrade_recommendation_is_stated(self):
+        why = lambda p: self.page.evaluate("p => _dfUpgradeWhy(p)", p)
+        up = lambda n, items=(): {"kind": "upgrade", "count": n, "items": list(items)}
+        self.assertEqual(why({"steps": [up(2, [{"sev": "high"}, {"sev": "medium"}])], "oos": False}), "clears 2 findings (1 critical or high)")
+        self.assertEqual(why({"steps": [up(0), {"kind": "firmware", "count": 3, "items": []}], "oos": False}), "clears 3 findings")
+        self.assertEqual(why({"steps": [up(0)], "oos": True}), "release out of support")
+        self.assertEqual(why({"steps": [up(1, [{"sev": "critical"}])], "oos": True}), "release out of support; clears 1 finding (1 critical or high)")
+        self.assertEqual(why({"steps": [up(0)], "oos": False}), "Active IQ's recommended release; it clears none of the open findings")
+        self.assertEqual(why(None), "")
+
+    def test_a_release_behind_only_for_currency_is_amber_not_red(self):
+        r = self.page.evaluate("""() => {
+          const col = why => { const xml = _docxTable([['Cluster', 'Release', 'Recommended', 'Why upgrade'], ['c1', '9.18.1P8HF1', '9.18.1P9', why]], { header: true }); const row = xml.split('</w:tr>')[1]; return row.split('</w:tc>')[1]; };
+          return { currency: col("Active IQ's recommended release; it clears none of the open findings"), findings: col('clears 2 findings (1 critical or high)') }; }""")
+        self.assertIn('92400E', r['currency'])      # amber
+        self.assertNotIn('B91C1C', r['currency'])
+        self.assertIn('B91C1C', r['findings'])      # red: the upgrade clears findings
+
+    def test_the_drive_firmware_count_in_the_wellness_text_counts_systems_not_drives(self):
+        # "N of M systems have downrev HDD/SSD firmware": N is systems with a drive behind (3 here), never the drives behind (30)
+        r = self.page.evaluate("""() => { const orig = computeFleetFirmwareSummary;
+          window.computeFleetFirmwareSummary = () => ({ driveFwBehind: 30, perSystem: [{ drives: { behind: 5 } }, { drives: { behind: 0 } }, { drives: { behind: 10 } }, { drives: { behind: 15 } }] });
+          try { return _realRecommendationCount('DISK_FIRMWARE', []); } finally { window.computeFleetFirmwareSummary = orig; } }""")
+        self.assertEqual(r, 3)
+
+    def test_a_ticket_for_an_upgrade_with_no_published_fix_does_not_say_it_closes_zero_findings(self):
+        src = self.page.evaluate("() => fetch('/app.js').then(r => r.text())")
+        i = src.index("one upgrade that closes several findings")
+        block = src[i:i + 3000]
+        self.assertIn("moves the system to the planned release;", block)
+        self.assertIn("_tkFixed.length ? `closes", block)
+
     def test_no_plan_gives_no_text(self):
         self.assertEqual(self.fx(None), "")
         self.assertEqual(self.fx({"steps": []}), "")

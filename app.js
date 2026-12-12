@@ -58,9 +58,28 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.967";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.968";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.968",
+    date: "2026-12-12",
+    title: "Reason for the upgrade recommendation",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Upgrade reason: the block and file storage (ONTAP) and E-Series tables of the management summary and the Excel systems sheet state why a release is recommended (the findings it clears, a release out of support, or that it is Active IQ's recommended release and clears none of the open findings).",
+          "Version colours: a release behind only for release currency is amber, not red; red is kept for a release whose upgrade clears findings or whose release is out of support.",
+          "Change tickets: an upgrade with no published fixed release no longer reads 'closes 0 findings'.",
+          "Firmware wellness text: the count of systems with drive firmware behind is a count of systems, not of drives.",
+          "Audit tooling: text checks for a change that clears nothing, a doubled note or phrase, and a part larger than its whole.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.967",
     date: "2026-12-12",
@@ -48137,7 +48156,7 @@ ${_nonOntapVerifyLines(sys).map(l => '  ' + l).join('\n')}
         const itilTier = classifyITILTier(top.description + ' ' + (top.recommendation || '') + ' ' + (plan.steps || []).join(' '));
         // only a finding that NetApp publishes a fixed release for is said to be closed; the others move to a newer release without that being stated
         const _tkFixed = rs.filter(r => { const bs = _rrBase(sys, r); return bs && bs.kind === 'upgrade' && (bs.fixed || _rrCurrencyFinding(r)); }), _tkOpen = rs.filter(r => !_tkFixed.includes(r));
-        changeTickets += `  [${eIdx + 1}] [${String(top.severity || '').toUpperCase()}] [${itilTier}] ${en.group}: closes ${_tkFixed.length} finding${_tkFixed.length !== 1 ? 's' : ''}${_tkOpen.length ? ` (${_tkOpen.length} more with no published fixed release)` : ''}\n`;
+        changeTickets += `  [${eIdx + 1}] [${String(top.severity || '').toUpperCase()}] [${itilTier}] ${en.group}: ${_tkFixed.length ? `closes ${_tkFixed.length} finding${_tkFixed.length !== 1 ? 's' : ''}${_tkOpen.length ? ` (${_tkOpen.length} more with no published fixed release)` : ''}` : `moves the system to the planned release; ${_tkOpen.length} finding${_tkOpen.length !== 1 ? 's have' : ' has'} no published fixed release`}\n`;
         changeTickets += `      Effort:     ${estimateEffort(top.description + ' ' + (top.recommendation || ''))}\n`;
         const _tkLine = r => `        - [${String(r.severity || '').toUpperCase()}] ${String(r.description || '').replace(/\s+/g, ' ').slice(0, 150)}\n`;
         if (_tkFixed.length) { changeTickets += `      Findings closed by this upgrade:\n`; _tkFixed.slice(0).forEach(r => { changeTickets += _tkLine(r); }); if (_tkFixed.length > Infinity) changeTickets += `        - and ${_tkFixed.length - 25} more\n`; }
@@ -49708,7 +49727,8 @@ function _realRecommendationCount(subCategory, systems) {
     return computeFleetFirmwareSummary(systems).spBehind;
   }
   if (subCategory === 'DISK_FIRMWARE') {
-    return computeFleetFirmwareSummary(systems).driveFwBehind;
+    // the sentence this count goes into is about systems ("N of M systems have downrev HDD/SSD firmware"): count the systems with a drive behind, not the drives
+    return computeFleetFirmwareSummary(systems).perSystem.filter(p => p.drives && p.drives.behind > 0).length;
   }
   return null;
 }
@@ -57882,7 +57902,7 @@ function _dxSentiment(text, header) {
 function _verPairTones(rows) {
   const out = {};
   if (!rows || rows.length < 2) return out;
-  const H = (rows[0] || []).map(h => String(h == null ? '' : h).trim().toLowerCase());
+  const H = (rows[0] || []).map(h => String(h == null ? '' : h).trim().toLowerCase()), why = H.findIndex(h => /^(why|reason)/.test(h));
   const isCur = h => /^(current|running|now on|installed|current (?:firmware|release|version)|installed (?:firmware|version)|running (?:release|version)|firmware|os version|os release|santricity os|nvsram|ontap|release|version)$/.test(h);
   const isRec = h => /^(recommended|target|baseline|target (?:release|version)|recommended (?:os|firmware|release|version|santricity os|nvsram)|recommended baseline)$/.test(h);
   const one = v => { const t = String(v == null ? '' : v).trim(); if (!t || t.length > 30 || /[,;\n]| \/ | and /.test(t)) return null; const m = t.match(/^([A-Za-z]*)\s*v?(\d[\w.()\-]*)$/); if (!m) return null; const n = _dfSwVerNums(m[2]); return n.length >= 2 ? { pre: m[1].toLowerCase(), n } : null; };
@@ -57890,7 +57910,7 @@ function _verPairTones(rows) {
     if (!isCur(h)) return;
     let d = -1; for (let k = c + 1; k < H.length; k++) { if (isRec(H[k])) { d = k; break; } if (isCur(H[k])) break; }
     if (d < 0) return;
-    for (let ri = 1; ri < rows.length; ri++) { const x = one(rows[ri][c]), y = one(rows[ri][d]); if (x && y && x.pre === y.pre) out[ri + ':' + c] = _dfSwVerCmp(x.n, y.n) < 0 ? 'bad' : 'good'; }
+    for (let ri = 1; ri < rows.length; ri++) { const x = one(rows[ri][c]), y = one(rows[ri][d]); if (x && y && x.pre === y.pre) out[ri + ':' + c] = _dfSwVerCmp(x.n, y.n) < 0 ? (why >= 0 && /^Active IQ's recommended release; it clears none/i.test(String(rows[ri][why] || '')) ? 'caution' : 'bad') : 'good'; }   // behind only for release currency: amber, not red
   });
   return out;
 }
@@ -58769,7 +58789,7 @@ function _colLetter(n) {   // 0-based column index -> A, B, ..., Z, AA, ...
   while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
   return s;
 }
-function _xlsxCell(ref, val, style) {   // style: true or 1 = header, 2 = green, 3 = red
+function _xlsxCell(ref, val, style) {   // style: true or 1 = header, 2 = green, 3 = red, 4 = amber
   const st = style ? ` s="${style === true ? 1 : style}"` : '';
   if (val === null || val === undefined || val === '') return `<c r="${ref}"${st}/>`;
   if (typeof val === 'number' && isFinite(val)) return `<c r="${ref}"${st}><v>${val}</v></c>`;
@@ -58783,7 +58803,7 @@ function _xlsxSheetXml(headers, rows) {
   const cols = `<cols>${colWidths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
   const headRow = `<row r="1">${headers.map((h, ci) => _xlsxCell(_colLetter(ci) + '1', h, true)).join('')}</row>`;
   const _vt = _verPairTones([headers].concat(rows));   // a version below its recommended one is red, at or above it green
-  const dataRows = rows.map((r, ri) => `<row r="${ri + 2}">${headers.map((h, ci) => _xlsxCell(_colLetter(ci) + (ri + 2), r[ci], _vt[(ri + 1) + ':' + ci] === 'bad' ? 3 : _vt[(ri + 1) + ':' + ci] === 'good' ? 2 : 0)).join('')}</row>`).join('');
+  const dataRows = rows.map((r, ri) => `<row r="${ri + 2}">${headers.map((h, ci) => _xlsxCell(_colLetter(ci) + (ri + 2), r[ci], _vt[(ri + 1) + ':' + ci] === 'bad' ? 3 : _vt[(ri + 1) + ':' + ci] === 'good' ? 2 : _vt[(ri + 1) + ':' + ci] === 'caution' ? 4 : 0)).join('')}</row>`).join('');
   const dim = `A1:${_colLetter(Math.max(0, headers.length - 1))}${rows.length + 1}`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="${dim}"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols}<sheetData>${headRow}${dataRows}</sheetData><autoFilter ref="${dim}"/></worksheet>`;
 }
@@ -58796,7 +58816,7 @@ function _buildXlsx(sheets) {   // sheets: [{name, headers, rows}]
     { name: '_rels/.rels', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`) },
     { name: 'xl/workbook.xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${_xe(safeName(s.name))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`) },
     { name: 'xl/_rels/workbook.xml.rels', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`) },
-    { name: 'xl/styles.xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><name val="Calibri"/><b/></font><font><sz val="11"/><color rgb="FF166534"/><name val="Calibri"/><b/></font><font><sz val="11"/><color rgb="FFB91C1C"/><name val="Calibri"/><b/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFDE8E8"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="3" fillId="4" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`) },
+    { name: 'xl/styles.xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><name val="Calibri"/><b/></font><font><sz val="11"/><color rgb="FF166534"/><name val="Calibri"/><b/></font><font><sz val="11"/><color rgb="FFB91C1C"/><name val="Calibri"/><b/></font><font><sz val="11"/><color rgb="FF92400E"/><name val="Calibri"/><b/></font></fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFDE8E8"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="3" fillId="4" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="4" fillId="5" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`) },
     ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: enc.encode(_xlsxSheetXml(s.headers, s.rows)) })),
   ];
   return new Blob([_zipStored(files)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -58819,7 +58839,7 @@ function downloadAsBuiltXlsx() {
   const _num = v => (v !== undefined && v !== null && v !== '' && isFinite(parseFloat(v))) ? parseFloat(v) : '';
 
   const sysHeaders = ['System Name', 'Serial Number', 'System ID', 'Customer', 'Cluster', 'Platform', 'Model', 'Platform Type', 'Site', 'Original Ship Date', 'Age (yrs)', 'Status',
-    'OS Version', 'Recommended OS', 'End of Full Support', 'End of Ltd Support',
+    'OS Version', 'Recommended OS', 'Why Upgrade', 'End of Full Support', 'End of Ltd Support',
     'Usable TB', 'Physical Used TB', 'Data Reduction Ratio', 'Cluster Utilization %',
     'Local Tiers', 'Volumes', 'LUNs', 'Data SVMs', 'Node SVMs', 'SnapMirror Count', 'Shelf Count',
     'Contract Status', 'Contract End Date', 'Support Level', 'Contract Days Remaining', 'HW EOA', 'HW EOS',
@@ -58844,7 +58864,7 @@ function downloadAsBuiltXlsx() {
     return [
       _v(sys.systemName), _v(sys.serialNumber), _v(sys.systemId), _v(sys.customerName), _v(sys.clusterName), _v(sys.platform), _v(sys.model), _v(sys.platformType),
       _v([sys.siteName, sys.siteCity, sys.siteCountry].filter(Boolean).join(', ')), _v((sys.originalShipDate || '').substring(0, 10)), _num(sys.ageInYears), _v(sys.status),
-      _v(sys.ontapVersion || sys.sgVersion || sys.santricityVersion), _v(sys.recommendedOSVersion), _v(sys.swEndOfFullSupport), _v(sys.swEndOfLimitedSupport),
+      _v(sys.ontapVersion || sys.sgVersion || sys.santricityVersion), _v(sys.recommendedOSVersion), _v(sys.recommendedOSVersion && sys.recommendedOSVersion !== 'Up to Date' && sys.recommendedOSVersion !== (sys.ontapVersion || sys.sgVersion || sys.santricityVersion) ? (() => { try { return _dfUpgradeWhy(_sysChangePlan(sys)); } catch (e) { return ''; } })() : ''), _v(sys.swEndOfFullSupport), _v(sys.swEndOfLimitedSupport),
       _num(eff.usableCapacityTB), _num(eff.physicalUsedTB), _v(eff.dataReductionRatio || sys.dataReductionRatio), _num(sys.clusterCapacityUtilPct),
       _num(sys.localTierCount), _num(sys.volumeCount), _num(sys.lunCount), _num(sys.dataSvmCount), _num(sys.nodeSvmCount), _num(sys.snapMirrorCount), (sys.shelves || []).length,
       sys.contracts ? _v(sys.contracts.status) : '', sys.contracts ? _v(sys.contracts.endDate) : '', sys.contracts ? _v(sys.contracts.supportLevel) : '', sys.contracts ? _num(sys.contracts.daysRemaining) : '', _v(sys.hwEndOfAvailability), _v(sys.hwEndOfSupport),
@@ -67029,6 +67049,19 @@ function _eiClusters(systems) {
 }
 // The change that helps, for one cluster in the ranked table: the step that clears findings, with how many. A planned release move that clears none of the open findings (their fixes are
 // on another release line, or none is published) is never presented as the change that helps: it is named as the planned release, and the table says what it does not do.
+// Why a cluster has an upgrade recommendation, in one short phrase, from its fleet plan entry: the findings the upgrade clears (the firmware flashed with it included), a release that is out of
+// support, or, when neither applies, that it is Active IQ's recommended release and clears none of the open findings (release currency only).
+function _dfUpgradeWhy(p) {
+  if (!p) return '';
+  const up = (p.steps || []).find(s => s.kind === 'upgrade'), fw = (p.steps || []).filter(s => s.kind === 'firmware');
+  const total = (up ? up.count : 0) + fw.reduce((n, s) => n + s.count, 0);
+  const hi = [].concat((up && up.items) || [], ...fw.map(s => s.items || [])).filter(x => x.sev === 'critical' || x.sev === 'high').length;
+  const parts = [];
+  if (p.oos || p.outOfSupport) parts.push('release out of support');
+  if (total > 0) parts.push(`clears ${total} finding${total === 1 ? '' : 's'}${hi ? ` (${hi} critical or high)` : ''}`);
+  if (!parts.length) parts.push("Active IQ's recommended release; it clears none of the open findings");
+  return parts.join('; ');
+}
 function _eiFixText(p) {
   if (!p || !p.steps || !p.steps.length) return '';
   const n1 = n => `${n} finding${n === 1 ? '' : 's'}`, cnt = s => `${s.label} (addresses ${n1(s.count)})`;

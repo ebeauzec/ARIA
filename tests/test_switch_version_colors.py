@@ -80,6 +80,15 @@ class SwitchVersionColorTests(unittest.TestCase):
         self.assertIn("status-critical", r["screen"][2]); self.assertIn("status-critical", r["screen"][3])
         self.assertEqual(r["screen"][4], "")
 
+    def test_excel_colours_a_release_behind_only_for_currency_amber_and_has_a_reason_column(self):
+        r = self.page.evaluate("""() => {
+          const xml = _xlsxSheetXml(['System', 'OS Version', 'Recommended OS', 'Why Upgrade'], [['s1', '9.18.1P8HF1', '9.18.1P9', "Active IQ's recommended release; it clears none of the open findings"], ['s2', '9.12.1P5', '9.15.1P12', 'clears 2 findings (1 critical or high)']]);
+          const cell = ref => (xml.match(new RegExp('<c r="' + ref + '"[^>]*>')) || [''])[0];
+          return { currency: cell('B2'), findings: cell('B3'), hdr: _buildXlsx.toString().includes('FFFEF3C7') }; }""")
+        self.assertIn('s="4"', r["currency"], r)       # amber
+        self.assertIn('s="3"', r["findings"], r)       # red
+        self.assertTrue(r["hdr"], r)
+
     def test_rcf_is_compared_only_among_switches_of_one_model(self):
         r = self.page.evaluate("""() => {
           const mk = (model, rcf) => ({ model, rcf });

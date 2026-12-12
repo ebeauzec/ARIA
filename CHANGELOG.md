@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.6.968 (2026-12-12)
+
+### Added
+- Upgrade reason: the block and file storage (ONTAP) and E-Series tables of the management summary and the Excel systems sheet state why a release is recommended (the findings it clears, a release out of support, or that it is Active IQ's recommended release and clears none of the open findings).
+- Version colours: a release behind only for release currency is amber, not red; red is kept for a release whose upgrade clears findings or whose release is out of support.
+- Change tickets: an upgrade with no published fixed release no longer reads 'closes 0 findings'.
+- Firmware wellness text: the count of systems with drive firmware behind is a count of systems, not of drives.
+- Audit tooling: text checks for a change that clears nothing, a doubled note or phrase, and a part larger than its whole.
+
 ## 5.6.967 (2026-12-12)
 
 ### Fixed

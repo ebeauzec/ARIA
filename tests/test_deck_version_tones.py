@@ -9,8 +9,10 @@ const a = src.indexOf('const _vn ='), b = src.indexOf('\n', src.indexOf('const _
 if (a < 0 || b < 0) { console.log(JSON.stringify({ missing: true })); process.exit(0); }
 const f = new Function('const ver = c => String([...c.vers][0] || "");' + src.slice(a, b) + '; return _runTone;')();
 const t = (v, target) => f({ vers: new Set([v]), target });
+const why = src.indexOf('Recommended | Why upgrade | Capacity used') > 0 && src.indexOf('_dfUpgradeWhy(_fp.get(') > 0;
+const esWhy = src.indexOf('SANtricity OS | Recommended | Why upgrade | Allocated') > 0;
 const grid = src.indexOf("bold: k === 0 || !!(r.tones && r.tones[k])") > 0 && src.indexOf("_dkCol(r.tones[k])") > 0;
-console.log(JSON.stringify({ behind: t('9.12.1P5', '9.15.1P12'), same: t('9.15.1P12', '9.15.1P12'), ahead: t('9.16.1', '9.15.1P12'), word: t('9.12.1P5', 'Latest on its line'), latest: t('9.12.1P5', 'Latest 9.15.1 patch'), grid }));
+console.log(JSON.stringify({ why, esWhy, behind: t('9.12.1P5', '9.15.1P12'), same: t('9.15.1P12', '9.15.1P12'), ahead: t('9.16.1', '9.15.1P12'), word: t('9.12.1P5', 'Latest on its line'), latest: t('9.12.1P5', 'Latest 9.15.1 patch'), grid }));
 """
 @unittest.skipUnless(NODE, 'node is not installed')
 class DeckVersionTones(unittest.TestCase):
@@ -25,6 +27,10 @@ class DeckVersionTones(unittest.TestCase):
     def test_no_colour_when_the_target_is_not_a_release_number(self):
         self.assertIsNone(self.o['word'])
         self.assertIsNone(self.o['latest'])
+    def test_the_ontap_section_table_has_a_why_upgrade_column(self):
+        self.assertTrue(self.o['why'])
+    def test_the_eseries_section_table_has_a_why_upgrade_column(self):
+        self.assertTrue(self.o['esWhy'])
     def test_the_grid_draws_a_tone_when_the_row_has_one(self):
         self.assertTrue(self.o['grid'])
 if __name__ == '__main__':
