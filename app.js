@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.969";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.970";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.970",
+    date: "2026-12-13",
+    title: "Procedure layout: systems first",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Procedures in the Risk & Remediation Brief, the Handover Brief and the Security Brief: the list of systems now follows the 'Applies to' text directly, then 'Why it matters', then the steps.",
+          "Procedures: an upgrade procedure always states why it matters instead of leaving the line empty, and step 1 no longer points to a list 'below'.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.969",
     date: "2026-12-12",
@@ -36761,7 +36777,7 @@ function _pbBestUpgrade(systems) {
 function _tpStock(t) { return /^Check the NetApp Interoperability Matrix for host, backup and hypervisor integrations on the target release/.test(String(t || '')); }
 function _pbUpgradeText(plan, product) {
   const st = (plan.fullSteps || plan.steps || []).slice();
-  if (st.length) st[0] = '1. Read the advisories this upgrade fixes (listed per system below; each is at https://security.netapp.com/advisory/): note the affected and fixed releases and any mitigation NetApp lists.';
+  if (st.length) st[0] = '1. Read the advisories this upgrade fixes (listed per system in this document; each is at https://security.netapp.com/advisory/): note the affected and fixed releases and any mitigation NetApp lists.';
   return { ...plan, impact: '', fullSteps: st, steps: st };
 }
 function _pbSortGroups(a, b) { const ua = _PB_UPGRADE.test(a.key) ? 0 : 1, ub = _PB_UPGRADE.test(b.key) ? 0 : 1; return ua - ub || b.units.size - a.units.size || a.key.localeCompare(b.key); }
@@ -36783,7 +36799,7 @@ function _dfAppendProcedureTickets(doc, systems) {
   shown.forEach((g, i) => {
     const names = [...g.units.keys()], t = (g.plan.ticket ? { risk: g.plan.ticket.risk, win: g.plan.ticket.window, back: g.plan.ticket.rollback } : null) || { risk: 'Low', win: 'Any; no outage expected', back: 'Record the current value with the show command in step 1; to roll back, set it back with the same modify command.' };
     const gp = _PB_UPGRADE.test(g.key) ? _pbUpgradeText(g.plan, g.key.split(' ')[0]) : g.plan, steps = (gp.fullSteps || gp.steps || []).filter(x => /^\d+\./.test(String(x)));
-    o += `\nCHG-P${String(i + 1).padStart(2, '0')}  ${g.key}\n  Systems (${names.length}): ${names.join(', ')}\n  Reason:   ${_PB_UPGRADE.test(g.key) ? `The installed ${g.key.split(' ')[0]} release has security advisories and bugs that a newer release fixes (listed per system below).` : g.plan.cause}\n  Risk of the change: ${String(t.risk).replace(/[.\s]+$/, '')}.  Window: ${String(t.win).replace(/[.\s]+$/, '')}.\n  Pre-check: take the configuration backup and run the health commands above; step 1 records the current setting.\n  Change (commands written for ${names[0]}; repeat on each system with its own names):\n${steps.map(x => '    ' + x).join('\n')}\n  Verify:   the show command in the last step returns the new setting; the finding clears in Active IQ after the next AutoSupport.\n  Rollback: ${t.back}\n`;
+    o += `\nCHG-P${String(i + 1).padStart(2, '0')}  ${g.key}\n  Systems (${names.length}): ${names.join(', ')}\n  Reason:   ${_PB_UPGRADE.test(g.key) ? `The installed ${g.key.split(' ')[0]} release has security advisories and bugs that a newer release fixes (listed per system in this document).` : g.plan.cause}\n  Risk of the change: ${String(t.risk).replace(/[.\s]+$/, '')}.  Window: ${String(t.win).replace(/[.\s]+$/, '')}.\n  Pre-check: take the configuration backup and run the health commands above; step 1 records the current setting.\n  Change (commands written for ${names[0]}; repeat on each system with its own names):\n${steps.map(x => '    ' + x).join('\n')}\n  Verify:   the show command in the last step returns the new setting; the finding clears in Active IQ after the next AutoSupport.\n  Rollback: ${t.back}\n`;
     if (names.length > Infinity) o += `  Per cluster:\n` + [...g.units.values()].slice(0).map(u => `    ${u.name} (${u.customer || '-'}): ${u.refs.size ? u.refs.size + ' finding' + (u.refs.size !== 1 ? 's' : '') + ' fixed: ' + [...u.refs].slice(0).join(', ') : String(u.detail).replace(/\s+/g, ' ').slice(0)}`).join('\n') + (names.length > Infinity ? `\n    ... and ${names.length - 8} more` : '') + '\n';
   });
   if (list.length > shown.length) o += `\n${list.length - shown.length} further finding types have a procedure; the complete procedures are in the Implementation Plans and the Risk & Remediation Brief.\n`;
@@ -36826,6 +36842,13 @@ function _dfAppendProcedures(doc, systems, kind, owner) {   // owner: this docum
     o += `${md ? '**' : ''}Applies to${md ? '**' : ''}: ${names.length} system${names.length !== 1 ? 's' : ''}${names.length > 1 ? ' (listed below)' : ` (${first})`}. Commands below are written for ${first}.\n`;
     const _steps = pl.fullSteps || pl.steps || [], _isUp = _PB_UPGRADE.test(g.key), _prod = g.key.split(' ')[0], _ver = _isUp ? (g.key.match(/ to (.+)$/) || [])[1] : null;
     if (_isUp && names.length > 1) o += `${md ? '**' : ''}One release for all${md ? '**' : ''}: every system below moves to ${(_ver || '').replace(/\s*\(.*$/, '')}. It is at or above each system's own minimum release, so it clears each system's findings and leaves them all on the same version.\n`;
+    if (names.length > 1) {   // the systems come right after "Applies to" (and "One release for all"), then why it matters and the steps
+      const cap = Infinity, rows = [...g.units.values()].slice(0, cap);
+      const say = u => u.refs.size ? `${u.refs.size} finding${u.refs.size !== 1 ? 's' : ''} fixed by this release: ${[...u.refs].slice(0).join(', ')}${u.refs.size > Infinity ? ` and ${u.refs.size - 4} more` : ''}` : cell(u.detail).slice(0);
+      o += md ? `\n| System | Customer | Nodes | What the finding says |\n|---|---|---|---|\n` + rows.map(u => `| ${cell(u.name)} | ${cell(u.customer)} | ${u.nodes.size} | ${say(u)} |`).join('\n') + '\n'
+        : '\n' + _wdTable(['System', 'Customer', 'Nodes', 'What the finding says'], rows.map(u => [u.name, u.customer || '-', u.nodes.size, say(u)]));
+      if (names.length > rows.length) o += `... and ${names.length - rows.length} more system${names.length - rows.length !== 1 ? 's' : ''}; ${owner ? 'the Technical Risks report lists every one' : 'each is listed in the Risk & Remediation Brief'}.\n`;
+    }
     const _norm = x => String(x).split(first).join('<SYSTEM>').split(_ver || '<none>').join('<VER>').replace(/<SYSTEM>-[A-Za-z0-9]+/g, '<SYSTEM>-N').replace(/\d+\.\d+(?:\.\d+)?(?:P\d+)?/g, '<VER>');
     const _prev = _isUp ? _upg[_prod] : null;
     const _same = _prev && _prev.steps.length === _steps.length && _steps.every((x, k) => _norm(x) === _prev.norm[k]);
@@ -36834,14 +36857,8 @@ function _dfAppendProcedures(doc, systems, kind, owner) {   // owner: this docum
       const own = _steps.find(x => /^2[.]/.test(String(x)));
       o += `${md ? '**' : ''}Steps${md ? '**' : ''}: the same ${_steps.length} steps as ${_prev.key} (above), with ${_ver} in place of ${_prev.ver}, and ${first} in place of ${_prev.first} (and its node names) in the commands.${own ? (md ? '\n\n' : '\n') + `${md ? '' : '  '}${own}` : ''}\n`;
     } else {
-    o += `${md ? '**' : ''}Why it matters${md ? '**' : ''}: ${pl.impact}\n\n${md ? '**Steps**' : 'Steps:'}\n` + _steps.map(x => `${md ? '' : '  '}${x}`).join(md ? '\n\n' : '\n') + '\n';
-    }
-    if (names.length > 1) {
-      const cap = Infinity, rows = [...g.units.values()].slice(0, cap);
-      const say = u => u.refs.size ? `${u.refs.size} finding${u.refs.size !== 1 ? 's' : ''} fixed by this release: ${[...u.refs].slice(0).join(', ')}${u.refs.size > Infinity ? ` and ${u.refs.size - 4} more` : ''}` : cell(u.detail).slice(0);
-      o += md ? `\n| System | Customer | Nodes | What the finding says |\n|---|---|---|---|\n` + rows.map(u => `| ${cell(u.name)} | ${cell(u.customer)} | ${u.nodes.size} | ${say(u)} |`).join('\n') + '\n'
-        : '\n' + _wdTable(['System', 'Customer', 'Nodes', 'What the finding says'], rows.map(u => [u.name, u.customer || '-', u.nodes.size, say(u)]));
-      if (names.length > rows.length) o += `... and ${names.length - rows.length} more system${names.length - rows.length !== 1 ? 's' : ''}; ${owner ? 'the Technical Risks report lists every one' : 'each is listed in the Risk & Remediation Brief'}.\n`;
+    const _why = pl.impact || (_isUp ? `The installed ${_prod} release has security advisories and bugs that a newer release fixes${names.length > 1 ? ' (the findings of each system are in the list above)' : ''}.` : '');   // never a label with nothing after it
+    o += `${_why ? `${md ? '**' : ''}Why it matters${md ? '**' : ''}: ${_why}\n\n` : ''}${md ? '**Steps**' : 'Steps:'}\n` + _steps.map(x => `${md ? '' : '  '}${x}`).join(md ? '\n\n' : '\n') + '\n';
     }
   });
   if (list.length > shown.length) o += `\n${list.length - shown.length} further finding type${list.length - shown.length !== 1 ? 's' : ''} with a procedure (${list.slice(CAP).map(g => g.key.slice(0, 60)).slice(0, 12).join('; ')}${list.length - CAP > 12 ? '; ...' : ''}): the Risk & Remediation Brief and the Action Planner (Risk Remediation tab) carry the procedure for each.\n`;

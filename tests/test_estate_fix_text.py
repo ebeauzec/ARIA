@@ -113,6 +113,29 @@ class EstateFixTextTests(unittest.TestCase):
         self.assertIn("moves the system to the planned release;", block)
         self.assertIn("_tkFixed.length ? `closes", block)
 
+    def test_the_systems_of_a_procedure_come_before_why_it_matters_and_the_steps(self):
+        # Owner (2026-12-13): "Applies to: 3 systems (listed below)" is followed by the list of systems, then "Why it matters", then the steps
+        r = self.page.evaluate("""() => {
+          const src = _dfAppendProcedures.toString(), a = src.indexOf("Applies to"), tbl = src.indexOf("'Customer', 'Nodes'"), why = src.indexOf("Why it matters");
+          const out = _dfAppendProcedures('DOC\\n', state.systems.filter(s => !s.archived), 'full', true);
+          const bad = out.split(/\\nApplies to/).slice(1).filter(b => /\\(listed below\\)/.test(b.split('\\n')[0]) && b.includes('Why it matters') && b.indexOf('| System |') > b.indexOf('Why it matters') && b.indexOf('| System |') >= 0).length;
+          return { a, tbl, why, bad }; }""")
+        self.assertTrue(0 < r["a"] < r["tbl"] < r["why"], r)
+        self.assertEqual(r["bad"], 0, r)
+
+    def test_why_it_matters_is_never_empty_and_step_one_does_not_point_below(self):
+        # two demo-named clusters, each with one finding fixed by the same upgrade: the procedure for it must not print an empty "Why it matters"
+        r = self.page.evaluate("""() => {
+          const mk = n => ({ systemName: n, clusterName: n, serialNumber: 'SN' + n, platform: 'AFF A400', ontapVersion: '9.12.1P5', customerName: 'Demo Customer', nodes: [], risks: [
+            { description: 'Demo advisory', severity: 'high', hasPlaybook: true, remediationPlan: { groupKey: 'ONTAP upgrade to 9.15.1P21', steps: ['1. a', '2. b', '3. c'], fullSteps: ['1. a', '2. b', '3. c'], impact: '', advisoryRef: 'CVE-2000-0001' } }] });
+          const out = _dfAppendProcedures('DOC\\n', [mk('demoA'), mk('demoB')], 'full', true);
+          const i = out.indexOf('Applies to');
+          return { out: out.slice(i, i + 1500), has: i >= 0, empty: /Why it matters\\**: *\\n/.test(out), below: /listed per system below/.test(out), order: out.indexOf('| System |') > i && out.indexOf('| System |') < out.indexOf('Why it matters') }; }""")
+        self.assertTrue(r["has"], r)
+        self.assertFalse(r["empty"], r["out"])
+        self.assertFalse(r["below"], r["out"])
+        self.assertTrue(r["order"], r["out"])
+
     def test_no_plan_gives_no_text(self):
         self.assertEqual(self.fx(None), "")
         self.assertEqual(self.fx({"steps": []}), "")

@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.970 (2026-12-13)
+
+### Fixed
+- Procedures in the Risk & Remediation Brief, the Handover Brief and the Security Brief: the list of systems now follows the 'Applies to' text directly, then 'Why it matters', then the steps.
+- Procedures: an upgrade procedure always states why it matters instead of leaving the line empty, and step 1 no longer points to a list 'below'.
+
 ## 5.6.969 (2026-12-12)
 
 ### Fixed

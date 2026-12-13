@@ -1,8 +1,8 @@
 {
-  "version": "5.6.969",
+  "version": "5.6.970",
   "major": 5,
   "minor": 6,
-  "patch": 969,
-  "date": "2026-12-12",
-  "notes": "Upgrade reason names the changes the open findings need."
+  "patch": 970,
+  "date": "2026-12-13",
+  "notes": "Procedure layout and wording."
 }
