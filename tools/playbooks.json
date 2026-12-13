@@ -240,7 +240,8 @@
     "https://docs.netapp.com/us-en/ontap/multi-admin-verify/manage-groups-task.html",
     "https://docs.netapp.com/us-en/ontap/multi-admin-verify/enable-disable-task.html",
     "https://docs.netapp.com/us-en/ontap/multi-admin-verify/manage-rules-task.html",
-    "https://docs.netapp.com/us-en/ontap/release-notes/whats-new-9111.html"
+    "https://docs.netapp.com/us-en/ontap/release-notes/whats-new-9111.html",
+    "https://docs.netapp.com/us-en/ontap-cli/security-multi-admin-verify-modify.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -548,7 +549,8 @@
     "https://docs.netapp.com/us-en/ontap/anti-ransomware/modify-snapshot-options-arpai.html",
     "https://docs.netapp.com/us-en/ontap-cli/security-anti-ransomware-volume-enable.html",
     "https://docs.netapp.com/us-en/ontap-cli/security-anti-ransomware-volume-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-notification-destination-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -853,7 +855,10 @@
     "https://docs.netapp.com/us-en/ontap-systems/eoa-hardware.html",
     "https://docs.netapp.com/us-en/ontap-systems-upgrade/upgrade-arl/index.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-move-start.html",
-    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-relocation-start.html"
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-relocation-start.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -1279,7 +1284,8 @@
     "https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-KBs/execsOverLimit_error_message_found_in_event_logs_for_NFSv4_clients",
     "https://docs.netapp.com/us-en/ontap-apps-dbs/oracle/oracle-host-config-linux.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-nfs-modify.html",
-    "https://docs.netapp.com/us-en/ontap-cli/statistics-top-client-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/statistics-top-client-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -1625,7 +1631,7 @@
     "7. Validate and estimate: cluster image validate -version {target|<target>} ; cluster image update -version {target|<target>} -estimate-only true ; resolve every error it reports. The command output also lists manual checks that must be done before the update.",
     "8. {?metrocluster}This is a MetroCluster: follow NetApp's MetroCluster upgrade requirements (linked page). Both clusters must run the same release; a major upgrade needs normal mode (a patch upgrade may also run in switchover mode); mirrored aggregates must not be resynchronising (storage aggregate plex show -in-progress true); do not attempt an unplanned switchover during the upgrade unless all nodes run the same release. Check with metrocluster check run and metrocluster check show before and after.{:}Update (rolling, one HA partner at a time, no outage for HA pairs): cluster image update -version {target|<target>}{/?}",
     "9. Watch it: cluster image show-update-progress ; cluster image show-update-log",
-    "10. Confirm: cluster image show (every node on {target|the target}) ; storage failover show ; network interface revert -vserver * -lif * ; system health status show ; event log show -severity error"
+    "10. Confirm: cluster image show (every node on {target|the target}) ; storage failover show ; cluster show (every node healthy and eligible) ; system health status show ; event log show -severity error"
    ],
    "options": [
     "Option A: Upgrade to {target|the fixed release} in a planned window (recommended).",
@@ -1645,7 +1651,18 @@
     "https://docs.netapp.com/us-en/ontap/upgrade/concept_upgrade_requirements_for_metrocluster_configurations.html",
     "https://docs.netapp.com/us-en/ontap-cli/cluster-image-validate.html",
     "https://docs.netapp.com/us-en/ontap-cli/cluster-image-update.html",
-    "https://docs.netapp.com/us-en/ontap/"
+    "https://docs.netapp.com/us-en/ontap/",
+    "https://docs.netapp.com/us-en/ontap/upgrade/task_verify_cluster_after_upgrade.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-package-get.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-package-show-repository.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-show-update-log.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-status-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-move-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -1709,7 +1726,7 @@
     "7. Validate and estimate: cluster image validate -version {target|<target>} ; cluster image update -version {target|<target>} -estimate-only true ; resolve every error it reports. The command output also lists manual checks that must be done before the update.",
     "8. {?metrocluster}This is a MetroCluster: follow NetApp's MetroCluster upgrade requirements (linked page). Both clusters must run the same release; a major upgrade needs normal mode (a patch upgrade may also run in switchover mode); mirrored aggregates must not be resynchronising (storage aggregate plex show -in-progress true); do not attempt an unplanned switchover during the upgrade unless all nodes run the same release. Check with metrocluster check run and metrocluster check show before and after.{:}Update (rolling, one HA partner at a time, no outage for HA pairs): cluster image update -version {target|<target>}{/?}",
     "9. Watch it: cluster image show-update-progress ; cluster image show-update-log",
-    "10. Confirm: cluster image show (every node on {target|the target}) ; storage failover show ; network interface revert -vserver * -lif * ; system health status show ; event log show -severity error"
+    "10. Confirm: cluster image show (every node on {target|the target}) ; storage failover show ; cluster show (every node healthy and eligible) ; system health status show ; event log show -severity error"
    ],
    "options": [
     "Option A: Upgrade to {target|the fixed release} in a planned window (recommended).",
@@ -1729,7 +1746,18 @@
     "https://docs.netapp.com/us-en/ontap/upgrade/concept_upgrade_requirements_for_metrocluster_configurations.html",
     "https://docs.netapp.com/us-en/ontap-cli/cluster-image-validate.html",
     "https://docs.netapp.com/us-en/ontap-cli/cluster-image-update.html",
-    "https://docs.netapp.com/us-en/ontap/"
+    "https://docs.netapp.com/us-en/ontap/",
+    "https://docs.netapp.com/us-en/ontap/upgrade/task_verify_cluster_after_upgrade.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-package-get.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-package-show-repository.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-show-update-log.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-status-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-move-show.html"
    ],
    "matchOn": "description",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
@@ -2435,7 +2463,10 @@
    },
    "sources": [
     "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Broadcast_domain_contains_only_one_port",
-    "https://docs.netapp.com/us-en/ontap-cli/network-port-broadcast-domain-add-ports.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-broadcast-domain-add-ports.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-broadcast-domain-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -2595,7 +2626,7 @@
     "2. Read the status. collection-truncated-file-size-limit is expected: some files have hard-coded budgets that cannot be changed, and NetApp says that truncation can be ignored. The statuses that matter are collection-truncated-size-limit, collection-skipped-size-limit, collection-truncated-time-limit, collection-skipped-time-limit and delivery-skipped-size-limit. If the collection statuses keep appearing, note the subsystems and files and contact NetApp Support, as the article says.",
     "3. For delivery-skipped-size-limit on SMTP (the default SMTP delivery budget is 5 MB, the HTTPS one 50 MB): change the transport to HTTPS, which NetApp recommends: system node autosupport modify -transport https -support enable. HTTPS is also needed for AutoSupport OnDemand and for uploading large files such as core dumps. Allow outbound TCP 443 from the node-management and cluster-management LIFs to support.netapp.com (or to your proxy, set with -proxy-url). With HTTPS, copies sent by e-mail to your -to or -partner-address recipients can still be truncated.",
     "4. If SMTP must stay, raise the SMTP message size to one your mail servers accept: system node autosupport modify -max-smtp-size <size>",
-    "5. For a message that was not delivered, send it again after the cause is fixed: system node autosupport history retransmit -node <node> -seq-num <number>. This sends the stored message as it is; it does not restore content that was cut at collection.",
+    "5. For a message that was not delivered, send it again after the cause is fixed: system node autosupport history retransmit -node <node> -seq-num <number>. If support already received that message, the support system does not create a duplicate case (NetApp's command reference for the command).",
     "6. Check: system node autosupport show -fields transport,support,max-smtp-size ; system node autosupport check show"
    ],
    "options": [
@@ -2609,7 +2640,9 @@
    },
    "sources": [
     "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/AutoSupport_manifest_is_reporting_collection_of_files_as_truncated_or_skipped_in_ONTAP_9",
-    "https://docs.netapp.com/us-en/ontap/system-admin/setup-autosupport-task.html"
+    "https://docs.netapp.com/us-en/ontap/system-admin/setup-autosupport-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-autosupport-history-retransmit.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-autosupport-modify.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -2716,7 +2749,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/vserver-name-mapping-create.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-name-mapping-insert.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-name-mapping-delete.html",
-    "https://docs.netapp.com/us-en/ontap-cli/vserver-services-name-service-ns-switch-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-services-name-service-ns-switch-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -2811,7 +2845,8 @@
    },
    "sources": [
     "https://kb.netapp.com/onprem/ontap/da/NAS/Native_VLAN_ports_show_degraded_after_upgrade_to_ONTAP_9.13.1",
-    "https://docs.netapp.com/us-en/ontap-cli/network-port-reachability-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-reachability-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -2847,7 +2882,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/network-port-ifgrp-add-port.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-port-ifgrp-create.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-port-ifgrp-delete.html",
-    "https://docs.netapp.com/us-en/ontap-cli/network-port-ifgrp-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-ifgrp-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -3003,7 +3039,11 @@
    "sources": [
     "https://kb.netapp.com/on-prem/ontap/DP/SnapMirror/SnapMirror-KBs/SnapMirror_Update_Failures_Resolution_Guide",
     "https://docs.netapp.com/us-en/ontap-cli/snapmirror-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-resync.html"
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-resync.html",
+    "https://docs.netapp.com/us-en/ontap-cli/snapmirror-resume.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-peer-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-peer-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -3183,7 +3223,8 @@
     "https://docs.netapp.com/us-en/ontap-ems-9111/mgmtgwd-vreport-events.html",
     "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Discrepancies_between_VLDB_and_WAFL_indicated_in_vreport_referencing_duplicate_volumes",
     "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/vreport_entries_for_Volume_Analytics_state_on_SnapMirror_Destination",
-    "https://docs.netapp.com/us-en/ontap-cli/cluster-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -3217,7 +3258,9 @@
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-object-store-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-object-store-profiler-start.html",
     "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -3288,7 +3331,9 @@
     "https://docs.netapp.com/us-en/ontap-cli/system-node-run.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-failover-takeover.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-failover-giveback.html",
-    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -3353,7 +3398,8 @@
     "https://docs.netapp.com/us-en/ontap-ems/secd-rpc-events.html",
     "https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-KBs/Many_secd_rpc_authRequest_blocked_alerts_after_upgrading_to_9_12",
     "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-session-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-session-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -3512,7 +3558,7 @@
    "impact": "A switch that is not monitored raises no alerts when it has errors, so a failure or degradation of one cluster switch can go unseen.",
    "steps": [
     "1. See what ONTAP discovered and monitors: system switch ethernet show -status (both switches should be listed and Is Monitored should be true; Reason For Not Monitoring says why not) ; system switch ethernet show -fields is-monitoring-enabled-admin,is-monitoring-enabled-operational",
-    "2. See what the nodes see on the cluster ports: network device-discovery show -protocol cdp ; system node run -node * -command cdpd show-neighbors",
+    "2. See what the nodes see on the cluster ports: network device-discovery show -protocol cdp",
     "3. If the switch is seen by CDP but not monitored, check its SNMP settings: system switch ethernet show -snmp-config . A wrong community string or SNMPv3 user is corrected with system switch ethernet modify -device <switch> -snmp-version <version> -community-or-username <value>. Monitoring set to false by the administrator (-is-monitoring-enabled-admin) is also a reason. A switch that ONTAP did not discover can be added with system switch ethernet create; models that need the health monitor XML configuration file use -model OTHER (see the command reference and the linked pages for your switch model).",
     "4. If the switch is not seen by CDP, check CDP on the switch and the nodes, and the cabling of the cluster ports.",
     "5. Confirm both are monitored and no alert is open: system switch ethernet show -status ; system health alert show -monitor ethernet-switch"
@@ -3774,7 +3820,8 @@
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/How_to_detect_and_manage_solid-state_drives_SSDs_approaching_the_end_of_their_rated_life_in_AFF_FAS_systems",
     "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-disk-replace.html",
-    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-spare-disks.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -3845,7 +3892,10 @@
     "https://docs.netapp.com/us-en/ontap/tape-backup/failed-to-create-snapshot-reference.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-policy-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-delete.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-snapshot-delete.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/job-schedule-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -3919,7 +3969,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/storage-disk-option-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-disk-assign.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-disk-removeowner.html",
-    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-spare-disks.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -4556,7 +4607,8 @@
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Module_firmware_upgrade_stuck_on_NS224_shelf",
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Does_the_automatic_shelf_firmware_update_of_the_shelf_affect_the_service",
     "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-firmware-show-update-status.html"
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-firmware-show-update-status.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -4722,7 +4774,8 @@
     "https://kb.netapp.com/on-prem/ontap/da/SAN/SAN-KBs/P_FC_port_shows_low_receive_power_RX_value",
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/SFP_power_below_recommended_value_on_storage",
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/SFP_Resolution_guide",
-    "https://docs.netapp.com/us-en/ontap-cli/network-fcp-adapter-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-fcp-adapter-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -4860,7 +4913,9 @@
     "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Root_volume_low_on_space_on_ONTAP_9.7",
     "https://docs.netapp.com/us-en/ontap-cli/volume-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-node-coredump-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/system-node-coredump-delete.html"
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-coredump-delete.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -4896,7 +4951,9 @@
     "https://kb.netapp.com/onprem/ontap/da/NAS/net_cg_utilThresholdExceed:_Connection_group_utilization_exceeds_configured_threshold",
     "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/statistics-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/network-interface-migrate.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-migrate.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -5746,7 +5803,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/system-health-alert-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-node-run.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-failover-takeover.html",
-    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-giveback.html"
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-giveback.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-subsystem-show.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -6387,7 +6445,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/system-ha-interconnect-link-off.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-ha-interconnect-link-on.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "status": "approved",
    "family": "ontap",
@@ -6819,7 +6878,9 @@
    "sources": [
     "https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-Issues/CONTAP-821088",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-security-modify.html",
-    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-security-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-security-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-domain-discovered-servers-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-show.html"
    ],
    "ticket": {
     "risk": "Medium (a change to CIFS authentication)",
@@ -6932,7 +6993,9 @@
     "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Cannot_add_NTP_server_when_using_custom_service_policy",
     "https://docs.netapp.com/us-en/ontap-cli/cluster-time-service-ntp-server-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/cluster-time-service-ntp-status-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/network-interface-service-policy-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-service-policy-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-date-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-ping.html"
    ],
    "ticket": {
     "risk": "Low",
@@ -7002,7 +7065,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/storage-raid-options-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-raid-options-show.html",
     "https://docs.netapp.com/us-en/ontap-ems/shm-ssd-events.html",
-    "https://kb.netapp.com/on-prem/ontap/Perf/Perf-KBs/How_to_enable_the_option_disk_latency_check_ssd_fail_enable"
+    "https://kb.netapp.com/on-prem/ontap/Perf/Perf-KBs/How_to_enable_the_option_disk_latency_check_ssd_fail_enable",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
    ],
    "ticket": {
     "risk": "Low",
@@ -7036,7 +7100,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/vserver-services-name-service-nis-domain-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-services-name-service-nis-domain-show-bound.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-services-name-service-nis-domain-modify.html",
-    "https://docs.netapp.com/us-en/ontap-cli/network-ping.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-ping.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
    ],
    "ticket": {
     "risk": "Medium (name lookups for the SVM change)",
@@ -7181,7 +7246,8 @@
     "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/vol0_Nearly_Full_Due_to_Configuration_Backups_Not_Being_Cleared",
     "https://docs.netapp.com/us-en/ontap-cli/volume-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-configuration-backup-delete.html",
-    "https://docs.netapp.com/us-en/ontap-cli/system-node-coredump-delete.html"
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-coredump-delete.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "ticket": {
     "risk": "Low",
@@ -7223,7 +7289,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/volume-delete.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-online.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html"
    ],
    "ticket": {
     "risk": "Low to Medium",
@@ -7262,7 +7329,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-ping.html",
     "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-run.html",
-    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-config-replication-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-check-config-replication-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-show.html"
    ],
    "ticket": {
     "risk": "Medium (replication between the sites is affected until fixed)",
@@ -7396,7 +7464,9 @@
    "sources": [
     "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/ONTAP_OS/EMS_message_for_duplicate_IP_address_(netinet.ethr.duplct.ipAdrr%3Aerror)",
     "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/network-interface-modify.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-ping.html"
    ],
    "ticket": {
     "risk": "Medium (clients of the LIF reconnect)",
@@ -7644,7 +7714,7 @@
     "1. Find them: system node run -node * -command \"sysconfig -r\" (the foreign aggregate is shown as foreign and offline); the event log may show raid.assim.tree.foreign. NetApp's article says this happens when disks from another system were not unowned and zeroed before they were added.",
     "2. Make sure the disks are not wanted: confirm with the owner of the other system that the data on them is not needed. Removing the aggregate destroys that data.",
     "3. Remove the stale aggregate record (advanced privilege): set -privilege advanced ; storage aggregate remove-stale-record -aggregate <aggregate> -nodename {node} ; set -privilege admin. NetApp's article on foreign aggregates that cannot be removed describes the failure \"entry doesn't exist\" and the case where the disks are still assigned: check which node owns the disks first with storage disk show -fields owner,aggregate.",
-    "4. After the record is removed the disks come back as unzeroed spares. Make them usable: storage disk removeowner -disk <disk> if they are to go elsewhere, or keep them as spares of {node} and zero them: storage disk zerospares.",
+    "4. After the record is removed the disks come back as unzeroed spares. Make them usable: storage disk removeowner -disk <disk> if they are to go elsewhere, or keep them as spares of {node} and zero them: storage disk zerospares -owner {node}.",
     "5. Confirm nothing foreign remains: system node run -node {node} -command \"sysconfig -r\", and the finding clears in Active IQ after the next AutoSupport (within about a day). If the record cannot be removed, open a NetApp Support case with the output of the commands above."
    ],
    "options": [
@@ -7658,7 +7728,10 @@
     "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
     "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/ONTAP_OS/How_to_remove_or_access_a_foreign_aggregate_(an_aggregate_made_out_of_orphaned_disks)_in_clustered_Data_ONTAP",
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Removing_stale_foreign_aggregates_from_ONTAP_Resolution_guide",
-    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Cannot_remove_foreign_aggregates"
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Cannot_remove_foreign_aggregates",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-zerospares.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-run.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "ticket": {
     "risk": "High (destroys the data on the foreign disks)",
@@ -7689,7 +7762,8 @@
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/SP__BMC_Internal_Ethernet_Switch_Resolution_Guide",
     "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-image-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-health-subsystem-show.html"
    ],
    "ticket": {
     "risk": "Medium",
@@ -7823,7 +7897,9 @@
     "https://docs.netapp.com/us-en/ontap-cli/network-port-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-port-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/network-interface-revert.html",
-    "https://docs.netapp.com/us-en/ontap-cli/network-device-discovery-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/network-device-discovery-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-switch-ethernet-show.html"
    ],
    "ticket": {
     "risk": "Medium (cluster network hardware)",
@@ -8222,7 +8298,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/system-ha-interconnect-link-on.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
     "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/How_to_collect_logs_for_HA_IC_interconnect_Link_Down_or_RDMA_down_issues",
-    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/HA_links_down_on_the_nodes_with_internal_interconnect"
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/HA_links_down_on_the_nodes_with_internal_interconnect",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-10-29"
@@ -8350,7 +8427,7 @@
     "1. Read the events to see the Vscan server and the SVM: event log show -message-name Nblade.vscanExcessiveTOs",
     "2. Check which Vscan servers are connected for the SVM: vserver vscan connection-status show -vserver {svm|<svm>}",
     "3. Check the scanner pool the SVM uses: vserver vscan scanner-pool show -vserver {svm|<svm>}",
-    "4. Investigate the Vscan server {scanner|<scanner>} for timed-out scanning events to find the root cause of the delays. This is NetApp's corrective action; the cause sits on the scanner (its load, its antivirus engine or its network path), so use the antivirus vendor's tools there. NetApp's troubleshooting page says that high client latency probably means more Vscan servers are needed in the scanner pool: add one if the existing ones are loaded (vserver vscan scanner-pool modify -vserver {svm|<svm>} -scanner-pool <pool> -hostnames <existing hosts>,<new host>).",
+    "4. NetApp's corrective action is to investigate the Vscan server {scanner|<scanner>} for timed-out scanning events to find the root cause of the delays; NetApp's description of the event says the delays are in the scanning response from the Vscan server. NetApp's troubleshooting page says that when clients see high latency it is probably time to add more Vscan servers to the scanner pool. To add one, set the pool's list of allowed Vscan server host names to the existing hosts plus the new host: vserver vscan scanner-pool modify -vserver {svm|<svm>} -scanner-pool <pool> -hostnames <existing hosts>,<new host>",
     "5. After the cause is fixed, confirm no new timeout events are logged: event log show -message-name Nblade.vscanExcessiveTOs"
    ],
    "options": [
@@ -8368,7 +8445,8 @@
     "https://docs.netapp.com/us-en/ontap/antivirus/troubleshoot-common-virus-scanning-issues-reference.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-vscan-connection-status-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/vserver-vscan-scanner-pool-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-vscan-scanner-pool-modify.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -8405,7 +8483,8 @@
     "https://kb.netapp.com/on-prem/ontap/DP/SnapMirror/SnapMirror-KBs/Active_IQ_Wellness_Risk%3A_EMS_repl.switch.to.seq.split%3A_Operation_Latency_has_exceeded_the_threshold",
     "https://docs.netapp.com/us-en/ontap-cli/snapmirror-policy-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/snapmirror-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-11"
@@ -9001,7 +9080,8 @@
     "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CHW-3542",
     "https://docs.netapp.com/us-en/ontap-systems/a70-90/bootmedia-shutdown.html",
     "https://docs.netapp.com/us-en/ontap-cli/storage-failover-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-giveback.html"
+    "https://docs.netapp.com/us-en/ontap-cli/storage-failover-giveback.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-14"
@@ -9208,7 +9288,8 @@
    },
    "sources": [
     "https://docs.netapp.com/us-en/ontap/flexcache/index.html",
-    "https://docs.netapp.com/us-en/ontap-cli/volume-flexcache-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/volume-flexcache-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-12"
@@ -9238,7 +9319,9 @@
    "sources": [
     "https://kb.netapp.com/onprem/ontap/hardware/Node_shutdown_with_%22monitor.shutdown.brokenDisk%3AEMERGENCY%22_error",
     "https://docs.netapp.com/us-en/ontap-cli/storage-raid-options-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/storage-raid-options-modify.html"
+    "https://docs.netapp.com/us-en/ontap-cli/storage-raid-options-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-spare-disks.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-12"
@@ -9400,7 +9483,10 @@
     "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-network-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-api-service-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-reboot-sp.html"
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-reboot-sp.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-network-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-network-auto-configuration-enable.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-11-17"
@@ -10685,7 +10771,8 @@
     "https://docs.netapp.com/us-en/ontap-cli/snapmirror-update.html",
     "https://docs.netapp.com/us-en/ontap-cli/job-schedule-show.html",
     "https://docs.netapp.com/us-en/ontap-cli/system-license-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/metrocluster-vserver-show.html"
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-12-04"

@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.970";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.971";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.971",
+    date: "2026-12-14",
+    title: "Procedures checked against NetApp pages",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Procedures checked against NetApp's public documentation: the steps and sources of eight procedures were corrected where a page did not state them (the upgrade confirm step, the foreign aggregate, SnapMirror update failure, AutoSupport truncation, Vscan timeouts, cluster switch health and service processor procedures), and 149 command reference pages were added as sources.",
+          "Upgrade plan check: reads the release every document names and waits for the advisory data, so it no longer reports plans that the documents do not use.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.970",
     date: "2026-12-13",

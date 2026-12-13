@@ -19,7 +19,7 @@ JS = """() => {
     if (_platformFamily(s) !== 'ontap') return;
     const fam = 'ontap', cur = _dfVerParse(s.ontapVersion || s.osVersion); if (!cur) return;
     res.systems++;
-    const u = s.upgrades || {}; const planTxt = u.targetVersion && u.targetVersion !== 'Up to Date' ? u.targetVersion : '';
+    const u = s.upgrades || {}; const planTxt = (typeof _dfMoveTarget === 'function' ? _dfMoveTarget(s) : '') || (u.targetVersion && u.targetVersion !== 'Up to Date' ? u.targetVersion : '');   // the release every document names: the decision record's, read through the shared reader
     const T = planTxt ? _dfVerParse(planTxt) : null; if (!T) return; res.withPlan++;
     if (!_dfSameBranch(T, cur)) res.crossLine++;
     if (cur.major === 9 && cur.n[1] <= 11 && T.major === 9 && T.n[1] <= 11) { res.oldLinePlan++; if (res.samples.length < 12) res.samples.push(['out-of-support line planned on itself', s.ontapVersion, planTxt]); }
@@ -53,7 +53,9 @@ try:
         pg = ctx.new_page()
         pg.goto(devlib.URL)
         pg.wait_for_function('window.state && state.systems && state.systems.length > 0', timeout=180000)
-        pg.wait_for_timeout(30000)
+        # the page keeps preparing its advisory data after load: a target read before that is finished is not the target the documents use
+        pg.wait_for_function('() => typeof _stagePending !== "undefined" && _stagePending === 0 && _advResLoading === false && Object.keys(ADVISORY_RES || {}).length > 0', timeout=900000, polling=3000)
+        pg.wait_for_timeout(20000)
         res = pg.evaluate(JS)
         b.close()
 finally:

@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.971 (2026-12-14)
+
+### Fixed
+- Procedures checked against NetApp's public documentation: the steps and sources of eight procedures were corrected where a page did not state them (the upgrade confirm step, the foreign aggregate, SnapMirror update failure, AutoSupport truncation, Vscan timeouts, cluster switch health and service processor procedures), and 149 command reference pages were added as sources.
+- Upgrade plan check: reads the release every document names and waits for the advisory data, so it no longer reports plans that the documents do not use.
+
 ## 5.6.970 (2026-12-13)
 
 ### Fixed

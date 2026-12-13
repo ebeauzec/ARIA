@@ -191,5 +191,47 @@ class EngineTests(unittest.TestCase):
         self.assertIn('11.9.0.8', ' '.join(out['steps']))
 
 
+class CheckedAgainstNetAppPagesTests(unittest.TestCase):
+    """Owner (2026-12-13): a procedure step is kept only when a public NetApp page states it. These steps were read against the pages and corrected."""
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(ROOT, 'tools', 'playbooks.json'), encoding='utf-8') as fh:
+            cls.pb = {p['id']: p for p in json.load(fh)['playbooks']}
+
+    def steps(self, pid):
+        return ' '.join(self.pb[pid]['steps'])
+
+    def test_upgrade_confirm_step_does_not_revert_every_lif(self):
+        # NetApp's "Verify your cluster after an ONTAP upgrade" page lists cluster show, not a LIF revert
+        for pid in ('ontap.upgrade-for-advisory-or-bug', 'ontap.upgrade-named-in-finding'):
+            self.assertNotIn('network interface revert -vserver * -lif *', self.steps(pid), pid)
+            self.assertIn('cluster show (every node healthy and eligible)', self.steps(pid), pid)
+
+    def test_zerospares_is_limited_to_the_node(self):
+        # the command page documents -owner; the bare command zeroes every non-zeroed spare of the cluster
+        self.assertIn('storage disk zerospares -owner {node}', self.steps('ontap.foreign-aggregate'))
+
+    def test_no_nodeshell_cdp_command_that_no_page_states(self):
+        self.assertNotIn('cdpd show-neighbors', self.steps('ontap.cshm-one-switch'))
+
+    def test_autosupport_retransmit_step_says_only_what_the_command_page_says(self):
+        st = self.steps('ontap.autosupport-truncation')
+        self.assertNotIn('does not restore content', st)
+        self.assertIn('does not create a duplicate case', st)
+
+    def test_vscan_step_does_not_invent_a_cause(self):
+        st = self.steps('ontap.vscan-excessive-timeouts')
+        self.assertNotIn('antivirus engine', st)
+        self.assertNotIn('add one if the existing ones are loaded', st)
+        self.assertIn('probably time to add more Vscan servers', st)
+
+    def test_changed_commands_cite_their_command_pages(self):
+        want = {'ontap.snapmirror-update-failure': 'snapmirror-resume.html', 'ontap.foreign-aggregate': 'storage-disk-zerospares.html',
+                'ontap.autosupport-truncation': 'system-node-autosupport-history-retransmit.html',
+                'ontap.vscan-excessive-timeouts': 'vserver-vscan-scanner-pool-modify.html', 'ontap.service-processor-offline': 'system-service-processor-network-auto-configuration-enable.html'}
+        for pid, page in want.items():
+            self.assertTrue(any(u.endswith('/' + page) for u in self.pb[pid]['sources']), (pid, page))
+
+
 if __name__ == '__main__':
     unittest.main()
