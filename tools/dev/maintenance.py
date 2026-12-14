@@ -178,7 +178,7 @@ def background(root=ROOT, sweep_budget=1000):
         return (r.stdout or r.stderr or '').strip()[-300:]
 
     def currency():
-        r = subprocess.run([sys.executable, os.path.join(root, 'tools', 'currency_scan.py'), '--fix'], cwd=root, capture_output=True, text=True, timeout=300)
+        r = subprocess.run([sys.executable, os.path.join(root, 'tools', 'currency_scan.py'), '--fix'], cwd=root, capture_output=True, text=True, timeout=3000)   # a release that is new to the catalog makes it read the release notes page by page at the polite pace: about 30 minutes
         return (r.stdout or r.stderr or '').strip().splitlines()[0][:240] if (r.stdout or r.stderr) else 'no output'
 
     def demand():

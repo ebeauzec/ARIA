@@ -31,5 +31,21 @@ class RawOnlyStartTests(unittest.TestCase):
         self.assertFalse(self._run(None))
 
 
+class DevServerStartsNoSchedulersTests(unittest.TestCase):
+    """A development server (audit worker, test server: ARIA_NO_AUTO_HARVEST) shares the data folder with the real one. Each one that started the library
+    routine and the enrichment scheduler read the NetApp pages again, in parallel, and rewrote the shared reference files while an audit read them."""
+    def _condition(self, marker):
+        src = open(os.path.join(os.path.dirname(__file__), '..', 'server.py'), encoding='utf-8').read()
+        lines = [l for l in src.splitlines() if marker in l and l.lstrip().startswith('if ')]
+        self.assertEqual(len(lines), 1, marker)
+        return lines[0]
+
+    def test_library_routine_is_not_started_by_a_development_server(self):
+        self.assertIn('_no_auto_harvest()', self._condition("_cfg_lu.get('libraryUpdateEnabled'"))
+
+    def test_enrichment_scheduler_is_not_started_by_a_development_server(self):
+        self.assertIn('_no_auto_harvest()', self._condition("_cfg.get('enrichEnabled'"))
+
+
 if __name__ == "__main__":
     unittest.main()

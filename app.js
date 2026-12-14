@@ -58,9 +58,27 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.971";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.972";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.972",
+    date: "2026-12-14",
+    title: "Procedures for uncovered findings, steadier reference data",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Four procedures added for findings that had none: management interface in the same subnet as a data interface, ACP not enabled, drives in prefail, and volume clone controller disruption. Each is written from NetApp's public documentation.",
+          "Development and test servers no longer start the library routine or the enrichment scheduler.",
+          "The end-of-availability list keeps its dates and known platforms and is never replaced when the saved copy cannot be read.",
+          "The currency scan in the maintenance sweep has time to read the notes of a new release.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.971",
     date: "2026-12-14",

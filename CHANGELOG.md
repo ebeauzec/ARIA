@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.972 (2026-12-14)
+
+### Fixed
+- Four procedures added for findings that had none: management interface in the same subnet as a data interface, ACP not enabled, drives in prefail, and volume clone controller disruption. Each is written from NetApp's public documentation.
+- Development and test servers no longer start the library routine or the enrichment scheduler.
+- The end-of-availability list keeps its dates and known platforms and is never replaced when the saved copy cannot be read.
+- The currency scan in the maintenance sweep has time to read the notes of a new release.
+
 ## 5.6.971 (2026-12-14)
 
 ### Fixed

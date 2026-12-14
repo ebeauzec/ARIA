@@ -75,8 +75,10 @@ def harvest(data_dir, fetch):
     try:
         with open(path, 'r', encoding='utf-8') as fh:
             db = json.load(fh)
-    except (OSError, ValueError):
+    except FileNotFoundError:
         db = {}
+    except (OSError, ValueError) as e:   # a file that exists but cannot be read (a half-synced copy) is not an empty database: writing the page over it dropped the dates, the known platforms and the notes
+        return {'error': 'the saved list could not be read, not overwritten (%s)' % type(e).__name__}
     have = {str(p).upper() for p in (db.get('platforms') or [])}
     added = [p for p in got['platforms'] if p.upper() not in have]
     sw = db.get('switches') or []

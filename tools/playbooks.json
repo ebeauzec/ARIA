@@ -10993,6 +10993,135 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-12-05"
+  },
+  {
+   "id": "ontap.mgmt-interface-in-data-subnet",
+   "status": "approved",
+   "family": "ontap",
+   "match": "eNM configured in the same subnet as a data interface",
+   "matchOn": "description",
+   "cause": "A management interface of {cluster} (the e0M node management interface, or the one the finding names) shares a subnet with a data interface. The finding says: {detail}",
+   "impact": "NetApp's best practice is to configure the SP/BMC and the e0M management interface on a subnet dedicated to management traffic. NetApp's documentation says that running data traffic over the management network can cause performance degradation and routing problems, and the KB article adds that excessive data traffic can preempt or interfere with access to the e0M or SP/BMC interface and impair the management of the controller.",
+   "steps": [
+    "1. List the management and data interfaces with their addresses and netmasks, to find which data interface shares a subnet with the management interface: network interface show -fields address,netmask,home-node,home-port,service-policy",
+    "2. Read the SP/BMC network setting of {node}, because the SP/BMC and the e0M interface are best placed together on the management subnet: system service-processor network show -node {node}",
+    "3. Decide which side moves. NetApp's best practice is a subnet dedicated to management traffic for the SP/BMC and e0M. If the management network cannot be isolated, NetApp says to keep the volume of traffic on it as low as possible, because excessive ingress broadcast or multicast traffic can degrade SP/BMC performance.",
+    "4. If the SP/BMC and the e0M interface share one physical port (the wrench port), NetApp's KB article says both addresses must be on the same subnet, directly reachable through that port, so move them together. Controllers with separate ports for e0M and BMC (the KB names the AFF A700s and the AFF A800) can have them on different subnets; neither should be in a data subnet.",
+    "5. Change the address of the interface that moves: for a LIF, network interface modify -vserver <vserver> -lif <lif> -address <ip> -netmask <netmask> ; for the SP/BMC, system service-processor network modify -node {node} -address-family IPv4 -ip-address <ip> -netmask <netmask> -gateway <gateway> (see the linked command pages for the parameters of each).",
+    "6. Run the interface list from step 1 again and confirm that no data interface shares a subnet with a management interface, then check that the SP/BMC address answers from the management network: system service-processor network show -node {node}"
+   ],
+   "options": [
+    "Option A: Move the management interfaces (e0M and SP/BMC) to a dedicated management subnet (NetApp's best practice).",
+    "Option B: Move the data interface to a data subnet, where the network design makes that easier."
+   ],
+   "ticket": {
+    "risk": "Medium: changing the address of a management interface ends sessions that use the old address",
+    "window": "A planned change window with console or SP access that does not depend on the address being changed",
+    "rollback": "Set the previous address and netmask again with the same commands"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/system-admin/isolate-management-traffic-concept.html",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Can_the_e0M_and_SP_BMC_interfaces_be_configured_on_different_subnets",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/network-interface-modify.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-network-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/system-service-processor-network-modify.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-14"
+  },
+  {
+   "id": "ontap.acp-not-enabled",
+   "status": "approved",
+   "family": "ontap",
+   "match": "ACP is disabled|ACP is not configured or enabled",
+   "matchOn": "description",
+   "cause": "The Alternate Control Path (ACP) of {cluster} is disabled or not configured properly. The finding says: {detail}",
+   "impact": "The finding is a best-practice finding about the Alternate Control Path. NetApp's command reference describes ACP as connectivity that is configured on the cluster, and says that enabling it is non-disruptive to the cluster.",
+   "steps": [
+    "1. Show the ACP connectivity of every node: storage shelf acp show. To see detailed information about all modules with errors, add -errors: storage shelf acp show -errors",
+    "2. If ACP is disabled or not configured, configure it. For out-of-band ACP give the channel, the subnet and the netmask: storage shelf acp configure -is-enabled true -channel out-of-band -subnet <subnet> -netmask <netmask> ; for in-band ACP: storage shelf acp configure -is-enabled true -channel in-band. NetApp's command reference documents both forms and says the command configures the connectivity on each node.",
+    "3. Run the check from step 1 again and confirm that ACP is enabled on each node.",
+    "4. If a module still reports an error, look up the ACP event in NetApp's EMS reference and follow its corrective action. For example, the event acp.invalid.vpd.info (an Alternate Control Path Processor with invalid VPD) has the corrective action: replace the Alternate Control Path Processor (ACPP)."
+   ],
+   "options": [
+    "Option A: Configure ACP with the channel the site uses (out-of-band or in-band) and confirm it (recommended)."
+   ],
+   "ticket": {
+    "risk": "Low: NetApp's command reference says that enabling ACP connectivity is non-disruptive to the cluster",
+    "window": "Any time",
+    "rollback": "storage shelf acp configure -is-enabled false disables ACP connectivity on each node"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-acp-configure.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-shelf-acp-show.html",
+    "https://docs.netapp.com/us-en/ontap-ems/acp-invalid-events.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-14"
+  },
+  {
+   "id": "ontap.disks-in-prefail",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Disks in prefail condition|Prefailed drives are present",
+   "matchOn": "description",
+   "cause": "One or more drives of {node} are in the prefail state. The finding says: {detail}",
+   "impact": "NetApp's knowledge base explains that a drive shown as prefail is one that ONTAP determined should be failed: it reported a predictive failure, and it is copied to a spare and then failed. If no suitable spare is available, the copy cannot start.",
+   "steps": [
+    "1. Find the prefailed drives on {node}; the RAID layout output marks them with (prefail): system node run -node {node} -command \"sysconfig -r\"",
+    "2. Read the EMS messages of the node for the predictive failure of the drive (the KB article shows the event raid.disk.predictiveFailure): event log show -node {node} -message-name raid.disk.predictiveFailure*",
+    "3. Check that a spare is available for the copy. NetApp's KB article on multiple prefailed disks shows the case where no viable spare is available for the disks shown as prefail: storage aggregate show-spare-disks -original-owner {node}",
+    "4. Let ONTAP finish the copy to the spare and the failure of the prefailed drive, then replace the failed drive and return a spare to the node (see the linked pages for the drive replacement procedure of the platform)."
+   ],
+   "options": [
+    "Option A: Make sure a suitable spare exists so that ONTAP can copy the prefailed drive, then replace the failed drive (recommended)."
+   ],
+   "ticket": {
+    "risk": "Low to medium: the drive is copied to a spare and then failed; the aggregate runs without redundancy for the drive in the meantime if no spare exists",
+    "window": "Any time for the checks; plan the drive replacement with the vendor",
+    "rollback": "Not applicable"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Why_does_a_drive_show_as_prefailed_in_Data_ONTAP",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/Multiple_disks_showing_as_prefail",
+    "https://docs.netapp.com/us-en/ontap-cli/system-node-run.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-aggregate-show-spare-disks.html",
+    "https://docs.netapp.com/us-en/ontap-cli/event-log-show.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-14"
+  },
+  {
+   "id": "ontap.volume-clone-panic-9101",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Controller disruption might occur during volume clone operation",
+   "matchOn": "description",
+   "cause": "The finding warns that volume clone (FlexClone) operations on a node that runs ONTAP 9.10.1 can cause a controller panic reboot. The finding says: {detail}",
+   "impact": "NetApp's knowledge base article describes a panic reboot of the controller when volume clone operations run, through the ONTAP CLI or through an application, under ONTAP 9.10.1 (an assertion failure in the WAFL process). The finding adds that the clone operations that use snapshots created in ONTAP 9.3 and earlier are the ones affected.",
+   "steps": [
+    "1. Read the corrective action in the finding and follow it; it names the release or action that removes the problem. The finding says: {detail}",
+    "2. Check the release of every node: cluster image show",
+    "3. Find the clone operations that run on the cluster, from the CLI and from applications: volume clone show",
+    "4. If the corrective action is an ONTAP upgrade, follow the upgrade procedure for the release it names (see the linked page)."
+   ],
+   "options": [
+    "Option A: Follow the corrective action in the finding and upgrade to the release it names (recommended)."
+   ],
+   "ticket": {
+    "risk": "Medium: a panic reboot of a controller causes a takeover while it restarts",
+    "window": "Plan any upgrade in a maintenance window",
+    "rollback": "See the upgrade procedure"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Controller_disruption_might_occur_during_volume_clone_operation",
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/volume-clone-show.html",
+    "https://docs.netapp.com/us-en/ontap/upgrade/index.html"
+   ],
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-14"
   }
  ]
 }

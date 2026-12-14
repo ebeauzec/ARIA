@@ -15616,7 +15616,7 @@ def main(block=True, port=None):
     # Start enrichment scheduler
     try:
         _cfg = json.loads(CONFIG_PATH.read_text(encoding='utf-8')) if CONFIG_PATH.exists() else {}
-        if _cfg.get('enrichEnabled', True) and not _dark_on():
+        if _cfg.get('enrichEnabled', True) and not _dark_on() and not _no_auto_harvest():
             _enrich_interval = int(_cfg.get('enrichIntervalHours', 6))
             _nvd_key = _cfg.get('nvdApiKey') or None
             _kb_interval = int(_cfg.get('kb_interval_hours', 168))
@@ -15630,7 +15630,7 @@ def main(block=True, port=None):
     try:
         global _library_updater
         _cfg_lu = json.loads(CONFIG_PATH.read_text(encoding='utf-8')) if CONFIG_PATH.exists() else {}
-        if _cfg_lu.get('libraryUpdateEnabled', True) and not _dark_on():
+        if _cfg_lu.get('libraryUpdateEnabled', True) and not _dark_on() and not _no_auto_harvest():   # a development server (ARIA_NO_AUTO_HARVEST) must not start the library routine: every audit or test server doing so read the NetApp pages again, each on its own
             _t = str(SCRIPT_DIR / 'tools')
             if _t not in sys.path:
                 sys.path.insert(0, _t)
