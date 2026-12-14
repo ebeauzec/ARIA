@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.983";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.984";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.984",
+    date: "2026-12-14",
+    title: "Upgrade card and MetroCluster IP path checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The Security Fix Floor box on an upgrade card no longer appears when no critical or high security finding drives it (it read \"0 critical/high CVEs need at least ...\").",
+          "A cluster that already runs past its hardware limit keeps patches of its own line: its roadmap and Latest Supported line say so instead of naming an older release.",
+          "A MetroCluster IP FAS2750, FAS500f, AFF A220 or A250 on ONTAP 9.8 gets the NetApp rule to upgrade to 9.9.1 first before any release from 9.10.1.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.983",
     date: "2026-12-14",
@@ -26423,6 +26440,8 @@ function getLatestSupportedVersion(platform, sys) {
     const db = SOFTWARE_VERSION_DATABASES.ontap;
     // the latest release the system's own hardware supports (controller model, shelf module, cluster switch), not the latest release that exists
     let ceil = ''; try { const S = sys && ((sys.serialNumber && (state.systems || []).find(x => x.serialNumber === sys.serialNumber)) || sys); ceil = S ? _dfUpgradeCeiling(S) : ''; } catch (e) { ceil = ''; }
+    const S2 = sys && ((sys.serialNumber && (state.systems || []).find(x => x.serialNumber === sys.serialNumber)) || sys), curV = S2 ? _dfVerParse(String(S2.ontapVersion || S2.osVersion || '')) : null;
+    if (ceil && curV && !versionLt(curV.text, ceil)) return "patches of ONTAP " + curV.n.slice(0, 3).join('.') + " only (hardware limit: this system already runs a release that its hardware no longer supports)";
     const list = ceil ? db.filter(v => versionLt(v, ceil)) : db;
     return "ONTAP " + (list.length ? list[list.length - 1] : db[db.length - 1]) + (ceil ? " (hardware limit: ONTAP " + ceil + " and later are not supported on this system)" : "");
   }
@@ -32341,7 +32360,7 @@ function _dfMinFixLines(cveId, advisoryUrl, systemNames, allSystems) {
 // published fixed release, or the system isn't ONTAP/StorageGRID/E-Series.
 function _dfCriticalHighFixFloor(sys) {
   { const t = _sysFixTarget(sys, { sev: ['critical', 'high'], security: true });
-    if (!t) return null;
+    if (!t || !(t.drivers || []).length) return null;   // a floor exists only because of findings: with no critical/high security finding to clear there is no Security Fix Floor (the card said "0 critical/high CVEs need at least ...")
     return { product: t.product, version: t.vtext, cveIds: t.drivers.map(r => _rrCveOf(r) || String(r.advisoryId || '').toUpperCase() || String(r.description || '').slice(0, 60)).filter(Boolean), alreadyMet: false }; }
 }
 
@@ -39272,6 +39291,9 @@ function _upgradeCheckLines(sys, targetVer) {
     if (c.toRanges) { if (!c.toRanges.some(r => inR(T, r))) return; if (c.fromNotInToRanges && c.toRanges.some(r => inR(C, r))) return; }
     out.push({ phase: c.phase === 'after' ? 'after' : 'before', text: `${c.fact ? 'Because ' + c.fact + ': ' : c.when ? 'If ' + c.when + ': ' : ''}${c.action}${c.source ? ' (' + c.source.title + ': ' + c.source.url + ')' : ''}` });
   });
+  // NetApp (Supported ONTAP upgrade paths, "From ONTAP 9.8"): these models in a MetroCluster IP configuration go from 9.8 to 9.9.1 first when the target is 9.10.1 or later
+  if (sys && sys.isMetroCluster && C.n[1] === 8 && _dfVerCmp(T, P('9.10.1')) >= 0 && /^(FAS2750|FAS500f|AFF[\s-]?A220|AFF[\s-]?A250)$/i.test(String(sys.model || '').trim()))
+    out.unshift({ phase: 'before', text: `Because this ${String(sys.model).trim()} is in a MetroCluster and NetApp requires the MetroCluster IP configuration of this model to upgrade from ONTAP 9.8 to 9.9.1 before any release from 9.10.1 on: make 9.9.1 the first stage of the path (if this MetroCluster is fabric-attached, the rule does not apply) (Supported ONTAP upgrade paths: https://docs.netapp.com/us-en/ontap/upgrade/concept_upgrade_paths.html)` });
   return out;   // [{ phase: 'before' | 'after', text }] in the order of the data file
 }
 const _numberedCount = a => (a || []).filter(x => /^\d+\.\s/.test(String(x))).length;   // the next step number counts the numbered steps only, not the Reference/Source lines
@@ -53830,6 +53852,7 @@ function _dfHeldUpgrade(sys, u, cur) {
     const lim = _dfUpgradeLimits(sys), tv = _dfVerParse(String(u.targetVersion || '')), ce = lim.length ? _dfVerParse(lim[0].from) : null;
     if (!(ce && tv && _dfVerCmp(tv, ce) >= 0)) return u;
     const dt = _sysDecision(sys).target, cv = _dfVerParse(String(cur || ''));
+    if (cv && _dfVerCmp(cv, ce) >= 0 && _dfSameBranch(tv, cv)) return u;   // already past the limit: a patch of the line it runs is allowed
     if (!(dt && cv && _dfVerCmp(dt, cv) > 0)) return null;
     return { ...u, heldVersion: u.targetVersion, targetVersion: dt.text, benefits: `Latest release this hardware supports on the release line it runs. ${u.targetVersion} (the release that clears every finding with a published fix) cannot be installed on it: ${_dfLimitsText(lim)}.` };
   } catch (e) { return u; }

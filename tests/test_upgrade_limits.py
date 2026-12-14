@@ -102,13 +102,32 @@ class UpgradeLimits(unittest.TestCase):
             const realD = window._sysDecision; window._sysDecision = x => Object.assign({}, realD(x), { target: _dfVerParse('9.11.1P20') });
             const u = _dfHeldUpgrade(s, { targetVersion: '9.15.1P20', benefits: 'x' }, '9.11.1P10');
             const ok = _dfHeldUpgrade(Object.assign({}, s, { model: 'AFF A800', serialNumber: 'T-roadmap-2', clusterName: 'T-other-cluster' }), { targetVersion: '9.15.1P20' }, '9.11.1P10');
-            const dd = _sysDecision(s); return { dec: dd.target && dd.target.text, lim: _dfUpgradeLimits(s).length, held: u && u.heldVersion, target: u && u.targetVersion, note: u && u.benefits, free: ok && ok.targetVersion };
+            s.model = 'FAS8200'; s.ontapVersion = s.osVersion = '9.17.1P2'; _dfLimitMemo = null;
+            const past = _dfHeldUpgrade(s, { targetVersion: '9.17.1P5', benefits: 'x' }, '9.17.1P2'), pastLatest = getLatestSupportedVersion(s.platform, s);
+            const dd = _sysDecision(s); return { pastHeld: past && past.heldVersion, pastTarget: past && past.targetVersion, pastLatest, dec: dd.target && dd.target.text, lim: _dfUpgradeLimits(s).length, held: u && u.heldVersion, target: u && u.targetVersion, note: u && u.benefits, free: ok && ok.targetVersion };
           } finally { window._sysDecision = realD0; s.model = keep[0]; s.serialNumber = keep[1]; s.ontapVersion = keep[2]; s.osVersion = keep[3]; s.upgrades = keep[4]; s.shelves = keep[5]; s.recommendedOSVersion = keep[6]; s.switches = keep[7]; s.swEndOfLimitedSupport = keep[8]; _dfLimitMemo = null; }
         }""")
         self.assertEqual(r["held"], "9.15.1P20", r)
         self.assertNotEqual(r["target"], "9.15.1P20", r)
         self.assertIn("FAS2650", r["note"], r)
         self.assertEqual(r["free"], "9.15.1P20", r)
+        self.assertIsNone(r["pastHeld"], r)                                            # already past the limit: a patch of its own line is allowed
+        self.assertEqual(r["pastTarget"], "9.17.1P5", r)
+        self.assertTrue(r["pastLatest"].startswith("patches of ONTAP 9.17.1"), r)
+
+    def test_no_fix_floor_without_a_finding_that_drives_it(self):
+        r = self.page.evaluate("""() => {
+          const s = state.systems.find(x => _platformFamily(x) === 'ontap'), real = window._sysFixTarget;
+          try {
+            window._sysFixTarget = () => ({ product: 'ONTAP', vtext: '9.18.1P9', drivers: [] });
+            const none = _dfCriticalHighFixFloor(s);
+            window._sysFixTarget = () => ({ product: 'ONTAP', vtext: '9.18.1P9', drivers: [{ advisoryId: 'ntap-20260101-0001' }] });
+            const one = _dfCriticalHighFixFloor(s);
+            return { none, one: one && one.cveIds.length };
+          } finally { window._sysFixTarget = real; }
+        }""")
+        self.assertIsNone(r["none"], r)       # the card said "0 critical/high CVEs need at least 9.18.1P9"
+        self.assertEqual(r["one"], 1, r)
 
     def test_clean_system_is_untouched(self):
         c = self.r["clean"]

@@ -45,6 +45,11 @@ console.log(JSON.stringify({
   smNoRange: ids({ ontapVersion: '9.12.1P3', snapMirrorCount: 4 }, '9.13.1P6'),
   multi: ids({ ontapVersion: '9.14.1P6' }, '9.19.1P3'),
   direct: ids({ ontapVersion: '9.15.1P3' }, '9.19.1P3'),
+  mccIp: ids({ ontapVersion: '9.8P5', isMetroCluster: true, model: 'AFF-A250' }, '9.10.1P3').filter(x => /^Because this/.test(x)).length,
+  mccIpOther: ids({ ontapVersion: '9.8P5', isMetroCluster: true, model: 'AFF-A800' }, '9.10.1P3').filter(x => /^Because this/.test(x)).length,
+  mccIpTo991: ids({ ontapVersion: '9.8P5', isMetroCluster: true, model: 'AFF-A250' }, '9.9.1P3').filter(x => /^Because this/.test(x)).length,
+  mccIpFrom911: ids({ ontapVersion: '9.11.1P5', isMetroCluster: true, model: 'AFF-A250' }, '9.14.1P3').filter(x => /^Because this/.test(x)).length,
+  mccIpNoMcc: ids({ ontapVersion: '9.8P5', model: 'AFF-A250' }, '9.10.1P3').filter(x => /^Because this/.test(x)).length,
 }));
 """
 
@@ -92,6 +97,8 @@ class T(unittest.TestCase):
         self.assertNotIn("snapmirror-dp-to-xdp", r["smNoRange"])
         self.assertIn("multi-stage-mixed-version", r["multi"])                        # 9.14.1 to 9.19.1 is two stages
         self.assertNotIn("multi-stage-mixed-version", r["direct"])                    # 9.15.1 to 9.19.1 is direct
+        self.assertEqual(r["mccIp"], 1)                                              # MetroCluster FAS2750/FAS500f/A220/A250 from 9.8 to 9.10.1 or later: 9.9.1 first (NetApp upgrade paths page)
+        self.assertEqual((r["mccIpOther"], r["mccIpTo991"], r["mccIpFrom911"], r["mccIpNoMcc"]), (0, 0, 0, 0))
 
     def test_every_command_in_a_check_is_in_the_command_reference(self):
         import sys

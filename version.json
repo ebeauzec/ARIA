@@ -1,8 +1,8 @@
 {
-  "version": "5.6.983",
+  "version": "5.6.984",
   "major": 5,
   "minor": 6,
-  "patch": 983,
+  "patch": 984,
   "date": "2026-12-14",
-  "notes": "Roadmap and card wording follows the hardware limit."
+  "notes": "Upgrade card and path wording fixes."
 }

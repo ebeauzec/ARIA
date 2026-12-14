@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.984 (2026-12-14)
+
+### Fixed
+- The Security Fix Floor box on an upgrade card no longer appears when no critical or high security finding drives it (it read "0 critical/high CVEs need at least ...").
+- A cluster that already runs past its hardware limit keeps patches of its own line: its roadmap and Latest Supported line say so instead of naming an older release.
+- A MetroCluster IP FAS2750, FAS500f, AFF A220 or A250 on ONTAP 9.8 gets the NetApp rule to upgrade to 9.9.1 first before any release from 9.10.1.
+
 ## 5.6.983 (2026-12-14)
 
 ### Fixed
