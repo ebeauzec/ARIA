@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.979 (2026-12-14)
+
+### Fixed
+- Systems with IOM6 shelf modules are now recognised from their shelf inventory, so a system below ONTAP 9.16.1 is no longer sent to 9.16.1 or newer; Active IQ raises its finding only after the upgrade.
+- The action plan adds a step for clusters that already run ONTAP 9.16.1 or newer with IOM6 shelves, and the module-swap wording is replaced by NetApp's documented route: move the data to shelves with supported modules.
+
 ## 5.6.978 (2026-12-14)
 
 ### Fixed

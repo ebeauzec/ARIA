@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.978";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.979";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.979",
+    date: "2026-12-14",
+    title: "IOM6 shelf check from the shelf inventory",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Systems with IOM6 shelf modules are now recognised from their shelf inventory, so a system below ONTAP 9.16.1 is no longer sent to 9.16.1 or newer; Active IQ raises its finding only after the upgrade.",
+          "The action plan adds a step for clusters that already run ONTAP 9.16.1 or newer with IOM6 shelves, and the module-swap wording is replaced by NetApp's documented route: move the data to shelves with supported modules.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.978",
     date: "2026-12-14",
@@ -40351,7 +40367,8 @@ function generateDynamicRemediationPlan(risk, sys) {
     impact = "Running an outdated ONTAP version exposes the cluster to resolved bugs, security vulnerabilities, and missing feature support. Some versions are approaching or past End-of-Support.";
 
     steps  = [
-      ...(_dfIom6Blocks(sys, targetVer) ? ["IOM6 SHELVES: this system has shelves with IOM6 modules. ONTAP 9.16.1 and later do not support IOM6 (DS2246/DS4246/DS4486). Do NOT target " + targetVer + " until the IOM6 modules are replaced with IOM12 ; otherwise upgrade only to the latest 9.15.1 patch. Confirm the shelf modules with 'storage shelf show -module' and in Upgrade Advisor.", ""] : []),
+      ...(_dfIom6Blocks(sys, targetVer) ? ["IOM6 SHELVES: this system has shelves with IOM6 modules. ONTAP 9.16.1 and later do not support IOM6 (DS2246/DS4246/DS4486). Do NOT target " + targetVer + " until the data is on shelves with supported modules; until then upgrade only to the latest 9.15.1 patch. Confirm the shelf modules with 'storage shelf show -module'.", ""] : []),
+      ...(_dfIom6Past(sys) ? ["IOM6 SHELVES: this system already runs ONTAP " + String(sys.ontapVersion || sys.osVersion) + " and has shelves with IOM6 modules, which 9.16.1 and later do not support: the configuration is unsupported now and a newer release does not change that. Move the data to shelves with supported modules (see the procedure for the finding). Confirm the shelf modules with 'storage shelf show -module'.", ""] : []),
       // Pre-upgrade checklist
       "PRE-UPGRADE CHECKLIST:",
       "1. Verify cluster HA status: 'cluster show' — all nodes must be healthy. 'storage failover show' — takeover must be enabled.",
@@ -46075,11 +46092,14 @@ function _dfDays(d) { const t = d ? Date.parse(d) : NaN; return isNaN(t) ? null 
 function _dfDate(d) { const t = d ? Date.parse(d) : NaN; return isNaN(t) ? 'not reported' : new Date(t).toISOString().split('T')[0]; }
 function _dfName(s) { return s.systemName || s.clusterName || s.serialNumber; }
 
-// Active IQ raises a risk when a system has shelves with IOM6 modules: ONTAP 9.16.1 and later do not
-// support them (DS2246/DS4246/DS4486 SAS2 shelves). Such a system must not be sent to 9.16.1 or newer
-// until the IOM6 modules are replaced with IOM12 (IOM6 and IOM12 can be mixed in one stack).
+// ONTAP 9.16.1 and later do not support the IOM6 module (DS2246, DS4246 and DS4486 shelves): NetApp's list "ONTAP hardware systems no longer supported" says so. A system with such a module must not be sent
+// to 9.16.1 or newer until its data is on shelves with supported modules. Active IQ raises a finding only on a system that already runs 9.16.1 or newer (its text: "...running ONTAP 9.16.1..., however
+// there are IOM6 modules present"), so a system below 9.16.1 is recognised by its own shelf inventory: a shelf whose module Active IQ names IOM6.
 const _IOM6_CEILING = '9.16.1';
-function _dfIom6(s) { return (s.risks || []).some(r => /IOM-?6/i.test(`${r.description || ''} ${r.title || ''}`)); }
+function _dfIom6Shelves(s) { return (s.shelves || []).filter(sh => /^IOM-?6/i.test(String(((sh && sh.moduleHardwareModel) || {}).name || ''))).length; }
+function _dfIom6(s) { return (s.risks || []).some(r => /IOM-?6/i.test(`${r.description || ''} ${r.title || ''}`)) || _dfIom6Shelves(s) > 0; }
+// already running 9.16.1 or newer with IOM6 shelves attached: the unsupported configuration exists now, an upgrade cannot fix it
+function _dfIom6Past(s) { return _dfIom6(s) && !versionLt(s.ontapVersion || s.osVersion || '', _IOM6_CEILING) && !!String(s.ontapVersion || s.osVersion || ''); }
 function _dfIom6Blocks(s, target) { return _dfIom6(s) && !!target && !versionLt(target, _IOM6_CEILING) && versionLt(s.ontapVersion || s.osVersion || '', _IOM6_CEILING); }
 
 // ONTAP clusters that still need a software update, ordered into waves.
@@ -46117,7 +46137,7 @@ function _dfUpgradeWaves(systems) {
     else if (c.pastFull) reasons.push('past end of full support');
     if (c.crit) reasons.push(`${c.crit} critical finding${c.crit !== 1 ? 's' : ''}`);
     if (c.highUp) reasons.push(`${c.highUp} high finding${c.highUp !== 1 ? 's' : ''} that this upgrade fixes`);
-    if (c.iom6) { c.blockedTarget = c.target; c.target = 'latest 9.15.1 patch (IOM6 shelves: 9.16.1 and later are not supported until they are replaced with IOM12)'; reasons.push('IOM6 shelf modules block 9.16.1+'); }
+    if (c.iom6) { c.blockedTarget = c.target; c.target = 'latest 9.15.1 patch (IOM6 shelves: 9.16.1 and later are not supported until the data is on shelves with supported modules)'; reasons.push('IOM6 shelf modules block 9.16.1+'); }
     c.reasons = reasons; c.urgent = c.rc || c.pastLimited || c.oldLine || c.crit > 0 || c.highUp > 0;   // the upgrade is the usual fix of the highest-priority findings: a cluster whose critical or high findings it fixes goes first
     return c;
   });
@@ -46717,7 +46737,9 @@ function _dfActionPlan(systems, allRisks, openCases) {
   const w1 = waves.wave1, _cvoOf = cl => { const c = cl.filter(x => (x.nodes || []).some(_isCvoSystem)); return c.length ? ` ${_dfPlural(c.length, 'Cloud Volumes ONTAP cluster')} (${names(c.map(x => ({ systemName: x.name })), 4)}) ${_CVO_CONSOLE}` : ''; };
   if (w1.length) plan.push({ sev: 1, action: `Upgrade ONTAP on ${_dfPlural(w1.length, 'cluster')} first (${names(w1.map(c => ({ systemName: c.name })), 4)}): ${_dfWave1Reasons(w1)}.`, why: 'These clusters carry the highest-severity findings or run software that is no longer fully supported, so they gain the most from an upgrade.' + _cvoOf(w1), type: 'Non-disruptive rolling upgrade, one cluster at a time', when: '8-30 days', owner: 'Customer storage team; NetApp TAM to plan' });
   const _io6 = [...w1, ...waves.wave2].filter(c => c.iom6);
-  if (_io6.length) plan.push({ sev: 2, action: `Do not upgrade ${_dfPlural(_io6.length, 'cluster')} with IOM6 shelf modules to ONTAP 9.16.1 or newer (${names(_io6.map(c => ({ systemName: c.name })), 4)}): stay on the latest 9.15.1 patch, or replace the IOM6 modules with IOM12 first.`, why: 'ONTAP 9.16.1 and later do not support IOM6 modules (DS2246, DS4246, DS4486 shelves); upgrading creates an unsupported configuration and possible shelf errors. The shelves are also past end of support.', type: 'Hardware change (IOM12 module swap) or hold the ONTAP target', when: 'Before the upgrade', owner: 'Customer storage team with NetApp support' });
+  { const _pastNames = [...new Set(sys.filter(x => _platformFamily(x) === 'ontap' && _dfIom6Past(x)).map(x => x.clusterName || x.systemName))];
+    if (_pastNames.length) plan.push({ sev: 2, action: `Move the data off the IOM6 shelves of ${_dfPlural(_pastNames.length, 'cluster')} that already run ONTAP 9.16.1 or newer (${names(_pastNames, 4)}).`, why: 'ONTAP 9.16.1 and later do not support the IOM6 module (DS2246, DS4246 and DS4486 shelves): the configuration is unsupported now, and a newer ONTAP release does not change that.', type: 'Hardware change: move the data to shelves with supported modules', when: 'Planned project', owner: 'Customer storage team with NetApp support' }); }
+  if (_io6.length) plan.push({ sev: 2, action: `Do not upgrade ${_dfPlural(_io6.length, 'cluster')} with IOM6 shelf modules to ONTAP 9.16.1 or newer (${names(_io6.map(c => ({ systemName: c.name })), 4)}): stay on the latest 9.15.1 patch until the data is on shelves with supported modules.`, why: 'ONTAP 9.16.1 and later do not support IOM6 modules (DS2246, DS4246, DS4486 shelves); upgrading creates an unsupported configuration and possible shelf errors. The DS2246, DS4246 and DS4486 shelves are listed by NetApp as no longer supported from ONTAP 9.16.1.', type: 'Hold the ONTAP target; move the data to shelves with supported modules', when: 'Before the upgrade', owner: 'Customer storage team with NetApp support' });
   if (arp.disabled > 0) plan.push({ sev: 2, action: `Enable Autonomous Ransomware Protection on the ${arp.disabled} ONTAP system${arp.disabled !== 1 ? 's' : ''} where it is disabled${arp.unknown ? ` and confirm the ${arp.unknown} not reported` : ''}.`, why: 'ARP detects ransomware-like encryption activity on NAS volumes and takes a protective snapshot automatically, limiting the damage of an attack.', type: 'Non-disruptive configuration change', when: '8-30 days', owner: 'Customer storage team' });
   if (contracts.expiring90.length) plan.push({ sev: 2, action: `Renew ${_dfPlural(contracts.expiring90.length, 'support contract')} expiring within 90 days (${names(contracts.expiring90, 4)}).`, why: 'A lapse leaves the systems unsupported and a renewal after expiry can carry re-instatement conditions.', type: 'Commercial', when: '0-30 days', owner: 'NetApp account team with the customer' });
   if (asupBad.length) plan.push({ sev: 2, action: `Restore AutoSupport on ${_dfPlural(asupBad.length, 'system')} (${names(asupBad, 4)}).`, why: 'Active IQ can only raise risks, upgrade advice and support cases for systems that send AutoSupport; the others cannot be assessed at all.', type: 'Non-disruptive configuration change', when: '8-30 days', owner: 'Customer storage team' });

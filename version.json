@@ -1,8 +1,8 @@
 {
-  "version": "5.6.978",
+  "version": "5.6.979",
   "major": 5,
   "minor": 6,
-  "patch": 978,
+  "patch": 979,
   "date": "2026-12-14",
-  "notes": "Removed partial volume IOPS views."
+  "notes": "IOM6 upgrade limit read from the shelf inventory."
 }
