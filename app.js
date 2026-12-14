@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.982";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.983";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.983",
+    date: "2026-12-14",
+    title: "Hardware limits in roadmaps and cards",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Upgrade roadmaps, the upgrade card, the summary table and the finding steps no longer name a release that the hardware of the system cannot run; the card and the documents show the hardware limit and stop at the newest release the system supports.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.982",
     date: "2026-12-14",
@@ -26406,7 +26421,10 @@ function getLatestSupportedVersion(platform, sys) {
     return "not tracked for this model";
   } else {
     const db = SOFTWARE_VERSION_DATABASES.ontap;
-    return "ONTAP " + db[db.length - 1] + "";
+    // the latest release the system's own hardware supports (controller model, shelf module, cluster switch), not the latest release that exists
+    let ceil = ''; try { const S = sys && ((sys.serialNumber && (state.systems || []).find(x => x.serialNumber === sys.serialNumber)) || sys); ceil = S ? _dfUpgradeCeiling(S) : ''; } catch (e) { ceil = ''; }
+    const list = ceil ? db.filter(v => versionLt(v, ceil)) : db;
+    return "ONTAP " + (list.length ? list[list.length - 1] : db[db.length - 1]) + (ceil ? " (hardware limit: ONTAP " + ceil + " and later are not supported on this system)" : "");
   }
 }
 
@@ -33372,6 +33390,14 @@ function riskResolution(sys, r) {
     if (left && mine && _dfVerCmp(left, mine) > 0 && /^Upgrade \S+ to at least \S+/.test(out.summary)) out = { ...out, summary: out.summary.replace(/^(Upgrade \S+ to at least )\S+/, '$1' + left.text).replace(/\. All findings on this system clear at .*$/, ''), systemTarget: left.text };   // the line is out of support: the one release the system moves to, not the fix on the line being left
     else if (t && mine && _dfVerCmp(_dfVerParse(t.version), mine) > 0 && _dfSameBranch(_dfVerParse(t.vtext), mine) && /^Upgrade \S+ to at least \S+/.test(out.summary)) out = { ...out, summary: out.summary.replace(/^(Upgrade \S+ to at least )\S+/, '$1' + t.vtext), systemTarget: t.version };   // the same line: one release is named, the one the whole system moves to
     else if (t && mine && _dfVerCmp(_dfVerParse(t.version), mine) > 0) out = { ...out, summary: out.summary.replace(/(\s\(disruptive: needs an outage window\))?$/, '') + `. All findings on this system clear at ${t.vtext}` + (out.summary.includes('(disruptive') ? ' (disruptive: needs an outage window)' : ''), systemTarget: t.version };
+  }
+  // hardware limit: the release this finding needs may be one this system's controller, shelf module or cluster switch does not support; the finding then cannot be cleared by an upgrade
+  if (out.kind === 'upgrade' && _platformFamily(sys) === 'ontap') {
+    const lim = _dfUpgradeLimits(sys);
+    if (lim.length) {
+      const need = _dfVerParse(String(out.minVersion || out.systemTarget || '').replace(/^\S+(?: OS)?\s/, '')), ceil = _dfVerParse(lim[0].from);
+      if (need && ceil && _dfVerCmp(need, ceil) >= 0) out = { ...out, heldByHardware: true, summary: `The release that clears this finding (${need.text}) cannot be installed on this system: ${_dfLimitsText(lim)}. The finding stays open until the hardware is replaced; until then apply any mitigation the advisory names and stay on the latest release before ${lim[0].from}`, systemTarget: '' };
+    }
   }
   out = { ...out, _v: _advResVersion, _n: (sys.risks || []).length }; _rrMemo.set(r, out); return out;
 }
@@ -53796,6 +53822,18 @@ function _dfNotApplicable(sys, r) {
 }
 // The risk, upgrade and contract lists every deliverable is built from, one entry per cluster, grid or array.
 // A risk on every node is one entry named for the unit; a hardware or node-firmware risk on only some nodes names them.
+// Hardware limit on a roadmap entry: it never names a release the system's own hardware cannot run. It names the release the decision record allows (a patch of the line it runs)
+// and keeps the blocked one in heldVersion for the explanation; with nothing allowed to move to, the entry is dropped (the plan's hardware lines carry it). Returns the entry or null.
+function _dfHeldUpgrade(sys, u, cur) {
+  try {
+    if (_platformFamily(sys) !== 'ontap') return u;
+    const lim = _dfUpgradeLimits(sys), tv = _dfVerParse(String(u.targetVersion || '')), ce = lim.length ? _dfVerParse(lim[0].from) : null;
+    if (!(ce && tv && _dfVerCmp(tv, ce) >= 0)) return u;
+    const dt = _sysDecision(sys).target, cv = _dfVerParse(String(cur || ''));
+    if (!(dt && cv && _dfVerCmp(dt, cv) > 0)) return null;
+    return { ...u, heldVersion: u.targetVersion, targetVersion: dt.text, benefits: `Latest release this hardware supports on the release line it runs. ${u.targetVersion} (the release that clears every finding with a published fix) cannot be installed on it: ${_dfLimitsText(lim)}.` };
+  } catch (e) { return u; }
+}
 function _dfUnitInputs(targetSystems, allRisks, allUpgrades, expiringContracts) {
   const _cl = getClusters(targetSystems), _single = _cl.length === 1;   // one cluster in scope: every finding names the nodes it affects, also when it affects all of them
   _cl.forEach(c => {
@@ -53810,7 +53848,9 @@ function _dfUnitInputs(targetSystems, allRisks, allUpgrades, expiringContracts) 
       if (!(sys.upgrades && sys.upgrades.targetVersion !== 'Up to Date')) return;
       const cur = _currentReleaseOf(sys), k = cur + '|' + sys.upgrades.targetVersion;
       if (seen.has(k)) return; seen.add(k);   // nodes of one cluster on the same release share one upgrade
-      allUpgrades.push({ systemName: rels.size > 1 ? `${c.name} (${_dfNodeTag(sys)})` : c.name, unitName: c.name, serialNumber: sys.serialNumber, platform: sys.platform, currentVersion: cur, ...sys.upgrades });
+      const _u = { systemName: rels.size > 1 ? `${c.name} (${_dfNodeTag(sys)})` : c.name, unitName: c.name, serialNumber: sys.serialNumber, platform: sys.platform, currentVersion: cur, ...sys.upgrades };
+      const _uh = _dfHeldUpgrade(sys, _u, cur); if (!_uh) return;
+      allUpgrades.push(_uh);
     });
     const w = c.nodes.filter(x => x.contracts && x.contracts.daysRemaining != null && x.contracts.daysRemaining <= 90).sort((a, b) => a.contracts.daysRemaining - b.contracts.daysRemaining)[0];
     if (w) expiringContracts.push({ systemName: c.name, unitName: c.name, serialNumber: w.serialNumber, ...w.contracts });
@@ -54573,6 +54613,16 @@ function generateActionPlan() {
       const minVer     = u.targetVersion  || 'N/A';
       const hops       = calculateUpgradePath(u.platform, currentVer, minVer);
       const isDirect   = hops.length <= 1;
+      // hardware limits: the release that clears the findings may be one this system's own hardware does not support
+      const _sysO = (u.serialNumber && (state.systems || []).find(x => x.serialNumber === u.serialNumber)) || null;
+      const _escL = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const _lim = _sysO ? _dfUpgradeLimits(_sysO) : [], _held = !!u.heldVersion;
+      const _limHtml = _lim.length ? `
+        <div style="margin-top:10px; padding:10px 14px; background:rgba(239,68,68,0.07); border:1px solid rgba(239,68,68,0.4); border-radius:6px; font-size:0.8rem; color:var(--text-secondary);">
+          <strong style="color:var(--status-critical, #ef4444);">Hardware limit:</strong> ${_escL(_dfLimitsText(_lim))}.
+          ${_held ? `The release that clears the findings (<code>${_escL(u.heldVersion)}</code>) cannot be installed on this hardware; the roadmap stops at <code>${_escL(minVer)}</code>. Findings that need the newer release stay open until the hardware is replaced. ` : `Plan the hardware refresh before any release at or above ${_escL(_lim[0].from)}. `}
+          <a href="${_escL(_UPG_LIMIT_SOURCE)}" target="_blank" rel="noopener" style="color:var(--accent-cyan);">NetApp: hardware no longer supported</a>
+        </div>` : '';
 
       // ── Version rail (3 nodes) ────────────────────────────────────────────
       const versionRail = `
@@ -54647,6 +54697,7 @@ function generateActionPlan() {
             <span class="badge warning" style="flex-shrink:0; margin-left:10px;">${u.urgency}</span>
           </div>
           ${versionRail}
+          ${_limHtml}
           ${hopChainHtml}
           <div style="font-size:0.82rem; color:var(--text-secondary); margin-top:12px; padding-top:10px; border-top:1px solid var(--wa-60);">
             <strong>Expected Upgrade Benefits:</strong> ${u.benefits}
@@ -55766,7 +55817,7 @@ function compileUpgradesWordMd(systems, scopeTitle) {
   const _seenUp = new Set();
   (systems || []).forEach(sys => {
     const _uk = _unitOf(sys).key + '|' + (sys.ontapVersion || sys.santricityVersion || '') + '|' + ((sys.upgrades || {}).targetVersion || ''); if (_seenUp.has(_uk)) return; _seenUp.add(_uk);   // nodes of one cluster on the same release share one roadmap
-    if (sys.upgrades && sys.upgrades.targetVersion !== 'Up to Date') ups.push({ sys, u: { systemName: _unitOf(sys).name, serialNumber: sys.serialNumber, platform: sys.platform, currentVersion: _currentReleaseOf(sys), ...sys.upgrades } });
+    if (sys.upgrades && sys.upgrades.targetVersion !== 'Up to Date') { const _uh = _dfHeldUpgrade(sys, { systemName: _unitOf(sys).name, serialNumber: sys.serialNumber, platform: sys.platform, currentVersion: _currentReleaseOf(sys), ...sys.upgrades }, _currentReleaseOf(sys)); if (_uh) ups.push({ sys, u: _uh }); }
   });
   let o = `# ${cust} -- OS Upgrade Roadmaps\n\nPrepared ${today} from NetApp Active IQ recommended software versions and NetApp upgrade-path rules.\n\n`;
   const parity = (() => { try { return _dfNonCveParityVersion(systems); } catch (e) { return null; } })();

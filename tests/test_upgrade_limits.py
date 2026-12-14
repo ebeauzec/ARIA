@@ -92,6 +92,24 @@ class UpgradeLimits(unittest.TestCase):
         self.assertEqual(r["ok"], 0, r)
         self.assertGreaterEqual(r["bad"], 1, r)
 
+    def test_roadmap_never_names_a_release_the_hardware_cannot_run(self):
+        r = self.page.evaluate("""() => {
+          const s = state.systems.find(x => x.clusterName && _platformFamily(x) === 'ontap' && x.model && x.ontapVersion);
+          const realD0 = window._sysDecision; const keep = [s.model, s.serialNumber, s.ontapVersion, s.osVersion, s.upgrades, s.shelves, s.recommendedOSVersion, s.switches, s.swEndOfLimitedSupport];
+          try {
+            s.model = 'FAS2650'; s.serialNumber = 'T-roadmap'; s.ontapVersion = s.osVersion = '9.11.1P10'; s.recommendedOSVersion = '9.15.1P20'; s.shelves = []; s.switches = []; s.swEndOfLimitedSupport = '2020-01-01'; _dfLimitMemo = null;
+            s.upgrades = Object.assign({}, s.upgrades, { targetVersion: '9.15.1P20' });
+            const realD = window._sysDecision; window._sysDecision = x => Object.assign({}, realD(x), { target: _dfVerParse('9.11.1P20') });
+            const u = _dfHeldUpgrade(s, { targetVersion: '9.15.1P20', benefits: 'x' }, '9.11.1P10');
+            const ok = _dfHeldUpgrade(Object.assign({}, s, { model: 'AFF A800', serialNumber: 'T-roadmap-2', clusterName: 'T-other-cluster' }), { targetVersion: '9.15.1P20' }, '9.11.1P10');
+            const dd = _sysDecision(s); return { dec: dd.target && dd.target.text, lim: _dfUpgradeLimits(s).length, held: u && u.heldVersion, target: u && u.targetVersion, note: u && u.benefits, free: ok && ok.targetVersion };
+          } finally { window._sysDecision = realD0; s.model = keep[0]; s.serialNumber = keep[1]; s.ontapVersion = keep[2]; s.osVersion = keep[3]; s.upgrades = keep[4]; s.shelves = keep[5]; s.recommendedOSVersion = keep[6]; s.switches = keep[7]; s.swEndOfLimitedSupport = keep[8]; _dfLimitMemo = null; }
+        }""")
+        self.assertEqual(r["held"], "9.15.1P20", r)
+        self.assertNotEqual(r["target"], "9.15.1P20", r)
+        self.assertIn("FAS2650", r["note"], r)
+        self.assertEqual(r["free"], "9.15.1P20", r)
+
     def test_clean_system_is_untouched(self):
         c = self.r["clean"]
         self.assertEqual(c["limits"], [], c)

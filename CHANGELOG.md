@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.983 (2026-12-14)
+
+### Fixed
+- Upgrade roadmaps, the upgrade card, the summary table and the finding steps no longer name a release that the hardware of the system cannot run; the card and the documents show the hardware limit and stop at the newest release the system supports.
+
 ## 5.6.982 (2026-12-14)
 
 ### Fixed
