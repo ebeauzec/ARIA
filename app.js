@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.974";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.975";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.975",
+    date: "2026-12-14",
+    title: "Performance report import and as-built performance",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Active IQ performance report import: download the CSV from the Active IQ reporting section and import it in the Workload Analysis tab to see peak IOPS, throughput in and out, I/O size and hourly charts for each cluster.",
+          "The As-Built section and workbook carry the imported performance report for the clusters in scope (summary and hourly sheets).",
+          "The As-Built workbook has a Performance sheet with the volume IOPS and latency Active IQ reports.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.974",
     date: "2026-12-14",
@@ -50362,6 +50379,84 @@ function _workloadFleet(systems) {
   f.TiB = TiB;
   return f;
 }
+// ── Active IQ performance report (CSV from the reporting section): hourly IOPS and MB/s in and out per cluster. Stored by the server (data/aiq_perf.json, tools/aiq_perf.py). ──
+// Active IQ's own column names are kept ("In", "Out"): the report does not say which direction is a read and which a write.
+let _AIQPERF = { clusters: [], imports: [] };
+async function _aiqPerfRefresh() {
+  try { const r = await fetch('/api/aiqperf?series=1', { cache: 'no-store' }); if (r.ok) { const d = await r.json(); if (d && Array.isArray(d.clusters)) _AIQPERF = d; } } catch (e) { /* the report is optional */ }
+  return _AIQPERF;
+}
+function _aiqPerfFor(sys) {
+  const k = String((sys && (sys.clusterName || sys.systemName)) || '').toLowerCase();
+  return k ? (_AIQPERF.clusters || []).find(c => String(c.cluster).toLowerCase() === k) || null : null;
+}
+function _aiqPerfFmt(x, d) { return x == null ? '\u2013' : (Math.round(x * Math.pow(10, d || 0)) / Math.pow(10, d || 0)).toLocaleString(); }
+function _aiqPerfWhen(t) { return t ? String(t).replace('T', ' ').slice(0, 16) : ''; }
+function _aiqPerfChart(rows, idxs, colors, names, unit) {
+  const W = 640, H = 120, P = 6, n = rows.length; if (n < 2) return '';
+  let mx = 0; idxs.forEach(i => rows.forEach(r => { if (r[i] != null && r[i] > mx) mx = r[i]; })); if (!(mx > 0)) return '';
+  const x = k => P + (W - 2 * P) * k / (n - 1), y = v => H - P - (H - 2 * P) * v / mx;
+  const lines = idxs.map((i, j) => `<polyline fill="none" stroke="${colors[j]}" stroke-width="1.5" points="${rows.map((r, k) => r[i] == null ? '' : x(k).toFixed(1) + ',' + y(r[i]).toFixed(1)).filter(Boolean).join(' ')}"/>`).join('');
+  const key = names.map((nm, j) => `<span style="color:${colors[j]};margin-right:12px;">\u25CF ${_esc(nm)}</span>`).join('');
+  return `<div style="font-size:0.75rem;color:var(--text-secondary);margin:6px 0 2px;">${key} <span style="color:var(--text-muted)">${_esc(unit)}; top of the chart ${_aiqPerfFmt(mx, 0)}; ${_esc(_aiqPerfWhen(rows[0][0]))} to ${_esc(_aiqPerfWhen(rows[n - 1][0]))}</span></div>`
+    + `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;background:var(--navy-300);border:1px solid var(--border-color);border-radius:var(--radius-sm);">${lines}</svg>`;
+}
+function _aiqPerfTables(list, fleet) {
+  const f0 = _aiqPerfFmt, w = _aiqPerfWhen, inFleet = new Set((fleet || []).map(s => String(s.clusterName || s.systemName || '').toLowerCase()));
+  const hasLat = list.some(c => c.latency);
+  let h = _shTable(['Cluster', 'Customer', 'Hours', 'Peak IOPS', 'When', 'Average IOPS', '95th percentile IOPS', 'Peak In (MB/s)', 'Peak Out (MB/s)', 'Peak total (MB/s)', 'When', 'Average total (MB/s)']
+    .concat(hasLat ? ['Average latency (ms)', 'Highest latency (ms)'] : []).concat(['In the fleet']),
+    list.map(c => [_esc(c.cluster), _esc(c.customer), f0(c.hours), f0(c.peakIops.value), w(c.peakIops.at), f0(c.avgIops), f0(c.p95Iops), c.peakInMBs ? f0(c.peakInMBs.value) : '\u2013', c.peakOutMBs ? f0(c.peakOutMBs.value) : '\u2013',
+      c.peakTotalMBs ? f0(c.peakTotalMBs.value) : '\u2013', c.peakTotalMBs ? w(c.peakTotalMBs.at) : '', f0(c.avgTotalMBs)]
+      .concat(hasLat ? [c.latency ? f0(c.latency.avgMs, 2) : '\u2013', c.latency ? f0(c.latency.maxMs, 2) : '\u2013'] : []).concat([inFleet.has(String(c.cluster).toLowerCase()) ? 'Yes' : 'No'])), 2);
+  h += '<div style="font-size:0.8rem;color:var(--text-secondary);margin:10px 0 4px;">Peak IOPS against throughput</div>';
+  h += _shTable(['Cluster', 'Peak IOPS', 'Total MB/s in that hour', 'Average I/O size then (KiB)', 'Peak total MB/s', 'IOPS in that hour', 'Average I/O size overall (KiB)', 'Peaks in the same hour']
+    .concat(hasLat ? ['Latency in the peak IOPS hour (ms)'] : []),
+    list.map(c => [_esc(c.cluster), f0(c.peakIops.value), f0(c.atPeakIops && c.atPeakIops.totalMBs), f0(c.ioSizeAtPeakIopsKiB, 1), c.peakTotalMBs ? f0(c.peakTotalMBs.value) : '\u2013', c.atPeakThroughput ? f0(c.atPeakThroughput.iops) : '\u2013', f0(c.avgIoSizeKiB, 1),
+      c.peakTotalMBs && c.peakTotalMBs.at === c.peakIops.at ? 'Yes' : 'No'].concat(hasLat ? [c.atPeakIops && c.atPeakIops.latMs != null ? f0(c.atPeakIops.latMs, 2) : '\u2013'] : [])), 1);
+  return h;
+}
+async function _aiqPerfRender(systems) {
+  const host = document.getElementById('aiqPerfReportHost'); if (!host) return;
+  const d = await _aiqPerfRefresh(), list = d.clusters || [], note = t => `<p style="font-size:0.78rem;color:var(--text-muted);margin:0 0 10px;">${t}</p>`;
+  let h = note('Run a performance report in the Active IQ reporting section, download the CSV and import it here. It holds one row per cluster and hour: IOPS and MB/s in and out. In and Out are Active IQ\'s own column names. Times are shown as the report gives them. A new import adds hours to a cluster\'s series and replaces the same hours.');
+  h += `<div style="margin:0 0 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><input type="file" id="aiqPerfFile" accept=".csv,text/csv" style="font-size:0.8rem;" onchange="_aiqPerfImport(this)"><span id="aiqPerfMsg" style="font-size:0.8rem;color:var(--text-secondary);"></span>${list.length ? '<button class="action-btn secondary" style="font-size:0.72rem;padding:4px 10px;" onclick="_aiqPerfClear()">Remove all imported performance data</button>' : ''}</div>`;
+  if (!list.length) { host.innerHTML = h + note('No performance report has been imported yet.'); return; }
+  const sorted = list.slice().sort((a, b) => b.peakIops.value - a.peakIops.value);
+  h += _aiqPerfTables(sorted, systems);
+  sorted.forEach(c => {
+    h += `<details style="margin:4px 0 10px;"><summary style="cursor:pointer;font-size:0.8rem;color:var(--text-secondary);">${_esc(c.cluster)}: hourly IOPS and throughput (${_aiqPerfFmt(c.hours)} hours)</summary>`
+      + _aiqPerfChart(c.rows, [1], ['var(--accent-cyan)'], ['IOPS'], 'operations per second') + _aiqPerfChart(c.rows, [2, 3], ['#f59e0b', '#10b981'], ['In MB/s', 'Out MB/s'], 'megabytes per second')
+      + (c.latency ? _aiqPerfChart(c.rows, [4], ['#ef4444'], ['Latency'], 'milliseconds') : '') + '</details>';
+  });
+  const im = d.imports || [];
+  h += note(`Imported files: ${im.length ? im.map(i => _esc(i.file) + ' (' + _aiqPerfFmt(i.rows) + ' rows' + (i.skipped ? ', ' + _aiqPerfFmt(i.skipped) + ' skipped' : '') + ')').join('; ') : 'none'}. ${hasLatNote(list)}`);
+  host.innerHTML = h;
+  function hasLatNote(l) { return l.some(c => c.latency) ? '' : 'This report has no latency column, so latency is not shown against these figures.'; }
+}
+function _aiqPerfImport(inp) {
+  const f = inp.files && inp.files[0], msg = document.getElementById('aiqPerfMsg'); if (!f) return;
+  msg.textContent = 'Reading ' + f.name + '...';
+  const rd = new FileReader();
+  rd.onload = async () => {
+    try {
+      const r = await fetch('/api/aiqperf/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: f.name, csv: String(rd.result) }) });
+      const d = await r.json();
+      if (!d.ok) { msg.textContent = d.error || 'The import failed.'; msg.style.color = 'var(--status-critical)'; return; }
+      await _aiqPerfRender(state.systems);
+      const m2 = document.getElementById('aiqPerfMsg');
+      if (m2) m2.textContent = `Imported ${d.imported} hourly rows for ${d.clusters} cluster${d.clusters === 1 ? '' : 's'} (${d.added} new hours${d.skipped ? ', ' + d.skipped + ' rows skipped: no readable time, cluster or IOPS' : ''}).` + ((d.unused || []).length ? ' Columns not used: ' + d.unused.join(', ') + '.' : '');
+    } catch (e) { msg.textContent = 'The import failed: ' + e.message; }
+  };
+  rd.readAsText(f);
+}
+async function _aiqPerfClear() {
+  if (!confirm('Remove all imported Active IQ performance report data?')) return;
+  try { await fetch('/api/aiqperf?all=1', { method: 'DELETE' }); } catch (e) { /* shown empty below */ }
+  await _aiqPerfRender(state.systems);
+}
+if (typeof setTimeout === 'function' && typeof window !== 'undefined') setTimeout(() => { try { _aiqPerfRefresh(); } catch (e) { /* optional */ } }, 4000);
+
 function _renderWorkloadAnalysisSection(systems) {
   const ontAll = (systems || []).filter(s => s && _platformFamily(s) === 'ontap');
   const f = _workloadFleet(systems), T = f.TiB, n = x => (x || 0).toLocaleString();
@@ -50431,6 +50526,9 @@ function _renderWorkloadAnalysisSection(systems) {
     const t3 = top('lunTop', ['System', 'SVM', 'LUN', 'IOPS'], (s, v) => [_esc(s.systemName || s.serialNumber), _esc(v.svm || ''), _esc(v.name), n(Math.round(v.iops))], v => v.iops);
     if (t3) html += `<div style="font-size:0.8rem;color:var(--text-secondary);margin:10px 0 4px;">Busiest LUNs</div>` + t3;
   }
+
+  // 4c. the performance report downloaded from the Active IQ reporting section (hourly IOPS and MB/s per cluster); filled in by _aiqPerfRender after the section is shown
+  html += h4('Performance report from Active IQ (CSV)') + '<div id="aiqPerfReportHost"></div>';
 
   // 5. cloud readiness (NetApp's own suggestions)
   const dest = Object.keys(f.cloud).map(k => [k, f.cloud[k]]).sort((a, b) => b[1] - a[1]);
@@ -53067,6 +53165,31 @@ function _renderAsBuiltSection(systems) {
         const mbFwStatus = _fwStatus(mbFw.currentVersion, mbFw.recommendedVersion);
         const dqFwStatus = _fwStatus(dqFw.currentVersion, dqFw.recommendedVersion);
 
+        // performance Active IQ reports for this system (30-day volume IOPS and latency, LUN IOPS); nothing is written when there is no reading
+        let perfHtml = '';
+        { const q = ((s.lunVolumeSummary || {}).workload || {}).perf;
+          if (q && (q.volsMeasured || q.volsLatency || q.lunsMeasured)) {
+            const ms = x => (x == null ? emptyDash : (Math.round(x * 100) / 100).toLocaleString() + ' ms'), nf = x => (Math.round(x) || 0).toLocaleString();
+            const cell = t => '<td style="' + tdStyle + '">' + t + '</td>', head = h => '<th style="' + thStyle + '">' + h + '</th>';
+            perfHtml = '<div style="font-size:0.75rem; text-transform:uppercase; color:var(--text-secondary); margin:16px 0 8px 0; letter-spacing:0.5px;">Performance reported by Active IQ (last 30 days)</div>'
+                + '<table style="' + tblStyle + '"><tr>' + head('Volumes measured') + head('Sum of volume peak IOPS') + head('Busiest volume (IOPS)') + head('Average latency') + head('Slowest volume') + '</tr>'
+                + '<tr>' + cell(nf(q.volsMeasured)) + cell(nf(q.totalIops)) + cell(nf(q.maxIops)) + cell(ms(q.avgLatencyMs)) + cell(ms(q.volsLatency ? q.maxLatencyMs : null)) + '</tr></table>'
+                + ((q.topIops || []).length ? '<table style="' + tblStyle + '"><tr>' + head('Busiest volumes') + head('SVM') + head('IOPS') + head('Average latency') + '</tr>'
+                    + q.topIops.map(v => '<tr>' + cell(_esc(v.name)) + cell(_esc(v.svm || '')) + cell(nf(v.iops)) + cell(ms(v.latencyMs)) + '</tr>').join('') + '</table>' : '');
+          } }
+        { const pc = _aiqPerfFor(s);
+          if (pc) {
+            const f0 = _aiqPerfFmt, cell = t => '<td style="' + tdStyle + '">' + t + '</td>', head = h => '<th style="' + thStyle + '">' + h + '</th>';
+            perfHtml += '<div style="font-size:0.75rem; text-transform:uppercase; color:var(--text-secondary); margin:16px 0 8px 0; letter-spacing:0.5px;">Performance report from Active IQ (' + f0(pc.hours) + ' hours, ' + _esc(_aiqPerfWhen(pc.start)) + ' to ' + _esc(_aiqPerfWhen(pc.end)) + ')</div>'
+                + '<table style="' + tblStyle + '"><tr>' + head('Measure') + head('Value') + head('When') + '</tr>'
+                + '<tr>' + cell('Peak IOPS') + cell(f0(pc.peakIops.value)) + cell(_esc(_aiqPerfWhen(pc.peakIops.at))) + '</tr>'
+                + '<tr>' + cell('Average IOPS / 95th percentile') + cell(f0(pc.avgIops) + ' / ' + f0(pc.p95Iops)) + cell('') + '</tr>'
+                + (pc.peakTotalMBs ? '<tr>' + cell('Peak throughput (In + Out)') + cell(f0(pc.peakTotalMBs.value) + ' MB/s') + cell(_esc(_aiqPerfWhen(pc.peakTotalMBs.at))) + '</tr>'
+                  + '<tr>' + cell('Peak In / peak Out') + cell(f0(pc.peakInMBs && pc.peakInMBs.value) + ' / ' + f0(pc.peakOutMBs && pc.peakOutMBs.value) + ' MB/s') + cell('') + '</tr>'
+                  + '<tr>' + cell('Throughput in the peak IOPS hour') + cell(f0(pc.atPeakIops.totalMBs) + ' MB/s (average I/O ' + f0(pc.ioSizeAtPeakIopsKiB, 1) + ' KiB)') + cell('') + '</tr>' : '')
+                + (pc.latency ? '<tr>' + cell('Latency, average / highest') + cell(f0(pc.latency.avgMs, 2) + ' / ' + f0(pc.latency.maxMs, 2) + ' ms') + cell(_esc(_aiqPerfWhen(pc.latency.maxAt))) + '</tr>' : '')
+                + '</table>';
+          } }
         let shelfHtml = '';
         if (shelves.length > 0) {
             shelfHtml = '<div style="font-size:0.75rem; text-transform:uppercase; color:var(--text-secondary); margin:16px 0 8px 0; letter-spacing:0.5px;">Attached Shelves (' + shelves.length + ')</div>'
@@ -53165,6 +53288,7 @@ function _renderAsBuiltSection(systems) {
                         <tr><td style="${tdStyle}">Disk Qual Package</td><td style="${tdStyle}">${valOrDash(dqFw.currentVersion)}</td><td style="${tdStyle}">${valOrDash(dqFw.recommendedVersion)}</td><td style="${tdStyle}"><span style="${getBadgeStyle(dqFwStatus)}">${valOrDash(dqFwStatus)}</span></td></tr>
                     </table>
                     ${recShelfFwHtml}
+                    ${perfHtml}
                     ${shelfHtml}
                 </div>
             </details>
@@ -55165,7 +55289,7 @@ function generateActionPlan() {
     </div>
     <div id="workloadHost"></div>`;
   planBody.appendChild(sec34);
-  try { sec34.querySelector('#workloadHost').innerHTML = _renderWorkloadAnalysisSection(targetSystems); } catch (e) { console.warn('[workload] section failed', e); sec34.querySelector('#workloadHost').innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">The workload view could not be built.</p>'; }
+  try { sec34.querySelector('#workloadHost').innerHTML = _renderWorkloadAnalysisSection(targetSystems); _aiqPerfRender(targetSystems); } catch (e) { console.warn('[workload] section failed', e); sec34.querySelector('#workloadHost').innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">The workload view could not be built.</p>'; }
 
   const sec33 = document.createElement('div');
   sec33.className = 'plan-section';
@@ -59023,7 +59147,31 @@ function downloadAsBuiltXlsx() {
   const riskRows = [];
   targetSystems.forEach(sys => (sys.risks || []).forEach(r => riskRows.push([_v(sys.systemName), _v(r.severity), _v(r.category), _v(r.description || r.shortName || r.riskDetail || r.riskDescription || r.title)])));
 
+  // what Active IQ reports about performance (30-day volume IOPS and latency, LUN IOPS); a system with no reading gets no row
+  const perfHeaders = ['System Name', 'Customer', 'Entry', 'SVM', 'Name', 'Volumes measured', 'Sum of volume peak IOPS', 'Peak IOPS', 'Average latency (ms)', 'Highest volume latency (ms)'];
+  const perfRows = [];
+  targetSystems.forEach(sys => {
+    const q = ((sys.lunVolumeSummary || {}).workload || {}).perf; if (!q || !(q.volsMeasured || q.volsLatency || q.lunsMeasured)) return;
+    perfRows.push([_v(sys.systemName), _v(sys.customerName), 'System summary', '', '', _num(q.volsMeasured), _num(q.totalIops), _num(q.maxIops), _num(q.avgLatencyMs), q.volsLatency ? _num(q.maxLatencyMs) : '']);
+    (q.topIops || []).forEach(v => perfRows.push([_v(sys.systemName), _v(sys.customerName), 'Busiest volume', _v(v.svm), _v(v.name), '', '', _num(v.iops), _num(v.latencyMs), '']));
+    (q.topLatency || []).forEach(v => perfRows.push([_v(sys.systemName), _v(sys.customerName), 'Slowest volume (at least 1 IOPS)', _v(v.svm), _v(v.name), '', '', _num(v.iops), _num(v.latencyMs), '']));
+    (q.lunTop || []).forEach(v => perfRows.push([_v(sys.systemName), _v(sys.customerName), 'Busiest LUN', _v(v.svm), _v(v.name), '', '', _num(v.iops), '', '']));
+  });
+
+  // the Active IQ performance report (CSV) imported for the clusters in scope: one summary row per cluster, and every hour
+  const _pcl = []; { const seen = new Set(); targetSystems.forEach(x => { const c = _aiqPerfFor(x); if (c && !seen.has(c.cluster)) { seen.add(c.cluster); _pcl.push(c); } }); }
+  const prHeaders = ['Cluster', 'Customer', 'First hour', 'Last hour', 'Hours', 'Peak IOPS', 'Peak IOPS at', 'Average IOPS', '95th percentile IOPS', 'Peak In MB/s', 'Peak Out MB/s', 'Peak total MB/s', 'Peak total MB/s at', 'Average total MB/s',
+    'Total MB/s in the peak IOPS hour', 'Average I/O size in the peak IOPS hour (KiB)', 'Average I/O size overall (KiB)', 'IOPS in the peak throughput hour', 'Average latency (ms)', 'Highest latency (ms)'];
+  const prRows = _pcl.map(c => [c.cluster, _v(c.customer), c.start, c.end, c.hours, _num(c.peakIops.value), c.peakIops.at, _num(c.avgIops), _num(c.p95Iops), c.peakInMBs ? _num(c.peakInMBs.value) : '', c.peakOutMBs ? _num(c.peakOutMBs.value) : '',
+    c.peakTotalMBs ? _num(c.peakTotalMBs.value) : '', c.peakTotalMBs ? c.peakTotalMBs.at : '', _num(c.avgTotalMBs), _num(c.atPeakIops && c.atPeakIops.totalMBs), _num(c.ioSizeAtPeakIopsKiB), _num(c.avgIoSizeKiB),
+    c.atPeakThroughput ? _num(c.atPeakThroughput.iops) : '', c.latency ? _num(c.latency.avgMs) : '', c.latency ? _num(c.latency.maxMs) : '']);
+  const phHeaders = ['Cluster', 'Time (as in the report)', 'IOPS', 'In MB/s', 'Out MB/s', 'Total MB/s', 'Latency (ms)'];
+  const phRows = []; _pcl.forEach(c => (c.rows || []).forEach(r => phRows.push([c.cluster, r[0], _num(r[1]), _num(r[2]), _num(r[3]), (r[2] == null && r[3] == null) ? '' : (r[2] || 0) + (r[3] || 0), _num(r[4])])));
+
   const sheets = [{ name: 'Systems', headers: sysHeaders, rows: sysRows }];
+  if (perfRows.length) sheets.push({ name: 'Performance', headers: perfHeaders, rows: perfRows });
+  if (prRows.length) sheets.push({ name: 'Performance report', headers: prHeaders, rows: prRows });
+  if (phRows.length) sheets.push({ name: 'Performance hourly', headers: phHeaders, rows: phRows });
   if (shelfRows.length) sheets.push({ name: 'Shelves', headers: shelfHeaders, rows: shelfRows });
   if (lifRows.length) sheets.push({ name: 'SVMs & LIFs', headers: lifHeaders, rows: lifRows });
   if (riskRows.length) sheets.push({ name: 'Risks', headers: riskHeaders, rows: riskRows });

@@ -12664,6 +12664,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_direct('GET')
         elif self.path.startswith('/api/perf/'):
             self.handle_perf('GET')
+        elif self.path.split('?')[0].rstrip('/').startswith('/api/aiqperf'):
+            self.handle_aiqperf('GET')
         elif self.path.startswith('/api/'):
             self.handle_proxy('GET')
         elif self.path.split('?', 1)[0] == '/data/reference_library.js':
@@ -13134,6 +13136,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_direct('POST')
         elif self.path.startswith('/api/perf/'):
             self.handle_perf('POST')
+        elif self.path.split('?')[0].rstrip('/').startswith('/api/aiqperf'):
+            self.handle_aiqperf('POST')
         elif self.path.startswith('/api/') or self.path in ('/graphql', '/api/graphql'):
             self.handle_proxy('POST')
         else:
@@ -13150,6 +13154,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_plan_progress_delete()
         elif self.path.startswith('/api/perf/'):
             self.handle_perf('DELETE')
+        elif self.path.split('?')[0].rstrip('/').startswith('/api/aiqperf'):
+            self.handle_aiqperf('DELETE')
         else:
             self.send_error(404, "Not Found")
 
@@ -14768,6 +14774,54 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         except Exception as e:
             print(f"  [PLAN-PROGRESS] Delete error: {e}", flush=True)
             self._json_response(500, {"ok": False, "error": str(e)})
+
+    def handle_aiqperf(self, method):
+        """Active IQ performance report (CSV from the reporting section: IOPS and MB/s in and out per cluster and hour). See tools/aiq_perf.py.
+        GET    /api/aiqperf                      one summary per cluster and the list of imports
+        GET    /api/aiqperf/series?cluster=NAME  the hourly points of one cluster
+        POST   /api/aiqperf/import               {filename, csv}
+        DELETE /api/aiqperf?cluster=NAME | ?all=1"""
+        from urllib.parse import urlparse, parse_qs
+        _tools = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools')
+        if _tools not in sys.path:
+            sys.path.insert(0, _tools)
+        import aiq_perf
+        try:
+            parsed = urlparse(self.path)
+            route = parsed.path[len('/api/aiqperf'):].strip('/')
+            params = parse_qs(parsed.query)
+            data_dir = str(SCRIPT_DIR / 'data')
+            if method in ('POST', 'DELETE') and (getattr(self, '_user', None) or {}).get('role') == 'viewer':
+                self._json_response(403, {"ok": False, "error": "Viewers cannot change the performance data."})
+                return
+            if method == 'GET' and route == '':
+                self._json_response(200, aiq_perf.overview(data_dir, (params.get('series') or [''])[0] == '1'))
+            elif method == 'GET' and route == 'series':
+                name = str((params.get('cluster') or [''])[0]).lower()
+                c = aiq_perf.load(data_dir)['clusters'].get(name)
+                if not c:
+                    self._json_response(404, {"ok": False, "error": "No performance data for that cluster."})
+                else:
+                    self._json_response(200, {"ok": True, "cluster": c['cluster'], "customer": c.get('customer') or '', "columns": ["time", "iops", "inMBs", "outMBs", "latMs"], "rows": aiq_perf.series(c)})
+            elif method == 'POST' and route == 'import':
+                length = int(self.headers.get("Content-Length", 0))
+                if length > aiq_perf.MAX_CSV_BYTES + 65536:
+                    self._json_response(413, {"ok": False, "error": "That file is too large to import."})
+                    return
+                body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+                r = aiq_perf.import_csv(data_dir, body.get('filename'), str(body.get('csv') or ''))
+                self._json_response(200 if r.get('ok') else 400, r)
+            elif method == 'DELETE':
+                if (params.get('all') or [''])[0] == '1':
+                    self._json_response(200, {"ok": True, "deleted": aiq_perf.delete(data_dir)})
+                elif params.get('cluster'):
+                    self._json_response(200, {"ok": True, "deleted": aiq_perf.delete(data_dir, params['cluster'][0])})
+                else:
+                    self._json_response(400, {"ok": False, "error": "Give a cluster or all=1."})
+            else:
+                self._json_response(404, {"ok": False, "error": "Unsupported endpoint"})
+        except Exception as e:
+            self._json_response(500, {"ok": False, "error": "Could not handle the performance data: " + str(e)[:200]})
 
     def handle_perf(self, method):
         """StoragePerf (Plumb) integration -- sources, pull, file import, snapshots.

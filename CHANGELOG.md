@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.975 (2026-12-14)
+
+### Added
+- Active IQ performance report import: download the CSV from the Active IQ reporting section and import it in the Workload Analysis tab to see peak IOPS, throughput in and out, I/O size and hourly charts for each cluster.
+- The As-Built section and workbook carry the imported performance report for the clusters in scope (summary and hourly sheets).
+- The As-Built workbook has a Performance sheet with the volume IOPS and latency Active IQ reports.
+
 ## 5.6.974 (2026-12-14)
 
 ### Added
