@@ -54,6 +54,14 @@ class T(unittest.TestCase):
         self.assertIn(('node', 'literal'), kinds)
         self.assertIn(('aggregate', 'generic'), kinds)
 
+    def test_a_figure_the_page_spells_out_or_abbreviates_is_on_the_page(self):
+        self.assertTrue(pp._number_on_page('1 second', 'the minimum is one second (1s), the maximum 14 days'))
+        self.assertTrue(pp._number_on_page('1 second', 'the minimum supported value is 1s'))
+        self.assertTrue(pp._number_on_page('14 days', 'the maximum is 14d'))
+        self.assertTrue(pp._number_on_page('100 GB', 'files smaller than 100GB and WAN round-trip times'))
+        self.assertTrue(pp._number_on_page('200 MB', 'each DR group requires up to 200MB of disk space'))
+        self.assertFalse(pp._number_on_page('5 seconds', 'the minimum is one second (1s)'))
+        self.assertFalse(pp._number_on_page('2 hours', 'wait 12 hours'))
 
 if __name__ == '__main__':
     unittest.main()

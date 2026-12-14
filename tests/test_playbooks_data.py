@@ -225,6 +225,12 @@ class CheckedAgainstNetAppPagesTests(unittest.TestCase):
         self.assertNotIn('add one if the existing ones are loaded', st)
         self.assertIn('probably time to add more Vscan servers', st)
 
+    def test_no_example_names_of_a_documentation_page_in_any_step(self):
+        # a step that carries the example SVM, volume or cluster names of a NetApp page names objects that exist on no customer system
+        import re
+        bad = [(pid, m.group(0)) for pid, p in self.pb.items() for st in p['steps'] for m in re.finditer(r'\bvs1_(?:src|dst)\b|\bSite[AB]::>', st)]
+        self.assertEqual(bad, [])
+
     def test_changed_commands_cite_their_command_pages(self):
         want = {'ontap.snapmirror-update-failure': 'snapmirror-resume.html', 'ontap.foreign-aggregate': 'storage-disk-zerospares.html',
                 'ontap.autosupport-truncation': 'system-node-autosupport-history-retransmit.html',

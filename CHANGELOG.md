@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.973 (2026-12-14)
+
+### Fixed
+- The SnapMirror out-of-sync procedure uses placeholders instead of the example names of NetApp's page.
+- The shipped certificate file is read by the program and no longer opened by path, which blocked the library sweep and the page fetches on a project folder kept on a cloud drive.
+- The procedure page check matches a figure the page spells out or abbreviates, and only as a whole figure.
+- A server that starts while the harvest database is held by a running harvest skips its cache purge instead of stopping.
+
 ## 5.6.972 (2026-12-14)
 
 ### Fixed

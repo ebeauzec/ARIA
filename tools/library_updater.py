@@ -158,7 +158,9 @@ def default_ctx():
     import ssl
     ctx = ssl.create_default_context()
     try:
-        ctx.load_verify_locations(cafile=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'reference', 'cacert.pem'))
+        # the file is read here and handed over as text: OpenSSL opening it by path blocked for good on a project folder kept on a cloud drive (the library sweep and every fetch hung)
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'reference', 'cacert.pem'), 'r', encoding='ascii', errors='replace') as fh:
+            ctx.load_verify_locations(cadata=fh.read())
     except Exception:
         pass
     return ctx

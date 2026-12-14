@@ -42,7 +42,8 @@ def main(hosts):
     plain = ssl.create_default_context()
     full = ssl.create_default_context()
     try:
-        full.load_verify_locations(cafile=BUNDLE)
+        with open(BUNDLE, "r", encoding="ascii", errors="replace") as _fh:   # read here: OpenSSL opening the file by path blocked on a cloud drive
+            full.load_verify_locations(cadata=_fh.read())
     except Exception as e:
         print('Could not load', BUNDLE, e)
     bad = 0

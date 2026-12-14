@@ -37,6 +37,25 @@ KNOWN = {'cluster', 'node', 'svm', 'policy', 'version', 'model', 'ref', 'detail'
 _NUM = re.compile(r'(?<![\w.<{/-])(\d+\.\d+(?:\.\d+)?(?:P\d+)?|\d{4,5}|\d+\s?(?:hours?|days?|minutes?|seconds?|months?|years?|GB|TB|MB|KB|%|percent))(?![\w-]|\.\d)', re.I)
 
 
+_WORDS = {'1': 'one', '2': 'two', '3': 'three', '4': 'four', '5': 'five', '6': 'six', '7': 'seven', '8': 'eight', '9': 'nine', '10': 'ten'}
+_ABBR = {'second': 's', 'minute': 'm', 'hour': 'h', 'day': 'd'}
+
+
+def _number_on_page(n, blob):
+    """A figure of a step is on the page when the page writes it the same way, without the space, spelled out ("one second") or abbreviated ("1s")."""
+    tight = lambda x: re.sub(r'(?<=\d)\s+(?=[A-Za-z%])', '', x)   # "100 GB" and "100GB" are one figure
+    if re.search(r'(?<![\w.])' + re.escape(n), blob) or re.search(r'(?<![\w.])' + re.escape(tight(n)), tight(blob)):   # not inside a longer figure (2 hours is not on a page that says 12 hours)
+        return True
+    m = re.fullmatch(r'(\d+)\s?(second|minute|hour|day)s?', n)
+    if not m:
+        return False
+    num, unit = m.groups()
+    word = _WORDS.get(num)
+    if word and re.search(r'\b' + word + r'\s+' + unit + r's?\b', blob):
+        return True
+    return bool(re.search(r'(?<![\w.])' + num + _ABBR[unit] + r'(?![\w])', blob))
+
+
 def load_entries(base_dir):
     """Approved procedures; a local entry replaces a shipped one with the same id, as at run time."""
     out = {}
@@ -129,7 +148,7 @@ def check_entry(base_dir, e):
             continue   # a figure the step attributes to the finding (Active IQ's own text), not to a page
         for m in _NUM.finditer(_claim_text(st)):
             n = _norm(m.group(1))
-            if n not in blob and n.replace(' ', '') not in blob.replace(' ', ''):
+            if not _number_on_page(n, blob):
                 res['issues'].append({'kind': 'number-off-page', 'what': m.group(1), 'sure': complete})
     seen, uniq = set(), []
     for i in res['issues']:

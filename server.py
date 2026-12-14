@@ -609,7 +609,8 @@ def _build_ssl_ctx(extra_pems=None):
     """Build a new ssl.SSLContext loaded with system defaults plus any extra PEM certs."""
     ctx = ssl.create_default_context()
     try:   # the public root certificates browsers trust, shipped with the program: a fresh Windows installation does not hold every root until it meets one
-        ctx.load_verify_locations(cafile=str(SCRIPT_DIR / "reference" / "cacert.pem"))
+        with open(str(SCRIPT_DIR / "reference" / "cacert.pem"), "r", encoding="ascii", errors="replace") as _fh:   # read here, not opened by OpenSSL: opening it by path blocked for good on a project folder kept on a cloud drive
+            ctx.load_verify_locations(cadata=_fh.read())
     except Exception:
         pass
     _bundle = os.environ.get("ARIA_CA_BUNDLE")   # extra trusted CAs (for example a corporate TLS inspection CA) in a container
@@ -805,12 +806,16 @@ def _maybe_purge_enrich_cache(db):
     with _enrich_purge_lock:
         if now - _last_enrich_purge_at < 3600:
             return
-        db.execute("""
-            DELETE FROM enrich_cache WHERE
-                (source = 'nvd' AND fetched_at < datetime('now', '-1 day')) OR
-                (source != 'nvd' AND fetched_at < datetime('now', '-7 days'))
-        """)
-        db.commit()
+        try:
+            db.execute("""
+                DELETE FROM enrich_cache WHERE
+                    (source = 'nvd' AND fetched_at < datetime('now', '-1 day')) OR
+                    (source != 'nvd' AND fetched_at < datetime('now', '-7 days'))
+            """)
+            db.commit()
+        except sqlite3.OperationalError as _lock_err:   # a purge is best effort: the harvest database is held for minutes by a running harvest, and a server that starts then must not stop here
+            print(f"  [CACHE] Enrich cache purge skipped ({_lock_err}); tried again in an hour", flush=True)
+            return
         _last_enrich_purge_at = now
 
 

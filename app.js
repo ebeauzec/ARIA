@@ -58,9 +58,27 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.972";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.973";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.973",
+    date: "2026-12-14",
+    title: "Certificate loading, procedure example names, page check",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The SnapMirror out-of-sync procedure uses placeholders instead of the example names of NetApp's page.",
+          "The shipped certificate file is read by the program and no longer opened by path, which blocked the library sweep and the page fetches on a project folder kept on a cloud drive.",
+          "The procedure page check matches a figure the page spells out or abbreviates, and only as a whole figure.",
+          "A server that starts while the harvest database is held by a running harvest skips its cache purge instead of stopping.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.972",
     date: "2026-12-14",

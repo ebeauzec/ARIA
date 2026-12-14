@@ -47,5 +47,24 @@ class DevServerStartsNoSchedulersTests(unittest.TestCase):
         self.assertIn('_no_auto_harvest()', self._condition("_cfg.get('enrichEnabled'"))
 
 
+class PurgeSkipsWhenTheDatabaseIsLockedTests(unittest.TestCase):
+    """The harvest database is held for minutes by a running harvest. A server that starts then used to stop on the cache purge (database is locked)."""
+    def test_a_locked_database_skips_the_purge_and_does_not_raise(self):
+        class Locked:
+            def execute(self, *a, **k):
+                raise sqlite3.OperationalError("database is locked")
+        server._last_enrich_purge_at = 0
+        server._maybe_purge_enrich_cache(Locked())
+        self.assertEqual(server._last_enrich_purge_at, 0)   # tried again at the next start, not marked as done
+
+    def test_a_free_database_is_purged_and_marked(self):
+        db = sqlite3.connect(":memory:")
+        db.execute("CREATE TABLE enrich_cache (source TEXT, fetched_at TEXT)")
+        db.execute("INSERT INTO enrich_cache VALUES ('nvd', datetime('now', '-3 days'))")
+        server._last_enrich_purge_at = 0
+        server._maybe_purge_enrich_cache(db)
+        self.assertEqual(db.execute("SELECT count(*) FROM enrich_cache").fetchone()[0], 0)
+        self.assertGreater(server._last_enrich_purge_at, 0)
+
 if __name__ == "__main__":
     unittest.main()
