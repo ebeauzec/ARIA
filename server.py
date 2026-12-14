@@ -3219,7 +3219,7 @@ def _workload_summary(vols):
     """One system's volume list (the rich LUN_VOLUME_FIELDS_WL fields) reduced to what the workload analysis needs. Names are listed in full; the volume's first workload is its
     primary one, so capacity adds up. Production = a tagged workload that is not in _NON_PRODUCTION_WORKLOADS, on a read-write volume that is not a root volume."""
     out = {"wlFetched": True, "vols": 0, "tagged": 0, "usedKiB": 0, "sizeKiB": 0, "inactiveKiB": 0, "byWorkload": {}, "svm": {},
-           "coldUntiered": {"vols": 0, "kiB": 0}, "iopsMeasured": 0, "idleVols": 0, "busyNoQos": [], "prodVols": 0, "prodNoSnapshots": [], "prodArpOff": [],
+           "coldUntiered": {"vols": 0, "kiB": 0}, "prodVols": 0, "prodNoSnapshots": [], "prodArpOff": [],
            "thick": 0, "offline": 0, "over90": [], "inode90": [], "cloud": {}, "cloudVols": 0, "cloudReadyVols": 0, "tieredKiB": 0, "aggs": 0, "aggsInactiveReporting": 0,
            "effReported": 0, "noEfficiency": [], "over90AutosizeOff": [], "tierProviders": {}}
     seen_aggs = {}
@@ -3247,13 +3247,6 @@ def _workload_summary(vols):
                 out["noEfficiency"].append(nm)
         if used > 0 and inact / used > 0.5 and str(v.get("tieringPolicy") or "NONE").upper() == "NONE":
             out["coldUntiered"]["vols"] += 1; out["coldUntiered"]["kiB"] += inact; w["coldUntieredKiB"] += inact
-        iops = (v.get("performanceSummary") or {}).get("iops")
-        if iops is not None:
-            out["iopsMeasured"] += 1
-            if iops < 0.1:
-                out["idleVols"] += 1
-            if iops >= 1000 and not v.get("qosPolicyGroup"):
-                out["busyNoQos"].append(nm)
         production = rw and bool(names) and primary not in _NON_PRODUCTION_WORKLOADS
         if production:
             out["prodVols"] += 1

@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.977";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.978";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.978",
+    date: "2026-12-14",
+    title: "Idle and busy volume views removed",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The idle volumes tile and the idle and busy volumes view are removed from the Workload Analysis tab, and the harvest no longer asks Active IQ for volume IOPS and QoS: those readings cover only part of the volumes.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.977",
     date: "2026-12-14",
@@ -21504,7 +21519,7 @@ function _demoSynthVolumes(out, rng, usedTB, protocols) {
   const prodNoSnap = names(Math.round(prodVols * 0.06 * rng()), 'vol_prod'), prodArpOff = names(Math.round(prodVols * 0.1 * rng()), 'vol_prod_arp');
   const svms = { svm_prod: Math.round(nVol * 0.55), svm_nas: Math.round(nVol * 0.25) }; svms.svm_backup = Math.max(0, nVol - svms.svm_prod - svms.svm_nas);
   const svm = {}; Object.keys(svms).forEach(k => { svm[k] = { vols: svms[k], usedKiB: Math.round(usedKiB * svms[k] / nVol) }; });
-  const idle = Math.round(nVol * 0.08 * rng()), tiered = Math.round(usedKiB * 0.05 * rng());
+  const tiered = Math.round(usedKiB * 0.05 * rng());
   const arpOffCount = prodArpOff.length;
   out.lunVolumeSummary = {
     lunCount: nLun, lunUsableKiB: Math.round(KiB(logicalTB * 0.45) * (nLun ? 1 : 0)), lunFetchTruncated: false,
@@ -21517,7 +21532,7 @@ function _demoSynthVolumes(out, rng, usedTB, protocols) {
     volumeUnencryptedCount: Math.round(nVol * 0.3 * rng()), volumeNotOnlineCount: Math.round(nVol * 0.02 * rng()), volumeAutosizeOffCount: Math.round(nVol * 0.2 * rng()), volumeSnapLockCount: 0,
     volumeOver90PctFullCount: Math.round(nVol * 0.03 * rng()), volumeProtectionFetched: true, volumeFetchTruncated: false,
     workload: { wlFetched: true, vols: nVol - 2, tagged: Math.round((nVol - 2) * 0.9), usedKiB, sizeKiB, inactiveKiB: Math.round(usedKiB * 0.22), byWorkload, svm,
-      coldUntiered: { vols: coldVols, kiB: coldKiB }, iopsMeasured: Math.round((nVol - 2) * 0.85), idleVols: idle, busyNoQos: names(Math.round(rng() * 2), 'vol_busy'), prodVols, prodNoSnapshots: prodNoSnap, prodArpOff,
+      coldUntiered: { vols: coldVols, kiB: coldKiB }, prodVols, prodNoSnapshots: prodNoSnap, prodArpOff,
       thick: nVol - 2 - thinN > 0 ? nVol - 2 - thinN : 0, offline: 0, over90: names(Math.round(rng() * 2), 'vol_full'), inode90: [], cloud: { 'Amazon S3': Math.round(coldVols * 0.5), 'Azure Blob': Math.round(coldVols * 0.3) },
       cloudVols: coldVols, cloudReadyVols: Math.round(coldVols * 0.8), tieredKiB: tiered, aggs: 2, aggsInactiveReporting: rng() < 0.7 ? 2 : 1, effReported: nVol - 2, noEfficiency: [],
       over90AutosizeOff: [], tierProviders: tiered ? { AWS_S3: { aggs: 1, tieredKiB: tiered } } : {} } };
@@ -50392,13 +50407,13 @@ function _caseSummaryHtml() {
 function _workloadFleet(systems) {
   const ont = (systems || []).filter(s => s && s.lunVolumeSummary && s.lunVolumeSummary.workload && s.lunVolumeSummary.workload.wlFetched);
   const TiB = k => (k || 0) / (1024 * 1024 * 1024);
-  const f = { systems: ont, vols: 0, tagged: 0, usedKiB: 0, coldVols: 0, coldKiB: 0, prodVols: 0, prodNoSnap: 0, prodArpOff: 0, cloudVols: 0, cloudReady: 0, tieredKiB: 0, idle: 0, measured: 0, thick: 0, offline: 0,
+  const f = { systems: ont, vols: 0, tagged: 0, usedKiB: 0, coldVols: 0, coldKiB: 0, prodVols: 0, prodNoSnap: 0, prodArpOff: 0, cloudVols: 0, cloudReady: 0, tieredKiB: 0, thick: 0, offline: 0,
               byWorkload: {}, cloud: {}, byCustomer: {} };
   ont.forEach(s => {
     const w = s.lunVolumeSummary.workload;
     f.vols += w.vols; f.tagged += w.tagged; f.usedKiB += w.usedKiB; f.coldVols += w.coldUntiered.vols; f.coldKiB += w.coldUntiered.kiB; f.prodVols += w.prodVols;
     f.prodNoSnap += (w.prodNoSnapshots || []).length; f.prodArpOff += (w.prodArpOff || []).length; f.cloudVols += w.cloudVols; f.cloudReady += w.cloudReadyVols; f.tieredKiB += w.tieredKiB;
-    f.idle += w.idleVols; f.measured += w.iopsMeasured; f.thick += w.thick; f.offline += w.offline;
+    f.thick += w.thick; f.offline += w.offline;
     Object.keys(w.byWorkload || {}).forEach(n => { const o = f.byWorkload[n] = f.byWorkload[n] || { vols: 0, usedKiB: 0, coldKiB: 0 }; o.vols += w.byWorkload[n].vols; o.usedKiB += w.byWorkload[n].usedKiB; o.coldKiB += w.byWorkload[n].coldUntieredKiB; });
     Object.keys(w.cloud || {}).forEach(d => { f.cloud[d] = (f.cloud[d] || 0) + w.cloud[d]; });
     const cust = s.customerName || '(no customer)';
@@ -50493,7 +50508,7 @@ function _renderWorkloadAnalysisSection(systems) {
   const note = t => `<p style="font-size:0.78rem;color:var(--text-muted);margin:0 0 10px;">${t}</p>`;
   const nameGroup = (title, key, systems) => { const rows = systems.filter(s => (s.lunVolumeSummary.workload[key] || []).length); if (!rows.length) return ''; const tot = rows.reduce((x, s) => x + (s.lunVolumeSummary.workload[key] || []).length, 0); return `<details style="margin:4px 0 8px;"><summary style="cursor:pointer;font-size:0.8rem;color:var(--text-secondary);">${title} (${tot} volume${tot !== 1 ? 's' : ''} on ${rows.length} system${rows.length !== 1 ? 's' : ''})</summary>` + _shTable(['System', 'Volumes', 'Volume names'], rows.map(s => [_esc(s.systemName || s.serialNumber), String((s.lunVolumeSummary.workload[key] || []).length), (s.lunVolumeSummary.workload[key] || []).map(_esc).join(', ')]), 1) + '</details>'; };
   const nameList = (title, names) => names.length ? `<details style="margin:4px 0 8px;"><summary style="cursor:pointer;font-size:0.8rem;color:var(--text-secondary);">${title} (${names.length})</summary><div style="font-size:0.75rem;color:var(--text-muted);padding:4px 0;">${names.map(_esc).join(', ')}</div></details>` : '';
-  let html = note('Source: Active IQ volume list (workload tags, capacity, inactive data, tiering policy, snapshots, ARP, IOPS, QoS and NetApp\'s cloud recommendations), reduced per system at harvest. Capacity is used capacity in TiB before efficiency. For the TAM; not in customer documents.');
+  let html = note('Source: Active IQ volume list (workload tags, capacity, inactive data, tiering policy, snapshots, ARP and NetApp\'s cloud recommendations), reduced per system at harvest. Capacity is used capacity in TiB before efficiency. For the TAM; not in customer documents.');
   if (!f.systems.length) {
     return html + note('No workload data in this harvest yet. The next full Active IQ sync fetches it. Systems read directly (dark site) are not covered by this section.');
   }
@@ -50504,7 +50519,6 @@ function _renderWorkloadAnalysisSection(systems) {
     ${_shTile(n(f.prodNoSnap), 'Production volumes, no snapshots', `of ${n(f.prodVols)} production volumes`, '#ef4444')}
     ${_shTile(n(f.prodArpOff), 'Production volumes, ARP off', 'Autonomous Ransomware Protection', '#f59e0b')}
     ${_shTile(n(Math.round(T(f.tieredKiB))) + ' TiB', 'Measured on the capacity tier', 'FabricPool data reported by Active IQ', '#10b981')}
-    ${_shTile(n(f.idle), 'Idle volumes', `under 0.1 IOPS, of ${n(f.measured)} measured`, '#6b7280')}
     ${_shTile(n(f.cloudVols), 'Volumes with a cloud recommendation', `${n(f.cloudReady)} cloud ready`, '#3b82f6')}
   </div>`;
 
@@ -50531,15 +50545,6 @@ function _renderWorkloadAnalysisSection(systems) {
     : note('Every production volume has snapshots and ARP on.');
   html += nameGroup('Production volumes with no snapshots', 'prodNoSnapshots', gaps) + nameGroup('Production volumes with ARP off', 'prodArpOff', gaps);
   html += note('A flag that Active IQ does not report is not counted as off. Recommendation: protect SAP, database and datastore volumes first; see the snapshot and ARP procedures.');
-
-  // 4. idle and busy
-  const busy = f.systems.filter(s => s.lunVolumeSummary.workload.busyNoQos.length);
-  html += h4('Idle and busy volumes');
-  html += note(`${f.measured > 0 ? `${n(f.idle)} of ${n(f.measured)} volumes with an IOPS reading are under 0.1 IOPS: candidates to tier, archive or consolidate.` : 'Active IQ reports no IOPS reading for any volume in scope, so idle volumes cannot be identified.'} ${busy.length ? 'Volumes at 1,000 IOPS or more with no QoS policy are listed below.' : (f.measured > 0 ? 'No volume at 1,000 IOPS or more is without a QoS policy.' : '')}`.trim());
-  html += nameGroup('Busy volumes with no QoS policy', 'busyNoQos', busy);
-
-  // 4c. the performance report downloaded from the Active IQ reporting section (hourly IOPS and MB/s per cluster); filled in by _aiqPerfRender after the section is shown
-  html += h4('Performance from the Active IQ performance report (CSV)') + '<div id="aiqPerfReportHost"></div>';
 
   // 5. cloud readiness (NetApp's own suggestions)
   const dest = Object.keys(f.cloud).map(k => [k, f.cloud[k]]).sort((a, b) => b[1] - a[1]);

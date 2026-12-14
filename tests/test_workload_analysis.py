@@ -36,13 +36,11 @@ class Summary(unittest.TestCase):
         self.assertEqual(w["prodNoSnapshots"], ["sap1"])
         self.assertEqual(w["prodArpOff"], ["sap1"])
 
-    def test_cold_idle_busy_cloud(self):
+    def test_cold_and_cloud(self):
         vols = [_vol("c1", "ORACLE", 100, inactive=80), _vol("c2", "ORACLE", 100, inactive=80, tier="AUTO"), _vol("b1", "ORACLE", 10, iops=2000),
                 _vol("q1", "ORACLE", 10, iops=2000, qos="p"), _vol("i1", "ORACLE", 10, iops=0.0, cloud=[{"destination": "AWS_S3", "isCloudReady": True}])]
         w = self.f(vols)
         self.assertEqual(w["coldUntiered"], {"vols": 1, "kiB": 80})
-        self.assertEqual(w["busyNoQos"], ["b1"])
-        self.assertEqual(w["idleVols"], 1)
         self.assertEqual((w["cloudVols"], w["cloudReadyVols"], w["cloud"]), (1, 1, {"AWS_S3": 1}))
         self.assertEqual((w["aggs"], w["tieredKiB"]), (1, 5 * KB))
 
@@ -95,6 +93,14 @@ class Renderer(unittest.TestCase):
         rows = tbl.split("<tr>")
         self.assertIn("Total", rows[-1])
         self.assertIn("Cust A", h)
+
+    def test_no_idle_or_busy_volume_views(self):
+        import server
+        sysd = {"systemName": "cl1-01", "lunVolumeSummary": {"workload": server._workload_summary([_vol("v1", "SAP_HANA", KB, iops=5000)])}}
+        h = self._html([sysd])
+        for t in ("Idle volumes", "Idle and busy", "Busy volumes", "Performance reported by Active IQ"):
+            self.assertNotIn(t, h)
+        self.assertNotIn("idleVols", sysd["lunVolumeSummary"]["workload"])
 
     def test_no_data_says_so(self):
         self.assertIn("No workload data", self._html([{"systemName": "x", "lunVolumeSummary": {}}]))

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.978 (2026-12-14)
+
+### Fixed
+- The idle volumes tile and the idle and busy volumes view are removed from the Workload Analysis tab, and the harvest no longer asks Active IQ for volume IOPS and QoS: those readings cover only part of the volumes.
+
 ## 5.6.977 (2026-12-14)
 
 ### Fixed
