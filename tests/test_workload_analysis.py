@@ -46,24 +46,6 @@ class Summary(unittest.TestCase):
         self.assertEqual((w["cloudVols"], w["cloudReadyVols"], w["cloud"]), (1, 1, {"AWS_S3": 1}))
         self.assertEqual((w["aggs"], w["tieredKiB"]), (1, 5 * KB))
 
-    def test_performance_is_reduced_from_volume_and_lun_readings(self):
-        v = lambda n, iops, lat: dict(_vol(n, "SAP_HANA", KB, iops=iops), performanceSummary={"iops": iops, "averageLatencyMs": lat})
-        p = self.f([v("a", 1000, 2.0), v("b", 3000, 6.0), v("idle", 0, 90.0), v("nolat", 50, None)],
-                   [{"name": "l1", "svmName": "svm1", "iops": 40.0}, {"name": "l2", "svmName": "svm1", "iops": None}])["perf"]
-        self.assertEqual(p["volsMeasured"], 4)
-        self.assertEqual(p["volsLatency"], 3)
-        self.assertEqual(p["totalIops"], 4050.0)
-        self.assertEqual(p["maxIops"], 3000.0)
-        self.assertEqual(p["avgLatencyMs"], 5.0)              # (1000*2 + 3000*6) / 4000: the idle volume's 90 ms does not count
-        self.assertEqual(p["maxLatencyMs"], 90.0)
-        self.assertEqual([x["name"] for x in p["topIops"]], ["b", "a", "nolat"])
-        self.assertEqual([x["name"] for x in p["topLatency"]], ["b", "a"])   # slowest among volumes that carry I/O (idle one left out)
-        self.assertEqual((p["lunsMeasured"], p["lunTotalIops"], [x["name"] for x in p["lunTop"]]), (1, 40.0, ["l1"]))
-
-    def test_no_performance_reading_gives_no_average(self):
-        p = self.f([dict(_vol("a", "SAP_HANA", KB), performanceSummary={})])["perf"]
-        self.assertEqual((p["volsMeasured"], p["avgLatencyMs"], p["topIops"]), (0, None, []))
-
     def test_root_volumes_left_out_and_unreported_flags_not_off(self):
         r = _vol("root", "ORACLE", 10); r["isRoot"] = True
         v = _vol("v1", "ORACLE", 10); v["snapshotCount"] = None; v["isARPEnabled"] = None
@@ -113,38 +95,6 @@ class Renderer(unittest.TestCase):
         rows = tbl.split("<tr>")
         self.assertIn("Total", rows[-1])
         self.assertIn("Cust A", h)
-
-    def test_performance_section_lists_the_numbers_and_says_what_is_not_published(self):
-        import server
-        v = lambda n, iops, lat: dict(_vol(n, "SAP_HANA", KB, iops=iops), performanceSummary={"iops": iops, "averageLatencyMs": lat})
-        sysd = {"systemName": "cl1-01", "lunVolumeSummary": {"workload": server._workload_summary([v("fast_vol", 1000, 2.0), v("slow_vol", 3000, 6.5)])}}
-        h = self._html([sysd])
-        i = h.index("Performance reported by Active IQ")
-        sec = h[i:h.index("Cloud readiness", i)]
-        for t in ("fast_vol", "slow_vol", "no node CPU, throughput or headroom", "Busiest volumes", "Slowest volumes"):
-            self.assertIn(t, sec)
-        self.assertRegex(sec, r"6[.,]5 ms")          # the number format follows the browser's locale
-        self.assertRegex(sec, r"4\D{0,3}000<")
-
-    def test_performance_section_adds_the_systems_of_a_cluster_and_explains_the_gap(self):
-        import server
-        v = lambda n, iops, lat: dict(_vol(n, "SAP_HANA", KB, iops=iops), performanceSummary={"iops": iops, "averageLatencyMs": lat})
-        mk = lambda name, vols: {"systemName": name, "clusterName": "clu-a", "lunVolumeSummary": {"workload": server._workload_summary(vols)}}
-        h = self._html([mk("clu-a-01", [v("a1", 1000, 2.0), _vol("noread", "SAP_HANA", KB, iops=None)]), mk("clu-a-02", [v("b1", 3000, 6.0)])])
-        i = h.index("Per cluster: all systems of the cluster added together")
-        sec = h[i:h.index("Cloud readiness", i)]
-        self.assertIn("<td>clu-a</td>", sec)
-        self.assertRegex(sec, r"<td>2</td>")                            # two systems
-        self.assertRegex(sec, r"4\D{0,3}000")                           # 1,000 + 3,000 volume peak IOPS
-        self.assertRegex(sec, r"2 \(67%\)|2 \(66%\)")                  # 2 of 3 volumes carry a reading
-        self.assertIn("far below the cluster IOPS", h)
-        self.assertIn("never added to it", h)
-
-    def test_performance_section_without_data_says_when_it_arrives(self):
-        import server
-        sysd = {"systemName": "cl1-01", "lunVolumeSummary": {"workload": server._workload_summary([_vol("a", "SAP_HANA", KB)])}}
-        sysd["lunVolumeSummary"]["workload"].pop("perf")
-        self.assertIn("arrive with the next full harvest", self._html([sysd]))
 
     def test_no_data_says_so(self):
         self.assertIn("No workload data", self._html([{"systemName": "x", "lunVolumeSummary": {}}]))

@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.977 (2026-12-14)
+
+### Fixed
+- The volume IOPS and latency section, the cluster roll-up of volume IOPS, the As-Built Performance sheet and the extra performance fields in the harvest are removed: the volume figures cover only part of the volumes and do not match the cluster IOPS of Active IQ's performance report.
+- Performance now comes from the imported Active IQ performance report only (IOPS and MB/s in and out per cluster and hour).
+
 ## 5.6.976 (2026-12-14)
 
 ### Added
