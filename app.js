@@ -58,9 +58,27 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.973";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.974";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.974",
+    date: "2026-12-14",
+    title: "Performance readings, coverage record timing",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The Action Planner workload view shows the performance Active IQ reports: volume IOPS and average latency, LUN IOPS, the busiest and slowest volumes.",
+          "The harvest asks for each volume's average latency and each LUN's IOPS.",
+          "The procedure coverage record waits for the staged advisory pass, so it no longer lists findings that the pass removes.",
+          "A server that starts while the harvest database is held by a running harvest skips its cache purge instead of stopping.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.973",
     date: "2026-12-14",
@@ -21453,7 +21471,10 @@ function _demoSynthVolumes(out, rng, usedTB, protocols) {
       coldUntiered: { vols: coldVols, kiB: coldKiB }, iopsMeasured: Math.round((nVol - 2) * 0.85), idleVols: idle, busyNoQos: names(Math.round(rng() * 2), 'vol_busy'), prodVols, prodNoSnapshots: prodNoSnap, prodArpOff,
       thick: nVol - 2 - thinN > 0 ? nVol - 2 - thinN : 0, offline: 0, over90: names(Math.round(rng() * 2), 'vol_full'), inode90: [], cloud: { 'Amazon S3': Math.round(coldVols * 0.5), 'Azure Blob': Math.round(coldVols * 0.3) },
       cloudVols: coldVols, cloudReadyVols: Math.round(coldVols * 0.8), tieredKiB: tiered, aggs: 2, aggsInactiveReporting: rng() < 0.7 ? 2 : 1, effReported: nVol - 2, noEfficiency: [],
-      over90AutosizeOff: [], tierProviders: tiered ? { AWS_S3: { aggs: 1, tieredKiB: tiered } } : {} } };
+      over90AutosizeOff: [], tierProviders: tiered ? { AWS_S3: { aggs: 1, tieredKiB: tiered } } : {},
+      perf: (() => { const m = Math.max(1, Math.round((nVol - 2) * 0.85)), tops = [], slow = []; for (let i = 0; i < Math.min(5, m); i++) { const iops = Math.round(4000 / (i + 1) * (0.5 + rng())), lat = Math.round((0.4 + rng() * 6) * 100) / 100; tops.push({ name: 'vol_prod_' + String(i + 1).padStart(2, '0'), svm: 'svm_prod', iops, latencyMs: lat }); slow.push({ name: 'vol_prod_' + String(i + 1).padStart(2, '0'), svm: 'svm_prod', latencyMs: lat, iops }); }
+        slow.sort((a, b) => b.latencyMs - a.latencyMs); const tot = tops.reduce((x, v) => x + v.iops, 0) + Math.round(m * 15 * rng());
+        return { volsMeasured: m, volsLatency: m, totalIops: tot, maxIops: tops[0].iops, avgLatencyMs: Math.round((1 + rng() * 4) * 100) / 100, maxLatencyMs: slow[0].latencyMs, topIops: tops, topLatency: slow, lunsMeasured: 0, lunTotalIops: 0, lunTop: [] }; })() } };
 }
 function _demoSynthMgmt(clusterName, now) {
   const r = _demoRng('mgmt|' + clusterName), apps = [], day = 86400000, ymd = ms => new Date(ms).toISOString().slice(0, 10);
@@ -39193,6 +39214,8 @@ function applyPlaybooksToFleet(systems) {
 }
 async function reportPlaybookGaps(systems) {
   try {
+    // While the staged advisory pass runs (about 20 s after a load) the fleet still holds findings that the pass then removes (an ONTAP advisory on a StorageGRID system, for example); a record taken then lists findings that do not exist
+    for (let i = 0; i < 200 && ((typeof _stagePending !== 'undefined' && _stagePending > 0) || (typeof _advResLoading !== 'undefined' && _advResLoading)); i++) await new Promise(r => setTimeout(r, 1500));
     applyPlaybooksToFleet(systems);
     const gaps = new Map(); let total = 0, covered = 0;
     (systems || state.systems || []).forEach(sys => (sys.risks || []).forEach(r => {
@@ -50390,6 +50413,24 @@ function _renderWorkloadAnalysisSection(systems) {
   html += h4('Idle and busy volumes');
   html += note(`${f.measured > 0 ? `${n(f.idle)} of ${n(f.measured)} volumes with an IOPS reading are under 0.1 IOPS: candidates to tier, archive or consolidate.` : 'Active IQ reports no IOPS reading for any volume in scope, so idle volumes cannot be identified.'} ${busy.length ? 'Volumes at 1,000 IOPS or more with no QoS policy are listed below.' : (f.measured > 0 ? 'No volume at 1,000 IOPS or more is without a QoS policy.' : '')}`.trim());
   html += nameGroup('Busy volumes with no QoS policy', 'busyNoQos', busy);
+
+  // 4b. performance: the only measures Active IQ publishes (30-day volume IOPS and latency, LUN IOPS)
+  const perfSys = f.systems.filter(s => s.lunVolumeSummary.workload.perf && (s.lunVolumeSummary.workload.perf.volsMeasured || s.lunVolumeSummary.workload.perf.volsLatency || s.lunVolumeSummary.workload.perf.lunsMeasured));
+  html += h4(`Performance reported by Active IQ (${perfSys.length} system${perfSys.length !== 1 ? 's' : ''})`);
+  if (!perfSys.length) html += note('Active IQ\'s volume IOPS and latency arrive with the next full harvest. Systems read directly (dark site) are not covered.');
+  else {
+    const ms = x => (x == null ? '\u2013' : (Math.round(x * 100) / 100).toLocaleString() + ' ms');
+    html += note('Active IQ publishes only these measures, over the last 30 days: a volume\'s highest hourly average of IOPS, its average latency, and a LUN\'s IOPS. It has no node CPU, throughput or headroom figure, so none is shown. The IOPS total adds each volume\'s own peak, so it is an upper bound and not a simultaneous load. Average latency is weighted by IOPS, so an idle volume does not count.');
+    html += _shTable(['System', 'Volumes measured', 'Sum of volume peak IOPS', 'Busiest volume (IOPS)', 'Average latency', 'Slowest volume'],
+      perfSys.slice().sort((a, b) => b.lunVolumeSummary.workload.perf.totalIops - a.lunVolumeSummary.workload.perf.totalIops).map(s => { const q = s.lunVolumeSummary.workload.perf; return [_esc(s.systemName || s.serialNumber), n(q.volsMeasured), n(Math.round(q.totalIops)), n(Math.round(q.maxIops)), ms(q.avgLatencyMs), ms(q.volsLatency ? q.maxLatencyMs : null)]; }), 1);
+    const top = (key, cols, mk, sortBy) => { const all = []; perfSys.forEach(s => ((s.lunVolumeSummary.workload.perf || {})[key] || []).forEach(v => all.push([s, v]))); all.sort((a, b) => sortBy(b[1]) - sortBy(a[1])); return all.length ? _shTable(cols, all.slice(0, 15).map(([s, v]) => mk(s, v)), 3) : ''; };
+    const t1 = top('topIops', ['System', 'SVM', 'Volume', 'IOPS', 'Average latency'], (s, v) => [_esc(s.systemName || s.serialNumber), _esc(v.svm || ''), _esc(v.name), n(Math.round(v.iops)), ms(v.latencyMs)], v => v.iops);
+    if (t1) html += `<div style="font-size:0.8rem;color:var(--text-secondary);margin:10px 0 4px;">Busiest volumes</div>` + t1;
+    const t2 = top('topLatency', ['System', 'SVM', 'Volume', 'Average latency', 'IOPS'], (s, v) => [_esc(s.systemName || s.serialNumber), _esc(v.svm || ''), _esc(v.name), ms(v.latencyMs), n(Math.round(v.iops))], v => v.latencyMs);
+    if (t2) html += `<div style="font-size:0.8rem;color:var(--text-secondary);margin:10px 0 4px;">Slowest volumes (at least 1 IOPS)</div>` + t2;
+    const t3 = top('lunTop', ['System', 'SVM', 'LUN', 'IOPS'], (s, v) => [_esc(s.systemName || s.serialNumber), _esc(v.svm || ''), _esc(v.name), n(Math.round(v.iops))], v => v.iops);
+    if (t3) html += `<div style="font-size:0.8rem;color:var(--text-secondary);margin:10px 0 4px;">Busiest LUNs</div>` + t3;
+  }
 
   // 5. cloud readiness (NetApp's own suggestions)
   const dest = Object.keys(f.cloud).map(k => [k, f.cloud[k]]).sort((a, b) => b[1] - a[1]);

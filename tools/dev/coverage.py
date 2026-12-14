@@ -57,7 +57,7 @@ def main():
             b, pg = devlib.open_fleet(p)
             if a.cmd == 'record':
                 # what AutoTAM does by itself 6 s after a load: put the procedures on late findings, count what is covered and post the gaps to the server
-                pg.evaluate("applyPlaybooksToFleet(); reportPlaybookGaps();")
+                pg.evaluate("async () => { try { await _ensureDataPlaybooks(); } catch (e) {} _gapSig = ''; await reportPlaybookGaps(); }")
                 pg.wait_for_timeout(4000)
                 st = pg.evaluate("fetch('/api/library/playbooks/status').then(r => r.json())")
                 print(f"recorded: {st.get('pct')}% covered ({st.get('covered')} of {st.get('total')}), {st.get('gapTypes')} kinds of finding without a procedure")

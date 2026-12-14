@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.974 (2026-12-14)
+
+### Added
+- The Action Planner workload view shows the performance Active IQ reports: volume IOPS and average latency, LUN IOPS, the busiest and slowest volumes.
+- The harvest asks for each volume's average latency and each LUN's IOPS.
+- The procedure coverage record waits for the staged advisory pass, so it no longer lists findings that the pass removes.
+- A server that starts while the harvest database is held by a running harvest skips its cache purge instead of stopping.
+
 ## 5.6.973 (2026-12-14)
 
 ### Fixed

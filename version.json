@@ -1,8 +1,8 @@
 {
-  "version": "5.6.973",
+  "version": "5.6.974",
   "major": 5,
   "minor": 6,
-  "patch": 973,
+  "patch": 974,
   "date": "2026-12-14",
-  "notes": "Fetch reliability and procedure wording fixes."
+  "notes": "Performance section and record timing."
 }

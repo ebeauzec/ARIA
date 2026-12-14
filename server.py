@@ -3215,13 +3215,14 @@ def _http(method, url, headers=None, body=None, _retry=True, _attempt=0):
 _NON_PRODUCTION_WORKLOADS = {"TEST", "BACKUP", "ARCHIVE", "OTHERS", "NAS", "SAN", "NVME", "OS_BOOT"}
 
 
-def _workload_summary(vols):
+def _workload_summary(vols, luns=None):
     """One system's volume list (the rich LUN_VOLUME_FIELDS_WL fields) reduced to what the workload analysis needs. Names are listed in full; the volume's first workload is its
     primary one, so capacity adds up. Production = a tagged workload that is not in _NON_PRODUCTION_WORKLOADS, on a read-write volume that is not a root volume."""
     out = {"wlFetched": True, "vols": 0, "tagged": 0, "usedKiB": 0, "sizeKiB": 0, "inactiveKiB": 0, "byWorkload": {}, "svm": {},
            "coldUntiered": {"vols": 0, "kiB": 0}, "iopsMeasured": 0, "idleVols": 0, "busyNoQos": [], "prodVols": 0, "prodNoSnapshots": [], "prodArpOff": [],
            "thick": 0, "offline": 0, "over90": [], "inode90": [], "cloud": {}, "cloudVols": 0, "cloudReadyVols": 0, "tieredKiB": 0, "aggs": 0, "aggsInactiveReporting": 0,
            "effReported": 0, "noEfficiency": [], "over90AutosizeOff": [], "tierProviders": {}}
+    perf_rows = []   # (name, svm, iops, latency ms) of every non-root volume Active IQ measured; reduced to the "perf" block below
     seen_aggs = {}
     for v in vols or []:
         if v.get("isRoot"):
@@ -3247,7 +3248,11 @@ def _workload_summary(vols):
                 out["noEfficiency"].append(nm)
         if used > 0 and inact / used > 0.5 and str(v.get("tieringPolicy") or "NONE").upper() == "NONE":
             out["coldUntiered"]["vols"] += 1; out["coldUntiered"]["kiB"] += inact; w["coldUntieredKiB"] += inact
-        iops = (v.get("performanceSummary") or {}).get("iops")
+        _ps = v.get("performanceSummary") or {}
+        iops = _ps.get("iops")
+        if isinstance(iops, (int, float)) or isinstance(_ps.get("averageLatencyMs"), (int, float)):
+            perf_rows.append((nm, str((v.get("vserver") or {}).get("name") or ""), iops if isinstance(iops, (int, float)) else None,
+                              _ps.get("averageLatencyMs") if isinstance(_ps.get("averageLatencyMs"), (int, float)) else None))
         if iops is not None:
             out["iopsMeasured"] += 1
             if iops < 0.1:
@@ -3290,6 +3295,25 @@ def _workload_summary(vols):
         if a.get("tieringProvider"):
             t = out["tierProviders"].setdefault(str(a["tieringProvider"]), {"aggs": 0, "tieredKiB": 0})
             t["aggs"] += 1; t["tieredKiB"] += a.get("tieredKB") or 0
+    out["perf"] = _performance_block(perf_rows, luns)
+    return out
+
+
+def _performance_block(rows, luns=None):
+    """What Active IQ reports about performance, reduced for one system. Active IQ publishes only these measures (30-day figures per object): a volume's maximum hourly average of IOPS and its
+    average latency in ms, a LUN's IOPS. It has no node CPU, throughput or headroom, so none is shown. Latency is averaged over the volumes weighted by their IOPS (an idle volume says nothing);
+    the slowest volumes are listed only among those that carry I/O (at least 1 IOPS). Top lists carry the names in full up to 10."""
+    vol = [r for r in (rows or []) if r[2] is not None]
+    lat = [r for r in (rows or []) if r[3] is not None]
+    wl = [r for r in (rows or []) if r[2] is not None and r[3] is not None and r[2] > 0]
+    wsum = sum(r[2] for r in wl)
+    out = {"volsMeasured": len(vol), "volsLatency": len(lat), "totalIops": round(sum(r[2] for r in vol), 1), "maxIops": round(max([r[2] for r in vol] or [0]), 1),
+           "avgLatencyMs": round(sum(r[2] * r[3] for r in wl) / wsum, 2) if wsum > 0 else None, "maxLatencyMs": round(max([r[3] for r in lat] or [0]), 2),
+           "topIops": [{"name": r[0], "svm": r[1], "iops": round(r[2], 1), "latencyMs": (round(r[3], 2) if r[3] is not None else None)} for r in sorted(vol, key=lambda r: -r[2])[:10] if r[2] > 0],
+           "topLatency": [{"name": r[0], "svm": r[1], "latencyMs": round(r[3], 2), "iops": round(r[2], 1)} for r in sorted([r for r in lat if (r[2] or 0) >= 1], key=lambda r: -r[3])[:10]]}
+    ln = [(str(l.get("name") or ""), str(l.get("svmName") or ""), l.get("iops")) for l in (luns or []) if isinstance(l, dict) and isinstance(l.get("iops"), (int, float))]
+    out["lunsMeasured"] = len(ln); out["lunTotalIops"] = round(sum(x[2] for x in ln), 1)
+    out["lunTop"] = [{"name": x[0], "svm": x[1], "iops": round(x[2], 1)} for x in sorted(ln, key=lambda x: -x[2])[:10] if x[2] > 0]
     return out
 
 
@@ -5088,7 +5112,7 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                         "volumeFetchTruncated": _vol_total > len(_vols),
                     }
                     if _lv_rich[0]:
-                        _lv_by_serial[_r.get("serialNumber")]["workload"] = _workload_summary(_vols)
+                        _lv_by_serial[_r.get("serialNumber")]["workload"] = _workload_summary(_vols, _luns)
             _lv_have = {_x.get("serialNumber") for _x in _lv_all_rows}
             _lv_unfetched = {_x.get("serialNumber") for _x in all_systems if _x.get("serialNumber") and _x.get("serialNumber") not in _lv_have}
             _lv_hits = 0
