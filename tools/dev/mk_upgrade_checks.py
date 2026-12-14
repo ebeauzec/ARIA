@@ -1,6 +1,8 @@
 import json
 U = 'https://docs.netapp.com/us-en/ontap/upgrade/'
 def src(page, title): return {'url': U + page, 'title': title}
+D = 'https://docs.netapp.com/us-en/ontap/data-protection/'
+def dsrc(page, title): return {'url': D + page, 'title': title}
 checks = [
  {'id': 'arp-warnings', 'phase': 'before', 'names': ['9.16.1', '9.15.1', 'Update and Clear Suspect File Types', 'machine learning'], 'fromBelow': '9.16.1', 'toMin': '9.16.1', 'when': 'Autonomous Ransomware Protection (ARP) shows an unresolved abnormal-activity warning',
   'action': 'respond to the warnings and confirm the resolution (Update and Clear Suspect File Types) before upgrading. ARP changed to a machine-learning model in 9.16.1, and unresolved warnings from the earlier ARP are lost after the upgrade.',
@@ -27,6 +29,20 @@ checks = [
  {'id': 'kmip-key-restore-9201', 'phase': 'before', 'names': ['9.20.1', 'KMIP', 'longer than one hour', 'MetroCluster', 'HA partner'], 'fromBelow': '9.20.1', 'toMin': '9.20.1', 'when': 'NetApp Encryption uses an external KMIP key manager',
   'action': 'plan more than one hour per HA pair. The upgrade to 9.20.1 still restores keys from the key server; the shorter restore from the HA partner applies only to an automated nondisruptive upgrade that starts from 9.20.1, on a cluster that is not in a MetroCluster configuration and whose HA partner can supply the keys.',
   'source': src('how-long-upgrade-will-take.html', 'ONTAP upgrade duration guidelines')},
+ {'id': 'metrocluster-requirements', 'phase': 'before', 'requires': 'metrocluster', 'fact': 'this system is part of a MetroCluster configuration',
+  'names': ['same version of ONTAP', 'normal mode', 'resyncing', 'storage aggregate plex show -in-progress true', 'unplanned switchover'],
+  'action': 'both clusters must run the same release. For a major upgrade the MetroCluster configuration must be in normal mode (a patch upgrade can also be done in switchover mode), and no aggregate may be resyncing: check with storage aggregate plex show -in-progress true and wait until the resynchronization is complete. Negotiated switchover operations fail while the upgrade runs; do not do an unplanned switchover during the upgrade unless all nodes of both clusters run the same release.',
+  'source': src('concept_upgrade_requirements_for_metrocluster_configurations.html', 'Upgrade requirements for MetroCluster configurations')},
+ {'id': 'snapmirror-dp-to-xdp', 'phase': 'before', 'requires': 'snapmirror', 'names': ['9.12.1 or later', 'DP-type', 'XDP', 'break and delete', 'snapmirror show -destination-path'], 'fromBelow': '9.12.1', 'toMin': '9.12.1', 'when': 'a SnapMirror relationship is of type DP',
+  'action': 'convert it to XDP before upgrading: ONTAP 9.12.1 and later does not support DP-type relationships, and SnapMirror does not convert them by itself (break and delete the relationship, create an XDP relationship, resync). On the destination cluster, snapmirror show -destination-path <SVM:volume> shows the relationship type.',
+  'source': dsrc('convert-snapmirror-version-flexible-task.html', 'Convert an existing DP-type relationship to XDP')},
+ {'id': 'snapmirror-version-compat', 'phase': 'before', 'requires': 'snapmirror', 'names': ['compatible ONTAP versions', 'bidirectional', 'advanced capacity balancing', 'verify that your current ONTAP version is compatible with your target ONTAP version'],
+  'when': 'this cluster has SnapMirror relationships',
+  'action': 'the source and destination of every relationship must run releases that interoperate, and interoperability is bidirectional: check the target release against the release of the cluster at the other end in the compatibility table before upgrading. When advanced capacity balancing is enabled on volumes in a cluster running 9.16.1 or later, SnapMirror transfers to clusters below 9.16.1 are not supported.',
+  'source': dsrc('compatible-ontap-versions-snapmirror-concept.html', 'Compatible ONTAP versions for SnapMirror relationships')},
+ {'id': 'multi-stage-mixed-version', 'phase': 'before', 'requires': 'multistage', 'names': ['multi-stage upgrade', '90 days', '7 days', 'can contain only two major ONTAP releases', 'not supported for direct upgrade'], 'fact': 'this upgrade is multi-stage',
+  'action': 'finish each stage on every node before the next stage starts: the releases of two different stages cannot share a cluster (for example 9.8 with 9.13.1 is not supported as a mixed version cluster). Inside one stage a mixed version cluster is supported for at most 90 days (7 days when the lowest release is 9.7 or earlier) and with only two major releases at once; do not do LIF migration, planned storage failover or large-scale object creation or deletion while it lasts.',
+  'source': src('concept_mixed_version_requirements.html', 'ONTAP version compatibility for mixed version clusters')},
 ]
 out = {'_comment': 'Release-bound pre- and post-upgrade checks, each written from the public ONTAP upgrade page named in source (read by hand, own wording). A check applies when the system upgrades from a release matching from* to a release matching to*; when says which configuration it concerns. Hand-kept: re-read the page when it changes.',
        '_checked': '2026-11-29', 'checks': checks}

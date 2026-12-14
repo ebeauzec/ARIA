@@ -27,6 +27,28 @@ console.log(JSON.stringify({
 """
 
 
+HARNESS2 = r"""
+const fs = require('fs');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const a = src.indexOf('const _verParseMemo'), b = src.indexOf('function _dfVerCmp(a, b)'), b2 = src.indexOf('\n', b);
+const c = src.indexOf('function _upgradeCheckLines'), d = src.indexOf('function _signInFixSteps');
+const e1 = src.indexOf('const _ONTAP_REL'), f1 = src.indexOf('function calculateUpgradePath');
+const checks = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')).checks;
+const code = 'var state = { upgrade_checks: ' + JSON.stringify(checks) + ' }; var REFERENCE_LIBRARY_UPGRADE_CAVEATS = {};\n' + src.slice(a, b2) + '\n' + src.slice(e1, f1) + '\n' + src.slice(c, d);
+eval(code + '\nglobalThis.f = _upgradeCheckLines;');
+const ids = (sys, to) => f(sys, to).map(x => (checks.find(k => x.text.indexOf(k.action) >= 0) || {}).id || x.text.slice(0, 30));
+console.log(JSON.stringify({
+  none: ids({ ontapVersion: '9.14.1P6' }, '9.15.1P3'),
+  mcc: ids({ ontapVersion: '9.14.1P6', isMetroCluster: true }, '9.15.1P3'),
+  sm: ids({ ontapVersion: '9.14.1P6', snapMirrorCount: 4 }, '9.15.1P3'),
+  smXdp: ids({ ontapVersion: '9.11.1P3', snapMirrorCount: 4 }, '9.12.1P6'),
+  smNoRange: ids({ ontapVersion: '9.12.1P3', snapMirrorCount: 4 }, '9.13.1P6'),
+  multi: ids({ ontapVersion: '9.14.1P6' }, '9.19.1P3'),
+  direct: ids({ ontapVersion: '9.15.1P3' }, '9.19.1P3'),
+}));
+"""
+
+
 class T(unittest.TestCase):
     def test_every_check_names_a_public_upgrade_page_and_valid_releases(self):
         d = json.loads((ROOT / "data" / "upgrade_checks.json").read_text(encoding="utf-8"))
@@ -34,7 +56,7 @@ class T(unittest.TestCase):
         rel = re.compile(r"^9\.\d+\.\d+(?:(?:P|RC)\d+)?$")
         for c in d["checks"]:
             self.assertTrue(c["id"] and c["action"], c)
-            self.assertTrue(c["source"]["url"].startswith("https://docs.netapp.com/us-en/ontap/upgrade/"), c["id"])
+            self.assertTrue(c["source"]["url"].startswith("https://docs.netapp.com/us-en/ontap/"), c["id"])
             for k in ("fromBelow", "toMin"):
                 if c.get(k):
                     self.assertTrue(rel.match(c[k]), (c["id"], k))
@@ -56,6 +78,20 @@ class T(unittest.TestCase):
         self.assertEqual(r["f"], ["ssh-host-key-fips"])                           # ssh-ed25519 support ends at 9.11.1
         self.assertEqual(r["g"], ["kmip-key-restore-9201"])
         self.assertEqual(r["phases"], ["after", "before", "before", "after", "after"])                          # checks to make before the upgrade and checks to make after it are kept apart
+
+    def test_configuration_checks_follow_the_harvested_facts(self):
+        if not NODE:
+            self.skipTest("node not found")
+        out = subprocess.run([NODE, "-e", HARNESS2, str(ROOT / "app.js"), str(ROOT / "data" / "upgrade_checks.json")], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        r = json.loads(out.stdout)
+        self.assertEqual(r["none"], [])                                               # no MetroCluster, no SnapMirror, one stage: none of the configuration checks
+        self.assertEqual(r["mcc"], ["metrocluster-requirements"])
+        self.assertEqual(r["sm"], ["snapmirror-version-compat"])
+        self.assertEqual(sorted(r["smXdp"]), ["snapmirror-dp-to-xdp", "snapmirror-s3-licences", "snapmirror-version-compat"])   # DP-type conversion starts at 9.12.1
+        self.assertNotIn("snapmirror-dp-to-xdp", r["smNoRange"])
+        self.assertIn("multi-stage-mixed-version", r["multi"])                        # 9.14.1 to 9.19.1 is two stages
+        self.assertNotIn("multi-stage-mixed-version", r["direct"])                    # 9.15.1 to 9.19.1 is direct
 
     def test_every_command_in_a_check_is_in_the_command_reference(self):
         import sys

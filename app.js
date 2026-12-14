@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.980";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.981";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.981",
+    date: "2026-12-14",
+    title: "Upgrade paths from NetApp's published tables and configuration checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "ONTAP upgrade paths now follow NetApp's published supported upgrade paths: one image reaches the release up to four releases later (for example 9.12.1 to 9.16.1 or 9.15.1 to 9.19.1 in one step), and a farther target is a multi-stage upgrade. The old rule added an intermediate stage for every two releases; every pair of the published tables is now checked by a test.",
+          "Upgrade plans add checks that depend on the configuration read from the system: MetroCluster requirements, SnapMirror release compatibility, conversion of DP-type relationships before 9.12.1 or later, and the mixed-version rules of a multi-stage upgrade, each written from NetApp's public pages.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.980",
     date: "2026-12-14",
@@ -26152,6 +26168,18 @@ function getSantricityHopInfo(from, to) {
 // currentVersion, targetVersion) triple may appear many times per render.
 const _upgradePathCache = new Map();
 
+// NetApp's "Supported ONTAP upgrade paths" (docs.netapp.com/us-en/ontap/upgrade/concept_upgrade_paths.html): from 9.8 on, one software image reaches the release up to four releases later (9.12.1 to 9.16.1, 9.15.1 to 9.19.1);
+// a farther target is a multi-stage upgrade that goes to the release four later and continues. Before 9.8 the page gives its own steps (below). Checked against every pair of the page by tests/test_upgrade_paths.py.
+const _ONTAP_REL = ['9.5', '9.6', '9.7', '9.8', '9.9.1', '9.10.1', '9.11.1', '9.12.1', '9.13.1', '9.14.1', '9.15.1', '9.16.1', '9.17.1', '9.18.1', '9.19.1', '9.20.1'];
+function _ontapPathStops(cur, tgt) {
+  const R = _ONTAP_REL, I = R.indexOf.bind(R), j = I(tgt); if (I(cur) < 0 || j < 0 || I(cur) >= j) return null;
+  const greedy = (from) => { const out = []; let k = I(from); while (k < j) { k = Math.min(j, k + 4); out.push(R[k]); } return out; };
+  let first = [], from = cur;
+  if (cur === '9.5') { if (tgt === '9.6' || tgt === '9.7') return [tgt]; if (tgt === '9.8') return ['9.7', '9.8']; if (j <= I('9.9.1')) return [tgt]; first = ['9.9.1']; from = '9.9.1'; }
+  else if (cur === '9.6') { if (j <= I('9.8') || tgt === '9.10.1') return [tgt]; first = ['9.8']; from = '9.8'; }
+  else if (cur === '9.7') { if (j <= I('9.9.1') || tgt === '9.10.1' || tgt === '9.11.1') return [tgt]; if (tgt === '9.13.1') { first = ['9.9.1']; from = '9.9.1'; } else { first = ['9.8']; from = '9.8'; } }
+  return first.concat(I(from) < j ? greedy(from) : []);
+}
 function calculateUpgradePath(platform, currentVersion, targetVersion) {
   const _cacheKey = `${platform}|${currentVersion}|${targetVersion}`;
   if (_upgradePathCache.has(_cacheKey)) return _upgradePathCache.get(_cacheKey);
@@ -26208,6 +26236,9 @@ function calculateUpgradePath(platform, currentVersion, targetVersion) {
     }
     
     let currentIdx = startIndex;
+    const _rel = v => { const m = /^(9\.(?:\d+\.\d+|\d+))/.exec(v); return m ? m[1] : v; };
+    const _stops = _ontapPathStops(_rel(currentBase), _rel(targetBase));
+    if (_stops) { let _f = vList[startIndex]; _stops.forEach((st, q) => { hops.push(getOntapHopInfo(_f, q === _stops.length - 1 ? cleanTarget : st)); _f = st; }); currentIdx = endIndex; }
     while (currentIdx < endIndex) {
       let nextIdx = currentIdx;
       const curVer = vList[currentIdx];
@@ -39186,12 +39217,16 @@ function _upgradeCheckLines(sys, targetVer) {
   if (_dfVerCmp(T, C) <= 0) return [];   // not an upgrade
   const P = x => _dfVerParse(x), le = (a, b) => _dfVerCmp(a, b) <= 0, inR = (v, r) => le(P(r[0]), v) && le(v, P(r[1]));
   const out = [];
+  const _relOf = v => v.n[1] <= 8 ? '9.' + v.n[1] : v.n.slice(0, 3).join('.');
+  // a check that depends on the configuration reads what was harvested for this system (MetroCluster, SnapMirror relationships) or on the path itself (more than one stage)
+  const _have = { metrocluster: () => !!(sys && sys.isMetroCluster), snapmirror: () => !!(sys && sys.snapMirrorCount > 0), multistage: () => { const st = typeof _ontapPathStops === 'function' ? _ontapPathStops(_relOf(C), _relOf(T)) : null; return !!st && st.length > 1; } };
   ((typeof state !== 'undefined' && state.upgrade_checks) || []).forEach(c => {
+    if (c.requires && !(_have[c.requires] && _have[c.requires]())) return;
     if (c.fromBelow && !(_dfVerCmp(C, P(c.fromBelow)) < 0)) return;
     if (c.toMin && !(_dfVerCmp(T, P(c.toMin)) >= 0)) return;
     if (c.fromRanges && !c.fromRanges.some(r => inR(C, r))) return;
     if (c.toRanges) { if (!c.toRanges.some(r => inR(T, r))) return; if (c.fromNotInToRanges && c.toRanges.some(r => inR(C, r))) return; }
-    out.push({ phase: c.phase === 'after' ? 'after' : 'before', text: `${c.when ? 'If ' + c.when + ': ' : ''}${c.action}${c.source ? ' (' + c.source.title + ': ' + c.source.url + ')' : ''}` });
+    out.push({ phase: c.phase === 'after' ? 'after' : 'before', text: `${c.fact ? 'Because ' + c.fact + ': ' : c.when ? 'If ' + c.when + ': ' : ''}${c.action}${c.source ? ' (' + c.source.title + ': ' + c.source.url + ')' : ''}` });
   });
   return out;   // [{ phase: 'before' | 'after', text }] in the order of the data file
 }

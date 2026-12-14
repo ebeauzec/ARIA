@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.981 (2026-12-14)
+
+### Fixed
+- ONTAP upgrade paths now follow NetApp's published supported upgrade paths: one image reaches the release up to four releases later (for example 9.12.1 to 9.16.1 or 9.15.1 to 9.19.1 in one step), and a farther target is a multi-stage upgrade. The old rule added an intermediate stage for every two releases; every pair of the published tables is now checked by a test.
+- Upgrade plans add checks that depend on the configuration read from the system: MetroCluster requirements, SnapMirror release compatibility, conversion of DP-type relationships before 9.12.1 or later, and the mixed-version rules of a multi-stage upgrade, each written from NetApp's public pages.
+
 ## 5.6.980 (2026-12-14)
 
 ### Fixed
