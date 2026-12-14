@@ -10164,7 +10164,7 @@
    "steps": [
     "1. Read the knowledge base article the finding links: it names the recommended changes for the pair you run.",
     "2. Check the pair in the NetApp Interoperability Matrix Tool (IMT), which NetApp's ONTAP tools documentation names as the place with the latest supported versions of ONTAP, vCenter Server, ESXi hosts and the plug-in. NetApp also notes the IMT may show a minor ESXi build only as its update level, so confirm the exact build (and the VMware compatibility guide) where it matters.",
-    "3. See the ONTAP release that {cluster} runs: cluster image show ; version",
+    "3. See the ONTAP release that each node of {cluster} runs: cluster image show",
     "4. Choose which side to move: upgrade ESXi or the ONTAP tools appliance to a release the IMT lists for your ONTAP release, or plan the ONTAP upgrade to a release the IMT lists for your ESXi and tools versions. Plan it with the usual upgrade preparation."
    ],
    "options": [
@@ -10179,8 +10179,7 @@
    "sources": [
     "https://docs.netapp.com/us-en/ontap-tools-vmware-vsphere/deploy/concept_supported_storage_system_and_applications.html",
     "https://kb.netapp.com/on-prem/ontap/da/SAN/SAN-KBs/The_Interoperability_Matrix_Tool_does_not_show_support_for_all_ESXi_build_versions",
-    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-show.html",
-    "https://docs.netapp.com/us-en/ontap-cli/version.html"
+    "https://docs.netapp.com/us-en/ontap-cli/cluster-image-show.html"
    ],
    "status": "approved",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
@@ -10998,7 +10997,7 @@
    "id": "ontap.mgmt-interface-in-data-subnet",
    "status": "approved",
    "family": "ontap",
-   "match": "eNM configured in the same subnet as a data interface",
+   "match": "e0M configured in the same subnet as a data interface",
    "matchOn": "description",
    "cause": "A management interface of {cluster} (the e0M node management interface, or the one the finding names) shares a subnet with a data interface. The finding says: {detail}",
    "impact": "NetApp's best practice is to configure the SP/BMC and the e0M management interface on a subnet dedicated to management traffic. NetApp's documentation says that running data traffic over the management network can cause performance degradation and routing problems, and the KB article adds that excessive data traffic can preempt or interfere with access to the e0M or SP/BMC interface and impair the management of the controller.",

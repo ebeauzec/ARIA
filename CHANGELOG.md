@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.986 (2026-12-15)
+
+### Fixed
+- Change Plan and runbook paragraphs shortened and made consistent where the hardware limits a release
+- One procedure now matches its finding
+- One procedure source link removed
+
 ## 5.6.985 (2026-12-14)
 
 ### Fixed

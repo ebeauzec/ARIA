@@ -120,16 +120,17 @@ class UpgradeLimits(unittest.TestCase):
           const P = _dfVerParse, real = window._fleetChangePlan;
           const hw = { ceiling: '9.16.1', text: 'IOM6 x', limits: [{ from: '9.16.1', what: 'IOM6 shelf modules' }, { from: '9.19.1', what: 'AFF A700 controllers' }] };
           const rem = (why) => [{ title: 'CVE test finding', sev: 'medium', fixAt: '9.16.1P9', why }];
-          const cl = (name, hwv, why) => ({ name, customer: 'X', nodes: 2, product: 'ONTAP', current: P('9.12.1P11'), target: P('9.15.1P21'), leaves: false, leaveNote: '', interim: null, openOnInterim: [], oos: false,
+          const cl = (name, hwv, why, cur) => ({ name, customer: 'X', nodes: 2, product: 'ONTAP', current: P(cur || '9.12.1P11'), target: P('9.15.1P21'), leaves: false, leaveNote: '', interim: null, openOnInterim: [], oos: false,
             steps: [{ n: 1, kind: 'upgrade', label: 'Upgrade ONTAP to 9.15.1P21', count: 1, sev: {}, items: [], disruptive: false }], remaining: rem(why), clearAt: P('9.16.1P9'), clearCount: 1, recommended: P('9.16.1P16HF2'), recClears: [], hw: hwv, cleared: 1 });
-          window._fleetChangePlan = () => [cl('free-cluster', null, 'its fix (9.16.1P9) is above the target release'), cl('held-cluster', hw, 'clearing it needs a release at or above ONTAP 9.16.1, which the hardware of this system does not support: x')];
+          window._fleetChangePlan = () => [cl('free-cluster', null, 'its fix (9.16.1P9) is above the target release', '9.17.1P1'), cl('held-cluster', hw, 'clearing it needs a release at or above ONTAP 9.16.1, which the hardware of this system does not support: x')];
           try {
             const t = compileChangePlan(state.systems.slice(0, 2), 'Customer A');
-            const opt = t.split('\\n').filter(l => l.startsWith('**Option for ')), row = t.split('\\n').find(l => l.includes('CVE test finding'));
+            const blocks = t.split('\\n\\n'), opt = blocks.map((l, i) => l.startsWith('**Option for ') ? blocks.slice(i, i + 3).join(' ') : '').filter(Boolean), row = t.split('\\n').find(l => l.includes('CVE test finding'));
             return { optFree: opt.find(l => l.includes('free-cluster')), optHeld: opt.find(l => l.includes('held-cluster')), row, note: _dfHwNoteFor(null, '9.17.1'), below: _dfHwNoteFor(hw, '9.15.1P21') };
           } finally { window._fleetChangePlan = real; }
         }""")
         self.assertNotIn("does not support", r["optFree"], r)
+        self.assertNotIn("version parity", r["optHeld"], r)                             # a release the hardware cannot run is no parity target
         self.assertIn("recommended release in Active IQ is 9.16.1P16HF2 (the hardware of this system does not support it", r["optHeld"], r)
         self.assertIn("cannot be installed on this system", r["optHeld"], r)
         self.assertNotIn("AFF A700", r["optHeld"], r)                                   # only the limit that blocks the named release is worded
