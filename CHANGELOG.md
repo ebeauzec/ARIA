@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.980 (2026-12-14)
+
+### Fixed
+- Upgrade targets now respect the hardware of the cluster: the controller model, the shelf module and the cluster switch each have a first ONTAP release NetApp no longer supports (NetApp's public list of hardware no longer supported), and a cluster is held below the lowest of them. One computation feeds the decision record, the upgrade waves, the action plan, the runbook and the recommended-release note.
+- A release that Active IQ recommends above that limit is no longer offered to the cluster; the documents say so and name the part that limits it. A cluster that already runs an unsupported combination takes only the patches of its own release line and gets a hardware-replacement step.
+
 ## 5.6.979 (2026-12-14)
 
 ### Fixed

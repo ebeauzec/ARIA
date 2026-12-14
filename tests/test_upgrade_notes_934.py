@@ -23,6 +23,7 @@ const V = t => { const m = /^9\.(\d+)\.(\d+)(?:P(\d+))?/.exec(t); return { text:
 const ctx = { console, Math, Number, String, Array, Object, Set, RegExp,
   _platformFamily: () => 'ontap',
   _dfVerCmp: (a, b) => { for (let i = 0; i < 4; i++) if (a.n[i] !== b.n[i]) return a.n[i] - b.n[i]; return 0; },
+  _dfUpgradeLimits: () => [], versionLt: () => false, _dfLimitsText: () => '',
   _sysDecision: () => ({ target: input.target ? V(input.target) : null, current: V(input.current) }),
   _sysChangePlan: () => ({ target: V(input.target), recommended: input.rec ? V(input.rec) : null, recClears: [] }) };
 vm.createContext(ctx);

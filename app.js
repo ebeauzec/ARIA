@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.979";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.980";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.980",
+    date: "2026-12-14",
+    title: "Upgrade limits from controller, shelf module and switch hardware",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Upgrade targets now respect the hardware of the cluster: the controller model, the shelf module and the cluster switch each have a first ONTAP release NetApp no longer supports (NetApp's public list of hardware no longer supported), and a cluster is held below the lowest of them. One computation feeds the decision record, the upgrade waves, the action plan, the runbook and the recommended-release note.",
+          "A release that Active IQ recommends above that limit is no longer offered to the cluster; the documents say so and name the part that limits it. A cluster that already runs an unsupported combination takes only the patches of its own release line and gets a hardware-replacement step.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.979",
     date: "2026-12-14",
@@ -32010,6 +32026,7 @@ function _dfWave1Reasons(cl) {
   if (crit) parts.push(n === 1 ? `${crit} critical finding${crit !== 1 ? 's' : ''}` : `${crit} critical finding${crit !== 1 ? 's' : ''} in total (${critOn === n ? `all ${n} clusters` : `${critOn} of ${n} clusters`})`);
   if (hiUp) parts.push(n === 1 ? `${hiUp} high finding${hiUp !== 1 ? 's' : ''} that the upgrade fixes` : `${hiUp} high finding${hiUp !== 1 ? 's' : ''} that the upgrade fixes in total (${hiUpOn === n ? `all ${n} clusters` : `${hiUpOn} of ${n} clusters`})`);
   if (iom) parts.push('IOM6 shelf modules block 9.16.1+' + at(iom));
+  { const _lm = cnt(c => (c.limits || []).some(l => l.kind !== 'shelf')); if (_lm) parts.push('controller or switch hardware limits the ONTAP release' + at(_lm)); }
   return parts.join('; ');
 }
 // The trend scope of a set of systems: the customer's name when it is one customer, else the list of serial numbers (a watchlist, a group, several customers).
@@ -32945,7 +32962,7 @@ function _sysDecisionRaw(sys) {
   if (!sys) return { product: 'ONTAP', target: null, onLine: null, interim: null, left: null, leavesLine: false, reason: null, openOnInterim: [], outOfSupport: false, planTarget: null, current: null };
   if (_gridManagedSan(sys)) return { product: 'SANtricity OS', target: null, onLine: null, interim: null, left: null, leavesLine: false, reason: null, openOnInterim: [], outOfSupport: false, planTarget: null, current: _dfVerParse(String(sys.santricityVersion || sys.osVersion || '')) || null, gridManaged: true };
   const _mk = (sys.risks && typeof sys.risks === 'object') ? sys.risks : sys;
-  const key = _advResVersion + '|' + (sys.risks || []).length + '|' + String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || '') + '|' + String(sys.serialNumber || '') + '|' + String(sys.customerName || '') + '|' + String(sys.model || sys.platform || ''), m = _decisionMemo.get(_mk);
+  const key = _advResVersion + '|' + (sys.risks || []).length + '|' + String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || '') + '|' + String(sys.serialNumber || '') + '|' + String(sys.customerName || '') + '|' + String(sys.model || sys.platform || ''), m = _decisionMemo.get(_mk) + '|' + (sys.shelves || []).length + '|' + (sys.switches || []).length + '|' + _dfLimitModelKey(sys.model);
   if (m && m.key === key) return m.v;
   const fam = _platformFamily(sys), cv = _dfVerParse(String(sys.ontapVersion || sys.osVersion || sys.santricityVersion || '')) || null;
   const up = sys.upgrades && sys.upgrades.targetVersion, uv = up && up !== 'Up to Date' ? _dfVerParse(up) : null;
@@ -32959,6 +32976,20 @@ function _sysDecisionRaw(sys) {
   const openOnInterim = [];   // findings whose published fix is only on another line: the release on the installed line leaves them open
   if (reason === 'findings') (sys.risks || []).forEach(r => { let b; try { b = _rrBase(sys, r); } catch (e) { return; } if (b && b.kind === 'upgrade' && b.fixed && b.otherLine) openOnInterim.push({ title: String(r.description || r.riskDetail || '').replace(/\s+/g, ' ').trim(), sev: String(r.severity || '').toLowerCase() }); });
   const v = { current: cv, product: (pt && pt.product) || _famProduct(fam), planTarget: pt, onLine, interim: left ? onLine : null, left, leavesLine: !!left, reason, openOnInterim, outOfSupport, target: left || onLine || pv || null };
+  // hardware limits: a release NetApp no longer supports on a part this cluster has (platform, shelf module, cluster switch) is never the target; the system is held below it
+  if (ont) {
+    const lim = _dfUpgradeLimits(sys);
+    if (lim.length) {
+      v.limits = lim; v.ceiling = _dfVerParse(lim[0].from); v.pastCeiling = !!(cv && _dfVerCmp(cv, v.ceiling) >= 0);
+      // a cluster already on a release the hardware does not support still takes the patches of its own line (they clear findings); a move to another line is held until the hardware is replaced
+      if (v.target && _dfVerCmp(v.target, v.ceiling) >= 0 && !(v.pastCeiling && cv && _dfSameBranch(v.target, cv))) {
+        const alt = v.pastCeiling ? (v.onLine || null) : _dfBelowCeiling(sys, lim[0].from, cv);
+        v.blockedTarget = v.target; v.target = alt; v.left = v.left && alt && !_dfSameBranch(alt, cv) ? alt : null; v.leavesLine = !!v.left; v.onLine = alt && _dfSameBranch(alt, cv) ? alt : null; v.interim = null; v.reason = v.left ? 'limit' : null;
+      } else if (!v.blockedTarget) {   // Active IQ recommends a release at or above the ceiling while the target is already below it: the recommendation is held, and the record says so
+        const rv = sys.recommendedOSVersion && _dfVerParse(String(sys.recommendedOSVersion)); if (rv && rv.major === 9 && _dfVerCmp(rv, v.ceiling) >= 0) v.blockedTarget = rv;
+      }
+    }
+  }
   // a finding's own Active IQ procedure group names a release ("ONTAP upgrade to 9.19.1P4"): the one target must not sit below it on the target's line, or that finding is not cleared
   if (ont && v.target) {
     let g = null; (sys.risks || []).forEach(r => { const k = r.hasPlaybook && r.remediationPlan && r.remediationPlan.groupKey, m = /^ONTAP upgrade to (9\.\d+\.\d+(?:P\d+)?(?:HF\d+)?)/.exec(k || ''), x = m && _dfVerParse(m[1]); if (x && _dfSameBranch(x, v.target) && _dfVerCmp(x, v.target) > 0 && (!g || _dfVerCmp(x, g) > 0)) g = x; });
@@ -32995,6 +33026,7 @@ function _commonTargetsFor(cust) {
 function _clusterTarget(sys) { return _commonTargetsFor(sys.customerName).cluster.get(String(sys.customerName || '') + '|' + _unitOf(sys).key) || null; }
 // One sentence for the ticket or runbook when Active IQ's recommended release is above the release this plan moves to (the Change Plan states the same).
 function _dfRecNote(sys) {
+  { const lim = _dfUpgradeLimits(sys), rec = sys && sys.recommendedOSVersion; if (lim.length && rec && !versionLt(rec, lim[0].from)) return `Active IQ's recommended release is ${rec}. It is not used for this system: ${_dfLimitsText(lim)}. The plan stays below ONTAP ${lim[0].from}${(_sysDecision(sys) || {}).pastCeiling ? ' and takes only the patches of the release the system already runs' : ''}; the hardware needs to be replaced before a release at or above it.`; }
   let cp; try { cp = _sysChangePlan(sys); } catch (e) { return ''; }
   if (!cp || !cp.recommended || !cp.target) return '';
   return `Active IQ's recommended release is ${cp.recommended.text}, above the release this plan moves to (${cp.target.text}). ${cp.recClears.length ? `It would also clear ${cp.recClears.length === 1 ? 'the finding' : cp.recClears.length + ' of the findings'} that stay${cp.recClears.length === 1 ? 's' : ''} open: ${cp.recClears.join('; ')}.` : 'No finding that stays open has its fix at or below it.'}`;
@@ -33100,7 +33132,7 @@ function _dfConsistencyAudit(systems) {
       const r = byTitle.get(it.title); if (!r) return; let b; try { b = _rrBase(s, r); } catch (e) { return; }
       const sum = String(b.summary || '');
       if (/^NetApp publishes no fixed release|may not clear it/.test(it.why) && /the upgrade clears it|upgrade clears (it|them)/i.test(sum)) add(s, 'reason-contradicts-resolution', `"${it.title.slice(0, 60)}": plan says "${it.why.slice(0, 70)}", the finding says the upgrade clears it`);
-      if (/pre-release|release candidate|below the minimum|below (the )?recommended/i.test(it.title) && d.target && _dfVerCmp(d.target, d.current) > 0) add(s, 'release-finding-left-open', `"${it.title.slice(0, 70)}" is about the installed release, and the planned upgrade replaces it`);
+      if (/pre-release|release candidate|below the minimum|below (the )?recommended/i.test(it.title) && d.target && _dfVerCmp(d.target, d.current) > 0 && !(d.limits && d.limits.length && d.blockedTarget)) add(s, 'release-finding-left-open', `"${it.title.slice(0, 70)}" is about the installed release, and the planned upgrade replaces it`);
     });
     // 5. advisory fix releases that look like releases but do not parse (the finding would read "no fix")
     (s.risks || []).forEach(r => { const adv = _advIdOf(r) || _advIdFromCve(_rrCveOf(r)), rec = adv ? ADVISORY_RES[adv] : null; if (!rec) return;
@@ -40369,6 +40401,7 @@ function generateDynamicRemediationPlan(risk, sys) {
     steps  = [
       ...(_dfIom6Blocks(sys, targetVer) ? ["IOM6 SHELVES: this system has shelves with IOM6 modules. ONTAP 9.16.1 and later do not support IOM6 (DS2246/DS4246/DS4486). Do NOT target " + targetVer + " until the data is on shelves with supported modules; until then upgrade only to the latest 9.15.1 patch. Confirm the shelf modules with 'storage shelf show -module'.", ""] : []),
       ...(_dfIom6Past(sys) ? ["IOM6 SHELVES: this system already runs ONTAP " + String(sys.ontapVersion || sys.osVersion) + " and has shelves with IOM6 modules, which 9.16.1 and later do not support: the configuration is unsupported now and a newer release does not change that. Move the data to shelves with supported modules (see the procedure for the finding). Confirm the shelf modules with 'storage shelf show -module'.", ""] : []),
+      ...((() => { const l = _dfUpgradeLimits(sys); if (!l.length || _dfIom6Past(sys)) return []; const past = !!(_sysDecision(sys) || {}).pastCeiling; return ["HARDWARE LIMIT: " + _dfLimitsText(l) + (past ? ". This system already runs a release that does not support them: a newer release does not change that, so plan the hardware refresh first." : ". The release of this plan stays below " + l[0].from + ": a release recommended above it is not used for this system. Plan the hardware refresh.") + " (NetApp: " + _UPG_LIMIT_SOURCE + ")", ""]; })()),
       // Pre-upgrade checklist
       "PRE-UPGRADE CHECKLIST:",
       "1. Verify cluster HA status: 'cluster show' — all nodes must be healthy. 'storage failover show' — takeover must be enabled.",
@@ -46100,6 +46133,44 @@ function _dfIom6Shelves(s) { return (s.shelves || []).filter(sh => /^IOM-?6/i.te
 function _dfIom6(s) { return (s.risks || []).some(r => /IOM-?6/i.test(`${r.description || ''} ${r.title || ''}`)) || _dfIom6Shelves(s) > 0; }
 // already running 9.16.1 or newer with IOM6 shelves attached: the unsupported configuration exists now, an upgrade cannot fix it
 function _dfIom6Past(s) { return _dfIom6(s) && !versionLt(s.ontapVersion || s.osVersion || '', _IOM6_CEILING) && !!String(s.ontapVersion || s.osVersion || ''); }
+// ---- Upgrade limits: releases NetApp no longer supports on THIS system's hardware ----------------------------------------------------------------------------------------------
+// NetApp's list "ONTAP hardware systems no longer supported" (public page) names, per platform, shelf module and cluster switch, the first ONTAP release that no longer supports it. A system with such
+// a part is held below that release; the recommendation logic (decision record, upgrade waves, action plan, runbook) reads one computation, _dfUpgradeLimits. Read from the harvested configuration:
+// the controller model of every node of the cluster, the shelf module of every shelf, the model of every cluster-interconnect or storage switch.
+const _UPG_LIMIT_SOURCE = 'https://docs.netapp.com/us-en/ontap-systems/eoa-hardware.html';
+const _UPG_LIMIT_PLATFORM = [['9.19.1', ['AFFA700', 'FAS9000', 'FAS500F']], ['9.17.1', ['AFFA300', 'FAS8200']], ['9.15.1', ['AFFA320', 'AFFA700S']], ['9.12.1', ['AFFA200', 'FAS2650', 'FAS2620']],
+  ['9.9.1', ['AFF8020', 'AFF8040', 'AFF8060', 'AFF8080', 'FAS8020', 'FAS8040', 'FAS8060', 'FAS8080', 'FAS2520', 'FAS2552', 'FAS2554']]];
+const _UPG_LIMIT_SHELF = [['9.16.1', /^IOM-?6/i, 'IOM6 shelf modules (DS2246, DS4246 and DS4486 shelves)']];
+const _UPG_LIMIT_SWITCH = [['9.19.1', /3232C/i, 'Cisco Nexus 3232C switches'], ['9.18.1', /3132Q?-?V/i, 'Cisco Nexus 3132Q-V switches'], ['9.17.1', /92300/i, 'Cisco Nexus 92300YC switches'], ['9.13.1', /CN1610/i, 'NetApp CN1610 switches'], ['9.11.1', /5596/i, 'Cisco Nexus 5596 switches']];
+function _dfLimitModelKey(m) { return String(m || '').toUpperCase().replace(/^NETAPP/, '').replace(/[^A-Z0-9]/g, ''); }
+let _dfLimitMemo = null;
+function _dfUpgradeLimits(sys) {
+  const all = (typeof state !== 'undefined' && state.systems) || [];
+  if (!sys || _platformFamily(sys) !== 'ontap') return [];
+  const key = all.length + '|' + (sys.risks || []).length; if (!_dfLimitMemo || _dfLimitMemo.key !== key) _dfLimitMemo = { key, m: new WeakMap() };
+  const hit = _dfLimitMemo.m.get(sys); if (hit) return hit;
+  const sib = all.filter(x => x === sys || (x.customerName === sys.customerName && x.clusterName && x.clusterName === sys.clusterName && _platformFamily(x) === 'ontap'));
+  const by = new Map(), add = (from, kind, what, who) => { const k = kind + '|' + from + '|' + what; if (!by.has(k)) by.set(k, { kind, from, what, nodes: new Set() }); by.get(k).nodes.add(who); };
+  sib.forEach(x => {
+    const who = x.systemName || x.hostname || '', mk = _dfLimitModelKey(x.model || x.platformModel || x.controllerModel);
+    _UPG_LIMIT_PLATFORM.forEach(([from, list]) => { if (mk && list.includes(mk)) add(from, 'platform', String(x.model || x.platformModel || x.controllerModel).trim() + ' controllers', who); });
+    (x.shelves || []).forEach(sh => { const m = String(((sh && sh.moduleHardwareModel) || {}).name || ''); _UPG_LIMIT_SHELF.forEach(([from, re, what]) => { if (re.test(m)) add(from, 'shelf', what, who); }); });
+    (x.switches || []).forEach(w => { if (!w || /^management/i.test(String(w.type || ''))) return; _UPG_LIMIT_SWITCH.forEach(([from, re, what]) => { if (re.test(String(w.model || ''))) add(from, 'switch', what, who); }); });
+    // Active IQ's own finding about a part this table does not know: "ONTAP 9.16.1 and newer releases do not support ..."
+    (x.risks || []).forEach(r => { const t = String(r.description || r.title || r.riskDetail || ''), m = /ONTAP (9\.\d+\.\d+) and (?:newer|later|higher|above)[^.]{0,40}\bdo(?:es)? not support ([^.]{3,80})/i.exec(t); if (m && !/IOM-?6/i.test(m[2])) add(m[1], 'finding', m[2].trim(), who); });
+  });
+  const out = [...by.values()].map(l => ({ ...l, nodes: [...l.nodes], source: _UPG_LIMIT_SOURCE })).sort((a, b) => _dfVerCmp(_dfVerParse(a.from), _dfVerParse(b.from)));
+  _dfLimitMemo.m.set(sys, out); return out;
+}
+// the lowest release a system's parts allow: the first one that is NOT supported
+function _dfUpgradeCeiling(sys) { const l = _dfUpgradeLimits(sys); return l.length ? l[0].from : ''; }
+function _dfLimitsBlock(sys, target) { const c = _dfUpgradeCeiling(sys); return !!c && !!target && !versionLt(target, c); }
+function _dfLimitsText(limits) { return (limits || []).map(l => `${l.what} (ONTAP ${l.from} and later do not support them)`).join('; '); }
+// the highest release known for this system (Active IQ's target and recommendation, the fix floor) that is still below the ceiling and above what it runs
+function _dfBelowCeiling(sys, ceil, cur) {
+  const c = [sys.upgrades && sys.upgrades.targetVersion !== 'Up to Date' ? sys.upgrades.targetVersion : '', sys.recommendedOSVersion, sys.swRecMin].map(v => v && _dfVerParse(v)).filter(v => v && v.major === 9 && versionLt(v.text, ceil) && (!cur || _dfVerCmp(v, cur) > 0));
+  return c.sort((a, b) => _dfVerCmp(b, a))[0] || null;
+}
 function _dfIom6Blocks(s, target) { return _dfIom6(s) && !!target && !versionLt(target, _IOM6_CEILING) && versionLt(s.ontapVersion || s.osVersion || '', _IOM6_CEILING); }
 
 // ONTAP clusters that still need a software update, ordered into waves.
@@ -46115,7 +46186,8 @@ function _dfUpgradeWaves(systems) {
     // a target on the release line the cluster runs; Active IQ's figure for another line only when the line itself is out of support (ONTAP_OOS_MAX_MINOR and older)
     const _cv = _dfVerParse(_cur), _old = !!(_cv && _cv.major === 9 && _ontapLimitedEnded(s, _cur));
     if (_old) c.oldLine = true;
-    const _cands = [s.upgrades && s.upgrades.targetVersion !== 'Up to Date' ? s.upgrades.targetVersion : '', s.recommendedOSVersion, s.swRecMin].filter(v => v && _cur && versionLt(_cur, v));
+    const _ceil = _dfUpgradeCeiling(s);   // a release the cluster's own hardware does not support is not a candidate, whoever recommends it
+    const _cands = [s.upgrades && s.upgrades.targetVersion !== 'Up to Date' ? s.upgrades.targetVersion : '', s.recommendedOSVersion, s.swRecMin].filter(v => v && _cur && versionLt(_cur, v) && (!_ceil || versionLt(v, _ceil)));
     // a plan target that was raised to clear a finding whose fix is only on another line (a High CVE with no patch of the installed line) is the target, whatever its line;
     // across the nodes of one cluster the highest wins, so one cluster is one upgrade
     const _planFix = s.upgrades && s.upgrades.raisedToFix && _cands[0] && _cands[0] === s.upgrades.targetVersion ? _cands[0] : '';
@@ -46123,7 +46195,13 @@ function _dfUpgradeWaves(systems) {
     const _pick = _dtgt || _planFix || _cands.find(v => { const t = _dfVerParse(v); return t && _cv && _dfSameBranch(t, _cv); }) || (_old ? _cands[0] : '') || '';
     if (_pick && (!c.target || versionLt(c.target, _pick))) c.target = _pick;
     if (s.isMetroCluster) c.mc = true;
-    if (_dfIom6Blocks(s, c.target)) c.iom6 = true;
+    { let _d = null; try { _d = _sysDecision(s); } catch (e) { _d = null; }
+      if (_d && _d.limits && _d.limits.length && _d.blockedTarget) {
+        c.limits = c.limits || []; _d.limits.filter(l => !versionLt(_d.blockedTarget.text, l.from)).forEach(l => { if (!c.limits.some(o => o.kind === l.kind && o.from === l.from && o.what === l.what)) c.limits.push(l); });
+        if (!c.blockedTarget || versionLt(c.blockedTarget, _d.blockedTarget.text)) c.blockedTarget = _d.blockedTarget.text;
+        if (_d.pastCeiling) c.pastCeiling = true;
+      } else if (_dfIom6Blocks(s, c.target)) { c.limits = c.limits || []; }
+      if (c.limits && c.limits.some(l => l.kind === 'shelf')) c.iom6 = true; }
     (s.risks || []).forEach(r => { const sv = String(r.severity).toLowerCase(), key = sv + '|' + String(r.riskId || '') + '|' + String(r.description || '').slice(0, 200); c._seenRisk = c._seenRisk || new Set(); if (c._seenRisk.has(key)) return; c._seenRisk.add(key); /* a cluster-level finding shows on every node: counted once per cluster */ if (sv === 'critical') c.crit++; else if (sv === 'high') { c.high++; if (r.fixAction === 'OS_UPGRADE') c.highUp = (c.highUp || 0) + 1; } });
     if (/^\d+\.\d+(\.\d+)?(RC\d*|BETA\d*|D\d+)/i.test(String(s.ontapVersion || s.osVersion || ''))) c.rc = true;
     const f = _dfDays(s.swEndOfFullSupport), l = _dfDays(s.swEndOfLimitedSupport);
@@ -46137,7 +46215,12 @@ function _dfUpgradeWaves(systems) {
     else if (c.pastFull) reasons.push('past end of full support');
     if (c.crit) reasons.push(`${c.crit} critical finding${c.crit !== 1 ? 's' : ''}`);
     if (c.highUp) reasons.push(`${c.highUp} high finding${c.highUp !== 1 ? 's' : ''} that this upgrade fixes`);
-    if (c.iom6) { c.blockedTarget = c.target; c.target = 'latest 9.15.1 patch (IOM6 shelves: 9.16.1 and later are not supported until the data is on shelves with supported modules)'; reasons.push('IOM6 shelf modules block 9.16.1+'); }
+    if (c.limits && c.limits.length) {
+      c.limits.sort((a, b) => _dfVerCmp(_dfVerParse(a.from), _dfVerParse(b.from))); const _top = c.limits[0];
+      if (!c.blockedTarget) c.blockedTarget = c.target;
+      c.target = (c.target && typeof c.target === 'string' && /^9\./.test(c.target)) ? c.target : c.pastCeiling ? `no move to another release line clears it: the cluster already runs ONTAP ${_top.from} or newer, which does not support ${_top.what}` : (`latest patch of the release line before ${_top.from} (${_top.what}: ONTAP ${_top.from} and later do not support them)`);
+      reasons.push(c.limits.map(l => `${l.what} limit ONTAP to below ${l.from}`).join('; '));
+    }
     c.reasons = reasons; c.urgent = c.rc || c.pastLimited || c.oldLine || c.crit > 0 || c.highUp > 0;   // the upgrade is the usual fix of the highest-priority findings: a cluster whose critical or high findings it fixes goes first
     return c;
   });
@@ -46737,8 +46820,12 @@ function _dfActionPlan(systems, allRisks, openCases) {
   const w1 = waves.wave1, _cvoOf = cl => { const c = cl.filter(x => (x.nodes || []).some(_isCvoSystem)); return c.length ? ` ${_dfPlural(c.length, 'Cloud Volumes ONTAP cluster')} (${names(c.map(x => ({ systemName: x.name })), 4)}) ${_CVO_CONSOLE}` : ''; };
   if (w1.length) plan.push({ sev: 1, action: `Upgrade ONTAP on ${_dfPlural(w1.length, 'cluster')} first (${names(w1.map(c => ({ systemName: c.name })), 4)}): ${_dfWave1Reasons(w1)}.`, why: 'These clusters carry the highest-severity findings or run software that is no longer fully supported, so they gain the most from an upgrade.' + _cvoOf(w1), type: 'Non-disruptive rolling upgrade, one cluster at a time', when: '8-30 days', owner: 'Customer storage team; NetApp TAM to plan' });
   const _io6 = [...w1, ...waves.wave2].filter(c => c.iom6);
-  { const _pastNames = [...new Set(sys.filter(x => _platformFamily(x) === 'ontap' && _dfIom6Past(x)).map(x => x.clusterName || x.systemName))];
-    if (_pastNames.length) plan.push({ sev: 2, action: `Move the data off the IOM6 shelves of ${_dfPlural(_pastNames.length, 'cluster')} that already run ONTAP 9.16.1 or newer (${names(_pastNames, 4)}).`, why: 'ONTAP 9.16.1 and later do not support the IOM6 module (DS2246, DS4246 and DS4486 shelves): the configuration is unsupported now, and a newer ONTAP release does not change that.', type: 'Hardware change: move the data to shelves with supported modules', when: 'Planned project', owner: 'Customer storage team with NetApp support' }); }
+  { // hardware that limits the ONTAP release (platform, cluster switch; the shelf module has its own line above): one line per limit, from the one computation _dfUpgradeLimits
+    const _lc = [...w1, ...waves.wave2].filter(c => (c.limits || []).some(l => l.kind !== 'shelf'));
+    const _kinds = new Map(); _lc.forEach(c => c.limits.filter(l => l.kind !== 'shelf').forEach(l => { const k = l.from; if (!_kinds.has(k)) _kinds.set(k, { l: { ...l, whats: new Set() }, cl: [] }); const e = _kinds.get(k); e.l.whats.add(l.what); if (!e.cl.includes(c)) e.cl.push(c); }));
+    _kinds.forEach(({ l, cl }) => { l = { ...l, what: [...l.whats].join(' and ') }; plan.push({ sev: 2, action: `Do not upgrade ${_dfPlural(cl.length, 'cluster')} with ${l.what} to ONTAP ${l.from} or newer (${names(cl.map(c => ({ systemName: c.name })), 4)}): stay on the latest release before ${l.from}, and plan the hardware refresh.`, why: `NetApp lists ${l.what} as no longer supported from ONTAP ${l.from}; upgrading creates an unsupported configuration.`, type: 'Hold the ONTAP target; hardware refresh', when: 'Before the upgrade', owner: 'Customer storage team with NetApp support' }); });
+    const _pastNames = [...new Set(sys.filter(x => _platformFamily(x) === 'ontap' && (_dfIom6Past(x) || ((_sysDecision(x) || {}).pastCeiling))).map(x => x.clusterName || x.systemName))];
+    if (_pastNames.length) plan.push({ sev: 2, action: `Replace the hardware that ONTAP no longer supports on ${_dfPlural(_pastNames.length, 'cluster')} that already run that release (${names(_pastNames, 4)}).`, why: 'NetApp lists the controller, shelf module or switch of these clusters as no longer supported from the ONTAP release they run: the configuration is unsupported now, and a newer ONTAP release does not change that. For IOM6 shelves, move the data to shelves with supported modules.', type: 'Hardware change', when: 'Planned project', owner: 'Customer storage team with NetApp support' }); }
   if (_io6.length) plan.push({ sev: 2, action: `Do not upgrade ${_dfPlural(_io6.length, 'cluster')} with IOM6 shelf modules to ONTAP 9.16.1 or newer (${names(_io6.map(c => ({ systemName: c.name })), 4)}): stay on the latest 9.15.1 patch until the data is on shelves with supported modules.`, why: 'ONTAP 9.16.1 and later do not support IOM6 modules (DS2246, DS4246, DS4486 shelves); upgrading creates an unsupported configuration and possible shelf errors. The DS2246, DS4246 and DS4486 shelves are listed by NetApp as no longer supported from ONTAP 9.16.1.', type: 'Hold the ONTAP target; move the data to shelves with supported modules', when: 'Before the upgrade', owner: 'Customer storage team with NetApp support' });
   if (arp.disabled > 0) plan.push({ sev: 2, action: `Enable Autonomous Ransomware Protection on the ${arp.disabled} ONTAP system${arp.disabled !== 1 ? 's' : ''} where it is disabled${arp.unknown ? ` and confirm the ${arp.unknown} not reported` : ''}.`, why: 'ARP detects ransomware-like encryption activity on NAS volumes and takes a protective snapshot automatically, limiting the damage of an attack.', type: 'Non-disruptive configuration change', when: '8-30 days', owner: 'Customer storage team' });
   if (contracts.expiring90.length) plan.push({ sev: 2, action: `Renew ${_dfPlural(contracts.expiring90.length, 'support contract')} expiring within 90 days (${names(contracts.expiring90, 4)}).`, why: 'A lapse leaves the systems unsupported and a renewal after expiry can carry re-instatement conditions.', type: 'Commercial', when: '0-30 days', owner: 'NetApp account team with the customer' });
@@ -46849,6 +46936,8 @@ function _dfActionPlan(systems, allRisks, openCases) {
     [/^Address the actively exploited vulnerability (\S+) \((.+?)\)[.]?$/, m => ({ title: 'Address the actively exploited vulnerability ' + m[1], scope: m[2] + ' affected', systems: _kevSys })],
     [/^Upgrade ONTAP on (\d+ clusters?) first(?:: .*)?$/, m => ({ title: 'Upgrade the highest-risk ONTAP clusters first', scope: m[1], why: m[0].includes(': ') ? (w => w.charAt(0).toUpperCase() + w.slice(1))(m[0].split(': ').slice(1).join(': ').replace(/[.]$/, '')) + '.' : '' })],
     [/^Do not upgrade (.+?) with IOM6 shelf modules to ONTAP 9.16.1 or newer[.]?$/, m => ({ title: 'Hold IOM6 clusters below ONTAP 9.16.1', scope: m[1] + ' with IOM6 shelf modules' })],
+    [/^Do not upgrade (.+?) with (.+?) to ONTAP (9\.\d+\.\d+) or newer[.]?$/, m => ({ title: 'Hold clusters below ONTAP ' + m[3], scope: m[1] + ' with ' + m[2] })],
+    [/^Replace the hardware that ONTAP no longer supports on (.+?) that already run that release[.]?$/, m => ({ title: 'Replace hardware that the running ONTAP release no longer supports', scope: m[1] })],
     [/^Enable Autonomous Ransomware Protection on the (\d+) ONTAP systems? where it is disabled(?: and confirm the (\d+) not reported)?[.]?$/, m => ({ title: 'Enable Autonomous Ransomware Protection', scope: m[1] + ' ONTAP system' + (m[1] === '1' ? '' : 's') + ' with it disabled' + (m[2] ? '; ' + m[2] + ' not reported' : ''), systems: _arpOff })],
     [/^Renew (\d+ support contracts?) expiring within 90 days[.]?$/, m => ({ title: 'Renew expiring support contracts', scope: m[1] + ' expiring within 90 days' })],
     [/^Restore AutoSupport on (\d+ systems?)[.]?$/, m => ({ title: 'Restore AutoSupport', scope: m[1] + ' not reporting' })],
@@ -47266,7 +47355,7 @@ function _dfRenumber(text) {
 }
 
 // What each decision is about, so a document shows the ones its readers act on
-const _DF_DECISION_KIND = [['contracts', /support contract|Reinstate|Renew/i], ['security', /Ransomware|exploited vulnerabilit/i], ['upgrade', /Upgrade ONTAP|Hold IOM6/i], ['telemetry', /AutoSupport/i],
+const _DF_DECISION_KIND = [['contracts', /support contract|Reinstate|Renew/i], ['security', /Ransomware|exploited vulnerabilit/i], ['upgrade', /Upgrade ONTAP|Hold IOM6|Do not upgrade|Replace the hardware that ONTAP/i], ['telemetry', /AutoSupport/i],
   ['replication', /replication/i], ['refresh', /hardware refresh/i], ['capacity', /capacity/i], ['risks', /critical risks/i]];
 const _DF_DECISION_AUDIENCE = {
   security: ['security', 'upgrade', 'replication', 'risks', 'telemetry', 'contracts'], technical: ['upgrade', 'risks', 'security', 'telemetry', 'refresh', 'capacity', 'replication'],
@@ -67208,7 +67297,10 @@ function _sysChangePlan(sys) {
       const _supportFinding = !b.fixed && r.fixAction === 'OS_UPGRADE' && !(r.cveDetails || []).length && !r.advisoryUrl && /(?:version|release).{0,60}(?:reached|passed).{0,40}(?:end of (?:engineering )?support|EOES|limited support)|(?:end of support|EOES|limited support (?:period|phase))/i.test(titleOf(r) + ' ' + String(r.riskDetail || '').slice(0, 300)) && !/\bbug\b|\bBURT\b/i.test(titleOf(r)) && tgt && tgt.major === 9 && tgt.n[1] > (_isCvoSystem(sys) ? ONTAP_OOS_MAX_MINOR : 12);
       const _relFinding = _supportFinding || !b.fixed && (_rrCurrencyFinding(r) || /below the minimum|below (the )?recommended|older than (the )?recommended|release .{0,30}out of support|pre-release ONTAP release|release candidate/i.test(titleOf(r)));
       if (tgt && (b.fixed || _relFinding) && (!v || _dfVerCmp(tgt, v) >= 0)) { put('upgrade', 'os', `Upgrade ${prod} to ${tgt.text}${_dfLeaveNote(d)}`, r, dis); return; }
-      remaining.push({ title: titleOf(r), sev: sevOf(r), fixAt: b.fixed && v ? v.text : '', why: b.fixed ? `its fix (${v ? v.text : 'published'}) is above the target release` : (r.fixAction === 'OS_UPGRADE' ? `Active IQ's action is ${/^(?:ONTAP|)$/.test(String(prod || '')) ? 'an ONTAP' : /^[AEIOU]/i.test(String(prod)) ? 'an ' + prod : 'a ' + prod} upgrade, but NetApp names no fixed release, so it may remain after the upgrade` : 'NetApp publishes no fixed release for it yet; the upgrade may not clear it') }); return;
+      const _hw = d.limits && d.limits.length && d.blockedTarget && (b.fixed ? (v && _dfVerCmp(v, d.ceiling) >= 0) : _relFinding) ? `clearing it needs a release at or above ONTAP ${d.limits[0].from}, which the hardware of this system does not support: ${_dfLimitsText(d.limits)}` : '';
+      remaining.push({ title: titleOf(r), sev: sevOf(r), fixAt: b.fixed && v ? v.text : '', why: b.fixed ? `its fix (${v ? v.text : 'published'}) is above the target release` : (r.fixAction === 'OS_UPGRADE' ? `Active IQ's action is ${/^(?:ONTAP|)$/.test(String(prod || '')) ? 'an ONTAP' : /^[AEIOU]/i.test(String(prod)) ? 'an ' + prod : 'a ' + prod} upgrade, but NetApp names no fixed release, so it may remain after the upgrade` : 'NetApp publishes no fixed release for it yet; the upgrade may not clear it') });
+      if (_hw) remaining[remaining.length - 1].why = _hw;
+      return;
     }
     if (b.kind === 'hardware') { put('hardware', 'hw', 'Hardware action (replace or correct hardware)', r, dis); return; }
     if (b.kind === 'config') { put('config', 'cfg', 'Configuration changes', r, dis); return; }

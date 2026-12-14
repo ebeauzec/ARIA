@@ -1,0 +1,87 @@
+"""Hardware that a release no longer supports (controller model, shelf module, cluster switch) holds the ONTAP target of the cluster below that release,
+in the one decision record every screen and document reads. Playwright, demo data, the fleet is changed in page memory only."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent / "tools" / "dev"))
+import devlib
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
+
+CASE = """(setup) => {
+  const cases = {};
+  const pick = () => state.systems.find(s => s.clusterName && _platformFamily(s) === 'ontap' && s.model && s.ontapVersion);
+  const run = (name, mut) => {
+    const s = pick(); const keepSerial = s.serialNumber;
+    const sib = state.systems.filter(x => x !== s && x.customerName === s.customerName && x.clusterName === s.clusterName);
+    sib.forEach(x => { x.__hold = x.clusterName; x.clusterName = x.clusterName + '-other'; });
+    try {
+      s.ontapVersion = s.osVersion = '9.11.1P10'; s.recommendedOSVersion = '9.19.1P5'; s.upgrades = Object.assign({}, s.upgrades, { targetVersion: '9.19.1P5' }); s.shelves = []; s.switches = []; s.swEndOfLimitedSupport = '2020-01-01';
+      s.serialNumber = 'T-' + name; mut(s); _dfLimitMemo = null;
+      const d = _sysDecisionRaw(s);
+      cases[name] = { ceiling: d.ceiling && d.ceiling.text, target: d.target && d.target.text, blocked: d.blockedTarget && d.blockedTarget.text, past: !!d.pastCeiling, limits: (d.limits || []).map(l => l.kind + ':' + l.from) };
+    } finally { s.serialNumber = keepSerial; sib.forEach(x => { x.clusterName = x.__hold; delete x.__hold; }); }
+  };
+  run('platform', s => { s.model = 'FAS8200'; });
+  run('shelf', s => { s.model = 'AFF A800'; s.shelves = [{ moduleHardwareModel: { name: 'IOM6' }, hardwareModel: { name: 'DS2246' } }]; });
+  run('switch', s => { s.model = 'AFF A800'; s.switches = [{ type: 'Cluster Interconnect', model: 'NX3132V' }]; });
+  run('mgmtSwitchIgnored', s => { s.model = 'AFF A800'; s.switches = [{ type: 'Management', model: 'NX3132V' }]; });
+  run('past', s => { s.model = 'FAS8200'; s.ontapVersion = s.osVersion = '9.17.1P2'; });
+  run('clean', s => { s.model = 'AFF A800'; });
+  return cases;
+}"""
+
+
+@unittest.skipIf(sync_playwright is None, "Playwright is not installed")
+class UpgradeLimits(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        devlib.start_server()
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+        ctx = cls.browser.new_context()
+        ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s');localStorage.setItem('aiq_mock_mode','true')}catch(e){}" % devlib.version())
+        cls.page = ctx.new_page()
+        cls.page.goto(devlib.URL)
+        cls.page.wait_for_function("window.state && state.systems && state.systems.length > 5", timeout=420000)
+        cls.r = cls.page.evaluate("(s) => eval('(' + s + ')')()", CASE)
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.browser.close()
+            cls.pw.stop()
+        finally:
+            devlib.stop_server()
+
+    def test_platform_holds_the_target_below_its_ceiling(self):
+        c = self.r["platform"]
+        self.assertEqual(c["ceiling"], "9.17.1", c)
+        self.assertEqual(c["blocked"], "9.19.1P5", c)
+        self.assertNotEqual(c["target"], "9.19.1P5", c)
+        self.assertIn("platform:9.17.1", c["limits"])
+
+    def test_shelf_module_and_switch(self):
+        self.assertEqual(self.r["shelf"]["ceiling"], "9.16.1", self.r["shelf"])
+        self.assertEqual(self.r["shelf"]["blocked"], "9.19.1P5")
+        self.assertEqual(self.r["switch"]["ceiling"], "9.18.1", self.r["switch"])
+        self.assertEqual(self.r["mgmtSwitchIgnored"]["limits"], [], self.r["mgmtSwitchIgnored"])
+
+    def test_already_past_the_ceiling_has_no_target(self):
+        c = self.r["past"]
+        self.assertTrue(c["past"], c)
+        self.assertIsNone(c["target"], c)
+
+    def test_clean_system_is_untouched(self):
+        c = self.r["clean"]
+        self.assertEqual(c["limits"], [], c)
+        self.assertEqual(c["target"], "9.19.1P5", c)
+
+
+if __name__ == "__main__":
+    unittest.main()
