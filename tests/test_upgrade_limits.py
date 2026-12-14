@@ -115,6 +115,29 @@ class UpgradeLimits(unittest.TestCase):
         self.assertEqual(r["pastTarget"], "9.17.1P5", r)
         self.assertTrue(r["pastLatest"].startswith("patches of ONTAP 9.17.1"), r)
 
+    def test_change_plan_words_the_hardware_limit_per_cluster(self):
+        r = self.page.evaluate("""() => {
+          const P = _dfVerParse, real = window._fleetChangePlan;
+          const hw = { ceiling: '9.16.1', text: 'IOM6 x', limits: [{ from: '9.16.1', what: 'IOM6 shelf modules' }, { from: '9.19.1', what: 'AFF A700 controllers' }] };
+          const rem = (why) => [{ title: 'CVE test finding', sev: 'medium', fixAt: '9.16.1P9', why }];
+          const cl = (name, hwv, why) => ({ name, customer: 'X', nodes: 2, product: 'ONTAP', current: P('9.12.1P11'), target: P('9.15.1P21'), leaves: false, leaveNote: '', interim: null, openOnInterim: [], oos: false,
+            steps: [{ n: 1, kind: 'upgrade', label: 'Upgrade ONTAP to 9.15.1P21', count: 1, sev: {}, items: [], disruptive: false }], remaining: rem(why), clearAt: P('9.16.1P9'), clearCount: 1, recommended: P('9.16.1P16HF2'), recClears: [], hw: hwv, cleared: 1 });
+          window._fleetChangePlan = () => [cl('free-cluster', null, 'its fix (9.16.1P9) is above the target release'), cl('held-cluster', hw, 'clearing it needs a release at or above ONTAP 9.16.1, which the hardware of this system does not support: x')];
+          try {
+            const t = compileChangePlan(state.systems.slice(0, 2), 'Customer A');
+            const opt = t.split('\\n').filter(l => l.startsWith('**Option for ')), row = t.split('\\n').find(l => l.includes('CVE test finding'));
+            return { optFree: opt.find(l => l.includes('free-cluster')), optHeld: opt.find(l => l.includes('held-cluster')), row, note: _dfHwNoteFor(null, '9.17.1'), below: _dfHwNoteFor(hw, '9.15.1P21') };
+          } finally { window._fleetChangePlan = real; }
+        }""")
+        self.assertNotIn("does not support", r["optFree"], r)
+        self.assertIn("recommended release in Active IQ is 9.16.1P16HF2 (the hardware of this system does not support it", r["optHeld"], r)
+        self.assertIn("cannot be installed on this system", r["optHeld"], r)
+        self.assertNotIn("AFF A700", r["optHeld"], r)                                   # only the limit that blocks the named release is worded
+        self.assertIn("on held-cluster: clearing it needs a release at or above ONTAP 9.16.1", r["row"], r)   # the merged row keeps the reason of the cluster it is true for
+        self.assertIn("above the target release", r["row"], r)
+        self.assertEqual(r["note"], "", r)
+        self.assertEqual(r["below"], "", r)
+
     def test_no_fix_floor_without_a_finding_that_drives_it(self):
         r = self.page.evaluate("""() => {
           const s = state.systems.find(x => _platformFamily(x) === 'ontap'), real = window._sysFixTarget;

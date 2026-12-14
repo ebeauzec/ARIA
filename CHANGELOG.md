@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.985 (2026-12-14)
+
+### Fixed
+- Change Plan words the hardware limit for each cluster it applies to
+
 ## 5.6.984 (2026-12-14)
 
 ### Fixed

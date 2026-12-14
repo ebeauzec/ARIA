@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.984";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.985";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.985",
+    date: "2026-12-14",
+    title: "Change Plan hardware limits",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Change Plan words the hardware limit for each cluster it applies to",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.984",
     date: "2026-12-14",
@@ -67452,6 +67467,10 @@ function _sysChangePlan(sys) {
   });
   return { recommended, recClears, target: tgt, product: prod, current: d.current, leavesLine: d.leavesLine, leaveNote: _dfLeaveNote(d), interim: d.interim, openOnInterim: d.openOnInterim, outOfSupport: d.outOfSupport, steps, remaining, na, acknowledge: ack };
 }
+// The hardware limit of a cluster as the Change Plan words it: null when the hardware allows every release, else { ceiling, text } read from the shared limits (same source as the roadmap and the card).
+function _dfClusterHw(sys) { try { const l = _dfUpgradeLimits(sys); if (!l || !l.length) return null; return { ceiling: l[0].from, text: _dfLimitsText(l), limits: l }; } catch (e) { return null; } }
+// A release the hardware cannot run is never offered as a candidate: this words the limit for a release named in the plan (empty when the release is below the limit).
+function _dfHwNoteFor(hw, ver) { const v = ver && ver.n ? ver : _dfVerParse(String(ver || '')); if (!hw || !v) return ''; const b = (hw.limits || []).filter(l => _dfVerCmp(v, _dfVerParse(l.from)) >= 0); return b.length ? ` (the hardware of this system does not support it: ${_dfLimitsText(b)})` : ''; }
 // One plan per cluster: the nodes of a cluster move together, so their changes merge (a finding shown on every node counts once) and the cluster takes the highest node target.
 function _fleetChangePlan(systems) {
   const by = new Map();
@@ -67471,7 +67490,7 @@ function _fleetChangePlan(systems) {
     });
     const _rem = [...rem.values()], _fx = _rem.map(x => _dfVerParse(x.fixAt || '')).filter(Boolean); let clearAt = null; _fx.forEach(v => { if (!clearAt || _dfVerCmp(v, clearAt) > 0) clearAt = v; });
     const _recC = recommended && target && _dfVerCmp(recommended, target) > 0 ? recommended : null, _recClears = _recC ? _rem.filter(x => { const f = _dfVerParse(x.fixAt || ''); return f && _dfVerCmp(f, _recC) <= 0; }).map(x => x.title) : [];
-    return { sgApp: !!c.sgApp, recommended: _recC, recClears: _recClears, name: c.name, customer: c.customer, nodes: c.nodes.length, product, current, target, leaves, leaveNote, interim, openOnInterim: [...openI.values()], oos, steps: list, remaining: _rem, clearAt, clearCount: _fx.length, cleared: list.reduce((a, s) => a + s.count, 0) };
+    return { sgApp: !!c.sgApp, recommended: _recC, recClears: _recClears, name: c.name, customer: c.customer, nodes: c.nodes.length, product, current, target, leaves, leaveNote, interim, openOnInterim: [...openI.values()], oos, steps: list, remaining: _rem, clearAt, clearCount: _fx.length, hw: _dfClusterHw(c.nodes[0]), cleared: list.reduce((a, s) => a + s.count, 0) };
   });
   return clusters.sort((a, b) => (b.cleared - a.cleared) || a.name.localeCompare(b.name));
 }
@@ -67508,14 +67527,15 @@ function compileChangePlan(targetSystems, scopeTitle) {
     }
     if (c.steps.length) o += md(['Step', 'Change', 'Addresses', 'Outage window'], c.steps.map(s => [s.n, s.label, s.count ? `${s.count} finding${s.count === 1 ? '' : 's'}` : (s.why ? 'no listed finding; ' + s.why : 'no listed finding; brings the cluster to the planned release'), s.disruptive ? 'Yes' : 'No']));
     const _optShown = !!(c.clearAt && c.target && _dfVerCmp(c.clearAt, c.target) > 0);
-    if (c.recommended && !_optShown) o += `**Active IQ's recommended release:** ${c.recommended.text}, above the plan target ${c.target.text}. ${c.recClears.length ? `It would also clear ${c.recClears.length === 1 ? 'the finding' : c.recClears.length + ' of the findings'} that stay${c.recClears.length === 1 ? 's' : ''} open: ${c.recClears.join('; ')}.` : 'No finding that stays open has its fix at or below it.'} Whether the move is supported from ${c.current ? c.current.text : 'the current release'} (upgrade path, hardware and interoperability) must be confirmed in NetApp's upgrade documentation and the Interoperability Matrix before it is chosen.
+    if (c.recommended && !_optShown) o += `**Active IQ's recommended release:** ${c.recommended.text}${_dfHwNoteFor(c.hw, c.recommended)}, above the plan target ${c.target.text}. ${c.recClears.length ? `It would also clear ${c.recClears.length === 1 ? 'the finding' : c.recClears.length + ' of the findings'} that stay${c.recClears.length === 1 ? 's' : ''} open: ${c.recClears.join('; ')}.` : 'No finding that stays open has its fix at or below it.'} Whether the move is supported from ${c.current ? c.current.text : 'the current release'} (upgrade path, hardware and interoperability) must be confirmed in NetApp's upgrade documentation and the Interoperability Matrix before it is chosen.
 
 `;
     if (c.remaining.length) o += `Stays open after these changes: ${c.remaining.length} finding${c.remaining.length === 1 ? '' : 's'} (section 3).\n\n`;
-    if (c.clearAt && c.target && _dfVerCmp(c.clearAt, c.target) > 0) { const _run = cl.filter(x => x !== c && x.product === c.product && x.current && _dfVerCmp(x.current, c.clearAt) >= 0).map(x => x.name); o += `**Option for ${c.name}:** ${c.clearCount === 1 ? '1 of the open findings is' : c.clearCount + ' of the open findings are'} fixed in releases up to ${c.clearAt.text}, so a release at or above ${c.clearAt.text} is the lowest candidate that addresses ${c.clearCount === 1 ? 'it' : 'them'}.${_run.length ? ' ' + (_run.length === 1 ? 'Another cluster in this scope already runs' : _run.length + ' other clusters in this scope already run') + ' that release or newer (' + _run.join(', ') + '), so moving this cluster there also gives version parity.' : ''} ${c.recommended ? 'The recommended release in Active IQ is ' + c.recommended.text + '. ' : ''}${c.target.text} is the fix floor: the lowest release that clears the findings that can be cleared at the plan target. Whether the move to the higher release is supported from ${c.current ? c.current.text : 'the current release'} (upgrade path, hardware and interoperability) must be confirmed in NetApp\'s upgrade documentation and the Interoperability Matrix before it is chosen.\n\n`; }
+    if (c.clearAt && c.target && _dfVerCmp(c.clearAt, c.target) > 0) { const _run = cl.filter(x => x !== c && x.product === c.product && x.current && _dfVerCmp(x.current, c.clearAt) >= 0).map(x => x.name); o += `**Option for ${c.name}:** ${c.clearCount === 1 ? '1 of the open findings is' : c.clearCount + ' of the open findings are'} fixed in releases up to ${c.clearAt.text}, so a release at or above ${c.clearAt.text} is the lowest candidate that addresses ${c.clearCount === 1 ? 'it' : 'them'}.${_run.length ? ' ' + (_run.length === 1 ? 'Another cluster in this scope already runs' : _run.length + ' other clusters in this scope already run') + ' that release or newer (' + _run.join(', ') + '), so moving this cluster there also gives version parity.' : ''} ${c.recommended ? 'The recommended release in Active IQ is ' + c.recommended.text + _dfHwNoteFor(c.hw, c.recommended) + '. ' : ''}${_dfHwNoteFor(c.hw, c.clearAt) ? 'The lowest candidate (' + c.clearAt.text + ') cannot be installed on this system, so this option is not available until the hardware is replaced. ' : ''}${c.target.text} is the fix floor: the lowest release that clears the findings that can be cleared at the plan target. Whether the move to the higher release is supported from ${c.current ? c.current.text : 'the current release'} (upgrade path, hardware and interoperability) must be confirmed in NetApp\'s upgrade documentation and the Interoperability Matrix before it is chosen.\n\n`; }
   });
   o += `## 3. What stays open after the changes\n\n`;
-  const rem = new Map(); cl.forEach(c => c.remaining.forEach(x => { if (!rem.has(x.title)) rem.set(x.title, { ...x, who: [] }); rem.get(x.title).who.push(c.name); }));
+  const rem = new Map(); cl.forEach(c => c.remaining.forEach(x => { const _isHw = /^clearing it needs a release at or above ONTAP/.test(x.why || ''); if (!rem.has(x.title)) rem.set(x.title, { ...x, why: _isHw ? '' : x.why, who: [], hwWho: [], hwWhy: '' }); const e = rem.get(x.title); e.who.push(c.name); if (_isHw) { e.hwWho.push(c.name); e.hwWhy = x.why; } else if (!e.why) e.why = x.why; }));
+  rem.forEach(e => { if (e.hwWho.length) e.why = (e.why ? e.why + '; ' : '') + 'on ' + e.hwWho.join(', ') + ': ' + e.hwWhy; });
   const sr = { critical: 0, high: 1, medium: 2, low: 3 };
   if (rem.size) o += md(['Severity', 'Finding', 'Why it stays', 'Where'], [...rem.values()].sort((a, b) => (sr[a.sev] ?? 4) - (sr[b.sev] ?? 4)).map(x => [x.sev ? x.sev.charAt(0).toUpperCase() + x.sev.slice(1) : '', x.title, x.why, x.who.join(', ')]));
   else o += `Every finding in this scope is cleared by the changes above.\n\n`;
