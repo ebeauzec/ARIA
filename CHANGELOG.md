@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.982 (2026-12-14)
+
+### Fixed
+- The consistency audit now flags any target release at or above the first ONTAP release that NetApp no longer supports on a part of the cluster (controller, shelf module, cluster switch), so a recommendation that ignores a hardware limit blocks a release.
+
 ## 5.6.981 (2026-12-14)
 
 ### Fixed

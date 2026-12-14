@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.981";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.982";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.982",
+    date: "2026-12-14",
+    title: "Audit rule for hardware upgrade limits",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The consistency audit now flags any target release at or above the first ONTAP release that NetApp no longer supports on a part of the cluster (controller, shelf module, cluster switch), so a recommendation that ignores a hardware limit blocks a release.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.981",
     date: "2026-12-14",
@@ -33165,6 +33180,9 @@ function _dfConsistencyAudit(systems) {
       if (/^NetApp publishes no fixed release|may not clear it/.test(it.why) && /the upgrade clears it|upgrade clears (it|them)/i.test(sum)) add(s, 'reason-contradicts-resolution', `"${it.title.slice(0, 60)}": plan says "${it.why.slice(0, 70)}", the finding says the upgrade clears it`);
       if (/pre-release|release candidate|below the minimum|below (the )?recommended/i.test(it.title) && d.target && _dfVerCmp(d.target, d.current) > 0 && !(d.limits && d.limits.length && d.blockedTarget)) add(s, 'release-finding-left-open', `"${it.title.slice(0, 70)}" is about the installed release, and the planned upgrade replaces it`);
     });
+    // 6. hardware limit (owner, 2026-12-14): the one target is never at or above the first ONTAP release NetApp no longer supports on a part of the cluster (controller model, shelf module, cluster switch),
+    //    except a patch of the release line the cluster already runs; the recommendation of Active IQ above the limit is held, not used
+    if (d.limits && d.limits.length && d.ceiling && d.target && _dfVerCmp(d.target, d.ceiling) >= 0 && !(d.pastCeiling && d.current && _dfSameBranch(d.target, d.current))) add(s, 'target-above-hardware-limit', `target ${d.target.text} is at or above ${d.ceiling.text}: ${_dfLimitsText(d.limits).slice(0, 120)}`);
     // 5. advisory fix releases that look like releases but do not parse (the finding would read "no fix")
     (s.risks || []).forEach(r => { const adv = _advIdOf(r) || _advIdFromCve(_rrCveOf(r)), rec = adv ? ADVISORY_RES[adv] : null; if (!rec) return;
       (rec.fixes || []).forEach(f => { if (!/ONTAP/i.test(f.product || '')) return; (f.versions || []).forEach(v => { if (/^\s*9\.\d/.test(String(v)) && !_dfVerParse(v)) add(s, 'unparsed-fix-release', `${adv}: "${v}"`); }); }); });

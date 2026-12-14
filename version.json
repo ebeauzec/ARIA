@@ -1,8 +1,8 @@
 {
-  "version": "5.6.981",
+  "version": "5.6.982",
   "major": 5,
   "minor": 6,
-  "patch": 981,
+  "patch": 982,
   "date": "2026-12-14",
-  "notes": "Published upgrade paths and configuration-based upgrade checks."
+  "notes": "Audit rule for hardware upgrade limits."
 }

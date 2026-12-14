@@ -77,6 +77,21 @@ class UpgradeLimits(unittest.TestCase):
         self.assertTrue(c["past"], c)
         self.assertIsNone(c["target"], c)
 
+    def test_the_audit_flags_a_target_above_the_hardware_limit(self):
+        r = self.page.evaluate("""() => {
+          const s = state.systems.find(x => x.clusterName && _platformFamily(x) === 'ontap' && x.model && x.ontapVersion);
+          const keep = [s.model, s.serialNumber]; const real = window._sysDecision;
+          try {
+            s.model = 'FAS8200'; s.serialNumber = 'T-audit'; _dfLimitMemo = null;
+            const ok = _dfConsistencyAudit([s]).filter(b => b.rule === 'target-above-hardware-limit').length;
+            window._sysDecision = x => Object.assign({}, real(x), { target: _dfVerParse('9.19.1P5') });
+            const bad = _dfConsistencyAudit([s]).filter(b => b.rule === 'target-above-hardware-limit').length;
+            return { ok, bad };
+          } finally { window._sysDecision = real; s.model = keep[0]; s.serialNumber = keep[1]; _dfLimitMemo = null; }
+        }""")
+        self.assertEqual(r["ok"], 0, r)
+        self.assertGreaterEqual(r["bad"], 1, r)
+
     def test_clean_system_is_untouched(self):
         c = self.r["clean"]
         self.assertEqual(c["limits"], [], c)
