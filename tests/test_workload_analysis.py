@@ -126,6 +126,20 @@ class Renderer(unittest.TestCase):
         self.assertRegex(sec, r"6[.,]5 ms")          # the number format follows the browser's locale
         self.assertRegex(sec, r"4\D{0,3}000<")
 
+    def test_performance_section_adds_the_systems_of_a_cluster_and_explains_the_gap(self):
+        import server
+        v = lambda n, iops, lat: dict(_vol(n, "SAP_HANA", KB, iops=iops), performanceSummary={"iops": iops, "averageLatencyMs": lat})
+        mk = lambda name, vols: {"systemName": name, "clusterName": "clu-a", "lunVolumeSummary": {"workload": server._workload_summary(vols)}}
+        h = self._html([mk("clu-a-01", [v("a1", 1000, 2.0), _vol("noread", "SAP_HANA", KB, iops=None)]), mk("clu-a-02", [v("b1", 3000, 6.0)])])
+        i = h.index("Per cluster: all systems of the cluster added together")
+        sec = h[i:h.index("Cloud readiness", i)]
+        self.assertIn("<td>clu-a</td>", sec)
+        self.assertRegex(sec, r"<td>2</td>")                            # two systems
+        self.assertRegex(sec, r"4\D{0,3}000")                           # 1,000 + 3,000 volume peak IOPS
+        self.assertRegex(sec, r"2 \(67%\)|2 \(66%\)")                  # 2 of 3 volumes carry a reading
+        self.assertIn("far below the cluster IOPS", h)
+        self.assertIn("never added to it", h)
+
     def test_performance_section_without_data_says_when_it_arrives(self):
         import server
         sysd = {"systemName": "cl1-01", "lunVolumeSummary": {"workload": server._workload_summary([_vol("a", "SAP_HANA", KB)])}}

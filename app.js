@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.975";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.976";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.976",
+    date: "2026-12-14",
+    title: "Performance per cluster",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "The performance section adds the systems of each cluster together and sets the volume IOPS beside the peak IOPS of an imported Active IQ performance report.",
+          "The performance section explains why measured volume IOPS is far below the cluster IOPS of Active IQ's performance graphs.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.975",
     date: "2026-12-14",
@@ -50515,9 +50531,17 @@ function _renderWorkloadAnalysisSection(systems) {
   if (!perfSys.length) html += note('Active IQ\'s volume IOPS and latency arrive with the next full harvest. Systems read directly (dark site) are not covered.');
   else {
     const ms = x => (x == null ? '\u2013' : (Math.round(x * 100) / 100).toLocaleString() + ' ms');
-    html += note('Active IQ publishes only these measures, over the last 30 days: a volume\'s highest hourly average of IOPS, its average latency, and a LUN\'s IOPS. It has no node CPU, throughput or headroom figure, so none is shown. The IOPS total adds each volume\'s own peak, so it is an upper bound and not a simultaneous load. Average latency is weighted by IOPS, so an idle volume does not count.');
+    html += note('Active IQ publishes only these measures, over the last 30 days: a volume\'s highest hourly average of IOPS, its average latency, and a LUN\'s IOPS. It has no node CPU, throughput or headroom figure, so none is shown. The IOPS total adds each volume\'s own peak, so it is an upper bound on what the measured volumes did, and not a simultaneous load. Active IQ measures only part of the volumes (see the cluster table below), and it counts none of the work that belongs to no volume, so these totals are far below the cluster IOPS of Active IQ\'s performance graphs: use the imported performance report for the load of a cluster. LUN IOPS is a part of its volume\'s IOPS and is never added to it. Average latency is weighted by IOPS, so an idle volume does not count.');
     html += _shTable(['System', 'Volumes measured', 'Sum of volume peak IOPS', 'Busiest volume (IOPS)', 'Average latency', 'Slowest volume'],
       perfSys.slice().sort((a, b) => b.lunVolumeSummary.workload.perf.totalIops - a.lunVolumeSummary.workload.perf.totalIops).map(s => { const q = s.lunVolumeSummary.workload.perf; return [_esc(s.systemName || s.serialNumber), n(q.volsMeasured), n(Math.round(q.totalIops)), n(Math.round(q.maxIops)), ms(q.avgLatencyMs), ms(q.volsLatency ? q.maxLatencyMs : null)]; }), 1);
+    // one row per cluster: the systems (nodes) of a cluster added together, set beside the cluster figure of an imported Active IQ performance report
+    { const cl = {}; perfSys.forEach(x => { const w = x.lunVolumeSummary.workload, q = w.perf, k = String(x.clusterName || x.systemName || x.serialNumber).toLowerCase(); const o = cl[k] = cl[k] || { name: x.clusterName || x.systemName, sys: 0, vols: 0, meas: 0, sum: 0, max: 0, lat: 0, latW: 0 };
+        o.sys++; o.vols += w.vols || 0; o.meas += q.volsMeasured || 0; o.sum += q.totalIops || 0; o.max = Math.max(o.max, q.maxIops || 0); if (q.avgLatencyMs != null && q.totalIops > 0) { o.lat += q.avgLatencyMs * q.totalIops; o.latW += q.totalIops; } });
+      const rows = Object.values(cl).sort((a, b) => b.sum - a.sum).map(o => { const rp = (_AIQPERF.clusters || []).find(c => String(c.cluster).toLowerCase() === String(o.name).toLowerCase());
+        return [_esc(o.name), n(o.sys), n(o.vols), n(o.meas) + ' (' + _shPct(o.meas, o.vols, 0) + ')', n(Math.round(o.sum)), n(Math.round(o.max)), o.latW ? ms(o.lat / o.latW) : '\u2013', rp ? n(Math.round(rp.peakIops.value)) : '\u2013', rp ? _shPct(o.sum, rp.peakIops.value, 1) : '\u2013']; });
+      html += '<div style="font-size:0.8rem;color:var(--text-secondary);margin:10px 0 4px;">Per cluster: all systems of the cluster added together</div>'
+        + _shTable(['Cluster', 'Systems', 'Volumes', 'Volumes with a reading', 'Sum of volume peak IOPS', 'Busiest volume (IOPS)', 'Average latency', 'Peak IOPS in the imported report', 'Volumes\' share of that peak'], rows, 1)
+        + note('The last two columns fill in when a performance report for the cluster is imported below. The report counts every operation of the cluster; the volume figures count only the volumes Active IQ measured.'); }
     const top = (key, cols, mk, sortBy) => { const all = []; perfSys.forEach(s => ((s.lunVolumeSummary.workload.perf || {})[key] || []).forEach(v => all.push([s, v]))); all.sort((a, b) => sortBy(b[1]) - sortBy(a[1])); return all.length ? _shTable(cols, all.slice(0, 15).map(([s, v]) => mk(s, v)), 3) : ''; };
     const t1 = top('topIops', ['System', 'SVM', 'Volume', 'IOPS', 'Average latency'], (s, v) => [_esc(s.systemName || s.serialNumber), _esc(v.svm || ''), _esc(v.name), n(Math.round(v.iops)), ms(v.latencyMs)], v => v.iops);
     if (t1) html += `<div style="font-size:0.8rem;color:var(--text-secondary);margin:10px 0 4px;">Busiest volumes</div>` + t1;

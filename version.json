@@ -1,8 +1,8 @@
 {
-  "version": "5.6.975",
+  "version": "5.6.976",
   "major": 5,
   "minor": 6,
-  "patch": 975,
+  "patch": 976,
   "date": "2026-12-14",
-  "notes": "Performance report import and as-built output."
+  "notes": "Performance section roll-up."
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.976 (2026-12-14)
+
+### Added
+- The performance section adds the systems of each cluster together and sets the volume IOPS beside the peak IOPS of an imported Active IQ performance report.
+- The performance section explains why measured volume IOPS is far below the cluster IOPS of Active IQ's performance graphs.
+
 ## 5.6.975 (2026-12-14)
 
 ### Added
