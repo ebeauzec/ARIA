@@ -51,6 +51,14 @@ class T(unittest.TestCase):
         self.assertTrue(r["cardB"] and r["cardB"]["block"]["rows"], r)
         self.assertEqual(r["cardB"]["block"]["rows"][0][0], "Finding", r)
 
+    def test_a_headline_is_not_cut_inside_a_quotation(self):
+        h = self.page.evaluate("() => _dxHeadline('Follow NetApp guidance \"ONTAP node in reboot loop after 9.19.1 upgrade with error: page fault\" to correct the configuration')")
+        self.assertNotEqual(h["head"].count('"') % 2, 1, h)
+
+    def test_a_single_finding_has_the_same_shape_as_a_group(self):
+        src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
+        self.assertNotIn("-> Fix: ${g.fix}", src)
+
     def test_the_proposal_no_longer_writes_plain_lines(self):
         src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
         self.assertNotIn(". [SAN/NAS STORAGE] ${f}", src)

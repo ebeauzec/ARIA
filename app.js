@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.993";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.994";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.994",
+    date: "2026-12-15",
+    title: "Item layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Success Plan: single findings use the same item layout as grouped ones",
+          "Card titles are no longer cut inside a quotation",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.993",
     date: "2026-12-15",
@@ -43443,12 +43459,7 @@ function compileCustomerSuccessPlanText(scopeTitle, allRisks, allUpgrades, targe
       }
       return '';
     })();
-    if (g.count === 1) {
-      const firstFinding = g.findings[0];
-      const sys = _sysByName(targetSystems, firstFinding.systemName, firstFinding.serialNumber) || {};
-      const nameWithModel = sys.platform ? `${firstFinding.systemName} (${sys.platform})` : firstFinding.systemName;
-      return `${i+1}. [${g.severity.toUpperCase()}] ${nameWithModel}: ${firstFinding.description}\n   -> Fix: ${g.fix}${stepsBlock}${refLine}`;
-    }
+    // one shape for every item: a single finding is written like a group (header, the finding as a bullet, steps, reference)
     const _uf = _dfCollapseFindings(g.findings);
     let text = `${i+1}. [${g.severity.toUpperCase()}] FIX: ${g.fix}  (resolves ${_uf.length} distinct finding${_uf.length !== 1 ? 's' : ''}, ${g.count} occurrence${g.count !== 1 ? 's' : ''} across ${sysLabel})`;
     if (g.commonNote) text += `\n     Note: ${g.commonNote}`;
@@ -57946,11 +57957,13 @@ function _dxSplitTop(s) { const items = []; let depth = 0, cur = ''; for (const 
 function _dxHeadline(t) {
   t = String(t || '');
   if (t.length <= 85) return { head: t, rest: '' };
+  let inQuote = false;   // nor inside a quotation
   let depth = 0;   // the first clause break that is not inside a bracket (a title is never cut inside "(9.13.1 or later; ...)")
   for (let i = 0; i < Math.min(t.length, 130); i++) {
     const ch = t[i];
+    if (ch === '"') inQuote = !inQuote;
     if (ch === '(') depth++; else if (ch === ')') depth = Math.max(0, depth - 1);
-    else if (depth === 0 && i >= 28 && i <= 85 && /^(?:\s+[\u2014\u2013-]\s+|:\s+|;\s+|\.\s+|,\s+)/.test(t.slice(i))) return { head: t.slice(0, i).replace(/[\s,;:.]+$/, ''), rest: t };
+    else if (depth === 0 && !inQuote && i >= 28 && i <= 85 && /^(?:\s+[\u2014\u2013-]\s+|:\s+|;\s+|\.\s+|,\s+)/.test(t.slice(i))) return { head: t.slice(0, i).replace(/[\s,;:.]+$/, ''), rest: t };
   }
   return { head: t, rest: '' };   // no clause break: the banner wraps and shows the whole title, never an ellipsis
 }

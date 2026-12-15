@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.994 (2026-12-15)
+
+### Fixed
+- Success Plan: single findings use the same item layout as grouped ones
+- Card titles are no longer cut inside a quotation
+
 ## 5.6.993 (2026-12-15)
 
 ### Fixed

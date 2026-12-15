@@ -1,8 +1,8 @@
 {
-  "version": "5.6.993",
+  "version": "5.6.994",
   "major": 5,
   "minor": 6,
-  "patch": 993,
+  "patch": 994,
   "date": "2026-12-15",
-  "notes": "Uniform item layout in the technical proposal."
+  "notes": "Uniform item layout and title wrapping."
 }
