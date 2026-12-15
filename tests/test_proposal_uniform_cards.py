@@ -1,0 +1,62 @@
+"""The findings listed after the prioritised actions of the Technical Solution Proposal (SAN/NAS, StorageGRID, E-Series, platform) use the same card shape as the actions
+before them, so the Word document and the deck show one look for every numbered item. Playwright, demo data, no state changed."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent / "tools" / "dev"))
+import devlib
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
+
+CASE = """() => {
+  const a = _spExtraCard(13, 'best practice', 'SAN/NAS STORAGE', '2 volumes have a large snapshot footprint (over 30%). Review snapshot retention.');
+  const b = _spExtraCard(14, 'high', 'ONTAP PLATFORM', 'cluster-a: Drive model past end of support', '36 x X318: end of support 30 Sep 2026.');
+  const L = s => s.split('\\n');
+  return { a, b, startA: _dxCardStart(L(a)[0]), startB: _dxCardStart(L(b)[0]), cardA: _dxCollectCard(L(a), 0, _dxCardStart(L(a)[0])), cardB: _dxCollectCard(L(b), 0, _dxCardStart(L(b)[0])) };
+}"""
+
+
+@unittest.skipUnless(sync_playwright, "playwright is not installed")
+class T(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        devlib.start_server()
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+        ctx = cls.browser.new_context()
+        ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s');localStorage.setItem('aiq_mock_mode','true')}catch(e){}" % devlib.version())
+        cls.page = ctx.new_page()
+        cls.page.goto(devlib.URL)
+        cls.page.wait_for_function("window.state && state.systems && state.systems.length > 5", timeout=420000)
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.browser.close()
+            cls.pw.stop()
+        finally:
+            devlib.stop_server()
+
+    def test_extra_findings_become_cards(self):
+        r = self.page.evaluate(CASE)
+        self.assertEqual(r["startA"]["sev"], "BEST PRACTICE", r)
+        self.assertEqual(r["startA"]["cls"], "SAN/NAS STORAGE", r)
+        self.assertEqual(r["startB"]["sev"], "HIGH", r)
+        self.assertTrue(r["cardA"] and r["cardA"]["block"]["rows"], r)
+        self.assertTrue(r["cardB"] and r["cardB"]["block"]["rows"], r)
+        self.assertEqual(r["cardB"]["block"]["rows"][0][0], "Finding", r)
+
+    def test_the_proposal_no_longer_writes_plain_lines(self):
+        src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
+        self.assertNotIn(". [SAN/NAS STORAGE] ${f}", src)
+        self.assertNotIn(". [STORAGEGRID] ${f.grid}", src)
+        self.assertIn("_spExtraCard(", src)
+
+
+if __name__ == "__main__":
+    unittest.main()

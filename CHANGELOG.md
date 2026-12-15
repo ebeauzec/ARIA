@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.993 (2026-12-15)
+
+### Fixed
+- Technical Solution Proposal: every numbered item now uses the same card layout
+- New test for the proposal layout
+
 ## 5.6.992 (2026-12-15)
 
 ### Fixed

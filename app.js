@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.992";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.993";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.993",
+    date: "2026-12-15",
+    title: "Proposal layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Technical Solution Proposal: every numbered item now uses the same card layout",
+          "New test for the proposal layout",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.992",
     date: "2026-12-15",
@@ -46931,6 +46947,15 @@ function _dfLunCapacityMd(sn, limit) {
   }
   return o;
 }
+// The findings after the prioritised actions (SAN/NAS, StorageGRID, E-Series, platform) are written in the same card shape as the actions
+// before them ("n. [SEVERITY] [CLASS] title" + labelled rows), so every item of the list looks the same in the Word document and the deck.
+function _spExtraCard(n, sev, cls, title, detail) {
+  const sv = { critical: 'CRITICAL', high: 'HIGH', medium: 'MEDIUM', low: 'LOW' }[String(sev || '').toLowerCase()] || 'BEST PRACTICE';
+  let head = String(title || '').replace(/\s+/g, ' ').trim(), body = String(detail || '').replace(/\s+/g, ' ').trim();
+  if (!detail) { const m = head.match(/^(.+?[.!?])\s+(.+)$/); if (m) { head = m[1]; body = m[2]; } }
+  const rows = detail ? [['Finding', body]] : (body ? [['Next step', body]] : [['Finding', head]]);
+  return `${n}. [${sv}] [${cls}] ${head.replace(/[.]$/, '')}\n` + rows.map(r => `   ${r[0]}: ${r[1]}\n`).join('') + '\n';
+}
 function _sanNasStorageSummary(systems) {
   _lunGrowthKick();
   const withData = (systems || []).filter(s => s.lunVolumeSummary);
@@ -48805,21 +48830,21 @@ OPERATIONAL HEALTH BASELINE:
 
   { const _snSp = _sanNasStorageSummary(targetSystems); if (_snSp && _snSp.findings.length) {
     _snSp.findings.forEach((f, i) => {
-      solutionProposals += `${sortedRisks.length + i + 1}. [SAN/NAS STORAGE] ${f}\n\n`;
+      solutionProposals += _spExtraCard(sortedRisks.length + i + 1, 'best practice', 'SAN/NAS STORAGE', f);
     });
   } }
   { const _sgSp = _dfStorageGridView(targetSystems); const _sgF = _sgSp.findings.filter(f => f.severity !== 'info');
     const _sgBase = sortedRisks.length + (() => { const t = _sanNasStorageSummary(targetSystems); return t && t.findings ? t.findings.length : 0; })();
     _sgF.forEach((f, i) => {
-      solutionProposals += `${_sgBase + i + 1}. [STORAGEGRID] ${f.grid}: ${f.title}. ${f.detail}\n\n`;
+      solutionProposals += _spExtraCard(_sgBase + i + 1, f.severity, 'STORAGEGRID', `${f.grid}: ${f.title}`, f.detail);
     });
     const _esF = _dfESeriesView(targetSystems).findings;
     _esF.forEach((f, i) => {
-      solutionProposals += `${_sgBase + _sgF.length + i + 1}. [E-SERIES] ${f.array}: ${f.title}. ${f.detail}\n\n`;
+      solutionProposals += _spExtraCard(_sgBase + _sgF.length + i + 1, f.severity, 'E-SERIES', `${f.array}: ${f.title}`, f.detail);
     });
     const _pfSp = _dfPlatformInsights(targetSystems).findings.filter(f => f.severity !== 'info');
     _pfSp.forEach((f, i) => {
-      solutionProposals += `${_sgBase + _sgF.length + _esF.length + i + 1}. [${String(f.family).toUpperCase()} PLATFORM] ${f.system}: ${f.title}. ${f.detail}\n\n`;
+      solutionProposals += _spExtraCard(_sgBase + _sgF.length + _esF.length + i + 1, f.severity, `${String(f.family).toUpperCase()} PLATFORM`, `${f.system}: ${f.title}`, f.detail);
     });
   }
 
@@ -57979,9 +58004,9 @@ function _dxCollectCard(L, i, m) {
 }
 function _dxCardStart(t) {
   let m;
-  if ((m = t.match(/^(\d+)\.\s+\[(CRITICAL|HIGH|MEDIUM|LOW|BEST PRACTICE)\]\s+(?:\[([A-Z][A-Z\- ]*)\]\s+)?(.+)$/))) return { n: m[1], sev: m[2], cls: m[3], title: m[4], label: '' };
-  if ((m = t.match(/^\[(\d+)\]\s+\[(CRITICAL|HIGH|MEDIUM|LOW|BEST PRACTICE)\]\s+(?:\[([A-Z][A-Z\- ]*)\]\s+)?(.+)$/))) return { n: m[1], sev: m[2], cls: m[3], title: m[4], label: '' };
-  if ((m = t.match(/^ACTION (\d+):\s+\[(CRITICAL|HIGH|MEDIUM|LOW|BEST PRACTICE)\]\s+(?:\[([A-Z][A-Z\- ]*)\]\s+)?(.+)$/))) return { n: m[1], sev: m[2], cls: m[3], title: m[4], label: 'Action ' + m[1] };
+  if ((m = t.match(/^(\d+)\.\s+\[(CRITICAL|HIGH|MEDIUM|LOW|BEST PRACTICE)\]\s+(?:\[([A-Z][A-Z\/\- ]*)\]\s+)?(.+)$/))) return { n: m[1], sev: m[2], cls: m[3], title: m[4], label: '' };
+  if ((m = t.match(/^\[(\d+)\]\s+\[(CRITICAL|HIGH|MEDIUM|LOW|BEST PRACTICE)\]\s+(?:\[([A-Z][A-Z\/\- ]*)\]\s+)?(.+)$/))) return { n: m[1], sev: m[2], cls: m[3], title: m[4], label: '' };
+  if ((m = t.match(/^ACTION (\d+):\s+\[(CRITICAL|HIGH|MEDIUM|LOW|BEST PRACTICE)\]\s+(?:\[([A-Z][A-Z\/\- ]*)\]\s+)?(.+)$/))) return { n: m[1], sev: m[2], cls: m[3], title: m[4], label: 'Action ' + m[1] };
   if ((m = t.match(/^Priority (\d+): (.+)$/))) return { n: m[1], sev: '', cls: '', title: m[2], label: 'Priority ' + m[1] };
   return null;
 }

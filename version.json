@@ -1,8 +1,8 @@
 {
-  "version": "5.6.992",
+  "version": "5.6.993",
   "major": 5,
   "minor": 6,
-  "patch": 992,
+  "patch": 993,
   "date": "2026-12-15",
-  "notes": "Health line and card wording"
+  "notes": "Uniform item layout in the technical proposal."
 }
