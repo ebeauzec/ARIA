@@ -20,6 +20,7 @@ The report is data/daily_upkeep_report.json (shown at session start); the log is
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -56,9 +57,10 @@ def classify_dirty(porcelain):
     """Split `git status --porcelain` into (owned, other): tracked files the job owns, and tracked changes that belong to someone else. Untracked files are ignored."""
     owned, other = [], []
     for line in porcelain.splitlines():
-        if len(line) < 4 or line.startswith('??'):
+        m = re.match(r'^\s*[MADRCUT?!]{1,2}\s+(.*)$', line)   # run() strips its output, so the first line has lost its leading space: ' M path' arrives as 'M path' (the path was cut to 'eference/seed/...' and the release was refused for months)
+        if not m or line.lstrip().startswith('??'):
             continue
-        path = line[3:].strip().strip('"').split(' -> ')[-1]
+        path = m.group(1).strip().strip('"').split(' -> ')[-1]
         if path in BASELINE_DIRTY:
             continue
         (owned if path.startswith(OWNED) else other).append(path)

@@ -16,6 +16,13 @@ class T(unittest.TestCase):
         o, x = du.classify_dirty(' M app.js\n M tools/playbooks.json\n')
         self.assertEqual(x, ['app.js'])
 
+    def test_first_line_that_lost_its_leading_space_is_read_whole(self):
+        o, x = du.classify_dirty('M reference/seed/seed_pack.zip\n M tools/playbooks.json')   # run() strips the output
+        self.assertEqual(sorted(o), ['reference/seed/seed_pack.zip', 'tools/playbooks.json'])
+        self.assertEqual(x, [])
+        o, x = du.classify_dirty('M app.js')
+        self.assertEqual(x, ['app.js'])
+
     def test_release_wording_is_generic(self):
         s = ' '.join(du.release_items(['tools/playbooks.json', 'reference/netapp-library/x.md']))
         self.assertIn('content', s)

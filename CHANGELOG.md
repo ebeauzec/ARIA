@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.988 (2026-12-15)
+
+### Fixed
+- Nightly update job reads the first changed file name correctly, so its release is no longer refused
+
 ## 5.6.987 (2026-12-15)
 
 ### Fixed
