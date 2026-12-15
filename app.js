@@ -58,9 +58,27 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.997";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.998";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.998",
+    date: "2026-12-15",
+    title: "Document repeats",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "A source page is listed once in a procedure and not again after its Reference line",
+          "Change tickets no longer repeat the procedure Reference",
+          "StorageGRID nodes known only by serial number are labelled in the sustainability table",
+          "Switch names break before the bracket, keeping the serial number whole",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.997",
     date: "2026-12-15",
@@ -28647,7 +28665,7 @@ function _dfSwitchInventoryText(systems, opts) {
   const show = v.list.slice().sort((x, y) => (y.monitored - x.monitored) || String(x.name).localeCompare(String(y.name), undefined, { numeric: true })).slice(0, lim);
   const _rcfSt = _dfSwRcfStates(v.list), _rcfTxt = e => { const t = _rcfSt.get(e); return one(e.rcf) + (t ? (t.s === 'newest' ? ' (newest RCF applied on this model in scope)' : ` (older than RCF ${t.newest} in scope)`) : ''); };
   o += `\n` + _dfTable(['Switch', 'Vendor / model', 'Network', 'Firmware and check', 'RCF applied', 'Monitoring and SNMP', 'Clusters'],
-    show.map(e => [e.name, [e.vendor, e.model].filter(Boolean).join(' ') || '\u2014', e.type || '\u2014', [one(e.fw), e.check.text].filter(x => x && x !== '\u2014').join(': ') || '\u2014', _rcfTxt(e), [e.source, e.snmpLabel].filter(x => x && x !== '\u2014').join(', ') || '\u2014', [...e.clusters].join(', ')]));
+    show.map(e => [String(e.name).replace(/(\S)\(/, '$1 ('), [e.vendor, e.model].filter(Boolean).join(' ') || '\u2014', e.type || '\u2014', [one(e.fw), e.check.text].filter(x => x && x !== '\u2014').join(': ') || '\u2014', _rcfTxt(e), [e.source, e.snmpLabel].filter(x => x && x !== '\u2014').join(', ') || '\u2014', [...e.clusters].join(', ')]));
   if (v.list.length > lim) o += `  ...and ${v.list.length - lim} more (the complete list is in the Network Switch and Fabric Validation document and the Switch Validation tab of the Action Planner)\n`;
   return o.replace(/\n*$/, '\n');
 }
@@ -39634,7 +39652,7 @@ function _dataPlaybook(risk, sys) {
     Object.entries(_multi).forEach(([k, vals]) => { if (JSON.stringify(body.steps || []).indexOf('{' + k) >= 0) steps.push(`Note: this finding names ${vals.length} different values for <${k}> (${vals.join(', ')}). The commands above show <${k}> as a placeholder: run them once for each, with the value in place.`); });
     if (e.note) steps.push(e.note);   // a note written for this procedure; the stock "checked against NetApp's pages, confirm for your version, use change control" sentence is not added
     if (String(risk.advisoryUrl || '').trim()) steps.push(`Reference: ${String(risk.advisoryUrl).trim()}`);
-    _dpSourcesFor(sys, fam, e.sources).forEach(u => steps.push(`Source: ${u}`));
+    { const _seen = new Set([String(risk.advisoryUrl || '').trim()]); _dpSourcesFor(sys, fam, e.sources).forEach(u => { if (_seen.has(String(u).trim())) return; _seen.add(String(u).trim()); steps.push(`Source: ${u}`); }); }   // a page is listed once, and not again after the Reference line that names it
     // a procedure one upgrade closes for many findings is shown once per cluster: groupKey names the group, compact is the one-line form used in each finding's own plan
     return { cause: _dpFill(body.cause || e.cause, vars), impact: _dpFill(body.impact || e.impact, vars), steps, options: (body.options || e.options || []).map(x => _dpFill(x, vars)), thirdParty: _dpFill(e.thirdParty || '', vars),
       ticket: e.ticket ? { ...e.ticket, risk: _dpFill(e.ticket.risk, vars), window: _dpFill(e.ticket.window, vars), rollback: _dpFill(e.ticket.rollback, vars) } : null, security: !!e.security, playbookId: e.id, groupKey: e.groupKey ? _dpFill(e.groupKey, vars) : '', advisoryRef: e.advisoryRef ? _dpFill(e.advisoryRef, vars, true) : '', compact: e.compact ? e.compact.map(x => _dpFill(x, vars)) : null };
@@ -45606,7 +45624,7 @@ function compileSustainabilityReport(targetSystems, allRisks, expiringContracts,
     }
     if (isFP) fabricPoolCount++;
 
-    { const u = _unitOf(s); let e = _psu.get(u.key); if (!e) { e = { name: u.name, scored: 0, score: 0, trend: 0, saved: 0, drRatio, nodes: 0 }; _psu.set(u.key, e); }
+    { const u = _unitOf(s); let e = _psu.get(u.key); if (!e) { e = { name: u.name, scored: 0, score: 0, trend: 0, saved: 0, drRatio, nodes: 0, fam: _platformFamily(s) }; _psu.set(u.key, e); }
       e.nodes++; if (hasScoreData) { e.scored++; e.score += score; e.trend += trend; } e.saved += saved; }
 
     // Real 0 scores (hasScoreData true, score genuinely 0) now correctly still
@@ -45621,7 +45639,7 @@ function compileSustainabilityReport(targetSystems, allRisks, expiringContracts,
   const _psuScored = [..._psu.values()].filter(e => e.scored).length;
   _psu.forEach(e => {
     const sc = e.scored ? Math.round(e.score / e.scored) : null, tr = e.scored ? Math.round(e.trend / e.scored * 10) / 10 : 0;
-    _psRows.push([e.name + (e.nodes > 1 ? ` (${e.nodes} nodes)` : ''), sc != null ? String(sc) : 'N/A', (tr > 0 ? '+' + tr : tr) + '%', String(e.drRatio), String(Math.round(e.saved * 10) / 10)]);
+    _psRows.push([(e.fam === 'storagegrid' && /^[A-Za-z0-9]{8,}$/.test(e.name) && /\d/.test(e.name) ? 'StorageGRID node ' : '') + e.name + (e.nodes > 1 ? ` (${e.nodes} nodes)` : ''), sc != null ? String(sc) : 'N/A', (tr > 0 ? '+' + tr : tr) + '%', String(e.drRatio), String(Math.round(e.saved * 10) / 10)]);
   });
   perSystemLines = _psRows.length ? _dfTable(['System', 'Score', 'Trend', 'DR Ratio', 'Saved TB'], _psRows).split('\n').map(l => '    ' + l).join('\n') + '\n' : '';   // widths follow the longest name, so no row overruns its column and falls out of the table
   if (targetSystems.some(s => s._direct) && ![..._psu.values()].some(e => e.scored)) perSystemLines = '';   // systems read directly carry no Active IQ score: say so once instead of a row of N/A for each
@@ -48766,7 +48784,7 @@ ${_nonOntapVerifyLines(sys).map(l => '  ' + l).join('\n')}
           }
           if (plan.thirdParty && !_tpStock(plan.thirdParty)) changeTickets += `      Host/3rd-Party: ${plan.thirdParty}\n`;
           const ref = findingRef(r);
-          if (ref) changeTickets += `      Reference:  ${ref}\n`;
+          if (ref && !(plan.steps || []).some(st => String(st).includes(ref))) changeTickets += `      Reference:  ${ref}\n`;   // the procedure already names this page in its own Reference line
           changeTickets += '\n';
           return;
         }

@@ -108,6 +108,13 @@ class T(unittest.TestCase):
         src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
         self.assertIn("`${_n0 + 1 + i}. `", src)
 
+    def test_the_remaining_layout_fixes_are_in_the_source(self):
+        src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
+        self.assertIn("const _seen = new Set([String(risk.advisoryUrl", src)   # a Source line is not repeated, nor the Reference page
+        self.assertIn("&& !(plan.steps || []).some(st => String(st).includes(ref))", src)   # the ticket does not repeat the procedure's Reference
+        self.assertIn("'StorageGRID node '", src)   # a grid node known only by its serial number is labelled
+        self.assertIn("String(e.name).replace(/(\\S)\\(/, '$1 (')", src)   # a switch name breaks before the bracket, not inside the serial number
+
     def test_the_proposal_no_longer_writes_plain_lines(self):
         src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
         self.assertNotIn(". [SAN/NAS STORAGE] ${f}", src)

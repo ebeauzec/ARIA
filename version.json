@@ -1,8 +1,8 @@
 {
-  "version": "5.6.997",
+  "version": "5.6.998",
   "major": 5,
   "minor": 6,
-  "patch": 997,
+  "patch": 998,
   "date": "2026-12-15",
-  "notes": "Step numbering consistency in documents."
+  "notes": "Repeated lines and labels in documents."
 }

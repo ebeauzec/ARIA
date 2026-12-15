@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.998 (2026-12-15)
+
+### Fixed
+- A source page is listed once in a procedure and not again after its Reference line
+- Change tickets no longer repeat the procedure Reference
+- StorageGRID nodes known only by serial number are labelled in the sustainability table
+- Switch names break before the bracket, keeping the serial number whole
+
 ## 5.6.997 (2026-12-15)
 
 ### Fixed
