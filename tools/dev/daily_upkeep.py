@@ -22,6 +22,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 
@@ -31,6 +32,9 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
 CRAWL_MINUTES = 150
+STEP_SECONDS = 30 * 60      # the longest time one step may take; the crawl and the sweep have their own limits below
+CRAWL_STEP_SECONDS = (CRAWL_MINUTES + 30) * 60
+SWEEP_STEP_SECONDS = 2 * 3600
 REPORT = os.path.join('data', 'daily_upkeep_report.json')
 LOCK = os.path.join('data', 'dev', 'daily_upkeep.lock')
 # files the job may commit when it changed them (everything else dirty in the working copy means someone is mid-edit: no automatic release)
@@ -71,6 +75,25 @@ def release_items(owned):
     return ['Reference updater: daily content update (' + (', '.join(parts) or 'content') + ' checks).']
 
 
+def run_limited(fn, limit):
+    """(ok, note). fn runs in a daemon thread; when it has not finished after `limit` seconds the caller goes on (the thread cannot be stopped)."""
+    box = {}
+
+    def work():
+        try:
+            box['note'] = fn()
+        except BaseException as e:
+            box['err'] = e
+    th = threading.Thread(target=work, daemon=True)
+    th.start()
+    th.join(limit)
+    if th.is_alive():
+        return False, f'TimedOut: no result after {int(limit)} s; the job went on without it'
+    if 'err' in box:
+        return False, f"{type(box['err']).__name__}: {str(box['err'])[:300]}"
+    return True, str(box.get('note'))
+
+
 def main(argv=None):
     a = list(argv if argv is not None else sys.argv[1:])
     no_release = '--no-release' in a
@@ -89,14 +112,15 @@ def main(argv=None):
         with open(os.path.join(ROOT, REPORT), 'w', encoding='utf-8') as fh:
             json.dump(rep, fh, indent=1)
 
-    def step(name, fn):
+    def step(name, fn, limit=STEP_SECONDS):
+        """Run one step with a time limit. A step that does not finish is recorded as failed and the job goes on (the 2026-12-14 run stopped after the crawl and the sweep never wrote a result: one blocked read stopped the whole night).
+        The step keeps running in a daemon thread that cannot be stopped, so a release is not made after a timeout."""
         t0 = time.time()
         print(f'[{now()}] {name}', flush=True)
-        try:
-            note = fn()
-            rep['steps'].append({'step': name, 'ok': True, 'seconds': int(time.time() - t0), 'note': str(note)[:400]})
-        except Exception as e:
-            rep['steps'].append({'step': name, 'ok': False, 'seconds': int(time.time() - t0), 'note': f'{type(e).__name__}: {str(e)[:300]}'})
+        ok, note = run_limited(fn, limit)
+        if note.startswith('TimedOut'):
+            rep['timedOut'] = True
+        rep['steps'].append({'step': name, 'ok': ok, 'seconds': int(time.time() - t0), 'note': note[:400]})
         print('   ' + rep['steps'][-1]['note'], flush=True)
         save()
 
@@ -120,7 +144,7 @@ def main(argv=None):
             import docs_mirror as dm
             r = dm.crawl(ROOT, max_pages=100000, minutes=CRAWL_MINUTES, workers=2, gap=1.0, log=lambda *x: None)
             return f"{r.get('read', 0)} page(s) read, {r.get('left')} left" + (' (the site refused: cooling down)' if r.get('blocked') else '') + (' (skipped: ' + r['skipped'] + ')' if r.get('skipped') else '') + '. ' + dm.summary(dm.status(ROOT))
-        step('documentation crawl', crawl)
+        step('documentation crawl', crawl, CRAWL_STEP_SECONDS)
 
         def api_pages():
             import schema_docs as sd
@@ -165,14 +189,14 @@ def main(argv=None):
             st = json.load(open(os.path.join(ROOT, 'data', 'dev', 'maintenance_status.json'), encoding='utf-8'))
             bad = [s['step'] for s in st.get('steps', []) if not s.get('ok')]
             return f"{len(st.get('steps', []))} step(s)" + (f"; failed: {', '.join(bad)}" if bad else '')
-        step('maintenance sweep (sources, drafts, verification, currency, demand, coverage)', maintenance)
+        step('maintenance sweep (sources, drafts, verification, currency, demand, coverage)', maintenance, SWEEP_STEP_SECONDS)
 
         def upkeep():
             import upkeep as uk
             uk.run(ROOT, steps={'sweep': lambda: 'read in the maintenance sweep above'}, log=lambda *x: None)
             st = uk._load(os.path.join(ROOT, 'data', uk.STATUS_NAME))
             return '; '.join(f"{s['step']}: {s['note']}"[:120] for s in st.get('steps', []))[:380]
-        step('procedures: draft from public pages, rewrite when a page changed, approve', upkeep)
+        step('procedures: draft from public pages, rewrite when a page changed, approve', upkeep, 90 * 60)
 
         def discovery():
             out = []
@@ -194,6 +218,8 @@ def main(argv=None):
 
         if no_release:
             rep['release'] = 'skipped (--no-release)'
+        elif rep.get('timedOut'):
+            rep['release'] = 'not releasing: a step did not finish in its time limit (see the steps above)'
         else:
             rep['release'] = release(rep, step)
     finally:

@@ -41,6 +41,7 @@ MAX_BYTES = 2_500_000
 SITEMAP_MAX_BYTES = 12_000_000   # the ONTAP section's sitemap alone is 5.7 MB
 SITEMAP_NAME = 'library_sitemap_state.json'
 TIMEOUT = 20
+TOTAL_SECONDS = 120   # one page, start to end
 STATE_NAME = 'library_update_state.json'
 REPORT_NAME = 'library_update_report.json'
 QUEUE_NAME = 'library_update_queue.json'
@@ -174,7 +175,14 @@ def http_get(url, timeout=TIMEOUT, ctx=None, max_bytes=MAX_BYTES):
     req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,application/atom+xml,application/json;q=0.9,*/*;q=0.5', 'Accept-Encoding': 'gzip'})
     try:
         with urllib.request.urlopen(req, timeout=timeout, context=ctx or default_ctx()) as r:
-            raw = r.read(max_bytes + 1)
+            raw, deadline = b'', time.time() + TOTAL_SECONDS   # the timeout counts per read: a server that sends a byte now and then kept a fetch open for good
+            while len(raw) <= max_bytes:
+                if time.time() > deadline:
+                    return None, f'Timeout: the page was not complete after {TOTAL_SECONDS} s'
+                chunk = r.read(min(65536, max_bytes + 1 - len(raw)))
+                if not chunk:
+                    break
+                raw += chunk
             if r.headers.get('Content-Encoding') == 'gzip':
                 raw = gzip.GzipFile(fileobj=io.BytesIO(raw)).read(max_bytes + 1)
             if len(raw) > max_bytes:

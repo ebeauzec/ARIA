@@ -30,6 +30,41 @@ class T(unittest.TestCase):
             self.assertFalse(dm._another_crawl_running(d))
             self.assertEqual(dm.crawl(d, fetch=lambda u: ('', None))['read'] if False else 0, 0)
 
+    def test_a_step_that_hangs_does_not_stop_the_job(self):
+        import time
+        t0 = time.time()
+        ok, note = du.run_limited(lambda: time.sleep(30), 0.3)
+        self.assertFalse(ok)
+        self.assertTrue(note.startswith('TimedOut'))
+        self.assertLess(time.time() - t0, 5)
+        self.assertEqual(du.run_limited(lambda: 'fine', 5), (True, 'fine'))
+        ok, note = du.run_limited(lambda: 1 / 0, 5)
+        self.assertFalse(ok)
+        self.assertIn('ZeroDivisionError', note)
+
+    def test_a_page_that_drips_in_is_given_up_after_the_total_time(self):
+        import io, time, urllib.request
+        import library_updater as lu
+
+        class Slow(io.BytesIO):
+            headers = type('H', (), {'get': lambda self, k, d=None: None, 'get_content_charset': lambda self: 'utf-8'})()
+            def read(self, n=-1):
+                time.sleep(0.2)
+                return b'x'
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        real, tot = urllib.request.urlopen, lu.TOTAL_SECONDS
+        urllib.request.urlopen = lambda *a, **k: Slow()
+        lu.TOTAL_SECONDS = 1
+        try:
+            t0 = time.time()
+            page, err = lu.http_get('https://docs.netapp.com/x.html')
+            self.assertIsNone(page)
+            self.assertIn('Timeout', err)
+            self.assertLess(time.time() - t0, 6)
+        finally:
+            urllib.request.urlopen, lu.TOTAL_SECONDS = real, tot
+
 
 if __name__ == '__main__':
     unittest.main()

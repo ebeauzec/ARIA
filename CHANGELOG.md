@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.987 (2026-12-15)
+
+### Fixed
+- Nightly update job: every step has a time limit, and a step that does not finish no longer stops the run
+- Page downloads give up after a total time limit, not only per read
+
 ## 5.6.986 (2026-12-15)
 
 ### Fixed
