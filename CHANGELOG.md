@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.1000 (2026-12-15)
+
+### Fixed
+- The official fix pointer is written once in a procedure
+- Guidance entries that only repeat step text are not listed again
+- Names such as MC-CORE and MC-STOR keep their capitals in headings
+
 ## 5.6.999 (2026-12-15)
 
 ### Fixed

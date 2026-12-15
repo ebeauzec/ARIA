@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.999";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1000";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1000",
+    date: "2026-12-15",
+    title: "Procedure repeats",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The official fix pointer is written once in a procedure",
+          "Guidance entries that only repeat step text are not listed again",
+          "Names such as MC-CORE and MC-STOR keep their capitals in headings",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.999",
     date: "2026-12-15",
@@ -39572,7 +39589,7 @@ function _applyRemedPlaybook(risk, sysLike) {
     const pb = _remedPlaybook(risk, sysLike);
     if (!pb) return false;
     if (!Object.prototype.hasOwnProperty.call(risk, '_baseSteps')) Object.defineProperty(risk, '_baseSteps', { value: (risk.remediationPlan && risk.remediationPlan.steps) || [], writable: true, configurable: true, enumerable: false });   // the plan before a procedure: kept so the procedure can be applied again once the upgrade targets are known
-    const _lk0 = (risk._baseSteps || []).filter(x => /https?:\/\//.test(String(x)) && !pb.steps.some(y => String(y).includes(String(x).replace(/^\d+\.\s*/, '').split(' — ').pop())));
+    const _lk0 = (risk._baseSteps || []).filter(x => /https?:\/\//.test(String(x)) && /\s\u2014\s+https?:\/\/\S+\s*$/.test(String(x)) && !String(x).includes(_SIGNIN_FIX_LEAD) && !pb.steps.some(y => String(y).includes(String(x).replace(/^\d+\.\s*/, '').split(' — ').pop())));
     const _n0 = _numberedCount(pb.compact || pb.steps);
     const links = _lk0.map((x, i) => /^\d+\.\s/.test(String(x)) ? `${_n0 + 1 + i}. ` + String(x).replace(/^\d+\.\s*/, '') : x);   // the guidance links continue the step numbers of the procedure (they kept the numbers of the old plan: 2. after 5.)
     risk.remediationPlan = { ...(risk.remediationPlan || {}), cause: pb.cause, impact: pb.impact, options: pb.options, thirdParty: pb.thirdParty || (risk.remediationPlan && risk.remediationPlan.thirdParty) || '', groupKey: pb.groupKey || '', advisoryRef: pb.advisoryRef || '', ticket: pb.ticket || null, security: !!pb.security, playbookId: pb.playbookId || '',
@@ -57922,7 +57939,7 @@ function _mdToPlain(t) { return t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/(^|[\
 // bars, both white-text-on-NAVY) too dark. Still dark enough for readable white
 // text on the fills; just not near-black.
 const _DX = { NAVY: '2A4D82', ACC: '3D6BB3', GREY: '5B6577', RULE: 'C9D3E3', BAND: 'F4F7FB', KV: 'EAF0F8', HEAD: 'D3DEEC', W: 9638 };   // W: A4 portrait, 2 cm margins -> usable width in twips
-const _DX_ACRONYMS = new Set(['ontap', 'cve', 'cves', 'arp', 'qbr', 'msp', 'tam', 'csp', 'esg', 'cli', 'dr', 'ha', 'svm', 'svms', 'lif', 'lifs', 'cisa', 'kev', 'nas', 'san', 'sla', 'os', 'fw', 'sp', 'bmc', 'raid', 'nist', 'sans', 'itil', 'cab', 'cvss', 'ems', 'dqp', 'hw', 'aff', 'fas', 'iq', 'raci', 'sam', 'asup', 'eosa', 'fru', 'csm', 'ntap', 'api', 'nfs', 'smb', 'cifs', 'iscsi', 'fc', 'ip', 'dns', 'ntp', 'ssh', 'tls', 'ssl', 'ai', 'it', 'coi', 'rbac', 'mfa', 'sso', 'imt', 'eoa', 'eos', 'ilm', 'nic', 'crc', 'cpu', 'vm', 'fips', 'ldap', 'snmp', 'saml', 'http', 'https', 'smtp', 'ipmi', 'nvme', 'sata', 'sas', 'ntfs', 'vlan', 'lacp', 'bgp', 'ospf', 'ipsec', 'kmip', 'nvram', 'dimm', 'pcie', 'sfp', 'wafl', 'ocsp', 'hsm', 'tcp', 'udp', 'icmp', 'rest', 'jbod', 'bios', 'roi', 'tco', 'kpi', 'kpis', 'iops', 'ssd', 'hdd', 'qos', 'ecc', 'usb', 'pdf', 'url', 'asa', 'afx', 'ui', 'cmdb', 'sdn', 'wan', 'lan', 'vpn', 'cvo']);
+const _DX_ACRONYMS = new Set(['ontap', 'mc', 'cve', 'cves', 'arp', 'qbr', 'msp', 'tam', 'csp', 'esg', 'cli', 'dr', 'ha', 'svm', 'svms', 'lif', 'lifs', 'cisa', 'kev', 'nas', 'san', 'sla', 'os', 'fw', 'sp', 'bmc', 'raid', 'nist', 'sans', 'itil', 'cab', 'cvss', 'ems', 'dqp', 'hw', 'aff', 'fas', 'iq', 'raci', 'sam', 'asup', 'eosa', 'fru', 'csm', 'ntap', 'api', 'nfs', 'smb', 'cifs', 'iscsi', 'fc', 'ip', 'dns', 'ntp', 'ssh', 'tls', 'ssl', 'ai', 'it', 'coi', 'rbac', 'mfa', 'sso', 'imt', 'eoa', 'eos', 'ilm', 'nic', 'crc', 'cpu', 'vm', 'fips', 'ldap', 'snmp', 'saml', 'http', 'https', 'smtp', 'ipmi', 'nvme', 'sata', 'sas', 'ntfs', 'vlan', 'lacp', 'bgp', 'ospf', 'ipsec', 'kmip', 'nvram', 'dimm', 'pcie', 'sfp', 'wafl', 'ocsp', 'hsm', 'tcp', 'udp', 'icmp', 'rest', 'jbod', 'bios', 'roi', 'tco', 'kpi', 'kpis', 'iops', 'ssd', 'hdd', 'qos', 'ecc', 'usb', 'pdf', 'url', 'asa', 'afx', 'ui', 'cmdb', 'sdn', 'wan', 'lan', 'vpn', 'cvo']);
 const _DX_SPECIAL = { autosupport: 'AutoSupport', storagegrid: 'StorageGRID', netapp: 'NetApp', 'e-series': 'E-Series', snapmirror: 'SnapMirror', metrocluster: 'MetroCluster', snapshot: 'Snapshot', santricity: 'SANtricity', flexgroup: 'FlexGroup', storageperf: 'StoragePerf' };
 const _DX_SMALL = new Set(['and', 'of', 'the', 'to', 'in', 'for', 'on', 'a', 'an', 'or', 'vs', 'with', 'by', 'at', 'as', 'is', 'be', 'if', 'from', 'into', 'via', 'per', '&']);
 function _dxAllCaps(s) { const l = String(s).replace(/[^A-Za-z]/g, ''); return l.length >= 3 && l === l.toUpperCase(); }
@@ -57947,7 +57964,7 @@ function _dxHeadText(t) {
   { const m = t.match(/^((?:SYSTEM|CHANGE TICKET)\s*#?\d*\s*[:—-]\s*)(.+)$/);   // a system heading keeps the name of the system as it is written
     if (m) return _dxTitleCase(m[1].trim()) + ' ' + m[2]; }
   if (_dxAllCaps(t) || /^(\d+[a-z]?\.\s+)?[A-Z][A-Z0-9 &/\-(),#]+$/.test(t)) return _dxTitleCase(t);
-  const _shout = w => { const c = w.replace(/^[\[(]+|[\]).,:;]+$/g, ''); return /^[A-Z][A-Z-]*$/.test(c) && c.length >= (/-/.test(c) ? 5 : 4); };   // a name with an underscore or a short acronym ("ABC", "SITE_A_PROD") is a name, not shouting
+  const _shout = w => { const c = w.replace(/^[\[(]+|[\]).,:;]+$/g, ''); return !/^MC-[A-Z]+$/.test(c) && /^[A-Z][A-Z-]*$/.test(c) && c.length >= (/-/.test(c) ? 5 : 4); };   // a name with an underscore or a short acronym ("ABC", "SITE_A_PROD") is a name, not shouting
   return t.split(' ').map((w, i) => (_dxAllCaps(w) && _shout(w) && !/\d/.test(w.replace(/^\[/, '')) && !/^[A-Z]{2,5}(?:\/[A-Z]{2,5})+$/.test(w)) ? _dxTitleCase(w)   // EOL/EOS, HA/DR and the like are acronyms, not shouting
     : (i > 0 && /^[A-Z]{2}$/.test(w) && _DX_SMALL.has(w.toLowerCase())) ? w.toLowerCase() : w).join(' ');   // a shouted small word (BY, OF, TO ...) inside a heading
 }

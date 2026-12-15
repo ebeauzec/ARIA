@@ -131,6 +131,12 @@ class T(unittest.TestCase):
         src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
         self.assertIn("if (a.url && _GATED_FIX_RX.test(String(a.url))) return `${i + 1}. ${_SIGNIN_FIX_LEAD}${a.url}`;", src)
 
+    def test_the_official_fix_pointer_is_written_once_and_prose_is_not_a_link_entry(self):
+        src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
+        self.assertIn("!String(x).includes(_SIGNIN_FIX_LEAD) && ", src)   # the pointer built from the guidance is not added a second time
+        self.assertIn("/\\s\\u2014\\s+https?:\\/\\/\\S+\\s*$/.test(String(x))", src)   # only "title - address" entries are guidance links
+        self.assertIn("!/^MC-[A-Z]+$/.test(c)", src)   # MC-CORE, MC-STOR stay as written in a heading
+
     def test_the_proposal_no_longer_writes_plain_lines(self):
         src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
         self.assertNotIn(". [SAN/NAS STORAGE] ${f}", src)
