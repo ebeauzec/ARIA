@@ -1,8 +1,8 @@
 {
-  "version": "5.6.989",
+  "version": "5.6.990",
   "major": 5,
   "minor": 6,
-  "patch": 989,
+  "patch": 990,
   "date": "2026-12-15",
-  "notes": "Content checks"
+  "notes": "Health line wording"
 }

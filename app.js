@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.989";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.990";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.990",
+    date: "2026-12-15",
+    title: "MetroCluster health line",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "MetroCluster health line in the Success Plan, MSP Report and other documents now counts the open MetroCluster findings, so it no longer reads as healthy while findings exist",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.989",
     date: "2026-12-15",
@@ -45640,7 +45655,11 @@ function _dfMetroClusters(systems, mediatorIssues, ausoDisabled) {
   const realCount = pairs.filter(p => p[2]).length;
   const iss = (mediatorIssues || []).length, aus = (ausoDisabled || []).length;
   const summary = `${pairs.length ? _dfPlural(pairs.length, 'MetroCluster configuration') : 'No complete MetroCluster pair in scope'}${pairs.length ? ` (${realCount} confirmed by Active IQ${pairs.length - realCount ? `, ${pairs.length - realCount} inferred from cluster names` : ''})` : ''}${[outOfScope.length ? `${_dfPlural(outOfScope.length, 'cluster')} whose DR partner Active IQ names but is not among the systems in scope (${outOfScope.map(o => o.cluster + ' -> ' + o.partner).join('; ')})` : '', noPartner.length ? `${_dfPlural(noPartner.length, 'cluster')} for which Active IQ reports no DR partner (${noPartner.join(', ')})` : ''].filter(Boolean).map((t, k) => (k || pairs.length ? ' plus ' : ': ') + t).join('')} (${_dfPlural(names.length, 'cluster')}, ${_dfPlural(mc.length, 'node')} in all)${pairs.length ? '; pairs: ' + pairs.map(([a, b, real]) => `${a} ↔ ${b}${real ? '' : ' (inferred)'}`).join('; ') : ''}`;
-  const health = `Mediator: ${iss ? 'UNREACHABLE (' + mediatorIssues.join(', ') + ')' : 'no issue reported'} | Auto switchover (AUSO): ${aus ? 'DISABLED (' + ausoDisabled.join(', ') + ')' : 'no issue reported'}${(iss || aus) ? '' : ' -- absence of a finding in Active IQ, not a live check'}`;
+  const fnd = _dfMcFindings(mc), fCl = new Set(); fnd.forEach(g => g.clusters.forEach(c => fCl.add(c.cluster)));
+  const fSev = {}; fnd.forEach(g => { const k = String(g.severity || '').replace('_', ' ').toLowerCase(); fSev[k] = (fSev[k] || 0) + 1; });
+  const fTxt = ['critical', 'high', 'medium', 'low', 'best practice'].filter(k => fSev[k]).map(k => `${fSev[k]} ${k}`).join(', ');
+  const mcPart = fnd.length ? `Open findings: ${fnd.length} on ${fCl.size} of ${_dfPlural(names.length, 'cluster')} (${fTxt})` : 'Open findings: none reported';
+  const health = `${mcPart} | Mediator: ${iss ? 'UNREACHABLE (' + mediatorIssues.join(', ') + ')' : 'no issue reported'} | Auto switchover (AUSO): ${aus ? 'DISABLED (' + ausoDisabled.join(', ') + ')' : 'no issue reported'}${(iss || aus) ? '' : ' -- for Mediator and switchover this is the absence of a finding in Active IQ, not a live check'}`;
   return { clusters: names, byCluster: byC, pairs, unpaired, outOfScope, noPartner, nodes: mc.length, summary, health, findings: _dfMcFindings(mc) };
 }
 // "2 high, 1 medium" for the open MetroCluster findings of one cluster

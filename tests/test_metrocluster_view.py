@@ -27,6 +27,7 @@ const v = f._dfMetroClusters(nodes, out.sig.mediator, out.sig.auso);
 out.summary = v.summary; out.nodes = v.nodes; out.oos = v.outOfScope; out.noPartner = v.noPartner;
 out.findings = v.findings.map(g => ({ title: g.title, impact: g.impact, steps: g.steps, clusters: g.clusters.map(c => c.cluster), detail: g.clusters[0].detail }));
 out.md = f._dfMcFindingsMd(v);
+out.health = v.health; out.healthClean = f._dfMetroClusters([b1], [], []).health;
 out.tallyA = f._dfMcTally(v, 'A'); out.tallyB = f._dfMcTally(v, 'B');
 console.log(JSON.stringify(out));
 """
@@ -55,6 +56,11 @@ class MetroClusterView(unittest.TestCase):
         self.assertEqual(self.o['noPartner'], ['C'])
         self.assertIn('B -> B-DR', self.o['summary'])
         self.assertIn('6 nodes in all', self.o['summary'])
+
+    def test_the_health_line_counts_the_open_findings(self):
+        # a health line that says "no issue reported" while findings are open reads as healthy
+        self.assertIn('Open findings: 2 on 1 of 4 clusters (2 high)', self.o['health'])
+        self.assertIn('Open findings: none reported', self.o['healthClean'])
 
     def test_cluster_tally(self):
         self.assertEqual(self.o['tallyA'], '2 high')

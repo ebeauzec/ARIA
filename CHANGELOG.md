@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.990 (2026-12-15)
+
+### Fixed
+- MetroCluster health line in the Success Plan, MSP Report and other documents now counts the open MetroCluster findings, so it no longer reads as healthy while findings exist
+
 ## 5.6.989 (2026-12-15)
 
 ### Fixed
