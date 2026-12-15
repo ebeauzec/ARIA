@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.995 (2026-12-15)
+
+### Fixed
+- Card category tags keep their capitals (SAN/NAS, ONTAP)
+- Finding detail in a procedure is no longer cut mid-word
+
 ## 5.6.994 (2026-12-15)
 
 ### Fixed

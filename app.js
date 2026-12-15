@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.994";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.995";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.995",
+    date: "2026-12-15",
+    title: "Card text",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Card category tags keep their capitals (SAN/NAS, ONTAP)",
+          "Finding detail in a procedure is no longer cut mid-word",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.994",
     date: "2026-12-15",
@@ -39511,7 +39527,7 @@ function _dataPlaybook(risk, sys) {
     if (e.id === 'ontap.upgrade-for-advisory-or-bug') { let _fb = null; try { _fb = _rrBase(sys, risk); } catch (x) { _fb = null; } if (_fb && _fb.kind === 'firmware') continue; }
     const c = _rvCtx(risk, sys), rec = String(risk.recommendation || ''), tdr = td + ' ' + rec;
     const vars = { cluster: c.cluster, node: c.node, version: c.ver, model: c.model, svm: c.svm === '<svm>' ? '' : c.svm, policy: c.policy === '<policy>' ? '' : c.policy, ref: risk.advisoryUrl || '',
-      recommended: String(sys.recommendedOSVersion || ''), detail: String(risk.riskDetail || risk.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220), advisory: (td.match(/NTAP-\d{8}-\d{4}/i) || [''])[0], cve: (td.match(/CVE-\d{4}-\d+/i) || [''])[0] };
+      recommended: String(sys.recommendedOSVersion || ''), detail: String(risk.riskDetail || risk.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().replace(/^([\s\S]{0,600})[\s\S]*$/, (all, h) => all.length <= 600 ? all : h.replace(/\s+\S*$/, '') + ' ...'), advisory: (td.match(/NTAP-\d{8}-\d{4}/i) || [''])[0], cve: (td.match(/CVE-\d{4}-\d+/i) || [''])[0] };
     vars.severity = String(risk.severity || '').toLowerCase().replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
     { const _ar = vars.advisory && typeof ADVISORY_RES !== 'undefined' && ADVISORY_RES[vars.advisory.toLowerCase()]; vars.rating = _ar && _ar.score ? ` (CVSS ${_ar.score}${_ar.severity ? ', ' + _ar.severity : ''})` : ''; }   // NetApp's own rating of the advisory, when the record holds one
     vars.bug = (td.match(/\bCONTAP-\d+/i) || [''])[0];
@@ -59284,7 +59300,7 @@ function _dxRender(doc) {
           break;
         }
         { const hl = _dxHeadline(b.title); if (hl.rest) { b.rows = [['Detail', [hl.rest]], ...b.rows]; b.title = hl.head; } }
-        const W1 = 1900, W2 = _DX.W - W1, cls = b.cls ? b.cls.charAt(0) + b.cls.slice(1).toLowerCase() : '';
+        const W1 = 1900, W2 = _DX.W - W1, cls = b.cls ? (b.cls.charAt(0) + b.cls.slice(1).toLowerCase()).replace(/[A-Za-z]+/g, w => _DX_ACRONYMS.has(w.toLowerCase()) ? w.toUpperCase() : w) : '';   // sentence case, acronyms (SAN/NAS, ONTAP) kept in capitals
         const paras = (lines, bold, keep) => lines.map(t => `<w:p><w:pPr><w:pStyle w:val="TableText"/>${keep ? '<w:keepNext/>' : ''}${/^• /.test(t) ? '<w:ind w:left="170" w:hanging="170"/>' : ''}</w:pPr>${_docxRuns(t, bold ? '<w:b/>' : '')}</w:p>`).join('');
         x += `<w:tbl><w:tblPr><w:tblW w:w="${_DX.W}" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="8" w:space="0" w:color="${_DX.NAVY}"/><w:bottom w:val="single" w:sz="8" w:space="0" w:color="${_DX.NAVY}"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="${_DX.RULE}"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="30" w:type="dxa"/><w:left w:w="110" w:type="dxa"/><w:bottom w:w="30" w:type="dxa"/><w:right w:w="110" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${W1}"/><w:gridCol w:w="${W2}"/></w:tblGrid>` +
           `<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="${_DX.W}" w:type="dxa"/><w:gridSpan w:val="2"/><w:shd w:val="clear" w:color="auto" w:fill="${_DX.NAVY}"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:pStyle w:val="TableText"/><w:keepNext/><w:spacing w:before="60" w:after="60"/></w:pPr>${_dxRun((b.label ? b.label + '  ·  ' : (b.n ? b.n + '.  ' : '')) + b.title, { b: 1, color: 'FFFFFF', sz: 21 })}${_dxRun('     ' + [b.sev, cls].filter(Boolean).join('  ·  '), { color: 'C9D8F0', sz: 17 })}</w:p></w:tc></w:tr>` +

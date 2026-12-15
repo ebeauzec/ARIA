@@ -59,6 +59,15 @@ class T(unittest.TestCase):
         src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
         self.assertNotIn("-> Fix: ${g.fix}", src)
 
+    def test_the_category_tag_keeps_its_acronyms(self):
+        src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
+        i = src.index("cls = b.cls ?")
+        self.assertIn("_DX_ACRONYMS.has(w.toLowerCase()) ? w.toUpperCase()", src[i:i + 400])
+
+    def test_the_finding_detail_is_not_cut_at_220_characters(self):
+        src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
+        self.assertNotIn(".trim().slice(0, 220), advisory:", src)
+
     def test_the_proposal_no_longer_writes_plain_lines(self):
         src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
         self.assertNotIn(". [SAN/NAS STORAGE] ${f}", src)
