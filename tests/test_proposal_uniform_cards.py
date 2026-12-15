@@ -115,6 +115,22 @@ class T(unittest.TestCase):
         self.assertIn("'StorageGRID node '", src)   # a grid node known only by its serial number is labelled
         self.assertIn("String(e.name).replace(/(\\S)\\(/, '$1 (')", src)   # a switch name breaks before the bracket, not inside the serial number
 
+    def test_device_names_are_not_links_and_nvmem_is_not_nvme(self):
+        src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
+        self.assertIn("a host name such as SW01.example.gov is a device name", src)
+        self.assertIn("/nvme(?!m)/.test(desc)", src)
+        self.assertNotIn('desc.includes("nvme")', src)
+
+    def test_commands_and_clipped_text_read_the_same_in_every_cell(self):
+        src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
+        self.assertIn("(_dxCmdSpans(m[4]).length || /\\S\\s+\\S/.test(m[4]))", src)   # every multi-word code span is bold Courier, not only the known commands
+        self.assertIn("if (sp > n * 0.6) c = c.slice(0, sp); return c.replace(/[\\s,;:(\\-]+$/, '') + '\u2026'; };   // cut at a word", src)
+        self.assertNotIn("'Firmware', 'Recommended', 'End of Support'", src)   # the header broke as "Recommende / d"
+
+    def test_a_gated_guidance_link_becomes_the_sign_in_pointer_not_a_dash(self):
+        src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
+        self.assertIn("if (a.url && _GATED_FIX_RX.test(String(a.url))) return `${i + 1}. ${_SIGNIN_FIX_LEAD}${a.url}`;", src)
+
     def test_the_proposal_no_longer_writes_plain_lines(self):
         src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
         self.assertNotIn(". [SAN/NAS STORAGE] ${f}", src)

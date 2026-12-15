@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.6.999 (2026-12-15)
+
+### Fixed
+- A finding on the NVRAM battery no longer gets the cable and path plan
+- The official NetApp fix pointer is written in full, not as an empty step
+- Device names are not turned into links in Word documents
+- Command text is set the same way in every table cell
+- Clipped action text ends at a word
+- Drive table header no longer breaks inside a word
+
 ## 5.6.998 (2026-12-15)
 
 ### Fixed

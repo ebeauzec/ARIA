@@ -1,8 +1,8 @@
 {
-  "version": "5.6.998",
+  "version": "5.6.999",
   "major": 5,
   "minor": 6,
-  "patch": 998,
+  "patch": 999,
   "date": "2026-12-15",
-  "notes": "Repeated lines and labels in documents."
+  "notes": "Wording and layout consistency in documents."
 }

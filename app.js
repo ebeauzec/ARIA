@@ -58,9 +58,29 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.998";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.999";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.999",
+    date: "2026-12-15",
+    title: "Document wording and layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "A finding on the NVRAM battery no longer gets the cable and path plan",
+          "The official NetApp fix pointer is written in full, not as an empty step",
+          "Device names are not turned into links in Word documents",
+          "Command text is set the same way in every table cell",
+          "Clipped action text ends at a word",
+          "Drive table header no longer breaks inside a word",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.998",
     date: "2026-12-15",
@@ -34516,7 +34536,7 @@ function _dfESeriesText(v, opts) {
   const cap = v.arrays.filter(a => a.totalTB != null);
   if (cap.length) o += `\n  Capacity by Array (allocated is space assigned to volume groups and pools, not data written)\n` + _dfTable(['Array', 'Total (TB)', 'Allocated (TB)', 'Free (TB)', 'Allocated %'], cap.map(a => [a.name, a.totalTB, a.allocTB, a.freeTB != null ? a.freeTB : '—', a.allocPct != null ? a.allocPct : '—'])) + '\n';
   const dr = []; v.arrays.forEach(a => a.drives.forEach(d => dr.push([a.name, d.model, d.type || '—', d.count, d.capGB || '—', d.fwCur || '—', d.fwRec || '—', d.eos || '—'])));
-  if (dr.length) o += `\n  Drive Inventory by Array\n` + _dfTable(['Array', 'Drive Model', 'Type', 'Count', 'Cap (GB)', 'Firmware', 'Recommended', 'End of Support'], dr) + '\n';
+  if (dr.length) o += `\n  Drive Inventory by Array\n` + _dfTable(['Array', 'Drive Model', 'Type', 'Count', 'Cap (GB)', 'Firmware', 'Target', 'End of Support'], dr) + '\n';
   const cr = []; v.arrays.forEach(a => ((a.hw && a.hw.controllers) || []).forEach(c => cr.push([a.name, c.name, c.status || '—', c.batteryStatus || '—', c.cacheGB != null ? c.cacheGB + ' GB' : '—', c.nvsram || '—'])));
   if (cr.length) o += `\n  Controllers\n` + _dfTable(['Array', 'Controller', 'Status', 'Battery', 'Cache', 'NVSRAM'], cr) + '\n';
   o += v.findings.length ? `\n  E-Series Findings\n` + _dfTable(['Severity', 'Array', 'Finding', 'Detail', 'Recommendation'], v.findings.map(f => [f.severity.toUpperCase(), f.array, f.title, f.detail, f.recommendation || 'see the finding in Active IQ'])) + '\n' : `\n  No E-Series findings.\n`;
@@ -34769,7 +34789,7 @@ function _dfPlatformInsightsText(v, which, opts) {
   }
   if (which.includes('drives') && v.driveRows.length) {
     const rows = v.driveRows.slice().sort((a, b) => (b.behind - a.behind) || (b.count - a.count));
-    o += `\n  Drive Inventory & Firmware\n` + _dfTable(['System', 'Platform', 'Drive Model', 'Type', 'Count', 'Cap (GB)', 'Firmware', 'Recommended', 'End of Support'], rows.slice(0, lim).map(r => [r.system, r.family, r.model, r.type || '—', r.count, r.capGB || '—', r.fwCur || '—', r.fwRec || '—', r.eos || '—'])) + more(rows.length, 'drive groups') + '\n';
+    o += `\n  Drive Inventory & Firmware\n` + _dfTable(['System', 'Platform', 'Drive Model', 'Type', 'Count', 'Cap (GB)', 'Firmware', 'Target', 'End of Support'], rows.slice(0, lim).map(r => [r.system, r.family, r.model, r.type || '—', r.count, r.capGB || '—', r.fwCur || '—', r.fwRec || '—', r.eos || '—'])) + more(rows.length, 'drive groups') + '\n';
   }
   if (which.includes('history') && v.histRows.length) {
     const rows = v.histRows.slice().sort((a, b) => (b.monthsSince || 0) - (a.monthsSince || 0));
@@ -38364,6 +38384,7 @@ function enrichSystemTelemetry(s) {
       const actions = Array.isArray(r.correctiveAction) ? r.correctiveAction : [r.correctiveAction];
       const steps = actions.map((a, i) => {
         if (typeof a === 'object' && a.displayName) {
+          if (a.url && _GATED_FIX_RX.test(String(a.url))) return `${i + 1}. ${_SIGNIN_FIX_LEAD}${a.url}`;   // NetApp's own fix page: the pointer sentence only (the old text was cut to a bare dash)
           return `${i + 1}. ${a.displayName}${a.url ? ' — ' + a.url : ''}`;
         }
         return `${i + 1}. ${String(a)}`;
@@ -40696,7 +40717,7 @@ function generateDynamicRemediationPlan(risk, sys) {
   if (catLower.includes("hardware") || desc.includes("path") || desc.includes("cable") || desc.includes("fan") ||
       desc.includes("battery") || desc.includes("bbu") || desc.includes("psu") || desc.includes("fru") ||
       desc.includes("controller") || desc.includes("nvmem")) {
-    if (desc.includes("path") || desc.includes("sas") || desc.includes("nvme") || desc.includes("cable")) {
+    if (desc.includes("path") || desc.includes("sas") || /nvme(?!m)/.test(desc) || desc.includes("cable")) {   // "nvmem" (the NVRAM battery) is not NVMe
       cause  = "Degraded connection, interface errors, or disconnected physical cable causing storage path loss.";
       impact = "Loss of path redundancy. A secondary failure on the remaining path causes data unavailability until the path is restored.";
       steps  = [
@@ -58008,6 +58029,7 @@ function _docxRuns(text, base) {
     while ((k = rx.exec(t))) {
       let hit = k[0]; const trail = hit.match(/[).,;:'"\]]+$/); if (trail && !(hit.includes('(') && /\)$/.test(hit) && hit.split('(').length === hit.split(')').length)) hit = hit.slice(0, hit.length - trail[0].length);
       if (!hit) continue;
+      if (!/^https?:\/\//i.test(hit) && !/@/.test(hit) && /^[^.\/]*[A-Z0-9]/.test(hit)) continue;   // a host name such as SW01.example.gov is a device name (upper case or digits in its first label), not a web address: no link
       const target = /^https?:\/\//i.test(hit) ? hit : /@/.test(hit) ? 'mailto:' + hit : 'https://' + hit;
       let id = _dxLinks.indexOf(target); if (id < 0) { _dxLinks.push(target); id = _dxLinks.length - 1; }
       o += plain(t.slice(at, k.index), extra);
@@ -58016,7 +58038,7 @@ function _docxRuns(text, base) {
     }
     return o + plain(t.slice(at), extra);
   };
-  while ((m = re.exec(text))) { out.push(run(text.slice(last, m.index))); if (m[2] != null) out.push(run(m[2], '<w:b/>')); else if (m[4] != null) out.push(run(m[4], '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/>' + (_dxCmdSpans(m[4]).length ? '<w:b/>' : '') + '<w:sz w:val="18"/>', true)); else if (m[7] != null) out.push(run(m[7], '<w:b/>' + _dxScoreColor(+m[8]))); else if (m[9] != null) { out.push(run('Active IQ score ')); out.push(run(m[10] + '%', '<w:b/>' + _dxScoreColor(+m[10]))); } else if (m[11] != null) out.push(run(m[12] + '%', '<w:b/>' + _dxScoreColor(+m[12]))); else if (m[13] != null) out.push(run(m[13], '<w:b/>' + '<w:color w:val="15803D"/>')); else if (m[14] != null) out.push(run(m[14], '<w:b/>' + `<w:color w:val="${/down/.test(m[14]) ? 'B91C1C' : 'B45309'}"/>`)); else if (m[15] != null) out.push(run(m[15], '<w:b/>' + `<w:color w:val="${m[15] === 'MET' ? '15803D' : 'B91C1C'}"/>`)); else if (m[17] != null && /^[+\u2212-]\d/.test(m[17])) { out.push(run((m[17][0] === '+' ? '\u25B2' : '\u25BC') + ' ', '<w:color w:val="6B7280"/>')); out.push(run(m[17].replace('\u2212', '-'))); } else if (m[17] != null) { const _c = _dxTokenColor(m[17]); out.push(_c ? run(m[17], '<w:b/>' + `<w:color w:val="${_c}"/>`) : run(m[17])); } else if (m[16] != null) out.push(run(m[16], '<w:b/>' + `<w:color w:val="${_DX_SENT[({ critical: 'critical', high: 'high', medium: 'caution', low: 'info' })[/^\[(\w+)/.exec(m[16])[1].toLowerCase()] || 'neutral'].color}"/>`)); else out.push(run(m[6], '<w:i/>')); last = m.index + m[0].length; }
+  while ((m = re.exec(text))) { out.push(run(text.slice(last, m.index))); if (m[2] != null) out.push(run(m[2], '<w:b/>')); else if (m[4] != null) out.push(run(m[4], '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/>' + ((_dxCmdSpans(m[4]).length || /\S\s+\S/.test(m[4])) ? '<w:b/>' : '') + '<w:sz w:val="18"/>', true)); else if (m[7] != null) out.push(run(m[7], '<w:b/>' + _dxScoreColor(+m[8]))); else if (m[9] != null) { out.push(run('Active IQ score ')); out.push(run(m[10] + '%', '<w:b/>' + _dxScoreColor(+m[10]))); } else if (m[11] != null) out.push(run(m[12] + '%', '<w:b/>' + _dxScoreColor(+m[12]))); else if (m[13] != null) out.push(run(m[13], '<w:b/>' + '<w:color w:val="15803D"/>')); else if (m[14] != null) out.push(run(m[14], '<w:b/>' + `<w:color w:val="${/down/.test(m[14]) ? 'B91C1C' : 'B45309'}"/>`)); else if (m[15] != null) out.push(run(m[15], '<w:b/>' + `<w:color w:val="${m[15] === 'MET' ? '15803D' : 'B91C1C'}"/>`)); else if (m[17] != null && /^[+\u2212-]\d/.test(m[17])) { out.push(run((m[17][0] === '+' ? '\u25B2' : '\u25BC') + ' ', '<w:color w:val="6B7280"/>')); out.push(run(m[17].replace('\u2212', '-'))); } else if (m[17] != null) { const _c = _dxTokenColor(m[17]); out.push(_c ? run(m[17], '<w:b/>' + `<w:color w:val="${_c}"/>`) : run(m[17])); } else if (m[16] != null) out.push(run(m[16], '<w:b/>' + `<w:color w:val="${_DX_SENT[({ critical: 'critical', high: 'high', medium: 'caution', low: 'info' })[/^\[(\w+)/.exec(m[16])[1].toLowerCase()] || 'neutral'].color}"/>`)); else out.push(run(m[6], '<w:i/>')); last = m.index + m[0].length; }
   out.push(run(text.slice(last))); return out.join('');
 }
 
@@ -63821,7 +63843,7 @@ const SP_MILESTONE_WORDS = { down: ['Reduce', 'to'], up: ['Raise', 'to'] };
 const _spSpec = key => Object.assign({}, SP_DEFAULT_SPEC, SP_SPEC[key] || {});
 const _spDay = days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
 const _spIso = days => _spDay(days) + 'T12:00:00Z';
-const _spClip = (t, n) => { t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
+const _spClip = (t, n) => { t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); if (t.length <= n) return t; let c = t.slice(0, n - 1); const sp = c.lastIndexOf(' '); if (sp > n * 0.6) c = c.slice(0, sp); return c.replace(/[\s,;:(\-]+$/, '') + '…'; };   // cut at a word, not inside one ("...is plann...")
 function _spTargetValue(s, spec) {
   const b = Number(s.metricValue);
   if (typeof spec.target === 'function') return spec.target(b);
