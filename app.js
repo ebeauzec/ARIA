@@ -58,9 +58,29 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.995";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.996";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.996",
+    date: "2026-12-15",
+    title: "Document layout",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Advisory email: every action uses one shape; operational actions are tagged",
+          "Configuration Review: coverage lines are separate paragraphs",
+          "Long headings break at a sentence, not with an ellipsis",
+          "Repeated closing blocks in a document are kept once",
+          "The new-risk table reads best practice, not best_practice",
+          "Contract tier breakdown is a bullet list",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.995",
     date: "2026-12-15",
@@ -24371,7 +24391,7 @@ function _dfChangesText(systems, heading, days, max) {
   let o = `\n${heading || 'WHAT CHANGED'}\n\n`;
   if (nr.total) {
     o += `**Finding:** ${nr.total} risk${nr.total !== 1 ? 's were' : ' was'} first raised by Active IQ in the last ${days} days, on ${_uN(nr.kinds, nr.systems)} (` + ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].filter(k => nr.bySev[k]).map(k => `${nr.bySev[k]} ${k.toLowerCase()}`).join(', ') + `).\n\n`;
-    o += '| Severity | Risk | Systems |\n|---|---|---|\n' + nr.groups.slice(0, max || Infinity).map(g => `| ${cell(g.sev.toLowerCase())} | ${cell(g.title)} | ${g.systems.size} |`).join('\n') + '\n\n';
+    o += '| Severity | Risk | Systems |\n|---|---|---|\n' + nr.groups.slice(0, max || Infinity).map(g => `| ${cell(g.sev.toLowerCase().replace(/_/g, ' '))} | ${cell(g.title)} | ${g.systems.size} |`).join('\n') + '\n\n';
     if (max && nr.groups.length > max) o += `The ${max} most serious of ${nr.groups.length} kinds of new risk; the complete list is in the Technical Risks report (What Changed) and the What changed card on the Overview tab.\n\n`;
   } else o += `**Finding:** no risk was first raised on these systems in the last ${days} days.\n\n`;
   if (data && data.available) {
@@ -32370,6 +32390,22 @@ function _dfAppendReadings(doc, systems) {
   try { add = _dfInferenceMd(systems, 0); } catch (e) { console.warn('[readings]', e); }
   return add ? doc.replace(/\s*$/, '\n\n') + add : doc;
 }
+// A closing block that a document gets once (the outlook, what changed, the better / unchanged / worse view, the pointers to other documents) is kept once:
+// when a reorder of the sections has left a second copy, the earlier copy is removed and the last one stays.
+function _dfDropRepeatedBlocks(doc) {
+  if (typeof doc !== 'string') return doc;
+  const heads = [/## Open Findings Now and After the Recommended Upgrades/g, /## Progress Over 30, 60 and 90 Days \(Better \/ Unchanged \/ Worse\)/g, /## Related Findings, and Where the Complete List Is/g,
+    /## What the History Suggests/g, /## What Changed \(Last \d+ Days\)/g];
+  const endRx = /\n(?=## |# |\d+[a-z]?\. [A-Z][A-Z0-9 &\/(),'-]+\n-{20,}|={20,}\n)/g;
+  heads.forEach(rx => {
+    for (let guard = 0; guard < 10; guard++) {
+      rx.lastIndex = 0; const first = rx.exec(doc); if (!first || !rx.exec(doc)) break;   // none, or one copy: done
+      endRx.lastIndex = first.index + 3; const e = endRx.exec(doc);
+      doc = doc.slice(0, first.index) + doc.slice(e ? e.index + 1 : doc.length);
+    }
+  });
+  return doc;
+}
 function _dfAppendProgress(doc, systems, days) {
   if (typeof doc !== 'string') return doc;
   let add = '';
@@ -37169,7 +37205,7 @@ function compileConfigReviewMd(systems, scopeTitle) {
   if (_fm.has('ontap')) _cv.push(`**Covered for ONTAP:** card in an unsupported slot, NS224 shelf cabling, takeover not possible, automatic giveback, two cluster LIFs on one port, a cluster network port offline, intercluster LIFs, a Service Processor with no address, AutoSupport over SMTP or HTTP, unowned drives, MetroCluster mediator and automatic switchover, card firmware with a known issue, the security configuration gaps of the hardening scorecard, and the cards of the two nodes of an HA pair compared slot by slot.`);
   const _how = _fm.has('ontap') ? (_fm.size > 1 ? 'the command or the place in the management interface that shows it' : 'the command that shows it on the array') : 'where to look for it in the management interface';
   let o = `# ${cust} -- Configuration Review\n\nPrepared ${today} from the configuration and inventory Active IQ holds for ${_dfScopeCountText(systems)}. It collects what is misconfigured or placed wrongly, says what to do about each, and gives ${_how}.\n\n`;
-  if (!v.rows.length) return o + `## 1. Summary\n\nActive IQ lists no open configuration finding for the systems in scope in the areas this review checks. Systems that send no AutoSupport data are not assessed by Active IQ.\n\n## What this review covers\n\n` + _cv.join(' ') + (_fm.has('ontap') ? `\n\nRun NetApp Config Advisor on each cluster for a complete cabling and configuration validation.` : '') + `\n`;
+  if (!v.rows.length) return o + `## 1. Summary\n\nActive IQ lists no open configuration finding for the systems in scope in the areas this review checks. Systems that send no AutoSupport data are not assessed by Active IQ.\n\n## What this review covers\n\n` + _cv.join('\n\n') + (_fm.has('ontap') ? `\n\nRun NetApp Config Advisor on each cluster for a complete cabling and configuration validation.` : '') + `\n`;
   const aiq = v.rows.filter(r => r.src === 'aiq').length, own = v.rows.filter(r => r.src === 'aria').length;
   o += `## 1. Summary\n\n` + _wdTable(['Findings', 'Clusters, grids or arrays', 'Customers', 'From Active IQ', 'AutoTAM comparisons', 'With unowned drives'], [[v.rows.length, v.clusters, v.customers, aiq, own, unowned.length]]);
   o += `Findings marked **Active IQ** are raised by Active IQ itself. Those marked **AutoTAM comparison** are derived by AutoTAM from the inventory Active IQ reports (HA partners with different cards in the same slot, ports of one broadcast domain with different MTUs, AutoSupport sent over plain HTTP): Active IQ does not raise them, so confirm each on the array before acting. A card's slot is not judged against the documentation by AutoTAM, because NetApp's slot rules differ by platform; only Active IQ's own unsupported-slot finding is used.\n\n`;
@@ -37193,7 +37229,7 @@ function compileConfigReviewMd(systems, scopeTitle) {
   const multi = [...by.values()].filter(e => e.n >= 2).sort((a, b) => b.n - a.n).slice(0, 15);
   if (multi.length) o += `## ${unowned.length ? 5 : 4}. Clusters with more than one finding\n\n` + _wdTable(['System', 'Customer', 'Findings', 'Which'], multi.map(e => [e.name + (e.nodeCount > 1 ? ` (${e.nodeCount} nodes)` : ''), e.customer, e.n, e.checks.join('; ')]));
   if (v.hardening && v.hardening.length) o += `## ${(unowned.length ? 5 : 4) + (multi.length ? 1 : 0)}. Security configuration gaps\n\nActive IQ raises a gap on ${v.hardening.length} of the controls in AutoTAM's hardening scorecard. They are listed here so the configuration picture is in one place; the Security Posture Brief (Hardening Scorecard) carries the systems and the references.\n\n` + _wdTable(['Area', 'Control', 'Systems with a gap'], v.hardening.map(r => [r.area, r.control, `${r.gap.length} of ${r.evaluated}`]));
-  { o += `## What this review does and does not cover\n\n` + _cv.join(' ') + `\n\n**Not covered, because Active IQ does not report it:** switch and host-side configuration, multipathing and MTU on the customer's network beyond what ${_fm.has('ontap') ? 'ONTAP' : 'Active IQ'} lists, cable-level cabling of controllers, and every setting that is not in the AutoSupport data. ${_fm.has('ontap') ? 'Run NetApp Config Advisor on each cluster for a complete cabling and configuration validation, and confirm' : 'Confirm'} every AutoTAM comparison on the ${_fm.has('ontap') ? 'array' : 'array or grid'}.\n`; }
+  { o += `## What this review does and does not cover\n\n` + _cv.join('\n\n') + `\n\n**Not covered, because Active IQ does not report it:** switch and host-side configuration, multipathing and MTU on the customer's network beyond what ${_fm.has('ontap') ? 'ONTAP' : 'Active IQ'} lists, cable-level cabling of controllers, and every setting that is not in the AutoSupport data. ${_fm.has('ontap') ? 'Run NetApp Config Advisor on each cluster for a complete cabling and configuration validation, and confirm' : 'Confirm'} every AutoTAM comparison on the ${_fm.has('ontap') ? 'array' : 'array or grid'}.\n`; }
   return o;
 }
 // Procedures for the findings on these systems: the playbook of each finding (see _remedPlaybook), shown once with the first cluster's own names, and a
@@ -44398,7 +44434,7 @@ function compileMSPServiceReport(targetSystems, allRisks, expiringContracts, all
     const tier = _serviceTierName(s.serviceLevel || s.serviceTier) || 'No service level reported';
     tierMap[tier] = (tierMap[tier] || 0) + 1;
   });
-  const tierLines = Object.keys(tierMap).map(t => `    ${t}: ${tierMap[t]} system${tierMap[t] > 1 ? 's' : ''}`).join('\n') || '    No tier data available.';
+  const tierLines = Object.keys(tierMap).map(t => `    \u2022 ${t}: ${tierMap[t]} system${tierMap[t] > 1 ? 's' : ''}`).join('\n') || '    No tier data available.';
 
   // ── Expiring ──
   const exp90 = expiringContracts.filter(e => e.daysRemaining <= 90).length;
@@ -44698,7 +44734,7 @@ function compileRiskRemediationBrief(targetSystems, allRisks, expiringContracts,
     const tier = _serviceTierName(s.serviceLevel || s.serviceTier) || 'No service level reported';
     tierMap[tier] = (tierMap[tier] || 0) + 1;
   });
-  const tierLines = Object.keys(tierMap).map(t => `    ${t}: ${tierMap[t]} system${tierMap[t] > 1 ? 's' : ''}`).join('\n') || '    No tier data available.';
+  const tierLines = Object.keys(tierMap).map(t => `    \u2022 ${t}: ${tierMap[t]} system${tierMap[t] > 1 ? 's' : ''}`).join('\n') || '    No tier data available.';
 
   const coi = computeCostOfInaction(targetSystems);
   // Severity 1/2 regardless of vendor prefix (P1, S1, "1", etc.) — same digit-extraction
@@ -48080,7 +48116,7 @@ function _dfEmailBuild(c) {
   const riskLines = risks.map(g => {
     const aff = g.findings ? [...new Set(g.findings.map(f => f.system || f.systemName || '').filter(Boolean))].map(mk).join(', ') : '';
     const sev = '**[' + String(g.severity || '').toUpperCase() + ']** ';
-    return g.count === 1 ? sev + (g.findings && g.findings[0] ? g.findings[0].description : g.fix) + '\nFix: ' + g.fix : sev + g.fix + ' (resolves ' + plural(g.count, 'finding') + ')' + (aff ? '\nAffects: ' + aff : '');
+    return sev + g.fix + ' (resolves ' + plural(g.count, 'finding') + ')' + (aff ? '\nAffects: ' + aff : '');   // one shape for every action, a single finding included
   });
   const open = c.cases.filter(x => x._isActive);
   const lapsed = (c.expiring && c.expiring._expired) || [];
@@ -48150,9 +48186,9 @@ function _dfEmailBuild(c) {
   if (c.sustScore) B.push({ t: 'p', x: `Sustainability (Active IQ score): ${c.sustScore}%.` });
   B.push({ t: 'h', x: 'Priority actions' });
   const pri = risks.map(g => `**[${String(g.severity || '').toUpperCase()}]** ${g.fix}${g.count > 1 ? ' (' + plural(g.count, 'finding') + ')' : ''}`);
-  if (c.asupIssues.length > 0) pri.push(`Restore AutoSupport on ${plural(c.asupIssues.length, 'system')}`);
-  if ((c.expiring || []).length > 0) pri.push(`Renew ${plural(c.expiring.length, 'expiring support contract')}`);
-  if (c.arpDisabled > 0) pri.push(`Enable ARP on ${plural(c.arpDisabled, 'ONTAP system')} with ARP confirmed disabled`);
+  if (c.asupIssues.length > 0) pri.push(`**[OPERATIONAL]** Restore AutoSupport on ${plural(c.asupIssues.length, 'system')}`);
+  if ((c.expiring || []).length > 0) pri.push(`**[OPERATIONAL]** Renew ${plural(c.expiring.length, 'expiring support contract')}`);
+  if (c.arpDisabled > 0) pri.push(`**[OPERATIONAL]** Enable ARP on ${plural(c.arpDisabled, 'ONTAP system')} with ARP confirmed disabled`);
   if (pri.length) B.push({ t: 'ol', items: pri }); else B.push({ t: 'p', x: 'No priority actions.' });
   if ((c.imt || []).length > 0) { B.push({ t: 'h', x: 'Interoperability (IMT check)' }); B.push({ t: 'ul', items: c.imt.map(f => f.message) }); }
   B.push({ t: 'p', x: 'Best regards,\n' + sign });
@@ -49650,7 +49686,7 @@ Reference: imt.netapp.com/matrix (NetApp Interoperability Matrix Tool)
     }
   } catch (e) { console.warn('[AutoTAM] direct collection chapter skipped:', e); }
   Object.keys(_deliverables).forEach(k => { if (typeof _deliverables[k] === 'string') _deliverables[k] = _dfUnbrand(_deliverables[k]); });
-  Object.keys(_deliverables).forEach(k => { if (typeof _deliverables[k] === 'string') _deliverables[k] = _deliverables[k].replace(/\.\.\ufffd/g, '\u2026').replace(/\ufffd/g, '').replace(/(\w)\.\.([\u201d\u2019"'])/g, '$1.$2'); });   // Active IQ writes a closing quote after two periods ("...device..\u201d Volume"); text appended after the first clean-up (the direct chapters) is cleaned too
+  Object.keys(_deliverables).forEach(k => { if (typeof _deliverables[k] === 'string') _deliverables[k] = _dfDropRepeatedBlocks(_deliverables[k]).replace(/\.\.\ufffd/g, '\u2026').replace(/\ufffd/g, '').replace(/(\w)\.\.([\u201d\u2019"'])/g, '$1.$2'); });   // Active IQ writes a closing quote after two periods ("...device..\u201d Volume"); text appended after the first clean-up (the direct chapters) is cleaned too
   return _deliverables;
 }
 
@@ -58735,10 +58771,10 @@ function _dxSplitLongHeadings(B) {
     const b = B[i]; if (b.t !== 'h') continue;
     const t = String(b.text || '').trim(); if (t.length <= MAX) continue;
     let cut = -1;
-    const paren = t.indexOf(' (', 20), colon = t.indexOf(': ', 20), dash = t.indexOf(' \u2014 ', 20);
-    [paren, colon, dash].filter(k => k >= 20 && k <= MAX - 10).sort((x, y) => x - y).forEach(k => { if (cut < 0) cut = k; });
+    const paren = t.indexOf(' (', 20), colon = t.indexOf(': ', 20), dash = t.indexOf(' \u2014 ', 20), dot = t.indexOf('. ', 20);
+    [paren, colon, dash, dot].filter(k => k >= 20 && k <= MAX - 10).sort((x, y) => x - y).forEach(k => { if (cut < 0) cut = k; });
     if (cut < 0) { cut = t.lastIndexOf(' ', MAX - 14); if (cut < 20) cut = MAX - 14; }
-    const head = t.slice(0, cut).replace(/[\s,;:\u2014-]+$/, '') + (cut >= t.length ? '' : (/[(:\u2014]/.test(t[cut + 1] || '') || t.slice(cut).startsWith(': ') || t.slice(cut).startsWith(' \u2014 ') ? '' : '\u2026'));
+    const head = t.slice(0, cut).replace(/[\s,;:\u2014-]+$/, '') + (cut >= t.length ? '' : (/[(:\u2014]/.test(t[cut + 1] || '') || t.slice(cut).startsWith(': ') || t.slice(cut).startsWith(' \u2014 ') || t.slice(cut).startsWith('. ') ? '' : '\u2026'));
     const rest = t.replace(/^\d+[a-z]?\.\s+/, ''), num = (t.match(/^\d+[a-z]?\.\s+/) || [''])[0];
     b.text = num && !head.startsWith(num) ? num + head : head;
     B.splice(i + 1, 0, { t: 'p', text: rest, gap: false });

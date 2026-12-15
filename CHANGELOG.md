@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.6.996 (2026-12-15)
+
+### Fixed
+- Advisory email: every action uses one shape; operational actions are tagged
+- Configuration Review: coverage lines are separate paragraphs
+- Long headings break at a sentence, not with an ellipsis
+- Repeated closing blocks in a document are kept once
+- The new-risk table reads best practice, not best_practice
+- Contract tier breakdown is a bullet list
+
 ## 5.6.995 (2026-12-15)
 
 ### Fixed

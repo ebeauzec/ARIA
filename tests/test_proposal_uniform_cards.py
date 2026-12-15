@@ -68,6 +68,33 @@ class T(unittest.TestCase):
         src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
         self.assertNotIn(".trim().slice(0, 220), advisory:", src)
 
+    def test_repeated_closing_blocks_keep_only_the_last_copy(self):
+        r = self.page.evaluate("""() => { const h = '## What Changed (Last 30 Days)', rel = '## Related Findings, and Where the Complete List Is';
+          const d = 'a\\n\\n' + h + '\\n\\nA1\\n\\n' + rel + '\\n\\nR1\\n\\n17. LIFECYCLE & RENEWAL\\n' + '-'.repeat(30) + '\\nbody\\n\\n' + h + '\\n\\nA2\\n\\n' + rel + '\\n\\nR2\\n';
+          return _dfDropRepeatedBlocks(d); }""")
+        self.assertEqual(r.count("What Changed (Last 30 Days)"), 1, r)
+        self.assertIn("A2", r)
+        self.assertNotIn("A1", r)
+        self.assertIn("17. LIFECYCLE & RENEWAL", r)
+
+    def test_a_long_heading_is_cut_at_a_sentence_not_with_an_ellipsis(self):
+        src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
+        i = src.index("function _dxSplitLongHeadings")
+        self.assertIn("dot = t.indexOf('. ', 20)", src[i:i + 900])
+
+    def test_the_new_risk_table_does_not_print_an_underscore_label(self):
+        src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
+        self.assertIn("g.sev.toLowerCase().replace(/_/g, ' ')", src)
+
+    def test_the_coverage_lines_are_separate_paragraphs(self):
+        src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
+        self.assertNotIn("_cv.join(' ')", src)
+
+    def test_the_email_lists_one_shape_for_every_action(self):
+        src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
+        self.assertNotIn("+ '\\nFix: ' + g.fix", src)
+        self.assertIn("**[OPERATIONAL]** Restore AutoSupport on", src)
+
     def test_the_proposal_no_longer_writes_plain_lines(self):
         src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
         self.assertNotIn(". [SAN/NAS STORAGE] ${f}", src)
