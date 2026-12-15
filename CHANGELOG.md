@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.991 (2026-12-15)
+
+### Fixed
+- Technical Audit shows the MetroCluster card when all systems are in scope, even when the first node in the list is not a MetroCluster node
+
 ## 5.6.990 (2026-12-15)
 
 ### Fixed

@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.990";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.991";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.991",
+    date: "2026-12-15",
+    title: "MetroCluster card shown by default",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Technical Audit shows the MetroCluster card when all systems are in scope, even when the first node in the list is not a MetroCluster node",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.990",
     date: "2026-12-15",
@@ -27638,8 +27653,10 @@ function renderTAMTab() {
     
     if (!state.activeVisualizerNodeSerial || !activeSerials.includes(state.activeVisualizerNodeSerial)) {
       state.activeVisualizerNodeSerial = selectedSystems[0].serialNumber;
+      state.activeVisualizerNodeAuto = true;   // the node was picked by default, not by the user
     }
-    _syncMetroClusterCard(selectedSystems, selectedSystems.find(x => x.serialNumber === state.activeVisualizerNodeSerial));
+    // The MetroCluster card follows a node the user clicked. A node picked by default (the first one: often a StorageGRID or standalone node) must not hide it: with all systems in scope the card showed nothing.
+    _syncMetroClusterCard(selectedSystems, state.activeVisualizerNodeAuto ? null : selectedSystems.find(x => x.serialNumber === state.activeVisualizerNodeSerial));
     
     const activeSys = selectedSystems.find(s => s.serialNumber === state.activeVisualizerNodeSerial) || selectedSystems[0];
     renderNodeVisualLayout(selectedSystems, activeSys);
@@ -67085,6 +67102,7 @@ function renderNodeVisualLayout(selectedSystems, sys) {
 
 function selectVisualNode(serial) {
   state.activeVisualizerNodeSerial = serial;
+  state.activeVisualizerNodeAuto = false;
   const activeSerials = state.selectedTAMSerials || [];
   const selectedSystems = state.systems.filter(s => activeSerials.includes(s.serialNumber));
   const activeSys = selectedSystems.find(s => s.serialNumber === serial) || selectedSystems[0];
