@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.989 (2026-12-15)
+
+### Fixed
+- Reference library copy refreshed
+
 ## 5.6.988 (2026-12-15)
 
 ### Fixed
