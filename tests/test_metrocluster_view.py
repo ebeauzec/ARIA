@@ -62,6 +62,14 @@ class MetroClusterView(unittest.TestCase):
         self.assertIn('Open findings: 2 on 1 of 4 clusters (2 high)', self.o['health'])
         self.assertIn('Open findings: none reported', self.o['healthClean'])
 
+    def test_the_mediator_is_left_out_for_a_fabric_configuration(self):
+        # NetApp's library: the Mediator is for MetroCluster IP. No finding names IP or the Mediator here, so the line has no Mediator part
+        self.assertNotIn('Mediator', self.o['healthClean'])
+        self.assertIn('Auto switchover (AUSO)', self.o['healthClean'])
+        self.assertIn('for switchover this is the absence', self.o['healthClean'])
+        # a Mediator finding: the Mediator stays
+        self.assertIn('Mediator: UNREACHABLE (A)', self.o['health'])
+
     def test_cluster_tally(self):
         self.assertEqual(self.o['tallyA'], '2 high')
         self.assertEqual(self.o['tallyB'], 'none')

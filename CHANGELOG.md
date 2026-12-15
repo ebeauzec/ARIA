@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.992 (2026-12-15)
+
+### Fixed
+- The MetroCluster health line and cards leave out the Mediator for fabric-attached configurations; it stays for MetroCluster IP and when a Mediator finding exists
+
 ## 5.6.991 (2026-12-15)
 
 ### Fixed

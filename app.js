@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.991";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.992";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.992",
+    date: "2026-12-15",
+    title: "MetroCluster Mediator display",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The MetroCluster health line and cards leave out the Mediator for fabric-attached configurations; it stays for MetroCluster IP and when a Mediator finding exists",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.991",
     date: "2026-12-15",
@@ -45603,6 +45618,9 @@ const _MC_TYPE_LABEL = { EIGHT_NODE_FABRIC: 'eight-node fabric-attached', FOUR_N
 function _mcIsIp(nodes) {
   return (nodes || []).some(n => (n.risks || []).some(r => /metrocluster ip|\bmcc-ip\b|mediator|mauso/i.test(String(r.description || r.shortName || ''))));
 }
+// The Mediator belongs to MetroCluster IP (NetApp's library). Active IQ reports an IP configuration as "fabric", so IP is known only from a finding that names it:
+// the Mediator is shown for an IP configuration or when a Mediator finding exists, and left out for a fabric-attached or stretch configuration.
+function _mcShowsMediator(nodes, hasIssue) { return !!hasIssue || _mcIsIp(nodes); }
 function _mcTypeText(nodes) {
   const t = [...new Set((nodes || []).map(x => x.mcConfigType).filter(Boolean))], ip = _mcIsIp(nodes);
   return t.length ? t.map(x => ip && /_FABRIC$/.test(x) ? ((_MC_TYPE_LABEL[x] || '').replace('fabric-attached', 'MetroCluster IP')) + ' (Active IQ reports the type as "fabric")' : (_MC_TYPE_LABEL[x] || String(x).toLowerCase().replace(/_/g, ' '))).join(', ') : 'not reported';
@@ -45676,7 +45694,8 @@ function _dfMetroClusters(systems, mediatorIssues, ausoDisabled) {
   const fSev = {}; fnd.forEach(g => { const k = String(g.severity || '').replace('_', ' ').toLowerCase(); fSev[k] = (fSev[k] || 0) + 1; });
   const fTxt = ['critical', 'high', 'medium', 'low', 'best practice'].filter(k => fSev[k]).map(k => `${fSev[k]} ${k}`).join(', ');
   const mcPart = fnd.length ? `Open findings: ${fnd.length} on ${fCl.size} of ${_dfPlural(names.length, 'cluster')} (${fTxt})` : 'Open findings: none reported';
-  const health = `${mcPart} | Mediator: ${iss ? 'UNREACHABLE (' + mediatorIssues.join(', ') + ')' : 'no issue reported'} | Auto switchover (AUSO): ${aus ? 'DISABLED (' + ausoDisabled.join(', ') + ')' : 'no issue reported'}${(iss || aus) ? '' : ' -- for Mediator and switchover this is the absence of a finding in Active IQ, not a live check'}`;
+  const medOn = _mcShowsMediator(mc, iss);
+  const health = `${mcPart} | ${medOn ? `Mediator: ${iss ? 'UNREACHABLE (' + mediatorIssues.join(', ') + ')' : 'no issue reported'} | ` : ''}Auto switchover (AUSO): ${aus ? 'DISABLED (' + ausoDisabled.join(', ') + ')' : 'no issue reported'}${(iss || aus) ? '' : (medOn ? ' -- for Mediator and switchover this is' : ' -- for switchover this is') + ' the absence of a finding in Active IQ, not a live check'}`;
   return { clusters: names, byCluster: byC, pairs, unpaired, outOfScope, noPartner, nodes: mc.length, summary, health, findings: _dfMcFindings(mc) };
 }
 // "2 high, 1 medium" for the open MetroCluster findings of one cluster
@@ -54329,11 +54348,13 @@ function generateActionPlan() {
               <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">MC Findings</div>
               <div style="font-size: 1.2rem; font-weight: 700; color: var(--text-primary);">${mcRisks.length}${mcConfiguredSystems.length > 1 ? ` <span style="font-size:0.6rem; font-weight:400; color:var(--text-muted);">(${mcConfiguredSystems.length} nodes)</span>` : ''}</div>
             </div>
+            ${_mcShowsMediator(mcConfiguredSystems, hasMediatorIssue) ? `
             <div style="background: var(--bk-200); padding: 10px; border-radius: var(--radius-sm); text-align: center; border-left: 3px solid ${hasMediatorIssue ? 'var(--status-critical)' : 'var(--status-normal)'}" title="${hasMediatorIssue ? _esc(mcMediatorSystems.join(', ')) : ''}">
               <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">Mediator</div>
               <div style="font-size: 0.85rem; font-weight: 700; color: ${hasMediatorIssue ? 'var(--status-critical)' : 'var(--status-normal)'};">${hasMediatorIssue ? '⚠ UNREACHABLE' : '✓ OK'}</div>
               ${hasMediatorIssue ? `<div style="font-size:0.62rem; color:var(--text-muted); margin-top:4px; overflow-wrap:anywhere; text-align:left; font-weight:400; line-height:1.4;">${_esc(mcMediatorSystems.join(', '))}</div>` : ''}
             </div>
+            ` : ''}
             <div style="background: var(--bk-200); padding: 10px; border-radius: var(--radius-sm); text-align: center; border-left: 3px solid ${hasMausoDisabled ? 'var(--status-critical)' : 'var(--status-normal)'}" title="${hasMausoDisabled ? _esc(mcMausoSystems.join(', ')) : ''}">
               <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">MAUSO</div>
               <div style="font-size: 0.85rem; font-weight: 700; color: ${hasMausoDisabled ? 'var(--status-critical)' : 'var(--status-normal)'};">${hasMausoDisabled ? '⚠ DISABLED' : '✓ ENABLED'}</div>
@@ -67915,10 +67936,10 @@ function renderMetroClusterStatus(mcSystems) {
   const realCount = pairs.filter(p => p[2]).length;
   const riskFor = c => allMcRisks.filter(r => byCluster[c].some(x => x.systemName === r.systemName));
   const stat = (label, val, color, sub) => `<div style="background:var(--bk-200);padding:10px;border-radius:var(--radius-sm);text-align:center;border-left:3px solid ${color};"><div style="font-size:0.65rem;color:var(--text-muted);text-transform:uppercase;">${label}</div><div style="font-size:1.1rem;font-weight:700;color:${color};">${val}</div>${sub ? `<div style="font-size:0.62rem;color:var(--text-muted);margin-top:2px;">${sub}</div>` : ''}</div>`;
-  let html = `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px;">` +
+  let html = `<div style="display:grid;grid-template-columns:repeat(${_mcShowsMediator(mcSystems, hasMediatorIssue) ? 5 : 4},1fr);gap:12px;margin-bottom:14px;">` +
     stat('MetroCluster configurations', pairs.length + (unpaired.length ? ' + ' + unpaired.length + ' unpaired' : ''), 'var(--status-warning)', pairs.length ? `${realCount} confirmed by Active IQ${pairs.length - realCount ? `, ${pairs.length - realCount} inferred` : ''}${(outOfScope || []).length ? `; ${outOfScope.length} cluster${outOfScope.length !== 1 ? 's' : ''} with a partner named by Active IQ but not in scope` : ''}` : ((outOfScope || []).length ? `${outOfScope.length} cluster${outOfScope.length !== 1 ? 's' : ''}: partner named by Active IQ, not in scope` : 'no DR partner reported')) +
     stat('Clusters / nodes', clusterNames.length + ' / ' + mcSystems.length, 'var(--status-warning)', _mcExtraN ? `includes ${_mcExtraN} node${_mcExtraN !== 1 ? 's' : ''} outside the current selection` : '') +
-    stat('Mediator', hasMediatorIssue ? '⚠ UNREACHABLE' : 'No issue reported', hasMediatorIssue ? 'var(--status-critical)' : 'var(--status-normal)', hasMediatorIssue ? 'from an Active IQ finding' : 'absence of a finding, not a live check') +
+    (_mcShowsMediator(mcSystems, hasMediatorIssue) ? stat('Mediator', hasMediatorIssue ? '⚠ UNREACHABLE' : 'No issue reported', hasMediatorIssue ? 'var(--status-critical)' : 'var(--status-normal)', hasMediatorIssue ? 'from an Active IQ finding' : 'absence of a finding, not a live check') : '') +
     stat('Auto switchover (AUSO)', hasMausoDisabled ? '⚠ DISABLED' : 'No issue reported', hasMausoDisabled ? 'var(--status-warning)' : 'var(--status-normal)', hasMausoDisabled ? 'from an Active IQ finding' : 'absence of a finding, not a live check') +
     stat('MC findings', allMcRisks.length, allMcRisks.length > 0 ? 'var(--status-warning)' : 'var(--status-normal)') + `</div>`;
 
