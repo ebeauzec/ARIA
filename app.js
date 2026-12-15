@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.996";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.997";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.997",
+    date: "2026-12-15",
+    title: "Procedure step numbers",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Guidance links in procedures continue the step numbers",
+          "The service processor firmware procedure numbers its steps once",
+          "Every procedure is checked for sequential step numbers",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.996",
     date: "2026-12-15",
@@ -39516,9 +39533,11 @@ function _applyRemedPlaybook(risk, sysLike) {
     const pb = _remedPlaybook(risk, sysLike);
     if (!pb) return false;
     if (!Object.prototype.hasOwnProperty.call(risk, '_baseSteps')) Object.defineProperty(risk, '_baseSteps', { value: (risk.remediationPlan && risk.remediationPlan.steps) || [], writable: true, configurable: true, enumerable: false });   // the plan before a procedure: kept so the procedure can be applied again once the upgrade targets are known
-    const links = (risk._baseSteps || []).filter(x => /https?:\/\//.test(String(x)) && !pb.steps.some(y => String(y).includes(String(x).replace(/^\d+\.\s*/, '').split(' — ').pop())));
+    const _lk0 = (risk._baseSteps || []).filter(x => /https?:\/\//.test(String(x)) && !pb.steps.some(y => String(y).includes(String(x).replace(/^\d+\.\s*/, '').split(' — ').pop())));
+    const _n0 = _numberedCount(pb.compact || pb.steps);
+    const links = _lk0.map((x, i) => /^\d+\.\s/.test(String(x)) ? `${_n0 + 1 + i}. ` + String(x).replace(/^\d+\.\s*/, '') : x);   // the guidance links continue the step numbers of the procedure (they kept the numbers of the old plan: 2. after 5.)
     risk.remediationPlan = { ...(risk.remediationPlan || {}), cause: pb.cause, impact: pb.impact, options: pb.options, thirdParty: pb.thirdParty || (risk.remediationPlan && risk.remediationPlan.thirdParty) || '', groupKey: pb.groupKey || '', advisoryRef: pb.advisoryRef || '', ticket: pb.ticket || null, security: !!pb.security, playbookId: pb.playbookId || '',
-      steps: (pb.compact || pb.steps).concat(links.length ? ['Active IQ guidance for this finding:'].concat(links) : []).concat(_signInFixSteps(risk, _numberedCount(pb.compact || pb.steps) + 1)).concat(_affectedSteps(risk, _numberedCount(pb.compact || pb.steps) + 1 + _signInFixSteps(risk, 0).length + (links.length ? links.length + 1 : 0))), fullSteps: pb.compact ? pb.steps.concat(_signInFixSteps(risk, _numberedCount(pb.steps) + 1)) : null };
+      steps: (pb.compact || pb.steps).concat(links.length ? ['Active IQ guidance for this finding:'].concat(links) : []).concat(_signInFixSteps(risk, _n0 + 1 + _lk0.filter(x => /^\d+\.\s/.test(String(x))).length)).concat(_affectedSteps(risk, _n0 + 1 + _lk0.filter(x => /^\d+\.\s/.test(String(x))).length + _signInFixSteps(risk, 0).length)), fullSteps: pb.compact ? pb.steps.concat(_signInFixSteps(risk, _numberedCount(pb.steps) + 1)) : null };
     const _pl = _pageLinkSteps(risk, _numberedCount(risk.remediationPlan.steps) + 1);
     if (_pl.length) risk.remediationPlan.steps = risk.remediationPlan.steps.concat(_pl);
     risk.hasPlaybook = true;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.997 (2026-12-15)
+
+### Fixed
+- Guidance links in procedures continue the step numbers
+- The service processor firmware procedure numbers its steps once
+- Every procedure is checked for sequential step numbers
+
 ## 5.6.996 (2026-12-15)
 
 ### Fixed

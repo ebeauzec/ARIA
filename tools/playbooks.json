@@ -10385,11 +10385,11 @@
    "impact": "The Impact section of advisory {advisory} states what exploitation of the vulnerability could lead to; the advisory's Fixes section lists the BMC or SP firmware that fixes it.",
    "steps": [
     "1. Read the Fixes section of advisory {advisory} ({ref}) for the firmware that fixes it for the model of {node}; where the entry says \"see the advisory\", the version is in the advisory text.",
-    "1. See the version each node runs and the automatic-update setting: system service-processor show -fields fw-version ; system service-processor image show -fields version,autoupdate,last-update-status",
-    "2. Read the corrective action in the finding for the release that fixes it. NetApp: an ONTAP upgrade includes the firmware bundled with that release and installs it when the bundled version is newer than the one running; automatic update is on by default and NetApp recommends leaving it on, because turning it off can leave a combination of ONTAP and SP firmware that is not qualified (system service-processor image modify -node <node> -autoupdate true turns it on).",
-    "3. To update now: system service-processor image update -node <node> -package <package> (the package name is listed in the SP Update Repository field of system node image package show, advanced privilege), or -baseline true to install the version bundled with the running ONTAP release. One node at a time. Any connection to the SP is dropped during the update, and after a BMC update ONTAP can take up to 10 minutes to restore the BMC configuration.",
-    "4. Watch it: system service-processor image update-progress show",
-    "5. Confirm the new version and that the SP answers: system service-processor show -fields fw-version"
+    "2. See the version each node runs and the automatic-update setting: system service-processor show -fields fw-version ; system service-processor image show -fields version,autoupdate,last-update-status",
+    "3. Read the corrective action in the finding for the release that fixes it. NetApp: an ONTAP upgrade includes the firmware bundled with that release and installs it when the bundled version is newer than the one running; automatic update is on by default and NetApp recommends leaving it on, because turning it off can leave a combination of ONTAP and SP firmware that is not qualified (system service-processor image modify -node <node> -autoupdate true turns it on).",
+    "4. To update now: system service-processor image update -node <node> -package <package> (the package name is listed in the SP Update Repository field of system node image package show, advanced privilege), or -baseline true to install the version bundled with the running ONTAP release. One node at a time. Any connection to the SP is dropped during the update, and after a BMC update ONTAP can take up to 10 minutes to restore the BMC configuration.",
+    "5. Watch it: system service-processor image update-progress show",
+    "6. Confirm the new version and that the SP answers: system service-processor show -fields fw-version"
    ],
    "options": [
     "Option A: Upgrade ONTAP to the release that bundles the fixed firmware when an upgrade is due (the update is installed with it).",

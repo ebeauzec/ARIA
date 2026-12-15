@@ -95,6 +95,19 @@ class T(unittest.TestCase):
         self.assertNotIn("+ '\\nFix: ' + g.fix", src)
         self.assertIn("**[OPERATIONAL]** Restore AutoSupport on", src)
 
+    def test_every_procedure_numbers_its_steps_one_after_the_other(self):
+        import json
+        d = json.loads((Path(__file__).parent.parent / "tools" / "playbooks.json").read_text(encoding="utf-8"))
+        pbs = d if isinstance(d, list) else list(d.get("playbooks", d).values()) if isinstance(d.get("playbooks", d), dict) else d["playbooks"]
+        import re
+        for p in pbs:
+            nums = [int(m.group(1)) for x in p.get("steps", []) for m in [re.match(r"(\d+)\.\s", x)] if m]
+            self.assertEqual(nums, list(range(1, len(nums) + 1)), p.get("id"))
+
+    def test_the_guidance_links_continue_the_step_numbers(self):
+        src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
+        self.assertIn("`${_n0 + 1 + i}. `", src)
+
     def test_the_proposal_no_longer_writes_plain_lines(self):
         src = (Path(__file__).parent.parent / "app.js").read_text(encoding="utf-8")
         self.assertNotIn(". [SAN/NAS STORAGE] ${f}", src)
