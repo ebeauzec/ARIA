@@ -1,8 +1,8 @@
 {
-  "version": "5.6.1005",
+  "version": "5.6.1006",
   "major": 5,
   "minor": 6,
-  "patch": 1005,
+  "patch": 1006,
   "date": "2026-12-16",
-  "notes": "Grid and count fixes"
+  "notes": "Direct collection handling"
 }

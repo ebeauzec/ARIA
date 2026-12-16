@@ -88,6 +88,10 @@ def _grid_facts(db, db_path):
     return out
 
 
+# the platform names Active IQ uses, so a system collected directly is listed like the same system read through Active IQ
+_PLATFORM = {"ONTAP": "ONTAP", "ESERIES": "E-SERIES", "SANTRICITY": "E-SERIES", "STORAGEGRID": "STORAGEGRID", "CLOUDVOLUMESONTAP": "Cloud Volumes ONTAP", "ONTAPSELECT": "ONTAP-SELECT"}
+
+
 def _tiered_tb(db, serial):
     """Data of this node that sits in an object-store tier (FabricPool): Active IQ counts it in the cluster's used capacity, but it is not on the local usable capacity."""
     a = _raw(db, serial, "aggregates", "ONTAPSystem")
@@ -116,6 +120,13 @@ def classify(texts, source):
 
 def build_model(db_path, customer_like, direct=None):
     db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        return _build_model(db, db_path, customer_like, direct)
+    finally:
+        db.close()
+
+
+def _build_model(db, db_path, customer_like, direct=None):
     if isinstance(customer_like, (list, tuple)):
         names = [str(x) for x in customer_like if x]
         where, args = "customer_name in (%s)" % ",".join("?" * len(names)), names
@@ -222,7 +233,7 @@ def build_model(db_path, customer_like, direct=None):
         direct_by_cluster[name] = e
         if name not in clusters:
             cap = f.get("capacity") or {}
-            clusters[name] = {"name": name, "serials": [], "models": set(ident.get("models") or [ident.get("model") or ident.get("product") or ""]), "platform": str(ident.get("product") or "").upper().replace("-", "_") or None,
+            clusters[name] = {"name": name, "serials": [], "models": set(ident.get("models") or [ident.get("model") or ident.get("product") or ""]), "platform": _PLATFORM.get(str(ident.get("product") or "").upper().replace("-", "").replace("_", "").replace(" ", "")) or (str(ident.get("product") or "").upper() or None),
                               "osVersion": ident.get("os_version"), "city": None, "snapMirrorCount": 0, "nodes": len(f.get("nodes") or []) or 1,
                               "usableTB": cap.get("size_tb") or cap.get("total_tb") or 0.0, "usedTB": cap.get("used_tb") or 0.0, "tieredTB": 0.0}
         c = clusters[name]
@@ -417,6 +428,19 @@ def build_model(db_path, customer_like, direct=None):
         gc = clusters.get(r["cluster"])
         if gc and grid["totalTB"]:   # the grid's own capacity record, not the daily snapshot's basis, so the group table and the grid section agree
             gc["usableTB"] = grid["totalTB"]; gc["usedTB"] = grid["usedTB"]
+    for dn, de in direct_by_cluster.items():   # a StorageGRID collected directly is a grid too (the app: _unitOf), named as the grid names itself; the grid's own metrics give capacity, not a history
+        dp = clusters.get(dn) or {}
+        if dp.get("platform") != "STORAGEGRID":
+            continue
+        df = de["facts"]; dcap = df.get("capacity") or {}; dcfg = df.get("config") or {}
+        have = next((g_ for g_ in grids if str(g_["name"]).lower() == str(dn).lower()), None)
+        if have:
+            have["source"] = "Active IQ and direct"
+            continue
+        grids.append({"name": dn, "serial": None, "sites": [], "tenants": dcfg.get("tenants") or 0, "buckets": 0, "bucketsVersioned": 0, "bucketsLocked": 0, "ilmRules": [],
+                      "totalTB": float(dcap.get("total_tb") or dcap.get("size_tb") or 0.0), "usedTB": float(dcap.get("used_tb") or 0.0), "series": [], "growthTBPerMonth": None, "growthMethod": None,
+                      "monthsTo85": None, "monthsTo100": None, "nameSource": "direct", "source": "direct", "topologyNodes": len(df.get("nodes") or []),
+                      "nodesBySite": {}, "nodesReporting": len(df.get("nodes") or [])})
     grids.sort(key=lambda g_: -g_["totalTB"])
     grid = grids[0] if grids else None
     grid_nodes = {"records": sum(1 for x in shells if not x.get("mappedGrid")), "mappedRecords": sum(1 for x in shells if x.get("mappedGrid")), "models": dict(collections.Counter(str(x["model"] or "unknown") for x in shells if not x.get("mappedGrid"))),

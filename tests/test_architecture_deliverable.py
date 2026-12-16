@@ -169,6 +169,31 @@ class DirectCollectionTests(unittest.TestCase):
 
 
 @unittest.skipIf(sync_playwright is None, "Playwright is not available")
+def _direct_platform_entry(name, product, cap=None, nodes=2, site="Delta"):
+    return {"source": {"customer": "Demo", "site": site, "label": name}, "collected_at": "2026-12-16T00:00:00Z",
+            "facts": {"identity": {"name": name, "product": product, "os_version": "x"}, "capacity": cap or {"total_tb": 100.0, "used_tb": 40.0}, "nodes": [{"name": "%s-%d" % (name, i)} for i in range(nodes)]}}
+
+
+class DirectPlatformTests(unittest.TestCase):
+    """Systems collected directly are listed like the same systems read through Active IQ (same platform names, a StorageGRID is a grid)."""
+    @classmethod
+    def setUpClass(cls):
+        cls.path = _db()
+        cls.m = A.build_model(cls.path, ["Demo"], [_direct_platform_entry("SGDIRECT1", "StorageGRID", nodes=4), _direct_platform_entry("EDIRECT1", "E-Series"), _direct_platform_entry("ONDIRECT1", "ONTAP")])
+
+    @classmethod
+    def tearDownClass(cls):
+        os.unlink(cls.path)
+
+    def test_platform_names_are_those_of_active_iq(self):
+        p = {c["name"]: c["platform"] for c in self.m["clusters"] if c["name"].endswith("DIRECT1")}
+        self.assertEqual(p, {"SGDIRECT1": "STORAGEGRID", "EDIRECT1": "E-SERIES", "ONDIRECT1": "ONTAP"})
+
+    def test_a_storagegrid_collected_directly_is_a_grid_with_its_own_capacity(self):
+        g = {x["name"]: x for x in self.m["grids"]}["SGDIRECT1"]
+        self.assertEqual((g["totalTB"], g["usedTB"], g["topologyNodes"], g["source"], g["series"]), (100.0, 40.0, 4, "direct", []))
+
+
 class DeliverableTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

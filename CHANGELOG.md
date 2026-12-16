@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.1006 (2026-12-16)
+
+### Fixed
+- Architecture document: systems collected directly are listed like the same systems from Active IQ, and a StorageGRID collected directly is shown as a grid
+- Database connection of the architecture document is closed after each build
+
 ## 5.6.1005 (2026-12-16)
 
 ### Fixed
