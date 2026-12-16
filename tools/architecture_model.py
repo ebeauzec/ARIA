@@ -43,6 +43,51 @@ def _raw(db, serial, field, typename):
         return None
 
 
+def _grid_facts(db, db_path):
+    """The grid topologies ARIA built from Active IQ (grid name, and for every site the nodes with host name, serial number, type and model), and the parent grid Active IQ names for
+    appliance controllers. They sit in the harvest cache, which is large (hundreds of MB): the small extract is kept in data/arch_grid_facts.json, keyed by the harvest times."""
+    try:
+        key = [list(r) for r in db.execute("select account_id, harvested_at from harvest_cache_meta order by account_id")]
+    except Exception:
+        return {"grids": {}, "parent": {}, "retired": []}
+    if not key:
+        return {"grids": {}, "parent": {}, "retired": []}
+    path = Path(db_path).resolve().parent / "data" / "arch_grid_facts.json"
+    try:
+        cached = json.loads(path.read_text(encoding="utf-8"))
+        if cached.get("key") == key and "active" in cached:
+            return cached
+    except Exception:
+        pass
+    grids, parent, retired, active = {}, {}, set(), set()
+    for (acc,) in db.execute("select account_id from harvest_cache_accounts"):
+        blob = db.execute("select result_json from harvest_cache_accounts where account_id=?", (acc,)).fetchone()[0]
+        try:
+            hv = json.loads(blob)
+            systems = hv.get("systems") or []
+            active |= {str(x.get("serialNumber")) for x in systems}
+            retired |= {str(o.get("serialNumber")) for o in (hv.get("retiredSystems") or []) if o.get("serialNumber")}   # decommissioned, inactive or obsolete in Active IQ: the app lists none of them (unless another account lists it as active)
+        except Exception:
+            continue
+        for sy in systems:
+            tp = sy.get("storagegridTopology")
+            if tp:
+                grids[str(sy.get("serialNumber"))] = {"gridName": tp.get("gridName"), "gridId": tp.get("gridId"), "primaryAdmin": tp.get("primaryAdminNodeName"), "installedNodeCount": tp.get("installedNodeCount"),
+                                                       "sites": [{"name": st.get("name"), "nodes": [{"host": n.get("hostName"), "serial": n.get("serialNumber"), "type": n.get("storageNodeType"), "model": n.get("applianceModel") or n.get("applianceType")}
+                                                                                                   for n in (st.get("nodes") or [])]} for st in (tp.get("sites") or [])]}
+            pg = (sy.get("platformExtras") or {}).get("parentGrid")
+            if pg:
+                parent[str(sy.get("serialNumber"))] = pg
+        del systems, blob
+    out = {"key": key, "grids": grids, "parent": parent, "retired": sorted(retired - active), "active": sorted(active)}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(out), encoding="utf-8")
+    except Exception:
+        pass
+    return out
+
+
 def _tiered_tb(db, serial):
     """Data of this node that sits in an object-store tier (FabricPool): Active IQ counts it in the cluster's used capacity, but it is not on the local usable capacity."""
     a = _raw(db, serial, "aggregates", "ONTAPSystem")
@@ -82,26 +127,57 @@ def build_model(db_path, customer_like, direct=None):
     dentries = [e for e in (direct or []) if (e.get("facts") or {}).get("identity") and ((e.get("source") or {}).get("customer") in wanted if wanted is not None else customer_like.lower() in str((e.get("source") or {}).get("customer") or "").lower())]
     if not rows and not dentries:
         return {"error": "no systems for that customer"}
+    try:   # systems Active IQ lists as decommissioned, inactive or obsolete are archived by the app and are in no list or total, unless they have returned
+        archived = {r_[0] for r_ in db.execute("select serial from wl_archive_systems")} - {r_[0] for r_ in db.execute("select serial from wl_returned")}
+    except Exception:
+        archived = set()
+    facts = _grid_facts(db, db_path)
+    archived |= set(facts.get("retired") or [])
+    live = set(facts.get("active") or [])   # the systems the current Active IQ harvest lists as active: the app lists no others, and older snapshots of systems that dropped out stay in the store
     sysrec = {}
     for s, d, n, cust, j in rows:
+        if s in archived or (live and s not in live):
+            continue
+        if re.match(r"MFG_TEST", str(n or ""), re.I):   # NetApp's manufacturing test units that Active IQ lists under a customer: left out everywhere in the app (_isMfgTestSystem)
+            continue
         snap = json.loads(j)
         cfg = snap.get("cfg") or {}
         sysrec[s] = {"serial": s, "name": n, "customer": cust, "cluster": cfg.get("cluster") or n or s, "model": cfg.get("model"),
                      "platform": snap.get("platform") or cfg.get("platform"), "osVersion": snap.get("osVersion"), "cfg": cfg, "lastSeen": d,
                      "snapMirrorCount": snap.get("snapMirrorCount")}
+    # an E-Series array is one system per serial number (the app keys it so); Active IQ gives several arrays the same cluster field, so use the system name, made unique by the serial
+    es = [x for x in sysrec.values() if str(x["platform"] or "").upper().replace("-", "_") in ("E_SERIES", "ESERIES")]
+    names = collections.Counter(str(x["name"] or x["serial"]) for x in es)
+    for x in es:
+        nm_ = str(x["name"] or x["serial"]); x["cluster"] = nm_ if names[nm_] == 1 else f"{nm_} ({x['serial']})"
+    spell = {}   # one cluster, whatever the letter case of its name (the app does the same): the first spelling seen wins
+    for x in sysrec.values():
+        if str(x["platform"] or "").upper().replace("-", "_") not in ("E_SERIES", "ESERIES") and isinstance(x["cluster"], str):
+            x["cluster"] = spell.setdefault(x["cluster"].lower(), x["cluster"])
     # ---- what is not a system of its own. Active IQ files a StorageGRID appliance's storage controller as an E-Series system, and lists grid nodes that report nothing
     # as StorageGRID systems with no name: both belong to a grid (the same rules the app uses: _eseriesRole, _gridManagedSan), so neither is a cluster or an array here.
+    topo_node = {}   # serial / lower-case host name of every node in a grid topology -> (grid name, site, node type, model)
+    for gs, gf in facts["grids"].items():
+        for st in gf["sites"]:
+            for n in st["nodes"]:
+                v = (gf["gridName"], st["name"], n.get("type"), n.get("model"))
+                if n.get("serial"):
+                    topo_node[str(n["serial"])] = v
+                if n.get("host"):
+                    topo_node[str(n["host"]).lower()] = v
+    all_serials = set(sysrec)
     gridrecs, shells, appliances = [], [], []
     for s_ in list(sysrec):
         r_ = sysrec[s_]; pl = str(r_["platform"] or "").upper().replace("-", "_"); mdl = str(r_["model"] or ""); nm = str(r_["name"] or "")
         if pl == "STORAGEGRID":
-            if _raw(db, s_, "gridSites", "StorageGrid") or _raw(db, s_, "gridCapacity", "StorageGrid"):
+            if s_ in facts["grids"] or _raw(db, s_, "gridSites", "StorageGrid") or _raw(db, s_, "gridCapacity", "StorageGrid"):
                 gridrecs.append(s_)
             else:
                 shells.append(r_); del sysrec[s_]
+                r_["mappedGrid"] = (topo_node.get(str(s_)) or topo_node.get(nm.lower()) or (facts["parent"].get(str(s_)) and (facts["parent"][str(s_)],)) or (None,))[0]   # the grid whose topology lists this record, as the app reads it (_sgGridNameOf)
         elif pl in ("E_SERIES", "ESERIES"):
             pg = _raw(db, s_, "parentGrid", "SantricitySystem")
-            if (isinstance(pg, dict) and pg.get("gridName")) or re.match(r"sgf?\d", mdl, re.I) or re.match(r"storagegrid[-_]", nm, re.I) or re.search(r"(^|[-_])sg[-_]", nm, re.I):
+            if (isinstance(pg, dict) and pg.get("gridName")) or s_ in facts["parent"] or s_ in topo_node or nm.lower() in topo_node or re.match(r"sgf?\d", mdl, re.I) or re.match(r"storagegrid[-_]", nm, re.I) or re.search(r"(^|[-_])sg[-_]", nm, re.I):
                 appliances.append(r_); del sysrec[s_]
     # ---- clusters, sites
     clusters = collections.OrderedDict()
@@ -177,7 +253,7 @@ def build_model(db_path, customer_like, direct=None):
                          "protocols": [], "encrypted": False, "arp": False, "snapshots": 1, "state": "online", "direct": True})
     luns = collections.defaultdict(lambda: [0, 0.0, 0.0])
     s2c = {s: r["cluster"] for s, r in sysrec.items()}
-    for s, u, d in db.execute("select serial_number, usable_kib, used_kib from lun_latest"):
+    for s, u, d in (db.execute("select serial_number, usable_kib, used_kib from lun_latest where serial_number in (%s)" % ",".join("?" * len(s2c)), list(s2c)) if s2c else []):
         c = s2c.get(s)
         if c:
             x = luns[c]; x[0] += 1; x[1] += (u or 0) / KIB_TB; x[2] += (d or 0) / KIB_TB
@@ -309,7 +385,8 @@ def build_model(db_path, customer_like, direct=None):
                 if k:
                     ser.setdefault(m["month"], {"usedTB": 0.0, "projected": bool(rep and m["month"] > rep)})["usedTB"] += (k - resv) / KIB_TB
         cf = (cap or {}).get("configured") or {}; ph = (cap or {}).get("physical") or {}
-        gname = _raw(db, s, "gridName", "StorageGrid") or (cap or {}).get("gridName") or r["cluster"]
+        gf = facts["grids"].get(s) or {}
+        gname = gf.get("gridName") or _raw(db, s, "gridName", "StorageGrid") or (cap or {}).get("gridName") or r["cluster"]
         grid = {"name": gname, "serial": s, "sites": [st.get("name") for st in sites],
                 "totalTB": round((ph.get("actualKiB") or 0) / KIB_TB, 1), "usedTB": round((cf.get("usedDataKiB") or 0) / KIB_TB, 1),
                 "series": [{"month": k, "usedTB": round(v["usedTB"], 1), "projected": v["projected"]} for k, v in sorted(ser.items())],
@@ -317,6 +394,15 @@ def build_model(db_path, customer_like, direct=None):
                 "bucketsVersioned": sum(1 for t in ten for b in (t.get("buckets") or []) if str(b.get("versioning")).upper() == "ENABLED"),
                 "bucketsLocked": sum(1 for t in ten for b in (t.get("buckets") or []) if b.get("isS3ObjectLockingEnabled") or b.get("isLegacyComplianceEnabled")),
                 "ilmRules": [x.get("ruleName") for d in ilm for x in d.get("rules", [])]}
+        grid["nameSource"] = "topology" if gf.get("gridName") else "capacity record" if (_raw(db, s, "gridName", "StorageGrid") or (cap or {}).get("gridName")) else "cluster field"
+        if gf:
+            by_site = {}
+            for st in gf["sites"]:
+                for n in st["nodes"]:
+                    by_site.setdefault(st["name"], collections.Counter())[str(n.get("type") or "node")] += 1
+            grid.update({"gridId": gf.get("gridId"), "primaryAdmin": gf.get("primaryAdmin"), "installedNodeCount": gf.get("installedNodeCount"),
+                         "topologyNodes": sum(len(st["nodes"]) for st in gf["sites"]), "nodesBySite": {k: dict(v) for k, v in by_site.items()},
+                         "nodesReporting": sum(1 for st in gf["sites"] for n in st["nodes"] if str(n.get("serial")) in all_serials)})
         act = [x for x in grid["series"] if not x["projected"]]
         if len(act) >= 4:
             # Theil-Sen: the median of every pairwise slope. One odd month (a one-off peak or a deleted data set) does not move it.
@@ -333,7 +419,7 @@ def build_model(db_path, customer_like, direct=None):
             gc["usableTB"] = grid["totalTB"]; gc["usedTB"] = grid["usedTB"]
     grids.sort(key=lambda g_: -g_["totalTB"])
     grid = grids[0] if grids else None
-    grid_nodes = {"records": len(shells), "models": dict(collections.Counter(str(x["model"] or "unknown") for x in shells)),
+    grid_nodes = {"records": sum(1 for x in shells if not x.get("mappedGrid")), "mappedRecords": sum(1 for x in shells if x.get("mappedGrid")), "models": dict(collections.Counter(str(x["model"] or "unknown") for x in shells if not x.get("mappedGrid"))),
                   "applianceControllers": len(appliances), "applianceModels": dict(collections.Counter(str(x["model"] or "unknown") for x in appliances)),
                   "applianceUsableTB": round(sum((x["cfg"].get("usableTB") or 0) for x in appliances), 1)}
     # ---- change over the stored daily snapshots (the capacity block exists from 2026-11-20 only), per cluster
@@ -342,7 +428,7 @@ def build_model(db_path, customer_like, direct=None):
         u = (json.loads(j_).get("cfg") or {}).get("usedTB")
         if u:
             first.setdefault(s_, (d_, u)); last[s_] = (d_, u)
-    aiq_serials = {r_[0] for r_ in db.execute("select distinct serial_number from aiq_raw")}
+    aiq_serials = {r_[0] for r_ in db.execute("select distinct serial_number from aiq_raw where serial_number in (%s)" % ",".join("?" * len(sysrec)), list(sysrec))} if sysrec else set()
     for c in clusters.values():
         ser = [x for x in c["serials"] if x in first]
         c["serials"] = sorted(c["serials"])

@@ -37,6 +37,8 @@ def _db():
     db.execute("create table system_snapshots(serial_number, snapshot_date, customer_name, system_name, snapshot_json)")
     db.execute("create table aiq_raw(serial_number, typename, field, data_z, is_latest)")
     db.execute("create table lun_latest(serial_number, usable_kib, used_kib)")
+    db.execute("create table wl_archive_systems(serial)")
+    db.execute("create table wl_returned(serial)")
     for ser, name, city, vols in (("A1", "XDC1_PROD_SH", "Alpha", [_vol("db_ora_01", "SAN_A", "RW"), _vol("trident_pvc_1", "K8S", "RW")]),
                                   ("B1", "YDC1_DR_SH", "Beta", [_vol("db_ora_01", "SAN_DR", "DP")])):
         cfg = {"cluster": name, "model": "AFF-A400", "usableTB": 100, "usedTB": 40}
@@ -52,6 +54,11 @@ def _db():
         db.execute("insert into system_snapshots values(?,?,?,?,?)", (ser, "2026-12-10", "Demo", name, json.dumps({"cfg": {"cluster": name, "model": model, "usableTB": 30, "usedTB": 29}, "platform": plat})))
         for f_, v_ in raw.items():
             db.execute("insert into aiq_raw values(?,?,?,?,1)", (ser, "StorageGrid", f_, _z(v_)))
+    # systems the app leaves out: a NetApp manufacturing test unit, an archived system; two E-Series arrays that share the cluster field; one cluster spelled in two letter cases
+    for ser, name, cl, plat in (("ZM1", "MFG_TEST_01_x", "MFG_TEST_01_x", "ONTAP"), ("ZA1", "OLDSYS-01", "OldSys", "ONTAP"), ("ZE2", "ARR_A", "SHARED", "E-SERIES"), ("ZE3", "ARR_B", "SHARED", "E-SERIES"),
+                                ("ZC1", "Casey-01", "CaseyCl", "ONTAP"), ("ZC2", "casey-02", "CASEYCL", "ONTAP")):
+        db.execute("insert into system_snapshots values(?,?,?,?,?)", (ser, "2026-12-10", "Demo", name, json.dumps({"cfg": {"cluster": cl, "model": "AFF-A400" if plat == "ONTAP" else "EF600", "usableTB": 10, "usedTB": 2}, "platform": plat})))
+    db.execute("insert into wl_archive_systems values('ZA1')")
     # a cluster whose used capacity includes 25 TB tiered to an object store
     db.execute("insert into system_snapshots values(?,?,?,?,?)", ("T1", "2026-12-10", "Demo", "TDC1_SH", json.dumps({"cfg": {"cluster": "TDC1_SH", "model": "AFF-A400", "usableTB": 20, "usedTB": 30}, "platform": "ONTAP"})))
     db.execute("insert into aiq_raw values(?,?,?,?,1)", ("T1", "ONTAPSystem", "aggregates", _z({"aggregates": [{"tieredKB": 25 * 2 ** 30}]})))
@@ -92,6 +99,17 @@ class ModelTests(unittest.TestCase):
     def test_tiered_data_is_reported_apart_from_local_used_capacity(self):
         c = {x["name"]: x for x in self.m["clusters"]}["TDC1_SH"]
         self.assertEqual((c["tieredTB"], c["usedTB"], c["usableTB"]), (25.0, 5.0, 20.0))
+
+    def test_systems_the_app_leaves_out_are_not_counted(self):
+        names = {c["name"] for c in self.m["clusters"]}
+        self.assertEqual(names & {"MFG_TEST_01_x", "OldSys"}, set())
+
+    def test_every_e_series_array_is_one_system_even_when_the_cluster_field_is_shared(self):
+        self.assertEqual({c["name"] for c in self.m["clusters"] if c["platform"] == "E-SERIES" and c["name"].startswith("ARR_")}, {"ARR_A", "ARR_B"})
+
+    def test_a_cluster_is_one_cluster_whatever_the_letter_case_of_its_name(self):
+        cs = [c for c in self.m["clusters"] if c["name"].lower() == "caseycl"]
+        self.assertEqual((len(cs), cs[0]["nodes"]), (1, 2))
 
     def test_unknown_customer_gives_an_error_not_a_crash(self):
         self.assertIn("error", A.build_model(self.path, ["Nobody"]))
@@ -142,7 +160,7 @@ class DirectCollectionTests(unittest.TestCase):
         self.assertIsNone(c["volumes"]["noSnapshot"])                           # the collector lists at most 50 volumes: not a count
 
     def test_sources_are_counted(self):
-        self.assertEqual(self.m["sources"], {"Active IQ": 3, "Active IQ and direct": 1, "direct": 1})
+        self.assertEqual(self.m["sources"], {"Active IQ": 6, "Active IQ and direct": 1, "direct": 1})
 
     def test_collector_keeps_cluster_names_and_volume_names(self):
         src = (ROOT / "tools" / "direct_ontap.py").read_text(encoding="utf-8")

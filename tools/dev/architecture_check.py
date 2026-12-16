@@ -1,0 +1,102 @@
+"""Release gate: the Storage Architecture document counts the same units as the rest of the app, for EVERY customer.
+
+Phase 1 reads the app's own counts per customer (_unitOf: cluster, grid, node, array, appliance controller) in one browser session.
+Phase 2 builds the document model for every customer in parallel (one worker per core, on a local copy of the database, which is much faster than the
+synced folder) and compares the counts. Every difference is printed as soon as it is found; exit code 1 when any remains.
+
+    python tools/dev/architecture_check.py [--customer "<part of a name>" ...] [--workers 14]
+
+Also checks per customer: no cluster or array named after a StorageGRID node, no grid named after its admin node, no ONTAP cluster above its usable
+capacity without tiered data to explain it. Customer names stay on the console: nothing is written to a tracked file.
+"""
+import argparse
+import concurrent.futures as cf
+import os
+import re
+import shutil
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+JS = """() => { const by = {};
+  state.systems.forEach(s => { if (!s.customerName || s._direct) return; const e = by[s.customerName] = by[s.customerName] || { cluster: new Set(), grid: new Set(), node: new Set(), array: new Set(), appliance: new Set() };
+    const u = _unitOf(s); if (u.kind === 'cluster') e.cluster.add(u.key); else if (u.kind === 'grid') e.grid.add(u.key); else if (u.kind === 'node') e.node.add(u.key);
+    else if (u.kind === 'array') (u.appliance ? e.appliance : e.array).add(u.key); });
+  return Object.entries(by).map(([n, e]) => ({ name: n, cluster: e.cluster.size, grid: e.grid.size, node: e.node.size, array: e.array.size, appliance: e.appliance.size })); }"""
+
+ESER = ("E_SERIES", "ESERIES")
+
+
+def _norm(p):
+    return str(p).upper().replace("-", "_")
+
+
+def check_one(args):
+    db, x = args
+    import architecture_model as A
+    m = A.build_model(db, [x["name"]])
+    if m.get("error"):
+        return x["name"], None, []
+    cl = m["clusters"]
+    mod = {"grid": len({g["name"] for g in m["grids"]}), "array": sum(1 for c in cl if _norm(c["platform"]) in ESER), "appliance": m["gridNodes"]["applianceControllers"],
+           "node": m["gridNodes"]["records"], "cluster": sum(1 for c in cl if _norm(c["platform"]) not in ESER + ("STORAGEGRID",))}
+    diff = {k: (x[k], mod[k]) for k in mod if x[k] != mod[k]}
+    probs = [f"cluster named after a StorageGRID node: {c['name']}" for c in cl if re.match(r"storagegrid[-_]", str(c["name"]), re.I) and _norm(c["platform"]) != "STORAGEGRID"]
+    probs += [f"grid has no name of its own in Active IQ, so it is named after a node or cluster field: {g['name']}" for g in m["grids"] if g.get("nameSource") == "cluster field"]
+    probs += [f"{c['name']}: used {c['usedTB']} TB above usable {c['usableTB']} TB with no tiered data" for c in cl
+              if _norm(c["platform"]) == "ONTAP" and c["usableTB"] > 0 and c["usedTB"] > c["usableTB"] * 1.02 and not c["tieredTB"]]
+    return x["name"], diff, probs
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--customer", action="append", default=[])
+    ap.add_argument("--workers", type=int, default=14)
+    a = ap.parse_args()
+    import devlib
+    from playwright.sync_api import sync_playwright
+    devlib.start_server()
+    try:
+        with sync_playwright() as p:
+            b, pg = devlib.open_fleet(p)
+            apps = pg.evaluate(JS)
+            b.close()
+    finally:
+        devlib.stop_server()
+    if a.customer:
+        apps = [x for x in apps if any(c.lower() in x["name"].lower() for c in a.customer)]
+    print(f"app counts read for {len(apps)} customers; copying the database to a local folder ...", flush=True)
+    tmp = tempfile.mkdtemp(prefix="arch_check_")
+    try:
+        shutil.copy2(os.path.join(ROOT, "aiq_cache.db"), os.path.join(tmp, "aiq_cache.db"))
+        os.makedirs(os.path.join(tmp, "data"))
+        facts = os.path.join(ROOT, "data", "arch_grid_facts.json")
+        if not os.path.exists(facts):   # build it once here, so the workers do not each parse the harvest cache
+            import architecture_model as A
+            A.build_model(os.path.join(ROOT, "aiq_cache.db"), [apps[0]["name"]])
+        shutil.copy2(facts, os.path.join(tmp, "data", "arch_grid_facts.json"))
+        dbp = os.path.join(tmp, "aiq_cache.db")
+        bad = done = 0
+        big_first = sorted(apps, key=lambda x: -(x["cluster"] + x["grid"] + x["node"] + x["array"] + x["appliance"]))
+        with cf.ProcessPoolExecutor(max_workers=a.workers) as ex:
+            for name, diff, probs in ex.map(check_one, [(dbp, x) for x in big_first], chunksize=2):
+                done += 1
+                if diff or probs:
+                    bad += 1
+                    print(f"{name}: app vs document {diff}" if diff else name, flush=True)
+                    for q in probs[:6]:
+                        print("   ", q, flush=True)
+                if done % 50 == 0:
+                    print(f"  ... {done}/{len(apps)} checked, {bad} with differences", flush=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print(f"{len(apps)} customers checked, {bad} with differences")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

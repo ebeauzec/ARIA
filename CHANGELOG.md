@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.1005 (2026-12-16)
+
+### Fixed
+- Architecture document: grid names, grid nodes and system counts match the rest of the app
+- Cross-check of the architecture document against the app for every customer before each release
+
 ## 5.6.1004 (2026-12-16)
 
 ### Fixed

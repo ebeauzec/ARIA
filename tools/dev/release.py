@@ -47,6 +47,7 @@ def main(argv=None):
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--root', help='another tree (for the tests)')
     ap.add_argument('--skip-consistency', action='store_true', help='do not run the consistency check on the live cache first (a release that cannot touch decisions, plans, capacity or procedures)')
+    ap.add_argument('--skip-architecture', action='store_true', help='do not run the architecture document cross-check (tools/dev/architecture_check.py) first (only for a change that touches neither the model nor the data it reads)')
     ap.add_argument('--skip-xproduct', action='store_true', help='do not run the cross-product text check (tools/dev/xproduct_check.py) first (a release that cannot touch the text of a document)')
     a = ap.parse_args(argv)
     if a.root:
@@ -64,6 +65,13 @@ def main(argv=None):
             rc = subprocess.run([sys.executable, os.path.join(here, 'xproduct_check.py')], cwd=os.path.dirname(os.path.dirname(here))).returncode
             if rc:
                 raise SystemExit('RELEASE BLOCKED: the cross-product text check found lines that name the wrong product, count in the wrong unit or read badly (listed above). Fix the text; a line that is correct goes in xproduct_lib.BENIGN. Nothing was changed.')
+
+        # gate: the Storage Architecture document must count clusters, grids, grid nodes, arrays and appliance controllers as the app does, for every customer
+        if not a.skip_architecture:
+            print('architecture document cross-check on every customer (several minutes) ...')
+            rc = subprocess.run([sys.executable, os.path.join(here, 'architecture_check.py')], cwd=os.path.dirname(os.path.dirname(here))).returncode
+            if rc:
+                raise SystemExit('RELEASE BLOCKED: the architecture document disagrees with the app (listed above). Fix the model in tools/architecture_model.py. Nothing was changed.')
 
     with open(_path('version.json'), encoding='utf-8') as fh:
         vj = json.load(fh)

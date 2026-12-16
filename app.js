@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1004";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1005";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1005",
+    date: "2026-12-16",
+    title: "Architecture document checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Architecture document: grid names, grid nodes and system counts match the rest of the app",
+          "Cross-check of the architecture document against the app for every customer before each release",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1004",
     date: "2026-12-16",
@@ -51521,7 +51537,7 @@ function compileArchitectureMd(m, scopeTitle) {
   if (grids.length) {
     md += `## 4. StorageGRID capacity history\n\n`;
     grids.forEach((g, gi) => {
-      md += `### ${g.name}\n\n${g.sites.length} site${g.sites.length === 1 ? '' : 's'} (${g.sites.join(', ')}); ${g.tenants} tenants, ${g.buckets} buckets (${g.bucketsVersioned} with versioning, ${g.bucketsLocked} with object lock). ILM rules: ${g.ilmRules.length ? g.ilmRules.join(', ') : 'none listed'}.\n\n| Month | Object data used TB | Basis |\n|---|---|---|\n`;
+      md += `### ${g.name}\n\n${g.topologyNodes ? `Active IQ lists ${g.topologyNodes} nodes in the topology (${Object.keys(g.nodesBySite || {}).map(k => k + ': ' + Object.keys(g.nodesBySite[k]).map(t => g.nodesBySite[k][t] + ' ' + t.toLowerCase()).join(', ')).join('; ')}); ${g.nodesReporting} of them report to Active IQ as a system of their own${g.installedNodeCount && g.installedNodeCount !== g.topologyNodes ? '; the grid states ' + g.installedNodeCount + ' installed nodes' : ''}.\n\n` : ''}${g.sites.length} site${g.sites.length === 1 ? '' : 's'} (${g.sites.join(', ')}); ${g.tenants} tenants, ${g.buckets} buckets (${g.bucketsVersioned} with versioning, ${g.bucketsLocked} with object lock). ILM rules: ${g.ilmRules.length ? g.ilmRules.join(', ') : 'none listed'}.\n\n| Month | Object data used TB | Basis |\n|---|---|---|\n`;
       (g.series || []).forEach(p => { md += `| ${p.month} | ${N(p.usedTB)} | ${p.projected ? 'Active IQ projection' : 'measured'} |\n`; });
       md += `\nGrowth: ${g.growthTBPerMonth ? N(g.growthTBPerMonth) + ' TB a month, ' + g.growthMethod : 'not enough measured months'}.\n\n`;
     });
