@@ -10,6 +10,7 @@ so a document can show how every statement was reached.
 The words used to read a function from a name live in tools/architecture_rules.json (product level, no customer names).
 """
 import collections
+import datetime
 import json
 import re
 import sqlite3
@@ -18,6 +19,8 @@ import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import architecture_insight   # noqa: E402
 KIB_TB = 2 ** 30
 _RULES = None
 
@@ -49,17 +52,18 @@ def _grid_facts(db, db_path):
     try:
         key = [list(r) for r in db.execute("select account_id, harvested_at from harvest_cache_meta order by account_id")]
     except Exception:
-        return {"grids": {}, "parent": {}, "retired": [], "mc": {}}
+        return {"grids": {}, "parent": {}, "retired": [], "mc": {}, "sf": {}, "cb": {}}
     if not key:
-        return {"grids": {}, "parent": {}, "retired": [], "mc": {}}
+        return {"grids": {}, "parent": {}, "retired": [], "mc": {}, "sf": {}, "cb": {}}
     path = Path(db_path).resolve().parent / "data" / "arch_grid_facts.json"
     try:
         cached = json.loads(path.read_text(encoding="utf-8"))
-        if cached.get("key") == key and "active" in cached and "mc" in cached:
+        if cached.get("key") == key and "active" in cached and "mc" in cached and "sf" in cached:
             return cached
     except Exception:
         pass
-    grids, parent, retired, active, mc = {}, {}, set(), set(), {}
+    grids, parent, retired, active, mc, sf, cb = {}, {}, set(), set(), {}, {}, {}
+    seen_cl = {}
     for (acc,) in db.execute("select account_id from harvest_cache_accounts"):
         blob = db.execute("select result_json from harvest_cache_accounts where account_id=?", (acc,)).fetchone()[0]
         try:
@@ -77,11 +81,19 @@ def _grid_facts(db, db_path):
                                                                                                    for n in (st.get("nodes") or [])]} for st in (tp.get("sites") or [])]}
             if sy.get("isMetroCluster") or sy.get("mcDrClusterName"):   # the DR cluster Active IQ names for this node, and the configuration type (four-node / eight-node fabric, IP)
                 mc[str(sy.get("serialNumber"))] = {"cluster": sy.get("clusterName"), "dr": sy.get("mcDrClusterName") or "", "type": sy.get("mcConfigType") or ""}
+            sf[str(sy.get("serialNumber"))] = architecture_insight.node_facts(sy)   # lifecycle, versions, findings, uptime, shelves, ports (see architecture_insight.py)
+            ckey = (acc, str(sy.get("customerName")), str(sy.get("clusterName") or sy.get("serialNumber")).lower())
+            blk = architecture_insight.shared_block(sy)   # the nodes of a cluster repeat these fields and not all are as fresh: merged to the best of each
+            if blk:
+                if ckey in seen_cl:
+                    architecture_insight.merge_blocks(cb[seen_cl[ckey]], blk)
+                else:
+                    cb[str(sy.get("serialNumber"))] = blk; seen_cl[ckey] = str(sy.get("serialNumber"))
             pg = (sy.get("platformExtras") or {}).get("parentGrid")
             if pg:
                 parent[str(sy.get("serialNumber"))] = pg
         del systems, blob
-    out = {"key": key, "grids": grids, "parent": parent, "retired": sorted(retired - active), "active": sorted(active), "mc": mc}
+    out = {"key": key, "grids": grids, "parent": parent, "retired": sorted(retired - active), "active": sorted(active), "mc": mc, "sf": sf, "cb": cb}
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(out), encoding="utf-8")
@@ -223,11 +235,13 @@ def _build_model(db, db_path, customer_like, direct=None):
                                "evidence": [f"{n} of {sum(cnt.values())} clusters with that prefix and a city are in {city}"], "confidence": "high" if n >= 5 else "medium"})
     for c in clusters.values():
         c["siteSource"] = "Active IQ site record" if c["city"] else None
-        if not c["city"]:
+        if not c["city"] and not re.search(r"\bcvo|cdvm|cloud volumes", " ".join(map(str, c["models"])) + " " + str(c["platform"]), re.I):   # a cloud system has no site, whatever its name prefix says
             p = re.match(r"[A-Za-z]+", c["name"])
             if p and p.group(0).lower() in prefix_city:
                 c["city"] = prefix_city[p.group(0).lower()]; c["siteSource"] = "name prefix"
-        c["models"] = sorted(c["models"])
+        c["models"] = sorted(m_ for m_ in c["models"] if m_ and m_.upper() not in ("UNKNOWN", "NONE"))
+        if not c["city"] and re.search(r"\bcvo|cdvm|cloud volumes", " ".join(c["models"]) + " " + str(c["platform"]), re.I):
+            c["city"] = "Cloud"; c["siteSource"] = "cloud-based system (no site; the region is not reported)"
     # ---- systems collected directly (tools/direct_*.py): the system's own answers, used where Active IQ has none and to confirm what is otherwise inferred
     direct_by_cluster = {}
     direct_appliances = []   # directly collected E-Series systems that are a StorageGRID appliance's storage controller (the app's rules, _eseriesRole): part of a grid, not an array
@@ -324,18 +338,18 @@ def _build_model(db, db_path, customer_like, direct=None):
     for v in vols:
         if v["type"] != "DP":
             byname[_norm_volume(v["name"])].append(v)
-    dest = collections.defaultdict(lambda: collections.Counter()); unmatched = collections.Counter()
+    dest = collections.defaultdict(lambda: collections.Counter()); unmatched = collections.Counter(); desttb = collections.Counter()
     for v in vols:
         if v["type"] != "DP":
             continue
         cand = [y for y in byname.get(_norm_volume(v["name"]), []) if y["cluster"] != v["cluster"]]
         if cand:
-            y = min(cand, key=lambda y: abs(y["sizeTB"] - v["sizeTB"])); dest[(y["cluster"], v["cluster"])][(y["svm"], v["svm"])] += 1
+            y = min(cand, key=lambda y: abs(y["sizeTB"] - v["sizeTB"])); dest[(y["cluster"], v["cluster"])][(y["svm"], v["svm"])] += 1; desttb[(y["cluster"], v["cluster"])] += v["usedTB"]
         else:
             unmatched[(v["cluster"], v["svm"])] += 1
     for (src, dst), cnt in dest.items():
         n = sum(cnt.values())
-        links.append({"kind": "snapmirror", "from": src, "to": dst, "volumes": n, "svmPairs": [f"{a} -> {b} ({k})" for (a, b), k in cnt.most_common(4)],
+        links.append({"kind": "snapmirror", "from": src, "to": dst, "volumes": n, "usedTB": round(desttb[(src, dst)], 1), "svmPairs": [f"{a} -> {b} ({k})" for (a, b), k in cnt.most_common(4)],
                       "method": "destination volumes (type DP) matched to a read-write volume of the same name on another cluster",
                       "confidence": "high" if n >= 5 else "medium"})
     for (c, svm), n in unmatched.items():
@@ -540,6 +554,11 @@ def _build_model(db, db_path, customer_like, direct=None):
     grid_nodes = {"records": sum(1 for x in shells if not x.get("mappedGrid")), "mappedRecords": sum(1 for x in shells if x.get("mappedGrid")), "models": dict(collections.Counter(str(x["model"] or "unknown") for x in shells if not x.get("mappedGrid"))),
                   "applianceControllers": len(appliances) + len(direct_appliances), "applianceModels": dict(collections.Counter(str(x["model"] or "unknown") for x in appliances + direct_appliances)),
                   "applianceUsableTB": round(sum((x["cfg"].get("usableTB") or 0) for x in appliances + direct_appliances), 1)}
+    today = datetime.date.today()
+    for c in clusters.values():   # what Active IQ reports about each cluster beyond capacity: lifecycle, versions, growth, findings, availability, platform (architecture_insight.py)
+        ns = [facts["sf"][x_] for x_ in c["serials"] if x_ in facts.get("sf", {})]
+        if ns and c.get("platform") in ("ONTAP", "E-SERIES"):   # a grid has its own section; the app names it by the grid, the cluster field by an admin node
+            c["insight"] = architecture_insight.cluster_insight(ns, [facts["cb"][x_] for x_ in c["serials"] if x_ in facts.get("cb", {})], today)
     # ---- change over the stored daily snapshots (the capacity block exists from 2026-11-20 only), per cluster
     first, last = {}, {}
     for s_, d_, j_ in db.execute("select serial_number, snapshot_date, snapshot_json from system_snapshots where serial_number in (%s) order by snapshot_date" % ",".join("?" * len(sysrec)), list(sysrec)):
@@ -557,7 +576,17 @@ def _build_model(db, db_path, customer_like, direct=None):
             c["changeDays"] = (__import__("datetime").date.fromisoformat(last[ser[0]][0]) - __import__("datetime").date.fromisoformat(first[ser[0]][0])).days
         else:
             c["changeTB"] = None   # node set or dates differ: not comparable
-        top = c["functions"][0] if c["functions"] else None
+        wk = [f_ for f_ in c["functions"] if f_["id"] not in ("prod", "test")]   # production and test are the stage of a workload, not a workload: they get their own column
+        top = wk[0] if wk else None
+        c["stage"] = [f_["id"] for f_ in c["functions"] if f_["id"] in ("prod", "test")]
+        c["workloadSource"] = "names" if top else None
+        pr_ = set(((c.get("insight") or {}).get("protocols") or {}).get("byProtocol") or {})
+        if not top and c.get("platform") == "ONTAP" and (pr_ or (c.get("luns") or {}).get("count")):   # no name carries a workload word: read the role from the protocols the data SVM interfaces carry
+            san = bool(pr_ & {"FC", "iSCSI", "NVMe/FC", "NVMe/TCP"}) or bool((c.get("luns") or {}).get("count")); nas = bool(pr_ & {"NFS", "SMB"}); obj = "S3" in pr_
+            lab = ("Mixed block and file storage" if san and nas else "Block storage (SAN)" if san else "File services (NAS)" if nas and "SMB" in pr_ else "NFS file storage" if nas else "Object storage (S3 on ONTAP)" if obj else None)
+            if lab:
+                top = {"id": "protocol", "label": lab, "evidence": ["data SVM interfaces carry " + ", ".join(sorted(pr_)) if pr_ else f"{c['luns']['count']} LUNs"], "kinds": 1, "confidence": "medium"}
+                c["functions"].append(top); c["workloadSource"] = "protocols"
         pl = str(c["platform"] or "").upper() + " " + " ".join(c["models"]).upper()
         if "STORAGEGRID" in pl:
             c["group"] = "Object storage (StorageGRID)"
@@ -565,6 +594,12 @@ def _build_model(db, db_path, customer_like, direct=None):
             c["group"] = top["label"]
         elif "E-SERIES" in pl or "ESERIES" in pl:
             c["group"] = "E-Series arrays"
+        elif re.search(r"\bcvo|cdvm|cloud volumes", pl, re.I):
+            c["group"] = "Cloud Volumes ONTAP"
+        elif re.search(r"ontap[- ]select", pl, re.I):
+            c["group"] = "ONTAP Select (software-defined)"
+        elif c.get("platform") == "ONTAP" and not c.get("volumes") and not (c.get("luns") or {}).get("count") and not pr_ and not c["usableTB"]:
+            c["group"] = "No workload data reported"   # Active IQ has no capacity, volume or SVM data for the cluster (AutoSupport off or stale): nothing to classify from
         else:
             c["group"] = "Not classified"
     groups = collections.OrderedDict()
@@ -574,8 +609,43 @@ def _build_model(db, db_path, customer_like, direct=None):
         if c["changeTB"] is not None:
             g["changeTB"] += c["changeTB"]; g["comparable"] += 1
     for g in groups.values():
+        g["stage"] = dict(collections.Counter(st_ for n_ in g["clusters"] if n_ in clusters for st_ in clusters[n_].get("stage", [])))
+        g["insight"] = architecture_insight.group_insight([clusters[n_] for n_ in g["clusters"] if n_ in clusters])
         g["usableTB"] = round(g["usableTB"], 1); g["usedTB"] = round(g["usedTB"], 1); g["tieredTB"] = round(g["tieredTB"], 1); g["changeTB"] = round(g["changeTB"], 1)
-    return {"metroclusterUnpaired": mc_unpaired, "customer": customer_like, "generatedFrom": "Active IQ data stored by AutoTAM and, for systems collected directly, the systems themselves", "clusters": list(clusters.values()), "groups": list(groups.values()), "links": links,
+    grp_of = {c["name"]: (c["city"] or "Unplaced", c["group"]) for c in clusters.values()}
+    for g in groups.values():   # the storage under a group: models, flash or disk, and the protocols its SVM interfaces and volumes carry
+        cs = [clusters[n_] for n_ in g["clusters"] if n_ in clusters]
+        fl = [c["insight"]["platform"]["allFlash"] for c in cs if c.get("insight") and c["insight"]["platform"]["allFlash"] is not None]
+        pr = set(g["insight"]["protocols"])
+        if any((c.get("luns") or {}).get("count") for c in cs):
+            pr.add("SAN LUNs")
+        g["storage"] = {"models": [m_ for m_, _ in collections.Counter(m_ for c in cs for m_ in c["models"]).most_common(3)],
+                        "flash": ("all-flash" if all(fl) else "hybrid or disk" if not any(fl) else "mixed") if fl else None, "protocols": sorted(pr)}
+    flows = collections.OrderedDict()   # what moves between workloads: replication, mirroring, by site and inferred function
+    def _flow(a_, b_, kind, vols, tb, conf):
+        ga, gb = grp_of.get(a_), grp_of.get(b_)
+        if not ga or not gb or ga == gb and kind == "SnapMirror":
+            return
+        f = flows.setdefault((ga, gb, kind), {"from": {"city": ga[0], "group": ga[1]}, "to": {"city": gb[0], "group": gb[1]}, "mechanism": kind, "volumes": 0, "usedTB": 0.0, "pairs": [], "confidence": conf})
+        f["volumes"] += vols or 0; f["usedTB"] += tb or 0.0; f["pairs"].append(f"{a_} -> {b_}")
+        if conf == "confirmed" or f["confidence"] == "confirmed":
+            f["confidence"] = "confirmed"
+    for l in links:
+        if l["kind"] == "snapmirror":
+            _flow(l["from"], l["to"], "SnapMirror", l["volumes"], l.get("usedTB"), l["confidence"])
+        elif l["kind"] == "snapmirror-confirmed":
+            _flow(l["from"], l["to"], "SnapMirror", l.get("volumes") or l.get("relationships"), None, "confirmed")
+        elif l["kind"] == "metrocluster" and len(l["between"]) == 2:
+            _flow(l["between"][0], l["between"][1], "MetroCluster (synchronous)", None, None, l["confidence"])
+        elif l["kind"] == "dr-name":
+            _flow(l["from"], l["to"], "DR pair by name", None, None, l["confidence"])
+    for f in flows.values():
+        f["usedTB"] = round(f["usedTB"], 1); f["pairs"] = sorted(set(f["pairs"]))[:6]
+    tiering = sorted(({"name": c["name"], "city": c["city"], "tieredTB": c["tieredTB"]} for c in clusters.values() if c.get("tieredTB")), key=lambda x: -x["tieredTB"])
+    estate = architecture_insight.estate(list(clusters.values()), today)
+    estate["flows"] = sorted(flows.values(), key=lambda f: -(f["usedTB"] or 0) - (f["volumes"] or 0) / 1000)
+    estate["tiering"] = tiering
+    return {"estate": estate, "metroclusterUnpaired": mc_unpaired, "customer": customer_like, "generatedFrom": "Active IQ data stored by AutoTAM and, for systems collected directly, the systems themselves", "clusters": list(clusters.values()), "groups": list(groups.values()), "links": links,
             "inferences": inferences, "grid": grid, "grids": grids, "gridNodes": grid_nodes, "rulesVersion": 1,
             "sources": dict(collections.Counter(c["source"] for c in clusters.values())),
             "limits": ["Active IQ gives no business-unit, peer-cluster, SnapMirror-destination or initiator-group data, and neither system collection names a business unit: every grouping is inferred, and so is every replication link that is not marked confirmed (a link is confirmed only when a directly collected system lists it).",

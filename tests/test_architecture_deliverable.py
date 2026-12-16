@@ -138,6 +138,14 @@ class ModelTests(unittest.TestCase):
         l = [x for x in self.m["links"] if x["kind"] == "metrocluster" and "GAMMA-X" in x["between"]]
         self.assertEqual((len(l), "only remaining candidate" in l[0]["method"]), (1, True))
 
+    def test_replication_is_summed_between_workloads_with_the_data_it_moves(self):
+        f = [x for x in self.m["estate"]["flows"] if x["mechanism"] == "SnapMirror"]
+        self.assertEqual((len(f), f[0]["volumes"], f[0]["from"]["city"], f[0]["to"]["city"]), (1, 1, "Alpha", "Beta"))
+        self.assertTrue(f[0]["usedTB"] > 0)
+
+    def test_a_metrocluster_pair_is_a_flow_between_the_workloads_it_joins(self):
+        self.assertTrue(any(x["mechanism"].startswith("MetroCluster") for x in self.m["estate"]["flows"]))
+
     def test_a_metrocluster_with_no_identifiable_partner_is_listed_not_guessed(self):
         c = {x["name"]: x for x in self.m["clusters"]}
         self.assertEqual((c["LONELY-MC-01"]["metrocluster"], c["LONELY-MC-01"]["metroPartner"], self.m["metroclusterUnpaired"]), (True, None, ["LONELY-MC-01"]))
@@ -230,6 +238,100 @@ class DirectPlatformTests(unittest.TestCase):
         self.assertEqual((g["totalTB"], g["usedTB"], g["topologyNodes"], g["source"], g["series"]), (100.0, 41.0, 4, "direct", []))   # object data plus metadata, as Active IQ counts used
 
 
+class InsightTests(unittest.TestCase):
+    """What the document reads from the Active IQ harvest besides capacity: lifecycle, trend, protocols, workload and stage."""
+
+    def _sys(self, serial, cluster, usable, reported, series, **kw):
+        sy = {"serialNumber": serial, "clusterName": cluster, "clusterUsableCapacityTB": usable, "clusterRawCapacityTB": usable * 1.2, "clusterPhysicalUsedTB": usable / 4, "clusterCapacityReportedOn": reported,
+              "clusterMonthlyCapacity": series, "eosEarliest": "2027-03-01T00:00:00.000Z", "hwEndOfSupport": "2028-01-01T00:00:00.000Z", "contractEndDate": "2026-01-31T07:00:00.000Z", "contractActive": False}
+        sy.update(kw)
+        return sy
+
+    @staticmethod
+    def _months(start_used, step, n, raw=100.0, extra_projected=3):
+        out = []
+        for i in range(n + extra_projected):
+            y, m = divmod(2025 * 12 + 11 + i, 12)
+            out.append({"month": "%d-%02d" % (y, m + 1), "usedTB": round(start_used + step * i, 2) if i < n else 0.0, "rawTB": raw, "utilPct": round(start_used + step * i, 1)})
+        return out
+
+    def test_a_cluster_is_the_sum_of_its_nodes_and_a_node_reported_long_ago_is_flagged(self):
+        import architecture_insight as I
+        fresh = I.node_facts(self._sys("N1", "C", 100.0, "2026-12-10", self._months(20, 2, 13)))
+        old = I.node_facts(self._sys("N2", "C", 300.0, "2024-12-01", self._months(10, 0, 13)))
+        i = I.cluster_insight([fresh, old], [], __import__("datetime").date(2026, 12, 16))
+        self.assertEqual((i["capacity"]["usable"], i["capacity"]["staleNodes"], i["capacity"]["staleUsableTB"], i["capacity"]["staleSince"]), (400.0, 1, 300.0, "2024-12-01"))
+
+    def test_the_trend_uses_measured_months_only_and_the_support_date_is_the_earliest_of_the_nodes(self):
+        import architecture_insight as I
+        n = I.node_facts(self._sys("N1", "C", 100.0, "2026-12-10", self._months(20, 2, 13)))
+        self.assertEqual(len(n["cap"]["series"]), 13)   # the three months after the last report are projections and are cut
+        g = I.cluster_insight([n], [], __import__("datetime").date(2026, 12, 16))["capacity"]["growth"]
+        self.assertEqual((g["months"], g["pctPerMonth"], g["monthsTo85"]), (13, 2.0, 20.5))
+        life = I.cluster_insight([n], [], __import__("datetime").date(2026, 12, 16))["life"]
+        self.assertEqual((life["eos"], life["contractLapsed"]), ("2027-03-01", True))
+
+    def test_protocols_come_from_the_interfaces_of_the_data_svms_only(self):
+        import architecture_insight as I
+        b = I.shared_block({"vservers": [{"type": "DATA", "name": "s1", "subType": "default", "logicalInterfaces": [{"serviceConfiguration": {"dataProtocols": ["NFS", "FCACHE"]}}, {"serviceConfiguration": {"dataProtocols": ["NONE"]}}]},
+                                         {"type": "NODE", "name": "n1", "logicalInterfaces": [{"serviceConfiguration": {"dataProtocols": ["ISCSI"]}}]},
+                                         {"type": "DATA", "name": "s2", "subType": "dp-destination", "logicalInterfaces": [{"serviceConfiguration": {"dataProtocols": ["CIFS"]}}]}]})
+        i = I.cluster_insight([I.node_facts(self._sys("N1", "C", 10.0, "2026-12-10", []))], [b], __import__("datetime").date(2026, 12, 16))["protocols"]
+        self.assertEqual((i["byProtocol"], i["svms"], i["svmDrDestinations"]), ({"NFS": 1, "SMB": 1}, 2, 1))
+
+
+def _facts_db():
+    f = tempfile.NamedTemporaryFile(suffix=".db", delete=False); f.close()
+    db = sqlite3.connect(f.name)
+    db.execute("create table system_snapshots(serial_number, snapshot_date, customer_name, system_name, snapshot_json)")
+    db.execute("create table aiq_raw(serial_number, typename, field, data_z, is_latest)")
+    db.execute("create table lun_latest(serial_number, usable_kib, used_kib)")
+    db.execute("create table wl_archive_systems(serial)")
+    db.execute("create table wl_returned(serial)")
+    for ser, name, model, usable in (("W1", "QQ-ZZ-01", "AFF-A250", 50), ("W2", "PROD-FILES-01", "AFF-A250", 50), ("W3", "ZZ-CLOUD-1", "CVO", 20), ("W4", "ZZ-EMPTY-1", "FAS2720", 0), ("W5", "ZZ-VM-ESX-1", "AFF-A250", 10)):
+        db.execute("insert into system_snapshots values(?,?,?,?,?)", (ser, "2026-12-10", "Facts", name, json.dumps({"cfg": {"cluster": name, "model": model, "usableTB": usable, "usedTB": usable / 4}, "platform": "ONTAP"})))
+        if ser != "W3":
+            db.execute("insert into aiq_raw values(?,?,?,?,1)", (ser, "ONTAPSystem", "site", _z({"city": "Alpha"}), ))
+    db.commit(); db.close()
+    return f.name
+
+
+def _svm_block(*protocols):
+    return {"svms": [{"n": "s1", "sub": "default", "p": list(protocols), "lifs": 2}], "switches": {}}
+
+
+class WorkloadTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import architecture_insight as I
+        cls.path = _facts_db(); real = A._grid_facts
+        node = lambda **k: dict(I.node_facts({"serialNumber": "x"}), **k)
+        sf = {s: node() for s in ("W1", "W2", "W3", "W4", "W5")}
+        cb = {"W1": _svm_block("ISCSI", "FCP"), "W2": _svm_block("NFS"), "W5": _svm_block("NFS")}
+        A._grid_facts = lambda db, p: dict(real(db, p), sf=sf, cb=cb)
+        try:
+            cls.m = A.build_model(cls.path, ["Facts"])
+        finally:
+            A._grid_facts = real
+        cls.c = {x["name"]: x for x in cls.m["clusters"]}
+
+    def test_a_cluster_no_name_describes_is_read_from_its_protocols_and_marked(self):
+        self.assertEqual((self.c["QQ-ZZ-01"]["group"], self.c["QQ-ZZ-01"]["workloadSource"]), ("Block storage (SAN)", "protocols"))
+
+    def test_production_is_a_stage_not_a_workload(self):
+        x = self.c["PROD-FILES-01"]
+        self.assertEqual((x["stage"], x["group"], x["workloadSource"]), (["prod"], "NFS file storage", "protocols"))
+
+    def test_a_cloud_system_is_placed_in_the_cloud_and_named_for_what_it_is(self):
+        x = self.c["ZZ-CLOUD-1"]
+        self.assertEqual((x["city"], x["group"]), ("Cloud", "Cloud Volumes ONTAP"))
+
+    def test_a_cluster_with_no_data_at_all_is_not_called_unclassified(self):
+        self.assertEqual(self.c["ZZ-EMPTY-1"]["group"], "No workload data reported")
+
+    def test_a_name_still_wins_over_protocols(self):
+        self.assertEqual((self.c["ZZ-VM-ESX-1"]["group"], self.c["ZZ-VM-ESX-1"]["workloadSource"]), ("VMware datastores", "names"))
+
 class DeliverableTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -259,9 +361,40 @@ class DeliverableTests(unittest.TestCase):
             "groups": [{"city": "Alpha", "group": "VMware datastores", "clusters": ["C1"], "nodes": 2, "usableTB": 100, "usedTB": 40, "changeTB": 4, "comparable": 1}],
             "links": [{"kind": "snapmirror", "from": "C1", "to": "C2", "volumes": 3, "method": "destination volumes matched to same-name sources", "confidence": "high"}],
             "inferences": [], "grid": None, "limits": ["Active IQ gives no peer data."]}))
-        for w in ("Storage Architecture", "1. Summary", "How the groups were inferred".title().replace("The", "the"), "Links between systems", "contains esx", "Active IQ gives no peer data"):
+        for w in ("Storage Architecture", "1. Summary", "How the groups were inferred".title().replace("The", "the"), "How the workloads relate", "contains esx", "Active IQ gives no peer data"):
             self.assertIn(w.lower(), r["md"].lower(), w)
         self.assertIn("Alpha", r["svg"]); self.assertIn("VMware datastores", r["svg"])
+
+    def test_the_document_shows_workload_storage_flows_and_what_to_watch(self):
+        est = {"clusters": 2, "ontapClusters": 2, "insights": [{"id": "protocols", "text": "Protocols in use: NFS on 2 clusters.", "names": []}],
+               "lifecycle": {"past": 1, "within12": 0, "within24": 0, "noDate": 0, "byYear": {"2026": {"clusters": 1, "usableTB": 100.0, "nodes": 2}}, "pastList": [{"name": "C1", "city": "Alpha", "eos": "2026-01-01", "usableTB": 100.0, "models": ["AFF-A400"]}], "soonList": [],
+                             "contractLapsed": ["C1"], "swPastFullSupport": [], "refresh": {}},
+               "capacity": {"measured": 1, "runway": [{"name": "C2", "city": "Beta", "utilPct": 70.0, "pctPerMonth": 2.0, "monthsTo85": 7.5, "monthsTo100": 15.0, "months": 13, "usableTB": 50.0}], "staleClusters": [], "projectionDiffers": [], "aggregatesFull12": 0, "aggregatesOver90": 0},
+               "availability": {"measured": 1, "unplannedTotal": 0, "unplannedClusters": [], "asupStale": [], "asupStaleTotal": 0, "asupOff": 0},
+               "flows": [{"from": {"city": "Alpha", "group": "Databases"}, "to": {"city": "Beta", "group": "Disaster recovery copy"}, "mechanism": "SnapMirror", "volumes": 12, "usedTB": 3.5, "pairs": ["C1 -> C2"], "confidence": "high"}], "tiering": []}
+        m = {"clusters": [{"name": "C1", "city": "Alpha", "nodes": 2, "usableTB": 100, "usedTB": 40, "models": ["AFF-A400"], "functions": [], "insight": {"life": {}}, "workloadSource": "protocols"}],
+             "groups": [{"city": "Alpha", "group": "Databases", "clusters": ["C1"], "nodes": 2, "usableTB": 100, "usedTB": 40, "changeTB": 0, "comparable": 0, "stage": {"prod": 1}, "storage": {"models": ["AFF-A400"], "flash": "all-flash", "protocols": ["NFS"]}},
+                        {"city": "Beta", "group": "Disaster recovery copy", "clusters": ["C2"], "nodes": 2, "usableTB": 50, "usedTB": 20, "changeTB": 0, "comparable": 0, "stage": {}, "storage": {"models": ["AFF-A250"], "flash": "all-flash", "protocols": []}}],
+             "links": [], "inferences": [], "grid": None, "limits": [], "estate": est}
+        r = self.page.evaluate("(m) => ({ md: compileArchitectureMd(m, 'Customer: Demo'), svg: _archDiagramSvg(m) })", m)
+        for w in ("What to watch", "Between workloads", "Databases at Alpha", "Disaster recovery copy at Beta", "SnapMirror", "reaches 85% in about 7.5 months", "production 1", "AFF-A400 (all-flash); NFS", "1 past end of support"):
+            self.assertIn(w, r["md"], w)
+        self.assertIn("SnapMirror 12 vol", r["svg"])   # the diagram draws the flow as an arrow between the two workload boxes
+
+    def test_no_label_of_the_diagram_runs_outside_its_box(self):
+        long_g = "Extremely long workload name that cannot possibly fit in a narrow box"
+        cities = ["A very long city name indeed Saint-Something-sur-Mer", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta"]
+        groups = [{"city": c, "group": long_g if i % 2 == 0 else "File services (NAS)", "clusters": ["C%d" % i], "nodes": 2, "usableTB": 1234567, "usedTB": 123456, "changeTB": 0, "comparable": 0, "stage": {"prod": 1, "test": 2},
+                   "storage": {"models": ["AFF-A400-VERY-LONG-MODEL-NAME"], "flash": "all-flash", "protocols": ["NFS"]}} for i, c in enumerate(cities)]
+        m = {"clusters": [], "groups": groups, "links": [], "estate": {"flows": [{"from": {"city": cities[1], "group": "File services (NAS)"}, "to": {"city": cities[2], "group": "File services (NAS)"}, "mechanism": "SnapMirror", "volumes": 123456, "usedTB": 98765.4, "pairs": [], "confidence": "high"}]}}
+        bad = self.page.evaluate("""(m) => { const host = document.createElement('div'); host.innerHTML = _archDiagramSvg(m); document.body.appendChild(host);
+            const svg = host.querySelector('svg'), vb = svg.viewBox.baseVal, rects = [...svg.querySelectorAll('rect')].map(r => ({ x: +r.getAttribute('x'), y: +r.getAttribute('y'), w: +r.getAttribute('width'), h: +r.getAttribute('height') })), out = [];
+            svg.querySelectorAll('text').forEach(t => { const b = t.getBBox(), tx = +t.getAttribute('x'), ty = +t.getAttribute('y'), s = t.textContent;
+              if (b.x < -0.5 || b.x + b.width > vb.width + 0.5) out.push('outside the drawing: ' + s);
+              const own = rects.filter(r => tx >= r.x && tx <= r.x + r.w && ty >= r.y && ty <= r.y + r.h).sort((p, q) => p.w * p.h - q.w * q.h)[0];
+              if (own && b.x + b.width > own.x + own.w + 0.5) out.push('outside its box: ' + s); });
+            host.remove(); return out; }""", m)
+        self.assertEqual(bad, [])
 
 
 if __name__ == "__main__":

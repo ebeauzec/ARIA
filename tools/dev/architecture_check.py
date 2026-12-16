@@ -26,7 +26,10 @@ JS = """() => { const by = {};
   state.systems.forEach(s => { if (!s.customerName || s._direct) return; const e = by[s.customerName] = by[s.customerName] || { cluster: new Set(), grid: new Set(), node: new Set(), array: new Set(), appliance: new Set(), mc: new Set() };
     const u = _unitOf(s); if (u.kind === 'cluster' && s.isMetroCluster) e.mc.add(u.key); if (u.kind === 'cluster') e.cluster.add(u.key); else if (u.kind === 'grid') e.grid.add(u.key); else if (u.kind === 'node') e.node.add(u.key);
     else if (u.kind === 'array') (u.appliance ? e.appliance : e.array).add(u.key); });
-  return Object.entries(by).map(([n, e]) => ({ name: n, cluster: e.cluster.size, grid: e.grid.size, node: e.node.size, array: e.array.size, appliance: e.appliance.size, mc: e.mc.size })); }"""
+  const live = state.systems.filter(s => s.customerName && !s._direct), eos = {}, fnd = {};   // the app's own End of Support view and its cluster list, which the document must agree with
+  _eoslRows(live).forEach(r => { (eos[r.customer] = eos[r.customer] || {})[String(r.name).toLowerCase()] = r.eos == null ? null : new Date(r.eos).toISOString().slice(0, 10); });
+  getClusters(live).forEach(c => { (fnd[c.customer] = fnd[c.customer] || []).push(String(c.name).toLowerCase()); });
+  return Object.entries(by).map(([n, e]) => ({ name: n, eos: eos[n] || {}, fnd: fnd[n] || [], cluster: e.cluster.size, grid: e.grid.size, node: e.node.size, array: e.array.size, appliance: e.appliance.size, mc: e.mc.size })); }"""
 
 ESER = ("E_SERIES", "ESERIES")
 
@@ -69,7 +72,19 @@ def check_one(args):
            "node": m["gridNodes"]["records"], "cluster": sum(1 for c in cl if _norm(c["platform"]) not in ESER + ("STORAGEGRID",))}
     mod["mc"] = sum(1 for c in cl if c.get("metrocluster"))   # clusters with a MetroCluster configuration, as the app counts them (isMetroCluster)
     diff = {k: (x[k], mod[k]) for k in mod if x[k] != mod[k]}
-    probs = [f"cluster named after a StorageGRID node: {c['name']}" for c in cl if re.match(r"storagegrid[-_]", str(c["name"]), re.I) and _norm(c["platform"]) != "STORAGEGRID"]
+    eosm, fnd = x.get("eos") or {}, set(x.get("fnd") or [])
+    ins = [c for c in cl if c.get("insight")]
+    base = lambda n: re.sub(r" \(\w+\)$", "", n.lower())   # the app names several arrays with no name of their own alike; the document adds the serial number
+    eosm = {**{base(k): v for k, v in eosm.items()}, **eosm}
+    fnd = fnd | {base(k) for k in fnd}
+    probs = [f"{c['name']}: end of hardware support {c['insight']['life']['eos']} in the document, {eosm.get(c['name'].lower(), 'missing')} in the app's End of Support view" for c in ins
+             if c["name"].lower() in eosm and eosm[c["name"].lower()] != c["insight"]["life"]["eos"] and base(c["name"]) == c["name"].lower()]
+    probs += [f"{c['name']}: not in the app's End of Support view" for c in ins if c["name"].lower() not in eosm and base(c["name"]) not in eosm]
+    probs += [f"{c['name']}: not in the app's cluster list, so the document cannot show its findings" for c in ins if c["name"].lower() not in fnd and base(c["name"]) not in fnd]
+    probs += [f"{c['name']}: capacity from the harvest ({c['insight']['capacity']['usable']} TB usable) differs from the snapshot capacity ({c['usableTB']} TB)" for c in ins
+              if c.get("platform") == "ONTAP" and c["insight"].get("capacity") and c["usableTB"] and abs(c["insight"]["capacity"]["usable"] - c["usableTB"]) > max(1.0, 0.02 * c["usableTB"])]
+    probs += [f"groups hold {sum(len(g['clusters']) for g in m['groups'])} clusters, the document lists {len(cl)}" for _ in [0] if sum(len(g["clusters"]) for g in m["groups"]) != len(cl)]
+    probs += [f"cluster named after a StorageGRID node: {c['name']}" for c in cl if re.match(r"storagegrid[-_]", str(c["name"]), re.I) and _norm(c["platform"]) != "STORAGEGRID"]
     probs += [f"MetroCluster cluster {c['name']} names a partner that is not in the document: {c['metroPartner']}" for c in cl if c.get("metroPartner") and c["metroPartner"] not in {d["name"] for d in cl}]
     probs += [f"MetroCluster cluster {c['name']} is paired with {c['metroPartner']} but that cluster does not name it back" for c in cl if c.get("metroPartner") and {d["name"]: d.get("metroPartner") for d in cl}.get(c["metroPartner"]) != c["name"]]
     alnum = lambda n: re.sub(r"[^a-z0-9]", "", str(n).lower())

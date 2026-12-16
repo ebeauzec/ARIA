@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.1009 (2026-12-16)
+
+### Added
+- Architecture document: workloads by site with the storage under them, production and test as a stage, workload read from SVM protocols where no name says, cloud and empty systems named for what they are
+- Architecture document: flows between workloads drawn as arrows, and a short What to watch table (support dates, capacity runway, reporting gaps, availability)
+- Architecture diagram labels are measured and fitted so none runs outside its box
+- Release check compares support dates, findings coverage and capacity with the app
+
 ## 5.6.1008 (2026-12-16)
 
 ### Added

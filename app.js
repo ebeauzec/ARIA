@@ -58,9 +58,27 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1008";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1009";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1009",
+    date: "2026-12-16",
+    title: "Architecture document: workloads and data flow",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Architecture document: workloads by site with the storage under them, production and test as a stage, workload read from SVM protocols where no name says, cloud and empty systems named for what they are",
+          "Architecture document: flows between workloads drawn as arrows, and a short What to watch table (support dates, capacity runway, reporting gaps, availability)",
+          "Architecture diagram labels are measured and fitted so none runs outside its box",
+          "Release check compares support dates, findings coverage and capacity with the app",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1008",
     date: "2026-12-16",
@@ -51539,36 +51557,86 @@ const _archN = (v, d) => v == null || isNaN(v) ? '-' : Number(v).toLocaleString(
 const _archX = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const _archCell = t => String(t == null ? '' : t).replace(/\|/g, '/').replace(/\s+/g, ' ').trim() || '-';
 function _archDiagramSvg(m) {
+  const cv = document.createElement('canvas').getContext('2d'), FF = 'Arial, Helvetica, sans-serif';
+  const tw = (t, sz, b) => { cv.font = `${b ? 'bold ' : ''}${sz}px ${FF}`; return cv.measureText(String(t)).width; };   // the width the browser will really draw
+  const fit = (t, sz, b, mw) => { t = String(t); if (tw(t, sz, b) <= mw) return t; while (t.length > 1 && tw(t + '...', sz, b) > mw) t = t.slice(0, -1); return t.trimEnd() + '...'; };
+  const wrapFit = (t, sz, b, mw, maxLines) => { const w = String(t).split(' '), out = []; let cur = ''; w.forEach(x => { const nx = (cur + ' ' + x).trim(); if (tw(nx, sz, b) > mw && cur) { out.push(cur); cur = x; } else cur = nx; }); if (cur) out.push(cur); if (out.length > maxLines) { const keep = out.slice(0, maxLines - 1); keep.push(out.slice(maxLines - 1).join(' ')); return keep.map((l, k) => fit(l, sz, b, mw)); } return out.map(l => fit(l, sz, b, mw)); };
+  const wrap = (t, n) => { const w = String(t).split(' '), out = []; let cur = ''; w.forEach(x => { if ((cur + ' ' + x).trim().length > n && cur) { out.push(cur); cur = x; } else cur = (cur + ' ' + x).trim(); }); if (cur) out.push(cur); return out.length > 2 ? [out[0], out.slice(1).join(' ').slice(0, n - 1) + '...'] : out; };
   const cities = []; (m.groups || []).forEach(g => { if (g.city === 'Unplaced') return; let c = cities.find(x => x.city === g.city); if (!c) cities.push(c = { city: g.city, groups: [], used: 0, usable: 0 }); c.groups.push(g); c.used += g.usedTB; c.usable += g.usableTB; });
-  cities.sort((a, b) => b.used - a.used); const cs = cities.slice(0, 4), n = cs.length; if (!n) return '';
-  const W = 760, pad = 14, gap = 14, cw = (W - 2 * pad - (n - 1) * gap) / n, bh = 40, bg = 6, hd = 34, labels = [...new Set((m.groups || []).map(g => g.group))];
-  const maxRows = Math.max(...cs.map(c => c.groups.length)), repl = (m.links || []).filter(l => l.kind === 'snapmirror' || l.kind === 'snapmirror-confirmed').length;
-  const cityOf = {}; (m.clusters || []).forEach(c => { cityOf[c.name] = c.city; });
-  const pairs = {}; (m.links || []).filter(l => (l.kind === 'snapmirror' || l.kind === 'snapmirror-confirmed') && cityOf[l.from] && cityOf[l.to]).forEach(l => { const k = cityOf[l.from] + ' to ' + cityOf[l.to]; pairs[k] = (pairs[k] || 0) + l.volumes; });
-  (m.links || []).filter(l => l.kind === 'metrocluster' && cityOf[(l.between || [])[0]] && cityOf[(l.between || [])[1]]).forEach(l => { const k = cityOf[l.between[0]] + ' to ' + cityOf[l.between[1]] + ' (MetroCluster)'; pairs[k] = pairs[k] || { mc: 0 }; pairs[k].mc++; });
-  const pk = Object.keys(pairs), H = 30 + hd + maxRows * (bh + bg) + 20 + (pk.length || repl ? 22 + Math.max(1, pk.length) * 14 : 0) + 16;
-  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
-  s += `<text x="${pad}" y="16" text-anchor="start" style="font-size:13px;font-weight:600;fill:#111827">Storage estate by site and inferred function</text>`;
+  cities.sort((a, b) => b.used - a.used || b.groups.length - a.groups.length); const cs = cities.slice(0, 5), oth = cities.slice(5).slice(0, 16), nc = cs.length + (oth.length ? 1 : 0), n = cs.length; if (!n) return '';
+  const W = 900, pad = 12, gap = oth.length ? 22 : 30, cw = (W - 2 * pad - (nc - 1) * gap) / nc, bh = (m.groups || []).some(g => Object.keys(g.stage || {}).length) ? 66 : 54, bg = 6, hd = 46, labels = [...new Set((m.groups || []).map(g => g.group))];
+  const maxRows = Math.max(...cs.map(c => Math.min(c.groups.length, 7))), box = {}, shown = new Set(cs.map(c => c.city));
+  const flows = ((m.estate && m.estate.flows) || []).filter(f => f.mechanism !== 'DR pair by name');
+  const mcBox = new Set(flows.filter(f => /^MetroCluster/.test(f.mechanism)).flatMap(f => [f.from.city + '|' + f.from.group, f.to.city + '|' + f.to.group]));
+  const arrows = flows.filter(f => !(f.from.city === f.to.city && f.from.group === f.to.group) && shown.has(f.from.city) && shown.has(f.to.city)).slice(0, 7);
+  const top = 28, yb = Math.max(top + hd + maxRows * (bh + bg) + 8, oth.length ? top + hd + oth.length * 12 + 12 : 0), laneH = 15, H = yb + 14 + arrows.length * laneH + 34;
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${FF}"><defs><marker id="ah" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#374151"/></marker></defs>`;
+  s += `<text text-anchor="start" x="${pad}" y="16" style="font-size:13px;font-weight:600;fill:#111827">${_archX(fit('Workloads by site, the storage under them and how data moves', 13, true, W - 2 * pad))}</text>`;
   cs.forEach((c, i) => {
-    const x = pad + i * (cw + gap), y0 = 28;
-    s += `<rect x="${x}" y="${y0}" width="${cw}" height="${hd + c.groups.length * (bh + bg) + 8}" rx="8" fill="#F9FAFB" stroke="#D1D5DB" stroke-width="1"/>`;
-    s += `<text x="${x + 10}" y="${y0 + 13}" text-anchor="start" style="font-size:12px;font-weight:600;fill:#111827">${_archX(c.city)}</text>`;
-    s += `<text x="${x + 10}" y="${y0 + 27}" text-anchor="start" style="font-size:9.5px;fill:#4B5563">${_archN(c.used)} of ${_archN(c.usable)} TB used</text>`;
-    c.groups.forEach((g, j) => {
-      const p = _ARCH_PAL[labels.indexOf(g.group) % _ARCH_PAL.length], by = y0 + hd + j * (bh + bg), mx = Math.max(8, Math.floor((cw - 28) / 5.3));
-      const ttl = g.group.length > mx ? g.group.slice(0, mx - 1) + '...' : g.group, ch = g.comparable && g.changeTB ? ' | ' + (g.changeTB > 0 ? '+' : '') + _archN(g.changeTB) + ' TB' : '';
-      s += `<rect x="${x + 8}" y="${by}" width="${cw - 16}" height="${bh}" rx="6" fill="${p[0]}" stroke="${p[1]}" stroke-width="0.8"/>`;
-      s += `<text x="${x + 16}" y="${by + 13}" text-anchor="start" style="font-size:10.5px;font-weight:600;fill:${p[1]}">${_archX(ttl)}</text>`;
-      s += `<text x="${x + 16}" y="${by + 28}" text-anchor="start" style="font-size:9px;fill:#374151">${g.clusters.length} cluster${g.clusters.length === 1 ? '' : 's'} | ${_archN(g.usedTB)} / ${_archN(g.usableTB)} TB${_archX(ch)}</text>`;
+    const x = pad + i * (cw + gap), rows = c.groups.slice(0, 7);
+    s += `<rect x="${x}" y="${top}" width="${cw}" height="${hd + rows.length * (bh + bg) + 4}" rx="8" fill="#F9FAFB" stroke="#D1D5DB" stroke-width="1"/>`;
+    const cl_ = wrapFit(c.city, 11.5, true, cw - 16, 2);
+    cl_.forEach((t, k) => { s += `<text text-anchor="start" x="${x + 8}" y="${top + 13 + k * 12}" style="font-size:11.5px;font-weight:600;fill:#111827">${_archX(t)}</text>`; });
+    s += `<text text-anchor="start" x="${x + 8}" y="${top + 13 + cl_.length * 12}" style="font-size:9px;fill:#4B5563">${_archX(fit(_archN(c.used) + (c.used <= c.usable * 1.02 ? ' / ' + _archN(c.usable) : '') + ' TB' + (c.groups.length > 7 ? ' | ' + (c.groups.length - 7) + ' more' : ''), 9, false, cw - 16))}</text>`;
+    rows.forEach((g, j) => {
+      const p = _ARCH_PAL[labels.indexOf(g.group) % _ARCH_PAL.length], by = top + hd + j * (bh + bg), st = g.storage || {}, ml = Math.max(12, Math.floor((cw - 14) / 5.2)), ml2 = Math.max(12, Math.floor((cw - 14) / 4.4));
+      box[c.city + '|' + g.group] = { x: x + 6, y: by, w: cw - 12, h: bh };
+      s += `<rect x="${x + 6}" y="${by}" width="${cw - 12}" height="${bh}" rx="6" fill="${p[0]}" stroke="${p[1]}" stroke-width="0.8"/>`;
+      wrapFit(g.group + '', 10, true, cw - 24, 2).forEach((t, k) => { s += `<text text-anchor="start" x="${x + 12}" y="${by + 12 + k * 11}" style="font-size:10px;font-weight:600;fill:${p[1]}">${_archX(t)}</text>`; });
+      const stg = Object.keys(g.stage || {}).map(k => k === 'prod' ? 'production' : 'test').join(' and '), tech = ((st.models || [])[0] || '') + (st.flash ? ' ' + st.flash : '');
+      s += `<text text-anchor="start" x="${x + 12}" y="${by + 37}" style="font-size:8.5px;fill:#374151">${_archX(fit(tech, 8.5, false, cw - 24))}</text>`;
+      s += `<text text-anchor="start" x="${x + 12}" y="${by + 49}" style="font-size:8.5px;fill:#374151">${_archX(fit(g.clusters.length + ' cl | ' + _archN(g.usedTB) + '/' + _archN(g.usableTB) + ' TB' + (mcBox.has(c.city + '|' + g.group) ? ' | MC' : ''), 8.5, false, cw - 24))}</text>`;
+      if (stg) s += `<text text-anchor="start" x="${x + 12}" y="${by + 60}" style="font-size:8.5px;font-style:italic;fill:#374151">${_archX(fit(stg, 8.5, false, cw - 24))}</text>`;
     });
   });
-  let y = 28 + hd + maxRows * (bh + bg) + 18;
-  if (pk.length || repl) {
-    s += `<rect x="${pad}" y="${y}" width="${W - 2 * pad}" height="${22 + Math.max(1, pk.length) * 14}" rx="6" fill="none" stroke="#9CA3AF" stroke-width="0.8" stroke-dasharray="4 3"/>`;
-    s += `<text x="${pad + 10}" y="${y + 13}" text-anchor="start" style="font-size:10px;font-weight:600;fill:#374151">Replication (confirmed where the system reports it, otherwise read from destination volume names)</text>`;
-    (pk.length ? pk : ['source outside the data']).forEach((k, i) => { s += `<text x="${pad + 10}" y="${y + 27 + i * 14}" text-anchor="start" style="font-size:9.5px;fill:#374151">${_archX(k)}${typeof pairs[k] === 'object' ? ': ' + pairs[k].mc + ' pair' + (pairs[k].mc === 1 ? '' : 's') + ', synchronous' : pairs[k] ? ': ' + pairs[k] + ' volumes' : ''}</text>`; });
+  if (oth.length) {
+    const x = pad + cs.length * (cw + gap);
+    s += `<rect x="${x}" y="${top}" width="${cw}" height="${hd + oth.length * 12 + 4}" rx="8" fill="#F9FAFB" stroke="#D1D5DB" stroke-dasharray="4 3" stroke-width="1"/>`;
+    s += `<text text-anchor="start" x="${x + 8}" y="${top + 13}" style="font-size:11.5px;font-weight:600;fill:#111827">${_archX(fit((cities.length - 5) + ' other sites', 11.5, true, cw - 16))}</text>`;
+    oth.forEach((c, j) => { const g0 = c.groups.slice().sort((a, b) => b.usedTB - a.usedTB)[0], t = `${c.city.length > 11 ? c.city.slice(0, 10) + '.' : c.city}: ${g0.group.replace(/\s*\(.*\)/, '')}${c.groups.length > 1 ? ' +' + (c.groups.length - 1) : ''}`; s += `<text text-anchor="start" x="${x + 8}" y="${top + hd + 6 + j * 12}" style="font-size:8px;fill:#374151">${_archX(fit(t, 8, false, cw - 16))}</text>`; });
   }
+  const col = { SnapMirror: '#B45309', 'MetroCluster (synchronous)': '#2563EB' };
+  arrows.forEach((f, k) => {
+    const a = box[f.from.city + '|' + f.from.group], b = box[f.to.city + '|' + f.to.group]; if (!a || !b) return;
+    const right = a.x < b.x, ya = a.y + a.h / 2 + (k % 3) * 3 - 3, yb2 = b.y + b.h / 2 + (k % 3) * 3 - 3, xa = right ? a.x + a.w : a.x, xb = right ? b.x : b.x + b.w, gx1 = xa + (right ? 1 : -1) * (6 + k * 2), gx2 = xb + (right ? -1 : 1) * (6 + k * 2), ly = yb + 10 + k * laneH, c = col[f.mechanism] || '#6B7280';
+    s += `<path d="M${xa},${ya} L${gx1},${ya} L${gx1},${ly} L${gx2},${ly} L${gx2},${yb2} L${xb},${yb2}" fill="none" stroke="${c}" stroke-width="1.3" marker-end="url(#ah)"/>`;
+    const lab = (/^MetroCluster/.test(f.mechanism) ? 'MetroCluster' : f.mechanism) + (f.volumes ? ' ' + f.volumes + ' vol' : '') + (f.usedTB ? ' / ' + _archN(f.usedTB) + ' TB' : ''), lw = W - 2 * pad - 4,   // the lane band under the boxes is free: a label may be wider than the gap it spans, never wider than the drawing
+       lt = fit(lab, 8.5, false, lw), cx = Math.min(Math.max((gx1 + gx2) / 2, pad + tw(lt, 8.5) / 2), W - pad - tw(lt, 8.5) / 2);
+    s += `<text x="${cx}" y="${ly - 2}" text-anchor="middle" style="font-size:8.5px;fill:${c}">${_archX(lt)}</text>`;
+  });
+  const drawn = arrows.length, hidden = flows.length - drawn - flows.filter(f => f.from.city === f.to.city && f.from.group === f.to.group).length;
+  const note = [(cities.length > 21 ? (cities.length - 21) + ' sites not listed' : ''), (hidden > 0 ? hidden + ' more flows are listed in the text' : ''), 'arrows show the direction of replication (inferred unless the system reports it); MC = MetroCluster pair'].filter(Boolean).join('; ');
+  const nl = wrapFit(note, 8.5, false, W - 2 * pad, 2);
+  nl.forEach((t, k) => { s += `<text text-anchor="start" x="${pad}" y="${H - 8 - (nl.length - 1 - k) * 0 + k * 0 + (k - (nl.length - 1)) * 10}" style="font-size:8.5px;fill:#6B7280">${_archX(t)}</text>`; });
   return s + '</svg>';
+}
+// Findings per cluster as every other document counts them (getClusters: one finding per cluster, advisories that do not apply to the release left out), keyed by lower-case cluster name.
+function _archAppFindings(names) {
+  const out = {};
+  try { getClusters((state.systems || []).filter(x => names.includes(x.customerName))).forEach(c => { out[String(c.name).toLowerCase()] = { critical: c.counts.critical, high: c.counts.high, medium: c.counts.medium, low: c.counts.low }; }); } catch (e) { console.warn('[architecture] findings', e); }
+  return out;
+}
+const _archTbl = (head, rows) => rows.length ? `| ${head.join(' | ')} |\n|${head.map(() => '---').join('|')}|\n` + rows.map(r => '| ' + r.map(_archCell).join(' | ') + ' |').join('\n') + '\n\n' : '';
+const _archMo = v => v == null ? 'beyond 5 years' : _archN(v, 1);
+// Section 8: what to watch. Short on purpose: only what bears on the architecture (support, capacity, reporting gaps, availability), with the systems named.
+function _archInsightMd(m, N, start) {
+  const e = m.estate; if (!e || !e.clusters) return { md: '', next: start };
+  const L = e.lifecycle, C = e.capacity, A = e.availability, nm = (a, k) => a.slice(0, k).join(', ') + (a.length > k ? ` and ${a.length - k} more` : '');
+  let md = `## ${start}. What to watch\n\nRead from Active IQ's own fields for each system; nothing here is inferred. A cluster takes the earliest support date of its nodes.\n\n`;
+  const rows = [];
+  if (L.past || L.within12 || L.within24) rows.push(['Hardware support', `${L.past} past end of support, ${L.within12} within 12 months, ${L.within24} in 12 to 24 months${L.noDate ? ', ' + L.noDate + ' with no date (common for E-Series)' : ''}`, nm(L.pastList.concat(L.soonList).map(x => x.name), 8)]);
+  const yrs = Object.keys(L.byYear); if (yrs.length) rows.push(['Support ends by year', yrs.map(y => `${y}: ${L.byYear[y].clusters} (${N(L.byYear[y].usableTB)} TB)`).join('; '), '']);
+  if (L.contractLapsed.length) rows.push(['Support contract expired', `${L.contractLapsed.length} system${L.contractLapsed.length === 1 ? '' : 's'}`, nm(L.contractLapsed, 8)]);
+  if (L.swPastFullSupport.length) rows.push(['ONTAP release past full support', `${L.swPastFullSupport.length} cluster${L.swPastFullSupport.length === 1 ? '' : 's'}`, nm(L.swPastFullSupport, 8)]);
+  C.runway.slice(0, 8).forEach(r => rows.push(['Capacity runway', `${r.name} reaches 85% in about ${_archMo(r.monthsTo85)} months (${N(r.utilPct, 1)}% now, +${N(r.pctPerMonth, 2)} points a month, ${r.months} months measured)`, r.city || '']));
+  if (C.runway.length > 8) rows.push(['Capacity runway', `${C.runway.length - 8} more clusters within 24 months`, nm(C.runway.slice(8).map(x => x.name), 8)]);
+  if (C.staleClusters.length) rows.push(['Capacity reported long ago', `${C.staleClusters.length} cluster${C.staleClusters.length === 1 ? '' : 's'}: some nodes (${N(C.staleClusters.reduce((a, x) => a + x.usableTB, 0))} TB usable) last reported before the others, so used % in section 3 is understated`, nm(C.staleClusters.map(x => x.name + (x.since ? ' since ' + x.since : '')), 6)]);
+  if (C.projectionDiffers.length) rows.push(["Trend and Active IQ's projection differ", `${C.projectionDiffers.length} cluster${C.projectionDiffers.length === 1 ? '' : 's'} (10 points or more); the trend is a line through the measured months, so check what changed`, nm(C.projectionDiffers.map(x => `${x.name}: trend ${N(x.trendPct)}%, Active IQ ${N(x.aiqPct)}%`), 5)]);
+  if (C.aggregatesFull12) rows.push(['Aggregates', `${N(C.aggregatesFull12)} projected full within 12 months by Active IQ`, '']);
+  if (A.unplannedTotal) rows.push(['Unplanned downtime (last 12 months)', `${A.unplannedTotal} of ${A.measured} systems with a uptime record`, nm(A.unplannedClusters.map(x => `${x.name} ${N(x.hours, 1)} h`), 6)]);
+  if (A.asupStaleTotal || A.asupOff) rows.push(['Reporting gaps', `${A.asupStaleTotal} systems last sent AutoSupport over 14 days ago, ${A.asupOff} with it switched off: what Active IQ shows for them is old`, nm(A.asupStale.map(x => x.name), 6)]);
+  md += _archTbl(['Topic', 'What Active IQ reports', 'Systems'], rows.length ? rows : [['-', 'Nothing to report from these fields', '']]);
+  return { md, next: start + 1 };
 }
 function compileArchitectureMd(m, scopeTitle) {
   const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], N = _archN, cl = m.clusters || [], gr = m.groups || [], grids = m.grids || (m.grid ? [m.grid] : []), gn = m.gridNodes || {};
@@ -51581,11 +51649,14 @@ function compileArchitectureMd(m, scopeTitle) {
     if (mcl.length) md += `- MetroCluster: ${mcl.length} cluster${mcl.length === 1 ? ' is' : 's are'} configured as MetroCluster (synchronous mirroring between two sites), ${mcp.length} pair${mcp.length === 1 ? '' : 's'} identified${mcp.length ? ' (' + mcp.filter(l => l.confidence === 'confirmed').length + ' confirmed: Active IQ names the DR cluster of the nodes' + (mcp.some(l => l.confidence !== 'confirmed') ? '; ' + mcp.filter(l => l.confidence !== 'confirmed').length + ' inferred from names, model and node count' : '') + ')' : ''}${mcu.length ? '; ' + mcu.length + ' with no partner identified: Active IQ marks these clusters as MetroCluster but names no DR cluster that matches one of these systems' : ''}. A MetroCluster pair is one logical system across two sites and is counted as disaster recovery by mirroring, not by SnapMirror.\n`; }
   if (gn.records || gn.applianceControllers) md += `- Not counted as systems of their own, because they belong to the grids: ${N(gn.records)} StorageGRID node records (${Object.keys(gn.models || {}).map(k => gn.models[k] + ' ' + k).join(', ') || 'none'}; Active IQ lists them without a name or data of their own) and ${N(gn.applianceControllers)} appliance storage controllers that Active IQ files as E-Series (${N(gn.applianceUsableTB)} TB usable, allocated to the grids).\n`;
   const sm = (m.links || []).filter(l => l.kind === 'snapmirror' || l.kind === 'snapmirror-confirmed'), miss = (m.links || []).filter(l => l.kind === 'snapmirror-source-missing');
-  md += `- ${sm.reduce((a, l) => a + l.volumes, 0)} SnapMirror volumes or relationships tie one system to another (confirmed ones are reported by the system, the rest are read from destination volume names); ${miss.reduce((a, l) => a + l.volumes, 0)} more have no visible source.\n- ${gr.length} groups (site plus inferred function), see section 3.\n\n{{cabimg:0}}\n\n`;
-  md += `## 2. How the groups were inferred\n\n1. Site: the city Active IQ gives for the system; where it is missing, the city that the same cluster-name prefix has on other systems (used only where at least 80% of the systems with that prefix agree).\n2. Function: words in the cluster name, SVM names and volume names are matched against a table of product-level words (for example Trident volumes mean Kubernetes, ESX means VMware, SIEM means security monitoring). A function is High when the word names the product or two kinds of name agree, otherwise as the table says.\n3. Links: a SnapMirror destination is a volume of type DP; the source is the read-write volume of the same name on another system. Matching names on two systems that are both read-write mean a mirrored build, not replication.\n4. Capacity and growth: node records summed per cluster; change is the difference between the first and last daily snapshot that holds capacity, shown only where the same nodes are present on both dates.\n\n`;
+  md += `- ${sm.reduce((a, l) => a + l.volumes, 0)} SnapMirror volumes or relationships tie one system to another (confirmed ones are reported by the system, the rest are read from destination volume names); ${miss.reduce((a, l) => a + l.volumes, 0)} more have no visible source.\n- ${gr.length} groups (site plus inferred function), see section 3.\n`;
+  { const E = m.estate || {}, FA = m._appFindings || {}, tot = { critical: 0, high: 0, medium: 0, low: 0 }; let nf = 0; cl.forEach(c => { const f = FA[String(c.name).toLowerCase()]; if (f && c.insight) { nf++; Object.keys(tot).forEach(k => { tot[k] += f[k] || 0; }); } });
+    if ((E.insights || []).length || nf) md += `\n**Key points**\n\n` + (E.insights || []).filter(i => ['protocols', 'platform'].includes(i.id)).map(i => `- ${i.text}\n`).join('') + '- Support dates, capacity runway, reporting gaps and availability are in the section What to watch.\n' + (nf ? `- Open findings, counted per cluster as in the Risk report: ${N(tot.critical)} critical, ${N(tot.high)} high, ${N(tot.medium)} medium, ${N(tot.low)} low across ${nf} systems.\n` : ''); }
+  md += `\n{{cabimg:0}}\n\n`;
+  md += `## 2. How the groups were inferred\n\n1. Site: the city Active IQ gives for the system; where it is missing, the city that the same cluster-name prefix has on other systems (used only where at least 80% of the systems with that prefix agree).\n2. Function: words in the cluster name, SVM names and volume names are matched against a table of product-level words (for example Trident volumes mean Kubernetes, ESX means VMware, SIEM means security monitoring). A function is High when the word names the product or two kinds of name agree, otherwise as the table says. Production and test are read as the stage of a workload, not as a workload. Where no name carries a workload word the workload is read from the protocols the data SVM interfaces carry (NFS and SMB: file services; FC or iSCSI: block; S3: object) and is marked \"from protocols\"; \"No workload data reported\" means Active IQ holds no capacity, volume or SVM data for the cluster.\n3. Links: a SnapMirror destination is a volume of type DP; the source is the read-write volume of the same name on another system. Matching names on two systems that are both read-write mean a mirrored build, not replication.\n4. Capacity and growth: node records summed per cluster; change is the difference between the first and last daily snapshot that holds capacity, shown only where the same nodes are present on both dates.\n\n`;
   if ((m.inferences || []).length) md += m.inferences.map(i => `- ${i.claim} (${i.confidence}): ${i.evidence.join('; ')}.`).join('\n') + '\n\n';
-  md += `## 3. Groups by site and function\n\n| Site | Group | Clusters | Nodes | Usable TB | Used TB | Used % | Tiered TB | Change TB | \n|---|---|---|---|---|---|---|---|---|\n`;
-  gr.forEach(x => { md += `| ${_archCell(x.city)} | ${_archCell(x.group)} | ${x.clusters.length} | ${x.nodes} | ${N(x.usableTB)} | ${N(x.usedTB)} | ${x.usableTB && x.usedTB <= x.usableTB * 1.02 ? N(x.usedTB / x.usableTB * 100) + '%' : x.usableTB ? 'n/a' : '-'} | ${x.tieredTB ? N(x.tieredTB) : '-'} | ${x.comparable && x.comparable === x.clusters.length ? (x.changeTB > 0 ? '+' : '') + N(x.changeTB, 1) : (x.comparable ? 'part' : 'n/a')} |\n`; });
+  md += `## 3. Workloads by site, with the storage under them\n\nWorkload is read from names (cluster, SVM, volume) and, where no name says, from the protocols the SVM interfaces carry (marked). Stage is production or test where a name says so. Storage is the controller models, flash or disk, and the protocols the data SVMs serve.\n\n| Site | Workload | Stage | Storage | Clusters (nodes) | Usable TB | Used TB | Used % | Tiered TB | Change TB | \n|---|---|---|---|---|---|---|---|---|---|\n`;
+  gr.forEach(x => { const st = x.storage || {}, cs_ = cl.filter(c => x.clusters.includes(c.name)), byProto = cs_.length && cs_.every(c => c.workloadSource === 'protocols'); md += `| ${_archCell(x.city)} | ${_archCell(x.group + (byProto ? ' (from protocols)' : ''))} | ${_archCell(Object.keys(x.stage || {}).map(k => (k === 'prod' ? 'production ' : 'test ') + x.stage[k]).join(', ') || '-')} | ${_archCell(((st.models || []).join(', ')) + (st.flash ? ' (' + st.flash + ')' : '') + ((st.protocols || []).length ? '; ' + st.protocols.join(', ') : ''))} | ${x.clusters.length} (${x.nodes}) | ${N(x.usableTB)} | ${N(x.usedTB)} | ${x.usableTB && x.usedTB <= x.usableTB * 1.02 ? N(x.usedTB / x.usableTB * 100) + '%' : x.usableTB ? 'n/a' : '-'} | ${x.tieredTB ? N(x.tieredTB) : '-'} | ${x.comparable && x.comparable === x.clusters.length ? (x.changeTB > 0 ? '+' : '') + N(x.changeTB, 1) : (x.comparable ? 'part' : 'n/a')} |\n`; });
   md += `\nChange is over the stored daily snapshots with capacity (${[...new Set(cl.map(c => c.changeDays).filter(Boolean))].sort((a, b) => b - a)[0] || 'few'} days at most); "part" means only some clusters of the group have the same nodes on both dates, "n/a" none. A short window is not a growth rate. Used TB is the data on the local capacity; Tiered TB is data moved to an object-store tier (FabricPool), which Active IQ counts in the cluster's used capacity but which is not on the local usable capacity. \"n/a\" in Used % means a cluster reports more used than usable capacity and no tiered data explains it (for example a cloud-based ONTAP system, whose capacity is object storage).\n\n`;
   if (grids.length) {
     md += `## 4. StorageGRID capacity history\n\n`;
@@ -51598,7 +51669,11 @@ function compileArchitectureMd(m, scopeTitle) {
     md += `The series is Active IQ's monthly record with the metadata reserve taken off, so it matches the current capacity figure. Months marked projection are Active IQ's own forecast.\n\n`;
   }
   const lk = (m.links || []).filter(l => l.kind !== 'snapmirror-source-missing');
-  md += `## 5. Links between systems (inferred)\n\n`;
+  md += `## 5. How the workloads relate and where the data flows\n\n`;
+  { const fl = (m.estate && m.estate.flows) || [], tg = (m.estate && m.estate.tiering) || [];
+    if (fl.length) md += `**Between workloads** (clusters of one workload and site grouped; the arrow is the direction of the copy)\n\n` + _archTbl(['From', 'To', 'How', 'Volumes', 'Used TB at the destination', 'Confidence', 'Clusters'], fl.map(f => [f.from.group + ' at ' + f.from.city, f.to.group + ' at ' + f.to.city + (f.from.city === f.to.city && f.from.group === f.to.group ? ' (same site record)' : ''), f.mechanism, f.volumes || '-', f.usedTB ? N(f.usedTB, 1) : '-', f.confidence, f.pairs.slice(0, 3).join('; ') + (f.pairs.length > 3 ? ' ...' : '')]));
+    if (tg.length) md += `**Tiering to an object store**: ${tg.length} cluster${tg.length === 1 ? '' : 's'} hold data in a FabricPool tier (${tg.slice(0, 6).map(t => t.name + ' ' + N(t.tieredTB) + ' TB').join(', ')}${tg.length > 6 ? ', ...' : ''}). Active IQ does not name the target${grids.length ? '; the customer has ' + grids.map(g => g.name).join(' and ') + ' StorageGRID, a possible target, but nothing here confirms it' : ''}.\n\n`;
+    md += `**By system pair**\n\n`; }
   if (!(m.links || []).length) md += 'No link could be read from the data.\n\n'; else {
     md += `| Kind | From | To | Volumes / relationships | Confidence |\n|---|---|---|---|---|\n`;
     const kn = { snapmirror: 'SnapMirror (inferred)', 'snapmirror-confirmed': 'SnapMirror (confirmed)', peer: 'Cluster peer (confirmed)', metrocluster: 'MetroCluster', twin: 'Mirrored build', 'dr-name': 'DR by name' };
@@ -51612,9 +51687,10 @@ function compileArchitectureMd(m, scopeTitle) {
   gr.forEach(x => { const cs = cl.filter(c => x.clusters.includes(c.name) && c.volumes), v = k => cs.reduce((a, c) => a + (c.volumes[k] || 0), 0), t = v('vols'); if (t) md += `| ${_archCell(x.city)} | ${_archCell(x.group)} | ${N(t)} | ${N(v('encrypted') / t * 100)}% | ${cs.some(c => c.volumes.noSnapshot == null) ? 'n/a' : N(v('noSnapshot') / t * 100) + '%'} | ${N(v('offline'))} | ${N(v('arp'))} |\n`; });
   md += `\nVolumes are read from Active IQ's volume list; root volumes are left out.\n\n## 7. Every system\n\n| Cluster | Site (source) | Model | Nodes | Usable TB | Used TB | Tiered TB | Volumes | LUNs | Function (evidence kinds, confidence) |\n|---|---|---|---|---|---|---|---|---|---|\n`;
   cl.forEach(c => { md += `| ${_archCell(c.name + (c.metrocluster ? ' (MetroCluster' + (c.metroConfig ? ', ' + c.metroConfig : '') + (c.metroPartner ? ', partner ' + c.metroPartner : ', partner not identified') + ')' : ''))} | ${_archCell((c.city || 'not placed') + (c.siteSource === 'name prefix' ? ' (prefix)' : '') + (c.source === 'Active IQ' ? '' : ' [' + c.source + ']'))} | ${_archCell((c.models || []).join(', '))} | ${c.nodes} | ${N(c.usableTB)} | ${N(c.usedTB)} | ${c.tieredTB ? N(c.tieredTB) : '-'} | ${c.volumes ? N(c.volumes.vols) : '-'} | ${c.luns ? N(c.luns.count) : '-'} | ${_archCell((c.functions || []).slice(0, 2).map(f => f.label + ' (' + f.kinds + ' kind' + (f.kinds === 1 ? '' : 's') + ', ' + f.confidence + ')').join('; ') || c.group)} |\n`; });
-  md += `\n## 8. Evidence for the functions\n\n`;
+  const _ins = _archInsightMd(m, N, 8); md += '\n' + _ins.md;
+  md += `\n## ${_ins.next}. Evidence for the functions\n\n`;
   cl.filter(c => (c.functions || []).length).forEach(c => { md += `- **${_archCell(c.name)}**: ` + c.functions.slice(0, 2).map(f => `${f.label} (${f.confidence}) - ${f.evidence.slice(0, 3).join('; ')}`).join(' | ') + '\n'; });
-  md += `\n## 9. Limits\n\n${(m.limits || []).map(x => '- ' + x).join('\n')}\n- Provisioned (thin) sizes of volumes and LUNs are far larger than used capacity; only used and usable capacity are summed here.\n- A name can mislead: a cluster called a backup cluster may also hold other data. Confirm each High and Medium reading with the customer before it is used in a design.\n`;
+  md += `\n## ${_ins.next + 1}. Limits\n\n${(m.limits || []).map(x => '- ' + x).join('\n')}\n- Provisioned (thin) sizes of volumes and LUNs are far larger than used capacity; only used and usable capacity are summed here.\n- A name can mislead: a cluster called a backup cluster may also hold other data. Confirm each High and Medium reading with the customer before it is used in a design.\n`;
   return md;
 }
 function compileRiskBurnDownMd(systems, scopeTitle) {
@@ -57908,6 +57984,7 @@ function downloadDeliverable(type) {
     const _an = [...new Set(targetSystems.map(x => x.customerName).filter(Boolean))];
     return fetch('/api/architecture?' + _an.map(n => 'customer=' + encodeURIComponent(n)).join('&')).then(r => r.json()).then(j => {
       if (!j || !j.ok) throw new Error((j && j.error) || 'no model');
+      j.model._appFindings = _archAppFindings(_an);
       _cabImgs = []; const svg = _archDiagramSvg(j.model), im = svg ? _cabSvgPng(svg, 560) : null;
       if (im) _cabImgs.push({ img: im, title: 'Storage estate by site and inferred function' });
       let md = compileArchitectureMd(j.model, scopeTitle.replace(/_/g, ' ')); if (!im) md = md.replace('{{cabimg:0}}\n\n', '');
