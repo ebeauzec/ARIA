@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.1008 (2026-12-16)
+
+### Added
+- Architecture document is MetroCluster aware: the DR cluster and configuration type Active IQ reports are used for the pairs, with inferred pairs marked
+- Architecture document gives a clear message for a customer with no active systems
+- Release check compares MetroCluster clusters with the app
+
 ## 5.6.1007 (2026-12-16)
 
 ### Fixed

@@ -23,10 +23,10 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 JS = """() => { const by = {};
-  state.systems.forEach(s => { if (!s.customerName || s._direct) return; const e = by[s.customerName] = by[s.customerName] || { cluster: new Set(), grid: new Set(), node: new Set(), array: new Set(), appliance: new Set() };
-    const u = _unitOf(s); if (u.kind === 'cluster') e.cluster.add(u.key); else if (u.kind === 'grid') e.grid.add(u.key); else if (u.kind === 'node') e.node.add(u.key);
+  state.systems.forEach(s => { if (!s.customerName || s._direct) return; const e = by[s.customerName] = by[s.customerName] || { cluster: new Set(), grid: new Set(), node: new Set(), array: new Set(), appliance: new Set(), mc: new Set() };
+    const u = _unitOf(s); if (u.kind === 'cluster' && s.isMetroCluster) e.mc.add(u.key); if (u.kind === 'cluster') e.cluster.add(u.key); else if (u.kind === 'grid') e.grid.add(u.key); else if (u.kind === 'node') e.node.add(u.key);
     else if (u.kind === 'array') (u.appliance ? e.appliance : e.array).add(u.key); });
-  return Object.entries(by).map(([n, e]) => ({ name: n, cluster: e.cluster.size, grid: e.grid.size, node: e.node.size, array: e.array.size, appliance: e.appliance.size })); }"""
+  return Object.entries(by).map(([n, e]) => ({ name: n, cluster: e.cluster.size, grid: e.grid.size, node: e.node.size, array: e.array.size, appliance: e.appliance.size, mc: e.mc.size })); }"""
 
 ESER = ("E_SERIES", "ESERIES")
 
@@ -67,8 +67,15 @@ def check_one(args):
     cl = m["clusters"]
     mod = {"grid": len({g["name"] for g in m["grids"]}), "array": sum(1 for c in cl if _norm(c["platform"]) in ESER), "appliance": m["gridNodes"]["applianceControllers"],
            "node": m["gridNodes"]["records"], "cluster": sum(1 for c in cl if _norm(c["platform"]) not in ESER + ("STORAGEGRID",))}
+    mod["mc"] = sum(1 for c in cl if c.get("metrocluster"))   # clusters with a MetroCluster configuration, as the app counts them (isMetroCluster)
     diff = {k: (x[k], mod[k]) for k in mod if x[k] != mod[k]}
     probs = [f"cluster named after a StorageGRID node: {c['name']}" for c in cl if re.match(r"storagegrid[-_]", str(c["name"]), re.I) and _norm(c["platform"]) != "STORAGEGRID"]
+    probs += [f"MetroCluster cluster {c['name']} names a partner that is not in the document: {c['metroPartner']}" for c in cl if c.get("metroPartner") and c["metroPartner"] not in {d["name"] for d in cl}]
+    probs += [f"MetroCluster cluster {c['name']} is paired with {c['metroPartner']} but that cluster does not name it back" for c in cl if c.get("metroPartner") and {d["name"]: d.get("metroPartner") for d in cl}.get(c["metroPartner"]) != c["name"]]
+    alnum = lambda n: re.sub(r"[^a-z0-9]", "", str(n).lower())
+    names = {alnum(d["name"]): d for d in cl}
+    probs += [f"MetroCluster cluster {c['name']}: Active IQ names the DR cluster {c['metroDrNamed']}, which is a cluster here, but the partner shown is {c.get('metroPartner')}" for c in cl
+              if c.get("metroDrNamed") and alnum(c["metroDrNamed"]) in names and names[alnum(c["metroDrNamed"])]["name"] != c["name"] and c.get("metroPartner") != names[alnum(c["metroDrNamed"])]["name"]]
     probs += [f"grid has no name of its own in Active IQ, so it is named after a node or cluster field: {g['name']}" for g in m["grids"] if g.get("nameSource") == "cluster field"]
     probs += [f"{c['name']}: used {c['usedTB']} TB above usable {c['usableTB']} TB with no tiered data" for c in cl
               if _norm(c["platform"]) == "ONTAP" and c["usableTB"] > 0 and c["usedTB"] > c["usableTB"] * 1.02 and not c["tieredTB"]]

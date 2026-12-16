@@ -59,6 +59,9 @@ def _db():
                                 ("ZC1", "Casey-01", "CaseyCl", "ONTAP"), ("ZC2", "casey-02", "CASEYCL", "ONTAP")):
         db.execute("insert into system_snapshots values(?,?,?,?,?)", (ser, "2026-12-10", "Demo", name, json.dumps({"cfg": {"cluster": cl, "model": "AFF-A400" if plat == "ONTAP" else "EF600", "usableTB": 10, "usedTB": 2}, "platform": plat})))
     db.execute("insert into wl_archive_systems values('ZA1')")
+    # MetroCluster: two flagged clusters of the same model that differ in a site name (a pair), and one flagged cluster with no partner
+    for ser, name, mc in (("ZMA", "MCX-SITEA-01", True), ("ZMB", "MCX-SITEB-01", True), ("ZMC", "LONELY-MC-01", True), ("ZMD", "ALPHA-ONE", "FAS8300"), ("ZME", "OMEGA-9", "FAS8300"), ("ZMF", "GAMMA-X", "FAS9500"), ("ZMG", "DELTA-Y", "FAS9500")):
+        db.execute("insert into system_snapshots values(?,?,?,?,?)", (ser, "2026-12-10", "Demo", name + "-N1", json.dumps({"cfg": {"cluster": name, "model": "AFF-C30" if mc is True else mc, "metroCluster": True, "usableTB": 10, "usedTB": 2}, "platform": "ONTAP"})))
     # a cluster whose used capacity includes 25 TB tiered to an object store
     db.execute("insert into system_snapshots values(?,?,?,?,?)", ("T1", "2026-12-10", "Demo", "TDC1_SH", json.dumps({"cfg": {"cluster": "TDC1_SH", "model": "AFF-A400", "usableTB": 20, "usedTB": 30}, "platform": "ONTAP"})))
     db.execute("insert into aiq_raw values(?,?,?,?,1)", ("T1", "ONTAPSystem", "aggregates", _z({"aggregates": [{"tieredKB": 25 * 2 ** 30}]})))
@@ -66,10 +69,19 @@ def _db():
     return f.name
 
 
+_MC_FACTS = {"ZMD": {"cluster": "ALPHA-ONE", "dr": "OMEGA_9", "type": "FOUR_NODE_FABRIC"}, "ZME": {"cluster": "OMEGA-9", "dr": "ALPHA_ONE", "type": "FOUR_NODE_FABRIC"}}   # what Active IQ reports per node: the DR cluster and the configuration type
+
+
 class ModelTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.path = _db(); cls.m = A.build_model(cls.path, ["Demo"])
+        cls.path = _db()
+        real = A._grid_facts
+        A._grid_facts = lambda db, p: dict(real(db, p), mc=_MC_FACTS)   # the harvest is not part of the fixture: hand the model what it would read from it
+        try:
+            cls.m = A.build_model(cls.path, ["Demo"])
+        finally:
+            A._grid_facts = real
 
     def test_snapmirror_source_is_read_from_the_destination_volume_name(self):
         l = [x for x in self.m["links"] if x["kind"] == "snapmirror"]
@@ -110,6 +122,25 @@ class ModelTests(unittest.TestCase):
     def test_a_cluster_is_one_cluster_whatever_the_letter_case_of_its_name(self):
         cs = [c for c in self.m["clusters"] if c["name"].lower() == "caseycl"]
         self.assertEqual((len(cs), cs[0]["nodes"]), (1, 2))
+
+    def test_metrocluster_clusters_are_marked_and_the_partner_is_paired_with_its_evidence(self):
+        c = {x["name"]: x for x in self.m["clusters"]}
+        self.assertEqual((c["MCX-SITEA-01"]["metrocluster"], c["MCX-SITEA-01"]["metroPartner"], c["MCX-SITEB-01"]["metroPartner"]), (True, "MCX-SITEB-01", "MCX-SITEA-01"))
+        l = [x for x in self.m["links"] if x["kind"] == "metrocluster"]
+        self.assertEqual(sorted((sorted(x["between"]), x["confidence"]) for x in l), sorted([(["MCX-SITEA-01", "MCX-SITEB-01"], "medium"), (["ALPHA-ONE", "OMEGA-9"], "confirmed"), (["DELTA-Y", "GAMMA-X"], "medium")]))
+
+    def test_the_dr_cluster_active_iq_names_is_the_partner_and_the_configuration_type_is_kept(self):
+        c = {x["name"]: x for x in self.m["clusters"]}
+        l = [x for x in self.m["links"] if x["kind"] == "metrocluster" and "ALPHA-ONE" in x["between"]]
+        self.assertEqual((c["ALPHA-ONE"]["metroPartner"], c["ALPHA-ONE"]["metroConfig"], "names the DR cluster" in l[0]["method"]), ("OMEGA-9", "four-node fabric-attached", True))   # OMEGA_9 matches OMEGA-9 ignoring punctuation
+
+    def test_two_flagged_clusters_that_are_each_others_only_candidate_are_paired_with_their_evidence(self):
+        l = [x for x in self.m["links"] if x["kind"] == "metrocluster" and "GAMMA-X" in x["between"]]
+        self.assertEqual((len(l), "only remaining candidate" in l[0]["method"]), (1, True))
+
+    def test_a_metrocluster_with_no_identifiable_partner_is_listed_not_guessed(self):
+        c = {x["name"]: x for x in self.m["clusters"]}
+        self.assertEqual((c["LONELY-MC-01"]["metrocluster"], c["LONELY-MC-01"]["metroPartner"], self.m["metroclusterUnpaired"]), (True, None, ["LONELY-MC-01"]))
 
     def test_unknown_customer_gives_an_error_not_a_crash(self):
         self.assertIn("error", A.build_model(self.path, ["Nobody"]))
@@ -160,7 +191,7 @@ class DirectCollectionTests(unittest.TestCase):
         self.assertIsNone(c["volumes"]["noSnapshot"])                           # the collector lists at most 50 volumes: not a count
 
     def test_sources_are_counted(self):
-        self.assertEqual(self.m["sources"], {"Active IQ": 6, "Active IQ and direct": 1, "direct": 1})
+        self.assertEqual(self.m["sources"], {"Active IQ": 13, "Active IQ and direct": 1, "direct": 1})
 
     def test_collector_keeps_cluster_names_and_volume_names(self):
         src = (ROOT / "tools" / "direct_ontap.py").read_text(encoding="utf-8")

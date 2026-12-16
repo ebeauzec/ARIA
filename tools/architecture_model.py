@@ -49,17 +49,17 @@ def _grid_facts(db, db_path):
     try:
         key = [list(r) for r in db.execute("select account_id, harvested_at from harvest_cache_meta order by account_id")]
     except Exception:
-        return {"grids": {}, "parent": {}, "retired": []}
+        return {"grids": {}, "parent": {}, "retired": [], "mc": {}}
     if not key:
-        return {"grids": {}, "parent": {}, "retired": []}
+        return {"grids": {}, "parent": {}, "retired": [], "mc": {}}
     path = Path(db_path).resolve().parent / "data" / "arch_grid_facts.json"
     try:
         cached = json.loads(path.read_text(encoding="utf-8"))
-        if cached.get("key") == key and "active" in cached:
+        if cached.get("key") == key and "active" in cached and "mc" in cached:
             return cached
     except Exception:
         pass
-    grids, parent, retired, active = {}, {}, set(), set()
+    grids, parent, retired, active, mc = {}, {}, set(), set(), {}
     for (acc,) in db.execute("select account_id from harvest_cache_accounts"):
         blob = db.execute("select result_json from harvest_cache_accounts where account_id=?", (acc,)).fetchone()[0]
         try:
@@ -75,11 +75,13 @@ def _grid_facts(db, db_path):
                 grids[str(sy.get("serialNumber"))] = {"gridName": tp.get("gridName"), "gridId": tp.get("gridId"), "primaryAdmin": tp.get("primaryAdminNodeName"), "installedNodeCount": tp.get("installedNodeCount"),
                                                        "sites": [{"name": st.get("name"), "nodes": [{"host": n.get("hostName"), "serial": n.get("serialNumber"), "type": n.get("storageNodeType"), "model": n.get("applianceModel") or n.get("applianceType")}
                                                                                                    for n in (st.get("nodes") or [])]} for st in (tp.get("sites") or [])]}
+            if sy.get("isMetroCluster") or sy.get("mcDrClusterName"):   # the DR cluster Active IQ names for this node, and the configuration type (four-node / eight-node fabric, IP)
+                mc[str(sy.get("serialNumber"))] = {"cluster": sy.get("clusterName"), "dr": sy.get("mcDrClusterName") or "", "type": sy.get("mcConfigType") or ""}
             pg = (sy.get("platformExtras") or {}).get("parentGrid")
             if pg:
                 parent[str(sy.get("serialNumber"))] = pg
         del systems, blob
-    out = {"key": key, "grids": grids, "parent": parent, "retired": sorted(retired - active), "active": sorted(active)}
+    out = {"key": key, "grids": grids, "parent": parent, "retired": sorted(retired - active), "active": sorted(active), "mc": mc}
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(out), encoding="utf-8")
@@ -156,6 +158,8 @@ def _build_model(db, db_path, customer_like, direct=None):
         sysrec[s] = {"serial": s, "name": n, "customer": cust, "cluster": cfg.get("cluster") or n or s, "model": cfg.get("model"),
                      "platform": snap.get("platform") or cfg.get("platform"), "osVersion": snap.get("osVersion"), "cfg": cfg, "lastSeen": d,
                      "snapMirrorCount": snap.get("snapMirrorCount")}
+    if not sysrec and not dentries:
+        return {"error": "none of the customer's systems is listed as active by Active IQ (decommissioned, inactive, obsolete or no longer reported), so there is nothing to draw"}
     # an E-Series array is one system per serial number (the app keys it so); Active IQ gives several arrays the same cluster field, so use the system name, made unique by the serial
     es = [x for x in sysrec.values() if str(x["platform"] or "").upper().replace("-", "_") in ("E_SERIES", "ESERIES")]
     names = collections.Counter(str(x["name"] or x["serial"]) for x in es)
@@ -381,6 +385,90 @@ def _build_model(db, db_path, customer_like, direct=None):
             k = ("mcc",) + tuple(sorted((name, mcc["remote_cluster"])))
             if k not in peers_seen:
                 peers_seen.add(k); links.append({"kind": "metrocluster", "between": [name, mcc["remote_cluster"]], "method": "MetroCluster configuration listed by the system itself", "note": str(mcc.get("configuration_type") or ""), "confidence": "confirmed"})
+    # ---- MetroCluster. Active IQ says only that a node's cluster is a MetroCluster (cfg.metroCluster), not which cluster is its partner: the partner is inferred from the pair of
+    # flagged clusters that share the model and node count and whose names differ in one token (a site name), or that are the only two flagged clusters of the customer.
+    rec_by_serial = {x["serial"]: x for x in sysrec.values()}
+    for c in clusters.values():
+        c["metrocluster"] = bool(c.get("metrocluster")) or any(bool((rec_by_serial.get(x_) or {}).get("cfg", {}).get("metroCluster")) for x_ in c["serials"])
+        c["metroPartner"] = None
+    for dn_, de_ in direct_by_cluster.items():   # a cluster collected directly that reports a MetroCluster configuration
+        if dn_ in clusters and ((de_["facts"].get("protection") or {}).get("metrocluster")):
+            clusters[dn_]["metrocluster"] = True
+    for l in links:
+        if l["kind"] == "metrocluster":
+            for a_, b_ in (l["between"], l["between"][::-1]):
+                if a_ in clusters:
+                    clusters[a_]["metrocluster"] = True; clusters[a_]["metroPartner"] = b_
+    def _alnum(n):
+        return re.sub(r"[^a-z0-9]", "", str(n).lower())
+    by_name = {_alnum(c["name"]): c for c in clusters.values()}
+    cfg_names = {"FOUR_NODE_FABRIC": "four-node fabric-attached", "EIGHT_NODE_FABRIC": "eight-node fabric-attached", "TWO_NODE_FABRIC": "two-node fabric-attached", "IP": "IP", "FOUR_NODE_IP": "four-node IP", "TWO_NODE_STRETCH": "two-node stretch", "TWO_NODE_BRIDGE_ATTACHED": "two-node bridge-attached", "EIGHT_NODE_IP": "eight-node IP"}
+    for c in clusters.values():
+        named = collections.Counter((facts["mc"].get(x_) or {}).get("dr") for x_ in c["serials"]); named.pop("", None); named.pop(None, None)
+        types = collections.Counter((facts["mc"].get(x_) or {}).get("type") for x_ in c["serials"]); types.pop("", None); types.pop(None, None)
+        if types:
+            c["metroConfig"] = cfg_names.get(types.most_common(1)[0][0], types.most_common(1)[0][0].replace("_", " ").lower()); c["metrocluster"] = True
+        if named:
+            c["metroDrNamed"] = named.most_common(1)[0][0]; c["metrocluster"] = True
+    for c in clusters.values():   # the DR cluster Active IQ names for the nodes is the partner, where a cluster of that name is among the systems
+        t = by_name.get(_alnum(c.get("metroDrNamed"))) if c.get("metroDrNamed") else None
+        if t is not None and t is not c and not c["metroPartner"]:
+            if t.get("metroPartner") and t["metroPartner"] != c["name"]:
+                continue
+            c["metroPartner"], t["metroPartner"] = t["name"], c["name"]; t["metrocluster"] = True
+            if not any(l["kind"] == "metrocluster" and set(l["between"]) == {c["name"], t["name"]} for l in links):
+                links.append({"kind": "metrocluster", "between": [c["name"], t["name"]], "method": "Active IQ names the DR cluster of this cluster's nodes (drCluster)" + (f"; configuration {c['metroConfig']}" if c.get("metroConfig") else ""),
+                              "note": "synchronous mirroring between the two sites", "confidence": "confirmed"})
+    flagged = [c for c in clusters.values() if c["metrocluster"] and not c["metroPartner"]]
+    def _dist(a, b):
+        """Number of characters in which two equal-length names differ, when they all lie in one stretch of at most 3 characters (a site name or number); else None."""
+        a, b = str(a).lower(), str(b).lower()
+        if len(a) != len(b) or a == b:
+            return None
+        d = [k for k in range(len(a)) if a[k] != b[k]]
+        return len(d) if d[-1] - d[0] < 3 else None
+    def _named_note(x, y):   # what Active IQ itself says about the DR cluster, when that name matches no cluster of the customer
+        nm = [f"{c_['name']}: {c_['metroDrNamed']}" for c_ in (x, y) if c_.get("metroDrNamed")]
+        return "; Active IQ names the DR cluster as " + ", ".join(nm) + ", which is not the name of a cluster in these systems" if nm else ""
+    mc_unpaired, taken = [], set()
+    def _best(a, pool):
+        sc = [(_dist(a["name"], b["name"]), b) for b in pool if b is not a and b["name"] not in taken and b["models"] == a["models"] and b["nodes"] == a["nodes"]]
+        sc = [(d, b) for d, b in sc if d is not None]
+        if not sc:
+            return None
+        m_ = min(d for d, _ in sc)
+        top = [b for d, b in sc if d == m_]
+        if len(top) > 1:   # a MetroCluster spans two sites: of equally close names, the one in another place (when Active IQ gives both places) is the partner
+            top = [b for b in top if a.get("city") and b.get("city") and a["city"] != b["city"]]
+        return top[0] if len(top) == 1 else None
+    for a in flagged:
+        if a["name"] in taken:
+            continue
+        pick = _best(a, flagged)
+        if pick is not None and _best(pick, flagged) is a:
+            conf, why = ("high" if len(flagged) == 2 else "medium"), "the same model and node count, and names that differ only in a short stretch (a site name or number), each the other's closest match"
+        else:
+            cands = [b for b in flagged if b is not a and b["name"] not in taken and b["models"] == a["models"] and b["nodes"] == a["nodes"]]
+            if len(flagged) == 2 and len(cands) == 1:
+                pick, conf, why = cands[0], "high", "the same model and node count, and the only two MetroCluster clusters of the customer"
+            else:
+                mc_unpaired.append(a["name"]); continue
+        taken |= {a["name"], pick["name"]}
+        a["metroPartner"], pick["metroPartner"] = pick["name"], a["name"]
+        links.append({"kind": "metrocluster", "between": [a["name"], pick["name"]], "method": "both clusters are marked MetroCluster in Active IQ; paired by " + why + _named_note(a, pick),
+                      "note": "synchronous mirroring between the two sites (partner inferred)", "confidence": conf})
+    # second pass: two clusters left that have the same model and node count and are each other's only such candidate (their names differ too much to compare)
+    left = [c for c in flagged if c["name"] not in taken]
+    for a in left:
+        if a["name"] in taken:
+            continue
+        cands = [b for b in left if b is not a and b["name"] not in taken and b["models"] == a["models"] and b["nodes"] == a["nodes"]]
+        if len(cands) == 1 and len([b for b in left if b is not cands[0] and b["name"] not in taken and b["models"] == cands[0]["models"] and b["nodes"] == cands[0]["nodes"]]) == 1:
+            pick = cands[0]; taken |= {a["name"], pick["name"]}
+            a["metroPartner"], pick["metroPartner"] = pick["name"], a["name"]
+            mc_unpaired = [n_ for n_ in mc_unpaired if n_ not in (a["name"], pick["name"])]
+            links.append({"kind": "metrocluster", "between": [a["name"], pick["name"]], "method": "both clusters are marked MetroCluster in Active IQ; paired because they have the same model and node count and are each other's only remaining candidate" + _named_note(a, pick),
+                          "note": "synchronous mirroring between the two sites (partner inferred)", "confidence": "medium"})
     for (sc, dc), x in confirmed.items():
         links.append({"kind": "snapmirror-confirmed", "from": sc, "to": dc, "volumes": x["n"], "unhealthy": x["unhealthy"], "maxLagHours": x["lagH"],
                       "policies": [f"{k or 'unnamed'} ({v})" for k, v in x["policies"].most_common(3)], "method": "relationships listed by the system itself (collected directly)", "confidence": "confirmed"})
@@ -487,7 +575,7 @@ def _build_model(db, db_path, customer_like, direct=None):
             g["changeTB"] += c["changeTB"]; g["comparable"] += 1
     for g in groups.values():
         g["usableTB"] = round(g["usableTB"], 1); g["usedTB"] = round(g["usedTB"], 1); g["tieredTB"] = round(g["tieredTB"], 1); g["changeTB"] = round(g["changeTB"], 1)
-    return {"customer": customer_like, "generatedFrom": "Active IQ data stored by AutoTAM and, for systems collected directly, the systems themselves", "clusters": list(clusters.values()), "groups": list(groups.values()), "links": links,
+    return {"metroclusterUnpaired": mc_unpaired, "customer": customer_like, "generatedFrom": "Active IQ data stored by AutoTAM and, for systems collected directly, the systems themselves", "clusters": list(clusters.values()), "groups": list(groups.values()), "links": links,
             "inferences": inferences, "grid": grid, "grids": grids, "gridNodes": grid_nodes, "rulesVersion": 1,
             "sources": dict(collections.Counter(c["source"] for c in clusters.values())),
             "limits": ["Active IQ gives no business-unit, peer-cluster, SnapMirror-destination or initiator-group data, and neither system collection names a business unit: every grouping is inferred, and so is every replication link that is not marked confirmed (a link is confirmed only when a directly collected system lists it).",

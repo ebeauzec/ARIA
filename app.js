@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1007";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1008";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1008",
+    date: "2026-12-16",
+    title: "MetroCluster in the architecture document",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Architecture document is MetroCluster aware: the DR cluster and configuration type Active IQ reports are used for the pairs, with inferred pairs marked",
+          "Architecture document gives a clear message for a customer with no active systems",
+          "Release check compares MetroCluster clusters with the app",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1007",
     date: "2026-12-16",
@@ -51528,6 +51545,7 @@ function _archDiagramSvg(m) {
   const maxRows = Math.max(...cs.map(c => c.groups.length)), repl = (m.links || []).filter(l => l.kind === 'snapmirror' || l.kind === 'snapmirror-confirmed').length;
   const cityOf = {}; (m.clusters || []).forEach(c => { cityOf[c.name] = c.city; });
   const pairs = {}; (m.links || []).filter(l => (l.kind === 'snapmirror' || l.kind === 'snapmirror-confirmed') && cityOf[l.from] && cityOf[l.to]).forEach(l => { const k = cityOf[l.from] + ' to ' + cityOf[l.to]; pairs[k] = (pairs[k] || 0) + l.volumes; });
+  (m.links || []).filter(l => l.kind === 'metrocluster' && cityOf[(l.between || [])[0]] && cityOf[(l.between || [])[1]]).forEach(l => { const k = cityOf[l.between[0]] + ' to ' + cityOf[l.between[1]] + ' (MetroCluster)'; pairs[k] = pairs[k] || { mc: 0 }; pairs[k].mc++; });
   const pk = Object.keys(pairs), H = 30 + hd + maxRows * (bh + bg) + 20 + (pk.length || repl ? 22 + Math.max(1, pk.length) * 14 : 0) + 16;
   let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
   s += `<text x="${pad}" y="16" text-anchor="start" style="font-size:13px;font-weight:600;fill:#111827">Storage estate by site and inferred function</text>`;
@@ -51548,7 +51566,7 @@ function _archDiagramSvg(m) {
   if (pk.length || repl) {
     s += `<rect x="${pad}" y="${y}" width="${W - 2 * pad}" height="${22 + Math.max(1, pk.length) * 14}" rx="6" fill="none" stroke="#9CA3AF" stroke-width="0.8" stroke-dasharray="4 3"/>`;
     s += `<text x="${pad + 10}" y="${y + 13}" text-anchor="start" style="font-size:10px;font-weight:600;fill:#374151">Replication (confirmed where the system reports it, otherwise read from destination volume names)</text>`;
-    (pk.length ? pk : ['source outside the data']).forEach((k, i) => { s += `<text x="${pad + 10}" y="${y + 27 + i * 14}" text-anchor="start" style="font-size:9.5px;fill:#374151">${_archX(k)}${pairs[k] ? ': ' + pairs[k] + ' volumes' : ''}</text>`; });
+    (pk.length ? pk : ['source outside the data']).forEach((k, i) => { s += `<text x="${pad + 10}" y="${y + 27 + i * 14}" text-anchor="start" style="font-size:9.5px;fill:#374151">${_archX(k)}${typeof pairs[k] === 'object' ? ': ' + pairs[k].mc + ' pair' + (pairs[k].mc === 1 ? '' : 's') + ', synchronous' : pairs[k] ? ': ' + pairs[k] + ' volumes' : ''}</text>`; });
   }
   return s + '</svg>';
 }
@@ -51559,6 +51577,8 @@ function compileArchitectureMd(m, scopeTitle) {
   let md = `# ${cust} -- Storage Architecture\n\nPrepared ${today}. **A large part of this document is inferred.** It is built from information gathered from Active IQ and, where systems are collected directly, from the systems themselves (${_srcTxt || 'no systems'}). Neither source says which business unit owns a system, and Active IQ does not say which system copies to which. Groupings by business function and every replication link not marked confirmed are inferences from names and counts, written with the evidence they rest on and a confidence (Confirmed: the system itself reports it; High: a name or field says it directly or two kinds of evidence agree; Medium: one kind of evidence; Low: an abbreviation that can mean several things). Treat each as a hypothesis to confirm with the customer. "Not classified" means no name carries a function word; "E-Series arrays" are E-Series systems whose names carry none.\n\n`;
   md += `## 1. Summary\n\n- ${cl.length} systems in ${cities.length} site${cities.length === 1 ? '' : 's'} (${cities.join(', ') || 'none placed'}); ${N(use)} TB used of ${N(usa)} TB usable where Active IQ reports capacity.\n`;
   grids.forEach(g => { md += `- StorageGRID ${g.name}: ${N(g.usedTB)} TB of object data used of ${N(g.totalTB)} TB (${N(g.usedTB / g.totalTB * 100)}%)${g.growthTBPerMonth ? `, growing ${N(g.growthTBPerMonth)} TB a month (${g.growthMethod}); ${g.monthsTo85 <= 0 ? 'already above 85%' : 'about ' + N(g.monthsTo85 / 12, 1) + ' years to 85%'} and ${g.monthsTo100 <= 0 ? 'full' : 'about ' + N(g.monthsTo100 / 12, 1) + ' years to full'} at that rate` : ''}.\n`; });
+  { const mcl = cl.filter(c => c.metrocluster), mcp = (m.links || []).filter(l => l.kind === 'metrocluster'), mcu = m.metroclusterUnpaired || [];
+    if (mcl.length) md += `- MetroCluster: ${mcl.length} cluster${mcl.length === 1 ? ' is' : 's are'} configured as MetroCluster (synchronous mirroring between two sites), ${mcp.length} pair${mcp.length === 1 ? '' : 's'} identified${mcp.length ? ' (' + mcp.filter(l => l.confidence === 'confirmed').length + ' confirmed: Active IQ names the DR cluster of the nodes' + (mcp.some(l => l.confidence !== 'confirmed') ? '; ' + mcp.filter(l => l.confidence !== 'confirmed').length + ' inferred from names, model and node count' : '') + ')' : ''}${mcu.length ? '; ' + mcu.length + ' with no partner identified: Active IQ marks these clusters as MetroCluster but names no DR cluster that matches one of these systems' : ''}. A MetroCluster pair is one logical system across two sites and is counted as disaster recovery by mirroring, not by SnapMirror.\n`; }
   if (gn.records || gn.applianceControllers) md += `- Not counted as systems of their own, because they belong to the grids: ${N(gn.records)} StorageGRID node records (${Object.keys(gn.models || {}).map(k => gn.models[k] + ' ' + k).join(', ') || 'none'}; Active IQ lists them without a name or data of their own) and ${N(gn.applianceControllers)} appliance storage controllers that Active IQ files as E-Series (${N(gn.applianceUsableTB)} TB usable, allocated to the grids).\n`;
   const sm = (m.links || []).filter(l => l.kind === 'snapmirror' || l.kind === 'snapmirror-confirmed'), miss = (m.links || []).filter(l => l.kind === 'snapmirror-source-missing');
   md += `- ${sm.reduce((a, l) => a + l.volumes, 0)} SnapMirror volumes or relationships tie one system to another (confirmed ones are reported by the system, the rest are read from destination volume names); ${miss.reduce((a, l) => a + l.volumes, 0)} more have no visible source.\n- ${gr.length} groups (site plus inferred function), see section 3.\n\n{{cabimg:0}}\n\n`;
@@ -51581,7 +51601,7 @@ function compileArchitectureMd(m, scopeTitle) {
   md += `## 5. Links between systems (inferred)\n\n`;
   if (!(m.links || []).length) md += 'No link could be read from the data.\n\n'; else {
     md += `| Kind | From | To | Volumes / relationships | Confidence |\n|---|---|---|---|---|\n`;
-    const kn = { snapmirror: 'SnapMirror (inferred)', 'snapmirror-confirmed': 'SnapMirror (confirmed)', peer: 'Cluster peer (confirmed)', metrocluster: 'MetroCluster (confirmed)', twin: 'Mirrored build', 'dr-name': 'DR by name' };
+    const kn = { snapmirror: 'SnapMirror (inferred)', 'snapmirror-confirmed': 'SnapMirror (confirmed)', peer: 'Cluster peer (confirmed)', metrocluster: 'MetroCluster', twin: 'Mirrored build', 'dr-name': 'DR by name' };
     lk.forEach(l => { md += `| ${_archCell(kn[l.kind] || l.kind)} | ${_archCell(l.from || (l.between || [])[0])} | ${_archCell(l.to || (l.between || [])[1])} | ${l.volumes || '-'} | ${_archCell(l.confidence)} |\n`; });
     miss.forEach(l => { md += `| SnapMirror, source not visible | - | ${_archCell(l.to + ' / ' + l.svm)} | ${l.volumes} | ${_archCell(l.confidence)} |\n`; });
     md += '\nHow each kind was read:\n\n';
@@ -51591,7 +51611,7 @@ function compileArchitectureMd(m, scopeTitle) {
   md += `## 6. Data protection and security posture by group\n\n| Site | Group | Volumes | Encrypted | No snapshot | Offline | Anti-ransomware on |\n|---|---|---|---|---|---|---|\n`;
   gr.forEach(x => { const cs = cl.filter(c => x.clusters.includes(c.name) && c.volumes), v = k => cs.reduce((a, c) => a + (c.volumes[k] || 0), 0), t = v('vols'); if (t) md += `| ${_archCell(x.city)} | ${_archCell(x.group)} | ${N(t)} | ${N(v('encrypted') / t * 100)}% | ${cs.some(c => c.volumes.noSnapshot == null) ? 'n/a' : N(v('noSnapshot') / t * 100) + '%'} | ${N(v('offline'))} | ${N(v('arp'))} |\n`; });
   md += `\nVolumes are read from Active IQ's volume list; root volumes are left out.\n\n## 7. Every system\n\n| Cluster | Site (source) | Model | Nodes | Usable TB | Used TB | Tiered TB | Volumes | LUNs | Function (evidence kinds, confidence) |\n|---|---|---|---|---|---|---|---|---|---|\n`;
-  cl.forEach(c => { md += `| ${_archCell(c.name)} | ${_archCell((c.city || 'not placed') + (c.siteSource === 'name prefix' ? ' (prefix)' : '') + (c.source === 'Active IQ' ? '' : ' [' + c.source + ']'))} | ${_archCell((c.models || []).join(', '))} | ${c.nodes} | ${N(c.usableTB)} | ${N(c.usedTB)} | ${c.tieredTB ? N(c.tieredTB) : '-'} | ${c.volumes ? N(c.volumes.vols) : '-'} | ${c.luns ? N(c.luns.count) : '-'} | ${_archCell((c.functions || []).slice(0, 2).map(f => f.label + ' (' + f.kinds + ' kind' + (f.kinds === 1 ? '' : 's') + ', ' + f.confidence + ')').join('; ') || c.group)} |\n`; });
+  cl.forEach(c => { md += `| ${_archCell(c.name + (c.metrocluster ? ' (MetroCluster' + (c.metroConfig ? ', ' + c.metroConfig : '') + (c.metroPartner ? ', partner ' + c.metroPartner : ', partner not identified') + ')' : ''))} | ${_archCell((c.city || 'not placed') + (c.siteSource === 'name prefix' ? ' (prefix)' : '') + (c.source === 'Active IQ' ? '' : ' [' + c.source + ']'))} | ${_archCell((c.models || []).join(', '))} | ${c.nodes} | ${N(c.usableTB)} | ${N(c.usedTB)} | ${c.tieredTB ? N(c.tieredTB) : '-'} | ${c.volumes ? N(c.volumes.vols) : '-'} | ${c.luns ? N(c.luns.count) : '-'} | ${_archCell((c.functions || []).slice(0, 2).map(f => f.label + ' (' + f.kinds + ' kind' + (f.kinds === 1 ? '' : 's') + ', ' + f.confidence + ')').join('; ') || c.group)} |\n`; });
   md += `\n## 8. Evidence for the functions\n\n`;
   cl.filter(c => (c.functions || []).length).forEach(c => { md += `- **${_archCell(c.name)}**: ` + c.functions.slice(0, 2).map(f => `${f.label} (${f.confidence}) - ${f.evidence.slice(0, 3).join('; ')}`).join(' | ') + '\n'; });
   md += `\n## 9. Limits\n\n${(m.limits || []).map(x => '- ' + x).join('\n')}\n- Provisioned (thin) sizes of volumes and LUNs are far larger than used capacity; only used and usable capacity are summed here.\n- A name can mislead: a cluster called a backup cluster may also hold other data. Confirm each High and Medium reading with the customer before it is used in a design.\n`;
