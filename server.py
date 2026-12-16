@@ -12588,6 +12588,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_raw_browse()
         elif self.path == '/api/history/dates':
             self.handle_history_dates()
+        elif self.path.split('?')[0] == '/api/architecture':
+            self.handle_architecture()
         elif self.path.startswith('/api/config'):
             self.handle_config_get()
         elif self.path.startswith('/api/watchlists'):
@@ -13413,6 +13415,28 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self._json_response(200, {"ok": True, "enabled": rc.enabled(), "schema": _schema, **rc.status(db)})
             finally:
                 db.close()
+        except Exception as e:
+            self._json_response(500, {"ok": False, "error": str(e)})
+
+    def handle_architecture(self):
+        """GET /api/architecture?customer=<exact account name>[&customer=...]: the architecture model of one customer (tools/architecture_model.py),
+        read from the stored snapshots and raw cache. Every link and grouping carries its evidence; nothing is asked from Active IQ."""
+        try:
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            names = [n for n in qs.get("customer", []) if n.strip()]
+            if not names:
+                return self._json_response(400, {"ok": False, "error": "customer is required"})
+            import architecture_model
+            entries = []
+            try:   # systems collected directly give the system's own answers (SnapMirror relationships, peers, volume names); none configured is normal
+                import direct_bridge
+                entries = direct_bridge.fleet(_direct_ctx().store)
+            except Exception as _de:
+                print(f"  [ARCH] direct data not used: {_de}", flush=True)
+            model = architecture_model.build_model(str(DB_PATH), names, entries)
+            if model.get("error"):
+                return self._json_response(404, {"ok": False, "error": model["error"]})
+            self._json_response(200, {"ok": True, "model": model})
         except Exception as e:
             self._json_response(500, {"ok": False, "error": str(e)})
 

@@ -267,6 +267,8 @@ def normalise(raw, now=None):
     top = sorted(data_vols, key=lambda v: -num(g(v, "space.used")))[:10]
     snap_none = [v for v in data_vols if str(v.get("type")) == "rw" and str(g(v, "snapshot_policy.name") or "").lower() in ("none", "")][:50]
     vol_inv = {"total": len(vols), "data_volumes": len(data_vols), "by_state": states, "offline": [{"name": v.get("name"), "svm": g(v, "svm.name")} for v in vols if str(v.get("state")) == "offline"][:50],
+               # every data volume name with its SVM and type (dp = a SnapMirror destination), kept so the architecture view can read functions and links from them; compact rows, capped
+               "names": [[v.get("name"), g(v, "svm.name"), str(v.get("type") or ""), round(num(g(v, "space.size")) / GB, 1), round(num(g(v, "space.used")) / GB, 1)] for v in data_vols][:4000],
                "anti_ransomware": arp, "encrypted": enc, "largest": [{"name": v.get("name"), "svm": g(v, "svm.name"), "used_gb": round(num(g(v, "space.used")) / GB, 1), "size_gb": round(num(g(v, "space.size")) / GB, 1),
                                                                       "used_pct": round(100 * num(g(v, "space.used")) / num(g(v, "space.size")), 1) if num(g(v, "space.size")) else None} for v in top],
                "no_snapshot_policy": [{"name": v.get("name"), "svm": g(v, "svm.name")} for v in snap_none],
@@ -294,7 +296,7 @@ def normalise(raw, now=None):
     sm_rows, now_s = [], now.timestamp()
     for r in sm:
         lag = dr.iso_duration_seconds(r.get("lag_time"))
-        sm_rows.append({"source": g(r, "source.path"), "destination": g(r, "destination.path"), "policy": g(r, "policy.name"), "policy_type": g(r, "policy.type"), "state": r.get("state"), "healthy": r.get("healthy"),
+        sm_rows.append({"source": g(r, "source.path"), "destination": g(r, "destination.path"), "source_cluster": g(r, "source.cluster.name"), "destination_cluster": g(r, "destination.cluster.name"), "policy": g(r, "policy.name"), "policy_type": g(r, "policy.type"), "state": r.get("state"), "healthy": r.get("healthy"),
                         "lag_hours": round(lag / 3600, 1) if lag is not None else None, "reason": [u.get("message") for u in (r.get("unhealthy_reason") or []) if isinstance(u, dict)][:2]})
     # Real MetroCluster status, straight from the cluster's own /api/cluster/metrocluster -- local/remote cluster name, configuration
     # state, operating mode, the real automatic-switchover (AUSO) setting and whether the partner cluster is reachable. Field names

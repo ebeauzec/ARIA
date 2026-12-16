@@ -62,12 +62,18 @@ def classify(texts, source):
     return hits
 
 
-def build_model(db_path, customer_like):
+def build_model(db_path, customer_like, direct=None):
     db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
-    like = f"%{customer_like}%"
+    if isinstance(customer_like, (list, tuple)):
+        names = [str(x) for x in customer_like if x]
+        where, args = "customer_name in (%s)" % ",".join("?" * len(names)), names
+    else:
+        where, args = "customer_name like ?", [f"%{customer_like}%"]
     rows = db.execute("select serial_number, max(snapshot_date), system_name, customer_name, snapshot_json from system_snapshots "
-                      "where customer_name like ? group by serial_number", (like,)).fetchall()
-    if not rows:
+                      "where " + where + " group by serial_number", args).fetchall() if args else []
+    wanted = set(customer_like) if isinstance(customer_like, (list, tuple)) else None
+    dentries = [e for e in (direct or []) if (e.get("facts") or {}).get("identity") and ((e.get("source") or {}).get("customer") in wanted if wanted is not None else customer_like.lower() in str((e.get("source") or {}).get("customer") or "").lower())]
+    if not rows and not dentries:
         return {"error": "no systems for that customer"}
     sysrec = {}
     for s, d, n, cust, j in rows:
@@ -108,6 +114,24 @@ def build_model(db_path, customer_like):
             if p and p.group(0).lower() in prefix_city:
                 c["city"] = prefix_city[p.group(0).lower()]; c["siteSource"] = "name prefix"
         c["models"] = sorted(c["models"])
+    # ---- systems collected directly (tools/direct_*.py): the system's own answers, used where Active IQ has none and to confirm what is otherwise inferred
+    direct_by_cluster = {}
+    for e in dentries:
+        f = e["facts"]; ident = f["identity"]; name = ident.get("name")
+        if not name:
+            continue
+        direct_by_cluster[name] = e
+        if name not in clusters:
+            cap = f.get("capacity") or {}
+            clusters[name] = {"name": name, "serials": [], "models": set(ident.get("models") or [ident.get("model") or ident.get("product") or ""]), "platform": str(ident.get("product") or "").upper().replace("-", "_") or None,
+                              "osVersion": ident.get("os_version"), "city": None, "snapMirrorCount": 0, "nodes": len(f.get("nodes") or []) or 1,
+                              "usableTB": cap.get("size_tb") or cap.get("total_tb") or 0.0, "usedTB": cap.get("used_tb") or 0.0}
+        c = clusters[name]
+        cap_ = f.get("capacity") or {}
+        if not c["usableTB"] and (cap_.get("size_tb") or cap_.get("total_tb")):
+            c["usableTB"] = cap_.get("size_tb") or cap_.get("total_tb"); c["usedTB"] = cap_.get("used_tb") or c["usedTB"]
+        if not c["city"] and (e.get("source") or {}).get("site"):
+            c["city"] = e["source"]["site"]; c["siteSource"] = "collection source (site entered by the owner)"
     # ---- volumes, LUN counts, protocols, SVMs per cluster
     vols = []
     for r in sysrec.values():
@@ -121,6 +145,13 @@ def build_model(db_path, customer_like):
                          "sizeTB": (cap.get("sizeKB") or 0) / KIB_TB, "usedTB": (cap.get("usedKB") or 0) / KIB_TB, "protocols": v.get("protocols") or [],
                          "encrypted": bool(v.get("isEncrypted")), "arp": bool(v.get("isARPEnabled")), "snapshots": v.get("snapshotCount") or 0,
                          "state": v.get("state")})
+    have_vols = {v["cluster"] for v in vols}
+    for name, e in direct_by_cluster.items():
+        if name in have_vols:
+            continue
+        for row in ((e["facts"].get("volumes") or {}).get("names") or []):
+            vols.append({"cluster": name, "svm": row[1], "name": row[0], "type": "DP" if str(row[2]).lower() == "dp" else "RW", "sizeTB": (row[3] or 0) / 1024, "usedTB": (row[4] or 0) / 1024,
+                         "protocols": [], "encrypted": False, "arp": False, "snapshots": 1, "state": "online", "direct": True})
     luns = collections.defaultdict(lambda: [0, 0.0, 0.0])
     s2c = {s: r["cluster"] for s, r in sysrec.items()}
     for s, u, d in db.execute("select serial_number, usable_kib, used_kib from lun_latest"):
@@ -135,6 +166,12 @@ def build_model(db_path, customer_like):
             p["protocols"][x] += 1
         p["dp"] += v["type"] == "DP"; p["offline"] += str(v["state"] or "online").lower() != "online"
         p["encrypted"] += v["encrypted"]; p["arp"] += v["arp"]; p["noSnapshot"] += v["snapshots"] == 0
+    for name, e in direct_by_cluster.items():
+        if name in have_vols or name not in per:
+            continue
+        vi = e["facts"].get("volumes") or {}; p = per[name]
+        p["encrypted"] = vi.get("encrypted") or 0; p["arp"] = (vi.get("anti_ransomware") or {}).get("enabled", 0)
+        p["offline"] = (vi.get("by_state") or {}).get("offline", 0); p["noSnapshot"] = None   # the collector lists at most 50 volumes without a snapshot policy: not a count
     # ---- function of each cluster, with evidence
     for c in clusters.values():
         p = per.get(c["name"]); texts = []
@@ -203,6 +240,36 @@ def build_model(db_path, customer_like):
             same = abs(a["usableTB"] - b["usableTB"]) < 0.05 * max(a["usableTB"], 1)
             links.append({"kind": "dr-name", "from": m.group(1), "to": n, "method": "cluster names differ only by a DR suffix" + ("; usable capacity equal" if same else ""),
                           "confidence": "high" if same else "medium"})
+    # ---- links the systems themselves report (direct collection): they replace the inferred SnapMirror links for the same systems
+    confirmed = collections.OrderedDict(); peers_seen = set()
+    for name, e in direct_by_cluster.items():
+        prot = e["facts"].get("protection") or {}
+        pn = [p_.get("name") for p_ in (prot.get("peers") or []) if p_.get("name")]
+        for r in prot.get("relationships") or []:
+            sc, dc = r.get("source_cluster"), r.get("destination_cluster")
+            if not sc and not dc:
+                dc = name; sc = pn[0] if len(pn) == 1 else "a peer cluster (name not reported)"
+            elif not dc:
+                dc = name
+            elif not sc:
+                sc = name
+            x = confirmed.setdefault((sc, dc), {"n": 0, "unhealthy": 0, "policies": collections.Counter(), "lagH": 0})
+            x["n"] += 1; x["unhealthy"] += r.get("healthy") is False; x["policies"][str(r.get("policy_type") or r.get("policy") or "")] += 1; x["lagH"] = max(x["lagH"], r.get("lag_hours") or 0)
+        for p_ in prot.get("peers") or []:
+            k = tuple(sorted((name, p_.get("name") or "")))
+            if p_.get("name") and k not in peers_seen:
+                peers_seen.add(k); links.append({"kind": "peer", "between": [name, p_["name"]], "method": "cluster peer relationship listed by the system itself", "note": f"state {p_.get('status') or 'unknown'}", "confidence": "confirmed"})
+        mcc = prot.get("metrocluster")
+        if mcc and mcc.get("remote_cluster"):
+            k = ("mcc",) + tuple(sorted((name, mcc["remote_cluster"])))
+            if k not in peers_seen:
+                peers_seen.add(k); links.append({"kind": "metrocluster", "between": [name, mcc["remote_cluster"]], "method": "MetroCluster configuration listed by the system itself", "note": str(mcc.get("configuration_type") or ""), "confidence": "confirmed"})
+    for (sc, dc), x in confirmed.items():
+        links.append({"kind": "snapmirror-confirmed", "from": sc, "to": dc, "volumes": x["n"], "unhealthy": x["unhealthy"], "maxLagHours": x["lagH"],
+                      "policies": [f"{k or 'unnamed'} ({v})" for k, v in x["policies"].most_common(3)], "method": "relationships listed by the system itself (collected directly)", "confidence": "confirmed"})
+    if confirmed:
+        pairs = set(confirmed); dests = {d for _, d in confirmed}
+        links = [l for l in links if not (l["kind"] == "snapmirror" and (l["from"], l["to"]) in pairs) and not (l["kind"] == "snapmirror-source-missing" and l["to"] in dests)]
     # ---- grid
     grid = None
     for s, r in sysrec.items():
@@ -237,11 +304,45 @@ def build_model(db_path, customer_like):
                     grid["monthsTo85"] = round((0.85 * grid["totalTB"] - act[-1]["usedTB"]) / slope, 1)
                     grid["monthsTo100"] = round((grid["totalTB"] - act[-1]["usedTB"]) / slope, 1)
             break
+    # ---- change over the stored daily snapshots (the capacity block exists from 2026-11-20 only), per cluster
+    first, last = {}, {}
+    for s_, d_, j_ in db.execute("select serial_number, snapshot_date, snapshot_json from system_snapshots where serial_number in (%s) order by snapshot_date" % ",".join("?" * len(sysrec)), list(sysrec)):
+        u = (json.loads(j_).get("cfg") or {}).get("usedTB")
+        if u:
+            first.setdefault(s_, (d_, u)); last[s_] = (d_, u)
+    aiq_serials = {r_[0] for r_ in db.execute("select distinct serial_number from aiq_raw")}
     for c in clusters.values():
+        ser = [x for x in c["serials"] if x in first]
         c["serials"] = sorted(c["serials"])
-    return {"customer": customer_like, "generatedFrom": "AutoTAM stored Active IQ data", "clusters": list(clusters.values()), "links": links,
+        a_, d_ = any(x in aiq_serials for x in c["serials"]), c["name"] in direct_by_cluster
+        c["source"] = "Active IQ and direct" if a_ and d_ else "direct" if d_ else "Active IQ"
+        if ser and all(first[x][0] == first[ser[0]][0] and last[x][0] == last[ser[0]][0] for x in ser) and first[ser[0]][0] != last[ser[0]][0]:
+            c["changeTB"] = round(sum(last[x][1] - first[x][1] for x in ser), 1)
+            c["changeDays"] = (__import__("datetime").date.fromisoformat(last[ser[0]][0]) - __import__("datetime").date.fromisoformat(first[ser[0]][0])).days
+        else:
+            c["changeTB"] = None   # node set or dates differ: not comparable
+        top = c["functions"][0] if c["functions"] else None
+        pl = str(c["platform"] or "").upper() + " " + " ".join(c["models"]).upper()
+        if "STORAGEGRID" in pl:
+            c["group"] = "Object storage (StorageGRID)"
+        elif top:
+            c["group"] = top["label"]
+        elif "E-SERIES" in pl or "ESERIES" in pl:
+            c["group"] = "E-Series arrays"
+        else:
+            c["group"] = "Not classified"
+    groups = collections.OrderedDict()
+    for c in sorted(clusters.values(), key=lambda c: (str(c["city"]), c["group"], c["name"])):
+        g = groups.setdefault((c["city"] or "Unplaced", c["group"]), {"city": c["city"] or "Unplaced", "group": c["group"], "clusters": [], "nodes": 0, "usableTB": 0.0, "usedTB": 0.0, "changeTB": 0.0, "comparable": 0})
+        g["clusters"].append(c["name"]); g["nodes"] += c["nodes"]; g["usableTB"] += c["usableTB"]; g["usedTB"] += c["usedTB"]
+        if c["changeTB"] is not None:
+            g["changeTB"] += c["changeTB"]; g["comparable"] += 1
+    for g in groups.values():
+        g["usableTB"] = round(g["usableTB"], 1); g["usedTB"] = round(g["usedTB"], 1); g["changeTB"] = round(g["changeTB"], 1)
+    return {"customer": customer_like, "generatedFrom": "Active IQ data stored by AutoTAM and, for systems collected directly, the systems themselves", "clusters": list(clusters.values()), "groups": list(groups.values()), "links": links,
             "inferences": inferences, "grid": grid, "rulesVersion": 1,
-            "limits": ["Active IQ gives no business-unit, peer-cluster, SnapMirror-destination or initiator-group data: every grouping and link here is inferred.",
+            "sources": dict(collections.Counter(c["source"] for c in clusters.values())),
+            "limits": ["Active IQ gives no business-unit, peer-cluster, SnapMirror-destination or initiator-group data, and neither system collection names a business unit: every grouping is inferred, and so is every replication link that is not marked confirmed (a link is confirmed only when a directly collected system lists it).",
                        "Capacities are per node record summed per cluster; E-Series arrays have no monthly record."]}
 
 

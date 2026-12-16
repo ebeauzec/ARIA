@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1002";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1003";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1003",
+    date: "2026-12-16",
+    title: "Storage Architecture document",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Storage Architecture document in the Action Planner and Download All",
+          "Direct collection keeps relationship cluster names and volume names",
+          "Architecture view reads directly collected systems",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1002",
     date: "2026-12-16",
@@ -33589,10 +33606,12 @@ function _dfConsistencyAudit(systems) {
     const _by = {}; (systems || []).forEach(s => { (_by[s.customerName] = _by[s.customerName] || []).push(s); });
     Object.keys(_by).forEach(k => {
       const g = _by[k], inp = _apDocInputs(g), plan = _dfActionPlan(g, inp.risks, inp.openCases), ord = w => { const m = String(w || '').match(/^(\d+)/); return m ? +m[1] : 999; };
+      const _planSys = x => (Array.isArray(x.systems) ? x.systems : []).map(z => typeof z === 'string' ? z : (z && (z.systemName || z.name)) || '').filter(Boolean);
+      const _planShare = (a, b) => { const sa = _planSys(a), sb = _planSys(b); return !sa.length || !sb.length || sa.some(n => sb.indexOf(n) >= 0); };   // unknown systems: assume shared
       plan.filter(p => p.lead).forEach(u => {
         const mo = String(u.why).match(/Active IQ gives this upgrade as the fix for [^:]*: (.*?)\.(?= The firmware finding|$)/), mf = String(u.why).match(/flashed with the upgrade: (.*)\.$/);
         [...(mo ? mo[1].split('; ') : []), ...(mf ? mf[1].split('; ') : [])].map(x => x.trim()).filter(Boolean).forEach(title => plan.forEach(p => {
-          if (p === u || !/^Remediate the/.test(p.action) || /appliance controllers/.test(p.action) || String(p.why).indexOf(title) < 0) return;   // appliance controllers are other systems than the arrays an upgrade step names, and change through the grid
+          if (p === u || !/^Remediate the/.test(p.action) || /appliance controllers/.test(p.action) || String(p.why).indexOf(title) < 0 || !_planShare(u, p)) return;   // the same finding title on other systems than the upgrade step names is another finding: an upgrade of one array does not fix the same CVE on arrays it does not name   // appliance controllers are other systems than the arrays an upgrade step names, and change through the grid
           add(g[0], 'plan-finding-listed-twice', `${title.slice(0, 70)} is in the upgrade step and in '${p.action.slice(0, 50)}'`);
           if (ord(u.when) > ord(p.when)) add(g[0], 'plan-upgrade-after-its-finding', `the upgrade (${u.when}) is dated after '${p.action.slice(0, 50)}' (${p.when})`);
         }));
@@ -47664,6 +47683,7 @@ const _DF_ABOUT = {
   'Account Handover and Transition Brief': ['the incoming Technical Account Manager or account lead', 'to hand over the account without losing knowledge', 'the account profile, the team, the inventory, the risks, the contracts and the open work', 'when taking over the account. Work through the open items first'],
   'Time Machine Report': ['account teams, storage administrators and managers', 'to show what changed on a customer, subgroup or fleet between an earlier day and today, and whether each measure is better or worse', 'the measures with their direction, capacity by cluster, software releases in use, the changes on each cluster, risks raised and resolved, and systems added or removed', 'to review progress, explain a change to the customer, and decide what to follow up. Both days are totalled over the same systems'],
   'Risk Burn-Down Plan': ['account teams, delivery leads and managers', 'to agree the order of the fixes and a date for the critical and high risks', 'the open risks by severity, the monthly pace at which Active IQ has seen risks close, and every fix in order with what is still open after it', 'to plan change windows. Dates use the clusters per month entered in AutoTAM, so check that figure before quoting a date'],
+  'Storage Architecture': ['technical account managers, solution architects and account teams', 'to see how the storage estate is laid out: which systems stand in which site, what each seems to be used for, how fast capacity grows, and which systems copy to which', 'the systems grouped by site and inferred function, capacity and change, the links between systems, the StorageGRID history, data protection by group, and for every grouping the evidence and a confidence', 'to plan capacity and protection and to ask the customer the right questions. Active IQ names no business unit, peer cluster or SnapMirror destination, so each grouping and link is an inference to confirm and never a fact'],
   'Recurring Issues': ['technical account managers and support leads', 'to see which kinds of support case come back on one cluster and which are common on a platform model, release line or drive model', 'the patterns found, the evidence for each (cases, clusters, dates), what to check, whether AutoTAM reports anything of that kind on the systems, and the kinds of case that come with no finding', 'to decide which cases to raise with NetApp Support as one problem. The case list holds titles, not causes, so each pattern is a check to make and never a diagnosis'],
   'Estate Insights': ['account teams, managers and finance leads', 'to date and price the decisions that capacity, hardware age and sustainability call for', 'the capacity runway with dates, the value of capacity saved and growing, the refresh timeline by site, the sustainability position and the source of every figure', 'to plan budgets and refresh dates. The money lines use the price per terabyte entered in AutoTAM, so check it before quoting a figure'],
   'Cabling and Shelves': ['storage administrators and data centre teams', 'to show how controllers, shelves and drives are cabled and where a path, cable or drive needs attention', 'the issues to check first, then per system the shelf chains, drive paths, failed drives and any MetroCluster interconnects', 'as a checklist for cabling checks. Confirm each item on the system and with Config Advisor before recabling'],
@@ -51429,6 +51449,81 @@ function compileRecurringIssuesMd(systems, scopeTitle) {
   const cov = m.coverage.filter(c => c.cases >= 5);
   if (cov.length) md += `## Where cases come without a finding\n\nFor each kind of case: how many sit on a system that also carries an Active IQ risk of the same kind, matched on the words of the risk title. Low rows are where the case list is the only warning.\n\n| Kind of case | Cases | On a system with a matching finding |\n| --- | --- | --- |\n` + cov.map(c => `| ${c.theme} | ${c.cases} | ${c.withFinding} (${Math.round(100 * c.withFinding / c.cases)}%) |`).join('\n') + '\n\n';
   if (m.admin.length) md += `## Cases with no description\n\n` + m.admin.map(a => `- ${a.name}: ${a.cases} cases, ${a.blank} with no description or only a category such as System Maintenance.`).join('\n') + '\n\nA case with no description cannot be matched to a cause: ask for the symptom to be written when it is opened.\n';
+  return md;
+}
+// ---- Architecture Document (Action Planner > TAM). The model comes from GET /api/architecture (tools/architecture_model.py): every grouping and link in it is an inference with its evidence.
+const _ARCH_PAL = [['#E6F1FB', '#185FA5'], ['#E1F5EE', '#0F6E56'], ['#FAECE7', '#993C1D'], ['#FAEEDA', '#854F0B'], ['#EEEDFE', '#534AB7'], ['#EAF3DE', '#3B6D11'], ['#FBEAF0', '#993556'], ['#F1EFE8', '#5F5E5A']];
+const _archN = (v, d) => v == null || isNaN(v) ? '-' : Number(v).toLocaleString('en-US', { maximumFractionDigits: d == null ? 0 : d });
+const _archX = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const _archCell = t => String(t == null ? '' : t).replace(/\|/g, '/').replace(/\s+/g, ' ').trim() || '-';
+function _archDiagramSvg(m) {
+  const cities = []; (m.groups || []).forEach(g => { if (g.city === 'Unplaced') return; let c = cities.find(x => x.city === g.city); if (!c) cities.push(c = { city: g.city, groups: [], used: 0, usable: 0 }); c.groups.push(g); c.used += g.usedTB; c.usable += g.usableTB; });
+  cities.sort((a, b) => b.used - a.used); const cs = cities.slice(0, 4), n = cs.length; if (!n) return '';
+  const W = 760, pad = 14, gap = 14, cw = (W - 2 * pad - (n - 1) * gap) / n, bh = 40, bg = 6, hd = 34, labels = [...new Set((m.groups || []).map(g => g.group))];
+  const maxRows = Math.max(...cs.map(c => c.groups.length)), repl = (m.links || []).filter(l => l.kind === 'snapmirror' || l.kind === 'snapmirror-confirmed').length;
+  const cityOf = {}; (m.clusters || []).forEach(c => { cityOf[c.name] = c.city; });
+  const pairs = {}; (m.links || []).filter(l => (l.kind === 'snapmirror' || l.kind === 'snapmirror-confirmed') && cityOf[l.from] && cityOf[l.to]).forEach(l => { const k = cityOf[l.from] + ' to ' + cityOf[l.to]; pairs[k] = (pairs[k] || 0) + l.volumes; });
+  const pk = Object.keys(pairs), H = 30 + hd + maxRows * (bh + bg) + 20 + (pk.length || repl ? 22 + Math.max(1, pk.length) * 14 : 0) + 16;
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  s += `<text x="${pad}" y="16" text-anchor="start" style="font-size:13px;font-weight:600;fill:#111827">Storage estate by site and inferred function</text>`;
+  cs.forEach((c, i) => {
+    const x = pad + i * (cw + gap), y0 = 28;
+    s += `<rect x="${x}" y="${y0}" width="${cw}" height="${hd + c.groups.length * (bh + bg) + 8}" rx="8" fill="#F9FAFB" stroke="#D1D5DB" stroke-width="1"/>`;
+    s += `<text x="${x + 10}" y="${y0 + 13}" text-anchor="start" style="font-size:12px;font-weight:600;fill:#111827">${_archX(c.city)}</text>`;
+    s += `<text x="${x + 10}" y="${y0 + 27}" text-anchor="start" style="font-size:9.5px;fill:#4B5563">${_archN(c.used)} of ${_archN(c.usable)} TB used</text>`;
+    c.groups.forEach((g, j) => {
+      const p = _ARCH_PAL[labels.indexOf(g.group) % _ARCH_PAL.length], by = y0 + hd + j * (bh + bg), mx = Math.max(8, Math.floor((cw - 28) / 5.3));
+      const ttl = g.group.length > mx ? g.group.slice(0, mx - 1) + '...' : g.group, ch = g.comparable && g.changeTB ? ' | ' + (g.changeTB > 0 ? '+' : '') + _archN(g.changeTB) + ' TB' : '';
+      s += `<rect x="${x + 8}" y="${by}" width="${cw - 16}" height="${bh}" rx="6" fill="${p[0]}" stroke="${p[1]}" stroke-width="0.8"/>`;
+      s += `<text x="${x + 16}" y="${by + 13}" text-anchor="start" style="font-size:10.5px;font-weight:600;fill:${p[1]}">${_archX(ttl)}</text>`;
+      s += `<text x="${x + 16}" y="${by + 28}" text-anchor="start" style="font-size:9px;fill:#374151">${g.clusters.length} cluster${g.clusters.length === 1 ? '' : 's'} | ${_archN(g.usedTB)} / ${_archN(g.usableTB)} TB${_archX(ch)}</text>`;
+    });
+  });
+  let y = 28 + hd + maxRows * (bh + bg) + 18;
+  if (pk.length || repl) {
+    s += `<rect x="${pad}" y="${y}" width="${W - 2 * pad}" height="${22 + Math.max(1, pk.length) * 14}" rx="6" fill="none" stroke="#9CA3AF" stroke-width="0.8" stroke-dasharray="4 3"/>`;
+    s += `<text x="${pad + 10}" y="${y + 13}" text-anchor="start" style="font-size:10px;font-weight:600;fill:#374151">Replication (confirmed where the system reports it, otherwise read from destination volume names)</text>`;
+    (pk.length ? pk : ['source outside the data']).forEach((k, i) => { s += `<text x="${pad + 10}" y="${y + 27 + i * 14}" text-anchor="start" style="font-size:9.5px;fill:#374151">${_archX(k)}${pairs[k] ? ': ' + pairs[k] + ' volumes' : ''}</text>`; });
+  }
+  return s + '</svg>';
+}
+function compileArchitectureMd(m, scopeTitle) {
+  const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], N = _archN, cl = m.clusters || [], gr = m.groups || [], g = m.grid;
+  const use = cl.reduce((a, c) => a + (c.usedTB || 0), 0), usa = cl.reduce((a, c) => a + (c.usableTB || 0), 0), cities = [...new Set(cl.map(c => c.city).filter(Boolean))];
+  const _src = m.sources || {}, _srcTxt = Object.keys(_src).map(k => `${_src[k]} from ${k === 'direct' ? 'direct collection' : k}`).join(', ');
+  let md = `# ${cust} -- Storage Architecture\n\nPrepared ${today}. **A large part of this document is inferred.** It is built from information gathered from Active IQ and, where systems are collected directly, from the systems themselves (${_srcTxt || 'no systems'}). Neither source says which business unit owns a system, and Active IQ does not say which system copies to which. Groupings by business function and every replication link not marked confirmed are inferences from names and counts, written with the evidence they rest on and a confidence (Confirmed: the system itself reports it; High: a name or field says it directly or two kinds of evidence agree; Medium: one kind of evidence; Low: an abbreviation that can mean several things). Treat each as a hypothesis to confirm with the customer. "Not classified" means no name carries a function word; "E-Series arrays" are E-Series systems whose names carry none.\n\n`;
+  md += `## 1. Summary\n\n- ${cl.length} systems in ${cities.length} site${cities.length === 1 ? '' : 's'} (${cities.join(', ') || 'none placed'}); ${N(use)} TB used of ${N(usa)} TB usable where Active IQ reports capacity.\n`;
+  if (g) md += `- StorageGRID ${g.name}: ${N(g.usedTB)} TB of object data used of ${N(g.totalTB)} TB (${N(g.usedTB / g.totalTB * 100)}%)${g.growthTBPerMonth ? `, growing ${N(g.growthTBPerMonth)} TB a month (${g.growthMethod}); about ${N(g.monthsTo85 / 12, 1)} years to 85% and ${N(g.monthsTo100 / 12, 1)} years to full at that rate` : ''}.\n`;
+  const sm = (m.links || []).filter(l => l.kind === 'snapmirror' || l.kind === 'snapmirror-confirmed'), miss = (m.links || []).filter(l => l.kind === 'snapmirror-source-missing');
+  md += `- ${sm.reduce((a, l) => a + l.volumes, 0)} SnapMirror volumes or relationships tie one system to another (confirmed ones are reported by the system, the rest are read from destination volume names); ${miss.reduce((a, l) => a + l.volumes, 0)} more have no visible source.\n- ${gr.length} groups (site plus inferred function), see section 3.\n\n{{cabimg:0}}\n\n`;
+  md += `## 2. How the groups were inferred\n\n1. Site: the city Active IQ gives for the system; where it is missing, the city that the same cluster-name prefix has on other systems (used only where at least 80% of the systems with that prefix agree).\n2. Function: words in the cluster name, SVM names and volume names are matched against a table of product-level words (for example Trident volumes mean Kubernetes, ESX means VMware, SIEM means security monitoring). A function is High when the word names the product or two kinds of name agree, otherwise as the table says.\n3. Links: a SnapMirror destination is a volume of type DP; the source is the read-write volume of the same name on another system. Matching names on two systems that are both read-write mean a mirrored build, not replication.\n4. Capacity and growth: node records summed per cluster; change is the difference between the first and last daily snapshot that holds capacity, shown only where the same nodes are present on both dates.\n\n`;
+  if ((m.inferences || []).length) md += m.inferences.map(i => `- ${i.claim} (${i.confidence}): ${i.evidence.join('; ')}.`).join('\n') + '\n\n';
+  md += `## 3. Groups by site and function\n\n| Site | Group | Clusters | Nodes | Usable TB | Used TB | Used % | Change TB | \n|---|---|---|---|---|---|---|---|\n`;
+  gr.forEach(x => { md += `| ${_archCell(x.city)} | ${_archCell(x.group)} | ${x.clusters.length} | ${x.nodes} | ${N(x.usableTB)} | ${N(x.usedTB)} | ${x.usableTB ? N(x.usedTB / x.usableTB * 100) + '%' : '-'} | ${x.comparable && x.comparable === x.clusters.length ? (x.changeTB > 0 ? '+' : '') + N(x.changeTB, 1) : (x.comparable ? 'part' : 'n/a')} |\n`; });
+  md += `\nChange is over the stored daily snapshots with capacity (${[...new Set(cl.map(c => c.changeDays).filter(Boolean))].sort((a, b) => b - a)[0] || 'few'} days at most); "part" means only some clusters of the group have the same nodes on both dates, "n/a" none. A short window is not a growth rate.\n\n`;
+  if (g) {
+    md += `## 4. StorageGRID capacity history\n\n${g.sites.length} sites (${g.sites.join(', ')}); ${g.tenants} tenants, ${g.buckets} buckets (${g.bucketsVersioned} with versioning, ${g.bucketsLocked} with object lock). ILM rules: ${g.ilmRules.length ? g.ilmRules.join(', ') : 'none listed'}.\n\n| Month | Object data used TB | Basis |\n|---|---|---|\n`;
+    (g.series || []).forEach(p => { md += `| ${p.month} | ${N(p.usedTB)} | ${p.projected ? 'Active IQ projection' : 'measured'} |\n`; });
+    md += `\nThe series is Active IQ's monthly record with the metadata reserve taken off, so it matches the current capacity figure. Months marked projection are Active IQ's own forecast. Growth: ${g.growthTBPerMonth ? N(g.growthTBPerMonth) + ' TB a month, ' + g.growthMethod : 'not enough measured months'}.\n\n`;
+  }
+  const lk = (m.links || []).filter(l => l.kind !== 'snapmirror-source-missing');
+  md += `## 5. Links between systems (inferred)\n\n`;
+  if (!(m.links || []).length) md += 'No link could be read from the data.\n\n'; else {
+    md += `| Kind | From | To | Volumes / relationships | Confidence |\n|---|---|---|---|---|\n`;
+    const kn = { snapmirror: 'SnapMirror (inferred)', 'snapmirror-confirmed': 'SnapMirror (confirmed)', peer: 'Cluster peer (confirmed)', metrocluster: 'MetroCluster (confirmed)', twin: 'Mirrored build', 'dr-name': 'DR by name' };
+    lk.forEach(l => { md += `| ${_archCell(kn[l.kind] || l.kind)} | ${_archCell(l.from || (l.between || [])[0])} | ${_archCell(l.to || (l.between || [])[1])} | ${l.volumes || '-'} | ${_archCell(l.confidence)} |\n`; });
+    miss.forEach(l => { md += `| SnapMirror, source not visible | - | ${_archCell(l.to + ' / ' + l.svm)} | ${l.volumes} | ${_archCell(l.confidence)} |\n`; });
+    md += '\nHow each kind was read:\n\n';
+    const seen = new Set(); (m.links || []).forEach(l => { const k = (kn[l.kind] || l.kind) + '|' + l.method; if (seen.has(k)) return; seen.add(k); md += `- ${kn[l.kind] || (l.kind === 'snapmirror-source-missing' ? 'SnapMirror, source not visible' : l.kind)}: ${l.method}${l.note ? '; ' + l.note : ''}.\n`; });
+    md += '\n';
+  }
+  md += `## 6. Data protection and security posture by group\n\n| Site | Group | Volumes | Encrypted | No snapshot | Offline | Anti-ransomware on |\n|---|---|---|---|---|---|---|\n`;
+  gr.forEach(x => { const cs = cl.filter(c => x.clusters.includes(c.name) && c.volumes), v = k => cs.reduce((a, c) => a + (c.volumes[k] || 0), 0), t = v('vols'); if (t) md += `| ${_archCell(x.city)} | ${_archCell(x.group)} | ${N(t)} | ${N(v('encrypted') / t * 100)}% | ${cs.some(c => c.volumes.noSnapshot == null) ? 'n/a' : N(v('noSnapshot') / t * 100) + '%'} | ${N(v('offline'))} | ${N(v('arp'))} |\n`; });
+  md += `\nVolumes are read from Active IQ's volume list; root volumes are left out.\n\n## 7. Every system\n\n| Cluster | Site (source) | Model | Nodes | Usable TB | Used TB | Volumes | LUNs | Function (evidence kinds, confidence) |\n|---|---|---|---|---|---|---|---|---|\n`;
+  cl.forEach(c => { md += `| ${_archCell(c.name)} | ${_archCell((c.city || 'not placed') + (c.siteSource === 'name prefix' ? ' (prefix)' : '') + (c.source === 'Active IQ' ? '' : ' [' + c.source + ']'))} | ${_archCell((c.models || []).join(', '))} | ${c.nodes} | ${N(c.usableTB)} | ${N(c.usedTB)} | ${c.volumes ? N(c.volumes.vols) : '-'} | ${c.luns ? N(c.luns.count) : '-'} | ${_archCell((c.functions || []).slice(0, 2).map(f => f.label + ' (' + f.kinds + ' kind' + (f.kinds === 1 ? '' : 's') + ', ' + f.confidence + ')').join('; ') || c.group)} |\n`; });
+  md += `\n## 8. Evidence for the functions\n\n`;
+  cl.filter(c => (c.functions || []).length).forEach(c => { md += `- **${_archCell(c.name)}**: ` + c.functions.slice(0, 2).map(f => `${f.label} (${f.confidence}) - ${f.evidence.slice(0, 3).join('; ')}`).join(' | ') + '\n'; });
+  md += `\n## 9. Limits\n\n${(m.limits || []).map(x => '- ' + x).join('\n')}\n- Provisioned (thin) sizes of volumes and LUNs are far larger than used capacity; only used and usable capacity are summed here.\n- A name can mislead: a cluster called a backup cluster may also hold other data. Confirm each High and Medium reading with the customer before it is used in a design.\n`;
   return md;
 }
 function compileRiskBurnDownMd(systems, scopeTitle) {
@@ -57202,7 +57297,7 @@ ${sepThin}\n`;
 const _DELIVERABLE_CATEGORIES = {
   RISK: ['TICKET', 'IMPLEMENTATION', 'CONFIGURATION_REVIEW', 'CABLING_SHELVES'],
   SALES: ['EMAIL', 'SOLUTION_PROPOSAL', 'SALES_PROPOSAL', 'RISK_REMEDIATION_BRIEF', 'SECURITY_BRIEF', 'SUSTAINABILITY_REPORT'],
-  TAM: ['MANAGEMENT_SUMMARY', 'SUCCESS_PLAN', 'PROGRESS_REPORT', 'MSP_REPORT', 'HANDOVER_BRIEF', 'ESTATE_INSIGHTS', 'RISK_BURNDOWN', 'RECURRING_ISSUES'],
+  TAM: ['MANAGEMENT_SUMMARY', 'SUCCESS_PLAN', 'PROGRESS_REPORT', 'MSP_REPORT', 'HANDOVER_BRIEF', 'ESTATE_INSIGHTS', 'RISK_BURNDOWN', 'RECURRING_ISSUES', 'ARCHITECTURE'],
 };
 // The monthly call decks (decks.js), downloaded with the documents
 const _DECK_DOWNLOADS = ['summary', 'exec', 'ops', 'security', 'capacity', 'progress', 'cabling'];
@@ -57347,7 +57442,8 @@ const _DOC_READERS = [
     ['Progress Report', 'Progress against the plans, document form.', "downloadDeliverable('PROGRESS_REPORT')", 'PROGRESS_REPORT'],
     ['Estate Insights', 'Estate-wide figures and where they differ.', "downloadDeliverable('ESTATE_INSIGHTS')", 'ESTATE_INSIGHTS'],
     ['Risk Burn-Down', 'How fast risks close and the order of the fixes.', "downloadDeliverable('RISK_BURNDOWN')", 'RISK_BURNDOWN'],
-    ['Recurring Issues', 'What support cases show coming back, by cluster, platform model, release line and drive model.', "downloadDeliverable('RECURRING_ISSUES')", 'RECURRING_ISSUES']]]
+    ['Recurring Issues', 'What support cases show coming back, by cluster, platform model, release line and drive model.', "downloadDeliverable('RECURRING_ISSUES')", 'RECURRING_ISSUES'],
+    ['Storage Architecture', 'Sites, groups by inferred function, capacity and growth, links between systems, with the evidence for each reading.', "downloadDeliverable('ARCHITECTURE')", 'ARCHITECTURE']]]
 ];
 function _renderDocumentsByReader() {
   const fam = typeof _scopeFamilies === 'function' ? _scopeFamilies() : null, esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), roman = ['I', 'II', 'III', 'IV', 'V', 'VI'];
@@ -57401,6 +57497,7 @@ const _PACKS = [
       ['ESTATE_INSIGHTS', 'Estate insights', 'Estate-wide figures and where they differ.'],
       ['RISK_BURNDOWN', 'Risk burn-down', 'How fast risks close and the order of the fixes.'],
       ['RECURRING_ISSUES', 'Recurring issues', 'What support cases show coming back, by cluster, model, release line and drive.'],
+      ['ARCHITECTURE', 'Storage architecture', 'Sites, groups by inferred function, capacity and growth, links between systems, with the evidence for each reading.'],
       ['SECTION_12', 'TAM recommendations', 'Recommended actions for the account team.']] }
 ];
 const _PACK_RUN = {
@@ -57716,6 +57813,16 @@ function downloadDeliverable(type) {
     triggerFileDownload(_dlFilename('Configuration Review', scopeLabel, 'md'), docs.configurationReview || compileConfigReviewMd(targetSystems, scopeTitle.replace(/_/g, ' ')));
   } else if (type === 'RISK_BURNDOWN') {
     triggerFileDownload(_dlFilename('Risk Burn-Down Plan', scopeLabel, 'md'), docs.riskBurnDown || compileRiskBurnDownMd(targetSystems, scopeTitle.replace(/_/g, ' ')));
+  } else if (type === 'ARCHITECTURE') {
+    const _an = [...new Set(targetSystems.map(x => x.customerName).filter(Boolean))];
+    return fetch('/api/architecture?' + _an.map(n => 'customer=' + encodeURIComponent(n)).join('&')).then(r => r.json()).then(j => {
+      if (!j || !j.ok) throw new Error((j && j.error) || 'no model');
+      _cabImgs = []; const svg = _archDiagramSvg(j.model), im = svg ? _cabSvgPng(svg, 560) : null;
+      if (im) _cabImgs.push({ img: im, title: 'Storage estate by site and inferred function' });
+      let md = compileArchitectureMd(j.model, scopeTitle.replace(/_/g, ' ')); if (!im) md = md.replace('{{cabimg:0}}\n\n', '');
+      window.__dlScope = scopeLabel;
+      triggerFileDownload(_dlFilename('Storage Architecture', scopeLabel, 'md'), md);
+    }).catch(e => { console.warn('[architecture]', e); alert('The architecture document needs the AutoTAM server and stored data for this customer: ' + (e.message || e)); });
   } else if (type === 'RECURRING_ISSUES') {
     triggerFileDownload(_dlFilename('Recurring Issues', scopeLabel, 'md'), compileRecurringIssuesMd(targetSystems, scopeTitle.replace(/_/g, ' ')));
   } else if (type === 'ESTATE_INSIGHTS') {

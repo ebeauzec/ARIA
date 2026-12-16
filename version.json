@@ -1,8 +1,8 @@
 {
-  "version": "5.6.1002",
+  "version": "5.6.1003",
   "major": 5,
   "minor": 6,
-  "patch": 1002,
+  "patch": 1003,
   "date": "2026-12-16",
-  "notes": "Capacity reading and history fixes, architecture model"
+  "notes": "New document, direct collection details"
 }

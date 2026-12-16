@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.1003 (2026-12-16)
+
+### Added
+- Storage Architecture document in the Action Planner and Download All
+- Direct collection keeps relationship cluster names and volume names
+- Architecture view reads directly collected systems
+
 ## 5.6.1002 (2026-12-16)
 
 ### Fixed
