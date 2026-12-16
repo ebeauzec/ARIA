@@ -43,6 +43,13 @@ def _raw(db, serial, field, typename):
         return None
 
 
+def _tiered_tb(db, serial):
+    """Data of this node that sits in an object-store tier (FabricPool): Active IQ counts it in the cluster's used capacity, but it is not on the local usable capacity."""
+    a = _raw(db, serial, "aggregates", "ONTAPSystem")
+    a = a.get("aggregates") if isinstance(a, dict) else a
+    return sum((x.get("tieredKB") or 0) for x in (a or []) if isinstance(x, dict)) / KIB_TB
+
+
 def _norm_volume(name):
     n = str(name or "").lower()
     n = re.sub(r"(^|[_\-])(dr|dst|dest|mirror|vault|copy)([_\-]|$)", r"\1\3", n)
@@ -82,13 +89,29 @@ def build_model(db_path, customer_like, direct=None):
         sysrec[s] = {"serial": s, "name": n, "customer": cust, "cluster": cfg.get("cluster") or n or s, "model": cfg.get("model"),
                      "platform": snap.get("platform") or cfg.get("platform"), "osVersion": snap.get("osVersion"), "cfg": cfg, "lastSeen": d,
                      "snapMirrorCount": snap.get("snapMirrorCount")}
+    # ---- what is not a system of its own. Active IQ files a StorageGRID appliance's storage controller as an E-Series system, and lists grid nodes that report nothing
+    # as StorageGRID systems with no name: both belong to a grid (the same rules the app uses: _eseriesRole, _gridManagedSan), so neither is a cluster or an array here.
+    gridrecs, shells, appliances = [], [], []
+    for s_ in list(sysrec):
+        r_ = sysrec[s_]; pl = str(r_["platform"] or "").upper().replace("-", "_"); mdl = str(r_["model"] or ""); nm = str(r_["name"] or "")
+        if pl == "STORAGEGRID":
+            if _raw(db, s_, "gridSites", "StorageGrid") or _raw(db, s_, "gridCapacity", "StorageGrid"):
+                gridrecs.append(s_)
+            else:
+                shells.append(r_); del sysrec[s_]
+        elif pl in ("E_SERIES", "ESERIES"):
+            pg = _raw(db, s_, "parentGrid", "SantricitySystem")
+            if (isinstance(pg, dict) and pg.get("gridName")) or re.match(r"sgf?\d", mdl, re.I) or re.match(r"storagegrid[-_]", nm, re.I) or re.search(r"(^|[-_])sg[-_]", nm, re.I):
+                appliances.append(r_); del sysrec[s_]
     # ---- clusters, sites
     clusters = collections.OrderedDict()
     for r in sysrec.values():
         c = clusters.setdefault(r["cluster"], {"name": r["cluster"], "serials": [], "models": set(), "platform": r["platform"], "osVersion": r["osVersion"],
-                                               "city": None, "snapMirrorCount": 0, "usableTB": 0.0, "usedTB": 0.0, "nodes": 0})
+                                               "city": None, "snapMirrorCount": 0, "usableTB": 0.0, "usedTB": 0.0, "tieredTB": 0.0, "nodes": 0})
         c["serials"].append(r["serial"]); c["models"].add(str(r["model"])); c["nodes"] += 1
         c["usableTB"] += r["cfg"].get("usableTB") or 0; c["usedTB"] += r["cfg"].get("usedTB") or 0
+        if str(r["platform"]).upper() == "ONTAP":
+            c["tieredTB"] += _tiered_tb(db, r["serial"])
         c["snapMirrorCount"] = max(c["snapMirrorCount"], r["snapMirrorCount"] or 0)
         site = _raw(db, r["serial"], "site", "ONTAPSystem") or _raw(db, r["serial"], "site", "SantricitySystem") or _raw(db, r["serial"], "site", "StorageGrid")
         if isinstance(site, dict) and site.get("city") and not c["city"]:
@@ -125,7 +148,7 @@ def build_model(db_path, customer_like, direct=None):
             cap = f.get("capacity") or {}
             clusters[name] = {"name": name, "serials": [], "models": set(ident.get("models") or [ident.get("model") or ident.get("product") or ""]), "platform": str(ident.get("product") or "").upper().replace("-", "_") or None,
                               "osVersion": ident.get("os_version"), "city": None, "snapMirrorCount": 0, "nodes": len(f.get("nodes") or []) or 1,
-                              "usableTB": cap.get("size_tb") or cap.get("total_tb") or 0.0, "usedTB": cap.get("used_tb") or 0.0}
+                              "usableTB": cap.get("size_tb") or cap.get("total_tb") or 0.0, "usedTB": cap.get("used_tb") or 0.0, "tieredTB": 0.0}
         c = clusters[name]
         cap_ = f.get("capacity") or {}
         if not c["usableTB"] and (cap_.get("size_tb") or cap_.get("total_tb")):
@@ -196,7 +219,8 @@ def build_model(db_path, customer_like, direct=None):
             c["volumes"]["svms"] = dict(p["svms"])
         l = luns.get(c["name"])
         c["luns"] = {"count": l[0], "provisionedTB": round(l[1], 1), "usedTB": round(l[2], 1)} if l else None
-        c["usableTB"] = round(c["usableTB"], 1); c["usedTB"] = round(c["usedTB"], 1)
+        c["tieredTB"] = round(c["tieredTB"], 1)
+        c["usableTB"] = round(c["usableTB"], 1); c["usedTB"] = round(max(c["usedTB"] - c["tieredTB"], 0.0), 1)   # used on the local capacity; the tiered part is reported apart
     # ---- links between clusters
     links = []
     byname = collections.defaultdict(list)
@@ -271,39 +295,47 @@ def build_model(db_path, customer_like, direct=None):
         pairs = set(confirmed); dests = {d for _, d in confirmed}
         links = [l for l in links if not (l["kind"] == "snapmirror" and (l["from"], l["to"]) in pairs) and not (l["kind"] == "snapmirror-source-missing" and l["to"] in dests)]
     # ---- grid
-    grid = None
-    for s, r in sysrec.items():
-        if str(r["platform"]).upper() == "STORAGEGRID" or str(r["model"]).upper() == "STORAGEGRID":
-            sites = _raw(db, s, "gridSites", "StorageGrid"); cap = _raw(db, s, "gridCapacity", "StorageGrid")
-            ten = _raw(db, s, "tenants", "StorageGrid") or []; ilm = _raw(db, s, "ILMDetails", "StorageGrid") or []
-            if not sites:
-                continue
-            ser = {}
-            for st in sites:
-                rep = ((st.get("siteCapacity") or {}).get("reportedOn") or "")[:7]
-                resv = ((st.get("siteCapacity") or {}).get("configured") or {}).get("reservedMetadataKiB") or 0
-                for m in st.get("monthlyCapacity") or []:
-                    k = (m.get("configured") or {}).get("usedKiB")
-                    if k:
-                        ser.setdefault(m["month"], {"usedTB": 0.0, "projected": bool(rep and m["month"] > rep)})["usedTB"] += (k - resv) / KIB_TB
-            cf = (cap or {}).get("configured") or {}; ph = (cap or {}).get("physical") or {}
-            grid = {"name": (cap or {}).get("gridName") or r["cluster"], "serial": s, "sites": [st.get("name") for st in sites],
-                    "totalTB": round((ph.get("actualKiB") or 0) / KIB_TB, 1), "usedTB": round((cf.get("usedDataKiB") or 0) / KIB_TB, 1),
-                    "series": [{"month": k, "usedTB": round(v["usedTB"], 1), "projected": v["projected"]} for k, v in sorted(ser.items())],
-                    "tenants": len(ten), "buckets": sum(len(t.get("buckets") or []) for t in ten),
-                    "bucketsVersioned": sum(1 for t in ten for b in (t.get("buckets") or []) if str(b.get("versioning")).upper() == "ENABLED"),
-                    "bucketsLocked": sum(1 for t in ten for b in (t.get("buckets") or []) if b.get("isS3ObjectLockingEnabled") or b.get("isLegacyComplianceEnabled")),
-                    "ilmRules": [x.get("ruleName") for d in ilm for x in d.get("rules", [])]}
-            act = [x for x in grid["series"] if not x["projected"]]
-            if len(act) >= 4:
-                # Theil-Sen: the median of every pairwise slope. One odd month (a one-off peak or a deleted data set) does not move it.
-                sl = sorted((act[j]["usedTB"] - act[i]["usedTB"]) / (j - i) for i in range(len(act)) for j in range(i + 1, len(act)))
-                slope = sl[len(sl) // 2] if len(sl) % 2 else (sl[len(sl) // 2 - 1] + sl[len(sl) // 2]) / 2
-                grid["growthTBPerMonth"] = round(slope, 1); grid["growthMethod"] = f"median of pairwise slopes over {len(act)} measured months"
-                if slope > 0 and grid["totalTB"]:
-                    grid["monthsTo85"] = round((0.85 * grid["totalTB"] - act[-1]["usedTB"]) / slope, 1)
-                    grid["monthsTo100"] = round((grid["totalTB"] - act[-1]["usedTB"]) / slope, 1)
-            break
+    grids = []
+    for s in gridrecs:
+        r = sysrec[s]
+        sites = _raw(db, s, "gridSites", "StorageGrid") or []; cap = _raw(db, s, "gridCapacity", "StorageGrid")
+        ten = _raw(db, s, "tenants", "StorageGrid") or []; ilm = _raw(db, s, "ILMDetails", "StorageGrid") or []
+        ser = {}
+        for st in sites:
+            rep = ((st.get("siteCapacity") or {}).get("reportedOn") or "")[:7]
+            resv = ((st.get("siteCapacity") or {}).get("configured") or {}).get("reservedMetadataKiB") or 0
+            for m in st.get("monthlyCapacity") or []:
+                k = (m.get("configured") or {}).get("usedKiB")
+                if k:
+                    ser.setdefault(m["month"], {"usedTB": 0.0, "projected": bool(rep and m["month"] > rep)})["usedTB"] += (k - resv) / KIB_TB
+        cf = (cap or {}).get("configured") or {}; ph = (cap or {}).get("physical") or {}
+        gname = _raw(db, s, "gridName", "StorageGrid") or (cap or {}).get("gridName") or r["cluster"]
+        grid = {"name": gname, "serial": s, "sites": [st.get("name") for st in sites],
+                "totalTB": round((ph.get("actualKiB") or 0) / KIB_TB, 1), "usedTB": round((cf.get("usedDataKiB") or 0) / KIB_TB, 1),
+                "series": [{"month": k, "usedTB": round(v["usedTB"], 1), "projected": v["projected"]} for k, v in sorted(ser.items())],
+                "tenants": len(ten), "buckets": sum(len(t.get("buckets") or []) for t in ten),
+                "bucketsVersioned": sum(1 for t in ten for b in (t.get("buckets") or []) if str(b.get("versioning")).upper() == "ENABLED"),
+                "bucketsLocked": sum(1 for t in ten for b in (t.get("buckets") or []) if b.get("isS3ObjectLockingEnabled") or b.get("isLegacyComplianceEnabled")),
+                "ilmRules": [x.get("ruleName") for d in ilm for x in d.get("rules", [])]}
+        act = [x for x in grid["series"] if not x["projected"]]
+        if len(act) >= 4:
+            # Theil-Sen: the median of every pairwise slope. One odd month (a one-off peak or a deleted data set) does not move it.
+            sl = sorted((act[j]["usedTB"] - act[i]["usedTB"]) / (j - i) for i in range(len(act)) for j in range(i + 1, len(act)))
+            slope = sl[len(sl) // 2] if len(sl) % 2 else (sl[len(sl) // 2 - 1] + sl[len(sl) // 2]) / 2
+            grid["growthTBPerMonth"] = round(slope, 1); grid["growthMethod"] = f"median of pairwise slopes over {len(act)} measured months"
+            if slope > 0 and grid["totalTB"]:
+                now_ = grid["usedTB"] or act[-1]["usedTB"]   # from the grid's current figure; the last measured month can be older
+                grid["monthsTo85"] = round((0.85 * grid["totalTB"] - now_) / slope, 1)
+                grid["monthsTo100"] = round((grid["totalTB"] - now_) / slope, 1)
+        grids.append(grid)
+        gc = clusters.get(r["cluster"])
+        if gc and grid["totalTB"]:   # the grid's own capacity record, not the daily snapshot's basis, so the group table and the grid section agree
+            gc["usableTB"] = grid["totalTB"]; gc["usedTB"] = grid["usedTB"]
+    grids.sort(key=lambda g_: -g_["totalTB"])
+    grid = grids[0] if grids else None
+    grid_nodes = {"records": len(shells), "models": dict(collections.Counter(str(x["model"] or "unknown") for x in shells)),
+                  "applianceControllers": len(appliances), "applianceModels": dict(collections.Counter(str(x["model"] or "unknown") for x in appliances)),
+                  "applianceUsableTB": round(sum((x["cfg"].get("usableTB") or 0) for x in appliances), 1)}
     # ---- change over the stored daily snapshots (the capacity block exists from 2026-11-20 only), per cluster
     first, last = {}, {}
     for s_, d_, j_ in db.execute("select serial_number, snapshot_date, snapshot_json from system_snapshots where serial_number in (%s) order by snapshot_date" % ",".join("?" * len(sysrec)), list(sysrec)):
@@ -333,14 +365,14 @@ def build_model(db_path, customer_like, direct=None):
             c["group"] = "Not classified"
     groups = collections.OrderedDict()
     for c in sorted(clusters.values(), key=lambda c: (str(c["city"]), c["group"], c["name"])):
-        g = groups.setdefault((c["city"] or "Unplaced", c["group"]), {"city": c["city"] or "Unplaced", "group": c["group"], "clusters": [], "nodes": 0, "usableTB": 0.0, "usedTB": 0.0, "changeTB": 0.0, "comparable": 0})
-        g["clusters"].append(c["name"]); g["nodes"] += c["nodes"]; g["usableTB"] += c["usableTB"]; g["usedTB"] += c["usedTB"]
+        g = groups.setdefault((c["city"] or "Unplaced", c["group"]), {"city": c["city"] or "Unplaced", "group": c["group"], "clusters": [], "nodes": 0, "usableTB": 0.0, "usedTB": 0.0, "tieredTB": 0.0, "changeTB": 0.0, "comparable": 0})
+        g["clusters"].append(c["name"]); g["nodes"] += c["nodes"]; g["usableTB"] += c["usableTB"]; g["usedTB"] += c["usedTB"]; g["tieredTB"] += c["tieredTB"]
         if c["changeTB"] is not None:
             g["changeTB"] += c["changeTB"]; g["comparable"] += 1
     for g in groups.values():
-        g["usableTB"] = round(g["usableTB"], 1); g["usedTB"] = round(g["usedTB"], 1); g["changeTB"] = round(g["changeTB"], 1)
+        g["usableTB"] = round(g["usableTB"], 1); g["usedTB"] = round(g["usedTB"], 1); g["tieredTB"] = round(g["tieredTB"], 1); g["changeTB"] = round(g["changeTB"], 1)
     return {"customer": customer_like, "generatedFrom": "Active IQ data stored by AutoTAM and, for systems collected directly, the systems themselves", "clusters": list(clusters.values()), "groups": list(groups.values()), "links": links,
-            "inferences": inferences, "grid": grid, "rulesVersion": 1,
+            "inferences": inferences, "grid": grid, "grids": grids, "gridNodes": grid_nodes, "rulesVersion": 1,
             "sources": dict(collections.Counter(c["source"] for c in clusters.values())),
             "limits": ["Active IQ gives no business-unit, peer-cluster, SnapMirror-destination or initiator-group data, and neither system collection names a business unit: every grouping is inferred, and so is every replication link that is not marked confirmed (a link is confirmed only when a directly collected system lists it).",
                        "Capacities are per node record summed per cluster; E-Series arrays have no monthly record."]}

@@ -44,6 +44,17 @@ def _db():
             db.execute("insert into system_snapshots values(?,?,?,?,?)", (ser, d, "Demo", name, json.dumps({"cfg": dict(cfg, usedTB=u), "platform": "ONTAP"})))
         db.execute("insert into aiq_raw values(?,?,?,?,1)", (ser, "ONTAPSystem", "site", _z({"city": city}), ))
         db.execute("insert into aiq_raw values(?,?,?,?,1)", (ser, "ONTAPSystem", "storageVolumes", _z({"volumes": vols}), ))
+    # a grid record, an empty grid node record, and an appliance storage controller that Active IQ files as E-Series
+    for ser, name, plat, model, raw in (("G1", "GridOne", "STORAGEGRID", "StorageGRID", {"gridSites": [{"name": "S1", "siteCapacity": {"reportedOn": "2026-12-05T00:00:00Z", "configured": {"reservedMetadataKiB": 0}},
+                                                                                                         "monthlyCapacity": [{"month": "2026-%02d" % m, "configured": {"usedKiB": (100 + 10 * m) * 2 ** 30}} for m in range(1, 9)]}],
+                                                                                         "gridName": "GridOne", "gridCapacity": {"configured": {"usedDataKiB": 180 * 2 ** 30}, "physical": {"actualKiB": 400 * 2 ** 30}}}),
+                                        ("N1", None, "STORAGEGRID", "SG1000", {}), ("E1", "StorageGRID-n1", "E-SERIES", "2806", {})):
+        db.execute("insert into system_snapshots values(?,?,?,?,?)", (ser, "2026-12-10", "Demo", name, json.dumps({"cfg": {"cluster": name, "model": model, "usableTB": 30, "usedTB": 29}, "platform": plat})))
+        for f_, v_ in raw.items():
+            db.execute("insert into aiq_raw values(?,?,?,?,1)", (ser, "StorageGrid", f_, _z(v_)))
+    # a cluster whose used capacity includes 25 TB tiered to an object store
+    db.execute("insert into system_snapshots values(?,?,?,?,?)", ("T1", "2026-12-10", "Demo", "TDC1_SH", json.dumps({"cfg": {"cluster": "TDC1_SH", "model": "AFF-A400", "usableTB": 20, "usedTB": 30}, "platform": "ONTAP"})))
+    db.execute("insert into aiq_raw values(?,?,?,?,1)", ("T1", "ONTAPSystem", "aggregates", _z({"aggregates": [{"tieredKB": 25 * 2 ** 30}]})))
     db.commit(); db.close()
     return f.name
 
@@ -65,6 +76,22 @@ class ModelTests(unittest.TestCase):
     def test_change_over_the_snapshots_is_the_difference_of_first_and_last(self):
         c = {x["name"]: x for x in self.m["clusters"]}["XDC1_PROD_SH"]
         self.assertEqual((c["changeTB"], c["changeDays"]), (4.0, 9))
+
+    def test_grid_node_records_and_appliance_controllers_are_not_systems_of_their_own(self):
+        names = {c["name"] for c in self.m["clusters"]}
+        self.assertEqual(names & {"StorageGRID-n1", None}, set())
+        self.assertEqual((self.m["gridNodes"]["records"], self.m["gridNodes"]["applianceControllers"]), (1, 1))
+
+    def test_every_grid_is_listed_with_its_own_name_and_growth(self):
+        g = self.m["grids"][0]
+        self.assertEqual((g["name"], len(self.m["grids"]), g["growthTBPerMonth"]), ("GridOne", 1, 10.0))
+        self.assertEqual((g["monthsTo85"], g["monthsTo100"]), (16.0, 22.0))              # (0.85 x 400 - 180) / 10 and (400 - 180) / 10, from the current figure
+        c = {x["name"]: x for x in self.m["clusters"]}["GridOne"]
+        self.assertEqual((c["usedTB"], c["usableTB"]), (g["usedTB"], g["totalTB"]))      # the group table reads the grid's own capacity record
+
+    def test_tiered_data_is_reported_apart_from_local_used_capacity(self):
+        c = {x["name"]: x for x in self.m["clusters"]}["TDC1_SH"]
+        self.assertEqual((c["tieredTB"], c["usedTB"], c["usableTB"]), (25.0, 5.0, 20.0))
 
     def test_unknown_customer_gives_an_error_not_a_crash(self):
         self.assertIn("error", A.build_model(self.path, ["Nobody"]))
@@ -115,7 +142,7 @@ class DirectCollectionTests(unittest.TestCase):
         self.assertIsNone(c["volumes"]["noSnapshot"])                           # the collector lists at most 50 volumes: not a count
 
     def test_sources_are_counted(self):
-        self.assertEqual(self.m["sources"], {"Active IQ": 1, "Active IQ and direct": 1, "direct": 1})
+        self.assertEqual(self.m["sources"], {"Active IQ": 3, "Active IQ and direct": 1, "direct": 1})
 
     def test_collector_keeps_cluster_names_and_volume_names(self):
         src = (ROOT / "tools" / "direct_ontap.py").read_text(encoding="utf-8")

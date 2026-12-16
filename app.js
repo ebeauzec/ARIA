@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1003";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1004";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1004",
+    date: "2026-12-16",
+    title: "Architecture document fixes",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Architecture document counts StorageGRID grids, node records and appliance controllers correctly",
+          "Tiered data and capacity basis shown apart in the architecture document",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1003",
     date: "2026-12-16",
@@ -51488,23 +51504,28 @@ function _archDiagramSvg(m) {
   return s + '</svg>';
 }
 function compileArchitectureMd(m, scopeTitle) {
-  const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], N = _archN, cl = m.clusters || [], gr = m.groups || [], g = m.grid;
+  const cust = _wdCust(scopeTitle), today = new Date().toISOString().split('T')[0], N = _archN, cl = m.clusters || [], gr = m.groups || [], grids = m.grids || (m.grid ? [m.grid] : []), gn = m.gridNodes || {};
   const use = cl.reduce((a, c) => a + (c.usedTB || 0), 0), usa = cl.reduce((a, c) => a + (c.usableTB || 0), 0), cities = [...new Set(cl.map(c => c.city).filter(Boolean))];
   const _src = m.sources || {}, _srcTxt = Object.keys(_src).map(k => `${_src[k]} from ${k === 'direct' ? 'direct collection' : k}`).join(', ');
   let md = `# ${cust} -- Storage Architecture\n\nPrepared ${today}. **A large part of this document is inferred.** It is built from information gathered from Active IQ and, where systems are collected directly, from the systems themselves (${_srcTxt || 'no systems'}). Neither source says which business unit owns a system, and Active IQ does not say which system copies to which. Groupings by business function and every replication link not marked confirmed are inferences from names and counts, written with the evidence they rest on and a confidence (Confirmed: the system itself reports it; High: a name or field says it directly or two kinds of evidence agree; Medium: one kind of evidence; Low: an abbreviation that can mean several things). Treat each as a hypothesis to confirm with the customer. "Not classified" means no name carries a function word; "E-Series arrays" are E-Series systems whose names carry none.\n\n`;
   md += `## 1. Summary\n\n- ${cl.length} systems in ${cities.length} site${cities.length === 1 ? '' : 's'} (${cities.join(', ') || 'none placed'}); ${N(use)} TB used of ${N(usa)} TB usable where Active IQ reports capacity.\n`;
-  if (g) md += `- StorageGRID ${g.name}: ${N(g.usedTB)} TB of object data used of ${N(g.totalTB)} TB (${N(g.usedTB / g.totalTB * 100)}%)${g.growthTBPerMonth ? `, growing ${N(g.growthTBPerMonth)} TB a month (${g.growthMethod}); about ${N(g.monthsTo85 / 12, 1)} years to 85% and ${N(g.monthsTo100 / 12, 1)} years to full at that rate` : ''}.\n`;
+  grids.forEach(g => { md += `- StorageGRID ${g.name}: ${N(g.usedTB)} TB of object data used of ${N(g.totalTB)} TB (${N(g.usedTB / g.totalTB * 100)}%)${g.growthTBPerMonth ? `, growing ${N(g.growthTBPerMonth)} TB a month (${g.growthMethod}); ${g.monthsTo85 <= 0 ? 'already above 85%' : 'about ' + N(g.monthsTo85 / 12, 1) + ' years to 85%'} and ${g.monthsTo100 <= 0 ? 'full' : 'about ' + N(g.monthsTo100 / 12, 1) + ' years to full'} at that rate` : ''}.\n`; });
+  if (gn.records || gn.applianceControllers) md += `- Not counted as systems of their own, because they belong to the grids: ${N(gn.records)} StorageGRID node records (${Object.keys(gn.models || {}).map(k => gn.models[k] + ' ' + k).join(', ') || 'none'}; Active IQ lists them without a name or data of their own) and ${N(gn.applianceControllers)} appliance storage controllers that Active IQ files as E-Series (${N(gn.applianceUsableTB)} TB usable, allocated to the grids).\n`;
   const sm = (m.links || []).filter(l => l.kind === 'snapmirror' || l.kind === 'snapmirror-confirmed'), miss = (m.links || []).filter(l => l.kind === 'snapmirror-source-missing');
   md += `- ${sm.reduce((a, l) => a + l.volumes, 0)} SnapMirror volumes or relationships tie one system to another (confirmed ones are reported by the system, the rest are read from destination volume names); ${miss.reduce((a, l) => a + l.volumes, 0)} more have no visible source.\n- ${gr.length} groups (site plus inferred function), see section 3.\n\n{{cabimg:0}}\n\n`;
   md += `## 2. How the groups were inferred\n\n1. Site: the city Active IQ gives for the system; where it is missing, the city that the same cluster-name prefix has on other systems (used only where at least 80% of the systems with that prefix agree).\n2. Function: words in the cluster name, SVM names and volume names are matched against a table of product-level words (for example Trident volumes mean Kubernetes, ESX means VMware, SIEM means security monitoring). A function is High when the word names the product or two kinds of name agree, otherwise as the table says.\n3. Links: a SnapMirror destination is a volume of type DP; the source is the read-write volume of the same name on another system. Matching names on two systems that are both read-write mean a mirrored build, not replication.\n4. Capacity and growth: node records summed per cluster; change is the difference between the first and last daily snapshot that holds capacity, shown only where the same nodes are present on both dates.\n\n`;
   if ((m.inferences || []).length) md += m.inferences.map(i => `- ${i.claim} (${i.confidence}): ${i.evidence.join('; ')}.`).join('\n') + '\n\n';
-  md += `## 3. Groups by site and function\n\n| Site | Group | Clusters | Nodes | Usable TB | Used TB | Used % | Change TB | \n|---|---|---|---|---|---|---|---|\n`;
-  gr.forEach(x => { md += `| ${_archCell(x.city)} | ${_archCell(x.group)} | ${x.clusters.length} | ${x.nodes} | ${N(x.usableTB)} | ${N(x.usedTB)} | ${x.usableTB ? N(x.usedTB / x.usableTB * 100) + '%' : '-'} | ${x.comparable && x.comparable === x.clusters.length ? (x.changeTB > 0 ? '+' : '') + N(x.changeTB, 1) : (x.comparable ? 'part' : 'n/a')} |\n`; });
-  md += `\nChange is over the stored daily snapshots with capacity (${[...new Set(cl.map(c => c.changeDays).filter(Boolean))].sort((a, b) => b - a)[0] || 'few'} days at most); "part" means only some clusters of the group have the same nodes on both dates, "n/a" none. A short window is not a growth rate.\n\n`;
-  if (g) {
-    md += `## 4. StorageGRID capacity history\n\n${g.sites.length} sites (${g.sites.join(', ')}); ${g.tenants} tenants, ${g.buckets} buckets (${g.bucketsVersioned} with versioning, ${g.bucketsLocked} with object lock). ILM rules: ${g.ilmRules.length ? g.ilmRules.join(', ') : 'none listed'}.\n\n| Month | Object data used TB | Basis |\n|---|---|---|\n`;
-    (g.series || []).forEach(p => { md += `| ${p.month} | ${N(p.usedTB)} | ${p.projected ? 'Active IQ projection' : 'measured'} |\n`; });
-    md += `\nThe series is Active IQ's monthly record with the metadata reserve taken off, so it matches the current capacity figure. Months marked projection are Active IQ's own forecast. Growth: ${g.growthTBPerMonth ? N(g.growthTBPerMonth) + ' TB a month, ' + g.growthMethod : 'not enough measured months'}.\n\n`;
+  md += `## 3. Groups by site and function\n\n| Site | Group | Clusters | Nodes | Usable TB | Used TB | Used % | Tiered TB | Change TB | \n|---|---|---|---|---|---|---|---|---|\n`;
+  gr.forEach(x => { md += `| ${_archCell(x.city)} | ${_archCell(x.group)} | ${x.clusters.length} | ${x.nodes} | ${N(x.usableTB)} | ${N(x.usedTB)} | ${x.usableTB && x.usedTB <= x.usableTB * 1.02 ? N(x.usedTB / x.usableTB * 100) + '%' : x.usableTB ? 'n/a' : '-'} | ${x.tieredTB ? N(x.tieredTB) : '-'} | ${x.comparable && x.comparable === x.clusters.length ? (x.changeTB > 0 ? '+' : '') + N(x.changeTB, 1) : (x.comparable ? 'part' : 'n/a')} |\n`; });
+  md += `\nChange is over the stored daily snapshots with capacity (${[...new Set(cl.map(c => c.changeDays).filter(Boolean))].sort((a, b) => b - a)[0] || 'few'} days at most); "part" means only some clusters of the group have the same nodes on both dates, "n/a" none. A short window is not a growth rate. Used TB is the data on the local capacity; Tiered TB is data moved to an object-store tier (FabricPool), which Active IQ counts in the cluster's used capacity but which is not on the local usable capacity. \"n/a\" in Used % means a cluster reports more used than usable capacity and no tiered data explains it (for example a cloud-based ONTAP system, whose capacity is object storage).\n\n`;
+  if (grids.length) {
+    md += `## 4. StorageGRID capacity history\n\n`;
+    grids.forEach((g, gi) => {
+      md += `### ${g.name}\n\n${g.sites.length} site${g.sites.length === 1 ? '' : 's'} (${g.sites.join(', ')}); ${g.tenants} tenants, ${g.buckets} buckets (${g.bucketsVersioned} with versioning, ${g.bucketsLocked} with object lock). ILM rules: ${g.ilmRules.length ? g.ilmRules.join(', ') : 'none listed'}.\n\n| Month | Object data used TB | Basis |\n|---|---|---|\n`;
+      (g.series || []).forEach(p => { md += `| ${p.month} | ${N(p.usedTB)} | ${p.projected ? 'Active IQ projection' : 'measured'} |\n`; });
+      md += `\nGrowth: ${g.growthTBPerMonth ? N(g.growthTBPerMonth) + ' TB a month, ' + g.growthMethod : 'not enough measured months'}.\n\n`;
+    });
+    md += `The series is Active IQ's monthly record with the metadata reserve taken off, so it matches the current capacity figure. Months marked projection are Active IQ's own forecast.\n\n`;
   }
   const lk = (m.links || []).filter(l => l.kind !== 'snapmirror-source-missing');
   md += `## 5. Links between systems (inferred)\n\n`;
@@ -51519,8 +51540,8 @@ function compileArchitectureMd(m, scopeTitle) {
   }
   md += `## 6. Data protection and security posture by group\n\n| Site | Group | Volumes | Encrypted | No snapshot | Offline | Anti-ransomware on |\n|---|---|---|---|---|---|---|\n`;
   gr.forEach(x => { const cs = cl.filter(c => x.clusters.includes(c.name) && c.volumes), v = k => cs.reduce((a, c) => a + (c.volumes[k] || 0), 0), t = v('vols'); if (t) md += `| ${_archCell(x.city)} | ${_archCell(x.group)} | ${N(t)} | ${N(v('encrypted') / t * 100)}% | ${cs.some(c => c.volumes.noSnapshot == null) ? 'n/a' : N(v('noSnapshot') / t * 100) + '%'} | ${N(v('offline'))} | ${N(v('arp'))} |\n`; });
-  md += `\nVolumes are read from Active IQ's volume list; root volumes are left out.\n\n## 7. Every system\n\n| Cluster | Site (source) | Model | Nodes | Usable TB | Used TB | Volumes | LUNs | Function (evidence kinds, confidence) |\n|---|---|---|---|---|---|---|---|---|\n`;
-  cl.forEach(c => { md += `| ${_archCell(c.name)} | ${_archCell((c.city || 'not placed') + (c.siteSource === 'name prefix' ? ' (prefix)' : '') + (c.source === 'Active IQ' ? '' : ' [' + c.source + ']'))} | ${_archCell((c.models || []).join(', '))} | ${c.nodes} | ${N(c.usableTB)} | ${N(c.usedTB)} | ${c.volumes ? N(c.volumes.vols) : '-'} | ${c.luns ? N(c.luns.count) : '-'} | ${_archCell((c.functions || []).slice(0, 2).map(f => f.label + ' (' + f.kinds + ' kind' + (f.kinds === 1 ? '' : 's') + ', ' + f.confidence + ')').join('; ') || c.group)} |\n`; });
+  md += `\nVolumes are read from Active IQ's volume list; root volumes are left out.\n\n## 7. Every system\n\n| Cluster | Site (source) | Model | Nodes | Usable TB | Used TB | Tiered TB | Volumes | LUNs | Function (evidence kinds, confidence) |\n|---|---|---|---|---|---|---|---|---|---|\n`;
+  cl.forEach(c => { md += `| ${_archCell(c.name)} | ${_archCell((c.city || 'not placed') + (c.siteSource === 'name prefix' ? ' (prefix)' : '') + (c.source === 'Active IQ' ? '' : ' [' + c.source + ']'))} | ${_archCell((c.models || []).join(', '))} | ${c.nodes} | ${N(c.usableTB)} | ${N(c.usedTB)} | ${c.tieredTB ? N(c.tieredTB) : '-'} | ${c.volumes ? N(c.volumes.vols) : '-'} | ${c.luns ? N(c.luns.count) : '-'} | ${_archCell((c.functions || []).slice(0, 2).map(f => f.label + ' (' + f.kinds + ' kind' + (f.kinds === 1 ? '' : 's') + ', ' + f.confidence + ')').join('; ') || c.group)} |\n`; });
   md += `\n## 8. Evidence for the functions\n\n`;
   cl.filter(c => (c.functions || []).length).forEach(c => { md += `- **${_archCell(c.name)}**: ` + c.functions.slice(0, 2).map(f => `${f.label} (${f.confidence}) - ${f.evidence.slice(0, 3).join('; ')}`).join(' | ') + '\n'; });
   md += `\n## 9. Limits\n\n${(m.limits || []).map(x => '- ' + x).join('\n')}\n- Provisioned (thin) sizes of volumes and LUNs are far larger than used capacity; only used and usable capacity are summed here.\n- A name can mislead: a cluster called a backup cluster may also hold other data. Confirm each High and Medium reading with the customer before it is used in a design.\n`;

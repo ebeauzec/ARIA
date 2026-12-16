@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.1004 (2026-12-16)
+
+### Fixed
+- Architecture document counts StorageGRID grids, node records and appliance controllers correctly
+- Tiered data and capacity basis shown apart in the architecture document
+
 ## 5.6.1003 (2026-12-16)
 
 ### Added
