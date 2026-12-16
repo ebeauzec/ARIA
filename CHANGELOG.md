@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.1002 (2026-12-16)
+
+### Fixed
+- StorageGRID capacity reading and growth history
+- Architecture model (tools) with generic naming rules
+- Reading notes for Active IQ fields
+
 ## 5.6.1001 (2026-12-16)
 
 ### Added

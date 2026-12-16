@@ -3373,11 +3373,23 @@ def _build_platform_extras(r):
         cf, ph = cap.get("configured") or {}, cap.get("physical") or {}
         tb = lambda k: round((k or 0) / (1024 ** 3), 2)
         total = ph.get("actualKiB") or ph.get("rawMarketingKiB") or 0
-        used = (cf.get("usedDataKiB") or 0) + (cf.get("usedMetadataKiB") or 0)
+        # usedDataKiB already holds the metadata; usedKiB (the monthly figure) is usedData + the metadata reserve.
+        used = cf.get("usedDataKiB") or 0
+        resv = cf.get("reservedMetadataKiB") or 0
+        rep_month = (cap.get("reportedOn") or "")[:7]
+        monthly = []
+        for m in (site.get("monthlyCapacity") or []):
+            if not m:
+                continue
+            mc = m.get("configured") or {}
+            mk = mc.get("usedDataKiB") or (((mc.get("usedKiB") or 0) - resv) if mc.get("usedKiB") else 0)
+            mo = m.get("month")
+            # Active IQ fills months after the latest AutoSupport with its own projection; flag them so no chart treats them as measured.
+            monthly.append({"month": mo, "totalTB": tb((m.get("physical") or {}).get("actualKiB")), "usedTB": tb(mk),
+                            "projected": bool(rep_month and mo and mo > rep_month)})
         sc.append({"site": site.get("name"), "totalTB": tb(total), "usedTB": tb(used), "usableLeftTB": tb(cf.get("usableKiB")),
                    "usedPct": round(used / total * 100, 1) if total else None, "reportedOn": (cap.get("reportedOn") or "")[:10],
-                   "monthly": [{"month": m.get("month"), "totalTB": tb((m.get("physical") or {}).get("actualKiB")),
-                                "usedTB": tb((m.get("configured") or {}).get("usedDataKiB"))} for m in (site.get("monthlyCapacity") or []) if m]})
+                   "monthly": monthly})
     if sc:
         out["siteCapacity"] = sc
     return out or None
@@ -6556,8 +6568,9 @@ def _do_full_harvest(watchlist_ids=None, account=None):
 
             # ── StorageGRID: capacity is per GRID (StorageGrid.gridCapacity), carried by
             # the grid's own system object. usableKiB is the REMAINING usable space
-            # (verified: usable + usedData + usedMetadata + reservedMetadata == actual),
-            # so used = data + metadata and total = actual. ──
+            # (verified on two AutoSupports of one grid: usable + usedData + reservedMetadata == actual, exactly; usedMetadata is a
+            # part of usedData, not an addition to it), so used = usedData and total = actual. Active IQ's own usedKiB is
+            # usedData + reservedMetadata. Adding usedMetadata double counted it (about 0.2% of a 25 PB grid). ──
             _g_cap = s.get("gCapacity") or {}
             _storagegrid_capacity = None
             if _g_cap:
@@ -6577,14 +6590,14 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                         "totalTB": _tb(_g_total), "usedDataTB": _tb(_g_used_d),
                         "usedMetadataTB": _tb(_g_used_m), "reservedMetadataTB": _tb(_g_resv),
                         "remainingTB": _tb(_g_free),
-                        "usedPct": round((_g_used_d + _g_used_m) / _g_total * 100, 1),
+                        "usedPct": round(_g_used_d / _g_total * 100, 1),
                         "qoqPct": _g_ph.get("qoqUtilizationPercentage"),
                         "yoyPct": _g_ph.get("yoyUtilizationPercentage"),
                         "reportedOn": _g_cap.get("reportedOn"),
                     }
                     if _raw_kib == 0:
                         _raw_kib = _g_total
-                        _used_kib = _g_used_d + _g_used_m
+                        _used_kib = _g_used_d
                         _usbl_kib = _g_total
 
             # ── ASA r2: real physical/logical/used capacity (ONTAPSystemCapacity, merged above by serial) ──

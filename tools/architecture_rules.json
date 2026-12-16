@@ -1,0 +1,23 @@
+{
+  "_note": "Generic, product-level rules used by tools/architecture_model.py to read what a cluster is used for. A rule matches a word inside a cluster name, an SVM name, a volume name or a LUN path (case-insensitive, split on _ - . space). Nothing here is customer specific. 'source' says which kind of name the rule reads; 'confidence' is how directly the word states the function: high = the word names the product or function, medium = a common convention, low = an abbreviation that can mean several things.",
+  "functions": [
+    {"id": "kubernetes", "label": "Kubernetes and OpenShift persistent storage", "words": ["trident", "pvc", "ocp", "openshift", "k8s", "kube", "portworx"], "confidence": "high", "note": "Trident creates volumes named trident_pvc_<id>"},
+    {"id": "openstack", "label": "OpenStack cloud storage", "words": ["openstack", "glance", "cinder", "nova", "manila", "swift"], "confidence": "high"},
+    {"id": "vmware", "label": "VMware datastores", "words": ["esx", "esxi", "esxc", "vmware", "datastore", "vsphere", "vcenter", "vmfs"], "confidence": "medium", "note": "ESX-style names; the cluster name 'ESXC' is read as an ESX cluster"},
+    {"id": "database", "label": "Databases", "words": ["ora", "oracle", "sql", "mssql", "db2", "postgres", "mysql", "sybase", "edw", "dwh"], "confidence": "medium"},
+    {"id": "security", "label": "Security monitoring and logging", "words": ["siem", "splunk", "elk", "syslog", "soc", "mssp"], "confidence": "medium"},
+    {"id": "backup", "label": "Backup", "words": ["bkp", "backup", "bak", "veeam", "commvault", "netbackup", "cohesity", "rubrik"], "confidence": "medium"},
+    {"id": "dr", "label": "Disaster recovery copy", "words": ["dr", "disaster", "mirror", "replica", "vault"], "confidence": "medium", "note": "'dr' as a word of its own, for example *_DR or DR_*"},
+    {"id": "file", "label": "File services (NAS)", "words": ["nas", "nfs", "cifs", "smb", "home", "homedir", "share", "shares"], "confidence": "medium"},
+    {"id": "analytics", "label": "Analytics and data platforms", "words": ["hadoop", "spark", "kafka", "elastic", "etl", "datalake", "abinitio", "cdr", "cdp"], "confidence": "low"},
+    {"id": "tiering", "label": "Cold or archive data", "words": ["cold", "coldvol", "frozen", "archive", "archival", "offline"], "confidence": "medium"},
+    {"id": "test", "label": "Test and non-production", "words": ["test", "tst", "stag", "staging", "uat", "dev", "nonprod", "preprod", "lab", "sandbox"], "confidence": "medium"},
+    {"id": "prod", "label": "Production", "words": ["prod", "production", "prd"], "confidence": "medium"},
+    {"id": "iaas", "label": "Infrastructure as a service", "words": ["iaas", "tenant"], "confidence": "medium"},
+    {"id": "boot", "label": "Boot from SAN", "words": ["boot", "bootlun"], "confidence": "medium"}
+  ],
+  "protocol_roles": {
+    "FCP": "block (Fibre Channel)", "ISCSI": "block (iSCSI)", "NVME": "block (NVMe)", "NFS": "file (NFS)", "CIFS": "file (SMB)", "S3": "object (S3)"
+  },
+  "min_site_prefix_confidence": 0.8
+}

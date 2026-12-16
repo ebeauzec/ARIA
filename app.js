@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1001";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1002";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1002",
+    date: "2026-12-16",
+    title: "StorageGRID capacity reading",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "StorageGRID capacity reading and growth history",
+          "Architecture model (tools) with generic naming rules",
+          "Reading notes for Active IQ fields",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1001",
     date: "2026-12-16",
@@ -30719,7 +30736,7 @@ function renderCSMTab() {
     const _g = sys.storagegridCapacity;
     const _gt = _g.totalTB || 0;
     const _gp = (v) => _gt > 0 ? Math.max(0, Math.min(100, (v / _gt) * 100)) : 0;
-    const _dataPct = _gp(_g.usedDataTB), _metaPct = _gp((_g.usedMetadataTB || 0) + (_g.reservedMetadataTB || 0)), _remPct = _gp(_g.remainingTB);
+    const _dataPct = _gp(_g.usedDataTB), _metaPct = _gp(_g.reservedMetadataTB || 0), _remPct = _gp(_g.remainingTB);
     const _gf = (v) => _fmtCap(v || 0, 1);
     const _usedPct = _g.usedPct != null ? _g.usedPct : (100 - _remPct);
     const _gc = _usedPct >= 90 ? '#ef4444' : _usedPct >= 75 ? '#f59e0b' : '#a855f7';
@@ -30740,7 +30757,8 @@ function renderCSMTab() {
         <div style="border-top: 1px solid var(--border-color); padding-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
           <div><span style="font-size: 0.75rem; color: ${_gc};">&#9632; Object data used</span><div style="font-weight: 600;">${_gf(_g.usedDataTB)}</div></div>
           <div><span style="font-size: 0.75rem; color: var(--hx-10b981);">&#9632; Remaining usable</span><div style="font-weight: 600;">${_gf(_g.remainingTB)}</div></div>
-          <div><span style="font-size: 0.75rem; color: var(--hx-9ca3af);">&#9632; Metadata used + reserved</span><div style="font-weight: 600;">${_gf((_g.usedMetadataTB || 0) + (_g.reservedMetadataTB || 0))}</div></div>
+          <div><span style="font-size: 0.75rem; color: var(--hx-9ca3af);">&#9632; Metadata reserve</span><div style="font-weight: 600;">${_gf(_g.reservedMetadataTB || 0)}</div></div>
+          ${_g.usedMetadataTB ? `<div><span style="font-size: 0.75rem; color: var(--text-muted);">of which metadata (in object data)</span><div style="font-weight: 600;">${_gf(_g.usedMetadataTB)}</div></div>` : ''}
           ${_g.licenseCapacity ? `<div><span style="font-size: 0.75rem; color: var(--text-muted);">License capacity (as reported)</span><div style="font-weight: 600;">${_g.licenseCapacity}</div></div>` : ''}
           ${_trend('Quarter-over-quarter', _g.qoqPct)}${_trend('Year-over-year', _g.yoyPct)}
         </div>
