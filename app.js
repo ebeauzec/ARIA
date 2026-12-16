@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1006";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1007";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1007",
+    date: "2026-12-16",
+    title: "Direct collection checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Systems collected directly: platform type is set so E-Series and StorageGRID appliance controllers are read correctly",
+          "Architecture document: appliance controllers and capacity basis of directly collected grids",
+          "Release check also covers systems collected directly",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1006",
     date: "2026-12-16",

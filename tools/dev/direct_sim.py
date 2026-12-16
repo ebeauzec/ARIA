@@ -496,7 +496,7 @@ class Sim:
                 if path == "/api/v4/grid/metric-query":
                     qn = (q.get("query") or [""])[0]
                     vals = {"storagegrid_storage_utilization_data_bytes": [70.5, 42.0, 91.0], "storagegrid_storage_utilization_usable_space_bytes": [20.0, 28.0, 4.0],
-                            "storagegrid_storage_utilization_total_space_bytes": [100.0, 80.0, 100.0], "storagegrid_node_cpu_utilization_percentage": [20, 30, 85]}.get(qn)
+                            "storagegrid_storage_utilization_total_space_bytes": [100.0, 80.0, 100.0], "storagegrid_storage_utilization_metadata_bytes": [0.5, 0.4, 0.6], "storagegrid_node_cpu_utilization_percentage": [20, 30, 85]}.get(qn)
                     if vals is None:
                         return self._send(404, {"status": "error"})
                     res = [{"metric": {"instance": f"DC1-S{i + 1}"}, "value": [1700000000, str(v * 10 ** 12 if "bytes" in qn else v)]} for i, v in enumerate(vals)]

@@ -226,9 +226,15 @@ def _build_model(db, db_path, customer_like, direct=None):
         c["models"] = sorted(c["models"])
     # ---- systems collected directly (tools/direct_*.py): the system's own answers, used where Active IQ has none and to confirm what is otherwise inferred
     direct_by_cluster = {}
+    direct_appliances = []   # directly collected E-Series systems that are a StorageGRID appliance's storage controller (the app's rules, _eseriesRole): part of a grid, not an array
     for e in dentries:
         f = e["facts"]; ident = f["identity"]; name = ident.get("name")
         if not name:
+            continue
+        if _PLATFORM.get(str(ident.get("product") or "").upper().replace("-", "").replace("_", "").replace(" ", "")) == "E-SERIES" and (
+                re.match(r"sgf?\d", str(ident.get("model") or ""), re.I) or re.match(r"storagegrid[-_]|(^|[-_])sg[-_]", str(name), re.I)):
+            cap_ = f.get("capacity") or {}
+            direct_appliances.append({"model": ident.get("model"), "cfg": {"usableTB": cap_.get("size_tb") or cap_.get("total_tb") or 0.0}})
             continue
         direct_by_cluster[name] = e
         if name not in clusters:
@@ -438,14 +444,14 @@ def _build_model(db, db_path, customer_like, direct=None):
             have["source"] = "Active IQ and direct"
             continue
         grids.append({"name": dn, "serial": None, "sites": [], "tenants": dcfg.get("tenants") or 0, "buckets": 0, "bucketsVersioned": 0, "bucketsLocked": 0, "ilmRules": [],
-                      "totalTB": float(dcap.get("total_tb") or dcap.get("size_tb") or 0.0), "usedTB": float(dcap.get("used_tb") or 0.0), "series": [], "growthTBPerMonth": None, "growthMethod": None,
+                      "totalTB": float(dcap.get("total_tb") or dcap.get("size_tb") or 0.0), "usedTB": round(float(dcap.get("used_tb") or 0.0) + float(dcap.get("metadata_tb") or 0.0), 2), "series": [], "growthTBPerMonth": None, "growthMethod": None,
                       "monthsTo85": None, "monthsTo100": None, "nameSource": "direct", "source": "direct", "topologyNodes": len(df.get("nodes") or []),
                       "nodesBySite": {}, "nodesReporting": len(df.get("nodes") or [])})
     grids.sort(key=lambda g_: -g_["totalTB"])
     grid = grids[0] if grids else None
     grid_nodes = {"records": sum(1 for x in shells if not x.get("mappedGrid")), "mappedRecords": sum(1 for x in shells if x.get("mappedGrid")), "models": dict(collections.Counter(str(x["model"] or "unknown") for x in shells if not x.get("mappedGrid"))),
-                  "applianceControllers": len(appliances), "applianceModels": dict(collections.Counter(str(x["model"] or "unknown") for x in appliances)),
-                  "applianceUsableTB": round(sum((x["cfg"].get("usableTB") or 0) for x in appliances), 1)}
+                  "applianceControllers": len(appliances) + len(direct_appliances), "applianceModels": dict(collections.Counter(str(x["model"] or "unknown") for x in appliances + direct_appliances)),
+                  "applianceUsableTB": round(sum((x["cfg"].get("usableTB") or 0) for x in appliances + direct_appliances), 1)}
     # ---- change over the stored daily snapshots (the capacity block exists from 2026-11-20 only), per cluster
     first, last = {}, {}
     for s_, d_, j_ in db.execute("select serial_number, snapshot_date, snapshot_json from system_snapshots where serial_number in (%s) order by snapshot_date" % ",".join("?" * len(sysrec)), list(sysrec)):

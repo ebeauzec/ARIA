@@ -179,7 +179,8 @@ class DirectPlatformTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.path = _db()
-        cls.m = A.build_model(cls.path, ["Demo"], [_direct_platform_entry("SGDIRECT1", "StorageGRID", nodes=4), _direct_platform_entry("EDIRECT1", "E-Series"), _direct_platform_entry("ONDIRECT1", "ONTAP")])
+        cls.m = A.build_model(cls.path, ["Demo"], [_direct_platform_entry("SGDIRECT1", "StorageGRID", {"total_tb": 100.0, "used_tb": 40.0, "metadata_tb": 1.0}, nodes=4), _direct_platform_entry("EDIRECT1", "E-Series"), _direct_platform_entry("ONDIRECT1", "ONTAP"),
+                                                         _direct_platform_entry("StorageGRID-site1-sn01", "E-Series", {"size_tb": 50.0}), _direct_platform_entry("site2-st02", "E-Series", {"size_tb": 25.0})])
 
     @classmethod
     def tearDownClass(cls):
@@ -189,9 +190,13 @@ class DirectPlatformTests(unittest.TestCase):
         p = {c["name"]: c["platform"] for c in self.m["clusters"] if c["name"].endswith("DIRECT1")}
         self.assertEqual(p, {"SGDIRECT1": "STORAGEGRID", "EDIRECT1": "E-SERIES", "ONDIRECT1": "ONTAP"})
 
+    def test_a_storagegrid_appliance_controller_collected_directly_belongs_to_a_grid(self):
+        names = {c["name"] for c in self.m["clusters"]}
+        self.assertEqual(("StorageGRID-site1-sn01" in names, "EDIRECT1" in names, self.m["gridNodes"]["applianceControllers"]), (False, True, 2))   # the one Active IQ lists plus this one
+
     def test_a_storagegrid_collected_directly_is_a_grid_with_its_own_capacity(self):
         g = {x["name"]: x for x in self.m["grids"]}["SGDIRECT1"]
-        self.assertEqual((g["totalTB"], g["usedTB"], g["topologyNodes"], g["source"], g["series"]), (100.0, 40.0, 4, "direct", []))
+        self.assertEqual((g["totalTB"], g["usedTB"], g["topologyNodes"], g["source"], g["series"]), (100.0, 41.0, 4, "direct", []))   # object data plus metadata, as Active IQ counts used
 
 
 class DeliverableTests(unittest.TestCase):

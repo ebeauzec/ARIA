@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.1007 (2026-12-16)
+
+### Fixed
+- Systems collected directly: platform type is set so E-Series and StorageGRID appliance controllers are read correctly
+- Architecture document: appliance controllers and capacity basis of directly collected grids
+- Release check also covers systems collected directly
+
 ## 5.6.1006 (2026-12-16)
 
 ### Fixed

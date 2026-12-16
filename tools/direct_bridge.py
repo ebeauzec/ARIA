@@ -83,6 +83,7 @@ def records_from_facts(entry):
     risks = _risks(facts, day)
     base = {"customerName": src.get("customer") or "Direct systems", "siteName": src.get("site") or "", "risks": risks, "cases": [], "contractActive": None,
             "latestAsupDate": "", "_direct": True, "_source": "direct", "systemState": "", "snapMirrorCount": 0}
+    base["platformType"] = {"ONTAP": "ONTAP", "E-Series": "E-SERIES", "StorageGRID": "STORAGEGRID"}.get(product, base.get("platformType", ""))   # Active IQ's own field, which the app trusts over guessing from the model name (a direct E-Series "E2860" read as ONTAP, an "SG6060" controller as a grid node)
     if product == "ONTAP":
         prot = facts.get("protection") or {}
         nodes = facts.get("nodes") or [{"name": ident.get("name"), "serial": (ident.get("serials") or [None])[0], "model": (ident.get("models") or [""])[0], "version": ident.get("os_version")}]

@@ -388,6 +388,9 @@ class GridCollectTests(unittest.TestCase):
             s.stop()
 
     def test_an_empty_grid_does_not_break_the_reduction(self):
+        pt = lambda v: {"result": [{"metric": {"instance": "n1"}, "value": [0, str(v * dg.TB)]}]}
+        mm = {"used_bytes": pt(60), "usable_bytes": pt(30), "metadata_bytes": pt(2)}
+        self.assertEqual(dg.normalise({"metrics": mm})["capacity"]["metadata_tb"], 2.0)   # object data (used_tb) and object metadata are separate metrics; Active IQ counts both in used
         pl = dg.normalise({})
         self.assertEqual(pl["identity"]["nodes"], 0)
         self.assertEqual(pl["findings"], [])

@@ -30,6 +30,29 @@ JS = """() => { const by = {};
 
 ESER = ("E_SERIES", "ESERIES")
 
+# systems collected directly: one of each kind the collectors produce, read by the app exactly as it reads them (direct_bridge.records_from_facts)
+GATE = "Gate Demo (direct)"
+JS_DIRECT = """(recs) => { state.systems = recs; _unitMemo = new WeakMap(); _sgMap = null; _sgMapN = -1;
+  const e = { cluster: new Set(), grid: new Set(), node: new Set(), array: new Set(), appliance: new Set() };
+  recs.forEach(s => { const u = _unitOf(s); if (u.kind === 'cluster') e.cluster.add(u.key); else if (u.kind === 'grid') e.grid.add(u.key); else if (u.kind === 'node') e.node.add(u.key);
+    else if (u.kind === 'array') (u.appliance ? e.appliance : e.array).add(u.key); });
+  return { cluster: e.cluster.size, grid: e.grid.size, node: e.node.size, array: e.array.size, appliance: e.appliance.size }; }"""
+
+
+def direct_entries():
+    def ent(name, product, model="", nodes=1, cap=None, serial=None):
+        ident = {"name": name, "product": product, "model": model, "os_version": "x"}
+        if serial:
+            ident["serial"] = serial
+        if product == "ONTAP":
+            ident["models"] = [model or "AFF A400"]; ident["serials"] = ["%s-%d" % (serial or name, i) for i in range(nodes)]
+        return {"source": {"customer": GATE, "site": "Site A", "label": name}, "collected_at": "2026-12-16T00:00:00Z",
+                "facts": {"identity": ident, "capacity": cap or {"size_tb": 100.0, "used_tb": 40.0, "total_tb": 100.0},
+                          "nodes": [{"name": "%s-%02d" % (name, i + 1), "serial": "%s-%d" % (serial or name, i), "model": model or "AFF A400"} for i in range(nodes)]}}
+    return [ent("clu-a", "ONTAP", nodes=2, serial="1001"), ent("clu-b", "ONTAP", nodes=4, serial="1002"), ent("grid-main", "StorageGRID", nodes=6),
+            ent("arr-standalone-01", "E-Series", model="EF600", serial="2001"), ent("arr-standalone-02", "E-Series", model="E2860", serial="2002"),
+            ent("StorageGRID-site1-sn01", "E-Series", model="2806", serial="3001"), ent("site2-sg-st02", "E-Series", model="SG6060", serial="3002")]
+
 
 def _norm(p):
     return str(p).upper().replace("-", "_")
@@ -64,9 +87,14 @@ def main():
         with sync_playwright() as p:
             b, pg = devlib.open_fleet(p)
             apps = pg.evaluate(JS)
+            import direct_bridge
+            recs = [r for e in direct_entries() for r in direct_bridge.records_from_facts(e)]
+            direct_app = pg.evaluate(JS_DIRECT, recs)
             b.close()
     finally:
         devlib.stop_server()
+    if a.customer and not any("direct" in c.lower() for c in a.customer):
+        direct_app = None
     if a.customer:
         apps = [x for x in apps if any(c.lower() in x["name"].lower() for c in a.customer)]
     print(f"app counts read for {len(apps)} customers; copying the database to a local folder ...", flush=True)
@@ -94,6 +122,17 @@ def main():
                     print(f"  ... {done}/{len(apps)} checked, {bad} with differences", flush=True)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+    if direct_app is not None:   # the systems collected directly, through the same model with the direct entries
+        import architecture_model as A
+        m = A.build_model(os.path.join(ROOT, "aiq_cache.db"), [GATE], direct_entries())
+        cl = m["clusters"]
+        mod = {"grid": len({g["name"] for g in m["grids"]}), "array": sum(1 for c in cl if _norm(c["platform"]) in ESER), "appliance": m["gridNodes"]["applianceControllers"],
+               "node": m["gridNodes"]["records"], "cluster": sum(1 for c in cl if _norm(c["platform"]) not in ESER + ("STORAGEGRID",))}
+        diff = {k: (direct_app[k], mod[k]) for k in mod if direct_app[k] != mod[k]}
+        if diff:
+            bad += 1
+            print(f"systems collected directly: app vs document {diff}", flush=True)
+        print("systems collected directly: " + ("DIFFERENT" if diff else "app and document agree") + f" {direct_app}")
     print(f"{len(apps)} customers checked, {bad} with differences")
     return 1 if bad else 0
 

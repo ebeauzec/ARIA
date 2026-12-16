@@ -22,7 +22,8 @@ ENDPOINTS = [
 ]
 # capacity and load from the grid's own Prometheus metrics: (key, query). Names are the documented StorageGRID metrics; a grid that lacks one simply has no figure.
 METRICS = [("used_bytes", "storagegrid_storage_utilization_data_bytes"), ("usable_bytes", "storagegrid_storage_utilization_usable_space_bytes"),
-           ("total_bytes", "storagegrid_storage_utilization_total_space_bytes"), ("cpu_pct", "storagegrid_node_cpu_utilization_percentage")]
+           ("total_bytes", "storagegrid_storage_utilization_total_space_bytes"),
+           ("metadata_bytes", "storagegrid_storage_utilization_metadata_bytes"), ("cpu_pct", "storagegrid_node_cpu_utilization_percentage")]
 
 
 def collect(source, credential, connect_timeout=8, read_timeout=45, deadline=240, retries=2, scheme="https", sleep=time.sleep, endpoints=None):
@@ -149,9 +150,10 @@ def normalise(raw, source=None, now=None):
     m = raw.get("metrics") or {}
     used, usable = _metric_by_node(m.get("used_bytes")), _metric_by_node(m.get("usable_bytes"))
     total = _metric_by_node(m.get("total_bytes"))
+    meta_t = sum(_metric_by_node(m.get("metadata_bytes")).values())   # NetApp's metric list: data_bytes is object data only; the object metadata on volume 0 is its own metric (Active IQ counts it in used)
     used_t = sum(used.values())
     base = sum(total.values()) or (sum(used.values()) + sum(usable.values()))
-    cap = {"used_tb": round(used_t / TB, 2) if used else None, "usable_tb": round(sum(usable.values()) / TB, 2) if usable else None, "total_tb": round(base / TB, 2) if base else None,
+    cap = {"metadata_tb": round(meta_t / TB, 2) if meta_t else None, "used_tb": round(used_t / TB, 2) if used else None, "usable_tb": round(sum(usable.values()) / TB, 2) if usable else None, "total_tb": round(base / TB, 2) if base else None,
            "used_pct": round(100 * used_t / base, 1) if base and used else None,
            "per_node": [{"node": k, "used_tb": round(used[k] / TB, 2), "total_tb": round(total.get(k, 0) / TB, 2) if total.get(k) else None,
                          "used_pct": round(100 * used[k] / (total[k] if total.get(k) else used[k] + usable.get(k, 0)), 1) if (total.get(k) or usable.get(k) is not None) else None} for k in sorted(used)]}

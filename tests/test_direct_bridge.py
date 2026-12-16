@@ -17,6 +17,12 @@ def _demo():
 
 
 class Bridge(unittest.TestCase):
+    def test_platform_type_is_set_so_the_app_does_not_guess_from_the_model_name(self):
+        def ent(product, model):
+            return {"source": {"customer": "Demo"}, "collected_at": "2026-12-16T00:00:00Z", "facts": {"identity": {"name": "x", "product": product, "model": model, "serial": "1", "serials": ["1"], "models": [model]}, "capacity": {}, "nodes": [{"name": "x-1", "serial": "1", "model": model}]}}
+        got = {p: B.records_from_facts(ent(p, m))[0]["platformType"] for p, m in (("E-Series", "E2860"), ("E-Series", "SG6060"), ("StorageGRID", "StorageGRID"), ("ONTAP", "AFF A400"))}
+        self.assertEqual(got, {"E-Series": "E-SERIES", "StorageGRID": "STORAGEGRID", "ONTAP": "ONTAP"})
+
     def test_records_carry_the_standard_field_names(self):
         by = {}
         for e in _demo():
