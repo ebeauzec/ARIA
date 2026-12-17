@@ -77,6 +77,25 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(read(os.path.join(d, 'index_src.html')).count('?v=1.2.4'), 2)
             self.assertIn('badge/version-1.2.4-', read(os.path.join(d, 'README.md')))
 
+    def test_a_blocked_seed_pack_fails_loudly_instead_of_reporting_success(self):
+        """A compliance/sensitive-data guard block while rebuilding the seed pack must stop the release, not silently
+        bump the version and report success -- that left the real cause undiscoverable until tests failed minutes
+        later for an unrelated-looking reason (the daily upkeep job's 2026-12-16 run)."""
+        import reference_pack
+        real = reference_pack.refresh_seed
+        reference_pack.refresh_seed = lambda base_dir: (_ for _ in ()).throw(reference_pack.PackError('test: 1 item(s) found'))
+        try:
+            msg = release.refresh_seed_pack('/does/not/matter')
+        finally:
+            reference_pack.refresh_seed = real
+        self.assertIsNotNone(msg)
+        self.assertIn('test: 1 item(s) found', msg)
+        reference_pack.refresh_seed = lambda base_dir: True
+        try:
+            self.assertIsNone(release.refresh_seed_pack('/does/not/matter'))
+        finally:
+            reference_pack.refresh_seed = real
+
 
 class MaintenanceTests(unittest.TestCase):
     def test_report_lists_the_queue_and_the_instruction(self):

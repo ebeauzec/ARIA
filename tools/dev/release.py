@@ -114,14 +114,25 @@ def main(argv=None):
     edit('README.md', lambda t: t.replace(f'badge/version-{old}-', f'badge/version-{new}-'))
     print('updated: version.json, app.js, CHANGELOG.md, index_src.html, README.md')
     if not a.root:   # the reference data ships with every version: the pack is rebuilt here (only written when its contents changed)
-        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-        import reference_pack
-        try:
-            print('seed pack: ' + ('rewritten (commit reference/seed/seed_pack.zip)' if reference_pack.refresh_seed(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))) else 'already current'))
-        except reference_pack.PackError as e:
-            print('SEED PACK NOT REFRESHED: %s' % e)
+        if refresh_seed_pack(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))):
+            return 1
     print('next: node --check app.js ; python tests/run_tests.py ; guard ; commit "AutoTAM %s: ..." (no assistant trailer) ; push in the background' % new)
     return 0
+
+
+def refresh_seed_pack(base_dir):
+    """Rebuild reference/seed/seed_pack.zip. Returns the failure message on a guard block, None on success.
+    A swallowed failure here used to report success with the version already bumped, so the next step (tests) failed
+    later for what looked like an unrelated reason -- the seed pack staleness test, with no clue the real cause was
+    a guard block. The caller must fail loudly on a non-None return, not swallow it."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+    import reference_pack
+    try:
+        print('seed pack: ' + ('rewritten (commit reference/seed/seed_pack.zip)' if reference_pack.refresh_seed(base_dir) else 'already current'))
+        return None
+    except reference_pack.PackError as e:
+        print('SEED PACK NOT REFRESHED: %s' % e)
+        return str(e)
 
 
 if __name__ == '__main__':
