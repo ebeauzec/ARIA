@@ -23,3 +23,8 @@ dist/**/*.pyd                binary
 *.sh text eol=lf
 docker/entrypoint.sh text eol=lf
 Dockerfile text eol=lf
+# app.js/decks.js are LF-only by convention (everything else in this repo is CRLF); without this, a plain
+# `git checkout -- app.js` on a machine with core.autocrlf=true silently converts it to CRLF in the working
+# tree, breaking every test that extracts a JS function by `\n}\n`-based string slicing (found 2026-12-17).
+app.js text eol=lf
+decks.js text eol=lf

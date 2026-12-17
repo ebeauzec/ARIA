@@ -271,6 +271,7 @@ def scan_text(label, text, matcher):
             hit = matcher.find(low[i - 1])
             # a short term only counts as a whole word, so it cannot match inside a longer ordinary word
             hit = {t for t in hit if len(t) >= 8 or re.search(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])", low[i - 1])}
+            hit = {t for t in hit if t not in _FICTIONAL}   # a harvested term that is also a generic placeholder name (owner-approved, tools/guard_fictional.txt): not worth flagging
             for t in sorted(hit, key=len, reverse=True)[:3]:
                 findings.append((label, i, "your own data (harvested name, serial, contact or token)", _mask(matcher.lower[t])))
     return findings

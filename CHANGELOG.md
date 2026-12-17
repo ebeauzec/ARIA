@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.1014 (2026-12-17)
+
+### Fixed
+- Pinned app.js/decks.js to LF line endings so a plain file revert cannot silently corrupt them
+- Sensitive-data guard now allows a generic placeholder node name to be exempted the same way a fictional serial number already is
+- A StorageGRID node reported under an unusual platform label is now correctly shown as part of its grid instead of as its own cluster
+
 ## 5.6.1013 (2026-12-17)
 
 ### Added

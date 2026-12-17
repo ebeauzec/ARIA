@@ -196,7 +196,8 @@ def _build_model(db, db_path, customer_like, direct=None):
     gridrecs, shells, appliances = [], [], []
     for s_ in list(sysrec):
         r_ = sysrec[s_]; pl = str(r_["platform"] or "").upper().replace("-", "_"); mdl = str(r_["model"] or ""); nm = str(r_["name"] or "")
-        if pl == "STORAGEGRID":
+        in_topo = s_ in topo_node or nm.lower() in topo_node
+        if pl == "STORAGEGRID" or (in_topo and pl not in ("E_SERIES", "ESERIES")):   # a grid node's own platform string is not always "StorageGRID" (a services appliance deployed as a VM can report e.g. "SG vSphere"); the grid topology itself, read independently of that string, is the reliable signal
             if s_ in facts["grids"] or _raw(db, s_, "gridSites", "StorageGrid") or _raw(db, s_, "gridCapacity", "StorageGrid"):
                 gridrecs.append(s_)
             else:

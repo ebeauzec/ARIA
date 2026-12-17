@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1013";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1014";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1014",
+    date: "2026-12-17",
+    title: "AutoTAM: architecture accuracy and guard fixes",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Pinned app.js/decks.js to LF line endings so a plain file revert cannot silently corrupt them",
+          "Sensitive-data guard now allows a generic placeholder node name to be exempted the same way a fictional serial number already is",
+          "A StorageGRID node reported under an unusual platform label is now correctly shown as part of its grid instead of as its own cluster",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1013",
     date: "2026-12-17",

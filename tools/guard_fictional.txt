@@ -93,3 +93,8 @@
 10.3.0.4
 10.4.0.2
 10.4.0.8
+
+# Generic node names (owner-approved 2026-12-17: these node names are generic enough) that collide with a harvested customer term of the same name.
+# They appear in NetApp's own public documentation (CLI example output in reference/netapp-library) and a public KB bug title (data/page_links.json).
+cluster1-01
+cluster1-02
