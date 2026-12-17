@@ -92,9 +92,17 @@ def check_one(args):
     probs += [f"MetroCluster cluster {c['name']}: Active IQ names the DR cluster {c['metroDrNamed']}, which is a cluster here, but the partner shown is {c.get('metroPartner')}" for c in cl
               if c.get("metroDrNamed") and alnum(c["metroDrNamed"]) in names and names[alnum(c["metroDrNamed"])]["name"] != c["name"] and c.get("metroPartner") != names[alnum(c["metroDrNamed"])]["name"]]
     probs += [f"grid has no name of its own in Active IQ, so it is named after a node or cluster field: {g['name']}" for g in m["grids"] if g.get("nameSource") == "cluster field"]
-    probs += [f"{c['name']}: used {c['usedTB']} TB above usable {c['usableTB']} TB with no tiered data" for c in cl
-              if _norm(c["platform"]) == "ONTAP" and c["usableTB"] > 0 and c["usedTB"] > c["usableTB"] * 1.02 and not c["tieredTB"]]
+    probs += capacity_probs(ins)
     return x["name"], diff, probs
+
+
+def capacity_probs(ins):
+    """usedTB is logical (pre-efficiency); usableTB is physical raw capacity -- a good dedup/compression ratio lets logical used legitimately
+    exceed physical usable (architecture_insight.py:278 already treats logical = reduction x physUsed the same way). Compare physical used, when
+    the insight has it, instead of the raw logical number, so an efficient system is not flagged for nothing."""
+    return [f"{c['name']}: physical used {c['insight']['capacity']['physUsed']} TB above usable {c['usableTB']} TB with no tiered data" for c in ins
+            if _norm(c["platform"]) == "ONTAP" and c["usableTB"] > 0 and c["insight"].get("capacity") and c["insight"]["capacity"].get("physUsed")
+            and c["insight"]["capacity"]["physUsed"] > c["usableTB"] * 1.02 and not c["tieredTB"]]
 
 
 def main():
