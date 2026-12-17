@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.1013 (2026-12-17)
+
+### Added
+- Architecture diagram shows every running workload for a site, not a capped top few
+- SnapMirror arrows in the diagram take the colour of the workload they leave, so distinct sources are easy to tell apart
+
 ## 5.6.1012 (2026-12-17)
 
 ### Fixed

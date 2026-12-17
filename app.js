@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1012";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1013";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1013",
+    date: "2026-12-17",
+    title: "Architecture diagram: full workload picture",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Architecture diagram shows every running workload for a site, not a capped top few",
+          "SnapMirror arrows in the diagram take the colour of the workload they leave, so distinct sources are easy to tell apart",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1012",
     date: "2026-12-17",
@@ -51614,7 +51630,7 @@ function _archDiagramSvg(m) {
   const cities = []; (m.groups || []).forEach(g => { if (g.city === 'Unplaced') return; let c = cities.find(x => x.city === g.city); if (!c) cities.push(c = { city: g.city, groups: [], used: 0, usable: 0 }); c.groups.push(g); c.used += g.usedTB; c.usable += g.usableTB; });
   cities.sort((a, b) => b.used - a.used || b.groups.length - a.groups.length); const cs = cities.slice(0, 5), oth = cities.slice(5).slice(0, 16), nc = cs.length + (oth.length ? 1 : 0), n = cs.length; if (!n) return '';
   const W = 900, pad = 12, gap = oth.length ? 22 : 30, cw = (W - 2 * pad - (nc - 1) * gap) / nc, bh = (m.groups || []).some(g => Object.keys(g.stage || {}).length) ? 70 : 54, bg = 6, hd = 46, labels = [...new Set((m.groups || []).map(g => g.group))];
-  const maxRows = Math.max(...cs.map(c => Math.min(c.groups.length, 7))), box = {}, shown = new Set(cs.map(c => c.city));
+  const maxRows = Math.max(...cs.map(c => c.groups.length)), box = {}, shown = new Set(cs.map(c => c.city));
   const flows = ((m.estate && m.estate.flows) || []).filter(f => f.mechanism !== 'DR pair by name');
   const mcBox = new Set(flows.filter(f => /^MetroCluster/.test(f.mechanism)).flatMap(f => [f.from.city + '|' + f.from.group, f.to.city + '|' + f.to.group]));
   const allArrows = flows.filter(f => !(f.from.city === f.to.city && f.from.group === f.to.group) && shown.has(f.from.city) && shown.has(f.to.city)).slice(0, 10);
@@ -51624,11 +51640,11 @@ function _archDiagramSvg(m) {
   let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${FF}">`;
   s += `<text text-anchor="start" x="${pad}" y="16" style="font-size:13px;font-weight:600;fill:#111827">${_archX(fit('Workloads by site, the storage under them and how data moves', 13, true, W - 2 * pad))}</text>`;
   cs.forEach((c, i) => {
-    const x = pad + i * (cw + gap), rows = c.groups.slice(0, 7);
+    const x = pad + i * (cw + gap), rows = c.groups.slice().sort((a_, b_) => b_.usedTB - a_.usedTB || b_.usableTB - a_.usableTB);   // every running workload is shown; busiest first
     s += `<rect x="${x}" y="${top}" width="${cw}" height="${hd + rows.length * (bh + bg) + 4}" rx="8" fill="#F9FAFB" stroke="#D1D5DB" stroke-width="1"/>`;
     const cl_ = wrapFit(c.city, 11.5, true, cw - 16, 2);
     cl_.forEach((t, k) => { s += `<text text-anchor="start" x="${x + 8}" y="${top + 13 + k * 12}" style="font-size:11.5px;font-weight:600;fill:#111827">${_archX(t)}</text>`; });
-    s += `<text text-anchor="start" x="${x + 8}" y="${top + 13 + cl_.length * 12}" style="font-size:9px;fill:#4B5563">${_archX(fit(_archN(c.used) + (c.used <= c.usable * 1.02 ? ' / ' + _archN(c.usable) : '') + ' TB' + (c.groups.length > 7 ? ' | ' + (c.groups.length - 7) + ' more' : ''), 9, false, cw - 16))}</text>`;
+    s += `<text text-anchor="start" x="${x + 8}" y="${top + 13 + cl_.length * 12}" style="font-size:9px;fill:#4B5563">${_archX(fit(_archN(c.used) + (c.used <= c.usable * 1.02 ? ' / ' + _archN(c.usable) : '') + ' TB', 9, false, cw - 16))}</text>`;
     rows.forEach((g, j) => {
       const p = _ARCH_PAL[labels.indexOf(g.group) % _ARCH_PAL.length], by = top + hd + j * (bh + bg), st = g.storage || {}, ml = Math.max(12, Math.floor((cw - 14) / 5.2)), ml2 = Math.max(12, Math.floor((cw - 14) / 4.4));
       box[c.city + '|' + g.group] = { x: x + 6, y: by, w: cw - 12, h: bh };
@@ -51646,10 +51662,10 @@ function _archDiagramSvg(m) {
     s += `<text text-anchor="start" x="${x + 8}" y="${top + 13}" style="font-size:11.5px;font-weight:600;fill:#111827">${_archX(fit((cities.length - 5) + ' other sites', 11.5, true, cw - 16))}</text>`;
     oth.forEach((c, j) => { const g0 = c.groups.slice().sort((a, b) => b.usedTB - a.usedTB)[0], t = `${c.city.length > 11 ? c.city.slice(0, 10) + '.' : c.city}: ${g0.group.replace(/\s*\(.*\)/, '')}${c.groups.length > 1 ? ' +' + (c.groups.length - 1) : ''}`; s += `<text text-anchor="start" x="${x + 8}" y="${top + hd + 6 + j * 12}" style="font-size:8px;fill:#374151">${_archX(fit(t, 8, false, cw - 16))}</text>`; });
   }
-  const col = { SnapMirror: '#B45309', 'MetroCluster (synchronous)': '#2563EB' };
+  const flowColor = (f_) => /^MetroCluster/.test(f_.mechanism) ? '#2563EB' : (_ARCH_PAL[labels.indexOf(f_.from.group) % _ARCH_PAL.length] || _ARCH_PAL[0])[1];   // SnapMirror: the colour of the box the flow leaves, so same-source flows read as one colour; MetroCluster stays blue to flag the mechanism
   sameCol.forEach((f, k) => {   // same site, two workloads: a short connector in the gap to the left of the column, so it never crosses the lower lanes
     const a = box[f.from.city + '|' + f.from.group], b = box[f.to.city + '|' + f.to.group]; if (!a || !b || a.y === b.y) return;
-    const ci = colOf[f.from.city], lx = ci === 0 ? pad - colGap / 2 - k * 5 : a.x - colGap / 2 - k * 5, below = a.y < b.y, ya = below ? a.y + a.h - 4 : a.y + 4, yb2 = below ? b.y + 4 : b.y + b.h - 4, c = col[f.mechanism] || '#6B7280';
+    const ci = colOf[f.from.city], lx = ci === 0 ? pad - colGap / 2 - k * 5 : a.x - colGap / 2 - k * 5, below = a.y < b.y, ya = below ? a.y + a.h - 4 : a.y + 4, yb2 = below ? b.y + 4 : b.y + b.h - 4, c = flowColor(f);
     s += `<line x1="${a.x}" y1="${ya}" x2="${lx}" y2="${ya}" stroke="${c}" stroke-width="1.3"/><line x1="${lx}" y1="${ya}" x2="${lx}" y2="${yb2}" stroke="${c}" stroke-width="1.3"/><line x1="${lx}" y1="${yb2}" x2="${b.x}" y2="${yb2}" stroke="${c}" stroke-width="1.3"/>`;
     const dir = below ? 1 : -1;
     s += `<line x1="${b.x}" y1="${yb2}" x2="${b.x + 6}" y2="${yb2 - dir * 3.5}" stroke="${c}" stroke-width="1.3"/><line x1="${b.x}" y1="${yb2}" x2="${b.x + 6}" y2="${yb2 + dir * 3.5}" stroke="${c}" stroke-width="1.3"/>`;
@@ -51660,7 +51676,7 @@ function _archDiagramSvg(m) {
   const labels_ = [];
   arrows.forEach((f, k) => {
     const a = box[f.from.city + '|' + f.from.group], b = box[f.to.city + '|' + f.to.group]; if (!a || !b) return;
-    const right = a.x < b.x, span = Math.min(a.h, b.h) - 12, n = arrows.length, off = n > 1 ? (k / (n - 1) - 0.5) * Math.min(span, (n - 1) * 11) : 0, ya = a.y + a.h / 2 + off, yb2 = b.y + b.h / 2 + off, xa = right ? a.x + a.w : a.x, xb = right ? b.x : b.x + b.w, gx1 = xa + (right ? 1 : -1) * (6 + k * 3), gx2 = xb + (right ? -1 : 1) * (6 + k * 3), ly = yb + 10 + k * laneH, c = col[f.mechanism] || '#6B7280';
+    const right = a.x < b.x, span = Math.min(a.h, b.h) - 12, n = arrows.length, off = n > 1 ? (k / (n - 1) - 0.5) * Math.min(span, (n - 1) * 11) : 0, ya = a.y + a.h / 2 + off, yb2 = b.y + b.h / 2 + off, xa = right ? a.x + a.w : a.x, xb = right ? b.x : b.x + b.w, gx1 = xa + (right ? 1 : -1) * (6 + k * 3), gx2 = xb + (right ? -1 : 1) * (6 + k * 3), ly = yb + 10 + k * laneH, c = flowColor(f);
     // only rect, line, circle and text survive the picture conversion for Word and the deck (_cabSvgPng), so the route is drawn from lines and the arrowhead from two short lines
     const pts = [[xa, ya], [gx1, ya], [gx1, ly], [gx2, ly], [gx2, yb2], [xb, yb2]], dir = right ? 1 : -1;
     for (let q = 0; q < pts.length - 1; q++) s += `<line x1="${pts[q][0]}" y1="${pts[q][1]}" x2="${pts[q + 1][0]}" y2="${pts[q + 1][1]}" stroke="${c}" stroke-width="1.3"/>`;

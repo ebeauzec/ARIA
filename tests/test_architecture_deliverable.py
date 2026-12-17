@@ -404,6 +404,30 @@ class DeliverableTests(unittest.TestCase):
             self.assertIn(w, r["md"], w)
         self.assertIn("SnapMirror 12 vol", r["svg"])   # the diagram draws the flow as an arrow between the two workload boxes
 
+    def test_every_running_workload_is_shown_in_its_site_box_busiest_first(self):
+        # a site can hold many groups (stc's Riyadh has 12); the owner asked for the complete picture, not a capped top few
+        groups = [{"city": "Riyadh", "group": "Group %d TB" % n, "clusters": ["x"], "nodes": 1, "usableTB": 100.0, "usedTB": float(n), "changeTB": 0, "comparable": 0, "stage": {}, "storage": {"models": ["AFF"], "flash": "all-flash", "protocols": []}} for n in range(8)]
+        groups.append({"city": "Riyadh", "group": "Kubernetes and OpenShift persistent storage", "clusters": ["k8s"], "nodes": 3, "usableTB": 500.0, "usedTB": 50.0, "changeTB": 0, "comparable": 0, "stage": {}, "storage": {"models": ["AFF"], "flash": "all-flash", "protocols": []}})
+        m = {"clusters": [], "groups": groups, "links": [], "estate": {"flows": []}}
+        svg = self.page.evaluate("(m) => _archDiagramSvg(m)", m)
+        for n in range(8):
+            self.assertIn("Group %d TB" % n, svg)
+        self.assertIn("Kubernetes and OpenShift", svg)
+        self.assertLess(svg.index("Kubernetes and OpenShift"), svg.index("Group 0 TB"))   # drawn busiest first: Kubernetes (50 TB used) comes before the 0 TB group
+
+    def test_a_snapmirror_arrow_takes_the_colour_of_the_box_it_leaves(self):
+        g = lambda c, gr: {"city": c, "group": gr, "clusters": ["x"], "nodes": 1, "usableTB": 10, "usedTB": 5, "changeTB": 0, "comparable": 0, "stage": {}, "storage": {"models": ["AFF"], "flash": "all-flash", "protocols": []}}
+        m = {"clusters": [], "groups": [g("Alpha", "Databases"), g("Alpha", "File services (NAS)"), g("Beta", "Disaster recovery copy")], "links": [],
+             "estate": {"flows": [{"from": {"city": "Alpha", "group": "Databases"}, "to": {"city": "Beta", "group": "Disaster recovery copy"}, "mechanism": "SnapMirror", "volumes": 3, "usedTB": 1.5, "pairs": [], "confidence": "high"},
+                                   {"from": {"city": "Alpha", "group": "File services (NAS)"}, "to": {"city": "Beta", "group": "Disaster recovery copy"}, "mechanism": "SnapMirror", "volumes": 2, "usedTB": 1.0, "pairs": [], "confidence": "high"}]}}
+        r = self.page.evaluate("""(m) => { const svg = _archDiagramSvg(m); const d = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+            const col = (grp) => { const rect = [...d.querySelectorAll('rect')].find(r => { const t = d.querySelector('text[y="' + (+r.getAttribute('y') + 12) + '"]'); return t && t.textContent === grp; });
+              return rect && rect.getAttribute('stroke'); };
+            const lines = [...d.querySelectorAll('line')].map(l => l.getAttribute('stroke'));
+            return { dbCol: col('Databases'), nasCol: col('File services (NAS)'), lineCols: [...new Set(lines)] }; }""", m)
+        self.assertNotEqual(r["dbCol"], r["nasCol"])   # two different source workloads get two different box colours
+        self.assertIn(r["dbCol"], r["lineCols"]); self.assertIn(r["nasCol"], r["lineCols"])   # and each flow's lines are drawn in its own source's colour
+
     def test_every_flow_is_drawn_with_elements_the_word_picture_converter_can_draw(self):
         g = lambda c, gr: {"city": c, "group": gr, "clusters": ["x"], "nodes": 1, "usableTB": 10, "usedTB": 5, "changeTB": 0, "comparable": 0, "stage": {}, "storage": {"models": ["AFF"], "flash": "all-flash", "protocols": []}}
         m = {"clusters": [], "groups": [g("Alpha", "Databases"), g("Beta", "Databases")], "links": [], "estate": {"flows": [{"from": {"city": "Alpha", "group": "Databases"}, "to": {"city": "Beta", "group": "Databases"}, "mechanism": "SnapMirror", "volumes": 3, "usedTB": 1.5, "pairs": [], "confidence": "high"}]}}
