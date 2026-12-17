@@ -253,5 +253,14 @@ class KeyPageTests(unittest.TestCase):
         self.assertEqual(len(urls), len(set(urls)))
 
 
+class KbStubTests(unittest.TestCase):
+    def test_a_stub_points_at_the_address_the_article_really_has(self):
+        # read live on 2026-12-17: CONTAP articles answer under OHW-Issues and give 404 under OHW-Kbs
+        s = lu.kb_stub('CONTAP-250835', 'ONTAP hardware issues (KB index)', '', '2026-12-17')
+        self.assertTrue(s['url'].endswith('/OHW/OHW-Issues/CONTAP-250835'), s['url'])
+        s = lu.kb_stub('CFBMC-7024', 'ONTAP hardware issues (KB index)', '', '2026-12-17')
+        self.assertTrue(s['url'].endswith('/OHW/OHW-Kbs/CFBMC-7024'), s['url'])
+
+
 if __name__ == '__main__':
     unittest.main()

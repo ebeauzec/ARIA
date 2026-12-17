@@ -217,6 +217,32 @@ def cluster_insight(nodes, blocks, today):
     return out
 
 
+def node_lifecycle(nodes, sf, today):
+    """Support dates of StorageGRID hardware: [(serial, name, model)] looked up in the per-node facts. Same date rule as the clusters (earliest of
+    eosEarliest and hwEndOfSupport), read from the node's own record; a node with no date is counted apart."""
+    out = {"nodes": len(nodes), "past": 0, "within12": 0, "within24": 0, "noDate": 0, "earliest": None, "pastModels": {}}
+    for ser, name, model in nodes:
+        eos = ((sf or {}).get(str(ser)) or {}).get("eos")
+        if not eos:
+            out["noDate"] += 1
+            continue
+        try:
+            d = datetime.date.fromisoformat(str(eos)[:10])
+        except ValueError:
+            out["noDate"] += 1
+            continue
+        days = (d - today).days
+        out["earliest"] = min(out["earliest"] or str(eos)[:10], str(eos)[:10])
+        if days < 0:
+            out["past"] += 1
+            out["pastModels"][str(model or "unknown")] = out["pastModels"].get(str(model or "unknown"), 0) + 1
+        elif days <= 365:
+            out["within12"] += 1
+        elif days <= 730:
+            out["within24"] += 1
+    return out
+
+
 def group_insight(clusters):
     """Sums over the clusters of a group (each carries 'insight' from cluster_insight)."""
     g = {"eosPast": 0, "eos12": 0, "eos24": 0, "eosNone": 0, "eosNearest": None, "contractLapsed": 0, "osBehind": 0, "findings": {s: 0 for s in SEVERITIES}, "health": [],

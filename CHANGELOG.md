@@ -1,5 +1,24 @@
 # Changelog
 
+## 5.6.1012 (2026-12-17)
+
+### Fixed
+- Architecture diagram: readable flow labels (no overlapping text or lines crossing letters), same-site flows routed beside their own column
+- Reference updater: KB article stub addresses fixed, five hardware KB items reviewed and closed, two playbooks corrected against their source pages
+- Architecture document: a vCenter and StorageGRID hardware-support limitation is stated when it applies
+
+## 5.6.1011 (2026-12-17)
+
+### Fixed
+- Architecture diagram: readable flow labels (no overlapping text or lines crossing letters), same-site flows routed beside their own column
+- Reference updater: KB article stub addresses fixed, five hardware KB items reviewed and closed, two playbooks corrected against their source pages
+- Architecture document: a vCenter and StorageGRID hardware-support limitation is stated when it applies
+
+## 5.6.1010 (2026-12-17)
+
+### Added
+- Reference updater: daily content update (reference data and library checks).
+
 ## 5.6.1009 (2026-12-16)
 
 ### Added

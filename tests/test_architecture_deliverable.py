@@ -271,6 +271,13 @@ class InsightTests(unittest.TestCase):
         life = I.cluster_insight([n], [], __import__("datetime").date(2026, 12, 16))["life"]
         self.assertEqual((life["eos"], life["contractLapsed"]), ("2027-03-01", True))
 
+    def test_grid_hardware_is_counted_by_support_date_and_a_node_with_no_date_is_counted_apart(self):
+        import architecture_insight as I
+        d = __import__("datetime").date
+        sf = {"A": {"eos": "2026-01-01"}, "B": {"eos": "2027-03-01"}, "C": {"eos": "2028-09-01"}, "D": {}}
+        r = I.node_lifecycle([("A", "x", "SG6060"), ("B", "x", "SG6060"), ("C", "x", "SGF6112"), ("D", "x", "SG6060"), ("E", "x", "SG6060")], sf, d(2026, 12, 17))
+        self.assertEqual((r["nodes"], r["past"], r["within12"], r["within24"], r["noDate"], r["earliest"], r["pastModels"]), (5, 1, 1, 1, 2, "2026-01-01", {"SG6060": 1}))
+
     def test_protocols_come_from_the_interfaces_of_the_data_svms_only(self):
         import architecture_insight as I
         b = I.shared_block({"vservers": [{"type": "DATA", "name": "s1", "subType": "default", "logicalInterfaces": [{"serviceConfiguration": {"dataProtocols": ["NFS", "FCACHE"]}}, {"serviceConfiguration": {"dataProtocols": ["NONE"]}}]},
@@ -329,6 +336,21 @@ class WorkloadTests(unittest.TestCase):
     def test_a_cluster_with_no_data_at_all_is_not_called_unclassified(self):
         self.assertEqual(self.c["ZZ-EMPTY-1"]["group"], "No workload data reported")
 
+    def test_the_document_says_when_vmware_is_placed_by_name_because_no_vcenter_is_reported(self):
+        self.assertTrue(any("no vCenter" in x for x in self.m["limits"]), self.m["limits"])
+
+    def test_that_limit_is_not_stated_when_a_vcenter_is_reported(self):
+        db = sqlite3.connect(self.path); db.execute("insert into aiq_raw values('W5','ONTAPSystem','vcenters',?,1)", (_z([{"name": "vc-demo"}]),)); db.commit(); db.close()
+        import architecture_insight as I
+        real = A._grid_facts
+        node = lambda **k: dict(I.node_facts({"serialNumber": "x"}), **k)
+        A._grid_facts = lambda d, p: dict(real(d, p), sf={s: node() for s in ("W1", "W2", "W3", "W4", "W5")}, cb={})
+        try:
+            m = A.build_model(self.path, ["Facts"])
+        finally:
+            A._grid_facts = real
+        self.assertFalse(any("no vCenter" in x for x in m["limits"]))
+
     def test_a_name_still_wins_over_protocols(self):
         self.assertEqual((self.c["ZZ-VM-ESX-1"]["group"], self.c["ZZ-VM-ESX-1"]["workloadSource"]), ("VMware datastores", "names"))
 
@@ -375,11 +397,29 @@ class DeliverableTests(unittest.TestCase):
         m = {"clusters": [{"name": "C1", "city": "Alpha", "nodes": 2, "usableTB": 100, "usedTB": 40, "models": ["AFF-A400"], "functions": [], "insight": {"life": {}}, "workloadSource": "protocols"}],
              "groups": [{"city": "Alpha", "group": "Databases", "clusters": ["C1"], "nodes": 2, "usableTB": 100, "usedTB": 40, "changeTB": 0, "comparable": 0, "stage": {"prod": 1}, "storage": {"models": ["AFF-A400"], "flash": "all-flash", "protocols": ["NFS"]}},
                         {"city": "Beta", "group": "Disaster recovery copy", "clusters": ["C2"], "nodes": 2, "usableTB": 50, "usedTB": 20, "changeTB": 0, "comparable": 0, "stage": {}, "storage": {"models": ["AFF-A250"], "flash": "all-flash", "protocols": []}}],
-             "links": [], "inferences": [], "grid": None, "limits": [], "estate": est}
+             "links": [], "inferences": [], "grid": None, "limits": [], "estate": est, "gridNodes": {"lifecycle": {"nodes": 16, "past": 0, "within12": 0, "within24": 0, "noDate": 16, "earliest": None, "pastModels": {}}}}
         r = self.page.evaluate("(m) => ({ md: compileArchitectureMd(m, 'Customer: Demo'), svg: _archDiagramSvg(m) })", m)
+        self.assertIn("StorageGRID hardware support", r["md"]); self.assertIn("no end-of-support date for the 16 grid appliance controllers", r["md"])
         for w in ("What to watch", "Between workloads", "Databases at Alpha", "Disaster recovery copy at Beta", "SnapMirror", "reaches 85% in about 7.5 months", "production 1", "AFF-A400 (all-flash); NFS", "1 past end of support"):
             self.assertIn(w, r["md"], w)
         self.assertIn("SnapMirror 12 vol", r["svg"])   # the diagram draws the flow as an arrow between the two workload boxes
+
+    def test_every_flow_is_drawn_with_elements_the_word_picture_converter_can_draw(self):
+        g = lambda c, gr: {"city": c, "group": gr, "clusters": ["x"], "nodes": 1, "usableTB": 10, "usedTB": 5, "changeTB": 0, "comparable": 0, "stage": {}, "storage": {"models": ["AFF"], "flash": "all-flash", "protocols": []}}
+        m = {"clusters": [], "groups": [g("Alpha", "Databases"), g("Beta", "Databases")], "links": [], "estate": {"flows": [{"from": {"city": "Alpha", "group": "Databases"}, "to": {"city": "Beta", "group": "Databases"}, "mechanism": "SnapMirror", "volumes": 3, "usedTB": 1.5, "pairs": [], "confidence": "high"}]}}
+        r = self.page.evaluate("(m) => { const svg = _archDiagramSvg(m); const d = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement; return { paths: d.querySelectorAll('path').length, lines: d.querySelectorAll('line').length }; }", m)
+        self.assertEqual(r["paths"], 0)   # _cabSvgPng draws only rect, line, circle and text: a path would vanish from the document
+        self.assertGreaterEqual(r["lines"], 7)   # five route segments and two arrowhead strokes
+
+    def test_a_flow_label_is_drawn_after_every_route_line_so_none_crosses_its_letters(self):
+        g = lambda c, gr: {"city": c, "group": gr, "clusters": ["x"], "nodes": 1, "usableTB": 10, "usedTB": 5, "changeTB": 0, "comparable": 0, "stage": {}, "storage": {"models": ["AFF"], "flash": "all-flash", "protocols": []}}
+        flows = [{"from": {"city": "Alpha", "group": "Databases"}, "to": {"city": "Beta", "group": "Databases"}, "mechanism": "SnapMirror", "volumes": v, "usedTB": v / 2.0, "pairs": [], "confidence": "high"} for v in (83, 4, 1, 1)]
+        m = {"clusters": [], "groups": [g("Alpha", "Databases"), g("Beta", "Databases")], "links": [], "estate": {"flows": flows}}
+        svg = self.page.evaluate("(m) => _archDiagramSvg(m)", m)
+        first_label = svg.find("SnapMirror 83")   # the first flow's label (drawn first, so most at risk of a later flow's line crossing it)
+        last_line = svg.rfind("<line")
+        self.assertGreater(first_label, 0)
+        self.assertGreater(svg.rfind("<text", 0, first_label + 1) if False else first_label, last_line)   # it sits after every route line, so no other flow's line is drawn on top of it
 
     def test_no_label_of_the_diagram_runs_outside_its_box(self):
         long_g = "Extremely long workload name that cannot possibly fit in a narrow box"

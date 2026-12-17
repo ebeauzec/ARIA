@@ -58,9 +58,58 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1009";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1012";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1012",
+    date: "2026-12-17",
+    title: "Architecture diagram legibility and reference review",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Architecture diagram: readable flow labels (no overlapping text or lines crossing letters), same-site flows routed beside their own column",
+          "Reference updater: KB article stub addresses fixed, five hardware KB items reviewed and closed, two playbooks corrected against their source pages",
+          "Architecture document: a vCenter and StorageGRID hardware-support limitation is stated when it applies",
+        ],
+      },
+    ],
+  },
+  {
+    version: "5.6.1011",
+    date: "2026-12-17",
+    title: "Architecture diagram legibility and reference review",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Architecture diagram: readable flow labels (no overlapping text or lines crossing letters), same-site flows routed beside their own column",
+          "Reference updater: KB article stub addresses fixed, five hardware KB items reviewed and closed, two playbooks corrected against their source pages",
+          "Architecture document: a vCenter and StorageGRID hardware-support limitation is stated when it applies",
+        ],
+      },
+    ],
+  },
+  {
+    version: "5.6.1010",
+    date: "2026-12-17",
+    title: "Daily content update",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference updater: daily content update (reference data and library checks).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1009",
     date: "2026-12-16",
@@ -51564,13 +51613,15 @@ function _archDiagramSvg(m) {
   const wrap = (t, n) => { const w = String(t).split(' '), out = []; let cur = ''; w.forEach(x => { if ((cur + ' ' + x).trim().length > n && cur) { out.push(cur); cur = x; } else cur = (cur + ' ' + x).trim(); }); if (cur) out.push(cur); return out.length > 2 ? [out[0], out.slice(1).join(' ').slice(0, n - 1) + '...'] : out; };
   const cities = []; (m.groups || []).forEach(g => { if (g.city === 'Unplaced') return; let c = cities.find(x => x.city === g.city); if (!c) cities.push(c = { city: g.city, groups: [], used: 0, usable: 0 }); c.groups.push(g); c.used += g.usedTB; c.usable += g.usableTB; });
   cities.sort((a, b) => b.used - a.used || b.groups.length - a.groups.length); const cs = cities.slice(0, 5), oth = cities.slice(5).slice(0, 16), nc = cs.length + (oth.length ? 1 : 0), n = cs.length; if (!n) return '';
-  const W = 900, pad = 12, gap = oth.length ? 22 : 30, cw = (W - 2 * pad - (nc - 1) * gap) / nc, bh = (m.groups || []).some(g => Object.keys(g.stage || {}).length) ? 66 : 54, bg = 6, hd = 46, labels = [...new Set((m.groups || []).map(g => g.group))];
+  const W = 900, pad = 12, gap = oth.length ? 22 : 30, cw = (W - 2 * pad - (nc - 1) * gap) / nc, bh = (m.groups || []).some(g => Object.keys(g.stage || {}).length) ? 70 : 54, bg = 6, hd = 46, labels = [...new Set((m.groups || []).map(g => g.group))];
   const maxRows = Math.max(...cs.map(c => Math.min(c.groups.length, 7))), box = {}, shown = new Set(cs.map(c => c.city));
   const flows = ((m.estate && m.estate.flows) || []).filter(f => f.mechanism !== 'DR pair by name');
   const mcBox = new Set(flows.filter(f => /^MetroCluster/.test(f.mechanism)).flatMap(f => [f.from.city + '|' + f.from.group, f.to.city + '|' + f.to.group]));
-  const arrows = flows.filter(f => !(f.from.city === f.to.city && f.from.group === f.to.group) && shown.has(f.from.city) && shown.has(f.to.city)).slice(0, 7);
-  const top = 28, yb = Math.max(top + hd + maxRows * (bh + bg) + 8, oth.length ? top + hd + oth.length * 12 + 12 : 0), laneH = 15, H = yb + 14 + arrows.length * laneH + 34;
-  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${FF}"><defs><marker id="ah" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#374151"/></marker></defs>`;
+  const allArrows = flows.filter(f => !(f.from.city === f.to.city && f.from.group === f.to.group) && shown.has(f.from.city) && shown.has(f.to.city)).slice(0, 10);
+  const arrows = allArrows.filter(f => f.from.city !== f.to.city), sameCol = allArrows.filter(f => f.from.city === f.to.city);   // flows between two groups of the same site are drawn beside their own column, not through the shared lower lanes
+  const top = 28, yb = Math.max(top + hd + maxRows * (bh + bg) + 8, oth.length ? top + hd + oth.length * 12 + 12 : 0), laneH = 20, colGap = 20, H = yb + 14 + arrows.length * laneH + 34;
+  const colOf = {}; cs.forEach((c, i2) => { colOf[c.city] = i2; });
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${FF}">`;
   s += `<text text-anchor="start" x="${pad}" y="16" style="font-size:13px;font-weight:600;fill:#111827">${_archX(fit('Workloads by site, the storage under them and how data moves', 13, true, W - 2 * pad))}</text>`;
   cs.forEach((c, i) => {
     const x = pad + i * (cw + gap), rows = c.groups.slice(0, 7);
@@ -51586,7 +51637,7 @@ function _archDiagramSvg(m) {
       const stg = Object.keys(g.stage || {}).map(k => k === 'prod' ? 'production' : 'test').join(' and '), tech = ((st.models || [])[0] || '') + (st.flash ? ' ' + st.flash : '');
       s += `<text text-anchor="start" x="${x + 12}" y="${by + 37}" style="font-size:8.5px;fill:#374151">${_archX(fit(tech, 8.5, false, cw - 24))}</text>`;
       s += `<text text-anchor="start" x="${x + 12}" y="${by + 49}" style="font-size:8.5px;fill:#374151">${_archX(fit(g.clusters.length + ' cl | ' + _archN(g.usedTB) + '/' + _archN(g.usableTB) + ' TB' + (mcBox.has(c.city + '|' + g.group) ? ' | MC' : ''), 8.5, false, cw - 24))}</text>`;
-      if (stg) s += `<text text-anchor="start" x="${x + 12}" y="${by + 60}" style="font-size:8.5px;font-style:italic;fill:#374151">${_archX(fit(stg, 8.5, false, cw - 24))}</text>`;
+      if (stg) s += `<text text-anchor="start" x="${x + 12}" y="${by + 62}" style="font-size:8.5px;font-style:italic;fill:#374151">${_archX(fit(stg, 8.5, false, cw - 24))}</text>`;
     });
   });
   if (oth.length) {
@@ -51596,12 +51647,30 @@ function _archDiagramSvg(m) {
     oth.forEach((c, j) => { const g0 = c.groups.slice().sort((a, b) => b.usedTB - a.usedTB)[0], t = `${c.city.length > 11 ? c.city.slice(0, 10) + '.' : c.city}: ${g0.group.replace(/\s*\(.*\)/, '')}${c.groups.length > 1 ? ' +' + (c.groups.length - 1) : ''}`; s += `<text text-anchor="start" x="${x + 8}" y="${top + hd + 6 + j * 12}" style="font-size:8px;fill:#374151">${_archX(fit(t, 8, false, cw - 16))}</text>`; });
   }
   const col = { SnapMirror: '#B45309', 'MetroCluster (synchronous)': '#2563EB' };
+  sameCol.forEach((f, k) => {   // same site, two workloads: a short connector in the gap to the left of the column, so it never crosses the lower lanes
+    const a = box[f.from.city + '|' + f.from.group], b = box[f.to.city + '|' + f.to.group]; if (!a || !b || a.y === b.y) return;
+    const ci = colOf[f.from.city], lx = ci === 0 ? pad - colGap / 2 - k * 5 : a.x - colGap / 2 - k * 5, below = a.y < b.y, ya = below ? a.y + a.h - 4 : a.y + 4, yb2 = below ? b.y + 4 : b.y + b.h - 4, c = col[f.mechanism] || '#6B7280';
+    s += `<line x1="${a.x}" y1="${ya}" x2="${lx}" y2="${ya}" stroke="${c}" stroke-width="1.3"/><line x1="${lx}" y1="${ya}" x2="${lx}" y2="${yb2}" stroke="${c}" stroke-width="1.3"/><line x1="${lx}" y1="${yb2}" x2="${b.x}" y2="${yb2}" stroke="${c}" stroke-width="1.3"/>`;
+    const dir = below ? 1 : -1;
+    s += `<line x1="${b.x}" y1="${yb2}" x2="${b.x + 6}" y2="${yb2 - dir * 3.5}" stroke="${c}" stroke-width="1.3"/><line x1="${b.x}" y1="${yb2}" x2="${b.x + 6}" y2="${yb2 + dir * 3.5}" stroke="${c}" stroke-width="1.3"/>`;
+    const lab = (/^MetroCluster/.test(f.mechanism) ? 'MetroCluster' : f.mechanism) + (f.volumes ? ' ' + f.volumes + ' vol' : ''), lt = fit(lab, 7.5, false, Math.abs(yb2 - ya) - 8 || 40), tw2 = tw(lt, 7.5), ly2 = (ya + yb2) / 2;
+    s += `<rect x="${lx - 9}" y="${ly2 - tw2 / 2 - 3}" width="8" height="${tw2 + 6}" fill="#FFFFFF"/>`;
+    s += `<text x="${lx - 3}" y="${ly2}" text-anchor="end" transform="rotate(-90 ${lx - 3} ${ly2})" style="font-size:7.5px;fill:${c}">${_archX(lt)}</text>`;
+  });
+  const labels_ = [];
   arrows.forEach((f, k) => {
     const a = box[f.from.city + '|' + f.from.group], b = box[f.to.city + '|' + f.to.group]; if (!a || !b) return;
-    const right = a.x < b.x, ya = a.y + a.h / 2 + (k % 3) * 3 - 3, yb2 = b.y + b.h / 2 + (k % 3) * 3 - 3, xa = right ? a.x + a.w : a.x, xb = right ? b.x : b.x + b.w, gx1 = xa + (right ? 1 : -1) * (6 + k * 2), gx2 = xb + (right ? -1 : 1) * (6 + k * 2), ly = yb + 10 + k * laneH, c = col[f.mechanism] || '#6B7280';
-    s += `<path d="M${xa},${ya} L${gx1},${ya} L${gx1},${ly} L${gx2},${ly} L${gx2},${yb2} L${xb},${yb2}" fill="none" stroke="${c}" stroke-width="1.3" marker-end="url(#ah)"/>`;
-    const lab = (/^MetroCluster/.test(f.mechanism) ? 'MetroCluster' : f.mechanism) + (f.volumes ? ' ' + f.volumes + ' vol' : '') + (f.usedTB ? ' / ' + _archN(f.usedTB) + ' TB' : ''), lw = W - 2 * pad - 4,   // the lane band under the boxes is free: a label may be wider than the gap it spans, never wider than the drawing
-       lt = fit(lab, 8.5, false, lw), cx = Math.min(Math.max((gx1 + gx2) / 2, pad + tw(lt, 8.5) / 2), W - pad - tw(lt, 8.5) / 2);
+    const right = a.x < b.x, span = Math.min(a.h, b.h) - 12, n = arrows.length, off = n > 1 ? (k / (n - 1) - 0.5) * Math.min(span, (n - 1) * 11) : 0, ya = a.y + a.h / 2 + off, yb2 = b.y + b.h / 2 + off, xa = right ? a.x + a.w : a.x, xb = right ? b.x : b.x + b.w, gx1 = xa + (right ? 1 : -1) * (6 + k * 3), gx2 = xb + (right ? -1 : 1) * (6 + k * 3), ly = yb + 10 + k * laneH, c = col[f.mechanism] || '#6B7280';
+    // only rect, line, circle and text survive the picture conversion for Word and the deck (_cabSvgPng), so the route is drawn from lines and the arrowhead from two short lines
+    const pts = [[xa, ya], [gx1, ya], [gx1, ly], [gx2, ly], [gx2, yb2], [xb, yb2]], dir = right ? 1 : -1;
+    for (let q = 0; q < pts.length - 1; q++) s += `<line x1="${pts[q][0]}" y1="${pts[q][1]}" x2="${pts[q + 1][0]}" y2="${pts[q + 1][1]}" stroke="${c}" stroke-width="1.3"/>`;
+    s += `<line x1="${xb}" y1="${yb2}" x2="${xb - dir * 6}" y2="${yb2 - 3.5}" stroke="${c}" stroke-width="1.3"/><line x1="${xb}" y1="${yb2}" x2="${xb - dir * 6}" y2="${yb2 + 3.5}" stroke="${c}" stroke-width="1.3"/>`;
+    labels_.push({ ly, gx1, gx2, c, mechanism: f.mechanism, volumes: f.volumes, usedTB: f.usedTB });
+  });
+  labels_.forEach(({ ly, gx1, gx2, c, mechanism, volumes, usedTB }) => {   // drawn in their own pass, on top of every route line, so no line crosses a letter
+    const lab = (/^MetroCluster/.test(mechanism) ? 'MetroCluster' : mechanism) + (volumes ? ' ' + volumes + ' vol' : '') + (usedTB ? ' / ' + _archN(usedTB) + ' TB' : ''), lw = W - 2 * pad - 4,   // the lane band under the boxes is free: a label may be wider than the gap it spans, never wider than the drawing
+       lt = fit(lab, 8.5, false, lw), tw_ = tw(lt, 8.5), cx = Math.min(Math.max((gx1 + gx2) / 2, pad + tw_ / 2), W - pad - tw_ / 2);
+    s += `<rect x="${cx - tw_ / 2 - 3}" y="${ly - 10}" width="${tw_ + 6}" height="11" fill="#FFFFFF"/>`;   // a plain backing box, so the connector line under the label does not run through its letters
     s += `<text x="${cx}" y="${ly - 2}" text-anchor="middle" style="font-size:8.5px;fill:${c}">${_archX(lt)}</text>`;
   });
   const drawn = arrows.length, hidden = flows.length - drawn - flows.filter(f => f.from.city === f.to.city && f.from.group === f.to.group).length;
@@ -51625,6 +51694,11 @@ function _archInsightMd(m, N, start) {
   let md = `## ${start}. What to watch\n\nRead from Active IQ's own fields for each system; nothing here is inferred. A cluster takes the earliest support date of its nodes.\n\n`;
   const rows = [];
   if (L.past || L.within12 || L.within24) rows.push(['Hardware support', `${L.past} past end of support, ${L.within12} within 12 months, ${L.within24} in 12 to 24 months${L.noDate ? ', ' + L.noDate + ' with no date (common for E-Series)' : ''}`, nm(L.pastList.concat(L.soonList).map(x => x.name), 8)]);
+  const GL = (m.gridNodes || {}).lifecycle;   // StorageGRID hardware: the appliance controllers and grid node records Active IQ lists
+  if (GL && GL.nodes) {
+    if (GL.noDate === GL.nodes) rows.push(['StorageGRID hardware support', `Active IQ gives no end-of-support date for the ${GL.nodes} grid appliance controller${GL.nodes === 1 ? '' : 's'} (the storage controllers carry none), so the grid's hardware support is not covered here`, '']);
+    else rows.push(['StorageGRID hardware support', `${GL.past} of ${GL.nodes} grid hardware records past end of support, ${GL.within12} within 12 months, ${GL.within24} in 12 to 24 months${GL.noDate ? ', ' + GL.noDate + ' with no date' : ''}${GL.earliest ? '; earliest ' + GL.earliest : ''}${GL.past ? ' (' + Object.keys(GL.pastModels).map(k => k + ' x' + GL.pastModels[k]).join(', ') + ')' : ''}`, '']);
+  }
   const yrs = Object.keys(L.byYear); if (yrs.length) rows.push(['Support ends by year', yrs.map(y => `${y}: ${L.byYear[y].clusters} (${N(L.byYear[y].usableTB)} TB)`).join('; '), '']);
   if (L.contractLapsed.length) rows.push(['Support contract expired', `${L.contractLapsed.length} system${L.contractLapsed.length === 1 ? '' : 's'}`, nm(L.contractLapsed, 8)]);
   if (L.swPastFullSupport.length) rows.push(['ONTAP release past full support', `${L.swPastFullSupport.length} cluster${L.swPastFullSupport.length === 1 ? '' : 's'}`, nm(L.swPastFullSupport, 8)]);

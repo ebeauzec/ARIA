@@ -607,7 +607,8 @@ def kb_stub(kb_id, page_title, page_url, today):
     """A rules-file stub for a known-issue article id. Nothing is invented: the summary is left for the reader to fill from the article."""
     comp = {'CFBMC': 'BMC', 'CFSP': 'SP', 'CFDIAGS': 'CARD', 'CFNSM': 'SHELF', 'CFIOM': 'SHELF', 'CFHWD': 'DISK'}.get(kb_id.split('-')[0], '')
     return {'id': kb_id, 'component': comp or '(set from the article)', 'families': [], 'versions': [], 'summary': '(read the article: what the issue is)',
-            'url': f'https://kb.netapp.com/on-prem/ontap/OHW/OHW-Kbs/{kb_id}', 'source': f'Named on {page_title}' + (f' ({page_url})' if page_url else '') + f'; recorded by the AutoTAM reference updater on {today}; article body not read'}
+            'url': f'https://kb.netapp.com/on-prem/ontap/OHW/' + ('OHW-Issues/' if kb_id.startswith('CONTAP-') else 'OHW-Kbs/') + kb_id,   # CONTAP articles live under OHW-Issues (OHW-Kbs answers 404), read 2026-12-17
+             'source': f'Named on {page_title}' + (f' ({page_url})' if page_url else '') + f'; recorded by the AutoTAM reference updater on {today}; article body not read'}
 
 
 RESOLVED_NAME = 'library_resolved.json'   # what the maintainer's machine has resolved; ships in the reference pack so a new installation starts with the same queue state

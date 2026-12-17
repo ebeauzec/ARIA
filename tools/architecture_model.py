@@ -555,6 +555,7 @@ def _build_model(db, db_path, customer_like, direct=None):
                   "applianceControllers": len(appliances) + len(direct_appliances), "applianceModels": dict(collections.Counter(str(x["model"] or "unknown") for x in appliances + direct_appliances)),
                   "applianceUsableTB": round(sum((x["cfg"].get("usableTB") or 0) for x in appliances + direct_appliances), 1)}
     today = datetime.date.today()
+    grid_nodes["lifecycle"] = architecture_insight.node_lifecycle([(x_["serial"], x_.get("name"), x_.get("model")) for x_ in appliances + shells], facts.get("sf", {}), today)   # support dates of the appliance controllers and grid node records
     for c in clusters.values():   # what Active IQ reports about each cluster beyond capacity: lifecycle, versions, growth, findings, availability, platform (architecture_insight.py)
         ns = [facts["sf"][x_] for x_ in c["serials"] if x_ in facts.get("sf", {})]
         if ns and c.get("platform") in ("ONTAP", "E-SERIES"):   # a grid has its own section; the app names it by the grid, the cluster field by an admin node
@@ -645,11 +646,24 @@ def _build_model(db, db_path, customer_like, direct=None):
     estate = architecture_insight.estate(list(clusters.values()), today)
     estate["flows"] = sorted(flows.values(), key=lambda f: -(f["usedTB"] or 0) - (f["volumes"] or 0) / 1000)
     estate["tiering"] = tiering
+    limits = ["Active IQ gives no business-unit, peer-cluster, SnapMirror-destination or initiator-group data, and neither system collection names a business unit: every grouping is inferred, and so is every replication link that is not marked confirmed (a link is confirmed only when a directly collected system lists it).",
+              "Capacities are per node record summed per cluster; E-Series arrays have no monthly record."]
+    if any(g["group"] == "VMware datastores" for g in groups.values()):
+        sers = [x_ for c in clusters.values() for x_ in c["serials"]]
+        linked = 0
+        for i_ in range(0, len(sers), 400):
+            part = sers[i_:i_ + 400]
+            for (z_,) in db.execute("select data_z from aiq_raw where typename='ONTAPSystem' and field='vcenters' and is_latest=1 and serial_number in (%s)" % ",".join("?" * len(part)), part):
+                try:
+                    linked += 1 if json.loads(zlib.decompress(z_).decode()) else 0
+                except Exception:
+                    pass
+        if not linked:
+            limits.append("VMware datastores are recognised from names and protocols only: Active IQ lists no vCenter for these systems (its vCenter field is empty), so which datastores belong to which vCenter or cluster is not known.")
     return {"estate": estate, "metroclusterUnpaired": mc_unpaired, "customer": customer_like, "generatedFrom": "Active IQ data stored by AutoTAM and, for systems collected directly, the systems themselves", "clusters": list(clusters.values()), "groups": list(groups.values()), "links": links,
             "inferences": inferences, "grid": grid, "grids": grids, "gridNodes": grid_nodes, "rulesVersion": 1,
             "sources": dict(collections.Counter(c["source"] for c in clusters.values())),
-            "limits": ["Active IQ gives no business-unit, peer-cluster, SnapMirror-destination or initiator-group data, and neither system collection names a business unit: every grouping is inferred, and so is every replication link that is not marked confirmed (a link is confirmed only when a directly collected system lists it).",
-                       "Capacities are per node record summed per cluster; E-Series arrays have no monthly record."]}
+            "limits": limits}
 
 
 if __name__ == "__main__":
