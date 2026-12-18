@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.1016 (2026-12-18)
+
+### Fixed
+- The server's own console log no longer gets wiped on every restart, so a crash's last lines are still there to read afterward
+- The launcher now restarts the server automatically after a crash instead of leaving the window sitting stopped
+
 ## 5.6.1015 (2026-12-18)
 
 ### Added

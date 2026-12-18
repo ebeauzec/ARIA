@@ -63,8 +63,25 @@ echo Press Ctrl+C to stop the server.
 echo.
 
 start "" /min cmd /c "timeout /t 3 /nobreak >nul & start http://localhost:%ARIA_PORT%"
-:: The server colours its own window and keeps a plain copy in data\server_console.log (replaced at each start).
+
+:: The server colours its own window and keeps a plain copy in data\server_console.log (appended across restarts,
+:: with a [START] marker, so a crash's last lines are still there to read). A deliberate stop (Ctrl+C) exits
+:: server.py with code 0 and ends this loop; any other exit code is a crash, so the server is restarted automatically.
+set "ARIA_CRASH_COUNT=0"
+:run_server
 "%PY%" server.py
+if "%ERRORLEVEL%"=="0" goto server_stopped
+set /a ARIA_CRASH_COUNT+=1
+echo.
+echo *** AutoTAM stopped unexpectedly (exit code %ERRORLEVEL%) - restarting (attempt %ARIA_CRASH_COUNT%) ***
+if %ARIA_CRASH_COUNT% GEQ 5 (
+    echo Too many crashes in a row - not restarting again. Check data\server_console.log for the traceback.
+    goto server_stopped
+)
+timeout /t 5 /nobreak >nul
+goto run_server
+
+:server_stopped
 pause
 exit /b 0
 

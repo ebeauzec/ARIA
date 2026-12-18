@@ -15964,7 +15964,14 @@ def _install_console():
             os.system("")   # switches the Windows console to understand colour codes
         folder = DATA_ROOT / "data"
         try:
-            log = open((folder if folder.is_dir() else DATA_ROOT) / "server_console.log", "w", encoding="utf-8", errors="replace")
+            _log_path = (folder if folder.is_dir() else DATA_ROOT) / "server_console.log"
+            # Appended across restarts (not truncated) so the last lines of a crash are still there to read at the next
+            # start -- truncating on every start was destroying the one trace of why the previous run stopped.
+            # Still capped so the file doesn't grow without bound over months of normal restarts.
+            _mode = "w" if (_log_path.exists() and _log_path.stat().st_size > 5 * 1024 * 1024) else "a"
+            log = open(_log_path, _mode, encoding="utf-8", errors="replace")
+            log.write("\n" + "=" * 70 + f"\n[START] {datetime.now().isoformat(timespec='seconds')}  pid={os.getpid()}\n" + "=" * 70 + "\n")
+            log.flush()
         except OSError:
             log = None
         lock = threading.Lock()
@@ -15978,4 +15985,15 @@ def _install_console():
 
 if __name__ == '__main__':
     _install_console()
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        # Ctrl+C during startup (before serve_forever installs its own handler) is still a deliberate stop, not a crash.
+        print("\nStopping server.", flush=True)
+    except SystemExit:
+        raise
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        print("[FATAL] server exiting after an unhandled error (see traceback above)", flush=True)
+        sys.exit(1)   # non-zero exit tells start_dashboard.bat this was a crash, not a deliberate stop, so it restarts

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.1015",
+  "version": "5.6.1016",
   "major": 5,
   "minor": 6,
-  "patch": 1015,
+  "patch": 1016,
   "date": "2026-12-18",
-  "notes": "Content checks"
+  "notes": "The server now survives and reports a crash instead of silently stopping"
 }

@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1015";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1016";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1016",
+    date: "2026-12-18",
+    title: "AutoTAM: server resilience and crash visibility",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The server's own console log no longer gets wiped on every restart, so a crash's last lines are still there to read afterward",
+          "The launcher now restarts the server automatically after a crash instead of leaving the window sitting stopped",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1015",
     date: "2026-12-18",
