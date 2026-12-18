@@ -1,8 +1,8 @@
 {
-  "version": "5.6.1016",
+  "version": "5.6.1017",
   "major": 5,
   "minor": 6,
-  "patch": 1016,
+  "patch": 1017,
   "date": "2026-12-18",
-  "notes": "The server now survives and reports a crash instead of silently stopping"
+  "notes": "A node reported differently by two linked accounts now resolves the same way everywhere"
 }

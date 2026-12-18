@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.1017 (2026-12-18)
+
+### Fixed
+- Fixed a customer whose two linked accounts disagreed about one appliance's platform, which made the fleet document and the live view count it differently
+
 ## 5.6.1016 (2026-12-18)
 
 ### Fixed

@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1016";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1017";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1017",
+    date: "2026-12-18",
+    title: "AutoTAM: consistent platform resolution across linked accounts",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Fixed a customer whose two linked accounts disagreed about one appliance's platform, which made the fleet document and the live view count it differently",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1016",
     date: "2026-12-18",

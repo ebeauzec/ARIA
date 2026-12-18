@@ -2193,11 +2193,24 @@ def _capture_snapshots(db, result):
             wid = str(w.get("watchListId") or w.get("watchlistId") or w.get("id") or "")
             for sn in (w.get("systemSerials") or w.get("system_serials") or []):
                 wl_of.setdefault(str(sn), set()).add(wid)
+        existing_today_platform = {}   # serial -> platform already captured today, read before this account's rows are written, so a disagreeing account can't blindly overwrite one with no tie-break
+        try:
+            for _sn, _sj in db.execute("SELECT serial_number, snapshot_json FROM system_snapshots WHERE snapshot_date = ?", (today,)):
+                try:
+                    existing_today_platform[_sn] = json.loads(_sj).get("platform")
+                except Exception:
+                    pass
+        except Exception:
+            pass
         rows = []
         for s in systems:
             serial = s.get("serialNumber")
             if not serial:
                 continue
+            if serial in existing_today_platform:
+                _winner_pl = _platform_tiebreak_storagegrid(existing_today_platform[serial], s.get("platform"))
+                if _winner_pl is not None and _winner_pl == existing_today_platform[serial]:
+                    continue   # today's already-captured row (StorageGRID) wins the tie-break; this account's disagreeing (non-StorageGRID) report is dropped, not written over it
             risks = s.get("risks") or []
             cases = s.get("cases") or []
             risk_counts = {"critical": 0, "high": 0, "medium": 0, "low": 0}
@@ -3011,6 +3024,26 @@ _MERGE_LIST_FIELDS = [
 ]
 
 
+def _platform_tiebreak_storagegrid(existing_pl, new_pl):
+    """Two accounts (or two harvests of the same account) can disagree about one node's platform -- seen live on an
+    SG5760 StorageGRID appliance's storage controller (a real customer's appliance, found live), reported as
+    E-Series by one linked account and StorageGRID by the other, flipping day to day because whichever harvest
+    wrote last for that day won with no tie-break at all. Owner decision (2026-12-18): when the two values genuinely
+    disagree and one of them is StorageGRID, StorageGRID wins, so the node stays part of its grid instead of
+    becoming its own appliance -- applied identically here and in _capture_snapshots so the live app and the
+    architecture document always agree. Returns the platform to keep, or None when this rule does not apply
+    (the values agree, or neither/both are StorageGRID) -- leave the existing behaviour alone in that case."""
+    e, n = str(existing_pl or "").upper(), str(new_pl or "").upper()
+    if e == n:
+        return None
+    e_sg, n_sg = "STORAGEGRID" in e, "STORAGEGRID" in n
+    if e_sg and not n_sg:
+        return existing_pl
+    if n_sg and not e_sg:
+        return new_pl
+    return None
+
+
 def _merge_account_results(account_results):
     """Combine multiple accounts' harvest results into one unified fleet view.
 
@@ -3059,14 +3092,25 @@ def _merge_account_results(account_results):
                     key = item.get(_MERGE_KEY.get(field, "id")) or item.get("serialNumber") or item.get("id")
                     dedupe_key = (field, key) if key else None
                 if dedupe_key and dedupe_key in seen_keys:
-                    first = seen_items.get(dedupe_key)
+                    first, first_idx = seen_items.get(dedupe_key, (None, None))
                     lab = item.get("accountId") or item.get("accountLabel")   # the account's id (the interface matches on it); the label only when no id was stamped
                     if field != "tamRecommendations" and isinstance(first, dict) and lab and lab != (first.get("accountId") or first.get("accountLabel")) and lab not in (first.get("alsoInAccounts") or []):
                         first["alsoInAccounts"] = list(first.get("alsoInAccounts") or []) + [lab]
+                    if field == "systems" and isinstance(first, dict):
+                        _winner_pl = _platform_tiebreak_storagegrid(first.get("platform"), item.get("platform"))
+                        if _winner_pl is not None and _winner_pl == item.get("platform"):   # the StorageGRID-reporting account's version wins; swap it in, keeping the "also reported by" bookkeeping
+                            _first_lab = first.get("accountId") or first.get("accountLabel")
+                            _also = list(first.get("alsoInAccounts") or [])
+                            if _first_lab and _first_lab not in _also:
+                                _also.append(_first_lab)
+                            item["alsoInAccounts"] = _also
+                            if first_idx is not None:
+                                combined[first_idx] = item
+                            seen_items[dedupe_key] = (item, first_idx)
                     continue
                 if dedupe_key:
                     seen_keys.add(dedupe_key)
-                    seen_items[dedupe_key] = item
+                    seen_items[dedupe_key] = (item, len(combined))
                 combined.append(item)
         merged[field] = combined
 
