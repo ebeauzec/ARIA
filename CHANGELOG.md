@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.1015 (2026-12-18)
+
+### Added
+- Reference updater: daily content update (reference data and library checks).
+
 ## 5.6.1014 (2026-12-17)
 
 ### Fixed
