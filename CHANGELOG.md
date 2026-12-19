@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.1019 (2026-12-19)
+
+### Fixed
+- Recommended/target release columns (E-Series and ONTAP cluster tables in the Management Summary, E-Series Assessment Report and other deliverables) no longer show "current" for a system whose running release was never reported; they now say "not reported" instead
+
 ## 5.6.1018 (2026-12-19)
 
 ### Fixed

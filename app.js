@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1018";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1019";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1019",
+    date: "2026-12-19",
+    title: "Recommended-release cell no longer assumes currency for an unreported release",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Recommended/target release columns (E-Series and ONTAP cluster tables in the Management Summary, E-Series Assessment Report and other deliverables) no longer show \"current\" for a system whose running release was never reported; they now say \"not reported\" instead",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1018",
     date: "2026-12-19",
@@ -34822,6 +34837,12 @@ function _dfESeriesView(systems) {
   return { arrays, findings, standalone: arrays.filter(x => !x.appliance).length, appliance: arrays.filter(x => x.appliance).length,
     totals: { controllers: arrays.reduce((t, x) => t + x.controllers, 0), drives: arrays.reduce((t, x) => t + x.nDrives, 0), behind: arrays.reduce((t, x) => t + x.behind, 0), allocTB: arrays.reduce((t, x) => t + (x.allocTB || 0), 0), totalTB: arrays.reduce((t, x) => t + (x.totalTB || 0), 0) } };
 }
+// Recommended/target cell, shared by every document that shows one (owner, 2026-12-19: caught showing 'current' next to
+// an unknown running release in a customer deliverable). 'current' is a claim that the running release is known and
+// needs no change; it is only true when a release WAS reported. With no reported release, say 'not reported', not 'current'.
+function _dfRecCell(rel, tgt) {
+  return tgt || (rel ? 'current' : 'not reported');
+}
 function _dfESeriesSummaryLine(v) {
   if (!v || !v.arrays.length) return '';
   const hi = v.findings.filter(f => f.severity === 'high').length, md = v.findings.filter(f => f.severity === 'medium').length, t = v.totals;
@@ -34842,7 +34863,7 @@ function _dfESeriesText(v, opts) {
   const _std = v.arrays.filter(a => !a.appliance);
   let o = `  ${_dfESeriesSummaryLine(v)}.\n\n` + (_std.length ? `  E-Series Array Inventory\n` +
     _dfTable(['Array', 'Customer', 'Role', 'Model', 'SANtricity OS', 'Recommended', 'NVSRAM'],
-      _std.map(a => [a.name, a.customer || '—', a.role, a.model, a.rel || '—', a.tgt || 'current', a.nvsram || '—'])) + '\n' : '') + _dfApplianceNote(v) +
+      _std.map(a => [a.name, a.customer || '—', a.role, a.model, a.rel || '—', _dfRecCell(a.rel, a.tgt), a.nvsram || '—'])) + '\n' : '') + _dfApplianceNote(v) +
     (() => {   // Status table: only arrays with a finding against them (owner, 2026-12-19: keep documents compact) -- a.findings is the
       // same per-array list v.findings is built from, so "has a finding" here always agrees with the E-Series Findings table below.
       const flagged = v.arrays.filter(a => (a.findings || []).length > 0), healthyCount = v.arrays.length - flagged.length;
@@ -48302,7 +48323,7 @@ function compileCustomerReport(targetSystems, allRisks, expiringContracts, openC
     if (_ev.arrays.length) {
       const md = (h, rows) => !rows.length ? '' : `| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n` + rows.map(r => `| ${r.map(c => String(c == null ? '' : c).replace(/\|/g, '/')).join(' | ')} |`).join('\n') + '\n\n';
       o += `## 7c. E-Series Arrays\n\n${_dfESeriesSummaryLine(_ev)}.\n\n`;
-      o += md(['Array', 'Role', 'Model', 'SANtricity OS', 'Recommended', 'Allocated', 'Contract ends', 'Support ends'], _ev.arrays.filter(a => !a.appliance).map(a => [a.name, a.role, a.model, a.rel || 'not reported', a.tgt || 'current', a.allocPct != null ? a.allocPct + '%' : 'not reported', a.contractEnd || 'not reported', a.eos || 'not reported']));
+      o += md(['Array', 'Role', 'Model', 'SANtricity OS', 'Recommended', 'Allocated', 'Contract ends', 'Support ends'], _ev.arrays.filter(a => !a.appliance).map(a => [a.name, a.role, a.model, a.rel || 'not reported', _dfRecCell(a.rel, a.tgt), a.allocPct != null ? a.allocPct + '%' : 'not reported', a.contractEnd || 'not reported', a.eos || 'not reported']));
       if (_ev.arrays.some(a => a.appliance)) o += _dfApplianceNote(_ev).trim().replace(/^Note: /, '**Note:** ') + '\n\n';
       o += _ev.findings.length ? `**Findings**\n\n` + md(['Severity', 'Array', 'Finding', 'Detail'], _ev.findings.map(f => [f.severity, f.array, f.title, f.detail])) : `No high or medium E-Series findings were identified.\n\n`;
       o += `_Source: Active IQ AutoSupport data for each array; confirm live state in SANtricity System Manager._\n\n`;
@@ -68168,7 +68189,7 @@ function compileESeriesReport(targetSystems, scopeTitle) {
   o += `- **Findings:** ${hi} high and ${md2} medium. ${hi ? 'The high-severity items are listed first in section 2.' : 'No high-severity findings.'}\n`;
   const behindRel = v.arrays.filter(a => a.tgt && !a.appliance).length;
   if (behindRel) o += `- **Release currency:** ${_dfPlural(behindRel, 'array')} ${behindRel === 1 ? 'is' : 'are'} behind the SANtricity OS release Active IQ recommends.\n`;
-  o += `\n` + md(['Array', 'Customer', 'Role', 'Model', 'SANtricity OS', 'Recommended', 'NVSRAM'], v.arrays.filter(a => !a.appliance).map(a => [a.name, a.customer, a.role, a.model, a.rel, a.tgt || 'current', a.nvsram]));
+  o += `\n` + md(['Array', 'Customer', 'Role', 'Model', 'SANtricity OS', 'Recommended', 'NVSRAM'], v.arrays.filter(a => !a.appliance).map(a => [a.name, a.customer, a.role, a.model, a.rel, _dfRecCell(a.rel, a.tgt), a.nvsram]));
   o += (v.arrays.some(a => a.appliance) ? _dfApplianceNote(v).trim().replace(/^Note: /, '**Note:** ') + '\n\n' : '');
   o += md(['Array', 'Allocated', 'Health score', 'Critical/high risks', 'Contract ends', 'Support ends', 'AutoSupport'], v.arrays.map(a => [a.name, a.allocPct != null ? a.allocPct + '%' : '', a.health, `${a.risks.critical}/${a.risks.high}`, a.contractEnd, a.eos, a.asup]));
   o += `## 2. Findings and recommendations\n\n`;

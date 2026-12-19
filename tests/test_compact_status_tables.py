@@ -33,7 +33,7 @@ const src = fs.readFileSync(process.argv[2], 'utf8');
 const fn = n => { const i = src.indexOf('function ' + n + '('); if (i < 0) throw new Error('missing ' + n); const j = src.indexOf('\n}\n', i); return src.slice(i, j + 3); };
 const cnst = n => { const i = src.indexOf('const ' + n + ' = ['); const j = src.indexOf('];', i); return src.slice(i, j + 2); };
 const obj = n => { const i = src.indexOf('const ' + n + ' = {'); const j = src.indexOf('};', i); return src.slice(i, j + 2); };
-const names = ['_dfESeriesText', '_dfESeriesSummaryLine', '_dfApplianceNote', '_dfSummaryWithPointer', '_dfTable', '_dfPlural', '_fmtCap', '_dfMarketingNames', '_marketingModel'];
+const names = ['_dfRecCell', '_dfESeriesText', '_dfESeriesSummaryLine', '_dfApplianceNote', '_dfSummaryWithPointer', '_dfTable', '_dfPlural', '_fmtCap', '_dfMarketingNames', '_marketingModel'];
 const code = [cnst('_DF_UNBRAND'), obj('_E_SERIES_NAMES')].concat(names.map(fn)).join('\n');
 const ctx = { console, Set, Map, Object, Array, String, Number, parseInt, isNaN, Math, JSON };
 vm.createContext(ctx);

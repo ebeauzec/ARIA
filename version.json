@@ -1,8 +1,8 @@
 {
-  "version": "5.6.1018",
+  "version": "5.6.1019",
   "major": 5,
   "minor": 6,
-  "patch": 1018,
+  "patch": 1019,
   "date": "2026-12-19",
-  "notes": "Documents focus on the components with a real issue; healthy/clean rows are counted but not listed, to keep them shorter."
+  "notes": "A Recommended/target cell no longer shows 'current' when the running release itself was never reported."
 }
