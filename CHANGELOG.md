@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.1018 (2026-12-19)
+
+### Fixed
+- Risk & Remediation Brief and other Action Planner documents: the SVM/LIF health table and the E-Series array status table now list only the systems or arrays with a real issue, with a note on how many healthy ones were left out, to keep the documents shorter
+
 ## 5.6.1017 (2026-12-18)
 
 ### Fixed

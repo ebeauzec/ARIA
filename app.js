@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1017";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1018";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1018",
+    date: "2026-12-19",
+    title: "Compact status tables in deliverables",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Risk & Remediation Brief and other Action Planner documents: the SVM/LIF health table and the E-Series array status table now list only the systems or arrays with a real issue, with a note on how many healthy ones were left out, to keep the documents shorter",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1017",
     date: "2026-12-18",
@@ -34828,8 +34843,14 @@ function _dfESeriesText(v, opts) {
   let o = `  ${_dfESeriesSummaryLine(v)}.\n\n` + (_std.length ? `  E-Series Array Inventory\n` +
     _dfTable(['Array', 'Customer', 'Role', 'Model', 'SANtricity OS', 'Recommended', 'NVSRAM'],
       _std.map(a => [a.name, a.customer || '—', a.role, a.model, a.rel || '—', a.tgt || 'current', a.nvsram || '—'])) + '\n' : '') + _dfApplianceNote(v) +
-    `\n  E-Series Array Status\n` + _dfTable(['Array', 'Allocated', 'Health Score', 'Critical/High Risks', 'Contract Ends', 'Support Ends', 'AutoSupport'],
-      v.arrays.map(a => [a.name, a.allocPct != null ? a.allocPct + '%' : '—', a.health != null ? a.health : '—', `${a.risks.critical}/${a.risks.high}`, a.contractEnd || '—', a.eos || '—', a.asup])) + '\n';
+    (() => {   // Status table: only arrays with a finding against them (owner, 2026-12-19: keep documents compact) -- a.findings is the
+      // same per-array list v.findings is built from, so "has a finding" here always agrees with the E-Series Findings table below.
+      const flagged = v.arrays.filter(a => (a.findings || []).length > 0), healthyCount = v.arrays.length - flagged.length;
+      if (!flagged.length) return `\n  E-Series Array Status: all ${v.arrays.length} array${v.arrays.length !== 1 ? 's' : ''} clean -- no table shown.\n`;
+      return `\n  E-Series Array Status (${flagged.length} array${flagged.length !== 1 ? 's' : ''} with a finding${healthyCount > 0 ? `; ${healthyCount} clean array${healthyCount !== 1 ? 's' : ''} not shown` : ''})\n` +
+        _dfTable(['Array', 'Allocated', 'Health Score', 'Critical/High Risks', 'Contract Ends', 'Support Ends', 'AutoSupport'],
+          flagged.map(a => [a.name, a.allocPct != null ? a.allocPct + '%' : '—', a.health != null ? a.health : '—', `${a.risks.critical}/${a.risks.high}`, a.contractEnd || '—', a.eos || '—', a.asup])) + '\n';
+    })();
   const cap = v.arrays.filter(a => a.totalTB != null);
   if (cap.length) o += `\n  Capacity by Array (allocated is space assigned to volume groups and pools, not data written)\n` + _dfTable(['Array', 'Total (TB)', 'Allocated (TB)', 'Free (TB)', 'Allocated %'], cap.map(a => [a.name, a.totalTB, a.allocTB, a.freeTB != null ? a.freeTB : '—', a.allocPct != null ? a.allocPct : '—'])) + '\n';
   const dr = []; v.arrays.forEach(a => a.drives.forEach(d => dr.push([a.name, d.model, d.type || '—', d.count, d.capGB || '—', d.fwCur || '—', d.fwRec || '—', d.eos || '—'])));
@@ -43030,14 +43051,20 @@ function compileSvmLifInventoryText(targetSystems) {
   out += `  Fleet Total: ${totalSvms} SVMs across ${perSystemRows.length} system${perSystemRows.length !== 1 ? 's' : ''}, ${totalLifs} LIFs — Protocol Distribution: ${pDistStr}\n`;
   out += `  Network Health: ${totalDownLifs} LIF${totalDownLifs !== 1 ? 's' : ''} down/degraded, ${totalMigratedLifs} non-homed (migrated)\n\n`;
 
-  // One table, one row per system: a line of text per system came out of Word as a mix of headings and shaded blocks.
-  out += `  PER-SYSTEM SUMMARY:\n`;
+  // One table, one row per system -- but only the systems with a real LIF health issue (owner,
+  // 2026-12-19: keep the document shorter). A healthy system's row said nothing a reader needed;
+  // the Fleet Total/Network Health lines above already carry the full-fleet counts.
   const _healthOf = r => (r.down > 0 || r.migrated > 0)
     ? `\u26a0 ${[r.down > 0 ? `${r.down} down/degraded` : null, r.migrated > 0 ? `${r.migrated} non-homed` : null].filter(Boolean).join(', ')}`
     : `\u2713 Healthy`;
-  out += _dfTable(['System', 'SVMs', 'LIFs', 'Protocols', 'Health'], perSystemRows.map(r => [String(r.name).padEnd(16, '\u00a0'), r.svmCount, r.lifCount, r.protocols, _healthOf(r)])) + '\n';
-
   const systemsWithIssues = perSystemRows.filter(r => r.down > 0 || r.migrated > 0);
+  const healthySystemCount = perSystemRows.length - systemsWithIssues.length;
+  if (systemsWithIssues.length > 0) {
+    out += `  PER-SYSTEM SUMMARY (${systemsWithIssues.length} system${systemsWithIssues.length !== 1 ? 's' : ''} with a LIF health issue${healthySystemCount > 0 ? `; ${healthySystemCount} healthy system${healthySystemCount !== 1 ? 's' : ''} not shown` : ''}):\n`;
+    out += _dfTable(['System', 'SVMs', 'LIFs', 'Protocols', 'Health'], systemsWithIssues.map(r => [String(r.name).padEnd(16, '\u00a0'), r.svmCount, r.lifCount, r.protocols, _healthOf(r)])) + '\n';
+  } else {
+    out += `  PER-SYSTEM SUMMARY: all ${perSystemRows.length} system${perSystemRows.length !== 1 ? 's' : ''} healthy -- no table shown.\n`;
+  }
   if (systemsWithIssues.length > 0) {
     out += `\n  ACTION REQUIRED (${systemsWithIssues.length} system${systemsWithIssues.length !== 1 ? 's' : ''}):\n`;
     systemsWithIssues.forEach(r => {
@@ -56390,7 +56417,7 @@ function generateActionPlan() {
           <button class="plan-tab-btn" data-tab-index="30" onclick="switchPlanTab(30)" title="Adopted Success Plans: what is late or due, which systems moved, which plans need attention and what to fix next.">Plan Tracking</button>
           <button class="plan-tab-btn" data-tab-index="18" onclick="switchPlanTab(18)" title="Firmware currency report — system, disk, shelf, and motherboard firmware versions compared against NetApp recommended baselines.">Firmware Currency</button>
           <button class="plan-tab-btn" data-tab-index="25" onclick="switchPlanTab(25)" title="LUN (SAN) and NAS volume inventory — counts, capacity, thin-provisioning and efficiency, with best-practice findings. Does not cover igroup-to-LUN mapping or multipathing (not available from Active IQ's API).">SAN &amp; NAS Storage</button>
-          ${targetSystems.some(s => _platformFamily(s) === 'storagegrid') ? `<button class="plan-tab-btn" data-tab-index="26" onclick="switchPlanTab(26)" title="StorageGRID grid topology (sites, node roles, appliances), tenants and buckets (versioning, object lock), and ILM data-protection rules, with findings.">&#9638; StorageGRID</button>` : ''}
+          ${targetSystems.some(s => _platformFamily(s) === 'storagegrid') ? `<button class="plan-tab-btn" data-tab-index="26" onclick="switchPlanTab(26)" title="StorageGRID grid topology (sites, node roles, appliances), tenants and buckets (versioning, object lock), and ILM data-protection rules, with findings.">StorageGRID</button>` : ''}
           <button class="plan-tab-btn" data-tab-index="27" onclick="switchPlanTab(27)" title="Cross-platform telemetry for ONTAP, E-Series and StorageGRID: power and heat, drive inventory and firmware currency, ONTAP upgrade history, hardware expansion headroom, E-Series NVSRAM, ARP/AI and timezone files.">Platform Insights</button>
           <button class="plan-tab-btn" data-tab-index="28" onclick="switchPlanTab(28)" title="Active IQ's monthly uptime, risks found and resolved, ARP coverage and auto-resolved cases; volume protection gaps; aggregate capacity forecast; and what it takes to fix the open risks.">Service History</button>
           <button class="plan-tab-btn" data-tab-index="20" onclick="switchPlanTab(20)" title="Measured performance from the customer's own StoragePerf: latency, CPU, capacity runway, and whether a slowdown is the array or the network path in front of it. Complements Active IQ's AutoSupport-based view.">Performance</button>

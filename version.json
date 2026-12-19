@@ -1,8 +1,8 @@
 {
-  "version": "5.6.1017",
+  "version": "5.6.1018",
   "major": 5,
   "minor": 6,
-  "patch": 1017,
-  "date": "2026-12-18",
-  "notes": "A node reported differently by two linked accounts now resolves the same way everywhere"
+  "patch": 1018,
+  "date": "2026-12-19",
+  "notes": "Documents focus on the components with a real issue; healthy/clean rows are counted but not listed, to keep them shorter."
 }
