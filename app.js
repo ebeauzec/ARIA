@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1021";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1022";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1022",
+    date: "2026-12-20",
+    title: "Two small fixes",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "A \"Hardware limit\" card's switch evidence now shows the device's real serial number (the field name used to read it from harvested data was wrong, so it was silently dropped); a switch with no serial on file no longer shows a placeholder as if it were one",
+          "The architecture document now counts a StorageGRID appliance's storage controller correctly even on a day its cached platform classification is pinned to \"StorageGRID\" for cross-account consistency; it used to be miscounted as not being an appliance in that case",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1021",
     date: "2026-12-20",
@@ -46907,7 +46923,7 @@ function _dfUpgradeLimits(sys) {
     // this switch is in fact deployed, if I have no switch information collected?"). Carry the device evidence
     // (the actual device name and whether Active IQ's switch health monitor confirms it) so the claim is checkable
     // against the Cabling & Shelves switch roster, instead of asserting a model name with nothing to verify it by.
-    (x.switches || []).forEach(w => { if (!w || /^management/i.test(String(w.type || ''))) return; _UPG_LIMIT_SWITCH.forEach(([from, re, what]) => { if (re.test(String(w.model || ''))) add(from, 'switch', what, who, `${w.deviceName || w.model || 'unnamed device'} (${w.isMonitored ? 'CSHM monitored' : 'not CSHM monitored'}${w.switchSerialNumber ? ', S/N ' + w.switchSerialNumber : ''})`); }); });
+    (x.switches || []).forEach(w => { if (!w || /^management/i.test(String(w.type || ''))) return; _UPG_LIMIT_SWITCH.forEach(([from, re, what]) => { if (re.test(String(w.model || ''))) add(from, 'switch', what, who, `${w.deviceName || w.model || 'unnamed device'} (${w.isMonitored ? 'CSHM monitored' : 'not CSHM monitored'}${w.serialNumber && w.serialNumber !== 'Not available' ? ', S/N ' + w.serialNumber : ''})`); }); });
     // Active IQ's own finding about a part this table does not know: "ONTAP 9.16.1 and newer releases do not support ..."
     (x.risks || []).forEach(r => { const t = String(r.description || r.title || r.riskDetail || ''), m = /ONTAP (9\.\d+\.\d+) and (?:newer|later|higher|above)[^.]{0,40}\bdo(?:es)? not support ([^.]{3,80})/i.exec(t); if (m && !/IOM-?6/i.test(m[2])) add(m[1], 'finding', m[2].trim(), who); });
   });

@@ -197,7 +197,9 @@ def _build_model(db, db_path, customer_like, direct=None):
     for s_ in list(sysrec):
         r_ = sysrec[s_]; pl = str(r_["platform"] or "").upper().replace("-", "_"); mdl = str(r_["model"] or ""); nm = str(r_["name"] or "")
         in_topo = s_ in topo_node or nm.lower() in topo_node
-        if pl == "STORAGEGRID" or (in_topo and pl not in ("E_SERIES", "ESERIES")):   # a grid node's own platform string is not always "StorageGRID" (a services appliance deployed as a VM can report e.g. "SG vSphere"); the grid topology itself, read independently of that string, is the reliable signal
+        if s_ in facts["parent"]:   # Active IQ's own platformExtras.parentGrid for this node (read by the app the same way, _grid_facts/_eseriesRole): the most reliable signal there is, ahead of whatever the system's own "platform" string says for the day -- that string can be frozen at "StorageGRID" for the rest of the day by the cross-account tie-break in server.py's _capture_snapshots while Active IQ's own parentGrid still names this node's real grid
+            appliances.append(r_); del sysrec[s_]
+        elif pl == "STORAGEGRID" or (in_topo and pl not in ("E_SERIES", "ESERIES")):   # a grid node's own platform string is not always "StorageGRID" (a services appliance deployed as a VM can report e.g. "SG vSphere"); the grid topology itself, read independently of that string, is the reliable signal
             if s_ in facts["grids"] or _raw(db, s_, "gridSites", "StorageGrid") or _raw(db, s_, "gridCapacity", "StorageGrid"):
                 gridrecs.append(s_)
             else:
@@ -205,7 +207,7 @@ def _build_model(db, db_path, customer_like, direct=None):
                 r_["mappedGrid"] = (topo_node.get(str(s_)) or topo_node.get(nm.lower()) or (facts["parent"].get(str(s_)) and (facts["parent"][str(s_)],)) or (None,))[0]   # the grid whose topology lists this record, as the app reads it (_sgGridNameOf)
         elif pl in ("E_SERIES", "ESERIES"):
             pg = _raw(db, s_, "parentGrid", "SantricitySystem")
-            if (isinstance(pg, dict) and pg.get("gridName")) or s_ in facts["parent"] or s_ in topo_node or nm.lower() in topo_node or re.match(r"sgf?\d", mdl, re.I) or re.match(r"storagegrid[-_]", nm, re.I) or re.search(r"(^|[-_])sg[-_]", nm, re.I):
+            if (isinstance(pg, dict) and pg.get("gridName")) or s_ in topo_node or nm.lower() in topo_node or re.match(r"sgf?\d", mdl, re.I) or re.match(r"storagegrid[-_]", nm, re.I) or re.search(r"(^|[-_])sg[-_]", nm, re.I):
                 appliances.append(r_); del sysrec[s_]
     # ---- clusters, sites
     clusters = collections.OrderedDict()

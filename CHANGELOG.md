@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.1022 (2026-12-20)
+
+### Fixed
+- A "Hardware limit" card's switch evidence now shows the device's real serial number (the field name used to read it from harvested data was wrong, so it was silently dropped); a switch with no serial on file no longer shows a placeholder as if it were one
+- The architecture document now counts a StorageGRID appliance's storage controller correctly even on a day its cached platform classification is pinned to "StorageGRID" for cross-account consistency; it used to be miscounted as not being an appliance in that case
+
 ## 5.6.1021 (2026-12-20)
 
 ### Fixed

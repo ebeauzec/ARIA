@@ -75,16 +75,24 @@ def run(systems, target):
 @unittest.skipIf(NODE is None, "node is not installed")
 class SwitchHardwareLimitEvidence(unittest.TestCase):
     def test_monitored_switch_device_is_named_in_the_text(self):
-        sys_ = ontap_system("S1", [{"type": "Cluster Interconnect", "model": "Nexus 5596", "deviceName": "SA-OOB-sw1", "isMonitored": True, "switchSerialNumber": "FOC12345"}])
+        sys_ = ontap_system("S1", [{"type": "Cluster Interconnect", "model": "Nexus 5596", "deviceName": "sw-1", "isMonitored": True, "serialNumber": "FOC12345"}])
         out = run([sys_], "S1")
         self.assertEqual(len(out["limits"]), 1)
-        self.assertEqual(out["limits"][0]["devices"], ["SA-OOB-sw1 (CSHM monitored, S/N FOC12345)"])
-        self.assertIn("confirmed by: SA-OOB-sw1 (CSHM monitored, S/N FOC12345)", out["text"])
+        self.assertEqual(out["limits"][0]["devices"], ["sw-1 (CSHM monitored, S/N FOC12345)"])
+        self.assertIn("confirmed by: sw-1 (CSHM monitored, S/N FOC12345)", out["text"])
 
     def test_unmonitored_switch_is_marked_as_such(self):
-        sys_ = ontap_system("S2", [{"type": "Cluster Interconnect", "model": "Nexus 5596", "deviceName": "SA-OOB-sw2", "isMonitored": False}])
+        sys_ = ontap_system("S2", [{"type": "Cluster Interconnect", "model": "Nexus 5596", "deviceName": "sw-2", "isMonitored": False}])
         out = run([sys_], "S2")
         self.assertIn("not CSHM monitored", out["text"])
+
+    def test_switch_with_no_real_serial_shows_no_sn(self):
+        # server.py sets serialNumber to the literal "Not available" when Active IQ reports none --
+        # that placeholder must not be printed as if it were a real S/N.
+        sys_ = ontap_system("S5", [{"type": "Cluster Interconnect", "model": "Nexus 5596", "deviceName": "sw-5", "isMonitored": True, "serialNumber": "Not available"}])
+        out = run([sys_], "S5")
+        self.assertEqual(out["limits"][0]["devices"], ["sw-5 (CSHM monitored)"])
+        self.assertNotIn("S/N", out["text"])
 
     def test_management_switch_is_ignored_and_leaves_no_evidence(self):
         sys_ = ontap_system("S3", [{"type": "Management", "model": "Nexus 5596", "deviceName": "mgmt-sw"}])
