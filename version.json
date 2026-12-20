@@ -1,8 +1,8 @@
 {
-  "version": "5.6.1019",
+  "version": "5.6.1020",
   "major": 5,
   "minor": 6,
-  "patch": 1019,
-  "date": "2026-12-19",
-  "notes": "A Recommended/target cell no longer shows 'current' when the running release itself was never reported."
+  "patch": 1020,
+  "date": "2026-12-20",
+  "notes": "Content checks"
 }
