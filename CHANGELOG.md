@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.1021 (2026-12-20)
+
+### Fixed
+- A "Hardware limit" card naming a cluster switch model (e.g. Cisco Nexus 5596) now names the actual switch device and whether Active IQ's switch health monitor confirms it, so the claim can be checked against the Cabling & Shelves switch roster
+
 ## 5.6.1020 (2026-12-20)
 
 ### Added

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.1020",
+  "version": "5.6.1021",
   "major": 5,
   "minor": 6,
-  "patch": 1020,
+  "patch": 1021,
   "date": "2026-12-20",
-  "notes": "Content checks"
+  "notes": "A cluster-switch hardware limit now carries the device name and CSHM-monitored status so it can be checked against the switch roster, instead of asserting a model name with no evidence."
 }

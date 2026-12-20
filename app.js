@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1020";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1021";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1021",
+    date: "2026-12-20",
+    title: "Switch hardware-limit claims name the device they came from",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "A \"Hardware limit\" card naming a cluster switch model (e.g. Cisco Nexus 5596) now names the actual switch device and whether Active IQ's switch health monitor confirms it, so the claim can be checked against the Cabling & Shelves switch roster",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1020",
     date: "2026-12-20",
@@ -46881,22 +46896,28 @@ function _dfUpgradeLimits(sys) {
   const key = all.length + '|' + (sys.risks || []).length; if (!_dfLimitMemo || _dfLimitMemo.key !== key) _dfLimitMemo = { key, m: new WeakMap() };
   const hit = _dfLimitMemo.m.get(sys); if (hit) return hit;
   const sib = all.filter(x => x === sys || (x.customerName === sys.customerName && x.clusterName && x.clusterName === sys.clusterName && _platformFamily(x) === 'ontap'));
-  const by = new Map(), add = (from, kind, what, who) => { const k = kind + '|' + from + '|' + what; if (!by.has(k)) by.set(k, { kind, from, what, nodes: new Set() }); by.get(k).nodes.add(who); };
+  const by = new Map(), add = (from, kind, what, who, evidence) => { const k = kind + '|' + from + '|' + what; if (!by.has(k)) by.set(k, { kind, from, what, nodes: new Set(), devices: new Set() }); const e = by.get(k); e.nodes.add(who); if (evidence) e.devices.add(evidence); };
   sib.forEach(x => {
     const who = x.systemName || x.hostname || '', mk = _dfLimitModelKey(x.model || x.platformModel || x.controllerModel);
     _UPG_LIMIT_PLATFORM.forEach(([from, list]) => { if (mk && list.includes(mk)) add(from, 'platform', String(x.model || x.platformModel || x.controllerModel).trim() + ' controllers', who); });
     (x.shelves || []).forEach(sh => { const m = String(((sh && sh.moduleHardwareModel) || {}).name || ''); _UPG_LIMIT_SHELF.forEach(([from, re, what]) => { if (re.test(m)) add(from, 'shelf', what, who); }); });
-    (x.switches || []).forEach(w => { if (!w || /^management/i.test(String(w.type || ''))) return; _UPG_LIMIT_SWITCH.forEach(([from, re, what]) => { if (re.test(String(w.model || ''))) add(from, 'switch', what, who); }); });
+    // A switch claim is a different kind of hardware limit from a controller or shelf: the controller IS the system
+    // being looked at, and a shelf is always listed in that same system's own shelf inventory -- but a switch is a
+    // separate box the user cannot otherwise see confirmed anywhere in this app (owner, 2026-12-20: "how do I know
+    // this switch is in fact deployed, if I have no switch information collected?"). Carry the device evidence
+    // (the actual device name and whether Active IQ's switch health monitor confirms it) so the claim is checkable
+    // against the Cabling & Shelves switch roster, instead of asserting a model name with nothing to verify it by.
+    (x.switches || []).forEach(w => { if (!w || /^management/i.test(String(w.type || ''))) return; _UPG_LIMIT_SWITCH.forEach(([from, re, what]) => { if (re.test(String(w.model || ''))) add(from, 'switch', what, who, `${w.deviceName || w.model || 'unnamed device'} (${w.isMonitored ? 'CSHM monitored' : 'not CSHM monitored'}${w.switchSerialNumber ? ', S/N ' + w.switchSerialNumber : ''})`); }); });
     // Active IQ's own finding about a part this table does not know: "ONTAP 9.16.1 and newer releases do not support ..."
     (x.risks || []).forEach(r => { const t = String(r.description || r.title || r.riskDetail || ''), m = /ONTAP (9\.\d+\.\d+) and (?:newer|later|higher|above)[^.]{0,40}\bdo(?:es)? not support ([^.]{3,80})/i.exec(t); if (m && !/IOM-?6/i.test(m[2])) add(m[1], 'finding', m[2].trim(), who); });
   });
-  const out = [...by.values()].map(l => ({ ...l, nodes: [...l.nodes], source: _UPG_LIMIT_SOURCE })).sort((a, b) => _dfVerCmp(_dfVerParse(a.from), _dfVerParse(b.from)));
+  const out = [...by.values()].map(l => ({ ...l, nodes: [...l.nodes], devices: [...l.devices], source: _UPG_LIMIT_SOURCE })).sort((a, b) => _dfVerCmp(_dfVerParse(a.from), _dfVerParse(b.from)));
   _dfLimitMemo.m.set(sys, out); return out;
 }
 // the lowest release a system's parts allow: the first one that is NOT supported
 function _dfUpgradeCeiling(sys) { const l = _dfUpgradeLimits(sys); return l.length ? l[0].from : ''; }
 function _dfLimitsBlock(sys, target) { const c = _dfUpgradeCeiling(sys); return !!c && !!target && !versionLt(target, c); }
-function _dfLimitsText(limits) { return (limits || []).map(l => `${l.what} (ONTAP ${l.from} and later do not support them)`).join('; '); }
+function _dfLimitsText(limits) { return (limits || []).map(l => `${l.what} (ONTAP ${l.from} and later do not support them${(l.devices || []).length ? '; confirmed by: ' + l.devices.join(', ') : ''})`).join('; '); }
 // the highest release known for this system (Active IQ's target and recommendation, the fix floor) that is still below the ceiling and above what it runs
 function _dfBelowCeiling(sys, ceil, cur) {
   const c = [sys.upgrades && sys.upgrades.targetVersion !== 'Up to Date' ? sys.upgrades.targetVersion : '', sys.recommendedOSVersion, sys.swRecMin].map(v => v && _dfVerParse(v)).filter(v => v && v.major === 9 && versionLt(v.text, ceil) && (!cur || _dfVerCmp(v, cur) > 0));
