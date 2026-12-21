@@ -11121,6 +11121,39 @@
    ],
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-12-14"
+  },
+  {
+   "id": "ontap.auto-one-or-more-aggregates-could-be-renamed",
+   "status": "approved",
+   "family": "ontap",
+   "drafted": "automatic, from the NetApp task page https://docs.netapp.com/us-en/ontap-metrocluster/manage/task_heal_the_data_aggregates_after_negotiated_switchover.html",
+   "match": "one\\s+or\\s+more\\s+aggregates\\s+could\\s+be\\s+renamed\\s+after\\s+switchover\\.",
+   "cause": "Aggregates aggr01_ssd_0_mcc_renamed_20231211154108_1598177754 and aggr02_ssd_0_mcc_renamed_20231211154108_1598177754 show signs of being automatically renamed.",
+   "impact": "One or more aggregates could be renamed after switchover.",
+   "steps": [
+    "1. Ensure that switchover has been completed by running the metrocluster operation show command. Commands: metrocluster operation show",
+    "2. Resynchronize the data aggregates by running the metrocluster heal -phase aggregates command from the surviving cluster. If the healing is vetoed, you have the option of reissuing the metrocluster heal command with the --override-vetoes parameter. If you use this optional parameter, the system overrides any soft vetoes that prevent the healing operation. Commands: metrocluster heal -phase aggregates",
+    "3. Verify that the operation has been completed by running the metrocluster operation show command. Commands: metrocluster operation show",
+    "4. Check the state of the aggregates by running the storage aggregate show command. Commands: storage aggregate show",
+    "5. If storage has been replaced at the disaster site, you might need to remirror the aggregates."
+   ],
+   "options": [
+    "Option A: Follow the steps in order (recommended)."
+   ],
+   "thirdParty": "None outside NetApp.",
+   "security": false,
+   "ticket": {
+    "risk": "Medium",
+    "window": "Maintenance window",
+    "rollback": "Reverse the change with the same command and the previous values; see the linked page"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap-metrocluster/manage/task_heal_the_data_aggregates_after_negotiated_switchover.html"
+   ],
+   "gapKey": "ontap | MetroCluster | One or more aggregates could be renamed after switchover.",
+   "sourceSig": "b1f95d4e320a",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-20"
   }
  ]
 }
