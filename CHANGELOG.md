@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.1024 (2026-12-21)
+
+### Added
+- Library copy refreshed
+- Link check
+- New procedure for a cluster without an ONTAP Mediator, written from NetApp documentation
+
 ## 5.6.1023 (2026-12-21)
 
 ### Added

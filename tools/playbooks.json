@@ -11154,6 +11154,39 @@
    "sourceSig": "b1f95d4e320a",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-12-20"
+  },
+  {
+   "id": "ontap.mediator-not-configured",
+   "status": "approved",
+   "family": "ontap",
+   "match": "does\\s+not\\s+have\\s+an\\s+ONTAP\\s+Mediator\\s+configured",
+   "cause": "{cluster} reports that a node has no ONTAP Mediator configured. For SnapMirror active sync, ONTAP Mediator monitors the health of each cluster and takes part in quorum determination. The finding says: {detail}",
+   "impact": "Without ONTAP Mediator, the clusters of a SnapMirror active sync relationship cannot use it to decide a failover.",
+   "steps": [
+    "1. See what is configured now. Commands: snapmirror mediator show",
+    "2. If your configuration uses SnapMirror active sync, install ONTAP Mediator first (see the linked page for the installation steps) and make sure TCP port 31784, the default service port, is open and available between both ONTAP clusters and the ONTAP Mediator host.",
+    "3. Confirm that a cluster peering relationship exists between the two clusters. SnapMirror active sync requires the default IPspace for cluster peer relationships; a custom IPspace is not supported. See the linked page.",
+    "4. Install the ONTAP Mediator CA certificates on both peered clusters. For ONTAP Mediator 1.9 and later, install the root and the intermediate CA certificates from the Mediator host; for ONTAP Mediator 1.8 and earlier, install ca.crt; the linked page lists the certificate files and where they are on the Mediator host. When prompted, paste the certificate. Commands: security certificate install -type server-ca -vserver <vserver_name>",
+    "5. Initialize ONTAP Mediator from one of the clusters; it is added automatically on the peer cluster. Enter the Mediator password when prompted. Alternatively, in System Manager go to Protection > Overview > Mediator > Configure and select Add. Commands: snapmirror mediator add -mediator-address <ip_address> -peer-cluster <peer_cluster_name> -username <user_name>",
+    "6. Check that the add job succeeded, then check the configuration. A Quorum Status of true means the SnapMirror consistency group relationships are synchronized with ONTAP Mediator. Commands: job show -id <job_id> ; snapmirror mediator show"
+   ],
+   "options": [
+    "Option A: Follow the steps in order (recommended)."
+   ],
+   "thirdParty": "None outside NetApp.",
+   "security": false,
+   "ticket": {
+    "risk": "Medium",
+    "window": "Maintenance window",
+    "rollback": "Remove the Mediator entry again as described on the linked page"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/ontap/snapmirror-active-sync/mediator-install-task.html"
+   ],
+   "drafted": "from the NetApp task page https://docs.netapp.com/us-en/ontap/snapmirror-active-sync/mediator-install-task.html",
+   "gapKey": "ontap | ONTAP | Mediator not configured",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-21"
   }
  ]
 }
