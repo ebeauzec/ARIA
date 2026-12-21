@@ -75,8 +75,27 @@ def _norm(s):
     return re.sub(r'\s+', ' ', re.sub(r'[`*]', '', s)).lower()
 
 
+_SUMMARY_MEMO = {}
+_TEXT_MEMO = {}
+
+
 def _is_summary(base_dir, u):
     """A knowledge-base article the mirror holds only as the public summary: what is on it is real, but a step that is not on it is not proof of anything."""
+    # many procedures cite the same page, and every lookup opened the 220 MB mirror again (the nightly step timed out at 1800 s): one answer per page and run
+    k = (base_dir, u)
+    if k not in _SUMMARY_MEMO:
+        _SUMMARY_MEMO[k] = _is_summary_uncached(base_dir, u)
+    return _SUMMARY_MEMO[k]
+
+
+def _text_of(base_dir, u):
+    k = (base_dir, u)
+    if k not in _TEXT_MEMO:
+        _TEXT_MEMO[k] = dm.text_of(base_dir, u)
+    return _TEXT_MEMO[k]
+
+
+def _is_summary_uncached(base_dir, u):
     con = dm.connect(base_dir)
     try:
         r = con.execute('select status from pages where url = ?', (_kb_alias(base_dir, u) or u.split('#')[0],)).fetchone()
@@ -109,10 +128,10 @@ def _kb_alias(base_dir, u):
 def _page_texts(base_dir, urls):
     got, missing = [], []
     for u in urls:
-        t = dm.text_of(base_dir, u.split('#')[0]) or dm.text_of(base_dir, u)
+        t = _text_of(base_dir, u.split('#')[0]) or _text_of(base_dir, u)
         if not t:
             a = _kb_alias(base_dir, u)
-            t = dm.text_of(base_dir, a) if a else ''
+            t = _text_of(base_dir, a) if a else ''
         (got if t else missing).append(_norm(t) if t else u)
     return got, missing
 

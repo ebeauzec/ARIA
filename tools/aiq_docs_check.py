@@ -30,7 +30,9 @@ REPORT = "aiq_docs_report.json"
 # Example-query errors known to be the documentation's own (checked 2026-11-21 against the published schema); remove an entry when the page is corrected.
 KNOWN_DOC_ERRORS = ["usedSnapshotsAndFlexClonesKiB", "usedWithoutSnapshotsAndFlexClonesKiB", "Cannot query field 'system' on type 'Query'", "Cannot query field 'id' on type 'System'"]
 # Words the prose pages use that are not schema names: REST parameters, JSON keys of the token call, placeholders, product words (read 2026-11-21).
-KNOWN_TERMS = {"iOS", "vCenters", "accessToken", "refreshToken", "filterByPlatform", "variableName", "getSystems"}
+KNOWN_TERMS = {"iOS", "vCenters", "accessToken", "refreshToken", "filterByPlatform", "variableName", "getSystems",
+  # REST path segments in the table of retired REST endpoints on the migration page (read 2026-12-21)
+  "acknowledgeRisk", "allDetails", "byPriority", "getOntapList", "ontapFirmware", "systemList"}
 
 # (id, page file contains, regex that must still match, what it says, how AutoTAM follows it)
 FACTS = [

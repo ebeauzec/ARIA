@@ -11187,6 +11187,120 @@
    "gapKey": "ontap | ONTAP | Mediator not configured",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-12-21"
+  },
+  {
+   "id": "ontap.autosupport-exchange-online-basic-auth",
+   "status": "approved",
+   "family": "ontap",
+   "match": "Exchange\\s+Online|Microsoft\\s+365\\)?\\s+SMTP\\s+AUTH",
+   "cause": "{cluster} sends AutoSupport email through Microsoft Exchange Online (Microsoft 365) with SMTP authentication. NetApp states that ONTAP does not support OAuth 2.0 for AutoSupport email transmission, that AutoSupport supports the PLAIN, LOGIN and (from ONTAP 9.15.1) STARTTLS methods and not XOAUTH/XOAUTH2, and that once basic authentication is disabled in Microsoft 365, AutoSupport email through Microsoft 365 stops working. The finding says: {detail}",
+   "impact": "When basic authentication is turned off in Microsoft 365, AutoSupport messages sent by email through it are no longer delivered.",
+   "steps": [
+    "1. Show how AutoSupport is configured now (transport, mail hosts, encryption). Commands: system node autosupport show -fields transport,mail-hosts,smtp-encryption",
+    "2. NetApp's recommended transport for delivering AutoSupport messages to NetApp is HTTPS (HTTP with TLS). If the cluster sends to NetApp by SMTP, change it to HTTPS; if you use a proxy, set the proxy URL as well. HTTPS also supports AutoSupport OnDemand and uploads of large files, which SMTP does not. Commands: system node autosupport modify -transport https ; system node autosupport modify -proxy-url <proxy_url>",
+    "3. If your own support organization must keep receiving copies by email, NetApp names two options: use ONTAP 9.16 or later to enable TLS authentication if the mail host requires it, or prepare an alternative email host that supports basic authentication. Then set the mail host. Commands: system node autosupport modify -mail-hosts <mail_host> -from <sender_address>",
+    "4. Check the configuration and the destinations. Commands: system node autosupport check show ; system node autosupport destinations show",
+    "5. Send a test message and confirm that the status of the latest outgoing message becomes sent-successful for all destinations. Commands: system node autosupport invoke -type test -node <node> ; system node autosupport history show -node local"
+   ],
+   "options": [
+    "Option A: Move AutoSupport to NetApp over HTTPS and keep email only for your own recipients (recommended).",
+    "Option B: Keep email through an alternative mail host that supports basic authentication."
+   ],
+   "thirdParty": "Microsoft 365 (Exchange Online) settings are outside NetApp's documentation; see Microsoft's own documentation.",
+   "security": false,
+   "ticket": {
+    "risk": "Low",
+    "window": "Business hours",
+    "rollback": "Set -transport and -mail-hosts back to the previous values shown in step 1"
+   },
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/DM/FlexGroup/FlexGroup-KBs/Does_ONTAP_support_OAuth_2.0_authentication_for_ASUP_email_hosts",
+    "https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/What_SMTP_authentication_methods_are_supported_by_AutoSupport",
+    "https://docs.netapp.com/us-en/ontap/system-admin/setup-autosupport-task.html"
+   ],
+   "drafted": "from the NetApp pages https://kb.netapp.com/on-prem/ontap/DM/FlexGroup/FlexGroup-KBs/Does_ONTAP_support_OAuth_2.0_authentication_for_ASUP_email_hosts",
+   "gapKey": "ontap | ONTAP | ONTAP email notifications fail to Exchange Online after Microsoft disables SMTP basic authentication",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-21"
+  },
+  {
+   "id": "ontap.wvax-drive-raid-group-concentration",
+   "status": "approved",
+   "family": "ontap",
+   "match": "WVAX\\w*\\s+failure\\s+risk|Raid\\s+Group\\s+Concentration",
+   "cause": "{node} has drives of a model family (WVAX) that NetApp lists for a firmware update, and the finding reports more of them in one raid group than it allows. NetApp's published firmware release for the 10 TB X377_WVAXE10TA07 and X380_WVAXE10TA07 drives is NA03, described as general enhancements to improve reliability. The finding says: {detail}",
+   "impact": "The finding is rated high risk: several drives of this family in one raid group are exposed together if the drives fail.",
+   "steps": [
+    "1. Read the corrective action in the finding (Active IQ shows it with the finding): it names the drives, the raid groups and the action NetApp asks for.",
+    "2. List the drives, their model and firmware revision: storage disk show -owner {node} -fields model,firmware-revision,serial-number",
+    "3. Show which raid group each drive is in, to see the concentration the finding reports: storage aggregate show-status",
+    "4. NetApp's published firmware for X377_WVAXE10TA07 and X380_WVAXE10TA07 is NA03 (see the linked page). Update the drives that run an older revision with the drive firmware steps below, in the same order as for any drive firmware risk.",
+    "5. See whether background drive firmware update is on (the default is on): storage disk option show -fields bkg-firmware-update. To turn it on for every node: storage disk option modify -node * -bkg-firmware-update on. NetApp calls the background update the recommended way: it updates drives one at a time and skips a drive whose raid group is not in a normal state.",
+    "6. Get the firmware package the finding names (take only that version). From ONTAP 9.10.1, System Manager can download and install storage firmware by itself when automatic updates are enabled (Cluster > Settings; needs AutoSupport over HTTPS), and it can install a package you supply (see \"Manually update ONTAP firmware\"). On the command line (advanced privilege): set -privilege advanced ; storage firmware download -node <node> -package-url <url> ; watch it with storage disk firmware show-update-status",
+    "7. Only when a drive must be updated by hand: storage disk firmware update -node <node> (advanced privilege). NetApp warns this can make the disks inaccessible for up to five minutes, so end the network sessions that use the node first. In an HA pair update one node, wait until it finishes, then the other, and make sure neither node is in takeover or giveback. Then: set -privilege admin",
+    "8. Confirm every drive shows the new revision: storage disk show -fields model,firmware-revision. For the spread of drives over raid groups, follow the corrective action named in the finding; this page does not describe a way to change it."
+   ],
+   "options": [
+    "Option A: Update the drive firmware in the next window with the background update (recommended).",
+    "Option B: Where automatic updates are enabled (ONTAP 9.10.1 and later), let System Manager install the storage firmware update."
+   ],
+   "sources": [
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CONTAP-844664",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-firmware-update.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-firmware-download.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-firmware-show-update-status.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-option-modify.html",
+    "https://docs.netapp.com/us-en/ontap/update/enable-automatic-updates-task.html",
+    "https://docs.netapp.com/us-en/ontap/update/firmware-task.html",
+    "https://docs.netapp.com/us-en/ontap-cli/storage-disk-option-show.html",
+    "https://docs.netapp.com/us-en/ontap-cli/set.html"
+   ],
+   "ticket": {
+    "risk": "Medium (a manual update can make drives inaccessible for up to five minutes; the background update keeps I/O going)",
+    "window": "Planned window",
+    "rollback": "The linked pages describe no way to reverse a drive firmware update; keep the previous package and open a support case if a drive misbehaves after the update"
+   },
+   "drafted": "from the NetApp page https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CONTAP-844664 and the verified drive firmware steps",
+   "gapKey": "ontap | Proactive Remediation | High Risk - *WVAXEN* failure risk (Raid Group Concentration)",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-21"
+  },
+  {
+   "id": "storagegrid.autosupport-not-current",
+   "status": "approved",
+   "family": "storagegrid",
+   "match": "autosupports\\s+have\\s+been\\s+received\\s+from\\s+the\\s+system\\s+that\\s+are\\s+not\\s+current",
+   "matchOn": "title",
+   "cause": "Active IQ reports that the AutoSupport packages received from the StorageGRID system {cluster} are not current. The recommendation in the finding says that if the system is not running on the correct time, cases might not be created automatically because of the time difference. The finding says: {detail}",
+   "impact": "Cases might not be created automatically when the time of the system differs from the correct time.",
+   "steps": [
+    "1. Compare the time shown for the grid nodes with the correct time. StorageGRID uses the Network Time Protocol (NTP) to synchronize time between all grid nodes; the nodes with the primary NTP role take it from external NTP servers.",
+    "2. In the Grid Manager select Maintenance > Network > NTP servers and look at the servers listed (you need the Maintenance or Root access permission). NetApp's page recommends at least four NTP servers, up to six, of Stratum 3 or better, and at least two nodes at each site with the primary NTP role that can reach at least four external sources.",
+    "3. Add, update or remove NTP server entries as needed, enter the provisioning passphrase and select Save. If all NTP servers fail the connection test after you save, do not proceed: contact technical support.",
+    "4. Send a package now: select Support > Tools > AutoSupport, on the Actions tab select Send User-Triggered AutoSupport (you need the Root access or Other grid configuration permission). After 1 minute refresh the page and check Most Recent Result and Last Successful Time on the Results tab.",
+    "5. If the result is Failed, StorageGRID does not retry that package. Read the linked page on troubleshooting AutoSupport packages, and open a case with NetApp Support if it stays unexplained."
+   ],
+   "options": [
+    "Option A: Correct the NTP servers, then send a user-triggered package (recommended)."
+   ],
+   "thirdParty": "None outside NetApp.",
+   "security": false,
+   "ticket": {
+    "risk": "Low",
+    "window": "Business hours",
+    "rollback": "Restore the previous list of NTP servers on the same page"
+   },
+   "sources": [
+    "https://docs.netapp.com/us-en/storagegrid/maintain/configuring-ntp-servers.html",
+    "https://docs.netapp.com/us-en/storagegrid/monitor/manually-triggering-autosupport-package.html",
+    "https://kb.netapp.com/hybrid/SGRID/Maintenance/Maintenance_KBs/How_does_a_short-term_NTP_server_outage_affect_StorageGRID",
+    "https://docs.netapp.com/us-en/storagegrid/admin/troubleshooting-autosupport-messages.html"
+   ],
+   "drafted": "from the NetApp pages https://docs.netapp.com/us-en/storagegrid/maintain/configuring-ntp-servers.html",
+   "gapKey": "storagegrid | Best Practices | Autosupports have been received from the system that are not current",
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2026-12-21"
   }
  ]
 }

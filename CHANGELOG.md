@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.1025 (2026-12-21)
+
+### Added
+- Content checks
+- Three new procedures written from NetApp documentation
+- Nightly check step given more time
+
 ## 5.6.1024 (2026-12-21)
 
 ### Added

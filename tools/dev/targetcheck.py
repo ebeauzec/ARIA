@@ -14,7 +14,7 @@ import devlib
 from playwright.sync_api import sync_playwright
 
 JS = """() => {
-  const res = { systems: 0, withPlan: 0, bad: 0, badSev: {}, kinds: {}, samples: [], headMismatch: 0, oldLinePlan: 0, cvoOldLine: 0, headSamples: [], crossLine: 0, crossLineBad: 0 };
+  const res = { systems: 0, withPlan: 0, bad: 0, badSev: {}, kinds: {}, samples: [], headMismatch: 0, oldLinePlan: 0, cvoOldLine: 0, headSamples: [], crossLine: 0, crossLineBad: 0, heldByHardware: 0 };
   state.systems.forEach(s => {
     if (_platformFamily(s) !== 'ontap') return;
     const fam = 'ontap', cur = _dfVerParse(s.ontapVersion || s.osVersion); if (!cur) return;
@@ -25,6 +25,7 @@ JS = """() => {
     if (cur.major === 9 && cur.n[1] <= 11 && T.major === 9 && T.n[1] <= 11) { res.oldLinePlan++; if (res.samples.length < 12) res.samples.push(['out-of-support line planned on itself', s.ontapVersion, planTxt]); }
     if (_isCvoSystem(s) && cur.major === 9 && cur.n[1] <= ONTAP_OOS_MAX_MINOR && T.major === 9 && T.n[1] <= ONTAP_OOS_MAX_MINOR) { res.cvoOldLine++; if (res.samples.length < 12) res.samples.push(['Cloud Volumes ONTAP on an out-of-support line planned on itself', s.ontapVersion, planTxt]); }
     let bad = 0, firstBad = null;
+    let heldByHardware = false; try { heldByHardware = ((typeof _dfUpgradeLimits === 'function' && _dfUpgradeLimits(s)) || []).length > 0; } catch (e) {}
     (s.risks || []).forEach(r => {
       if (r.ack) return;
       const b = _rrBase(s, r); if (b.kind !== 'upgrade' || !b.fixed) return;
@@ -37,6 +38,8 @@ JS = """() => {
       if (onBranch.length) cleared = _dfVerCmp(T, onBranch[0]) >= 0;
       else { const maxF = fixes.slice().sort(_dfVerCmp).pop(); cleared = _dfVerCmp(T, maxF) >= 0 || (T.n[0] === 9 && T.n[1] > Math.max(...fixes.map(v => v.n[1]))); }
       const alreadyOk = (() => { const lo = fixes.filter(v => _dfSameBranch(v, cur)).sort(_dfVerCmp)[0]; return lo && _dfVerCmp(cur, lo) >= 0; })();
+      // a system whose hardware (shelf modules, cluster switches) stops it above its own line is held on that line on purpose: the finding with no fix there is reported as held, not as a defect
+      if (!cleared && !alreadyOk && !onBranch.length && heldByHardware) { res.heldByHardware++; return; }
       if (!cleared && !alreadyOk && (onBranch.length || /^(high|critical)$/i.test(String(r.severity)))) { bad++; if (!firstBad) firstBad = [String(r.severity)[0], advId.slice(-9), 'plan ' + T.text, 'needs ' + (onBranch[0] ? onBranch[0].text : '(line has no fix)')]; res.badSev[r.severity] = (res.badSev[r.severity] || 0) + 1; }
     });
     if (bad) { res.bad++; res.kinds[(_dfSameBranch(T, cur) ? 'same-line' : 'cross-line') + '/' + (u.raisedToFix ? 'raised' : u.raisedToMinimum ? 'min' : 'aiq')] = (res.kinds[(_dfSameBranch(T, cur) ? 'same-line' : 'cross-line') + '/' + (u.raisedToFix ? 'raised' : u.raisedToMinimum ? 'min' : 'aiq')] || 0) + 1; if (res.samples.length < 12) res.samples.push([s.ontapVersion, 'aiq ' + u.aiqTarget, planTxt, bad, firstBad]); }
@@ -60,7 +63,7 @@ try:
         b.close()
 finally:
     devlib.stop_server()
-keys = ('systems', 'withPlan', 'bad', 'badSev', 'kinds', 'crossLine', 'headMismatch', 'oldLinePlan', 'cvoOldLine')
+keys = ('systems', 'withPlan', 'bad', 'heldByHardware', 'badSev', 'kinds', 'crossLine', 'headMismatch', 'oldLinePlan', 'cvoOldLine')
 summary = {k: res[k] for k in keys}
 print(json.dumps(summary))
 for x in res['samples']:

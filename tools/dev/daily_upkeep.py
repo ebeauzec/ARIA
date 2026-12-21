@@ -259,7 +259,7 @@ def release(rep, step):
         rev = [e['id'] for e in rep_['entries'] if e['status'] == 'review']
         box['review'] = rev
         return f"{rep_['counts']}" + (f"; to read before any release: {', '.join(rev[:8])}" if rev else '')
-    step('procedures against their cited pages', pages_gate)
+    step('procedures against their cited pages', pages_gate, limit=5400)   # 333 procedures read the 220 MB mirror: 2072 s on 2026-12-21, over the 1800 s default that timed the step out
     step('release: what changed', prepare)
     if box.get('other') or not box.get('owned'):
         return rep['steps'][-1]['note']
