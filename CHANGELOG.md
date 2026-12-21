@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.1026 (2026-12-21)
+
+### Fixed
+- A cluster on an out-of-support release line whose hardware stops it below the recommended release is now planned on the newest line its hardware supports
+- Plan check counts hardware-held systems separately
+
 ## 5.6.1025 (2026-12-21)
 
 ### Added

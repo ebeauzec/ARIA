@@ -22,7 +22,7 @@ JS = """() => {
     const u = s.upgrades || {}; const planTxt = (typeof _dfMoveTarget === 'function' ? _dfMoveTarget(s) : '') || (u.targetVersion && u.targetVersion !== 'Up to Date' ? u.targetVersion : '');   // the release every document names: the decision record's, read through the shared reader
     const T = planTxt ? _dfVerParse(planTxt) : null; if (!T) return; res.withPlan++;
     if (!_dfSameBranch(T, cur)) res.crossLine++;
-    if (cur.major === 9 && cur.n[1] <= 11 && T.major === 9 && T.n[1] <= 11) { res.oldLinePlan++; if (res.samples.length < 12) res.samples.push(['out-of-support line planned on itself', s.ontapVersion, planTxt]); }
+    /* the engine's own definition of an out-of-support line (Active IQ's date for the system), not a fixed 9.11 */ if (cur.major === 9 && _dfLineOutOfSupport(s, cur) && _dfSameBranch(T, cur)) { res.oldLinePlan++; if (res.samples.length < 12) res.samples.push(['out-of-support line planned on itself', s.ontapVersion, planTxt]); }
     if (_isCvoSystem(s) && cur.major === 9 && cur.n[1] <= ONTAP_OOS_MAX_MINOR && T.major === 9 && T.n[1] <= ONTAP_OOS_MAX_MINOR) { res.cvoOldLine++; if (res.samples.length < 12) res.samples.push(['Cloud Volumes ONTAP on an out-of-support line planned on itself', s.ontapVersion, planTxt]); }
     let bad = 0, firstBad = null;
     let heldByHardware = false; try { heldByHardware = ((typeof _dfUpgradeLimits === 'function' && _dfUpgradeLimits(s)) || []).length > 0; } catch (e) {}

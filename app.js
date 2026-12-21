@@ -58,9 +58,25 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1025";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1026";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1026",
+    date: "2026-12-21",
+    title: "Plan target for hardware-capped clusters",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "A cluster on an out-of-support release line whose hardware stops it below the recommended release is now planned on the newest line its hardware supports",
+          "Plan check counts hardware-held systems separately",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1025",
     date: "2026-12-21",
@@ -33755,6 +33771,11 @@ function _sysDecisionRaw(sys) {
       } else if (!v.blockedTarget) {   // Active IQ recommends a release at or above the ceiling while the target is already below it: the recommendation is held, and the record says so
         const rv = sys.recommendedOSVersion && _dfVerParse(String(sys.recommendedOSVersion)); if (rv && rv.major === 9 && _dfVerCmp(rv, v.ceiling) >= 0) v.blockedTarget = rv;
       }
+      // the installed line is out of support and the plan stays on it: the hardware still supports a newer line below the ceiling, so the plan moves there (not planned on the line it must leave)
+      if (outOfSupport && !v.left && !v.pastCeiling && v.target && cv && _dfSameBranch(v.target, cv)) {
+        const hw = _dfCeilingLineFloor(sys, lim[0].from, cv);
+        if (hw) { v.interim = v.onLine; v.target = hw; v.left = hw; v.leavesLine = true; v.reason = 'out-of-support'; }
+      }
     }
   }
   // a finding's own Active IQ procedure group names a release ("ONTAP upgrade to 9.19.1P4"): the one target must not sit below it on the target's line, or that finding is not cleared
@@ -46984,6 +47005,16 @@ function _dfUpgradeCeiling(sys) { const l = _dfUpgradeLimits(sys); return l.leng
 function _dfLimitsBlock(sys, target) { const c = _dfUpgradeCeiling(sys); return !!c && !!target && !versionLt(target, c); }
 function _dfLimitsText(limits) { return (limits || []).map(l => `${l.what} (ONTAP ${l.from} and later do not support them${(l.devices || []).length ? '; confirmed by: ' + l.devices.join(', ') : ''})`).join('; '); }
 // the highest release known for this system (Active IQ's target and recommendation, the fix floor) that is still below the ceiling and above what it runs
+// A cluster on a release line that is out of support, whose hardware stops it below the releases Active IQ recommends, still has a line it can reach: the newest line below the
+// ceiling. Its release is the line's fix floor (the highest fix any high or critical ONTAP advisory lists there), or null when there is none or no such line (owner, 2026-12-21:
+// two AFF A200 on 9.7 were planned on 9.7 although the platform supports 9.11.1).
+function _dfCeilingLineFloor(sys, ceil, cur) {
+  if (!cur || cur.major !== 9 || !ceil) return null;
+  const lines = _ONTAP_REL.filter(r => versionLt(r, ceil) && _dfVerCmp(_dfVerParse(r), cur) > 0 && !_dfSameBranch(_dfVerParse(r), cur));
+  const top = lines[lines.length - 1]; if (!top) return null;
+  let fl = null; try { fl = _advLineFloor(_dfVerParse(top)); } catch (e) { return null; }
+  return fl && fl.v && _dfVerCmp(fl.v, cur) > 0 && versionLt(fl.v.text, ceil) ? fl.v : null;
+}
 function _dfBelowCeiling(sys, ceil, cur) {
   const c = [sys.upgrades && sys.upgrades.targetVersion !== 'Up to Date' ? sys.upgrades.targetVersion : '', sys.recommendedOSVersion, sys.swRecMin].map(v => v && _dfVerParse(v)).filter(v => v && v.major === 9 && versionLt(v.text, ceil) && (!cur || _dfVerCmp(v, cur) > 0));
   return c.sort((a, b) => _dfVerCmp(b, a))[0] || null;
