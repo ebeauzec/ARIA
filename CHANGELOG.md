@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.1028 (2026-12-23)
+
+### Fixed
+- README.md's Action Planner section tables no longer show stale decorative icons next to tab names that the app itself dropped a while ago; the real tri-state check/cross marks used elsewhere in the same document (feature matrix) are unaffected
+
 ## 5.6.1027 (2026-12-22)
 
 ### Added

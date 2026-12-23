@@ -1,6 +1,6 @@
 # AutoTAM — Active IQ Risk Intelligence Advisor
 
-[![Version](https://img.shields.io/badge/version-5.6.1027-0066cc)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-5.6.1028-0066cc)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Proprietary-red)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.9+-3776AB?logo=python&logoColor=white)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)]()
@@ -535,16 +535,16 @@ Click **Action Planner** in the sidebar, then **Generate**. Every section is bui
 
 | Group | Sections |
 |---|---|
-| **Overview** — where every reviewer should start | Summary · 📊 Portfolio Dashboard |
+| **Overview** — where every reviewer should start | Summary · Portfolio Dashboard |
 | **Risk & Security** — what could go wrong | Technical Risks · Security Advisories · OS Upgrades · Switch Validation · Configuration |
-| **Operations & Health** — day-to-day operational posture | Support Cases · Operational Health · 🔄 DR & Replication Health · ✅ Feature Adoption · Support Case Pack · Cabling & Shelves · Time Machine · Workload Analysis · Recurring Issues · Management Software · Estate Insights · Risk Burn-Down · Plan Tracking · 🔧 Firmware Currency · 💾 SAN & NAS Storage · ▦ StorageGRID · ⚡ Platform Insights · 📈 Service History · ⚡ Performance · 🖥 VMware Inventory |
+| **Operations & Health** — day-to-day operational posture | Support Cases · Operational Health · DR & Replication Health · Feature Adoption · Support Case Pack · Cabling & Shelves · Time Machine · Workload Analysis · Recurring Issues · Management Software · Estate Insights · Risk Burn-Down · Plan Tracking · Firmware Currency · SAN & NAS Storage · StorageGRID · Platform Insights · Service History · Performance · VMware Inventory |
 | **Account & Commercial** — contracts, lifecycle, account context | Contracts & Lifecycle · Contract Compliance · Sustainability · Recommendations · Account Intelligence · Logistics & Health · Guidelines |
 | **Customer Deliverables** — ready to export and present | Documents · As-Built Document (with **Download All**) |
 
 | Section | What's Inside |
 |---|---|
 | **Summary** | Fleet health KPIs, key findings, critical items needing immediate action |
-| **📊 Portfolio Dashboard** | Book-of-business rollup across every managed customer, independent of the scope selector above it — KPI tiles, fleet-wide 30/60/90-day risk trend, accounts ranked by urgency, CVEs and hardware refresh windows shared by 2+ customers. Needs at least 2 customers' worth of systems in the fleet to show anything |
+| **Portfolio Dashboard** | Book-of-business rollup across every managed customer, independent of the scope selector above it — KPI tiles, fleet-wide 30/60/90-day risk trend, accounts ranked by urgency, CVEs and hardware refresh windows shared by 2+ customers. Needs at least 2 customers' worth of systems in the fleet to show anything |
 | **Technical Risks** | All Active IQ risks — severity sorted, fix-grouped to eliminate duplicates, with affected systems and remediation |
 | **Security Advisories** | CVE-referenced bulletins with CVSS, affected version ranges, fix versions, specific CLI remediation commands, and (when applicable) a **Portfolio Exposure** table showing which other managed customers are also affected by a given CVE |
 | **OS Upgrades** | Hop-by-hop upgrade paths. Direct where possible; multi-hop with intermediate versions and per-version notes. Covers ONTAP, StorageGRID, SANtricity |
@@ -552,8 +552,8 @@ Click **Action Planner** in the sidebar, then **Generate**. Every section is bui
 | **Configuration** | Misconfigurations and wrong placements: cards in unsupported slots, shelf cabling, takeover and giveback, cluster network, intercluster LIFs, Service Processor, AutoSupport transport, unowned drives, HA partners with different cards. Each with what to do and the command that shows it; Active IQ findings and AutoTAM comparisons are labelled separately |
 | **Support Cases** | Active, in-progress, and recently closed cases — priority sorted, with case age and system link |
 | **Operational Health** | AutoSupport recency audit (7-day silence detection), ARP enablement fleet audit, firmware currency, last reboot timeline |
-| **🔄 DR & Replication Health** | SnapMirror inventory, relationship state/lag analysis, RPO/RTO assessment, MetroCluster status, SnapMirror Active Sync coverage, unprotected system identification |
-| **✅ Feature Adoption** | Per-system feature matrix — ARP, SnapMirror, HA, and AutoSupport, each tri-state rendered (✅ confirmed enabled / ❌ confirmed disabled / — not reported by the API). Score column counts only real feature checks (up to 6; unreported ones are excluded, e.g. "3/4"), not a blended health score |
+| **DR & Replication Health** | SnapMirror inventory, relationship state/lag analysis, RPO/RTO assessment, MetroCluster status, SnapMirror Active Sync coverage, unprotected system identification |
+| **Feature Adoption** | Per-system feature matrix — ARP, SnapMirror, HA, and AutoSupport, each tri-state rendered (✅ confirmed enabled / ❌ confirmed disabled / — not reported by the API). Score column counts only real feature checks (up to 6; unreported ones are excluded, e.g. "3/4"), not a blended health score |
 | **Support Case Pack** | Everything NetApp support asks for when a case is opened, for one system: pick the system and the symptom, download as Word or text |
 | **Cabling & Shelves** | Cabling per ONTAP node as Active IQ reports it: controller ports, shelf module ports and the path every drive uses, drawn per stack, with single-path shelves, missing secondary paths and modules with no connected cable flagged |
 | **Time Machine** | Compares the systems in scope as they are now with an earlier day: risks, capacity, health, versions, lifecycle, firmware, licenses and what changed on each cluster, with a Word report |
@@ -563,10 +563,10 @@ Click **Action Planner** in the sidebar, then **Generate**. Every section is bui
 | **Estate Insights** | Where each figure comes from, capacity runway with dates, what capacity is worth in money (your own price), hardware refresh by site, sustainability, and one view across Active IQ and directly read systems |
 | **Risk Burn-Down** | How many risks are open, how fast Active IQ has seen them close, and the order of the fixes that brings the critical and high risks down first |
 | **Plan Tracking** | Adopted Success Plans: what is late or due, which systems moved, which plans need attention and what to fix next |
-| **🔧 Firmware Currency** | **E-Series** (SANtricity OS, NVSRAM, drive firmware vs recommended) and **StorageGRID** (software vs recommended release, node version mix) have their own sections; controller/BMC/BIOS firmware is not reported by Active IQ for them. Per-system ONTAP firmware cards: ONTAP version, system FW, motherboard FW, DQP, shelf module FW (current version and recommended baseline, current sourced live from Active IQ's `shelvesSummary` field — a separate harvest pass, since it's not on the per-shelf object), drive firmware table with model/current FW/recommended FW/status badge/vendor/count. Fleet-wide currency summary (current/behind/unknown) for every component including shelves. Drive FW recommendations sourced from Active IQ DQP telemetry |
-| **💾 SAN & NAS Storage** | LUN and NAS volume inventory, capacity and best-practice findings (thin provisioning, snapshot health and reserve overflow); LUN capacity: how much of each LUN is written, the number of LUNs 80% and 90% or more written, a table of the fullest LUNs and their change over the last 30 days. Written is a high-water mark, so it is shown as information, not as a finding. Active IQ has no LUN alignment, block-size or igroup data, so those cannot be shown |
-| **⚡ Performance** | Measured performance from the customer's own StoragePerf: latency, CPU, capacity runway, and whether a slowdown is the array or the network path in front of it — complements Active IQ's AutoSupport-based view |
-| **🖥 VMware Inventory** | Fleet-wide vCenter rollup — every registered vCenter, its version, attached systems and customers, cross-referenced against the NetApp IMT for compatibility findings. Previously vCenter data only rendered per-system inside the As-Built Document, with no fleet-wide view |
+| **Firmware Currency** | **E-Series** (SANtricity OS, NVSRAM, drive firmware vs recommended) and **StorageGRID** (software vs recommended release, node version mix) have their own sections; controller/BMC/BIOS firmware is not reported by Active IQ for them. Per-system ONTAP firmware cards: ONTAP version, system FW, motherboard FW, DQP, shelf module FW (current version and recommended baseline, current sourced live from Active IQ's `shelvesSummary` field — a separate harvest pass, since it's not on the per-shelf object), drive firmware table with model/current FW/recommended FW/status badge/vendor/count. Fleet-wide currency summary (current/behind/unknown) for every component including shelves. Drive FW recommendations sourced from Active IQ DQP telemetry |
+| **SAN & NAS Storage** | LUN and NAS volume inventory, capacity and best-practice findings (thin provisioning, snapshot health and reserve overflow); LUN capacity: how much of each LUN is written, the number of LUNs 80% and 90% or more written, a table of the fullest LUNs and their change over the last 30 days. Written is a high-water mark, so it is shown as information, not as a finding. Active IQ has no LUN alignment, block-size or igroup data, so those cannot be shown |
+| **Performance** | Measured performance from the customer's own StoragePerf: latency, CPU, capacity runway, and whether a slowdown is the array or the network path in front of it — complements Active IQ's AutoSupport-based view |
+| **VMware Inventory** | Fleet-wide vCenter rollup — every registered vCenter, its version, attached systems and customers, cross-referenced against the NetApp IMT for compatibility findings. Previously vCenter data only rendered per-system inside the As-Built Document, with no fleet-wide view |
 | **Contracts & Lifecycle** | Contract pipeline (Active/Expiring/Expired), lifecycle table sorted by urgency, tech refresh status, service tier breakdown |
 | **Contract Compliance** | Compliance posture cards, service tier distribution, per-system HW/SW service levels and EOA/EOS dates |
 | **Sustainability** | Fleet Sustainability Score with weekly trend, carbon/energy per system, data reduction ratios per customer |
