@@ -58,9 +58,39 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1028";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1030";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1030",
+    date: "2026-12-26",
+    title: "Content checks",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Fixed several native-finding content checks reading the wrong field names (findings text, grouping, and a cluster/grid finding rollup).",
+        ],
+      },
+    ],
+  },
+  {
+    version: "5.6.1029",
+    date: "2026-12-26",
+    title: "Daily content update",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Reference updater: daily content update (reference data and library checks).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1028",
     date: "2026-12-23",
@@ -24489,7 +24519,10 @@ function _fmtCap(tb, d) {
   return v.toLocaleString(undefined, { minimumFractionDigits: dd, maximumFractionDigits: dd }) + ' TB';
 }
 function _fmtCapBoth(tb) { const v = Number(tb); return Math.abs(v) >= 1000 ? `${_fmtCap(v)} (${v.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} TB)` : _fmtCap(v); }
-const _riskKeyOf = r => [String(r.description || r.title || '').trim().toLowerCase(), r.advisoryId || '', (r.cveDetails || []).map(c => c && c.id).filter(Boolean).sort().join(',')].join('|');
+// A real Active IQ risk always carries its own catalog riskId (the same id on every node that has it, confirmed live), the one stable way to tell
+// "the same finding" apart across nodes; AutoTAM's own synthetic findings (lifecycle, StorageGRID, advisory-matched security) carry no riskId at
+// all, so they fall back to their own description/advisoryId/cveDetails text -- which, unlike a native risk, they do actually have.
+const _riskKeyOf = r => r.riskId != null ? 'rid:' + r.riskId : [String(r.description || r.shortName || r.riskDetail || r.title || '').trim().toLowerCase(), r.advisoryId || r.id || '', (r.cveDetails || []).map(c => c && c.id).filter(Boolean).sort().join(',')].join('|');
 const _SEV_ORDER = { critical: 0, high: 1, medium: 2, low: 3, best_practice: 4 };
 // A StorageGRID appliance controller is filed as an E-Series record, but it runs the StorageGRID release of its grid (its SANtricity OS moves with that release): wherever the
 // controller is listed, the release shown is the grid's. The grid is found as in _dfStorageGridView: by Active IQ's parent grid, by node serial or host name, else the customer's only grid.
@@ -32508,7 +32541,7 @@ function _ontapEvidence(s) {
 // controller as E-Series; it belongs to a grid when Active IQ gives a parent grid, its model is an SG model (or the grid's node list gave it one), or its name carries StorageGRID.
 // A StorageGRID appliance's storage controller is filed as an E-Series record, but its SANtricity OS is upgraded with NetApp's own Grid Manager procedure for appliance storage controllers (never from SANtricity System Manager, never as a plan target here).
 // A finding the StorageGRID upgrade handles: an OS upgrade or advisory fix (the resolution is converted to 'grid managed') or the NVSRAM, which the SANtricity OS upgrade carries.
-function _gridHandled(sys, r) { try { return !!(_rrBase(sys, r).gridManaged || /nvsram/i.test(String(r.description || r.title || ''))); } catch (e) { return false; } }
+function _gridHandled(sys, r) { try { return !!(_rrBase(sys, r).gridManaged || /nvsram/i.test(String(r.description || r.shortName || r.riskDetail || r.title || ''))); } catch (e) { return false; } }
 function _gridManagedSan(s) { try { return !!s && _platformFamily(s) === 'eseries' && _eseriesRole(s).kind === 'appliance'; } catch (e) { return false; } }
 function _eseriesRole(s) {
   if (!s || _platformFamily(s) !== 'eseries') return { kind: '' };
@@ -34556,8 +34589,9 @@ function _applyAdvisoryApplicability(systems, universe) {
     const all = (s.risks || []).concat(s.risksNotApplicable || [], s.risksStale || [], s.risksUnverified || []);
     all.forEach(r => _rrOwner.set(r, s));
     const keep = [], na = [], stale = [], unv = [];
-    const _aiqEol = all.some(r => 'fixAction' in r && /end[- ]of[- ](availability|support)|\bEOA\b|\bEOS\b/i.test(String(r.description || '')));
-    all.forEach(r => { const a = _advIdOf(r) || _advIdFromCve(_rrCveOf(r)); const ap = a ? _advApplicability(s, a) : null; if ((ap && ap.applies === false) || (!_rrIsOwn(r) && _rrRx(RESOLUTION_RULES.otherProductFindings || '(?!)').test(String(r.description || r.title || '')))) na.push(r); else if (_rrIsOwn(r) && _rrOwnRejected(s, r, _aiqEol)) unv.push(r); else if (_rrIsStale(s, r)) stale.push(r); else { if (_rrIsOwn(r) && r.category === 'Security') _rrAlignRisk(r); keep.push(r); } });
+    const _riskText = r => String(r.description || r.shortName || r.riskDetail || r.title || '');
+    const _aiqEol = all.some(r => 'fixAction' in r && /end[- ]of[- ](availability|support)|\bEOA\b|\bEOS\b/i.test(_riskText(r)));
+    all.forEach(r => { const a = _advIdOf(r) || _advIdFromCve(_rrCveOf(r)); const ap = a ? _advApplicability(s, a) : null; if ((ap && ap.applies === false) || (!_rrIsOwn(r) && _rrRx(RESOLUTION_RULES.otherProductFindings || '(?!)').test(_riskText(r)))) na.push(r); else if (_rrIsOwn(r) && _rrOwnRejected(s, r, _aiqEol)) unv.push(r); else if (_rrIsStale(s, r)) stale.push(r); else { if (_rrIsOwn(r) && r.category === 'Security') _rrAlignRisk(r); keep.push(r); } });
     if (na.length !== (s.risksNotApplicable || []).length || stale.length !== (s.risksStale || []).length || unv.length !== (s.risksUnverified || []).length || keep.length !== (s.risks || []).length) { moved++; s.risks = keep; s.risksNotApplicable = na; s.risksStale = stale; s.risksUnverified = unv; _recomputeStatusFromRisks(s); }
     // the system's advisory list (what the Security Advisories and CVE sections print) is built from the same advisories:
     // drop the ones that do not apply here, and put the resolution (not the generic "see the advisory") on the rest
@@ -34890,7 +34924,7 @@ function _dfStorageGridView(systems) {
     }
     // The E-Series systems that are appliance controllers of this grid, from the grid's own node list
     g.applianceRows = g.nodes.filter(n => n.sys && _platformFamily(n.sys) === 'eseries').map(n => ({ node: n.hostName || '—', role: n.storageNodeType || '—', appliance: n.applianceModel || '—', controller: n.sys.controllerModel || n.sys.model || '—', santricity: n.sys.santricityVersion || '—' }));
-    { const _byT = new Map(); g.nodes.forEach(n => { if (!n.sys || _platformFamily(n.sys) !== 'eseries') return; (n.sys.risksGridManaged || []).forEach(r => { const t = String(r.description || r.title || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); if (t) (_byT.get(t) || _byT.set(t, new Set()).get(t)).add(n.hostName || n.sys.systemName || ''); }); });
+    { const _byT = new Map(); g.nodes.forEach(n => { if (!n.sys || _platformFamily(n.sys) !== 'eseries') return; (n.sys.risksGridManaged || []).forEach(r => { const t = String(r.description || r.shortName || r.riskDetail || r.title || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); if (t) (_byT.get(t) || _byT.set(t, new Set()).get(t)).add(n.hostName || n.sys.systemName || ''); }); });
       g.gridManaged = [..._byT.entries()].map(([t, ns]) => ({ title: t, nodes: [...ns].filter(Boolean) })); }
     const emptyTen = g.tenants.filter(t => !(t.buckets || []).length).length;
     if (emptyTen) add('info', 'Tenants with no buckets', `${emptyTen} of ${g.tenants.length} tenant account${g.tenants.length !== 1 ? 's have' : ' has'} no buckets.`);
@@ -35550,7 +35584,7 @@ function _dfKevExposureText(systems, heading, brief) {
 
 // Unowned drives: Active IQ raises one risk per system ("Unowned drives or partitions present"). Its detail text gives the count for most systems, but no drive list or owner.
 const _UNOWNED_RX = /unowned (drive|disk|partition)|unassigned (drive|disk)/i;
-const _unownedRiskOf = s => (s.risks || []).find(r => _UNOWNED_RX.test(String(r.description || r.title || r.shortName || '')));
+const _unownedRiskOf = s => (s.risks || []).find(r => _UNOWNED_RX.test(String(r.description || r.shortName || r.riskDetail || r.title || '')));
 const _UNOWNED_CMD = 'storage disk show -container-type unassigned';
 const _dayOf = v => { const t = Date.parse(v || ''); return isNaN(t) ? '' : new Date(t).toISOString().slice(0, 10); };
 function _unownedDrives(systems) {
@@ -35735,7 +35769,7 @@ function _cfgReview(systems) {
   units.forEach(u => {
     const base = { ckey: u.key, name: u.name, kind: u.kind, customer: u.customer, nodeCount: u.nodeCount };
     _CFG_CHECKS.filter(c => c.src === 'aiq').forEach(c => {
-      const hits = (u.risks || []).filter(x => x.risk && c.rx.test(String(x.risk.description || x.risk.title || '')));
+      const hits = (u.risks || []).filter(x => x.risk && c.rx.test(String(x.risk.description || x.risk.shortName || x.risk.riskDetail || x.risk.title || '')));
       if (!hits.length) return;
       const worst = hits.map(x => x.risk).sort((a, b) => (rank[a.severity] ?? 9) - (rank[b.severity] ?? 9))[0];
       const detail = String(worst.riskDetail || '').replace(/\s+/g, ' ').trim(), t = Date.parse(worst.firstSeen || '');
@@ -36825,7 +36859,7 @@ function compileSupportDataPack(sys, opts) {
 
   // 9. risks
   const rk = [row('Findings on this system', `${risks.length}` + (risks.length ? ` (${['critical', 'high', 'medium', 'low'].map(s => [s, risks.filter(r => String(r.severity || '').toLowerCase() === s).length]).filter(x => x[1]).map(x => x[1] + ' ' + x[0]).join(', ')})` : ''))];
-  if (risks.length) rk.push('', _dfTable(['Severity', 'Finding', 'Advisory'], risks.slice(0, 12).map(r => [v(r.severity), String(r.description || r.title || '').replace(/\s+/g, ' ').slice(0, 90), ((r.advisoryId && String(r.advisoryId)) || (r.cveDetails && r.cveDetails[0] && String(r.cveDetails[0].id || r.cveDetails[0].cve || r.cveDetails[0])) || '-')])).split('\n').map(l => '    ' + l).join('\n'));
+  if (risks.length) rk.push('', _dfTable(['Severity', 'Finding', 'Advisory'], risks.slice(0, 12).map(r => [v(r.severity), String(r.description || r.shortName || r.riskDetail || r.title || '').replace(/\s+/g, ' ').slice(0, 90), ((r.advisoryId && String(r.advisoryId)) || (r.cveDetails && r.cveDetails[0] && String(r.cveDetails[0].id || r.cveDetails[0].cve || r.cveDetails[0])) || (r.correctiveAction && r.correctiveAction[0] && String(r.correctiveAction[0].displayName || '')) || (r.cves && r.cves[0] && String(r.cves[0].id || '')) || '-')])).split('\n').map(l => '    ' + l).join('\n'));
   if (risks.length > Infinity) rk.push(`    ... and ${risks.length - 12} more; the Risk and Remediation Brief lists them all.`);
   if ((sys.fieldActions || []).length) rk.push('', row('Field actions', sys.fieldActions.map(f => f.title || f.id).slice(0, 4).join('; ')));
   sec(9, 'KNOWN FINDINGS THAT MAY RELATE', rk);
@@ -37961,7 +37995,7 @@ const _SM_CLASSES = [
   { id: 'failing', label: 'Updates failing', rank: 0, rx: /snap ?mirror update failure|snapmirror.*(fail|lag|stalled|broken)/i, action: 'Check the relationship state and last transfer error (snapmirror show -fields state,status,last-transfer-error), then resume or resync it.' },
   { id: 'dest', label: 'Destination disrupted', rank: 1, rx: /snap ?mirror destination|consistency group or flexgroup snap/i, action: 'Confirm the destination cluster finished its upgrade and that the relationships are healthy again.' },
 ];
-const _smClassOf = r => { const t = String((r && (r.description || r.title)) || '') + ' ' + String((r && r.shortName) || ''); return _SM_CLASSES.find(c => c.rx.test(t)) || null; };
+const _smClassOf = r => { const t = String((r && (r.description || r.title)) || '') + ' ' + String((r && r.shortName) || '') + ' ' + String((r && r.riskDetail) || ''); return _SM_CLASSES.find(c => c.rx.test(t)) || null; };
 function _snapMirrorHealth(systems) {
   const units = getClusters(systems), rows = []; let withRel = 0, totalRel = 0, noRel = 0;
   units.forEach(c => {
@@ -40182,7 +40216,7 @@ async function reportPlaybookGaps(systems) {
     const gaps = new Map(); let total = 0, covered = 0;
     (systems || state.systems || []).forEach(sys => (sys.risks || []).forEach(r => {
       total++; if (r.hasPlaybook) { covered++; return; }
-      const fam = _platformFamily(sys), key = `${fam} | ${r.category || 'General'} | ${String(r.description || r.title || '').replace(/\d+/g, 'N').replace(/\s+/g, ' ').trim().slice(0, 110)}`;
+      const fam = _platformFamily(sys), key = `${fam} | ${r.category || 'General'} | ${String(r.description || r.shortName || r.riskDetail || r.title || '').replace(/\d+/g, 'N').replace(/\s+/g, ' ').trim().slice(0, 110)}`;
       const g = gaps.get(key) || { key, category: r.category || '', families: [fam], count: 0, names: new Set(), severity: r.severity || '', detail: String(r.riskDetail || '').slice(0, 300), recommendation: String(r.recommendation || '').slice(0, 300), urls: (r.guidance || []).map(x => x.url).filter(Boolean).slice(0, 3) };
       g.count++; g.names.add(sys.systemName); gaps.set(key, g);
     }));
@@ -41499,6 +41533,8 @@ function getSuccessPlanAlignmentText(targetSystems) {
 
 function _filterAndDeduplicateRisks(risks, targetSystems) {
   const sevRank = { critical: 0, high: 1, medium: 2, low: 3 };
+  // A real Active IQ risk never carries .description (that only exists on AutoTAM's own synthetic findings) -- its real text is shortName/riskDetail.
+  const _rfdText = r => r.description || r.shortName || r.riskDetail || '';
 
   // Step 1: filter severity and category
   const filtered = risks.filter(r => {
@@ -41527,7 +41563,7 @@ function _filterAndDeduplicateRisks(risks, targetSystems) {
     // An OS/firmware upgrade only fixes software-borne findings. Hardware lifecycle
     // (end of availability/support), capacity, contract and configuration findings were being
     // listed as "resolved by upgrade to ONTAP x", which no upgrade can do.
-    const _riskText = `${r.category || ''} ${r.description || ''} ${r.recommendation || ''}`.toLowerCase();
+    const _riskText = `${r.category || ''} ${_rfdText(r)} ${r.recommendation || ''}`.toLowerCase();
     const _hardwareOrLifecycle = !(/cve-\d{4}-\d+/.test(_riskText) || /minimum recommended|below the (minimum|recommended)|ontap (version|release)|software (version|release)|upgrade to ontap|known bug|bug id|burt|memory leak|panic/.test(_riskText));
     const isUpgradeAvailable = targetVer && targetVer !== 'Up to Date' && !_hardwareOrLifecycle;
 
@@ -41555,8 +41591,8 @@ function _filterAndDeduplicateRisks(risks, targetSystems) {
       fixLabel = r.recommendation || `Apply corrective action per advisory`;
     } else {
       // Unique finding — no grouping
-      const cveMatch = (r.description || '').match(/CVE-[0-9]{4}-[0-9]+/);
-      fixKey = `individual:${cveMatch ? cveMatch[0] : r.description}`;
+      const cveMatch = _rfdText(r).match(/CVE-[0-9]{4}-[0-9]+/);
+      fixKey = `individual:${cveMatch ? cveMatch[0] : _rfdText(r)}`;
       fixLabel = r.recommendation || `Apply corrective action per NetApp guidelines`;
     }
 
@@ -41566,14 +41602,14 @@ function _filterAndDeduplicateRisks(risks, targetSystems) {
         const _t = _rx.kind === 'upgrade' && (_rx.fixed || _rx.systemTarget) && !_rx.otherLine ? _sysPlanTarget(sys) : null;   // a finding with no published fix of its own is solved by the same system upgrade: one action, not two
         fixLabel = _t ? `Upgrade ${_t.product} to at least ${_t.vtext}` : _rx.summary.replace(/ \(now [^)]*\)/g, '').replace(/ from the installed [^;,]+(?=;)/, ' from the installed release').replace(/\. All findings on this system clear at .*$/, ''); fixKey = 'res:' + fixLabel; } }
     // a stock sentence that says nothing about the issue ("Apply the corrective action per NetApp advisory guidelines") is not an action: it names the finding it belongs to, and findings with different wording stay separate
-    if (/^(apply (the )?corrective action|review on the system|read the associated|potential data loss)/i.test(String(fixLabel).trim()) && r.description) {
-      const _dd = String(r.description).replace(/\s+/g, ' ').trim().replace(/[.:;]+$/, '');
+    if (/^(apply (the )?corrective action|review on the system|read the associated|potential data loss)/i.test(String(fixLabel).trim()) && _rfdText(r)) {
+      const _dd = String(_rfdText(r)).replace(/\s+/g, ' ').trim().replace(/[.:;]+$/, '');
       fixLabel = `${_dd.length > 150 ? _dd.slice(0, 147) + '...' : _dd}: ${String(fixLabel).trim()}`; fixKey += '|' + _dd.slice(0, 160);
     }
     if (fixGroups.has(fixKey)) {
       const group = fixGroups.get(fixKey);
       group.findings.push({
-        description: r.description,
+        description: _rfdText(r),
         severity: r.severity,
         category: r.category,
         advisoryUrl: r.advisoryUrl,
@@ -41596,7 +41632,7 @@ function _filterAndDeduplicateRisks(risks, targetSystems) {
         severity: r.severity,
         systems: [r.systemName || ''],
         findings: [{
-          description: r.description,
+          description: _rfdText(r),
           severity: r.severity,
           category: r.category,
           advisoryUrl: r.advisoryUrl,
@@ -48294,7 +48330,7 @@ function compileValueReport(targetSystems, allRisks, openCases, scopeTitle) {
   o += `## Slide 1 -- Executive summary\n\n- **Account health index:** ${hs}/100 (grade ${grade}) -- a composite of AutoSupport, ARP, OS currency, firmware, contracts, risks and capacity.\n- **Estate:** ${targetSystems.length} system${targetSystems.length !== 1 ? 's' : ''}.\n- **Support:** ${cf.active.length} active${cf.expired.length ? `, ${cf.expired.length} lapsed` : ''}${cf.expiring90.length ? `, ${cf.expiring90.length} expiring within 90 days` : ''}.\n- **Storage efficiency (ONTAP):** ${ph > 0 ? `${(lg / ph).toFixed(1)}:1, ${_fmtCap((lg - ph), 1)} saved` : 'not reported'}.\n- **Availability:** ${up.systemsWithEvents > 0 ? `${up.totalOutageMinutes} minutes of downtime across ${up.systemsWithEvents} system${up.systemsWithEvents !== 1 ? 's' : ''}` : 'no downtime events recorded'}.\n${sus.scorePercentage != null ? `- **Sustainability score (Active IQ):** ${sus.scorePercentage}%.\n` : ''}\n`;
   o += `## Slide 2 -- Value delivered\n\n${(() => { const _pv = _dfPlatformInsights(targetSystems); return _pv.energy.n ? `- Power and cooling: ${_dfPlatformInsightsSummaryLine(_pv).split(';')[0]}.\n` : ''; })()}- Data reduction on ONTAP systems: ${ph > 0 ? `${_fmtCap(lg, 1)} of logical data in ${_fmtCap(ph, 1)} physical (${(lg / ph).toFixed(1)}:1).` : 'not reported by Active IQ.'}\n- Capacity: ${cap.utilPct}% fleet utilisation; ${cap.redCount} system${cap.redCount !== 1 ? 's' : ''} within 60 days of the capacity threshold.\n- Monitoring: ${targetSystems.filter(s => { const a = s.autosupport || {}; return a.enabled === true && (a.lastReceivedDays == null || a.lastReceivedDays <= 7); }).length} of ${targetSystems.length} systems send AutoSupport data to Active IQ.\n${(() => { const sn = _sanNasStorageSummary(targetSystems); if (!sn) return ''; const thinPct = sn.dataVolumeCount ? Math.round(sn.volumeThinProvisionedCount / sn.dataVolumeCount * 100) : 0; return `- SAN/NAS storage: ${_dfPlural(sn.lunCount, 'LUN')} and ${_dfPlural(sn.volumeCount, 'NAS volume')} totaling ${_fmtCap((sn.lunUsableTB + sn.volumeTotalTB), 1)} provisioned, ${sn.dataVolumeCount ? thinPct + '%' : 'N/A'} thin-provisioned.\n`; })()}\n`;
   o += `## Slide 3 -- Security and planning\n\n- **Risks detected by Active IQ on your systems:** ${rk('critical')} critical, ${rk('high')} high, ${rk('medium')} medium.\n- **Published vulnerabilities (CVEs) for the software versions you run:** ${cves.length} (${cves.filter(c => c.sev === 'critical').length} critical, ${cves.filter(c => c.sev === 'high').length} high). These are counted separately from the risks above.\n- **Hardware end-of-support within 24 months:** ${_dfRefreshPlan(targetSystems).filter(r => r.days <= 730).map(r => `${r.model} (${_dfPlural(r.n, 'system')}, ${_dfDate(r.eos)})`).join('; ') || 'none reported'}.\n\n`;
-  const uf = _dfCollapseFindings((allRisks || []).filter(r => ['critical', 'high'].includes(String(r.severity).toLowerCase()) && !/best.?practice/i.test(r.category || '')).map(r => ({ description: r.description, severity: r.severity, systemName: r.systemName || r.serialNumber })));
+  const uf = _dfCollapseFindings((allRisks || []).filter(r => ['critical', 'high'].includes(String(r.severity).toLowerCase()) && !/best.?practice/i.test(r.category || '')).map(r => ({ description: r.description || r.shortName || r.riskDetail || r.title || 'Untitled finding', severity: r.severity, systemName: r.systemName || r.serialNumber })));
   uf.sort((a, b) => (a.severity === 'critical' ? 0 : 1) - (b.severity === 'critical' ? 0 : 1) || b.systems.size - a.systems.size);
   o += `## Slide 4 -- Optimisation opportunities\n\n` + (uf.length ? `| Severity | Systems | Finding |\n|---|---|---|\n` + uf.map(f => `| ${String(f.severity).toUpperCase()} | ${f.systems.size} | ${String(f.description).replace(/\|/g, '/')} |\n`).join('') : 'No open critical or high-severity findings.\n') + '\n';
   o += `## Slide 5 -- Renewal highlights\n\n` + (cf.expired.length ? `- **Lapsed (no active support):** ${cf.expired.map(e => e.systemName).join(', ')}.\n` : '') + (cf.expiring90.length ? `- **Renewals due within 90 days:** ${cf.expiring90.map(e => `${e.systemName} (${_dfDate(e.endDate)})`).join(', ')}.\n` : '') + ((!cf.expired.length && !cf.expiring90.length) ? 'No contract has lapsed or expires within 90 days.\n' : '') + '\n';
@@ -58460,7 +58496,7 @@ function _cvrAddOptimizationSlide(pptx, targetSystems, topRisks, security) {
   if (topRisks.length === 0) {
     slide.addText('No open critical or high-severity risk items in the current scope.', { x: 0.5, y: 1.2, w: 9, h: 0.5, fontSize: 14, color: CVR_BRAND.green });
   } else {
-    const _uf = _dfCollapseFindings(topRisks.map(r => ({ description: r.description || r.title || r.name || 'Untitled risk', severity: r.severity, systemName: r.systemName || r.serialNumber })));
+    const _uf = _dfCollapseFindings(topRisks.map(r => ({ description: r.description || r.shortName || r.riskDetail || r.title || r.name || 'Untitled risk', severity: r.severity, systemName: r.systemName || r.serialNumber })));
     topRisks = _uf;
     const rows = [['Severity', 'Systems', 'Finding']].concat(
       _uf.slice(0, 8).map(r => [

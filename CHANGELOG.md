@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.6.1030 (2026-12-26)
+
+### Fixed
+- Fixed several native-finding content checks reading the wrong field names (findings text, grouping, and a cluster/grid finding rollup).
+
+## 5.6.1029 (2026-12-26)
+
+### Added
+- Reference updater: daily content update (reference data and library checks).
+
 ## 5.6.1028 (2026-12-23)
 
 ### Fixed
