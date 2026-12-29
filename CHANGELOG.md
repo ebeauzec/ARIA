@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.1034 (2026-12-29)
+
+### Fixed
+- Housekeeping: working files are kept in the data folder.
+
 ## 5.6.1033 (2026-12-29)
 
 ### Fixed

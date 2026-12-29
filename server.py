@@ -2160,7 +2160,7 @@ def _raw_capture(db, token, account_id, watchlists, phase=None):
         if not rc.due(db, account_id):
             print("  [RAW] The capture for this account is less than a week old; skipped", flush=True)
             return None
-        schema, published = rc.load_schema(DATA_ROOT)
+        schema, published = rc.load_schema(DATA_ROOT / "data")
         if schema is None:
             print(f"  [RAW] Not captured: {published}", flush=True)
             return None
@@ -13452,7 +13452,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             try:
                 try:
                     import aiq_schema_watch as _sw
-                    _rep = json.loads((DATA_ROOT / "aiq_schema_report.json").read_text(encoding="utf-8")) if (DATA_ROOT / "aiq_schema_report.json").exists() else {}
+                    _rep = json.loads((DATA_ROOT / "data" / "aiq_schema_report.json").read_text(encoding="utf-8")) if (DATA_ROOT / "data" / "aiq_schema_report.json").exists() else {}
                     _schema = {"lines": _sw.summary(_rep), "opportunities": [{"title": o["title"], "improves": o["improves"], "status": o["status"], "open": o["open"]} for o in _rep.get("opportunities", [])]} if _rep else None
                 except Exception:
                     _schema = None

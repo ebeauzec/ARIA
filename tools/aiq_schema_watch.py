@@ -251,6 +251,7 @@ def scan(root=ROOT, force=False, now=None):
         return {**prev_report, "error": "the schema could not be fetched: " + str(e)[:120], "failedAt": now.isoformat()}
     p["data"].mkdir(parents=True, exist_ok=True)
     p["sdl"].write_text(sdl, encoding="utf-8")
+    (p["data"] / "aiq_schema.json").write_text(json.dumps({"publishedAt": published, "fetchedAt": now.isoformat()}), encoding="utf-8")   # the capture reads this copy
     schema = build_schema(sdl)
     inv, old_inv = inventory(schema), _jload(p["inventory"])
     d = diff(old_inv, inv) if old_inv else {"addedTypes": [], "removedTypes": [], "added": [], "removed": [], "changed": []}

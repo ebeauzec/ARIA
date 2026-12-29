@@ -79,6 +79,7 @@ def load_schema(data_dir, max_age_days=7, fetch=True):
     if fetch and not fresh:
         try:
             sdl, published = _fetch_sdl()
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(sdl, encoding="utf-8")
             meta.write_text(json.dumps({"publishedAt": published, "fetchedAt": _utcnow().isoformat() + "Z"}), encoding="utf-8")
         except Exception as e:
