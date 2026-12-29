@@ -1,6 +1,14 @@
 # Networking & Performance — NFS/CIFS, QoS, Sizing
 
 ## NAS protocols (NFS/CIFS/SMB)
+> **HIGH RISK, added 2026-12-28: two NAS issues to check before any NFS/SMB advice.**
+> 1. Hits SVMs where LDAP session security is `none` (the default). Domain controllers can be marked unavailable; SMB access, name mapping, user/group lookup, CIFS server create/modify and LDAP-based NFS identity can fail.
+>    - **Change type:** SVM configuration change; no data is deleted. Agree `sign` or `seal` with the AD team first. The CIFS and LDAP-client settings are independent, so set both on multiprotocol SVMs.
+>    - **Check first (read-only):** `vserver cifs security show -vserver <svm> -fields session-security-for-ad-ldap` and `vserver services name-service ldap client show -vserver <svm> -client-config <cfg>`
+>    - **Change:** `vserver cifs security modify -vserver <svm> -session-security-for-ad-ldap sign` ([CLI reference](https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-security-modify.html)) and `vserver services name-service ldap client modify -vserver <svm> -client-config <cfg> -session-security sign` ([KB](https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-KBs/Which_ONTAP_LDAP_client_configuration_settings_are_affected_by_the_October_2026_DC_patches_for_UNIX_LDAP_lookups))
+>    - **Rollback:** restore the recorded previous values (returning to `none` brings the failure back on patched DCs).
+>    - The KB pages warn they may contain AI-generated inaccuracies, and the full articles (affected/fixed releases) need a Support login.
+> 2. **[CONTAP-841369](https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-Issues/CONTAP-841369): NFSv4.1 writes may be acknowledged without being written** (possible silent stale data). The public page gives only "ONTAP 9" and a specific same-session-slot operation sequence. Do not improvise a workaround; check the full KB or open a case for NFSv4.1 estates with data-integrity concerns.
 - [ONTAP NAS technical reports index](https://docs.netapp.com/us-en/ontap-technical-reports/nas.html) — **re-checked 2026-08-24 via direct fetch**: index page now contributor-dated 07/23/2026 (advanced from 04/14/2025 last seen 2026-08-17 — a genuine revision, not just a re-render), page body did not return listable TR entries on this fetch. TR-4067 remains the primary NFS TR. The five previously-flagged-but-uncross-linked TRs are added below per the standing re-verification queue.
 - **Re-checked 2026-09-07 via direct fetch**: still contributor-dated 07/23/2026, unchanged from the 08-24 check; page body again did not return listable TR entries on this fetch (same JS-rendering limitation as before). No new TR to add from this page this pass.
 - **Re-checked 2026-09-14 via direct fetch**: still contributor-dated 07/23/2026, unchanged.

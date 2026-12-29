@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.1032 (2026-12-29)
+
+### Added
+- Upgrade plans for MetroCluster systems carry two further release-specific checks.
+- A security procedure gained a follow-up check.
+- Library copy refreshed.
+- Content checks on platform reference data.
+
 ## 5.6.1031 (2026-12-27)
 
 ### Added

@@ -64,6 +64,13 @@ def branch_of(t):
     return '.'.join(str(x) for x in v[0][:3]) if v else None
 
 
+def upgrade_limit_models(app_text):
+    """Controller models named by app.js's _UPG_LIMIT_PLATFORM (NetApp's "ONTAP hardware systems no longer supported" page): the reference knows them,
+    although the end-of-availability page no longer lists them (for example AFF A200 and FAS2650)."""
+    m = re.search(r'const _UPG_LIMIT_PLATFORM = (\[.*?\]\]\]);', app_text, re.S)
+    return re.findall(r"'((?:AFF|FAS|ASA)[A-Z0-9]*)'", m.group(1)) if m else []
+
+
 def lib_lists():
     """The version lists of reference_library.js (SOFTWARE_VERSION_DATABASES)."""
     p = os.path.join(DATA, 'reference_library.js')
@@ -276,6 +283,8 @@ def scan(fix=False, today=None, offline=False):
         names += [str(x) for x in (eoa.get('knownPlatforms') or [])]   # platforms the reference knows from public pages but states no lifecycle date for (for example the H610S storage node)
         for grp in (derived.get('currentPlatforms') or {}).values():
             names += [str(x) for x in grp]
+        with open(os.path.join(ROOT, 'app.js'), encoding='utf-8') as fh:
+            names += upgrade_limit_models(fh.read())
         nameset = {''.join(toks(n)) for n in names}
         for k in ((eoa.get('dates') or {}) if isinstance(eoa.get('dates'), dict) else {}):   # end-of-availability entries are by family (FAS2600 covers FAS2620 and FAS2650)
             nameset.add(''.join(toks(k)))

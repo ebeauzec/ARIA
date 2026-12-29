@@ -1,8 +1,8 @@
 {
-  "version": "5.6.1031",
+  "version": "5.6.1032",
   "major": 5,
   "minor": 6,
-  "patch": 1031,
-  "date": "2026-12-27",
-  "notes": "Content checks"
+  "patch": 1032,
+  "date": "2026-12-29",
+  "notes": "Upgrade checks, procedure and library copy refresh"
 }

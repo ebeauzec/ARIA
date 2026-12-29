@@ -44,6 +44,9 @@ console.log(JSON.stringify({
   smXdp: ids({ ontapVersion: '9.11.1P3', snapMirrorCount: 4 }, '9.12.1P6'),
   smNoRange: ids({ ontapVersion: '9.12.1P3', snapMirrorCount: 4 }, '9.13.1P6'),
   multi: ids({ ontapVersion: '9.14.1P6' }, '9.19.1P3'),
+  mccKb: ids({ ontapVersion: '9.17.1P4', isMetroCluster: true }, '9.19.1P3').filter(x => /-8(47111|57838)$/.test(x)),
+  mccKbFixed: ids({ ontapVersion: '9.17.1P4', isMetroCluster: true }, '9.19.1P7').filter(x => /-8(47111|57838)$/.test(x)),
+  noMccKb: ids({ ontapVersion: '9.17.1P4' }, '9.19.1P3').filter(x => /-8(47111|57838)$/.test(x)),
   direct: ids({ ontapVersion: '9.15.1P3' }, '9.19.1P3'),
   mccIp: ids({ ontapVersion: '9.8P5', isMetroCluster: true, model: 'AFF-A250' }, '9.10.1P3').filter(x => /^Because this/.test(x)).length,
   mccIpOther: ids({ ontapVersion: '9.8P5', isMetroCluster: true, model: 'AFF-A800' }, '9.10.1P3').filter(x => /^Because this/.test(x)).length,
@@ -61,7 +64,7 @@ class T(unittest.TestCase):
         rel = re.compile(r"^9\.\d+\.\d+(?:(?:P|RC)\d+)?$")
         for c in d["checks"]:
             self.assertTrue(c["id"] and c["action"], c)
-            self.assertTrue(c["source"]["url"].startswith("https://docs.netapp.com/us-en/ontap/"), c["id"])
+            self.assertTrue(c["source"]["url"].startswith(("https://docs.netapp.com/us-en/ontap/", "https://kb.netapp.com/on-prem/ontap/")), c["id"])
             for k in ("fromBelow", "toMin"):
                 if c.get(k):
                     self.assertTrue(rel.match(c[k]), (c["id"], k))
@@ -92,6 +95,9 @@ class T(unittest.TestCase):
         r = json.loads(out.stdout)
         self.assertEqual(r["none"], [])                                               # no MetroCluster, no SnapMirror, one stage: none of the configuration checks
         self.assertEqual(r["mcc"], ["metrocluster-requirements"])
+        self.assertEqual(sorted(r["mccKb"]), ["metrocluster-flexcache-andu-857838", "metrocluster-long-cp-847111"])   # both KB articles, MetroCluster only
+        self.assertEqual(r["mccKbFixed"], ["metrocluster-flexcache-andu-857838"])                                     # CONTAP-847111 names releases up to 9.19.1P6
+        self.assertEqual(r["noMccKb"], [])
         self.assertEqual(r["sm"], ["snapmirror-version-compat"])
         self.assertEqual(sorted(r["smXdp"]), ["snapmirror-dp-to-xdp", "snapmirror-s3-licences", "snapmirror-version-compat"])   # DP-type conversion starts at 9.12.1
         self.assertNotIn("snapmirror-dp-to-xdp", r["smNoRange"])

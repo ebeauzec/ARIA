@@ -58,9 +58,27 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1031";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1032";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1032",
+    date: "2026-12-29",
+    title: "Content checks",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Upgrade plans for MetroCluster systems carry two further release-specific checks.",
+          "A security procedure gained a follow-up check.",
+          "Library copy refreshed.",
+          "Content checks on platform reference data.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1031",
     date: "2026-12-27",

@@ -417,7 +417,7 @@
     "1. Check clients first: list the management tools and integrations that connect to {cluster}. With FIPS on, ONTAP uses only TLSv1.3 and TLSv1.2 and FIPS-compliant crypto for SSL connections to outside components. Admin accounts that log in with SSH public keys must use a supported key type (from ONTAP 9.11.1: ecdsa-sha2-nistp256, rsa-sha2-256, rsa-sha2-512, ssh-ed25519; ssh-rsa and ssh-dss are not supported) or their authentication fails. A certificate with a 4096-bit RSA key cannot be installed or created while FIPS is on. MetroCluster and SVM DR need FIPS on both sites.",
     "2. See the current setting: security config show (or security config show -interface SSL)",
     "3. Enable in a change window (advanced privilege): set -privilege advanced ; security config modify -interface SSL -is-fips-enabled true ; answer y to the warning. From ONTAP 9.9.1 no reboot is needed; on 9.8 and earlier reboot each node, one at a time. Then: set -privilege admin",
-    "4. Test the management interfaces, Active IQ Unified Manager, SnapCenter, backup and monitoring connections, and check the status: security config show"
+    "4. Test the management interfaces, Active IQ Unified Manager, SnapCenter, backup and monitoring connections, and check the status: security config show. NetApp article CONTAP-805077 reports that after FIPS was enabled the BMC SSH configuration did not get the matching KexAlgorithms and HostKeyAlgorithms lines (seen on a FAS70 pair with BMC firmware 18.7; the lines appeared only after an ONTAP reboot): if the BMC is in the audit scope, read the article."
    ],
    "options": [
     "Option A: Enable now if no client needs older TLS (recommended for regulated data).",
@@ -430,6 +430,7 @@
    },
    "sources": [
     "https://docs.netapp.com/us-en/ontap/networking/configure_network_security_using_federal_information_processing_standards_fips.html",
+    "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CONTAP-805077",
     "https://docs.netapp.com/us-en/ontap-cli/security-config-modify.html",
     "https://docs.netapp.com/us-en/ontap-cli/security-config-show.html"
    ],

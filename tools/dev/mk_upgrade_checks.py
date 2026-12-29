@@ -43,8 +43,16 @@ checks = [
  {'id': 'multi-stage-mixed-version', 'phase': 'before', 'requires': 'multistage', 'names': ['multi-stage upgrade', '90 days', '7 days', 'can contain only two major ONTAP releases', 'not supported for direct upgrade'], 'fact': 'this upgrade is multi-stage',
   'action': 'finish each stage on every node before the next stage starts: the releases of two different stages cannot share a cluster (for example 9.8 with 9.13.1 is not supported as a mixed version cluster). Inside one stage a mixed version cluster is supported for at most 90 days (7 days when the lowest release is 9.7 or earlier) and with only two major releases at once; do not do LIF migration, planned storage failover or large-scale object creation or deletion while it lasts.',
   'source': src('concept_mixed_version_requirements.html', 'ONTAP version compatibility for mixed version clusters')},
+ {'id': 'metrocluster-long-cp-847111', 'phase': 'before', 'requires': 'metrocluster', 'names': ['9.18.1 - 9.18.1P10', '9.19.1 - 9.19.1P6', 'wafl.cp.toolong'], 'toRanges': [['9.18.1', '9.18.1P10'], ['9.19.1', '9.19.1P6']],
+  'when': 'the MetroCluster configuration is an IP configuration',
+  'action': 'read NetApp article CONTAP-847111 before choosing the target release: after an upgrade from an earlier release to 9.18.1 - 9.18.1P10 or 9.19.1 - 9.19.1P6 there can be intermittent long consistency points and higher client latency (EMS message wafl.cp.toolong). The public text names no fixed release.',
+  'source': {'url': 'https://kb.netapp.com/on-prem/ontap/Ontap_OS/NW_Issues/CONTAP-847111', 'title': 'CONTAP-847111'}},
+ {'id': 'metrocluster-flexcache-andu-857838', 'phase': 'before', 'requires': 'metrocluster', 'names': ['9.19.1', 'FlexCache', '10551485', '10551488'], 'toMin': '9.19.1',
+  'when': 'a FlexCache cache or origin volume is replicated into the sync-destination (-mc) SVM',
+  'action': 'read NetApp article CONTAP-857838 before the upgrade: the automated nondisruptive upgrade to 9.19.1 or higher aborts on the last node of a MetroCluster FC or IP configuration, and every resume aborts the same way (error codes 10551485 and 10551488).',
+  'source': {'url': 'https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-Issues/CONTAP-857838', 'title': 'CONTAP-857838'}},
 ]
-out = {'_comment': 'Release-bound pre- and post-upgrade checks, each written from the public ONTAP upgrade page named in source (read by hand, own wording). A check applies when the system upgrades from a release matching from* to a release matching to*; when says which configuration it concerns. Hand-kept: re-read the page when it changes.',
+out = {'_comment': 'Release-bound pre- and post-upgrade checks, each written from the public ONTAP upgrade page or knowledge-base article named in source (read by hand, own wording). A check applies when the system upgrades from a release matching from* to a release matching to*; when says which configuration it concerns. Hand-kept: re-read the page when it changes.',
        '_checked': '2026-11-29', 'checks': checks}
 json.dump(out, open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'..','..','data','upgrade_checks.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print(len(checks))

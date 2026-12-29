@@ -21,6 +21,12 @@ class CurrencyScanTests(unittest.TestCase):
         import re
         self.assertTrue(re.search(r'const ONTAP_OOS_MAX_MINOR = \d+;', txt))
 
+    def test_models_on_the_no_longer_supported_page_are_known_platforms(self):
+        with open(os.path.join(cs.ROOT, 'app.js'), encoding='utf-8') as fh:
+            names = cs.upgrade_limit_models(fh.read())
+        for m in ('AFFA200', 'FAS2650', 'AFFA700', 'FAS2554', 'AFF8080'):
+            self.assertIn(m, names)
+
 
 if __name__ == '__main__':
     unittest.main()

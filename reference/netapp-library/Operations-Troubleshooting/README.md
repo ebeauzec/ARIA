@@ -25,6 +25,7 @@
 - Common connectivity failure: outbound HTTPS (443) to `support.netapp.com` blocked by firewall/proxy — this is the single most common reason AutoSupport delivery silently fails; whitelist explicitly rather than assuming default-allow.
 
 ## Performance troubleshooting
+Long `wafl.cp.toolong` on MetroCluster IP after moving to 9.18.1/9.19.1 → check CONTAP-847111. Details in [Networking-Performance](../Networking-Performance/README.md) and the [MetroCluster deep-dive](../Data-Protection/MetroCluster-Deep-Dive.md).
 - [ONTAP 9 Performance — Resolution Guide (KB, starting point for any perf issue)](https://kb.netapp.com/on-prem/ontap/Perf/Perf-KBs/ONTAP_9_Performance_Resolution_Guide)
 - [ONTAP Performance KB index](https://kb.netapp.com/on-prem/ontap/Perf/Perf-KBs)
 - [ONTAP Data Processing latency — resolution path](https://kb.netapp.com/on-prem/ontap/Perf/Perf-KBs/ONTAP_Data_Processing_latency_-_Resolution_Path)
