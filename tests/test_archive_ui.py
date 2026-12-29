@@ -126,14 +126,17 @@ class ArchiveUiTests(unittest.TestCase):
         r = self.page.evaluate("""async () => {
           const calls = [], realFetch = window.fetch;
           window.fetch = async (u, o) => { if (String(u).includes('/api/tracker/update')) { calls.push(JSON.parse(o.body)); return new Response(JSON.stringify({ ok: true }), { status: 200 }); } if (String(u).includes('/api/tracker')) return new Response(JSON.stringify({ items: [] }), { status: 200 }); return realFetch(u, o); };
-          const keepItems = state.trackerItems, keepLoaded = state.trackerLoaded, keepSer = state.archiveSerials;
+          const keepItems = state.trackerItems, keepLoaded = state.trackerLoaded, keepSer = state.archiveSerials, keepBusy = _trackerAutoBusy;
           try {
+            // a background auto-sync from an earlier render's setTimeout(0) can still be in flight; wait it out so our own call below isn't a silent no-op under the busy guard
+            for (let i = 0; i < 50 && _trackerAutoBusy; i++) await new Promise(r => setTimeout(r, 20));
+            _trackerAutoBusy = false;
             state.trackerLoaded = true; state.archiveSerials = { ARC1: '2026-12-03' };
             state.trackerItems = [{ id: 7, systemSerial: 'ARC1', status: 'open', sourceType: 'risk', title: 'x', notes: 'booked' }, { id: 8, systemSerial: 'ARC1', status: 'deferred', sourceType: 'risk', title: 'y', notes: '' }];
             await _trackerAutoSync(); const first = calls.slice();
             state.trackerItems[0].notes = first[0].notes; await _trackerAutoSync();
             return { first, total: calls.length };
-          } finally { window.fetch = realFetch; state.trackerItems = keepItems; state.trackerLoaded = keepLoaded; state.archiveSerials = keepSer; } }""")
+          } finally { window.fetch = realFetch; state.trackerItems = keepItems; state.trackerLoaded = keepLoaded; state.archiveSerials = keepSer; _trackerAutoBusy = keepBusy; } }""")
         self.assertEqual(r["total"], 1, r)
         self.assertEqual(r["first"][0]["id"], 7)
         self.assertIn("booked", r["first"][0]["notes"])

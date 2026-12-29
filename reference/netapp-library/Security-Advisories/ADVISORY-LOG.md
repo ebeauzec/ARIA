@@ -6,6 +6,92 @@ Severity key: **CRITICAL** (CVSS ~9.0+ or actively exploited) / **HIGH** (~7.0�
 
 ---
 
+## 2026-12-29 (second pass, scheduled task run) — CRITICAL: advisories and KB bugs not in the earlier entry; feed paging drops items
+
+**Checked:** advisory portal data feed by `published_date` and `updated_date`, window from 2026-12-29; KB indexes Operating System, NAS, SAN, Hardware, Performance and ONTAP Select (through the KB sitemap and each page's publish date). No advisory in the feed is marked as actively exploited (values seen: "Public", "Not public").
+
+**Feed paging fault (affects the entry below).** Paging with `limit=50` by published date gave 690 rows from 2026-10-09 on, but only **636 different advisories**: some repeat and others never appear. Repeat passes with other page sizes and sort order gave **690**. The 636 in the entry below is the same incomplete figure. Next runs: merge at least two page sizes and count different IDs.
+
+**Advisories: CRITICAL or HIGH for StorageGRID, Trident, SnapCenter or ONTAP 9 that the entry below does not list or does not list for that product** (CVSS = highest CVE in the advisory):
+
+| Advisory | Issue | CVSS | Affected (key products) | Fixed in | Workaround / status |
+|---|---|---|---|---|---|
+| [NTAP-20261102-0001](https://security.netapp.com/advisory/NTAP-20261102-0001) | CVE-2026-98432 Linux kernel | **9.8 CRITICAL** | StorageGRID (also CVO Mediator, listed below) | StorageGRID 12.0.0.11, 12.1.0.2 | [CSG-28196](https://kb.netapp.com/hybrid/SGRID/Grid_Tenant_Manager_Issues/CSG-28196): public part says StorageGRID exposes no MPTCP ports; rest needs sign-in. Interim |
+| [NTAP-20261030-0001](https://security.netapp.com/advisory/NTAP-20261030-0001) | October 2026 MySQL (66 CVEs; the 9.8 is CVE-2026-9547) | **9.8 CRITICAL** | SnapCenter | none listed | Upgrade MySQL, see below. Interim |
+| [NTAP-20261118-0021](https://security.netapp.com/advisory/NTAP-20261118-0021) | CVE-2026-123007 NGINX HTTP/2 (named below without detail) | **9.2 CRITICAL** | StorageGRID | none listed | [CSG-28378](https://kb.netapp.com/hybrid/SGRID/Grid_Tenant_Manager_Issues/CSG-28378): steps need sign-in. Interim |
+| [NTAP-20261106-0006](https://security.netapp.com/advisory/NTAP-20261106-0006) | October 2026 golang.org/x/net (5 CVEs) | **9.1 CRITICAL** | Trident; ONTAP 9 under investigation | Trident 26.06.2 | None. Interim |
+| [NTAP-20261119-0018](https://security.netapp.com/advisory/NTAP-20261119-0018) | CVE-2026-118899 NGINX | 8.7 HIGH | StorageGRID | 12.0.0.11 | None. Interim |
+| [NTAP-20261217-0006](https://security.netapp.com/advisory/NTAP-20261217-0006) | CVE-2024-8928 PHP | 8.7 HIGH | ONTAP 9 | none listed | None. Interim |
+| [NTAP-20261009-0025](https://security.netapp.com/advisory/NTAP-20261009-0025) | CVE-2026-46600 golang.org/x/net | 7.5 HIGH | StorageGRID, Trident Protect Connector | StorageGRID 12.1.0.1; Connector 26.08 | See below. Final |
+| [NTAP-20261127-0014](https://security.netapp.com/advisory/NTAP-20261127-0014), [NTAP-20261127-0015](https://security.netapp.com/advisory/NTAP-20261127-0015) | CVE-2026-107937, CVE-2026-108039 Apache CXF | 7.5 HIGH | SnapCenter, ONTAP tools 10 | none listed | None. Interim |
+| [NTAP-20261016-0014](https://security.netapp.com/advisory/NTAP-20261016-0014) | CVE-2026-26130 ASP.NET Core | 7.5 HIGH | SnapCenter | none listed | None. Interim |
+| [NTAP-20261118-0002](https://security.netapp.com/advisory/NTAP-20261118-0002) | CVE-2026-114940 Java SE | 7.4 HIGH | StorageGRID and others | StorageGRID 12.0.0.11 | No StorageGRID workaround listed. Interim |
+
+**Workaround risks**
+- SnapCenter MySQL: **risk (general practice, not stated in the advisory):** a MySQL upgrade changes the SnapCenter repository database and can stop SnapCenter if the version is not supported. Back up the repository first. Then upgrade only within the versions in the SnapCenter documentation (the advisory allows this for Full Support versions).
+- StorageGRID golang.org/x/net: **risk (not stated in the advisory):** tenants that depend on their own identity service or Platform Services lose those functions if you remove them. Then: do not allow untrusted tenants to use them ([hardening guide](https://docs.netapp.com/us-en/storagegrid/harden/hardening-guidelines-for-storagegrid-nodes.html#guidelines-for-storage-nodes)).
+
+**Published 2026-12-29:** 20 advisories, all Interim, none with a fix or workaround. 19 are MIT Kerberos (HIGH for ONTAP 9: [NTAP-20261229-0008](https://security.netapp.com/advisory/NTAP-20261229-0008), 7.5, already listed below). [NTAP-20261229-0001](https://security.netapp.com/advisory/NTAP-20261229-0001) zlib CVE-2026-85091, 8.3 HIGH: AIQUM affected; ONTAP 9 under investigation.
+
+**KB items published 2026-12-29**
+- **Corruption:** [WAFL inconsistent user data block](https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/WAFL_Inconsistent_User_Data_Block_Error_Reported_in_ONTAP) (ONTAP 9.x, FAS70; seen in vol0; "Any new snapshots might contain this inconsistency"). Cause and fix need sign-in.
+- [CVE-2026-6722 and CVE-2026-7261](https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Do_CVE-2026-6722_and_CVE-2026-7261_affect_ONTAP_9) do not affect ONTAP 9.
+
+**KB catch-up: published 2026-12-15 to 12-28, not found elsewhere in this library.** Picked by title; not a complete review. Only the public part was read; fixed releases and workarounds were not visible in it.
+
+| KB | Impact |
+|---|---|
+| [CONTAP-464245](https://kb.netapp.com/on-prem/ontap/Ontap_OS/FS_Issues/CONTAP-464245) | **Data loss:** Automatic Inconsistency Repair deletes a whole multipart file (for example an S3 multipart upload) |
+| [CONTAP-666424](https://kb.netapp.com/on-prem/ontap/Ontap_OS/RAID_Issues/CONTAP-666424) | **Data loss:** failed unlocks can permanently lock SAS FIPS drives after long key manager access loss |
+| [CONTAP-793600](https://kb.netapp.com/on-prem/ontap/Ontap_OS/RAID_Issues/CONTAP-793600) | **Corruption risk:** disk with an ONTAP-X right-size moved to ONTAP 9, after a normal takeover |
+| [CONTAP-837306](https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-Issues/CONTAP-837306) | Encrypted (NAE) volumes on one node do not come online after MetroCluster switchback |
+| [CONTAP-807519](https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-Issues/CONTAP-807519) | 250 to 370 s client stall on failover, four-node shared-HA in Oracle Cloud |
+| [CONTAP-848857](https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-Issues/CONTAP-848857) | NFS access to NTFS volumes fails for trusted-domain users after upgrade 9.15.1 to 9.17.1 |
+| [CONTAP-812382](https://kb.netapp.com/on-prem/ontap/Ontap_OS/RAID_Issues/CONTAP-812382) | **Risk with `storage failover takeover -option force`:** from an older-version node onto a newer partner, the takeover fails and partner drives go to prefail and stay there |
+| [CONTAP-801434](https://kb.netapp.com/on-prem/ontap/Ontap_OS/FS_Issues/CONTAP-801434) | Boot loop on FabricPool cloud tier read |
+| [CONTAP-688743](https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-Issues/CONTAP-688743) | Node panic during aggregate relocation with SnapMirror synchronous volume |
+| [CONTAP-862210](https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-Issues/CONTAP-862210) | Node panic under heavy ONTAP S3 load |
+| [CONTAP-869516](https://kb.netapp.com/on-prem/ontap/Ontap_OS/NW_Issues/CONTAP-869516) | Controller disruption after X1151A adapter reset failure (reported on 9.18.1P6) |
+| [CONTAP-839235](https://kb.netapp.com/on-prem/ontap/Ontap_OS/FS_Issues/CONTAP-839235), [CONTAP-838792](https://kb.netapp.com/on-prem/ontap/Ontap_OS/FS_Issues/CONTAP-838792) | Controller disruption during or just after takeover (NVRAM log not initialized; quota rules) |
+| [CONTAP-789394](https://kb.netapp.com/on-prem/ontap/Ontap_OS/FS_Issues/CONTAP-789394), [CONTAP-742277](https://kb.netapp.com/on-prem/ontap/Ontap_OS/FS_Issues/CONTAP-742277), [CONTAP-529351](https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-Issues/CONTAP-529351) | Controller disruption (FlexGroup on FabricPool; wafliron on hybrid aggregate; RoCE HA interconnect) |
+| [CONTAP-868120](https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-Issues/CONTAP-868120) | Unexpected node reboot (network thread hang) |
+
+Also seen (titles only): a group of KBs published 2026-12-18 says ONTAP writes SMTP, proxy or other secrets to logs in clear text, for example [CONTAP-835975](https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-Issues/CONTAP-835975) (CLI audit log). Check these before you share logs.
+
+---
+
+## 2026-12-29 — CRITICAL: ONTAP 9 "php2shell" RCE, StorageGRID auth bypass; backfill 2026-10-09 to 2026-12-29
+
+Manual catch-up, requested by the engineer. No run was logged after 2026-10-08. Read from the portal data feed through a browser: `security.netapp.com/adv_api/advisory/?limit=50&skip=N&order=desc&sort_by=published_date` (the unpaginated feed now fails with an HTTP/2 error). **636 advisories** published in the window. None is marked as actively exploited (the feed values seen were "Public" and "Not public"). Only the items below were reviewed individually; older advisories that were updated in the window were not diffed.
+
+**Act first**
+
+| Advisory | Issue | CVSS | Fixed in (as listed 2026-12-29) |
+|---|---|---|---|
+| [NTAP-20261021-0021](https://security.netapp.com/advisory/NTAP-20261021-0021) | October 2026 PHP "php2shell"; **ONTAP 9** affected by CVE-2026-109618: unauthenticated access as `www` inside the PHP jail; publicly discussed | **9.2 CRITICAL** | ONTAP 9.10.1P20HF1, 9.11.1P20HF1, 9.12.1P20HF1, 9.13.1P21HF1, 9.14.1P18HF1, 9.15.1P20HF1 / P21, 9.16.1P16HF1, 9.17.1P11HF1 / P12, 9.18.1P8HF1 / P9, 9.19.1P3HF1 / P4 |
+| [NTAP-20261103-0001](https://security.netapp.com/advisory/NTAP-20261103-0001) | CVE-2026-22058 StorageGRID 11.3+ authentication bypass (Grid Network). Workaround: block internal ports from outside the grid | **9.1 CRITICAL** | StorageGRID 11.9.0.15, 12.0.0.9, 12.1.0.1 |
+| [NTAP-20261009-0026](https://security.netapp.com/advisory/NTAP-20261009-0026) | CVE-2026-22061 Trident 25.02.1–26.06.1 debug logs can expose LUKS passphrases or SMB AD credentials. Workaround: turn debug logging off. Rotate exposed secrets | 8.2 HIGH | Trident 26.06.2 |
+
+**Other NetApp-product CVEs**
+
+| Advisory | Issue | CVSS | Fixed in |
+|---|---|---|---|
+| [NTAP-20261214-0021](https://security.netapp.com/advisory/NTAP-20261214-0021) | CVE-2026-22057 StorageGRID 11.9+ cross-site scripting | 7.3 HIGH | 12.0.0.11, 12.1.0.2 |
+| [NTAP-20261218-0021](https://security.netapp.com/advisory/NTAP-20261218-0021) | CVE-2026-116024 StorageGRID 11.9+ S3 presigned upload URL; [workaround KB](https://kb.netapp.com/hybrid/SGRID/Protocols/Protocols_KBs/StorageGRID_workaround_procedures_for_CVE-2026-116024) | 7.1 HIGH | none listed (Interim) |
+| [NTAP-20261103-0002](https://security.netapp.com/advisory/NTAP-20261103-0002) | CVE-2026-22060 StorageGRID (all versions) unauthenticated access to some internal APIs | 6.9 MEDIUM | 11.9.0.15, 12.0.0.9, 12.1.0.1 |
+| [NTAP-20261027-0001](https://security.netapp.com/advisory/NTAP-20261027-0001) | CVE-2026-22063 compromised eMudhra intermediate CA certificates (ONTAP, StorageGRID, Trident and others) | 6.0 MEDIUM | ONTAP 9.15.1P21, StorageGRID 12.0.0.11 / 12.1.0.2, Trident 26.10.0 as listed (Interim). **Do not deploy 26.10.0**: the Trident release notes say not to upgrade to it. Use 26.10.2 |
+| [NTAP-20261119-0025](https://security.netapp.com/advisory/NTAP-20261119-0025) | CVE-2026-22062 StorageGRID 12.1.0+ credential exposure with non-default features | 2.3 LOW | 12.1.0.2 |
+
+**Risk, eMudhra workaround:** the advisory says to remove the "AAA Certificate Services" certificate with `security certificate delete` (advanced privilege). This changes state. A TLS connection that chains to it will fail. First check which servers depend on it and save the certificate PEM, so that you can reinstall it (`security certificate install -type server-ca`).
+
+**Third-party components, HIGH or above on ONTAP 9:** [NTAP-20261106-0012](https://security.netapp.com/advisory/NTAP-20261106-0012) FreeBSD kernel panic, 8.2 (9.19.1P5); [NTAP-20261009-0019](https://security.netapp.com/advisory/NTAP-20261009-0019) FreeBSD DoS, 7.5 (9.19.1P5); [NTAP-20261016-0006](https://security.netapp.com/advisory/NTAP-20261016-0006) libarchive, 7.5 (9.13.1P21, 9.14.1P18, 9.15.1P20, 9.16.1P14, 9.17.1P9, 9.18.1P4, 9.19.1); [NTAP-20261124-0003](https://security.netapp.com/advisory/NTAP-20261124-0003) libexpat, 8.7; [NTAP-20261228-0003](https://security.netapp.com/advisory/NTAP-20261228-0003) libcurl, 8.1; [NTAP-20261229-0008](https://security.netapp.com/advisory/NTAP-20261229-0008) MIT Kerberos, 7.5 (no ONTAP fix listed for the last three).
+
+**Other CRITICAL scores to check if you run the product:** NetApp Console Agent (Node.js [NTAP-20261221-0001](https://security.netapp.com/advisory/NTAP-20261221-0001), plus libcurl and Linux kernel items); AIQUM (Linux kernel, Java SE, CPython, Brotli); E-Series SANtricity (Bouncy Castle [NTAP-20261211-0010](https://security.netapp.com/advisory/NTAP-20261211-0010)); ONTAP Select Deploy (Linux kernel [NTAP-20261106-0001](https://security.netapp.com/advisory/NTAP-20261106-0001) 9.9, Erlang/OTP [NTAP-20261023-0012](https://security.netapp.com/advisory/NTAP-20261023-0012)); CVO Mediator (Linux kernel [NTAP-20261102-0001](https://security.netapp.com/advisory/NTAP-20261102-0001), upgrade to 9.18.1P9); StorageGRID (NGINX [NTAP-20261118-0021](https://security.netapp.com/advisory/NTAP-20261118-0021)). The AIQUM ActiveMQ item from the 10-08 entry ([NTAP-20260925-0001](https://security.netapp.com/advisory/NTAP-20260925-0001)) is now Final (updated 12-09).
+
+**Note on upgrades:** a MetroCluster IP upgrade to 9.18.1P9 or 9.19.1P4 to fix PHP stays inside the CONTAP-847111 affected ranges. Read that KB first (see ONTAP-Core).
+
+---
+
 ## 2026-10-08 — No first-party or actively-exploited advisories; 7 third-party-component advisories naming key NetApp products
 
 Manual catch-up run, requested by the engineer. No daily run is logged since 2026-09-16, so this pass covers **2026-09-15 to 2026-10-08**. Method change: the advisory portal is JavaScript-rendered and returns no content to a plain fetch. This pass read the portal's own data feed (`security.netapp.com/adv_api/advisory/`) through a browser session and filtered by published date. That gives a complete list, not a search-engine sample. Recommend the daily task use the same feed.

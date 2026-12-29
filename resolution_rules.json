@@ -66,23 +66,6 @@
   ],
   "firmwareKnownIssues": [
     {
-      "id": "CFBMC-8277",
-      "component": "BMC",
-      "families": [
-        "A400",
-        "C400",
-        "FAS8700",
-        "FAS8300"
-      ],
-      "versions": [
-        "13.12"
-      ],
-      "summary": "The BMC can report 'heartbeat stopped', which leads to sp.ipmi.lost.shutdown and an emergency node shutdown (an HA takeover event)",
-      "note": "The KB article does not name a fixed release here; read it before acting. Before a planned BMC update, confirm HA health with 'storage failover show'.",
-      "url": "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CFBMC-8277",
-      "source": "NetApp KB CFBMC-8277 (updated 2026-10-04), recorded in the NetApp Reference Library on 2026-10-08"
-    },
-    {
       "id": "CFBMC-6454",
       "component": "BMC",
       "families": [
@@ -200,6 +183,16 @@
       "note": "The public text names no fixed release; read the article before acting. Events: sp.heartbeat.stopped, callhome.sp.hbt.missed, sp.ipmi.lost.shutdown, monitor.shutdown.emergency; the last boot error reads HW watchdog timeout.",
       "url": "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CFBMC-8277",
       "source": "NetApp KB CFBMC-8277 (public article), recorded 2026-11-06"
+    },
+    {
+      "id": "CFBMC-8474",
+      "component": "BMC",
+      "families": ["A250", "C250", "FAS500f"],
+      "minVersion": "15.12",
+      "summary": "With BMC 15.12 and later the node can lose the BMC heartbeat (sp.ipmi.lost.shutdown) after which it starts an emergency shutdown within 10 minutes to protect hardware and data",
+      "note": "The public text names no fixed release; read the article before acting. Before a planned BMC update, confirm HA health with 'storage failover show'.",
+      "url": "https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CFBMC-8474",
+      "source": "NetApp KB CFBMC-8474 (published 2026-02-05, modified 2026-12-29), recorded in the NetApp Reference Library on 2026-12-29"
     }
   ],
   "upgradePathKnownIssues": [

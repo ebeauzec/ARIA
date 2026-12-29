@@ -39,6 +39,27 @@ For anything that changes cluster/hardware state (MetroCluster switchover/switch
 
 If the safety of a recommendation depends on a fact that hasn't been established — ONTAP version, cluster/MetroCluster topology, current HA/health state, whether a tested recovery point exists, whether MAV/ARP is in play — ask for it before answering, rather than answering against the most common/likely configuration. Assumptions on exactly these axes are what turn a routine procedure into an outage.
 
+## Source freshness (applies to every refresh run, added 2026-12-29)
+
+- A fetch tool can return a stored copy that is weeks old. Check the retrieval date. If it is older than 7 days, or the page is empty because it needs JavaScript, read the live page in a browser. If no browser is available, record the item as **not verified**. Do not record "no change".
+- Every run, sweep the KB issue indexes for new items since the last run: [Operating System](https://kb.netapp.com/on-prem/ontap/Ontap_OS), [NAS](https://kb.netapp.com/on-prem/ontap/da/NAS/NAS-Issues), [SAN](https://kb.netapp.com/on-prem/ontap/da/SAN), [Hardware](https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues), [Performance](https://kb.netapp.com/on-prem/ontap/Perf), [ONTAP Select](https://kb.netapp.com/on-prem/ontap/ontap-select).
+- **Search summaries are leads, not sources.** A WebSearch summary can invent dates or versions, or give stale ones (examples: Disaster Recovery and Data Classification dates and a Veeam build date, all wrong on 2026-10-08). Record a date or version only from the page itself. Where a summary and the page disagree, record the page and note the mismatch.
+- **"Could not fetch" is not "not real".** Web fetch can only open URLs it has already seen in a search result or a fetched page. If a search names a specific KB or page that fetch cannot open, open it in a browser before you reject it (lesson: NSM firmware 0410, CONTAP-638139, was wrongly held back from 2026-09 to 2026-12).
+- **For firmware, search the KB itself.** Use `https://kb.netapp.com/Special:Search?query=...` in a browser (for example, "Enhancements for BMC firmware version 18", "IOM12G firmware"). It finds version-history KBs that WebSearch misses.
+- **Check module names against the KB's shelf-module map** ([shelf product IDs and modules](https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/How_do_shelf_product_IDs_and_modules_in_ONTAP_map_to_a_model_of_a_shelf_or_storage_system_with_embedded_storage)) before you open a gap for one. The "IOM21" gap was for a module that does not exist.
+- Every run, read the date of the newest entry in `Security-Advisories/ADVISORY-LOG.md`. If it is more than 3 days old, tell the engineer.
+
+## Single writer (added 2026-12-29, applies to every scheduled run and every chat session)
+
+On 2026-12-29 several sessions edited this library at the same time. Follow these rules so that it does not happen again.
+
+1. **One scheduled writer.** Only the task "NetApp library: daily advisories + Monday refresh" writes on a schedule. Do not create a second scheduled task that writes here. Change that task instead.
+2. **Take the lock first.** Read [LIBRARY-LOCK.md](LIBRARY-LOCK.md) before any write. If it says HELD and the expiry is in the future, do not write. Tell the engineer who holds it. Otherwise write HELD with your session, start time and expiry (3 hours), then read the file again to confirm that you hold it. Set it to FREE when you finish.
+3. **Guard every commit.** Stage a file just before you edit it. Commit with its modification time (`expectedMtimeMs`). Never force. If the commit is rejected, stage again and reapply.
+4. **Add, do not replace.** Keep the content of other runs. If two statements disagree, check the source, correct the current one, and record the correction in CHANGELOG.md.
+
+The lock is a convention. Nothing enforces it, so a session that does not read this file can still write. The commit guard in rule 3 is the backstop.
+
 ## Where this shows up in the category READMEs
 
 Categories with dedicated risk/remediation notes: [Data-Protection](Data-Protection/README.md) (MetroCluster switchover, SnapMirror break/resync), [Security-Hardening](Security-Hardening/README.md) (ARP disable, encryption destroy/sanitize, MAV disable, incident remediation workflow), [ONTAP-Core](ONTAP-Core/README.md) (aggregate/volume delete class of operations), [Operations-Troubleshooting](Operations-Troubleshooting/README.md) (triage-before-acting order). Other categories carry this same standard even where a dedicated note isn't called out.

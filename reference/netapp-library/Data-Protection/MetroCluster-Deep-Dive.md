@@ -115,3 +115,9 @@ Directly fetched from NetApp's official ["What's new in MetroCluster features"](
 - Size the WAn circuit against the jitter/packet-loss/distance-symmetry ISL requirements, not just raw bandwidth or the 1ms/100km latency rule of thumb.
 - Pick Tiebreaker vs. Mediator deliberately — Mediator's MAUSO capability trades faster automatic recovery for the operational risk of an unattended automatic switchover; make sure that tradeoff is a documented decision, not a default.
 - Cross-reference [Host-Integration-Cabling](../Host-Integration-Cabling/README.md) for the physical per-platform cabling guides and [Platforms-Hardware](../Platforms-Hardware/README.md) for current vs. legacy controller platform context when scoping a MetroCluster refresh or expansion.
+
+## Known issues (added 2026-12-29; public KB summaries, fixes need a Support login)
+
+- **Switchover risk:** [CONTAP-806664](https://kb.netapp.com/on-prem/ontap/mc/mc-Issues/CONTAP-806664): in four-node MetroCluster IP, a mediator mailbox disk failure during a site failure can disable automatic unplanned switchover (AUSO). Be ready to do a manual switchover, and confirm the surviving site's health first.
+- **Tier availability:** [CONTAP-792389](https://kb.netapp.com/on-prem/ontap/mc/mc-Issues/CONTAP-792389): Mediator cleanup removes `/var/certificates/ssl/`, including `serverCA.pem`; the object store can then become unavailable.
+- **Redundancy:** [CONTAP-824779](https://kb.netapp.com/on-prem/ontap/mc/mc-Issues/CONTAP-824779): during a DR partner takeover, a node's HA and DR NVRAM mirrors can fail to reconnect. Check `metrocluster interconnect mirror show` before any further planned takeover.
