@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.1035 (2026-12-29)
+
+### Fixed
+- Library copy refreshed; content checks.
+
 ## 5.6.1034 (2026-12-29)
 
 ### Fixed

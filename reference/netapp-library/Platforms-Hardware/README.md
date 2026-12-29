@@ -116,6 +116,7 @@ A previously un-indexed official release-notes page — [What's new in ONTAP 9.1
 
 ## Legacy / end-of-availability platforms
 - **Dated EOS, added 2026-12-28: AFF A700s reaches end of support on 31 December 2026** (EOA 15 Nov 2021; feature releases ended 30 Nov 2023) per the [NetApp KB](https://kb.netapp.com/cs/lcm/Why_does_the_latest_software_release_not_support_my_hardware_or_platform) (modified 2026-03-21). Check any A700s still in a customer estate.
+- **AFF A700 and FAS9000 (added 2026-12-29):** [CONTAP-812360](https://kb.netapp.com/on-prem/ontap/OHW/OHW-Issues/CONTAP-812360) has the title "ONTAP support extended for AFF A700 and FAS9000 in later releases". The public text calls it an **enhancement request**, and the rest needs a login. Do not tell a customer that support is extended until Hardware Universe confirms it. This does not cover the A700s.
 - [End-of-availability systems (docs.netapp.com — canonical current list)](https://docs.netapp.com/us-en/ontap-systems/endofavail/)
 - [Hardware no longer supported](https://docs.netapp.com/us-en/ontap-systems/eoa-hardware.html)
 - [How to check End of Support (EOS) and End of Availability (EOA) for NetApp products (KB)](https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/How_to_check_End_of_Support_and_End_of_Availability_for_NetApp_products)

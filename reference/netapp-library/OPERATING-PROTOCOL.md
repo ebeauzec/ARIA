@@ -49,11 +49,13 @@ If the safety of a recommendation depends on a fact that hasn't been established
 - **Check module names against the KB's shelf-module map** ([shelf product IDs and modules](https://kb.netapp.com/on-prem/ontap/OHW/OHW-KBs/How_do_shelf_product_IDs_and_modules_in_ONTAP_map_to_a_model_of_a_shelf_or_storage_system_with_embedded_storage)) before you open a gap for one. The "IOM21" gap was for a module that does not exist.
 - Every run, read the date of the newest entry in `Security-Advisories/ADVISORY-LOG.md`. If it is more than 3 days old, tell the engineer.
 
+- **The advisory portal feed skips items when paged.** On 2026-12-29, paging with `limit=50` by published date gave 690 rows but 636 different advisories. Page with at least two page sizes, merge, and count different advisory IDs.
+
 ## Single writer (added 2026-12-29, applies to every scheduled run and every chat session)
 
 On 2026-12-29 several sessions edited this library at the same time. Follow these rules so that it does not happen again.
 
-1. **One scheduled writer.** Only the task "NetApp library: daily advisories + Monday refresh" writes on a schedule. Do not create a second scheduled task that writes here. Change that task instead.
+1. **One scheduled writer.** Only the task "NetApp library: daily advisories + Monday refresh" writes on a schedule. Do not create a second scheduled task that writes here. Change that task instead. **The local task `netapp-library-daily-refresh` on the engineer's computer is retired (2026-12-29, the engineer's decision). If you are that task: write nothing, tell the engineer to disable it, and stop.**
 2. **Take the lock first.** Read [LIBRARY-LOCK.md](LIBRARY-LOCK.md) before any write. If it says HELD and the expiry is in the future, do not write. Tell the engineer who holds it. Otherwise write HELD with your session, start time and expiry (3 hours), then read the file again to confirm that you hold it. Set it to FREE when you finish.
 3. **Guard every commit.** Stage a file just before you edit it. Commit with its modification time (`expectedMtimeMs`). Never force. If the commit is rejected, stage again and reapply.
 4. **Add, do not replace.** Keep the content of other runs. If two statements disagree, check the source, correct the current one, and record the correction in CHANGELOG.md.

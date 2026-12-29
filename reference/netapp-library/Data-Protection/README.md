@@ -59,6 +59,8 @@
 - [ONTAP SnapCenter technical reports index](https://docs.netapp.com/us-en/ontap-technical-reports/snapcenter.html)
 - Best practice: SnapMirror/SnapVault updates should run as part of the SnapCenter job schedule — do not layer a separate ONTAP-native schedule on top of a SnapCenter-managed relationship.
 
+- **Update 2026-12-29, [What's new in SnapCenter 6.2.3](https://docs.netapp.com/us-en/snapcenter/release-notes/what's-new-in-snapcenter623.html) (page 10/29/2026):** 6.2.3 has **no new features**. It contains known bug fixes and updated qualified versions for the Server and plug-ins. This closes the earlier "6.2.3 feature content not read" item. The host runtime requirements noted above still apply.
+
 ## MetroCluster
 **For the finest-detail reference — all current and legacy configuration types, 3rd-party switch support, ONTAP version support matrix, distance/latency sizing, ISL requirements, Tiebreaker vs. Mediator, and expansion/upgrade procedures — see [MetroCluster-Deep-Dive.md](MetroCluster-Deep-Dive.md).** The summary below covers the essentials only.
 - [MetroCluster documentation hub](https://docs.netapp.com/us-en/ontap-metrocluster/)

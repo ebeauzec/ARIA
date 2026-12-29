@@ -9,6 +9,11 @@
 - TR-4647 — Multifactor authentication in ONTAP: best practices and implementation
 - TR-4160 — Secure multitenancy in ONTAP: design considerations and recommended practices
 
+### Post-quantum cryptography (added 2026-12-29)
+- **Risk first:** post-quantum TLS works only while SSL FIPS mode is **off**. Turning FIPS mode on removes it. FIPS mode is a cluster-wide security setting, so read the version-specific procedure and check client compatibility before any change.
+- ONTAP 9.18.1 and later can negotiate post-quantum algorithms in features that use TLS, when FIPS is off and the peer supports them ([KB](https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Which_ONTAP_feature_may_support_to_apply_PQC_algorithms), modified 2026-04-07). CIFS does not use TLS ([KB title and summary](https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/Is_it_possible_to_apply_PQC_algorithms_to_CIFS_data_transfer_in_ONTAP), seen in a search result).
+- [NetApp Community technical post, 3 December 2026](https://community.netapp.com/community/discussion/468638/post-quantum-readiness-in-ontap-whats-protected-today-and-how-to-manage-the-rest): covers backend cluster TLS and replication (9.18.1), NFS over TLS and TLS offload (9.19.1). It says HA interconnect encryption, IPsec, FC-SP-3, Kerberos-based protection and SMB encryption are **not** covered by post-quantum key exchange. Treat this as a NetApp staff post, not product documentation.
+
 ## Ransomware protection
 - [ONTAP Autonomous Ransomware Protection (ARP) — overview](https://docs.netapp.com/us-en/ontap/anti-ransomware/)
 - [ARP use cases and considerations](https://docs.netapp.com/us-en/ontap/anti-ransomware/use-cases-restrictions-concept.html)
