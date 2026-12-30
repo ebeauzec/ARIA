@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.1037 (2026-12-30)
+
+### Fixed
+- Fact check now reads support case text too, so a real value quoted only there is no longer flagged.
+- Tracker auto-sync tests made reliable under heavy parallel load.
+- A merge gap that could drop a StorageGRID appliance's parent grid tag when two linked accounts disagreed on one field is fixed.
+- Architecture notes refreshed.
+
 ## 5.6.1036 (2026-12-30)
 
 ### Added

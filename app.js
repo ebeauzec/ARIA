@@ -58,9 +58,27 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1036";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1037";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1037",
+    date: "2026-12-30",
+    title: "Fact check and test reliability",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Fact check now reads support case text too, so a real value quoted only there is no longer flagged.",
+          "Tracker auto-sync tests made reliable under heavy parallel load.",
+          "A merge gap that could drop a StorageGRID appliance's parent grid tag when two linked accounts disagreed on one field is fixed.",
+          "Architecture notes refreshed.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1036",
     date: "2026-12-30",
@@ -32643,6 +32661,8 @@ function _eseriesRole(s) {
   if (/^sgf?\d/i.test(mdl) || s.controllerModel) return { kind: 'appliance', grid: '', source: 'appliance model' };
   if (/^storagegrid[-_]|(^|[-_])sg[-_]/i.test(nm)) return { kind: 'appliance', grid: '', source: 'system name' };
   if (/STORAGEGRID/i.test(String(s.platformType || ''))) return { kind: 'appliance', grid: '', source: 'Active IQ platform type' };
+  const gn = _sgGridNameOf(s);   // no parentGrid, model or name signal, but a grid's own topology lists this serial/host: still its appliance controller, not a standalone array
+  if (gn) return { kind: 'appliance', grid: gn, source: 'grid topology' };
   return { kind: 'standalone', grid: '', source: '' };
 }
 // Post-change verification and rollback guidance for non-ONTAP systems. The
@@ -60880,6 +60900,7 @@ function _dfFactProvenance() {
     if (s.platformExtras && Array.isArray(s.platformExtras.upgradeHistory)) add(JSON.stringify(s.platformExtras.upgradeHistory));   // releases a system ran before are Active IQ data too (the upgrade history table)
     add(s.ontapVersion); add(s.osVersion); add(s.santricityVersion); add(s.upgrades && s.upgrades.targetVersion); add(s.upgrades && s.upgrades.recommended);
     (s.risks || []).forEach(r => { add(r.description); add(r.riskDetail); add(r.recommendation); add(r.advisoryUrl); add(r.cveId); if (r.fixedVersions) add(JSON.stringify(r.fixedVersions)); if (r.cveDetails) add(JSON.stringify(r.cveDetails)); });
+    (s.cases || []).forEach(c => { add(c.symptom); add(c.description); add(c.title); });   // a release or CVE id quoted from a real support case's own text is Active IQ data too
   });
   try { if (typeof ADVISORY_RES !== 'undefined') { add(JSON.stringify(ADVISORY_RES)); Object.keys(ADVISORY_RES).forEach(k => add(k)); } } catch (e) { /* no advisory table loaded */ }
   try { if (typeof NETAPP_SECURITY_BULLETIN_DB !== 'undefined') add(JSON.stringify(NETAPP_SECURITY_BULLETIN_DB)); } catch (e) { /* none */ }

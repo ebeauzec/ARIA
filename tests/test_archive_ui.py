@@ -128,12 +128,17 @@ class ArchiveUiTests(unittest.TestCase):
           window.fetch = async (u, o) => { if (String(u).includes('/api/tracker/update')) { calls.push(JSON.parse(o.body)); return new Response(JSON.stringify({ ok: true }), { status: 200 }); } if (String(u).includes('/api/tracker')) return new Response(JSON.stringify({ items: [] }), { status: 200 }); return realFetch(u, o); };
           const keepItems = state.trackerItems, keepLoaded = state.trackerLoaded, keepSer = state.archiveSerials, keepBusy = _trackerAutoBusy;
           try {
-            // a background auto-sync from an earlier render's setTimeout(0) can still be in flight; wait it out so our own call below isn't a silent no-op under the busy guard
-            for (let i = 0; i < 50 && _trackerAutoBusy; i++) await new Promise(r => setTimeout(r, 20));
+            // _trackerAutoSync does nothing (returns 0, no fetch) until the mock fleet has settled: a background setTimeout(0) sync can be mid-flight (_trackerAutoBusy),
+            // and it also declines while the staged advisory pass is still pending (_stagePending) -- which normally finishes via requestIdleCallback, but under
+            // heavy parallel load the browser may get no idle time at all, so force it to finish instead of waiting on idle time that may never come.
+            try { _stageEnsure(null); } catch (_e) { /* staging is an optimisation only */ }
+            for (let i = 0; i < 100 && (_trackerAutoBusy || _stagePending > 0); i++) await new Promise(r => setTimeout(r, 50));
+            if (!_trackerCurrent().keys.size) throw new Error('the mock fleet never finished loading risk data (_trackerCurrent().keys stayed empty)');
             _trackerAutoBusy = false;
             state.trackerLoaded = true; state.archiveSerials = { ARC1: '2026-12-03' };
             state.trackerItems = [{ id: 7, systemSerial: 'ARC1', status: 'open', sourceType: 'risk', title: 'x', notes: 'booked' }, { id: 8, systemSerial: 'ARC1', status: 'deferred', sourceType: 'risk', title: 'y', notes: '' }];
             await _trackerAutoSync(); const first = calls.slice();
+            if (!first.length) throw new Error('the tracker auto-sync ran but made no call for an archived open item');
             state.trackerItems[0].notes = first[0].notes; await _trackerAutoSync();
             return { first, total: calls.length };
           } finally { window.fetch = realFetch; state.trackerItems = keepItems; state.trackerLoaded = keepLoaded; state.archiveSerials = keepSer; _trackerAutoBusy = keepBusy; } }""")

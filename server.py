@@ -3107,6 +3107,12 @@ def _merge_account_results(account_results):
                             if first_idx is not None:
                                 combined[first_idx] = item
                             seen_items[dedupe_key] = (item, first_idx)
+                        # the platform already agrees (e.g. both StorageGRID), so neither side of the tie-break above ran -- but one account's copy of
+                        # the same serial can still carry platformExtras.parentGrid while the other doesn't (seen live, an SG5760 appliance controller
+                        # reported with no parentGrid by one account and with it by another): back it in so the kept record is never worse than either
+                        # account's own report, which is what _eseriesRole/_sgGridNameOf need to fold this node into its grid instead of leaving it an orphan.
+                        elif not ((first.get("platformExtras") or {}).get("parentGrid")) and (item.get("platformExtras") or {}).get("parentGrid"):
+                            first["platformExtras"] = dict(first.get("platformExtras") or {}, parentGrid=item["platformExtras"]["parentGrid"])
                     continue
                 if dedupe_key:
                     seen_keys.add(dedupe_key)

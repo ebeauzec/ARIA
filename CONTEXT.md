@@ -1062,7 +1062,7 @@ Cabling from direct ONTAP systems (5.6.590): `tools/direct_cabling.py` builds th
 
 MetroCluster interconnects (5.6.591): `direct_cabling.build_mcc` reads `/api/cluster/metrocluster/interconnects` (adapter, type, partner_type, state, interfaces.address, mirror.*) and `/dr-groups` into `cabling.mcc` per node; the Cabling tab lists the links and flags a link that is down, mirroring off, or a single adapter to a partner. Inter-site switches and ISLs are not in the ONTAP API and are not drawn. Not run against a real MetroCluster.
 
-Cabling documents (5.6.592): the Action Planner tab is "Cabling & Shelves". `_cabFleet` (app.js) is the model shared by the Word document (`compileCablingWordMd`, deliverable `CABLING_SHELVES`, card Q, also the section's Word button) and the deck (`deckBuild_cabling`, decks.js, kind `cabling`); both are in `_DELIVERABLE_CATEGORIES.RISK` and `_DECK_DOWNLOADS`, so Download All and the per-tab download include them. A deck with no cabling data is skipped silently in a batch and alerts when downloaded alone. Check: `tools/dev/cablingcheck.py`.
+Cabling documents (5.6.592): the Action Planner tab is "Cabling & Shelves". `_cabFleet` (app.js) is the model shared by the Word document (`compileCablingWordMd`, deliverable `CABLING_SHELVES`, card Q, also the section's Word button) and the deck (`deckBuild_cabling`, decks.js, kind `cabling`); both are in `_DELIVERABLE_CATEGORIES.RISK` and `_DECK_DOWNLOADS`, so Download All and the per-tab download include them. A deck with no cabling data is skipped silently in a batch and alerts when downloaded alone. Check: `tools/dev/cablingcheck.py`.
 
 What the cabling views flag (5.6.602, owner rule: the views must not drift from the data). Only Active IQ's own risks flag a cabling or connectivity issue: `_CAB_AIQ_RULES` in app.js (shelf and SAS cabling, HA interconnect, cluster network and switch cabling, MetroCluster links); `_cabAiq` reads each matching risk with the adapters and shelf ids it names. The collected cabling data (drive paths, chains, ports, switch connections) is evidence and the source of the drawings: `_cabStackSvg` marks only the shelves and adapters an Active IQ risk names, `_cabClusterSvg` draws node ports to switch ports. What the data shows alone (for example a node reaching a shelf through one module while its HA partner uses the other, judged against NetApp's SAS cabling rules by `_cabPartner`/`_cabReachOf`) is `an.obs`, an observation shown collapsed in the tab and never in the Word document or the deck. A cluster-wide risk is shown once per cluster (`_cabFleet`). Guard: `_cabConsistency` reports an issue with no Active IQ risk behind it and an Active IQ risk that no row shows; it runs in the Word and deck builders (console error) and in tests/test_cabling_representation.py (node, 10 cases incl. mutation-proof ones) and `tools/dev/repcheck.py` reconciles the real stored harvest (2,545 systems: 41 clusters with such a risk, all shown, none flagged without one). Any new cabling check must start from an Active IQ risk, add its rule to `_CAB_AIQ_RULES` and a case to that test.
 
@@ -1070,6 +1070,61 @@ What the cabling views flag (5.6.602, owner rule: the views must not drift from 
 Page breaks and layout checks (5.6.639-641, 643). Word tables (`_docxTable`): the header row and the first row stay together (keepNext), a table of 8 rows or fewer stays on one page, a row taller than about 22 lines may split across pages (otherwise Word cuts what does not fit off the bottom), and a systems-affected column that holds long lists gets about 40% of the page width. `tools/dev/pagecheck.py <dir> [fragment]` opens each .docx in Word and reports a header row apart from its first row, a heading apart from what follows and a short table row spanning pages (tables over 60 rows are checked at the header only; run large documents one at a time). Capacity headline: `computeFleetCapacitySummary` returns `clusterUtilPct` (Active IQ's own cluster utilisation weighted by raw capacity), `fullestPct` and `fullestName` (the fullest node, leaving out E-Series arrays allocated in full to a StorageGRID grid); decks and the capacity chapter state both. A finding is never "not applicable" because the system is unknown: `_rrHtml` is always given the system (`_rkOwnerOf`), and `_advProductApplies` does not rule a BMC or BIOS advisory out when the model is not known. Cabling observations name the module both paths share (`sameMods`) and the modules the HA partner reaches the shelf through. The browser tab icon is an inline SVG in `index_src.html`.
 
 **Replication is optional (owner rule, 5.6.672).** A cluster without SnapMirror, MetroCluster or SyncMirror is not a fault and is never listed as a gap, risk, action or failed check: it is information ("replication in use", "no replication configured (optional)"), and at most a conversation where the customer wants an off-site copy. `computeFleetDRSummary` keeps the counts and names (`unprotected` is the list of clusters with none); `drCoveragePct` is no longer shown anywhere. Replication that exists and is unhealthy (lag, failing updates, MetroCluster mediator or AUSO) is still reported. SnapMirror is not part of the feature adoption score; the scorecard row is info-only (`info: true`); the Success Plan outcome is "Recovery Objectives Review".
+
+## Upgrade-target decision model, hardware/path limits, and library/upkeep automation (v5.6.748 - v5.6.1036)
+
+No addendum had been written for this span (289 releases) until this one; the detail below is at the same feature level as the addenda above, not a
+line-by-line changelog — see `CHANGELOG.md` and `git log` for the full history.
+
+**Upgrade-target decision, one per system (owner rule 2026-11-29, replacing the old same-line-only rule).** `_sysDecision(sys)` in app.js decides, per
+system: `target` (the release to recommend), `interim` (the best release on the current line, shown beside it), and `reason` (`'findings'` when a high/
+critical finding is only fixed on a newer line, or `'out-of-support'`). A system stays on its installed line when that line can clear every finding with
+a published fix; otherwise the target moves to the release on a newer line that clears everything, and the interim stays on the current line with
+`openOnInterim` listing what it leaves open. Every screen and document reads this one decision (`_dfLineLeftTarget`, `_dfLeaveNote`) instead of computing
+its own target — `_applyUpgradeLineTargets` and `_raiseTargetsToFixes` are the pieces that build it, `_sysFixTarget` is the per-finding fix lookup it
+calls. `tools/dev/targetcheck.py` re-derives every system's plan from the reference data and reports `bad` (systems short of a fix the data says exists),
+`crossLine`/`oldLinePlan`/`cvoOldLine`/`headMismatch`; `tools/dev/maintenance.py session-start` runs it and prints "Upgrade plan check" each session,
+caching the result in `data/plan_check.json` (stale between the cache and a reference-data refresh is expected and self-corrects on the next sweep — seen
+directly in this session: a cached FAILED reading a 5-hour-old file cleared to clean once the sweep had re-run).
+
+**NetApp-supported limits feed the same decision (owner rule 2026-12-14).** `_dfUpgradeLimits` and `_ontapPathStops` read `data/upgrade_checks.json`
+(`requires`: per-release hardware/path/configuration gates — controller and shelf-module EOA, cluster-switch support, MetroCluster/SnapMirror/SAN/
+encryption extra stages) so a target or path is never written past what the actual hardware and configuration on that system supports; audit rule
+`target-above-hardware-limit` in `_dfConsistencyAudit` catches a miss. Firmware ships with the OS and is folded into the same upgrade step, never a
+separate one (owner rule 2026-12-12) — a firmware-only issue gets a firmware-only fix instead.
+
+**Firmware-known-issue rules** live in `resolution_rules.json`'s `firmwareKnownIssues` array, read by `_fwKnownIssues(sys)`: each entry names the
+component, affected families, either an exact `versions` list or an open-ended `minVersion` (">=" semantics via `_dfVerCmp`), and a NetApp KB citation.
+Example added this session: CFBMC-8474 (A250/C250/FAS500f BMC 15.12+ heartbeat-loss emergency shutdown).
+
+**The NetApp Reference Library moved to a single external writer (2026-12-29).** The library that ships with AutoTAM (`reference/netapp-library/`,
+190+ markdown digests) is now a read-only copy synced from a maintainer-managed external library at a fixed path outside this repo (`library_manager.find_library`,
+`tools/dev/sync_library.py`), which documents its own single-writer protocol (a lock file, add/correct-never-replace) and is refreshed by a scheduled
+job that is NOT part of this repo or this machine — ARIA only consumes it. `tools/library_manager.py --unharvested` / `--mark-harvested` tracks which
+library content items this project's own maintenance has reviewed and turned into ARIA checks or decided are library-only reference content (an example
+of the latter: shelf/IOM firmware version history — deliberately not a static ARIA check since app.js retired that table in favor of reading Active IQ's
+own per-system recommended version directly).
+
+**Daily upkeep (owner rule 2026-11-28).** `tools/dev/daily_upkeep.py`, run nightly by a scheduled task on the dev workstation (`docs/DAILY_UPKEEP.md`):
+documentation crawl, the Active IQ schema/advisory/EMS/command-reference pulls, the full maintenance sweep (sources, drafts, verification, currency,
+coverage), procedure draft/rewrite/approve, seed-pack rebuild, and a data-only release (checks + guard + push, generic wording) when anything changed.
+Its report (`data/daily_upkeep_report.json`) and the maintenance sweep's own cache (`data/upkeep_status.json`) are both printed at session start.
+
+**Active IQ schema coverage.** `tools/aiq_schema_watch.py` (`scan`, `summary`, `_paths`) tracks the published Active IQ GraphQL schema against what the
+harvest actually reads (queries/mutations/fields), flagging opportunities — published fields with no reader yet — and diffing each scan against the
+last one. `tools/aiq_raw_capture.py` captures the full schema (`load_schema`, `_fetch_sdl`) for that comparison. Both write under `DATA_ROOT/data/`
+(fixed in 5.6.1034 — they previously wrote `aiq_schema.graphql`/`.json` to the project root); `server.py`'s `_raw_capture` and the raw-status endpoint
+read the same `DATA_ROOT/data/` path. `tests/test_schema_dir.py` holds the regression test.
+
+**Procedures reached 100% finding-catalogue coverage** (333 playbooks, `tools/playbooks.json` + `data/playbooks_local.json`) with routine verification
+against their cited NetApp pages (`tools/playbook_verify.py`) run after every library/reference sweep (owner rule 2026-11-09) and whenever an open
+question about a procedure needs settling, which happens in the same session it is found, from a live public-page fetch (owner rule 2026-12-13) —
+never left as "needs a hand read."
+
+**Seed pack / shared-state staleness is a recurring, known class of test failure, not a new bug.** `reference/seed/seed_pack.zip` (built by
+`tools/reference_pack.py export`) must be rebuilt whenever `reference/netapp-library/` or any of the versioned files under `data/` changes; running the
+test suite with a stale pack fails `tests/test_seed_pack_current.py`'s file-identity checks. The fix is always the same rebuild command, never a change
+to the test.
 
 ## Risk Burn-Down Plan
 

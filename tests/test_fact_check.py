@@ -20,7 +20,11 @@ JS = """() => {
   const real = s ? (String(s.ontapVersion || s.osVersion).match(/9\.\d+\.\d+P\d+/) || [''])[0] : '';
   const ok = _dfFactScan('Upgrade to ' + real + ' now.');
   const bad = _dfFactScan('Upgrade to 9.99.9P99 and see CVE-2031-99999 and NTAP-20990101-0001, demo CVE-2099-1234.');
-  return { real, ok, bad: bad.map(x => x.value) };
+  const other = state.systems.find(x => x !== s) || state.systems[0];
+  other.cases = (other.cases || []).concat([{ id: 'case-fact-test', symptom: 'Customer asked about CVE-2031-88123 affecting AFF systems.' }]);
+  _factProv = null;
+  const caseOk = _dfFactScan('See CVE-2031-88123 for details.');
+  return { real, ok, bad: bad.map(x => x.value), caseOk: caseOk.map(x => x.value) };
 }"""
 
 
@@ -52,6 +56,9 @@ class FactCheckTests(unittest.TestCase):
 
     def test_values_with_no_source_are_flagged_and_demo_cves_are_not(self):
         self.assertEqual(sorted(self.r["bad"]), sorted(["9.99.9P99", "CVE-2031-99999", "NTAP-20990101-0001"]))
+
+    def test_a_cve_quoted_in_a_real_support_case_passes(self):
+        self.assertEqual(self.r["caseOk"], [])
 
 
 if __name__ == "__main__":

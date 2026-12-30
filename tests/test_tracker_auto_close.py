@@ -18,7 +18,7 @@ JS = """async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const read = async () => (await (await fetch('/api/tracker', { cache: 'no-store' })).json()).items;
   // load, let the background check that loading starts finish, then run the check once more by hand
-  const settle = async () => { await loadTrackerItems(); await wait(1200); await _trackerAutoSync(); await wait(400); return read(); };
+  const settle = async () => { await loadTrackerItems(); await wait(1200); try { _stageEnsure(null); } catch (_e) { /* staging is an optimisation only */ } for (let i = 0; i < 100 && (_trackerAutoBusy || _stagePending > 0); i++) await wait(50); await _trackerAutoSync(); await wait(400); return read(); };
   if (!state.mockMode) throw new Error('the test must run on the demo data: it must never write to the real tracker');
   await wait(6000);   // the demo data finishes loading and may rebuild the systems and the tracker once
   const sys0 = state.systems.find(s => (s.risks || []).length && s.contracts && s.contracts.daysRemaining != null);
