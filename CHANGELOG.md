@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.1038 (2026-12-30)
+
+### Fixed
+- The architecture consistency check's appliance count now matches the document model's definition for StorageGRID appliance controllers folded into their grid.
+
 ## 5.6.1037 (2026-12-30)
 
 ### Fixed

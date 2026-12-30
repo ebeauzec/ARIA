@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1037";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1038";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1038",
+    date: "2026-12-30",
+    title: "Architecture check appliance-count fix",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "The architecture consistency check's appliance count now matches the document model's definition for StorageGRID appliance controllers folded into their grid.",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1037",
     date: "2026-12-30",

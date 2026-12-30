@@ -25,7 +25,11 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 JS = """() => { const by = {};
   state.systems.forEach(s => { if (!s.customerName || s._direct) return; const e = by[s.customerName] = by[s.customerName] || { cluster: new Set(), grid: new Set(), node: new Set(), array: new Set(), appliance: new Set(), mc: new Set() };
     const u = _unitOf(s); if (u.kind === 'cluster' && s.isMetroCluster) e.mc.add(u.key); if (u.kind === 'cluster') e.cluster.add(u.key); else if (u.kind === 'grid') e.grid.add(u.key); else if (u.kind === 'node') e.node.add(u.key);
-    else if (u.kind === 'array') (u.appliance ? e.appliance : e.array).add(u.key); });
+    else if (u.kind === 'array') (u.appliance ? e.appliance : e.array).add(u.key);
+    // Active IQ's own parentGrid tag (platformExtras.parentGrid) is what architecture_model.py's gridNodes.applianceControllers counts for a StorageGRID-family record
+    // folded into its grid (its facts["parent"] branch) -- a plain grid-topology-member node with no parentGrid of its own lands in the document's gridrecs/shells
+    // instead, a different metric, so it must not be added here. kind 'array' (eseries family) already goes through parentGrid via _eseriesRole/the branch above.
+    if (u.kind === 'grid' && (s.platformExtras || {}).parentGrid) e.appliance.add('ctrl:' + s.serialNumber); });
   const live = state.systems.filter(s => s.customerName && !s._direct), eos = {}, fnd = {};   // the app's own End of Support view and its cluster list, which the document must agree with
   _eoslRows(live).forEach(r => { (eos[r.customer] = eos[r.customer] || {})[String(r.name).toLowerCase()] = r.eos == null ? null : new Date(r.eos).toISOString().slice(0, 10); });
   getClusters(live).forEach(c => { (fnd[c.customer] = fnd[c.customer] || []).push(String(c.name).toLowerCase()); });
@@ -38,7 +42,8 @@ GATE = "Gate Demo (direct)"
 JS_DIRECT = """(recs) => { state.systems = recs; _unitMemo = new WeakMap(); _sgMap = null; _sgMapN = -1;
   const e = { cluster: new Set(), grid: new Set(), node: new Set(), array: new Set(), appliance: new Set() };
   recs.forEach(s => { const u = _unitOf(s); if (u.kind === 'cluster') e.cluster.add(u.key); else if (u.kind === 'grid') e.grid.add(u.key); else if (u.kind === 'node') e.node.add(u.key);
-    else if (u.kind === 'array') (u.appliance ? e.appliance : e.array).add(u.key); });
+    else if (u.kind === 'array') (u.appliance ? e.appliance : e.array).add(u.key);
+    if (u.kind === 'grid' && (s.platformExtras || {}).parentGrid) e.appliance.add('ctrl:' + s.serialNumber); });
   return { cluster: e.cluster.size, grid: e.grid.size, node: e.node.size, array: e.array.size, appliance: e.appliance.size }; }"""
 
 
