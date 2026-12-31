@@ -36,6 +36,47 @@ def next_patch(version):
     return f'{m.group(1)}.{m.group(2)}.{int(m.group(3)) + 1}'
 
 
+# The three release-gate checks (consistency_check.py, xproduct_check.py, architecture_check.py) each read the live cache read-only through
+# their own throwaway dev-server (devlib.start_server, auth off, no auto-harvest) and do not depend on one another, so they run concurrently
+# instead of one after another -- each on its own ARIA_DEV_PORT, exactly the pattern data/dev/launch_fa.ps1 already uses for parallel audit
+# workers, so a second server never collides with the first one's pidfile or port.
+_GATE_PORTS = {'consistency_check.py': 8091, 'xproduct_check.py': 8092, 'architecture_check.py': 8093}
+_GATE_LABELS = {
+    'consistency_check.py': ('consistency check on the live cache', 'RELEASE BLOCKED: the consistency check found contradictions (listed above). Fix them, or add a rule if the check is wrong.'),
+    'xproduct_check.py': ('cross-product text check on a sample of customers', 'RELEASE BLOCKED: the cross-product text check found lines that name the wrong product, count in the wrong unit or read badly (listed above). Fix the text; a line that is correct goes in xproduct_lib.BENIGN.'),
+    'architecture_check.py': ('architecture document cross-check on every customer', 'RELEASE BLOCKED: the architecture document disagrees with the app (listed above). Fix the model in tools/architecture_model.py.'),
+}
+
+
+def run_gate_checks(here, skip_xproduct=False, skip_architecture=False, runner=None):
+    """Run whichever of the three gate scripts apply, in parallel. Returns a list of block messages (empty when every
+    check that ran passed). `runner` is a seam for tests: a callable(script, env) -> (returncode, output); defaults to
+    actually launching the script as a subprocess."""
+    scripts = ['consistency_check.py']
+    if not skip_xproduct:
+        scripts.append('xproduct_check.py')
+    if not skip_architecture:
+        scripts.append('architecture_check.py')
+    if runner is None:
+        def runner(script, env):
+            p = subprocess.run([sys.executable, os.path.join(here, script)], cwd=os.path.dirname(os.path.dirname(here)), env=env, capture_output=True, text=True)
+            return p.returncode, (p.stdout or '') + (p.stderr or '')
+    print('gate: ' + ', '.join(_GATE_LABELS[s][0] for s in scripts) + ' (running together) ...')
+    import concurrent.futures as _cf
+    with _cf.ThreadPoolExecutor(max_workers=len(scripts)) as ex:
+        futs = {ex.submit(runner, s, dict(os.environ, ARIA_DEV_PORT=str(_GATE_PORTS[s]))): s for s in scripts}
+        results = {futs[f]: f.result() for f in _cf.as_completed(futs)}
+    failures = []
+    for s in scripts:   # printed in a fixed order, not completion order, so the output reads the same every time
+        rc, out = results[s]
+        print(f'--- {s} ---')
+        if out:
+            print(out)
+        if rc:
+            failures.append(_GATE_LABELS[s][1])
+    return failures
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--title', required=True)
@@ -53,25 +94,10 @@ def main(argv=None):
     if a.root:
         set_root(a.root)
     elif not a.dry_run and not a.skip_consistency:
-        # gate: a statement AutoTAM makes that its own evidence or another screen contradicts blocks the release, before anything is bumped
         here = os.path.dirname(os.path.abspath(__file__))
-        print('consistency check on the live cache (a few minutes) ...')
-        rc = subprocess.run([sys.executable, os.path.join(here, 'consistency_check.py')], cwd=os.path.dirname(os.path.dirname(here))).returncode
-        if rc:
-            raise SystemExit('RELEASE BLOCKED: the consistency check found contradictions (listed above). Fix them, or add a rule if the check is wrong. Nothing was changed.')
-        # gate: the documents of a sample of customers (every mix of products) must describe each product only in its own terms, count in the right unit and read cleanly
-        if not a.skip_xproduct:
-            print('cross-product text check on a sample of customers (several minutes) ...')
-            rc = subprocess.run([sys.executable, os.path.join(here, 'xproduct_check.py')], cwd=os.path.dirname(os.path.dirname(here))).returncode
-            if rc:
-                raise SystemExit('RELEASE BLOCKED: the cross-product text check found lines that name the wrong product, count in the wrong unit or read badly (listed above). Fix the text; a line that is correct goes in xproduct_lib.BENIGN. Nothing was changed.')
-
-        # gate: the Storage Architecture document must count clusters, grids, grid nodes, arrays and appliance controllers as the app does, for every customer
-        if not a.skip_architecture:
-            print('architecture document cross-check on every customer (several minutes) ...')
-            rc = subprocess.run([sys.executable, os.path.join(here, 'architecture_check.py')], cwd=os.path.dirname(os.path.dirname(here))).returncode
-            if rc:
-                raise SystemExit('RELEASE BLOCKED: the architecture document disagrees with the app (listed above). Fix the model in tools/architecture_model.py. Nothing was changed.')
+        failures = run_gate_checks(here, skip_xproduct=a.skip_xproduct, skip_architecture=a.skip_architecture)
+        if failures:
+            raise SystemExit('RELEASE BLOCKED: ' + ' | '.join(failures) + ' Nothing was changed.')
 
     with open(_path('version.json'), encoding='utf-8') as fh:
         vj = json.load(fh)

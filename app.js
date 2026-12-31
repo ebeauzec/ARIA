@@ -58,9 +58,27 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1040";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1041";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1041",
+    date: "2026-12-31",
+    title: "Release and audit tooling reliability",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "A dev-server process the audit tooling could not confirm stopped is now reported at session start instead of silently losing track of it (it is never killed automatically).",
+          "Parallel audit workers each use their own copy of the harvest cache, removing a shared-lock contention source that could time out a worker under heavy load.",
+          "The release gate's three cross-checks (consistency, cross-product text, architecture document) now run together instead of one after another.",
+          "Added a consistency check: a finding's category and its own system's platform classification must agree, with the one known exception (a StorageGRID appliance's storage controller).",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1040",
     date: "2026-12-31",
@@ -34194,6 +34212,21 @@ function _dfConsistencyAudit(systems) {
       Object.entries(texts).forEach(([k, v]) => { const m = String(v || '').match(/<\/?(?:br|a|p|ul|ol|li|b|i|strong|em|div|span|table|tr|td|th|h[1-6]|code|pre|img|font|hr)\b[^>]{0,80}>|&nbsp;|&amp;|&lt;|&gt;/i); if (m) add(s, 'html-in-text', `"${title}" ${k}: ${m[0].slice(0, 30)}`); });
       if (foreign && res && res.kind !== 'na') ['summary', 'workaround'].forEach(k => { const m = String(texts[k] || '').match(foreign); if (m) add(s, 'other-product-in-text', `"${title}" ${k} names ${m[0]} on a ${fam} system`); });
       (pb && pb.steps || []).forEach(st => { const m = /^Source: (\S+)/.exec(st); if (m && !_dpSourcesFor(s, fam, [m[1]]).length) add(s, 'other-product-source', `"${title}" cites ${m[1].slice(0, 90)} on a ${fam} system`); });
+    });
+  });
+  // 8d. the finding-category override (docs/PLAYBOOKS.md, _dataPlaybook's rfam) and the system's own model-code classification (_platformFamily) are two
+  // independent places that each decide a finding's product -- the exact shape that let the architecture document's appliance tally drift from the app's
+  // own count. They may legitimately disagree in one case only: a StorageGRID hardware appliance's storage controller is filed by Active IQ as an
+  // E-Series system (_eseriesRole: kind 'appliance'), and its grid's findings are pushed onto that same array record with category 'StorageGRID'
+  // (applyStorageGridRisks). Any other disagreement means a finding was categorised for a product its own system record does not carry.
+  (systems || []).forEach(s => {
+    const fam = _platformFamily(s); if (!fam) return;
+    const appliance = fam === 'eseries' && _eseriesRole(s).kind === 'appliance';
+    (s.risks || []).forEach(r => {
+      const cat = String(r.category || '');
+      const rfam = /storagegrid/i.test(cat) ? 'storagegrid' : (/e-?series|santricity/i.test(cat) ? 'eseries' : null);
+      if (!rfam || rfam === fam || (appliance && rfam === 'storagegrid')) return;
+      add(s, 'finding-category-disagrees-with-platform', `category "${cat}" on a ${fam} system: "${String(r.description || '').slice(0, 70)}"`);
     });
   });
   // Rule 9, plan relationships (owner, 2026-12-12): a finding that the plan's OS upgrade names is not also listed as a separate remediation step, and the upgrade is not dated after

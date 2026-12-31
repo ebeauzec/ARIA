@@ -9,6 +9,7 @@ Rules the helpers keep (they come from hard lessons, see the handoff notes):
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -52,10 +53,27 @@ def start_server(wait=150):
     raise RuntimeError('the test server did not answer on port %d in %d s; see data/dev/server.log' % (PORT, wait))
 
 
-def stop_server():
-    """Stop the server these helpers started, by its PID. Does nothing to any other process."""
-    if not os.path.exists(PIDFILE):
+def _pid_alive(pid):
+    """Whether a process with this PID exists right now (not necessarily server.py -- just that the PID is taken)."""
+    if os.name == 'nt':
+        r = subprocess.run(['tasklist', '/FI', 'PID eq %d' % pid], capture_output=True, text=True)
+        return str(pid) in r.stdout
+    try:
+        os.kill(pid, 0)
+        return True
+    except Exception:
         return False
+
+
+def stop_server():
+    """Stop the server these helpers started, by its PID. Does nothing to any other process.
+    Returns True once it is confirmed gone (or was never running). Returns False when the kill was attempted but
+    the process is still alive afterwards -- in that case the pidfile is kept, not deleted, so orphans() can still
+    find and report it; a caller that used to treat 'no pidfile' and 'still running' the same way silently lost
+    track of a process a failed taskkill left behind (seen once: a stray server kept a port busy with nothing left
+    to say which PID owned it)."""
+    if not os.path.exists(PIDFILE):
+        return True
     pid = int(open(PIDFILE).read())
     try:
         if os.name == 'nt':
@@ -64,21 +82,48 @@ def stop_server():
             os.kill(pid, 15)
     except Exception:
         pass
-    os.remove(PIDFILE)
     t0 = time.time()
     while port_open() and time.time() - t0 < 20:   # the next start must not find the dying server still answering on the port (it then loads half a page)
         time.sleep(0.3)
+    if port_open() or _pid_alive(pid):
+        return False
+    os.remove(PIDFILE)
     return True
 
 
-def open_fleet(pw, min_systems=100, settle=12000, width=1400, height=1000):
-    """(browser, page) with the fleet loaded. Needs `pip install playwright` and `playwright install chromium`."""
+def orphans():
+    """Every data/dev/server*.pid file whose PID is still a running process. Report-only -- it never kills anything:
+    a process another script is legitimately still using looks the same as one stop_server() failed to stop, so only
+    a person (or the script that started it) can tell them apart. Returns [{'port': int, 'pid': int, 'pidfile': str}]."""
+    out = []
+    if not os.path.isdir(OUT):
+        return out
+    for fn in sorted(os.listdir(OUT)):
+        m = re.fullmatch(r'server(?:_(\d+))?\.pid', fn)
+        if not m:
+            continue
+        path = os.path.join(OUT, fn)
+        try:
+            pid = int(open(path).read().strip())
+        except Exception:
+            continue
+        if _pid_alive(pid):
+            out.append({'port': int(m.group(1)) if m.group(1) else 8091, 'pid': pid, 'pidfile': path})
+    return out
+
+
+def open_fleet(pw, min_systems=100, settle=12000, width=1400, height=1000, timeout=600000):
+    """(browser, page) with the fleet loaded. Needs `pip install playwright` and `playwright install chromium`.
+    timeout (ms) is generous by default: this page load competes with other dev-server instances the caller may be
+    running alongside it (release.py's gate runs three at once), and a real fleet of 1000+ systems takes a lot longer
+    to settle under that contention than it does alone -- a tight timeout here failed release.py's gate though the
+    page was still loading, not stuck."""
     b = pw.chromium.launch()
     ctx = b.new_context(viewport={'width': width, 'height': height})
     ctx.add_init_script("try{localStorage.setItem('aiq_seen_version','%s')}catch(e){}" % version())
     pg = ctx.new_page()
     pg.goto(URL)
-    pg.wait_for_function('window.state && state.systems && state.systems.length > %d' % min_systems, timeout=240000)
+    pg.wait_for_function('window.state && state.systems && state.systems.length > %d' % min_systems, timeout=timeout)
     pg.wait_for_timeout(settle)
     pg.evaluate("(()=>{const m=document.getElementById('whatsNewModal'); if(m) m.remove();})()")
     return b, pg

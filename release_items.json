@@ -1,0 +1,6 @@
+[
+  "A dev-server process the audit tooling could not confirm stopped is now reported at session start instead of silently losing track of it (it is never killed automatically).",
+  "Parallel audit workers each use their own copy of the harvest cache, removing a shared-lock contention source that could time out a worker under heavy load.",
+  "The release gate's three cross-checks (consistency, cross-product text, architecture document) now run together instead of one after another.",
+  "Added a consistency check: a finding's category and its own system's platform classification must agree, with the one known exception (a StorageGRID appliance's storage controller)."
+]

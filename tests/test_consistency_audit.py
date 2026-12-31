@@ -67,8 +67,29 @@ class ConsistencyAuditTests(unittest.TestCase):
         src = (ROOT / "app.js").read_text(encoding="utf-8")
         body = src[src.index("function _dfConsistencyAudit"):src.index("function _dfEngineAudit")]
         for rule in ("plan-names-other-release", "eseries-plan-other-release", "eseries-procedure-other-release", "storagegrid-plan-other-release", "storagegrid-procedure-other-release", "appliance-own-santricity-plan", "appliance-own-santricity-procedure", "finding-in-two-places", "cleared-above-target", "reason-contradicts-resolution", "release-finding-left-open",
-                     "unparsed-fix-release", "cluster-nodes-differ", "fabricpool-unevidenced", "html-in-text", "other-product-in-text", "other-product-source"):
+                     "unparsed-fix-release", "cluster-nodes-differ", "fabricpool-unevidenced", "html-in-text", "other-product-in-text", "other-product-source", "finding-category-disagrees-with-platform"):
             self.assertIn("'" + rule + "'", body, rule)
+
+    def test_finding_category_disagrees_with_platform_is_flagged(self):
+        # an ONTAP system's own finding categorised as StorageGRID or E-Series/SANtricity has no legitimate explanation: _dataPlaybook's category
+        # override (docs/PLAYBOOKS.md "family") and the system's own model-code classification (_platformFamily) disagree with nothing to excuse it
+        r = self.page.evaluate("""() => {
+          const s = { systemName: 'ctest-ontap-1', platformType: 'ONTAP', platform: 'ONTAP', model: 'AFF A400', ontapVersion: '9.13.1', osVersion: '9.13.1', customerName: 'ConsistencyTest',
+            risks: [{ description: 'Disk failed in the grid', category: 'StorageGRID' }] };
+          return _dfConsistencyAudit([s]).filter(b => b.rule === 'finding-category-disagrees-with-platform');
+        }""")
+        self.assertEqual(len(r), 1, r)
+        self.assertIn("StorageGRID", r[0]["detail"])
+
+    def test_a_storagegrid_appliances_array_record_keeps_its_grid_category_unflagged(self):
+        # Active IQ files a StorageGRID hardware appliance's storage controller as an E-Series system (_eseriesRole: kind 'appliance'); its grid's own
+        # findings are pushed onto that same array record with category 'StorageGRID' (applyStorageGridRisks) -- the one legitimate disagreement
+        r = self.page.evaluate("""() => {
+          const s = { systemName: 'sg-demo-s1', model: 'SG6060', platformType: 'E-SERIES', santricityVersion: '11.70.2', osVersion: '11.70.2', customerName: 'ConsistencyTest',
+            platformExtras: { parentGrid: 'GRID1' }, risks: [{ description: 'Fewer than 3 storage nodes', category: 'StorageGRID' }] };
+          return _dfConsistencyAudit([s]).filter(b => b.rule === 'finding-category-disagrees-with-platform');
+        }""")
+        self.assertEqual(r, [], r)
 
     def test_an_appliance_controller_gets_no_santricity_upgrade_of_its_own(self):
         r = self.page.evaluate("""() => {

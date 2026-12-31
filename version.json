@@ -1,8 +1,8 @@
 {
-  "version": "5.6.1040",
+  "version": "5.6.1041",
   "major": 5,
   "minor": 6,
-  "patch": 1040,
+  "patch": 1041,
   "date": "2026-12-31",
-  "notes": "Procedure verification coverage"
+  "notes": "Release gate parallelization and dev-tooling reliability fixes"
 }

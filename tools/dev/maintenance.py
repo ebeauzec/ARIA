@@ -250,6 +250,15 @@ def report(root=ROOT, started_note=None):
     st = _jload(p['status'])
     gaps = _jload(p['gaps'])
     out = [f"== AutoTAM maintenance, {datetime.now().strftime('%Y-%m-%d %H:%M')} (automatic at session start) =="]
+    try:
+        sys.path.insert(0, os.path.join(root, 'tools', 'dev'))
+        import devlib as _dl
+        orph = _dl.orphans()
+        if orph:
+            out.append('Orphaned dev-server process(es) (stop_server() could not confirm these stopped; report only, nothing killed automatically): '
+                        + ', '.join(f"PID {o['pid']} on port {o['port']}" for o in orph))
+    except Exception:
+        pass
     if started_note:
         out.append('Sweep: ' + started_note + '.')
     if st.get('finishedAt'):
