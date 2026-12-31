@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.1040 (2026-12-31)
+
+### Fixed
+- Procedure verification coverage improved against cited pages
+- Verification tool accuracy fix
+
 ## 5.6.1039 (2026-12-31)
 
 ### Added

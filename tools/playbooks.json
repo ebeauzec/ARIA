@@ -6559,7 +6559,7 @@
    "impact": "Clients in this configuration can see NFS slowness or hangs, such as an ls that does not return on the mount.",
    "steps": [
     "1. Confirm the condition: network connections active show -remote-ip <client address>. Check whether one client source port is used to several LIFs of the same node (the KB also saw it on different ports of the same LIF). The KB's own check is netstat through the nodeshell: system node run -node <node> -command \"netstat -na\".",
-    "2. The KB applies to ONTAP 9.5, 9.6 and 9.7 before P7. If the node runs one of these, move to a release that is not listed (for example 9.7P7 or later on that line, or a later line, as the release plan allows).",
+    "2. The KB applies to ONTAP 9.5, 9.6 and 9.7 before P7. If the node runs one of these, move to a release not in that list (a later P-release on the 9.7 line, or a later line, as the release plan allows).",
     "3. On a release that is not listed, or while the upgrade is pending, the issue text implies the risk comes from several simultaneous mounts from one client socket to different LIFs of the same node and IPspace; reduce this by mounting through one LIF per node and check the result. This is not a documented fix: open a case if it does not help.",
     "4. Confirm the hangs stop and the connections are one per LIF."
    ],

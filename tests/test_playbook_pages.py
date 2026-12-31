@@ -19,7 +19,7 @@ class T(unittest.TestCase):
         con.commit(); con.close()
 
     def entry(self, step, sources=None):
-        return {'id': 'x', 'steps': [step], 'sources': sources or [URL]}
+        return {'id': 'ontap.x', 'steps': [step], 'sources': sources or [URL]}
 
     def test_a_command_and_option_on_the_page_are_supported(self):
         r = pp.check_entry(self.d, self.entry('1. volume efficiency modify -vserver {svm} -volume {v} -cross-volume-background-dedupe true. From ONTAP 9.3. Wait 2 hours.'))
@@ -39,6 +39,20 @@ class T(unittest.TestCase):
         r = pp.check_entry(self.d, self.entry('1. Wait 48 hours. From ONTAP 9.99.'))
         self.assertEqual(r['status'], 'review')
         self.assertTrue(any(i['kind'] == 'number-off-page' for i in r['issues']))
+
+    def test_eseries_prose_starting_with_an_ontap_cli_root_word_is_not_a_command(self):
+        # "volume group candidates table shows" is plain SANtricity-UI prose, not an ONTAP CLI invocation: pv.commands_in()'s ROOTS
+        # are ONTAP-only, so matching them against an E-Series/StorageGRID step produced a false command-off-page finding.
+        e = {'id': 'eseries.x', 'steps': ['2. in SANtricity System Manager the pool and volume group candidates table shows \'Yes\' next to \'DA\''], 'sources': [URL]}
+        r = pp.check_entry(self.d, e)
+        self.assertEqual(r['issues'], [])
+        self.assertEqual(r['status'], 'supported')
+
+    def test_an_ontap_procedure_still_gets_its_commands_checked(self):
+        e = {'id': 'ontap.x', 'steps': ['1. storage failover takeover -ofnode <n>'], 'sources': [URL]}
+        r = pp.check_entry(self.d, e)
+        self.assertEqual(r['status'], 'review')
+        self.assertEqual(r['issues'][0]['kind'], 'command-off-page')
 
     def test_an_unread_source_is_never_called_supported(self):
         r = pp.check_entry(self.d, self.entry('1. storage failover takeover -ofnode <n>', [URL, 'https://docs.netapp.com/us-en/ontap-cli/zzz.html']))

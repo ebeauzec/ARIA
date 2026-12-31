@@ -153,16 +153,18 @@ def check_entry(base_dir, e):
         return res
     blob = ' '.join(pages)
     complete = not missing and not others and not partial
-    steps = [str(s) for s in e.get('steps') or []] + [str(s) for s in (e.get('belowMin') or {}).get('steps') or []]
+    is_ontap = str(e.get('id', '')).split('.', 1)[0] == 'ontap'   # pv.commands_in()'s ROOTS are ONTAP CLI roots only; on an E-Series/StorageGRID step (no ONTAP CLI)
+    steps = [str(s) for s in e.get('steps') or []] + [str(s) for s in (e.get('belowMin') or {}).get('steps') or []]   # a root word opening a prose phrase ("volume group candidates table shows") is not a command
     for st in steps:
-        for words, params in pv.commands_in(st):
-            cmd = ' '.join(words)
-            if cmd not in blob:
-                res['issues'].append({'kind': 'command-off-page', 'what': cmd, 'sure': complete})
-                continue
-            for p in params:
-                if '-' + p not in blob:
-                    res['issues'].append({'kind': 'option-off-page', 'what': f'{cmd} -{p}', 'sure': complete})
+        if is_ontap:
+            for words, params in pv.commands_in(st):
+                cmd = ' '.join(words)
+                if cmd not in blob:
+                    res['issues'].append({'kind': 'command-off-page', 'what': cmd, 'sure': complete})
+                    continue
+                for p in params:
+                    if '-' + p not in blob:
+                        res['issues'].append({'kind': 'option-off-page', 'what': f'{cmd} -{p}', 'sure': complete})
         if re.search(r"\bfinding\b", st, re.I):
             continue   # a figure the step attributes to the finding (Active IQ's own text), not to a page
         for m in _NUM.finditer(_claim_text(st)):
